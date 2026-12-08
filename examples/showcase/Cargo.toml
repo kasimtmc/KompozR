@@ -30,6 +30,7 @@ developer = "KompozR"
 icons = ["windows/icon-16.png", "windows/icon-32.png", "windows/icon-48.png", "windows/icon-256.png"]
 categories = ["Development", "GUIDesigner"]
 licenses = ["fonts/OFL.txt"]
+authentication = "Authenticate to show the showcase's note"
 
 # The showcase composed section by section by the test rule, and run headless (a GPU device: lavapipe in CI) through
 # its screens: one thread, in sequence.

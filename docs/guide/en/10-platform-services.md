@@ -339,6 +339,102 @@ pub fn OpenNote() {
 
 `rememberFileSaverLauncher`, `rememberDirectoryPickerLauncher`, several files at once (`FileKitMode.Multiple`) and images and videos (`FileKitType.ImageAndVideo`) are there as in FileKit.
 
+## The authentication prompt and secure windows
+
+`LocalAuthenticator` asks the user to prove it is them with what unlocks the device, in the system's own prompt: Android's `BiometricPrompt` (a fingerprint, a face, the PIN, pattern or password), Windows Hello, Touch ID or the password on macOS, polkit's on Linux. `authenticate` suspends until the prompt is done and gives `Succeeded`, `Cancelled` or `Failed` with a reason; cancelling its coroutine takes the prompt away. `availability` says beforehand whether there is such a prompt (`isAvailable()`) and whether anything is enrolled (`NoneEnrolled`: no screen lock, no fingerprint). Its answer is the system's word to the app; it unlocks no key and decrypts nothing.
+
+`Modifier.secureWindow()` keeps the window out of screenshots, screen recordings and shares, and its picture off Android's recents screen, while the layout is in the tree, as `keepScreenOn` holds: in a dialog or a popup too, and for the `Window`s a secure window opens.
+
+<!-- example: kt/platform/authentication.kt -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
+// don't have the window; as the swipe to the recents screen starts, the note is covered.
+@Kompozable
+fun LockedNote(note: String) {
+    val authenticator = LocalAuthenticator.current
+    val scope = rememberCoroutineScope()
+    val inFront = rememberIsTopResumedActivity()
+    var open by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Locked") }
+    Column {
+        if (open) {
+            Text(if (inFront) note else "•••", Modifier.secureWindow())
+            Button(onClick = { open = false }) { Text("Lock") }
+        } else {
+            Text(status)
+            Button(onClick = {
+                scope.launch {
+                    val result = authenticator.authenticate(AuthenticationRequest(title = "Show the note"))
+                    open = result is AuthenticationResult.Succeeded
+                    status = when (result) {
+                        is AuthenticationResult.Failed -> "Not unlocked: ${result.reason}"
+                        else -> "Locked"
+                    }
+                }
+            }) { Text("Unlock") }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/authentication.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
+// don't have the window; as the swipe to the recents screen starts, the note is covered.
+#[kompozable]
+pub fn LockedNote(note: String) {
+    let authenticator = LocalAuthenticator.current();
+    let scope = remember_coroutine_scope();
+    let in_front = remember_is_top_resumed_activity();
+    let open = remember(|| mutable_state_of(false));
+    let status = remember(|| mutable_state_of("Locked".to_string()));
+    Column(
+        content = || {
+            if open.get() {
+                Text(if in_front { note.clone() } else { "•••".to_string() }, modifier = Modifier.secure_window());
+                Button(on_click = || open.set(false), content = || Text("Lock"));
+            } else {
+                Text(status.get());
+                Button(
+                    on_click = || {
+                        let (authenticator, open, status) = (authenticator.clone(), open.clone(), status.clone());
+                        scope.launch(async move {
+                            let result = authenticator.authenticate(AuthenticationRequest("Show the note")).await;
+                            open.set(result.is_succeeded());
+                            status.set(match result {
+                                AuthenticationResult::Failed { reason, .. } => format!("Not unlocked: {reason:?}"),
+                                _ => "Locked".to_string(),
+                            });
+                        });
+                    },
+                    content = || Text("Unlock"),
+                );
+            }
+        },
+    );
+}
+```
+
+On Linux the prompt is the app's own polkit action, which its package installs. Write what the prompt says in the app's `Cargo.toml`, and `cargo xtask package linux` (part 13) adds the action; polkit reads it from `/usr/share/polkit-1/actions`, so a program run from its build folder has no prompt:
+
+```toml
+[package.metadata.kompoz]
+authentication = "Authenticate to show your notes"
+```
+
+On Android, `rememberIsTopResumedActivity()` is false as soon as another app or the recents screen takes over, before the activity is paused: some systems take the recents picture late, and the UI can cover itself by then. In a split screen it is false while the other app has the focus, though the window is still seen: `LocalActivity.current?.isInMultiWindowMode` tells the two apart. `addOnTopResumedActivityChangedListener` is told at once, and `setRecentsScreenshotEnabled(false)` (Android 13) leaves the app out of the recents screen's pictures while screenshots still work. Off Android the activity is always the top one.
+
 ## WebView
 
 `kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window, cut to the part of them that shows and where the app draws over them, but not rotated, scaled or shaped).

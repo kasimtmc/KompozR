@@ -123,6 +123,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Compose 1.12's new text context menu (`isNewContextMenuEnabled`, Android's default in Compose) is not ported; every
   platform uses the desktop's context menu and text toolbar.
 - Android's smart selection (`PlatformSelectionBehaviors`) is not ported.
+- Characters Unicode shows as text by default (↕, ☀, ❤) are drawn as text on Android too, unless U+FE0F follows or no
+  text font of the system has them (⏸); Compose on Android draws some of them (☀, ☎, ♥, ❤) as emoji.
 - A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
   only).
 
@@ -473,6 +475,26 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.
 - Android's Storage Access Framework pickers have run on the emulator only.
 - The web pickers have not been opened in a real browser.
+
+## The authentication prompt and secure windows
+
+- The prompt has not been tried on a device yet: Android's, Windows Hello's and macOS's are built and their answers
+  unit-tested, polkit's is tested against a polkit of the test's own.
+- It isn't available on the web: WebAuthn proves a user to a server that registered them, it has no prompt for an app
+  alone. Headless it isn't either.
+- Windows Hello and polkit can't ask for a biometric alone or the PIN or password alone, macOS not for the password
+  alone: `availability` says `NotAvailable` for those.
+- On Linux the prompt needs the app's polkit action installed (`[package.metadata.kompoz] authentication`) and a polkit
+  agent, which desktops run. An AppImage and a Flatpak can't install one, so they have no prompt. Its text is the
+  action's, not the request's, and whether a fingerprint is taken is the system's PAM configuration's.
+- Android 10 without an enrolled biometric shows the system's credential screen, with the title and the texts alone.
+  Windows may leave a cancelled Hello prompt up until the user closes it.
+- `Modifier.secureWindow()` has no effect on Linux and the web: neither Wayland, X11 nor browsers let a window leave
+  itself out of captures. Before Windows 10 2004 the window is captured black. On macOS, capture tools built on
+  ScreenCaptureKit may still see the window (macOS 15 and later). What the system draws in windows of its own (file
+  dialogs, an Android WebView's drop-down lists) isn't covered.
+- On Android 10 and 11 the window's surface is made again as it becomes secure and as it no longer is, which may show
+  for a frame.
 
 ## Tools and editors
 

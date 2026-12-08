@@ -201,6 +201,7 @@ fn every_component_section_composes() {
         ("StepperSection", "KotStep"),
         ("BreadcrumbSection", "BreadcrumbBar (compose-fluent-ui)"),
         ("ColorPickerSection", "HsvColorPicker (colorpicker-compose)"),
+        ("SecuritySection", "LocalAuthenticator · secureWindow"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

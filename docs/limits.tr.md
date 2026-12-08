@@ -133,6 +133,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Compose 1.12'nin yeni metin bağlam menüsü (`isNewContextMenuEnabled`, Compose'da Android'in varsayılanı)
   aktarılmadı; her platform masaüstünün bağlam menüsünü ve metin araç çubuğunu kullanır.
 - Android'in akıllı seçimi (`PlatformSelectionBehaviors`) aktarılmadı.
+- Unicode'un varsayılan olarak metin gösterdiği karakterler (↕, ☀, ❤) Android'de de metin olarak çizilir; arkasından
+  U+FE0F gelirse ya da sistemin hiçbir metin yazı tipinde yoksa (⏸) emoji olurlar. Android'de Compose bunların
+  bazılarını (☀, ☎, ♥, ❤) emoji çizer.
 - Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
 
 ## Kotlin yazımı
@@ -497,6 +500,27 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   çalıştı.
 - Android'in Depolama Erişim Çerçevesi (SAF) seçicileri yalnızca öykünücüde çalıştı.
 - Web seçicileri gerçek bir tarayıcıda açılmadı.
+
+## Kimlik doğrulama istemi ve güvenli pencereler
+
+- İstem henüz bir cihazda denenmedi: Android'inki, Windows Hello'nunki ve macOS'unki derlenir, yanıtları birim
+  sınamalarından geçer; polkit'inki sınamanın kendi polkit'ine karşı sınanır.
+- Webde yoktur: WebAuthn bir kullanıcıyı, onu kaydetmiş bir sunucuya kanıtlar; tek başına bir uygulama için istemi
+  yoktur. Başsız çalışmada da yoktur.
+- Windows Hello ve polkit tek başına biyometri ya da tek başına PIN veya parola, macOS ise tek başına parola
+  isteyemez: `availability` bunlar için `NotAvailable` der.
+- Linux'ta istem, uygulamanın polkit eyleminin kurulu olmasını (`[package.metadata.kompoz] authentication`) ve
+  masaüstlerinin çalıştırdığı bir polkit aracısını ister. AppImage ve Flatpak böyle bir eylem kuramaz, bu yüzden
+  istemleri yoktur. Metni isteğin değil eylemindir; parmak izinin kabul edilip edilmeyeceği sistemin PAM ayarına
+  bağlıdır.
+- Kayıtlı biyometrisi olmayan Android 10, sistemin kilit ekranı doğrulamasını yalnızca başlık ve metinlerle gösterir.
+  Windows, iptal edilen bir Hello istemini kullanıcı kapatana kadar açık bırakabilir.
+- `Modifier.secureWindow()` Linux'ta ve webde etkisizdir: ne Wayland, ne X11, ne de tarayıcılar bir pencerenin kendini
+  görüntü yakalamanın dışında tutmasına izin verir. Windows 10 2004'ten önce pencere siyah yakalanır. macOS'ta
+  ScreenCaptureKit'le yazılmış yakalama araçları pencereyi yine de görebilir (macOS 15 ve sonrası). Sistemin kendi
+  pencerelerinde çizdikleri (dosya pencereleri, Android WebView'ının açılır listeleri) kapsanmaz.
+- Android 10 ve 11'de pencerenin yüzeyi, güvenli olurken ve güvenliliği biterken yeniden yapılır; bu bir kare
+  boyunca görülebilir.
 
 ## Araçlar ve düzenleyiciler
 

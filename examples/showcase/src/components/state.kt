@@ -556,6 +556,76 @@ fun PlatformServicesSection() {
     }
 }
 
+// The system's authentication prompt in front of a note; the window out of screenshots and the recents screen while a
+// switch is on; what Android says of the activity in front.
+@Kompozable
+fun SecuritySection() {
+    val cs = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val authenticator = LocalAuthenticator.current
+    val activity = LocalActivity.current
+    val inFront = rememberIsTopResumedActivity()
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Not kilitli") }
+    var secure by remember { mutableStateOf(false) }
+    var recents by remember { mutableStateOf(true) }
+    var left by remember { mutableStateOf(0) }
+    DisposableEffect(activity) {
+        val listener = Consumer { info: TopResumedActivityChangedInfo -> if (!info.isTopResumed) left++ }
+        activity?.addOnTopResumedActivityChangedListener(listener)
+        onDispose { activity?.removeOnTopResumedActivityChangedListener(listener) }
+    }
+    fun ask(allowed: AllowedAuthenticators) {
+        scope.launch {
+            val can = authenticator.availability(allowed)
+            if (!can.isAvailable()) {
+                status = if (can == AuthenticationAvailability.NoneEnrolled) "Kayıtlı bir kilit ya da biyometri yok" else "Burada kullanılamıyor ($can)"
+                return@launch
+            }
+            val result = authenticator.authenticate(
+                AuthenticationRequest(title = "Notu göster", subtitle = "KompozR vitrini", allowedAuthenticators = allowed),
+            )
+            open = result is AuthenticationResult.Succeeded
+            status = when (result) {
+                is AuthenticationResult.Succeeded -> "Doğrulandı"
+                is AuthenticationResult.Cancelled -> "Vazgeçildi"
+                is AuthenticationResult.Failed -> "Olmadı: ${result.reason} ${result.message}"
+            }
+        }
+    }
+    Section("LocalAuthenticator · secureWindow") {
+        Text("Sistemin kendi kimlik doğrulama istemi: Android'de BiometricPrompt, Windows'ta Hello, macOS'ta Touch ID ya da " +
+                 "parola, Linux'ta polkit. secureWindow pencereyi ekran görüntülerinin ve son uygulamaların dışında tutar.",
+             color = cs.onSurfaceVariant, style = typography.bodyMedium)
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { ask(AllowedAuthenticators.BiometricOrDeviceCredential) }) { Text("Kilidi aç") }
+            OutlinedButton(onClick = { ask(AllowedAuthenticators.Biometric) }) { Text("Yalnız biyometri") }
+            OutlinedButton(onClick = { ask(AllowedAuthenticators.DeviceCredential) }) { Text("Yalnız ekran kilidi") }
+            if (open) TextButton(onClick = {
+                open = false
+                status = "Not kilitli"
+            }) { Text("Kilitle") }
+        }
+        Text(status, color = cs.primary, style = typography.bodyMedium)
+        if (open) Text(if (inFront) "Gizli not: çay 80 derecede demlenir." else "•••")
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = secure, onCheckedChange = { secure = it })
+            Text("Güvenli pencere (secureWindow)", modifier = Modifier.weight(1f))
+            if (secure) Box(modifier = Modifier.size(1.dp).secureWindow())
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = recents, onCheckedChange = {
+                recents = it
+                activity?.setRecentsScreenshotEnabled(it)
+            })
+            Text("Son uygulamalarda resmi görünsün (Android 13+)", modifier = Modifier.weight(1f))
+        }
+        Text("Öndeki etkinlik: ${if (inFront) "evet" else "hayır"} · çoklu pencere: ${if (activity?.isInMultiWindowMode == true) "evet" else "hayır"} · önden ayrılış: $left",
+             color = cs.onSurfaceVariant, style = typography.bodySmall)
+    }
+}
+
 // The system's file dialogs, with FileKit's API: a text opened and saved, images picked, a folder's
 // files listed (on Android the picked files are content:// URIs, read and written all the same).
 @Kompozable

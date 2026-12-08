@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 313 oluşturulabilirler, 249 değiştiriciler, 150 durum ve etkiler.
+Toplam: 313 oluşturulabilirler, 250 değiştiriciler, 151 durum ve etkiler.
 
 ## runtime
 
@@ -47,7 +47,7 @@ Toplam: 313 oluşturulabilirler, 249 değiştiriciler, 150 durum ve etkiler.
 - *input*: `nestedScroll`, `onInterceptKeyBeforeSoftKeyboard`, `onKeyEvent`, `onPointerEvent`, `onPreInterceptKeyBeforeSoftKeyboard`, `onPreRotaryScrollEvent`, `onPreviewKeyEvent`, `onRotaryScrollEvent`, `pointerHoverIcon`, `pointerInput`, `stylusHoverIcon`
 - *layout*: `approachLayout`, `layout`, `layoutBounds`, `layoutId`, `onDrawnOverChanged`, `onFirstVisible`, `onFirstVisibleWith`, `onGloballyPositioned`, `onLayoutRectChanged`, `onLayoutRectChangedWith`, `onOcclusionsChanged`, `onPlaced`, `onSizeChanged`, `onVisibilityChanged`, `onVisibilityChangedWith`, `zIndex`
 - *modifier*: `all`, `any`, `elements`, `foldIn`, `foldOut`, `isEmpty`, `then`, `thenElement`
-- *platform*: `keepScreenOn`, `preferredFrameRate`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
+- *platform*: `keepScreenOn`, `preferredFrameRate`, `secureWindow`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
 - *semantics*: `clearAndSetSemantics`, `semantics`, `semanticsWith`, `testTag`
 
 **Durum ve etkiler**
@@ -328,7 +328,7 @@ Toplam: 313 oluşturulabilirler, 249 değiştiriciler, 150 durum ve etkiler.
 
 **Durum ve etkiler**
 
-- *activity*: `rememberIsInPipMode`
+- *activity*: `rememberIsInPipMode`, `rememberIsTopResumedActivity`
 - *compose*: `dropUnlessResumed`, `dropUnlessStarted`, `rememberLifecycleOwner`
 - *viewmodel*: `rememberViewModelStoreOwner`, `rememberViewModelStoreProvider`, `viewModel`
 
