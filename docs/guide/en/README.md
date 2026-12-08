@@ -22,5 +22,6 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 12. [Testing](12-testing.md): `kompoz::test`, headless UI tests.
 13. [Tools](13-tools.md): hot restart, previews, packaging, the editors.
 14. [The Kotlin syntax](14-kotlin-syntax.md): what is supported, how it maps to Rust, its limits.
+15. [Charts](15-charts.md): lines and columns, their data, axes and colors.
 
 See also: [the components list](../../components.md), [the known limits](../../limits.md), [CONTRIBUTING](../../../CONTRIBUTING.md).

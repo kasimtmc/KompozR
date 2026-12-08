@@ -2,7 +2,7 @@
 //! window's menu bar, the drawer, the navigation suite, the app bar that scrolls away, the snackbars, the NavHost of
 //! its screens), the home screen (home/), the list with its item screen and their ViewModel (list/), the components
 //! screen in groups (components/: state, layout, scrolling, graphics, drawing, input, text, platform, the libraries
-//! KompozR brings with their Compose originals' APIs), the Material screen (material/) and the places screen
+//! KompozR brings with their Compose originals' APIs, charts), the Material screen (material/) and the places screen
 //! (places/) — in Kotlin's syntax: `.kt` files read by `kompoz_file!`, a module each.
 //!
 //! Rust here: `onAndroid`, `clipExtension` (the bundled clips' container on this platform), the program's title and window size, the window's and the phone's entries
@@ -107,6 +107,11 @@ mod components {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/components.kt");
 }
+mod charts {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/charts.kt");
+}
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
@@ -184,6 +189,7 @@ mod input {
     use std::rc::Rc;
     kompoz::kompoz_file!("src/components/input.kt");
 }
+pub use charts::*;
 pub use common::*;
 pub use components::*;
 pub use containers::*;

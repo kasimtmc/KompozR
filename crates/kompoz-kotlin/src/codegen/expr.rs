@@ -3225,6 +3225,12 @@ impl Gen<'_, '_> {
                         })
                     })
                     .map(|i| self.generic_ret(i, type_args, args, trailing))
+                    // ((stage 18 E) a fun interface's SAM constructor: its shared object, `CartesianValueFormatter { … }`)
+                    .or_else(|| {
+                        let sam = trailing.is_some() && args.is_empty() && fun_interface(&n.name).is_some();
+                        let ptr = trait_object(&n.name).filter(|_| sam)?;
+                        Some(Ty::from_rust(&format!("{ptr}<dyn {}>", n.name)))
+                    })
                     .unwrap_or_else(|| if is_pascal(&n.name) { Ty::named(&n.name) } else { Ty::Unknown })
             }
             ExprKind::Member { receiver, safe, name } => {
