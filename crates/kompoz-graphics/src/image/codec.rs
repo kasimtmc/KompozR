@@ -50,8 +50,8 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
 }
 
 /// An image file's bytes decoded (JPEG, PNG, WebP, BMP, by what the bytes are), scaled down for `size` as
-/// [`image_sample_size`] says (by averaging, as [`scale_down`](super::scale_down) does; a JPEG as it is decoded, if `size` says so); none if
-/// they can't be.
+/// [`image_sample_size`] says (by averaging, as [`scale_down`](super::scale_down) does; a JPEG as it is decoded, if
+/// `size` says so); none if they can't be.
 /// Straight RGBA in sRGB: a PNG's gAMA chunk honored, as libpng's simplified API does (else sRGB; no ICC profile
 /// or chromaticities read, as libpng's, libjpeg-turbo's and libwebp's weren't), no EXIF orientation applied (as
 /// BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.

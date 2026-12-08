@@ -119,12 +119,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   örnekler.
 - Resimler küçültülmeden önce bütünüyle çözülür: bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB
   tutar. JPEG'ler, bir istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) çözülürken küçültülür (aşamalı
-  olanın gereken katsayıları yine tutulur: 37 MP için 1/2'de yaklaşık 70 MB); bunun web'de http(s) adreslerine
-  (onları tarayıcı çözer), Android'de de BitmapFactory'nin çözdüklerine (HEIF, AVIF, GIF) etkisi yoktur.
-- Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez. Gösterilecek resimler varsayılan
-  olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
-  `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve
-  2^28 piksele kadar.
+  olanın gereken katsayıları yine tutulur: 37 MP için 1/2'de yaklaşık 70 MB); bunun web'de http(s) adreslerine (onları
+  tarayıcı çözer), Android'de de BitmapFactory'nin çözdüklerine (HEIF, AVIF, GIF) etkisi yoktur. Gösterilecek resimler
+  varsayılan olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
+  `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve 2^28
+  piksele kadar.
+- Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - JPEG temel kipte yazılır (aşamalı taramalar, en iyilenmiş Huffman tabloları, ICC profili yok); bir EXIF bloğu, bir
   JPEG kesiminin tuttuğu 64 KB'a kadar bütünüyle konur (daha büyüğü kesilmez, reddedilir).
 

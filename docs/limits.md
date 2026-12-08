@@ -108,13 +108,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   under it) reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap
   scaled down to one tile.
 - Images are decoded whole before they are scaled down: a 100 MP photo decoded for a thumbnail takes 400 MB on the
-  way. JPEGs are scaled down as they are decoded where a request or its loader says so (`allowJpegDctScaling(true)`;
-  a progressive one still keeps the coefficients it needs: at 1/2, about 70 MB for 37 MP); on the web that does
-  nothing to http(s) URLs (the browser decodes them), nor on Android to what BitmapFactory decodes (HEIF, AVIF, GIF).
+  way. JPEGs are scaled down as they are decoded where a request or its loader says so (`allowJpegDctScaling(true)`; a
+  progressive one still keeps the coefficients it needs: at 1/2, about 70 MB for 37 MP); on the web that does nothing
+  to http(s) URLs (the browser decodes them), nor on Android to what BitmapFactory decodes (HEIF, AVIF, GIF). Images
+  to show are decoded at most 4096 px each way by default (Coil's `maxBitmapSize`), by powers of two;
+  `ImageRequestSize::original()` or `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and
+  2^28 pixels.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
-  Images to show are decoded at most 4096 px each way
-  by default (Coil's `maxBitmapSize`), by powers of two; `ImageRequestSize::original()` or
-  `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and 2^28 pixels.
 - JPEG is written baseline (no progressive scans, no optimized Huffman tables, no ICC profile); an EXIF block goes in
   whole up to the 64 KB a JPEG segment holds (a bigger one is refused, not cut).
 
