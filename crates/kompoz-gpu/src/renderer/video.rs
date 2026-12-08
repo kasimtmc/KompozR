@@ -282,6 +282,7 @@ impl Renderer {
                     mipmapped: false,
                     version,
                     kept: true,
+                    colors: None,
                 };
                 if let Some(before) = self.images.textures.insert(image.id(), entry) {
                     self.images.retired.push(before.texture);

@@ -373,6 +373,8 @@ pub struct Renderer {
     stop_brushes: Vec<kompoz_graphics::Brush>,
     /// Each one's row.
     stop_rows: Vec<i32>,
+    /// The colors of images in their own drawn this frame, as their rows of the table hold them, and the rows.
+    color_rows: Vec<([[f32; 4]; 3], i32)>,
     /// Rows.
     stops_uploaded: i32,
     stops_texture: Option<Texture>,
@@ -461,6 +463,7 @@ impl Renderer {
             stops: Vec::new(),
             stop_brushes: Vec::new(),
             stop_rows: Vec::new(),
+            color_rows: Vec::new(),
             stops_uploaded: 0,
             stops_texture: None,
             paint_textures: Vec::new(),
@@ -856,6 +859,19 @@ impl Renderer {
         (count, row)
     }
 
+    /// `texels` at the start of a row of the table (once a frame for equal ones): the row.
+    fn color_row(&mut self, texels: [[f32; 4]; 3]) -> i32 {
+        if let Some((_, row)) = self.color_rows.iter().find(|(t, _)| *t == texels) {
+            return *row;
+        }
+        let row = self.table_rows();
+        let at = self.stops.len();
+        self.stops.resize(at + STOPS_WIDTH * 4, 0.0);
+        self.stops[at..at + 4 * texels.len()].copy_from_slice(texels.as_flattened());
+        self.color_rows.push((texels, row));
+        row
+    }
+
     /// The table's rows so far: the next one's index.
     fn table_rows(&self) -> i32 {
         (self.stops.len() / (STOPS_WIDTH * 4)) as i32
@@ -871,6 +887,7 @@ impl Renderer {
         self.stops.clear();
         self.stop_brushes.clear();
         self.stop_rows.clear();
+        self.color_rows.clear();
         self.paint_textures.clear();
         self.filter_chains.clear();
         self.filter_rows.clear();

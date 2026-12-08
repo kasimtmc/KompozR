@@ -16,7 +16,8 @@ static const int SHADOW = 4;       // a rounded rect's blurred shadow: params.x 
 static const int GLYPH = 5;        // the atlas's (or a mask's) texels at uv; params.x: a color glyph (drawn as it is, at the color's alpha); params.y: cubic
 static const int IMAGE = 6;        // an image's texels at uv, at alpha params.x
                                    // (both: uv spans `shape`; with flags & 2 the quad reaches past it, its edges
-                                   // anti-aliased, the texels sampled no further than params.zw inside uv's)
+                                   // anti-aliased, the texels sampled no further than params.zw inside uv's); an image
+                                   // with flags & 128 in colors of its own (see imageColors)
 static const int LAYER = 7;        // a layer's texture: texel (0, 0) at params.xy, uv.zw a texel's size, its pixels within
                                    // params.xy..params.zw; at alpha color.a, cut to the rounded rect (shape, radii), or
                                    // with flags & 1 to the path whose coverage mask (texture1, linearly filtered) has
@@ -704,6 +705,28 @@ float4 texelsInSource(float2 g, Varyings v, float2 dx, float2 dy) {
     return texelsAt(g, v.params.zw, int(v.params.y + 0.5), across * dx, across * dy);
 }
 
+// sRGB's curve, past 0..1 too (its sign kept).
+float3 srgbLight(float3 c) {
+    float3 a = abs(c);
+    return sign(c) * select(a <= 0.04045, a / 12.92, pow((max(a, 0.04045) + 0.055) / 1.055, 2.4));
+}
+float3 srgbCurve(float3 c) {
+    float3 a = abs(c);
+    return sign(c) * select(a <= 0.0031308, a * 12.92, 1.055 * pow(max(a, 0.0031308), 1 / 2.4) - 0.055);
+}
+
+// An image's texel (premultiplied) in colors of its own (flag 128) made sRGB: its linear light through the matrix in
+// the first three texels of row `row` of the table; what is outside sRGB kept (past 0..1: a target of half floats) where
+// the first one's w says so, else clipped.
+float4 imageColors(float4 texel, float row) {
+    if (texel.a <= 0) return texel;
+    float3 light = srgbLight(texel.rgb / texel.a);
+    float4 r = tableTexel(0, row), g = tableTexel(1, row), b = tableTexel(2, row);
+    float3 color = srgbCurve(float3(dot(r.xyz, light), dot(g.xyz, light), dot(b.xyz, light)));
+    if (r.w < 0.5) color = saturate(color);
+    return float4(color * texel.a, texel.a);
+}
+
 // The paint at p (see paintOne): a composite's two worked out there and blended, the source onto
 // the destination, as Skia's SkShaders::Blend does, at the color's alpha.
 float4 paintAt(float2 p, float2 gx, float2 gy, float4 color, float4 paint, float4 g) {
@@ -794,6 +817,7 @@ float4 shade(Varyings v, float2 dx, float2 dy, float2 tx, float2 ty) {
     } else if (drawn(IMAGE) && kind == IMAGE) {
         // Premultiplied texels; a cubic of the sixteen nearest, each at its center (params.y).
         float4 texel = inTexels ? texelsInSource(texcoord, v, dx, dy) : v.params.y > 0.5 ? cubicSample(texcoord, 0.5 / v.params.zw) : sampleAt(texcoord, v, tx, ty);
+        if ((flags & 128) != 0) texel = imageColors(texel, v.color.x);
         src = texel * v.params.x;
         cover = edge;
     } else if (drawn(LAYER) && kind == LAYER) {

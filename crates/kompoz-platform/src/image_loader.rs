@@ -355,9 +355,11 @@ pub fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
         let (width, height) =
             if orientation.swaps_sides() { (size.height, size.width) } else { (size.width, size.height) };
         let stored = fallback(bytes, ImageRequestSize { width, height, ..size })?;
-        let rgba = stored.pixels().as_ref().clone();
-        let image = RgbaImage { width: stored.width(), height: stored.height(), rgba };
-        apply_exif_orientation(image, orientation).into_bitmap()
+        // (Its pixels as they are, in colors of their own if they are: turned, they still are.)
+        let (_, rgba, _, colors) = stored.cpu_copy();
+        let image = RgbaImage { width: stored.width(), height: stored.height(), rgba: rgba.as_ref().clone() };
+        let image = apply_exif_orientation(image, orientation);
+        ImageBitmap::from_pixels_in(image.width, image.height, image.rgba, colors)
     })
 }
 

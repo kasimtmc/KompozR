@@ -125,6 +125,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve 2^28
   piksele kadar.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
+- Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
+  okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,
+  resim sRGB sayılır. BMP'nin profili okunmaz. sRGB dışındaki renkler, HDR çıkışındaki bir pencerede gösterilir; öteki
+  pencereler, bir uygulama Android'den geniş gamut istemedikçe Compose'unkiler gibi sRGB'dir (KompozR'da böyle bir
+  anahtar yoktur). Böyle bir resim, resim gölgelendiricisi ya da bir ağın dokusu olarak ya da CPU'da yapılan bir
+  süzgecin altında da sRGB'dir; okunan pikselleri ve `compress`'in yazdığı da öyledir. Web'de http(s) adreslerinin
+  resimleri tarayıcıdan sRGB olarak gelir. PQ ya da HLG PNG'ler (cICP) çözülürken sRGB'ye ton eşlenir.
 - JPEG temel kipte yazılır (aşamalı taramalar, en iyilenmiş Huffman tabloları, ICC profili yok); bir EXIF bloğu, bir
   JPEG kesiminin tuttuğu 64 KB'a kadar bütünüyle konur (daha büyüğü kesilmez, reddedilir).
 

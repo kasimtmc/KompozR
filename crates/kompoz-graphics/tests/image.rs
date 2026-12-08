@@ -888,3 +888,204 @@ fn a_big_photo_is_decoded_whole_when_asked() {
     let within = decode_image(&bytes, ImageRequestSize::default().with_max_size(8192, 8192)).unwrap();
     assert_eq!((within.width(), within.height()), (4100, 320));
 }
+
+// ---- The colors a file says ---------------------------------------------------------------------------------------
+
+/// An ICC profile of Display P3's (or Adobe RGB's) colorants and one gamma (sRGB's curve for 0).
+fn icc(adobe: bool, gamma: f64) -> Vec<u8> {
+    let fixed = |v: f64| ((v * 65536.0).round() as i32).to_be_bytes();
+    let colorants = if adobe {
+        [[0.60974, 0.31111, 0.01947], [0.20528, 0.62567, 0.06087], [0.14919, 0.06322, 0.74457]]
+    } else {
+        [[0.51512, 0.2412, -0.00105], [0.29198, 0.69225, 0.04189], [0.1571, 0.06657, 0.78407]]
+    };
+    let curve: Vec<f64> =
+        if gamma > 0.0 { vec![gamma] } else { vec![2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045] };
+    let mut tags: Vec<(&[u8], Vec<u8>)> = Vec::new();
+    for (name, c) in [b"rXYZ", b"gXYZ", b"bXYZ"].into_iter().zip(colorants) {
+        tags.push((name, b"XYZ \0\0\0\0".iter().copied().chain(c.into_iter().flat_map(fixed)).collect()));
+    }
+    for name in [b"rTRC", b"gTRC", b"bTRC"] {
+        let head = [b"para\0\0\0\0\0", &[if gamma > 0.0 { 0 } else { 3u8 }, 0, 0][..]].concat();
+        tags.push((name, head.into_iter().chain(curve.iter().copied().flat_map(fixed)).collect()));
+    }
+    let mut p = vec![0u8; 128];
+    p[16..24].copy_from_slice(b"RGB XYZ ");
+    p[36..40].copy_from_slice(b"acsp");
+    p.extend((tags.len() as u32).to_be_bytes());
+    let mut at = 132 + tags.len() * 12;
+    for (name, data) in &tags {
+        p.extend(*name);
+        p.extend((at as u32).to_be_bytes());
+        p.extend((data.len() as u32).to_be_bytes());
+        at += data.len();
+    }
+    tags.iter().for_each(|(_, data)| p.extend(data));
+    p
+}
+
+fn iccp(profile: &[u8]) -> (&'static [u8; 4], Vec<u8>) {
+    (b"iCCP", [b"p\0\0", &zlib_stored(profile)[..]].concat())
+}
+
+fn chrm(values: [u32; 8]) -> (&'static [u8; 4], Vec<u8>) {
+    (b"cHRM", values.iter().flat_map(|v| v.to_be_bytes()).collect())
+}
+
+/// White, red, green and blue of Display P3.
+const P3_CHRM: [u32; 8] = [31270, 32900, 68000, 32000, 26500, 69000, 15000, 6000];
+
+/// A 1 x 1 PNG of this color, these chunks before it.
+fn one(rgb: [u8; 3], before: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
+    png_file(1, 1, 8, 2, false, before, &rows(&[rgb.to_vec()]), &[])
+}
+
+/// What its file has of the pixel, what is read of it, and the space it says.
+fn decoded(file: &[u8]) -> ([u8; 3], [u8; 3], String) {
+    let bitmap = decode_to_image_bitmap(file).expect("an image");
+    let (_, raw, _, _) = bitmap.cpu_copy();
+    let read = bitmap.pixels();
+    assert_eq!(argb_at(&bitmap, 0, 0) & 0xFF_FFFF, u32::from_be_bytes([0, read[0], read[1], read[2]]));
+    assert_eq!(bitmap.plain().cpu_copy().1, read);
+    ([raw[0], raw[1], raw[2]], [read[0], read[1], read[2]], bitmap.color_space().name().to_string())
+}
+
+#[test]
+fn a_png_is_in_the_colors_its_chunks_say_by_the_specifications_order() {
+    let color = [200, 100, 50];
+    // Display P3 (200, 100, 50) is sRGB (214.9, 92.6, 31.0) (CSS Color 4's conversion).
+    let p3 = (color, [215, 93, 31], "Display P3".to_string());
+    let srgb = (color, color, "sRGB IEC61966-2.1".to_string());
+    let cicp = |p: u8, t: u8| (b"cICP", vec![p, t, 0, 1]);
+    let srgb_chunk = || (b"sRGB", vec![0]);
+    for (before, want) in [
+        (vec![iccp(&icc(false, 0.0))], &p3),
+        (vec![cicp(12, 13)], &p3),
+        (vec![gama(45455), chrm(P3_CHRM)], &p3),
+        (vec![chrm(P3_CHRM)], &p3),
+        // The first that says something.
+        (vec![cicp(1, 13), iccp(&icc(false, 0.0))], &srgb),
+        (vec![cicp(2, 2), iccp(&icc(false, 0.0))], &p3),
+        (vec![gama(100000), srgb_chunk(), iccp(&icc(false, 0.0))], &p3),
+        (vec![gama(100000), chrm(P3_CHRM), srgb_chunk()], &srgb),
+        // Nothing to go by: as without them.
+        (vec![iccp(b"not a profile")], &srgb),
+        (vec![(b"iCCP", b"p\0\0broken".to_vec())], &srgb),
+        (vec![chrm([0; 8])], &srgb),
+        (vec![chrm([31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000])], &srgb),
+    ] {
+        assert_eq!(&decoded(&one(color, &before)), want, "{before:?}");
+    }
+    // The public decoder of PNGs gives sRGB.
+    assert_eq!(png_rgba(&one(color, &[cicp(12, 13)])), [[215, 93, 31, 255]]);
+    // 16 bits: the curve from all of them. Linear light 0x0101 / 65535 is 0.0039: sRGB's 12.6 of 255.
+    let linear = png_file(1, 1, 16, 2, false, &[cicp(1, 8)], &rows(&[be16(&[0x0101, 0x8000, 0xFFFF])]), &[]);
+    assert_eq!(decoded(&linear).1, [13, 188, 255]);
+    let wide = png_file(1, 1, 16, 2, false, &[cicp(12, 13)], &rows(&[be16(&[200 * 257, 100 * 257, 50 * 257])]), &[]);
+    assert_eq!(decoded(&wide), p3);
+    // PQ's 203 cd/m² (0.5807) is near white, tone mapped under it; gray stays gray.
+    let pq = decoded(&one([148; 3], &[cicp(9, 16)])).1;
+    assert!(pq[0] == pq[1] && pq[1] == pq[2] && (190..255).contains(&pq[0]), "{pq:?}");
+}
+
+#[test]
+fn raw_pixels_come_in_a_color_space_or_a_profile() {
+    let color = vec![200, 100, 50, 255];
+    let of = |space: &Rgb| ImageBitmap::from_pixels_with_color_space(1, 1, color.clone(), space).unwrap();
+    let p3 = of(&ColorSpaces::DisplayP3);
+    assert_eq!((rgba_at(&p3, 0, 0), &p3.cpu_copy().1[..]), ([215, 93, 31, 255], &color[..]));
+    assert!(same_space(p3.color_space(), &ColorSpaces::DisplayP3));
+    let by_profile = ImageBitmap::from_pixels_with_icc_profile(1, 1, color.clone(), &icc(false, 0.0)).unwrap();
+    assert_eq!(rgba_at(&by_profile, 0, 0), [215, 93, 31, 255]);
+    assert!(same_space(by_profile.color_space(), &ColorSpaces::DisplayP3));
+    // Another curve: the same as the same colors by a profile.
+    let adobe = ImageBitmap::from_pixels_with_icc_profile(1, 1, color.clone(), &icc(true, 2.2)).unwrap();
+    assert!(
+        rgba_at(&of(&ColorSpaces::AdobeRgb), 0, 0).iter().zip(rgba_at(&adobe, 0, 0)).all(|(a, b)| a.abs_diff(b) < 2)
+    );
+    assert_eq!(rgba_at(&of(&ColorSpaces::LinearSrgb), 0, 0), [229, 168, 122, 255]);
+    // sRGB, nothing that can be used, too few pixels: as from_pixels.
+    for plain in [
+        of(&ColorSpaces::Srgb),
+        ImageBitmap::from_pixels_with_icc_profile(1, 1, color.clone(), b"not a profile").unwrap(),
+    ] {
+        assert!(plain.colors().is_none() && plain.pixels()[..] == color[..]);
+        assert!(same_space(plain.color_space(), &ColorSpaces::Srgb));
+    }
+    assert!(ImageBitmap::from_pixels_with_color_space(2, 1, color.clone(), &ColorSpaces::DisplayP3).is_none());
+    assert!(of(&ColorSpaces::Bt2020Pq).colors().is_none());
+}
+
+#[test]
+fn a_profile_that_inflates_without_end_is_left_out() {
+    // 64 MB of zeros claimed to be a profile, deflated to KB by the encoder's own chunk.
+    let mut file = Vec::new();
+    let mut info = png::Info::with_size(1, 1);
+    info.color_type = png::ColorType::Rgb;
+    info.icc_profile = Some(vec![0u8; 64 << 20].into());
+    let mut writer = png::Encoder::with_info(&mut file, info).unwrap().write_header().unwrap();
+    writer.write_image_data(&[200, 100, 50]).unwrap();
+    writer.finish().unwrap();
+    assert!(file.len() < 1 << 20);
+    assert_eq!(decoded(&file).1, [200, 100, 50]);
+}
+
+/// `jpeg` with `profile` in APP2 segments of at most `part` bytes each.
+fn with_profile(jpeg: &[u8], profile: &[u8], part: usize) -> Vec<u8> {
+    let parts: Vec<&[u8]> = profile.chunks(part).collect();
+    let mut out = jpeg[..2].to_vec();
+    for (i, data) in parts.iter().enumerate() {
+        out.extend([0xFF, 0xE2]);
+        out.extend((data.len() as u16 + 16).to_be_bytes());
+        out.extend(b"ICC_PROFILE\0");
+        out.extend([i as u8 + 1, parts.len() as u8]);
+        out.extend(*data);
+    }
+    out.extend(&jpeg[2..]);
+    out
+}
+
+#[test]
+fn a_jpegs_profile_is_kept_through_scaling_and_turning() {
+    let rgba: Vec<u8> = (0..32 * 16).flat_map(|i| [200, (i % 32 * 4) as u8 + 60, 50, 255]).collect();
+    let options = JpegOptions::new(95);
+    let jpeg = encode_jpeg_with(32, 16, &rgba, &options).unwrap();
+    let plain = decode_to_image_bitmap(&jpeg).unwrap();
+    let p3 = with_profile(&jpeg, &icc(false, 0.0), 100);
+    for size in [
+        ImageRequestSize::default(),
+        ImageRequestSize::new(8, 4, true),
+        ImageRequestSize::new(8, 4, true).with_jpeg_dct_scaling(true),
+    ] {
+        let (a, b) = (decode_image(&jpeg, size).unwrap(), decode_image(&p3, size).unwrap());
+        // The same bytes, in other colors.
+        assert!(a.cpu_copy().1 == b.cpu_copy().1 && a.colors().is_none() && b.colors().is_some());
+        assert!(same_space(b.color_space(), &ColorSpaces::DisplayP3) && b.pixels()[0] > a.pixels()[0]);
+    }
+    let half = scale_down(&decode_to_image_bitmap(&p3).unwrap(), 2);
+    assert!(half.width() == 16 && half.colors().is_some());
+    // Adobe RGB's gamma made sRGB's curve as it is decoded.
+    let adobe = decode_to_image_bitmap(&with_profile(&jpeg, &icc(true, 2.19921875), 60000)).unwrap();
+    assert!(same_space(adobe.color_space(), &ColorSpaces::AdobeRgb));
+    assert!(adobe.cpu_copy().1 != plain.cpu_copy().1);
+    // Drawn into: sRGB from then on, what it held with it.
+    let drawn = decode_to_image_bitmap(&p3).unwrap();
+    let before = drawn.pixels();
+    drawn.drawn_on_renderer();
+    assert!(drawn.colors().is_none() && drawn.cpu_copy().1 == before);
+    let stored = decode_to_image_bitmap(&p3).unwrap();
+    stored.store(&rgba, true);
+    assert!(stored.colors().is_none() && stored.pixels()[..] == rgba[..]);
+}
+
+#[test]
+fn a_webps_profile_is_read() {
+    let mut vp8l = Vec::new();
+    image_webp::WebPEncoder::new(&mut vp8l).encode(&[200, 100, 50], 1, 1, image_webp::ColorType::Rgb8).unwrap();
+    assert_eq!(decoded(&vp8l).1, [200, 100, 50]);
+    let mut encoder_out = Vec::new();
+    let mut encoder = image_webp::WebPEncoder::new(&mut encoder_out);
+    encoder.set_icc_profile(icc(false, 0.0));
+    encoder.encode(&[200, 100, 50], 1, 1, image_webp::ColorType::Rgb8).unwrap();
+    assert_eq!(decoded(&encoder_out), ([200, 100, 50], [215, 93, 31], "Display P3".to_string()));
+}

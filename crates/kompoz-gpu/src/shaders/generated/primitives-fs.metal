@@ -1387,33 +1387,70 @@ float4 sampleAt_0(float2 uv_2, const Varyings_0 thread* v_2, float2 tx_0, float2
     return ((kernelContext_10->texture0_texture_0).sample((kernelContext_10->texture0_sampler_0), (uv_2), gradient2d((_S149), (_S150))));
 }
 
-float pathCoverage_0(float sum_2, bool evenOdd_0)
+float3 srgbLight_0(float3 c_6)
 {
-    float _S152 = abs(sum_2);
-    if(!evenOdd_0)
+    float3 a_2 = abs(c_6);
+    return float3((vec<int,3>(sign((c_6))))) * select(pow((max(a_2, float3(0.040449999272823334f) ) + float3(0.054999999701976776f) ) / float3(1.0549999475479126f) , float3(2.4000000953674316f) ), a_2 / float3(12.920000076293945f) , a_2 <= (float3(0.040449999272823334f) ));
+}
+
+float3 srgbCurve_0(float3 c_7)
+{
+    float3 a_3 = abs(c_7);
+    return float3((vec<int,3>(sign((c_7))))) * select(float3(1.0549999475479126f)  * pow(max(a_3, float3(0.0031308000907301903f) ), float3(0.4166666567325592f) ) - float3(0.054999999701976776f) , a_3 * float3(12.920000076293945f) , a_3 <= (float3(0.0031308000907301903f) ));
+}
+
+float4 imageColors_0(float4 texel_2, float row_3, KernelContext_0 thread* kernelContext_11)
+{
+    float _S152 = texel_2.w;
+    if(_S152 <= 0.0f)
     {
-        return min(_S152, 1.0f);
+        return texel_2;
     }
-    float m_0 = _S152 - 2.0f * floor(_S152 / 2.0f);
-    float _S153;
-    if(m_0 <= 1.0f)
+    float3 _S153 = float3(_S152) ;
+    float3 light_0 = srgbLight_0(texel_2.xyz / _S153);
+    float4 _S154 = tableTexel_1(0.0f, row_3, kernelContext_11);
+    float4 _S155 = tableTexel_1(1.0f, row_3, kernelContext_11);
+    float4 _S156 = tableTexel_1(2.0f, row_3, kernelContext_11);
+    float3 color_3 = srgbCurve_0(float3(dot(_S154.xyz, light_0), dot(_S155.xyz, light_0), dot(_S156.xyz, light_0)));
+    float3 color_4;
+    if((_S154.w) < 0.5f)
     {
-        _S153 = m_0;
+        color_4 = saturate(color_3);
     }
     else
     {
-        _S153 = 2.0f - m_0;
+        color_4 = color_3;
     }
-    return _S153;
+    return float4(color_4 * _S153, _S152);
+}
+
+float pathCoverage_0(float sum_2, bool evenOdd_0)
+{
+    float _S157 = abs(sum_2);
+    if(!evenOdd_0)
+    {
+        return min(_S157, 1.0f);
+    }
+    float m_0 = _S157 - 2.0f * floor(_S157 / 2.0f);
+    float _S158;
+    if(m_0 <= 1.0f)
+    {
+        _S158 = m_0;
+    }
+    else
+    {
+        _S158 = 2.0f - m_0;
+    }
+    return _S158;
 }
 
 float roundRectDistance_0(float2 p_5, float4 rect_2, float4 radii_3)
 {
-    float2 _S154 = rect_2.xy;
-    float2 _S155 = rect_2.zw;
-    float2 _S156 = float2(0.5f) ;
-    float2 halfSize_3 = (_S155 - _S154) * _S156;
-    float2 q_3 = p_5 - (_S154 + _S155) * _S156;
+    float2 _S159 = rect_2.xy;
+    float2 _S160 = rect_2.zw;
+    float2 _S161 = float2(0.5f) ;
+    float2 halfSize_3 = (_S160 - _S159) * _S161;
+    float2 q_3 = p_5 - (_S159 + _S160) * _S161;
     float r_2;
     if((q_3.x) < 0.0f)
     {
@@ -1441,12 +1478,12 @@ float roundRectDistance_0(float2 p_5, float4 rect_2, float4 radii_3)
     return min(max(d_4.x, d_4.y), 0.0f) + length(max(d_4, float2(int2(int(0)) ))) - r_2;
 }
 
-float2 maskTexcoord_0(float2 texel_2, KernelContext_0 thread* kernelContext_11)
+float2 maskTexcoord_0(float2 texel_3, KernelContext_0 thread* kernelContext_12)
 {
-    return (floor(texel_2) + float2(0.5f) ) * kernelContext_11->uniforms_0->texels_0.xy;
+    return (floor(texel_3) + float2(0.5f) ) * kernelContext_12->uniforms_0->texels_0.xy;
 }
 
-float clipCoverage_0(float2 pixel_1, int count_0, float row_3, KernelContext_0 thread* kernelContext_12)
+float clipCoverage_0(float2 pixel_1, int count_0, float row_4, KernelContext_0 thread* kernelContext_13)
 {
     int i_6 = int(0);
     float inside_1 = 1.0f;
@@ -1460,87 +1497,87 @@ float clipCoverage_0(float2 pixel_1, int count_0, float row_3, KernelContext_0 t
             break;
         }
         float x_5 = float(i_6) * 6.0f;
-        float4 _S157 = tableTexel_0(x_5, row_3, kernelContext_12);
-        float4 _S158 = tableTexel_0(x_5 + 1.0f, row_3, kernelContext_12);
-        float4 _S159 = tableTexel_0(x_5 + 2.0f, row_3, kernelContext_12);
-        float c_6;
-        if((_S157.x) > 0.5f)
+        float4 _S162 = tableTexel_0(x_5, row_4, kernelContext_13);
+        float4 _S163 = tableTexel_0(x_5 + 1.0f, row_4, kernelContext_13);
+        float4 _S164 = tableTexel_0(x_5 + 2.0f, row_4, kernelContext_13);
+        float c_8;
+        if((_S162.x) > 0.5f)
         {
             bool within_0;
-            if(all(pixel_1 >= (_S159.xy)))
+            if(all(pixel_1 >= (_S164.xy)))
             {
-                within_0 = all(pixel_1 < (_S159.zw));
+                within_0 = all(pixel_1 < (_S164.zw));
             }
             else
             {
                 within_0 = false;
             }
-            float2 _S160 = maskTexcoord_0(pixel_1 - _S158.xy, kernelContext_12);
-            float sum_3 = ((kernelContext_12->texture4_texture_0).sample((kernelContext_12->texture4_sampler_0), (_S160), level((0.0f)))).x;
+            float2 _S165 = maskTexcoord_0(pixel_1 - _S163.xy, kernelContext_13);
+            float sum_3 = ((kernelContext_13->texture4_texture_0).sample((kernelContext_13->texture4_sampler_0), (_S165), level((0.0f)))).x;
             if(within_0)
             {
-                c_6 = pathCoverage_0(sum_3, (_S157.z) > 0.5f);
+                c_8 = pathCoverage_0(sum_3, (_S162.z) > 0.5f);
             }
             else
             {
-                c_6 = 0.0f;
+                c_8 = 0.0f;
             }
         }
         else
         {
-            float4 _S161 = tableTexel_0(x_5 + 3.0f, row_3, kernelContext_12);
-            float3 r0_1 = _S161.xyz;
-            float4 _S162 = tableTexel_0(x_5 + 4.0f, row_3, kernelContext_12);
-            float3 r1_1 = _S162.xyz;
-            float4 _S163 = tableTexel_0(x_5 + 5.0f, row_3, kernelContext_12);
-            float3 r2_1 = _S163.xyz;
+            float4 _S166 = tableTexel_0(x_5 + 3.0f, row_4, kernelContext_13);
+            float3 r0_1 = _S166.xyz;
+            float4 _S167 = tableTexel_0(x_5 + 4.0f, row_4, kernelContext_13);
+            float3 r1_1 = _S167.xyz;
+            float4 _S168 = tableTexel_0(x_5 + 5.0f, row_4, kernelContext_13);
+            float3 r2_1 = _S168.xyz;
             float3 h_1 = float3(pixel_1, 1.0f);
-            float _S164 = dot(r2_1, h_1);
-            float2 _S165 = float2(_S164) ;
-            float2 p_6 = float2(dot(r0_1, h_1), dot(r1_1, h_1)) / _S165;
-            float _S166 = r2_1.x;
-            float _S167 = p_6.x;
-            float _S168 = p_6.y;
-            float2 dx_3 = float2(r0_1.x - _S166 * _S167, r1_1.x - _S166 * _S168) / _S165;
-            float _S169 = r2_1.y;
-            float2 dy_3 = float2(r0_1.y - _S169 * _S167, r1_1.y - _S169 * _S168) / _S165;
-            if(_S164 > 0.0f)
+            float _S169 = dot(r2_1, h_1);
+            float2 _S170 = float2(_S169) ;
+            float2 p_6 = float2(dot(r0_1, h_1), dot(r1_1, h_1)) / _S170;
+            float _S171 = r2_1.x;
+            float _S172 = p_6.x;
+            float _S173 = p_6.y;
+            float2 dx_3 = float2(r0_1.x - _S171 * _S172, r1_1.x - _S171 * _S173) / _S170;
+            float _S174 = r2_1.y;
+            float2 dy_3 = float2(r0_1.y - _S174 * _S172, r1_1.y - _S174 * _S173) / _S170;
+            if(_S169 > 0.0f)
             {
-                c_6 = roundRectCoverage_0(p_6, _S158, _S159, dx_3, dy_3);
+                c_8 = roundRectCoverage_0(p_6, _S163, _S164, dx_3, dy_3);
             }
             else
             {
-                c_6 = 0.0f;
+                c_8 = 0.0f;
             }
         }
-        float _S170;
-        if((_S157.y) > 0.5f)
+        float _S175;
+        if((_S162.y) > 0.5f)
         {
-            _S170 = 1.0f - c_6;
+            _S175 = 1.0f - c_8;
         }
         else
         {
-            _S170 = c_6;
+            _S175 = c_8;
         }
-        float inside_2 = inside_1 * _S170;
+        float inside_2 = inside_1 * _S175;
         i_6 = i_6 + int(1);
         inside_1 = inside_2;
     }
     return inside_1;
 }
 
-float4 applyFilters_0(float4 color_3, float4 filter_1, KernelContext_0 thread* kernelContext_13)
+float4 applyFilters_0(float4 color_5, float4 filter_1, KernelContext_0 thread* kernelContext_14)
 {
     int count_1 = int(filter_1.x + 0.5f);
-    float _S171 = color_3.w;
-    float4 c_7;
-    if(_S171 > 0.0f)
+    float _S176 = color_5.w;
+    float4 c_9;
+    if(_S176 > 0.0f)
     {
-        c_7 = float4(color_3.xyz / float3(_S171) , _S171);
+        c_9 = float4(color_5.xyz / float3(_S176) , _S176);
     }
     else
     {
-        c_7 = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        c_9 = float4(0.0f, 0.0f, 0.0f, 0.0f);
     }
     int i_7 = int(0);
     for(;;)
@@ -1553,76 +1590,76 @@ float4 applyFilters_0(float4 color_3, float4 filter_1, KernelContext_0 thread* k
             break;
         }
         float x_6 = float(i_7) * 6.0f;
-        float _S172 = filter_1.y;
-        float4 _S173 = tableTexel_1(x_6, _S172, kernelContext_13);
-        int kind_2 = int(_S173.x + 0.5f);
-        float4 _S174 = tableTexel_1(x_6 + 1.0f, _S172, kernelContext_13);
-        float4 _S175 = tableTexel_1(x_6 + 2.0f, _S172, kernelContext_13);
+        float _S177 = filter_1.y;
+        float4 _S178 = tableTexel_1(x_6, _S177, kernelContext_14);
+        int kind_2 = int(_S178.x + 0.5f);
+        float4 _S179 = tableTexel_1(x_6 + 1.0f, _S177, kernelContext_14);
+        float4 _S180 = tableTexel_1(x_6 + 2.0f, _S177, kernelContext_14);
         if(kind_2 == int(1))
         {
-            float4 _S176 = tableTexel_1(x_6 + 3.0f, _S172, kernelContext_13);
-            float4 _S177 = tableTexel_1(x_6 + 4.0f, _S172, kernelContext_13);
-            float4 _S178 = tableTexel_1(x_6 + 5.0f, _S172, kernelContext_13);
-            c_7 = saturate(float4(dot(_S174, c_7), dot(_S175, c_7), dot(_S176, c_7), dot(_S177, c_7)) + _S178);
+            float4 _S181 = tableTexel_1(x_6 + 3.0f, _S177, kernelContext_14);
+            float4 _S182 = tableTexel_1(x_6 + 4.0f, _S177, kernelContext_14);
+            float4 _S183 = tableTexel_1(x_6 + 5.0f, _S177, kernelContext_14);
+            c_9 = saturate(float4(dot(_S179, c_9), dot(_S180, c_9), dot(_S181, c_9), dot(_S182, c_9)) + _S183);
         }
         else
         {
-            float4 c_8;
+            float4 c_10;
             if(kind_2 == int(2))
             {
-                c_8 = float4(saturate(c_7.xyz * _S174.xyz + _S175.xyz), c_7.w);
+                c_10 = float4(saturate(c_9.xyz * _S179.xyz + _S180.xyz), c_9.w);
             }
             else
             {
-                float _S179 = _S174.w;
-                float _S180 = c_7.w;
-                float4 tinted_0 = blendColors_0(float4(_S174.xyz * float3(_S179) , _S179), float4(c_7.xyz * float3(_S180) , _S180), int(_S173.y + 0.5f));
-                float _S181 = tinted_0.w;
-                if(_S181 > 0.0f)
+                float _S184 = _S179.w;
+                float _S185 = c_9.w;
+                float4 tinted_0 = blendColors_0(float4(_S179.xyz * float3(_S184) , _S184), float4(c_9.xyz * float3(_S185) , _S185), int(_S178.y + 0.5f));
+                float _S186 = tinted_0.w;
+                if(_S186 > 0.0f)
                 {
-                    c_8 = float4(saturate(tinted_0.xyz / float3(_S181) ), min(_S181, 1.0f));
+                    c_10 = float4(saturate(tinted_0.xyz / float3(_S186) ), min(_S186, 1.0f));
                 }
                 else
                 {
-                    c_8 = float4(0.0f, 0.0f, 0.0f, 0.0f);
+                    c_10 = float4(0.0f, 0.0f, 0.0f, 0.0f);
                 }
             }
-            c_7 = c_8;
+            c_9 = c_10;
         }
         i_7 = i_7 + int(1);
     }
     if(count_1 > int(0))
     {
-        float _S182 = c_7.w;
-        c_7 = float4(c_7.xyz * float3(_S182) , _S182);
+        float _S187 = c_9.w;
+        c_9 = float4(c_9.xyz * float3(_S187) , _S187);
     }
     else
     {
-        c_7 = color_3;
+        c_9 = color_5;
     }
-    return c_7;
+    return c_9;
 }
 
-float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx_1, float2 ty_1, KernelContext_0 thread* kernelContext_14)
+float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx_1, float2 ty_1, KernelContext_0 thread* kernelContext_15)
 {
     int kind_3 = int(v_3->kindFlags_0.x + 0.5f);
     int flags_0 = int(v_3->kindFlags_0.y + 0.5f) & FLAGS_0;
-    float2 _S183;
-    float2 _S184;
+    float2 _S188;
+    float2 _S189;
     if((FLAGS_0 & int(32)) == int(0))
     {
-        float2 _S185 = v_3->steps_0.zw;
-        _S183 = v_3->steps_0.xy;
-        _S184 = _S185;
+        float2 _S190 = v_3->steps_0.zw;
+        _S188 = v_3->steps_0.xy;
+        _S189 = _S190;
     }
     else
     {
-        _S183 = dx_4;
-        _S184 = dy_4;
+        _S188 = dx_4;
+        _S189 = dy_4;
     }
-    bool _S186 = kind_3 == int(10);
+    bool _S191 = kind_3 == int(10);
     float2 painted_0;
-    if(_S186)
+    if(_S191)
     {
         painted_0 = v_3->texcoord_0;
     }
@@ -1631,31 +1668,31 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
         painted_0 = v_3->local_0;
     }
     float2 gx_4;
-    if(_S186)
+    if(_S191)
     {
         gx_4 = tx_1;
     }
     else
     {
-        gx_4 = _S183;
+        gx_4 = _S188;
     }
     float2 gy_4;
-    if(_S186)
+    if(_S191)
     {
         gy_4 = ty_1;
     }
     else
     {
-        gy_4 = _S184;
+        gy_4 = _S189;
     }
     if((flags_0 & int(4)) != int(0))
     {
         float3 h_2 = float3(v_3->local_0, 1.0f);
-        float2 _S187 = float2(dot(v_3->shape_0.xyz, h_2)) ;
-        float2 painted_1 = float2(dot(v_3->radii_2.xyz, h_2), dot(v_3->uv_0.xyz, h_2)) / _S187;
-        float2 _S188 = v_3->shape_0.xy;
-        float2 jx_1 = (v_3->radii_2.xy - float2(painted_1.x)  * _S188) / _S187;
-        float2 jy_1 = (v_3->uv_0.xy - float2(painted_1.y)  * _S188) / _S187;
+        float2 _S192 = float2(dot(v_3->shape_0.xyz, h_2)) ;
+        float2 painted_1 = float2(dot(v_3->radii_2.xyz, h_2), dot(v_3->uv_0.xyz, h_2)) / _S192;
+        float2 _S193 = v_3->shape_0.xy;
+        float2 jx_1 = (v_3->radii_2.xy - float2(painted_1.x)  * _S193) / _S192;
+        float2 jy_1 = (v_3->uv_0.xy - float2(painted_1.y)  * _S193) / _S192;
         float2 gx_5 = float2(dot(jx_1, gx_4), dot(jy_1, gx_4));
         float2 gy_5 = float2(dot(jx_1, gy_4), dot(jy_1, gy_4));
         painted_0 = painted_1;
@@ -1665,14 +1702,14 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
     bool aliased_0 = (flags_0 & int(16)) != int(0);
     if(aliased_0)
     {
-        float2 _S189 = float2(9.9999997473787516e-05f) ;
-        float2 _S190 = _S184 * _S189;
-        _S183 = _S183 * _S189;
-        _S184 = _S190;
+        float2 _S194 = float2(9.9999997473787516e-05f) ;
+        float2 _S195 = _S189 * _S194;
+        _S188 = _S188 * _S194;
+        _S189 = _S195;
     }
-    float4 _S191 = v_3->color_2;
-    float4 _S192 = v_3->gradient_0;
-    float4 _S193 = paintAt_0(painted_0, gx_4, gy_4, v_3->color_2, v_3->paint_3, v_3->gradient_0, kernelContext_14);
+    float4 _S196 = v_3->color_2;
+    float4 _S197 = v_3->gradient_0;
+    float4 _S198 = paintAt_0(painted_0, gx_4, gy_4, v_3->color_2, v_3->paint_3, v_3->gradient_0, kernelContext_15);
     bool edged_0 = (flags_0 & int(2)) != int(0);
     bool inTexels_0 = (flags_0 & int(64)) != int(0);
     float2 halfTexel_0;
@@ -1684,11 +1721,11 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
     {
         halfTexel_0 = v_3->params_0.zw;
     }
-    float4 _S194 = v_3->uv_0;
-    float2 _S195 = v_3->uv_0.xy;
-    float2 _S196 = v_3->uv_0.zw;
-    float2 lowUv_0 = min(_S195, _S196) + halfTexel_0;
-    float2 highUv_0 = max(_S195, _S196) - halfTexel_0;
+    float4 _S199 = v_3->uv_0;
+    float2 _S200 = v_3->uv_0.xy;
+    float2 _S201 = v_3->uv_0.zw;
+    float2 lowUv_0 = min(_S200, _S201) + halfTexel_0;
+    float2 highUv_0 = max(_S200, _S201) - halfTexel_0;
     float2 texcoord_1;
     if(edged_0)
     {
@@ -1701,100 +1738,100 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
     float edge_0;
     if(edged_0)
     {
-        edge_0 = roundRectCoverage_0(v_3->local_0, v_3->shape_0, float4(0.0f, 0.0f, 0.0f, 0.0f), _S183, _S184);
+        edge_0 = roundRectCoverage_0(v_3->local_0, v_3->shape_0, float4(0.0f, 0.0f, 0.0f, 0.0f), _S188, _S189);
     }
     else
     {
         edge_0 = 1.0f;
     }
-    bool _S197;
+    bool _S202;
     if(drawn_0(int(0)))
     {
-        _S197 = kind_3 == int(0);
+        _S202 = kind_3 == int(0);
     }
     else
     {
-        _S197 = false;
+        _S202 = false;
     }
     float cover_1;
     float4 src_1;
-    if(_S197)
+    if(_S202)
     {
-        float _S198 = roundRectCoverage_0(v_3->local_0, v_3->shape_0, v_3->radii_2, _S183, _S184);
-        src_1 = _S193;
-        cover_1 = _S198;
+        float _S203 = roundRectCoverage_0(v_3->local_0, v_3->shape_0, v_3->radii_2, _S188, _S189);
+        src_1 = _S198;
+        cover_1 = _S203;
     }
     else
     {
         if(drawn_0(int(1)))
         {
-            _S197 = kind_3 == int(1);
+            _S202 = kind_3 == int(1);
         }
         else
         {
-            _S197 = false;
+            _S202 = false;
         }
-        if(_S197)
+        if(_S202)
         {
             float w_1 = v_3->params_0.x;
-            float2 _S199 = float2(w_1) ;
-            float _S200 = saturate(roundRectCoverage_0(v_3->local_0, v_3->shape_0, v_3->radii_2, _S183, _S184) - roundRectCoverage_0(v_3->local_0, float4(v_3->shape_0.xy + _S199, v_3->shape_0.zw - _S199), max(v_3->radii_2 - float4(w_1) , float4(int4(int(0)) )), _S183, _S184));
-            src_1 = _S193;
-            cover_1 = _S200;
+            float2 _S204 = float2(w_1) ;
+            float _S205 = saturate(roundRectCoverage_0(v_3->local_0, v_3->shape_0, v_3->radii_2, _S188, _S189) - roundRectCoverage_0(v_3->local_0, float4(v_3->shape_0.xy + _S204, v_3->shape_0.zw - _S204), max(v_3->radii_2 - float4(w_1) , float4(int4(int(0)) )), _S188, _S189));
+            src_1 = _S198;
+            cover_1 = _S205;
         }
         else
         {
             if(drawn_0(int(2)))
             {
-                _S197 = kind_3 == int(2);
+                _S202 = kind_3 == int(2);
             }
             else
             {
-                _S197 = false;
+                _S202 = false;
             }
-            if(_S197)
+            if(_S202)
             {
-                float2 a_2 = v_3->shape_0.xy;
-                float2 _S201 = v_3->shape_0.zw - a_2;
-                float len_1 = length(_S201);
+                float2 a_4 = v_3->shape_0.xy;
+                float2 _S206 = v_3->shape_0.zw - a_4;
+                float len_1 = length(_S206);
                 float2 dir_0;
                 if(len_1 > 0.0f)
                 {
-                    dir_0 = _S201 / float2(len_1) ;
+                    dir_0 = _S206 / float2(len_1) ;
                 }
                 else
                 {
                     dir_0 = float2(1.0f, 0.0f);
                 }
                 float2 side_0 = float2(- dir_0.y, dir_0.x);
-                float2 d_5 = v_3->local_0 - a_2;
-                float _S202 = len_1 * 0.5f;
-                float along_1 = dot(d_5, dir_0) - _S202;
+                float2 d_5 = v_3->local_0 - a_4;
+                float _S207 = len_1 * 0.5f;
+                float along_1 = dot(d_5, dir_0) - _S207;
                 float across_3 = dot(d_5, side_0);
                 float h_3 = v_3->params_0.x;
-                float reach_0 = _S202 + h_3;
-                float2 gSide_0 = pixelSteps_0(side_0, _S183, _S184);
-                float2 gDir_0 = pixelSteps_0(dir_0, _S183, _S184);
-                float _S203 = saturate(edgeCoverage_0(across_3 - h_3, gSide_0) + edgeCoverage_0(- across_3 - h_3, - gSide_0) - 1.0f) * saturate(edgeCoverage_0(along_1 - reach_0, gDir_0) + edgeCoverage_0(- along_1 - reach_0, - gDir_0) - 1.0f);
-                src_1 = _S193;
-                cover_1 = _S203;
+                float reach_0 = _S207 + h_3;
+                float2 gSide_0 = pixelSteps_0(side_0, _S188, _S189);
+                float2 gDir_0 = pixelSteps_0(dir_0, _S188, _S189);
+                float _S208 = saturate(edgeCoverage_0(across_3 - h_3, gSide_0) + edgeCoverage_0(- across_3 - h_3, - gSide_0) - 1.0f) * saturate(edgeCoverage_0(along_1 - reach_0, gDir_0) + edgeCoverage_0(- along_1 - reach_0, - gDir_0) - 1.0f);
+                src_1 = _S198;
+                cover_1 = _S208;
             }
             else
             {
                 if(drawn_0(int(3)))
                 {
-                    _S197 = kind_3 == int(3);
+                    _S202 = kind_3 == int(3);
                 }
                 else
                 {
-                    _S197 = false;
+                    _S202 = false;
                 }
-                if(_S197)
+                if(_S202)
                 {
                     float2 q_4 = v_3->local_0 - v_3->shape_0.xy;
                     float len_2 = length(q_4);
                     float radius_1 = v_3->shape_0.z;
-                    float4 _S204 = v_3->params_0;
+                    float4 _S209 = v_3->params_0;
                     float h_4 = v_3->params_0.x;
                     if(len_2 > 0.0f)
                     {
@@ -1804,33 +1841,33 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
                     {
                         painted_0 = float2(1.0f, 0.0f);
                     }
-                    float2 g_5 = pixelSteps_0(painted_0, _S183, _S184);
+                    float2 g_5 = pixelSteps_0(painted_0, _S188, _S189);
                     float ring_0 = saturate(edgeCoverage_0(len_2 - radius_1 - h_4, g_5) + edgeCoverage_0(radius_1 - h_4 - len_2, - g_5) - 1.0f);
-                    float4 cap_0 = arcCap_0(q_4, radius_1, h_4, _S204.y, _S204.z, (_S204.w) > 0.5f);
+                    float4 cap_0 = arcCap_0(q_4, radius_1, h_4, _S209.y, _S209.z, (_S209.w) > 0.5f);
                     if((cap_0.w) > 0.5f)
                     {
-                        edge_0 = edgeCoverage_0(cap_0.x, pixelSteps_0(cap_0.yz, _S183, _S184));
+                        edge_0 = edgeCoverage_0(cap_0.x, pixelSteps_0(cap_0.yz, _S188, _S189));
                     }
                     else
                     {
                         edge_0 = ring_0;
                     }
-                    src_1 = _S193;
+                    src_1 = _S198;
                     cover_1 = edge_0;
                 }
                 else
                 {
                     if(drawn_0(int(4)))
                     {
-                        _S197 = kind_3 == int(4);
+                        _S202 = kind_3 == int(4);
                     }
                     else
                     {
-                        _S197 = false;
+                        _S202 = false;
                     }
-                    if(_S197)
+                    if(_S202)
                     {
-                        float4 _S205 = v_3->params_0;
+                        float4 _S210 = v_3->params_0;
                         float sigma_2 = v_3->params_0.x;
                         if(sigma_2 > 0.0099999997764825821f)
                         {
@@ -1838,60 +1875,60 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
                         }
                         else
                         {
-                            cover_1 = roundRectCoverage_0(v_3->local_0, v_3->shape_0, v_3->radii_2, _S183, _S184);
+                            cover_1 = roundRectCoverage_0(v_3->local_0, v_3->shape_0, v_3->radii_2, _S188, _S189);
                         }
-                        if((_S205.y) > 0.5f)
+                        if((_S210.y) > 0.5f)
                         {
-                            edge_0 = (1.0f - cover_1) * roundRectCoverage_0(v_3->local_0, _S192, _S194, _S183, _S184);
+                            edge_0 = (1.0f - cover_1) * roundRectCoverage_0(v_3->local_0, _S197, _S199, _S188, _S189);
                         }
                         else
                         {
                             edge_0 = cover_1;
                         }
-                        src_1 = _S193;
+                        src_1 = _S198;
                         cover_1 = edge_0;
                     }
                     else
                     {
                         if(drawn_0(int(5)))
                         {
-                            _S197 = kind_3 == int(5);
+                            _S202 = kind_3 == int(5);
                         }
                         else
                         {
-                            _S197 = false;
+                            _S202 = false;
                         }
-                        if(_S197)
+                        if(_S202)
                         {
                             if(inTexels_0)
                             {
-                                float4 _S206 = texelsInSource_0(texcoord_1, v_3, _S183, _S184, kernelContext_14);
-                                src_1 = _S206;
+                                float4 _S211 = texelsInSource_0(texcoord_1, v_3, _S188, _S189, kernelContext_15);
+                                src_1 = _S211;
                             }
                             else
                             {
-                                float4 _S207 = v_3->params_0;
+                                float4 _S212 = v_3->params_0;
                                 if((v_3->params_0.y) > 0.5f)
                                 {
-                                    float4 _S208 = cubicSample_0(texcoord_1, float2(0.5f)  / _S207.zw, kernelContext_14);
-                                    src_1 = _S208;
+                                    float4 _S213 = cubicSample_0(texcoord_1, float2(0.5f)  / _S212.zw, kernelContext_15);
+                                    src_1 = _S213;
                                 }
                                 else
                                 {
-                                    float4 _S209 = sampleAt_0(texcoord_1, v_3, tx_1, ty_1, kernelContext_14);
-                                    src_1 = _S209;
+                                    float4 _S214 = sampleAt_0(texcoord_1, v_3, tx_1, ty_1, kernelContext_15);
+                                    src_1 = _S214;
                                 }
                             }
                             bool colored_0 = (v_3->params_0.x) > 0.5f;
-                            float4 _S210;
+                            float4 _S215;
                             if(colored_0)
                             {
-                                float _S211 = src_1.w;
-                                _S210 = float4(src_1.xyz * float3(_S211) , _S211) * float4(_S191.w) ;
+                                float _S216 = src_1.w;
+                                _S215 = float4(src_1.xyz * float3(_S216) , _S216) * float4(_S196.w) ;
                             }
                             else
                             {
-                                _S210 = _S193;
+                                _S215 = _S198;
                             }
                             if(colored_0)
                             {
@@ -1901,40 +1938,45 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
                             {
                                 cover_1 = src_1.w;
                             }
-                            float _S212 = cover_1 * edge_0;
-                            src_1 = _S210;
-                            cover_1 = _S212;
+                            float _S217 = cover_1 * edge_0;
+                            src_1 = _S215;
+                            cover_1 = _S217;
                         }
                         else
                         {
                             if(drawn_0(int(6)))
                             {
-                                _S197 = kind_3 == int(6);
+                                _S202 = kind_3 == int(6);
                             }
                             else
                             {
-                                _S197 = false;
+                                _S202 = false;
                             }
-                            if(_S197)
+                            if(_S202)
                             {
                                 if(inTexels_0)
                                 {
-                                    float4 _S213 = texelsInSource_0(texcoord_1, v_3, _S183, _S184, kernelContext_14);
-                                    src_1 = _S213;
+                                    float4 _S218 = texelsInSource_0(texcoord_1, v_3, _S188, _S189, kernelContext_15);
+                                    src_1 = _S218;
                                 }
                                 else
                                 {
-                                    float4 _S214 = v_3->params_0;
+                                    float4 _S219 = v_3->params_0;
                                     if((v_3->params_0.y) > 0.5f)
                                     {
-                                        float4 _S215 = cubicSample_0(texcoord_1, float2(0.5f)  / _S214.zw, kernelContext_14);
-                                        src_1 = _S215;
+                                        float4 _S220 = cubicSample_0(texcoord_1, float2(0.5f)  / _S219.zw, kernelContext_15);
+                                        src_1 = _S220;
                                     }
                                     else
                                     {
-                                        float4 _S216 = sampleAt_0(texcoord_1, v_3, tx_1, ty_1, kernelContext_14);
-                                        src_1 = _S216;
+                                        float4 _S221 = sampleAt_0(texcoord_1, v_3, tx_1, ty_1, kernelContext_15);
+                                        src_1 = _S221;
                                     }
+                                }
+                                if((flags_0 & int(128)) != int(0))
+                                {
+                                    float4 _S222 = imageColors_0(src_1, _S196.x, kernelContext_15);
+                                    src_1 = _S222;
                                 }
                                 src_1 = src_1 * float4(v_3->params_0.x) ;
                                 cover_1 = edge_0;
@@ -1943,129 +1985,129 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
                             {
                                 if(drawn_0(int(7)))
                                 {
-                                    _S197 = kind_3 == int(7);
+                                    _S202 = kind_3 == int(7);
                                 }
                                 else
                                 {
-                                    _S197 = false;
+                                    _S202 = false;
                                 }
-                                if(_S197)
+                                if(_S202)
                                 {
-                                    float2 _S217 = v_3->local_0;
-                                    float2 _S218 = v_3->params_0.xy;
-                                    float2 _S219 = float2(0.5f) ;
+                                    float2 _S223 = v_3->local_0;
+                                    float2 _S224 = v_3->params_0.xy;
+                                    float2 _S225 = float2(0.5f) ;
                                     bool mixed_0 = (flags_0 & int(8)) != int(0);
-                                    float4 _S220 = ((kernelContext_14->texture0_texture_0).sample((kernelContext_14->texture0_sampler_0), ((clamp(v_3->local_0, _S218 + _S219, v_3->params_0.zw - _S219) - _S218) * _S196), level((0.0f))));
+                                    float4 _S226 = ((kernelContext_15->texture0_texture_0).sample((kernelContext_15->texture0_sampler_0), ((clamp(v_3->local_0, _S224 + _S225, v_3->params_0.zw - _S225) - _S224) * _S201), level((0.0f))));
                                     if(mixed_0)
                                     {
                                         edge_0 = 1.0f;
                                     }
                                     else
                                     {
-                                        edge_0 = _S191.w;
+                                        edge_0 = _S196.w;
                                     }
-                                    float4 _S221 = _S220 * float4(edge_0) ;
+                                    float4 _S227 = _S226 * float4(edge_0) ;
                                     if((flags_0 & int(1)) != int(0))
                                     {
-                                        cover_1 = pathCoverage_0(((kernelContext_14->texture1_texture_0).sample((kernelContext_14->texture1_sampler_0), ((_S217 - v_3->radii_2.xy) * kernelContext_14->uniforms_0->texels_0.xy), level((0.0f)))).x, false);
+                                        cover_1 = pathCoverage_0(((kernelContext_15->texture1_texture_0).sample((kernelContext_15->texture1_sampler_0), ((_S223 - v_3->radii_2.xy) * kernelContext_15->uniforms_0->texels_0.xy), level((0.0f)))).x, false);
                                     }
                                     else
                                     {
-                                        cover_1 = roundRectCoverage_0(_S217, v_3->shape_0, v_3->radii_2, _S183, _S184);
+                                        cover_1 = roundRectCoverage_0(_S223, v_3->shape_0, v_3->radii_2, _S188, _S189);
                                     }
                                     if(mixed_0)
                                     {
-                                        cover_1 = cover_1 * _S191.w;
+                                        cover_1 = cover_1 * _S196.w;
                                     }
-                                    src_1 = _S221;
+                                    src_1 = _S227;
                                 }
                                 else
                                 {
                                     if(drawn_0(int(9)))
                                     {
-                                        _S197 = kind_3 == int(9);
+                                        _S202 = kind_3 == int(9);
                                     }
                                     else
                                     {
-                                        _S197 = false;
+                                        _S202 = false;
                                     }
-                                    if(_S197)
+                                    if(_S202)
                                     {
                                         float d_6 = - roundRectDistance_0(v_3->local_0, v_3->shape_0, v_3->radii_2);
-                                        float4 _S222 = v_3->params_0;
+                                        float4 _S228 = v_3->params_0;
                                         float t_5 = saturate(d_6 / v_3->params_0.x);
                                         if(d_6 > 0.0f)
                                         {
-                                            float _S223 = _S222.y;
-                                            if(_S223 <= 0.0f)
+                                            float _S229 = _S228.y;
+                                            if(_S229 <= 0.0f)
                                             {
-                                                _S197 = true;
+                                                _S202 = true;
                                             }
                                             else
                                             {
-                                                _S197 = d_6 < (_S223 - 0.0009765625f);
+                                                _S202 = d_6 < (_S229 - 0.0009765625f);
                                             }
                                         }
                                         else
                                         {
-                                            _S197 = false;
+                                            _S202 = false;
                                         }
-                                        if(_S197)
+                                        if(_S202)
                                         {
-                                            float _S224 = 1.0f - t_5;
-                                            edge_0 = max(exp(-4.0f * _S224 * _S224) - 0.017999999225139618f, 0.0f);
+                                            float _S230 = 1.0f - t_5;
+                                            edge_0 = max(exp(-4.0f * _S230 * _S230) - 0.017999999225139618f, 0.0f);
                                         }
                                         else
                                         {
                                             edge_0 = 0.0f;
                                         }
-                                        src_1 = _S193;
+                                        src_1 = _S198;
                                         cover_1 = edge_0;
                                     }
                                     else
                                     {
                                         if(drawn_0(int(8)))
                                         {
-                                            _S197 = kind_3 == int(8);
+                                            _S202 = kind_3 == int(8);
                                         }
                                         else
                                         {
-                                            _S197 = false;
+                                            _S202 = false;
                                         }
-                                        if(_S197)
+                                        if(_S202)
                                         {
-                                            float4 _S225 = ((kernelContext_14->texture0_texture_0).read(uint2((int2(floor(v_3->local_0 - v_3->params_0.xy))))));
-                                            float _S226 = pathCoverage_0(_S225.x, (v_3->params_0.z) > 0.5f);
-                                            src_1 = _S193;
-                                            cover_1 = _S226;
+                                            float4 _S231 = ((kernelContext_15->texture0_texture_0).read(uint2((int2(floor(v_3->local_0 - v_3->params_0.xy))))));
+                                            float _S232 = pathCoverage_0(_S231.x, (v_3->params_0.z) > 0.5f);
+                                            src_1 = _S198;
+                                            cover_1 = _S232;
                                         }
                                         else
                                         {
                                             if(drawn_0(int(10)))
                                             {
-                                                _S197 = _S186;
+                                                _S202 = _S191;
                                             }
                                             else
                                             {
-                                                _S197 = false;
+                                                _S202 = false;
                                             }
-                                            if(_S197)
+                                            if(_S202)
                                             {
-                                                float4 _S227 = v_3->params_0;
+                                                float4 _S233 = v_3->params_0;
                                                 if((v_3->params_0.z) > 0.5f)
                                                 {
-                                                    src_1 = blendColors_0(_S193, v_3->vertexColor_0, int(_S227.x + 0.5f));
+                                                    src_1 = blendColors_0(_S198, v_3->vertexColor_0, int(_S233.x + 0.5f));
                                                 }
                                                 else
                                                 {
-                                                    src_1 = _S193;
+                                                    src_1 = _S198;
                                                 }
-                                                src_1 = src_1 * float4(_S227.y) ;
+                                                src_1 = src_1 * float4(_S233.y) ;
                                                 cover_1 = 1.0f;
                                             }
                                             else
                                             {
-                                                src_1 = _S193;
+                                                src_1 = _S198;
                                                 cover_1 = 0.0f;
                                             }
                                         }
@@ -2080,29 +2122,29 @@ float4 shade_0(const Varyings_0 thread* v_3, float2 dx_4, float2 dy_4, float2 tx
     }
     if(aliased_0)
     {
-        int _S228;
+        int _S234;
         if(cover_1 > 0.5f)
         {
-            _S228 = int(1);
+            _S234 = int(1);
         }
         else
         {
-            _S228 = int(0);
+            _S234 = int(0);
         }
-        cover_1 = float(_S228);
+        cover_1 = float(_S234);
     }
     if(CLIPPED_0 != int(0))
     {
-        float _S229 = clipCoverage_0(v_3->position_0.xy + kernelContext_14->uniforms_0->origin_0.xy, int(v_3->filter_0.z + 0.5f), v_3->filter_0.w, kernelContext_14);
-        cover_1 = cover_1 * _S229;
+        float _S235 = clipCoverage_0(v_3->position_0.xy + kernelContext_15->uniforms_0->origin_0.xy, int(v_3->filter_0.z + 0.5f), v_3->filter_0.w, kernelContext_15);
+        cover_1 = cover_1 * _S235;
     }
     if(FILTERED_0 != int(0))
     {
-        float4 _S230 = applyFilters_0(src_1, v_3->filter_0, kernelContext_14);
-        src_1 = _S230;
+        float4 _S236 = applyFilters_0(src_1, v_3->filter_0, kernelContext_15);
+        src_1 = _S236;
     }
-    float4 _S231 = finish_0(src_1, cover_1, v_3->position_0.xy, kernelContext_14);
-    return _S231;
+    float4 _S237 = finish_0(src_1, cover_1, v_3->position_0.xy, kernelContext_15);
+    return _S237;
 }
 
 struct pixelOutput_0
@@ -2118,7 +2160,7 @@ struct pixelInput_0
     float4 vertexColor_1 [[user(VERTEXCOLOR)]];
     [[flat]] float4 shape_1 [[user(SHAPE)]];
     [[flat]] float4 radii_4 [[user(RADII)]];
-    [[flat]] float4 color_4 [[user(COLOR)]];
+    [[flat]] float4 color_6 [[user(COLOR)]];
     [[flat]] float4 params_1 [[user(PARAMS)]];
     [[flat]] float4 uv_3 [[user(UV)]];
     [[flat]] float2 kindFlags_1 [[user(KIND)]];
@@ -2130,42 +2172,42 @@ struct pixelInput_0
     float4 inside_3 [[user(INSIDE)]];
 };
 
-[[fragment]] pixelOutput_0 fs(pixelInput_0 _S232 [[stage_in]], float4 position_1 [[position]], Uniforms_0 constant* uniforms_1 [[buffer(0)]], texture2d<float, access::sample> texture0_texture_1 [[texture(0)]], sampler texture0_sampler_1 [[sampler(0)]], texture2d<float, access::sample> texture3_texture_1 [[texture(3)]], sampler texture3_sampler_1 [[sampler(3)]], texture2d<float, access::sample> texture2_texture_1 [[texture(2)]], sampler texture2_sampler_1 [[sampler(2)]], texture2d<float, access::sample> texture5_texture_1 [[texture(5)]], sampler texture5_sampler_1 [[sampler(5)]], texture2d<float, access::sample> texture1_texture_1 [[texture(1)]], sampler texture1_sampler_1 [[sampler(1)]], texture2d<float, access::sample> texture4_texture_1 [[texture(4)]], sampler texture4_sampler_1 [[sampler(4)]])
+[[fragment]] pixelOutput_0 fs(pixelInput_0 _S238 [[stage_in]], float4 position_1 [[position]], Uniforms_0 constant* uniforms_1 [[buffer(0)]], texture2d<float, access::sample> texture0_texture_1 [[texture(0)]], sampler texture0_sampler_1 [[sampler(0)]], texture2d<float, access::sample> texture3_texture_1 [[texture(3)]], sampler texture3_sampler_1 [[sampler(3)]], texture2d<float, access::sample> texture2_texture_1 [[texture(2)]], sampler texture2_sampler_1 [[sampler(2)]], texture2d<float, access::sample> texture5_texture_1 [[texture(5)]], sampler texture5_sampler_1 [[sampler(5)]], texture2d<float, access::sample> texture1_texture_1 [[texture(1)]], sampler texture1_sampler_1 [[sampler(1)]], texture2d<float, access::sample> texture4_texture_1 [[texture(4)]], sampler texture4_sampler_1 [[sampler(4)]])
 {
-    thread KernelContext_0 kernelContext_15;
-    (&kernelContext_15)->uniforms_0 = uniforms_1;
-    (&kernelContext_15)->texture0_texture_0 = texture0_texture_1;
-    (&kernelContext_15)->texture0_sampler_0 = texture0_sampler_1;
-    (&kernelContext_15)->texture3_texture_0 = texture3_texture_1;
-    (&kernelContext_15)->texture3_sampler_0 = texture3_sampler_1;
-    (&kernelContext_15)->texture2_texture_0 = texture2_texture_1;
-    (&kernelContext_15)->texture2_sampler_0 = texture2_sampler_1;
-    (&kernelContext_15)->texture5_texture_0 = texture5_texture_1;
-    (&kernelContext_15)->texture5_sampler_0 = texture5_sampler_1;
-    (&kernelContext_15)->texture1_texture_0 = texture1_texture_1;
-    (&kernelContext_15)->texture1_sampler_0 = texture1_sampler_1;
-    (&kernelContext_15)->texture4_texture_0 = texture4_texture_1;
-    (&kernelContext_15)->texture4_sampler_0 = texture4_sampler_1;
-    thread Varyings_0 _S233;
-    (&_S233)->position_0 = position_1;
-    (&_S233)->local_0 = _S232.local_1;
-    (&_S233)->w_0 = _S232.w_2;
-    (&_S233)->texcoord_0 = _S232.texcoord_2;
-    (&_S233)->vertexColor_0 = _S232.vertexColor_1;
-    (&_S233)->shape_0 = _S232.shape_1;
-    (&_S233)->radii_2 = _S232.radii_4;
-    (&_S233)->color_2 = _S232.color_4;
-    (&_S233)->params_0 = _S232.params_1;
-    (&_S233)->uv_0 = _S232.uv_3;
-    (&_S233)->kindFlags_0 = _S232.kindFlags_1;
-    (&_S233)->paint_3 = _S232.paint_4;
-    (&_S233)->gradient_0 = _S232.gradient_1;
-    (&_S233)->filter_0 = _S232.filter_2;
-    (&_S233)->steps_0 = _S232.steps_1;
-    (&_S233)->move_0 = _S232.move_1;
-    (&_S233)->inside_0 = _S232.inside_3;
-    float2 _S234 = float2(int2(int(0)) );
-    int instanceKind_0 = int((&_S233)->kindFlags_0.x + 0.5f);
+    thread KernelContext_0 kernelContext_16;
+    (&kernelContext_16)->uniforms_0 = uniforms_1;
+    (&kernelContext_16)->texture0_texture_0 = texture0_texture_1;
+    (&kernelContext_16)->texture0_sampler_0 = texture0_sampler_1;
+    (&kernelContext_16)->texture3_texture_0 = texture3_texture_1;
+    (&kernelContext_16)->texture3_sampler_0 = texture3_sampler_1;
+    (&kernelContext_16)->texture2_texture_0 = texture2_texture_1;
+    (&kernelContext_16)->texture2_sampler_0 = texture2_sampler_1;
+    (&kernelContext_16)->texture5_texture_0 = texture5_texture_1;
+    (&kernelContext_16)->texture5_sampler_0 = texture5_sampler_1;
+    (&kernelContext_16)->texture1_texture_0 = texture1_texture_1;
+    (&kernelContext_16)->texture1_sampler_0 = texture1_sampler_1;
+    (&kernelContext_16)->texture4_texture_0 = texture4_texture_1;
+    (&kernelContext_16)->texture4_sampler_0 = texture4_sampler_1;
+    thread Varyings_0 _S239;
+    (&_S239)->position_0 = position_1;
+    (&_S239)->local_0 = _S238.local_1;
+    (&_S239)->w_0 = _S238.w_2;
+    (&_S239)->texcoord_0 = _S238.texcoord_2;
+    (&_S239)->vertexColor_0 = _S238.vertexColor_1;
+    (&_S239)->shape_0 = _S238.shape_1;
+    (&_S239)->radii_2 = _S238.radii_4;
+    (&_S239)->color_2 = _S238.color_6;
+    (&_S239)->params_0 = _S238.params_1;
+    (&_S239)->uv_0 = _S238.uv_3;
+    (&_S239)->kindFlags_0 = _S238.kindFlags_1;
+    (&_S239)->paint_3 = _S238.paint_4;
+    (&_S239)->gradient_0 = _S238.gradient_1;
+    (&_S239)->filter_0 = _S238.filter_2;
+    (&_S239)->steps_0 = _S238.steps_1;
+    (&_S239)->move_0 = _S238.move_1;
+    (&_S239)->inside_0 = _S238.inside_3;
+    float2 _S240 = float2(int2(int(0)) );
+    int instanceKind_0 = int((&_S239)->kindFlags_0.x + 0.5f);
     bool exact_0;
     if((uniforms_1->origin_0.z) > 0.5f)
     {
@@ -2177,7 +2219,7 @@ struct pixelInput_0
     }
     if(exact_0)
     {
-        exact_0 = any(((&_S233)->steps_0) != (float4(0.0f) ));
+        exact_0 = any(((&_S239)->steps_0) != (float4(0.0f) ));
     }
     else
     {
@@ -2185,10 +2227,10 @@ struct pixelInput_0
     }
     if(exact_0)
     {
-        float2 q_5 = (&_S233)->position_0.xy + uniforms_1->origin_0.xy - (&_S233)->move_0;
-        float _S235 = q_5.x;
-        float _S236 = q_5.y;
-        (&_S233)->local_0 = float2((&_S233)->steps_0.x * _S235 + (&_S233)->steps_0.z * _S236, (&_S233)->steps_0.y * _S235 + (&_S233)->steps_0.w * _S236);
+        float2 q_5 = (&_S239)->position_0.xy + uniforms_1->origin_0.xy - (&_S239)->move_0;
+        float _S241 = q_5.x;
+        float _S242 = q_5.y;
+        (&_S239)->local_0 = float2((&_S239)->steps_0.x * _S241 + (&_S239)->steps_0.z * _S242, (&_S239)->steps_0.y * _S241 + (&_S239)->steps_0.w * _S242);
         if(instanceKind_0 == int(5))
         {
             exact_0 = true;
@@ -2199,7 +2241,7 @@ struct pixelInput_0
         }
         if(exact_0)
         {
-            (&_S233)->texcoord_0 = mix((&_S233)->uv_0.xy, (&_S233)->uv_0.zw, ((&_S233)->local_0 - (&_S233)->shape_0.xy) / ((&_S233)->shape_0.zw - (&_S233)->shape_0.xy));
+            (&_S239)->texcoord_0 = mix((&_S239)->uv_0.xy, (&_S239)->uv_0.zw, ((&_S239)->local_0 - (&_S239)->shape_0.xy) / ((&_S239)->shape_0.zw - (&_S239)->shape_0.xy));
         }
     }
     float2 dx_5;
@@ -2208,26 +2250,26 @@ struct pixelInput_0
     float2 ty_2;
     if((FLAGS_0 & int(32)) != int(0))
     {
-        float q_6 = 1.0f / (&_S233)->w_0;
-        float2 _S237 = float2(q_6) ;
-        float2 lq_0 = (&_S233)->local_0 * _S237;
-        float2 dy_6 = (dfdy(lq_0) - (&_S233)->local_0 * float2(dfdy(q_6)) ) / _S237;
-        float2 tx_3 = dfdx((&_S233)->texcoord_0);
-        float2 ty_3 = dfdy((&_S233)->texcoord_0);
-        dx_5 = (dfdx(lq_0) - (&_S233)->local_0 * float2(dfdx(q_6)) ) / _S237;
+        float q_6 = 1.0f / (&_S239)->w_0;
+        float2 _S243 = float2(q_6) ;
+        float2 lq_0 = (&_S239)->local_0 * _S243;
+        float2 dy_6 = (dfdy(lq_0) - (&_S239)->local_0 * float2(dfdy(q_6)) ) / _S243;
+        float2 tx_3 = dfdx((&_S239)->texcoord_0);
+        float2 ty_3 = dfdy((&_S239)->texcoord_0);
+        dx_5 = (dfdx(lq_0) - (&_S239)->local_0 * float2(dfdx(q_6)) ) / _S243;
         dy_5 = dy_6;
         tx_2 = tx_3;
         ty_2 = ty_3;
     }
     else
     {
-        dx_5 = _S234;
-        dy_5 = _S234;
-        tx_2 = _S234;
-        ty_2 = _S234;
+        dx_5 = _S240;
+        dy_5 = _S240;
+        tx_2 = _S240;
+        ty_2 = _S240;
     }
-    bool _S238 = drawn_0(int(0));
-    if(_S238)
+    bool _S244 = drawn_0(int(0));
+    if(_S244)
     {
         exact_0 = true;
     }
@@ -2246,10 +2288,10 @@ struct pixelInput_0
     bool quick_0;
     if(exact_0)
     {
-        float4 a_3 = abs((&_S233)->inside_0);
-        if((a_3.x) <= 1.0f)
+        float4 a_5 = abs((&_S239)->inside_0);
+        if((a_5.x) <= 1.0f)
         {
-            exact_0 = (a_3.y) <= 1.0f;
+            exact_0 = (a_5.y) <= 1.0f;
         }
         else
         {
@@ -2261,9 +2303,9 @@ struct pixelInput_0
         }
         else
         {
-            if((a_3.z) <= 1.0f)
+            if((a_5.z) <= 1.0f)
             {
-                exact_0 = (a_3.w) <= 1.0f;
+                exact_0 = (a_5.w) <= 1.0f;
             }
             else
             {
@@ -2282,13 +2324,13 @@ struct pixelInput_0
         bool layer_0;
         if(drawn_0(int(7)))
         {
-            if(!_S238)
+            if(!_S244)
             {
                 exact_0 = true;
             }
             else
             {
-                exact_0 = int((&_S233)->kindFlags_0.x + 0.5f) == int(7);
+                exact_0 = int((&_S239)->kindFlags_0.x + 0.5f) == int(7);
             }
             layer_0 = exact_0;
         }
@@ -2298,22 +2340,22 @@ struct pixelInput_0
         }
         if(layer_0)
         {
-            result_0 = (((&kernelContext_15)->texture0_texture_0).sample(((&kernelContext_15)->texture0_sampler_0), ((&_S233)->texcoord_0), level((0.0f)))) * float4((&_S233)->color_2.w) ;
+            result_0 = (((&kernelContext_16)->texture0_texture_0).sample(((&kernelContext_16)->texture0_sampler_0), ((&_S239)->texcoord_0), level((0.0f)))) * float4((&_S239)->color_2.w) ;
         }
         else
         {
-            result_0 = (&_S233)->color_2;
+            result_0 = (&_S239)->color_2;
         }
-        float4 _S239 = finish_0(result_0, 1.0f, (&_S233)->position_0.xy, &kernelContext_15);
-        result_0 = _S239;
+        float4 _S245 = finish_0(result_0, 1.0f, (&_S239)->position_0.xy, &kernelContext_16);
+        result_0 = _S245;
     }
     else
     {
-        thread Varyings_0 _S240 = _S233;
-        float4 _S241 = shade_0(&_S240, dx_5, dy_5, tx_2, ty_2, &kernelContext_15);
-        result_0 = _S241;
+        thread Varyings_0 _S246 = _S239;
+        float4 _S247 = shade_0(&_S246, dx_5, dy_5, tx_2, ty_2, &kernelContext_16);
+        result_0 = _S247;
     }
-    pixelOutput_0 _S242 = { result_0 };
-    return _S242;
+    pixelOutput_0 _S248 = { result_0 };
+    return _S248;
 }
 

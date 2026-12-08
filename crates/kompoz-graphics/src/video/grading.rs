@@ -163,15 +163,15 @@ impl LogCurve {
 /// A 3×3 matrix (rows).
 pub type Matrix3 = [[f32; 3]; 3];
 
-fn mul(a: &Matrix3, b: &Matrix3) -> Matrix3 {
+pub(crate) fn mul(a: &Matrix3, b: &Matrix3) -> Matrix3 {
     std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| a[i][k] * b[k][j]).sum()))
 }
 
-fn apply(m: &Matrix3, c: [f32; 3]) -> [f32; 3] {
+pub(crate) fn apply(m: &Matrix3, c: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|i| m[i][0] * c[0] + m[i][1] * c[1] + m[i][2] * c[2])
 }
 
-fn invert(m: &Matrix3) -> Matrix3 {
+pub(crate) fn invert(m: &Matrix3) -> Matrix3 {
     let [[a, b, c], [d, e, f], [g, h, i]] = *m;
     let det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
     let k = 1.0 / det;

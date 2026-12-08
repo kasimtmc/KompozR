@@ -4,7 +4,9 @@
 //! libjpeg-turbo, libwebp).
 
 use super::bitmap::ImageBitmap;
+use super::colors::{Conversion, FileColors, ImageColors};
 use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
+use super::icc::{jpeg_colors, webp_colors};
 use super::jpeg_encoder::{JpegOptions, encode_jpeg, encode_jpeg_with};
 use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
 use std::io::Cursor;
@@ -22,6 +24,11 @@ impl RgbaImage {
     /// As a bitmap (Argb8888, sRGB).
     pub fn into_bitmap(self) -> Option<ImageBitmap> {
         ImageBitmap::from_pixels(self.width, self.height, self.rgba)
+    }
+
+    /// As a bitmap whose pixels are in `colors` (none: sRGB).
+    pub(super) fn into_bitmap_in(self, colors: Option<ImageColors>) -> Option<ImageBitmap> {
+        ImageBitmap::from_pixels_in(self.width, self.height, self.rgba, colors)
     }
 
     /// 1/`sample` the size, as [`scale_down`](super::scale_down) makes it (a sample of 1 or less: as it is).
@@ -52,9 +59,12 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
 /// An image file's bytes decoded (JPEG, PNG, WebP, BMP, by what the bytes are), scaled down for `size` as
 /// [`image_sample_size`] says (by averaging, as [`scale_down`](super::scale_down) does; a JPEG as it is decoded, if
 /// `size` says so); none if they can't be.
-/// Straight RGBA in sRGB: a PNG's gAMA chunk honored, as libpng's simplified API does (else sRGB; no ICC profile
-/// or chromaticities read, as libpng's, libjpeg-turbo's and libwebp's weren't), no EXIF orientation applied (as
-/// BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.
+/// In the colors its file says: a JPEG's, PNG's or WebP's ICC profile (a matrix and curves: Display P3, Adobe RGB,
+/// ProPhoto RGB and the like, or gray's curve), a PNG's cICP, sRGB, gAMA and cHRM chunks by the PNG specification's
+/// order; sRGB where it says nothing, or nothing that can be read (a profile of tables alone, of CMYK, a broken one).
+/// Colors outside sRGB are kept, and drawn where a window shows them; [`ImageBitmap::pixels`] and what reads through
+/// it gives sRGB, and [`ImageBitmap::color_space`] the file's. A PNG's HDR (PQ, HLG) is tone mapped to sRGB. No EXIF
+/// orientation applied (as BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.
 pub fn decode_image(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
     decode_image_oriented(bytes, size, ExifOrientationPolicy::Ignore)
 }
@@ -71,7 +81,7 @@ pub fn decode_image_oriented(
         let (w, h) = orientation.shown_size(width, height);
         image_sample_size(w, h, size)
     };
-    let image = if size.jpeg_dct_scaling && is_jpeg(bytes) {
+    let (mut image, colors) = if size.jpeg_dct_scaling && is_jpeg(bytes) {
         // To 1/8 at most as it is decoded, then by averaging. (Both round sizes up: the same size as at once.)
         let mut rest = 1;
         let image = guarded(|| {
@@ -81,32 +91,35 @@ pub fn decode_image_oriented(
                 sample.min(8) as usize
             })
         })?;
-        image.scaled_down(rest)
+        (image.scaled_down(rest), jpeg_colors(bytes))
     } else {
-        let image = decode_rgba(bytes)?;
+        let (image, colors) = decode_rgba(bytes)?;
         let sample = sample_size(image.width, image.height);
-        image.scaled_down(sample)
+        (image.scaled_down(sample), colors)
     };
-    apply_exif_orientation(image, orientation).into_bitmap()
+    // (Its curves made sRGB's once it is scaled down: fewer pixels. Nothing for sRGB's own, Display P3's too.)
+    let (conversion, colors) = colors.map_or((Conversion::None, None), |c| c.conversion(256));
+    conversion.convert(&mut image.rgba);
+    apply_exif_orientation(image, orientation).into_bitmap_in(colors)
 }
 
 fn is_jpeg(bytes: &[u8]) -> bool {
     bytes.len() >= 12 && bytes.starts_with(&[0xFF, 0xD8, 0xFF])
 }
 
-/// An image file's bytes decoded whole, as stored.
-fn decode_rgba(bytes: &[u8]) -> Option<RgbaImage> {
+/// An image file's bytes decoded whole, as stored, and what the file says its samples are (none: sRGB).
+fn decode_rgba(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
     if bytes.len() < 12 {
         return None;
     }
     if is_jpeg(bytes) {
-        guarded(|| super::jpeg::decode_jpeg(bytes, |_, _| 1))
+        guarded(|| super::jpeg::decode_jpeg(bytes, |_, _| 1)).map(|image| (image, jpeg_colors(bytes)))
     } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        decode_webp(bytes)
+        decode_webp(bytes).map(|image| (image, webp_colors(bytes)))
     } else if bytes.starts_with(PNG_SIGNATURE) {
-        super::png_decoder::decode_png(bytes)
+        super::png_decoder::decode(bytes)
     } else if bytes.starts_with(b"BM") {
-        super::bmp_decoder::decode_bmp(bytes)
+        super::bmp_decoder::decode_bmp(bytes).map(|image| (image, None))
     } else {
         None
     }

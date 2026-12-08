@@ -60,6 +60,7 @@ macro_rules! check {
     }};
 }
 
+mod colors;
 mod device;
 mod exact;
 mod files;
@@ -140,6 +141,11 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("stretch_comes_after_the_render_effect", stretch::stretch_comes_after_the_render_effect),
     ("stretched_layers_are_kept_as_the_stretch_changes", stretch::stretched_layers_are_kept_as_the_stretch_changes),
     ("stretched_layers_match_their_picture", stretch::stretched_layers_match_their_picture),
+    ("pictures_are_drawn_in_their_own_colors", colors::pictures_are_drawn_in_their_own_colors),
+    (
+        "pictures_in_their_own_colors_tile_paint_and_are_drawn_into",
+        colors::pictures_in_their_own_colors_tile_paint_and_are_drawn_into,
+    ),
     ("ycbcr_frames_are_made_rgb", video::ycbcr_frames_are_made_rgb),
     ("chroma_is_sampled_at_its_siting", video::chroma_is_sampled_at_its_siting),
     ("frames_are_turned_and_in_their_channels_order", video::frames_are_turned_and_in_their_channels_order),

@@ -1,5 +1,7 @@
 //! Bitmaps (Compose's ImageBitmap) and pixels read from them (Compose's PixelMap).
 
+use super::colors::{Conversion, FileColors, ImageColors};
+use super::icc::profile_colors;
 use super::sample::{MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS};
 use crate::color::Color;
 use crate::colorspace::{ColorSpace, ColorSpaces, MIN_ID, Rgb};
@@ -45,6 +47,46 @@ struct Pixels {
     /// It holds what it was made with (clear), nothing drawn into it or stored since: a renderer clears its texture
     /// rather than uploading the pixels (a big one's hundreds of MB).
     blank: bool,
+    /// The colors `rgba` is in, a decoded picture's, where not sRGB (see [`ImageColors`]): until something is stored
+    /// or drawn into it.
+    colors: Option<ImageColors>,
+    /// Such a picture's pixels in sRGB, while what read them last holds them.
+    converted: Weak<Vec<u8>>,
+    /// Such a picture as a bitmap in sRGB, once a renderer asked for it.
+    plain: Option<ImageBitmap>,
+}
+
+impl Pixels {
+    /// Its pixels in sRGB.
+    fn in_srgb(&mut self) -> Arc<Vec<u8>> {
+        let Some(colors) = self.colors else { return self.rgba.clone() };
+        if let Some(plain) = &self.plain {
+            return plain.lock().rgba.clone();
+        }
+        if let Some(converted) = self.converted.upgrade() {
+            return converted;
+        }
+        let mut rgba = (*self.rgba).clone();
+        colors.convert(&mut rgba);
+        let rgba = Arc::new(rgba);
+        self.converted = Arc::downgrade(&rgba);
+        rgba
+    }
+
+    /// Not a picture in its own colors any more: something else is stored or drawn into it.
+    fn drop_colors(&mut self) {
+        self.colors = None;
+        self.converted = Weak::new();
+        self.plain = None;
+    }
+
+    /// The same, the pixels it holds still made sRGB: what is drawn into it on a renderer goes over them.
+    fn flatten(&mut self) {
+        if self.colors.is_some() {
+            self.rgba = self.in_srgb();
+            self.drop_colors();
+        }
+    }
 }
 
 /// What pixels stored are: what it holds now, a new version drawn, or what it held as of a version.
@@ -83,7 +125,8 @@ pub fn set_bitmap_read_back(read_back: Option<fn(&ImageBitmap)>) {
 /// A bitmap (Compose's ImageBitmap): decoded pixels ([`decode_image`](super::decode_image),
 /// [`from_pixels`](ImageBitmap::from_pixels)), or pixels to draw into ([`ImageBitmap::new`], then a canvas over
 /// it). Clones are the same bitmap: what is drawn into one shows in all; two are equal when they are the same one.
-/// Its pixels are kept in sRGB, as they are shown, whatever color space it says it is in.
+/// Its pixels are read in sRGB, whatever color space it says it is in; a decoded picture's whose file says wider colors
+/// are kept, and drawn, in those.
 #[derive(Clone)]
 pub struct ImageBitmap {
     data: Arc<BitmapData>,
@@ -149,13 +192,71 @@ impl ImageBitmap {
     /// A bitmap of these pixels (kept as they are, not copied): straight RGBA, 8 bits a channel, the top row first,
     /// Argb8888 in sRGB. None for a size [`size_ok`](ImageBitmap::size_ok) refuses, or too few pixels.
     pub fn from_pixels(width: i32, height: i32, rgba: Vec<u8>) -> Option<ImageBitmap> {
+        ImageBitmap::from_pixels_in(width, height, rgba, None)
+    }
+
+    /// The same of pixels in `color_space` (Compose's `colorSpace`; an image editor's raw Display P3 ones): drawn in
+    /// its colors, and read ([`pixels`](ImageBitmap::pixels), [`read_pixels`](ImageBitmap::read_pixels)) in sRGB. The
+    /// bytes are kept as they are where the space's curve is sRGB's (Display P3's is), else given that curve; those of
+    /// an HDR space (PQ, HLG) are tone mapped to sRGB.
+    pub fn from_pixels_with_color_space(
+        width: i32,
+        height: i32,
+        rgba: Vec<u8>,
+        color_space: &Rgb,
+    ) -> Option<ImageBitmap> {
+        let space = own_color_space(color_space);
+        ImageBitmap::from_file_colors(width, height, rgba, FileColors::of_space(color_space), Some(space))
+    }
+
+    /// The same of pixels in the colors an ICC profile says, read as an image file's is
+    /// ([`decode_image`](super::decode_image)): sRGB where it can't be used.
+    pub fn from_pixels_with_icc_profile(
+        width: i32,
+        height: i32,
+        rgba: Vec<u8>,
+        icc_profile: &[u8],
+    ) -> Option<ImageBitmap> {
+        ImageBitmap::from_file_colors(width, height, rgba, profile_colors(icc_profile, 3), None)
+    }
+
+    /// Pixels in `said` (none: sRGB), in `space` by name (none: the one their colors are).
+    fn from_file_colors(
+        width: i32,
+        height: i32,
+        mut rgba: Vec<u8>,
+        said: Option<FileColors>,
+        space: Option<BitmapColorSpace>,
+    ) -> Option<ImageBitmap> {
+        if !ImageBitmap::size_ok(width, height) || rgba.len() < width as usize * height as usize * 4 {
+            return None;
+        }
+        let (conversion, colors) = said.map_or((Conversion::None, None), |c| c.conversion(256));
+        conversion.convert(&mut rgba);
+        let mut bitmap = ImageBitmap::from_pixels_in(width, height, rgba, colors)?;
+        if let (Some(space), Some(data)) = (space, Arc::get_mut(&mut bitmap.data)) {
+            data.color_space = space;
+        }
+        Some(bitmap)
+    }
+
+    /// For decoders: the same of pixels in `colors` (none: sRGB), kept as they are: what a renderer draws them from,
+    /// what reads them getting sRGB.
+    #[doc(hidden)]
+    pub fn from_pixels_in(width: i32, height: i32, rgba: Vec<u8>, colors: Option<ImageColors>) -> Option<ImageBitmap> {
         if !ImageBitmap::size_ok(width, height) || rgba.len() < width as usize * height as usize * 4 {
             return None;
         }
         let mut rgba = rgba;
         rgba.truncate(width as usize * height as usize * 4);
-        let space = BitmapColorSpace::BuiltIn(&ColorSpaces::Srgb);
-        Some(ImageBitmap::make(width, height, ImageBitmapConfig::Argb8888, true, space, rgba, Vec::new()))
+        let space = match colors.map(|c| c.color_space()) {
+            None => BitmapColorSpace::BuiltIn(&ColorSpaces::Srgb),
+            Some(Ok(space)) => BitmapColorSpace::BuiltIn(space),
+            Some(Err(own)) => BitmapColorSpace::Own(own),
+        };
+        let bitmap = ImageBitmap::make(width, height, ImageBitmapConfig::Argb8888, true, space, rgba, Vec::new());
+        bitmap.lock().colors = colors;
+        Some(bitmap)
     }
 
     fn make(
@@ -174,6 +275,9 @@ impl ImageBitmap {
             floats: Arc::new(floats),
             video: None,
             blank: false,
+            colors: None,
+            converted: Weak::new(),
+            plain: None,
         };
         ImageBitmap {
             data: Arc::new(BitmapData {
@@ -201,7 +305,7 @@ impl ImageBitmap {
     pub fn has_alpha(&self) -> bool {
         self.data.has_alpha
     }
-    /// The color space it says it is in (sRGB unless made in another).
+    /// The color space it says it is in (sRGB unless made in another, or decoded from a file that says another).
     pub fn color_space(&self) -> &Rgb {
         match &self.data.color_space {
             BitmapColorSpace::BuiltIn(space) => space,
@@ -230,13 +334,37 @@ impl ImageBitmap {
         self.data.pixels.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Its pixels as straight RGBA, 8 bits a channel, the top row first (Alpha8's black; F16's kept to 0..1): read
+    /// Its pixels in sRGB as straight RGBA, 8 bits a channel, the top row first (Alpha8's black; F16's kept to 0..1): read
     /// back first where only the renderer has what was drawn into it (see [`set_bitmap_read_back`]), else what its
     /// CPU copy holds ([`pixels_current`](ImageBitmap::pixels_current) says whether that is all that was drawn into
     /// it).
     pub fn pixels(&self) -> Arc<Vec<u8>> {
         self.read_back();
-        self.lock().rgba.clone()
+        self.lock().in_srgb()
+    }
+
+    /// For renderers: the colors its CPU copy is in, where not sRGB (a decoded picture's).
+    #[doc(hidden)]
+    pub fn colors(&self) -> Option<ImageColors> {
+        self.lock().colors
+    }
+
+    /// For renderers, where they draw sRGB only (brushes, masks, meshes): it, or, a picture in other colors, a bitmap
+    /// of it in sRGB (the same one each time, kept as long as it).
+    #[doc(hidden)]
+    pub fn plain(&self) -> ImageBitmap {
+        let mut p = self.lock();
+        if p.colors.is_none() {
+            return self.clone();
+        }
+        if p.plain.is_none() {
+            let space = BitmapColorSpace::BuiltIn(&ColorSpaces::Srgb);
+            let (w, h) = (self.width(), self.height());
+            let plain = ImageBitmap::make(w, h, self.config(), true, space, Vec::new(), Vec::new());
+            plain.lock().rgba = p.in_srgb();
+            p.plain = Some(plain);
+        }
+        p.plain.clone().unwrap_or_else(|| self.clone())
     }
 
     /// F16's pixels as straight RGBA at half floats' precision (another config's: none), read back first as
@@ -306,11 +434,11 @@ impl ImageBitmap {
     }
 
     /// For renderers: its CPU copy as it is, without reading anything back — the version it holds, its RGBA, its
-    /// F16 floats —: what a render thread uploads while a draw handed to it still has the newest pixels.
+    /// F16 floats, the colors the RGBA is in where not sRGB —: what a render thread uploads while a draw handed to it still has the newest pixels.
     #[doc(hidden)]
-    pub fn cpu_copy(&self) -> (u64, Arc<Vec<u8>>, Arc<Vec<f32>>) {
+    pub fn cpu_copy(&self) -> (u64, Arc<Vec<u8>>, Arc<Vec<f32>>, Option<ImageColors>) {
         let p = self.lock();
-        (p.cpu_version, p.rgba.clone(), p.floats.clone())
+        (p.cpu_version, p.rgba.clone(), p.floats.clone(), p.colors)
     }
 
     /// The same from floats (premultiplied RGBA, 0..1 and past it: an F16 one keeps what is past).
@@ -334,6 +462,7 @@ impl ImageBitmap {
             return false;
         }
         let mut p = self.lock();
+        p.drop_colors();
         p.rgba = Arc::new(rgba);
         p.version += 1;
         p.cpu_version = p.version;
@@ -354,6 +483,7 @@ impl ImageBitmap {
             return false;
         }
         let mut p = self.lock();
+        p.flatten();
         p.version += 1;
         p.video = Some(frame);
         true
@@ -370,6 +500,7 @@ impl ImageBitmap {
     /// that version.
     pub fn drawn_on_renderer(&self) -> u64 {
         let mut p = self.lock();
+        p.flatten();
         p.version += 1;
         p.video = None;
         p.version
@@ -473,6 +604,7 @@ impl PixelWriter {
             Stored::At(v) if v < p.cpu_version => return,
             Stored::At(v) => v,
         };
+        p.drop_colors();
         p.rgba = Arc::new(rgba);
         if f16 {
             p.floats = Arc::new(floats);
@@ -576,7 +708,9 @@ impl ImageBitmap {
         buffer_offset: usize,
         stride: i32,
     ) {
-        let p = self.pixels();
+        self.read_back();
+        // (A picture in other colors: what is read of it converted, not all of it.)
+        let (_, p, _, colors) = self.cpu_copy();
         let (bw, bh) = (self.width() as i64, self.height() as i64);
         let stride = stride.max(0) as usize;
         for y in 0..height.max(0) {
@@ -586,7 +720,10 @@ impl ImageBitmap {
                     continue;
                 }
                 let at = (sy * bw + sx) as usize * 4;
-                let q = &p[at..at + 4];
+                let mut q = [p[at], p[at + 1], p[at + 2], p[at + 3]];
+                if let Some(colors) = colors {
+                    colors.convert(&mut q);
+                }
                 let to = (y as usize).checked_mul(stride).and_then(|r| r.checked_add(buffer_offset + x as usize));
                 if let Some(out) = to.and_then(|i| buffer.get_mut(i)) {
                     *out = (q[3] as u32) << 24 | (q[0] as u32) << 16 | (q[1] as u32) << 8 | q[2] as u32;

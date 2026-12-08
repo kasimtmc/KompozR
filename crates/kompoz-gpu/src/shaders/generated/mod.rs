@@ -261,7 +261,7 @@ pub const PRIMITIVES_FS_NAMES: InterfaceNames = InterfaceNames {
 
 /// What primitives.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
 /// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const PRIMITIVES_VERSION: u64 = 0x9621f8724e29fea8;
+pub const PRIMITIVES_VERSION: u64 = 0xbd11eaa4d6887b7a;
 
 /// stretch.slang's vertex entry point `vs`.
 pub const STRETCH_VS: ShaderSource = ShaderSource {

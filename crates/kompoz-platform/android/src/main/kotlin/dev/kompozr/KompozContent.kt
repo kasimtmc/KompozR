@@ -3,12 +3,14 @@ package dev.kompozr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
 import android.net.Uri
 import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.IntBuffer
 
 /**
  * What a KompozR app reads from the network and other apps (C++'s KompozInput images): an http(s) URL's body
@@ -20,6 +22,8 @@ internal object KompozContent {
     @Volatile
     @JvmStatic
     var context: Context? = null
+
+    private val displayP3 = ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
 
     /** The body of an http(s) GET (redirects followed, 15 s to connect, 20 s between reads), or null. */
     @JvmStatic
@@ -75,7 +79,8 @@ internal object KompozContent {
      * A picture's bytes decoded by BitmapFactory, scaled down by a power of two as far as the size asked for
      * allows (`width` by `height` px, 0 for the whole; `fill`: covering that box rather than fitting in it), and
      * further while it is past `maxWidth` by `maxHeight` px (Coil's `maxBitmapSize`; 0: no limit that way):
-     * `[width, height]` then the ARGB pixels, or null.
+     * `[width, height, 0]` then its pixels as ARGB in sRGB; a picture in wider colors (a profile's: a phone's HEIF
+     * photo) `[width, height, 1]` then its pixels in Display P3, straight, as they are in memory; or null.
      */
     @JvmStatic
     fun decodeImage(data: ByteArray, width: Int, height: Int, fill: Boolean, maxWidth: Int, maxHeight: Int): IntArray? {
@@ -95,14 +100,25 @@ internal object KompozContent {
         val options = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            if (bounds.outColorSpace?.isWideGamut == true) {
+                inPreferredColorSpace = displayP3
+                inPremultiplied = false
+            }
         }
         val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size, options) ?: return null
         val w = bitmap.width
         val h = bitmap.height
-        val out = IntArray(2 + w * h)
+        val out = IntArray(3 + w * h)
         out[0] = w
         out[1] = h
-        bitmap.getPixels(out, 2, w, 0, 0, w, h)
+        val asTheyAre = bitmap.colorSpace == displayP3 && !bitmap.isPremultiplied &&
+            bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.rowBytes == w * 4
+        if (asTheyAre) {
+            out[2] = 1
+            bitmap.copyPixelsToBuffer(IntBuffer.wrap(out, 3, w * h))
+        } else {
+            bitmap.getPixels(out, 3, w, 0, 0, w, h) // (these in sRGB, whatever the bitmap's)
+        }
         bitmap.recycle()
         return out
     }

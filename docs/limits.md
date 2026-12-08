@@ -115,6 +115,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `ImageRequestSize::original()` or `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and
   2^28 pixels.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
+- Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
+  one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A
+  BMP's profile isn't read. Colors outside sRGB are shown on a window while it is in HDR output; other windows are
+  sRGB, as Compose's are unless an app asks Android for a wide gamut (KompozR has no such switch). As an image shader,
+  a mesh's texture or under a filter made on the CPU such a picture is sRGB too; so are its pixels when read and what
+  `compress` writes. On the web http(s) URLs' images come from the browser in sRGB. PNGs in PQ or HLG (cICP) are tone
+  mapped to sRGB as they are decoded.
 - JPEG is written baseline (no progressive scans, no optimized Huffman tables, no ICC profile); an EXIF block goes in
   whole up to the 64 KB a JPEG segment holds (a bigger one is refused, not cut).
 

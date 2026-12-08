@@ -132,8 +132,13 @@ pub fn scale_down(image: &ImageBitmap, sample: i32) -> ImageBitmap {
         return image.clone();
     }
     let (w, h) = (image.width() as usize, image.height() as usize);
-    scale_down_rgba(w, h, &image.pixels(), sample as usize)
-        .and_then(|(ow, oh, out)| ImageBitmap::from_pixels(ow as i32, oh as i32, out))
+    // (A picture in colors of its own stays in them.)
+    let (pixels, colors) = match image.cpu_copy() {
+        (_, rgba, _, Some(colors)) => (rgba, Some(colors)),
+        _ => (image.pixels(), None),
+    };
+    scale_down_rgba(w, h, &pixels, sample as usize)
+        .and_then(|(ow, oh, out)| ImageBitmap::from_pixels_in(ow as i32, oh as i32, out, colors))
         .unwrap_or_else(|| image.clone())
 }
 
