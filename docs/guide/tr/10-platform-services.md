@@ -608,8 +608,8 @@ pub fn stream_player() -> MediaPlaybackState {
 
 ## Log görüntü ve LUT'lar
 
-Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her yerel platformda (henüz web'de değil), işleyici kareyi
-çizerken değiştirilebilir:
+Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda (web'in SDR videosunda da), işleyici
+kareyi çizerken değiştirilebilir:
 `state.playback().set_color_transform(…)`. Kamera log görüntüsü (S-Log3, V-Log, Canon Log 3, LogC3, Apple Log, F-Log)
 izlenebilir kılınana dek soluk, log olarak görünür — `ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }`
 ortamın üst verisinin adlandırdığı eğriyi alır (`detected_log_curve()`; kamera söylemiyorsa `curve:
@@ -622,3 +622,12 @@ gösterdiğine) ya da `LutStage::Input` (çözülmüş değerlere, bir kamera LU
 let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
 state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
 ```
+
+Her motor ortamın kabının söylediklerini aynı biçimde okur (aşama 17 V9): kamera üst verisinin adlandırdığı log
+eğrisi (MP4/MOV kutuları, Matroska etiketleri; AVFoundation'ın koyduğu Apple Log etiketi), her karenin HDR10+ üst
+verisi (sahnenin tepesi ton eşlemeyi yönlendirir; platformun çözücüsü onu vermiyorsa dosyanın kendi örneklerinden
+okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve Dolby Vision, platformun Dolby Vision
+çözücüsüyle, yoksa uyumlu temel katmanıyla oynatılır; Dolby Vision çözücüsü olmayan bir aygıtta profil 5 akışı bunu
+söyleyen bir `VideoPlayerError::CodecError`'dır, asla yanlış renkli bir resim değil.
+`kompoz_graphics::video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
+dolby_vision, hdr10plus }`), bir kitaplığın videolarının oynamadan önce ne olduğunu söylemek için.

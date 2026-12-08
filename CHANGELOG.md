@@ -83,6 +83,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Log, F-Log — shown as log, made viewable to SDR or HDR; `.cube` LUTs, `Lut3d`), applied by the renderer's LUT
   stage; HDR10+ scene peaks in the tone mapping; Dolby Vision played by its decoder or its compatible base layer
   (profile 5 refused without one). ASS/SSA subtitle files (`AssParser`).
+- Advanced colour on every engine (stage 17 V9): what the container says (`video::container`: a camera's log in
+  MP4/MOV and Matroska metadata, Dolby Vision's record, HDR10+ read from the file's samples at each frame's time) is
+  read the same way by ExoPlayer, GStreamer, Media Foundation, AVFoundation and the web; Dolby Vision decided by
+  `DolbyVisionConfig::decide` everywhere (the platform's decoder — Windows with Dolby's extension, AVFoundation, the
+  browser's — else the base layer, profile 5 refused); Apple Log from AVFoundation's tags; the web's SDR video takes
+  `ColorTransform`s (the LUT pass after the browser's copy).
 
 ### Media session, media controls, audio player
 

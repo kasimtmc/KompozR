@@ -607,7 +607,7 @@ pub fn stream_player() -> MediaPlaybackState {
 
 ## Log footage and LUTs
 
-A video's colours can be changed beyond what its tags say, on every native platform (not yet the web), by the
+A video's colours can be changed beyond what its tags say, on every platform (the web's SDR video too), by the
 renderer as it draws the frame:
 `state.playback().set_color_transform(…)`. Camera log footage (S-Log3, V-Log, Canon Log 3, LogC3, Apple Log, F-Log)
 shows flat, as log, until it is made viewable — `ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }`
@@ -620,3 +620,12 @@ and applied with `ColorTransform::Lut { lut, stage: LutStage::Display }` (on wha
 let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
 state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
 ```
+
+Every engine reads what the media's container says the same way (stage 17 V9): the log curve its camera metadata
+names (MP4/MOV boxes, Matroska tags; Apple Log as AVFoundation tags it), the HDR10+ metadata of each frame (its
+scene's peak steers the tone mapping; read from the file's own samples where the platform's decoder doesn't hand it
+over — not on the web, whose browsers give no frame's metadata) and Dolby Vision, played by the platform's Dolby
+Vision decoder, else by its compatible base layer; a profile 5 stream on a device without a Dolby Vision decoder is a
+`VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_graphics::video::container::probe`
+gives an app the same reading of a file (`ContainerColor { log, dolby_vision, hdr10plus }`), to say what a library's
+videos are before they play.

@@ -282,24 +282,39 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   decoder's AHardwareBuffers (an ImageReader of its private format, each after its fence) where the renderer imports
   them, else its images in memory (YUV 4:2:0, P010 for 10-bit on Android 12+) uploaded as planes; the native layer
   is the decoder's output switched to the SurfaceView's window (`AMediaCodec_setOutputSurface`, no restart).
-- Colour beyond the stream's tags (stage 17 V8), on every native platform's frames (the renderer's LUT stage and the
-  CPU model alike; not yet the web's, whose frames the browser copies past the renderer's conversion): camera log footage (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm
-  F-Log) is shown as log by default (its code values as they are: flat, never tone mapped as HDR) and made viewable
-  by `MediaPlaybackState::set_color_transform` (`ColorTransform::ToDisplay`: the curve's published inverse → linear
-  → its gamut made BT.709's with a film-like curve, or BT.2020 PQ with diffuse white at 203 cd/m² for an HDR view),
-  a `.cube` LUT (`Lut3d::parse_cube`, 3D or 1D, any size and domain; at the input or the display stage), or both
-  composed into one 33³ table. A log curve is detected from the camera's metadata strings in an MP4/MOV's
-  `udta`/`meta`/`uuid`/`XMP_` boxes (Sony's XAVC XML, Apple's, phones'): by the MediaCodec engine only so far, and
-  only where the camera names it — DJI, Nikon, Xiaomi, Samsung and other unpublished curves are reported as an
-  unknown log (shown as it is; viewable with the maker's LUT). HDR10+ (ST 2094-40) is read from HEVC/H.264 SEI and
-  AV1 metadata OBUs by the MediaCodec engine, each scene's peak replacing MaxCLL in the tone mapping (the Bézier curve
-  and the percentiles aren't used; VP9's HDR10+ in Matroska's BlockAdditional isn't read). Dolby Vision plays through
-  the device's Dolby Vision decoder where it has one (its output's colours as it says them), else its base layer
-  where that is a picture of its own (profile 8.1 and 7 as HDR10, 8.4 as HLG, 8.2 and 9 as SDR, 10 by its AV1 base),
-  its enhancement layer and RPU metadata ignored; profile 5 (IPT, no compatible base) without a Dolby Vision decoder
-  is refused with an error saying so, never shown in wrong colours. ExoPlayer's engine leaves Dolby Vision to Media3
-  (its decoder or its base layer) and doesn't pass HDR10+ or detect log yet; the desktop engines and the web don't read HDR10+, Dolby Vision or log
-  metadata yet (their frames still take a `ColorTransform`).
+- Colour beyond the stream's tags (stage 17 V8, every engine since V9), on every platform's frames (the renderer's
+  LUT stage and the CPU model alike; the web's frames, which the browser copies as RGB, go through the same LUT pass
+  after its copy, SDR ones only — an HDR element's copy isn't transformed): camera log footage (Sony S-Log3, Panasonic
+  V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log) is shown as log by default (its code values as they are:
+  flat, never tone mapped as HDR) and made viewable by `MediaPlaybackState::set_color_transform`
+  (`ColorTransform::ToDisplay`: the curve's published inverse → linear → its gamut made BT.709's with a film-like
+  curve, or BT.2020 PQ with diffuse white at 203 cd/m² for an HDR view), a `.cube` LUT (`Lut3d::parse_cube`, 3D or
+  1D, any size and domain; at the input or the display stage), or both composed into one 33³ table. What the
+  container says is read the same way by every engine (kompoz-graphics' `video::container`): a log curve from the
+  camera's metadata strings in an MP4/MOV's `udta`/`meta`/`uuid`/`XMP_` boxes or a Matroska file's tags and info
+  (Sony's XAVC XML, Apple's, phones'), only where the camera names it — DJI, Nikon, Xiaomi, Samsung and other
+  unpublished curves are reported as an unknown log (shown as it is; viewable with the maker's LUT); macOS also takes
+  Apple Log as AVFoundation tags its pixel buffers. The container is read from local files (paths, `file:` URIs) on
+  the desktop engines; on Android through the NDK engine's sources (files, `content://`, `fd:`, assets, http(s)) for
+  both engines; on the web from the file's first and last MiB fetched with range requests (or its bytes, for a picked
+  or kept file) — a desktop player's http(s) media isn't read (its log not detected, its Dolby Vision left to the
+  platform). HDR10+ (ST 2094-40) reaches each frame (`GpuVideoFrame.dynamic_hdr`), its scene's peak replacing MaxCLL
+  in the tone mapping (the Bézier curve and the percentiles aren't used): Android's MediaCodec engine reads it from
+  the samples it feeds its decoder (HEVC/H.264 SEI, AV1 metadata OBUs); ExoPlayer, GStreamer, Media Foundation and
+  AVFoundation, whose decoders don't hand it over with their pictures, have it read from the file's own samples at
+  each frame's media time (MP4/MOV sample tables, Matroska blocks and VP9's BlockAdditional; ExoPlayer's frames
+  matched to their media time by its frame metadata listener; Windows' scRGB frames aim their tone mapping at the
+  scene's peak too) — local files on the desktop, every source the NDK engine reads on Android. The web has no
+  HDR10+: browsers give neither a frame's dynamic metadata (WebCodecs' `VideoFrame.colorSpace` holds primaries,
+  transfer, matrix and range only) nor the samples of an element's media, and tone map HDR themselves. Dolby Vision
+  is decided the same way on every engine (`DolbyVisionConfig::decide`): the platform's Dolby Vision decoder where it
+  has one (Android's `video/dolby-vision`, Windows with Dolby's extension, AVFoundation — which decodes every profile
+  —, the browser's `dvh1`/`dvav`/`dav1` per `canPlayType`; its output's colours as it says them), else its base layer
+  where that is a picture of its own (profile 8.1 and 7 as HDR10, 8.4 as HLG, 8.2 and 9 as SDR, 10 by its AV1 base;
+  in those colours on Android's engines and GStreamer, which has no Dolby Vision decoder; Media Foundation and the
+  browser convert the base layer's colours themselves), its enhancement layer and RPU metadata ignored; profile 5
+  (IPT, no compatible base) without a Dolby Vision decoder is refused with a codec error saying so, never shown in
+  wrong colours (ExoPlayer before it starts; the web's element once its head is fetched).
 - Audio effects (`loudnessGainDb`, `equalizer`, `outputLevelDb`) are KompozR's own processing on every native
   engine (Nucleus's: peaking filters of Q 1.41, a gain, the RMS level after them), run where each engine hands out
   its decoded audio: GStreamer's audio filter, a Media Foundation transform inserted in the engine, an
