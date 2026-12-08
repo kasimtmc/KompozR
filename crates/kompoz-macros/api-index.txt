@@ -283,6 +283,7 @@ kompoz-material3/button_groups kompozable ButtonGroupWithCustomItemSample - crat
 * super ByInstance - Key
 * super ByValue - Key
 kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueItems rr crates/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
+* super Bytes - ByteSource
 * fn CacheConfig dd crates/kompoz-media-engine/src/types.rs
 * super CacheDrawModifierNode - DrawModifierNode
 * super CacheDrawModifierNode - ModifierNode
@@ -831,6 +832,7 @@ kompoz-material3/top_app_bars kompozable FavoriteButton - crates/kompoz-material
 * super FieldEditorState - TextEditorState
 * super FieldTextManager - TextManager
 * super FieldTextToolbarHandler - TextToolbarHandler
+* super File - ByteSource
 * super FileDownloads - DownloadsBackend
 * kompozable FileKitApp - examples/filekit/src/lib.rs
 * fn FileKitDialogSettings dd crates/kompoz-filekit/src/mode.rs
@@ -994,6 +996,7 @@ kompoz-runtime/macros fn Handler dd crates/kompoz-runtime/tests/macros.rs
 * fn HardwareShortcutsSpec dd crates/kompoz-zoomable/src/spec.rs
 * super HarfrustBackend - FontBackend
 * super HasDefaultViewModelProviderFactory - KtClassOf
+* super HeadAndTail - ByteSource
 guide-examples/text_input kompozable Headline rr docs/guide/examples/rs/text_input/styled.rs
 * super Hears - NavigationEventInputCallbacks
 * super HeightForSingleLineFieldElement - ModifierNodeElement
@@ -2179,6 +2182,7 @@ kompoz-material3/tabs kompozable SecondaryIconTabs - crates/kompoz-material3/tes
 * kompozable SecondaryTabRow rdddddr crates/kompoz-material3/src/tab_row.rs
 kompoz-material3/tabs kompozable SecondaryTextTabs - crates/kompoz-material3/tests/tabs.rs
 * kompozable SecureTextField rdddddddddddddddddddddd crates/kompoz-material3/src/secure_text_field.rs
+* super Seekable - ByteSource
 * method SegmentedButton rrrdddddddr crates/kompoz-material3/src/segmented_button.rs MultiChoiceSegmentedButtonRowScope
 * method SegmentedButton rrrdddddddr crates/kompoz-material3/src/segmented_button.rs SingleChoiceSegmentedButtonRowScope
 * kompozable SegmentedButtonContent rrr crates/kompoz-material3/src/segmented_button.rs
