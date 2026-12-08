@@ -16,6 +16,7 @@ mod kotlin {
     kompoz_file!("kt/graphics_animation/expand.kt");
     kompoz_file!("kt/graphics_animation/framed.kt");
     kompoz_file!("kt/graphics_animation/photo.kt");
+    kompoz_file!("kt/graphics_animation/viewed.kt");
 }
 
 #[path = "../rs/graphics_animation/expand.rs"]
@@ -26,6 +27,8 @@ mod framed;
 mod gauge;
 #[path = "../rs/graphics_animation/photo.rs"]
 mod photo;
+#[path = "../rs/graphics_animation/viewed.rs"]
+mod viewed;
 
 fn gauge_draws(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
@@ -88,9 +91,9 @@ fn framed_rust() {
     frames(|photo| framed::framed(&photo, 4));
 }
 
-/// What the platform's image loader is asked for.
+/// What the platform's image loader is asked for: the model, scaled down as it is decoded, in HDR.
 #[derive(Default)]
-struct Loads(RefCell<Vec<(String, bool)>>);
+struct Loads(RefCell<Vec<(String, bool, bool)>>);
 
 impl PlatformCallbacks for Loads {
     fn load_image_async(
@@ -99,20 +102,20 @@ impl PlatformCallbacks for Loads {
         size: kompoz::ui::platform::ImageRequestSize,
         done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
     ) {
-        self.0.borrow_mut().push((model.to_string(), size.jpeg_dct_scaling));
+        self.0.borrow_mut().push((model.to_string(), size.jpeg_dct_scaling, size.allow_hdr));
         done(ImageBitmap::from_pixels(200, 200, vec![255; 200 * 200 * 4]));
     }
 }
 
-/// A gallery's photo (shown once the platform is there) is asked for scaled down as it is decoded.
-fn photo_loads(shown: MutableState<bool>, content: impl Content + 'static) {
+/// A photo (shown once the platform is there) is asked for as its request says.
+fn photo_loads(shown: MutableState<bool>, dct_scaling: bool, hdr: bool, content: impl Content + 'static) {
     kompoz::coil::clear_image_cache();
     let rule = KompozTestRule::new(content);
     let loads = Rc::new(Loads::default());
     rule.host().set_callbacks(loads.clone());
     shown.set(true);
     rule.wait_for_idle();
-    assert_eq!(*loads.0.borrow(), [("photo.jpg".to_string(), true)]);
+    assert_eq!(*loads.0.borrow(), [("photo.jpg".to_string(), dct_scaling, hdr)]);
 }
 
 fn photo_kotlin() {
@@ -120,6 +123,8 @@ fn photo_kotlin() {
     let s = shown.clone();
     photo_loads(
         shown,
+        true,
+        false,
         kompozable_lambda!(move || {
             if s.get() {
                 kotlin::GalleryPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
@@ -132,9 +137,40 @@ fn photo_rust() {
     let s = shown.clone();
     photo_loads(
         shown,
+        true,
+        false,
         kompozable_lambda!(move || {
             if s.get() {
                 photo::GalleryPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
+            }
+        }),
+    );
+}
+
+fn viewed_kotlin() {
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    photo_loads(
+        shown,
+        false,
+        true,
+        kompozable_lambda!(move || {
+            if s.get() {
+                kotlin::ViewedPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
+            }
+        }),
+    );
+}
+fn viewed_rust() {
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    photo_loads(
+        shown,
+        false,
+        true,
+        kompozable_lambda!(move || {
+            if s.get() {
+                viewed::ViewedPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
             }
         }),
     );
@@ -148,5 +184,7 @@ guide_examples::checks!(
     framed_kotlin,
     framed_rust,
     photo_kotlin,
-    photo_rust
+    photo_rust,
+    viewed_kotlin,
+    viewed_rust
 );

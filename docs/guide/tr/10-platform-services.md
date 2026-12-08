@@ -543,7 +543,8 @@ gösterilir: `LocalHdrCapabilities.current` pencerenin ekranının ne gösterdi�
 parlaklıkları, `is_hdr()`, `headroom()`), Android'in `Display.getHdrCapabilities()`'i gibi; HDR video gösterilirken
 pencere kendiliğinden HDR renk uzayına geçer. Bir oynatıcının `VideoOutput::video_color()`'ı (ve `is_hdr()`'ı)
 videonun renklerini söyler, media3'ün `Format.colorInfo`'su gibi. `KOMPOZ_HDR=0` pencereleri SDR'de tutar;
-`KOMPOZ_HDR=1` sistemin söylemediği yerde ekranı HDR sayar (HDR'yi yöneten bir Wayland bileşikleyicisi). Her platform
+`KOMPOZ_HDR=1` sistemin söylemediği yerde ekranı HDR sayar (HDR'yi yöneten bir Wayland bileşikleyicisi);
+`KOMPOZ_HDR=extended` Android 14+'ta HDR10 yerine genişletilmiş aralıklı çıkışı dener (sınırlara bakın). Her platform
 için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın. Web'de HDR bir videonun tuvali WebGPU'nun genişletilmiş ton
 eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
 

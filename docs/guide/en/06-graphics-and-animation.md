@@ -121,6 +121,48 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 }
 ```
 
+An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown as its SDR picture unless the request allows more: with `allowHdr(true)` on a Coil request or loader (Rust: `allow_hdr`, `ImageRequestSize::with_allow_hdr` for `decode_image`) it is as bright as the display shows now, its window in HDR output while the photo is there, as for an HDR video. A viewer of one photo wants that, a grid of them doesn't. Crop, zoom and the EXIF orientation are the same either way, and where the display or the platform has no HDR it is the SDR picture. An `ImageBitmap`'s gain map is `gainmap()` (`set_gainmap` gives it one), as Android's `Bitmap.getGainmap`; `decode_gainmap` reads a file's whole.
+
+<!-- example: kt/graphics_animation/viewed.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.graphics.ContentScale
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+
+// One photo, looked at: an Ultra HDR one as bright as the display shows it.
+@Kompozable
+fun ViewedPhoto(uri: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowHdr(true)
+            .build(),
+        contentDescription = "Photo",
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/viewed.rs -->
+```rust
+use kompoz::prelude::*;
+
+// One photo, looked at: an Ultra HDR one as bright as the display shows it.
+#[kompozable]
+pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current()).data(uri).allow_hdr(true).build(),
+        "Photo".to_string(),
+        modifier = modifier,
+        content_scale = ContentScale::Fit,
+    );
+}
+```
+
 A bitmap can be any size up to 32768 px each way and 2^28 pixels in all (a 50 MP photo with a frame round it is 8192 x 7000): `ImageBitmap(width, height)` and `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`) draw into it with everything a `DrawScope` has, as Android's `Bitmap.createBitmap` and `Canvas(bitmap)` do. Where a bitmap is bigger than a GPU texture (KompozR's tiles are at most 4096 px, less where the device's textures are smaller), the renderer draws into it, keeps it and draws it in tiles, transparently: each tile gets the drawing moved by its corner, and `pixels()` reads all of it back. What comes back is what one texture of all of it makes, bit for bit: each pixel of a bitmap's drawing is worked out from where it is in the bitmap, and images' texels are fetched where they are in their source (meshes and shapes in perspective aside: see the limits). A bitmap too big for a texture is drawn on the screen from its tiles too (sampled as one texture would be), or scaled down to one for an image shader. Memory: the pixels (4 bytes each: 229 MB at 8192 x 7000), the GPU's copy while it keeps it, and one more copy while what was drawn is read back; uploads and readbacks go in bands of a few MB.
 
 Bitmaps are written as PNG or JPEG: `ImageBitmap.compress(CompressFormat.JPEG, quality, out)` as Android's `Bitmap.compress` (into an `io::Write` in Rust), `encodeToByteArray(format, quality)` for the bytes. JPEG is baseline, 4:2:0 as Android writes it (4:4:4 with `JpegOptions.withSubsampling(ChromaSubsampling.Yuv444)`), libjpeg's quantization tables scaled by the quality; what isn't opaque is written over black, as Android's premultiplied bitmaps are. `bitmap.encodeJpeg(JpegOptions(quality).withExif(exif))` (or `encodeJpegWith(width, height, rgba, options)`) puts a photo's EXIF metadata into the file: `readExif(bytes)` takes it from the original, and `exifWithOrientation(exif, ExifOrientation.NORMAL)` marks it upright once the pixels were turned.

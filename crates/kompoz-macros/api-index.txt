@@ -2888,6 +2888,7 @@ guide-examples/platform kompozable VideoScreen r docs/guide/examples/rs/platform
 * super ViewModelStoreOwner - KtClassOf
 * fn ViewModelStoreOwner_of rrddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs
 * fn ViewModelStoreOwner_with rrrddd crates/kompoz-lifecycle/src/viewmodel/store_provider.rs
+guide-examples/graphics_animation kompozable ViewedPhoto rd docs/guide/examples/rs/graphics_animation/viewed.rs
 * super VirtualLayoutNode - Node
 * super VisibleModifier - LayoutModifierNode
 * super VisibleModifier - ModifierNode

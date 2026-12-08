@@ -121,6 +121,48 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 }
 ```
 
+Bir Ultra HDR fotoğraf (Android kameralarının yazdığı gibi kazanç haritalı bir JPEG), istek fazlasına izin vermedikçe SDR resmiyle gösterilir: bir Coil isteğinde ya da yükleyicisinde `allowHdr(true)` ile (Rust: `allow_hdr`, `decode_image` için `ImageRequestSize::with_allow_hdr`) ekranın o an gösterebildiği kadar parlaktır; fotoğraf oradayken penceresi, HDR videoda olduğu gibi HDR çıkışındadır. Tek fotoğraf gösteren bir görüntüleyici bunu ister, bir fotoğraf ızgarası istemez. Kırpma, yakınlaştırma ve EXIF yönü iki yolda da aynıdır; ekranda ya da platformda HDR yoksa SDR resmi gösterilir. Bir `ImageBitmap`'in kazanç haritası, Android'in `Bitmap.getGainmap`'i gibi `gainmap()`'tir (`set_gainmap` ona bir tane verir); `decode_gainmap` bir dosyanınkini bütünüyle okur.
+
+<!-- example: kt/graphics_animation/viewed.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.graphics.ContentScale
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+
+// One photo, looked at: an Ultra HDR one as bright as the display shows it.
+@Kompozable
+fun ViewedPhoto(uri: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowHdr(true)
+            .build(),
+        contentDescription = "Photo",
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/viewed.rs -->
+```rust
+use kompoz::prelude::*;
+
+// One photo, looked at: an Ultra HDR one as bright as the display shows it.
+#[kompozable]
+pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current()).data(uri).allow_hdr(true).build(),
+        "Photo".to_string(),
+        modifier = modifier,
+        content_scale = ContentScale::Fit,
+    );
+}
+```
+
 Bir bitmap her yönde 32768 px'e, toplamda 2^28 piksele kadar her boyutta olabilir (çevresine çerçeve çizilmiş 50 MP'lik bir fotoğraf 8192 x 7000'dir): `ImageBitmap(width, height)` ve `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`), Android'in `Bitmap.createBitmap`'i ve `Canvas(bitmap)`'i gibi, bir `DrawScope`'un her şeyiyle ona çizer. Bir bitmap GPU dokusundan büyükse (KompozR'ın karoları en çok 4096 px'tir, aygıtın dokuları daha küçükse daha az) çizici ona karolar hâlinde, fark ettirmeden çizer, onu karolar hâlinde tutar ve çizer: her karoya çizim karonun köşesi kadar kaydırılarak gider, `pixels()` hepsini geri okur. Geri gelen, hepsini tutan tek bir dokunun verdiğidir, bit bit: bir bitmap'in çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynaklarında bulundukları yerden okunur (ağlar ve perspektifteki şekiller dışında: sınırlara bakın). Bir dokuya sığmayan bir bitmap ekrana da karolarından çizilir (tek bir doku gibi örneklenerek), bir resim gölgelendiricisi içinse bir dokuya küçültülür. Bellek: pikseller (her biri 4 bayt: 8192 x 7000'de 229 MB), GPU tuttuğu sürece onun kopyası ve çizilen geri okunurken bir kopya daha; yüklemeler ve geri okumalar birkaç MB'lik bantlar hâlinde gider.
 
 Bitmap'ler PNG ya da JPEG olarak yazılır: Android'in `Bitmap.compress`'i gibi `ImageBitmap.compress(CompressFormat.JPEG, quality, out)` (Rust'ta bir `io::Write`'a), baytlar için `encodeToByteArray(format, quality)`. JPEG temel (baseline) kipte, Android'in yazdığı gibi 4:2:0'dır (`JpegOptions.withSubsampling(ChromaSubsampling.Yuv444)` ile 4:4:4), libjpeg'in nicemleme tabloları kaliteye göre ölçeklenir; opak olmayan, Android'in önçarpımlı bitmap'lerindeki gibi siyahın üstüne yazılır. `bitmap.encodeJpeg(JpegOptions(quality).withExif(exif))` (ya da `encodeJpegWith(width, height, rgba, options)`) bir fotoğrafın EXIF bilgisini dosyaya koyar: `readExif(bytes)` onu asıl dosyadan alır, `exifWithOrientation(exif, ExifOrientation.NORMAL)` pikseller çevrildikten sonra onu dik olarak işaretler.
