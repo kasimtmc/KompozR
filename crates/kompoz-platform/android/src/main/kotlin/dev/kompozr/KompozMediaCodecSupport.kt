@@ -10,13 +10,15 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * What KompozR's own media engine (stage 17 V8: kompoz-platform's android/mediacodec, the NDK's MediaExtractor,
  * MediaCodec and AAudio — no ExoPlayer, no AndroidX) needs of the framework's Java side, in the core module so that
  * every app has it: a `content://` URI opened as a file descriptor (an "open with" from a gallery or a file manager),
- * and the audio focus — asked for as a session plays, as its [interruption mode](https://developer.android.com/media/optimize/audio-focus)
- * says — with the interruptions it brings (focus lost, ducking, headphones unplugged) told to the session
+ * an http(s) media read range by range with the session's headers, and the audio focus — asked for as a session
+ * plays, as its interruption mode says — with the interruptions it brings (focus lost, ducking, headphones unplugged) told to the session
  * ([nativeInterruption]). Called from the sessions' threads (attached to the VM) and the UI thread.
  */
 internal object KompozMediaCodecSupport {
@@ -48,6 +50,77 @@ internal object KompozMediaCodecSupport {
         } catch (e: Exception) {
             Log.w("kompoz", "can't open $text: $e")
             null
+        }
+    }
+
+    /** NUL-ended texts (name, value, name, value…) as headers. */
+    private fun headersOf(bytes: ByteArray): List<Pair<String, String>> {
+        val texts = bytes.toString(Charsets.UTF_8).split('\u0000').dropLast(1)
+        return texts.chunked(2).filter { it.size == 2 }.map { it[0] to it[1] }
+    }
+
+    private fun connect(url: String, headers: ByteArray, range: String): HttpURLConnection {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 20_000
+        connection.instanceFollowRedirects = true
+        headersOf(headers).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        connection.setRequestProperty("Range", range)
+        return connection
+    }
+
+    /** An http(s) media's length in bytes (its first byte asked for, with the session's headers): -1 if the server
+     *  can't be reached, -2 if it answered with an error, -3 if it doesn't say (then read without a known end). */
+    @JvmStatic
+    fun httpLength(url: ByteArray, headers: ByteArray): Long {
+        val address = url.toString(Charsets.UTF_8)
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = connect(address, headers, "bytes=0-0")
+            val code = connection.responseCode
+            when {
+                code == 206 -> connection.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: -3
+                code / 100 == 2 -> connection.contentLengthLong.takeIf { it >= 0 } ?: -3
+                else -> {
+                    Log.w("kompoz", "$address: HTTP $code")
+                    -2
+                }
+            }
+        } catch (e: java.io.IOException) {
+            Log.w("kompoz", "can't reach $address: $e")
+            -1
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /** [length] bytes of an http(s) media from [offset] (fewer at its end), with the session's headers; null if the
+     *  request failed. */
+    @JvmStatic
+    fun httpRead(url: ByteArray, headers: ByteArray, offset: Long, length: Int): ByteArray? {
+        val address = url.toString(Charsets.UTF_8)
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = connect(address, headers, "bytes=$offset-${offset + length - 1}")
+            val code = connection.responseCode
+            if (code / 100 != 2) return null
+            connection.inputStream.use { input ->
+                // (a server ignoring ranges sends the whole body: what is before the offset skipped)
+                if (code == 200 && offset > 0) input.skip(offset)
+                val out = java.io.ByteArrayOutputStream(length)
+                val buffer = ByteArray(64 * 1024)
+                while (out.size() < length) {
+                    val n = input.read(buffer, 0, minOf(buffer.size, length - out.size()))
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            }
+        } catch (e: java.io.IOException) {
+            Log.w("kompoz", "can't read $address: $e")
+            null
+        } finally {
+            connection?.disconnect()
         }
     }
 

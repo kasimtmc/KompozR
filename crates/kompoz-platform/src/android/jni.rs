@@ -127,6 +127,7 @@ mod slot {
     pub const GET_STATIC_METHOD_ID: usize = 113;
     pub const CALL_STATIC_OBJECT_METHOD_A: usize = 116;
     pub const CALL_STATIC_BOOLEAN_METHOD_A: usize = 119;
+    pub const CALL_STATIC_LONG_METHOD_A: usize = 134;
     pub const CALL_STATIC_VOID_METHOD_A: usize = 143;
     pub const GET_ARRAY_LENGTH: usize = 171;
     pub const NEW_BYTE_ARRAY: usize = 176;
@@ -557,6 +558,22 @@ impl<'a> Env<'a> {
             call(self.raw, class.0, method.0, args.as_ptr())
         };
         !self.check() && r != 0
+    }
+
+    /// `class.method(args)` of a static method returning a long; none if it threw (the exception logged and cleared);
+    /// `class` a global reference of the class the method was found in.
+    pub fn call_static_long(&self, class: JObject, method: MethodId, args: &[jvalue]) -> Option<jlong> {
+        if class.is_null() {
+            return None;
+        }
+        // SAFETY: CallStaticLongMethodA of a live class's static method, with the arguments its signature takes (the
+        // caller's).
+        let r = unsafe {
+            let call: unsafe extern "system" fn(*mut JNIEnv, jclass, jmethodID, *const jvalue) -> jlong =
+                self.f(slot::CALL_STATIC_LONG_METHOD_A);
+            call(self.raw, class.0, method.0, args.as_ptr())
+        };
+        (!self.check()).then_some(r)
     }
 
     /// `class.method(args)` of a static method returning nothing; false if it threw (the exception logged and

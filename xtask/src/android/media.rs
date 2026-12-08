@@ -21,6 +21,9 @@
 //! the same header asked for (the downloads' requests carry it as the players' do), each file answered
 //! [`STREAM_DELAY`] late so that a download runs long enough to be paused; the app's request `GET /__stop` stops it
 //! (examples/showcase/src/media_check/streams_android.rs: then the stored streams play with no server).
+//!
+//! The engine (stage 17 V8): `--engine mediacodec` runs the check on KompozR's own MediaCodec engine (a file
+//! `kompoz-media-engine` in the app's files says it), `--engine exoplayer` on ExoPlayer's; CI runs both.
 
 use super::{Options, adb, adb_output, quoted};
 use std::io::{BufRead, BufReader, Write};
@@ -297,7 +300,9 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
             &format!(
                 "mkdir -p files && cp /data/local/tmp/kompoz-media-fixture.mkv files/ && \
                  echo http://127.0.0.1:{port} > files/kompoz-media-server && \
-                 echo http://127.0.0.1:{stream_port} > files/kompoz-media-streams && touch files/kompoz-media-check"
+                 echo http://127.0.0.1:{stream_port} > files/kompoz-media-streams && \
+                 echo {engine} > files/kompoz-media-engine && touch files/kompoz-media-check",
+                engine = o.engine.as_deref().unwrap_or("")
             ),
         )?;
         adb(o, &["logcat", "-c"])?;
@@ -317,11 +322,16 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     if let Some(out) = &o.out {
         let _ = std::fs::create_dir_all(out);
         let log = adb_output(o, &["logcat", "-d", "-v", "threadtime"], None).unwrap_or_default();
-        let _ = std::fs::write(out.join("logcat-media.txt"), log);
+        let name = match &o.engine {
+            Some(engine) => format!("logcat-media-{engine}.txt"),
+            None => "logcat-media.txt".into(),
+        };
+        let _ = std::fs::write(out.join(name), log);
     }
     let _ = run_as(
         o,
-        "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-fixture.mkv",
+        "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-fixture.mkv \
+         files/kompoz-media-engine",
     );
     let _ = adb(o, &["shell", "rm", "-f", "/data/local/tmp/kompoz-media-fixture.mkv"]);
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{port}")]);

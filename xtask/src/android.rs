@@ -142,7 +142,8 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android ci-emulator [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android webview-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android filekit-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
-                     cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] [--engine \
+                     exoplayer|mediacodec] | \
                      cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
@@ -166,6 +167,8 @@ struct Options {
     seconds: u64,
     /// cold-start: how many starts.
     runs: usize,
+    /// media-check: the engine the check runs (stage 17 V8: `exoplayer`, `mediacodec`; none: the app's default).
+    engine: Option<String>,
     free: Vec<String>,
 }
 
@@ -190,6 +193,13 @@ impl Options {
                 }
                 "--headless" => o.headless = true,
                 "--apk" => o.apk = Some(PathBuf::from(value()?)),
+                "--engine" => {
+                    let v = value()?;
+                    if !matches!(v.as_str(), "exoplayer" | "mediacodec") {
+                        return Err(format!("--engine {v}: exoplayer or mediacodec"));
+                    }
+                    o.engine = Some(v);
+                }
                 "--seconds" => {
                     let v = value()?;
                     o.seconds = v.parse().map_err(|_| format!("--seconds {v}: not seconds"))?;

@@ -11,8 +11,8 @@ use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::VideoFrame;
 
 /// The frame at `position_ms` of `uri`, none when it can't be decoded.
-pub fn frame_at(uri: &str, position_ms: i64) -> Option<VideoFrame> {
-    let source = Source::open(uri).ok()?;
+pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFrame> {
+    let source = Source::open(uri, headers).ok()?;
     let extractor = source.extractor().ok()?;
     let index = (0..extractor.track_count()).find(|&i| {
         extractor

@@ -215,23 +215,30 @@ fn read_format(f: &Format) -> TrackFormat {
     }
 }
 
+/// How a session opens: its HTTP headers (NUL-ended texts), whether only its sound plays, its id, its interruption
+/// mode (0 exclusive focus, 1 mixing, 2 ducking others).
+pub struct Opening {
+    pub headers: Vec<u8>,
+    pub audio_only: bool,
+    pub session: i64,
+    pub interruption_mode: i32,
+}
+
 impl Player {
     /// Opens `uri` (on this, the player's thread), reports ready or an error; none on an error.
-    #[allow(clippy::too_many_arguments)]
     pub fn open(
         uri: &str,
         listener: SessionListener,
         output: Option<VideoOutput>,
         status: Arc<Status>,
-        audio_only: bool,
-        session: i64,
-        interruption_mode: i32,
+        opening: Opening,
     ) -> Option<Player> {
+        let Opening { headers, audio_only, session, interruption_mode } = opening;
         let fail = |kind: SessionErrorKind, message: String| {
             super::super::log_error(&format!("kompoz: MediaCodec engine: {message}"));
             listener.on_error(kind, message);
         };
-        let source = match Source::open(uri) {
+        let source = match Source::open(uri, &headers) {
             Ok(s) => s,
             Err((kind, message)) => {
                 fail(kind, message);

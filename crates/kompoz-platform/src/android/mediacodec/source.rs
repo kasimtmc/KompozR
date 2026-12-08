@@ -1,7 +1,7 @@
 //! Where the MediaCodec engine reads a media from, and its extractors made over it: a file (a path, a `file:` URI),
 //! a descriptor another app passed (`fd:N`, or a `content://` URI opened by its provider: an "open with"), an asset
-//! of the APK (`asset:///`: its descriptor where it is stored uncompressed, else its bytes), or an http(s) URL (the
-//! platform's own HTTP stack, through MediaExtractor's URL source). Every extractor of a session is made and used by
+//! of the APK (`asset:///`: its descriptor where it is stored uncompressed, else its bytes), or an http(s) URL (read
+//! range by range through Java's HttpURLConnection, the session's headers on every request). Every extractor of a session is made and used by
 //! its player thread alone (a descriptor's reads are positioned: extractors over one file don't disturb each other).
 //!
 //! An FFI module: its `unsafe` is here, each block saying why it holds.
@@ -26,8 +26,9 @@ pub fn set_asset_manager(manager: *mut AAssetManager) {
 pub enum Source {
     /// A descriptor (ours, closed when the source goes), the media from `offset`, `length` bytes.
     Fd { fd: i32, offset: i64, length: i64 },
-    /// A URL MediaExtractor fetches itself.
-    Url(String),
+    /// An http(s) URL, read range by range (Java's HttpURLConnection) with the session's headers, `length` bytes
+    /// (none: unknown).
+    Http(Arc<HttpMedia>),
     /// Bytes in memory (a compressed asset's).
     Memory(Arc<Vec<u8>>),
 }
@@ -64,10 +65,19 @@ fn percent_decode(text: &str) -> String {
 
 impl Source {
     /// The source `uri` names (opened now: on the player thread, attached to the VM).
-    pub fn open(uri: &str) -> Result<Source, SourceError> {
+    pub fn open(uri: &str, headers: &[u8]) -> Result<Source, SourceError> {
         let lower = uri.to_ascii_lowercase();
         if lower.starts_with("http://") || lower.starts_with("https://") {
-            return Ok(Source::Url(uri.to_string()));
+            return match super::http_length(uri, headers) {
+                -1 => Err((SessionErrorKind::Network, format!("{uri} can't be reached"))),
+                -2 => Err((SessionErrorKind::Source, format!("{uri}: the server refused it"))),
+                n => Ok(Source::Http(Arc::new(HttpMedia {
+                    url: uri.to_string(),
+                    headers: headers.to_vec(),
+                    length: (n >= 0).then_some(n),
+                    blocks: std::sync::Mutex::new(Vec::new()),
+                }))),
+            };
         }
         if let Some(n) = uri.strip_prefix("fd://").or_else(|| uri.strip_prefix("fd:")) {
             let fd: i32 =
@@ -138,16 +148,8 @@ impl Source {
         let status = match self {
             // SAFETY: a live extractor; the descriptor ours (the extractor duplicates it).
             Source::Fd { fd, offset, length } => unsafe { AMediaExtractor_setDataSourceFd(e.0, *fd, *offset, *length) },
-            Source::Url(url) => {
-                let c = CString::new(url.as_str()).map_err(|_| (SessionErrorKind::Source, url.clone()))?;
-                // SAFETY: as above; the thread attached to the VM (the URL source's HTTP is Java's).
-                let status = unsafe { AMediaExtractor_setDataSource(e.0, c.as_ptr()) };
-                if status != AMEDIA_OK {
-                    return Err((SessionErrorKind::Network, format!("{url} can't be fetched (status {status})")));
-                }
-                status
-            }
-            Source::Memory(bytes) => memory_source(&mut e, bytes.clone()),
+            Source::Http(media) => custom_source(&mut e, Box::new(Reader::Http(media.clone()))),
+            Source::Memory(bytes) => custom_source(&mut e, Box::new(Reader::Memory(bytes.clone()))),
         };
         if status != AMEDIA_OK {
             return Err((
@@ -172,31 +174,107 @@ impl Source {
                 let tail = bytes[bytes.len().saturating_sub(n).max(head.len())..].to_vec();
                 (head, tail)
             }
-            Source::Url(_) => (Vec::new(), Vec::new()),
+            Source::Http(_) => (Vec::new(), Vec::new()),
         }
     }
 }
 
-/// An AMediaDataSource over bytes in memory, set as `e`'s source (its user data freed when the extractor closes it).
-fn memory_source(e: &mut Extractor, bytes: Arc<Vec<u8>>) -> media_status_t {
+/// The size of the blocks an http(s) media is read in, and how many are kept.
+const BLOCK: i64 = 512 * 1024;
+const KEPT_BLOCKS: usize = 6;
+
+/// An http(s) media read range by range (each block once while it is kept: the extractors' small reads served from
+/// it).
+pub struct HttpMedia {
+    url: String,
+    headers: Vec<u8>,
+    length: Option<i64>,
+    /// The blocks read last, by their offsets (the most recent last).
+    blocks: std::sync::Mutex<Vec<(i64, Arc<Vec<u8>>)>>,
+}
+
+impl HttpMedia {
+    fn block(&self, start: i64) -> Option<Arc<Vec<u8>>> {
+        let mut blocks = self.blocks.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(i) = blocks.iter().position(|(at, _)| *at == start) {
+            let b = blocks.remove(i);
+            let data = b.1.clone();
+            blocks.push(b);
+            return Some(data);
+        }
+        drop(blocks);
+        let data = Arc::new(super::http_read(&self.url, &self.headers, start, BLOCK as i32)?);
+        let mut blocks = self.blocks.lock().unwrap_or_else(|e| e.into_inner());
+        blocks.push((start, data.clone()));
+        if blocks.len() > KEPT_BLOCKS {
+            blocks.remove(0);
+        }
+        Some(data)
+    }
+
+    /// Reads into `buffer` from `offset`: how many bytes (0 at the end, -1 on a failure).
+    fn read_at(&self, offset: i64, buffer: &mut [u8]) -> isize {
+        if self.length.is_some_and(|l| offset >= l) {
+            return 0;
+        }
+        let mut done = 0usize;
+        while done < buffer.len() {
+            let at = offset + done as i64;
+            let start = at - at % BLOCK;
+            let Some(block) = self.block(start) else { return if done > 0 { done as isize } else { -1 } };
+            let from = (at - start) as usize;
+            if from >= block.len() {
+                break;
+            }
+            let n = (block.len() - from).min(buffer.len() - done);
+            buffer[done..done + n].copy_from_slice(&block[from..from + n]);
+            done += n;
+            if block.len() < BLOCK as usize {
+                break;
+            }
+        }
+        done as isize
+    }
+}
+
+/// What a custom data source reads from.
+enum Reader {
+    Memory(Arc<Vec<u8>>),
+    Http(Arc<HttpMedia>),
+}
+
+/// An AMediaDataSource over `reader`, set as `e`'s source (the reader freed when the extractor closes it; the source
+/// deleted after the extractor).
+fn custom_source(e: &mut Extractor, reader: Box<Reader>) -> media_status_t {
     unsafe extern "C" fn read_at(user: *mut c_void, offset: i64, buffer: *mut c_void, size: usize) -> isize {
-        // SAFETY: `user` is the boxed Arc set below, alive until `close`; `buffer` holds `size` bytes.
-        let bytes = unsafe { &*(user as *const Arc<Vec<u8>>) };
-        if offset < 0 || offset as usize >= bytes.len() {
+        // SAFETY: `user` is the boxed reader set below, alive until `close`; `buffer` holds `size` bytes.
+        let (reader, buffer) =
+            unsafe { (&*(user as *const Reader), std::slice::from_raw_parts_mut(buffer.cast::<u8>(), size)) };
+        if offset < 0 {
             return -1;
         }
-        let n = size.min(bytes.len() - offset as usize);
-        // SAFETY: as above.
-        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr().add(offset as usize), buffer.cast::<u8>(), n) };
-        n as isize
+        match reader {
+            Reader::Memory(bytes) => {
+                if offset as usize >= bytes.len() {
+                    return 0;
+                }
+                let n = size.min(bytes.len() - offset as usize);
+                buffer[..n].copy_from_slice(&bytes[offset as usize..offset as usize + n]);
+                n as isize
+            }
+            Reader::Http(media) => media.read_at(offset, buffer),
+        }
     }
     unsafe extern "C" fn get_size(user: *mut c_void) -> isize {
         // SAFETY: as above.
-        unsafe { (*(user as *const Arc<Vec<u8>>)).len() as isize }
+        match unsafe { &*(user as *const Reader) } {
+            Reader::Memory(bytes) => bytes.len() as isize,
+            Reader::Http(media) => media.length.map_or(-1, |l| l as isize),
+        }
     }
     unsafe extern "C" fn close(user: *mut c_void) {
-        // SAFETY: the box made below, freed once (the extractor calls close once).
-        drop(unsafe { Box::from_raw(user as *mut Arc<Vec<u8>>) });
+        // SAFETY: the box made below, freed once (the extractor closes its source once).
+        drop(unsafe { Box::from_raw(user as *mut Reader) });
     }
     // SAFETY: a new data source given its callbacks and user data, then set as the extractor's (kept with it and
     // deleted after it: Extractor's drop).
@@ -205,7 +283,7 @@ fn memory_source(e: &mut Extractor, bytes: Arc<Vec<u8>>) -> media_status_t {
         if source.is_null() {
             return -1;
         }
-        AMediaDataSource_setUserdata(source, Box::into_raw(Box::new(bytes)).cast());
+        AMediaDataSource_setUserdata(source, Box::into_raw(reader).cast());
         AMediaDataSource_setReadAt(source, read_at);
         AMediaDataSource_setGetSize(source, get_size);
         AMediaDataSource_setClose(source, close);

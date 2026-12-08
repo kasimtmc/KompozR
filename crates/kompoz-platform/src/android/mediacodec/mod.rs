@@ -12,8 +12,8 @@
 //! What it plays: what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV,
 //! AAC/ADTS, AMR, 3GP…) and its decoders decode (H.264, HEVC with HDR10/HLG/HDR10+, VP8, VP9, AV1, Dolby Vision
 //! through its decoder or its compatible base layer; AAC, Opus, Vorbis, FLAC, MP3, …), from files, descriptors,
-//! `content://` URIs, the APK's assets and http(s) URLs (MediaExtractor's own HTTP: no custom headers, no disk
-//! cache). Adaptive streams (HLS, DASH, Smooth Streaming), offline downloads and the media session stay
+//! `content://` URIs, the APK's assets and http(s) URLs (read range by range through Java's HttpURLConnection with the
+//! session's headers; no disk cache). Adaptive streams (HLS, DASH, Smooth Streaming), offline downloads and the media session stay
 //! ExoPlayer's (`:kompoz-media`).
 //!
 //! An FFI module: each `unsafe` block says why it holds.
@@ -48,6 +48,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 struct Java {
     class: Global,
     open_content: MethodId,
+    http_length: MethodId,
+    http_read: MethodId,
     request_focus: MethodId,
     abandon_focus: MethodId,
 }
@@ -75,6 +77,8 @@ pub(super) fn load(env: &Env<'_>) {
         let s = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         let java = Java {
             open_content: s(c"openContent", c"([B)[J")?,
+            http_length: s(c"httpLength", c"([B[B)J")?,
+            http_read: s(c"httpRead", c"([B[BJI)[B")?,
             request_focus: s(c"requestFocus", c"(JI)Z")?,
             abandon_focus: s(c"abandonFocus", c"(J)V")?,
             class: env.new_global(class.object())?,
@@ -108,6 +112,24 @@ fn open_content(uri: &str) -> Option<(i32, i64, i64)> {
     let result = env.call_static_object(java.class.object(), java.open_content, &[jvalue::from(bytes.object())])?;
     let v = env.longs(result.object());
     (v.len() == 3 && v[0] >= 0).then(|| (v[0] as i32, v[1], v[2]))
+}
+
+/// An http(s) media's length with `headers` (NUL-ended texts): -1 unreachable, -2 an error status, -3 unknown.
+fn http_length(url: &str, headers: &[u8]) -> i64 {
+    let (Some(java), Some(env)) = (JAVA.get(), super::network::thread_env()) else { return -1 };
+    let (Some(u), Some(h)) = (env.new_bytes(url.as_bytes()), env.new_bytes(headers)) else { return -1 };
+    let args = [jvalue::from(u.object()), jvalue::from(h.object())];
+    env.call_static_long(java.class.object(), java.http_length, &args).unwrap_or(-1)
+}
+
+/// `length` bytes of an http(s) media from `offset` (fewer at its end), none if the request failed.
+fn http_read(url: &str, headers: &[u8], offset: i64, length: i32) -> Option<Vec<u8>> {
+    let java = JAVA.get()?;
+    let env = super::network::thread_env()?;
+    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
+    let args = [jvalue::from(u.object()), jvalue::from(h.object()), offset.into(), length.into()];
+    let bytes = env.call_static_object(java.class.object(), java.http_read, &args)?;
+    env.bytes(bytes.object())
 }
 
 /// Asks the audio focus for session `id` as its interruption mode says; false if refused.
@@ -149,9 +171,7 @@ impl PlaybackEngine for MediaCodecEngine {
         listener: SessionListener,
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
-        if !headers.is_empty() {
-            super::log_line("kompoz: MediaCodec engine: HTTP headers aren't sent (MediaExtractor's own HTTP)");
-        }
+        let headers = super::media3::headers_bytes(headers);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let output = (!self.config.audio_only).then(VideoOutput::new);
         let status = Arc::new(Status::default());
@@ -166,10 +186,11 @@ impl PlaybackEngine for MediaCodecEngine {
             InterruptionMode::DuckOthers => 2,
         };
         let (uri, out, st, audio_only) = (uri.to_string(), output.clone(), status.clone(), self.config.audio_only);
+        let open = player::Opening { headers, audio_only, session: id, interruption_mode: mode };
         let spawned = std::thread::Builder::new().name("kompoz-mediacodec".into()).spawn(move || {
             // (attached to the VM for the thread's life: MediaExtractor's HTTP and the Java calls need it)
             let _ = super::network::thread_env();
-            if let Some(player) = Player::open(&uri, listener, out, st, audio_only, id, mode) {
+            if let Some(player) = Player::open(&uri, listener, out, st, open) {
                 player.run(rx);
             }
             sessions(|s| s.remove(&id));
@@ -197,9 +218,9 @@ impl PlaybackEngine for MediaCodecEngine {
 
     /// A frame at a time, decoded by its own extractor and decoder (off the UI thread).
     fn frame_decoder(&self) -> Option<FrameDecoder> {
-        Some(Arc::new(|uri: &str, position_ms: i64, _: &BTreeMap<String, String>| {
+        Some(Arc::new(|uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
             let _ = super::network::thread_env();
-            thumbnail::frame_at(uri, position_ms)
+            thumbnail::frame_at(uri, position_ms, &super::media3::headers_bytes(headers))
         }))
     }
 }

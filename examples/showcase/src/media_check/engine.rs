@@ -9,14 +9,19 @@
 //! any request without the header `X-Kompoz-Check: v2`) the headers on every HTTP request; the audio effects (the
 //! output level of a tone flat, louder, a band cut) and silences skipped, on a WAV written then. Each step logged
 //! ("kompoz: media check: …"), then "passed" or "FAILED", and the app quits.
+//!
+//! (stage 17 V8) On Android, `KOMPOZ_MEDIA_ENGINE` (or a file `kompoz-media-engine`: `mediacodec` or `exoplayer`)
+//! picks the engine the check runs (`cargo xtask android media-check --engine mediacodec`): KompozR's own MediaCodec
+//! engine runs the same steps, and a few of its own — a media opened from a file descriptor (an "open with"), the
+//! speed with the pitch kept (its own time stretching) — while adaptive streams and downloads stay ExoPlayer's.
 
 use super::say;
 use crate::Res;
 use kompoz::coroutines::delay_ms;
 use kompoz::media_engine::test_engine::{self, TONE_WAV_LEVEL_DB};
 use kompoz::media_engine::{
-    EqualizerBand, InitialPlayerState, MediaItem, MediaPlaybackState, RepeatMode, SeekMode, TrackType,
-    VideoPlayerError, create_media_playback_state,
+    AndroidEngine, EqualizerBand, InitialPlayerState, MediaItem, MediaPlaybackState, RepeatMode, SeekMode, TrackType,
+    VideoPlayerError, create_media_playback_state, default_android_engine, set_default_android_engine,
 };
 use kompoz::prelude::*;
 use std::cell::Cell;
@@ -66,7 +71,14 @@ macro_rules! ensure {
 /// The check: the engine's steps, then the verdict and the app's end.
 #[kompozable]
 pub fn MediaCheck() {
-    let player = remember(|| Rc::new(create_media_playback_state()));
+    // (stage 17 V8) The engine asked for, for every state made from now on.
+    let player = remember(|| {
+        if let Some(engine) = option("KOMPOZ_MEDIA_ENGINE", "kompoz-media-engine", true) {
+            let engine = if engine == "mediacodec" { AndroidEngine::MediaCodec } else { AndroidEngine::ExoPlayer };
+            set_default_android_engine(engine);
+        }
+        Rc::new(create_media_playback_state())
+    });
     let p = player.clone();
     // (what reads a decoder's frame back: the app's own renderer, which imports it as it would draw it)
     let platform = LocalPlatform.current().get();
@@ -205,6 +217,9 @@ async fn steps(
     shown: &Shown,
     display_hdr: bool,
 ) -> Result<(), String> {
+    // (stage 17 V8) Which engine runs: KompozR's own MediaCodec engine has steps of its own.
+    let mediacodec = cfg!(target_os = "android") && default_android_engine() == AndroidEngine::MediaCodec;
+    say(if mediacodec { "engine: MediaCodec (KompozR's own)" } else { "engine: the platform's default" });
     let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
     let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
     let ended = Rc::new(Cell::new(0));
@@ -275,6 +290,22 @@ async fn steps(
     p.set_preserves_pitch(true);
     ensure!(moved * 10 > took * 15, "at 2×, {moved} ms of media in {took} ms");
     say(&format!("at 2×: {moved} ms of media in {took} ms"));
+
+    // (stage 17 V8) The speed with the pitch kept (the MediaCodec engine's own time stretching): the position moves
+    // as fast, the sound goes on.
+    if mediacodec {
+        p.set_preserves_pitch(true);
+        p.set_playback_speed(2.0);
+        seek(p, 500).await;
+        let (from, start) = (p.position_ms(), Instant::now());
+        p.play();
+        delay_ms(1200).await;
+        let (moved, took) = (p.position_ms() - from, start.elapsed().as_millis() as i64);
+        p.pause();
+        p.set_playback_speed(1.0);
+        ensure!(moved * 10 > took * 15, "at 2× with the pitch kept, {moved} ms of media in {took} ms");
+        say(&format!("at 2× with the pitch kept: {moved} ms of media in {took} ms"));
+    }
 
     // A native loop: past the end, back to the start, still playing, never ended.
     p.set_repeat_mode(RepeatMode::ONE);
@@ -355,6 +386,21 @@ async fn steps(
         say("no fixture: subtitle cues and key-frame seeks not checked");
     }
 
+    // (stage 17 V8) A media given as a file descriptor (what an "open with" from another app passes: `fd:N`).
+    if mediacodec && let Some(fixture) = option("KOMPOZ_MEDIA_FIXTURE", "kompoz-media-fixture.mkv", false) {
+        use std::os::fd::AsRawFd;
+        let file = std::fs::File::open(&fixture).map_err(|e| format!("{fixture}: {e}"))?;
+        let opened = open(p, &format!("fd:{}", file.as_raw_fd()), Vec::new()).await;
+        // (ours closed: the engine reads a duplicate of its own)
+        drop(file);
+        opened?;
+        ensure!((2900..=3100).contains(&p.duration_ms()), "the fixture by its descriptor: {} ms", p.duration_ms());
+        p.play();
+        ensure!(until(5_000, || p.position_ms() > 700).await, "by its descriptor the position didn't move");
+        p.pause();
+        say("a media opened from a file descriptor");
+    }
+
     // The server: the headers on every request (it refuses a request without them).
     if let Some(server) = option("KOMPOZ_MEDIA_SERVER", "kompoz-media-server", true) {
         let url = format!("{server}/clip.mkv");
@@ -371,8 +417,13 @@ async fn steps(
         say("no server: HTTP headers not checked");
     }
 
-    // (stage 17 V6a) Adaptive streams, their variants and offline downloads, from the xtask's stream server.
-    super::streams::steps(p).await?;
+    // (stage 17 V6a) Adaptive streams, their variants and offline downloads, from the xtask's stream server (ExoPlayer's
+    // alone on Android: the MediaCodec engine plays progressive media).
+    if mediacodec {
+        say("the MediaCodec engine: adaptive streams and downloads are ExoPlayer's, not checked");
+    } else {
+        super::streams::steps(p).await?;
+    }
 
     // The audio effects and the silences, on a tone-and-silence WAV written here: the level flat, louder, a band cut;
     // the silence skipped.
