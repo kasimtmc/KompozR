@@ -147,6 +147,10 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("hdr_frames_keep_their_range_for_hdr", video::hdr_frames_keep_their_range_for_hdr),
     ("hdr_frames_are_encoded_for_the_display", video::hdr_frames_are_encoded_for_the_display),
     ("frames_go_back_once_the_gpu_is_done", video::frames_go_back_once_the_gpu_is_done),
+    (
+        "colour_transforms_and_dynamic_metadata_match_the_model",
+        video::colour_transforms_and_dynamic_metadata_match_the_model,
+    ),
     #[cfg(all(target_os = "linux", not(target_os = "android")))]
     ("dmabuf_frames_are_imported", video::dmabuf_frames_are_imported),
 ];

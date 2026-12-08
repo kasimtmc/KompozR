@@ -2,6 +2,7 @@
 //! fallback where no renderer draws it (thumbnails of frames in memory, headless tests), and the model the GPU's is
 //! checked against. Only frames in memory ([`VideoBuffer::Planes`]): a hardware buffer is the GPU's to read.
 
+use super::grading::LutStage;
 use super::{ColorPrimaries, ColorTransfer, GpuVideoFrame, VideoBuffer, VideoPixelFormat};
 
 /// What the frame is made for: an SDR target whose white is `sdr_white_nits` (HDR content tone mapped to it).
@@ -213,10 +214,14 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
     } else {
         (0.0, 0.0)
     };
-    let c = &frame.color;
+    let lut = frame.lut();
+    let input_lut = lut.as_ref().filter(|l| l.stage == LutStage::Input);
+    // (an input LUT's output is in the colour it declares: the conversion goes on from there)
+    let (transfer, primaries) = input_lut.map_or((frame.color.transfer, frame.color.primaries), |l| l.output);
     let white = target.sdr_white_nits.max(1.0);
-    let peak = match c.transfer {
-        ColorTransfer::Pq | ColorTransfer::Linear => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
+    let peak = match transfer {
+        ColorTransfer::Pq if input_lut.is_some() => 1000.0,
+        ColorTransfer::Pq | ColorTransfer::Linear => frame.content_peak(1000.0),
         _ => 1000.0,
     };
     let (dw, dh) = frame.display_size;
@@ -244,13 +249,18 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
                     ([planes[0].sample(u, v)[0], cb, cr], 1.0)
                 }
             };
-            let rgb: [f32; 3] = std::array::from_fn(|i| {
+            let mut rgb: [f32; 3] = std::array::from_fn(|i| {
                 rows[i][0] * sample[0] + rows[i][1] * sample[1] + rows[i][2] * sample[2] + rows[i][3]
             });
-            let pixel: [f32; 3] = match c.transfer {
-                ColorTransfer::Sdr if c.primaries == ColorPrimaries::Bt709 => rgb,
+            if let Some(l) = input_lut {
+                rgb = l.lut.sample(rgb.map(|v| v.clamp(0.0, 1.0)));
+            }
+            let mut pixel: [f32; 3] = match transfer {
+                // (SDR in BT.709's primaries, and log footage: its values as they are)
+                ColorTransfer::Sdr if primaries == ColorPrimaries::Bt709 => rgb,
+                ColorTransfer::Log(_) => rgb,
                 ColorTransfer::Sdr => {
-                    let light = to_bt709(rgb.map(|v| v.clamp(0.0, 1.0).powf(2.4)), c.primaries);
+                    let light = to_bt709(rgb.map(|v| v.clamp(0.0, 1.0).powf(2.4)), primaries);
                     light.map(|v| v.clamp(0.0, 1.0).powf(1.0 / 2.4))
                 }
                 transfer => {
@@ -264,7 +274,7 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
                         }
                         _ => rgb.map(|v| v * 80.0 / white),
                     };
-                    let light = to_bt709(light, c.primaries);
+                    let light = to_bt709(light, primaries);
                     let mut positive = light.map(|v| v.max(0.0));
                     let m = positive.iter().cloned().fold(0.0, f32::max) * white;
                     let content_peak = if transfer == ColorTransfer::Hlg { 1000.0 } else { peak };
@@ -277,6 +287,9 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
                     positive.map(srgb_encode)
                 }
             };
+            if let Some(l) = lut.as_ref().filter(|l| l.stage == LutStage::Display) {
+                pixel = l.lut.sample(pixel.map(|v| v.clamp(0.0, 1.0)));
+            }
             let i = (y as usize * dw as usize + x as usize) * 4;
             out[i] = byte(pixel[0]);
             out[i + 1] = byte(pixel[1]);

@@ -47,8 +47,9 @@ pub use engine::{
     set_media_http_client, set_playback_engine_factory,
 };
 pub use kompoz_graphics::video::{
-    ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, DmaBufPlane, GpuVideoFrame, HdrMetadata, NativeHandle,
-    PlaneLayout, VideoBuffer, VideoColor, VideoPixelFormat, YCbCrMatrix,
+    ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,
+    DolbyVisionPlayback, DynamicHdr, GpuVideoFrame, Hdr10Plus, HdrMetadata, LogCurve, LogView, Lut3d, LutStage,
+    NativeHandle, PlaneLayout, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,
 };
 pub use metadata::VideoMetadata;
 pub use state::{
@@ -56,10 +57,10 @@ pub use state::{
     PREVIOUS_RESTARTS_AFTER_MS, create_media_playback_state,
 };
 pub use types::{
-    AudioMode, CacheConfig, EqualizerBand, ID3_SCHEME, InitialPlayerState, InterruptionMode, MAX_EQUALIZER_GAIN_DB,
-    MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode, SeekMode, TimedMetadata,
-    TrackType, VideoPlayerError, VideoPlayerErrorCodecError, VideoPlayerErrorNetworkError, VideoPlayerErrorSourceError,
-    VideoPlayerErrorUnknownError,
+    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, ID3_SCHEME, InitialPlayerState, InterruptionMode,
+    MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode,
+    SeekMode, TimedMetadata, TrackType, VideoPlayerError, VideoPlayerErrorCodecError, VideoPlayerErrorNetworkError,
+    VideoPlayerErrorSourceError, VideoPlayerErrorUnknownError, default_android_engine, set_default_android_engine,
 };
 pub use util::{
     MediaPlayerLoggingLevel, PlatformFileUri, TaggedLogger, allow_media_player_logging, media_player_logging_level,
@@ -69,10 +70,10 @@ pub use util::{
 /// What an app writes with (the engine contract left out).
 pub mod prelude {
     pub use crate::{
-        AudioMode, CacheConfig, DownloadState, EqualizerBand, InitialPlayerState, InterruptionMode, MAX_PLAYBACK_SPEED,
-        MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads, MediaItem, MediaPlaybackState, MediaTrack, PlatformFileUri,
-        PlaybackStats, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError,
-        create_media_playback_state,
+        AndroidEngine, AudioMode, CacheConfig, ColorTransform, DownloadState, EqualizerBand, InitialPlayerState,
+        InterruptionMode, LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload,
+        MediaDownloads, MediaItem, MediaPlaybackState, MediaTrack, PlatformFileUri, PlaybackStats, RepeatMode,
+        SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError, create_media_playback_state,
     };
 }
 

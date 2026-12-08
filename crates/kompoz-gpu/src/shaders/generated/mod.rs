@@ -433,4 +433,4 @@ pub const VIDEO_PRESENT_NAMES: InterfaceNames = InterfaceNames {
 
 /// What video.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
 /// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const VIDEO_VERSION: u64 = 0x4b9371508d2d16ae;
+pub const VIDEO_VERSION: u64 = 0x40a4a637a802b84a;

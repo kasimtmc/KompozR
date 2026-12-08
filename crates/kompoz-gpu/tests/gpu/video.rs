@@ -470,6 +470,60 @@ pub fn hdr_frames_are_encoded_for_the_display(g: &mut Gpu) {
     check!((high - nits_to_pq(1000.0)).abs() < 2.0 / 1023.0, "  HDR10 1000 cd/m²: {high}, want {}", nits_to_pq(1000.0));
 }
 
+/// (stage 17 V8) Colour transforms and dynamic metadata, each against the CPU model (kompoz-graphics'
+/// `video::cpu`, itself checked against the curves' published values): log footage shown as log by default (its code
+/// values as they are), made viewable by an input-stage LUT (S-Log3 to SDR BT.709), a creative LUT at the display
+/// stage, and HDR10+'s scene peak replacing MaxCLL in the tone mapping.
+pub fn colour_transforms_and_dynamic_metadata_match_the_model(g: &mut Gpu) {
+    use kompoz_graphics::video::cpu::{SdrTarget, to_rgba};
+    use kompoz_graphics::video::{ColorTransfer, ColorTransform, DynamicHdr, LogCurve, LogView, Lut3d, LutStage};
+    let probes = [(1, 1), (6, 1), (1, 6), (6, 6)];
+    let log =
+        VideoColor { transfer: ColorTransfer::Log(LogCurve::SLog3), range: ColorRange::Full, ..VideoColor::BT709 };
+    let codes: [[u16; 3]; 4] = [[100, 128, 128], [105, 128, 128], [150, 100, 160], [240, 140, 110]];
+    let frame = || quadrant_frame(8, 8, codes, false, log);
+    let invert = Arc::new(Lut3d::from_fn(17, |c| [1.0 - c[0], 1.0 - c[1], c[2] * 0.5]));
+    let transforms = [
+        ("as log", ColorTransform::None),
+        ("S-Log3 to SDR", ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }),
+        ("display LUT", ColorTransform::Lut { lut: invert.clone(), stage: LutStage::Display }),
+        ("S-Log3 then LUT", ColorTransform::ToDisplayThenLut { curve: None, lut: invert }),
+    ];
+    for (name, transform) in transforms {
+        let lut = transform.resolve(log.transfer).map(Arc::new);
+        let model = frame();
+        model.set_lut(lut.clone());
+        let (_, _, want) = to_rgba(&model, SdrTarget::default()).expect("in memory");
+        let drawn = frame();
+        drawn.set_lut(lut);
+        let got = draw(g, drawn, 8, 8, SDR);
+        for &(x, y) in &probes {
+            let i = (y * 8 + x) as usize * 4;
+            let w = [want[i], want[i + 1], want[i + 2]];
+            check!(off(got.at(x, y), w) <= 3, "  {name} at ({x}, {y}): {:?}, want {w:?}", got.at(x, y));
+        }
+    }
+    // HDR10+: a dark scene (peak 400 cd/m²) of a 4000 cd/m² film keeps its 300 cd/m² gray (tone mapped from 400, not
+    // from 4000).
+    let color = VideoColor {
+        hdr: Some(HdrMetadata { max_content_light_level: 4000.0, ..HdrMetadata::default() }),
+        ..VideoColor::from_h273(9, 16, 9, false, 2160)
+    };
+    let codes: [[u16; 3]; 4] = [ycbcr10([nits_to_pq(300.0); 3], YCbCrMatrix::Bt2020); 4];
+    let mut model = quadrant_frame(8, 8, codes, true, color);
+    model.dynamic_hdr = Some(DynamicHdr { scene_peak_nits: 400.0, ..DynamicHdr::default() });
+    let (_, _, want) = to_rgba(&model, SdrTarget::default()).expect("in memory");
+    let mut drawn = quadrant_frame(8, 8, codes, true, color);
+    drawn.dynamic_hdr = model.dynamic_hdr;
+    let got = draw(g, drawn, 8, 8, SDR);
+    let e = (codes[0][0] as f64 - 64.0) / 876.0;
+    let scene = byte(srgb_encode(eetf(pq_to_nits(e), 400.0, 203.0) / 203.0));
+    let film = byte(srgb_encode(eetf(pq_to_nits(e), 4000.0, 203.0) / 203.0));
+    check!(scene != film, "  the scene's and the film's peaks tone map alike ({scene})");
+    check!(off(got.at(1, 1), [scene; 3]) <= 2, "  HDR10+ scene peak: {:?}, want {scene} (not {film})", got.at(1, 1));
+    check!(off(got.at(1, 1), [want[36], want[37], want[38]]) <= 2, "  HDR10+ vs the CPU model: {:?}", &want[36..39]);
+}
+
 /// A frame's buffer goes back to its decoder only once the GPU is done with the pass that read it: not when the
 /// bitmap lets go of it, but when the device's frame that drew it has finished.
 pub fn frames_go_back_once_the_gpu_is_done(g: &mut Gpu) {

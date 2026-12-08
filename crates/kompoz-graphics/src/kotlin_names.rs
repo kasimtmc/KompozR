@@ -201,20 +201,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::video::ColorTransfer;
-    impl ::kompoz_runtime::kt::KtToString for ColorTransfer {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Sdr => "Sdr",
-                Self::Pq => "Pq",
-                Self::Hlg => "Hlg",
-                Self::Linear => "Linear",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::video::ColorPrimaries;
     impl ::kompoz_runtime::kt::KtToString for ColorPrimaries {
         fn kt_write(&self, out: &mut String) {
@@ -224,6 +210,60 @@ const _: () = {
                 Self::Bt601_625 => "Bt601_625",
                 Self::Bt2020 => "Bt2020",
                 Self::DisplayP3 => "DisplayP3",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::dynamic::SampleCodec;
+    impl ::kompoz_runtime::kt::KtToString for SampleCodec {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::H264 => "H264",
+                Self::Hevc => "Hevc",
+                Self::Av1 => "Av1",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::grading::LogCurve;
+    impl ::kompoz_runtime::kt::KtToString for LogCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::SLog3 => "SLog3",
+                Self::VLog => "VLog",
+                Self::CLog3 => "CLog3",
+                Self::LogC3 => "LogC3",
+                Self::AppleLog => "AppleLog",
+                Self::FLog => "FLog",
+                Self::Unknown => "Unknown",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::grading::LutStage;
+    impl ::kompoz_runtime::kt::KtToString for LutStage {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Input => "Input",
+                Self::Display => "Display",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::grading::LogView;
+    impl ::kompoz_runtime::kt::KtToString for LogView {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Sdr => "Sdr",
+                Self::Hdr => "Hdr",
             });
         }
     }

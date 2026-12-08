@@ -17,8 +17,9 @@ use crate::engine::{
 use crate::metadata::VideoMetadata;
 use crate::play_order::PlayOrder;
 use crate::types::{
-    AudioMode, CacheConfig, EqualizerBand, InitialPlayerState, MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem,
-    MediaTrack, PlaybackStats, PlayerTrace, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoPlayerError,
+    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, InitialPlayerState, MAX_EQUALIZER_GAIN_DB,
+    MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode, SeekMode, TimedMetadata,
+    TrackType, VideoPlayerError,
 };
 use crate::util::{PlatformFileUri, TaggedLogger, format_time};
 use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, Job as CoroutineJob, delay_ms};
@@ -98,6 +99,8 @@ struct Inner {
     session: RefCell<Option<Rc<dyn PlaybackSession>>>,
     /// (stage 17 V7) The surface of the system's own the video is shown in, if any (each session told as it opens).
     native_surface: Cell<Option<NativeVideoSurface>>,
+    /// (stage 17 V8) The colour transform of every session's frames.
+    color_transform: RefCell<kompoz_graphics::video::ColorTransform>,
     /// The listener of the current session (its events are the current one's).
     session_listener: Cell<u64>,
     ready: Cell<bool>,
@@ -199,16 +202,18 @@ impl std::fmt::Debug for MediaPlaybackState {
 /// on Linux (the other platforms' engines are coming; until then opening a media there fails, saying so).
 /// `audio_mode`: how the audio mixes with other apps' (mobile); `cache_config`: on-disk caching of streamed media
 /// (Android and iOS); `audio_only`: the sound of any media without decoding its picture (an audio player:
-/// `video_width()` stays 0 and no video track plays).
+/// `video_width()` stays 0 and no video track plays); `android_engine`: which engine plays on Android
+/// ([`AndroidEngine`]: ExoPlayer or KompozR's own MediaCodec engine; ignored elsewhere).
 ///
-/// Kotlin: `createMediaPlaybackState(audioMode: AudioMode = AudioMode(), cacheConfig: CacheConfig = CacheConfig(), audioOnly: Boolean = false): MediaPlaybackState`
+/// Kotlin: `createMediaPlaybackState(audioMode: AudioMode = AudioMode(), cacheConfig: CacheConfig = CacheConfig(), audioOnly: Boolean = false, androidEngine: AndroidEngine = AndroidEngine.Auto): MediaPlaybackState`
 #[kompoz_runtime::named]
 pub fn create_media_playback_state(
     #[default(AudioMode::default())] audio_mode: AudioMode,
     #[default(CacheConfig::default())] cache_config: CacheConfig,
     #[default(false)] audio_only: bool,
+    #[default(AndroidEngine::Auto)] android_engine: AndroidEngine,
 ) -> MediaPlaybackState {
-    let engine = make_playback_engine(&EngineConfig { audio_mode, cache_config, audio_only });
+    let engine = make_playback_engine(&EngineConfig { audio_mode, cache_config, audio_only, android_engine });
     MediaPlaybackState::with_engine(engine, &Dispatcher::main())
 }
 
@@ -239,6 +244,7 @@ impl MediaPlaybackState {
             reconcile_queued: Cell::new(false),
             session: RefCell::new(None),
             native_surface: Cell::new(None),
+            color_transform: RefCell::new(kompoz_graphics::video::ColorTransform::None),
             session_listener: Cell::new(0),
             ready: Cell::new(false),
             ended: Cell::new(false),
@@ -350,6 +356,33 @@ impl MediaPlaybackState {
     pub fn set_native_video_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
         self.0.native_surface.set(surface);
         self.0.session().is_some_and(|s| s.set_native_surface(surface)) || surface.is_none()
+    }
+
+    /// (stage 17 V8) Converts the video's colours on every platform (the renderer's LUT stage): log footage made
+    /// viewable ([`ColorTransform::ToDisplay`](kompoz_graphics::video::ColorTransform::ToDisplay): the curve said or
+    /// the one detected from the media's metadata), a `.cube` LUT, or both; [`ColorTransform::None`]: as the
+    /// video's colour tags say (log footage shown as log). This session and the next ones.
+    ///
+    /// [`ColorTransform::None`]: kompoz_graphics::video::ColorTransform::None
+    pub fn set_color_transform(&self, transform: kompoz_graphics::video::ColorTransform) {
+        if let Some(output) = self.0.video_output.get() {
+            output.set_color_transform(transform.clone());
+        }
+        *self.0.color_transform.borrow_mut() = transform;
+    }
+
+    /// The colour transform of the video.
+    pub fn color_transform(&self) -> kompoz_graphics::video::ColorTransform {
+        self.0.color_transform.borrow().clone()
+    }
+
+    /// (stage 17 V8) The camera log encoding the media's metadata says (its frames' transfer), as its last frame
+    /// said; none for other video.
+    pub fn detected_log_curve(&self) -> Option<kompoz_graphics::video::LogCurve> {
+        match self.0.video_output.get()?.video_color()?.transfer {
+            kompoz_graphics::video::ColorTransfer::Log(curve) => Some(curve),
+            _ => None,
+        }
     }
 
     /// Where the current session's frames go, for the video player's surface; none without a session or a picture
@@ -1044,6 +1077,9 @@ impl Inner {
         match opened {
             Ok(session) => {
                 self.video_output.set(session.video_output());
+                if let Some(output) = session.video_output() {
+                    output.set_color_transform(self.color_transform.borrow().clone());
+                }
                 if let Some(surface) = self.native_surface.get() {
                     session.set_native_surface(Some(surface));
                 }
@@ -1149,6 +1185,9 @@ impl Inner {
             }
             Some(p) => {
                 self.video_output.set(p.session.video_output());
+                if let Some(output) = p.session.video_output() {
+                    output.set_color_transform(self.color_transform.borrow().clone());
+                }
                 if let Some(surface) = self.native_surface.get() {
                     p.session.set_native_surface(Some(surface));
                 }

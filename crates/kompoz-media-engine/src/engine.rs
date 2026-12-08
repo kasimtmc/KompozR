@@ -313,6 +313,11 @@ pub enum OutputChange {
 #[derive(Default)]
 struct OutputSlot {
     change: Option<OutputChange>,
+    /// (stage 17 V8) The colour transform asked for, and its LUT as made for frames of the transfer it was made for.
+    transform: kompoz_graphics::video::ColorTransform,
+    resolved: Option<(kompoz_graphics::video::ColorTransfer, Option<Arc<kompoz_graphics::video::VideoLut>>)>,
+    /// The decoder's frame handed last, while a surface still holds it (shown again when the transform changes).
+    last_video: std::sync::Weak<GpuVideoFrame>,
     /// The colors of the decoder's frame published last (stage 17 V7: media3's `Format.colorInfo`).
     color: Option<kompoz_graphics::video::VideoColor>,
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
@@ -350,8 +355,51 @@ impl VideoOutput {
     /// Shows a decoder's frame next (any thread), converted by the renderer on the GPU as it draws it; its buffer
     /// goes back to the decoder once no renderer needs it (a frame not taken yet is replaced: dropped at once).
     pub fn publish_video(&self, frame: Arc<GpuVideoFrame>) {
-        self.0.lock().color = Some(frame.color);
+        {
+            let mut s = self.0.lock();
+            s.color = Some(frame.color);
+            s.last_video = Arc::downgrade(&frame);
+        }
         self.hand(OutputChange::Video(frame));
+    }
+
+    /// (stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable,
+    /// a LUT: [`ColorTransform`](kompoz_graphics::video::ColorTransform)), the frame showing now converted again.
+    pub fn set_color_transform(&self, transform: kompoz_graphics::video::ColorTransform) {
+        let again = {
+            let mut s = self.0.lock();
+            if s.transform == transform {
+                return;
+            }
+            s.transform = transform;
+            s.resolved = None;
+            s.last_video.upgrade()
+        };
+        if let Some(frame) = again
+            && self.0.lock().change.is_none()
+        {
+            self.hand(OutputChange::Video(frame));
+        }
+    }
+
+    /// The colour transform applied to its frames.
+    pub fn color_transform(&self) -> kompoz_graphics::video::ColorTransform {
+        self.0.lock().transform.clone()
+    }
+
+    /// The transform's LUT for a frame of `transfer` (made once per transform and transfer).
+    fn lut_for(
+        s: &mut OutputSlot,
+        transfer: kompoz_graphics::video::ColorTransfer,
+    ) -> Option<Arc<kompoz_graphics::video::VideoLut>> {
+        match &s.resolved {
+            Some((t, lut)) if *t == transfer => lut.clone(),
+            _ => {
+                let lut = s.transform.resolve(transfer).map(Arc::new);
+                s.resolved = Some((transfer, lut.clone()));
+                lut
+            }
+        }
     }
 
     /// What the video's colors are, as its last decoder's frame said (media3's `Format.colorInfo`: matrix, range,
@@ -412,7 +460,14 @@ impl VideoOutput {
 
     /// What it was handed last and wasn't taken yet: a frame, a decoder's frame for the GPU, or no picture any more.
     pub fn take_change(&self) -> Option<OutputChange> {
-        self.0.lock().change.take()
+        let mut s = self.0.lock();
+        let change = s.change.take();
+        if let Some(OutputChange::Video(frame)) = &change {
+            // (the transform's LUT goes with the frame to the renderer)
+            let lut = VideoOutput::lut_for(&mut s, frame.color.transfer);
+            frame.set_lut(lut);
+        }
+        change
     }
 }
 
@@ -583,6 +638,8 @@ pub struct EngineConfig {
     pub cache_config: CacheConfig,
     /// The sound of any media without decoding its picture (an audio player).
     pub audio_only: bool,
+    /// (stage 17 V8) Which engine plays on Android (ignored elsewhere).
+    pub android_engine: crate::types::AndroidEngine,
 }
 
 /// The platform's engine maker.

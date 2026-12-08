@@ -10,6 +10,11 @@
 //! renderer keeps the frame (an `Arc`) until the GPU is done with what it sampled of it.
 
 pub mod cpu;
+pub mod dynamic;
+pub mod grading;
+
+pub use dynamic::{DolbyVisionConfig, DolbyVisionPlayback, DynamicHdr, Hdr10Plus};
+pub use grading::{ColorTransform, LogCurve, LogView, Lut3d, LutStage, VideoLut};
 
 use std::fmt;
 use std::sync::{Arc, Mutex};
@@ -140,6 +145,10 @@ pub enum ColorTransfer {
     Pq,
     Hlg,
     Linear,
+    /// (stage 17 V8) A camera's log encoding (detected from its metadata: the stream's own tags say SDR or nothing):
+    /// shown as its code values are (flat, as a camera's monitor without a LUT), made viewable by a
+    /// [`ColorTransform`].
+    Log(LogCurve),
 }
 
 impl ColorTransfer {
@@ -469,6 +478,12 @@ pub struct GpuVideoFrame {
     /// The decoder's buffer this is, when the decoder reuses a pool of them (a renderer imports each of those once
     /// and keeps the import while the buffer is handed over again); none when every frame has its own.
     pub buffer_id: Option<u64>,
+    /// (stage 17 V8) The frame's dynamic HDR metadata (HDR10+'s scene, Dolby Vision's base layer has none here):
+    /// what the tone mapper aims at instead of the content's static MaxCLL.
+    pub dynamic_hdr: Option<DynamicHdr>,
+    /// (stage 17 V8) The colour transform's LUT the renderer applies to it (a player's [`ColorTransform`]), set as
+    /// the frame is handed to a surface.
+    lut: Mutex<Option<Arc<VideoLut>>>,
     release: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
@@ -502,6 +517,8 @@ impl GpuVideoFrame {
             color,
             buffer,
             buffer_id: None,
+            dynamic_hdr: None,
+            lut: Mutex::new(None),
             release: Mutex::new(release),
         }
     }
@@ -536,6 +553,25 @@ impl GpuVideoFrame {
     /// Whether it is HDR (PQ or HLG).
     pub fn is_hdr(&self) -> bool {
         self.color.is_hdr()
+    }
+
+    /// The LUT a colour transform applies to it (none: as its colours say).
+    pub fn lut(&self) -> Option<Arc<VideoLut>> {
+        self.lut.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Sets the LUT applied to it (a surface, from its player's transform).
+    pub fn set_lut(&self, lut: Option<Arc<VideoLut>>) {
+        *self.lut.lock().unwrap_or_else(|e| e.into_inner()) = lut;
+    }
+
+    /// The tone mapper's content peak for it, cd/m²: the scene's (HDR10+) where it has one, else the content's
+    /// static metadata's, else `fallback`.
+    pub fn content_peak(&self, fallback: f32) -> f32 {
+        match self.dynamic_hdr {
+            Some(d) if d.scene_peak_nits > 0.0 => d.scene_peak_nits,
+            _ => self.color.hdr.map_or(fallback, |h| h.content_peak(fallback)),
+        }
     }
 }
 

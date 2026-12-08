@@ -25,7 +25,8 @@ use crate::device::{
 use crate::shaders::{QUAD_VERTICES, ShaderSource, VIDEO_FS, VIDEO_PRESENT, VIDEO_VS, VideoPassUniforms, to_clip};
 use kompoz_graphics::ImageBitmap;
 use kompoz_graphics::video::{
-    ColorPrimaries, ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, VideoBuffer, VideoPixelFormat,
+    ColorPrimaries, ColorTransfer, GpuVideoFrame, HdrMetadata, LutStage, PlaneLayout, VideoBuffer, VideoLut,
+    VideoPixelFormat,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -66,6 +67,8 @@ pub(super) struct VideoDraw {
     pub(super) present: bool,
     /// The sampler YCbCr conversion its plane is sampled through (an Android decoder's buffer), if any.
     pub(super) ycbcr: Option<u64>,
+    /// (stage 17 V8) The colour transform's LUT atlas it samples, if any.
+    pub(super) lut: Option<TextureId>,
     pub(super) keep: Option<Arc<GpuVideoFrame>>,
 }
 
@@ -80,6 +83,9 @@ pub(super) struct VideoState {
     planes: HashMap<u64, Vec<Texture>>,
     /// The bitmaps (by id) holding an HDR frame, with its metadata: HDR content the window shows while they live.
     hdr_bitmaps: HashMap<u64, Option<HdrMetadata>>,
+    /// (stage 17 V8) The LUT atlases, by the LUT's id, and the LUT each bitmap's texture was made with.
+    luts: HashMap<u64, Texture>,
+    bitmap_luts: HashMap<u64, u64>,
 }
 
 /// The texture formats a frame's planes are uploaded into, and whether its B and R come swapped (BGRA uploaded as
@@ -138,9 +144,14 @@ pub(super) fn convert_uniforms(
     let chroma_x = if frame.format.is_ycbcr() && !siting.horizontal_center { 0.5 / tw } else { 0.0 };
     let chroma_y = if frame.format.is_ycbcr() && siting.vertical_top { 0.5 / th } else { 0.0 };
     let orientation = (frame.quarter_turns & 3) + if frame.mirrored { 4 } else { 0 };
-    let c = &frame.color;
-    let transfer = match c.transfer {
-        ColorTransfer::Sdr if c.primaries == ColorPrimaries::Bt709 => 0.0,
+    // (an input LUT's output is in the colour it says: the conversion goes on from there)
+    let lut = frame.lut();
+    let input_lut = lut.as_ref().filter(|l| l.stage == LutStage::Input);
+    let (c_transfer, c_primaries) = input_lut.map_or((frame.color.transfer, frame.color.primaries), |l| l.output);
+    let transfer = match c_transfer {
+        ColorTransfer::Sdr if c_primaries == ColorPrimaries::Bt709 => 0.0,
+        // (log footage: its code values as they are, unless a transform says otherwise)
+        ColorTransfer::Log(_) => 0.0,
         ColorTransfer::Sdr => 1.0,
         ColorTransfer::Pq => 2.0,
         ColorTransfer::Hlg => 3.0,
@@ -150,19 +161,26 @@ pub(super) fn convert_uniforms(
     let target_peak = if out_hdr { target.peak_nits.max(white) } else { white };
     // HLG's nominal peak: the display's (BT.2100), within what HLG is made for; 1000 cd/m² when tone mapped to SDR.
     let hlg_peak = if out_hdr { target_peak.clamp(400.0, 1000.0) } else { 1000.0 };
-    let content_peak = match c.transfer {
-        ColorTransfer::Pq | ColorTransfer::Linear => c.hdr.map_or(1000.0, |h| h.content_peak(1000.0)),
+    let content_peak = match c_transfer {
+        // (a log view's HDR output: rolled off to 1000 cd/m² by its table)
+        ColorTransfer::Pq if input_lut.is_some() => 1000.0,
+        // (the scene's peak where HDR10+ says it, else the content's)
+        ColorTransfer::Pq | ColorTransfer::Linear => frame.content_peak(1000.0),
         ColorTransfer::Hlg => hlg_peak,
         _ => white,
     };
     let planes = if converted { 1.0 } else { frame.format.planes() as f32 };
+    let (stage, size) = match &lut {
+        Some(l) => (if l.stage == LutStage::Input { 1.0 } else { 2.0 }, l.lut.size as f32),
+        None => (0.0, 0.0),
+    };
     let (chroma_x, chroma_y) = if converted { (0.0, 0.0) } else { (chroma_x, chroma_y) };
     VideoPassUniforms {
         to_clip: [0.0; 4],
         map,
         rows,
-        chroma: [chroma_x, chroma_y, planes, orientation as f32],
-        tone: [transfer, primaries_code(c.primaries), content_peak, target_peak],
+        chroma: [chroma_x, chroma_y, planes + 4.0 * stage, orientation as f32 + 8.0 * size],
+        tone: [transfer, primaries_code(c_primaries), content_peak, target_peak],
         // (A linear frame is scRGB: 1.0 = 80 cd/m².)
         extra: [white, if out_hdr { 1.0 } else { 0.0 }, hlg_peak, 80.0 / white],
     }
@@ -218,12 +236,20 @@ impl Renderer {
         let reused = self.images.textures.get(&image.id()).filter(|t| {
             t.kept && !t.mipmapped && t.texture.width() == w && t.texture.height() == h && t.texture.format() == format
         });
+        let lut = frame.lut();
+        let lut_id = lut.as_ref().map_or(0, |l| l.id);
         if let Some(t) = reused
             && t.version == version
+            && self.video.bitmap_luts.get(&image.id()).copied().unwrap_or(0) == lut_id
         {
             return Some(t.texture.id());
         }
         let reused = reused.map(|t| t.texture.id());
+        let lut_texture = match &lut {
+            Some(l) => Some(self.lut_texture(l)?),
+            None => None,
+        };
+        self.video.bitmap_luts.insert(image.id(), lut_id);
         let (planes, swapped) = self.video_planes(image.id(), &frame)?;
         let fresh = match reused {
             Some(_) => None,
@@ -236,7 +262,7 @@ impl Renderer {
         let ycbcr = self.device.sampler_conversion(planes[0]);
         let uniforms = convert_uniforms(&frame, plane0, self.video.target, out_hdr, swapped, ycbcr.is_some());
         let mut pass = Pass::new(id, None);
-        pass.video = Some(VideoDraw { planes, uniforms, present: false, ycbcr, keep: Some(frame) });
+        pass.video = Some(VideoDraw { planes, uniforms, present: false, ycbcr, lut: lut_texture, keep: Some(frame) });
         self.order.push(self.passes.len());
         self.passes.push(pass);
         match fresh {
@@ -333,11 +359,52 @@ impl Renderer {
         Some((ids, swapped))
     }
 
-    /// Bitmaps gone: their planes go too.
+    /// Bitmaps gone: their planes go too (and LUTs no bitmap uses any more).
     pub(super) fn forget_video_planes(&mut self) {
         let textures = &self.images.textures;
         self.video.planes.retain(|id, _| textures.contains_key(id));
         self.video.hdr_bitmaps.retain(|id, _| textures.contains_key(id));
+        self.video.bitmap_luts.retain(|id, _| textures.contains_key(id));
+        let used: Vec<u64> = self.video.bitmap_luts.values().copied().collect();
+        let gone: Vec<u64> = self.video.luts.keys().copied().filter(|id| !used.contains(id)).collect();
+        for id in gone {
+            if let Some(t) = self.video.luts.remove(&id) {
+                self.images.retired.push(t);
+            }
+        }
+    }
+
+    /// The atlas of `lut` (its N blue slices side by side: N² × N half floats), made once per LUT.
+    fn lut_texture(&mut self, lut: &VideoLut) -> Option<TextureId> {
+        if let Some(t) = self.video.luts.get(&lut.id) {
+            return Some(t.id());
+        }
+        let n = lut.lut.size;
+        let unit = lut.lut.domain == ([0.0; 3], [1.0; 3]);
+        let mut halves = Vec::with_capacity(n * n * n * 8);
+        for g in 0..n {
+            for b in 0..n {
+                for r in 0..n {
+                    let v = if unit {
+                        lut.lut.table[(b * n + g) * n + r]
+                    } else {
+                        // (a table over another domain: sampled at the grid's 0..1 inputs)
+                        let k = (n - 1) as f32;
+                        lut.lut.sample([r as f32 / k, g as f32 / k, b as f32 / k])
+                    };
+                    for x in [v[0], v[1], v[2], 1.0] {
+                        halves.extend_from_slice(&super::image::to_half(x).to_ne_bytes());
+                    }
+                }
+            }
+        }
+        let (w, h) = ((n * n) as i32, n as i32);
+        let texture = self.device.create_texture(w, h, Format::Rgba16f, TextureUsage::SAMPLED)?;
+        self.device.upload(texture.id(), IRect::new(0, 0, w, h), &halves, w as usize * 8);
+        let id = texture.id();
+        // (a few transforms at most are about: old ones go once no bitmap uses them — forget_video_planes)
+        self.video.luts.insert(lut.id, texture);
+        Some(id)
     }
 
     /// Encodes `frame` (half floats, as an HDR target's frame is drawn: extended sRGB-encoded, 1.0 SDR white) into
@@ -362,7 +429,8 @@ impl Renderer {
             ..VideoPassUniforms::default()
         };
         let mut pass = Pass::new(target, None);
-        pass.video = Some(VideoDraw { planes: vec![frame], uniforms, present: true, ycbcr: None, keep: None });
+        pass.video =
+            Some(VideoDraw { planes: vec![frame], uniforms, present: true, ycbcr: None, lut: None, keep: None });
         self.order.push(self.passes.len());
         self.passes.push(pass);
     }
@@ -375,7 +443,7 @@ impl Renderer {
         let mut desc = PipelineDesc::new(&VIDEO_VERTEX, if present { &PRESENT_FRAGMENT } else { &VIDEO_FRAGMENT });
         desc.instance_attributes = vec![VertexAttribute { location: 0, format: VertexFormat::Float4, offset: 0 }];
         desc.instance_stride = 16;
-        desc.textures = if present { 1 } else { 3 };
+        desc.textures = if present { 1 } else { 4 };
         desc.ycbcr_layout = ycbcr;
         desc.blend = BlendState::OFF;
         desc.target = target;
@@ -398,7 +466,12 @@ impl Renderer {
         // (Bilinear: the frame is scaled to the size it is shown at; the present pass is texel for pixel.)
         let filter = if draw.present { Filter::Nearest } else { Filter::Linear };
         let sampler = Sampler { filter, ..Sampler::default() };
-        self.device.begin_pass(target, Some(ClearColor::TRANSPARENT), &draw.planes, None);
+        // (what the pass samples, made readable for it: the planes and the LUT's atlas)
+        let mut sampled = draw.planes.clone();
+        if !draw.present {
+            sampled.push(draw.lut.unwrap_or(self.white.id()));
+        }
+        self.device.begin_pass(target, Some(ClearColor::TRANSPARENT), &sampled, None);
         self.device.set_pipeline(pipeline);
         self.device.set_uniforms(&bytes);
         let slots = if draw.present { 1 } else { 3 };
@@ -408,6 +481,11 @@ impl Renderer {
             let unread = if draw.ycbcr.is_some() { self.white.id() } else { draw.planes[0] };
             let plane = draw.planes.get(slot).copied().unwrap_or(unread);
             self.device.set_texture(slot, plane, sampler);
+        }
+        if !draw.present {
+            // (the LUT's atlas, linearly filtered; the white texel, unread, without one)
+            let lut = draw.lut.unwrap_or(self.white.id());
+            self.device.set_texture(3, lut, Sampler { filter: Filter::Linear, ..Sampler::default() });
         }
         self.device.set_scissor(IRect::new(0, 0, w, h));
         self.device.draw(buffer, QUAD_VERTICES, 1);

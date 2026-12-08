@@ -13,6 +13,11 @@
 //            again, HDR with sRGB's curve extended past 1 (sign kept) — what the frame's other
 //            content is blended in. An SDR target clamps to 0..1; an HDR one (a half-float
 //            texture) keeps values above 1: above SDR white.
+//            (stage 17 V8) A LUT (a colour transform's: log footage made viewable, a .cube file) is
+//            applied either to the R'G'B' code values first (input stage: the transfer and primaries
+//            the renderer gives are then its output's) or to what the frame shows at the end (display
+//            stage; an HDR target's values brought into 0..1 by its headroom around it). The table is
+//            an atlas of its blue slices side by side (N² × N texels), sampled trilinearly.
 //   present: a frame drawn for an HDR display (half floats, extended sRGB-encoded, 1.0 SDR
 //            white) encoded for its swapchain: scRGB (linear, 1.0 = 80 cd/m²), linear with 1.0
 //            SDR white (Apple's EDR, Android's extended sRGB), HDR10 (BT.2020's primaries, PQ of
@@ -32,7 +37,7 @@ struct Uniforms {
     float4 rowR;     // R' = dot(rowR.xyz, ycbcr) + rowR.w
     float4 rowG;
     float4 rowB;
-    float4 chroma;   // the chroma samples' offset from luma's (0..1 of plane 0); planes (1 RGB, 2, 3); turns + 4 * mirrored
+    float4 chroma;   // the chroma samples' offset from luma's (0..1 of plane 0); planes (1 RGB, 2, 3) + 4 * the LUT's stage (0 none, 1 input, 2 display); turns + 4 * mirrored + 8 * the LUT's size
     float4 tone;     // transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear); primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625); content peak, target peak (cd/m²)
     float4 extra;    // SDR white (cd/m²); the target is HDR (1) or SDR (0); HLG's nominal peak (cd/m²); a linear frame's scale to 1.0 = SDR white
 };
@@ -41,6 +46,7 @@ struct Uniforms {
 [[vk::binding(1, 0)]] Sampler2D plane0;  // luma, or RGB(A)
 [[vk::binding(2, 0)]] Sampler2D plane1;  // CbCr (two planes), or Cb
 [[vk::binding(3, 0)]] Sampler2D plane2;  // Cr (three planes)
+[[vk::binding(4, 0)]] Sampler2D lut;     // a colour transform's 3D LUT as an atlas of N blue slices (N² × N)
 
 struct Instance {
     float4 rect : RECT;  // what it draws: x0, y0, x1, y1
@@ -162,10 +168,36 @@ float eetf(float nits, float peak, float target) {
     return pqToNits(min(e2, 1.0) * pqPeak);
 }
 
+// The LUT (`n`³) at `c` (0..1): bilinear in red and green inside a blue slice, between two slices.
+float3 lutSample(float3 c, float n) {
+    float3 p = clamp(c, 0.0, 1.0) * (n - 1.0);
+    float b0 = floor(p.b);
+    float b1 = min(b0 + 1.0, n - 1.0);
+    float2 rg = float2(p.r + 0.5, p.g + 0.5);
+    float3 lo = lut.SampleLevel(float2((rg.x + b0 * n) / (n * n), rg.y / n), 0).rgb;
+    float3 hi = lut.SampleLevel(float2((rg.x + b1 * n) / (n * n), rg.y / n), 0).rgb;
+    return lerp(lo, hi, p.b - b0);
+}
+
+// The display stage's LUT on encoded values (an HDR target's brought under 1 by `headroom` around it).
+float3 displayLut(float3 encoded, float n, float headroom) {
+    if (headroom <= 1.0) {
+        return lutSample(encoded, n);
+    }
+    float3 light = float3(srgbDecode(encoded.r), srgbDecode(encoded.g), srgbDecode(encoded.b)) / headroom;
+    float3 e = lutSample(float3(srgbEncode(light.r), srgbEncode(light.g), srgbEncode(light.b)), n);
+    light = float3(srgbDecode(e.r), srgbDecode(e.g), srgbDecode(e.b)) * headroom;
+    return float3(srgbEncode(light.r), srgbEncode(light.g), srgbEncode(light.b));
+}
+
 [shader("fragment")]
 float4 fs(Varyings v) : SV_Target {
-    int planes = int(uniforms.chroma.z);
-    int orientation = int(uniforms.chroma.w);
+    int planesAndStage = int(uniforms.chroma.z + 0.5);
+    int planes = planesAndStage & 3;
+    int lutStage = planesAndStage >> 2;
+    int orientationAndSize = int(uniforms.chroma.w + 0.5);
+    int orientation = orientationAndSize & 7;
+    float lutSize = float(orientationAndSize >> 3);
     float2 s = unturn(v.q, orientation & 3, (orientation & 4) != 0);
     float2 uv = uniforms.map.xy + s * uniforms.map.zw;
 
@@ -189,14 +221,22 @@ float4 fs(Varyings v) : SV_Target {
     float3 rgb = float3(dot(uniforms.rowR.xyz, ycbcr) + uniforms.rowR.w,
                         dot(uniforms.rowG.xyz, ycbcr) + uniforms.rowG.w,
                         dot(uniforms.rowB.xyz, ycbcr) + uniforms.rowB.w);
+    if (lutStage == 1) {
+        rgb = lutSample(rgb, lutSize);
+    }
 
     int transfer = int(uniforms.tone.x);
     bool hdrTarget = uniforms.extra.y > 0.5;
-    if (transfer == 0) {
-        // (SDR in BT.709's primaries: as it is, as a decoder's RGB is shown.)
-        return float4(clamp(rgb, 0.0, 1.0), alpha);
-    }
     float white = uniforms.extra.x;
+    float headroom = hdrTarget ? uniforms.tone.w / white : 1.0;
+    if (transfer == 0) {
+        // (SDR in BT.709's primaries, or log footage: as it is, as a decoder's RGB is shown.)
+        float3 c = clamp(rgb, 0.0, 1.0);
+        if (lutStage == 2) {
+            c = lutSample(c, lutSize);
+        }
+        return float4(c, alpha);
+    }
     // Light, relative to SDR white.
     float3 light;
     if (transfer == 1) {
@@ -222,6 +262,9 @@ float4 fs(Varyings v) : SV_Target {
     if (transfer == 1) {
         // (SDR in other primaries: back with its own gamma, clipped to the gamut.)
         float3 c = pow(clamp(light, 0.0, 1.0), 1.0 / 2.4);
+        if (lutStage == 2) {
+            c = lutSample(c, lutSize);
+        }
         return float4(c, alpha);
     }
     // Tone mapped to the target's peak (cd/m²) on the largest component.
@@ -237,6 +280,9 @@ float4 fs(Varyings v) : SV_Target {
     float3 encoded = float3(srgbEncode(positive.r), srgbEncode(positive.g), srgbEncode(positive.b));
     if (!hdrTarget) {
         encoded = clamp(encoded, 0.0, 1.0);
+    }
+    if (lutStage == 2) {
+        encoded = displayLut(encoded, lutSize, headroom);
     }
     return float4(encoded, alpha);
 }

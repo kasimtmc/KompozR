@@ -161,6 +161,52 @@ pub fn MediaTrack(
     MediaTrack { id: id.into(), r#type, label, language, width, height, bitrate, selected }
 }
 
+/// Which engine plays media on Android (KompozR's; Nucleus has one, ExoPlayer): ignored on the other platforms.
+///
+/// - `ExoPlayer`: Media3's ExoPlayer (the `:kompoz-media` Gradle module and its AndroidX libraries): adaptive
+///   streams (HLS, DASH, Smooth Streaming), offline downloads, the media session with Android Auto, every format
+///   Media3 extracts.
+/// - `MediaCodec`: KompozR's own engine on the NDK's MediaExtractor, MediaCodec and AAudio — no Google or AndroidX
+///   library in the app: progressive media (MP4/MOV, Matroska/WebM, …) from files, `content://` and `fd:` sources,
+///   assets and HTTP(S); see the guide's media chapter for what each supports.
+/// - `Auto` (the default): the one [`set_default_android_engine`] set, else ExoPlayer when the app's Gradle project
+///   includes `:kompoz-media`, else MediaCodec.
+///
+/// Kotlin: `AndroidEngine`
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum AndroidEngine {
+    #[default]
+    Auto,
+    ExoPlayer,
+    MediaCodec,
+}
+
+static DEFAULT_ANDROID_ENGINE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// The engine [`AndroidEngine::Auto`] means from now on, for the whole app (`Auto`: the one the app's Gradle
+/// project carries, ExoPlayer first).
+///
+/// Kotlin: `setDefaultAndroidEngine(engine: AndroidEngine)`
+pub fn set_default_android_engine(engine: AndroidEngine) {
+    let code = match engine {
+        AndroidEngine::Auto => 0,
+        AndroidEngine::ExoPlayer => 1,
+        AndroidEngine::MediaCodec => 2,
+    };
+    DEFAULT_ANDROID_ENGINE.store(code, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The engine [`AndroidEngine::Auto`] means now ([`set_default_android_engine`]'s).
+///
+/// Kotlin: `defaultAndroidEngine(): AndroidEngine`
+pub fn default_android_engine() -> AndroidEngine {
+    match DEFAULT_ANDROID_ENGINE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => AndroidEngine::ExoPlayer,
+        2 => AndroidEngine::MediaCodec,
+        _ => AndroidEngine::Auto,
+    }
+}
+
 /// How the player's audio mixes with other apps' (Nucleus's `InterruptionMode`).
 ///
 /// Kotlin: `InterruptionMode`
