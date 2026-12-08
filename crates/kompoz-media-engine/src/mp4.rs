@@ -607,31 +607,14 @@ pub fn codecs_of_init(init: &[u8]) -> Vec<String> {
         // Children after a visual sample entry's 78 bytes, an audio one's 28.
         let children = |skip: usize| entry.body.get(skip..).map(boxes).unwrap_or_default();
         let codec = match &entry.kind {
-            b"avc1" | b"avc3" => children(78).into_iter().find(|b| &b.kind == b"avcC").and_then(|c| {
-                c.body
-                    .get(1..4)
-                    .map(|p| format!("{}.{:02x}{:02x}{:02x}", String::from_utf8_lossy(&entry.kind), p[0], p[1], p[2]))
-            }),
-            b"hvc1" | b"hev1" => children(78).into_iter().find(|b| &b.kind == b"hvcC").and_then(|c| {
-                let b = c.body;
-                let (space, tier, idc) = (b.get(1)? >> 6, (b[1] >> 5) & 1, b[1] & 0x1f);
-                let compat = u32::from_be_bytes(b.get(2..6)?.try_into().ok()?).reverse_bits();
-                let level = *b.get(12)?;
-                let mut constraints: Vec<u8> = b.get(6..12)?.to_vec();
-                while constraints.last() == Some(&0) {
-                    constraints.pop();
-                }
-                let space = ["", "A", "B", "C"][space as usize];
-                let mut s = format!(
-                    "{}.{space}{idc}.{compat:x}.{}{level}",
-                    String::from_utf8_lossy(&entry.kind),
-                    if tier == 1 { 'H' } else { 'L' }
-                );
-                for c in constraints {
-                    s.push_str(&format!(".{c:x}"));
-                }
-                Some(s)
-            }),
+            b"avc1" | b"avc3" => children(78)
+                .into_iter()
+                .find(|b| &b.kind == b"avcC")
+                .and_then(|c| avc_codecs(&String::from_utf8_lossy(&entry.kind), c.body)),
+            b"hvc1" | b"hev1" => children(78)
+                .into_iter()
+                .find(|b| &b.kind == b"hvcC")
+                .and_then(|c| hevc_codecs(&String::from_utf8_lossy(&entry.kind), c.body)),
             b"mp4a" => children(28).into_iter().find(|b| &b.kind == b"esds").map(|e| {
                 let (object, config) = esds_codec(e.body.get(4..).unwrap_or(&[]));
                 match object {
@@ -656,10 +639,33 @@ pub fn codecs_of_init(init: &[u8]) -> Vec<String> {
     out
 }
 
+/// RFC 6381's string of an H.264 track of sample entry `entry` from its `avcC` record.
+pub(crate) fn avc_codecs(entry: &str, record: &[u8]) -> Option<String> {
+    record.get(1..4).map(|p| format!("{entry}.{:02x}{:02x}{:02x}", p[0], p[1], p[2]))
+}
+
+/// RFC 6381's string of an HEVC track of sample entry `entry` from its `hvcC` record (ISO 14496-15's annex E).
+pub(crate) fn hevc_codecs(entry: &str, b: &[u8]) -> Option<String> {
+    let first = *b.get(1)?;
+    let (space, tier, idc) = (first >> 6, (first >> 5) & 1, first & 0x1f);
+    let compat = u32::from_be_bytes(b.get(2..6)?.try_into().ok()?).reverse_bits();
+    let level = *b.get(12)?;
+    let mut constraints: Vec<u8> = b.get(6..12)?.to_vec();
+    while constraints.last() == Some(&0) {
+        constraints.pop();
+    }
+    let space = ["", "A", "B", "C"][space as usize];
+    let mut s = format!("{entry}.{space}{idc}.{compat:x}.{}{level}", if tier == 1 { 'H' } else { 'L' });
+    for c in constraints {
+        s.push_str(&format!(".{c:x}"));
+    }
+    Some(s)
+}
+
 /// An `esds` body's (after its version and flags) object type and decoder specific info: ES_Descriptor (tag 3: its
 /// id, flags and what they say follows) → DecoderConfigDescriptor (tag 4: the object type, 12 bytes more) →
 /// DecoderSpecificInfo (tag 5).
-fn esds_codec(b: &[u8]) -> (Option<u8>, Option<&[u8]>) {
+pub(crate) fn esds_codec(b: &[u8]) -> (Option<u8>, Option<&[u8]>) {
     // A descriptor's tag at `at`: its body's start and length (lengths in 7-bit groups).
     let descriptor = |at: usize, tag: u8| -> Option<(usize, usize)> {
         if *b.get(at)? != tag {

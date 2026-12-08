@@ -138,7 +138,8 @@ impl Hdr10Plus {
 }
 
 /// NAL units' payloads with emulation prevention bytes (00 00 03) removed.
-fn unescape(nal: &[u8]) -> Vec<u8> {
+#[doc(hidden)]
+pub fn unescape(nal: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(nal.len());
     let mut zeros = 0;
     for &b in nal {
@@ -153,7 +154,8 @@ fn unescape(nal: &[u8]) -> Vec<u8> {
 }
 
 /// The NAL units of an access unit: length-prefixed (`length_size` bytes, MP4/Matroska) or Annex B (start codes).
-fn nal_units(sample: &[u8], length_size: usize) -> Vec<&[u8]> {
+#[doc(hidden)]
+pub fn nal_units(sample: &[u8], length_size: usize) -> Vec<&[u8]> {
     let mut out = Vec::new();
     if sample.starts_with(&[0, 0, 1]) || sample.starts_with(&[0, 0, 0, 1]) {
         let mut starts = Vec::new();

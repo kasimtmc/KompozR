@@ -29,9 +29,10 @@ mod surface;
 mod thumbnail;
 
 pub use kompoz_media_engine::{
-    AudioMode, CacheConfig, EqualizerBand, InitialPlayerState, InterruptionMode, MAX_PLAYBACK_SPEED,
-    MIN_PLAYBACK_SPEED, MediaItem, MediaPlaybackState, MediaTrack, PlaybackStats, RepeatMode, SeekMode, TimedMetadata,
-    TrackType, VideoMetadata, VideoPlayerError, create_media_playback_state,
+    AudioMode, CacheConfig, DynamicRange, EqualizerBand, InitialPlayerState, InterruptionMode, MAX_PLAYBACK_SPEED,
+    MIN_PLAYBACK_SPEED, MediaItem, MediaPlaybackState, MediaProbe, MediaTrack, PlaybackStats, ProbedAudioTrack,
+    ProbedSubtitleTrack, ProbedVideo, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError,
+    create_media_playback_state, probe_media,
 };
 pub use state::{
     DefaultVideoPlayerState, PipResult, PreviewableVideoPlayerState, VideoPlayerState, VideoPlayerStateCalls,

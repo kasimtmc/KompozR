@@ -18,6 +18,7 @@
 //! platform: GStreamer on Linux; the others say their engine isn't there yet with an [`UnavailableEngine`]); a test
 //! sets its own ([`crate::test_engine`]). Without a maker, opening a media fails with an error saying so.
 
+use crate::probe::ProbeOutcome;
 use crate::types::{
     AudioMode, CacheConfig, EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType,
 };
@@ -483,6 +484,14 @@ pub type FrameDecoder = Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Opti
 pub type FrameLoader =
     Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>;
 
+/// What looks into a media without playing it ([`probe_media`](crate::probe_media)): `(uri, headers)` to what it is.
+/// Run off the UI thread (it blocks while it reads).
+pub type MediaProber = Arc<dyn Fn(&str, &BTreeMap<String, String>) -> ProbeOutcome + Send + Sync>;
+
+/// The same where the platform has no thread to block on it (the web: the page fetches the file's parts), on the UI
+/// thread.
+pub type MediaProbeLoader = Rc<dyn Fn(&str, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = ProbeOutcome>>>>;
+
 /// What fetches a side file of a media (an external subtitle track's) where the platform has no blocking HTTP
 /// client to run off the UI thread (the web: the page's `fetch`), on the UI thread: a URL (or a file the app holds)
 /// to a future of its body, none when it can't be read.
@@ -616,6 +625,17 @@ pub trait PlaybackEngine {
     /// The same where the engine decodes them asynchronously on the UI thread (the web's), preferred to
     /// [`frame_decoder`](Self::frame_decoder) when there is one.
     fn frame_loader(&self) -> Option<FrameLoader> {
+        None
+    }
+    /// What looks into a media off the UI thread, where the platform reads more than files and http(s) URLs or knows
+    /// more formats than KompozR's own reader (Android's; none: [`probe_uri`](crate::probe::probe_uri)). What it
+    /// doesn't know is opened in a session.
+    fn media_prober(&self) -> Option<MediaProber> {
+        None
+    }
+    /// The same where the platform reads asynchronously on the UI thread (the web's), preferred to
+    /// [`media_prober`](Self::media_prober) when there is one.
+    fn media_probe_loader(&self) -> Option<MediaProbeLoader> {
         None
     }
     /// What fetches side files where the platform fetches asynchronously on the UI thread (the web's), preferred to

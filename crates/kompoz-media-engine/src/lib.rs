@@ -33,6 +33,7 @@ pub mod mp4;
 #[cfg(not(target_family = "wasm"))]
 pub mod offline;
 mod play_order;
+pub mod probe;
 mod state;
 pub mod streaming;
 pub mod test_engine;
@@ -42,10 +43,10 @@ mod util;
 
 pub use downloads::{DownloadState, MediaDownload, MediaDownloads};
 pub use engine::{
-    EngineConfig, Fetcher, FrameDecoder, FrameLoader, MediaInfo, NativeVideoSurface, OutputChange, PlaybackEngine,
-    PlaybackEngineFactory, PlaybackSession, SessionErrorKind, SessionListener, UnavailableEngine, VideoFrame,
-    VideoOutput, has_playback_engine, has_playback_engine_factory, make_playback_engine, media_http_client,
-    set_media_http_client, set_playback_engine_factory,
+    EngineConfig, Fetcher, FrameDecoder, FrameLoader, MediaInfo, MediaProbeLoader, MediaProber, NativeVideoSurface,
+    OutputChange, PlaybackEngine, PlaybackEngineFactory, PlaybackSession, SessionErrorKind, SessionListener,
+    UnavailableEngine, VideoFrame, VideoOutput, has_playback_engine, has_playback_engine_factory, make_playback_engine,
+    media_http_client, set_media_http_client, set_playback_engine_factory,
 };
 pub use kompoz_graphics::video::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,
@@ -53,6 +54,10 @@ pub use kompoz_graphics::video::{
     NativeHandle, PlaneLayout, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,
 };
 pub use metadata::VideoMetadata;
+pub use probe::{
+    DynamicRange, DynamicRangeDolbyVision, MediaProbe, ProbeOutcome, ProbedAudioTrack, ProbedSubtitleTrack,
+    ProbedVideo, bcp47, probe_media,
+};
 pub use state::{
     MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaPlaybackState, POSITION_TICK_MS, PRELOAD_MS,
     PREVIOUS_RESTARTS_AFTER_MS, create_media_playback_state,
@@ -71,11 +76,12 @@ pub use util::{
 /// What an app writes with (the engine contract left out).
 pub mod prelude {
     pub use crate::{
-        AndroidEngine, AudioMode, CacheConfig, ColorTransform, DownloadState, EqualizerBand, InitialPlayerState,
-        InterruptionMode, LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload,
-        MediaDownloads, MediaItem, MediaPlaybackState, MediaTrack, PlatformFileUri, PlaybackStats, RepeatMode,
-        SeekMode, TimedMetadata, TrackType, VideoMetadata, VideoPlayerError, create_media_playback_state,
-        default_android_engine, set_default_android_engine,
+        AndroidEngine, AudioMode, CacheConfig, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform,
+        DownloadState, DynamicRange, EqualizerBand, InitialPlayerState, InterruptionMode, LogCurve, LogView, Lut3d,
+        LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads, MediaItem, MediaPlaybackState,
+        MediaProbe, MediaTrack, PlatformFileUri, PlaybackStats, ProbedAudioTrack, ProbedSubtitleTrack, ProbedVideo,
+        RepeatMode, SeekMode, TimedMetadata, TrackType, VideoColor, VideoMetadata, VideoPlayerError, YCbCrMatrix,
+        create_media_playback_state, default_android_engine, probe_media, set_default_android_engine,
     };
 }
 

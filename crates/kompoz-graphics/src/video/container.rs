@@ -237,7 +237,8 @@ fn collect_metadata(data: &[u8], depth: usize, out: &mut Vec<u8>) {
 }
 
 /// The boxes of `data` (an MP4 box's body, or a file's bytes): kind and body, until one doesn't fit.
-fn boxes(data: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
+#[doc(hidden)]
+pub fn boxes(data: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
     let mut at = 0usize;
     std::iter::from_fn(move || {
         if at + 8 > data.len() {
@@ -260,15 +261,18 @@ fn boxes(data: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
     })
 }
 
-fn child<'a>(data: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
+#[doc(hidden)]
+pub fn child<'a>(data: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
     boxes(data).find(|(k, _)| k == kind).map(|(_, b)| b)
 }
 
-fn be32(b: &[u8], at: usize) -> Option<u32> {
+#[doc(hidden)]
+pub fn be32(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
-fn be64(b: &[u8], at: usize) -> Option<u64> {
+#[doc(hidden)]
+pub fn be64(b: &[u8], at: usize) -> Option<u64> {
     Some(u64::from_be_bytes(b.get(at..at + 8)?.try_into().ok()?))
 }
 
@@ -411,12 +415,17 @@ fn mp4_video_track(trak: &[u8]) -> Option<(VideoSamples, Option<DolbyVisionConfi
     }
     let dv = [b"dvcC", b"dvvC", b"dvwC"].iter().find_map(|k| child(children, k)).and_then(DolbyVisionConfig::parse);
     // Times: decoding (stts) + composition offsets (ctts) - the edit list's start.
+    let stsz = child(stbl, b"stsz")?;
+    let fixed = be32(stsz, 4)?;
+    // (a sample's size each, unless they all have the same one: then at most 10 million)
+    let samples_said = (be32(stsz, 8)? as usize).min(if fixed == 0 { stsz.len() / 4 } else { 10_000_000 });
     let mut dts = Vec::new();
     let mut t = 0i64;
     if let Some(stts) = child(stbl, b"stts") {
         for i in 0..be32(stts, 4).unwrap_or(0) as usize {
             let (Some(count), Some(delta)) = (be32(stts, 8 + i * 8), be32(stts, 12 + i * 8)) else { break };
-            for _ in 0..count.min(10_000_000) {
+            // (no more than the samples there are: a damaged table's counts aren't believed)
+            for _ in 0..(count as usize).min(samples_said.saturating_sub(dts.len())) {
                 dts.push(t);
                 t += i64::from(delta);
             }
@@ -430,11 +439,9 @@ fn mp4_video_track(trak: &[u8]) -> Option<(VideoSamples, Option<DolbyVisionConfi
         for i in 0..be32(ctts, 4).unwrap_or(0) as usize {
             let (Some(count), Some(off)) = (be32(ctts, 8 + i * 8), be32(ctts, 12 + i * 8)) else { break };
             let off = if signed { i64::from(off as i32) } else { i64::from(off) };
-            for _ in 0..count {
-                if s < n {
-                    cts[s] = off;
-                    s += 1;
-                }
+            for _ in 0..(count as usize).min(n - s) {
+                cts[s] = off;
+                s += 1;
             }
         }
     }
@@ -451,9 +458,7 @@ fn mp4_video_track(trak: &[u8]) -> Option<(VideoSamples, Option<DolbyVisionConfi
         })
         .unwrap_or(0);
     // Sizes and offsets: stsz, stsc's chunks of stco/co64.
-    let stsz = child(stbl, b"stsz")?;
-    let fixed = be32(stsz, 4)?;
-    let count = (be32(stsz, 8)? as usize).min(n.max(1) * 2);
+    let count = samples_said;
     let size = |i: usize| if fixed != 0 { Some(fixed) } else { be32(stsz, 12 + i * 4) };
     let chunks: Vec<u64> = if let Some(stco) = child(stbl, b"stco") {
         (0..be32(stco, 4)? as usize).map_while(|i| be32(stco, 8 + i * 4).map(u64::from)).collect()
@@ -477,9 +482,10 @@ fn mp4_video_track(trak: &[u8]) -> Option<(VideoSamples, Option<DolbyVisionConfi
                     break;
                 }
                 let Some(s) = size(sample) else { break };
-                let pts = (dts[sample] + cts[sample] - shift) * 1_000_000 / timescale;
-                samples.push((pts, offset, s));
-                offset += u64::from(s);
+                let pts = (i128::from(dts[sample]) + i128::from(cts[sample]) - i128::from(shift)) * 1_000_000
+                    / i128::from(timescale);
+                samples.push((pts as i64, offset, s));
+                offset = offset.saturating_add(u64::from(s));
                 sample += 1;
             }
         }
@@ -502,7 +508,8 @@ fn ebml_header(source: &mut dyn ByteSource, at: u64) -> Option<(u32, Option<u64>
 }
 
 /// An EBML variable-length integer (`keep_marker`: an ID, its marker kept) and its length.
-fn vint(b: &[u8], keep_marker: bool) -> Option<(u64, usize)> {
+#[doc(hidden)]
+pub fn vint(b: &[u8], keep_marker: bool) -> Option<(u64, usize)> {
     let first = *b.first()?;
     let len = first.leading_zeros() as usize + 1;
     if len > 8 || b.len() < len {
@@ -515,12 +522,14 @@ fn vint(b: &[u8], keep_marker: bool) -> Option<(u64, usize)> {
     Some((v, len))
 }
 
-fn uint(b: &[u8]) -> u64 {
+#[doc(hidden)]
+pub fn uint(b: &[u8]) -> u64 {
     b.iter().take(8).fold(0, |v, &x| (v << 8) | u64::from(x))
 }
 
 /// The child elements of an element's body in memory: ID and data.
-fn elements(data: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
+#[doc(hidden)]
+pub fn elements(data: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
     let mut at = 0usize;
     std::iter::from_fn(move || {
         let (id, il) = vint(data.get(at..)?, true)?;
@@ -615,7 +624,7 @@ fn matroska(source: &mut dyn ByteSource, max_clusters: usize) -> Container {
                     let id = elements(seek).find(|e| e.0 == 0x53AB).map(|e| uint(e.1) as u32);
                     let pos = elements(seek).find(|e| e.0 == 0x53AC).map(|e| uint(e.1));
                     if id == Some(TAGS) {
-                        tags_at = pos.map(|p| start + p);
+                        tags_at = pos.map(|p| start.saturating_add(p));
                     }
                 }
             }
@@ -628,7 +637,7 @@ fn matroska(source: &mut dyn ByteSource, max_clusters: usize) -> Container {
         && let Some(tags) = tags_at
         && let Some((TAGS, Some(size), header)) = ebml_header(source, tags)
     {
-        metadata.extend_from_slice(&read_body(source, tags + header, size));
+        metadata.extend_from_slice(&read_body(source, tags.saturating_add(header), size));
     }
     c.log = LogCurve::detect(&metadata);
     if let Some((number, mut samples)) = track {
@@ -706,7 +715,7 @@ fn matroska_cluster(
             // SimpleBlock
             0xA3 => {
                 if let Some((time, data_at)) = block(source, body, number) {
-                    samples.samples.push((us(cluster_time as i64 + time), data_at, (body + size - data_at) as u32));
+                    samples.samples.push((us((cluster_time as i64).saturating_add(time)), data_at, body.saturating_add(size).saturating_sub(data_at) as u32));
                 }
             }
             // BlockGroup: its Block and the HDR10+ its BlockAdditions carry
@@ -722,9 +731,9 @@ fn matroska_cluster(
                     if id == 0xA1
                         && let Some((t, data_at)) = block(source, body + data_offset as u64, number)
                     {
-                        time = Some(us(cluster_time as i64 + t));
+                        time = Some(us((cluster_time as i64).saturating_add(t)));
                         let end = body + (data_offset + data.len()) as u64;
-                        samples.samples.push((time.unwrap_or(0), data_at, (end - data_at) as u32));
+                        samples.samples.push((time.unwrap_or(0), data_at, end.saturating_sub(data_at) as u32));
                     }
                 }
                 if let Some(time) = time {

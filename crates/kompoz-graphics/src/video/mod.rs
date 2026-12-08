@@ -207,7 +207,7 @@ impl ChromaSiting {
 /// HDR static metadata (SMPTE ST 2086 mastering display + CTA-861.3 content light levels): what a tone mapper aims
 /// at and what an HDR display is told (Vulkan's VkHdrMetadataEXT, Android's HdrStaticInfo). Chromaticities in CIE
 /// 1931 xy, luminances in cd/m²; 0 where unknown.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Debug, Default, kompoz_runtime::KotlinProperties)]
 pub struct HdrMetadata {
     pub red: (f32, f32),
     pub green: (f32, f32),
@@ -236,7 +236,7 @@ impl HdrMetadata {
 }
 
 /// What says how a frame's values are colors (media3's `ColorInfo`, H.273's code points).
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Debug, Default, kompoz_runtime::KotlinProperties)]
 pub struct VideoColor {
     pub matrix: YCbCrMatrix,
     pub range: ColorRange,

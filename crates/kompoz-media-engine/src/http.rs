@@ -37,6 +37,21 @@ pub trait MediaHttp: Send + Sync {
         headers: &[(String, String)],
         range: Option<(u64, Option<u64>)>,
     ) -> Result<HttpResponse, String>;
+
+    /// GETs `length` bytes of `url` from `first` on, reading no more than `length` bytes of the answer even from a
+    /// server that ignores ranges (its status is 200 then, not 206, its body the resource's first bytes). A client
+    /// that can't stop in the middle reads it all.
+    fn get_part(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        first: u64,
+        length: u64,
+    ) -> Result<HttpResponse, String> {
+        let mut r = self.get(url, headers, Some((first, Some(first.saturating_add(length.max(1)) - 1))))?;
+        r.body.truncate(usize::try_from(length).unwrap_or(usize::MAX));
+        Ok(r)
+    }
 }
 
 static HTTP: RwLock<Option<Arc<dyn MediaHttp>>> = RwLock::new(None);
