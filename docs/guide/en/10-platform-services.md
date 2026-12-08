@@ -557,3 +557,39 @@ reach the picture. What the app draws over it (the subtitles, the overlay, trans
 blends with the picture, except on X11, where a translucent part shows the app's frame there instead. Where the
 platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
+
+## Android's media engines
+
+Android has two engines behind the same player. ExoPlayer (Media3, KompozR's `:kompoz-media` Gradle module and its
+AndroidX libraries) plays adaptive streams (HLS, DASH, Smooth Streaming), downloads media for offline playback, keeps
+a disk cache and gives the system's media session and Android Auto. KompozR's own MediaCodec engine uses only the
+NDK's MediaExtractor, MediaCodec and AAudio — an app that must carry no Google or AndroidX library leaves
+`:kompoz-media` out of its Gradle project and still plays files, `content://` and `fd:` sources (what an "open with"
+passes), assets and http(s) media, with the decoder's hardware buffers on the GPU, HDR10/HLG/HDR10+, Dolby Vision
+(its decoder, or its compatible base layer), its tracks and in-stream subtitles, the speed with the pitch kept,
+loops, seeks, the native layer and thumbnails. `AndroidEngine::Auto` (the default) picks ExoPlayer when the app
+includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it for the whole app and
+`create_media_playback_state(android_engine = …)` for one player:
+
+<!-- example: kt/platform/media_engine.kt -->
+```kotlin
+```
+
+<!-- example: rs/platform/media_engine.rs -->
+```rust
+```
+
+## Log footage and LUTs
+
+A video's colours can be changed beyond what its tags say, on every platform, by the renderer as it draws the frame:
+`state.playback().set_color_transform(…)`. Camera log footage (S-Log3, V-Log, Canon Log 3, LogC3, Apple Log, F-Log)
+shows flat, as log, until it is made viewable — `ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }`
+takes the curve the media's metadata names (`detected_log_curve()`; say it with `curve: Some(LogCurve::SLog3)` where
+the camera doesn't), `LogView::Hdr` gives an HDR view. A grading LUT is a `.cube` file read by `Lut3d::parse_cube`
+and applied with `ColorTransform::Lut { lut, stage: LutStage::Display }` (on what the frame shows) or
+`LutStage::Input` (on the decoded values, a camera LUT); `ColorTransform::ToDisplayThenLut` does both in one table.
+
+```rust
+let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
+state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
+```

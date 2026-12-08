@@ -25,6 +25,7 @@ mod kotlin {
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
+    kompoz_file!("kt/platform/media_engine.kt");
 }
 
 #[path = "../rs/platform/clipboard.rs"]
@@ -33,6 +34,8 @@ mod clipboard;
 mod dragdrop;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/media_engine.rs"]
+mod media_engine;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -342,6 +345,23 @@ fn video_rust() {
     plays_in_a_window(kompozable_lambda!(move || video::VideoScreen(player.clone())), told);
 }
 
+/// (stage 17 V8) The app's Android engine said once for all its players; one player made on another.
+fn engine_choice(use_own: fn(), stream_player: fn() -> kompoz::media_engine::MediaPlaybackState) {
+    use kompoz::media_engine::{AndroidEngine, default_android_engine, set_default_android_engine};
+    use_own();
+    assert_eq!(default_android_engine(), AndroidEngine::MediaCodec);
+    set_default_android_engine(AndroidEngine::Auto);
+    // (no engine here: the state opens nothing; made and dropped as an app's would be)
+    let _ = stream_player;
+}
+
+fn media_engine_kotlin() {
+    engine_choice(kotlin::useOwnEngine, kotlin::streamPlayer);
+}
+fn media_engine_rust() {
+    engine_choice(media_engine::use_own_engine, media_engine::stream_player);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -355,4 +375,6 @@ guide_examples::checks!(
     webview_rust,
     video_kotlin,
     video_rust,
+    media_engine_kotlin,
+    media_engine_rust,
 );

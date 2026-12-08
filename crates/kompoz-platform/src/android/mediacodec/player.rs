@@ -126,6 +126,8 @@ struct Audio {
     output_done: bool,
     /// Samples before this media time (µs) are dropped (a seek's target).
     trim_before: Option<i64>,
+    /// The last decoded buffer's time.
+    last_pts: i64,
     scratch: Vec<f32>,
     stretched: Vec<f32>,
 }
@@ -166,6 +168,9 @@ pub struct Player {
     /// The audio clock was given up (the sound ended before the picture): the monotonic one runs on.
     audio_clock_done: bool,
     seek_reported: bool,
+    /// The audio clock's last value and when it was seen to move (a stream whose device never asks for data —
+    /// no audio device — gives up being the clock).
+    audio_seen: (i64, i64),
     duration_us: i64,
     session: i64,
     interruption_mode: i32,
@@ -283,6 +288,7 @@ impl Player {
             ended: false,
             audio_clock_done: false,
             seek_reported: true,
+            audio_seen: (i64::MIN, 0),
             duration_us: 0,
             session,
             interruption_mode,
@@ -444,6 +450,7 @@ impl Player {
             input_done: false,
             output_done: false,
             trim_before: Some(at_us),
+            last_pts: at_us,
             scratch: Vec::new(),
             stretched: Vec::new(),
         };
@@ -650,6 +657,7 @@ impl Player {
             a.input_done = false;
             a.output_done = false;
             a.trim_before = Some(landed);
+            a.last_pts = landed;
             a.stretch.clear();
             if let Some(out) = &mut a.out {
                 out.flush();
@@ -728,8 +736,31 @@ impl Player {
         }
     }
 
+    /// The sound's output given up when it doesn't move while playing for a second with sound queued (no device
+    /// takes it): the monotonic clock goes on, the sound decoded and dropped at its pace.
+    fn watch_audio_clock(&mut self) {
+        if self.audio_clock_done || !self.playing {
+            self.audio_seen = (i64::MIN, monotonic_ns());
+            return;
+        }
+        let Some(out) = self.audio.as_ref().and_then(|a| a.out.as_ref()) else { return };
+        let now = out.position_us().unwrap_or(i64::MIN);
+        if now != self.audio_seen.0 || out.queued_us() == 0 {
+            self.audio_seen = (now, monotonic_ns());
+        } else if monotonic_ns() - self.audio_seen.1 > 1_000_000_000 {
+            super::super::log_error("kompoz: MediaCodec engine: the sound's output doesn't play: the clock goes on without it");
+            let position = self.clock_us();
+            self.audio_clock_done = true;
+            self.set_clock(position);
+            if let Some(a) = &mut self.audio {
+                a.out = None;
+            }
+        }
+    }
+
     /// One round: sound, picture, subtitles, the end.
     fn step(&mut self) {
+        self.watch_audio_clock();
         if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
             out.reopen_if_disconnected();
         }
@@ -760,6 +791,7 @@ impl Player {
     }
 
     fn pump_audio(&mut self) {
+        let clock = self.clock_us();
         let Some(a) = &mut self.audio else { return };
         // Samples in.
         for _ in 0..8 {
@@ -782,6 +814,10 @@ impl Player {
         // Sound out, while the output wants more.
         for _ in 0..8 {
             if a.output_done || a.out.as_ref().is_some_and(|o| o.queued_us() > AUDIO_AHEAD_US) {
+                break;
+            }
+            // (no output: decoded no further ahead of the clock than an output would hold)
+            if a.out.is_none() && a.last_pts > clock + AUDIO_AHEAD_US {
                 break;
             }
             let (index, info) = a.codec.output(0);
@@ -823,6 +859,7 @@ impl Player {
             a.codec.release(index, false);
             let eos = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
             let mut pts = info.presentation_time_us;
+            a.last_pts = pts;
             let c = a.channels;
             // (before a seek's target: dropped)
             if let Some(trim) = a.trim_before {

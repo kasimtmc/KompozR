@@ -557,3 +557,41 @@ ama KompozR'un kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ul
 (altyazılar, üst katman, yarı saydam denetimler ve gölgeleri) resimle karışır; yalnızca X11'de yarı saydam bir kısım
 orada resmi değil uygulamanın karesini gösterir.
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
+
+## Android'in medya motorları
+
+Android'de aynı oynatıcının arkasında iki motor vardır. ExoPlayer (Media3, KompozR'ın `:kompoz-media` Gradle modülü ve
+onun AndroidX kitaplıkları) uyarlamalı akışları (HLS, DASH, Smooth Streaming) oynatır, ortamları çevrimdışı oynatmak
+için indirir, bir disk önbelleği tutar, sistemin medya oturumunu ve Android Auto'yu verir. KompozR'ın kendi MediaCodec
+motoru yalnızca NDK'nin MediaExtractor'ını, MediaCodec'ini ve AAudio'sunu kullanır — hiçbir Google ya da AndroidX
+kitaplığı taşımaması gereken bir uygulama `:kompoz-media`'yı Gradle projesine almaz ve yine de dosyaları, `content://`
+ve `fd:` kaynaklarını ("birlikte aç"ın verdiği), varlıkları ve http(s) ortamlarını oynatır: çözücünün donanım
+arabellekleri GPU'da, HDR10/HLG/HDR10+, Dolby Vision (çözücüsüyle ya da uyumlu temel katmanıyla), izleri ve akış içi
+altyazıları, perdesi korunan hız, döngüler, atlamalar, yerel katman ve küçük resimlerle. `AndroidEngine::Auto`
+(varsayılan) uygulama `:kompoz-media`'yı içeriyorsa ExoPlayer'ı, yoksa MediaCodec'i seçer;
+`set_default_android_engine` bunu bütün uygulama için, `create_media_playback_state(android_engine = …)` tek bir
+oynatıcı için söyler:
+
+<!-- example: kt/platform/media_engine.kt -->
+```kotlin
+```
+
+<!-- example: rs/platform/media_engine.rs -->
+```rust
+```
+
+## Log görüntü ve LUT'lar
+
+Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda, işleyici kareyi çizerken değiştirilebilir:
+`state.playback().set_color_transform(…)`. Kamera log görüntüsü (S-Log3, V-Log, Canon Log 3, LogC3, Apple Log, F-Log)
+izlenebilir kılınana dek soluk, log olarak görünür — `ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }`
+ortamın üst verisinin adlandırdığı eğriyi alır (`detected_log_curve()`; kamera söylemiyorsa `curve:
+Some(LogCurve::SLog3)` ile siz söyleyin), `LogView::Hdr` bir HDR görünümü verir. Bir renk düzenleme LUT'u,
+`Lut3d::parse_cube`'un okuduğu bir `.cube` dosyasıdır ve `ColorTransform::Lut { lut, stage: LutStage::Display }` (karenin
+gösterdiğine) ya da `LutStage::Input` (çözülmüş değerlere, bir kamera LUT'u) ile uygulanır;
+`ColorTransform::ToDisplayThenLut` ikisini tek tabloda yapar.
+
+```rust
+let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
+state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
+```

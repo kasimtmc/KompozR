@@ -681,7 +681,23 @@ jobs:
           emulator-build: ${{ env.EMULATOR_BUILD }}
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
-          script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
+          script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci --engine exoplayer
+      # (stage 17 V8) The same check on KompozR's own engine (the NDK's MediaExtractor, MediaCodec and AAudio: no
+      # ExoPlayer), the app's engine switched by the check's file.
+      - name: cargo xtask android media-check --engine mediacodec
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci --engine mediacodec
       - name: The emulator run's logcat and shots
         if: always()
         uses: actions/upload-artifact@v4

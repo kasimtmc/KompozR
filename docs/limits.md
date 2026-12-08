@@ -181,9 +181,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - The engine of Linux is GStreamer (1.22 or later, with `playbin3`; gst-plugins-base and -good for the common
   formats, gst-libav or -bad for H.264 and the rest), loaded at run time: without it, opening a media fails with an
-  error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module: an app's
-  Android project without it (the showcase's and `cargo xtask new --android`'s include it) can't play media, and
-  says so. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
+  error saying so. Android's is Media3's ExoPlayer (1.11), from KompozR's `:kompoz-media` Gradle module (the
+  showcase's and `cargo xtask new --android`'s include it), or KompozR's own MediaCodec engine (in an app without
+  it, or when asked for: "Android has two engines" below). Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
 - Frames go to the GPU as the decoder gave them (stage 17 V7): YCbCr (4:2:0, 8 to 16 bits) made RGB by the renderer
@@ -259,8 +259,47 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
   reports itself paused (`isPlaying` false), as when the system pauses it.
 - Android plays what the device's decoders do (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH and Smooth
-  Streaming with their Gradle modules). Its engine has run on the API 34 emulator only (`cargo xtask android
-  media-check`), not on a phone.
+  Streaming with their Gradle modules). Its engines have run on the API 34 emulator only (`cargo xtask android
+  media-check [--engine exoplayer|mediacodec]`, both on CI), not on a phone.
+- Android has two engines (stage 17 V8), chosen by `AndroidEngine` (`EngineConfig.android_engine`,
+  `create_media_playback_state(android_engine = …)`, or app-wide `set_default_android_engine`): ExoPlayer
+  (`:kompoz-media` and its AndroidX Media3 libraries) and KompozR's own MediaCodec engine (the NDK's MediaExtractor,
+  MediaCodec and AAudio: no Google or AndroidX library in the app). `Auto` (the default) is ExoPlayer when the app's
+  Gradle project includes `:kompoz-media`, else MediaCodec; asking for ExoPlayer without that module fails with an
+  error saying so. What only ExoPlayer does: HLS, DASH and Smooth Streaming, offline downloads, the disk cache
+  (`CacheConfig`), the media session and Android Auto (`:kompoz-media`'s), gapless playlists (MediaCodec's next item is
+  opened ahead and swapped in at the end, as on Windows), TTML subtitles, timed metadata (ID3/EMSG). The MediaCodec
+  engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC,
+  AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
+  with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range
+  through Java's `HttpURLConnection`, the session's headers on every request; a server ignoring ranges is read from
+  the start for each block); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
+  SubRip, ASS and WebVTT where the device's extractor lists them). Its speed keeps the pitch with KompozR's own time
+  stretching (WSOLA, 0.25× to 4×), or shifts it by resampling; its loop seeks back at the end (a moment's gap, not
+  ExoPlayer's gapless wrap); the audio focus and "becoming noisy" (headphones unplugged) pause it as ExoPlayer's do
+  (a regained focus doesn't resume it). Its sound's clock is AAudio's presentation time; a device whose output never
+  plays (no audio device) is detected after a second and the picture goes on by the monotonic clock. Frames are the
+  decoder's AHardwareBuffers (an ImageReader of its private format, each after its fence) where the renderer imports
+  them, else its images in memory (YUV 4:2:0, P010 for 10-bit on Android 12+) uploaded as planes; the native layer
+  is the decoder's output switched to the SurfaceView's window (`AMediaCodec_setOutputSurface`, no restart).
+- Colour beyond the stream's tags (stage 17 V8), on every platform's frames (the renderer's LUT stage and the CPU
+  model alike): camera log footage (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm
+  F-Log) is shown as log by default (its code values as they are: flat, never tone mapped as HDR) and made viewable
+  by `MediaPlaybackState::set_color_transform` (`ColorTransform::ToDisplay`: the curve's published inverse → linear
+  → its gamut made BT.709's with a film-like curve, or BT.2020 PQ with diffuse white at 203 cd/m² for an HDR view),
+  a `.cube` LUT (`Lut3d::parse_cube`, 3D or 1D, any size and domain; at the input or the display stage), or both
+  composed into one 33³ table. A log curve is detected from the camera's metadata strings in an MP4/MOV's
+  `udta`/`meta`/`uuid`/`XMP_` boxes (Sony's XAVC XML, Apple's, phones'): by the MediaCodec engine only so far, and
+  only where the camera names it — DJI, Nikon, Xiaomi, Samsung and other unpublished curves are reported as an
+  unknown log (shown as it is; viewable with the maker's LUT). HDR10+ (ST 2094-40) is read from HEVC/H.264 SEI and
+  AV1 metadata OBUs by the MediaCodec engine, each scene's peak replacing MaxCLL in the tone mapping (the Bézier curve
+  and the percentiles aren't used; VP9's HDR10+ in Matroska's BlockAdditional isn't read). Dolby Vision plays through
+  the device's Dolby Vision decoder where it has one (its output's colours as it says them), else its base layer
+  where that is a picture of its own (profile 8.1 and 7 as HDR10, 8.4 as HLG, 8.2 and 9 as SDR, 10 by its AV1 base),
+  its enhancement layer and RPU metadata ignored; profile 5 (IPT, no compatible base) without a Dolby Vision decoder
+  is refused with an error saying so, never shown in wrong colours. ExoPlayer's engine does its own Dolby Vision
+  fallback and passes its decoders' HDR10+; the desktop engines and the web don't read HDR10+, Dolby Vision or log
+  metadata yet (their frames still take a `ColorTransform`).
 - Audio effects (`loudnessGainDb`, `equalizer`, `outputLevelDb`) are KompozR's own processing on every native
   engine (Nucleus's: peaking filters of Q 1.41, a gain, the RMS level after them), run where each engine hands out
   its decoded audio: GStreamer's audio filter, a Media Foundation transform inserted in the engine, an

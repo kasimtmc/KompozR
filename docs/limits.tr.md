@@ -196,9 +196,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 - Linux'un motoru GStreamer'dır (`playbin3` ile 1.22 ya da sonrası; yaygın biçimler için gst-plugins-base ve -good,
   H.264 ve ötekiler için gst-libav ya da -bad), çalışırken yüklenir: yoksa bir ortam açmak bunu söyleyen bir hatayla
-  biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden: onu içermeyen
-  bir uygulamanın Android projesi (vitrininki ve `cargo xtask new --android`'inki içerir) ortam oynatamaz ve bunu
-  söyler. Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
+  biter. Android'inki Media3'ün ExoPlayer'ıdır (1.11), KompozR'ın `:kompoz-media` Gradle modülünden (vitrininki ve
+  `cargo xtask new --android`'inki içerir), ya da KompozR'ın kendi MediaCodec motoru (onu içermeyen bir uygulamada,
+  ya da istendiğinde: aşağıda "Android'in iki motoru"). Windows'unki Media Foundation'ın ortam motorudur (kare sunucusu kipinde; Windows N'de Media Feature Pack,
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
 - Kareler GPU'ya çözücünün verdiği gibi gider (aşama 17 V7): YCbCr (4:2:0, 8-16 bit) çizici tarafından akışın
@@ -272,8 +272,48 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
   oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
 - Android aygıtın çözücülerinin oynattığını oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH ve
-  Smooth Streaming Gradle modülleriyle). Motoru yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
-  media-check`), bir telefonda değil.
+  Smooth Streaming Gradle modülleriyle). Motorları yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
+  media-check [--engine exoplayer|mediacodec]`, ikisi de CI'da), bir telefonda değil.
+- Android'in iki motoru vardır (aşama 17 V8), `AndroidEngine` ile seçilir (`EngineConfig.android_engine`,
+  `create_media_playback_state(android_engine = …)` ya da uygulama genelinde `set_default_android_engine`): ExoPlayer
+  (`:kompoz-media` ve onun AndroidX Media3 kitaplıkları) ve KompozR'ın kendi MediaCodec motoru (NDK'nin
+  MediaExtractor'ı, MediaCodec'i ve AAudio'su: uygulamada Google ya da AndroidX kitaplığı yok). `Auto` (varsayılan),
+  uygulamanın Gradle projesi `:kompoz-media`'yı içeriyorsa ExoPlayer, yoksa MediaCodec'tir; o modül olmadan ExoPlayer
+  istemek bunu söyleyen bir hatayla biter. Yalnızca ExoPlayer'ın yaptıkları: HLS, DASH ve Smooth Streaming, çevrimdışı
+  indirmeler, disk önbelleği (`CacheConfig`), medya oturumu ve Android Auto (`:kompoz-media`'nın), boşluksuz oynatma
+  listeleri (MediaCodec'te sonraki öğe önceden açılır ve sonda yerine geçer, Windows'taki gibi), TTML altyazıları,
+  zamanlı üst veri (ID3/EMSG). MediaCodec motoru aygıtın MediaExtractor'ının okuduğunu (MP4/MOV, Matroska/WebM,
+  MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır: dosyalardan ve `file:` URI'lerinden,
+  `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"), `content://` URI'lerinden (sağlayıcıları
+  açar), APK'nın varlıklarından ve http(s) URL'lerinden (Java'nın `HttpURLConnection`'ıyla aralık aralık, her istekte
+  oturumun başlıklarıyla okunur; aralıkları yok sayan bir sunucu her blok için baştan okunur); akış içi altyazıları
+  MediaExtractor'ın metin izleridir (MP4'ün zamanlı metni, Matroska'nın SubRip, ASS ve WebVTT'si, aygıtın çıkarıcısı
+  listelediğinde). Hızı, perdeyi KompozR'ın kendi zaman germesiyle (WSOLA, 0,25× – 4×) korur ya da yeniden örnekleyerek
+  kaydırır; döngüsü sonda başa sarar (ExoPlayer'ın boşluksuz sarması değil, bir anlık boşluk); ses odağı ve "gürültülü
+  oluyor" (kulaklık çıkarıldı) onu ExoPlayer'ınkiler gibi duraklatır (geri gelen odak sürdürmez). Sesinin saati
+  AAudio'nun sunum zamanıdır; çıkışı hiç çalmayan bir aygıt (ses aygıtı yok) bir saniye sonra anlaşılır ve resim
+  tekdüze saatle sürer. Kareler, işleyici içe aktarabiliyorsa çözücünün AHardwareBuffer'larıdır (kendi özel biçiminde
+  bir ImageReader, her biri çiti beklendikten sonra), yoksa bellekteki görüntüleri (YUV 4:2:0; 10 bit için Android 12+
+  ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine çevrilmesidir
+  (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
+- Akışın etiketlerinin ötesinde renk (aşama 17 V8), her platformun karelerinde (işleyicinin LUT aşaması ve CPU modeli
+  aynı): kamera log görüntüsü (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log)
+  varsayılan olarak log gösterilir (kod değerleri olduğu gibi: soluk, asla HDR gibi ton eşlenmez) ve
+  `MediaPlaybackState::set_color_transform` ile izlenebilir kılınır (`ColorTransform::ToDisplay`: eğrinin yayımlanmış
+  tersi → doğrusal → gamı film benzeri bir eğriyle BT.709'unkine, ya da HDR görünümü için dağınık beyazı 203 cd/m²'de
+  BT.2020 PQ'ya), bir `.cube` LUT'u (`Lut3d::parse_cube`, 3B ya da 1B, her boyut ve tanım aralığı; giriş ya da gösterim
+  aşamasında) ya da ikisi tek bir 33³ tabloda birleştirilir. Log eğrisi, bir MP4/MOV'un `udta`/`meta`/`uuid`/`XMP_`
+  kutularındaki kamera üst veri metinlerinden anlaşılır (Sony'nin XAVC XML'i, Apple'ınki, telefonlarınki): şimdilik
+  yalnızca MediaCodec motorunca ve yalnızca kamera onu adlandırıyorsa — DJI, Nikon, Xiaomi, Samsung ve yayımlanmamış
+  öteki eğriler bilinmeyen log olarak bildirilir (olduğu gibi gösterilir; üreticinin LUT'uyla izlenebilir). HDR10+
+  (ST 2094-40) MediaCodec motorunca HEVC/H.264 SEI'lerinden ve AV1 üst veri OBU'larından okunur, her sahnenin tepesi ton
+  eşlemede MaxCLL'in yerini alır (Bézier eğrisi ve yüzdelikler kullanılmaz; Matroska BlockAdditional'daki VP9 HDR10+'ı
+  okunmaz). Dolby Vision, aygıtta varsa Dolby Vision çözücüsüyle (çıkışının renkleri onun söylediği gibi), yoksa kendi
+  başına bir resim olan temel katmanıyla oynar (profil 8.1 ve 7 HDR10, 8.4 HLG, 8.2 ve 9 SDR, 10 AV1 tabanıyla),
+  iyileştirme katmanı ve RPU üst verisi yok sayılır; Dolby Vision çözücüsü olmadan profil 5 (IPT, uyumlu taban yok) bunu
+  söyleyen bir hatayla reddedilir, asla yanlış renklerle gösterilmez. ExoPlayer motoru kendi Dolby Vision geri dönüşünü
+  yapar ve çözücülerinin HDR10+'ını geçirir; masaüstü motorları ve web henüz HDR10+, Dolby Vision ya da log üst verisini
+  okumaz (kareleri yine de bir `ColorTransform` alır).
 - Ses efektleri (`loudnessGainDb`, `equalizer`, `outputLevelDb`) her yerel motorda KompozR'ın kendi işlemesidir
   (Nucleus'unki: Q 1.41'lik tepe süzgeçleri, bir kazanç, onlardan sonraki RMS düzeyi) ve her motorun çözülmüş sesi
   verdiği yerde çalışır: GStreamer'ın ses süzgeci, motora eklenen bir Media Foundation dönüştürücüsü, ögenin ses
