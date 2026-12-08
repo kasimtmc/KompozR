@@ -282,8 +282,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   decoder's AHardwareBuffers (an ImageReader of its private format, each after its fence) where the renderer imports
   them, else its images in memory (YUV 4:2:0, P010 for 10-bit on Android 12+) uploaded as planes; the native layer
   is the decoder's output switched to the SurfaceView's window (`AMediaCodec_setOutputSurface`, no restart).
-- Colour beyond the stream's tags (stage 17 V8), on every platform's frames (the renderer's LUT stage and the CPU
-  model alike): camera log footage (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm
+- Colour beyond the stream's tags (stage 17 V8), on every native platform's frames (the renderer's LUT stage and the
+  CPU model alike; not yet the web's, whose frames the browser copies past the renderer's conversion): camera log footage (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm
   F-Log) is shown as log by default (its code values as they are: flat, never tone mapped as HDR) and made viewable
   by `MediaPlaybackState::set_color_transform` (`ColorTransform::ToDisplay`: the curve's published inverse → linear
   → its gamut made BT.709's with a film-like curve, or BT.2020 PQ with diffuse white at 203 cd/m² for an HDR view),

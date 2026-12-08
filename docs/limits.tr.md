@@ -296,8 +296,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   bir ImageReader, her biri çiti beklendikten sonra), yoksa bellekteki görüntüleri (YUV 4:2:0; 10 bit için Android 12+
   ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine çevrilmesidir
   (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
-- Akışın etiketlerinin ötesinde renk (aşama 17 V8), her platformun karelerinde (işleyicinin LUT aşaması ve CPU modeli
-  aynı): kamera log görüntüsü (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log)
+- Akışın etiketlerinin ötesinde renk (aşama 17 V8), her yerel platformun karelerinde (işleyicinin LUT aşaması ve CPU
+  modeli aynı; henüz web'inkilerde değil, onların karelerini tarayıcı işleyicinin dönüşümünü atlayarak kopyalar): kamera log görüntüsü (Sony S-Log3, Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log)
   varsayılan olarak log gösterilir (kod değerleri olduğu gibi: soluk, asla HDR gibi ton eşlenmez) ve
   `MediaPlaybackState::set_color_transform` ile izlenebilir kılınır (`ColorTransform::ToDisplay`: eğrinin yayımlanmış
   tersi → doğrusal → gamı film benzeri bir eğriyle BT.709'unkine, ya da HDR görünümü için dağınık beyazı 203 cd/m²'de

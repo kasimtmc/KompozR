@@ -582,7 +582,8 @@ oynatıcı için söyler:
 
 ## Log görüntü ve LUT'lar
 
-Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda, işleyici kareyi çizerken değiştirilebilir:
+Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her yerel platformda (henüz web'de değil), işleyici kareyi
+çizerken değiştirilebilir:
 `state.playback().set_color_transform(…)`. Kamera log görüntüsü (S-Log3, V-Log, Canon Log 3, LogC3, Apple Log, F-Log)
 izlenebilir kılınana dek soluk, log olarak görünür — `ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }`
 ortamın üst verisinin adlandırdığı eğriyi alır (`detected_log_curve()`; kamera söylemiyorsa `curve:

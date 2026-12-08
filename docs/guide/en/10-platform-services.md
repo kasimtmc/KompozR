@@ -581,7 +581,8 @@ includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it 
 
 ## Log footage and LUTs
 
-A video's colours can be changed beyond what its tags say, on every platform, by the renderer as it draws the frame:
+A video's colours can be changed beyond what its tags say, on every native platform (not yet the web), by the
+renderer as it draws the frame:
 `state.playback().set_color_transform(…)`. Camera log footage (S-Log3, V-Log, Canon Log 3, LogC3, Apple Log, F-Log)
 shows flat, as log, until it is made viewable — `ColorTransform::ToDisplay { curve: None, view: LogView::Sdr }`
 takes the curve the media's metadata names (`detected_log_curve()`; say it with `curve: Some(LogCurve::SLog3)` where

@@ -479,6 +479,17 @@ mod tests {
     }
 
     #[test]
+    fn hdr10plus_is_read_from_what_x265_writes() {
+        // (tests/video/make-hdr10plus.sh: x265's SEI of maxscl 8000/6000/4000 tenths of cd/m², a 400 cd/m² target)
+        let stream = include_bytes!("../../tests/video/hdr10plus.hevc");
+        let h = hdr10plus_in_sample(stream, SampleCodec::Hevc, 4).expect("x265's HDR10+ SEI");
+        assert_eq!(h.maxscl, [800.0, 600.0, 400.0]);
+        assert_eq!(h.targeted_system_display_maximum_luminance, 400);
+        assert_eq!(h.average_maxrgb, 100.0);
+        assert_eq!(h.dynamic().scene_peak_nits, 800.0);
+    }
+
+    #[test]
     fn dolby_vision_plays_its_compatible_base_or_says_it_cannot() {
         // profile 8, level 6, rpu+bl, compatibility 1 (HDR10)
         let bits: u16 = (8 << 9) | (6 << 3) | 4 | 1;

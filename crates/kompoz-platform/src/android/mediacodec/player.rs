@@ -748,7 +748,9 @@ impl Player {
         if now != self.audio_seen.0 || out.queued_us() == 0 {
             self.audio_seen = (now, monotonic_ns());
         } else if monotonic_ns() - self.audio_seen.1 > 1_000_000_000 {
-            super::super::log_error("kompoz: MediaCodec engine: the sound's output doesn't play: the clock goes on without it");
+            super::super::log_error(
+                "kompoz: MediaCodec engine: the sound's output doesn't play: the clock goes on without it",
+            );
             let position = self.clock_us();
             self.audio_clock_done = true;
             self.set_clock(position);
