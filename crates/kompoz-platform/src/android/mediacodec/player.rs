@@ -464,6 +464,9 @@ impl Player {
         }
         let mut stretch = TimeStretch::new(channels, rate);
         stretch.set(self.rate, self.keep_pitch);
+        // (the samples as the decoder says it gives them: floats only where it says so — WAV's raw decoder keeps
+        // 16 bits whatever it is asked)
+        let float = codec.output_format().and_then(|f| f.int(c"pcm-encoding")) == Some(4);
         let mut audio = Audio {
             index,
             extractor,
@@ -472,7 +475,7 @@ impl Player {
             stretch,
             channels,
             rate,
-            float: true,
+            float,
             input_done: false,
             output_done: false,
             trim_before: Some(at_us),
@@ -888,7 +891,7 @@ impl Player {
                 if let Some(f) = a.codec.output_format() {
                     let channels = f.int(c"channel-count").unwrap_or(a.channels as i32).clamp(1, 8) as usize;
                     let rate = f.int(c"sample-rate").unwrap_or(a.rate as i32).max(8000) as u32;
-                    a.float = f.int(c"pcm-encoding").unwrap_or(2) == 4;
+                    a.float = f.int(c"pcm-encoding") == Some(4);
                     if channels != a.channels || rate != a.rate {
                         a.channels = channels;
                         a.rate = rate;
