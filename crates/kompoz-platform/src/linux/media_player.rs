@@ -925,7 +925,7 @@ impl Shared {
     }
 
     /// Sends the selection: the video (unless audio only), the audio chosen or the default one, the subtitles
-    /// chosen if any — only when it differs from what GStreamer plays (its default may show subtitles).
+    /// chosen if any — only when it differs from what GStreamer plays.
     fn send_selection_locked(&self, s: &mut State) {
         if s.collection == 0 {
             return;
@@ -945,8 +945,17 @@ impl Shared {
         {
             ids.push(self.stream_id(text));
         }
-        let same =
-            s.selected_ids.as_ref().is_some_and(|sel| sel.len() == ids.len() && ids.iter().all(|i| sel.contains(i)));
+        // (GStreamer's default selection has the media's subtitles: without any chosen theirs stay selected, their cues not
+        // reported. To drop them meant another selection as the preroll went on, which now and then stalled it or
+        // failed it with a flow error.)
+        let extra: Vec<String> = if s.text_choice < 0 {
+            self.streams_of(s, STREAM_TYPE_TEXT).iter().map(|&t| self.stream_id(t)).collect()
+        } else {
+            Vec::new()
+        };
+        let same = s.selected_ids.as_ref().is_some_and(|sel| {
+            ids.iter().all(|i| sel.contains(i)) && sel.iter().all(|i| ids.contains(i) || extra.contains(i))
+        });
         if ids.is_empty() || same {
             s.selection_deferred = false;
             return;
@@ -1652,7 +1661,8 @@ impl Shared {
         let cue = Cue { start_ms: ms_down(start), end_ms: ms_down(start + duration), text };
         let mut s = lock(&self.state);
         let known = s.cues.iter().any(|c| c.start_ms == cue.start_ms && c.text == cue.text);
-        if !known && s.text_choice >= 0 {
+        // (kept with none chosen too: GStreamer's default selection reads them, and once chosen they show at once)
+        if !known {
             media_log(|| format!("cue {}..{} {:?}", cue.start_ms, cue.end_ms, cue.text));
             s.cues.push(cue);
         }
@@ -2950,7 +2960,10 @@ impl PlaybackSession for GstSession {
                 sh.send_selection_locked(s);
             }
             "t" => {
-                if s.text_choice != index {
+                // (those of the stream GStreamer plays already are its own)
+                let id = sh.streams_of(s, STREAM_TYPE_TEXT).get(index as usize).map(|&t| sh.stream_id(t));
+                let playing = id.is_some_and(|id| s.selected_ids.as_ref().is_some_and(|sel| sel.contains(&id)));
+                if s.text_choice != index && !playing {
                     s.cues.clear();
                 }
                 s.text_choice = index;
@@ -2971,7 +2984,6 @@ impl PlaybackSession for GstSession {
             }
             TrackType::TEXT => {
                 s.text_choice = -1;
-                s.cues.clear();
                 s.reported_cues.clear();
                 sh.send_selection_locked(s);
             }

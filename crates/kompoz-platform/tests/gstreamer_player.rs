@@ -186,6 +186,8 @@ mod linux {
         // the cue of the frame on screen.
         assert!(p.cues().is_empty());
         p.select_track(&subtitles);
+        // (GStreamer's default selection read them already: the cue of the paused frame at 2 s, at once)
+        assert!(t.until(Duration::from_secs(3), |p| p.cues() == ["Dünya"]), "chosen while paused: {:?}", p.cues());
         p.seek_to_millis(0);
         p.play();
         assert!(t.until(Duration::from_secs(5), |p| p.cues() == ["Merhaba"]), "a cue from 0.5 s: {:?}", p.cues());
