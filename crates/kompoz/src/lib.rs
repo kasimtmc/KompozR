@@ -53,9 +53,11 @@ pub use kompoz_unstyled as unstyled;
 // (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, JetBrains Jewel's LazyTree,
 // compose-data-table)
 pub use kompoz_datatable as datatable;
+// Charts (Vico's, com.patrykandpatrick.vico; its Fill and Insets are VicoFill and VicoInsets in the prelude)
 pub use kompoz_jewel as jewel;
 pub use kompoz_reorderable as reorderable;
 pub use kompoz_splitpane as splitpane;
+pub use kompoz_vico as vico;
 // (stage 16 C2: saket's telephoto (zoomable), compose-ratingbar, KotStep, compose-fluent-ui's BreadcrumbBar,
 // skydoves' colorpicker-compose)
 pub use kompoz_colorpicker as colorpicker;
@@ -223,9 +225,11 @@ pub mod prelude {
     // (stage 16 C2: sh.calvin.reorderable, org.jetbrains.compose.splitpane, org.jetbrains.jewel.foundation.lazy.tree,
     // com.seanproctor.datatable)
     pub use kompoz_datatable::prelude::*;
+    // (com.patrykandpatrick.vico)
     pub use kompoz_jewel::prelude::*;
     pub use kompoz_reorderable::prelude::*;
     pub use kompoz_splitpane::prelude::*;
+    pub use kompoz_vico::prelude::*;
     // (stage 16 C2: me.saket.telephoto.zoomable, com.gowtham.ratingbar, io.github.binayshaw7777.kotstep(.v3),
     // io.github.composefluent.component (BreadcrumbBar), com.github.skydoves.colorpicker.compose)
     pub use kompoz_colorpicker::prelude::*;

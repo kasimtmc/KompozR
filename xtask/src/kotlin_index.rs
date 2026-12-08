@@ -83,6 +83,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-splitpane",
     "kompoz-jewel",
     "kompoz-datatable",
+    "kompoz-vico",
     // (stage 16 C2: telephoto's zoomable, compose-ratingbar, KotStep, compose-fluent-ui's BreadcrumbBar,
     // colorpicker-compose)
     "kompoz-zoomable",

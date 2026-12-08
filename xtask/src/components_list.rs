@@ -95,6 +95,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_splitpane", "Compose Multiplatform's SplitPane"),
             ("kompoz_jewel", "Jewel's LazyTree"),
             ("kompoz_datatable", "compose-data-table"),
+            ("kompoz_vico", "Vico"),
             ("kompoz_zoomable", "telephoto (zoomable)"),
             ("kompoz_ratingbar", "compose-ratingbar"),
             ("kompoz_kotstep", "KotStep"),

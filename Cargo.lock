@@ -619,6 +619,7 @@ dependencies = [
  "kompoz-text",
  "kompoz-ui",
  "kompoz-unstyled",
+ "kompoz-vico",
  "kompoz-webview",
  "kompoz-zoomable",
  "trybuild",
@@ -1355,6 +1356,19 @@ dependencies = [
  "kompoz-material3",
  "kompoz-runtime",
  "kompoz-test",
+ "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-vico"
+version = "0.1.0"
+dependencies = [
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
  "kompoz-ui",
 ]
 
