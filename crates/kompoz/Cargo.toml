@@ -533,3 +533,8 @@ harness = false
 [[test]]
 name = "kotlin_k12"
 harness = false
+
+# (stage 17 P1) Kotlin's smart casts in a `when` without a subject; a condition that reads what it casts.
+[[test]]
+name = "kotlin_when_casts"
+harness = false

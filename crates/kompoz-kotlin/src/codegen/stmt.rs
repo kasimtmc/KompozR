@@ -1637,6 +1637,10 @@ impl Gen<'_, '_> {
 
     /// `when`: an `if` chain on the subject (bound once).
     pub(crate) fn when(&mut self, w: &When, tail: Tail, loc: Loc) -> Out {
+        // ((stage 17 P1) without a subject and with a smart cast in a condition, `when { x is T -> x.y … }`: its `if` chain)
+        if let Some(Expr { kind: ExprKind::If { condition, then, otherwise }, .. }) = smart_when(w) {
+            return self.if_expr(&condition, &then, otherwise.as_ref(), tail, loc);
+        }
         // (of a sealed class's value: a `match` of its cases)
         if let Some(out) = self.sealed_when(w, tail, loc) {
             return out;
@@ -1889,7 +1893,46 @@ fn int_lit(e: &Expr) -> Option<&Number> {
     }
 }
 
-/// Whether a condition has a `x != null` among its `&&`-ed parts.
+/// A `when` without a subject as the `if` chain it is (none of one `else` alone), where one of its conditions
+/// smart-casts a name in its branch or in the ones after it: `x is T`, `x != null`, `x !is T`, `x == null`.
+fn smart_when(w: &When) -> Option<Expr> {
+    let casts = |c: &WhenCondition| {
+        let WhenCondition::Expr(e) = c else { return false };
+        let is_null = matches!(&e.kind, ExprKind::Binary { op: BinaryOp::Eq, lhs, rhs }
+            if matches!(rhs.kind, ExprKind::Null) && matches!(lhs.kind, ExprKind::Name(_)));
+        is_null || has_null_check(e) || negated_is_condition(e).is_some()
+    };
+    // (`a, b -> …` is either: it casts nothing)
+    if w.subject.is_some() || !w.branches.iter().any(|b| matches!(b.conditions.as_slice(), [c] if casts(c))) {
+        return None;
+    }
+    let mut chain: Option<Block> = None;
+    for b in w.branches.iter().rev() {
+        if b.is_else() {
+            chain = Some(b.body.clone());
+            continue;
+        }
+        let mut condition: Option<Expr> = None;
+        for c in &b.conditions {
+            let WhenCondition::Expr(e) = c else { return None };
+            condition = Some(match condition {
+                Some(lhs) => Expr {
+                    loc: e.loc,
+                    kind: ExprKind::Binary { op: BinaryOp::Or, lhs: Box::new(lhs), rhs: Box::new(e.clone()) },
+                },
+                None => e.clone(),
+            });
+        }
+        let kind = ExprKind::If { condition: Box::new(condition?), then: b.body.clone(), otherwise: chain.take() };
+        let stmt = Stmt { kind: StmtKind::Expr(Expr { kind, loc: b.loc }), loc: b.loc };
+        chain = Some(Block { stmts: vec![stmt], braced: false, loc: b.loc });
+    }
+    match chain?.stmts.pop()?.kind {
+        StmtKind::Expr(e) => Some(e),
+        _ => None,
+    }
+}
+
 /// `x !is T` (on a local or `this`) or `x !is T || c`, as its negation `x is T` / `x is T && !c`.
 fn negated_is_condition(c: &Expr) -> Option<Expr> {
     let local_is = |e: &Expr| matches!(&e.kind, ExprKind::Is { negated: true, expr, .. } if matches!(&expr.kind, ExprKind::Name(_) | ExprKind::This { .. }));
@@ -1918,6 +1961,7 @@ fn negated_is_condition(c: &Expr) -> Option<Expr> {
     }
 }
 
+/// Whether a condition has a `x != null` or a `x is T` among its `&&`-ed parts.
 pub(crate) fn has_null_check(c: &Expr) -> bool {
     match &c.kind {
         ExprKind::Binary { op: BinaryOp::And, lhs, rhs } => has_null_check(lhs) || has_null_check(rhs),
@@ -1982,13 +2026,21 @@ pub(crate) fn unused_narrowings(condition: TokenStream, branch: &TokenStream) ->
             && matches!(&tokens[k + 12], TokenTree::Ident(i) if i == "Some")
             && matches!(&tokens[k + 13], TokenTree::Group(_))
             && matches!(&tokens[k + 14], TokenTree::Punct(p) if p.as_char() == '=');
+        // ((stage 17 P1) what comes after it in the condition reads it too: `x is T && x.y > 1`)
+        let and = |i: &usize| matches!(tokens.get(*i..*i + 2), Some([TokenTree::Punct(a), TokenTree::Punct(b)]) if a.as_char() == '&' && b.as_char() == '&');
+        let rest: TokenStream = if narrowing {
+            (k + 14..tokens.len()).find(and).map(|i| tokens[i..].iter().cloned().collect()).unwrap_or_default()
+        } else {
+            TokenStream::new()
+        };
+        let read = |x: &proc_macro2::Ident| mentions(branch, &x.to_string()) || mentions(&rest, &x.to_string());
         // ((stage 14 WPD) its value the same local's clone: not a smart cast's `KtAs::<T>::kt_as_safe(&x)`)
         if narrowing
             && let TokenTree::Group(g) = &tokens[k + 13]
             && let [TokenTree::Ident(x)] = g.stream().into_iter().collect::<Vec<_>>().as_slice()
             && matches!(&tokens[k + 15], TokenTree::Ident(v) if v == x)
             && matches!(&tokens[k + 17], TokenTree::Ident(c) if c == "clone")
-            && !mentions(branch, &x.to_string())
+            && !read(x)
         {
             let span = x.span();
             out.extend(quote_spanned!(span=> #x.is_some()));
@@ -1999,7 +2051,7 @@ pub(crate) fn unused_narrowings(condition: TokenStream, branch: &TokenStream) ->
         if narrowing
             && let TokenTree::Group(g) = &tokens[k + 13]
             && let [TokenTree::Ident(x)] = g.stream().into_iter().collect::<Vec<_>>().as_slice()
-            && !mentions(branch, &x.to_string())
+            && !read(x)
         {
             out.extend(tokens[k..k + 13].iter().cloned());
             let mut under = proc_macro2::Group::new(g.delimiter(), quote_spanned!(x.span()=> _));
