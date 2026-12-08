@@ -9,7 +9,7 @@
 #               base compatible with HDR10): played by a Dolby Vision decoder, or as its HDR10 base;
 #   dv-p81.mkv  the same in Matroska (FFmpeg writes the record as a block addition mapping);
 #   dv-p5.mp4   a `dvh1` entry with a profile 5 record (no compatible base): refused without a Dolby Vision decoder;
-#   log.mp4, log.mkv   8-bit BT.709-tagged grey quadrants whose camera metadata (a Sony XAVC-like comment / a
+#   log.mp4, log.mkv, log.webm   8-bit BT.709-tagged grey quadrants (H.264; VP9 in the WebM, for browsers) whose camera metadata (a Sony XAVC-like comment / a
 #               Matroska tag) names S-Log3: shown as log, detected_log_curve S-Log3.
 #
 # (The dvcC records are put in by Python: no tool here writes them without a real RPU; the pictures carry no RPU.)
@@ -92,5 +92,7 @@ xavc='<NonRealTimeMeta><AcquisitionRecord><Group name="CameraUnitMetadataSet"><I
 ffmpeg -y -v error -f lavfi -i "$log_picture" -c:v libx264 -qp 0 -g 5 -color_primaries bt709 -color_trc bt709 \
   -colorspace bt709 -color_range tv -metadata comment="$xavc" -movflags +faststart log.mp4
 ffmpeg -y -v error -i log.mp4 -c copy -metadata comment="$xavc" log.mkv
+ffmpeg -y -v error -f lavfi -i "$log_picture" -c:v libvpx-vp9 -lossless 1 -g 5 -color_primaries bt709 -color_trc bt709 \
+  -colorspace bt709 -color_range tv -metadata comment="$xavc" log.webm
 
-ls -l hdr10plus.mp4 hdr10plus.mkv dv-p81.mp4 dv-p81.mkv dv-p5.mp4 log.mp4 log.mkv
+ls -l hdr10plus.mp4 hdr10plus.mkv dv-p81.mp4 dv-p81.mkv dv-p5.mp4 log.mp4 log.mkv log.webm

@@ -867,7 +867,7 @@ mod tests {
         assert_eq!(p5.profile, 5);
         assert!(p5.decide(false, |_| true).unwrap_err().contains("profile 5"));
         assert_eq!(p5.decide(true, |_| true), Ok(None));
-        for name in ["log.mp4", "log.mkv"] {
+        for name in ["log.mp4", "log.mkv", "log.webm"] {
             assert_eq!(probe_file(&fixture(name)).log, Some(LogCurve::SLog3), "{name}");
         }
         assert_eq!(probe_file(&fixture("hdr10.mp4")), ContainerColor::default());

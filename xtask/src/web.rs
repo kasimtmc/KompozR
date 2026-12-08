@@ -723,7 +723,8 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
     let url = format!(
         "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
          &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}\
-         &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm"
+         &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm\
+         &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/"
     );
     let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
     println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });

@@ -519,6 +519,53 @@ async fn steps(
         say("no HDR clip: HDR not checked");
     }
 
+    // (stage 17 V9) What the container says of the colours (make-advanced.sh's fixtures): a camera's log named in its
+    // metadata, its frames through a colour transform; Dolby Vision profile 5 refused where the platform has no Dolby
+    // Vision decoder; each frame's HDR10+ (not on the web: browsers give none).
+    if let Some(base) = option("KOMPOZ_MEDIA_ADVANCED", "kompoz-media-advanced", true) {
+        use kompoz::media_engine::{ColorTransform, LogCurve, LogView, OutputChange};
+        open(p, &format!("{base}log.webm"), Vec::new()).await?;
+        ensure!(
+            until(5_000, || p.detected_log_curve() == Some(LogCurve::SLog3)).await,
+            "log.webm: S-Log3 not detected ({:?})",
+            p.detected_log_curve()
+        );
+        let output = p.video_output().ok_or("no video output")?;
+        p.set_color_transform(ColorTransform::ToDisplay { curve: None, view: LogView::Sdr });
+        let graded = until(5_000, || matches!(output.take_change(), Some(OutputChange::Video(f)) if f.lut().is_some()));
+        ensure!(graded.await, "log.webm: no frame through the colour transform");
+        p.set_color_transform(ColorTransform::None);
+        say("log footage: S-Log3 detected, its frames through the colour transform");
+        p.stop();
+        match open(p, &format!("{base}dv-p5.mp4"), Vec::new()).await {
+            Err(why) if why.contains("Dolby Vision") => say("Dolby Vision profile 5 without a decoder: refused"),
+            // (a browser that plays no HEVC refuses it itself, before its head is read)
+            Err(why) if cfg!(target_family = "wasm") => say(&format!("Dolby Vision profile 5: refused ({why})")),
+            Err(why) => return Err(format!("Dolby Vision profile 5: {why}")),
+            Ok(()) => say("Dolby Vision profile 5: played by the platform's Dolby Vision decoder"),
+        }
+        p.stop();
+        #[cfg(not(target_family = "wasm"))]
+        {
+            open(p, &format!("{base}hdr10plus.mp4"), Vec::new()).await?;
+            let output = p.video_output().ok_or("no video output")?;
+            let peak = std::rc::Rc::new(Cell::new(None));
+            let seen = peak.clone();
+            let found = until(5_000, move || {
+                if let Some(OutputChange::Video(f)) = output.take_change() {
+                    seen.set(f.dynamic_hdr.map(|d| d.scene_peak_nits));
+                }
+                seen.get().is_some()
+            });
+            ensure!(found.await, "hdr10plus.mp4: no frame with its HDR10+");
+            ensure!(peak.get() == Some(800.0), "hdr10plus.mp4: the first scene's peak {:?}", peak.get());
+            say("HDR10+: the scene's peak on its frames");
+            p.stop();
+        }
+    } else {
+        say("no advanced-colour clips: log, Dolby Vision and HDR10+ not checked");
+    }
+
     // (stage 17 V6b) The system's media session of the same playback.
     super::session::steps(p.clone()).await
 }

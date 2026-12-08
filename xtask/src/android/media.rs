@@ -93,6 +93,9 @@ fn file_of(root: &Path, target: &str) -> Option<PathBuf> {
     Some(root.join(path))
 }
 
+/// (stage 17 V9) The advanced-colour fixtures the check plays: a camera's log, Dolby Vision profile 5, HDR10+.
+const ADVANCED: [&str; 3] = ["log.webm", "dv-p5.mp4", "hdr10plus.mp4"];
+
 /// The fixture (see above), made with ffmpeg into `dir` once.
 fn fixture(dir: &Path) -> Result<PathBuf, String> {
     let out = dir.join("kompoz-media-fixture.mkv");
@@ -295,6 +298,13 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         adb(o, &["shell", "am", "force-stop", PACKAGE])?;
         browsers_find(o, &apk)?;
         adb(o, &["push", &fixture.to_string_lossy(), "/data/local/tmp/kompoz-media-fixture.mkv"])?;
+        // (stage 17 V9) The advanced-colour fixtures (tests/media/make-advanced.sh's), in the app's files.
+        let media = workspace.join("crates/kompoz-platform/tests/media");
+        for clip in ADVANCED {
+            adb(o, &["push", &media.join(clip).to_string_lossy(), &format!("/data/local/tmp/kompoz-{clip}")])?;
+            run_as(o, &format!("mkdir -p files/advanced && cp /data/local/tmp/kompoz-{clip} files/advanced/{clip}"))?;
+        }
+        run_as(o, "echo $PWD/files/advanced/ > files/kompoz-media-advanced")?;
         run_as(
             o,
             &format!(
@@ -331,9 +341,12 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     let _ = run_as(
         o,
         "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-fixture.mkv \
-         files/kompoz-media-engine",
+         files/kompoz-media-engine files/kompoz-media-advanced && rm -rf files/advanced",
     );
     let _ = adb(o, &["shell", "rm", "-f", "/data/local/tmp/kompoz-media-fixture.mkv"]);
+    for clip in ADVANCED {
+        let _ = adb(o, &["shell", "rm", "-f", &format!("/data/local/tmp/kompoz-{clip}")]);
+    }
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{port}")]);
     let _ = adb(o, &["reverse", "--remove", &format!("tcp:{stream_port}")]);
     let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
