@@ -112,8 +112,70 @@ impl PlatformFileUri for kompoz_filekit::PlatformFile {
     }
 }
 
+/// (stage 17 V8) An ASS/SSA event's text as plain text (what KompozR draws of it): override blocks (`{\b1}`,
+/// `{\pos(…)}`, comments in braces) dropped, `\N` and `\n` line breaks, `\h` a no-break space; drawing commands'
+/// events (`{\p1}`…) give nothing.
+pub fn ass_plain_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    let mut drawing = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '{' => {
+                let mut block = String::new();
+                for c in chars.by_ref() {
+                    if c == '}' {
+                        break;
+                    }
+                    block.push(c);
+                }
+                // (\p1 and more start a vector drawing, \p0 ends it)
+                if let Some(at) = block.find("\\p") {
+                    let level: String = block[at + 2..].chars().take_while(char::is_ascii_digit).collect();
+                    if !level.is_empty() {
+                        drawing = level != "0";
+                    }
+                }
+            }
+            '\\' if matches!(chars.peek(), Some('N' | 'n')) => {
+                chars.next();
+                out.push('\n');
+            }
+            '\\' if chars.peek() == Some(&'h') => {
+                chars.next();
+                out.push('\u{a0}');
+            }
+            _ if drawing => {}
+            c => out.push(c),
+        }
+    }
+    out.trim().to_string()
+}
+
+/// (stage 17 V8) An ASS/SSA time (`H:MM:SS.cc`) in milliseconds.
+pub fn ass_time(text: &str) -> Option<i64> {
+    let mut parts = text.trim().split(':');
+    let (h, m, s) = (parts.next()?, parts.next()?, parts.next()?);
+    let (sec, frac) = s.split_once('.').unwrap_or((s, "0"));
+    let frac_ms = match frac.len() {
+        0 => 0,
+        1 => frac.parse::<i64>().ok()? * 100,
+        2 => frac.parse::<i64>().ok()? * 10,
+        _ => frac[..3].parse::<i64>().ok()?,
+    };
+    Some(((h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?) * 60 + sec.parse::<i64>().ok()?) * 1000 + frac_ms)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ass_text_is_made_plain() {
+        assert_eq!(super::ass_plain_text("{\\b1}Hello{\\b0}\\Nworld\\hagain"), "Hello\nworld\u{a0}again");
+        assert_eq!(super::ass_plain_text("{\\p1}m 0 0 l 10 10{\\p0}"), "");
+        assert_eq!(super::ass_time("0:01:02.50"), Some(62_500));
+        assert_eq!(super::ass_time("1:00:00.00"), Some(3_600_000));
+    }
+
     use super::*;
 
     // (Nucleus's other time utilities, used by its tests alone)

@@ -36,6 +36,7 @@ mod play_order;
 mod state;
 pub mod streaming;
 pub mod test_engine;
+pub mod time_stretch;
 mod types;
 mod util;
 
@@ -63,8 +64,8 @@ pub use types::{
     VideoPlayerErrorSourceError, VideoPlayerErrorUnknownError, default_android_engine, set_default_android_engine,
 };
 pub use util::{
-    MediaPlayerLoggingLevel, PlatformFileUri, TaggedLogger, allow_media_player_logging, media_player_logging_level,
-    set_allow_media_player_logging, set_media_player_logging_level,
+    MediaPlayerLoggingLevel, PlatformFileUri, TaggedLogger, allow_media_player_logging, ass_plain_text, ass_time,
+    media_player_logging_level, set_allow_media_player_logging, set_media_player_logging_level,
 };
 
 /// What an app writes with (the engine contract left out).

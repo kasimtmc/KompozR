@@ -1,4 +1,4 @@
-//! External subtitles (Nucleus's `subtitle` package and `SubtitleTrack`): a track's file, read as SRT or WebVTT
+//! External subtitles (Nucleus's `subtitle` package and `SubtitleTrack`): a track's file, read as SRT, WebVTT or ASS/SSA
 //! into cues with their times, and the composables that draw the cues showing at the player's position over its
 //! picture.
 
@@ -214,6 +214,70 @@ impl WebVttParser {
     }
 }
 
+/// (stage 17 V8) ASS/SSA's reader (Advanced SubStation Alpha, what Aegisub and anime fansubs write): the `[Events]`
+/// section's `Dialogue:` lines by its `Format:` line (Start, End, Text; SSA's `Marked=` field too), their text made
+/// plain (override tags dropped, `\N` line breaks: [`ass_plain_text`](kompoz_media_engine::ass_plain_text)); styles,
+/// positions and effects are not drawn — the cues show as other subtitles do.
+///
+/// Kotlin: `AssParser`
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AssParser;
+
+impl AssParser {
+    /// The cues of `content` (sorted by their start).
+    pub fn parse(&self, content: &str) -> SubtitleCueList {
+        let mut in_events = false;
+        let mut format: Vec<String> =
+            ["Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+        let mut cues = Vec::new();
+        for line in content.lines() {
+            let line = line.trim();
+            if line.starts_with('[') {
+                in_events = line.eq_ignore_ascii_case("[events]");
+                continue;
+            }
+            if !in_events {
+                continue;
+            }
+            if let Some(rest) = line.strip_prefix("Format:") {
+                format = rest.split(',').map(|f| f.trim().to_string()).collect();
+                continue;
+            }
+            let Some(rest) = line.strip_prefix("Dialogue:") else { continue };
+            // (the last field, the text, keeps its commas)
+            let fields: Vec<&str> = rest.trim_start().splitn(format.len().max(1), ',').collect();
+            let field =
+                |name: &str| format.iter().position(|f| f.eq_ignore_ascii_case(name)).and_then(|i| fields.get(i));
+            let (Some(start), Some(end), Some(text)) = (field("Start"), field("End"), field("Text")) else { continue };
+            let (Some(start), Some(end)) = (kompoz_media_engine::ass_time(start), kompoz_media_engine::ass_time(end))
+            else {
+                continue;
+            };
+            let text = kompoz_media_engine::ass_plain_text(text);
+            if !text.is_empty() && end > start {
+                cues.push(SubtitleCue { start_time: start, end_time: end, text });
+            }
+        }
+        cues.sort_by_key(|c| c.start_time);
+        SubtitleCueList { cues }
+    }
+
+    /// The cues of the ASS/SSA file at `url` (empty if it can't be read).
+    pub async fn load_from_url(&self, url: &str) -> SubtitleCueList {
+        let content = load_subtitle_content(url).await;
+        self.parse(&content)
+    }
+}
+
+/// Whether `src`'s content is ASS/SSA: its name says `.ass`/`.ssa`, or it begins with `[Script Info]`.
+pub(crate) fn is_ass(src: &str, content: &str) -> bool {
+    let name = src.to_ascii_lowercase();
+    name.ends_with(".ass") || name.ends_with(".ssa") || content.trim_start().starts_with("[Script Info]")
+}
+
 /// The text of a subtitle file (Nucleus's `loadSubtitleContent`), read off the UI thread: an http(s) URL through
 /// the platform's HTTP client, a `file://` URI, a path; empty when it can't be read.
 pub(crate) async fn load_subtitle_content(src: &str) -> String {
@@ -312,7 +376,9 @@ pub fn ComposeSubtitleLayer(
             let loaded = match track {
                 Some(track) if subtitles_enabled => {
                     let content = load_subtitle_content(&track.src).await;
-                    Some(if is_srt(&track.src, &content) {
+                    Some(if is_ass(&track.src, &content) {
+                        AssParser.parse(&content)
+                    } else if is_srt(&track.src, &content) {
                         SrtParser.parse(&content)
                     } else {
                         WebVttParser.parse(&content)
@@ -428,6 +494,12 @@ mod tests {
     #[test]
     fn srt_and_vtt_are_told_apart() {
         assert!(is_srt("a.SRT", ""));
+        assert!(is_ass("a.ass", "") && is_ass("x", "[Script Info]\nTitle: t") && !is_ass("a.srt", "1"));
+        let ass = "[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, \
+                   MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:02.00,0:00:04.50,Default,,0,0,0,,{\\i1}Hi,\\Nthere\n\
+                   Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,First\nComment: 0,0:00:05.00,0:00:06.00,,,0,0,0,,no\n";
+        let cues = AssParser.parse(ass).cues;
+        assert_eq!(cues, vec![SubtitleCue(1000, 2000, "First"), SubtitleCue(2000, 4500, "Hi,\nthere")]);
         assert!(is_srt("a", "1\n00:00:01,000 --> 00:00:02,000\nhi"));
         assert!(!is_srt("a.vtt", "WEBVTT\n\n00:01.000 --> 00:02.000\nhi"));
         assert_eq!(percent_decode("/a%20b/c.srt"), "/a b/c.srt");

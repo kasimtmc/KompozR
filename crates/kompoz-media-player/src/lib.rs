@@ -16,7 +16,7 @@
 //! preview's: [`PreviewableVideoPlayerState`]); [`VideoPlayerSurface`] shows its video — the frames drawn as
 //! ordinary content, scaled as asked — with the subtitles and an overlay of the app's over it, fullscreen when the
 //! state says so. Subtitles come from the media itself (its text tracks: [`VideoPlayerState::select_track`]) or
-//! from SRT and WebVTT files ([`SubtitleTrack`], [`SrtParser`], [`WebVttParser`]); [`load_video_thumbnail`] decodes
+//! from SRT, WebVTT and ASS/SSA files ([`SubtitleTrack`], [`SrtParser`], [`WebVttParser`]); [`load_video_thumbnail`] decodes
 //! one frame apart from any player. The playback behind it, and what a player shares with an audio player
 //! (playlists, repeat, shuffle, tracks, seeks, live windows, errors, metadata), are kompoz-media-engine's, re-exported
 //! here as Nucleus's media-player re-exports media-engine's.
@@ -38,8 +38,8 @@ pub use state::{
     create_video_player_state, remember_video_player_state,
 };
 pub use subtitle::{
-    AutoUpdatingSubtitleDisplay, ComposeSubtitleLayer, SrtParser, SubtitleCue, SubtitleCueList, SubtitleDisplay,
-    SubtitleTrack, WebVttParser,
+    AssParser, AutoUpdatingSubtitleDisplay, ComposeSubtitleLayer, SrtParser, SubtitleCue, SubtitleCueList,
+    SubtitleDisplay, SubtitleTrack, WebVttParser,
 };
 pub use surface::{SURFACE_TYPE_SURFACE_VIEW, SURFACE_TYPE_TEXTURE_VIEW, VideoPlayerSurface, VideoSurfaceType};
 pub use thumbnail::{DEFAULT_THUMBNAIL_SIZE, load_video_thumbnail};
