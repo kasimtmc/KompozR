@@ -1380,6 +1380,7 @@ kompoz-material3/swipe_pull kompozable LoadingIndicatorPullToRefreshSample - cra
 kompoz-runtime/macros kompozable Local d crates/kompoz-runtime/tests/macros.rs
 * super Locale - Saveable
 * super LocaleList - Saveable
+guide-examples/platform kompozable LockedNote r docs/guide/examples/rs/platform/authentication.rs
 kompoz-foundation/clickable kompozable LogInteractions rr crates/kompoz-foundation/tests/clickable.rs
 kompoz-foundation/pager kompozable LogInteractions rr crates/kompoz-foundation/tests/pager.rs
 kompoz-foundation/scroll kompozable LogInteractions rr crates/kompoz-foundation/tests/scroll.rs
