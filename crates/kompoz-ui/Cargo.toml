@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-ui"
-description = "KompozR's UI core (androidx.compose.ui): layout nodes, modifier node chains, measure and layout, intrinsics, alignment lines, drawing, semantics, the host"
+description = "KompozR's UI core (androidx.compose.ui): layout nodes, modifier node chains, measure and layout, intrinsics, alignment lines, drawing, semantics, the host, and what an app asks of its platform (focus and input, clipboard, drag and drop, autofill, back, windows, haptics, the authentication prompt)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

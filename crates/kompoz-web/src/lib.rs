@@ -2,9 +2,9 @@
 //! shares, so that each adds only its own calls. A part declares the page's functions it calls as imports of the
 //! wasm module `kompoz` (`#[link(wasm_import_module = "kompoz")] unsafe extern "C" { … }`), and its JavaScript gives
 //! them: `js/kompoz.js` is the loader, which joins the parts' imports (each part a function of the [`glue`](#the-glue)
-//! returning its functions by name) into one `kompoz` import object and instantiates the module. The parts so far:
-//! the WebGPU device (kompoz-gpu's `device/webgpu/webgpu.js`); the web platform (the page, its events, the
-//! clipboard, fetches, canvas 2D) adds its own the same way.
+//! returning its functions by name) into one `kompoz` import object and instantiates the module. The parts: the
+//! WebGPU device (kompoz-gpu's `device/webgpu/webgpu.js`) and the web platform (kompoz-platform's `web/web.js`: the
+//! page, its events, the clipboard, fetches, canvas 2D).
 //!
 //! # The glue
 //!

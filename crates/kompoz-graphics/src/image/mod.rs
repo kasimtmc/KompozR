@@ -1,6 +1,9 @@
 //! Bitmaps (Compose's ImageBitmap) and the pixels read from them (PixelMap), how an image is scaled into a space
 //! (ContentScale, ScaleFactor), image files decoded (JPEG, PNG, WebP, GIF, BMP) at the size they are wanted at or whole,
-//! PNG and JPEG written, and EXIF metadata read and carried over.
+//! PNG and JPEG written, and EXIF metadata read and carried over. A picture keeps its own colours (its ICC profile,
+//! PNG's colour chunks: [`read_icc_profile`], [`ImageBitmap::from_pixels_with_icc_profile`]), an Ultra HDR JPEG its
+//! gain map ([`Gainmap`](struct@Gainmap), written back by [`JpegOptions`](struct@JpegOptions)), an animated GIF or
+//! WebP its frames ([`ImageAnimation`]).
 
 mod animation;
 mod bitmap;

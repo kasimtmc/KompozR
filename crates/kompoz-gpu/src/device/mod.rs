@@ -5,8 +5,8 @@
 //! for what the CPU hands the GPU once. The renderer does the rest.
 //!
 //! Which backends a build has is the target's: [`vulkan`] (and `ash`) where Vulkan is the API, nowhere else (not on
-//! Apple's systems, where Metal is, nor on the web, which has no Vulkan loader); `metal` on Apple's systems; the
-//! WebGPU device comes with its own module, and until a build has one, [`create`] says it has no such backend. What presenting needs
+//! Apple's systems, where Metal is, nor on the web, which has no Vulkan loader); `metal` on Apple's systems; `webgpu`
+//! on the web. [`create`] asked for a backend the build hasn't says it has no such backend. What presenting needs
 //! from each window system is in [`Surface`]; reading pixels back is synchronous where the API can wait
 //! ([`Device::read_pixels`]) and through a callback everywhere ([`Device::read_pixels_async`]: WebGPU can only map a
 //! buffer asynchronously).
