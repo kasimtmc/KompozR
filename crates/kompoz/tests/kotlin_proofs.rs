@@ -449,7 +449,7 @@ fn shared_content_configs_and_overlay_clips_of_kotlin_objects() {
         shared_objects::Alternatives(move |a, b, p| *s.borrow_mut() = Some((a, b, p.map(|p| p.get_bounds()))))
     }));
     rule.wait_for_idle();
-    let (below, within, clip) = seen.borrow().clone().expect("composed");
+    let (below, within, clip) = (*seen.borrow()).expect("composed");
     assert_eq!(below, Some(Rect::new(0.0, 1300.0, 10.0, 1410.0)));
     assert_eq!(within, Some(Rect::new(1.0, 2.0, 3.0, 4.0)));
     assert_eq!(clip, Some(Rect::new(0.0, 0.0, 5.0, 10.0)));

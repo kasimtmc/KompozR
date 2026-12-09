@@ -833,8 +833,8 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        UiNode, apksigner_args, finish_within, keytool_args, newest_build_tools, option_file, probe_report, quoted,
-        ui_nodes, ui_summary, zipalign_args,
+        UiNode, apksigner_args, keytool_args, newest_build_tools, option_file, probe_report, quoted, ui_nodes,
+        ui_summary, zipalign_args,
     };
     use std::path::Path;
 
@@ -843,6 +843,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_stuck_command_is_ended_at_its_deadline() {
+        use super::finish_within;
         use std::process::{Command, Stdio};
         use std::time::{Duration, Instant};
         let started = Instant::now();
