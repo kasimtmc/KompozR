@@ -318,6 +318,10 @@ impl ActivityWindow for HostWindow {
         self.platform.get().max_picture_in_picture_actions()
     }
 
+    fn set_recents_screenshot_enabled(&self, enabled: bool) {
+        self.platform.get().set_recents_screenshot_enabled(enabled);
+    }
+
     fn requested_orientation(&self) -> i32 {
         let asked = self.owner.upgrade().and_then(|o| o.window_controls.borrow().orientation());
         match asked {

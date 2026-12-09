@@ -215,6 +215,40 @@ fn variation_selectors_pick_text_or_emoji_fonts() {
 }
 
 #[test]
+fn symbols_follow_the_order_of_androids_fallback_chain() {
+    // As on Android: the default family lacks the symbol, the emoji font has it, and the font that has it as text is
+    // only in the system's fallback chain, before the emoji font (↕'s there) or after it (☀'s and ❤'s).
+    let emoji = format!("<family lang='und-Zsye'><font>{NOTO_EMOJI}</font></family>");
+    let symbols = format!("<family lang='und-Zsym'><font weight='400'>{KOMPOZ_TEST}</font></family>");
+    let missing = "<family><font>missing.ttf</font></family>";
+    use GlyphColorKind::{Bitmap, Outline};
+    for (chain, as_it_is) in
+        [(format!("{symbols}{missing}{emoji}"), Outline), (format!("{emoji}{missing}{symbols}"), Bitmap)]
+    {
+        let r = FontFamilyResolverImpl::registered_only();
+        let c = r.collection();
+        for f in [NOTO_SANS, NOTO_EMOJI] {
+            c.register_file(font_path(f)).expect("a test font");
+        }
+        c.set_generic_families(GenericFontFamily::SansSerif, &["Noto Sans"]);
+        c.set_emoji_families(&["Noto Color Emoji"]);
+        let sans = format!("<family name='sans-serif'><font>{NOTO_SANS}</font></family>");
+        c.set_android_fallback_chain(&format!("<familyset>{sans}{chain}</familyset>"), font_path(""));
+        let b = r.backend();
+        let t = default_typeface(&r);
+        let colors = |text: &str| -> Vec<GlyphColorKind> {
+            runs(&*b, text, &t, 16.0).iter().map(|run| b.color_kind(run.font.font)).collect()
+        };
+        assert_eq!(colors("\u{2764}"), [as_it_is], "the first of the chain that has it");
+        assert_eq!(colors("\u{2764}\u{FE0E}"), [Outline], "VS15 asks for text");
+        assert_eq!(colors("\u{2764}\u{FE0F}"), [Bitmap], "VS16 asks for emoji");
+        assert_eq!(colors("\u{1F44D}"), [Bitmap], "emoji by default");
+        let run = &runs(&*b, "\u{2764}", &t, 16.0)[0];
+        assert!(shape_run(&*b, "\u{2764}", run, false).glyphs.iter().all(|g| g.id != 0));
+    }
+}
+
+#[test]
 fn latin_arabic_and_emoji_in_one_string_take_three_fonts() {
     let r = resolver();
     let b = r.backend();

@@ -355,6 +355,11 @@ pub mod prelude {
     pub use kompoz_ui::focus::FocusRequester;
     pub use kompoz_ui::input::{Key, KeyEvent, KeyEventType};
     pub use kompoz_ui::semantics::CustomAccessibilityAction;
+    // (stage 18 D: the system's authentication prompt)
+    pub use kompoz_ui::authentication::{
+        AllowedAuthenticators, AuthenticationAvailability, AuthenticationFailure, AuthenticationRequest,
+        AuthenticationResult, AuthenticationResultFailed, Authenticator, LocalAuthenticator,
+    };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
     pub use kompoz_ui::platform::{

@@ -339,6 +339,108 @@ pub fn OpenNote() {
 
 `rememberFileSaverLauncher`, `rememberDirectoryPickerLauncher`, birden çok dosya (`FileKitMode.Multiple`), resimler ve videolar (`FileKitType.ImageAndVideo`) FileKit'teki gibi vardır.
 
+## Kimlik doğrulama istemi ve güvenli pencereler
+
+`LocalAuthenticator`, kullanıcıdan kendisi olduğunu cihazın kilidini açan şeyle kanıtlamasını, sistemin kendi istemiyle ister: Android'in `BiometricPrompt`'u (parmak izi, yüz, PIN, desen ya da parola), Windows Hello, macOS'ta Touch ID ya da parola, Linux'ta polkit'inki. `authenticate` istem bitene kadar askıda kalır ve `Succeeded`, `Cancelled` ya da nedeniyle `Failed` verir; eşyordamı iptal edilirse istem kaldırılır. `availability`, böyle bir istemin olup olmadığını (`isAvailable()`) ve kayıtlı bir şey olup olmadığını (`NoneEnrolled`: ekran kilidi ya da parmak izi yok) önceden söyler. Yanıtı, sistemin uygulamaya verdiği sözdür; bir anahtarın kilidini açmaz, hiçbir şeyin şifresini çözmez.
+
+`Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de.
+
+<!-- example: kt/platform/authentication.kt -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
+// don't have the window; as the swipe to the recents screen starts, the note is covered.
+@Kompozable
+fun LockedNote(note: String) {
+    val authenticator = LocalAuthenticator.current
+    val scope = rememberCoroutineScope()
+    val inFront = rememberIsTopResumedActivity()
+    var open by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Locked") }
+    Column {
+        if (open) {
+            Text(if (inFront) note else "•••", Modifier.secureWindow())
+            Button(onClick = { open = false }) { Text("Lock") }
+        } else {
+            Text(status)
+            Button(onClick = {
+                scope.launch {
+                    val result = authenticator.authenticate(AuthenticationRequest(title = "Show the note"))
+                    open = result is AuthenticationResult.Succeeded
+                    status = when (result) {
+                        is AuthenticationResult.Failed -> "Not unlocked: ${result.reason}"
+                        else -> "Locked"
+                    }
+                }
+            }) { Text("Unlock") }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/authentication.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A note shown once the user proved it is them. While it is shown, screenshots, recordings and the recents screen
+// don't have the window; as the swipe to the recents screen starts, the note is covered.
+#[kompozable]
+pub fn LockedNote(note: String) {
+    let authenticator = LocalAuthenticator.current();
+    let scope = remember_coroutine_scope();
+    let in_front = remember_is_top_resumed_activity();
+    let open = remember(|| mutable_state_of(false));
+    let status = remember(|| mutable_state_of("Locked".to_string()));
+    Column(
+        content = || {
+            if open.get() {
+                Text(if in_front { note.clone() } else { "•••".to_string() }, modifier = Modifier.secure_window());
+                Button(on_click = || open.set(false), content = || Text("Lock"));
+            } else {
+                Text(status.get());
+                Button(
+                    on_click = || {
+                        let (authenticator, open, status) = (authenticator.clone(), open.clone(), status.clone());
+                        scope.launch(async move {
+                            let result = authenticator.authenticate(AuthenticationRequest("Show the note")).await;
+                            open.set(result.is_succeeded());
+                            status.set(match result {
+                                AuthenticationResult::Failed { reason, .. } => format!("Not unlocked: {reason:?}"),
+                                _ => "Locked".to_string(),
+                            });
+                        });
+                    },
+                    content = || Text("Unlock"),
+                );
+            }
+        },
+    );
+}
+```
+
+Android'de istemin iznini uygulamanın `AndroidManifest.xml`'inde bildirin (kullanıcıya sorulmaz). Bildirilmezse `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
+
+```xml
+<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+```
+
+Linux'ta istem, uygulamanın paketinin kurduğu kendi polkit eylemidir. İstemin ne diyeceğini uygulamanın `Cargo.toml`'una yazın; `cargo xtask package linux` (13. bölüm) eylemi ekler. polkit onu `/usr/share/polkit-1/actions` altından okur, bu yüzden derleme klasöründen çalıştırılan bir programın istemi yoktur:
+
+```toml
+[package.metadata.kompoz]
+authentication = "Authenticate to show your notes"
+```
+
+Android'de `rememberIsTopResumedActivity()`, başka bir uygulama ya da son uygulamalar ekranı öne geçer geçmez, etkinlik duraklatılmadan önce false olur: bazı sistemler son uygulamalar resmini geç alır, arayüz o zamana kadar kendini örtebilir. Bölünmüş ekranda odak öteki uygulamadayken de false'tur, ama pencere hâlâ görünür: ikisini `LocalActivity.current?.isInMultiWindowMode` ayırır. `addOnTopResumedActivityChangedListener` hemen haber alır; `setRecentsScreenshotEnabled(false)` (Android 13) ise ekran görüntüleri çalışırken uygulamayı son uygulamalar ekranının resimlerinin dışında bırakır. Android dışında etkinlik hep en öndekidir.
+
 ## WebView
 
 `kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).

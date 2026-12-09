@@ -47,7 +47,7 @@ Toplam: 313 oluşturulabilirler, 250 değiştiriciler, 150 durum ve etkiler.
 - *input*: `nestedScroll`, `onInterceptKeyBeforeSoftKeyboard`, `onKeyEvent`, `onPointerEvent`, `onPreInterceptKeyBeforeSoftKeyboard`, `onPreRotaryScrollEvent`, `onPreviewKeyEvent`, `onRotaryScrollEvent`, `pointerHoverIcon`, `pointerInput`, `stylusHoverIcon`
 - *layout*: `approachLayout`, `layout`, `layoutBounds`, `layoutId`, `onDrawnOverChanged`, `onFirstVisible`, `onFirstVisibleWith`, `onGloballyPositioned`, `onLayoutRectChanged`, `onLayoutRectChangedWith`, `onOcclusionsChanged`, `onPlaced`, `onSizeChanged`, `onVisibilityChanged`, `onVisibilityChangedWith`, `zIndex`
 - *modifier*: `all`, `any`, `elements`, `foldIn`, `foldOut`, `isEmpty`, `then`, `thenElement`
-- *platform*: `keepScreenOn`, `preferredFrameRate`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
+- *platform*: `keepScreenOn`, `preferredFrameRate`, `secureWindow`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
 - *semantics*: `clearAndSetSemantics`, `semantics`, `semanticsWith`, `testTag`
 
 **Durum ve etkiler**
@@ -328,7 +328,7 @@ Toplam: 313 oluşturulabilirler, 250 değiştiriciler, 150 durum ve etkiler.
 
 **Durum ve etkiler**
 
-- *activity*: `rememberIsInPipMode`
+- *activity*: `rememberIsInPipMode`, `rememberIsTopResumedActivity`
 - *compose*: `dropUnlessResumed`, `dropUnlessStarted`, `rememberLifecycleOwner`
 - *viewmodel*: `rememberViewModelStoreOwner`, `rememberViewModelStoreProvider`, `viewModel`
 

@@ -459,6 +459,22 @@ impl PlatformCallbacks for WaylandCallbacks {
         super::desktop::open_uri(uri);
     }
 
+    /// polkit's prompt, the app's own action's.
+    fn authentication_availability(
+        &self,
+        allowed: kompoz_ui::authentication::AllowedAuthenticators,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
+    ) {
+        super::authentication::availability(allowed, answer);
+    }
+    fn authenticate(
+        &self,
+        request: &kompoz_ui::authentication::AuthenticationRequest,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
+    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
+        super::authentication::authenticate(request, answer)
+    }
+
     /// The desktop's file dialog (the portal's, zenity's, kdialog's) over the window: the portal's
     /// `wayland:<handle>` of the window xdg-foreign exported (none where the compositor has no xdg-foreign).
     fn file_dialog(&self, request: &FileDialogRequest, done: FileDialogDone) {

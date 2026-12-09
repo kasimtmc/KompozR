@@ -47,7 +47,7 @@ In all: 313 composables, 250 modifiers, 150 state and effects.
 - *input*: `nestedScroll`, `onInterceptKeyBeforeSoftKeyboard`, `onKeyEvent`, `onPointerEvent`, `onPreInterceptKeyBeforeSoftKeyboard`, `onPreRotaryScrollEvent`, `onPreviewKeyEvent`, `onRotaryScrollEvent`, `pointerHoverIcon`, `pointerInput`, `stylusHoverIcon`
 - *layout*: `approachLayout`, `layout`, `layoutBounds`, `layoutId`, `onDrawnOverChanged`, `onFirstVisible`, `onFirstVisibleWith`, `onGloballyPositioned`, `onLayoutRectChanged`, `onLayoutRectChangedWith`, `onOcclusionsChanged`, `onPlaced`, `onSizeChanged`, `onVisibilityChanged`, `onVisibilityChangedWith`, `zIndex`
 - *modifier*: `all`, `any`, `elements`, `foldIn`, `foldOut`, `isEmpty`, `then`, `thenElement`
-- *platform*: `keepScreenOn`, `preferredFrameRate`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
+- *platform*: `keepScreenOn`, `preferredFrameRate`, `secureWindow`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
 - *semantics*: `clearAndSetSemantics`, `semantics`, `semanticsWith`, `testTag`
 
 **State and effects**
@@ -328,7 +328,7 @@ In all: 313 composables, 250 modifiers, 150 state and effects.
 
 **State and effects**
 
-- *activity*: `rememberIsInPipMode`
+- *activity*: `rememberIsInPipMode`, `rememberIsTopResumedActivity`
 - *compose*: `dropUnlessResumed`, `dropUnlessStarted`, `rememberLifecycleOwner`
 - *viewmodel*: `rememberViewModelStoreOwner`, `rememberViewModelStoreProvider`, `viewModel`
 

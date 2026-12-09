@@ -111,6 +111,8 @@ features = [
     # our own, a local cover opened as a StorageFile, the Start Menu shortcut given the app's AppUserModelID (its
     # property store), whether the app is packaged.
     "Media",
+    # (stage 18 D) The authentication prompt: Windows Hello's UserConsentVerifier.
+    "Security_Credentials_UI",
     "Storage",
     "Storage_Streams",
     "Win32_Storage_EnhancedStorage",

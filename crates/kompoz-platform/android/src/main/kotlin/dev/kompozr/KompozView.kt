@@ -60,6 +60,9 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** Made translucent for external surfaces behind it ([setExternalSurfaces]). */
     private var translucent = false
 
+    /** Its surface secure itself (before Android 12: [setWindowSecure]). */
+    private var windowSecure = false
+
     init {
         holder.addCallback(this)
         isFocusable = true
@@ -105,6 +108,23 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     override fun surfaceCreated(holder: SurfaceHolder) {}
 
+    /** The surface's format: each kind has two, the other one while it is secure ([setWindowSecure]). */
+    private fun format() = when {
+        translucent -> if (windowSecure) PixelFormat.RGBA_8888 else PixelFormat.TRANSLUCENT
+        else -> if (windowSecure) PixelFormat.RGBX_8888 else PixelFormat.OPAQUE
+    }
+
+    /**
+     * The window secure or no longer, its surface with it (KompozWindow.setSecure, before Android 12). The flag is
+     * taken as the surface is made, and another format has it made again, the view's focus and keyboard kept.
+     */
+    internal fun setWindowSecure(on: Boolean) {
+        if (on == windowSecure) return
+        windowSecure = on
+        setSecure(on)
+        holder.setFormat(format())
+    }
+
     /**
      * External surfaces (KompozExternalSurface's) are behind the app's content now, media overlays among them, or not:
      * this view's surface translucent and over them while there are (the app's pixels transparent where a composable
@@ -130,7 +150,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         if (nowTranslucent != translucent) {
             translucent = nowTranslucent
-            holder.setFormat(if (nowTranslucent) PixelFormat.TRANSLUCENT else PixelFormat.OPAQUE)
+            holder.setFormat(format())
         }
         invalidate() // (the layer changed: applied as the view is drawn)
     }

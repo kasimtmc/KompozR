@@ -1,5 +1,5 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
-//! dialog; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! dialog; the authentication prompt; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's.
@@ -23,12 +23,15 @@ mod kotlin {
     kompoz_file!("kt/platform/clipboard.kt");
     kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
+    kompoz_file!("kt/platform/authentication.kt");
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
     kompoz_file!("kt/platform/media_probe.kt");
 }
 
+#[path = "../rs/platform/authentication.rs"]
+mod authentication;
 #[path = "../rs/platform/clipboard.rs"]
 mod clipboard;
 #[path = "../rs/platform/dragdrop.rs"]
@@ -395,6 +398,51 @@ fn media_probe_rust() {
     let _ = media_probe::is_hdr_online;
 }
 
+// ---- the authentication prompt --------------------------------------------------------------------------------------
+
+/// The platform's prompt: what comes of it, the test's.
+struct Prompt(RefCell<AuthenticationResult>);
+
+impl PlatformCallbacks for Prompt {
+    fn authenticate(
+        &self,
+        request: &AuthenticationRequest,
+        answer: kompoz::ui::authentication::AuthenticationAnswer<AuthenticationResult>,
+    ) -> Option<kompoz::ui::authentication::AuthenticationCancel> {
+        assert_eq!(request.title, "Show the note");
+        answer.give(self.0.borrow().clone());
+        None
+    }
+}
+
+fn locked_note(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let prompt = Rc::new(Prompt(RefCell::new(AuthenticationResult::failed(AuthenticationFailure::Lockout, ""))));
+    rule.host().set_callbacks(prompt.clone());
+    let click = |text: &str| {
+        rule.on_node_with_text(text).perform_click();
+        rule.wait_for_idle();
+    };
+    click("Unlock");
+    rule.on_node_with_text("Not unlocked: Lockout").assert_exists();
+    prompt.0.replace(AuthenticationResult::Succeeded);
+    click("Unlock");
+    rule.on_node_with_text("the secret").assert_exists();
+    assert!(rule.host().secure_window());
+    rule.host().set_top_resumed_activity(false, false);
+    rule.wait_for_idle();
+    rule.on_node_with_text("•••").assert_exists();
+    click("Lock");
+    assert!(!rule.host().secure_window());
+}
+
+fn authentication_kotlin() {
+    locked_note(kompozable_lambda!(|| kotlin::LockedNote("the secret".to_string())));
+}
+fn authentication_rust() {
+    locked_note(kompozable_lambda!(|| authentication::LockedNote("the secret".to_string())));
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -404,6 +452,8 @@ guide_examples::checks!(
     dragdrop_rust,
     files_kotlin,
     files_rust,
+    authentication_kotlin,
+    authentication_rust,
     webview_kotlin,
     webview_rust,
     video_kotlin,

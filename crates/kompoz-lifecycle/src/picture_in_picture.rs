@@ -515,6 +515,30 @@ impl ActivityInfo {
     pub const SCREEN_ORIENTATION_LOCKED: i32 = 14;
 }
 
+/// What a top resumed listener is told ([`ComponentActivity::add_on_top_resumed_activity_changed_listener`]
+/// (crate::ComponentActivity::add_on_top_resumed_activity_changed_listener)).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TopResumedActivityChangedInfo {
+    is_top_resumed: bool,
+    is_in_multi_window_mode: bool,
+}
+
+impl TopResumedActivityChangedInfo {
+    pub fn new(is_top_resumed: bool, is_in_multi_window_mode: bool) -> TopResumedActivityChangedInfo {
+        TopResumedActivityChangedInfo { is_top_resumed, is_in_multi_window_mode }
+    }
+
+    /// Whether the activity is the one the user interacts with.
+    pub fn is_top_resumed(&self) -> bool {
+        self.is_top_resumed
+    }
+
+    /// Whether its window is beside others: no longer top resumed, it is still seen there.
+    pub fn is_in_multi_window_mode(&self) -> bool {
+        self.is_in_multi_window_mode
+    }
+}
+
 /// What an activity's window does for it (the host's, over its platform: Android's KompozActivity; elsewhere
 /// nothing). Set on the activity's base part ([`ComponentActivityImpl::set_window`](crate::ComponentActivityImpl::set_window)).
 pub trait ActivityWindow {
@@ -524,6 +548,10 @@ pub trait ActivityWindow {
     fn set_picture_in_picture_params(&self, params: &PictureInPictureParams);
     /// How many actions the window shows (Android's; 0 where there is none).
     fn max_num_picture_in_picture_actions(&self) -> i32;
+    /// Whether the system may keep a picture of the activity for the recents screen.
+    fn set_recents_screenshot_enabled(&self, enabled: bool) {
+        let _ = enabled;
+    }
     /// The orientation the activity asks for now.
     fn requested_orientation(&self) -> i32;
     /// The orientation the activity asks for from now on (`SCREEN_ORIENTATION_UNSET`: the one it had).

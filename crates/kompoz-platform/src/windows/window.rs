@@ -1561,6 +1561,22 @@ impl PlatformCallbacks for Win32Callbacks {
         }
     }
 
+    /// Windows Hello's prompt, over the window.
+    fn authentication_availability(
+        &self,
+        allowed: kompoz_ui::authentication::AllowedAuthenticators,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
+    ) {
+        super::authentication::availability(allowed, answer);
+    }
+    fn authenticate(
+        &self,
+        request: &kompoz_ui::authentication::AuthenticationRequest,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
+    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
+        super::authentication::authenticate(self.state.hwnd.get().value(), request, answer)
+    }
+
     /// The common item dialogs, on a thread of their own, owned by the window (C++'s `showWin32FileDialog`).
     fn file_dialog(
         &self,
@@ -1986,6 +2002,13 @@ impl Platform for Win32Window {
     fn wants_frames(&self) -> bool {
         (self.state.uia().is_some_and(|b| b.active()) && self.state.uia_dirty.get())
             || self.state.manipulation.borrow().as_ref().is_some_and(|m| m.active(now()))
+    }
+
+    fn set_window_secure(&mut self, on: bool) {
+        let hwnd = self.hwnd();
+        if !hwnd.is_none() && !hwnd.exclude_from_capture(on) {
+            log("kompoz: secure_window: the window's display affinity couldn't be set");
+        }
     }
 
     fn set_title(&mut self, title: &str) {

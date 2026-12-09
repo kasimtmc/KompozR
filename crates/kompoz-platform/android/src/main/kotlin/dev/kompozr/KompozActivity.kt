@@ -22,7 +22,7 @@ import android.os.Looper
  * ([KompozInsets]), and tells the app its lifecycle, its configuration (kept across every configuration change: the
  * manifest's `configChanges`, the density's too), the display's refresh rate and the time zone as they change, the
  * links it is opened with (its launch intent's and each new one's: deep links), back ([KompozBack]), memory running
- * short, picture-in-picture entered and left and the user leaving ([KompozWindow]), and its saved state across a
+ * short, the top resumed activity and multi-window mode changing, picture-in-picture entered and left and the user leaving ([KompozWindow]), and its saved state across a
  * process death. The system's other services are [KompozServices]', [KompozClipboard]'s, [KompozDragAndDrop]'s and
  * [KompozWindow]'s. The app itself lives in native code, on this, the UI thread.
  *
@@ -107,6 +107,7 @@ open class KompozActivity : Activity() {
         nativeServices(insets, back, services, KompozClipboard(this), KompozDragAndDrop(this, view), windowControls)
         services.start()
         windowControls.start()
+        windowControls.topResumed(false, isInMultiWindowMode) // (until the system says so, after onResume)
         configurationChanged()
         // (The launch intent's link once: an activity made again after a process death was there already, as
         // Navigation's saved `deepLinkHandled` says.)
@@ -192,6 +193,20 @@ open class KompozActivity : Activity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         windowControls.pictureInPictureModeChanged(isInPictureInPictureMode)
+    }
+
+    /**
+     * The activity the user interacts with, or no longer: told apart from paused, which comes later (the swipe to the
+     * recents screen) or not at all (another window of a split screen has the focus).
+     */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        windowControls.topResumed(isTopResumedActivity, isInMultiWindowMode)
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        windowControls.multiWindowModeChanged(isInMultiWindowMode)
     }
 
     /** The user leaving the app (home, recents): picture-in-picture entered by itself where the app's parameters

@@ -7,6 +7,7 @@
 use super::family::GenericFontFamily;
 use super::registry::{FontBytes, FontId, FontRegistry};
 use super::synthesis::FontStyle;
+use super::system_chain::{self, ChainFont};
 use super::weight::FontWeight;
 use crate::intl::Locale;
 use fontique::{
@@ -75,6 +76,30 @@ struct Inner {
     registered: Vec<FamilyId>,
     /// The faces handed out, by font file and index: their ids.
     ids: HashMap<(u64, u32), FontId>,
+    /// The system's fallback families in its own order (`system_chain`).
+    chain: Vec<ChainFamily>,
+}
+
+/// A family of the system's fallback chain: its files, then — read the first time it is asked — its fonts.
+struct ChainFamily {
+    id: FamilyId,
+    files: Vec<ChainFont>,
+    fonts: Option<Vec<FontInfo>>,
+}
+
+impl ChainFamily {
+    fn all(families: Vec<Vec<ChainFont>>) -> Vec<ChainFamily> {
+        families.into_iter().map(|files| ChainFamily { id: FamilyId::new(), files, fonts: None }).collect()
+    }
+
+    /// Its fonts (the files that aren't there left out).
+    fn fonts(&mut self) -> &[FontInfo] {
+        let files = &self.files;
+        self.fonts.get_or_insert_with(|| {
+            let source = |f: &ChainFont| SourceInfo::new(SourceId::new(), SourceKind::Path(f.file.as_path().into()));
+            files.iter().filter_map(|f| FontInfo::from_source(source(f), f.index)).collect()
+        })
+    }
 }
 
 /// A collection of font families (single-threaded, as the UI is): the system's, if asked for, and those
@@ -166,6 +191,11 @@ impl FontCollection {
                 sources: SourceCache::default(),
                 registered: Vec::new(),
                 ids: HashMap::new(),
+                chain: if self.options.system_fonts {
+                    ChainFamily::all(system_chain::system_chain())
+                } else {
+                    Vec::new()
+                },
             })
         })
     }
@@ -261,6 +291,41 @@ impl FontCollection {
         self.inner().collection.fallback_families(key).map(FontFamilyId::of).collect()
     }
 
+    /// The symbol families the system ships (Windows, macOS): asked before the emoji families for what is shown as
+    /// text.
+    pub(crate) fn symbol_families(&self) -> Vec<FontFamilyId> {
+        if !self.options.system_fonts {
+            return Vec::new();
+        }
+        system_chain::SYMBOL_FAMILIES.iter().filter_map(|name| self.family_id(name)).collect()
+    }
+
+    /// The fallback chain an Android `fonts.xml` describes, its font files in `dir`, in place of the system's: what
+    /// Android's text falls back to, elsewhere (a test over a device's fonts).
+    pub fn set_android_fallback_chain(&self, fonts_xml: &str, dir: impl AsRef<Path>) {
+        self.inner().chain = ChainFamily::all(system_chain::fallback_chain(fonts_xml, dir.as_ref()));
+    }
+
+    /// How many families the system's fallback chain has (Android's; none elsewhere).
+    pub(crate) fn chain_len(&self) -> usize {
+        self.inner().chain.len()
+    }
+
+    /// The face of the chain's family `index` nearest to a weight and style; None if none of its files is there.
+    pub(crate) fn chain_face(&self, index: usize, weight: FontWeight, style: FontStyle) -> Option<CollectionFace> {
+        let mut inner = self.inner();
+        let family = inner.chain.get_mut(index)?;
+        let id = FontFamilyId::of(family.id);
+        let wanted = weight.weight as f32;
+        let italic = style == FontStyle::Italic;
+        let distance = |font: &FontInfo| {
+            let d = described(font, id, weight, style);
+            (d.effective_weight() - wanted).abs() + if d.effective_italic() == italic { 0.0 } else { 1000.0 }
+        };
+        let font = family.fonts().iter().min_by(|a, b| distance(a).total_cmp(&distance(b)))?.clone();
+        Some(CollectionFace { font: inner.register_face(&font)?, ..described(&font, id, weight, style) })
+    }
+
     /// The families registered by bytes, in the order they came.
     pub fn registered_families(&self) -> Vec<FontFamilyId> {
         self.inner().registered.iter().map(|f| FontFamilyId::of(*f)).collect()
@@ -271,28 +336,35 @@ impl FontCollection {
     pub fn face(&self, family: FontFamilyId, weight: FontWeight, style: FontStyle) -> Option<CollectionFace> {
         let mut inner = self.inner();
         let info = inner.collection.family(family.0)?;
-        let fstyle = match style {
-            FontStyle::Normal => fontique::FontStyle::Normal,
-            FontStyle::Italic => fontique::FontStyle::Italic,
-        };
-        let fweight = fontique::FontWeight::new(weight.weight as f32);
-        let font = info.match_font(FontWidth::NORMAL, fstyle, fweight, true)?.clone();
-        let synthesis = font.synthesis(FontWidth::NORMAL, fstyle, fweight);
-        let variations = synthesis.variation_settings().iter().map(|(t, v)| (t.to_be_bytes(), *v)).collect();
-        let id = inner.register_face(&font)?;
-        Some(CollectionFace {
-            font: id,
-            weight: font.weight().value(),
-            italic: !matches!(font.style(), fontique::FontStyle::Normal),
-            variations,
-            family,
-        })
+        let font = info
+            .match_font(FontWidth::NORMAL, style_of(style), fontique::FontWeight::new(weight.weight as f32), true)?
+            .clone();
+        Some(CollectionFace { font: inner.register_face(&font)?, ..described(&font, family, weight, style) })
     }
 
     /// The face a family of this name has for a weight and style.
     pub fn face_by_name(&self, name: &str, weight: FontWeight, style: FontStyle) -> Option<CollectionFace> {
         let family = self.family_id(name)?;
         self.face(family, weight, style)
+    }
+}
+
+fn style_of(style: FontStyle) -> fontique::FontStyle {
+    match style {
+        FontStyle::Normal => fontique::FontStyle::Normal,
+        FontStyle::Italic => fontique::FontStyle::Italic,
+    }
+}
+
+/// A font of `family` as a weight and style take it (its id to be given as it is registered).
+fn described(font: &FontInfo, family: FontFamilyId, weight: FontWeight, style: FontStyle) -> CollectionFace {
+    let synthesis = font.synthesis(FontWidth::NORMAL, style_of(style), fontique::FontWeight::new(weight.weight as f32));
+    CollectionFace {
+        font: FontId(0),
+        weight: font.weight().value(),
+        italic: !matches!(font.style(), fontique::FontStyle::Normal),
+        variations: synthesis.variation_settings().iter().map(|(t, v)| (t.to_be_bytes(), *v)).collect(),
+        family,
     }
 }
 

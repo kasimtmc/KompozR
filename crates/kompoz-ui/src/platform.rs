@@ -4,7 +4,7 @@
 //! hand, the text toolbar (Compose's TextToolbar, the host's handing it to the platform), the ui composition locals
 //! the host provides at the root (the font family resolver text resolves its families with among them), and the
 //! modifiers whose effect is the window's
-//! (`keep_screen_on`, `sensitive_content`, `preferred_frame_rate`, `system_gesture_exclusion`).
+//! (`keep_screen_on`, `secure_window`, `sensitive_content`, `preferred_frame_rate`, `system_gesture_exclusion`).
 
 pub use crate::clipboard::{ClipEntry, ClipItem, ClipMetadata};
 use crate::graphics_context::GraphicsContext;
@@ -481,6 +481,11 @@ pub trait PlatformCallbacks {
     fn requested_orientation(&self) -> i32 {
         kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSPECIFIED
     }
+    /// Whether the system may keep a picture of the activity for the recents screen (Android 13's
+    /// `setRecentsScreenshotEnabled`).
+    fn set_recents_screenshot_enabled(&self, enabled: bool) {
+        let _ = enabled;
+    }
     /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
     /// macOS and the web); none for a headless host.
     fn native_window(&self) -> Option<NativeWindow> {
@@ -513,6 +518,28 @@ pub trait PlatformCallbacks {
     fn file_dialog(&self, request: &crate::file_dialog::FileDialogRequest, done: crate::file_dialog::FileDialogDone) {
         let _ = request;
         done(crate::file_dialog::FileDialogResult::failed("kompoz: there are no file dialogs here"));
+    }
+    /// Whether the system's authentication prompt can be shown for `allowed`, and whether something is enrolled: the
+    /// answer given once, from any thread. By default there is none.
+    fn authentication_availability(
+        &self,
+        allowed: crate::authentication::AllowedAuthenticators,
+        answer: crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationAvailability>,
+    ) {
+        let _ = allowed;
+        answer.give(crate::authentication::AuthenticationAvailability::NotAvailable);
+    }
+    /// The system's authentication prompt shown over the window: what came of it given once, from any thread (after
+    /// the prompt was taken away too). What it returns takes the prompt away. By default there is none.
+    fn authenticate(
+        &self,
+        request: &crate::authentication::AuthenticationRequest,
+        answer: crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationResult>,
+    ) -> Option<crate::authentication::AuthenticationCancel> {
+        let _ = request;
+        let reason = crate::authentication::AuthenticationFailure::NotAvailable;
+        answer.give(crate::authentication::AuthenticationResult::failed(reason, ""));
+        None
     }
 }
 
@@ -1808,6 +1835,14 @@ impl Modifier {
         self.then_element(KeepScreenOnElement)
     }
 
+    /// Keeps the window out of screenshots, screen recordings and shares, and its picture off the recents screen,
+    /// while the layout is in the tree (Android's `FLAG_SECURE`; Windows' display affinity, macOS's window sharing
+    /// type; without effect on Linux and the web). Several at once are counted; in a popup or a dialog it covers the
+    /// window it is shown in, and the `Window`s a secure window opens are secure with it.
+    pub fn secure_window(self) -> Modifier {
+        self.then_element(SecureWindowElement)
+    }
+
     /// Marks the layout's content sensitive while it is in the tree: the platform protects the window (from
     /// screen sharing; Compose's `Modifier.sensitiveContent`).
     pub fn sensitive_content(self, is_content_sensitive: bool) -> Modifier {
@@ -1950,6 +1985,36 @@ impl ModifierNode for KeepScreenOnNode {
     fn on_detach(&mut self, cx: &NodeCx) {
         if let Some(owner) = cx.layout_node().and_then(|n| n.owner()) {
             owner.keep_screen_on.set(owner.keep_screen_on.get() - 1);
+        }
+    }
+}
+
+#[derive(PartialEq)]
+struct SecureWindowElement;
+
+impl ModifierNodeElement for SecureWindowElement {
+    type Node = SecureWindowNode;
+    fn create(&self) -> SecureWindowNode {
+        SecureWindowNode
+    }
+    fn update(&self, _: &mut SecureWindowNode) {}
+    fn name(&self) -> &'static str {
+        "secureWindow"
+    }
+}
+
+/// The node of `Modifier.secure_window`: counted by the host while attached.
+pub struct SecureWindowNode;
+
+impl ModifierNode for SecureWindowNode {
+    fn on_attach(&mut self, cx: &NodeCx) {
+        if let Some(owner) = cx.layout_node().and_then(|n| n.owner()) {
+            owner.secure_window.set(owner.secure_window.get() + 1);
+        }
+    }
+    fn on_detach(&mut self, cx: &NodeCx) {
+        if let Some(owner) = cx.layout_node().and_then(|n| n.owner()) {
+            owner.secure_window.set(owner.secure_window.get() - 1);
         }
     }
 }

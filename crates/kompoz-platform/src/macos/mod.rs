@@ -34,6 +34,7 @@
 
 mod accessibility;
 mod app;
+mod authentication;
 mod ax;
 mod clipboard;
 mod desktop;

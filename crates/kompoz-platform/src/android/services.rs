@@ -66,6 +66,8 @@ pub(super) struct Services {
     set_requested_orientation: MethodId,
     set_screen_brightness: MethodId,
     set_system_bars_hidden: MethodId,
+    set_secure: MethodId,
+    set_recents_screenshot: MethodId,
     set_hdr: MethodId,
     hdr_capabilities: MethodId,
     wide_color_gamut: MethodId,
@@ -116,6 +118,8 @@ impl Services {
             set_system_bars_hidden: m(&cw, c"setSystemBarsHidden", c"(II)V")?,
             set_hdr: m(&cw, c"setHdr", c"(ZZZ)V")?,
             wide_color_gamut: m(&cw, c"wideColorGamut", c"()I")?,
+            set_secure: m(&cw, c"setSecure", c"(Z)V")?,
+            set_recents_screenshot: m(&cw, c"setRecentsScreenshotEnabled", c"(Z)V")?,
             hdr_capabilities: m(&cw, c"hdrCapabilities", c"()[F")?,
             window: env.new_global(window)?,
             insets: env.new_global(insets)?,
@@ -277,6 +281,16 @@ impl Services {
     /// Whether the window's screen shows a wide gamut (Configuration.isScreenWideColorGamut).
     pub fn wide_color_gamut(&self) -> bool {
         self.with(|env| env.call_int(self.window.object(), self.wide_color_gamut, &[])) == Some(1)
+    }
+
+    /// The window kept out of screenshots, recordings and the recents screen (`FLAG_SECURE`), or no longer.
+    pub fn set_secure(&self, on: bool) {
+        self.call(&self.window, self.set_secure, &[jvalue::from(on)]);
+    }
+
+    /// Whether the system may keep a picture of the activity for the recents screen (Android 13).
+    pub fn set_recents_screenshot_enabled(&self, enabled: bool) {
+        self.call(&self.window, self.set_recents_screenshot, &[jvalue::from(enabled)]);
     }
 
     /// (stage 17 V7) What HDR the window's display shows (Display.getHdrCapabilities): SDR's where it shows none.
@@ -475,6 +489,11 @@ pub(super) fn class_natives() -> Vec<(&'static CStr, Vec<JNINativeMethod>)> {
                     native_pip_mode_changed as *mut c_void,
                 ),
                 native(
+                    c"nativeTopResumedActivityChanged",
+                    c"(Ldev/kompozr/KompozView;ZZ)V",
+                    native_top_resumed as *mut c_void,
+                ),
+                native(
                     c"nativePictureInPictureAction",
                     c"(Ldev/kompozr/KompozView;J)V",
                     native_pip_action as *mut c_void,
@@ -574,6 +593,22 @@ extern "system" fn native_pip_mode_changed(raw: *mut JNIEnv, _this: JObject, vie
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         view_event(&env, view, Event::PictureInPictureModeChanged { in_picture_in_picture: in_pip != 0 });
+    })
+}
+
+/// `nativeTopResumedActivityChanged(view, topResumed, multiWindow)`: both as they are now.
+extern "system" fn native_top_resumed(
+    raw: *mut JNIEnv,
+    _this: JObject,
+    view: JObject,
+    top_resumed: jboolean,
+    multi_window: jboolean,
+) {
+    guard("nativeTopResumedActivityChanged", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        let (is_top_resumed, is_in_multi_window_mode) = (top_resumed != 0, multi_window != 0);
+        view_event(&env, view, Event::TopResumedActivityChanged { is_top_resumed, is_in_multi_window_mode });
     })
 }
 

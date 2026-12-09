@@ -10,5 +10,13 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The authentication prompt on Android 10 without an enrolled biometric: a transparent activity starting the
+             system's credential screen, its result its own. (An app that shows the prompt declares USE_BIOMETRIC.) -->
+        <activity
+            android:name="dev.kompozr.KompozAuthentication$Credential"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

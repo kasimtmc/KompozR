@@ -56,7 +56,10 @@ mod repeat;
 mod saved_state;
 mod viewmodel;
 
-pub use activity::{ActivityOwners, ComponentActivity, ComponentActivityImpl, LocalActivity, remember_is_in_pip_mode};
+pub use activity::{
+    ActivityOwners, ComponentActivity, ComponentActivityImpl, Consumer, LocalActivity, remember_is_in_pip_mode,
+    remember_is_top_resumed_activity,
+};
 pub use compose::{
     FlowLifecycleExtensions, LifecycleEventEffect, LifecyclePauseOrDisposeEffectResult, LifecycleResumeEffect,
     LifecycleResumePauseEffectScope, LifecycleStartEffect, LifecycleStartStopEffectScope,
@@ -69,7 +72,7 @@ pub use lifecycle::{
 };
 pub use picture_in_picture::{
     ActivityInfo, ActivityWindow, PictureInPictureModeChangedInfo, PictureInPictureParams,
-    PictureInPictureParamsBuilder, Rational, RemoteAction, RemoteActionIcon,
+    PictureInPictureParamsBuilder, Rational, RemoteAction, RemoteActionIcon, TopResumedActivityChangedInfo,
 };
 pub use registry::LifecycleRegistry;
 pub use repeat::{LifecycleDestroyedException, LifecycleFlowExtensions};

@@ -469,6 +469,11 @@ harness = false
 name = "kotlin_filekit"
 harness = false
 
+# (stage 18 D) The authentication prompt, secureWindow and the top resumed activity in Kotlin's syntax.
+[[test]]
+name = "kotlin_authentication"
+harness = false
+
 # (stage 17) The video player in Kotlin's syntax, as Nucleus's media-player is written (rememberVideoPlayerState,
 # VideoPlayerSurface with an overlay of controls, a playlist with previous / next, repeat and shuffle, tracks,
 # subtitles, errors), over the media engine's test engine.

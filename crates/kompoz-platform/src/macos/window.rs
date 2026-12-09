@@ -38,7 +38,7 @@ use objc2::{AnyThread, Message};
 use objc2_app_kit::{
     NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask, NSEventPhase, NSEventSubtype,
     NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType, NSPopUpMenuWindowLevel, NSScreen, NSView,
-    NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSWindowCollectionBehavior, NSWindowSharingType, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use std::cell::{Cell, RefCell};
@@ -1056,6 +1056,22 @@ impl PlatformCallbacks for MacCallbacks {
         self.state.start_drag(drag)
     }
 
+    /// LocalAuthentication's prompt.
+    fn authentication_availability(
+        &self,
+        allowed: kompoz_ui::authentication::AllowedAuthenticators,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
+    ) {
+        answer.give(super::authentication::availability(allowed));
+    }
+    fn authenticate(
+        &self,
+        request: &kompoz_ui::authentication::AuthenticationRequest,
+        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
+    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
+        super::authentication::authenticate(request, answer)
+    }
+
     /// An NSOpenPanel or NSSavePanel, a sheet of the window while it is made (C++'s `showPanel`).
     fn file_dialog(
         &self,
@@ -1364,6 +1380,12 @@ impl Platform for MacWindow {
         *self.state.title.borrow_mut() = title.to_string();
         if let Some(window) = self.window() {
             window.setTitle(&NSString::from_str(title));
+        }
+    }
+
+    fn set_window_secure(&mut self, on: bool) {
+        if let Some(window) = self.window() {
+            window.setSharingType(if on { NSWindowSharingType::None } else { NSWindowSharingType::ReadOnly });
         }
     }
 

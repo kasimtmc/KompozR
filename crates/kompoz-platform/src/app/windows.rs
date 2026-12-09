@@ -204,9 +204,9 @@ impl<P: Platform> AppWindows<P> {
     }
 
     /// Between frames: the windows as their requests are now (C++'s `AppWindows::sync`) — those gone closed, the
-    /// new ones (shown) opened, each kept up to date (shown or hidden, its title, state and parameters), a script's
-    /// "@Title: command"s handed on, the windows' frames on the app's virtual clock while its script runs; the tray
-    /// icons as they are now, and the notifications sent through them.
+    /// new ones (shown) opened, each kept up to date (shown or hidden, its title, state and parameters, secure with
+    /// the window that opened it), a script's "@Title: command"s handed on, the windows' frames on the app's virtual
+    /// clock while its script runs; the tray icons as they are now, and the notifications sent through them.
     pub fn sync(&mut self) {
         let wanted = self.wanted();
         let is_wanted = |id: WindowId| wanted.iter().any(|r| r.id() == id);
@@ -234,6 +234,17 @@ impl<P: Platform> AppWindows<P> {
                     self.failed.push(id);
                 }
             }
+        }
+        // (a window a secure one opened is secure with it: the openers come before what they opened)
+        let mut secure: Vec<WindowId> = Vec::new();
+        let opened = |core: &AppCore<P>| -> Vec<WindowId> {
+            let windows = core.host().filter(|_| core.is_secure()).map(|h| h.window_registry().windows());
+            windows.unwrap_or_default().iter().map(|r| r.id()).collect()
+        };
+        secure.extend(opened(&self.app));
+        for w in &mut self.windows {
+            w.core.set_opener_secure(secure.contains(&w.request.id()));
+            secure.extend(opened(&w.core));
         }
         let clock = self.app.virtual_time();
         for w in &mut self.windows {

@@ -7,6 +7,7 @@
 //! ([`media_player`]).
 
 pub mod atspi;
+pub mod authentication;
 pub mod curl;
 pub mod dbus;
 pub mod desktop;

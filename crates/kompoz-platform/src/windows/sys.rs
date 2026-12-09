@@ -63,8 +63,9 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     LoadCursorW, LoadIconW, MB_ICONERROR, MB_OK, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
     PeekMessageW, PostMessageW, QS_ALLINPUT, RegisterClassExW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SM_DIGITIZER,
     SM_MOUSEPRESENT, SW_SHOWNORMAL, SYSTEM_METRICS_INDEX, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
-    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT,
-    WM_NCCREATE, WM_NCDESTROY, WNDCLASSEXW, WindowFromPoint,
+    SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WDA_EXCLUDEFROMCAPTURE,
+    WDA_MONITOR, WDA_NONE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WM_NCCREATE, WM_NCDESTROY, WNDCLASSEXW,
+    WindowFromPoint,
 };
 use ::windows::core::{BOOL, GUID, PCWSTR};
 use std::any::Any;
@@ -740,6 +741,19 @@ impl Hwnd {
     /// Shown normally (its first show: the program's start-up info may say otherwise, as Windows does).
     pub fn show_normal(self) {
         self.show(SW_SHOWNORMAL);
+    }
+
+    /// `SetWindowDisplayAffinity`: left out of what captures the screen (before Windows 10 2004: shown black there), or
+    /// captured again; whether the system did.
+    pub fn exclude_from_capture(self, on: bool) -> bool {
+        // SAFETY: a window's handle of this process (one that is gone is an error).
+        unsafe {
+            if !on {
+                return SetWindowDisplayAffinity(self.raw(), WDA_NONE).is_ok();
+            }
+            SetWindowDisplayAffinity(self.raw(), WDA_EXCLUDEFROMCAPTURE).is_ok()
+                || SetWindowDisplayAffinity(self.raw(), WDA_MONITOR).is_ok()
+        }
     }
 
     /// `SetWindowPos`: placed after `after` in the z-order (none: kept), at (x, y), w × h, as `flags` say.
