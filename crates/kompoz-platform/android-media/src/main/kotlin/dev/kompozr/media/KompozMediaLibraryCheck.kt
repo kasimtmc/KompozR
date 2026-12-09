@@ -42,6 +42,22 @@ internal class KompozMediaLibraryCheck private constructor(
     private var controller: MediaController? = null
     private var finished = false
 
+    /** Where the check is: what a stall's line names. */
+    private var step = "connection"
+
+    /**
+     * Ends the check when it stalls: [STALL_MS] without a step done (not the whole check's time — a busy emulator's
+     * player may take long to start, but each step answers or the check is stuck).
+     */
+    private val stalled = Runnable { finish("failed\ttimeout\t$step") }
+
+    /** A step done, `next` the one awaited now: the stall's clock starts again. */
+    private fun progressed(next: String) {
+        step = next
+        main.removeCallbacks(stalled)
+        main.postDelayed(stalled, STALL_MS)
+    }
+
     private fun start() {
         if (own) KompozMediaLibrary.forget()
         val component = ComponentName(context, KompozPlaybackService::class.java)
@@ -59,10 +75,11 @@ internal class KompozMediaLibraryCheck private constructor(
                 null,
             )
         browser.connect()
-        main.postDelayed({ finish("failed\ttimeout") }, TIMEOUT_MS)
+        main.postDelayed(stalled, STALL_MS)
     }
 
     private fun connected() {
+        progressed("children of ${browser.root}")
         val extras = browser.extras ?: Bundle()
         lines +=
             listOf(
@@ -85,6 +102,7 @@ internal class KompozMediaLibraryCheck private constructor(
                     children: MutableList<MediaBrowser.MediaItem>,
                 ) {
                     browser.unsubscribe(parentId)
+                    progressed("children")
                     for (child in children) {
                         val d = child.description
                         lines +=
@@ -124,10 +142,12 @@ internal class KompozMediaLibraryCheck private constructor(
 
     /** Media3's own browser (Android Automotive's, Wear OS's): the root and its children. */
     private fun media3() {
+        progressed("media3 browser")
         val token = SessionToken(context, ComponentName(context, KompozPlaybackService::class.java))
         val future = Media3Browser.Builder(context, token).buildAsync()
         future.addListener({
             val b = runCatching { future.get() }.getOrNull() ?: return@addListener finish("failed\tmedia3 browser")
+            progressed("media3 root")
             val root = b.getLibraryRoot(null)
             root.addListener({
                 val rootId = runCatching { root.get().value?.mediaId }.getOrNull()
@@ -135,6 +155,7 @@ internal class KompozMediaLibraryCheck private constructor(
                     b.release()
                     return@addListener finish("failed\tmedia3 root")
                 }
+                progressed("media3 children")
                 val children = b.getChildren(rootId, 0, PAGE, null)
                 children.addListener({
                     val ids = runCatching { children.get().value?.map { it.mediaId } }.getOrNull().orEmpty()
@@ -147,6 +168,7 @@ internal class KompozMediaLibraryCheck private constructor(
 
     /** A search, as Android Auto's search box and voice ask (Media3's browser: the framework's has none). */
     private fun searched(b: Media3Browser) {
+        progressed("search")
         val asked = b.search(search, null)
         asked.addListener({
             val found = b.getSearchResult(search, 0, PAGE, null)
@@ -161,6 +183,7 @@ internal class KompozMediaLibraryCheck private constructor(
 
     /** `play` played through the browser's session, as Android Auto plays an item. */
     private fun played() {
+        progressed("playing")
         val c = MediaController(context, browser.sessionToken)
         controller = c
         c.registerCallback(
@@ -183,12 +206,14 @@ internal class KompozMediaLibraryCheck private constructor(
             stage == 0 && state == PlaybackState.STATE_PLAYING && title != null -> {
                 stage = 1
                 lines += "playing\t$title\t${c.queue?.size ?: 0}"
+                progressed("paused")
                 if (!own) return finish(null)
                 c.transportControls.pause()
             }
             stage == 1 && state == PlaybackState.STATE_PAUSED -> {
                 stage = 2
                 lines += "paused\t$title"
+                progressed("stopped")
                 c.transportControls.stop()
             }
             stage == 2 && (state == PlaybackState.STATE_STOPPED || state == PlaybackState.STATE_NONE) -> {
@@ -209,7 +234,8 @@ internal class KompozMediaLibraryCheck private constructor(
     }
 
     companion object {
-        private const val TIMEOUT_MS = 30_000L
+        /** The longest a step may take (see [stalled]). */
+        private const val STALL_MS = 30_000L
         private const val PAGE = 100
 
         @Volatile private var running: KompozMediaLibraryCheck? = null

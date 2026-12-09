@@ -71,7 +71,7 @@ mod window;
 
 use crate::xml;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 /// The app's package and activity.
@@ -369,27 +369,70 @@ fn adb_command(o: &Options) -> Command {
     command
 }
 
-/// adb with `args`, its output shown; an error if it fails.
-fn adb(o: &Options, args: &[&str]) -> Result<(), String> {
-    let status = adb_command(o).args(args).status().map_err(|e| format!("adb: {e}"))?;
-    if status.success() { Ok(()) } else { Err(format!("adb {}: {status}", args.join(" "))) }
-}
+/// The longest an adb command may take before it is taken as stuck and ended (an emulator that stopped answering:
+/// a check's `uiautomator dump` or `logcat` that never returned kept a CI job waiting until its time ran out). Every
+/// adb command here answers well within it — an install, a boot's `wait-for-device` included.
+const ADB_DEADLINE: Duration = Duration::from_secs(600);
 
-/// adb with `args` and `input` on its standard input, its output.
-fn adb_output(o: &Options, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let mut child = adb_command(o)
-        .args(args)
-        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("adb: {e}"))?;
+/// A command run, its standard output gathered (when piped), ended if it isn't done by `deadline`: its exit status
+/// and output, or an error saying it was stuck.
+fn finish_within(
+    command: &mut Command,
+    input: Option<&[u8]>,
+    deadline: Duration,
+) -> Result<(ExitStatus, Vec<u8>), String> {
+    let mut child = command.spawn().map_err(|e| format!("{}: {e}", command.get_program().to_string_lossy()))?;
     if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
         use std::io::Write;
         stdin.write_all(input).map_err(|e| format!("adb: {e}"))?;
     }
-    let out = child.wait_with_output().map_err(|e| format!("adb: {e}"))?;
-    if out.status.success() { Ok(out.stdout) } else { Err(format!("adb {}: {}", args.join(" "), out.status)) }
+    // (read as it comes: a full pipe would hold the command up)
+    let reader = child.stdout.take().map(|mut out| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut out, &mut bytes);
+            bytes
+        })
+    });
+    let until = Instant::now() + deadline;
+    let status = loop {
+        match child.try_wait().map_err(|e| format!("adb: {e}"))? {
+            Some(status) => break status,
+            None if Instant::now() > until => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let args: Vec<String> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+                return Err(format!("adb {}: no answer in {deadline:?} (ended)", args.join(" ")));
+            }
+            None => std::thread::sleep(Duration::from_millis(50)),
+        }
+    };
+    let out = reader.and_then(|r| r.join().ok()).unwrap_or_default();
+    Ok((status, out))
 }
+
+/// adb with `args`, its output shown; an error if it fails (or is stuck: [`ADB_DEADLINE`]).
+fn adb(o: &Options, args: &[&str]) -> Result<(), String> {
+    let (status, _) = finish_within(adb_command(o).args(args), None, ADB_DEADLINE)?;
+    if status.success() { Ok(()) } else { Err(format!("adb {}: {status}", args.join(" "))) }
+}
+
+/// adb with `args` and `input` on its standard input, its output (an error if it is stuck: [`ADB_DEADLINE`]).
+fn adb_output(o: &Options, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    adb_output_within(o, args, input, ADB_DEADLINE)
+}
+
+/// [`adb_output`], ended if it isn't done by `deadline` (a poll of a device that may stop answering).
+fn adb_output_within(o: &Options, args: &[&str], input: Option<&[u8]>, deadline: Duration) -> Result<Vec<u8>, String> {
+    let mut command = adb_command(o);
+    command.args(args).stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped());
+    let (status, out) = finish_within(&mut command, input, deadline)?;
+    if status.success() { Ok(out) } else { Err(format!("adb {}: {status}", args.join(" "))) }
+}
+
+/// How long one poll of a device's state may take (a `uiautomator dump`, a `logcat -d`, a `pidof`): a device that
+/// doesn't answer by then is asked again, or the check fails, rather than waited for.
+const POLL_DEADLINE: Duration = Duration::from_secs(30);
 
 /// A shell word quoted for `sh` ('…', a quote in it closed and escaped).
 fn quoted(word: &str) -> String {
@@ -636,19 +679,26 @@ fn dump_once(o: &Options) -> Result<String, String> {
     let mut why = String::new();
     for _ in 0..5 {
         for compressed in [false, true] {
-            adb_output(o, &["shell", "rm", "-f", path], None)?;
-            let mut command = adb_command(o);
-            command.args(["shell", "uiautomator", "dump"]);
+            adb_output_within(o, &["shell", "rm", "-f", path], None, POLL_DEADLINE)?;
+            // (a dump stuck waiting for the screen to settle is ended and tried again)
+            let mut args = vec!["shell", "uiautomator", "dump"];
             if compressed {
-                command.arg("--compressed");
+                args.push("--compressed");
             }
-            let dumped = command.args([path, "2>&1"]).output().map_err(|e| format!("adb: {e}"))?;
-            let xml = adb_output(o, &["exec-out", "cat", path], None).unwrap_or_default();
+            args.extend([path, "2>&1"]);
+            let mut dump = adb_command(o);
+            dump.args(&args).stdin(Stdio::null()).stdout(Stdio::piped());
+            let dumped = match finish_within(&mut dump, None, POLL_DEADLINE) {
+                Ok((_, out)) => String::from_utf8_lossy(&out).trim().to_string(),
+                // (stuck, not failing: the device isn't answering — said at once, not waited for again)
+                Err(e) => return Err(format!("uiautomator dump: {e}")),
+            };
+            let xml = adb_output_within(o, &["exec-out", "cat", path], None, POLL_DEADLINE).unwrap_or_default();
             let xml = String::from_utf8_lossy(&xml).into_owned();
             if xml.contains("<hierarchy") {
                 return Ok(xml);
             }
-            why = String::from_utf8_lossy(&dumped.stdout).trim().to_string();
+            why = dumped;
         }
         std::thread::sleep(Duration::from_secs(1));
     }
@@ -783,10 +833,28 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        UiNode, apksigner_args, keytool_args, newest_build_tools, option_file, probe_report, quoted, ui_nodes,
-        ui_summary, zipalign_args,
+        UiNode, apksigner_args, finish_within, keytool_args, newest_build_tools, option_file, probe_report, quoted,
+        ui_nodes, ui_summary, zipalign_args,
     };
     use std::path::Path;
+
+    /// A command is waited for until its deadline, then ended (an adb poll a stuck emulator never answers: the
+    /// filekit check once waited 40 minutes); one done in time gives its output.
+    #[cfg(unix)]
+    #[test]
+    fn a_stuck_command_is_ended_at_its_deadline() {
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+        let started = Instant::now();
+        let mut stuck = Command::new("sh");
+        stuck.args(["-c", "sleep 30"]).stdout(Stdio::piped());
+        let e = finish_within(&mut stuck, None, Duration::from_millis(300)).unwrap_err();
+        assert!(e.contains("no answer") && started.elapsed() < Duration::from_secs(10), "{e}");
+        let mut quick = Command::new("sh");
+        quick.args(["-c", "printf abc"]).stdout(Stdio::piped());
+        let (status, out) = finish_within(&mut quick, None, Duration::from_secs(10)).unwrap();
+        assert!(status.success() && out == b"abc");
+    }
 
     #[test]
     fn a_release_apk_is_signed_with_the_debug_key_as_gradle_signs_it() {
