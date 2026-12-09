@@ -9,7 +9,7 @@ mod tokens;
 use std::sync::Arc;
 
 use crate::bool_decoder::BoolDecoder;
-use crate::frame::{ChromaSampling, ColorInfo, ColorSpace, Frame, FrameData, FramePool, Pixel};
+use crate::frame::{ColorSpace, Frame, FramePool, Pixel, Samples};
 use crate::{Error, Result};
 use loopfilter::MbFilter;
 use modes::*;
@@ -54,7 +54,8 @@ struct Segmentation {
 /// let mut decoder = kompoz_vpx::Vp8Decoder::new();
 /// for packet in packets() {
 ///     if let Some(frame) = decoder.decode(&packet)? {
-///         // frame.data() and frame.plane_layout(0..3): I420
+///         // frame.data and frame.planes: I420 (8-bit 4:2:0) planes, as they are.
+///         let _ = (&frame.data[..], frame.planes);
 ///     }
 /// }
 /// # Ok::<(), kompoz_vpx::Error>(())
@@ -62,7 +63,7 @@ struct Segmentation {
 pub struct Vp8Decoder {
     pool: FramePool,
     /// The last, golden and alt-ref frames (index 1, 2, 3).
-    refs: [Option<Arc<FrameData>>; 4],
+    refs: [Option<Arc<Samples>>; 4],
     width: u32,
     height: u32,
     mb_cols: usize,
@@ -75,7 +76,8 @@ pub struct Vp8Decoder {
     ref_lf_delta: [i8; 4],
     mode_lf_delta: [i8; 4],
     sign_bias: [bool; 4],
-    color: ColorInfo,
+    /// The last frame shown: an empty packet shows it again.
+    last_shown: Option<Frame>,
     /// The macroblock records of the frame being decoded, with a border row above and column on the left.
     mbs: Vec<MbInfo>,
 }
@@ -109,7 +111,7 @@ impl Vp8Decoder {
             ref_lf_delta: [0; 4],
             mode_lf_delta: [0; 4],
             sign_bias: [false; 4],
-            color: ColorInfo { space: ColorSpace::Bt601, full_range: false },
+            last_shown: None,
             mbs: Vec::new(),
         }
     }
@@ -117,6 +119,7 @@ impl Vp8Decoder {
     /// Forgets every reference frame (a seek): the next frame must be a key frame.
     pub fn reset(&mut self) {
         self.refs = [None, None, None, None];
+        self.last_shown = None;
     }
 
     /// The end of the stream: VP8 holds no frames back, so there is none to give.
@@ -125,10 +128,10 @@ impl Vp8Decoder {
     }
 
     /// Decodes one compressed frame; returns the frame to show, if it is shown (an alt-ref frame is not).
-    /// An empty packet (a dropped frame) shows nothing.
+    /// An empty packet (a frame the encoder dropped) shows the last frame again, marked [`Frame::repeated`].
     pub fn decode(&mut self, data: &[u8]) -> Result<Option<Frame>> {
         if data.is_empty() {
-            return Ok(None);
+            return Ok(self.last_shown.clone().map(|f| Frame { repeated: true, keyframe: false, ..f }));
         }
         if data.len() < 3 {
             return Err(Error::Truncated);
@@ -551,17 +554,19 @@ impl Vp8Decoder {
         if !hdr.show {
             return Ok(None);
         }
-        Ok(Some(Frame {
-            data: cur,
-            width: self.width,
-            height: self.height,
-            render_width: self.width,
-            render_height: self.height,
-            bit_depth: 8,
-            sampling: ChromaSampling::Cs420,
-            color: self.color,
-            keyframe: key,
-        }))
+        let frame = Frame::new(
+            cur,
+            self.width,
+            self.height,
+            8,
+            (1, 1),
+            ColorSpace::Bt601,
+            false,
+            (self.width, self.height),
+            key,
+        );
+        self.last_shown = Some(frame.clone());
+        Ok(Some(frame))
     }
 }
 

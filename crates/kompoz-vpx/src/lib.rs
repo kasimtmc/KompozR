@@ -21,7 +21,7 @@ pub mod ivf;
 mod vp8;
 mod vp9;
 
-pub use frame::{ChromaSampling, ColorInfo, ColorSpace, Frame, PlaneLayout};
+pub use frame::{ChromaSiting, ColorInfo, ColorSpace, Frame, FrameData, Plane, Rect, Subsampling};
 pub use vp8::Vp8Decoder;
 pub use vp9::Vp9Decoder;
 

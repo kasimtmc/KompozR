@@ -4,6 +4,8 @@
 
 #![allow(dead_code)]
 
+pub mod craft;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -21,6 +23,14 @@ pub fn ffmpeg() -> bool {
         let decoders = String::from_utf8_lossy(&out.stdout);
         encoders.contains("libvpx-vp9") && decoders.contains("libvpx-vp9") && decoders.contains(" libvpx ")
     })
+}
+
+/// A name for a file being made, unique to this call (tests making the same stream at once each write their
+/// own, then rename it into place).
+fn part_name(name: &str, ext: &str) -> String {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    format!("{name}.{}-{}.part.{ext}", std::process::id(), N.fetch_add(1, Ordering::Relaxed))
 }
 
 fn dir() -> PathBuf {
@@ -45,8 +55,8 @@ pub fn stream(name: &str, args: &[&str]) -> Option<PathBuf> {
     if path.exists() {
         return Some(path);
     }
-    let tmp = dir().join(format!("{name}.part.ivf"));
-    let passlog = dir().join(format!("{name}.passlog"));
+    let tmp = dir().join(part_name(name, "ivf"));
+    let passlog = dir().join(part_name(name, "passlog"));
     let passlog = passlog.to_str().unwrap();
     let args: Vec<String> = args.iter().map(|a| a.replace("{passlog}", passlog)).collect();
     // Two passes if asked for: "-pass 2" in the arguments means run "-pass 1" first.
@@ -75,6 +85,61 @@ pub fn stream(name: &str, args: &[&str]) -> Option<PathBuf> {
     assert!(status.success(), "ffmpeg failed to make {name}");
     std::fs::rename(&tmp, &path).unwrap();
     Some(path)
+}
+
+/// Whether libvpx's own `vpxenc` is installed (for settings ffmpeg does not pass on, such as dynamic resizing).
+pub fn vpxenc() -> bool {
+    static OK: OnceLock<bool> = OnceLock::new();
+    *OK.get_or_init(|| Command::new("vpxenc").arg("--help").output().is_ok())
+}
+
+/// A stream made (once) by `vpxenc <args>` from a Y4M source `ffmpeg <src>` makes; `None` without both tools.
+pub fn vpxenc_stream(name: &str, src: &[&str], args: &[&str]) -> Option<PathBuf> {
+    if !ffmpeg() || !vpxenc() {
+        eprintln!("ffmpeg or vpxenc is not installed: {name} skipped");
+        return None;
+    }
+    let path = dir().join(format!("{name}.ivf"));
+    if path.exists() {
+        return Some(path);
+    }
+    let y4m = dir().join(part_name(name, "y4m"));
+    let status = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y"])
+        .args(src)
+        .args(["-strict", "-1", "-f", "yuv4mpegpipe"])
+        .arg(&y4m)
+        .status()
+        .unwrap();
+    assert!(status.success(), "ffmpeg failed to make {name}'s source");
+    let tmp = dir().join(part_name(name, "ivf"));
+    let out = Command::new("vpxenc")
+        .args(["--codec=vp9", "--ivf", "-q"])
+        .args(args)
+        .arg("-o")
+        .arg(&tmp)
+        .arg(&y4m)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "vpxenc failed to make {name}: {}", String::from_utf8_lossy(&out.stderr));
+    let _ = std::fs::remove_file(&y4m);
+    std::fs::rename(&tmp, &path).unwrap();
+    Some(path)
+}
+
+/// Generates (if needed, with vpxenc) and checks one stream.
+pub fn vpxenc_conformance(name: &str, src: &[&str], args: &[&str]) {
+    if let Some(path) = vpxenc_stream(name, src, args) {
+        check(&path);
+    }
+}
+
+/// Saves a stream built by the test (always anew, with no cached reference decode) and checks it.
+pub fn check_crafted(name: &str, data: &[u8]) {
+    let path = dir().join(format!("{name}.ivf"));
+    std::fs::write(&path, data).unwrap();
+    let _ = std::fs::remove_file(path.with_extension("md5"));
+    check(&path);
 }
 
 /// libvpx's decode of a stream: each shown frame's MD5 (ffmpeg's framemd5, the decoder's own pixel format).
@@ -136,15 +201,15 @@ pub fn check(path: &Path) {
 pub fn check_md5s(path: &Path, data: &[u8], expected: &[String]) {
     let frames = decode_all(data);
     for (i, (frame, want)) in frames.iter().zip(expected).enumerate() {
-        let got = md5_hex(&frame.to_packed_bytes());
+        let got = md5_hex(&frame.to_packed_visible());
         assert_eq!(
             &got,
             want,
             "{}: frame {i} ({}x{}, {} bits) differs from libvpx's",
             path.display(),
-            frame.width(),
-            frame.height(),
-            frame.bit_depth()
+            frame.width,
+            frame.height,
+            frame.bit_depth
         );
     }
     assert_eq!(frames.len(), expected.len(), "{}: frame count", path.display());

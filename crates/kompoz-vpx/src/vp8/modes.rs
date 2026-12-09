@@ -23,6 +23,7 @@ pub(crate) const B_RD_PRED: u8 = 5;
 pub(crate) const B_VR_PRED: u8 = 6;
 pub(crate) const B_VL_PRED: u8 = 7;
 pub(crate) const B_HD_PRED: u8 = 8;
+#[allow(dead_code)] // Named for the list; the predictor's fallback arm handles it.
 pub(crate) const B_HU_PRED: u8 = 9;
 
 const LEFT4X4: i32 = 0;

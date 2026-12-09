@@ -120,7 +120,7 @@ impl<'a> BoolDecoder<'a> {
     }
 
     /// Whether the data is used up (more than read; for checks of corrupt streams only).
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[allow(dead_code)]
     pub fn exhausted(&self) -> bool {
         self.count >= LOTS_OF_BITS / 2 && self.count - LOTS_OF_BITS < 0
     }
