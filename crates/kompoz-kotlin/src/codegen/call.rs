@@ -3490,7 +3490,11 @@ impl Gen<'_, '_> {
             if t.starts_with("Rc<dyn") {
                 // ((stage 18) made the trait object where its type is written: a call of positional arguments,
                 // `LegendItem(icon, labelComponent, "Sales")`, goes through a generic builder that wouldn't coerce it)
+                // (not for an app's own class: its value may be shared already, a navigation key)
                 let made = quote_spanned!(span=> ::std::rc::Rc::new(#v));
+                if self.user_class_rust(name).is_some() {
+                    return made;
+                }
                 return match self.written_type(p.ty.trim(), span) {
                     Some(ty) => {
                         let f = self.fresh("f", span);
