@@ -22,15 +22,10 @@ const CLOSURE_MAX_STAGES: u32 = 12;
 /// HarfBuzz's `HB_SET_VALUE_INVALID`.
 const INVALID: u32 = u32::MAX;
 
-/// A set of glyphs (a bit per glyph id below 65536: `GSUB`'s 16-bit glyphs).
-#[derive(Clone, PartialEq, Eq)]
+/// A set of glyphs (a bit per glyph id below 65536: `GSUB`'s 16-bit glyphs; words up to the greatest put in, so that
+/// a font of a few thousand glyphs' sets are small: a closure clears, joins and compares them for every lookup).
+#[derive(Clone, Default)]
 pub(crate) struct GlyphSet(Vec<u64>);
-
-impl Default for GlyphSet {
-    fn default() -> GlyphSet {
-        GlyphSet(vec![0; 1024])
-    }
-}
 
 impl GlyphSet {
     pub fn new() -> GlyphSet {
@@ -39,12 +34,16 @@ impl GlyphSet {
 
     pub fn insert(&mut self, g: u32) {
         if g < 0x1_0000 {
-            self.0[g as usize >> 6] |= 1 << (g & 63);
+            let word = g as usize >> 6;
+            if word >= self.0.len() {
+                self.0.resize(word + 1, 0);
+            }
+            self.0[word] |= 1 << (g & 63);
         }
     }
 
     pub fn contains(&self, g: u32) -> bool {
-        g < 0x1_0000 && self.0[g as usize >> 6] & (1 << (g & 63)) != 0
+        self.0.get(g as usize >> 6).is_some_and(|word| word & (1 << (g & 63)) != 0)
     }
 
     pub fn len(&self) -> u32 {
@@ -56,17 +55,29 @@ impl GlyphSet {
     }
 
     fn clear(&mut self) {
-        self.0.iter_mut().for_each(|w| *w = 0);
+        self.0.clear();
+    }
+
+    /// The glyphs from `end` on taken out.
+    fn truncate(&mut self, end: u32) {
+        let word = end as usize >> 6;
+        if word < self.0.len() {
+            self.0[word] &= (1 << (end & 63)) - 1;
+            self.0.truncate(word + 1);
+        }
     }
 
     fn union(&mut self, other: &GlyphSet) {
+        if self.0.len() < other.0.len() {
+            self.0.resize(other.0.len(), 0);
+        }
         for (a, b) in self.0.iter_mut().zip(&other.0) {
             *a |= b;
         }
     }
 
     fn is_subset(&self, other: &GlyphSet) -> bool {
-        self.0.iter().zip(&other.0).all(|(a, b)| a & !b == 0)
+        self.0.iter().enumerate().all(|(i, a)| a & !other.0.get(i).copied().unwrap_or(0) == 0)
     }
 
     /// `hb_set_t::next`: the least element after `g` (any, from INVALID), or None.
@@ -514,20 +525,18 @@ impl<'a> Closure<'a> {
             self.done_count.insert(lookup, pop);
             self.done_set.entry(lookup).or_default().clear();
         }
-        let active = self.parent_active().clone();
+        let active = self.active.last().unwrap_or(&self.glyphs);
         let covered = self.done_set.entry(lookup).or_default();
         if active.is_subset(covered) {
             return true;
         }
-        covered.union(&active);
+        covered.union(active);
         false
     }
 
     /// `flush`: the outputs (real glyphs) added to the set, the active glyphs dropped.
     fn flush(&mut self) {
-        for g in self.output.iter().filter(|&g| g >= self.num_glyphs).collect::<Vec<_>>() {
-            self.output.0[g as usize >> 6] &= !(1 << (g & 63));
-        }
+        self.output.truncate(self.num_glyphs);
         self.glyphs.union(&self.output);
         self.output.clear();
         self.active.clear();
@@ -742,11 +751,11 @@ impl<'a> Closure<'a> {
         if self.lookup_limit_exceeded() {
             return;
         }
-        let glyphs = self.glyphs.clone();
-        let backtrack_ok = rule.backtrack.iter().all(|&v| context.intersects(&glyphs, 0, v));
-        let input_ok = rule.input.iter().all(|&v| context.intersects(&glyphs, 1, v));
-        let lookahead_ok = rule.lookahead.iter().all(|&v| context.intersects(&glyphs, 2, v));
-        if backtrack_ok && input_ok && lookahead_ok {
+        let glyphs = &self.glyphs;
+        if rule.backtrack.iter().all(|&v| context.intersects(glyphs, 0, v))
+            && rule.input.iter().all(|&v| context.intersects(glyphs, 1, v))
+            && rule.lookahead.iter().all(|&v| context.intersects(glyphs, 2, v))
+        {
             self.recurse_lookups(rule, value, context);
         }
     }
@@ -767,14 +776,12 @@ impl<'a> Closure<'a> {
                     match context.format {
                         ContextFormat::Simple => glyphs.insert(value),
                         ContextFormat::ClassBased => {
-                            let active = self.parent_active().clone();
-                            context.intersected(&active, value, &mut glyphs);
+                            context.intersected(self.parent_active(), value, &mut glyphs);
                         }
                         ContextFormat::CoverageBased => glyphs = self.parent_active().clone(),
                     }
                 } else {
-                    let all = self.glyphs.clone();
-                    context.intersected(&all, rule.input[seq_index as usize - 1], &mut glyphs);
+                    context.intersected(&self.glyphs, rule.input[seq_index as usize - 1], &mut glyphs);
                 }
                 pos_glyphs = Some(glyphs);
             }
@@ -970,6 +977,9 @@ impl<'a> Closure<'a> {
 /// `hb_ot_layout_lookups_substitute_closure`: `glyphs` closed over `lookups` of `gsub` (a font of `num_glyphs`
 /// glyphs), round after round while it grows (up to HarfBuzz's limit).
 pub(crate) fn substitute_closure(gsub: Bytes<'_>, lookups: &BTreeSet<u32>, glyphs: &mut GlyphSet, num_glyphs: u32) {
+    if glyphs.is_empty() {
+        return; // (every substitution starts from a glyph of the set)
+    }
     let lookup_list = gsub.offset16(0, 8);
     let mut closure = Closure {
         gsub,

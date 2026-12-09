@@ -44,6 +44,7 @@ struct Calls {
     vm: Vm,
     view: Global,
     accessibility_changed: MethodId,
+    frame_done: MethodId,
     autofill_notify: MethodId,
     scroll_capture_image: MethodId,
     scroll_capture_ended: MethodId,
@@ -57,6 +58,7 @@ impl Calls {
             vm: env.vm()?,
             view: env.new_global(view)?,
             accessibility_changed: m(c"accessibilityChanged", c"()V")?,
+            frame_done: m(c"frameDone", c"()V")?,
             autofill_notify: m(c"autofillNotify", c"([B)V")?,
             scroll_capture_image: m(c"scrollCaptureImage", c"(I[I[BII)V")?,
             scroll_capture_ended: m(c"scrollCaptureEnded", c"(I)V")?,
@@ -93,6 +95,8 @@ struct Delegate {
     told: Option<(Snapshot, AndroidTree)>,
     /// KompozView was told the semantics changed and hasn't asked since.
     changed_told: bool,
+    /// KompozView has work waiting for the frame coming ([`native_after_frame`]).
+    after_frame: bool,
     /// What content capture was last told, and whether a session is on.
     captured: CaptureTree,
     capturing: bool,
@@ -103,7 +107,7 @@ struct Delegate {
     timed: bool,
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static DELEGATE: RefCell<Delegate> = RefCell::new(Delegate::default());
     /// The host's autofill callbacks, told after the frame.
     static NOTICES: RefCell<Vec<Pending>> = const { RefCell::new(Vec::new()) };
@@ -191,6 +195,36 @@ pub(super) fn composed(host: &KompozHost, redraw: bool) {
             });
         }
     });
+}
+
+/// After a frame, the app free again: KompozView told, if work of its waited for it.
+pub(super) fn frame_done() {
+    let call = DELEGATE.with(|d| {
+        let mut d = d.try_borrow_mut().ok()?;
+        if !std::mem::take(&mut d.after_frame) {
+            return None;
+        }
+        let c = d.calls.as_ref()?;
+        Some((c.vm.env()?, c.view.object(), c.frame_done))
+    });
+    // (Not borrowed: the view asks for the tree in it.)
+    if let Some((env, view, method)) = call {
+        env.call_void(view, method, &[]);
+    }
+}
+
+/// `nativeAfterFrame(): Boolean`: whether a frame is coming, after which `frameDone` is called. The accessibility
+/// tree is built there: at any other time while frames are drawn it makes the next one late.
+extern "system" fn native_after_frame(raw: *mut JNIEnv, view: JObject) -> jboolean {
+    guard("nativeAfterFrame", 0, || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        let coming = with_view(&env, view, |app| app.frame_coming()).unwrap_or(false);
+        if coming {
+            DELEGATE.with(|d| d.borrow_mut().after_frame = true);
+        }
+        coming.into()
+    })
 }
 
 /// The tree now (built from the host) and, if `events`, what changed since the tree last told.
@@ -322,6 +356,7 @@ fn scroll_capture_by(host: &KompozHost, s: &ScrollCapture, delta: f32, done: Rc<
 pub(super) fn view_natives() -> Vec<JNINativeMethod> {
     vec![
         native(c"nativeAccessibilityTree", c"(Z)[B", native_tree as *mut c_void),
+        native(c"nativeAfterFrame", c"()Z", native_after_frame as *mut c_void),
         native(c"nativeAccessibilityServices", c"(ZZZZ)V", native_accessibility_services as *mut c_void),
         native(c"nativeAccessibilityHit", c"(FF)I", native_hit as *mut c_void),
         native(c"nativeAccessibilityAction", c"(IIIIF[B)Z", native_action as *mut c_void),

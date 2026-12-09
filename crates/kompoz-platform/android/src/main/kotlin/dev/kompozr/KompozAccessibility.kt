@@ -50,7 +50,8 @@ internal class KompozAccessibility(private val view: KompozView) : View.Accessib
     /** A check for changes posted, and when the last one ran (uptime, ms). */
     private var checkPosted = false
     private var lastCheck = 0L
-    private val checker = Runnable { check() }
+    private val work = Runnable { check() }
+    private val checker = Runnable { view.afterFrame(work) }
 
     /** The cursor kept for a node that keeps none (UTF-16 offset; -1: none), and its node. */
     private var cursor = -1
@@ -113,6 +114,7 @@ internal class KompozAccessibility(private val view: KompozView) : View.Accessib
         if (Build.VERSION.SDK_INT >= 33) Api33.removeServicesListener(manager, servicesListener)
         servicesListener = null
         view.removeCallbacks(checker)
+        view.cancelWork(work)
         checkPosted = false
         tree = null
         stale = true

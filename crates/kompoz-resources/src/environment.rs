@@ -91,7 +91,7 @@ pub fn default_remember_environment() -> ResourceEnvironment {
     })
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static DEFAULT_KOMPOZ_ENVIRONMENT: KompozEnvironment = KompozEnvironment::new(default_remember_environment);
 }
 

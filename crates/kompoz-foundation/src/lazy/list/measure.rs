@@ -283,7 +283,7 @@ impl LazyListMeasuredItem {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The layer block of an item without animations (Compose's `placeWithLayer(offset)`: DefaultLayerBlock), one
     /// for all, so placing again isn't a new layer.
     static DEFAULT_LAYER_BLOCK: kompoz_ui::layout::LayerBlock = Rc::new(|_: &mut kompoz_ui::layout::GraphicsLayerScope| {});

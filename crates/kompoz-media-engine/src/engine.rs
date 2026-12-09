@@ -82,6 +82,29 @@ pub enum SessionErrorKind {
     Unknown,
 }
 
+/// Whether a media can't be played for its sound (the Android engines' common rule): it has sound tracks, none of
+/// them `playable` (DTS on a device without its decoder), and no picture is shown (a sound-only media, a session
+/// opened for its sound only, or a picture no decoder shows). Then the session fails with
+/// [`SessionErrorKind::Codec`] and this message, naming the tracks' formats; where a picture plays, it plays, its
+/// sound tracks listed as not playable. `picture` is whether the session shows pictures at all.
+pub fn unplayable_sound(tracks: &[MediaTrack], picture: bool) -> Option<String> {
+    let sound: Vec<&MediaTrack> = tracks.iter().filter(|t| t.r#type == TrackType::AUDIO).collect();
+    if sound.is_empty() || sound.iter().any(|t| t.playable) {
+        return None;
+    }
+    if picture && tracks.iter().any(|t| t.r#type == TrackType::VIDEO && t.playable) {
+        return None;
+    }
+    let mut formats: Vec<&str> = Vec::new();
+    for t in &sound {
+        let format = t.sample_mime_type.as_deref().unwrap_or("an unknown format");
+        if !formats.contains(&format) {
+            formats.push(format);
+        }
+    }
+    Some(format!("format not supported: this device has no decoder for the media's sound ({})", formats.join(", ")))
+}
+
 /// What a session reports (each of [`SessionListener`]'s calls).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionEvent {
@@ -695,7 +718,7 @@ pub struct EngineConfig {
 /// The platform's engine maker.
 pub type PlaybackEngineFactory = Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static FACTORY: RefCell<Option<PlaybackEngineFactory>> = const { RefCell::new(None) };
 }
 
@@ -776,4 +799,38 @@ pub fn set_media_http_client(get: Option<HttpGet>) {
 /// The HTTP client the platform set, if any.
 pub fn media_http_client() -> Option<HttpGet> {
     *HTTP.read().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(r#type: TrackType, playable: bool, mime: &str) -> MediaTrack {
+        MediaTrack { playable, sample_mime_type: Some(mime.into()), ..MediaTrack::new("", r#type) }
+    }
+
+    #[test]
+    fn sound_no_decoder_plays_fails_a_media_without_a_picture() {
+        let dts = track(TrackType::AUDIO, false, "audio/vnd.dts");
+        let dts_hd = track(TrackType::AUDIO, false, "audio/vnd.dts.hd");
+        let aac = track(TrackType::AUDIO, true, "audio/mp4a-latm");
+        let avc = track(TrackType::VIDEO, true, "video/avc");
+        let hevc_unplayable = track(TrackType::VIDEO, false, "video/hevc");
+        // Sound alone: the error names the formats, each once.
+        let why = unplayable_sound(&[dts.clone(), dts_hd.clone(), dts.clone()], true).expect("an error");
+        assert_eq!(
+            why,
+            "format not supported: this device has no decoder for the media's sound (audio/vnd.dts, audio/vnd.dts.hd)"
+        );
+        // A picture plays, its sound listed as not playable.
+        assert_eq!(unplayable_sound(&[avc.clone(), dts.clone()], true), None);
+        // Opened for its sound only, or with a picture no decoder shows: the sound is all there is.
+        assert!(unplayable_sound(&[avc.clone(), dts.clone()], false).is_some());
+        assert!(unplayable_sound(&[hevc_unplayable, dts.clone()], true).is_some());
+        // Another sound track plays; no sound at all is no sound's error.
+        assert_eq!(unplayable_sound(&[dts.clone(), aac], false), None);
+        assert_eq!(unplayable_sound(&[avc], false), None);
+        let unknown = MediaTrack { playable: false, ..MediaTrack::new("a:0", TrackType::AUDIO) };
+        assert!(unplayable_sound(&[unknown], true).is_some_and(|w| w.ends_with("(an unknown format)")));
+    }
 }

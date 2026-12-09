@@ -228,7 +228,20 @@ impl StreamTrack {
             bitrate: self.bitrate.min(i32::MAX as u64) as i32,
             selected,
             playable: true,
+            sample_mime_type: self.sample_mime_type(),
         }
+    }
+
+    /// Its codec's MIME type (Android's names: [`codec_mime`](crate::codec_mime)): of its codecs the one of its kind,
+    /// else a text track's segments' own type (`text/vtt`, `application/ttml+xml`).
+    pub fn sample_mime_type(&self) -> Option<String> {
+        let kind = self.kind();
+        let of_codecs = self.codecs.as_deref().and_then(|c| crate::codec_mime::of_codecs(c, kind));
+        let segments = self
+            .mime_type
+            .as_deref()
+            .filter(|m| kind == TrackType::TEXT && matches!(*m, "text/vtt" | "application/ttml+xml"));
+        of_codecs.or(segments).map(str::to_string)
     }
 }
 
@@ -583,6 +596,24 @@ pub fn attribute_list(text: &str) -> BTreeMap<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A track's codec as the player lists it: of a muxed variant's codecs the one of its kind, a text track's own type.
+    #[test]
+    fn tracks_name_their_codecs() {
+        let mut muxed = StreamTrack::new("v:0", TrackType::VIDEO);
+        muxed.codecs = Some("avc1.64001f,mp4a.40.2".into());
+        assert_eq!(muxed.media_track(true).sample_mime_type.as_deref(), Some("video/avc"));
+        let mut audio = StreamTrack::new("a:0", TrackType::AUDIO);
+        audio.codecs = Some("ec-3".into());
+        assert_eq!(audio.media_track(false).sample_mime_type.as_deref(), Some("audio/eac3"));
+        let mut text = StreamTrack::new("t:0", TrackType::TEXT);
+        text.mime_type = Some("text/vtt".into());
+        assert_eq!(text.sample_mime_type().as_deref(), Some("text/vtt"));
+        text.mime_type = Some("application/mp4".into());
+        text.codecs = Some("stpp.ttml.im1t".into());
+        assert_eq!(text.sample_mime_type().as_deref(), Some("application/ttml+xml"));
+        assert_eq!(StreamTrack::new("v:1", TrackType::VIDEO).sample_mime_type(), None);
+    }
 
     // Nucleus's OfflineDownloaderTest.resolvesLikeABrowser.
     #[test]

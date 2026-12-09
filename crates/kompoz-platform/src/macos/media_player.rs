@@ -242,6 +242,7 @@ struct CGRect {
 #[link(name = "CoreMedia", kind = "framework")]
 unsafe extern "C" {
     fn CMAudioFormatDescriptionGetStreamBasicDescription(desc: *const c_void) -> *const AudioStreamBasicDescription;
+    fn CMFormatDescriptionGetMediaSubType(desc: *const c_void) -> u32;
 }
 
 #[link(name = "QuartzCore", kind = "framework")]
@@ -367,6 +368,51 @@ fn track_language(track: &AnyObject) -> String {
     unsafe {
         let tag = text(msg_send![track, extendedLanguageTag]);
         if tag.is_empty() { text(msg_send![track, languageCode]) } else { tag }
+    }
+}
+
+/// The MIME type (Android's names) of a codec's FourCC: a format description's media subtype, a selection option's.
+fn fourcc_mime(code: u32) -> Option<String> {
+    let bytes = code.to_be_bytes();
+    let text = std::str::from_utf8(&bytes).ok()?;
+    kompoz_media_engine::codec_mime::of_codec(text).map(str::to_string)
+}
+
+/// The codec's MIME type of an AVAssetTrack (its first format description's media subtype).
+fn track_mime(track: &AnyObject) -> Option<String> {
+    // SAFETY: AVAssetTrack's `formatDescriptions` (an NSArray of CMFormatDescriptions), its first one's subtype.
+    unsafe {
+        let formats: Option<Retained<AnyObject>> = msg_send![track, formatDescriptions];
+        let format = items(formats.as_deref()).into_iter().next()?;
+        fourcc_mime(CMFormatDescriptionGetMediaSubType(&*format as *const AnyObject as *const c_void))
+    }
+}
+
+/// The codec's MIME type of an AVMediaSelectionOption (its first `mediaSubTypes`, NSNumbers of FourCCs).
+fn option_mime(option: &AnyObject) -> Option<String> {
+    // SAFETY: AVMediaSelectionOption's `mediaSubTypes`, an NSArray of NSNumbers.
+    unsafe {
+        let types: Option<Retained<AnyObject>> = msg_send![option, mediaSubTypes];
+        let first = items(types.as_deref()).into_iter().next()?;
+        let code: u32 = msg_send![&*first, unsignedIntValue];
+        fourcc_mime(code)
+    }
+}
+
+/// The codec's MIME type of an AVAssetVariant's pictures (its video attributes' `codecTypes`, macOS 12).
+fn variant_mime(variant: &AnyObject) -> Option<String> {
+    // SAFETY: AVAssetVariant's `videoAttributes` and their `codecTypes` (NSNumbers of CMVideoCodecTypes), asked
+    // where the system has them.
+    unsafe {
+        let attributes: Option<Retained<AnyObject>> = msg_send![variant, videoAttributes];
+        let attributes = attributes?;
+        if !answers(&attributes, sel!(codecTypes)) {
+            return None;
+        }
+        let types: Option<Retained<AnyObject>> = msg_send![&*attributes, codecTypes];
+        let first = items(types.as_deref()).into_iter().next()?;
+        let code: u32 = msg_send![&*first, unsignedIntValue];
+        fourcc_mime(code)
     }
 }
 
@@ -1672,6 +1718,7 @@ impl Shared {
                             bitrate: peak as i32,
                             selected,
                             playable: true,
+                            sample_mime_type: variant_mime(v),
                         });
                     }
                 } else if let Some(video) = &item.video_track {
@@ -1687,6 +1734,7 @@ impl Shared {
                         bitrate: rate as i32,
                         selected: true,
                         playable: true,
+                        sample_mime_type: track_mime(video),
                     });
                 }
             }
@@ -1710,6 +1758,7 @@ impl Shared {
                     bitrate: 0,
                     selected,
                     playable: true,
+                    sample_mime_type: option_mime(o),
                 }
             };
             if !item.audio_options.is_empty() {
@@ -1730,6 +1779,7 @@ impl Shared {
                     bitrate: rate as i32,
                     selected: true,
                     playable: true,
+                    sample_mime_type: track_mime(audio),
                 });
             }
             if !item.text_options.is_empty() {

@@ -180,6 +180,7 @@ kompoz-material3-adaptive/samples kompozable BasicScreen rrrdr crates/kompoz-mat
 * super BorderElement - ModifierNodeElement
 * super BorderModifierNode - DrawModifierNode
 * super BorderModifierNode - ModifierNode
+* super BorderModifierNode - ObserverModifierNode
 * super BorderModifierNode - SemanticsModifierNode
 * super BorderScopeExt - BorderScope
 * fn BorderStyle ddd crates/kompoz-kotstep/src/lib.rs
@@ -288,6 +289,8 @@ kompoz-material3/button_groups kompozable ButtonGroupWithCustomItemSample - crat
 * super ByValue - Key
 kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueItems rr crates/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
 * super Bytes - ByteSource
+* super CArc - T
+* super CRef - T
 * fn CacheConfig dd crates/kompoz-media-engine/src/types.rs
 * super CacheDrawModifierNode - DrawModifierNode
 * super CacheDrawModifierNode - ModifierNode
@@ -641,6 +644,8 @@ kompoz-navigation3/navigation3 kompozable DialogSample - crates/kompoz-navigatio
 * kompozable DisclosedContent dddr crates/kompoz-unstyled/src/disclosure.rs
 * kompozable Disclosure rrdr crates/kompoz-unstyled/src/disclosure.rs
 * kompozable DisclosureButton ddddddr crates/kompoz-unstyled/src/disclosure.rs
+* super DisjointImmutGuard - V
+* super DisjointMutGuard - V
 * kompozable DismissEffect rR crates/kompoz-material3/src/swipe_to_dismiss_box.rs
 * kompozable DismissibleDrawerSheet ddddddr crates/kompoz-material3/src/navigation_drawer.rs
 * kompozable DismissibleDrawerSheetWithDrawerState rddddddr crates/kompoz-material3/src/navigation_drawer.rs
@@ -1502,7 +1507,7 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * fn MediaPlaybackState rd crates/kompoz-media-control/src/model.rs
 * fn MediaSessionBinding rd crates/kompoz-media-session/src/binding.rs
 * kompozable MediaSessionEffect r crates/kompoz-media-session/src/binding.rs
-* fn MediaTrack rrddddddd crates/kompoz-media-engine/src/types.rs
+* fn MediaTrack rrdddddddd crates/kompoz-media-engine/src/types.rs
 * kompozable MediumExtendedFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs
 * kompozable MediumFlexibleTopAppBar rdddddddddd crates/kompoz-material3/src/app_bar.rs
 kompoz-material3/top_app_bars kompozable MediumFlexibleTopAppBarWithSubtitleAndCenterAligned - crates/kompoz-material3/tests/top_app_bars.rs
@@ -1565,6 +1570,7 @@ kompoz-foundation/text_input kompozable ModelField rr crates/kompoz-foundation/t
 * super MotionSchemeSpecs - KtClassOf
 * super MouseInjectionScope - InjectionScope
 * super MouseObserver - MouseSelectionObserver
+* super MsacContext - MsacAsmContext
 kompoz-material3/carousel kompozable MultiAspectCarouselRowSample - crates/kompoz-material3/tests/carousel.rs
 * kompozable MultiChoiceSegmentedButtonRow ddr crates/kompoz-material3/src/segmented_button.rs
 * kompozable MultiContentLayout rdr crates/kompoz-ui/src/layout/composables.rs
@@ -3014,6 +3020,7 @@ guide-examples/accessibility kompozable WifiSettings - docs/guide/examples/rs/ac
 * super WithAlignmentLineNode - ModifierNode
 * super WithAlignmentLineNode - ParentDataModifierNode
 kompoz-runtime/macros kompozable WithContent rr crates/kompoz-runtime/tests/macros.rs
+* super WithStride - T
 kompoz-foundation/selection kompozable WithToolbar rr crates/kompoz-foundation/tests/selection.rs
 * super WrapContentElement - ModifierNodeElement
 * super WrapContentNode - LayoutModifierNode

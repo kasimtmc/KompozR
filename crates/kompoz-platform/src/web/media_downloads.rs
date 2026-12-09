@@ -86,7 +86,7 @@ mod page {
         _scope: CoroutineScope,
     }
 
-    kompoz_runtime::thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static RUNNING: RefCell<HashMap<String, Running>> = RefCell::new(HashMap::new());
         /// Each download's stored entry (its manifest's name or its file's) and headers.
         static EXTRA: RefCell<HashMap<String, (String, Vec<(String, String)>)>> = RefCell::new(HashMap::new());
@@ -98,7 +98,7 @@ mod page {
     }
 
     fn backend() -> Option<Arc<WebDownloads>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static ME: RefCell<Option<Arc<WebDownloads>>> = const { RefCell::new(None) };
         }
         ME.with(|m| {
@@ -250,7 +250,7 @@ mod page {
 
     /// Runs `work` on the page's thread, in a scope the downloads keep for such chores (a cache cleared).
     fn chore(work: impl std::future::Future<Output = ()> + 'static) {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static CHORES: CoroutineScope = CoroutineScope::new_supervisor(&Dispatcher::main(), CoroutineContext::new());
         }
         CHORES.with(|c| {

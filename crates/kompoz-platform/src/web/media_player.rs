@@ -142,6 +142,8 @@ pub(crate) fn parse_tracks(encoded: &str) -> Vec<MediaTrack> {
                 bitrate: f[5].parse().unwrap_or(0),
                 selected: f[6] == "1",
                 playable: true,
+                // (a media element's tracks don't tell their codecs; an adaptive stream's do: media_stream.rs)
+                sample_mime_type: None,
             })
         })
         .collect()
@@ -344,7 +346,7 @@ pub(super) mod page {
         waker: Option<Waker>,
     }
 
-    kompoz_runtime::thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static LIVE: RefCell<HashMap<u32, Live>> = RefCell::new(HashMap::new());
         static JOBS: RefCell<HashMap<u32, Rc<RefCell<Job>>>> = RefCell::new(HashMap::new());
         static NEXT_JOB: Cell<u32> = const { Cell::new(1) };

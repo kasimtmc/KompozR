@@ -30,7 +30,7 @@ use super::{log_error, log_line};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoOutput, set_playback_engine_factory,
+    UnavailableEngine, VideoOutput, set_playback_engine_factory, unplayable_sound,
 };
 use kompoz_media_engine::{
     AndroidEngine, EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType, default_android_engine,
@@ -539,8 +539,8 @@ impl Drop for AndroidSession {
 /// Each native method, by name and JNI signature (KompozMediaPlayer.kt's `external fun`s).
 fn natives() -> Vec<super::jni::JNINativeMethod> {
     vec![
-        native(c"nativeReady", c"(J[J[B[B)V", native_ready as *mut c_void),
-        native(c"nativeItemTransition", c"(J[J[B[B)V", native_item_transition as *mut c_void),
+        native(c"nativeReady", c"(J[J[B[B[B)V", native_ready as *mut c_void),
+        native(c"nativeItemTransition", c"(J[J[B[B[B)V", native_item_transition as *mut c_void),
         native(c"nativeBuffering", c"(JZ)V", native_buffering as *mut c_void),
         native(c"nativeSeekCompleted", c"(JJ)V", native_seek_completed as *mut c_void),
         native(c"nativeEnded", c"(J)V", native_ended as *mut c_void),
@@ -580,12 +580,41 @@ fn info_of(env: &Env<'_>, numbers: JObject, title: JObject, mime: JObject) -> ko
     media3::media_info(&env.longs(numbers), env.utf8(title), env.utf8(mime))
 }
 
-extern "system" fn native_ready(raw: *mut JNIEnv, _: JObject, id: jlong, info: JObject, title: JObject, mime: JObject) {
+/// The media (the first, or a queued one that started) described with its tracks: ready, else the error of sound no
+/// decoder plays without a picture (the MediaCodec engine's too: [`unplayable_sound`]; ExoPlayer itself would play it
+/// silent).
+fn opened(env: &Env<'_>, id: jlong, described: [JObject; 4], first: bool) {
+    let [info, title, mime, tracks] = described;
+    let info = info_of(env, info, title, mime);
+    let tracks = media3::tracks(&env.bytes(tracks).unwrap_or_default());
+    if let Some(message) = unplayable_sound(&tracks, info.has_video) {
+        log_error(&format!("kompoz: media player: {message}"));
+        with_listener(id, |l| l.on_error(SessionErrorKind::Codec, message));
+        return;
+    }
+    with_listener(id, |l| {
+        if first {
+            l.on_ready(info)
+        } else {
+            l.on_item_transition(info)
+        }
+        l.on_tracks(tracks);
+    });
+}
+
+extern "system" fn native_ready(
+    raw: *mut JNIEnv,
+    _: JObject,
+    id: jlong,
+    info: JObject,
+    title: JObject,
+    mime: JObject,
+    tracks: JObject,
+) {
     guard("KompozMediaPlayer.nativeReady", (), || {
         // SAFETY: the env of this native call.
         let env = unsafe { env(raw) };
-        let info = info_of(&env, info, title, mime);
-        with_listener(id, |l| l.on_ready(info));
+        opened(&env, id, [info, title, mime, tracks], true);
     });
 }
 
@@ -596,12 +625,12 @@ extern "system" fn native_item_transition(
     info: JObject,
     title: JObject,
     mime: JObject,
+    tracks: JObject,
 ) {
     guard("KompozMediaPlayer.nativeItemTransition", (), || {
         // SAFETY: the env of this native call.
         let env = unsafe { env(raw) };
-        let info = info_of(&env, info, title, mime);
-        with_listener(id, |l| l.on_item_transition(info));
+        opened(&env, id, [info, title, mime, tracks], false);
     });
 }
 

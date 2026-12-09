@@ -1,0 +1,12 @@
+# path	md5	film_grain	operating_point	all_layers	decode_frame_type	limit
+libaom/av1-1-b10-23-film_grain-50.ivf	be596f5921854b9a9a5be81c302a5327	1	0	1	all	0
+libaom/av1-1-b10-00-quantizer-63.ivf	cd215b30e02ffe016f4fccb8feb5e375	0	0	1	all	0
+libaom/av1-1-b8-00-quantizer-63.ivf	4f26fa331cd661e833d3d94e6b0e0e4e	0	0	1	all	0
+libaom/av1-1-b8-03-sizeup.ivf	9fc474a2842a5632757e4e0cb7492ad4	0	0	1	all	0
+libaom/av1-1-b8-01-size-16x16.ivf	0d627c5089fa1595c6e7c0626b882bb4	0	0	1	all	0
+libaom/av1-1-b8-01-size-66x66.ivf	616dd3789d5a82a822ceba96ec972143	0	0	1	all	0
+libaom/av1-1-b8-22-svc-L2T2.ivf	19a96386a3a061f64d52fea9f3906258	0	0	1	all	0
+libaom/av1-1-b8-22-svc-L2T2.ivf	30f5b24f8aa7a8be78a9366ddb2b18d3	0	1	0	all	0
+libaom/av1-1-b8-22-svc-L2T2.ivf	4d86bc8f55bae0ac0e688fb7fa2fe741	0	0	0	all	0
+libaom/av1-1-b8-22-svc-L2T2.ivf	8443d3cacdcee6b7ee3d699013845525	0	2	0	all	0
+libaom/av1-1-b8-22-svc-L2T2.ivf	c1b34078caaef0689157151890f5a656	0	3	0	all	0

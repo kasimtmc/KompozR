@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 struct TrackpadHaptics;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static HAPTICS: Rc<TrackpadHaptics> = Rc::new(TrackpadHaptics);
 }
 

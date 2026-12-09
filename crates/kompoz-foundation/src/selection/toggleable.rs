@@ -8,7 +8,7 @@ use kompoz_ui::Modifier;
 use kompoz_ui::semantics::{Role, ToggleableState};
 use std::rc::Rc;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The click a toggleable's element carries: its node replaces it with its own, which reads the value and the
     /// callback when it is called (one shared, so it doesn't make the elements unequal).
     static NO_CLICK: Rc<dyn Fn()> = Rc::new(|| {});

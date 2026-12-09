@@ -262,7 +262,7 @@ impl SavedStateConfigurationBuilder {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The modules of the configurations in effect, innermost last.
     static MODULES: RefCell<Vec<SerializersModule>> = const { RefCell::new(Vec::new()) };
 }

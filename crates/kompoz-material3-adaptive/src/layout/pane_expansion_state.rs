@@ -205,7 +205,7 @@ impl PaneExpansionState {
 
     /// Takes all of a drag's delta (Compose's internal `noOpConsumeDragDelta`).
     pub(crate) fn no_op_consume_drag_delta() -> Rc<dyn Fn(f32) -> f32> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static NO_OP: Rc<dyn Fn(f32) -> f32> = Rc::new(|delta| delta);
         }
         NO_OP.with(Rc::clone)

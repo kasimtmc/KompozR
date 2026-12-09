@@ -1,4 +1,4 @@
-//! Thread-locals that don't run out on Android: what [`thread_local!`](crate::thread_local) makes there (elsewhere it is
+//! Thread-locals that don't run out on Android: what [`thread_local!`](crate::tls::thread_local) makes there (elsewhere it is
 //! std's).
 //!
 //! Rust's stable toolchain has no native thread-locals for Android: each of std's takes one of the process's pthread
@@ -26,7 +26,7 @@ unsafe extern "C" {
     fn pthread_setspecific(key: PthreadKey, value: *const c_void) -> c_int;
 }
 
-/// A thread-local of [`thread_local!`](crate::thread_local), with std's `LocalKey`'s methods.
+/// A thread-local of [`thread_local!`](crate::tls::thread_local), with std's `LocalKey`'s methods.
 pub struct LocalKey<T: 'static> {
     /// Its number + 1 (0: none yet).
     number: AtomicUsize,
@@ -274,7 +274,7 @@ impl<T: 'static> fmt::Debug for LocalKey<T> {
     }
 }
 
-/// [`thread_local!`](crate::thread_local) over this module's [`LocalKey`] (Android's; the tests' anywhere).
+/// [`thread_local!`](crate::tls::thread_local) over this module's [`LocalKey`] (Android's; the tests' anywhere).
 #[macro_export]
 #[doc(hidden)]
 macro_rules! __kz_numbered_thread_local {
@@ -368,6 +368,7 @@ mod tests {
 
     /// More thread-locals than a process has pthread keys (Android's 128, glibc's 1024), in one thread.
     #[test]
+    #[cfg_attr(miri, ignore = "its keys are leaked, as a static's live as long as the process")]
     fn there_is_no_limit() {
         let keys: Vec<&'static LocalKey<Cell<usize>>> =
             (0..2000).map(|_| &*Box::leak(Box::new(LocalKey::new(|| Cell::new(0))))).collect();
@@ -402,11 +403,11 @@ mod tests {
             }
         }
         assert!(files.len() > 500, "{}", files.len());
-        for file in files.iter().filter(|f| !f.ends_with("kompoz-runtime/src/tls.rs")) {
+        for file in files.iter().filter(|f| !f.ends_with("kompoz-runtime/src/local_key.rs")) {
             for (n, line) in std::fs::read_to_string(file).unwrap().lines().enumerate() {
                 let line = line.trim_start();
                 let std = line.starts_with("thread_local!") || line.contains("std::thread_local!");
-                assert!(!std, "{}:{}: kompoz_runtime::thread_local! instead", file.display(), n + 1);
+                assert!(!std, "{}:{}: kompoz_runtime::tls::thread_local! instead", file.display(), n + 1);
             }
         }
     }

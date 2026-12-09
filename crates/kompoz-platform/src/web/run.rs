@@ -22,7 +22,7 @@ pub(crate) const STATE_KEY: &str = "state";
 /// The canvas the app draws into: the page's element of this id, else one made to fill the page.
 const CANVAS_ID: &str = "kompoz";
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static LOOP: RefCell<Option<Loop>> = const { RefCell::new(None) };
 }
 

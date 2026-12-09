@@ -153,6 +153,11 @@ mod linux {
         let subtitles = track(p, "t:0").expect("the subtitles");
         assert_eq!(subtitles.language.as_deref(), Some("tr"));
         assert!(track(p, "v:0").is_some_and(|v| v.width == 320 && v.selected));
+        // Their codecs, as Android names them (GStreamer's caps).
+        let codec = |id: &str| track(p, id).and_then(|t| t.sample_mime_type);
+        assert_eq!(codec("v:0").as_deref(), Some("video/x-vnd.on2.vp8"));
+        assert_eq!((codec("a:0").as_deref(), codec("a:1").as_deref()), (Some("audio/vorbis"), Some("audio/vorbis")));
+        assert!(p.tracks().iter().all(|t| t.playable), "decoders for all: {:?}", p.tracks());
 
         // A frame is shown while paused: the first, the test picture's (SMPTE bars: not black).
         let output = p.video_output().expect("a video output");
@@ -277,6 +282,69 @@ mod linux {
         assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "text, not media: {:?}", p.error());
     }
 
+    /// DTS fixtures made with gst-libav's encoder (none where it isn't: the check is left out): `dts.mka`, 3 s of a
+    /// tone alone; `film-dts.mkv`, a VP8 picture with that sound. (This test's GStreamer has no DTS decoder: main.)
+    pub fn dts_fixtures(dir: &Path) -> Option<(PathBuf, PathBuf)> {
+        let (sound, film) = (dir.join("dts.mka"), dir.join("film-dts.mkv"));
+        if sound.is_file() && film.is_file() {
+            return Some((sound, film));
+        }
+        let tone = "audiotestsrc num-buffers=141 freq=440 ! audio/x-raw,rate=48000,channels=2 ! audioconvert ! \
+                    avenc_dca strict=experimental ! m.";
+        let launch = |args: String| {
+            std::process::Command::new("gst-launch-1.0")
+                .args(["-q", "-e"])
+                .args(args.split(' ').filter(|a| !a.is_empty()))
+                .status()
+                .is_ok_and(|s| s.success())
+        };
+        let made = launch(format!("matroskamux name=m ! filesink location={} {tone}", sound.display()))
+            && launch(format!(
+                "matroskamux name=m ! filesink location={} videotestsrc num-buffers=90 ! \
+                 video/x-raw,width=320,height=240,framerate=30/1 ! vp8enc deadline=1 ! m. {tone}",
+                film.display()
+            ));
+        if !made {
+            let _ = std::fs::remove_file(&sound);
+            let _ = std::fs::remove_file(&film);
+            return None;
+        }
+        Some((sound, film))
+    }
+
+    /// (stage 18) Sound no decoder takes, as on a phone without a DTS decoder: a film plays, its sound track listed
+    /// as not playable (selecting it changes nothing); a media of that sound alone fails with the codec's error,
+    /// "format not supported" naming it — what both Android engines do.
+    pub fn sound_no_decoder_takes(sound: &Path, film: &Path) {
+        let t = Player::new();
+        let p = &t.player;
+        t.open(&film.display().to_string(), PAUSE);
+        assert!(t.until(Duration::from_secs(15), |p| p.has_media() || p.error().is_some()), "opens");
+        assert_eq!(p.error(), None, "the film plays");
+        assert!(t.until(Duration::from_secs(5), |p| track(p, "a:0").is_some()), "tracks {:?}", p.tracks());
+        let dts = track(p, "a:0").unwrap();
+        assert_eq!((dts.sample_mime_type.as_deref(), dts.playable), (Some("audio/vnd.dts"), false), "{dts:?}");
+        assert!(
+            track(p, "v:0").is_some_and(|v| v.playable && v.sample_mime_type.as_deref() == Some("video/x-vnd.on2.vp8"))
+        );
+        p.play();
+        assert!(t.until(Duration::from_secs(5), |p| p.current_time() > 0.3), "the picture plays");
+        p.select_track(&dts);
+        t.wait(Duration::from_millis(300));
+        assert_eq!(p.error(), None);
+        assert!(p.is_playing());
+
+        t.open(&sound.display().to_string(), PLAY);
+        assert!(t.until(Duration::from_secs(15), |p| p.error().is_some() || p.has_media()), "fails");
+        match p.error() {
+            Some(VideoPlayerError::CodecError { message }) => {
+                assert!(message.starts_with("format not supported") && message.contains("audio/vnd.dts"), "{message}")
+            }
+            other => panic!("the codec's error, not {other:?}"),
+        }
+        assert!(!p.has_media() && !p.is_playing());
+    }
+
     /// A tiny HTTP/1.1 server on 127.0.0.1 serving `file` (ranges answered), the headers of its requests kept.
     fn serve(file: PathBuf, seen: Arc<Mutex<Vec<String>>>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
@@ -372,6 +440,11 @@ fn main() {
     #[cfg(target_os = "linux")]
     {
         kompoz_runtime::set_ui_thread();
+        // (stage 18) No DTS decoder, as on most phones: GStreamer reads this as it starts, before anything else runs
+        let ranks = std::env::var("GST_PLUGIN_FEATURE_RANK").unwrap_or_default();
+        let ranks = [ranks.as_str(), "dtsdec:NONE,avdec_dca:NONE"].into_iter().filter(|r| !r.is_empty());
+        // SAFETY: the process's only thread yet.
+        unsafe { std::env::set_var("GST_PLUGIN_FEATURE_RANK", ranks.collect::<Vec<_>>().join(",")) };
         let required = std::env::var("KOMPOZ_GSTREAMER_REQUIRED").is_ok_and(|v| v == "1");
         let skip = |why: &str| {
             if required {
@@ -404,7 +477,15 @@ fn main() {
             std::rc::Rc::new(kompoz_platform::linux::media_player::GstEngine::new(false, Some("fakeaudiosink")))
                 as std::rc::Rc<dyn kompoz_media_engine::engine::PlaybackEngine>
         };
+        let dts = linux::dts_fixtures(&dir);
         let tests: Vec<(&str, Box<dyn Fn()>)> = vec![
+            (
+                "sound_no_decoder_takes",
+                Box::new(move || match &dts {
+                    Some((sound, film)) => linux::sound_no_decoder_takes(sound, film),
+                    None => println!("  (no avenc_dca to make the DTS fixtures: left out)"),
+                }),
+            ),
             (
                 "a_media_plays_seeks_and_shows_its_tracks",
                 Box::new({

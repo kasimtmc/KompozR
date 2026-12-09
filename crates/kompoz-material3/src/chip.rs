@@ -1974,7 +1974,7 @@ fn ChipArrangementOf(leading_spacing: Dp, trailing_spacing: Dp) -> HorizontalArr
     })
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static DEFAULT_HORIZONTAL_ARRANGEMENT: HorizontalArrangement = ChipArrangement(SuggestionChipDefaults::HorizontalSpacing);
 }
 
@@ -1983,7 +1983,7 @@ fn DefaultHorizontalArrangement() -> HorizontalArrangement {
     DEFAULT_HORIZONTAL_ARRANGEMENT.with(HorizontalArrangement::clone)
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The arrangements of chips with icons (1.6's `horizontalArrangement(hasLeadingIcon, hasTrailingIcon)`,
     /// compact beside an icon): made once each — Compose makes a new one at each call, a chip's default
     /// arrangement, where a KompozR arrangement is equal only to itself and a new one each composition would lay

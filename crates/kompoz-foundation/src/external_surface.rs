@@ -275,7 +275,7 @@ impl ExternalSurfaceEvents {
 pub type ExternalSurfaceFactory =
     Rc<dyn Fn(ExternalSurfaceKind, ExternalSurfaceEvents) -> Option<Box<dyn ExternalSurfaceEngine>>>;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static FACTORY: RefCell<Option<ExternalSurfaceFactory>> = const { RefCell::new(None) };
 }
 

@@ -773,9 +773,13 @@ loops, seeks, the native layer and thumbnails. `AndroidEngine::Auto` (the defaul
 includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it for the whole app and
 `create_media_playback_state(android_engine = …)` for one player.
 
-Both list a media's sound tracks alike, AC-3, E-AC-3 and DTS ones too. One the device has no decoder for (DTS on most
+Both list a media's sound tracks alike, AC-3, E-AC-3 and DTS ones too, each with its codec's MIME type
+(`sample_mime_type`, Kotlin's `sampleMimeType`, in Media3's names: `audio/ac3`, `audio/eac3`, `audio/vnd.dts`,
+`video/hevc`, …; every platform's engine fills it where it can tell). One the device has no decoder for (DTS on most
 phones) has `playable` false in `tracks`: selecting it does nothing, and a video with no other sound plays silent, so
-an app can say why.
+an app can say why. A media whose only sound is such a track and that shows no picture fails alike in both engines:
+`VideoPlayerError.CodecError`, its message "format not supported: …" naming the formats (GStreamer's engine does the
+same where it has no decoder).
 
 
 <!-- example: kt/platform/media_engine.kt -->

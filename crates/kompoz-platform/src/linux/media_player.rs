@@ -44,6 +44,7 @@ use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper}
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
+    unplayable_sound,
 };
 use kompoz_media_engine::{
     ChromaSiting, EqualizerBand, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats, SeekMode, TimedMetadata,
@@ -268,6 +269,9 @@ functions! {
     gst_resource_error_quark: fn() -> u32 = c"gst_resource_error_quark";
     gst_element_factory_make: fn(*const c_char, *const c_char) -> Ptr = c"gst_element_factory_make";
     gst_element_factory_find: fn(*const c_char) -> Ptr = c"gst_element_factory_find";
+    gst_element_factory_list_get_elements: fn(u64, c_uint) -> *mut GList = c"gst_element_factory_list_get_elements";
+    gst_element_factory_list_filter: fn(*mut GList, Ptr, c_uint, Gboolean) -> *mut GList = c"gst_element_factory_list_filter";
+    gst_plugin_feature_list_free: fn(*mut GList) = c"gst_plugin_feature_list_free";
     gst_element_get_factory: fn(Ptr) -> Ptr = c"gst_element_get_factory";
     gst_element_get_type: fn() -> GType = c"gst_element_get_type";
     g_type_check_instance_is_a: fn(Ptr, GType) -> Gboolean = c"g_type_check_instance_is_a";
@@ -524,12 +528,56 @@ unsafe fn factory_name(f: &Functions, element: Ptr) -> String {
     unsafe { take_string(f, (f.gst_object_get_name)(factory)) }.unwrap_or_default()
 }
 
+/// Whether a decoder decodebin3 would plug takes `caps` (a stream's, `text` their text): of rank marginal or more
+/// (`GST_PLUGIN_FEATURE_RANK` applied), as Android's tracks ask MediaCodecList. Raw ones need none. Remembered by
+/// their text: the registry doesn't change while the app runs.
+///
+/// # Safety
+/// `caps` are live caps.
+unsafe fn decodable(f: &Functions, caps: Ptr, text: &str) -> bool {
+    const FACTORY_TYPE_DECODER: u64 = 1;
+    const RANK_MARGINAL: c_uint = 64;
+    const PAD_SINK: c_uint = 2;
+    static KNOWN: Mutex<BTreeMap<String, bool>> = Mutex::new(BTreeMap::new());
+    let name = text.split([',', ';']).next().unwrap_or("").trim();
+    if name.is_empty() || name.ends_with("/x-raw") {
+        return true;
+    }
+    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&known) = known().get(text) {
+        return known;
+    }
+    // SAFETY: the registry's decoders (a new list of references), those taking the caps (another new list), both
+    // freed with their references.
+    let found = unsafe {
+        let all = (f.gst_element_factory_list_get_elements)(FACTORY_TYPE_DECODER, RANK_MARGINAL);
+        let taking = (f.gst_element_factory_list_filter)(all, caps, PAD_SINK, 0);
+        let found = !taking.is_null();
+        (f.gst_plugin_feature_list_free)(taking);
+        (f.gst_plugin_feature_list_free)(all);
+        found
+    };
+    known().insert(text.to_string(), found);
+    found
+}
+
 /// A cue of the media's subtitles: its times and its text.
 #[derive(Clone, Debug, PartialEq)]
 struct Cue {
     start_ms: i64,
     end_ms: i64,
     text: String,
+}
+
+/// What [`Shared::describe`] tells of a stream.
+struct Described {
+    language: Option<String>,
+    title: Option<String>,
+    bitrate: i32,
+    /// Its codec's MIME type.
+    mime: Option<String>,
+    /// Whether a decoder takes it ([`decodable`]).
+    decodable: bool,
 }
 
 /// What the session's threads share under its lock.
@@ -579,6 +627,8 @@ struct State {
     /// bitrate its demuxer compares with its range: HLS's AVERAGE-BANDWIDTH when given): its
     /// `v:` tracks.
     variants: Vec<(i32, i32, u64, u64)>,
+    /// The codec's MIME type an adaptive stream's manifest gives its pictures.
+    variant_mime: Option<String>,
     /// The variant chosen, -1: the demuxer's own choice.
     variant_choice: i32,
     /// (stage 17 V6d) The variant on screen: of those of its size, the one nearest the bitrate its stream's tags say
@@ -741,12 +791,14 @@ impl Shared {
                 })
                 .collect();
             variants.dedup();
+            let variant_mime = presentation.tracks_of(TrackType::VIDEO).find_map(|t| t.sample_mime_type());
             let Some(sh) = sh.upgrade() else { return };
             {
                 let mut s = lock(&sh.state);
                 if video && variants.len() > 1 {
                     s.variants = variants;
                 }
+                s.variant_mime = variant_mime;
                 s.events = presentation.events;
             }
             sh.post_application(c"kompoz-tracks");
@@ -917,6 +969,24 @@ impl Shared {
             .collect()
     }
 
+    /// Why the media can't be played for its sound ([`unplayable_sound`]): its streams as the collection lists them,
+    /// each told whether a decoder takes it.
+    fn unplayable_sound(&self) -> Option<String> {
+        let mut s = lock(&self.state);
+        let mut tracks = Vec::new();
+        for (kind, r#type) in [(STREAM_TYPE_VIDEO, TrackType::VIDEO), (STREAM_TYPE_AUDIO, TrackType::AUDIO)] {
+            for stream in self.streams_of(&s, kind) {
+                let d = self.describe(&mut s, stream);
+                tracks.push(MediaTrack {
+                    playable: d.decodable,
+                    sample_mime_type: d.mime,
+                    ..MediaTrack::new("", r#type)
+                });
+            }
+        }
+        unplayable_sound(&tracks, !self.audio_only)
+    }
+
     fn stream_id(&self, stream: Ptr) -> String {
         // SAFETY: a live stream; its id a C string it owns.
         unsafe { c_string((self.f().gst_stream_get_stream_id)(stream)) }
@@ -993,10 +1063,11 @@ impl Shared {
         s.outbox.push(event as usize);
     }
 
-    /// A stream's language, title and bitrate (its tags, or those first seen for it) and size as shown (its caps).
-    fn describe(&self, s: &mut State, stream: Ptr) -> (Option<String>, Option<String>, i32, i32, i32) {
+    /// A stream's language, title and bitrate (its tags, or those first seen for it) and its codec's MIME type (its
+    /// caps: Android's names, [`codec_mime`](kompoz_media_engine::codec_mime)).
+    fn describe(&self, s: &mut State, stream: Ptr) -> Described {
         let f = self.f();
-        let (mut language, mut title, mut bitrate, mut width, mut height) = (None, None, 0u32, 0, 0);
+        let (mut language, mut title, mut bitrate, mut mime, mut decodable) = (None, None, 0u32, None, true);
         // SAFETY: a live stream; its tags a new reference, read and released.
         unsafe {
             let tags = (f.gst_stream_get_tags)(stream);
@@ -1016,12 +1087,9 @@ impl Shared {
             }
             let caps = (f.gst_stream_get_caps)(stream);
             if !caps.is_null() {
-                if (f.gst_caps_get_size)(caps) > 0 {
-                    let st = (f.gst_caps_get_structure)(caps, 0);
-                    (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut width);
-                    (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut height);
-                    width = display_width(width, pixel_aspect_ratio(f, st));
-                }
+                let text = take_string(f, (f.gst_caps_to_string)(caps)).unwrap_or_default();
+                mime = kompoz_media_engine::codec_mime::of_gstreamer_caps(&text).map(str::to_string);
+                decodable = self::decodable(f, caps, &text);
                 (f.gst_mini_object_unref)(caps);
             }
         }
@@ -1037,7 +1105,7 @@ impl Shared {
             }
             None => {}
         }
-        (language, title, bitrate.min(i32::MAX as u32) as i32, width, height)
+        Described { language, title, bitrate: bitrate.min(i32::MAX as u32) as i32, mime, decodable }
     }
 
     /// Reports the tracks when they changed. Bus thread.
@@ -1051,6 +1119,10 @@ impl Shared {
             }
             let mut tracks = Vec::new();
             let (w, h) = (self.display_width.load(Ordering::Relaxed), self.display_height.load(Ordering::Relaxed));
+            // (the picture's codec: its stream's caps, else an adaptive stream's variants' codecs)
+            let picture = self.streams_of(&s, STREAM_TYPE_VIDEO).first().map(|&stream| self.describe(&mut s, stream));
+            let video_playable = picture.as_ref().is_none_or(|p| p.decodable);
+            let video_mime = picture.and_then(|p| p.mime).or_else(|| s.variant_mime.clone());
             if !self.audio_only && s.variants.len() > 1 {
                 // An adaptive stream's variants: the chosen one, else the one on screen (by its size).
                 for (i, &(vw, vh, bitrate, _)) in s.variants.iter().enumerate() {
@@ -1062,6 +1134,8 @@ impl Shared {
                         height: vh,
                         bitrate: bitrate.min(i32::MAX as u64) as i32,
                         selected,
+                        playable: video_playable,
+                        sample_mime_type: video_mime.clone(),
                         ..MediaTrack::new(format!("v:{i}"), TrackType::VIDEO)
                     });
                 }
@@ -1070,12 +1144,14 @@ impl Shared {
                     width: w,
                     height: h,
                     selected: true,
+                    playable: video_playable,
+                    sample_mime_type: video_mime,
                     ..MediaTrack::new("v:0", TrackType::VIDEO)
                 });
             }
             let selected = s.selected_ids.clone().unwrap_or_default();
             for (i, stream) in self.streams_of(&s, STREAM_TYPE_AUDIO).into_iter().enumerate() {
-                let (language, label, bitrate, _, _) = self.describe(&mut s, stream);
+                let Described { language, title: label, bitrate, mime, decodable } = self.describe(&mut s, stream);
                 // A rendition chosen is the one reported (an adaptive demuxer switches to it once what it buffered
                 // at the other one has played).
                 let is_selected = if s.audio_choice >= 0 {
@@ -1088,16 +1164,19 @@ impl Shared {
                     language,
                     bitrate,
                     selected: is_selected,
+                    playable: decodable,
+                    sample_mime_type: mime,
                     ..MediaTrack::new(format!("a:{i}"), TrackType::AUDIO)
                 });
             }
             for (i, stream) in self.streams_of(&s, STREAM_TYPE_TEXT).into_iter().enumerate() {
-                let (language, label, _, _, _) = self.describe(&mut s, stream);
+                let Described { language, title: label, mime, .. } = self.describe(&mut s, stream);
                 let is_selected = s.text_choice == i as i32 && selected.contains(&self.stream_id(stream));
                 tracks.push(MediaTrack {
                     label,
                     language,
                     selected: is_selected,
+                    sample_mime_type: mime,
                     ..MediaTrack::new(format!("t:{i}"), TrackType::TEXT)
                 });
             }
@@ -1222,7 +1301,7 @@ impl Shared {
             for t in [STREAM_TYPE_AUDIO, STREAM_TYPE_VIDEO] {
                 for stream in self.streams_of(&s, t) {
                     if selected.contains(&self.stream_id(stream)) {
-                        total += self.describe(&mut s, stream).2 as i64;
+                        total += self.describe(&mut s, stream).bitrate as i64;
                     }
                 }
             }
@@ -1415,6 +1494,11 @@ impl Shared {
                 let kind = self.classify(error, &debug, source.contains("http"));
                 // SAFETY: the GError parsed above, ours.
                 let text = unsafe { take_error(f, error) };
+                // (sound no decoder takes and no picture: the error the Android engines give, by the common rule)
+                let (kind, text) = match self.unplayable_sound() {
+                    Some(why) if kind != SessionErrorKind::Network => (SessionErrorKind::Codec, why),
+                    _ => (kind, text),
+                };
                 media_log(|| {
                     // (its details too: an adaptive demuxer's HTTP status and the URI)
                     let mut details: Ptr = std::ptr::null_mut();
@@ -3536,6 +3620,7 @@ fn open_session(
                 reported_height: 0,
                 selection_deferred: false,
                 variants: Vec::new(),
+                variant_mime: None,
                 variant_choice: -1,
                 playing_variant: None,
                 demux: 0,

@@ -159,7 +159,7 @@ impl MeasuredPage {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The layer block of a page (Compose's `placeWithLayer(offset)`), one for all.
     static DEFAULT_LAYER_BLOCK: kompoz_ui::layout::LayerBlock = Rc::new(|_: &mut kompoz_ui::layout::GraphicsLayerScope| {});
 }

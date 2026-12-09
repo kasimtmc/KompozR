@@ -337,6 +337,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   is the decoder's output switched to the SurfaceView's window (`AMediaCodec_setOutputSurface`, no restart).
 - A sound track the device has no decoder for (DTS on most phones) is listed by both Android engines with
   `MediaTrack.playable` false; selecting it does nothing, and a video with no other sound plays silent without an error.
+  A media of that sound alone (no picture, or opened for its sound only) fails in both with `CodecError` ("format not
+  supported: …", naming the formats). `MediaTrack.sample_mime_type` is the codec's as the engine tells it: a media
+  element's tracks on the web don't say theirs (an adaptive stream's do).
   ExoPlayer opens MPEG-TS of 188-byte packets only (no `.m2ts`), and is told to take a transport stream's type 0x82 as
   DTS, which is what ffmpeg writes: an old US cable recording that has SCTE-27 subtitles there may not start in it.
 - Colour beyond the stream's tags (stage 17 V8, every engine since V9), on every platform's frames (the renderer's

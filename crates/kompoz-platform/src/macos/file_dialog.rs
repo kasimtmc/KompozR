@@ -21,7 +21,7 @@ use std::rc::Rc;
 #[link(name = "UniformTypeIdentifiers", kind = "framework")]
 unsafe extern "C" {}
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The panels open now (the main thread's), until they close.
     static SHOWN: RefCell<Vec<Retained<NSSavePanel>>> = const { RefCell::new(Vec::new()) };
 }

@@ -359,6 +359,14 @@ fn playing_variant(
     candidates.first().copied()
 }
 
+/// The codec's MIME type of the engine's stream (its media type's `MF_MT_SUBTYPE`), as Android names them.
+fn stream_mime(ex: &IMFMediaEngineEx, stream: u32) -> Option<String> {
+    // SAFETY: as above.
+    let subtype = with_variant(unsafe { ex.GetStreamAttribute(stream, &MF_MT_SUBTYPE) }, variant_guid)?;
+    kompoz_media_engine::codec_mime::of_media_foundation(subtype.data1, subtype.data2, subtype.data3, subtype.data4)
+        .map(str::to_string)
+}
+
 fn stream_count(ex: &IMFMediaEngineEx) -> u32 {
     // SAFETY: as above.
     unsafe { ex.GetNumberOfStreams() }.unwrap_or(0)
@@ -526,6 +534,8 @@ fn turned(rgba: Vec<u8>, w: usize, h: usize, degrees: u32) -> (usize, usize, Vec
 struct TextTrack {
     language: Option<String>,
     label: Option<String>,
+    /// Its format's MIME type.
+    mime: &'static str,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1325,6 +1335,11 @@ impl Shared {
             // (each at the size it is shown: what the frames' size is compared with; and as stored)
             let variants: Vec<kompoz_media_engine::streaming::StreamTrack> =
                 lock(&self.stream).as_ref().map(|f| f.videos.clone()).unwrap_or_default();
+            // (the picture's codec, as the engine's video stream's type says)
+            let video_mime = engine_ex.as_ref().and_then(|ex| {
+                let stream = (0..stream_count(ex)).find(|&i| is_major(ex, i, &MFMediaType_Video))?;
+                stream_mime(ex, stream)
+            });
             if !self.audio_only && variants.len() > 1 {
                 // An adaptive stream's variants: the chosen one, else the one on screen.
                 let shown = *lock(&self.reported_size);
@@ -1339,6 +1354,7 @@ impl Shared {
                     let mut v = MediaTrack::new(format!("v:{i}"), TrackType::VIDEO);
                     (v.width, v.height, v.bitrate) = (vw, vh, t.bitrate.min(i32::MAX as u64) as i32);
                     v.selected = playing == Some(i);
+                    v.sample_mime_type = t.sample_mime_type().or_else(|| video_mime.clone());
                     tracks.push(v);
                 }
             } else if !self.audio_only
@@ -1350,6 +1366,7 @@ impl Shared {
                 v.width = w;
                 v.height = h;
                 v.selected = true;
+                v.sample_mime_type = video_mime;
                 tracks.push(v);
             }
             if let Some(ex) = &engine_ex {
@@ -1359,6 +1376,7 @@ impl Shared {
                 let described = container.len() == audio.len();
                 for (n, &i) in audio.iter().enumerate() {
                     let mut a = MediaTrack::new(format!("a:{i}"), TrackType::AUDIO);
+                    a.sample_mime_type = stream_mime(ex, i);
                     a.label = stream_string(ex, i, &MF_SD_STREAM_NAME);
                     a.language = stream_string(ex, i, &MF_SD_LANGUAGE);
                     if described {
@@ -1382,6 +1400,7 @@ impl Shared {
                 track.label = t.label.clone();
                 track.language = t.language.clone();
                 track.selected = text.choice == n as i32;
+                track.sample_mime_type = Some(t.mime.to_string());
                 tracks.push(track);
             }
         }
@@ -1793,8 +1812,11 @@ impl Shared {
         let has_text = !listed.streams.is_empty();
         {
             let mut text = lock(&self.text);
-            text.tracks =
-                listed.streams.into_iter().map(|s| TextTrack { language: s.language, label: s.label }).collect();
+            text.tracks = listed
+                .streams
+                .into_iter()
+                .map(|s| TextTrack { language: s.language, label: s.label, mime: s.codec.mime() })
+                .collect();
             text.audio = listed.audio;
             if !text.audio.is_empty() {
                 self.audio_pending.store(true, Ordering::Release);

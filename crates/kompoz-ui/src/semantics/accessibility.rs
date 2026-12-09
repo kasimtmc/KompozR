@@ -309,7 +309,7 @@ fn visit(
     }
     let config = node.config();
     let own_types = config.get(SemanticsProperties::ContentType).map(|c| c.hints);
-    let include = node.is_root() || node.is_important_for_accessibility();
+    let include = node.is_root() || node.tells_something(); // (not hidden: seen above)
     let mut me = parent;
     if include {
         let summary = summarize(node, &config, parent, content_types.last().cloned(), focused, options.text_layouts);
@@ -321,7 +321,11 @@ fn visit(
         content_types.push(t);
     }
     let children = node.children();
-    let sorted = node.sort_by_geometry_groupings(children, &|_| false, &HashMap::new());
+    let sorted = if children.len() < 2 {
+        children
+    } else {
+        node.sort_by_geometry_groupings(children, &|_| false, &HashMap::new())
+    };
     for child in sorted {
         visit(&child, me, content_types, focused, options, window, out);
     }

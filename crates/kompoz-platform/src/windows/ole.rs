@@ -76,7 +76,7 @@ const VK_LBUTTON: u16 = 0x01;
 const VK_RBUTTON: u16 = 0x02;
 const VK_MBUTTON: u16 = 0x04;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The windows' registered drop targets, by their handles' values (for [`drop_target`]).
     static TARGETS: RefCell<Vec<(isize, IDropTarget)>> = const { RefCell::new(Vec::new()) };
     /// The folders dropped virtual files were written into (removed as OLE is let go: the app ends).

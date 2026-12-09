@@ -347,7 +347,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ile P010) düzlemler olarak yüklenir; yerel katman, çözücünün çıkışının SurfaceView'ın penceresine çevrilmesidir
   (`AMediaCodec_setOutputSurface`, yeniden başlatmadan).
 - Aygıtta çözücüsü olmayan bir ses izini (çoğu telefonda DTS) iki Android motoru da `MediaTrack.playable` false olarak
-  listeler; onu seçmek bir şey yapmaz ve başka sesi olmayan bir video hatasız, sessiz oynar. ExoPlayer yalnızca 188
+  listeler; onu seçmek bir şey yapmaz ve başka sesi olmayan bir video hatasız, sessiz oynar. Yalnızca o sesten oluşan bir
+  ortam (görüntüsüz ya da yalnızca sesi için açılmış) ikisinde de `CodecError` ile açılamaz ("format not supported: …",
+  biçimleri adlandırır). `MediaTrack.sample_mime_type` kodlamanın motorun söylediği adıdır: webde bir ortam öğesinin
+  izleri kendininkini söylemez (uyarlanır bir akışınkiler söyler). ExoPlayer yalnızca 188
   baytlık paketli MPEG-TS açar (`.m2ts` açmaz) ve bir aktarım akışının 0x82 türünü, ffmpeg'in yazdığı gibi, DTS sayması
   söylenir: orada SCTE-27 altyazıları olan eski bir ABD kablo yayını kaydı onda başlamayabilir.
 - Akışın etiketlerinin ötesinde renk (aşama 17 V8, V9'dan beri her motorda), her platformun karelerinde (işleyicinin

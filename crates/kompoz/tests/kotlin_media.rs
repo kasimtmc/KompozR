@@ -66,6 +66,10 @@ kompoz! {
                         Text(track.language ?: track.id)
                     }
                 }
+                Text(
+                    playerState.tracks.map { "${it.sampleMimeType ?: "-"}${if (it.playable) "" else "!"}" }.joinToString(","),
+                    modifier = Modifier.testTag("kodekler"),
+                )
                 playerState.availableSubtitleTracks.forEach { track ->
                     TextButton(onClick = { playerState.selectSubtitleTrack(track) }) {
                         Text(track.label)
@@ -97,15 +101,29 @@ fn video_player_as_nucleus_writes_it() {
     let a = engine.last();
     a.listener().on_ready(MediaInfo { title: Some("Bir".into()), ..MediaInfo::new(65_000, 1280, 720) });
     a.listener().on_tracks(vec![
-        MediaTrack { language: Some("en".into()), selected: true, ..MediaTrack::new("a:0", TrackType::AUDIO) },
-        MediaTrack { language: Some("fr".into()), ..MediaTrack::new("a:1", TrackType::AUDIO) },
+        MediaTrack {
+            language: Some("en".into()),
+            selected: true,
+            sample_mime_type: Some("audio/eac3".into()),
+            ..MediaTrack::new("a:0", TrackType::AUDIO)
+        },
+        MediaTrack {
+            language: Some("fr".into()),
+            playable: false,
+            sample_mime_type: Some("audio/vnd.dts".into()),
+            ..MediaTrack::new("a:1", TrackType::AUDIO)
+        },
     ]);
     rule.wait_for_idle();
+    // Each track's codec (Media3's sampleMimeType), and whether it plays.
+    rule.on_node_with_tag("kodekler").assert_text_equals(&["audio/eac3,audio/vnd.dts!"]);
     rule.on_node_with_tag("süre").assert_text_equals(&["00:00 / 01:05"]);
     rule.on_node_with_tag("şimdi").assert_text_equals(&["0: Bir"]);
-    // Tracks as buttons: French chosen.
+    // Tracks as buttons: French (DTS, no decoder) does nothing; English chosen again.
     rule.on_node_with_text("fr").perform_click();
-    assert_eq!(a.commands().last().map(String::as_str), Some("select:a:1"));
+    assert_ne!(a.commands().last().map(String::as_str), Some("select:a:1"));
+    rule.on_node_with_text("en").perform_click();
+    assert_eq!(a.commands().last().map(String::as_str), Some("select:a:0"));
     // Pause and play.
     rule.on_node_with_tag("oynat").perform_click();
     assert_eq!(a.commands().last().map(String::as_str), Some("pause"));

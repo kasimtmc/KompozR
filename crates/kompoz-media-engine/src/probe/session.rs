@@ -22,7 +22,7 @@ const OPENING: Duration = Duration::from_secs(15);
 /// How long its tracks and its first frame have to come once it is open.
 const SETTLING: Duration = Duration::from_secs(2);
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// One session at a time: a list probing hundreds of files doesn't open hundreds of decoders.
     static ONE: Mutex = Mutex::new(false);
 }
@@ -140,6 +140,11 @@ fn described(info: &MediaInfo, tracks: Vec<MediaTrack>, frame: Option<&GpuVideoF
             height: info.height,
             rotation: frame.map_or(0, |f| f.quarter_turns.rem_euclid(4) * 90),
             frame_rate: info.frame_rate,
+            // (the engine's codec of the picture on screen, else of any)
+            mime_type: of(TrackType::VIDEO)
+                .find(|t| t.selected && t.sample_mime_type.is_some())
+                .or_else(|| of(TrackType::VIDEO).find(|t| t.sample_mime_type.is_some()))
+                .and_then(|t| t.sample_mime_type.clone()),
             bitrate: of(TrackType::VIDEO).find(|t| t.selected && t.bitrate > 0).map(|t| t.bitrate.into()),
             // (an RGB frame was converted: its depth isn't the video's)
             bit_depth: frame.filter(|f| f.format.is_ycbcr()).map(|f| f.format.code_scale().0 as i32),
@@ -162,12 +167,12 @@ fn described(info: &MediaInfo, tracks: Vec<MediaTrack>, frame: Option<&GpuVideoF
         .map(|t| {
             let (channels, sample_rate) = shape(t.selected || only);
             ProbedAudioTrack {
+                mime_type: t.sample_mime_type.clone(),
                 channels,
                 sample_rate,
                 language: t.language.clone(),
                 label: t.label.clone(),
                 is_default: t.selected,
-                ..ProbedAudioTrack::default()
             }
         })
         .collect();
@@ -177,10 +182,10 @@ fn described(info: &MediaInfo, tracks: Vec<MediaTrack>, frame: Option<&GpuVideoF
     }
     let subtitle_tracks: Vec<ProbedSubtitleTrack> = of(TrackType::TEXT)
         .map(|t| ProbedSubtitleTrack {
+            mime_type: t.sample_mime_type.clone(),
             language: t.language.clone(),
             label: t.label.clone(),
             is_default: t.selected,
-            ..ProbedSubtitleTrack::default()
         })
         .collect();
     (video.is_some() || !audio_tracks.is_empty() || !subtitle_tracks.is_empty()).then(|| MediaProbe {

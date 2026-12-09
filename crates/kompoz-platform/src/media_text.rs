@@ -28,6 +28,18 @@ pub enum TextCodec {
     WebVttBoxes,
 }
 
+impl TextCodec {
+    /// Its MIME type, as Android and Media3 name it (a track's `sample_mime_type`).
+    pub fn mime(self) -> &'static str {
+        match self {
+            TextCodec::SubRip => "application/x-subrip",
+            TextCodec::Ssa => "text/x-ssa",
+            TextCodec::WebVtt | TextCodec::WebVttBoxes => "text/vtt",
+            TextCodec::TimedText => "text/3gpp-tt",
+        }
+    }
+}
+
 /// A subtitle track of the media.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextStream {

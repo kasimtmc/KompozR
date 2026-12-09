@@ -28,7 +28,8 @@ internal class KompozContentCapture(private val view: KompozView) {
     private var started = false
     private var checkPosted = false
     private var lastCheck = 0L
-    private val checker = Runnable { check() }
+    private val work = Runnable { check() }
+    private val checker = Runnable { view.afterFrame(work) }
 
     /** The window shown: a session's start, every node told (as soon as the app can). */
     fun start() {
@@ -42,6 +43,7 @@ internal class KompozContentCapture(private val view: KompozView) {
     fun stop() {
         if (session == null) return
         view.removeCallbacks(checker)
+        view.cancelWork(work)
         checkPosted = false
         if (started) apply(view.contentCapture(CAPTURE_STOP))
         started = false

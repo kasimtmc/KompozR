@@ -140,6 +140,11 @@ pub fn a_media_plays_seeks_and_shows_its_tracks(engine: Rc<dyn PlaybackEngine>, 
     assert!(subtitles.language.as_deref().is_some_and(|l| l.starts_with("tr")), "{subtitles:?}");
     assert!(!subtitles.selected, "no subtitles until chosen");
     assert!(tracks_of(p, TrackType::VIDEO).iter().any(|v| v.width == 320 && v.height == 240 && v.selected));
+    // Each track's codec, as Android names them (H.264, AAC: both fixtures' codecs).
+    let codecs = |kind| tracks_of(p, kind).into_iter().map(|t| t.sample_mime_type).collect::<Vec<_>>();
+    let named = |mime: &str| Some(mime.to_string());
+    assert!(codecs(TrackType::VIDEO).iter().all(|m| *m == named("video/avc")), "{}: {:?}", x.engine, p.tracks());
+    assert_eq!(codecs(TrackType::AUDIO), [named("audio/mp4a-latm"), named("audio/mp4a-latm")], "{}", x.engine);
 
     // A frame is shown while paused: the first, the bars' (light at the top left).
     let output = p.video_output().expect("a video output");
@@ -590,6 +595,8 @@ pub fn a_media_is_probed_without_playing_it(engine: Rc<dyn PlaybackEngine>, dir:
             assert!(wav.video.is_none());
             assert!(wav.duration_ms.is_some_and(|ms| (7_900..=8_100).contains(&ms)), "{:?}", wav.duration_ms);
             assert_eq!(wav.audio_tracks.len(), 1, "{:?}", wav.audio_tracks);
+            // (its codec as the engine's session names it)
+            assert_eq!(wav.audio_tracks[0].mime_type.as_deref(), Some("audio/raw"), "{}", x.engine);
         }
         None => assert!(!x.sound_alone, "{}: the WAV", x.engine),
     }

@@ -105,6 +105,22 @@ fn generic_borders_are_drawn_into_a_bitmap() {
     assert_eq!(rule.draw().drawn_images[0], bitmap);
 }
 
+fn borders_follow_what_their_shape_reads() {
+    // A shape whose outline reads a state (a carousel item's mask): the border is worked out again as it changes.
+    let width = mutable_state_of(10.0f32);
+    let read = width.clone();
+    let shape = GenericShape(move |p, size, _| {
+        p.add_rect(Rect::new(0.0, 0.0, read.get(), size.height), PathDirection::CounterClockwise)
+    });
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        Box(modifier = Modifier.size(40.dp()).border_with(2.dp(), RED, shape.clone()));
+    }));
+    assert!(same_rect(rule.draw().image_destinations[0], 0.0, 0.0, 10.0, 40.0));
+    width.set(30.0);
+    rule.wait_for_idle();
+    assert!(same_rect(rule.draw().image_destinations[0], 0.0, 0.0, 30.0, 40.0));
+}
+
 fn canvases_and_images_say_what_they_show() {
     // Canvas and Image: their content descriptions; an Image without one decorative.
     let photo = ImageBitmap::from_pixels(2, 2, vec![255; 16]).unwrap();
@@ -485,6 +501,7 @@ tests!(
     backgrounds_fill_their_shapes_as_composes,
     borders_are_worked_out_for_a_size,
     generic_borders_are_drawn_into_a_bitmap,
+    borders_follow_what_their_shape_reads,
     canvases_and_images_say_what_they_show,
     shapes_with_corners_of_their_own_reach_the_canvas_mirrored_in_rtl,
     outline_shapes_fill_stroke_clip_and_shadow,

@@ -514,7 +514,7 @@ fun PlatformServicesSection() {
         // LocalViewConfiguration: the platform's gesture thresholds (Android's own there).
         val gestures = LocalViewConfiguration.current
         Text("ViewConfiguration: uzun basma ${gestures.longPressTimeoutMillis} ms · çift dokunma ${gestures.doubleTapTimeoutMillis} ms · " +
-                 "eşik ${"%.1f".format(gestures.touchSlop)} dp · en hızlı fırlatma ${gestures.maximumFlingVelocity.roundToInt()} dp/s",
+                 "eşik ${"%.1f".format(gestures.touchSlop / LocalDensity.current.density)} dp · en hızlı fırlatma ${(gestures.maximumFlingVelocity / LocalDensity.current.density).roundToInt()} dp/s",
              color = cs.onSurfaceVariant, style = typography.bodySmall)
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((type, label) in listOf(HapticFeedbackType.LongPress to "Uzun basma", HapticFeedbackType.Confirm to "Onay",

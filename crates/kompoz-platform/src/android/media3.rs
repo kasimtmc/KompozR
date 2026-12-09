@@ -89,11 +89,12 @@ pub fn texts(bytes: &[u8]) -> Vec<String> {
     out
 }
 
-/// The tracks KompozMediaPlayer reports: nine texts each — id, type (0 audio, 1 video, 2 text), label, language,
-/// width, height, bitrate, selected (1/0), playable (1/0); an empty label or language is none.
+/// The tracks KompozMediaPlayer reports: ten texts each — id, type (0 audio, 1 video, 2 text), label, language,
+/// width, height, bitrate, selected (1/0), playable (1/0), the codec's MIME type (media3's `sampleMimeType`); an
+/// empty label, language or MIME type is none.
 pub fn tracks(bytes: &[u8]) -> Vec<MediaTrack> {
     let fields = texts(bytes);
-    let (chunks, _) = fields.as_chunks::<9>();
+    let (chunks, _) = fields.as_chunks::<10>();
     chunks
         .iter()
         .filter_map(|f| {
@@ -114,6 +115,7 @@ pub fn tracks(bytes: &[u8]) -> Vec<MediaTrack> {
                 bitrate: f[6].parse().unwrap_or(0),
                 selected: f[7] == "1",
                 playable: f[8] == "1",
+                sample_mime_type: text(&f[9]),
             })
         })
         .collect()
@@ -416,11 +418,11 @@ mod tests {
     }
 
     #[test]
-    fn tracks_come_nine_texts_each() {
-        let bytes = b"1:0\x000\x00\x00en\x000\x000\x0080000\x001\x001\x00\
-                      1:1\x000\x00Commentary\x00fr\x000\x000\x000\x000\x000\x00\
-                      0:0\x001\x00\x00\x00480\x00270\x00\x001\x001\x00\
-                      9:9\x007\x00\x00\x000\x000\x000\x000\x001\x00";
+    fn tracks_come_ten_texts_each() {
+        let bytes = b"1:0\x000\x00\x00en\x000\x000\x0080000\x001\x001\x00audio/mp4a-latm\x00\
+                      1:1\x000\x00Commentary\x00fr\x000\x000\x000\x000\x000\x00audio/vnd.dts\x00\
+                      0:0\x001\x00\x00\x00480\x00270\x00\x001\x001\x00video/hevc\x00\
+                      9:9\x007\x00\x00\x000\x000\x000\x000\x001\x00\x00";
         let t = tracks(bytes);
         assert_eq!(t.len(), 3);
         assert_eq!(t[0].id, "1:0");
@@ -432,6 +434,28 @@ mod tests {
         assert_eq!(t[1].label.as_deref(), Some("Commentary"));
         assert!(!t[1].selected && !t[1].playable && t[0].playable);
         assert_eq!((t[2].r#type, t[2].width, t[2].height, t[2].bitrate), (TrackType::VIDEO, 480, 270, 0));
+        let mimes: Vec<Option<&str>> = t.iter().map(|t| t.sample_mime_type.as_deref()).collect();
+        assert_eq!(mimes, [Some("audio/mp4a-latm"), Some("audio/vnd.dts"), Some("video/hevc")]);
+        // (an empty MIME type is none)
+        let unknown = tracks(b"0:0\x000\x00\x00\x000\x000\x000\x001\x001\x00\x00");
+        assert_eq!(unknown[0].sample_mime_type, None);
+    }
+
+    /// ExoPlayer plays a sound-only media whose sound no decoder plays silent: the native side's ready is the
+    /// MediaCodec engine's error instead (the same rule), a film with such sound plays.
+    #[test]
+    fn sound_no_decoder_plays_is_an_error_without_a_picture() {
+        let dts = b"0:0\x000\x00\x00\x000\x000\x000\x000\x000\x00audio/vnd.dts\x00";
+        let mut film = b"0:0\x001\x00\x00\x001920\x001080\x000\x001\x001\x00video/avc\x00".to_vec();
+        film.extend_from_slice(b"1:0\x000\x00\x00\x000\x000\x000\x000\x000\x00audio/vnd.dts\x00");
+        let sound_only = media_info(&[5000, 0, 0, 0, 0], None, None);
+        let message = kompoz_media_engine::unplayable_sound(&tracks(dts), sound_only.has_video).expect("an error");
+        assert!(message.starts_with("format not supported") && message.contains("audio/vnd.dts"), "{message}");
+        let with_picture = media_info(&[5000, 1920, 1080, 1, 0], None, None);
+        assert_eq!(kompoz_media_engine::unplayable_sound(&tracks(&film), with_picture.has_video), None);
+        // (opened for its sound only, the film's sound is all there is)
+        let audio_only = media_info(&[5000, 0, 0, 0, 0], None, None);
+        assert!(kompoz_media_engine::unplayable_sound(&tracks(&film), audio_only.has_video).is_some());
     }
 
     #[test]

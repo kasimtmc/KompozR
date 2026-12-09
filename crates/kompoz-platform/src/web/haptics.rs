@@ -51,7 +51,7 @@ mod page {
 
     struct WebHaptics;
 
-    kompoz_runtime::thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static HAPTICS: Rc<WebHaptics> = Rc::new(WebHaptics);
     }
 
