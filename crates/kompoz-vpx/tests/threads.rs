@@ -1,0 +1,128 @@
+//! VP9 decoded on 1, 2, 3, 4 and 8 threads (tile columns decoded side by side, the loop filter a wavefront of
+//! superblock rows overlapping the decoding): every thread count gives libvpx's frames. These streams have many
+//! superblock rows and columns, one or several tile columns and tile rows, sizes that are not whole superblocks,
+//! and every subsampling.
+
+mod common;
+
+use common::conformance;
+
+const VP9: &[&str] = &["-c:v", "libvpx-vp9", "-cpu-used", "4", "-deadline", "good"];
+
+/// A moving, noisy source of `size` (so the frames have intra and inter blocks, and every filter size).
+fn moving(size: &str, frames: u32) -> Vec<String> {
+    let src = format!("testsrc2=s={size}:r=30,rotate=0.05*t,noise=alls=10:allf=t");
+    ["-f", "lavfi", "-i", &src, "-frames:v", &frames.to_string()].iter().map(|s| s.to_string()).collect()
+}
+
+fn args<'a>(src: &'a [String], rest: &'a [&'a str]) -> Vec<&'a str> {
+    src.iter().map(String::as_str).chain(VP9.iter().copied()).chain(rest.iter().copied()).collect()
+}
+
+#[test]
+fn many_superblocks_four_tile_columns() {
+    // 1288 wide: libvpx's filter waits 4 superblocks at a time; 21 superblock columns in 4 tile columns.
+    let src = moving("1288x724", 6);
+    conformance("vp9-mt-1288", &args(&src, &["-b:v", "2M", "-tile-columns", "2", "-threads", "4"]));
+}
+
+#[test]
+fn one_tile_column() {
+    // One tile column: one thread decodes, the others filter behind it.
+    let src = moving("640x360", 8);
+    conformance("vp9-mt-640", &args(&src, &["-b:v", "800k", "-tile-columns", "0"]));
+}
+
+#[test]
+fn tile_rows_and_columns_odd_size() {
+    let src = moving("714x405", 6);
+    conformance("vp9-mt-714", &args(&src, &["-b:v", "700k", "-tile-columns", "1", "-tile-rows", "2"]));
+}
+
+#[test]
+fn strong_filter_low_rate() {
+    // A low rate: high filter levels, large blocks and transforms (16-wide filters across superblock edges).
+    let src = moving("520x300", 8);
+    conformance("vp9-mt-low", &args(&src, &["-b:v", "60k", "-tile-columns", "1"]));
+}
+
+#[test]
+fn sharpness_and_segments() {
+    let src = moving("400x232", 6);
+    conformance("vp9-mt-sharp", &args(&src, &["-b:v", "200k", "-sharpness", "5", "-aq-mode", "1"]));
+}
+
+#[test]
+fn subsampling_440_odd() {
+    let src = moving("530x197", 5);
+    conformance("vp9-mt-440", &args(&src, &["-b:v", "400k", "-pix_fmt", "yuv440p", "-tile-columns", "1"]));
+}
+
+#[test]
+fn subsampling_422_10bit_odd() {
+    let src = moving("333x251", 5);
+    conformance("vp9-mt-422-10", &args(&src, &["-b:v", "400k", "-pix_fmt", "yuv422p10le"]));
+}
+
+#[test]
+fn subsampling_444_12bit() {
+    let src = moving("300x140", 5);
+    conformance("vp9-mt-444-12", &args(&src, &["-b:v", "400k", "-pix_fmt", "yuv444p12le"]));
+}
+
+#[test]
+fn one_superblock_row() {
+    let src = moving("520x40", 6);
+    conformance("vp9-mt-row", &args(&src, &["-b:v", "200k", "-tile-columns", "1"]));
+}
+
+#[test]
+fn one_superblock_column() {
+    let src = moving("40x300", 6);
+    conformance("vp9-mt-col", &args(&src, &["-b:v", "100k"]));
+}
+
+#[test]
+fn tiny_frames() {
+    for size in ["8x8", "2x2", "66x66", "65x130"] {
+        let src = moving(size, 4);
+        conformance(&format!("vp9-mt-tiny-{size}"), &args(&src, &["-b:v", "20k"]));
+    }
+}
+
+/// Damaged frames end in an error (or in wrong pictures), never in a hang or a panic: a thread that fails stops
+/// the others waiting for its rows.
+#[test]
+fn damaged_frames_end() {
+    let Some(path) = common::stream(
+        "vp9-mt-1288",
+        &args(&moving("1288x724", 6), &["-b:v", "2M", "-tile-columns", "2", "-threads", "4"]),
+    ) else {
+        return;
+    };
+    let data = std::fs::read(path).unwrap();
+    let packets: Vec<Vec<u8>> =
+        kompoz_vpx::ivf::IvfReader::new(&data).unwrap().map(|p| p.unwrap().data.to_vec()).collect();
+    for threads in common::THREADS {
+        for (seed, cut) in [(1u32, false), (7, false), (3, true)] {
+            let mut d = kompoz_vpx::Vp9Decoder::with_threads(threads);
+            let mut state = seed;
+            for (i, p) in packets.iter().enumerate() {
+                let mut p = p.clone();
+                if i > 0 {
+                    if cut {
+                        p.truncate(p.len() * 2 / 3);
+                    } else {
+                        // Scramble bytes past the headers (the tiles' data).
+                        for _ in 0..64 {
+                            state = state.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                            let at = 200 + (state >> 8) as usize % (p.len() - 200);
+                            p[at] ^= (state >> 3) as u8 | 1;
+                        }
+                    }
+                }
+                let _ = d.decode(&p);
+            }
+        }
+    }
+}

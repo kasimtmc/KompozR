@@ -293,26 +293,45 @@ fn round_q4(v: i32) -> i32 {
     (if v < 0 { v - 2 } else { v + 2 }) / 4
 }
 
-/// Decodes the tile rows `tiles` (data, first and end mode-info rows) of a tile column.
-pub(crate) fn decode_tile_column<T: Pixel>(
+/// Where a tile column is in its tile rows: the tiles (data, first and end mode-info rows), the next one to start,
+/// and the boolean decoder of the current one.
+pub(crate) struct TileRows<'d> {
+    tiles: &'d [(&'d [u8], usize, usize)],
+    next: usize,
+    bd: Option<BoolDecoder<'d>>,
+}
+
+impl<'d> TileRows<'d> {
+    pub fn new(tiles: &'d [(&'d [u8], usize, usize)]) -> TileRows<'d> {
+        TileRows { tiles, next: 0, bd: None }
+    }
+}
+
+/// Decodes the superblock row starting at mode-info row `r` of a tile column (rows in order, from the top). A tile
+/// that starts at or before `r` starts its boolean decoder here (empty tiles too, which only check their marker).
+pub(crate) fn decode_sb_row<T: Pixel>(
     f: &FrameInfo<T>,
     t: &mut TileCtx<T>,
-    tiles: &[(&[u8], usize, usize)],
+    rows: &mut TileRows,
+    r: usize,
 ) -> Result<()> {
-    let mut d = TileDecoder { f, t };
-    for &(data, row_start, row_end) in tiles {
+    while let Some(&(data, start, _)) = rows.tiles.get(rows.next)
+        && start <= r
+    {
         let mut bd = BoolDecoder::new(data);
         if bd.read(128) {
             return Err(Error::Invalid("VP9 tile marker"));
         }
-        for r in (row_start..row_end).step_by(8) {
-            d.t.left_nz = [[0; 16]; 3];
-            d.t.left_part = [0; 8];
-            d.t.left_seg_pred = [0; 8];
-            for c in (d.t.mi_col_start..d.t.mi_col_end).step_by(8) {
-                d.decode_partition(&mut bd, r, c, BLOCK_64X64)?;
-            }
-        }
+        rows.bd = Some(bd);
+        rows.next += 1;
+    }
+    let bd = rows.bd.as_mut().ok_or(Error::Invalid("VP9 tile rows"))?;
+    let mut d = TileDecoder { f, t };
+    d.t.left_nz = [[0; 16]; 3];
+    d.t.left_part = [0; 8];
+    d.t.left_seg_pred = [0; 8];
+    for c in (d.t.mi_col_start..d.t.mi_col_end).step_by(8) {
+        d.decode_partition(bd, r, c, BLOCK_64X64)?;
     }
     Ok(())
 }

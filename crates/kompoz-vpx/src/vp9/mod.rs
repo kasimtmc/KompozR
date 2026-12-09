@@ -12,7 +12,8 @@ mod recon;
 mod tables;
 mod tile;
 
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 
 use header::*;
 use probs::{Counts, FrameContext};
@@ -369,6 +370,21 @@ impl Vp9Decoder {
         let heights = planes.height;
         let widths = planes.width;
         let mut counts = Box::<Counts>::default();
+        let lff = (lfp.level > 0).then(|| lf::LfFrame {
+            mi_rows,
+            mi_cols,
+            lvl: lf::level_lookup(lfp, seg),
+            sharpness: lfp.sharpness,
+            bd,
+            ssx,
+            ssy,
+            nsync: lf::sync_range(h.width),
+        });
+        // Each superblock row's last rows, for the next row's filter (all rows but the last).
+        let halos: Vec<lf::Halo<T>> =
+            lff.as_ref().map_or_else(Vec::new, |f| (0..sb_rows - 1).map(|_| lf::Halo::new(f)).collect());
+        // The tile column of each superblock column.
+        let tile_of: Vec<usize> = (0..sb_cols).map(|c| col_starts.partition_point(|&s| s <= c * 8) - 1).collect();
         {
             let [p0, p1, p2] = planes.planes_mut();
             // Split everything a tile column writes into its columns.
@@ -416,61 +432,241 @@ impl Vp9Decoder {
                     col_starts[i + 1],
                 ));
             }
+            let pipe = Pipe::new(sb_rows, tile_cols);
+            let job = &Rows {
+                info: &info,
+                pipe: &pipe,
+                lff: lff.as_ref(),
+                halos: &halos,
+                tile_of: &tile_of,
+                sb_rows,
+                mi_rows,
+                ssy,
+            };
             let threads = self.threads.min(tile_cols);
-            let results: Vec<Result<()>> = if threads <= 1 {
-                ctxs.iter_mut().zip(&tile_data).map(|(t, d)| tile::decode_tile_column(&info, t, d)).collect()
+            let results: Vec<Result<()>> = if self.threads <= 1 {
+                let r = job.decode(&mut ctxs, &tile_data, 0, true);
+                job.filter_rows(false);
+                vec![r]
             } else {
                 let per = tile_cols.div_ceil(threads);
-                let info = &info;
+                let decoders = tile_cols.div_ceil(per);
+                let filterers = if lff.is_some() { self.threads - decoders } else { 0 };
                 std::thread::scope(|s| {
-                    let handles: Vec<_> = ctxs
+                    let filtering: Vec<_> = (0..filterers).map(|_| s.spawn(move || job.filter_rows(true))).collect();
+                    let decoding: Vec<_> = ctxs
                         .chunks_mut(per)
                         .zip(tile_data.chunks(per))
-                        .map(|(cs, ds)| {
+                        .enumerate()
+                        .map(|(i, (cs, ds))| {
                             s.spawn(move || {
-                                for (t, d) in cs.iter_mut().zip(ds) {
-                                    tile::decode_tile_column(info, t, d)?;
+                                let r = job.decode(cs, ds, i * per, false);
+                                if r.is_ok() && job.lff.is_some() {
+                                    job.filter_rows(true);
                                 }
-                                Ok(())
+                                r
                             })
                         })
                         .collect();
-                    handles.into_iter().map(|h| h.join().unwrap_or(Err(Error::Invalid("VP9 tile thread")))).collect()
+                    let mut results: Vec<Result<()>> = decoding
+                        .into_iter()
+                        .map(|h| h.join().unwrap_or(Err(Error::Invalid("VP9 tile thread"))))
+                        .collect();
+                    for h in filtering {
+                        if h.join().is_err() {
+                            results.push(Err(Error::Invalid("VP9 loop filter thread")));
+                        }
+                    }
+                    results
                 })
             };
             for r in results {
                 r?;
+            }
+            if job.pipe.failed() {
+                return Err(Error::Invalid("VP9 loop filter"));
             }
             for t in &ctxs {
                 counts.merge(&t.counts);
             }
         }
 
-        // The loop filter.
-        if lfp.level > 0 {
-            let lff = lf::LfFrame {
-                mi: &self.mi,
-                mi_rows,
-                mi_cols,
-                lvl: lf::level_lookup(lfp, seg),
-                sharpness: lfp.sharpness,
-                bd,
-            };
-            let planes = planes.planes_mut();
-            if self.threads > 1 {
-                std::thread::scope(|s| {
-                    for (p, data) in planes.into_iter().enumerate() {
-                        let lff = &lff;
-                        s.spawn(move || lf::filter_plane(lff, data, strides[p], p, ssx, ssy));
-                    }
-                });
-            } else {
-                for (p, data) in planes.into_iter().enumerate() {
-                    lf::filter_plane(&lff, data, strides[p], p, ssx, ssy);
-                }
+        // The rows each superblock row's filter shared with the next one's, back into the frame.
+        if let Some(f) = &lff {
+            let mut planes = planes.planes_mut();
+            for (k, halo) in halos.iter().enumerate() {
+                halo.write_back(f, k, &mut planes, &strides);
             }
         }
         Ok((buf, counts))
+    }
+}
+
+/// A frame's decoding and loop filtering, superblock row by row, on one or more threads.
+struct Rows<'r, 'a, 'f, T> {
+    info: &'r FrameInfo<'f, T>,
+    pipe: &'r Pipe<'a, T>,
+    lff: Option<&'r lf::LfFrame>,
+    halos: &'r [lf::Halo<T>],
+    tile_of: &'r [usize],
+    sb_rows: usize,
+    mi_rows: usize,
+    ssy: usize,
+}
+
+impl<'a, T: Pixel> Rows<'_, 'a, '_, T> {
+    /// Decodes tile columns `t0..` (`cs`, their tiles `ds`) superblock row by row, handing each row to the loop
+    /// filter once the row below it is decoded (its intra prediction reads the row's last samples unfiltered).
+    /// `filter_between`: also filters each row as soon as it is ready (one thread doing everything, which then
+    /// filters a row while its samples are still in the cache). With threads, the decoders leave the filtering to
+    /// the threads that do nothing else, and join them once they are done decoding: a decoder filtering a row
+    /// would hold its tile column back.
+    fn decode(
+        &self,
+        cs: &mut [TileCtx<'a, T>],
+        ds: &[Vec<(&[u8], usize, usize)>],
+        t0: usize,
+        filter_between: bool,
+    ) -> Result<()> {
+        let _fail = FailOnUnwind(self.pipe);
+        let filtering = self.lff.is_some();
+        let mut rows: Vec<tile::TileRows> = ds.iter().map(|d| tile::TileRows::new(d)).collect();
+        for k in 0..self.sb_rows {
+            if self.pipe.failed() {
+                return Ok(());
+            }
+            for (i, (t, r)) in cs.iter_mut().zip(&mut rows).enumerate() {
+                if let Err(e) = tile::decode_sb_row(self.info, t, r, k * 8) {
+                    self.pipe.fail();
+                    return Err(e);
+                }
+                if filtering && k > 0 {
+                    self.pipe.give(k - 1, t0 + i, band_piece(t, k - 1, self.mi_rows, self.ssy));
+                }
+            }
+            if filtering && filter_between {
+                while let Some((k, pieces)) = self.pipe.take(false) {
+                    self.filter(k, pieces);
+                }
+            }
+        }
+        if filtering {
+            for (i, t) in cs.iter_mut().enumerate() {
+                self.pipe.give(self.sb_rows - 1, t0 + i, band_piece(t, self.sb_rows - 1, self.mi_rows, self.ssy));
+            }
+        }
+        Ok(())
+    }
+
+    /// Filters superblock row `k` (its pieces).
+    fn filter(&self, k: usize, mut pieces: Vec<lf::BandPiece<'a, T>>) {
+        let f = self.lff.expect("a filtered frame");
+        let above = k.checked_sub(1).map(|a| &self.halos[a]);
+        if !lf::filter_band(f, k, &mut pieces, self.tile_of, above, self.halos.get(k)) {
+            self.pipe.fail();
+        }
+    }
+
+    /// Filters superblock rows as they get ready (waiting for them if `wait`), until all are taken.
+    fn filter_rows(&self, wait: bool) {
+        let _fail = FailOnUnwind(self.pipe);
+        while let Some((k, pieces)) = self.pipe.take(wait) {
+            self.filter(k, pieces);
+        }
+    }
+}
+
+/// A tile column's share of superblock row `k`, handed to the loop filter.
+fn band_piece<'a, T>(t: &mut TileCtx<'a, T>, k: usize, mi_rows: usize, ssy: usize) -> lf::BandPiece<'a, T> {
+    let planes = std::array::from_fn(|p| {
+        let h = if p > 0 { 64 >> ssy } else { 64 };
+        t.planes[p].take_rows(k * h..(k + 1) * h)
+    });
+    let mi = t.mi.take_rows(k * 8..(k * 8 + 8).min(mi_rows)).into_iter().map(|r| &*r).collect();
+    lf::BandPiece { planes, x0: std::array::from_fn(|p| t.planes[p].x0), mi, mi_x0: t.mi.x0 }
+}
+
+/// Superblock rows on their way from the tile columns' decoders to the loop filter: a row's pieces (one from each
+/// tile column, given once the column has decoded the row below), and which row the filter takes next. Rows are
+/// taken in order; one row's filter waits for the row above's only through their [`lf::Halo`].
+struct Pipe<'a, T> {
+    state: Mutex<PipeState<'a, T>>,
+    cv: Condvar,
+    failed: AtomicBool,
+}
+
+struct PipeState<'a, T> {
+    /// `rows[k][t]`: tile column `t`'s piece of superblock row `k`, until the filter takes it.
+    rows: Vec<Vec<Option<lf::BandPiece<'a, T>>>>,
+    arrived: Vec<usize>,
+    next: usize,
+}
+
+impl<'a, T> Pipe<'a, T> {
+    fn new(sb_rows: usize, tile_cols: usize) -> Pipe<'a, T> {
+        Pipe {
+            state: Mutex::new(PipeState {
+                rows: (0..sb_rows).map(|_| (0..tile_cols).map(|_| None).collect()).collect(),
+                arrived: vec![0; sb_rows],
+                next: 0,
+            }),
+            cv: Condvar::new(),
+            failed: AtomicBool::new(false),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, PipeState<'a, T>> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn give(&self, k: usize, t: usize, piece: lf::BandPiece<'a, T>) {
+        let mut s = self.lock();
+        s.rows[k][t] = Some(piece);
+        s.arrived[k] += 1;
+        if s.arrived[k] == s.rows[k].len() {
+            self.cv.notify_all();
+        }
+    }
+
+    /// The next row to filter with all its pieces, waiting for them if `wait` (else `None` if they are not all
+    /// there). `None` once every row is taken, or a thread failed.
+    fn take(&self, wait: bool) -> Option<(usize, Vec<lf::BandPiece<'a, T>>)> {
+        let mut s = self.lock();
+        loop {
+            let k = s.next;
+            if self.failed() || k == s.rows.len() {
+                return None;
+            }
+            if s.arrived[k] == s.rows[k].len() {
+                s.next += 1;
+                return Some((k, s.rows[k].iter_mut().map(|p| p.take().expect("a piece")).collect()));
+            }
+            if !wait {
+                return None;
+            }
+            s = self.cv.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    fn fail(&self) {
+        let _s = self.lock();
+        self.failed.store(true, Ordering::Relaxed);
+        self.cv.notify_all();
+    }
+
+    fn failed(&self) -> bool {
+        self.failed.load(Ordering::Relaxed)
+    }
+}
+
+/// Fails the pipe if the thread holding this unwinds (so no other thread waits for its rows).
+struct FailOnUnwind<'p, 'a, T>(&'p Pipe<'a, T>);
+
+impl<T> Drop for FailOnUnwind<'_, '_, T> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.fail();
+        }
     }
 }
 
