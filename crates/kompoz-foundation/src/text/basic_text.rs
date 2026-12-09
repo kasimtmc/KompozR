@@ -335,7 +335,7 @@ fn LayoutWithLinksAndInlineContent(
     });
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// Compose's EmptyMeasurePolicy, shared.
     static EMPTY_MEASURE_POLICY: Rc<dyn MeasurePolicy> = Rc::new(EmptyMeasurePolicy);
 }

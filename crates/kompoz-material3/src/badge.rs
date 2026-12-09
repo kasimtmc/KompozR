@@ -146,7 +146,7 @@ pub(crate) const BadgeWithContentVerticalOffset: Dp = Dp(14.0);
 // Vertical overlap with anchor is 6.dp
 pub(crate) const BadgeOffset: Dp = Dp(6.0);
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static BADGE_TOP_RULER: HorizontalRuler = HorizontalRuler::named("BadgeTopRuler");
     static BADGE_END_RULER: VerticalRuler = VerticalRuler::named("BadgeEndRuler");
 }

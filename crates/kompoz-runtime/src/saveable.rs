@@ -114,7 +114,7 @@ impl Registry {
 pub static LocalSaveableStateRegistry: KompozitionLocal<Option<SaveableStateRegistry>> =
     KompozitionLocal::new_static(|| None);
 
-thread_local! {
+crate::thread_local! {
     /// Registries with values whose composables left.
     static LEAVING: RefCell<Vec<Weak<RefCell<Registry>>>> = const { RefCell::new(Vec::new()) };
 }
@@ -165,7 +165,7 @@ struct Entry {
 
 impl Entry {
     fn next_id() -> u64 {
-        thread_local! {
+        crate::thread_local! {
             static NEXT: std::cell::Cell<u64> = const { std::cell::Cell::new(1) };
         }
         NEXT.with(|n| {

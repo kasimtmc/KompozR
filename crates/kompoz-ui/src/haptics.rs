@@ -431,7 +431,7 @@ pub struct HapticEngine {
     dispatcher: Option<Dispatcher>,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The player that plays (the vibrator is the device's, whatever the windows).
     static PLAYING: RefCell<Weak<PlayerState>> = const { RefCell::new(Weak::new()) };
 }

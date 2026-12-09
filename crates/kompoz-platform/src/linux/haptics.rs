@@ -43,7 +43,7 @@ pub struct FeedbackdHaptics {
     vibrate: Option<Sender<Steps>>,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static HAPTICS: OnceCell<Rc<FeedbackdHaptics>> = const { OnceCell::new() };
 }
 

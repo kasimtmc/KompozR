@@ -65,7 +65,7 @@ enum ImageCache {
 
 static IMAGE_CACHE: AsyncCache<String, ImageCache> = AsyncCache::new();
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static SVG_CACHE: Rc<AsyncCache<String, Rc<SvgPainter>>> = Rc::new(AsyncCache::new());
 }
 

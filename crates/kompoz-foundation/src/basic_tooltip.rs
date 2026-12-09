@@ -33,7 +33,7 @@ impl BasicTooltipDefaults {
     /// The mutex all tooltips share unless given another: one shows at a time (Compose's `GlobalMutatorMutex`).
     #[allow(non_snake_case)]
     pub fn GlobalMutatorMutex() -> MutatorMutex {
-        thread_local! {
+        kompoz_runtime::thread_local! {
             static GLOBAL: MutatorMutex = MutatorMutex::new();
         }
         GLOBAL.with(MutatorMutex::clone)

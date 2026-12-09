@@ -31,7 +31,7 @@ struct Inner {
     one_line_height_cache: Cell<f32>,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The last one made (Compose's cache of one: the styles coerced at once tend to be alike).
     static LAST: RefCell<Option<MinLinesConstrainer>> = const { RefCell::new(None) };
 }

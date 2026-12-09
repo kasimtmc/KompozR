@@ -412,7 +412,7 @@ pub(crate) struct Boundary {
     pub(crate) group: GroupId,
 }
 
-thread_local! {
+crate::thread_local! {
     static CURRENT: RefCell<Vec<Rc<Composer>>> = const { RefCell::new(Vec::new()) };
 }
 

@@ -22,7 +22,7 @@ impl fmt::Debug for Strings {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The translations found so far by locale tag (Compose's `translationByLocaleTag`).
     static TRANSLATION_BY_LOCALE_TAG: RefCell<HashMap<String, &'static Translation>> = RefCell::new(HashMap::new());
 }

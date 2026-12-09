@@ -48,7 +48,7 @@ pub(super) struct Graphics {
     device: IDirect3DDevice,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The UI thread's graphics: made at the first call (none where capture can't be had, never asked again).
     static GRAPHICS: RefCell<Option<Option<Rc<Graphics>>>> = const { RefCell::new(None) };
 }

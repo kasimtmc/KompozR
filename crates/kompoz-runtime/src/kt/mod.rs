@@ -407,6 +407,14 @@ impl<T: Clone + 'static> KtTopLevelKey for KtTopLevelProbe<'static, std::thread:
     }
 }
 
+#[cfg(target_os = "android")]
+impl<T: Clone + 'static> KtTopLevelKey for KtTopLevelProbe<'static, crate::tls::LocalKey<T>> {
+    type Value = T;
+    fn kt_top_level(&self) -> T {
+        self.0.with(T::clone)
+    }
+}
+
 /// Any other value, cloned.
 #[doc(hidden)]
 pub trait KtTopLevelValue {
@@ -435,6 +443,14 @@ impl<T: 'static> KtTopLevelKeyWith for KtTopLevelProbe<'static, std::thread::Loc
     }
 }
 
+#[cfg(target_os = "android")]
+impl<T: 'static> KtTopLevelKeyWith for KtTopLevelProbe<'static, crate::tls::LocalKey<T>> {
+    type Value = T;
+    fn kt_top_level_with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
+        self.0.with(f)
+    }
+}
+
 /// Any other value, lent where it is.
 #[doc(hidden)]
 pub trait KtTopLevelValueWith {
@@ -454,3 +470,5 @@ pub use crate::__kt_safe as safe;
 pub use crate::__kt_template as template;
 pub use crate::__kt_top_level as top_level;
 pub use crate::__kt_top_level_with as top_level_with;
+/// (top-level values and objects: one per thread)
+pub use crate::thread_local;

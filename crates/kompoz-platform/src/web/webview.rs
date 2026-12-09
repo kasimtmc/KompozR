@@ -43,7 +43,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The engines' reports, by their iframes' ids.
     static FRAMES: RefCell<HashMap<u32, Frame>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u32> = const { Cell::new(1) };

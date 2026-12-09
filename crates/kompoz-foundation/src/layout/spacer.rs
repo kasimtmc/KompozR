@@ -12,7 +12,7 @@ pub fn Spacer(modifier: Modifier) {
     layout_into(modifier, SPACER_MEASURE_POLICY.with(Rc::clone), false, || {});
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The one policy every Spacer shares (Compose's SpacerMeasurePolicy object).
     static SPACER_MEASURE_POLICY: Rc<dyn MeasurePolicy> = Rc::new(SpacerMeasurePolicy);
 }

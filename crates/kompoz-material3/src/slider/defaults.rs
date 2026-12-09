@@ -859,7 +859,7 @@ fn draw_track(d: &mut DrawScope, t: &TrackDrawing) {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The path the stretches are drawn with (Compose's `SliderDefaults.trackPath`, one path rewound after each).
     static TRACK_PATH: RefCell<Path> = RefCell::new(Path::new());
 }

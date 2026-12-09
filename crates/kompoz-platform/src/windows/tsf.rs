@@ -65,7 +65,7 @@ pub struct ThreadManager {
     initialized: bool,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The thread's TSF once tried: none where it can't be had (no COM, no msctf, `KOMPOZ_WIN_IME=imm32`).
     static THREAD: RefCell<Option<Option<Rc<ThreadManager>>>> = const { RefCell::new(None) };
 }

@@ -354,7 +354,7 @@ impl<T: KtThrowableObject + ?Sized> KtThrowable for Rc<T> {
 // ---- Throwing and catching -------------------------------------------------------------------------------------
 
 // How many `try` bodies of the thread are running (the panic hook is quiet while one is).
-thread_local! {
+crate::thread_local! {
     static TRYING: Cell<usize> = const { Cell::new(0) };
     /// The exceptions thrown and not caught yet, by their payload's text buffer.
     static THROWN: RefCell<Vec<(usize, Throwable)>> = const { RefCell::new(Vec::new()) };

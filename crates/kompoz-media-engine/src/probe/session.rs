@@ -22,7 +22,7 @@ const OPENING: Duration = Duration::from_secs(15);
 /// How long its tracks and its first frame have to come once it is open.
 const SETTLING: Duration = Duration::from_secs(2);
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// One session at a time: a list probing hundreds of files doesn't open hundreds of decoders.
     static ONE: Mutex = Mutex::new(false);
 }

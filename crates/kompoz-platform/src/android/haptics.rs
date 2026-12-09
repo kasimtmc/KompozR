@@ -335,7 +335,7 @@ mod java {
         cancel: MethodId,
     }
 
-    thread_local! {
+    kompoz_runtime::thread_local! {
         // (the UI thread's: the library loads and the app plays there)
         static JAVA: OnceCell<Java> = const { OnceCell::new() };
         static HAPTICS: OnceCell<Rc<AndroidHaptics>> = const { OnceCell::new() };

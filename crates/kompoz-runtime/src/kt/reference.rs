@@ -84,7 +84,7 @@ impl<T: Clone> KtMutableDelegate for super::KtVar<T> {
 
 // ---- What a local class captures (stage 16 K3) ----
 
-thread_local! {
+crate::thread_local! {
     /// The captures of the local classes being constructed, innermost last (see [`capturing`]).
     static CAPTURING: RefCell<Vec<Rc<dyn std::any::Any>>> = const { RefCell::new(Vec::new()) };
 }

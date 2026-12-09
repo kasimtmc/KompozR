@@ -527,7 +527,7 @@ impl Gen<'_, '_> {
             /// (The entries' state, made at the enum's first use: each entry's in order.)
             #[doc(hidden)]
             fn __kz_states() -> &'static [#state_ty; #n] {
-                ::std::thread_local! {
+                #kt::thread_local! {
                     static __KZ_STATES: #kt::KtSingleton<[#state_ty; #n]> = const { #kt::KtSingleton::new() };
                 }
                 __KZ_STATES.with(|s| s.get(|| [#(#each),*], |_| { #(#makes)* }))

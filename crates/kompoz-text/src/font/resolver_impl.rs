@@ -86,7 +86,7 @@ pub struct FontFamilyResolverImpl {
     loaded: Arc<Mutex<LoadedFonts>>,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static SYSTEM: Rc<FontFamilyResolverImpl> = Rc::new(FontFamilyResolverImpl::new(Rc::new(FontCollection::of_environment())));
 }
 

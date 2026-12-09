@@ -146,7 +146,7 @@ pub trait PlatformMediaSession {
 /// The platform's session maker (kompoz-platform's for Android and the web).
 pub type PlatformMediaSessionFactory = Rc<dyn Fn() -> Rc<dyn PlatformMediaSession>>;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static FACTORY: RefCell<Option<PlatformMediaSessionFactory>> = const { RefCell::new(None) };
 }
 

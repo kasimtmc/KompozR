@@ -395,7 +395,7 @@ struct Drawn {
 const DRAWN_KEPT: usize = 8;
 const VECTORS_KEPT: usize = 64;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The bitmaps vectors were drawn into, by vector id, the last drawn last (Compose keeps them in its painter's
     /// DrawCache; equal painters share them here).
     static DRAWN: RefCell<Vec<(u64, Vec<Drawn>)>> = const { RefCell::new(Vec::new()) };

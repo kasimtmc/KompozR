@@ -595,7 +595,7 @@ impl Gen<'_, '_> {
         let single = d.info.shape == super::class::Shape::Object && trait_items.iter().any(|i| handler_param(b, i));
         let made = if single {
             quote_spanned! {span=>
-                ::std::thread_local! {
+                #kt::thread_local! {
                     static __KZ_ONE: ::std::cell::OnceCell<#value_ts> = const { ::std::cell::OnceCell::new() };
                 }
                 __KZ_ONE.with(|one| ::core::clone::Clone::clone(one.get_or_init(|| #owner::#f(#(#call_args,)* o))))

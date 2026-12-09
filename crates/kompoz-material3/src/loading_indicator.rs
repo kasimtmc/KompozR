@@ -485,7 +485,7 @@ const MorphSequenceCacheSize: usize = 8;
 /// least recently used first.
 type MorphSequenceCache = RefCell<Vec<(Vec<RoundedPolygon>, bool, Rc<Vec<Morph>>)>>;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static MORPH_SEQUENCE_CACHE: MorphSequenceCache = const { RefCell::new(Vec::new()) };
 }
 

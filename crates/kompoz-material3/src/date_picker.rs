@@ -617,7 +617,7 @@ impl DatePickerDefaults {
 
     /// Every date selectable (Compose's `AllDates`): one object, the same each time.
     pub fn AllDates() -> Rc<dyn SelectableDates> {
-        thread_local! {
+        kompoz_runtime::thread_local! {
             static ALL_DATES: Rc<dyn SelectableDates> = Rc::new(AllDates);
         }
         ALL_DATES.with(Rc::clone)

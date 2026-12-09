@@ -75,7 +75,7 @@ mod java {
         cancel: MethodId,
     }
 
-    thread_local! {
+    kompoz_runtime::thread_local! {
         // (the UI thread's: the library loads, the app asks and the system answers there)
         static JAVA: OnceCell<Java> = const { OnceCell::new() };
         static PENDING: RefCell<HashMap<jlong, AuthenticationAnswer<AuthenticationResult>>> = RefCell::default();

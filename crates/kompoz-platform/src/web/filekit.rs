@@ -208,7 +208,7 @@ mod page {
         }
     }
 
-    thread_local! {
+    kompoz_runtime::thread_local! {
         /// The dialogs shown and not answered yet: what they do, where their answer goes.
         static PENDING: RefCell<HashMap<u32, (u32, FileDialogDone)>> = RefCell::new(HashMap::new());
         static NEXT: Cell<u32> = const { Cell::new(1) };
