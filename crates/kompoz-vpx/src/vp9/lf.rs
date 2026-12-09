@@ -1,11 +1,10 @@
 //! VP9's loop filter (spec section 8.8): edges of transform and prediction blocks smoothed, superblock by
 //! superblock in raster order, each plane's vertical edges before its horizontal ones.
 
-use std::sync::{Condvar, Mutex};
-
 use super::header::{LoopFilterParams, SEG_LVL_ALT_L, Segmentation};
 use super::tile::{BLOCK_16X16, MiInfo, NUM_8X8_HIGH, NUM_8X8_WIDE};
 use crate::frame::Pixel;
+use crate::wavefront::{AbortOnUnwind, Halo};
 
 /// The filter level for each segment, reference frame and mode type (section 8.8.1).
 pub(crate) fn level_lookup(lf: &LoopFilterParams, seg: &Segmentation) -> [[[u8; 2]; 4]; 8] {
@@ -369,99 +368,48 @@ pub(crate) struct BandPiece<'a, T> {
     pub mi_x0: usize,
 }
 
-/// The last eight rows of every plane of a superblock row (`n` is up to eight: the most the next row's filter
-/// reads above its top edge), as the row's filter leaves them, kept apart for the next row's filter. The row's
-/// filter is done with a superblock column's last rows once it has filtered the next superblock (whose left edge
-/// filter reaches eight samples back), and then publishes them here, `cells[column]`; the next row's filter waits
-/// for that, filters its top edges into the copy, and the frame gets the copies back at the end
-/// ([`Halo::write_back`]). This is how two rows are filtered at once, a wavefront as libvpx's (the row below at
-/// most at the superblock behind the one the row above has finished), with each row's samples owned by one thread.
-pub(crate) struct Halo<T> {
-    /// Columns published, and whether the row's filter stopped (it panicked) and never will publish the rest.
-    state: Mutex<(usize, bool)>,
-    cv: Condvar,
-    /// Per superblock column: eight rows of luma, then eight of each chroma plane.
-    cells: Vec<Mutex<Vec<T>>>,
+/// A superblock row's halo ([`Halo`]): per superblock column, its last eight rows of luma, then eight of each
+/// chroma plane (eight: the most the next row's filter reads above its top edge).
+pub(crate) fn new_halo<T: Pixel>(f: &LfFrame) -> Halo<T> {
+    Halo::new(f.sb_cols(), halo_offset(f, 3), f.nsync)
 }
 
-impl<T: Pixel> Halo<T> {
-    pub fn new(f: &LfFrame) -> Halo<T> {
-        let len: usize = (0..3).map(|p| 8 * f.sb_size(p).0).sum();
-        Halo {
-            state: Mutex::new((0, false)),
-            cv: Condvar::new(),
-            cells: (0..f.sb_cols()).map(|_| Mutex::new(vec![T::default(); len])).collect(),
+/// Where plane `plane`'s rows are in a halo cell.
+fn halo_offset(f: &LfFrame, plane: usize) -> usize {
+    (0..plane).map(|p| 8 * f.sb_size(p).0).sum()
+}
+
+/// Copies column `c`'s last rows from the row's pieces into its halo cell.
+fn fill<T: Pixel>(halo: &Halo<T>, f: &LfFrame, c: usize, pieces: &[BandPiece<T>], tile_of: &[usize]) {
+    let piece = &pieces[tile_of[c]];
+    let mut cell = halo.cell(c);
+    for p in 0..3 {
+        let (w, h) = f.sb_size(p);
+        let x = c * w - piece.x0[p];
+        let off = halo_offset(f, p);
+        for (dst, src) in cell[off..off + 8 * w].chunks_exact_mut(w).zip(&piece.planes[p][h - 8..h]) {
+            dst.copy_from_slice(&src[x..x + w]);
         }
     }
+}
 
-    /// Where plane `plane`'s rows are in a cell.
-    fn offset(f: &LfFrame, plane: usize) -> usize {
-        (0..plane).map(|p| 8 * f.sb_size(p).0).sum()
-    }
-
-    /// Waits until columns `..target` are published; false if they never will be.
-    fn wait(&self, target: usize) -> bool {
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        while s.0 < target && !s.1 {
-            s = self.cv.wait(s).unwrap_or_else(|e| e.into_inner());
-        }
-        s.0 >= target
-    }
-
-    /// Copies column `c`'s last rows from the row's pieces into its cell.
-    fn fill(&self, f: &LfFrame, c: usize, pieces: &[BandPiece<T>], tile_of: &[usize]) {
-        let piece = &pieces[tile_of[c]];
-        let mut cell = self.cells[c].lock().unwrap_or_else(|e| e.into_inner());
+/// Puts superblock row `k`'s halo back into the frame's planes.
+pub(crate) fn write_back<T: Pixel>(
+    halo: &Halo<T>,
+    f: &LfFrame,
+    k: usize,
+    planes: &mut [&mut [T]; 3],
+    strides: &[usize; 3],
+) {
+    for c in 0..halo.cols() {
+        let cell = halo.cell(c);
         for p in 0..3 {
             let (w, h) = f.sb_size(p);
-            let x = c * w - piece.x0[p];
-            let off = Self::offset(f, p);
-            for (dst, src) in cell[off..off + 8 * w].chunks_exact_mut(w).zip(&piece.planes[p][h - 8..h]) {
-                dst.copy_from_slice(&src[x..x + w]);
+            let off = halo_offset(f, p);
+            for (r, src) in cell[off..off + 8 * w].chunks_exact(w).enumerate() {
+                let at = (k * h + h - 8 + r) * strides[p] + c * w;
+                planes[p][at..at + w].copy_from_slice(src);
             }
-        }
-    }
-
-    /// Columns `..done` are published.
-    fn publish(&self, f: &LfFrame, done: usize) {
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        s.0 = done;
-        if done.is_multiple_of(f.nsync) || done == f.sb_cols() {
-            self.cv.notify_all();
-        }
-    }
-
-    fn abort(&self) {
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).1 = true;
-        self.cv.notify_all();
-    }
-
-    /// Puts the rows back into superblock row `k` of the frame's planes.
-    pub fn write_back(&self, f: &LfFrame, k: usize, planes: &mut [&mut [T]; 3], strides: &[usize; 3]) {
-        for (c, cell) in self.cells.iter().enumerate() {
-            let cell = cell.lock().unwrap_or_else(|e| e.into_inner());
-            for p in 0..3 {
-                let (w, h) = f.sb_size(p);
-                let off = Self::offset(f, p);
-                for (r, src) in cell[off..off + 8 * w].chunks_exact(w).enumerate() {
-                    let at = (k * h + h - 8 + r) * strides[p] + c * w;
-                    planes[p][at..at + w].copy_from_slice(src);
-                }
-            }
-        }
-    }
-}
-
-/// Marks a halo as never to be published if the thread filling it unwinds (so the next row's filter stops
-/// waiting for it).
-struct AbortOnUnwind<'h, T: Pixel>(Option<&'h Halo<T>>);
-
-impl<T: Pixel> Drop for AbortOnUnwind<'_, T> {
-    fn drop(&mut self) {
-        if std::thread::panicking()
-            && let Some(h) = self.0
-        {
-            h.abort();
         }
     }
 }
@@ -483,21 +431,20 @@ pub(crate) fn filter_band<T: Pixel>(
     let sb_cols = f.sb_cols();
     for c in 0..sb_cols {
         if let Some(a) = above
-            && c.is_multiple_of(f.nsync)
-            && !a.wait((c + f.nsync).min(sb_cols))
+            && !a.wait_for(c)
         {
             if let Some(b) = below {
                 b.abort();
             }
             return false;
         }
-        let mut cell = above.map(|a| a.cells[c].lock().unwrap_or_else(|e| e.into_inner()));
+        let mut cell = above.map(|a| a.cell(c));
         let (before, rest) = pieces.split_at_mut(tile_of[c]);
         let piece = &mut rest[0];
         let mut left_piece = before.last_mut();
         for p in 0..3 {
             let (w, h) = f.sb_size(p);
-            let off = Halo::<T>::offset(f, p);
+            let off = halo_offset(f, p);
             let mut sb = SbPlane {
                 rows: &mut piece.planes[p][..h],
                 base: c * w - piece.x0[p],
@@ -516,13 +463,13 @@ pub(crate) fn filter_band<T: Pixel>(
         drop(cell);
         if let Some(b) = below {
             if c >= 1 {
-                b.fill(f, c - 1, pieces, tile_of);
+                fill(b, f, c - 1, pieces, tile_of);
             }
             if c == sb_cols - 1 {
-                b.fill(f, c, pieces, tile_of);
-                b.publish(f, sb_cols);
+                fill(b, f, c, pieces, tile_of);
+                b.publish(sb_cols);
             } else {
-                b.publish(f, c);
+                b.publish(c);
             }
         }
     }

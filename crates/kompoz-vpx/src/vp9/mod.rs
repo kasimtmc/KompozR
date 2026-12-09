@@ -12,8 +12,7 @@ mod recon;
 mod tables;
 mod tile;
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::Arc;
 
 use header::*;
 use probs::{Counts, FrameContext};
@@ -22,6 +21,7 @@ use tables::{AC_QLOOKUP, DC_QLOOKUP};
 use tile::{FrameInfo, MiInfo, PrevMv, RefView, TileCtx};
 
 use crate::frame::{FramePool, Pixel, Samples};
+use crate::wavefront::{FailOnUnwind, Halo, Pipe};
 use crate::{ColorSpace, Error, Frame, Result};
 
 /// A decoded frame kept in one of the eight reference slots.
@@ -381,8 +381,8 @@ impl Vp9Decoder {
             nsync: lf::sync_range(h.width),
         });
         // Each superblock row's last rows, for the next row's filter (all rows but the last).
-        let halos: Vec<lf::Halo<T>> =
-            lff.as_ref().map_or_else(Vec::new, |f| (0..sb_rows - 1).map(|_| lf::Halo::new(f)).collect());
+        let halos: Vec<Halo<T>> =
+            lff.as_ref().map_or_else(Vec::new, |f| (0..sb_rows - 1).map(|_| lf::new_halo(f)).collect());
         // The tile column of each superblock column.
         let tile_of: Vec<usize> = (0..sb_cols).map(|c| col_starts.partition_point(|&s| s <= c * 8) - 1).collect();
         {
@@ -495,7 +495,7 @@ impl Vp9Decoder {
         if let Some(f) = &lff {
             let mut planes = planes.planes_mut();
             for (k, halo) in halos.iter().enumerate() {
-                halo.write_back(f, k, &mut planes, &strides);
+                lf::write_back(halo, f, k, &mut planes, &strides);
             }
         }
         Ok((buf, counts))
@@ -505,9 +505,9 @@ impl Vp9Decoder {
 /// A frame's decoding and loop filtering, superblock row by row, on one or more threads.
 struct Rows<'r, 'a, 'f, T> {
     info: &'r FrameInfo<'f, T>,
-    pipe: &'r Pipe<'a, T>,
+    pipe: &'r Pipe<lf::BandPiece<'a, T>>,
     lff: Option<&'r lf::LfFrame>,
-    halos: &'r [lf::Halo<T>],
+    halos: &'r [Halo<T>],
     tile_of: &'r [usize],
     sb_rows: usize,
     mi_rows: usize,
@@ -584,90 +584,6 @@ fn band_piece<'a, T>(t: &mut TileCtx<'a, T>, k: usize, mi_rows: usize, ssy: usiz
     });
     let mi = t.mi.take_rows(k * 8..(k * 8 + 8).min(mi_rows)).into_iter().map(|r| &*r).collect();
     lf::BandPiece { planes, x0: std::array::from_fn(|p| t.planes[p].x0), mi, mi_x0: t.mi.x0 }
-}
-
-/// Superblock rows on their way from the tile columns' decoders to the loop filter: a row's pieces (one from each
-/// tile column, given once the column has decoded the row below), and which row the filter takes next. Rows are
-/// taken in order; one row's filter waits for the row above's only through their [`lf::Halo`].
-struct Pipe<'a, T> {
-    state: Mutex<PipeState<'a, T>>,
-    cv: Condvar,
-    failed: AtomicBool,
-}
-
-struct PipeState<'a, T> {
-    /// `rows[k][t]`: tile column `t`'s piece of superblock row `k`, until the filter takes it.
-    rows: Vec<Vec<Option<lf::BandPiece<'a, T>>>>,
-    arrived: Vec<usize>,
-    next: usize,
-}
-
-impl<'a, T> Pipe<'a, T> {
-    fn new(sb_rows: usize, tile_cols: usize) -> Pipe<'a, T> {
-        Pipe {
-            state: Mutex::new(PipeState {
-                rows: (0..sb_rows).map(|_| (0..tile_cols).map(|_| None).collect()).collect(),
-                arrived: vec![0; sb_rows],
-                next: 0,
-            }),
-            cv: Condvar::new(),
-            failed: AtomicBool::new(false),
-        }
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, PipeState<'a, T>> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn give(&self, k: usize, t: usize, piece: lf::BandPiece<'a, T>) {
-        let mut s = self.lock();
-        s.rows[k][t] = Some(piece);
-        s.arrived[k] += 1;
-        if s.arrived[k] == s.rows[k].len() {
-            self.cv.notify_all();
-        }
-    }
-
-    /// The next row to filter with all its pieces, waiting for them if `wait` (else `None` if they are not all
-    /// there). `None` once every row is taken, or a thread failed.
-    fn take(&self, wait: bool) -> Option<(usize, Vec<lf::BandPiece<'a, T>>)> {
-        let mut s = self.lock();
-        loop {
-            let k = s.next;
-            if self.failed() || k == s.rows.len() {
-                return None;
-            }
-            if s.arrived[k] == s.rows[k].len() {
-                s.next += 1;
-                return Some((k, s.rows[k].iter_mut().map(|p| p.take().expect("a piece")).collect()));
-            }
-            if !wait {
-                return None;
-            }
-            s = self.cv.wait(s).unwrap_or_else(|e| e.into_inner());
-        }
-    }
-
-    fn fail(&self) {
-        let _s = self.lock();
-        self.failed.store(true, Ordering::Relaxed);
-        self.cv.notify_all();
-    }
-
-    fn failed(&self) -> bool {
-        self.failed.load(Ordering::Relaxed)
-    }
-}
-
-/// Fails the pipe if the thread holding this unwinds (so no other thread waits for its rows).
-struct FailOnUnwind<'p, 'a, T>(&'p Pipe<'a, T>);
-
-impl<T> Drop for FailOnUnwind<'_, '_, T> {
-    fn drop(&mut self) {
-        if std::thread::panicking() {
-            self.0.fail();
-        }
-    }
 }
 
 /// Splits each of the first `rows` rows (`stride` apart) of `data` at `bounds` (column starts, then the end).
