@@ -46,7 +46,7 @@ struct Writer {
 impl Writer {
     fn put(&mut self, n: usize, v: u32) {
         for i in (0..n).rev() {
-            if self.bits % 8 == 0 {
+            if self.bits.is_multiple_of(8) {
                 self.data.push(0);
             }
             let bit = ((v >> i) & 1) as u8;
@@ -174,7 +174,7 @@ pub fn key_to_intra_only(key: &[u8], refresh: u8, reset_frame_context: Option<u3
         }
     }
     // Tile information.
-    let sb64_cols = (width as usize + 63) / 64;
+    let sb64_cols = (width as usize).div_ceil(64);
     let mut min_log2 = 0;
     while (64 << min_log2) < sb64_cols {
         min_log2 += 1;

@@ -65,7 +65,7 @@ impl Default for FrameContext {
 }
 
 /// How often each value of each syntax element was decoded in each context, for the adaptation.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct Counts {
     pub intra_mode: [[u32; 10]; 4],
     pub uv_mode: [[u32; 10]; 10],
@@ -93,37 +93,6 @@ pub(crate) struct Counts {
     pub token: [[[[[[u32; 4]; 6]; 6]; 2]; 2]; 4],
     /// How often the "more coefficients" question was asked.
     pub more_coefs: [[[[[u32; 6]; 6]; 2]; 2]; 4],
-}
-
-impl Default for Counts {
-    fn default() -> Counts {
-        Counts {
-            intra_mode: [[0; 10]; 4],
-            uv_mode: [[0; 10]; 10],
-            partition: [[0; 4]; 16],
-            interp_filter: [[0; 3]; 4],
-            inter_mode: [[0; 4]; 7],
-            tx8: [[0; 2]; 2],
-            tx16: [[0; 3]; 2],
-            tx32: [[0; 4]; 2],
-            is_inter: [[0; 2]; 4],
-            comp_mode: [[0; 2]; 5],
-            single_ref: [[[0; 2]; 2]; 5],
-            comp_ref: [[0; 2]; 5],
-            skip: [[0; 2]; 3],
-            mv_joint: [0; 4],
-            mv_sign: [[0; 2]; 2],
-            mv_class: [[0; 11]; 2],
-            mv_class0_bit: [[0; 2]; 2],
-            mv_class0_fr: [[[0; 4]; 2]; 2],
-            mv_class0_hp: [[0; 2]; 2],
-            mv_bits: [[[0; 2]; 10]; 2],
-            mv_fr: [[0; 4]; 2],
-            mv_hp: [[0; 2]; 2],
-            token: [[[[[[0; 4]; 6]; 6]; 2]; 2]; 4],
-            more_coefs: [[[[[0; 6]; 6]; 2]; 2]; 4],
-        }
-    }
 }
 
 fn add<const N: usize>(a: &mut [u32; N], b: &[u32; N]) {

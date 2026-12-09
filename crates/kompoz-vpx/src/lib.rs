@@ -15,9 +15,14 @@
 //! The output is bit-exact with libvpx's decoder: the tests decode streams made by libvpx's encoder through
 //! ffmpeg and compare every frame's samples with libvpx's own decode.
 
+// Codec code follows the specifications' indexed notation (loops over sample, block and coefficient indices into
+// several arrays at once) and passes a block's many coordinates to its stages.
+#![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+
 mod bool_decoder;
 mod frame;
 pub mod ivf;
+mod simd;
 mod vp8;
 mod vp9;
 

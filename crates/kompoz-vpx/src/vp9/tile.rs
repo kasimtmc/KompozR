@@ -828,15 +828,15 @@ impl<T: Pixel> TileDecoder<'_, '_, '_, T> {
         cnt.mv_sign[comp][sign as usize] += 1;
         let class = bd.read_tree(&MV_CLASS_TREE, &fc.mv_class[comp]) as usize;
         cnt.mv_class[comp][class] += 1;
-        let mag;
-        if class == 0 {
+
+        let mag = if class == 0 {
             let c0 = bd.read(fc.mv_class0_bit[comp]) as usize;
             cnt.mv_class0_bit[comp][c0] += 1;
             let fr = bd.read_tree(&MV_FR_TREE, &fc.mv_class0_fr[comp][c0]) as usize;
             cnt.mv_class0_fr[comp][c0][fr] += 1;
             let hp = if use_hp { bd.read(fc.mv_class0_hp[comp]) as usize } else { 1 };
             cnt.mv_class0_hp[comp][hp] += 1;
-            mag = ((c0 << 3) | (fr << 1) | hp) as i32 + 1;
+            ((c0 << 3) | (fr << 1) | hp) as i32 + 1
         } else {
             let mut d = 0;
             for i in 0..class {
@@ -848,8 +848,8 @@ impl<T: Pixel> TileDecoder<'_, '_, '_, T> {
             cnt.mv_fr[comp][fr] += 1;
             let hp = if use_hp { bd.read(fc.mv_hp[comp]) as usize } else { 1 };
             cnt.mv_hp[comp][hp] += 1;
-            mag = (2 << (class + 2)) + ((d << 3) | (fr << 1) | hp) as i32 + 1;
-        }
+            (2 << (class + 2)) + ((d << 3) | (fr << 1) | hp) as i32 + 1
+        };
         if sign { -mag } else { mag }
     }
 

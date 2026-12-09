@@ -73,15 +73,15 @@ impl<'a> BoolDecoder<'a> {
             self.fill();
         }
         let bigsplit = (split as u64) << 56;
-        let bit;
-        if self.value >= bigsplit {
+
+        let bit = if self.value >= bigsplit {
             self.range -= split;
             self.value -= bigsplit;
-            bit = true;
+            true
         } else {
             self.range = split;
-            bit = false;
-        }
+            false
+        };
         let shift = NORM[self.range as usize];
         self.range <<= shift;
         self.value <<= shift;

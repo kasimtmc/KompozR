@@ -52,95 +52,177 @@ pub(crate) fn uv_tx_size(size: u8, tx: u8, ssx: usize, ssy: usize) -> u8 {
     tx.min(super::tile::MAX_TXSIZE[uv as usize])
 }
 
-#[inline(always)]
-fn filter_sample<T: Pixel>(
-    d: &mut [T],
-    pos: usize,
-    step: usize,
-    size: u8,
+/// A filter level's limits, scaled to the bit depth (section 8.8.4).
+#[derive(Clone, Copy)]
+struct Limits {
     limit: i32,
     blimit: i32,
     thresh: i32,
-    bd: u8,
-) {
-    let px = |k: isize| d[(pos as isize + k * step as isize) as usize].get();
-    let sh = bd - 8;
-    let (q0, q1, q2, q3) = (px(0), px(1), px(2), px(3));
-    let (p0, p1, p2, p3) = (px(-1), px(-2), px(-3), px(-4));
-    let limit_bd = limit << sh;
-    let blimit_bd = blimit << sh;
-    if (p3 - p2).abs() > limit_bd
-        || (p2 - p1).abs() > limit_bd
-        || (p1 - p0).abs() > limit_bd
-        || (q1 - q0).abs() > limit_bd
-        || (q2 - q1).abs() > limit_bd
-        || (q3 - q2).abs() > limit_bd
-        || (p0 - q0).abs() * 2 + (p1 - q1).abs() / 2 > blimit_bd
-    {
-        return;
-    }
-    let one = 1 << sh;
-    let flat = size >= 1
-        && (p1 - p0).abs() <= one
-        && (q1 - q0).abs() <= one
-        && (p2 - p0).abs() <= one
-        && (q2 - q0).abs() <= one
-        && (p3 - p0).abs() <= one
-        && (q3 - q0).abs() <= one;
-    if size == 0 || !flat {
-        let thresh_bd = thresh << sh;
-        let hev = (p1 - p0).abs() > thresh_bd || (q1 - q0).abs() > thresh_bd;
-        let lo = -(1 << (bd - 1));
-        let hi = (1 << (bd - 1)) - 1;
-        let c = |v: i32| v.clamp(lo, hi);
-        let off = 0x80 << sh;
-        let (ps1, ps0, qs0, qs1) = (p1 - off, p0 - off, q0 - off, q1 - off);
-        let mut f = if hev { c(ps1 - qs1) } else { 0 };
-        f = c(f + 3 * (qs0 - ps0));
-        let f1 = c(f + 4) >> 3;
-        let f2 = c(f + 3) >> 3;
-        let s = |k: isize, v: i32, d: &mut [T]| d[(pos as isize + k * step as isize) as usize] = T::put(v);
-        s(0, c(qs0 - f1) + off, d);
-        s(-1, c(ps0 + f2) + off, d);
-        if !hev {
-            let f = (f1 + 1) >> 1;
-            s(1, c(qs1 - f) + off, d);
-            s(-2, c(ps1 + f) + off, d);
-        }
-        return;
-    }
-    let flat2 = size >= 2 && {
-        let mut ok = true;
-        for k in 4..8 {
-            if (px(k) - q0).abs() > one || (px(-1 - k) - p0).abs() > one {
-                ok = false;
-                break;
-            }
-        }
-        ok
-    };
-    let log2 = if flat2 { 4 } else { 3 };
-    let n: isize = (1 << (log2 - 1)) - 1;
-    let mut v = [0i32; 16];
-    for k in -(n + 1)..=n {
-        v[(k + 8) as usize] = px(k);
-    }
-    let mut f = [0i32; 16];
-    for i in -n..n {
-        let mut t = v[(i + 8) as usize];
-        for j in -n..=n {
-            let p = (i + j).clamp(-(n + 1), n);
-            t += v[(p + 8) as usize];
-        }
-        f[(i + 8) as usize] = (t + (1 << (log2 - 1))) >> log2;
-    }
-    for i in -n..n {
-        d[(pos as isize + i * step as isize) as usize] = T::put(f[(i + 8) as usize]);
+}
+
+impl Limits {
+    fn new(lvl: i32, sharpness: u8, bd: u8) -> Limits {
+        let shift = if sharpness > 4 {
+            2
+        } else if sharpness > 0 {
+            1
+        } else {
+            0
+        };
+        let limit = if sharpness > 0 { (lvl >> shift).clamp(1, 9 - sharpness as i32) } else { (lvl >> shift).max(1) };
+        let blimit = 2 * (lvl + 2) + limit;
+        let sh = bd - 8;
+        Limits { limit: limit << sh, blimit: blimit << sh, thresh: (lvl >> 4) << sh }
     }
 }
 
-/// Filters plane `plane` (`data`, `stride`) of the frame, subsampled by (`ssx`, `ssy`).
-pub(crate) fn filter_plane<T: Pixel>(f: &LfFrame, data: &mut [T], stride: usize, plane: usize, ssx: usize, ssy: usize) {
+const LANES: usize = 8;
+
+/// Filters across one edge for up to eight samples along it that share an 8x8 block (so one filter size and
+/// strength): sample `lane` of the edge is at `pos + lane * lane_step`, and the samples across the edge are `step`
+/// apart. `size` 0 is the 4-tap filter, 1 up to the 8-tap one, 2 up to the 16-tap one (section 8.8.5 onwards).
+/// Lane-wise and branch-free within a group, so it compiles to vector code.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+fn filter_group<T: Pixel>(
+    d: &mut [T],
+    pos: usize,
+    step: usize,
+    lane_step: usize,
+    lanes: usize,
+    size: u8,
+    l: &Limits,
+    bd: u8,
+) {
+    // v[8 + k][lane]: sample k after the edge (k < 0: before it).
+    let n = if size == 2 { 8 } else { 4 };
+    let first = pos - n * step;
+    let mut v = [[0i32; LANES]; 16];
+    for k in 0..2 * n {
+        let row = first + k * step;
+        for (lane, x) in v[8 - n + k].iter_mut().enumerate().take(lanes) {
+            *x = d[row + lane * lane_step].get();
+        }
+    }
+    let one = 1 << (bd - 8);
+    let mut mask = [false; LANES];
+    let mut flat = [false; LANES];
+    let mut flat2 = [false; LANES];
+    let mut hev = [false; LANES];
+    for lane in 0..LANES {
+        let a = |k: usize| v[k][lane];
+        let (p3, p2, p1, p0, q0, q1, q2, q3) = (a(4), a(5), a(6), a(7), a(8), a(9), a(10), a(11));
+        mask[lane] = (p3 - p2).abs() <= l.limit
+            && (p2 - p1).abs() <= l.limit
+            && (p1 - p0).abs() <= l.limit
+            && (q1 - q0).abs() <= l.limit
+            && (q2 - q1).abs() <= l.limit
+            && (q3 - q2).abs() <= l.limit
+            && (p0 - q0).abs() * 2 + (p1 - q1).abs() / 2 <= l.blimit;
+        flat[lane] = size >= 1
+            && (p1 - p0).abs() <= one
+            && (q1 - q0).abs() <= one
+            && (p2 - p0).abs() <= one
+            && (q2 - q0).abs() <= one
+            && (p3 - p0).abs() <= one
+            && (q3 - q0).abs() <= one;
+        flat2[lane] = size == 2
+            && (a(12) - q0).abs() <= one
+            && (a(13) - q0).abs() <= one
+            && (a(14) - q0).abs() <= one
+            && (a(15) - q0).abs() <= one
+            && (a(3) - p0).abs() <= one
+            && (a(2) - p0).abs() <= one
+            && (a(1) - p0).abs() <= one
+            && (a(0) - p0).abs() <= one;
+        hev[lane] = (p1 - p0).abs() > l.thresh || (q1 - q0).abs() > l.thresh;
+    }
+    let live = &mask[..lanes];
+    if !live.iter().any(|&m| m) {
+        return;
+    }
+    // The results, as the samples are unless a filter changes them.
+    let mut out = v;
+    // The 4-tap filter.
+    let lo = -(1 << (bd - 1));
+    let hi = (1 << (bd - 1)) - 1;
+    let off = 0x80 << (bd - 8);
+    for lane in 0..LANES {
+        let c = |x: i32| x.clamp(lo, hi);
+        let (ps1, ps0, qs0, qs1) = (v[6][lane] - off, v[7][lane] - off, v[8][lane] - off, v[9][lane] - off);
+        let h = hev[lane];
+        let f = c(if h { c(ps1 - qs1) } else { 0 } + 3 * (qs0 - ps0));
+        let f1 = c(f + 4) >> 3;
+        let f2 = c(f + 3) >> 3;
+        let f3 = if h { 0 } else { (f1 + 1) >> 1 };
+        out[8][lane] = c(qs0 - f1) + off;
+        out[7][lane] = c(ps0 + f2) + off;
+        out[9][lane] = c(qs1 - f3) + off;
+        out[6][lane] = c(ps1 + f3) + off;
+    }
+    // The 8-tap flat filter.
+    if size >= 1 && flat[..lanes].iter().zip(live).any(|(&f, &m)| f && m) {
+        for lane in 0..LANES {
+            if !flat[lane] {
+                continue;
+            }
+            let a = |k: usize| v[k][lane];
+            let (p3, p2, p1, p0, q0, q1, q2, q3) = (a(4), a(5), a(6), a(7), a(8), a(9), a(10), a(11));
+            out[5][lane] = (3 * p3 + 2 * p2 + p1 + p0 + q0 + 4) >> 3;
+            out[6][lane] = (2 * p3 + p2 + 2 * p1 + p0 + q0 + q1 + 4) >> 3;
+            out[7][lane] = (p3 + p2 + p1 + 2 * p0 + q0 + q1 + q2 + 4) >> 3;
+            out[8][lane] = (p2 + p1 + p0 + 2 * q0 + q1 + q2 + q3 + 4) >> 3;
+            out[9][lane] = (p1 + p0 + q0 + 2 * q1 + q2 + 2 * q3 + 4) >> 3;
+            out[10][lane] = (p0 + q0 + q1 + 2 * q2 + 3 * q3 + 4) >> 3;
+        }
+    }
+    // The 16-tap flat filter: output i (-7..7) is (v[i] + the sum of v over i-7..=i+7, clamped to the taps) >> 4,
+    // rounded; a running sum.
+    if size == 2 && flat2[..lanes].iter().zip(&flat[..lanes]).zip(live).any(|((&f2, &f), &m)| f2 && f && m) {
+        for lane in 0..LANES {
+            if !(flat2[lane] && flat[lane]) {
+                continue;
+            }
+            let at = |k: isize| v[(k.clamp(-8, 7) + 8) as usize][lane];
+            let mut sum: i32 = (-14..=0).map(at).sum();
+            for i in -7..7isize {
+                out[(i + 8) as usize][lane] = (sum + at(i) + 8) >> 4;
+                sum += at(i + 8) - at(i - 7);
+            }
+        }
+    }
+    // Write back the samples a filter may have changed, in lanes it applies to.
+    let (from, to) = if size == 2 {
+        (1, 15)
+    } else if size == 1 {
+        (5, 11)
+    } else {
+        (6, 10)
+    };
+    for k in from..to {
+        let row = first + (k + n - 8) * step;
+        for lane in 0..lanes {
+            if mask[lane] {
+                d[row + lane * lane_step] = T::put(out[k][lane]);
+            }
+        }
+    }
+}
+
+crate::simd::multiversion! {
+    /// Filters plane `plane` (`data`, `stride`) of the frame, subsampled by (`ssx`, `ssy`).
+    pub(crate) fn filter_plane<T: Pixel>(
+        f: &LfFrame,
+        data: &mut [T],
+        stride: usize,
+        plane: usize,
+        ssx: usize,
+        ssy: usize,
+    ) => filter_plane_impl
+}
+
+#[inline(always)]
+fn filter_plane_impl<T: Pixel>(f: &LfFrame, data: &mut [T], stride: usize, plane: usize, ssx: usize, ssy: usize) {
     let (sx, sy) = if plane == 0 { (0, 0) } else { (ssx, ssy) };
     for row in (0..f.mi_rows).step_by(8) {
         for col in (0..f.mi_cols).step_by(8) {
@@ -152,6 +234,7 @@ pub(crate) fn filter_plane<T: Pixel>(f: &LfFrame, data: &mut [T], stride: usize,
 }
 
 #[allow(clippy::too_many_arguments)]
+#[inline(always)]
 fn filter_superblock<T: Pixel>(
     f: &LfFrame,
     data: &mut [T],
@@ -203,37 +286,22 @@ fn filter_superblock<T: Pixel>(
             let apply = block_edge || (tx_edge && (is_intra || !m.skip));
             // Filter size (section 8.8.3).
             let base = if tx == 0 && is32 { 1 } else { tx.min(2) };
-            let size = if pass == 0 && sx == 1 && base == 2 && x >> 3 == mi_cols - 1 {
-                1
-            } else if pass == 1 && sy == 1 && base == 2 && y >> 3 == mi_rows - 1 {
-                1
-            } else {
-                base
-            };
+            // A 16-wide filter at a subsampled plane's last 8x8 column (row) is cut down to the 8-wide one.
+            let last_col = pass == 0 && sx == 1 && x >> 3 == mi_cols - 1;
+            let last_row = pass == 1 && sy == 1 && y >> 3 == mi_rows - 1;
+            let size = if base == 2 && (last_col || last_row) { 1 } else { base };
             // Strength (section 8.8.4).
             let mode_type = matches!(m.y_mode, 10 | 11 | 13) as usize;
             let lvl = f.lvl[m.segment_id as usize][m.ref_frame[0].max(0) as usize][mode_type] as i32;
             if apply && lvl > 0 {
-                let shift = if f.sharpness > 4 {
-                    2
-                } else if f.sharpness > 0 {
-                    1
-                } else {
-                    0
-                };
-                let limit = if f.sharpness > 0 {
-                    (lvl >> shift).clamp(1, 9 - f.sharpness as i32)
-                } else {
-                    (lvl >> shift).max(1)
-                };
-                let blimit = 2 * (lvl + 2) + limit;
-                let thresh = lvl >> 4;
+                let l = Limits::new(lvl, f.sharpness, f.bd);
                 let px = x >> sx;
                 let py = y >> sy;
-                for k in 0..group.min(edge_len - i) {
-                    let (pos, step) =
-                        if pass == 0 { ((py + k) * stride + px, 1) } else { (py * stride + px + k, stride) };
-                    filter_sample(data, pos, step, size, limit, blimit, thresh, f.bd);
+                let lanes = group.min(edge_len - i);
+                if pass == 0 {
+                    filter_group(data, py * stride + px, 1, stride, lanes, size, &l, f.bd);
+                } else {
+                    filter_group(data, py * stride + px, stride, 1, lanes, size, &l, f.bd);
                 }
             }
             i += group;
