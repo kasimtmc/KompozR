@@ -46,9 +46,16 @@ struct Video {
     reader_format: i32,
     hardware: bool,
     desc: crate::android::media3::VideoDescription,
+    /// What the description was made of (followed as the decoder's output format changes).
+    format: crate::android::ndk_media::TrackFormat,
+    forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
+    log: Option<kompoz_graphics::video::grading::LogCurve>,
     info: VideoTrackInfo,
     input_done: bool,
     output_done: bool,
+    /// The first picture, decoded as the media was opened (its format then known: HDR10's static metadata, which
+    /// HEVC carries in its pictures' SEI where the container doesn't say it), given first.
+    primed: Option<(i64, GpuVideoFrame)>,
 }
 
 impl VideoDecoder for Video {
@@ -57,6 +64,7 @@ impl VideoDecoder for Video {
     }
 
     fn seek(&mut self, time_us: i64) -> Result<(), String> {
+        self.primed = None;
         self.extractor.seek(time_us.max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
         self.codec.flush();
         // (pictures the flush left in the reader)
@@ -67,6 +75,9 @@ impl VideoDecoder for Video {
     }
 
     fn next_frame(&mut self) -> Result<Option<(i64, GpuVideoFrame)>, String> {
+        if let Some(p) = self.primed.take() {
+            return Ok(Some(p));
+        }
         let start = monotonic_ns();
         while !self.output_done {
             if monotonic_ns() - start > STUCK_NS {
@@ -88,6 +99,20 @@ impl VideoDecoder for Video {
                 }
             }
             let (i, info) = self.codec.output(5_000);
+            if i == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
+                // (its colours and HDR10 metadata as the decoder says them now: the pictures', and the track's)
+                if let Some(f) = self.codec.output_format() {
+                    self.desc = super::player::followed_description(
+                        &self.format,
+                        &f,
+                        self.desc.high_depth,
+                        self.forced,
+                        self.log,
+                    );
+                    self.info.color = self.desc.color;
+                }
+                continue;
+            }
             if i <= AMEDIA_ERROR_BASE {
                 return Err(format!("the video decoder ({}) failed ({i})", self.codec.name()));
             }
@@ -272,6 +297,22 @@ fn audio_format(a: &AudioEncoding) -> Option<Format> {
     Some(f)
 }
 
+/// The frames a sound encoder (its output `format`) begins with before the sound: what it says, else AAC-LC's
+/// 2048 (c2.android.aac.encoder says nothing; 2048 measured on a phone, the FDK encoder's delay). Taken off the
+/// times, the first below 0: MediaMuxer then writes the edit list that leaves them unplayed, as Media3's muxers
+/// do for an encoder's delay. None before Android 11, whose MediaMuxer refuses times below 0 (Media3 there
+/// shifts the track back, the priming played).
+fn priming(format: &Format) -> i64 {
+    if crate::android::ndk::api_level() < 30 {
+        return 0;
+    }
+    match format.int(c"encoder-delay") {
+        Some(frames) => frames.max(0) as i64,
+        None if format.string(c"mime").as_deref() == Some("audio/mp4a-latm") => 2048,
+        None => 0,
+    }
+}
+
 /// One encoder writing into the muxer.
 struct Track {
     codec: Codec,
@@ -280,6 +321,9 @@ struct Track {
     index: Option<usize>,
     format: Option<Format>,
     done: bool,
+    /// The sound encoder's priming (µs), taken off its times: the muxer writes the edit list that leaves it
+    /// unplayed (the first sound otherwise 42.7 ms late at 48 kHz).
+    delay_us: i64,
 }
 
 struct Sink {
@@ -305,6 +349,7 @@ impl Sink {
     /// What `video`'s (else the sound's) encoder has, into the muxer; `until_end`: until its end.
     fn drain(&mut self, video: bool, until_end: bool) -> Result<(), String> {
         let start = monotonic_ns();
+        let rate = self.audio_rate.max(1) as i64;
         loop {
             let Some(t) = self.track(video).as_mut() else { return Ok(()) };
             if t.done {
@@ -316,6 +361,9 @@ impl Sink {
             let (i, info) = t.codec.output(if until_end { 10_000 } else { 0 });
             if i == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
                 t.format = t.codec.output_format();
+                if !video && let Some(f) = &t.format {
+                    t.delay_us = priming(f) * 1_000_000 / rate;
+                }
                 self.start_muxer()?;
                 continue;
             }
@@ -332,6 +380,8 @@ impl Sink {
             let bytes = if config { Vec::new() } else { t.codec.output_bytes(i as usize, &info).to_vec() };
             t.codec.release(i as usize, false);
             t.done = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
+            let mut info = info;
+            info.presentation_time_us -= t.delay_us;
             if !bytes.is_empty() {
                 let index = t.index;
                 match (self.started, index) {
@@ -374,8 +424,16 @@ impl Sink {
         Ok(())
     }
 
-    /// `bytes` into `video`'s (else the sound's) encoder at `time_us`, in as many input buffers as they need.
-    fn feed(&mut self, video: bool, mut bytes: &[u8], time_us: i64, us_per_byte: f64) -> Result<(), String> {
+    /// `bytes` into `video`'s (else the sound's) encoder at `time_us`, in as many input buffers as they need (sound
+    /// cut at whole frames of `frame_bytes`: a mono 16-bit frame is 2 bytes, a stereo one 4).
+    fn feed(
+        &mut self,
+        video: bool,
+        mut bytes: &[u8],
+        time_us: i64,
+        us_per_byte: f64,
+        frame_bytes: usize,
+    ) -> Result<(), String> {
         let mut at = time_us;
         let start = monotonic_ns();
         while !bytes.is_empty() {
@@ -384,7 +442,11 @@ impl Sink {
                 match t.codec.input(2_000) {
                     Some((i, buffer)) => {
                         // (a picture whole: an encoder's input buffer always holds one)
-                        let n = if video { bytes.len().min(buffer.len()) } else { bytes.len().min(buffer.len()) & !3 };
+                        let room = bytes.len().min(buffer.len());
+                        let n = if video { room } else { room - room % frame_bytes.max(1) };
+                        if n == 0 {
+                            return Err(format!("the encoder ({})'s input buffer holds no whole frame", t.name));
+                        }
                         buffer[..n].copy_from_slice(&bytes[..n]);
                         t.codec.queue(i, n, at, 0);
                         Some(n)
@@ -429,7 +491,7 @@ impl MediaSink for Sink {
     }
 
     fn write_video(&mut self, yuv: &[u8], time_us: i64) -> Result<(), String> {
-        self.feed(true, yuv, time_us, 0.0)?;
+        self.feed(true, yuv, time_us, 0.0, 1)?;
         self.video_frames += 1;
         self.last_us = self.last_us.max(time_us);
         Ok(())
@@ -439,7 +501,7 @@ impl MediaSink for Sink {
         let channels = self.audio_channels.max(1);
         let pcm: Vec<u8> = samples.iter().flat_map(|v| ((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()).collect();
         let us_per_byte = 1_000_000.0 / (self.audio_rate.max(1) as f64 * channels as f64 * 2.0);
-        self.feed(false, &pcm, time_us, us_per_byte)?;
+        self.feed(false, &pcm, time_us, us_per_byte, channels * 2)?;
         self.last_us = self.last_us.max(time_us);
         Ok(())
     }
@@ -515,7 +577,7 @@ impl ExportPlatform for AndroidExport {
             color: desc.color,
             mime,
         };
-        Ok(Some(Box::new(Video {
+        let mut video = Video {
             _source: source,
             extractor,
             codec,
@@ -523,10 +585,16 @@ impl ExportPlatform for AndroidExport {
             reader_format,
             hardware,
             desc,
+            format,
+            forced,
+            log,
             info,
             input_done: false,
             output_done: false,
-        })))
+            primed: None,
+        };
+        video.primed = video.next_frame()?;
+        Ok(Some(Box::new(video)))
     }
 
     fn open_audio(&self, uri: &str) -> Result<Option<Box<dyn AudioDecoder>>, String> {
@@ -575,7 +643,7 @@ impl ExportPlatform for AndroidExport {
             if !codec.start_encoder(&format) {
                 return Err(format!("the {mime} encoder ({name}) refused its format"));
             }
-            Ok(Track { codec, name, index: None, format: None, done: false })
+            Ok(Track { codec, name, index: None, format: None, done: false, delay_us: 0 })
         };
         let video = match &settings.video {
             Some(v) => Some(start(&v.mime, v.hdr.is_some(), video_format(v))?),
