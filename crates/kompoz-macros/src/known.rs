@@ -27,6 +27,7 @@ pub(crate) fn indexed_method(name: &str) -> Result<bool> {
 }
 
 /// A function's or method's parameters: what it is, whether each has a default, and whether one is `#[memoized]`.
+#[derive(Clone)]
 struct Shape {
     kind: Kind,
     defaults: Vec<bool>,
@@ -63,7 +64,7 @@ impl Shape {
 }
 
 /// The functions and methods with named, defaulted parameters a body's calls may call.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Known {
     functions: HashMap<String, Vec<Shape>>,
     methods: HashMap<String, Vec<Shape>>,
@@ -95,8 +96,22 @@ impl Known {
     pub(crate) fn for_crate() -> Result<Known> {
         let package = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
         let krate = std::env::var("CARGO_CRATE_NAME").unwrap_or_default();
+        // (made once a process for each crate — a crate's every expansion reads the same — and cloned)
+        type Cache = std::sync::Mutex<HashMap<(String, String), Known>>;
+        static CACHE: OnceLock<Cache> = OnceLock::new();
+        let cache = CACHE.get_or_init(Default::default);
+        let key = (package, krate);
+        if let Some(k) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+            return Ok(k.clone());
+        }
+        let known = Known::build(&key.0, &key.1)?;
+        cache.lock().unwrap_or_else(|e| e.into_inner()).insert(key, known.clone());
+        Ok(known)
+    }
+
+    fn build(package: &str, krate: &str) -> Result<Known> {
         let mut known = Known::default();
-        let entries: Vec<&Entry> = index()?.iter().filter(|e| e.scope.includes(&package, &krate)).collect();
+        let entries: Vec<&Entry> = index()?.iter().filter(|e| e.scope.includes(package, krate)).collect();
         // (a function of this crate's own target hides a library's of its name, for what its parameters take:
         // `Label` of a test beside material3's)
         let own: std::collections::HashSet<&str> = entries
@@ -108,11 +123,13 @@ impl Known {
         // (a function of a name another of which takes no lambdas where it does: none of them takes Kotlin's
         // forms — which one a call calls isn't known)
         let mut disagreeing = std::collections::HashSet::new();
+        let lambda_lines: std::collections::HashSet<(&str, &str, &Scope)> = entries
+            .iter()
+            .filter(|l| l.kind == Kind::Lambdas)
+            .map(|l| (l.name.as_str(), l.owner.as_str(), &l.scope))
+            .collect();
         for e in entries.iter().filter(|e| matches!(e.kind, Kind::Fn | Kind::Kompozable) && !hidden(e)) {
-            let paired = entries
-                .iter()
-                .any(|l| l.kind == Kind::Lambdas && l.name == e.name && l.owner == e.owner && l.scope == e.scope);
-            if !paired {
+            if !lambda_lines.contains(&(e.name.as_str(), e.owner.as_str(), &e.scope)) {
                 disagreeing.insert(e.name.clone());
             }
         }
