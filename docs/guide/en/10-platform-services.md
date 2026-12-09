@@ -168,7 +168,7 @@ pub fn ShareCode(code: String) {
 
 ## Drag and drop
 
-`Modifier.dragAndDropSource` and `Modifier.dragAndDropTarget` are Compose's, between apps too: text, files and images dragged in from the system's file manager or browser, and out of the app, on Wayland, X11 (XDND), Windows (OLE), macOS and the web. `contentReceiver` takes what is dropped or pasted into a text field.
+`Modifier.dragAndDropSource` and `Modifier.dragAndDropTarget` are Compose's, between apps too: text, files and images dragged in from the system's file manager or browser, and out of the app, on Wayland, X11 (XDND), Windows (OLE), macOS, Android and the web. `contentReceiver` takes what is dropped or pasted into a text field.
 
 A source gives what its drag carries as the drag starts; a target says, as each drag starts, whether it wants it (here: one that may carry text), and takes what is dropped on it. `event.dragData()` reads it as Compose for desktop does: the basket below takes the fruits and text dropped from another app alike.
 
@@ -341,9 +341,9 @@ pub fn OpenNote() {
 
 ## The authentication prompt and secure windows
 
-`LocalAuthenticator` asks the user to prove it is them with what unlocks the device, in the system's own prompt: Android's `BiometricPrompt` (a fingerprint, a face, the PIN, pattern or password), Windows Hello, Touch ID or the password on macOS, polkit's on Linux. `authenticate` suspends until the prompt is done and gives `Succeeded`, `Cancelled` or `Failed` with a reason; cancelling its coroutine takes the prompt away. `availability` says beforehand whether there is such a prompt (`isAvailable()`) and whether anything is enrolled (`NoneEnrolled`: no screen lock, no fingerprint). Its answer is the system's word to the app; it unlocks no key and decrypts nothing.
+`LocalAuthenticator` asks the user to prove it is them with what unlocks the device, in the system's own prompt: Android's `BiometricPrompt` (a fingerprint, a face, the PIN, pattern or password), Windows Hello, Touch ID or the password on macOS, polkit's on Linux; the web has none. `authenticate` suspends until the prompt is done and gives `Succeeded`, `Cancelled` or `Failed` with a reason; cancelling its coroutine takes the prompt away. `availability` says beforehand whether there is such a prompt (`isAvailable()`) and whether anything is enrolled (`NoneEnrolled`: no screen lock, no fingerprint). Its answer is the system's word to the app; it unlocks no key and decrypts nothing.
 
-`Modifier.secureWindow()` keeps the window out of screenshots, screen recordings and shares, and its picture off Android's recents screen, while the layout is in the tree, as `keepScreenOn` holds: in a dialog or a popup too, and for the `Window`s a secure window opens.
+`Modifier.secureWindow()` keeps the window out of screenshots, screen recordings and shares, and its picture off Android's recents screen, while the layout is in the tree, as `keepScreenOn` holds: in a dialog or a popup too, and for the `Window`s a secure window opens. Android, Windows and macOS have it; Linux and the web don't let a window leave itself out of captures.
 
 <!-- example: kt/platform/authentication.kt -->
 ```kotlin
@@ -905,8 +905,8 @@ pub async fn is_hdr_online(url: String, token: String) -> bool {
 }
 ```
 
-The UI thread never waits for it. KompozR reads MP4/QuickTime and Matroska/WebM files itself, the same on every platform
-and their headers alone (a few range requests over HTTP); other media are asked of the platform, which may tell less:
+The UI thread never waits for it. KompozR reads MP4/QuickTime, Matroska/WebM and MPEG-TS files itself, the same on every
+platform and their headers alone (a transport stream's start and end; a few range requests over HTTP); other media are asked of the platform, which may tell less:
 see [the limits](../../limits.md#video-player).
 
 ## Log footage and LUTs
@@ -925,7 +925,7 @@ let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
 state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
 ```
 
-Every engine reads what the media's container says the same way (stage 17 V9): the log curve its camera metadata
+Every engine reads what the media's container says the same way: the log curve its camera metadata
 names (MP4/MOV boxes, Matroska tags; Apple Log as AVFoundation tags it), the HDR10+ metadata of each frame (its
 scene's peak steers the tone mapping; read from the file's own samples where the platform's decoder doesn't hand it
 over — not on the web, whose browsers give no frame's metadata) and Dolby Vision, played by the platform's Dolby

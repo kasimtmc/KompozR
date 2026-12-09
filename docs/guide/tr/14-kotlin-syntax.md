@@ -4,8 +4,8 @@ KompozR'ın Kotlin yazımı, Compose uygulamalarının yazdığı Kotlin'dir; bi
 
 ## Nereye yazılır
 
-- `kompoz_file!("src/app.kt")` ile okunan bir `.kt` dosyasına (yol paketin klasöründen). Dosya düz Kotlin'dir: Kotlin'in izin verdiği her şey yazılabilir, hatalar dosyanın satırlarını gösterir.
-- Bir Rust kaynağındaki `kompoz! { … }` bloğuna. Bloğu önce Rust'ın sözcük çözümleyicisi okur; bu yüzden Kotlin'in izin verdiği birkaç şey yazılamaz: ters tırnaklı adlar (`` `fun name` ``), `\$` ve `\b` kaçışları, dört haneli `\u` (yerine `${'$'}`, `\u{8}`, `\u{41}` yazın), ters bölü içeren ham dizgiler. Makro yerine ne yazılacağını söyler.
+- `kompoz_file!("src/app.kt")` ile okunan bir `.kt` dosyasına (yol paketin klasöründen). Dosya düz Kotlin'dir: Kotlin'in izin verdiği her şey yazılabilir, çevirinin hataları dosyanın satırlarını söyler (`dosya:satır:sütun`). Rust'ın kendi derleyicisinin, dosyanın dönüştüğü Rust'taki hataları (bir tür uyuşmazlığı) `kompoz_file!` çağrısında görünür; kompoz-lsp onları Kotlin satırında gösterir.
+- Bir Rust kaynağındaki `kompoz! { … }` bloğuna. Bloğu önce Rust'ın sözcük çözümleyicisi okur; bu yüzden Kotlin'in izin verdiği birkaç şey yazılamaz: ters tırnaklı adlar (`` `fun name` ``), `\$` ve `\b` kaçışları, dört haneli `\u` (yerine `${'$'}`, `\u{8}`, `\u{41}` yazın), ters bölü içeren ham dizgiler, tırnaktan hemen önce gelen bir ad (`else"y"`). Makro yerine ne yazılacağını söyler.
 
 Bir paketin `.kt` dosyaları ve `kompoz!` blokları birbirlerini bir Kotlin paketinin bildirimleri gibi görür, paketin `pub` Rust öğelerini de görür; Rust da Kotlin'in bildirdiklerini görür. Burada bir Rust programının içinde Kotlin var ve ikisi birbirini çağırıyor:
 
@@ -186,8 +186,9 @@ Kotlin yazımı Compose'un değil, KompozR'ın kendi adlarını kullanır.
 
 ## Sınırlar
 
-- Kotlin'in kendi derleyicisi yoktur: çevrilemeyen bir şey, Kotlin'in satırında neyin desteklenmediğini söyleyen bir derleme hatasıdır; hiçbir zaman sessiz bir farklılık değildir.
-- Java'nın kitaplıkları yoktur; Compose uygulamalarının kullandığı ve KompozR'ın sağladığı parçalar dışında (`java.time`'ın tarihleri, `java.util`'in `Calendar`, `Locale`, `UUID`'si).
+- Kotlin'in kendi derleyicisi yoktur: çevrilemeyen bir şey, Kotlin'in satırında neyin desteklenmediğini söyleyen bir derleme hatasıdır; hiçbir zaman sessiz bir farklılık değildir (bilerek yapılan birkaç farklılık bilinen sınırlarda yazılıdır).
+- Java'nın kitaplıkları yoktur; Compose uygulamalarının kullandığı ve KompozR'ın sağladığı parçalar dışında (`java.time`'ın tarihleri, `java.util`'in `Calendar`, `Date`, `TimeZone`, `Locale`, `UUID`'si, `java.text.SimpleDateFormat`, `java.io.File`).
 - Kimlik: bir değişkenlik bağdaştırıcısından (`out T`) görülen değer, `===` için yeni bir nesnedir; daha dar öğeli bir koleksiyonun daha geniş öğeli olarak verilmesi de öyledir (bir `List<Dog>` bir `List<Animal>` olarak: aynı öğelerden yeni bir liste). Bir `List<Animal>` olarak verilen `MutableList<Dog>` verildiği anda okunur. Bir `StateFlow<Dog>` bir `Flow<Animal>` sayılır ama bir `StateFlow<Animal>` sayılmaz.
+- En üst düzeydeki bir `var` (ve sabit olmayan bir en üst düzey `val`) ile bir `object`'in özellikleri her iş parçacığının kendinedir: başka bir iş parçacığında çalışan kod (`withContext(Dispatchers.IO)`) o iş parçacığının orada yeniden yapılan kendi kopyasını görür.
 - İstisnalar ve lambdalardan sıçramalar yığını çözer: bir uygulama Rust'ın varsayılanı olan `panic = "unwind"`'ı korur.
 - [Bilinen sınırlar](../../limits.tr.md), çevirinin henüz yapmadıklarını sayar.
