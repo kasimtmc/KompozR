@@ -740,6 +740,8 @@ pub(crate) fn trait_object(name: &str) -> Option<&'static str> {
     let is_trait = index::ITEMS
         .iter()
         .any(|i| i.via == name && i.owner.is_empty() && i.kind == Kind::Method && i.module != "private");
+    // ((stage 18) a trait of supertraits only, `StyleScope` of the style scopes)
+    let is_trait = is_trait || index::SUPERTRAITS_ONLY.contains(&name);
     if !is_trait && arcs + rcs == 0 {
         return None;
     }
@@ -965,6 +967,30 @@ pub(crate) fn members_of(owner: &str, kotlin: &str) -> impl Iterator<Item = &'st
         }));
     }
     found.into_iter()
+}
+
+/// (stage 18) Kotlin's `density` read on a scope that is itself a `Density` (a `DrawScope`, `MeasureScope`,
+/// `CacheDrawScope`…; Rust's scope holds one and derefs to it), `item` the member found for it: Kotlin's `density`
+/// there is the Density's `Float`, but the scope's own getter of its `Density` object, of the same Rust name, shadows
+/// the Density's. That getter, whose value's `density` field the read is; none where nothing shadows it.
+pub(crate) fn density_shadowing(owner: &str, item: &Item) -> Option<&'static Item> {
+    let of_density = |i: &Item| {
+        let ret = i.ret.trim();
+        i.params.is_empty()
+            && (ret == "Density" || ret.ends_with("::Density"))
+            && !i.owner.is_empty()
+            && i.owner != "Density"
+    };
+    if item.kotlin != "density" || owner.is_empty() || owner == "Density" {
+        return None;
+    }
+    if !(of_density(item) || (item.owner == "Density" && item.kind == Kind::Property)) {
+        return None;
+    }
+    if !index::deref_chain(owner).contains(&"Density") {
+        return None;
+    }
+    members_of(owner, "density").find(|i| of_density(i))
 }
 
 /// (stage 17 K11) [`members_of`] for a read, `x.label`: a property of the name before a function of it (Kotlin's class

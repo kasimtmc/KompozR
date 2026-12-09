@@ -246,6 +246,9 @@ mod tests {
         assert_eq!(last("import plyg.kompozr.vico.Fill as Paint\nval f = Paint"), "VicoFill");
         assert_eq!(last("import plyg.kompozr.vico.*\nval f = Fill"), "VicoFill");
         assert_eq!(last("import plyg.kompozr.vico.*\nval f = Insets"), "VicoInsets");
+        // (Vico's `Interaction` by its import; Compose's without one)
+        assert_eq!(last("val i = Interaction"), "Interaction");
+        assert_eq!(last("import plyg.kompozr.vico.Interaction\nval i = Interaction"), "CartesianMarkerInteraction");
         // (the import by name, the file's own class)
         assert_eq!(last("import plyg.kompozr.vico.*\nimport plyg.kompozr.graphics.Fill\nval f = Fill"), "Fill");
         assert_eq!(last("import plyg.kompozr.vico.*\nclass Fill\nval f = Fill"), "Fill");

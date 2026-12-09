@@ -2590,6 +2590,8 @@ pub trait Check: ::kompoz::runtime::kt::KtObject {
         ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
     }
 }
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl<__KzF: ::core::ops::Fn(::std::string::String) -> bool + 'static> Check for __KzF {
     fn test(&self, text: ::std::string::String) -> bool {
         self(text)
@@ -2682,6 +2684,8 @@ pub trait Fetcher: ::kompoz::runtime::kt::KtObject {
         ::kompoz::runtime::kt::KtClassOf::kt_class_of(self)
     }
 }
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+#[allow(dead_code)]
 impl<__KzF, __KzFut> Fetcher for __KzF
 where
     __KzF: ::core::ops::Fn(::std::string::String) -> __KzFut + 'static,

@@ -662,17 +662,10 @@ impl<P: Platform> AppCore<P> {
                 // The window's keys: an open menu of the drawn menu bar's first (it has the keyboard), then the
                 // window's own handlers around its focused path, then the menu bar's shortcuts and mnemonics
                 // (where the platform's own menu doesn't run the shortcuts).
-                let (preview, after) = (Rc::downgrade(request), Rc::downgrade(request));
                 let shown = self.menu_bar_shown.clone();
-                host.set_window_key_handlers(Some((
-                    Rc::new(move |e| {
-                        preview.upgrade().is_some_and(|r| r.menu_bar_preview_key(e) || r.on_preview_key_event(e))
-                    }),
-                    Rc::new(move |e| {
-                        let accelerators = shown.peek() != MenuBarShown::Native;
-                        after.upgrade().is_some_and(|r| r.on_key_event(e) || r.menu_bar_key(e, accelerators))
-                    }),
-                )));
+                host.set_window_key_handlers(Some(WindowRequest::key_handlers(request, move || {
+                    shown.peek() != MenuBarShown::Native
+                })));
                 host
             }
         };

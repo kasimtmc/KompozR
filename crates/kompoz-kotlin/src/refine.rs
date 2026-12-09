@@ -10,6 +10,58 @@
 
 use crate::ast::*;
 
+/// (stage 18) The API's generic `fun interface`s whose one abstract function has the type parameter as its receiver
+/// (Compose's `fun interface CustomStyle<ScopeT> { fun ScopeT.applyStyle() }`): (the interface, its function, the
+/// type parameter's index). A crate's `fun interface MyStyle : CustomStyle<MyScope>` has that function as its own,
+/// `fun MyScope.applyStyle()` ([`inherited_sams`]).
+pub(crate) const API_SAMS: &[(&str, &str, usize)] = &[("CustomStyle", "applyStyle", 0)];
+
+/// (stage 18) A `fun interface` of the crate's deriving from one of [`API_SAMS`] without an abstract function of
+/// its own: the API interface's, its receiver the type argument given (`fun interface MediaPlayerStyle :
+/// CustomStyle<MediaPlayerStyleScope>` declares `fun MediaPlayerStyleScope.applyStyle()`), what its lambdas and the
+/// classes implementing it give.
+pub(crate) fn inherited_sams(file: &mut File) {
+    for d in &mut file.decls {
+        inherited_sam(d);
+    }
+}
+
+fn inherited_sam(d: &mut Decl) {
+    let Decl::Class(c) = d else { return };
+    for m in &mut c.body.members {
+        if let Member::Decl(d) = m {
+            inherited_sam(d);
+        }
+    }
+    if c.kind != ClassKind::FunInterface {
+        return;
+    }
+    let own = c.body.members.iter().any(|m| matches!(m, Member::Decl(Decl::Function(f)) if f.body.is_none()));
+    if own {
+        return;
+    }
+    let found = c.supers.iter().find_map(|s| {
+        let TypeKind::Named(segs) = &s.ty.kind else { return None };
+        let last = segs.last()?;
+        let (_, name, index) = API_SAMS.iter().find(|(t, _, _)| *t == last.name.name)?;
+        let TypeArg::Type { ty, .. } = last.args.get(*index)? else { return None };
+        Some((ty.clone(), *name, s.loc))
+    });
+    let Some((receiver, name, loc)) = found else { return };
+    c.body.members.push(Member::Decl(Decl::Function(Box::new(Function {
+        annotations: Vec::new(),
+        modifiers: Modifiers::default(),
+        type_params: Vec::new(),
+        receiver: Some(receiver),
+        name: Ident { name: name.to_string(), backticked: false, loc },
+        params: Vec::new(),
+        result: None,
+        constraints: Vec::new(),
+        body: None,
+        loc,
+    }))));
+}
+
 /// The file's declarations' types settled (see the module's doc).
 pub(crate) fn state_collections(file: &mut File) {
     let mut own = std::collections::HashSet::new();

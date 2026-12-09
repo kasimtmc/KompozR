@@ -250,12 +250,23 @@ impl Gen<'_, '_> {
                 && receiver_name(r).is_some()
             {
                 let rt = self.rust_type(r, TypePos::Value);
-                inputs.push(quote_spanned!(span=> &mut #rt));
+                // ((stage 18) a style scope: lent, `&dyn MediaPlayerStyleScope`)
+                inputs.push(if self.lent_scope(r) {
+                    quote_spanned!(span=> &#rt)
+                } else {
+                    quote_spanned!(span=> &mut #rt)
+                });
             }
             for p in &f.params {
                 let i = self.rust_type(&p.ty, TypePos::Value);
                 // (a drawing object, lent mutably: `(DrawScope) -> Unit` takes a `&mut DrawScope<'_>`)
-                inputs.push(if self.lent_mut(&p.ty) { quote_spanned!(span=> &mut #i) } else { i });
+                inputs.push(if self.lent_mut(&p.ty) {
+                    quote_spanned!(span=> &mut #i)
+                } else if self.lent_scope(&p.ty) {
+                    quote_spanned!(span=> &#i)
+                } else {
+                    i
+                });
             }
             let unit = self.ty_of(&f.result) == Ty::Unit;
             // ((stage 14 WPB) `suspend (A) -> R`: a function giving a future — a parameter's `impl AsyncFn(A) -> R`,
@@ -313,11 +324,44 @@ impl Gen<'_, '_> {
         if !t.nullable && matches!(pos, TypePos::Param | TypePos::DefaultedParam) && self.lent_mut(t) {
             return quote_spanned!(span=> &mut #base);
         }
+        // ((stage 18) a style scope's parameter: lent, `&dyn StyleScope`)
+        if !t.nullable && matches!(pos, TypePos::Param | TypePos::DefaultedParam) && self.lent_scope(t) {
+            return quote_spanned!(span=> &#base);
+        }
         match (t.nullable, pos) {
             (true, TypePos::Param) => quote_spanned!(span=> impl ::core::convert::Into<::core::option::Option<#base>>),
             (true, _) => quote_spanned!(span=> ::core::option::Option<#base>),
             (false, TypePos::Param) if is_string || is_view => quote_spanned!(span=> impl ::core::convert::Into<#base>),
             _ => base,
+        }
+    }
+
+    /// (stage 18) Whether `t` is a style scope, which Rust lends ([`lent_scope_name`](Self::lent_scope_name)).
+    pub(crate) fn lent_scope(&self, t: &Type) -> bool {
+        match &t.kind {
+            TypeKind::Named(segs) => {
+                segs.len() == 1 && segs[0].args.is_empty() && self.lent_scope_name(&segs[0].name.name)
+            }
+            _ => false,
+        }
+    }
+
+    /// (stage 18) Whether Kotlin's type `name` is a style scope: the API's (`StyleScope`, a `CustomStyleScope`, the
+    /// scopes a style scope is made of), or a crate's interface extending one (`interface MediaPlayerStyleScope :
+    /// StyleScope`). Rust lends one for as long as a style runs (`&dyn StyleScope`, a scope of the node's build):
+    /// its values are `dyn` ones, a parameter's `&dyn MediaPlayerStyleScope`.
+    pub(crate) fn lent_scope_name(&self, name: &str) -> bool {
+        let lent_api = |n: &str| {
+            n == "CustomStyleScope"
+                || crate::index::deref_chain(n).contains(&"CustomStyleScope")
+                || (n != "Density" && crate::index::deref_chain("StyleScope").contains(&n))
+        };
+        match self.user_class(name) {
+            Some(c) => {
+                c.shape == super::class::Shape::Interface
+                    && crate::index::deref_chain(&c.rust).iter().any(|n| *n != c.rust && lent_api(n))
+            }
+            None => super::resolve::trait_object(name).is_some() && lent_api(name),
         }
     }
 
@@ -534,6 +578,14 @@ impl Gen<'_, '_> {
                 let i = proc_macro2::Ident::new(crate::index::base_value_type(name).unwrap_or_default(), span);
                 quote_spanned!(span=> #i)
             }
+            // ((stage 18) a style scope, the API's or the crate's: its `dyn` value, lent where it is used)
+            _ if args.is_empty() && self.lent_scope_name(name) => {
+                let i = match self.type_user_class(name) {
+                    Some(c) => proc_macro2::Ident::new(&c.rust, span),
+                    None => self.name_ident(name, last.name.loc),
+                };
+                quote_spanned!(span=> dyn #i)
+            }
             // (a user's type by its Rust name: a nested one named alone inside its class; ((stage 16 K3) before the
             // API's of its name — a local class `Shape`, the file's own declaration, is what Kotlin sees)
             _ if self.type_user_class(name).is_some() => {
@@ -622,6 +674,11 @@ impl Gen<'_, '_> {
                 let t = self.rust_of_ty(t, span);
                 quote_spanned!(span=> ::core::ops::RangeInclusive<#t>)
             }
+            // ((stage 18) Kotlin's `Pair`: a tuple, as `to` makes one)
+            Ty::Pair(a, b) => {
+                let (a, b) = (self.rust_of_ty(a, span), self.rust_of_ty(b, span));
+                quote_spanned!(span=> (#a, #b))
+            }
             // (a shared or boxed trait object: `Rc<dyn Style>`, the pointer's path written out)
             Ty::Named(n, args)
                 if matches!(n.as_str(), "Rc" | "Arc" | "Box")
@@ -681,8 +738,16 @@ impl Gen<'_, '_> {
     /// What a lambda given to a parameter of function type `f` becomes (`stored`: the function keeps it).
     pub(crate) fn lambda_info(&mut self, f: &FunctionType, stored: bool) -> LInfo {
         let mut inputs = Vec::new();
-        let receiver = f.receiver.as_ref().and_then(|r| receiver_name(r));
-        if let Some(r) = &receiver {
+        let mut receiver = f.receiver.as_ref().and_then(|r| receiver_name(r));
+        if let Some(r) = &f.receiver
+            && self.lent_scope(r)
+            && let Some(name) = &receiver
+        {
+            // ((stage 18) a style scope's: lent, `&dyn MyScope`, by its Rust name)
+            let rust = self.user_class(name).map_or(name.clone(), |c| c.rust.clone());
+            inputs.push(format!("&dyn {rust}"));
+            receiver = Some(rust);
+        } else if let Some(r) = &receiver {
             inputs.push(format!("&mut {r}"));
         }
         for p in &f.params {

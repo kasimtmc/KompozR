@@ -294,6 +294,7 @@ pub fn generate(
                     // ((stage 16 K3) its declared types settled as the text's are: one function's the same in both)
                     let mut f = crate::parser::parse(&tokens, &mut d);
                     crate::refine::state_collections(&mut f);
+                    crate::refine::inherited_sams(&mut f);
                     f
                 })
                 .collect()
@@ -907,11 +908,19 @@ impl<'a, 'd> Gen<'a, 'd> {
         self.file.vals.insert(kotlin.to_string(), FileVal { rust: value_name(kotlin), ty, form });
     }
 
+    /// (stage 18) Whether `f` extends a style scope (`fun MediaPlayerStyleScope.playerPlaying(block: () -> Unit)`):
+    /// the scope lent for as long as the style runs, the lambdas it is given run there, borrowing (an inline
+    /// function's, no `'static`) — what captures the scope can't outlive it.
+    pub(crate) fn lends_its_lambdas(&self, f: &Function) -> bool {
+        !f.is_kompozable() && f.receiver.as_ref().is_some_and(|r| !r.nullable && self.lent_scope(r))
+    }
+
     /// What a call of a file's function needs to know of it.
     fn file_fn(&mut self, f: &Function) -> FileFn {
         let kompozable = f.is_kompozable();
         let inline = f.modifiers.has(ModifierKind::Inline);
-        let mut params: Vec<PInfo> = f.params.iter().map(|p| self.param_info(p, inline)).collect();
+        let lent = self.lends_its_lambdas(f);
+        let mut params: Vec<PInfo> = f.params.iter().map(|p| self.param_info(p, inline || lent)).collect();
         // ((stage 14 WPB) an inline function's lambdas may suspend in a coroutine: its twin, `jumps`)
         if self.has_inline_twin(f) {
             for l in params.iter_mut().filter_map(|p| p.lambda.as_mut()) {
@@ -1087,6 +1096,8 @@ impl<'a, 'd> Gen<'a, 'd> {
         let mut self_ty = None;
         // (a drawing object's extension: its receiver `&mut self`, as Rust lends it)
         let mut self_mut = false;
+        // ((stage 18) a style scope's extension: of its lent `dyn` value, `&self`)
+        let mut self_lent = false;
         let receiver_rust = match (kompozable, nullable_receiver) {
             (true, _) => "__kz_this",
             // ((stage 16) bound to a local, `let this = self;`, which the smart cast rebinds)
@@ -1122,13 +1133,15 @@ impl<'a, 'd> Gen<'a, 'd> {
                         self.type_owner(&n)
                     };
                     self_mut = !kompozable && self.lent_mut(r);
+                    self_lent = !kompozable && !nullable && self.lent_scope(r);
+                    let rust_ty = if self_lent { quote_spanned!(span=> #rust_ty + '_) } else { rust_ty };
                     self.receivers.push(ImplicitReceiver {
                         rust: receiver_rust.into(),
                         ty: name.clone(),
                         value: self.ty_of(r),
                         labels: vec![f.name.name.clone()],
                         depth: 0,
-                        by_ref: false,
+                        by_ref: self_lent,
                         by_mut: self_mut,
                         owned_used: Default::default(),
                     });
@@ -1160,8 +1173,9 @@ impl<'a, 'd> Gen<'a, 'd> {
         }
         // ((stage 17) a preview's `@PreviewParameter`: kompoz-preview's attribute on it, `preview`)
         let previewable = preview::previewable(f, kompozable, unit);
+        let lent = self.lends_its_lambdas(f);
         for p in &f.params {
-            let (tokens, convert) = self.param(p, restartable, inline);
+            let (tokens, convert) = self.param(p, restartable, inline || lent);
             let provided = self.preview_parameter_attr(f, p, previewable);
             params.push(quote!(#provided #tokens));
             converts.extend(convert);
@@ -1298,7 +1312,13 @@ impl<'a, 'd> Gen<'a, 'd> {
                     }
                 };
             }
-            let receiver = if self_mut { quote_spanned!(span=> &mut self) } else { quote_spanned!(span=> self) };
+            let receiver = if self_mut {
+                quote_spanned!(span=> &mut self)
+            } else if self_lent {
+                quote_spanned!(span=> &self)
+            } else {
+                quote_spanned!(span=> self)
+            };
             // ((stage 16) of a function type: of every function of it, a closure or a shared one, `&self` — the trait
             // implemented for `__KzF: Fn(…) -> R`)
             let (generics, self_ty, receiver) = match &f.receiver {
@@ -1496,7 +1516,10 @@ impl<'a, 'd> Gen<'a, 'd> {
                 // lambda, kept, its parameters typed for Rust to find the trait's blanket impl)
                 let lambda = lambda.or_else(|| {
                     let name = t.simple_name().filter(|_| !t.nullable)?;
-                    let fi = resolve::fun_interface_type(&name)?;
+                    let Some(fi) = resolve::fun_interface_type(&name) else {
+                        // ((stage 18) the crate's own: its function's receiver and parameters)
+                        return self.user_sam_info(&name);
+                    };
                     let mut info = Callee::from_item(fi).params.remove(0).lambda?;
                     (info.stored, info.typed) = (true, true);
                     Some(info)

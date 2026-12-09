@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -34,6 +34,27 @@ const ToggleStateMask: i32 = 3 << ToggleStateShift;
 /// it updates the state as the interaction implies, suspending if it must.
 pub type StyleStateInteractionProcessor =
     Rc<dyn Fn(Arc<dyn Interaction>, MutableStyleState) -> Pin<Box<dyn Future<Output = ()>>>>;
+
+/// What a state key of a class of one's own does (Compose's open member of `open class StyleStateKey<T>`, a
+/// subclass's override): told of the interactions a state holding the key observes, it updates the state as the
+/// interaction implies (Kotlin's `this` the key it is given). The Kotlin syntax's `class Presses :
+/// StyleStateKey<Int>(0) { override suspend fun processInteraction(…) … }` (`object Muted :
+/// StyleStateKey<Boolean>(false)`) is a [`StyleStateKey`] of an implementation of it
+/// ([`with_callbacks`](StyleStateKey::with_callbacks)).
+///
+/// Kotlin: `open class StyleStateKey<T>(defaultValue: T)`
+pub trait StyleStateKeyCallbacks<T: Clone + PartialEq + 'static>: kompoz_runtime::kt::KtClassOf + 'static {
+    /// Updates `style_state` as `interaction` implies (Compose's `processInteraction`): nothing by default.
+    fn process_interaction(
+        &self,
+        key: &StyleStateKey<T>,
+        interaction: Arc<dyn Interaction>,
+        style_state: MutableStyleState,
+    ) -> Pin<Box<dyn Future<Output = ()>>> {
+        let _ = (key, interaction, style_state);
+        Box::pin(async {})
+    }
+}
 
 /// The key of a value of a [`StyleState`] (Compose's `open class StyleStateKey<T>(defaultValue)`): the predefined
 /// states ([`Pressed`](StyleStateKey::Pressed), [`Hovered`](StyleStateKey::Hovered),
@@ -60,11 +81,17 @@ enum KeyKind<T: 'static> {
     Custom(Rc<CustomKey<T>>),
 }
 
-struct CustomKey<T> {
+struct CustomKey<T: 'static> {
     id: u64,
     default: T,
-    processor: Option<StyleStateInteractionProcessor>,
+    processor: Option<KeyProcessor<T>>,
+    /// Itself, what its processor is given as the key (Kotlin's `this`).
+    me: Weak<CustomKey<T>>,
 }
+
+/// A custom key's processing of interactions, given the key.
+type KeyProcessor<T> =
+    Rc<dyn Fn(&StyleStateKey<T>, Arc<dyn Interaction>, MutableStyleState) -> Pin<Box<dyn Future<Output = ()>>>>;
 
 impl<T: Clone> Clone for StyleStateKey<T> {
     fn clone(&self) -> Self {
@@ -108,13 +135,30 @@ impl<T: Clone + PartialEq + 'static> StyleStateKey<T> {
     ///
     /// Kotlin: `StyleStateKey(defaultValue: T)`
     pub fn new(default_value: T) -> StyleStateKey<T> {
+        Self::custom(default_value, None)
+    }
+
+    fn custom(default_value: T, processor: Option<KeyProcessor<T>>) -> StyleStateKey<T> {
         StyleStateKey {
-            kind: KeyKind::Custom(Rc::new(CustomKey {
+            kind: KeyKind::Custom(Rc::new_cyclic(|me| CustomKey {
                 id: NEXT_KEY.fetch_add(1, Ordering::Relaxed),
                 default: default_value,
-                processor: None,
+                processor,
+                me: me.clone(),
             })),
         }
+    }
+
+    /// A custom key of a class of one's own (Compose's subclass of `StyleStateKey`, `class Presses :
+    /// StyleStateKey<Int>(0) { … }`): `callbacks` its overrides, given the key.
+    pub fn with_callbacks(default_value: T, callbacks: impl StyleStateKeyCallbacks<T>) -> StyleStateKey<T> {
+        let callbacks = Rc::new(callbacks);
+        Self::custom(
+            default_value,
+            Some(Rc::new(move |key: &StyleStateKey<T>, interaction, state| {
+                callbacks.process_interaction(key, interaction, state)
+            })),
+        )
     }
 
     /// A custom key that updates a state from the interactions it observes, while the state holds the key's value
@@ -123,13 +167,10 @@ impl<T: Clone + PartialEq + 'static> StyleStateKey<T> {
         default_value: T,
         processor: impl Fn(Arc<dyn Interaction>, MutableStyleState) -> Pin<Box<dyn Future<Output = ()>>> + 'static,
     ) -> StyleStateKey<T> {
-        StyleStateKey {
-            kind: KeyKind::Custom(Rc::new(CustomKey {
-                id: NEXT_KEY.fetch_add(1, Ordering::Relaxed),
-                default: default_value,
-                processor: Some(Rc::new(processor)),
-            })),
-        }
+        Self::custom(
+            default_value,
+            Some(Rc::new(move |_: &StyleStateKey<T>, interaction, state| processor(interaction, state))),
+        )
     }
 
     /// Its value where a state doesn't set it (Compose's `defaultValue`).
@@ -185,7 +226,8 @@ impl<T> AnyStyleStateKey for CustomKey<T> {
         interaction: Arc<dyn Interaction>,
         state: MutableStyleState,
     ) -> Option<Pin<Box<dyn Future<Output = ()>>>> {
-        self.processor.as_ref().map(|p| p(interaction, state))
+        let key = StyleStateKey { kind: KeyKind::Custom(self.me.upgrade()?) };
+        self.processor.as_ref().map(|p| p(&key, interaction, state))
     }
 }
 

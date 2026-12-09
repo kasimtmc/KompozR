@@ -7,7 +7,7 @@
 //! Downloads, opened again from there, a folder of Downloads made for the check picked (and its access allowed). Its
 //! log is followed until the check says "passed" or "FAILED".
 
-use super::{Options, adb, adb_output, dump_ui, quoted, ui_nodes};
+use super::{Options, POLL_DEADLINE, adb, adb_output, adb_output_within, dump_ui, quoted, ui_nodes};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -178,7 +178,14 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     let timeout = o.timeout.min(Duration::from_secs(300));
     let mut answered = 0;
     let result = loop {
-        let log = String::from_utf8_lossy(&adb_output(o, &["logcat", "-d", "-s", "kompoz:*"], None)?).into_owned();
+        // (a poll the device doesn't answer is asked again: the check's own time bounds the wait)
+        let Ok(log) = adb_output_within(o, &["logcat", "-d", "-s", "kompoz:*"], None, POLL_DEADLINE) else {
+            if started.elapsed() > timeout {
+                break Err(format!("no verdict in {timeout:?}: the device's log stopped answering"));
+            }
+            continue;
+        };
+        let log = String::from_utf8_lossy(&log).into_owned();
         if let Some(result) = verdict(&log) {
             for line in log.lines().filter(|l| l.contains("filekit check")) {
                 println!("{line}");
@@ -195,7 +202,8 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
             answered += 1;
             continue;
         }
-        let alive = adb_output(o, &["shell", "pidof", PACKAGE], None).is_ok_and(|p| !p.trim_ascii().is_empty());
+        let alive = adb_output_within(o, &["shell", "pidof", PACKAGE], None, POLL_DEADLINE)
+            .is_ok_and(|p| !p.trim_ascii().is_empty());
         if !alive && started.elapsed() > Duration::from_secs(5) {
             let all = adb_output(o, &["logcat", "-d", "-v", "threadtime", "-s", "AndroidRuntime:E", "kompoz:*"], None)
                 .unwrap_or_default();

@@ -1255,7 +1255,14 @@ impl Gen<'_, '_> {
             let host = hosts[next_host].clone();
             next_host += 1;
             for (supers, body, loc) in host.objects() {
-                if !has_own_members(&body) {
+                // ((stage 18) a member extension it overrides — `override val SharedContentState.isEnabled` of a
+                // SharedContentConfig —: a class's member, so the object one, as for a user's interface)
+                let extension = body.members.iter().any(|m| match m {
+                    Member::Decl(Decl::Function(g)) => g.receiver.is_some(),
+                    Member::Decl(Decl::Property(p)) => p.receiver.is_some(),
+                    _ => false,
+                });
+                if !has_own_members(&body) && !extension {
                     continue;
                 }
                 // ((stage 16) of a sealed type: no local class — Kotlin's error, the object expression's)
@@ -1286,7 +1293,8 @@ impl Gen<'_, '_> {
                     Member::Decl(Decl::Property(p)) => users && p.receiver.is_some(),
                     Member::Decl(Decl::Class(c)) => c.is_inner(),
                     _ => false,
-                }) || host.uses_members_of(&body, loc);
+                }) || extension
+                    || host.uses_members_of(&body, loc);
                 // (one of an API base of the second kind, `object : NavType<T>(…)`: the base's struct made of its
                 // callbacks, `callbacks` — its state locals made before it, as before)
                 let callbacks = matches!(supers.as_slice(), [sup] if sup.ty.simple_name().and_then(|n| self.super_kind(&n)).is_some_and(|k| matches!(k, super::hierarchy::SuperKind::Base(b) if !b.value.is_empty())));
@@ -1454,6 +1462,11 @@ impl Gen<'_, '_> {
                         let mut ctor = item(&k.name.name, &c.rust, Kind::Function, "");
                         ctor.params = self.item_params(&params, None);
                         ctor.ret = overlay::intern(&self_ty);
+                        // ((stage 18) of a base of the second kind: the base's struct it makes)
+                        if let Some(v) = self.callbacks_class_value(&c.rust) {
+                            let text = self.rust_of_ty(&v, proc_macro2::Span::call_site()).to_string().replace(' ', "");
+                            ctor.ret = overlay::intern(&text);
+                        }
                         ctor.flags |= flags::NAMED;
                         if !c.type_params.is_empty() {
                             ctor.flags |= flags::TURBOFISH;
@@ -4073,6 +4086,8 @@ impl Gen<'_, '_> {
                         body_init.extend(i);
                     }
                 }
+                // ((stage 18) an override given its base's struct, of a class's too: the trait's method's)
+                Member::Decl(Decl::Function(f)) if self.handler_override(&d.info.rust, f) => {}
                 Member::Decl(Decl::Function(f)) => {
                     own_to_string |= f.name.name == "toString" && f.params.is_empty();
                     let saved = std::mem::take(&mut self.scopes);
@@ -4181,6 +4196,17 @@ impl Gen<'_, '_> {
         };
         let ctor_fn = if outer.is_some() || by_secondaries {
             quote!()
+        } else if let Some(v) = self.callbacks_class_value(&d.info.rust) {
+            // ((stage 18) of a base of the second kind: the base's struct made of the object, `From`)
+            let v = self.rust_of_ty(&v, span);
+            quote_spanned! {span=>
+                #allow
+                #[#rt::named(type)]
+                #vis fn #name #g_decl (#(#ctor_params),*) -> #v {
+                    #(#converts)*
+                    <#v as ::core::convert::From<#name #g_use>>::from(#name::__kz_new(#(#names),*))
+                }
+            }
         } else {
             quote_spanned! {span=>
                 #allow

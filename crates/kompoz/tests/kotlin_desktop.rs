@@ -550,6 +550,65 @@ fn menu_bar_and_single_window_app_as_compose_writes_them() {
     assert!(exited.get(), "::exitApplication");
 }
 
+// ---- menu_bar_shortcuts_and_a_focused_field (kompoz_tests_more.cpp 4058, its field half) ------------------------
+
+kompoz! {
+    @Kompozable
+    fun FrameWindowScope.Notes(opened: MutableState<Int>, selected: MutableState<Int>, text: TextFieldState) {
+        MenuBar {
+            Menu("Dosya") {
+                Item("Aç", shortcut = KeyShortcut(Key.O, ctrl = true), onClick = { opened.value++ })
+            }
+            Menu("Düzen") {
+                Item("Tümünü seç", shortcut = KeyShortcut(Key.A, ctrl = true), onClick = { selected.value++ })
+            }
+        }
+        BasicTextField(text, Modifier.testTag("alan"))
+    }
+}
+
+/// The menu bar's shortcuts with a text field focused (C++ `menu_bar_opens_menus_and_runs_shortcuts`'s last part): the
+/// window's keys go along its focused path first, so the field takes Ctrl+A (it selects its text, the menu's item
+/// doesn't run) and leaves Ctrl+O to the menu, as the window's key handlers (`WindowRequest::key_handlers`, the app
+/// core's) have them; with nothing focused the menu takes both.
+fn menu_bar_shortcuts_and_a_focused_field() {
+    let request = Rc::new(WindowRequest::new(
+        WindowProperties { title: "Notlar".into(), ..WindowProperties::default() },
+        WindowState::default(),
+        Rc::new(|| {}),
+        Rc::new(|_: &FrameWindowScope| {}),
+        Default::default(),
+    ));
+    let (opened, selected) = (mutable_state_of(0), mutable_state_of(0));
+    let text = TextFieldState::new("abc");
+    let (r, o, s, t) = (request.clone(), opened.clone(), selected.clone(), text.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || FrameWindowScope::new(KompozWindow::new(&r)).Notes(o.clone(), s.clone(), t.clone())),
+        IntSize::new(300, 200),
+    );
+    rule.wait_for_idle();
+    rule.host().set_window_key_handlers(Some(WindowRequest::key_handlers(&request, || true)));
+    let ctrl = kompoz::ui::input::KeyModifiers::Ctrl;
+    // (nothing focused: the menu's)
+    assert!(rule.host().key_down(Key::A, ctrl));
+    assert!(rule.host().key_down(Key::O, ctrl));
+    assert_eq!((opened.peek(), selected.peek()), (1, 1));
+    // (the field focused: Ctrl+A its own, Ctrl+O the menu's)
+    rule.on_node_with_tag("alan").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_tag("alan").assert_is_focused();
+    assert!(rule.host().key_down(Key::A, ctrl));
+    rule.wait_for_idle();
+    assert_eq!(selected.peek(), 1, "the field took Ctrl+A");
+    assert_eq!(text.selection(), TextRange::new(0, 3));
+    assert!(rule.host().key_down(Key::O, ctrl));
+    assert_eq!((opened.peek(), selected.peek()), (2, 1));
+    // (the menu bar gone: its shortcuts with it)
+    rule.host().set_window_key_handlers(None);
+    assert!(!rule.host().key_down(Key::O, ctrl));
+    assert_eq!(opened.peek(), 2);
+}
+
 tests![
     input_forms_as_compose_writes_them,
     scrollbars_on_drag_and_menus_from_a_kt_file,
@@ -559,4 +618,5 @@ tests![
     tray_click_point_opens_a_popup_window,
     a_single_window_app_exits_on_close,
     menu_bar_and_single_window_app_as_compose_writes_them,
+    menu_bar_shortcuts_and_a_focused_field,
 ];

@@ -460,6 +460,14 @@ impl Gen<'_, '_> {
                 Out::plain(ts, ty)
             }
             ExprKind::AnonymousFunction(f) => self.anonymous_function(f),
+            // ((stage 18) a style scope of the crate's made of the style scope: `StyleScopeRef(this)`)
+            ExprKind::Object { supers, body } if let Some((by, scope)) = self.style_scope_by(supers, body) => {
+                let span = self.span(e.loc);
+                let foundation = respan(self.cx.paths.foundation.clone(), span);
+                // (the lent scope itself, not a copy of its reference)
+                let v = self.expr(by).ts;
+                Out::plain(quote_spanned!(span=> #foundation::style::StyleScopeRef(#v)), Ty::named(&scope))
+            }
             ExprKind::Object { supers, body } => {
                 let ty = self.object_expr_ty(supers, e.loc);
                 Out::plain(self.object_expr_value(supers, body, e.loc), ty)
@@ -828,6 +836,11 @@ impl Gen<'_, '_> {
             let r = crate::codegen::names::ident(&recv.rust, span);
             let m = ident(item.rust, span);
             let ty = owner_arg_ret(&recv.value, item.ret);
+            // ((stage 18) `density` in a scope that is a Density, a DrawScope's: Kotlin's Float)
+            if let Some(own) = density_shadowing(&recv.ty, item) {
+                let g = ident(own.rust, span);
+                return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
+            }
             // (another of Rust's integer types read as Kotlin's `Int`: a buffer's `length` in `edit { … }`)
             if ty == Ty::OtherInt {
                 return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
@@ -841,6 +854,12 @@ impl Gen<'_, '_> {
                 return Out::plain(quote_spanned!(span=> #t::#m(#a)), ty);
             }
             return Out::plain(quote_spanned!(span=> #r.#m()), ty);
+        }
+        // ((stage 18) a member extension property of an implicit receiver whose receiver is another implicit one —
+        // `lookaheadScopeCoordinates` of a LookaheadScope, read where a PlacementScope is `this` too (Compose's
+        // `PlacementScope.lookaheadScopeCoordinates` in a LookaheadScope): the nearer receiver's member given the other)
+        if let Some(ts) = self.member_extension_property(&n.name, span) {
+            return ts;
         }
         // (stage 14 WPA) an entry of the enum class whose member this is (`LOW` in `Rank`'s body): `Rank::LOW`
         if let Some((owner, ty)) = self.receivers.iter().rev().find_map(|r| {
@@ -908,6 +927,48 @@ impl Gen<'_, '_> {
             // thread-local), or Rust's own; read as Kotlin reads it.
             None => Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown),
         }
+    }
+
+    /// (stage 18) A member extension property `kotlin` of an implicit receiver, its extension receiver another
+    /// implicit one: the index's member of the nearest receiver taking one parameter, of a type another receiver is
+    /// (nearest first), called with that receiver. Kotlin's `PlacementScope.lookaheadScopeCoordinates`, a member of
+    /// `LookaheadScope`.
+    pub(crate) fn member_extension_property(&mut self, kotlin: &str, span: Span) -> Option<Out> {
+        let owner_of = |ty: &str| {
+            let t = ty.trim().trim_start_matches('&').trim();
+            let t = t.strip_prefix("mut ").unwrap_or(t).trim();
+            let t = t.strip_prefix("dyn ").unwrap_or(t).trim();
+            let t = t.split('<').next().unwrap_or(t);
+            t.rsplit("::").next().unwrap_or(t).to_string()
+        };
+        let receivers = self.receivers.clone();
+        // (of the receivers' members, an interface's first — called on the scope object it is (`Rc<dyn
+        // LookaheadScope>` derefs to it), given the other receiver lent —, the nearest receiver's first)
+        let mut found: Option<(usize, usize, &index::Item)> = None;
+        for (k, a) in receivers.iter().enumerate().rev() {
+            for item in members_read(&a.ty, kotlin).filter(|i| i.params.len() == 1 && i.params[0].lambda.is_none()) {
+                let wanted = owner_of(item.params[0].ty);
+                let Some(j) = (0..receivers.len())
+                    .rev()
+                    .find(|&j| j != k && index::deref_chain(&receivers[j].ty).contains(&wanted.as_str()))
+                else {
+                    continue;
+                };
+                let better = match found {
+                    None => true,
+                    Some((_, _, it)) => !item.via.is_empty() && it.via.is_empty(),
+                };
+                if better {
+                    found = Some((k, j, item));
+                }
+            }
+        }
+        let (k, j, item) = found?;
+        let a = self.use_receiver(&receivers[k]);
+        let b = self.use_receiver(&receivers[j]);
+        let (ai, bi) = (ident(&a.rust, span), ident(&b.rust, span));
+        let m = ident(item.rust, span);
+        Some(Out::plain(quote_spanned!(span=> #ai.#m(&#bi)), Ty::from_rust(item.ret)))
     }
 
     /// The innermost implicit receiver with a member `kotlin` (that `accept` takes), and the member.
@@ -1207,6 +1268,18 @@ impl Gen<'_, '_> {
             let path = theme.iter().chain([&name.name]).map(|n| self.name_ident(n, name.loc)).collect::<Vec<_>>();
             return Out::plain(quote_spanned!(span=> #(#path)::*()), Ty::named("ImageVector"));
         }
+        // ((stage 18) an object of a base of the second kind: a member of the base's — `Silent.defaultValue` of an
+        // `object Silent : StyleStateKey<Boolean>(false)` — the struct's, the object's value)
+        if !safe
+            && let ExprKind::Name(n) = &receiver.kind
+            && !self.is_local(&n.name)
+            && let Some(c) = self.user_class(&n.name).filter(|c| c.shape == super::class::Shape::Object)
+            && self.callbacks_base_of(&c.rust.clone()).is_some()
+            && members_of(&c.rust.clone(), &name.name).next().is_none()
+            && let Some((v, ty)) = self.user_name_value(&n.name, self.span(receiver.loc))
+        {
+            return self.property_read(Out::plain(v, ty), name, loc);
+        }
         // (a user's object, or a companion's member: a member of the object's value)
         if !safe && let Some((v, rust)) = self.user_object_value(receiver, &name.name, self.span(receiver.loc)) {
             if name.name == "Companion" {
@@ -1322,6 +1395,11 @@ impl Gen<'_, '_> {
             recv.ts
         };
         let m = ident(&rust, mspan);
+        // ((stage 18) a scope's `density` where the scope is a Density, a DrawScope's: Kotlin's Float)
+        if let Some(own) = found.and_then(|i| density_shadowing(recv.ty.owner().unwrap_or_default(), i)) {
+            let g = ident(own.rust, mspan);
+            return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
+        }
         // (another of Rust's integer types — a `TextRange`'s `start`, a buffer's `length`, `usize`s — read as Kotlin's
         // `Int`, which the property is there: its arithmetic and comparisons with Kotlin's numbers as Kotlin's)
         if ty == Ty::OtherInt {
@@ -3097,6 +3175,9 @@ impl Gen<'_, '_> {
                     !self.fits_file_fn(&n.name, &named, &positional, args.len() + usize::from(trailing.is_some()))
                 };
                 if class_ctor && let Some(c) = self.user_class(&n.name) {
+                    if let Some(v) = self.callbacks_class_value(&c.rust.clone()) {
+                        return v;
+                    }
                     return self.written_constructor_ty(callee, type_args).unwrap_or_else(|| Ty::named(&c.rust));
                 }
                 if self.file.function(&n.name).is_some() {
@@ -3788,5 +3869,29 @@ fn top_level_getter(name: &str) -> Option<&'static crate::index::Item> {
     match lookup(name) {
         [i] if i.kind == Kind::Function && i.owner.is_empty() && i.params.is_empty() && !is_pascal(name) => Some(i),
         _ => None,
+    }
+}
+
+impl Gen<'_, '_> {
+    /// (stage 18) `object : StyleScope by this, MediaPlayerStyleScope {}` — a style scope of the crate's made of the
+    /// style scope, nothing of its own —: the style scope it delegates to, and the crate's scope's Rust name (the
+    /// last written), its value `StyleScopeRef(this)` (which the crate's scope is implemented for, `hierarchy`).
+    pub(crate) fn style_scope_by<'e>(&self, supers: &'e [SuperType], body: &ClassBody) -> Option<(&'e Expr, String)> {
+        if !body.members.is_empty() {
+            return None;
+        }
+        let mut by = None;
+        let mut scope = None;
+        for s in supers {
+            let name = s.ty.simple_name()?;
+            match &s.delegate {
+                Some(d) if name == "StyleScope" && self.user_class(&name).is_none() => by = Some(d),
+                None if self.lent_scope(&s.ty) && self.user_class(&name).is_some() => {
+                    scope = self.user_class(&name).map(|c| c.rust.clone())
+                }
+                _ => return None,
+            }
+        }
+        Some((by?, scope?))
     }
 }

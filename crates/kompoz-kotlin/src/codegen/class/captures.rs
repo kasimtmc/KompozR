@@ -368,6 +368,9 @@ impl Gen<'_, '_> {
                 c.kind = CaptureKind::Function;
                 c.params = self.control.local_fns.get(&l.rust).cloned();
             }
+            // ((stage 18) a restartable composable's closure parameter, kept with its identity: shared as a local
+            // function is, its clone given in an `Rc` where the class is made)
+            _ if l.kept_closure && matches!(l.ty, Ty::Fun(_)) => c.kind = CaptureKind::Function,
             _ => {}
         }
         c
@@ -554,6 +557,9 @@ impl Gen<'_, '_> {
                         kind: ExprKind::Name(Ident { name: c.kotlin.clone(), backticked: false, loc }),
                         loc,
                     }),
+                    CaptureKind::Function if l.kept_closure && !l.shared_closure => {
+                        quote_spanned!(span=> ::std::rc::Rc::new(::core::clone::Clone::clone(&#v)))
+                    }
                     CaptureKind::Ref | CaptureKind::Function | CaptureKind::Receiver => {
                         quote_spanned!(span=> ::core::clone::Clone::clone(&#v))
                     }

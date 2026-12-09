@@ -619,6 +619,92 @@ pub fn kt_class_names(id: std::any::TypeId) -> Option<KtClassNames> {
     CLASS_NAMES.with(|n| n.borrow().get(&id).copied())
 }
 
+// ---- Kotlin's names of the API's classes and of Kotlin's own (stage 18) ----
+
+/// Kotlin's names of Rust's types that are Kotlin's own (`kotlin.Int` is `i32`): (Rust's name, Kotlin's simple name).
+const KOTLIN_OWN: &[(&str, &str)] = &[
+    ("i8", "Byte"),
+    ("i16", "Short"),
+    ("i32", "Int"),
+    ("i64", "Long"),
+    ("u8", "UByte"),
+    ("u16", "UShort"),
+    ("u32", "UInt"),
+    ("u64", "ULong"),
+    ("f32", "Float"),
+    ("f64", "Double"),
+    ("bool", "Boolean"),
+    ("char", "Char"),
+    ("()", "Unit"),
+    ("str", "String"),
+    ("&str", "String"),
+    ("alloc::string::String", "String"),
+    ("std::string::String", "String"),
+];
+
+/// The roots of the packages a Kotlin name the API gives a type (its doc line ``Kotlin: `java.util.Locale` ``) may
+/// already be in: those names are whole.
+const WHOLE_ROOTS: &[&str] = &["kotlin.", "kotlinx.", "java.", "javax.", "android.", "androidx.", "plyg."];
+
+crate::tls::thread_local! {
+    /// The names [`kt_api_class_names`] made, by Rust's name (made once each: a class's names live as long as it).
+    static API_NAMES: RefCell<std::collections::HashMap<&'static str, KtClassNames>> =
+        RefCell::new(std::collections::HashMap::new());
+}
+
+/// (stage 18) Kotlin's names of a type of the API's or of Kotlin's own, from Rust's name of it (`rust_name`,
+/// `std::any::type_name`'s): Kotlin's `KClass.simpleName` and `qualifiedName`.
+///
+/// - Kotlin's own types are theirs: `i32` is `kotlin.Int`, a `String` `kotlin.String`.
+/// - A KompozR crate's type is in that crate's package (`plyg.kompozr.<crate>`, every public name of the crate in it,
+///   as the Kotlin syntax imports them): `kompoz_graphics::shape::RoundedCornerShape` is
+///   `plyg.kompozr.graphics.RoundedCornerShape`; one Kotlin names otherwise (a doc line ``Kotlin:
+///   `Arrangement.Absolute` ``) by that name, nested in its package (`plyg.kompozr.foundation.Arrangement.Absolute`,
+///   simple name `Absolute`), or whole where it is the JVM's (`java.util.Locale`); the kt shims, Kotlin's standard
+///   library, in `kotlin`.
+/// - Any other type keeps Rust's names: its path's last segment, and its path.
+///
+/// A generic type's names are without its arguments, as Kotlin's are.
+pub fn kt_api_class_names(rust_name: &'static str) -> KtClassNames {
+    if let Some(n) = API_NAMES.with(|n| n.borrow().get(rust_name).copied()) {
+        return n;
+    }
+    let names = api_class_names(rust_name);
+    API_NAMES.with(|n| n.borrow_mut().insert(rust_name, names));
+    names
+}
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+fn api_class_names(rust_name: &'static str) -> KtClassNames {
+    let path = rust_name.split('<').next().unwrap_or(rust_name).trim();
+    let path = path.strip_prefix("dyn ").unwrap_or(path);
+    let simple_rust = path.rsplit("::").next().unwrap_or(path);
+    if let Some((_, k)) = KOTLIN_OWN.iter().find(|(r, _)| *r == path) {
+        return KtClassNames { simple: Some(k), qualified: Some(leak(format!("kotlin.{k}"))) };
+    }
+    let krate = path.split("::").next().unwrap_or(path);
+    let Some(rest) = krate.strip_prefix("kompoz_").filter(|_| path.contains("::")) else {
+        return KtClassNames { simple: Some(simple_rust), qualified: Some(path) };
+    };
+    let kotlin = super::class_names::RENAMED
+        .iter()
+        .find(|(c, r, _)| *c == krate && *r == simple_rust)
+        .map_or(simple_rust, |(_, _, k)| k);
+    let simple = kotlin.rsplit('.').next().unwrap_or(kotlin);
+    let shim = krate == "kompoz_runtime" && path.starts_with("kompoz_runtime::kt::");
+    let qualified = if WHOLE_ROOTS.iter().any(|r| kotlin.starts_with(r)) {
+        kotlin.to_string()
+    } else if shim {
+        format!("kotlin.{kotlin}")
+    } else {
+        format!("plyg.kompozr.{}.{kotlin}", rest.replace('_', "."))
+    };
+    KtClassNames { simple: Some(simple), qualified: Some(leak(qualified)) }
+}
+
 // ---- the class of an object held as an interface (stage 16 K4) ----
 
 /// The class of a value at run time (what Kotlin's `x::class` is of): its Rust type, by id and by name.
@@ -642,6 +728,12 @@ impl KtRuntimeClass {
         kt_class_names(self.type_id).or_else(|| {
             self.simple_rust_name().starts_with("__Kz").then_some(KtClassNames { simple: None, qualified: None })
         })
+    }
+
+    /// (stage 18) Kotlin's names of the class whatever wrote it: [`kotlin_names`](Self::kotlin_names)'s for a class
+    /// of the Kotlin syntax, else the API's or Kotlin's own ([`kt_api_class_names`]).
+    pub fn kotlin_names_of_any(&self) -> KtClassNames {
+        self.kotlin_names().unwrap_or_else(|| kt_api_class_names(self.rust_name))
     }
 
     /// Rust's name of the type without its path and type arguments (`RoundedCornerShape`).

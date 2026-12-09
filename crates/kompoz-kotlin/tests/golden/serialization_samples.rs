@@ -699,8 +699,10 @@ pub(crate) struct EncodeWithExplicitSerializerUUIDSerializer {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[::kompoz::runtime::named(type)]
-pub(crate) fn EncodeWithExplicitSerializerUUIDSerializer() -> EncodeWithExplicitSerializerUUIDSerializer {
-    EncodeWithExplicitSerializerUUIDSerializer::__kz_new()
+pub(crate) fn EncodeWithExplicitSerializerUUIDSerializer() -> KSerializer<UUID> {
+    <KSerializer<UUID> as ::core::convert::From<EncodeWithExplicitSerializerUUIDSerializer>>::from(
+        EncodeWithExplicitSerializerUUIDSerializer::__kz_new(),
+    )
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
@@ -852,8 +854,10 @@ pub(crate) struct DecodeWithExplicitSerializerUUIDSerializer {
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[::kompoz::runtime::named(type)]
-pub(crate) fn DecodeWithExplicitSerializerUUIDSerializer() -> DecodeWithExplicitSerializerUUIDSerializer {
-    DecodeWithExplicitSerializerUUIDSerializer::__kz_new()
+pub(crate) fn DecodeWithExplicitSerializerUUIDSerializer() -> KSerializer<UUID> {
+    <KSerializer<UUID> as ::core::convert::From<DecodeWithExplicitSerializerUUIDSerializer>>::from(
+        DecodeWithExplicitSerializerUUIDSerializer::__kz_new(),
+    )
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]

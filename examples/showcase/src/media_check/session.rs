@@ -343,13 +343,14 @@ mod library {
         }
     }
 
-    /// The check's lines once it is done (its own timeout is 30 s).
+    /// The check's lines once it is done: it ends itself when a step stalls (30 s without one done), so it is
+    /// waited for as long as it goes on — a busy emulator's player may take long to start —, five minutes at most.
     async fn checked(own: bool, play: &str, search: &str) -> Result<Vec<Vec<String>>, String> {
         if !library_check(own, play, search) {
             return Err("the library check couldn't start".into());
         }
         let mut lines = None;
-        for _ in 0..40 * 20 {
+        for _ in 0..300 * 20 {
             if let Some(l) = library_check_result() {
                 lines = Some(l);
                 break;

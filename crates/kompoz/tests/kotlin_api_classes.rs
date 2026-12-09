@@ -101,9 +101,8 @@ fn shapes_tell_their_class() {
         "RoundedCornerShape RoundedCornerShape CutCornerShape Tri Tri Tri true false true true true false \
          [RoundedCornerShape, RoundedCornerShape, CutCornerShape, Tri]"
     );
-    // (the API's class: its Rust type's full name)
-    let q = shape_qualified_name();
-    assert!(q.ends_with("::RoundedCornerShape"), "{q}");
+    // ((stage 18) the API's class: in its crate's package, as the Kotlin syntax imports it)
+    assert_eq!(shape_qualified_name(), "plyg.kompozr.graphics.RoundedCornerShape");
 }
 
 fn painters_tell_their_class() {
