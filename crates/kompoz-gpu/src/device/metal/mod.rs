@@ -37,7 +37,8 @@ use crate::device::{
 };
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
-use objc2_core_graphics::{CGColorSpace, kCGColorSpaceDisplayP3, kCGColorSpaceExtendedLinearSRGB};
+use objc2_core_foundation::CFRetained;
+use objc2_core_graphics::{CGColorSpace, kCGColorSpaceDisplayP3, kCGColorSpaceExtendedLinearSRGB, kCGColorSpaceSRGB};
 use objc2_foundation::NSError;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLGPUFamily,
@@ -139,6 +140,7 @@ impl MetalDevice {
                 in_transaction(|| {
                     layer.setDevice(Some(&device));
                     layer.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
+                    layer.setColorspace(output_color_space(None).as_deref());
                     // (The renderer copies from it: blend modes read what is below.)
                     layer.setFramebufferOnly(false);
                     // A transparent window's: composited with its (premultiplied) alpha.
@@ -295,10 +297,7 @@ impl Device for MetalDevice {
             return true;
         }
         let edr = encoding == Some(HdrEncoding::ExtendedLinear);
-        // SAFETY: constants of CoreGraphics' (CFStrings it owns).
-        let name =
-            encoding.map(|_| unsafe { if edr { kCGColorSpaceExtendedLinearSRGB } else { kCGColorSpaceDisplayP3 } });
-        let space = name.and_then(|name| CGColorSpace::with_name(Some(name)));
+        let space = output_color_space(encoding);
         in_transaction(|| {
             layer.setPixelFormat(if edr { MTLPixelFormat::RGBA16Float } else { MTLPixelFormat::BGRA8Unorm });
             layer.setColorspace(space.as_deref());
@@ -467,6 +466,20 @@ impl Device for MetalDevice {
             }
         }
     }
+}
+
+/// The color space the layer's pixels are in with `encoding` (`None`: SDR's sRGB). Always told: without one the system
+/// doesn't match colors, and sRGB ones are too saturated on a Display P3 screen, changing as the output does.
+fn output_color_space(encoding: Option<crate::device::HdrEncoding>) -> Option<CFRetained<CGColorSpace>> {
+    // SAFETY: constants of CoreGraphics' (CFStrings it owns).
+    let name = unsafe {
+        match encoding {
+            None => kCGColorSpaceSRGB,
+            Some(crate::device::HdrEncoding::DisplayP3) => kCGColorSpaceDisplayP3,
+            Some(_) => kCGColorSpaceExtendedLinearSRGB,
+        }
+    };
+    CGColorSpace::with_name(Some(name))
 }
 
 /// The layer's properties changed in a transaction of this thread's own, committed at once: the device is on the

@@ -126,9 +126,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Android 8+, macOS and the web, where the display shows it; HDR output comes first while there is HDR content. It is
   never turned on by itself: most phones' photos are Display P3, and each change changes the display's mode. Frames and
   offscreen layers are then half floats and the whole window is encoded each frame. SDR video stays in sRGB, and HDR
-  video on a display without HDR is tone mapped to it. On macOS an sRGB window isn't color matched by the system (its
-  values go to the display as they are), and one in Display P3 or HDR is: on a wide-gamut display the UI's colors turn
-  less saturated (to what sRGB says) with it. Not on Windows (its SDR desktop is sRGB to apps) nor on Linux (whether a
+  video on a display without HDR is tone mapped to it. On macOS every window
+  tells the system its color space (sRGB, Display P3 or HDR's), so the UI's colors are the same in each. Not on Windows (its SDR desktop is sRGB to apps) nor on Linux (whether a
   compositor shows an sRGB color the same through a Display P3 surface isn't verified): sRGB there. Not checked on a
   device yet.
 - Ultra HDR: gain maps are read from JPEGs (Adobe's XMP `hdrgm` 1.0, ISO 21496-1), not from HEIF or AVIF, and written

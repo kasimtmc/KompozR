@@ -135,9 +135,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   macOS'ta ve web'de, ekran gösterebiliyorsa 8 bitlik Display P3; HDR içerik varken HDR çıkışı önce gelir. Kendiliğinden
   hiç açılmaz: telefon fotoğraflarının çoğu Display P3'tür, her geçiş de ekranın kipini değiştirir. Kareler ve ekran dışı
   katmanlar o sırada yarım kayan noktalıdır, her karede pencerenin tümü kodlanır. SDR video sRGB'de kalır, HDR'siz bir
-  ekranda HDR video ona ton eşlenir. macOS'ta sistem sRGB bir pencerenin renklerini eşlemez (değerleri ekrana olduğu gibi
-  gider), Display P3 ya da HDR olanınkini eşler: geniş gamutlu bir ekranda arayüzün renkleri onunla birlikte daha az doygun
-  (sRGB'nin dediği gibi) olur. Windows'ta (SDR masaüstü uygulamalar için sRGB'dir) ve Linux'ta (bir bileşikleyicinin bir
+  ekranda HDR video ona ton eşlenir. macOS'ta her pencere renk uzayını (sRGB, Display P3 ya da HDR'ınki)
+  sisteme bildirir, arayüzün renkleri hepsinde aynıdır. Windows'ta (SDR masaüstü uygulamalar için sRGB'dir) ve Linux'ta (bir bileşikleyicinin bir
   sRGB rengi Display P3 yüzeyde aynı gösterdiği doğrulanmadı) yoktur: orada sRGB. Henüz bir cihazda sınanmadı.
 - Ultra HDR: kazanç haritaları JPEG'lerden okunur (Adobe'nin XMP `hdrgm` 1.0'ı, ISO 21496-1), HEIF ya da AVIF'ten
   okunmaz; istendiğinde JPEG'lere yazılır (`JpegOptions.withGainmap`; `compress`, Android'inki gibi bitmap'in kendi
