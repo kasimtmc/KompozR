@@ -1,5 +1,5 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
-//! dialog; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! dialog; haptics; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's.
@@ -23,6 +23,7 @@ mod kotlin {
     kompoz_file!("kt/platform/clipboard.kt");
     kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
+    kompoz_file!("kt/platform/haptics.kt");
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
@@ -35,6 +36,8 @@ mod clipboard;
 mod dragdrop;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/haptics.rs"]
+mod haptics;
 #[path = "../rs/platform/media_engine.rs"]
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
@@ -91,6 +94,58 @@ fn windows_kotlin() {
 }
 fn windows_rust() {
     messenger(false);
+}
+
+// ---- haptics --------------------------------------------------------------------------------------------------------
+
+/// A vibrator of the test's: what it was asked.
+#[derive(Default)]
+struct FakeVibrator(Rc<RefCell<Vec<String>>>);
+
+impl kompoz::ui::haptics::PlatformHaptics for FakeVibrator {
+    fn capabilities(&self) -> HapticCapabilities {
+        HapticCapabilities { has_vibrator: true, has_effects: true, ..HapticCapabilities::default() }
+    }
+    fn perform(&self, effect: HapticEffect, _: f32) -> bool {
+        self.0.borrow_mut().push(format!("{effect:?}"));
+        true
+    }
+    fn prepare(&self, s: &kompoz::ui::haptics::HapticStretch) -> kompoz::ui::haptics::PreparedHaptic {
+        let (log, taps) = (self.0.clone(), s.pattern.events().len());
+        let play = move || {
+            log.borrow_mut().push(format!("{taps} taps"));
+            true
+        };
+        kompoz::ui::haptics::PreparedHaptic { play: Box::new(play), until_millis: None }
+    }
+    fn cancel(&self) {
+        self.0.borrow_mut().push("stop".into());
+    }
+}
+
+impl PlatformCallbacks for FakeVibrator {
+    fn haptics(&self) -> Option<Rc<dyn kompoz::ui::haptics::PlatformHaptics>> {
+        Some(Rc::new(FakeVibrator(self.0.clone())))
+    }
+}
+
+fn heart(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("No vibrator here").assert_exists();
+    let vibrator = Rc::new(FakeVibrator::default());
+    rule.host().set_callbacks(vibrator.clone());
+    for button in ["Beat", "Stop", "Save"] {
+        rule.on_node_with_text(button).perform_click();
+        rule.wait_for_idle();
+    }
+    assert_eq!(vibrator.0.take(), ["2 taps", "stop", "Success"]);
+}
+
+fn haptics_kotlin() {
+    heart(kompozable_lambda!(|| kotlin::Heart()));
+}
+fn haptics_rust() {
+    heart(kompozable_lambda!(|| haptics::Heart()));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -400,6 +455,8 @@ guide_examples::checks!(
     windows_rust,
     clipboard_kotlin,
     clipboard_rust,
+    haptics_kotlin,
+    haptics_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

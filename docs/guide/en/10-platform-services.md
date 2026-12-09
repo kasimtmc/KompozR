@@ -339,6 +339,99 @@ pub fn OpenNote() {
 
 `rememberFileSaverLauncher`, `rememberDirectoryPickerLauncher`, several files at once (`FileKitMode.Multiple`) and images and videos (`FileKitType.ImageAndVideo`) are there as in FileKit.
 
+## Haptics
+
+`LocalHapticFeedback` asks for the system's own feedback by its meaning, as in Compose. `LocalHapticEngine` goes further, as Apple's Core Haptics: `perform` gives ready-made effects (impacts from light to rigid, a selection, success, warning, error), and a `HapticPattern` is the app's own: taps (`HapticTransient`) and vibrations (`HapticContinuous`) with a time, an intensity (0 to 1) and a sharpness (from a dull thump, 0, to a crisp click, 1), and curves that move both over time. A pattern is checked as it is made; `HapticPattern::checked` gives what is wrong as an error, `HapticPattern(…)` throws it.
+
+`rememberHapticPlayer` (or the engine's `prepare`) makes a pattern ready ahead, so that `start` has only to tell the system. A looping player starts again after the pattern's `durationMillis`; its `intensity` and `sharpness` can be changed while it plays. One thing is felt at a time: what starts stops the rest, and everything stops when the app is hidden.
+
+<!-- example: kt/platform/haptics.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// Two taps, the second weaker and duller, every 0.9 seconds.
+val heartbeat = HapticPattern(
+    listOf(HapticTransient(), HapticTransient(timeMillis = 150, intensity = 0.6f, sharpness = 0.2f)),
+    durationMillis = 900,
+)
+
+// A heart that is felt while it beats, as strongly as the slider says; saving is a ready-made effect.
+@Kompozable
+fun Heart() {
+    val haptics = LocalHapticEngine.current
+    val beat = rememberHapticPlayer(heartbeat, isLooping = true)
+    var strength by remember { mutableStateOf(1f) }
+    Column {
+        Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
+            Text(if (beat.isPlaying()) "Stop" else "Beat")
+        }
+        Slider(value = strength, onValueChange = {
+            strength = it
+            beat.intensity = it
+        })
+        Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }
+        if (!haptics.capabilities().hasVibrator) Text("No vibrator here")
+    }
+}
+```
+
+<!-- example: rs/platform/haptics.rs -->
+```rust
+use kompoz::prelude::*;
+
+// Two taps, the second weaker and duller, every 0.9 seconds.
+fn heartbeat() -> HapticPattern {
+    let first = HapticEvent { time_millis: 0, duration_millis: 0, intensity: 1.0, sharpness: 0.5 };
+    let second = HapticEvent { time_millis: 150, intensity: 0.6, sharpness: 0.2, ..first };
+    HapticPattern::checked(vec![first, second], vec![], Some(900)).expect("a pattern")
+}
+
+// A heart that is felt while it beats, as strongly as the slider says; saving is a ready-made effect.
+#[kompozable]
+pub fn Heart() {
+    let haptics = LocalHapticEngine.current();
+    let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
+    let strength = remember(|| mutable_state_of(1.0f32));
+    Column(
+        content = || {
+            Button(
+                on_click = || {
+                    if beat.is_playing() {
+                        beat.stop();
+                    } else {
+                        beat.start();
+                    }
+                },
+                content = || Text(if beat.is_playing() { "Stop" } else { "Beat" }),
+            );
+            Slider(
+                value = strength.get(),
+                on_value_change = |value: f32| {
+                    strength.set(value);
+                    beat.set_intensity(value);
+                },
+            );
+            Button(
+                on_click = || {
+                    haptics.perform(HapticEffect::Success);
+                },
+                content = || Text("Save"),
+            );
+            if !haptics.capabilities().has_vibrator {
+                Text("No vibrator here");
+            }
+        },
+    );
+}
+```
+
+`capabilities()` says what the device can do: whether there is a vibrator, whether it vibrates stronger and weaker, which of Android's primitives it has. On Android the taps are the vibrator's own primitives where it has them, vibrations follow their sharpness on Android 16 hardware that can, and everything else is made of amplitudes, or of on and off; the user's touch feedback setting decides whether any of it is felt. KompozR's Android part declares the `VIBRATE` permission. On the web a phone's browser switches the motor on and off (Chrome on Android), on Linux phones feedbackd vibrates, a Mac's trackpad performs the ready-made effects; elsewhere the calls do nothing and give `false`.
+
 ## WebView
 
 `kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window, cut to the part of them that shows and where the app draws over them, but not rotated, scaled or shaped).

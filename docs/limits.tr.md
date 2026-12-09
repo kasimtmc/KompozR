@@ -498,6 +498,23 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Android'in Depolama Erişim Çerçevesi (SAF) seçicileri yalnızca öykünücüde çalıştı.
 - Web seçicileri gerçek bir tarayıcıda açılmadı.
 
+## Titreşim
+
+Henüz hiçbir aygıtta elde denenmedi: desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl hissedildiği değil.
+
+- Süren bir titreşimin keskinliğini yalnızca zarf etkileri olan Android 16 donanımı denetler; başka yerlerde keskinlik
+  yalnız vuruşları değiştirir (hangi hazır vuruş, ne uzunlukta bir darbe). O donanımda da aralıksız titreşen bir
+  yineleme ve oynatıcısı çalarken değiştirilen bir titreşim keskinliğe uymaz.
+- Android bunları dokunma geri bildirimi olarak çalar: ayar kapalıyken ya da pil tasarrufunda hiçbir şey hissedilmez,
+  `start()` da bunu her zaman bilemez. Değişen güç, desenin kalanını baştan başlatır; en çok 50 ms'de bir.
+- Güç denetimi olmayan motorlar ve web yalnızca açıp kapar: güç, motorun açık kaldığı sürenin payıdır.
+- Web'de Vibration API yalnızca Android'deki Chromium'da var; Safari ve Firefox'ta yok. Motoru olmayan bir tablet
+  telefondan ayırt edilemez.
+- macOS yalnızca hazır etkileri verir: izleme dörtgeninin kendi gücüyle, parmak Force Touch'lı bir izleme dörtgeninin
+  üstündeyken; böyle bir dörtgenin olup olmadığı sorulamaz.
+- Linux: feedbackd aracılığıyla (Phosh ya da Plasma Mobile telefonlar); gerçeğiyle hiç çalıştırılmadı. Masaüstünde yok.
+- Windows: yok. `VibrationDevice` telefonlar içindir; bilgisayarların titreşimli dokunmatik yüzeylerine ulaşmaz.
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç

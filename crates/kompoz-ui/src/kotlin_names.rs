@@ -190,6 +190,55 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::haptics::HapticParameter;
+    impl ::kompoz_runtime::kt::KtToString for HapticParameter {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Intensity => "Intensity",
+                Self::Sharpness => "Sharpness",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::haptics::HapticEffect;
+    impl ::kompoz_runtime::kt::KtToString for HapticEffect {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::ImpactLight => "ImpactLight",
+                Self::ImpactMedium => "ImpactMedium",
+                Self::ImpactHeavy => "ImpactHeavy",
+                Self::ImpactSoft => "ImpactSoft",
+                Self::ImpactRigid => "ImpactRigid",
+                Self::Selection => "Selection",
+                Self::Success => "Success",
+                Self::Warning => "Warning",
+                Self::Error => "Error",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::haptics::HapticPrimitive;
+    impl ::kompoz_runtime::kt::KtToString for HapticPrimitive {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Click => "Click",
+                Self::Thud => "Thud",
+                Self::Spin => "Spin",
+                Self::QuickRise => "QuickRise",
+                Self::SlowRise => "SlowRise",
+                Self::QuickFall => "QuickFall",
+                Self::Tick => "Tick",
+                Self::LowTick => "LowTick",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::media_query::Posture;
     impl ::kompoz_runtime::kt::KtToString for Posture {
         fn kt_write(&self, out: &mut String) {

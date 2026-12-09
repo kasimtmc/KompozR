@@ -190,6 +190,7 @@ fn every_component_section_composes() {
         ("MarkdownSection", "Markdown · markdownColor · markdownTypography"),
         ("ChipTextFieldSection", "ChipTextField"),
         ("PlatformServicesSection", "Platform · bağlantı · klavye · titreşim · pano"),
+        ("HapticsSection", "LocalHapticEngine · titreşim desenleri"),
         ("FileDialogsSection", "FileKit · dosya aç · kaydet · klasör seç"),
         ("WindowsSection", "Window · transparent · undecorated"),
         ("WebViewSection", "WebView (compose-webview-multiplatform)"),

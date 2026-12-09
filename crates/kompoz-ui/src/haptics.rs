@@ -15,7 +15,8 @@ use crate::platform::PlatformHandle;
 use kompoz_coroutines::{CoroutineScope, Dispatcher, Job, delay};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::{
-    DisposableEffect, KompozitionLocal, MutableState, kompozable, mutable_state_of, named, on_dispose, remember_keyed,
+    DisposableEffect, KompozitionLocal, KotlinProperties, MutableState, kompozable, mutable_state_of, named,
+    on_dispose, remember_keyed,
 };
 use std::cell::{Cell, RefCell};
 use std::fmt;
@@ -33,7 +34,7 @@ const MILLI: i64 = 1_000_000;
 
 /// An event of a [`HapticPattern`] (Core Haptics' CHHapticEvent): a tap ([`HapticTransient`]) or a vibration
 /// ([`HapticContinuous`]).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
 pub struct HapticEvent {
     /// When it starts, from the pattern's start.
     pub time_millis: i32,
@@ -94,7 +95,7 @@ pub enum HapticParameter {
 }
 
 /// A point of a [`HapticParameterCurve`].
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, KotlinProperties)]
 pub struct HapticCurvePoint {
     /// From the curve's start.
     pub time_millis: i32,
@@ -111,7 +112,7 @@ pub fn HapticCurvePoint(time_millis: i32, value: f32) -> HapticCurvePoint {
 
 /// A parameter of the whole pattern moved over time (Core Haptics' CHHapticParameterCurve): straight from point to
 /// point (two at one time: a jump), its last value kept until the parameter's next curve.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, KotlinProperties)]
 pub struct HapticParameterCurve {
     pub parameter: HapticParameter,
     pub points: Vec<HapticCurvePoint>,
@@ -323,7 +324,7 @@ impl HapticPrimitive {
 }
 
 /// What the device can do.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, KotlinProperties)]
 pub struct HapticCapabilities {
     /// There is a vibrator, which plays patterns.
     pub has_vibrator: bool,
