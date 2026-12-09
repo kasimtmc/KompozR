@@ -25,6 +25,7 @@ cargo run -p counter           # küçük bir örnek; bütün bileşenler için 
 | `KOMPOZ_DISPLAY_TESTS=1` | gerçek bir ekran: Wayland (Weston), X11 (Xvfb), Windows'un ve macOS'un pencereleri |
 | `KOMPOZ_XKB_REQUIRED=1`, `KOMPOZ_DBUS_REQUIRED=1`, `KOMPOZ_CURL_REQUIRED=1` | Linux'ta libxkbcommon, bir D-Bus hizmeti, libcurl |
 | `KOMPOZ_WPE_REQUIRED=1` | WPE WebKit (Linux'un WebView'ı) |
+| `KOMPOZ_GSTREAMER_REQUIRED=1`, `KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1`, `KOMPOZ_SMTC_REQUIRED=1` | GStreamer (Linux'un ortam motoru), Media Foundation ve System Media Transport Controls (Windows) |
 | `KOMPOZ_RUST_ANALYZER_REQUIRED=1`, `KOMPOZ_KATE_REQUIRED=1` | dil sunucusunun sınamaları için rust-analyzer ve Kate |
 
 Platformlara göre:
@@ -32,8 +33,8 @@ Platformlara göre:
 - **Linux**: yukarıdakilerin hepsi; ekran sınamaları, sürekli tümleştirmenin `linux-display` işinin yaptığı gibi Weston'da ve Xvfb'de.
 - **Windows**: Windows'ta (MSVC) `cargo test`, ekran sınamaları `KOMPOZ_DISPLAY_TESTS=1` ile; Windows hedefi Linux'tan MinGW ile de denetlenir.
 - **macOS**: bir Mac'te `cargo test` ve ekran sınamaları.
-- **Android**: SDK ve NDK ile, bir cihazda ya da öykünücüde `cargo xtask android build|install|shots|compare|a11y`; `cargo xtask android ci-emulator`, sürekli tümleştirmenin öykünücü denetimlerini çalıştırır.
-- **Web**: `cargo +nightly check-web --workspace`; `cargo xtask web test` (Sayaç'ın ve vitrinin görüntüleri ekransız bir tarayıcıda) ve `cargo xtask web-gpu-test` (çizici WebGPU üzerinde).
+- **Android**: SDK ve NDK ile, bir cihazda ya da öykünücüde `cargo xtask android build|install|shots|compare|a11y`; `cargo xtask android ci-emulator`, sürekli tümleştirmenin öykünücü denetimlerini; `webview-check`, `filekit-check`, `window-check` ve `media-check` de örneklerin ve ortam motorlarının denetimlerini çalıştırır.
+- **Web**: `cargo +nightly check-web --workspace`; `cargo xtask web test` (Sayaç'ın ve vitrinin görüntüleri ekransız bir tarayıcıda), `cargo xtask web webview-check` ve `web media-check` (WebView ve ortam oynatıcısı tarayıcıda) ve `cargo xtask web-gpu-test` (çizici WebGPU üzerinde).
 - `kompoz-runtime`'taki **güvensiz kod** Miri altında çalışır: `cargo +nightly miri test -p kompoz-runtime --lib --test runtime --test macros`.
 
 ## Sürekli tümleştirme
@@ -42,7 +43,7 @@ Platformlara göre:
 
 ## xtask komutları
 
-`cargo xtask <görev>` (hepsi `xtask/src/main.rs`'te sayılır). Depoya işlenen dosyalar yazanların, sürekli tümleştirmenin çalıştırdığı bir `--check`'i vardır; okudukları şeyi değiştirdiğinizde yazan biçimi çalıştırın:
+`cargo xtask <görev>` (hepsi `xtask/src/main.rs`'te sayılır). Depoya işlenen dosyalar yazanların bir `--check`'i vardır (sürekli tümleştirme `kotlin-index`, `docs`, `components-list`, `tzdata` ve `shaders` için olanları çalıştırır); okudukları şeyi değiştirdiğinizde yazan biçimi çalıştırın:
 
 | Komut | Yazdığı | Kaynağı |
 | --- | --- | --- |
