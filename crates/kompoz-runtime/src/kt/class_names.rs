@@ -161,7 +161,7 @@ pub(crate) static RENAMED: &[(&str, &str, &str)] = &[
     ("kompoz_vico", "CartesianChartModelTransaction", "CartesianChartModelProducer.Transaction"),
     ("kompoz_vico", "CartesianLayerDrawingModelInterpolator", "CartesianLayerDrawingModelInterpolator"),
     ("kompoz_vico", "CartesianMarkerControllerLock", "CartesianMarkerController.Lock"),
-    ("kompoz_vico", "CartesianMarkerInteraction", "Interaction"),
+    ("kompoz_vico", "CartesianMarkerInteraction", "plyg.kompozr.vico.Interaction"),
     ("kompoz_vico", "CartesianMarkerTarget", "CartesianMarker.Target"),
     ("kompoz_vico", "Change", "CandlestickCartesianLayerModel.Change"),
     ("kompoz_vico", "ChartYRange", "CartesianChartRanges.YRange"),

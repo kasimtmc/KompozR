@@ -18779,7 +18779,6 @@ pub static TYPES: &[(&str, &str)] = &[
     ("IconButtonDefaults.IconButtonWidthOption", "IconButtonWidthOption"),
     ("InfiniteTransition.TransitionAnimationState", "InfiniteTransitionAnimationState"),
     ("InitialPlayerState", "InitialPlayerState"),
-    ("Interaction", "CartesianMarkerInteraction"),
     ("InterruptionMode", "InterruptionMode"),
     ("KLogSeverity", "KLogSeverity"),
     ("KompozNavigator.Destination", "KompozNavigatorDestination"),
@@ -18926,6 +18925,7 @@ pub static TYPES: &[(&str, &str)] = &[
     ("plyg.kompozr.material3.WindowWidthSizeClass", "Material3WindowWidthSizeClass"),
     ("plyg.kompozr.vico.Fill", "VicoFill"),
     ("plyg.kompozr.vico.Insets", "VicoInsets"),
+    ("plyg.kompozr.vico.Interaction", "CartesianMarkerInteraction"),
 ];
 
 /// The generic types' type parameters, in order (`Animatable` → `T`, `V`): what a member's `T` is of a value's type arguments.
@@ -29899,6 +29899,7 @@ pub static PACKAGES: &[(&str, &str)] = &[
     ("plus", "kompoz_navigation3"),
     ("plusElement", "kompoz_coroutines"),
     ("plyg", "kompoz_material3"),
+    ("plyg", "kompoz_vico"),
     ("point", "kompoz_vico"),
     ("pointOnCurve", "kompoz_graphics"),
     ("pointer", "kompoz_webview"),
