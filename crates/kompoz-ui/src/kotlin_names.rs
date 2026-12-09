@@ -100,6 +100,7 @@ const _: () = {
                 Self::Available => "Available",
                 Self::NoneEnrolled => "NoneEnrolled",
                 Self::TemporarilyUnavailable => "TemporarilyUnavailable",
+                Self::MissingPermission => "MissingPermission",
                 Self::NotAvailable => "NotAvailable",
             });
         }
@@ -113,6 +114,7 @@ const _: () = {
             out.push_str(match self {
                 Self::NotAvailable => "NotAvailable",
                 Self::NoneEnrolled => "NoneEnrolled",
+                Self::MissingPermission => "MissingPermission",
                 Self::Lockout => "Lockout",
                 Self::Timeout => "Timeout",
                 Self::NotRecognized => "NotRecognized",

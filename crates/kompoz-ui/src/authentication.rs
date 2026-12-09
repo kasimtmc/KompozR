@@ -6,7 +6,8 @@
 //! prompt away.
 //!
 //! Android: the framework's `BiometricPrompt` (Android 10 without an enrolled biometric: `KeyguardManager`'s
-//! credential screen). Windows: Windows Hello (`UserConsentVerifier`). macOS: LocalAuthentication (Touch ID, the
+//! credential screen); the app declares `android.permission.USE_BIOMETRIC` in its own manifest, else both answer
+//! `MissingPermission` and the log names it. Windows: Windows Hello (`UserConsentVerifier`). macOS: LocalAuthentication (Touch ID, the
 //! watch, the password). Linux: polkit, through the action the app's package installs. Not available on the web
 //! (WebAuthn proves a user to a server that registered them, it has no prompt of its own for an app) and headless.
 //! See docs/limits.md.
@@ -86,6 +87,8 @@ pub enum AuthenticationAvailability {
     NoneEnrolled,
     /// Not now: the sensor is busy or locked after too many tries.
     TemporarilyUnavailable,
+    /// Android: the app's manifest doesn't declare `android.permission.USE_BIOMETRIC`.
+    MissingPermission,
     /// The platform, the device or its policy has no such prompt.
     #[default]
     NotAvailable,
@@ -108,6 +111,8 @@ pub enum AuthenticationFailure {
     NotAvailable,
     /// Nothing is enrolled.
     NoneEnrolled,
+    /// Android: the app's manifest doesn't declare `android.permission.USE_BIOMETRIC`.
+    MissingPermission,
     /// Too many wrong tries: the sensor is locked (for a while, or until the device's credential unlocks it).
     Lockout,
     /// The prompt waited too long.
@@ -295,7 +300,8 @@ pub struct Authenticator(pub(crate) PlatformHandle);
 
 impl Authenticator {
     /// Whether the user can be asked for `allowed_authenticators`, and whether something is enrolled (androidx's
-    /// `BiometricManager.canAuthenticate`).
+    /// `BiometricManager.canAuthenticate`). On Android the app's manifest declares
+    /// `android.permission.USE_BIOMETRIC`; without it: [`MissingPermission`](AuthenticationAvailability::MissingPermission).
     pub async fn availability(&self, allowed_authenticators: AllowedAuthenticators) -> AuthenticationAvailability {
         let platform = self.0.get();
         Waiting::new(
@@ -310,7 +316,8 @@ impl Authenticator {
     }
 
     /// Shows the prompt and waits for what comes of it. Cancelling the coroutine takes the prompt away; while one is
-    /// up, another fails ([`Busy`](AuthenticationFailure::Busy)).
+    /// up, another fails ([`Busy`](AuthenticationFailure::Busy)). On Android the app's manifest declares
+    /// `android.permission.USE_BIOMETRIC`; without it: [`MissingPermission`](AuthenticationFailure::MissingPermission).
     pub async fn authenticate(&self, request: AuthenticationRequest) -> AuthenticationResult {
         if ASKING.swap(true, Ordering::AcqRel) {
             return AuthenticationResult::failed(AuthenticationFailure::Busy, "");

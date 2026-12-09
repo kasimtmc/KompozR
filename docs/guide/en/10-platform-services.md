@@ -426,6 +426,12 @@ pub fn LockedNote(note: String) {
 }
 ```
 
+On Android, declare the prompt's permission in the app's `AndroidManifest.xml` (the user isn't asked for it). Without it `availability` and `authenticate` answer `MissingPermission`, and the log names the permission:
+
+```xml
+<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+```
+
 On Linux the prompt is the app's own polkit action, which its package installs. Write what the prompt says in the app's `Cargo.toml`, and `cargo xtask package linux` (part 13) adds the action; polkit reads it from `/usr/share/polkit-1/actions`, so a program run from its build folder has no prompt:
 
 ```toml

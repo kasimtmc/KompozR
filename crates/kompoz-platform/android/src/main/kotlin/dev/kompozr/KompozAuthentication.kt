@@ -1,11 +1,13 @@
 package dev.kompozr
 
+import android.Manifest
 import android.annotation.TargetApi
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
@@ -21,8 +23,8 @@ import java.lang.ref.WeakReference
  * can't ask for the device's credential alone, nor without an enrolled biometric: [Credential] shows
  * KeyguardManager's screen there.
  *
- * The answers are BiometricPrompt's and BiometricManager's own codes (0: succeeded), and [ERROR_NOT_SHOWN]. Texts
- * cross JNI as UTF-8 byte arrays. All of it on the UI thread.
+ * The answers are BiometricPrompt's and BiometricManager's own codes (0: succeeded), [ERROR_NOT_SHOWN] and
+ * [ERROR_NO_PERMISSION]. Texts cross JNI as UTF-8 byte arrays. All of it on the UI thread.
  */
 internal object KompozAuthentication {
     // What may be used (kompoz-ui's AllowedAuthenticators, in its order).
@@ -32,6 +34,11 @@ internal object KompozAuthentication {
 
     /** The prompt couldn't be shown at all. */
     private const val ERROR_NOT_SHOWN = -1
+
+    /** The app's manifest doesn't declare USE_BIOMETRIC (its own to declare: this module's doesn't). */
+    private const val ERROR_NO_PERMISSION = -2
+    private const val NO_PERMISSION = "kompoz: the authentication prompt needs " +
+        "<uses-permission android:name=\"android.permission.USE_BIOMETRIC\" /> in the app's AndroidManifest.xml"
 
     /** The prompt that is up: what takes it away. */
     private var shown = 0L
@@ -43,9 +50,14 @@ internal object KompozAuthentication {
     @JvmStatic
     fun availability(allowed: Int): Long = available(allowed).toLong()
 
-    /** Whether `allowed` can be asked for now: 0, or BiometricManager's error. */
+    /** Whether `allowed` can be asked for now: 0, BiometricManager's error or [ERROR_NO_PERMISSION] (logged). */
     private fun available(allowed: Int): Int {
         val context = KompozFiles.context ?: return BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
+        // (asked for every kind, the credential screen's too, which would do without it: one rule on every version)
+        if (context.checkSelfPermission(Manifest.permission.USE_BIOMETRIC) != PackageManager.PERMISSION_GRANTED) {
+            Log.e("kompoz", NO_PERMISSION)
+            return ERROR_NO_PERMISSION
+        }
         if (allowed != BIOMETRIC) {
             // (a screen lock is enough; without one no biometric can be enrolled either)
             return if (secure(context)) 0 else BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL
@@ -60,7 +72,7 @@ internal object KompozAuthentication {
             @Suppress("DEPRECATION")
             if (Build.VERSION.SDK_INT >= 30) manager.canAuthenticate(Authenticators.BIOMETRIC_WEAK)
             else manager.canAuthenticate()
-        } catch (e: SecurityException) { // (the app took USE_BIOMETRIC out of its manifest)
+        } catch (e: RuntimeException) { // (what a vendor's service throws)
             Log.w("kompoz", "authentication: $e")
             BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
         }
@@ -77,7 +89,7 @@ internal object KompozAuthentication {
         }
         val unavailable = available(allowed)
         if (unavailable != 0) {
-            answer(request, unavailable, null)
+            answer(request, unavailable, if (unavailable == ERROR_NO_PERMISSION) NO_PERMISSION else null)
             return
         }
         // (the prompt refuses to be without a title)
@@ -117,7 +129,7 @@ internal object KompozAuthentication {
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) =
                     answer(request, errorCode, errString?.toString())
             })
-        } catch (e: RuntimeException) { // (SecurityException: no USE_BIOMETRIC; what a vendor's prompt throws)
+        } catch (e: RuntimeException) { // (what a vendor's prompt throws)
             Log.w("kompoz", "authentication: $e")
             answer(request, ERROR_NOT_SHOWN, e.toString())
         }

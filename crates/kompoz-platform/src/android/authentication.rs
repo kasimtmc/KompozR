@@ -21,6 +21,8 @@ const HW_NOT_PRESENT: i32 = 12;
 const NEGATIVE_BUTTON: i32 = 13;
 const NO_DEVICE_CREDENTIAL: i32 = 14;
 const SECURITY_UPDATE_REQUIRED: i32 = 15;
+// KompozAuthentication's own: the app's manifest doesn't declare USE_BIOMETRIC.
+const NO_PERMISSION: i32 = -2;
 
 /// What KompozAuthentication's `availability` says.
 pub fn availability_of(code: i32) -> AuthenticationAvailability {
@@ -28,6 +30,7 @@ pub fn availability_of(code: i32) -> AuthenticationAvailability {
         SUCCESS => AuthenticationAvailability::Available,
         NO_BIOMETRICS | NO_DEVICE_CREDENTIAL => AuthenticationAvailability::NoneEnrolled,
         HW_UNAVAILABLE | LOCKOUT | LOCKOUT_PERMANENT => AuthenticationAvailability::TemporarilyUnavailable,
+        NO_PERMISSION => AuthenticationAvailability::MissingPermission,
         _ => AuthenticationAvailability::NotAvailable,
     }
 }
@@ -41,6 +44,7 @@ pub fn result_of(code: i32, message: String) -> AuthenticationResult {
         NO_BIOMETRICS | NO_DEVICE_CREDENTIAL => AuthenticationFailure::NoneEnrolled,
         LOCKOUT | LOCKOUT_PERMANENT => AuthenticationFailure::Lockout,
         TIMEOUT => AuthenticationFailure::Timeout,
+        NO_PERMISSION => AuthenticationFailure::MissingPermission,
         _ => AuthenticationFailure::Error,
     };
     AuthenticationResult::failed(reason, message)
@@ -178,6 +182,7 @@ mod tests {
         assert_eq!(availability_of(NO_DEVICE_CREDENTIAL), NoneEnrolled);
         assert_eq!(availability_of(HW_UNAVAILABLE), TemporarilyUnavailable);
         assert_eq!(availability_of(HW_NOT_PRESENT), NotAvailable);
+        assert_eq!(availability_of(NO_PERMISSION), MissingPermission);
         let of = |code| result_of(code, "why".into());
         assert!(of(SUCCESS).is_succeeded());
         for code in [CANCELED, USER_CANCELED, NEGATIVE_BUTTON] {
@@ -185,6 +190,7 @@ mod tests {
         }
         assert_eq!(of(LOCKOUT_PERMANENT), AuthenticationResult::failed(AuthenticationFailure::Lockout, "why"));
         assert_eq!(of(TIMEOUT), AuthenticationResult::failed(AuthenticationFailure::Timeout, "why"));
+        assert_eq!(of(NO_PERMISSION), AuthenticationResult::failed(AuthenticationFailure::MissingPermission, "why"));
         assert_eq!(of(-1), AuthenticationResult::failed(AuthenticationFailure::Error, "why"));
     }
 }

@@ -2,10 +2,6 @@
 <!-- KompozR's Android side: an app's manifest declares its activity (KompozActivity or its own extending it); this
      one's components are merged into it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The authentication prompt (LocalAuthenticator): a normal permission, nothing is asked of the user. An app that
-         never shows it may take it out (tools:node="remove"); the prompt is then not available. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-
     <application>
         <!-- FileKit's dialogs (kompoz-filekit): a transparent activity starting the system's document and photo
              pickers, their results its own. -->
@@ -16,7 +12,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- The authentication prompt on Android 10 without an enrolled biometric: a transparent activity starting the
-             system's credential screen, its result its own. -->
+             system's credential screen, its result its own. (An app that shows the prompt declares USE_BIOMETRIC.) -->
         <activity
             android:name="dev.kompozr.KompozAuthentication$Credential"
             android:excludeFromRecents="true"

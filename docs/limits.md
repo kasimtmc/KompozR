@@ -123,8 +123,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Compose 1.12's new text context menu (`isNewContextMenuEnabled`, Android's default in Compose) is not ported; every
   platform uses the desktop's context menu and text toolbar.
 - Android's smart selection (`PlatformSelectionBehaviors`) is not ported.
-- Characters Unicode shows as text by default (↕, ☀, ❤) are drawn as text on Android too, unless U+FE0F follows or no
-  text font of the system has them (⏸); Compose on Android draws some of them (☀, ☎, ♥, ❤) as emoji.
+- Characters Unicode shows as text by default follow the system's own font order on Android, as in Compose: ↕ and ↔ are
+  text, ☀, ☎, ♥ and ❤ emoji (U+FE0E and U+FE0F choose). On Windows, macOS and Linux they are text wherever a text font
+  has them; on Windows and macOS this has not been compared with Compose Multiplatform.
 - A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
   only).
 
@@ -487,6 +488,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - On Linux the prompt needs the app's polkit action installed (`[package.metadata.kompoz] authentication`) and a polkit
   agent, which desktops run. An AppImage and a Flatpak can't install one, so they have no prompt. Its text is the
   action's, not the request's, and whether a fingerprint is taken is the system's PAM configuration's.
+- On Android the app's own manifest declares `android.permission.USE_BIOMETRIC`; without it `availability` and
+  `authenticate` answer `MissingPermission`.
 - Android 10 without an enrolled biometric shows the system's credential screen, with the title and the texts alone.
   Windows may leave a cancelled Hello prompt up until the user closes it.
 - `Modifier.secureWindow()` has no effect on Linux and the web: neither Wayland, X11 nor browsers let a window leave

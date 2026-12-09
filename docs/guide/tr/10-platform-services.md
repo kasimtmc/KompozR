@@ -426,6 +426,12 @@ pub fn LockedNote(note: String) {
 }
 ```
 
+Android'de istemin iznini uygulamanın `AndroidManifest.xml`'inde bildirin (kullanıcıya sorulmaz). Bildirilmezse `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
+
+```xml
+<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+```
+
 Linux'ta istem, uygulamanın paketinin kurduğu kendi polkit eylemidir. İstemin ne diyeceğini uygulamanın `Cargo.toml`'una yazın; `cargo xtask package linux` (13. bölüm) eylemi ekler. polkit onu `/usr/share/polkit-1/actions` altından okur, bu yüzden derleme klasöründen çalıştırılan bir programın istemi yoktur:
 
 ```toml

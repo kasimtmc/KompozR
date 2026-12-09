@@ -133,9 +133,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Compose 1.12'nin yeni metin bağlam menüsü (`isNewContextMenuEnabled`, Compose'da Android'in varsayılanı)
   aktarılmadı; her platform masaüstünün bağlam menüsünü ve metin araç çubuğunu kullanır.
 - Android'in akıllı seçimi (`PlatformSelectionBehaviors`) aktarılmadı.
-- Unicode'un varsayılan olarak metin gösterdiği karakterler (↕, ☀, ❤) Android'de de metin olarak çizilir; arkasından
-  U+FE0F gelirse ya da sistemin hiçbir metin yazı tipinde yoksa (⏸) emoji olurlar. Android'de Compose bunların
-  bazılarını (☀, ☎, ♥, ❤) emoji çizer.
+- Unicode'un varsayılan olarak metin gösterdiği karakterler Android'de, Compose'daki gibi, sistemin kendi yazı tipi
+  sırasını izler: ↕ ve ↔ metin, ☀, ☎, ♥ ve ❤ emoji olur (U+FE0E ve U+FE0F seçer). Windows, macOS ve Linux'ta bir metin
+  yazı tipinde bulundukları sürece metindirler; Windows ve macOS'ta bu, Compose Multiplatform'la karşılaştırılmadı.
 - Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
 
 ## Kotlin yazımı
@@ -513,6 +513,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   masaüstlerinin çalıştırdığı bir polkit aracısını ister. AppImage ve Flatpak böyle bir eylem kuramaz, bu yüzden
   istemleri yoktur. Metni isteğin değil eylemindir; parmak izinin kabul edilip edilmeyeceği sistemin PAM ayarına
   bağlıdır.
+- Android'de `android.permission.USE_BIOMETRIC` iznini uygulamanın kendi manifesti bildirir; bildirilmezse
+  `availability` ve `authenticate` `MissingPermission` yanıtını verir.
 - Kayıtlı biyometrisi olmayan Android 10, sistemin kilit ekranı doğrulamasını yalnızca başlık ve metinlerle gösterir.
   Windows, iptal edilen bir Hello istemini kullanıcı kapatana kadar açık bırakabilir.
 - `Modifier.secureWindow()` Linux'ta ve webde etkisizdir: ne Wayland, ne X11, ne de tarayıcılar bir pencerenin kendini
