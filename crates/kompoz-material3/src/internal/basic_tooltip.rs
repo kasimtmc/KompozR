@@ -525,7 +525,7 @@ impl BasicTooltipDefaults {
 
     /// The mutex the tooltips share unless given another: one shows at a time (Compose's `GlobalMutatorMutex`).
     pub(crate) fn GlobalMutatorMutex() -> MutatorMutex {
-        thread_local! {
+        kompoz_runtime::thread_local! {
             static GLOBAL: MutatorMutex = MutatorMutex::new();
         }
         GLOBAL.with(MutatorMutex::clone)

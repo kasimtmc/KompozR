@@ -15,7 +15,7 @@ pub(crate) const VerticalSemanticsBoundsPadding: Dp = Dp(10.0);
 /// The semantics bounds [`HorizontalSemanticsBoundsPadding`] wider at each side, the layout's size and place as
 /// they were (Compose's `IncreaseHorizontalSemanticsBounds`: one modifier, the same each time).
 pub(crate) fn IncreaseHorizontalSemanticsBounds() -> Modifier {
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static MODIFIER: Modifier = Modifier
             .layout(|scope, measurable, constraints| {
                 let padding_px = scope.round_to_px(HorizontalSemanticsBoundsPadding);
@@ -40,7 +40,7 @@ pub(crate) fn IncreaseHorizontalSemanticsBounds() -> Modifier {
 /// The semantics bounds [`VerticalSemanticsBoundsPadding`] taller at the top and the bottom, the layout's size and
 /// place as they were (Compose's `IncreaseVerticalSemanticsBounds`: one modifier, the same each time).
 pub(crate) fn IncreaseVerticalSemanticsBounds() -> Modifier {
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static MODIFIER: Modifier = Modifier
             .layout(|scope, measurable, constraints| {
                 let padding_px = scope.round_to_px(VerticalSemanticsBoundsPadding);

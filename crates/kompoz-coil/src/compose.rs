@@ -187,7 +187,7 @@ pub type StateListener = Rc<dyn Fn(&AsyncImagePainterState)>;
 
 /// The identity transform (Coil's `AsyncImagePainter.DefaultTransform`).
 pub fn default_transform() -> StateTransform {
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static DEFAULT: StateTransform = Rc::new(|s| s);
     }
     DEFAULT.with(Rc::clone)
@@ -681,7 +681,7 @@ impl MeasurePolicy for UseMinConstraints {
 }
 
 fn use_min_constraints() -> Rc<dyn MeasurePolicy> {
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static POLICY: Rc<dyn MeasurePolicy> = Rc::new(UseMinConstraints);
     }
     POLICY.with(Rc::clone)

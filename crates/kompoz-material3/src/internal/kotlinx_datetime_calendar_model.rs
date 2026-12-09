@@ -171,7 +171,7 @@ pub(crate) fn number_of_days(year: i32, month: i32) -> i32 {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// What [`set_today_for_tests`] gave (kotlinx-datetime's `Clock` a test passes in Compose's tests).
     static TODAY_OVERRIDE: Cell<Option<fn() -> (i32, i32, i32)>> = const { Cell::new(None) };
 }

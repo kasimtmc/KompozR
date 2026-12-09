@@ -27,7 +27,7 @@ pub enum ToastId {
     Text(String),
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static LAST_ID: Cell<i64> = const { Cell::new(0) };
 }
 

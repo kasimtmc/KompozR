@@ -267,7 +267,7 @@ impl PlatformMediaLibrary for NoMediaLibrary {
 /// The platform's library maker (kompoz-platform's for Android).
 pub type PlatformMediaLibraryFactory = Rc<dyn Fn() -> Rc<dyn PlatformMediaLibrary>>;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static FACTORY: RefCell<Option<PlatformMediaLibraryFactory>> = const { RefCell::new(None) };
 }
 

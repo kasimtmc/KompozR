@@ -21,7 +21,7 @@ pub(crate) struct ScaleToBounds {
 /// Whether the node skips to the lookahead size (Compose's `isEnabled`), read as it measures.
 pub(crate) type SkipEnabled = Rc<dyn Fn() -> bool>;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// Always enabled (Compose's `DefaultEnabled`), one instance so the elements given it stay equal.
     static DEFAULT_ENABLED: SkipEnabled = Rc::new(|| true);
 }

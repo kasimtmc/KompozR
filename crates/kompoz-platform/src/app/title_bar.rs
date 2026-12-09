@@ -100,7 +100,7 @@ fn material_icon(name: &str, path_data: &str) -> ImageVector {
         .build()
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     // Material icons' Filled.Close, Filled.Minimize, Filled.CropSquare (maximize) and Filled.FilterNone (restore).
     static CLOSE: ImageVector = material_icon(
         "Filled.Close",
@@ -320,7 +320,7 @@ fn caption_icon(name: &str, path_data: &str) -> ImageVector {
         .build()
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static CHROME_CLOSE: ImageVector = caption_icon("Chrome.Close", "M0.5,0.5L9.5,9.5M9.5,0.5L0.5,9.5");
     static CHROME_MINIMIZE: ImageVector = caption_icon("Chrome.Minimize", "M0,5.5H10");
     static CHROME_MAXIMIZE: ImageVector = caption_icon("Chrome.Maximize", "M0.5,0.5H9.5V9.5H0.5Z");
@@ -500,7 +500,7 @@ pub fn WindowFrame(
     });
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The frame's policy, one for every frame: kept, so that a frame composed again isn't measured again for it.
     static FRAME_POLICY: Rc<dyn MeasurePolicy> = Rc::new(FrameMeasurePolicy);
 }

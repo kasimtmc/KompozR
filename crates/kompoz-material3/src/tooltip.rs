@@ -334,7 +334,7 @@ impl TooltipDefaults {
     ///
     /// Kotlin: `caretShape()`
     pub fn caret_shape() -> Arc<dyn Shape> {
-        thread_local! {
+        kompoz_runtime::thread_local! {
             static DEFAULT_CARET_SHAPE: Arc<dyn Shape> =
                 Arc::new(DefaultTooltipCaretShape::new(TooltipDefaults::CaretSize));
         }

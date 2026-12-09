@@ -290,7 +290,7 @@ impl Gen<'_, '_> {
         };
         let allow = super::allow_attr(span);
         quote_spanned! {span=>
-            ::std::thread_local! {
+            #kt::thread_local! {
                 #allow
                 #vis static #name: #held = {
                     #[allow(unused_imports)]
@@ -335,7 +335,7 @@ impl Gen<'_, '_> {
                     self.value(e)
                 };
                 out.extend(quote_spanned! {span=>
-                    ::std::thread_local! {
+                    #kt::thread_local! {
                         #allow
                         #[doc(hidden)]
                         static #backing: #kt::Ref<#t> = {

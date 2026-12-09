@@ -83,7 +83,7 @@ fn innermost(name: Option<String>, rulers: &[WindowInsetsRulers]) -> WindowInset
     WindowInsetsRulers(Rc::new(RulersData::Innermost { name, rulers: rulers.to_vec(), current, maximum }))
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static KINDS: Kinds = {
         let caption_bar = kind("caption bar", InsetsKind::CaptionBar);
         let display_cutout = kind("display cutout", InsetsKind::DisplayCutout);

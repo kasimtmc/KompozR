@@ -665,7 +665,7 @@ pub struct EngineConfig {
 /// The platform's engine maker.
 pub type PlaybackEngineFactory = Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static FACTORY: RefCell<Option<PlaybackEngineFactory>> = const { RefCell::new(None) };
 }
 

@@ -1038,7 +1038,7 @@ impl<T: AnchorKey> AnchoredDraggableState<T> {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// `animate_to`'s default spec: one instance, told from a spec given.
     static DEFAULT_SNAP_ANIMATION_SPEC: Arc<dyn AnimationSpec<f32>> = AnchoredDraggableDefaults::SnapAnimationSpec();
 }

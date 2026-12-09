@@ -169,7 +169,7 @@ fn for_pointer_input_nodes(node: &LayoutNode, f: &mut dyn FnMut(&mut dyn Pointer
 // ---------------------------------------------------------------------------------------------------------------
 // Calling nodes: what a node sets off runs once it isn't borrowed
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// What nodes being called put off until they are no longer borrowed, a list per call (innermost last).
     static DEFERRED: RefCell<Vec<Vec<Box<dyn FnOnce()>>>> = const { RefCell::new(Vec::new()) };
 }

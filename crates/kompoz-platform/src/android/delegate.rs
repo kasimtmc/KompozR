@@ -103,7 +103,7 @@ struct Delegate {
     timed: bool,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static DELEGATE: RefCell<Delegate> = RefCell::new(Delegate::default());
     /// The host's autofill callbacks, told after the frame.
     static NOTICES: RefCell<Vec<Pending>> = const { RefCell::new(Vec::new()) };

@@ -4621,7 +4621,7 @@ impl Gen<'_, '_> {
                 }
                 #[doc(hidden)]
                 fn __kz_state() -> &'static #fields_ty {
-                    ::std::thread_local! {
+                    #kt::thread_local! {
                         static __KZ_STATE: #kt::KtSingleton<#fields_ty> = const { #kt::KtSingleton::new() };
                     }
                     __KZ_STATE.with(|s| s.get(|| #fields_ty { #(#empty),* }, |_| #name {}.__kz_init()))

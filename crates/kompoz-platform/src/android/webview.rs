@@ -73,7 +73,7 @@ static JAVA: OnceLock<Java> = OnceLock::new();
 /// The channel the page's scripts post to (KompozWebView's JavaScript interface).
 const POST: &str = "window.kompozAndroid.post";
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The engines' reports, by their ids (what KompozWebView's natives are given).
     static ENGINES: RefCell<HashMap<jlong, EngineEvents>> = RefCell::new(HashMap::new());
     /// What the cookie calls under way call when they are done, by their ids.

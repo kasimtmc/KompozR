@@ -137,7 +137,7 @@ impl Default for Dispatcher {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The coroutine being polled: its dispatcher and job (innermost last).
     static CURRENT: RefCell<Vec<(Rc<Inner>, Rc<JobState>)>> = const { RefCell::new(Vec::new()) };
     /// The UI thread's main dispatcher: the one a host made last (see [`Dispatcher::make_main`]).

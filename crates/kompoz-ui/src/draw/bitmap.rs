@@ -29,7 +29,7 @@ pub trait BitmapRenderer: kompoz_runtime::kt::KtClassOf {
     fn release(&self) {}
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static RENDERER: RefCell<Option<Rc<dyn BitmapRenderer>>> = const { RefCell::new(None) };
     /// What was drawn into bitmaps while there was no renderer, in order, the bitmaps held weakly.
     static PENDING: RefCell<Vec<(WeakImageBitmap, Arc<Picture>)>> = const { RefCell::new(Vec::new()) };

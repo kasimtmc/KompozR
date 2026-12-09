@@ -44,7 +44,7 @@ pub struct KompozitionLocal<T> {
     policy: Option<SnapshotMutationPolicy<T>>,
 }
 
-thread_local! {
+crate::thread_local! {
     /// The defaults made so far, by local.
     static DEFAULTS: RefCell<HashMap<usize, Rc<dyn Any>>> = RefCell::new(HashMap::new());
 }

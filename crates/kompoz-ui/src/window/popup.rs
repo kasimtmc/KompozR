@@ -218,7 +218,7 @@ pub(crate) fn emit_popup_root(
     );
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static STACK: Rc<dyn MeasurePolicy> = Rc::new(SimpleStack);
 }
 

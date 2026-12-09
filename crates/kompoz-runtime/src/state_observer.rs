@@ -21,7 +21,7 @@ pub type OnChangedExecutor = Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-thread_local! {
+crate::thread_local! {
     /// The observers of this thread, by id: what a delivery finds its observer by.
     static OBSERVERS: RefCell<HashMap<u64, Weak<Inner>>> = RefCell::new(HashMap::new());
 }

@@ -82,7 +82,7 @@ pub(crate) fn InlineChildren(text: AnnotatedString, inline_contents: Vec<InlineC
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static INLINE_CHILD_POLICY: Rc<dyn MeasurePolicy> = Rc::new(InlineChildPolicy);
 }
 

@@ -410,7 +410,7 @@ pub fn system_dpi() -> u32 {
 
 // ---- Panics in window procedures --------------------------------------------------------------------------------
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// A panic caught in a window procedure (it can't unwind through Win32's frames), resumed once out of them.
     static PANIC: RefCell<Option<Box<dyn Any + Send>>> = const { RefCell::new(None) };
 }

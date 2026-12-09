@@ -303,7 +303,7 @@ pub(crate) struct DrawPart {
     pub(crate) pass: Rc<Cell<bool>>,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     pub(crate) static DRAW_PART: RefCell<Option<DrawPart>> = const { RefCell::new(None) };
 }
 

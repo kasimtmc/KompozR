@@ -14,7 +14,7 @@ use kompoz_ui::modifier::{ModifierLocal, modifier_local_of};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The milliseconds the handed-over velocities are tracked against, in tests (Compose's `@VisibleForTesting
     /// testTimeSource`); none: the monotonic clock's (Compose's `TimeSource.Monotonic`).
     pub(crate) static TEST_TIME_SOURCE: RefCell<Option<Rc<dyn Fn() -> i64>>> = const { RefCell::new(None) };

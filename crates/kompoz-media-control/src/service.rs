@@ -60,7 +60,7 @@ struct Listener {
     queue: UiQueue<MediaControlEvent>,
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static LISTENER: RefCell<Option<Listener>> = const { RefCell::new(None) };
 }
 

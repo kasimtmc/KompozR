@@ -208,7 +208,7 @@ impl std::ops::DerefMut for ContentDrawScope<'_> {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// Drawing into what a recording canvas keeps from one frame to the next (C++'s gKeptPass).
     pub(crate) static KEPT_PASS: Cell<bool> = const { Cell::new(false) };
 }
@@ -403,7 +403,7 @@ impl NodeCoordinator {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// Draw nodes told of a size change while they were measuring (a layout node drawing in the space of what it
     /// wraps, which its own `measure` measures): told once it returns ([`tell_draw_size_changed_later`]).
     static DRAW_SIZE_CHANGED_LATER: std::cell::RefCell<Vec<NodeRc>> = const { std::cell::RefCell::new(Vec::new()) };

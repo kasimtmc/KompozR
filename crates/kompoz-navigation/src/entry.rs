@@ -179,7 +179,7 @@ impl LifecycleOwner for NavBackStackEntry {
 pub(crate) fn random_uuid() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static COUNTER: Cell<u64> = const { Cell::new(0) };
     }
     let mut bytes = [0u8; 16];

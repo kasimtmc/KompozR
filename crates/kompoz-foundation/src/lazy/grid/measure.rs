@@ -294,7 +294,7 @@ impl LazyGridMeasuredItem {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The layer block of an item without animations (Compose's `placeWithLayer(offset)`), one for all.
     static DEFAULT_LAYER_BLOCK: kompoz_ui::layout::LayerBlock = Rc::new(|_: &mut kompoz_ui::layout::GraphicsLayerScope| {});
 }

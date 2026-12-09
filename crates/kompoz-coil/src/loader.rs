@@ -150,7 +150,7 @@ impl MemoryCache {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static MEMORY_CACHE: RefCell<MemoryCache> = RefCell::new(MemoryCache::default());
 }
 
@@ -460,7 +460,7 @@ impl ImageLoaderBuilder {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static SINGLETONS: RefCell<Vec<(PlatformContext, ImageLoader)>> = const { RefCell::new(Vec::new()) };
 }
 

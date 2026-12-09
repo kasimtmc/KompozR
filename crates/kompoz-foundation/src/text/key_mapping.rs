@@ -445,7 +445,7 @@ pub fn create_platform_default_key_mapping(platform: DesktopPlatform) -> Rc<dyn 
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static KEY_MAPPING_OVERRIDE: RefCell<Option<Rc<dyn KeyMapping>>> = const { RefCell::new(None) };
     static PLATFORM_DEFAULT: Rc<dyn KeyMapping> = create_platform_default_key_mapping(DesktopPlatform::current());
 }

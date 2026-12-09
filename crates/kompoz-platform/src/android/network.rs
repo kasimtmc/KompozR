@@ -64,7 +64,7 @@ impl Drop for Attached {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// This thread was attached here (none: it was already, as the UI thread is).
     static ATTACHED: std::cell::RefCell<Option<Attached>> = const { std::cell::RefCell::new(None) };
 }

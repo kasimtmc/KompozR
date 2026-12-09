@@ -58,7 +58,7 @@ enum State {
     Failed(String),
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static LOADER: RefCell<Option<Option<Loader>>> = const { RefCell::new(None) };
     static ENVIRONMENT: RefCell<State> = const { RefCell::new(State::Unstarted) };
 }

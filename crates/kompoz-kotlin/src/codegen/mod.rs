@@ -1648,7 +1648,7 @@ impl<'a, 'd> Gen<'a, 'd> {
                 let rtp = respan(self.rt().clone(), span);
                 let kz_types = self.types_arg(span);
                 quote_spanned! {span=>
-                    ::std::thread_local! {
+                    #kt::thread_local! {
                         #allow
                         #vis static #name: #rt = {
                             #[allow(unused_imports)]

@@ -104,7 +104,7 @@ impl PartialEq for dyn NavKey {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The classes of the keys seen (their readers by name): what restores a back stack of keys of any type
     /// (Android's reflection, `Class.forName(className)`, in NavKeySerializer.android.kt). A class is known once a
     /// key of it was put in a back stack, or registered ([`register_nav_key`]).
@@ -238,7 +238,7 @@ pub(crate) fn restore_any_key(saved: &SavedValue) -> Option<Rc<dyn KtObject>> {
     restore_any_nav_key(saved).map(nav_key_as_any)
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// What saves a key held as `Any`, by its class (a `NavKey`'s noted as its keys are seen, `note_nav_key`).
     static ANY_SAVERS: RefCell<HashMap<std::any::TypeId, (&'static str, fn(&dyn Any) -> SavedValue)>> =
         RefCell::new(HashMap::new());

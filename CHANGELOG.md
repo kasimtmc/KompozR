@@ -202,6 +202,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (`ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`): a JPEG shown smaller than it is is scaled down to
   1/2, 1/4 or 1/8 as it is decoded, in less time and memory. Off by default.
 
+### Android
+
+- Apps no longer abort once they have used more than about a hundred thread-locals (KompozR's own and those of `.kt`
+  files' top-level values together): Android has 128 keys a process and std's `thread_local!` takes one each.
+  `kompoz::runtime::thread_local!` shares one key between all, for an app's own too.
+
 ## [0.1.0] - 2026-12-02
 
 The first release: Jetpack Compose's toolkit in Rust, written either in Kotlin's syntax (`kompoz! { }`,

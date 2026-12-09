@@ -44,7 +44,7 @@ impl LevitatedPaneScrimDefaults {
 
     /// The default click: nothing, one shared function compared by identity (Compose's internal `onClickAction`).
     pub(crate) fn on_click_action() -> Rc<dyn Fn()> {
-        thread_local! {
+        kompoz_runtime::thread_local! {
             static ACTION: Rc<dyn Fn()> = Rc::new(|| {});
         }
         ACTION.with(|a| a.clone())

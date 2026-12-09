@@ -210,7 +210,7 @@ impl Drop for AnimateBackIfCancelled {
 /// The default drag handle slot: [`BottomSheetDefaults::DragHandle`] (Kotlin's default lambda, one for good so a
 /// sheet given it can be skipped).
 pub(crate) fn default_drag_handle() -> Option<Rc<dyn Fn()>> {
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static DEFAULT: Rc<dyn Fn()> = Rc::new(kompozable_lambda!(|| BottomSheetDefaults.DragHandle()));
     }
     Some(DEFAULT.with(Rc::clone))

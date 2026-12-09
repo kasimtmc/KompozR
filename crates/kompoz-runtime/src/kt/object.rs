@@ -597,7 +597,7 @@ pub struct KtClassNames {
     pub qualified: Option<&'static str>,
 }
 
-thread_local! {
+crate::thread_local! {
     /// The Kotlin names of the classes the Kotlin syntax wrote whose objects have been made (see
     /// [`kt_class_named`]).
     static CLASS_NAMES: RefCell<std::collections::HashMap<std::any::TypeId, KtClassNames>> =
@@ -724,7 +724,7 @@ unsafe impl<T> Send for KtThreadBound<T> {}
 // SAFETY: as for `Send`: a shared reference gives the value only on its own thread.
 unsafe impl<T> Sync for KtThreadBound<T> {}
 
-thread_local! {
+crate::thread_local! {
     /// This thread's id (asked at every touch of a thread-bound object: no `thread::current()` handle made each time).
     static THREAD_ID: std::thread::ThreadId = std::thread::current().id();
 }
@@ -799,7 +799,7 @@ impl<T> Drop for KtThreadBound<T> {
 /// objects): given the object (`&dyn Any` of the class) and the type's id.
 pub type KtObjectCast = fn(&dyn Any, std::any::TypeId) -> Option<Box<dyn Any>>;
 
-thread_local! {
+crate::thread_local! {
     static OBJECT_CASTS: RefCell<std::collections::HashMap<std::any::TypeId, KtObjectCast>> =
         RefCell::new(std::collections::HashMap::new());
 }
@@ -865,7 +865,7 @@ pub struct KtAnyClass {
     pub hash: fn(&dyn Any) -> i32,
 }
 
-thread_local! {
+crate::thread_local! {
     static ANY_CLASSES: RefCell<std::collections::HashMap<std::any::TypeId, KtAnyClass>> =
         RefCell::new(std::collections::HashMap::new());
 }
@@ -1014,7 +1014,7 @@ mod tests {
 
     #[test]
     fn a_singleton_is_made_once_and_seen_while_made() {
-        thread_local! { static S: KtSingleton<KtVar<i32>> = const { KtSingleton::new() }; }
+        crate::thread_local! { static S: KtSingleton<KtVar<i32>> = const { KtSingleton::new() }; }
         let first = S.with(|s| s.get(KtVar::new, |f| f.set(10)));
         first.set(11);
         let again = S.with(|s| s.get(KtVar::new, |f| f.set(99)));

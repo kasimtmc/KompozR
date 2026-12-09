@@ -46,7 +46,7 @@ const LIFECYCLE: [Event; 7] = [
     Event::FocusLost,
 ];
 
-thread_local! {
+kompoz_runtime::thread_local! {
     static APP: RefCell<Option<Running>> = const { RefCell::new(None) };
     /// Events that came while the app was busy, for when it is done.
     static LATE: RefCell<Vec<Event>> = const { RefCell::new(Vec::new()) };

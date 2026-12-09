@@ -98,7 +98,7 @@ impl Drop for Runner {
     }
 }
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The app's render thread, while a core holds it.
     static SHARED: RefCell<Weak<Runner>> = const { RefCell::new(Weak::new()) };
 }

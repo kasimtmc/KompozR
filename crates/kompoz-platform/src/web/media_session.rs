@@ -12,7 +12,7 @@ use std::rc::Rc;
 /// What a seek forward or backward moves by when the browser gives no offset (seconds).
 const SKIP_S: f64 = 10.0;
 
-thread_local! {
+kompoz_runtime::thread_local! {
     /// The commands' receiver of the session listening now (the browser has one session: the latest binding's).
     static LISTENER: RefCell<Option<Rc<dyn Fn(SessionCommand)>>> = const { RefCell::new(None) };
 }

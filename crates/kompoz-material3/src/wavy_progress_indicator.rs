@@ -48,7 +48,7 @@ fn progress_bar_range_info(current_progress: f32) -> ProgressBarRangeInfo {
 /// Kotlin's `{ Float.NaN }`: the endless indicators' progress, one function (a lambda capturing nothing is one
 /// instance in Kotlin, so their element stays equal across recompositions).
 fn indeterminate_progress() -> Rc<dyn Fn() -> f32> {
-    thread_local! {
+    kompoz_runtime::thread_local! {
         static INDETERMINATE_PROGRESS: Rc<dyn Fn() -> f32> = Rc::new(|| f32::NAN);
     }
     INDETERMINATE_PROGRESS.with(Rc::clone)
@@ -337,7 +337,7 @@ impl WavyProgressIndicatorDefaults {
     /// The amplitude of a progress (Compose's `indicatorAmplitude`): the most from past 10% of the progress to
     /// short of 95%, else none. One function (Kotlin's one lambda instance: an element given it is the same).
     pub fn indicator_amplitude() -> AmplitudeFunction {
-        thread_local! {
+        kompoz_runtime::thread_local! {
             static INDICATOR_AMPLITUDE: AmplitudeFunction = Rc::new(|progress: f32| {
                 // Sets the amplitude to the max on 10%, and back to zero on 95% of the progress.
                 if progress <= 0.1 || progress >= 0.95 { 0.0 } else { 1.0 }
