@@ -716,7 +716,13 @@ pub fn compare(
         let theirs = Picture::load(&reference.join(&name).join(format!("{part}.png")));
         let ours = parts.iter().find(|(n, _)| *n == part).map(|(_, p)| p.clone());
         match (theirs, ours) {
-            (None, _) => c.problem = Some("no reference picture of it".to_string()),
+            (None, ours) => {
+                // (the part as shot all the same: a new section's picture, to be looked at and taken as its reference)
+                if let Some(b) = ours {
+                    let _ = b.save(&out.join(format!("{part}.png")));
+                }
+                c.problem = Some("no reference picture of it".to_string());
+            }
             (_, None) => c.problem = Some("not in the shots".to_string()),
             (Some(a), Some(b)) if a.width != b.width => {
                 c.problem = Some(format!("{} px wide against {}", b.width, a.width));

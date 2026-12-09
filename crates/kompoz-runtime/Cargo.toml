@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-runtime"
-description = "KompozR's composition runtime: snapshots, the group tree, scopes and smart recomposition, remember, effects, composition locals"
+description = "KompozR's composition runtime: snapshots, the group tree, scopes and smart recomposition, remember, effects, composition locals; Kotlin's standard library for the Kotlin syntax, the environment, clocks and thread-locals every crate shares"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

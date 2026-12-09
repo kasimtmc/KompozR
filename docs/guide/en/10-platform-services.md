@@ -168,7 +168,7 @@ pub fn ShareCode(code: String) {
 
 ## Drag and drop
 
-`Modifier.dragAndDropSource` and `Modifier.dragAndDropTarget` are Compose's, between apps too: text, files and images dragged in from the system's file manager or browser, and out of the app, on Wayland, X11 (XDND), Windows (OLE), macOS and the web. `contentReceiver` takes what is dropped or pasted into a text field.
+`Modifier.dragAndDropSource` and `Modifier.dragAndDropTarget` are Compose's, between apps too: text, files and images dragged in from the system's file manager or browser, and out of the app, on Wayland, X11 (XDND), Windows (OLE), macOS, Android and the web. `contentReceiver` takes what is dropped or pasted into a text field.
 
 A source gives what its drag carries as the drag starts; a target says, as each drag starts, whether it wants it (here: one that may carry text), and takes what is dropped on it. `event.dragData()` reads it as Compose for desktop does: the basket below takes the fruits and text dropped from another app alike.
 
@@ -341,9 +341,9 @@ pub fn OpenNote() {
 
 ## The authentication prompt and secure windows
 
-`LocalAuthenticator` asks the user to prove it is them with what unlocks the device, in the system's own prompt: Android's `BiometricPrompt` (a fingerprint, a face, the PIN, pattern or password), Windows Hello, Touch ID or the password on macOS, polkit's on Linux. `authenticate` suspends until the prompt is done and gives `Succeeded`, `Cancelled` or `Failed` with a reason; cancelling its coroutine takes the prompt away. `availability` says beforehand whether there is such a prompt (`isAvailable()`) and whether anything is enrolled (`NoneEnrolled`: no screen lock, no fingerprint). Its answer is the system's word to the app; it unlocks no key and decrypts nothing.
+`LocalAuthenticator` asks the user to prove it is them with what unlocks the device, in the system's own prompt: Android's `BiometricPrompt` (a fingerprint, a face, the PIN, pattern or password), Windows Hello, Touch ID or the password on macOS, polkit's on Linux; the web has none. `authenticate` suspends until the prompt is done and gives `Succeeded`, `Cancelled` or `Failed` with a reason; cancelling its coroutine takes the prompt away. `availability` says beforehand whether there is such a prompt (`isAvailable()`) and whether anything is enrolled (`NoneEnrolled`: no screen lock, no fingerprint). Its answer is the system's word to the app; it unlocks no key and decrypts nothing.
 
-`Modifier.secureWindow()` keeps the window out of screenshots, screen recordings and shares, and its picture off Android's recents screen, while the layout is in the tree, as `keepScreenOn` holds: in a dialog or a popup too, and for the `Window`s a secure window opens.
+`Modifier.secureWindow()` keeps the window out of screenshots, screen recordings and shares, and its picture off Android's recents screen, while the layout is in the tree, as `keepScreenOn` holds: in a dialog or a popup too, and for the `Window`s a secure window opens. Android, Windows and macOS have it; Linux and the web don't let a window leave itself out of captures.
 
 <!-- example: kt/platform/authentication.kt -->
 ```kotlin
@@ -760,6 +760,9 @@ blends with the picture, except on X11, where a translucent part shows the app's
 platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
 
+KompozR's own software decoders for VP8 and VP9 (`kompoz-vpx`, for where a platform has no decoder of its own), their
+speed and their licence and patent situation: [software video decoders](../../reference/en/software-video-decoders.md).
+
 ## Android's media engines
 
 Android has two engines behind the same player. ExoPlayer (Media3, KompozR's `:kompoz-media` Gradle module and its
@@ -905,8 +908,8 @@ pub async fn is_hdr_online(url: String, token: String) -> bool {
 }
 ```
 
-The UI thread never waits for it. KompozR reads MP4/QuickTime and Matroska/WebM files itself, the same on every platform
-and their headers alone (a few range requests over HTTP); other media are asked of the platform, which may tell less:
+The UI thread never waits for it. KompozR reads MP4/QuickTime, Matroska/WebM and MPEG-TS files itself, the same on every
+platform and their headers alone (a transport stream's start and end; a few range requests over HTTP); other media are asked of the platform, which may tell less:
 see [the limits](../../limits.md#video-player).
 
 ## Log footage and LUTs
@@ -925,7 +928,7 @@ let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
 state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
 ```
 
-Every engine reads what the media's container says the same way (stage 17 V9): the log curve its camera metadata
+Every engine reads what the media's container says the same way: the log curve its camera metadata
 names (MP4/MOV boxes, Matroska tags; Apple Log as AVFoundation tags it), the HDR10+ metadata of each frame (its
 scene's peak steers the tone mapping; read from the file's own samples where the platform's decoder doesn't hand it
 over — not on the web, whose browsers give no frame's metadata) and Dolby Vision, played by the platform's Dolby
@@ -933,3 +936,75 @@ Vision decoder, else by its compatible base layer; a profile 5 stream on a devic
 `VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_graphics::video::container::probe`
 gives an app the same reading of a file (`ContainerColor { log, dolby_vision, hdr10plus }`), to say what a library's
 videos are before they play.
+
+## Editing and exporting video
+
+`kompoz::media_transformer` is Media3's Transformer (`androidx.media3.transformer`), with Media3's names: a
+`Composition` of `EditedMediaItemSequence`s of `EditedMediaItem`s, exported to an MP4 file on a thread of its own.
+`kompoz::media_effect` has its effects (`androidx.media3.effect`); a player draws the same effects while it plays.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+let look = SingleColorLut::create_from_cube_file("/sdcard/Looks/teal.cube")?;
+let clip = EditedMediaItem::Builder(
+    MediaItem::Builder()
+        .set_uri("/sdcard/DCIM/a.mp4")
+        .set_clipping_configuration(
+            ClippingConfiguration::Builder().set_start_position_ms(2_000).set_end_position_ms(9_000).build(),
+        )
+        .build(),
+)
+.set_speed(ConstantSpeedProvider(0.5))
+.set_effects(Effects::new(vec![], vec![look.into(), Presentation::create_for_height(1080).into()]))
+.build();
+let music = EditedMediaItemSequence::Builder(vec![
+    EditedMediaItem::Builder(MediaItem::from_uri("/sdcard/Music/b.m4a")).set_remove_video(true).build(),
+])
+.set_is_looping(true)
+.build();
+let composition = Composition::Builder(vec![EditedMediaItemSequence::new(vec![clip], false), music]).build();
+
+let transformer = Transformer::Builder().add_listener(Rc::new(ListenerFns {
+    on_completed: Some(Box::new(|_, result| println!("{} bytes", result.file_size_bytes))),
+    on_error: Some(Box::new(|_, _, e| println!("{e}"))),
+    ..ListenerFns::default()
+})).build();
+transformer.start(composition, "/sdcard/Movies/out.mp4");
+// transformer.get_progress(&mut holder) == ProgressState::Available: holder.progress is 0..100
+// transformer.cancel(): stopped, the file deleted, no listener told
+```
+
+- **Timeline.** The items of a sequence follow one another, each clipped (`ClippingConfiguration`) and at its speed
+  (`ConstantSpeedProvider`, or a `SpeedProvider` changing it over time: 0.25× to 4×, the sound stretched with its
+  pitch kept). The first sequence with video gives the picture; every sequence's sound is mixed. A looping sequence
+  (background music) repeats until the longest one that doesn't loop ends. `set_remove_audio` / `set_remove_video`
+  leave a track out.
+- **Video effects.** `ScaleAndRotateTransformation`, `Presentation` (a size, an aspect ratio, fit, crop or stretch),
+  `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`),
+  `HslAdjustment`, `SingleColorLut` (a `.cube` file, 33³ or any size) and `OverlayEffect` with `TextOverlay` and
+  `BitmapOverlay`, static or changing with the time, placed by `StaticOverlaySettings` and shown in a time range
+  (`TextureOverlay::with_time_range`). The colour effects are baked into one table the renderer applies; geometry
+  and overlays are drawn by KompozR's GPU renderer. In Kotlin's syntax each effect class is an `Effect` where one
+  is taken, and `TextOverlay` and `BitmapOverlay` are `TextureOverlay`s, as in Kotlin
+  (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
+  Guava's `ImmutableList.of(…)` too); the umbrella crate's prelude has the effect and transformer classes.
+- **HDR.** `Composition::HDR_MODE_KEEP_HDR` (the default) keeps PQ and HLG video HDR: the output is HEVC Main 10 in
+  the input's transfer with its HDR10 metadata, and a `.cube` look made for SDR is applied to the light in SDR's
+  range and back (highlights past SDR white keep their brightness). `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`
+  (or `…_USING_MEDIACODEC`) tone maps to SDR. Where the device can't encode HEVC Main 10 the export tone maps and
+  says so in `Listener::on_fallback_applied`.
+- **Audio.** `Effects`' audio processors run on each item's sound (`ChannelMixingAudioProcessor` with a
+  `ChannelMixingMatrix`, `SonicAudioProcessor`, or one of the app's own `AudioProcessor`); the composition's on the
+  mix. The output is AAC at the first item's rate, mono or stereo.
+- **Output.** MP4 with H.264 (`VIDEO_H264`, the default) or HEVC (`set_video_mime_type(VIDEO_H265)`), by the
+  device's encoders (hardware ones where it has them; another format when the one asked for has none, said in
+  `on_fallback_applied`). The listeners are told on the UI thread; without one (a tool, a test)
+  `wait_for_completion()` waits and tells them on the calling thread.
+- **Preview.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer's `setVideoEffects`) draws a playing video
+  through the same effects, HDR kept HDR — in `VideoPlayerSurface`'s texture mode (the default), not in its native
+  layer.
+
+The export runs on Android (MediaCodec and MediaMuxer); other platforms tell the listener's `on_error` it isn't
+supported there yet (see the limits).

@@ -1,0 +1,44 @@
+# Yazılım video çözücüleri: VP8 ve VP9
+
+Bir platformun, videonun biçimi için kendi çözücüsü yoksa oynatıcının uygulamanın içinde bir çözücüye ihtiyacı vardır. KompozR'ın kendi çözücüleri var; biçimlerin belirtimlerinden Rust ile yazıldı: `kompoz-vpx`, VP8'i (RFC 6386) ve VP9'u (VP9 Bitstream & Decoding Process Specification) çözer. İçinde C kodu da başka bir çözücünün kaynağı da yoktur; KompozR'ın çalıştığı her platformda, web dahil, yalnızca `cargo` ile derlenir.
+
+## Neyi çözerler
+
+- **VP8**: biçimin bütün özellikleri: anahtar ve ara kareler, işaret eğilimli altın ve alt-ref başvuruları, bölütleme, jeton bölümleri, olağan ve basit döngü süzgeçleri, dört sürümün dördü de. VP8'in saydamlığı (WebM'in `BlockAdditional`'ı) ikinci bir VP8 akışıdır: ikinci bir çözücüyle çözün.
+- **VP9**: 0'dan 3'e profiller: 8, 10 ve 12 bit; 4:2:0, 4:2:2, 4:4:0 ve 4:4:4 (ve G, B, R düzlemleri olarak saklanan sRGB); bütün iç ve ara kipler, bileşik öngörü, başka boyuttaki başvurular (ölçekli öngörü), bölütleme, döngü süzgeci, kayıpsız kareler, döşemeler, üst kareler (gizli alt-ref kareleri), `show_existing_frame`, yalnız iç kareler, boyut ve biçim değişiklikleri.
+
+İkisi de biçimlerin başvuru çözücüsü libvpx ile bit bit aynıdır: sınamalar libvpx'in kodlayıcısıyla (ffmpeg ve `vpxenc` üzerinden, pek çok ayarla) akışlar kodlar ve çözülen her karenin MD5'ini libvpx'in kendi çözümüyle karşılaştırır. Küçük akışlar MD5'leriyle birlikte depoda tutulur; böylece denetimin bir kısmı ffmpeg olmadan da çalışır.
+
+## Kullanımı
+
+```rust
+let mut decoder = kompoz_vpx::Vp9Decoder::new(); // ya da Vp8Decoder::new()
+for packet in packets {
+    // Kaptan bir paket (bir üst kare tek pakettir) girer, gösterilecek en çok bir kare çıkar.
+    if let Some(frame) = decoder.decode(&packet)? {
+        // frame.data: üç düzlemin baytları, paylaşılan tek bir arabellekte; frame.planes[i]: konum, adım, boyut.
+    }
+}
+decoder.reset(); // bir atlamadan sonra: sonraki kare bir anahtar kare olmalıdır
+```
+
+Bir `Frame` düzlemsel Y'CbCr'dir, üst satır önce: 8 bitlik örnekler birer bayt, 10 ve 12 bitlikler ikişer bayt (küçük sonlu, değer alt bitlerde). Düzlemleri bir GPU video karesinin olduğu gibi aldığı biçimdedir; işlemcide renk dönüşümü yapılmaz. Kare ayrıca bit derinliğini, alt örneklemeyi, renk uzayını (ITU-T H.273 kod noktalarıyla), aralığın tam olup olmadığını, VP9'un resmin gösterilmesini istediği boyutu ve anahtar kare olup olmadığını söyler. Bir kareyi kopyalamak ucuzdur (arabellek paylaşılır); çözücü bir arabelleği hiçbir kare tutmadığında yeniden kullanır. Boş bir paket (kodlayıcının düşürdüğü bir kare) son kareyi `repeated` diye işaretlenmiş olarak yeniden verir.
+
+VP9, bir karenin döşeme sütunlarını ayrı iş parçacıklarında çözer (kaç tane olacağını `Vp9Decoder::with_threads(n)` belirler; 1 hepsini çağıranın iş parçacığında tutar). Sıcak döngüler derleyicinin onları vektörleştireceği biçimde yazıldı; x86-64'te AVX2 için derlenmiş bir kopya, işlemcide AVX2 varsa çalışır, AArch64 NEON kullanır, webde ise uygulama `-C target-feature=+simd128` ile derlendiğinde WebAssembly'nin SIMD'si kullanılır.
+
+Hız, bir masaüstü x86-64'te (16 iş parçacığı, AVX2), makine başka işlerle meşgulken ölçüldü: 1080p VP9 (4 döşeme sütunu) tek iş parçacığında saniyede yaklaşık 43 kare, döşeme iş parçacıklarıyla 56 (10 bit: 45); 1080p VP8 tek iş parçacığında yaklaşık 53. Bir telefon daha yavaş çözer; bir platform çözücüsü, varsa, yine ilk seçenektir.
+
+## Lisanslar ve patentler
+
+Bu bir hukuki görüş değildir.
+
+**Telif.** `kompoz-vpx`, KompozR'ın lisansı (Apache-2.0) altında KompozR'ın kendi kodudur. Üçüncü taraf kodu içermez (libvpx yalnızca sınamaların başvurusu olarak kullanıldı); bu yüzden bir uygulamanın taşıdığı NOTICE'a bir şey eklemez.
+
+**VP8.** libvpx ile gelen Google patent izni (WebM Projesi'nin "Additional IP Rights Grant" metni) Google'ın patentlerini Google'ın kendi uygulaması için kapsar; bizim çözücümüz aynı biçimin ayrı bir uygulamasıdır, bu yüzden o iznin sözcüklerinin açıkça içinde değildir. Google 2013'te MPEG LA'dan, VP8 için zorunlu olabilecek 11 sahibin patentleri altında bir lisans aldı ve bunu, uygulaması hangisi olursa olsun her VP8 kullanıcısına **VP8 Patent Cross-License Agreement** olarak sunar (https://www.webmproject.org/cross-license/). Kendiliğinden geçerli değildir: her şirket onu kendisi için, ücretsiz, kendi VP8 için zorunlu patentlerini de aynı biçimde lisanslamak karşılığında kabul eder. VP8 çözümü içeren bir uygulamanın yapımcısı onu imzalayabilir.
+
+**VP9.** Google'ın izni yine Google'ın patentlerini, libvpx için, Google'ın dağıttığı haliyle kapsar. Bir patent havuzu, Sisvel'in VP9 programı, VP9 için zorunlu olduğunu söylediği başka sahiplerin patentlerini lisanslar; tüketici cihazlarının yapımcılarından cihaz başına ücret alır, bileşenleri dışarıda bırakır ve yazılım, uygulama ya da tarayıcılar hakkında bir şey söylemez. Bu patentlerin zorunluluğu hakkında henüz bir mahkeme kararı yoktur. Tarayıcılar ve oynatıcılar yıllardır yazılım VP9 çözücüleri dağıtıyor ve yayımlanmış bir yazılım ücreti talebi olmadı; ama yazılım için yazılı bir muafiyet de yoktur. KompozR uygulama yapımcılarına tazminat güvencesi vermez; kesinlik isteyen bir yapımcı bir hukukçuya danışmalıdır.
+
+## Ayrıca bakın
+
+- Her platformun video oynatıcısının [bilinen sınırları](../../limits.tr.md#video-oynatıcı).
+- Paketin API belgeleri: `cargo doc -p kompoz-vpx --open`.

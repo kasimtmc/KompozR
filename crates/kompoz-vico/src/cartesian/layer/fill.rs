@@ -3,8 +3,10 @@
 use crate::cartesian::axis::AxisPositionVertical;
 use crate::cartesian::context::CartesianDrawingContext;
 use crate::cartesian::data::SeriesValue;
-use crate::common::{ExtraLambda, ExtraStore, Lambda, SameValue, VicoFill, extra_lambda, fill_paint, interface_eq};
-use kompoz_graphics::{Brush, Color, Offset, Path, Rect, TileMode};
+use crate::common::{
+    ExtraLambda, ExtraStore, Lambda, SameValue, VicoFill, extra_lambda, fill_color_at, fill_paint, interface_eq,
+};
+use kompoz_graphics::{Brush, Color, Offset, Path, Rect, TileMode, lerp_color};
 use kompoz_runtime::named;
 use kompoz_ui::draw::Paint;
 use kompoz_ui::graphics_context::ClipOp;
@@ -26,6 +28,18 @@ pub trait LineFill {
     #[doc(hidden)]
     fn __color(&self) -> Option<Color> {
         None
+    }
+    /// Its color at `point` (px on the canvas): what a marker shows a point in (black where it doesn't say).
+    #[doc(hidden)]
+    fn __color_at(
+        &self,
+        context: &CartesianDrawingContext<'_, '_>,
+        point: Offset,
+        half_line_thickness: f32,
+        vertical_axis_position: Option<AxisPositionVertical>,
+    ) -> Color {
+        let _ = (context, point, half_line_thickness, vertical_axis_position);
+        self.__color().unwrap_or(Color::Black)
     }
     #[doc(hidden)]
     fn __same(&self) -> Option<&dyn SameValue> {
@@ -106,6 +120,28 @@ impl ColorScale {
         ColorScale { vertical_axis_position: position, colors: Lambda::new::<F>(Rc::new(colors), None) }
     }
 
+    /// Its color at the canvas's `y`.
+    fn color_at(&self, context: &CartesianDrawingContext<'_, '_>, y: f32) -> Color {
+        let mut scope = ColorScaleScope { extra_store: context.extra_store.clone(), entries: Vec::new() };
+        (self.colors.f)(&mut scope);
+        scope.entries.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let (layer, range) = (context.layer_bounds, context.ranges.get_y_range(self.vertical_axis_position));
+        let at: Vec<(f32, Color)> =
+            scope.entries.iter().map(|&(v, c)| (layer.bottom - range.fraction(v) * layer.height(), c)).collect();
+        let Some(&(first_y, first)) = at.first() else { return Color::Transparent };
+        if y <= first_y {
+            return first;
+        }
+        for pair in at.windows(2) {
+            let ((a_y, a), (b_y, b)) = (pair[0], pair[1]);
+            if y <= b_y {
+                let f = if b_y > a_y { (y - a_y) / (b_y - a_y) } else { 1.0 };
+                return lerp_color(a, b, f);
+            }
+        }
+        at[at.len() - 1].1
+    }
+
     /// Its colors on the canvas, from the greatest value's down.
     fn paint(&self, context: &CartesianDrawingContext<'_, '_>) -> Paint {
         let mut scope = ColorScaleScope { extra_store: context.extra_store.clone(), entries: Vec::new() };
@@ -153,6 +189,15 @@ impl LineFill for SingleLineFill {
     fn __color(&self) -> Option<Color> {
         self.0.brush.is_none().then_some(self.0.color)
     }
+    fn __color_at(
+        &self,
+        context: &CartesianDrawingContext<'_, '_>,
+        point: Offset,
+        half_line_thickness: f32,
+        _: Option<AxisPositionVertical>,
+    ) -> Color {
+        fill_color_at(&self.0, line_area(context, half_line_thickness), point)
+    }
     fn __same(&self) -> Option<&dyn SameValue> {
         Some(self)
     }
@@ -190,6 +235,21 @@ impl LineFill for DoubleLineFill {
             }
         }
     }
+    fn __color_at(
+        &self,
+        context: &CartesianDrawingContext<'_, '_>,
+        point: Offset,
+        half_line_thickness: f32,
+        vertical_axis_position: Option<AxisPositionVertical>,
+    ) -> Color {
+        let split = canvas_split_y(context, &self.split_y, half_line_thickness, vertical_axis_position);
+        let area = line_area(context, half_line_thickness);
+        if point.y < split {
+            fill_color_at(&self.top_fill, Rect { bottom: split, ..area }, point)
+        } else {
+            fill_color_at(&self.bottom_fill, Rect { top: split, ..area }, point)
+        }
+    }
     fn __same(&self) -> Option<&dyn SameValue> {
         Some(self)
     }
@@ -220,6 +280,15 @@ impl LineFill for ColorScaleLineFill {
     ) {
         let (area, paint) = (line_area(context, half_line_thickness), self.0.paint(context));
         context.scope.canvas().draw_rect(area, &paint);
+    }
+    fn __color_at(
+        &self,
+        context: &CartesianDrawingContext<'_, '_>,
+        point: Offset,
+        _: f32,
+        _: Option<AxisPositionVertical>,
+    ) -> Color {
+        self.0.color_at(context, point.y)
     }
     fn __same(&self) -> Option<&dyn SameValue> {
         Some(self)

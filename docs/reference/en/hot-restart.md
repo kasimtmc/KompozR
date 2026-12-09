@@ -34,7 +34,7 @@ Plain `remember` state starts over, as it does after a process death. If somethi
 
 ## How it works
 
-**Watching.** The directories of the workspace's packages are watched, with the system's own file events: inotify on Linux, `ReadDirectoryChangesW` on Windows, FSEvents on macOS; anywhere else, or where the system refuses (too many inotify watches), the files are looked at twice a second. Build output and tools' directories (`target`, `build`, `.git`, `node_modules`, hidden ones) and editors' scratch files (`~` backups, `.swp`, `#…#`) are left out. A burst of changes (an editor's save, a `git checkout`) waits until it has been quiet for 300 ms, then makes one rebuild. Rust sources, the Kotlin syntax's `.kt` files, manifests and resources all count: a `.kt` file read by `kompoz_file!` is a source of the crate that reads it.
+**Watching.** The directories of the workspace's packages are watched, with the system's own file events: inotify on Linux, `ReadDirectoryChangesW` on Windows, FSEvents on macOS; anywhere else, or where the system refuses (too many inotify watches), the files are looked at twice a second. Build output and tools' directories (`target`, `build`, `out`, `dist`, `node_modules`, `.git` and other hidden ones) and editors' scratch files (`~` backups, `.swp`, `#…#`) are left out. A burst of changes (an editor's save, a `git checkout`) waits until it has been quiet for 300 ms, then makes one rebuild. Rust sources, the Kotlin syntax's `.kt` files, manifests and resources all count: a `.kt` file read by `kompoz_file!` is a source of the crate that reads it.
 
 **A failed build** shows cargo's errors in the terminal, and the app goes on running as it was. Fix the error and save again.
 

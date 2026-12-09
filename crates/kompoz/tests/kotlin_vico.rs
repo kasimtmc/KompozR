@@ -16,6 +16,12 @@ mod fills {
     kompoz::kompoz_file!("tests/kt/vico_fills.kt");
 }
 
+// (scrolling, markers, legends, candlesticks, pies)
+mod more {
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("tests/kt/vico_more.kt");
+}
+
 fn draw(content: impl Fn() + 'static) -> RecordingCanvas {
     let rule = KompozTestRule::with_viewport(content, IntSize::new(400, 300));
     rule.wait_for_idle();
@@ -84,4 +90,56 @@ fn the_theme() {
     assert!(c.colors.contains(&Color::Red));
 }
 
-tests!(a_chart_of_produced_data, a_line_s_parts, axes_parts, an_app_s_own_parts, fills_by_their_imports, the_theme,);
+fn scrolled_with_a_marker_legend_and_line() {
+    let c = draw(kompozable_lambda!(|| more::ScrolledChart()));
+    // (scrolled to the end: the last column, 3 high, at the right; the persistent marker on it)
+    let red = rects(&c, Color::Red);
+    let last = red.iter().map(|r| r.right).fold(0.0, f32::max);
+    assert!(last > 360.0 && last <= 400.0, "{red:?}");
+    assert!(c.texts.iter().any(|t| t == "2 kg") && c.texts.iter().any(|t| t == "Kilos"), "{:?}", c.texts);
+    // (the guideline, the line at 2; the legend's round icon and the marker's indicator)
+    assert!(!rects(&c, Color::Green).is_empty() && !rects(&c, Color::Blue).is_empty(), "{:?}", c.rect_colors);
+    assert!(c.path_colors.contains(&Color::Cyan) && c.path_colors.contains(&Color::Red), "{:?}", c.path_colors);
+    assert!(c.layers >= 1 && c.gradients >= 1);
+}
+
+fn zoomed_and_scrolled_from_code() {
+    let scrolled = mutable_state_of(-1.0f32);
+    let s = scrolled.clone();
+    let rule =
+        KompozTestRule::with_viewport(kompozable_lambda!(move || more::ZoomedChart(s.clone())), IntSize::new(400, 300));
+    rule.wait_for_idle();
+    assert!(scrolled.get() > 0.0, "{}", scrolled.get());
+}
+
+fn candles_in_kotlin() {
+    let producer = CartesianChartModelProducer::new();
+    let p = producer.clone();
+    let c = draw(kompozable_lambda!(move || more::Candles(p.clone())));
+    assert!(rects(&c, Color::Green).len() == 3 && rects(&c, Color::Red).len() == 3, "{:?}", c.rect_colors);
+    assert!(c.texts.iter().any(|t| t == "4"), "{:?}", c.texts);
+}
+
+fn pies_in_kotlin() {
+    let producer = PieChartModelProducer::new();
+    let p = producer.clone();
+    let c = draw(kompozable_lambda!(move || more::Donut(p.clone())));
+    assert_eq!(c.texts, ["0: 1", "1: 3"]);
+    let colors = &c.path_colors;
+    assert!(colors.contains(&Color::Red) && colors.contains(&Color::Green), "{colors:?}");
+    let c = draw(kompozable_lambda!(|| more::PlainPie()));
+    assert_eq!(c.paths.len(), 3);
+}
+
+tests!(
+    a_chart_of_produced_data,
+    a_line_s_parts,
+    axes_parts,
+    an_app_s_own_parts,
+    fills_by_their_imports,
+    the_theme,
+    scrolled_with_a_marker_legend_and_line,
+    zoomed_and_scrolled_from_code,
+    candles_in_kotlin,
+    pies_in_kotlin,
+);

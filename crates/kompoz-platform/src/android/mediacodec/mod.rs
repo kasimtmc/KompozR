@@ -23,6 +23,7 @@
 #![allow(unsafe_code)]
 
 mod audio;
+mod export;
 mod ffi;
 mod frames;
 mod player;
@@ -58,6 +59,7 @@ struct Java {
     request_focus: MethodId,
     abandon_focus: MethodId,
     has_decoder: MethodId,
+    has_encoder: MethodId,
 }
 
 // SAFETY: a global reference (valid on every thread) and method ids; static for the process.
@@ -93,6 +95,28 @@ fn has_decoder(mime: &str) -> bool {
     found
 }
 
+/// Whether the device has an encoder of `mime` (`hdr`: HEVC Main 10's), asked once per type.
+pub(super) fn has_encoder(mime: &str, hdr: bool) -> bool {
+    static KNOWN: Mutex<BTreeMap<(String, bool), bool>> = Mutex::new(BTreeMap::new());
+    let key = (mime.to_string(), hdr);
+    if let Some(&known) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return known;
+    }
+    let found = (|| {
+        let java = JAVA.get()?;
+        let env = super::network::thread_env()?;
+        let m = env.new_bytes(mime.as_bytes())?;
+        Some(env.call_static_boolean(
+            java.class.object(),
+            java.has_encoder,
+            &[jvalue::from(m.object()), jvalue::from(hdr)],
+        ))
+    })();
+    let Some(found) = found else { return false };
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).insert(key, found);
+    found
+}
+
 /// (stage 17 V9) What the container of `uri` says of its video's colours, read through this engine's sources (files,
 /// content and fd URIs, assets, HTTP with `headers`), the device's decoders deciding Dolby Vision as every engine
 /// does: for ExoPlayer's engine too. Opened on the calling thread (attached to the VM).
@@ -121,6 +145,7 @@ pub(super) fn load(env: &Env<'_>) {
             request_focus: s(c"requestFocus", c"(JI)Z")?,
             abandon_focus: s(c"abandonFocus", c"(J)V")?,
             has_decoder: s(c"hasDecoder", c"([B)Z")?,
+            has_encoder: s(c"hasEncoder", c"([BZ)Z")?,
             class: env.new_global(class.object())?,
         };
         let natives = [native(c"nativeInterruption", c"(JI)V", native_interruption as *mut c_void)];
@@ -129,6 +154,8 @@ pub(super) fn load(env: &Env<'_>) {
     match found {
         Some(java) => {
             let _ = JAVA.set(java);
+            // (the media transformer's side: MediaCodec's decoders and encoders, MediaMuxer)
+            kompoz_media_engine::export::set_export_platform(Some(std::sync::Arc::new(export::AndroidExport)));
         }
         None => super::log_error("kompoz: KompozMediaCodecSupport isn't there: no content:// media nor audio focus"),
     }

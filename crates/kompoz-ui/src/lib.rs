@@ -3,6 +3,13 @@
 //! layout with real intrinsics and alignment lines, drawing through a [`GraphicsContext`](graphics_context), the
 //! semantics tree, and the host that drives a composition frame by frame.
 //!
+//! Beside them: focus and input ([`focus`], [`input`], [`text_input`]), the clipboard and drag and drop ([`clipboard`],
+//! [`draganddrop`]), autofill, file dialogs, back handling ([`back`]), popups and dialogs ([`window`]), what the app
+//! runs on ([`media_query`], [`configuration`]), the activity's window (its brightness, orientation, system bars,
+//! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), haptics ([`haptics`]) and the system's
+//! authentication prompt ([`authentication`]); what the platform does for them is behind the host's
+//! [`PlatformCallbacks`](platform::PlatformCallbacks).
+//!
 //! Lengths are pixels (whole ones for layout); what an app writes in dp becomes pixels through `LocalDensity`.
 //! Single-threaded: the tree is `Rc` and lives on the UI thread; other threads write states (snapshots) or post to
 //! the host.

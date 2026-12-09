@@ -1,6 +1,6 @@
-# Known limits of KompozR 0.1.0
+# Known limits of KompozR
 
-What 0.1.0 doesn't do yet, what is left for later on purpose, and what has only been checked on CI, under wine or
+What KompozR doesn't do yet, what is left for later on purpose, and what has only been checked on CI, under wine or
 in an emulator rather than by hand on real hardware. Everything not listed here is meant to work as Compose's
 does; a difference that isn't listed is a bug worth reporting.
 
@@ -13,6 +13,12 @@ does; a difference that isn't listed is a bug worth reporting.
   `editors/`.
 - The Flatpak is built locally from the app's program; nothing is published to Flathub.
 
+## Linux
+
+- Input methods (text-input-v3, XIM) have not been tried by hand with a real fcitx5 or IBus.
+- Not tried by hand on a real window: hovering and dragging scrollbars, moving through menus with the keyboard,
+  drag icons across outputs of different scales, touch drags on X11.
+
 ## Linux (Wayland)
 
 - A `Window`'s position and `alwaysOnTop` aren't followed: Wayland has no protocol for a client to set them.
@@ -21,6 +27,7 @@ does; a difference that isn't listed is a bug worth reporting.
 - A `MenuBar` goes to the desktop's global menu only on KDE Plasma (its appmenu protocol), not on other desktops.
 - Input methods can't commit rich content (images, files): text-input-v3 carries text only.
 - The PRIMARY selection (middle-click paste) is not supported, as in Compose for Desktop.
+- A stylus can't move a window by its title bar: its press isn't given to the compositor as the move's serial.
 
 ## Linux (X11)
 
@@ -76,6 +83,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   desktop); Compose on Android gives each popup a window of its own.
 - The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
 - Hot restart (`cargo xtask dev android`) has not been run on a device or emulator yet.
+- A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
+- Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
+  input devices aren't listened to, so it stays off as on the desktop.
+- Android TV's pivot (`PivotBringIntoViewSpec`) isn't there: scrollables bring things into view as on the desktop.
+- The stretch overscroll doesn't follow Android's "remove animations" setting: it still stretches.
 
 ## Web
 
@@ -96,7 +108,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Metal has run only on CI's virtual Macs, never on Apple silicon or an AMD/Intel Mac GPU.
 - Windows has run on lavapipe (software Vulkan) in CI and under wine; no real Windows GPU driver has been tried.
 - Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
-  and have not been investigated.
+  and have not been investigated; a font's first use by the hinter takes about 34 ms of one frame.
+- On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another
+  (within the reference pictures' tolerance); why has not been investigated.
 - A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
   in tiles. What it holds is what one texture of all of it holds, bit for bit (each pixel of a bitmap's drawing is
   worked out from where it is in the bitmap, images' texels fetched where they are in the source), but for meshes
@@ -126,6 +140,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The memory cache sees that a local file changed when an image of it is shown anew, not while it stays shown, and
   only by its time and size; a `content://` one only where its provider has such a column; the app's assets and
   http(s) URLs aren't looked at.
+- SVG pictures (resources' `.svg`): `text`, `image` and `foreignObject` elements are not drawn, and `filter`, `mask`,
+  `pattern` and `marker` are not read (what they would change is drawn without them).
+- An animated vector (`<animated-vector>`) is read by an older vector reader than the one `painterResource` uses,
+  which folds the vector's `alpha` into its paths' alphas; Compose keeps it apart.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A
@@ -140,8 +158,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   offscreen layers are then half floats and the whole window is encoded each frame. SDR video stays in sRGB, and HDR
   video on a display without HDR is tone mapped to it. On macOS every window
   tells the system its color space (sRGB, Display P3 or HDR's), so the UI's colors are the same in each. Not on Windows (its SDR desktop is sRGB to apps) nor on Linux (whether a
-  compositor shows an sRGB color the same through a Display P3 surface isn't verified): sRGB there. Not checked on a
-  device yet.
+  compositor shows an sRGB color the same through a Display P3 surface isn't verified): sRGB there. Checked by hand on
+  one Android phone (Xiaomi 14 Ultra) only.
 - Ultra HDR: gain maps are read from JPEGs (Adobe's XMP `hdrgm` 1.0, ISO 21496-1), not from HEIF or AVIF, and written
   into JPEGs where asked (`JpegOptions.withGainmap`; `compress` doesn't write a bitmap's own, as Android's does); a file whose own picture is the HDR one is shown as it is. Shown in HDR where a request allows it
   (`allowHdr`) and the window can go to HDR output (the platforms and the 2 s of HDR video, below); as a brush, an
@@ -163,6 +181,33 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   has them; on Windows and macOS this has not been compared with Compose Multiplatform.
 - A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
   only).
+- `Hyphens.Auto` hyphenates nothing: KompozR ships no hyphenation patterns and no platform's are used.
+- Bulleted lists in text (`withBulletList`) are not ported.
+
+## Runtime
+
+- `retain { }` (Compose's retained values, kept across a configuration change without saving them) is not ported.
+- Scopes invalidated together are recomposed outermost first, by their depth, not in the slot table's order as
+  Compose does; what is composed is the same.
+- `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` is).
+- `compositionLocalOf(policy) { … }` can't be a `static` in Rust (its policy functions aren't `const fn`), unlike
+  `compositionLocalOf { … }`.
+
+## Navigation
+
+- On purpose: KompozR's navigation is code (typed routes, Navigation 3), not XML. Navigation 2's Android-only API —
+  XML navigation graphs and their inflater, Safe Args' `NavDirections` and actions, `ActivityNavigator`,
+  `NavDeepLinkBuilder` and its `PendingIntent` — is not ported as such; parts useful to KompozR's own navigation may
+  be taken later.
+- `navigateUp()` on the start destination gives false instead of going to the app's parent.
+- A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
+
+## Rust syntax
+
+- A closure given inside `Some(Rc::new(…))` isn't memoized: a composable given it isn't skipped (Compose memoizes
+  nullable lambdas). Give the closure by name to a parameter that takes it instead.
+- Arguments of a positional call to a function that isn't a builder aren't coerced to its parameters' types; `None`
+  given for an `Option<Option<T>>` parameter is ambiguous.
 
 ## Kotlin syntax
 
@@ -196,6 +241,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     one activity.
   - Android resource ids are a `Res`'s own.
   - A member property's `saved { }` key is the class's simple name and the property's.
+  - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
+    another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
 
 ## WebView
 
@@ -303,8 +350,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
   reports itself paused (`isPlaying` false), as when the system pauses it.
 - Android plays what the device's decoders do (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH and Smooth
-  Streaming with their Gradle modules). Its engines have run on the API 34 emulator only (`cargo xtask android
-  media-check [--engine exoplayer|mediacodec]`, both on CI), not on a phone.
+  Streaming with their Gradle modules). Its engines run on the API 34 emulator on CI (`cargo xtask android
+  media-check [--engine exoplayer|mediacodec]`) and have been tried by hand on one phone (Xiaomi 14 Ultra).
 - Android has two engines (stage 17 V8), chosen by `AndroidEngine` (`EngineConfig.android_engine`,
   `create_media_playback_state(android_engine = …)`, or app-wide `set_default_android_engine`): ExoPlayer
   (`:kompoz-media` and its AndroidX Media3 libraries) and KompozR's own MediaCodec engine (the NDK's MediaExtractor,
@@ -410,6 +457,29 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
 - Fullscreen fills the app's window (a dialog over it), not the screen.
+
+## Video editing and export
+
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android only (MediaCodec's
+  decoders and encoders, MediaMuxer). Linux, Windows, macOS and the web tell the listener's `on_error`
+  (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't supported there yet; a player's `set_video_effects` works
+  everywhere.
+- Its items are video and audio files; image items (Media3's `setImageDurationMs`) aren't supported, and
+  `set_transmux_audio` / `set_transmux_video` are ignored: everything is decoded and encoded again.
+  `set_flatten_for_slow_motion` is kept but does nothing.
+- The colour effects of an item (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) are baked into one table: they can't
+  change over time (an `RgbMatrix` whose matrix depends on the time is taken at 0), and they colour the frame only,
+  never the overlays, wherever the overlay is in the list (Media3 colours an overlay drawn before a colour effect).
+- The output's frame rate is the first video item's (60 at most); a later item of a higher rate has frames dropped
+  to it. Its size is the first item's after its effects (made even); other items are fitted into it, centred.
+- The output's sound is AAC at the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
+  The composition's own audio processors aren't told the end of the stream: one that holds samples back (a delay, a
+  time stretch) loses its last ones.
+- HDR: HLG is made with a 1000 cd/m² display's OOTF; Dolby Vision is exported as its base layer's HDR (HDR10 or HLG),
+  never as Dolby Vision. A device without an HEVC Main 10 encoder gets SDR (said in `on_fallback_applied`).
+- The preview (`VideoPlayerState::set_video_effects`) times overlays by the media's position (a composition's
+  clipping and speed aren't the player's), and isn't drawn in `VideoSurfaceType::NativeLayer`'s surface of the
+  system's own.
 
 ## Android's external surfaces and a video's window
 
@@ -522,28 +592,24 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Charts
 
-`kompoz-vico` has Vico 3.x's line and column charts. Not there yet, in the order they are planned:
-
-- Candlestick layers (`VicoTheme` has their colors already).
-- Markers, `persistentMarkers`, legends and decorations (horizontal lines and boxes): a chart doesn't answer the
-  pointer yet.
-- Scrolling, zooming and fading edges: a chart is as Vico's with `scrollEnabled = false`, its content fitted to the
-  width. Columns and the space between them shrink with it, down to slivers where there are very many, and labels
-  that wouldn't fit are left out (`segmented` ones too). Where the width is unbounded the chart is as wide as Vico's
-  scrolled content.
-- Animated changes of the data: new data is shown at once. `runTransaction` builds the models where it is called.
-- Pie charts.
-
-These will add parameters between today's: give those after `modifier` and after a chart's axes by name.
-
-What differs from Vico:
+`kompoz-vico` has Vico 3.x's line, column and candlestick charts and its pies, with scrolling, zooming, markers,
+legends, decorations, fading edges and animated changes of the data. What differs from Vico:
 
 - A `null` or a NaN in a series is a gap, which Vico doesn't have.
 - A series' key is a text, an integer or Unit, not any object.
 - A horizontal axis's line reaches over both vertical axes' lines, and an `End` title has its room at the axis's end
   from right to left too.
 - `BaseAxis.Size` limits the labels' width as well as the axis's.
-- A chart has no accessibility description of its own: give it one with `Modifier.semantics`.
+- `runTransaction` builds the models where it is called (Vico moves to `Dispatchers.Default`): nothing in it waits.
+- A marker locked to its place (`CartesianMarkerController.Lock.Position`) is found again from that place when the
+  chart is drawn, where Vico replays the interaction: the same targets, the listener told at the next frame.
+- In Rust, Vico's `Interaction` is `CartesianMarkerInteraction` (Compose's `Interaction`, a press of an interaction
+  source, is another), `marker at x` is `scope.at(&marker, x)`, and what Vico nests in a companion is a function of
+  its own (`Zoom.fixed()` is `fixed_zoom()`, `PieSize.Inner.fixed(…)` is `fixed_inner_pie_size(…)`).
+- A chart and a pie have no accessibility description of their own: give one with `Modifier.semantics`. Neither the
+  marker nor a pie's rotation is reachable from the keyboard.
+- Drags, flings, pinches, the mouse wheel, hovering and a pie's turning were tried in headless tests only, with
+  injected pointer events, not by hand in a window or on a device.
 
 ## File dialogs
 
@@ -553,8 +619,8 @@ What differs from Vico:
 
 ## The authentication prompt and secure windows
 
-- The prompt has not been tried on a device yet: Android's, Windows Hello's and macOS's are built and their answers
-  unit-tested, polkit's is tested against a polkit of the test's own.
+- The prompt has been tried by hand on one Android phone (a fingerprint, Xiaomi 14 Ultra) only: Windows Hello's and
+  macOS's are built and their answers unit-tested, polkit's is tested against a polkit of the test's own.
 - It isn't available on the web: WebAuthn proves a user to a server that registered them, it has no prompt for an app
   alone. Headless it isn't either.
 - Windows Hello and polkit can't ask for a biometric alone or the PIN or password alone, macOS not for the password
@@ -575,7 +641,8 @@ What differs from Vico:
 
 ## Haptics
 
-Not felt on any device yet: the patterns' translation to each platform's form is tested, how they feel is not.
+Felt on one Android phone only (Xiaomi 14 Ultra, whose motor plays waveforms, not primitives): elsewhere the
+patterns' translation to each platform's form is tested, how they feel is not.
 
 - Only Android 16 hardware with envelope effects has a control for a vibration's sharpness; elsewhere sharpness
   changes taps alone (which primitive, how long a pulse). There too it isn't followed by a loop that vibrates without
@@ -603,6 +670,10 @@ Not felt on any device yet: the patterns' translation to each platform's form is
   warnings) are mapped to Kotlin lines; a workspace of several packages uses the first package's target
   directory.
 - Hot restart and previews: file watchers on Windows and macOS are compiled but have not run on those systems.
+- `cargo xtask dev` and `cargo xtask preview` take packages of KompozR's own workspace only (an app made with
+  `cargo xtask new --path examples`): an app made elsewhere is packaged through `cargo kompoz package …
+  --manifest-path Cargo.toml`, but has no hot restart or previews. `cargo xtask dev android` builds the showcase's
+  Gradle project with the app's code, not an app's own `android/` project.
 
 ## Packaging and release
 

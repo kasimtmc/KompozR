@@ -168,7 +168,7 @@ pub fn ShareCode(code: String) {
 
 ## Sürükle-bırak
 
-`Modifier.dragAndDropSource` ve `Modifier.dragAndDropTarget` Compose'unkilerdir ve uygulamalar arasında da çalışır: sistemin dosya yöneticisinden ya da tarayıcıdan sürüklenen metin, dosya ve resimler içeri, uygulamadan dışarı; Wayland'de, X11'de (XDND), Windows'ta (OLE), macOS'ta ve webde. `contentReceiver`, bir metin alanına bırakılanı ya da yapıştırılanı alır.
+`Modifier.dragAndDropSource` ve `Modifier.dragAndDropTarget` Compose'unkilerdir ve uygulamalar arasında da çalışır: sistemin dosya yöneticisinden ya da tarayıcıdan sürüklenen metin, dosya ve resimler içeri, uygulamadan dışarı; Wayland'de, X11'de (XDND), Windows'ta (OLE), macOS'ta, Android'de ve webde. `contentReceiver`, bir metin alanına bırakılanı ya da yapıştırılanı alır.
 
 Bir kaynak, sürükleme başlarken sürüklenenin taşıdığını verir; bir hedef, her sürükleme başlarken onu isteyip istemediğini söyler (burada: metin taşıyabilen birini) ve üzerine bırakılanı alır. `event.dragData()` onu Compose'un masaüstündeki gibi okur: aşağıdaki sepet meyveleri de başka bir uygulamadan bırakılan metni de aynı biçimde alır.
 
@@ -341,9 +341,9 @@ pub fn OpenNote() {
 
 ## Kimlik doğrulama istemi ve güvenli pencereler
 
-`LocalAuthenticator`, kullanıcıdan kendisi olduğunu cihazın kilidini açan şeyle kanıtlamasını, sistemin kendi istemiyle ister: Android'in `BiometricPrompt`'u (parmak izi, yüz, PIN, desen ya da parola), Windows Hello, macOS'ta Touch ID ya da parola, Linux'ta polkit'inki. `authenticate` istem bitene kadar askıda kalır ve `Succeeded`, `Cancelled` ya da nedeniyle `Failed` verir; eşyordamı iptal edilirse istem kaldırılır. `availability`, böyle bir istemin olup olmadığını (`isAvailable()`) ve kayıtlı bir şey olup olmadığını (`NoneEnrolled`: ekran kilidi ya da parmak izi yok) önceden söyler. Yanıtı, sistemin uygulamaya verdiği sözdür; bir anahtarın kilidini açmaz, hiçbir şeyin şifresini çözmez.
+`LocalAuthenticator`, kullanıcıdan kendisi olduğunu cihazın kilidini açan şeyle kanıtlamasını, sistemin kendi istemiyle ister: Android'in `BiometricPrompt`'u (parmak izi, yüz, PIN, desen ya da parola), Windows Hello, macOS'ta Touch ID ya da parola, Linux'ta polkit'inki; webde yoktur. `authenticate` istem bitene kadar askıda kalır ve `Succeeded`, `Cancelled` ya da nedeniyle `Failed` verir; eşyordamı iptal edilirse istem kaldırılır. `availability`, böyle bir istemin olup olmadığını (`isAvailable()`) ve kayıtlı bir şey olup olmadığını (`NoneEnrolled`: ekran kilidi ya da parmak izi yok) önceden söyler. Yanıtı, sistemin uygulamaya verdiği sözdür; bir anahtarın kilidini açmaz, hiçbir şeyin şifresini çözmez.
 
-`Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de.
+`Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de. Android'de, Windows'ta ve macOS'ta vardır; Linux ve web, bir pencerenin kendini ekran yakalamalarının dışında tutmasına izin vermez.
 
 <!-- example: kt/platform/authentication.kt -->
 ```kotlin
@@ -745,9 +745,8 @@ parlaklıkları, `is_hdr()`, `headroom()`), Android'in `Display.getHdrCapabiliti
 pencere kendiliğinden HDR renk uzayına geçer. Bir oynatıcının `VideoOutput::video_color()`'ı (ve `is_hdr()`'ı)
 videonun renklerini söyler, media3'ün `Format.colorInfo`'su gibi. `KOMPOZ_HDR=0` pencereleri SDR'de tutar;
 `KOMPOZ_HDR=1` sistemin söylemediği yerde ekranı HDR sayar (HDR'yi yöneten bir Wayland bileşikleyicisi);
-`KOMPOZ_HDR=extended` Android 14+'ta HDR10 yerine genişletilmiş aralıklı çıkışı dener (sınırlara bakın). Her platform
-için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın. Web'de HDR bir videonun tuvali WebGPU'nun genişletilmiş ton
-eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
+`KOMPOZ_HDR=extended` Android 14+'ta HDR10 yerine genişletilmiş aralıklı çıkışı dener (sınırlara bakın). Web'de HDR bir videonun tuvali WebGPU'nun
+genişletilmiş ton eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
 
 `VideoPlayerSurface(state, surface_type = VideoSurfaceType::NativeLayer)` (media3'ün `SURFACE_TYPE_SURFACE_VIEW`'ı;
 varsayılan `Texture`, `SURFACE_TYPE_TEXTURE_VIEW`'dır) videoyu bunun yerine sistemin kendi yüzeyinde gösterir —
@@ -755,10 +754,14 @@ Android'de pencerenin arkasındaki SurfaceView, Wayland'de bir alt yüzey, web'd
 görünümünün Metal katmanının altındaki bir AVPlayerLayer, Windows penceresinin arayüzünün altındaki bir
 DirectComposition görseli (bir tane varken pencere DirectComposition üzerinden gösterilir); X11'de içeriğin üstünde,
 uygulamanın çizdiği yerden kesilen bir çocuk pencere — çözücünün tamponlarını sistem birleştirir: en az güç ve kopya,
-ama KompozR'un kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz. Uygulamanın üstüne çizdikleri
+ama KompozR'ın kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz. Uygulamanın üstüne çizdikleri
 (altyazılar, üst katman, yarı saydam denetimler ve gölgeleri) resimle karışır; yalnızca X11'de yarı saydam bir kısım
 orada resmi değil uygulamanın karesini gösterir.
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
+Her platform için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
+
+KompozR'ın VP8 ve VP9 için kendi yazılım çözücüleri (`kompoz-vpx`, bir platformun kendi çözücüsü olmadığı yerler için),
+hızları, lisans ve patent durumları: [yazılım video çözücüleri](../../reference/tr/software-video-decoders.md).
 
 ## Android'in medya motorları
 
@@ -906,8 +909,8 @@ pub async fn is_hdr_online(url: String, token: String) -> bool {
 }
 ```
 
-Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime ve Matroska/WebM dosyalarını her platformda aynı biçimde
-kendisi okur, yalnızca başlıklarını (HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
+Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime, Matroska/WebM ve MPEG-TS dosyalarını her platformda aynı
+biçimde kendisi okur, yalnızca başlıklarını (bir taşıma akışının başını ve sonunu; HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
 söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
 ## Log görüntü ve LUT'lar
@@ -927,7 +930,7 @@ let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
 state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
 ```
 
-Her motor ortamın kabının söylediklerini aynı biçimde okur (aşama 17 V9): kamera üst verisinin adlandırdığı log
+Her motor ortamın kabının söylediklerini aynı biçimde okur: kamera üst verisinin adlandırdığı log
 eğrisi (MP4/MOV kutuları, Matroska etiketleri; AVFoundation'ın koyduğu Apple Log etiketi), her karenin HDR10+ üst
 verisi (sahnenin tepesi ton eşlemeyi yönlendirir; platformun çözücüsü onu vermiyorsa dosyanın kendi örneklerinden
 okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve Dolby Vision, platformun Dolby Vision
@@ -935,3 +938,77 @@ okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve
 söyleyen bir `VideoPlayerError::CodecError`'dır, asla yanlış renkli bir resim değil.
 `kompoz_graphics::video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
 dolby_vision, hdr10plus }`), bir kitaplığın videolarının oynamadan önce ne olduğunu söylemek için.
+
+## Video düzenleme ve dışa aktarma
+
+`kompoz::media_transformer`, Media3'ün Transformer'ıdır (`androidx.media3.transformer`), Media3'ün adlarıyla:
+`EditedMediaItem`'lardan oluşan `EditedMediaItemSequence`'lerin bir `Composition`'ı, kendi iş parçacığında bir MP4
+dosyasına aktarılır. `kompoz::media_effect` onun efektlerini taşır (`androidx.media3.effect`); bir oynatıcı aynı
+efektleri oynatırken de çizer.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+let look = SingleColorLut::create_from_cube_file("/sdcard/Looks/teal.cube")?;
+let clip = EditedMediaItem::Builder(
+    MediaItem::Builder()
+        .set_uri("/sdcard/DCIM/a.mp4")
+        .set_clipping_configuration(
+            ClippingConfiguration::Builder().set_start_position_ms(2_000).set_end_position_ms(9_000).build(),
+        )
+        .build(),
+)
+.set_speed(ConstantSpeedProvider(0.5))
+.set_effects(Effects::new(vec![], vec![look.into(), Presentation::create_for_height(1080).into()]))
+.build();
+let music = EditedMediaItemSequence::Builder(vec![
+    EditedMediaItem::Builder(MediaItem::from_uri("/sdcard/Music/b.m4a")).set_remove_video(true).build(),
+])
+.set_is_looping(true)
+.build();
+let composition = Composition::Builder(vec![EditedMediaItemSequence::new(vec![clip], false), music]).build();
+
+let transformer = Transformer::Builder().add_listener(Rc::new(ListenerFns {
+    on_completed: Some(Box::new(|_, result| println!("{} bayt", result.file_size_bytes))),
+    on_error: Some(Box::new(|_, _, e| println!("{e}"))),
+    ..ListenerFns::default()
+})).build();
+transformer.start(composition, "/sdcard/Movies/out.mp4");
+// transformer.get_progress(&mut holder) == ProgressState::Available: holder.progress 0..100
+// transformer.cancel(): durur, dosya silinir, hiçbir dinleyiciye söylenmez
+```
+
+- **Zaman çizelgesi.** Bir dizinin öğeleri birbirini izler; her biri kırpılmış (`ClippingConfiguration`) ve kendi
+  hızındadır (`ConstantSpeedProvider` ya da hızı zamanla değiştiren bir `SpeedProvider`: 0,25× ile 4× arası, ses
+  perdesi korunarak uzatılır). Görüntüyü videosu olan ilk dizi verir; her dizinin sesi karıştırılır. Döngülü bir dizi
+  (arka plan müziği), döngülü olmayan en uzun dizi bitene dek yinelenir. `set_remove_audio` / `set_remove_video` bir
+  izi dışarıda bırakır.
+- **Video efektleri.** `ScaleAndRotateTransformation`, `Presentation` (bir boyut, bir en-boy oranı; sığdır, kırp ya
+  da ger), `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`),
+  `HslAdjustment`, `SingleColorLut` (bir `.cube` dosyası, 33³ ya da her boyut) ve `TextOverlay` ile `BitmapOverlay`
+  taşıyan `OverlayEffect`; sabit ya da zamanla değişen, `StaticOverlaySettings` ile yerleştirilen ve bir zaman
+  aralığında gösterilen (`TextureOverlay::with_time_range`). Renk efektleri işleyicinin uyguladığı tek bir tabloya
+  pişirilir; geometri ve bindirmeleri KompozR'ın GPU işleyicisi çizer. Kotlin söz diziminde her efekt sınıfı, bir
+  `Effect` beklenen yerde bir `Effect`'tir; `TextOverlay` ile `BitmapOverlay` da Kotlin'deki gibi birer
+  `TextureOverlay`'dir
+  (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
+  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in prelude'unda efekt ve dönüştürücü sınıfları vardır.
+- **HDR.** `Composition::HDR_MODE_KEEP_HDR` (varsayılan) PQ ve HLG videoyu HDR tutar: çıktı, girdinin aktarım
+  eğrisinde ve HDR10 üst verisiyle HEVC Main 10'dur; SDR için yapılmış bir `.cube` görünümü ışığa SDR'ın aralığında
+  uygulanıp geri getirilir (SDR beyazının ötesindeki parlak yerler parlaklığını korur).
+  `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL` (ya da `…_USING_MEDIACODEC`) SDR'a ton eşler. Aygıt HEVC Main 10
+  kodlayamıyorsa dışa aktarma ton eşler ve bunu `Listener::on_fallback_applied` ile söyler.
+- **Ses.** `Effects`'in ses işlemcileri her öğenin sesinde çalışır (bir `ChannelMixingMatrix` ile
+  `ChannelMixingAudioProcessor`, `SonicAudioProcessor` ya da uygulamanın kendi `AudioProcessor`'ı); kompozisyonunkiler
+  karışımda. Çıktı, ilk öğenin örnekleme hızında, tek ya da çift kanallı AAC'dir.
+- **Çıktı.** H.264 (`VIDEO_H264`, varsayılan) ya da HEVC (`set_video_mime_type(VIDEO_H265)`) ile MP4; aygıtın
+  kodlayıcılarıyla (varsa donanım kodlayıcıları; istenen biçimin kodlayıcısı yoksa başka biçim, `on_fallback_applied`
+  ile söylenir). Dinleyicilere arayüz iş parçacığında söylenir; arayüz iş parçacığı yoksa (bir araç, bir sınama)
+  `wait_for_completion()` bekler ve onlara çağıran iş parçacığında söyler.
+- **Önizleme.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer'ın `setVideoEffects`'i) oynayan bir videoyu
+  aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan), yerel katmanında
+  değil.
+
+Dışa aktarma Android'de çalışır (MediaCodec ve MediaMuxer); öteki platformlar dinleyicinin `on_error`'ına orada henüz
+desteklenmediğini söyler (sınırlara bakın).

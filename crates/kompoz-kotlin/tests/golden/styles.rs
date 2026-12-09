@@ -3,7 +3,9 @@
 pub fn Container(
     enabled: bool,
     shape: ::std::sync::Arc<dyn Shape>,
-    #[default(::std::rc::Rc::new(Style))] style: ::std::rc::Rc<dyn Style>,
+    # [default ((:: std :: rc :: Rc :: new (Style) as :: std :: rc :: Rc < dyn Style >))] style: ::std::rc::Rc<
+        dyn Style,
+    >,
 ) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;

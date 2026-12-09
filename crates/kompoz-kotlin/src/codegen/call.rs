@@ -2840,6 +2840,26 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> { let f = #closure; move |s: &ExtraStore| #t::from(f(s)) })
             };
         }
+        // ((stage 18) a shared one giving a `CharSequence`, a decoration's `label = { "average" }`: its text made an
+        // AnnotatedString)
+        if let Some(l) = a.value.lambda()
+            && p.ty.replace(' ', "") == "Option<Rc<dynFn(&ExtraStore)->AnnotatedString>>"
+            && let Some(info) = &p.lambda
+        {
+            let mut info = info.clone();
+            info.typed = true;
+            info.output = "_".to_string();
+            let closure = self.lambda_for(l, Some(&info), None, false);
+            let f = self.fresh("f", span);
+            return quote_spanned! {span=>
+                ::core::option::Option::Some({
+                    let #f = #closure;
+                    let shared: ::std::rc::Rc<dyn ::core::ops::Fn(&ExtraStore) -> AnnotatedString> =
+                        ::std::rc::Rc::new(move |s: &ExtraStore| AnnotatedString::from(#f(s)));
+                    shared
+                })
+            };
+        }
         // ((stage 18 E) a chart's series as a list literal of numbers of any types: each made the series' value)
         if let ArgValue::Expr(e) = &a.value
             && self.call_labels.last().is_some_and(|l| l == "series")
@@ -2882,10 +2902,12 @@ impl Gen<'_, '_> {
         }
         // ((stage 17 K10) a collection's element, key or value parameter (`T`, `K`, `Self::Item`, `Self::K`, …) where
         // it holds an open class's or interface's shared objects, given a value of a class of it — `set.add(Dog("a"))`,
-        // `map[Animal("k")]` —: its shared object)
+        // `map[Animal("k")]` —: its shared object; (stage 18) where it holds an API interface's values, given an API
+        // class's — `effects.add(Crop(…))` —: Rust's conversion)
         if let ArgValue::Expr(e) = &a.value
             && let Some(to) = self.held_param_ty(&p.ty)
-            && matches!(to.non_null(), Ty::Named(ref n, _) if self.user_dyn_trait(n))
+            && matches!(to.non_null(), Ty::Named(ref n, _) if self.user_dyn_trait(n)
+                || (self.user_class_rust(n).is_none() && crate::index::api_interface_of_conversions(n)))
         {
             let from = self.peek_ty(e);
             if self.coerces(&from, &to) {
@@ -3293,8 +3315,14 @@ impl Gen<'_, '_> {
         let converts = |a: &Ty, b: &Ty| plain(a) && plain(b) && a != b && plain_path(target) && !takes_any(target);
         let target_ts: TokenStream = respan(target.parse().unwrap_or_default(), span);
         let v = match (&arg_ty.non_null(), Ty::from_rust(target)) {
-            // (in an `Option`, named: a builder's setter takes anything `Into<Option<T>>`)
-            (a, b) if converts(a, &b) && inner.is_some() => {
+            // (in an `Option`, named: a builder's setter takes anything `Into<Option<T>>`; (stage 18) an API class's
+            // value as its API interface too, where the place's type isn't told — a default value's, `Holder(effect:
+            // Effect = Presentation…)`)
+            (a, b)
+                if converts(a, &b)
+                    && (inner.is_some()
+                        || matches!((a, &b), (Ty::Named(f, _), Ty::Named(t, _)) if self.api_converts(f, t))) =>
+            {
                 let ty: TokenStream = respan(target.parse().expect("a type's path"), span);
                 quote_spanned!(span=> ::core::convert::Into::<#ty>::into(#v))
             }
@@ -3459,6 +3487,13 @@ impl Gen<'_, '_> {
         {
             return self.coerce(v, &arg_ty, &generic_target, span);
         }
+        // ((stage 18) an API class's value where its API interface is taken, a generic one's too — a
+        // `MutableList<Effect>`'s `add(Crop(…))`: Rust's conversion)
+        if matches!((arg_ty.non_null(), generic_target.non_null()), (Ty::Named(f, _), Ty::Named(t, _))
+            if self.api_converts(&f, &t))
+        {
+            return self.coerce(v, &arg_ty, &generic_target, span);
+        }
         // (stage 14 WPA) Kotlin's `Any` given a value of a type of its own (`"a"`, `1`, `Note(…)`): its shared object;
         // ((stage 16 K4) a read-only `Map.Entry` given a mutable map's entry: its pair)
         // ((stage 16 K4) an interface's value of other type arguments, by its variance: its adapter)
@@ -3481,7 +3516,17 @@ impl Gen<'_, '_> {
                 return quote_spanned!(span=> ::std::sync::Arc::new(#v));
             }
             if t.starts_with("Rc<dyn") {
-                return quote_spanned!(span=> ::std::rc::Rc::new(#v));
+                // ((stage 18) made the trait object where its type is written: a call of positional arguments,
+                // `LegendItem(icon, labelComponent, "Sales")`, goes through a generic builder that wouldn't coerce it)
+                // (not for an app's own class: its value may be shared already, a navigation key)
+                let made = quote_spanned!(span=> ::std::rc::Rc::new(#v));
+                if self.user_class_rust(name).is_some() {
+                    return made;
+                }
+                return match self.written_type(p.ty.trim(), span) {
+                    Some(ty) => quote_spanned!(span=> (#made as #ty)),
+                    None => made,
+                };
             }
         }
         // (lent whole: `&(0.3 + 0.27 * i)`, a vararg's `Any?` of `"%.1f".format(…)`, not `&0.3 + …`)

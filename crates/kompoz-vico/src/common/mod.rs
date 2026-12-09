@@ -4,6 +4,8 @@ mod component;
 mod context;
 mod dashed_shape;
 mod format;
+mod legend;
+mod marker_shape;
 mod text_component;
 mod theme;
 
@@ -13,12 +15,17 @@ pub(crate) use context::Saved;
 pub use context::{DrawingContext, MeasuringContext};
 pub use dashed_shape::{DashedShape, DashedShapeFitStrategy};
 pub(crate) use format::{DecimalFormat, format_value};
+pub use legend::{
+    AdditionScope, HorizontalLegend, LayeredComponent, Legend, LegendItem, VerticalLegend, remember_horizontal_legend,
+    remember_vertical_legend,
+};
+pub use marker_shape::{MarkerCornerBasedShape, MarkerTickPosition};
 pub use text_component::{
     DefaultTextLayoutSize, MinWidth, TextComponent, fixed_min_width, remember_text_component, text_min_width,
 };
 pub use theme::{CandlestickCartesianLayerColors, ProvideVicoTheme, VicoTheme, remember_m3_vico_theme, vico_theme};
 
-use kompoz_graphics::{Brush, Color, Density, Dp, LayoutDirection, Rect};
+use kompoz_graphics::{Brush, BrushKind, Color, Density, Dp, LayoutDirection, Offset, Rect, ShaderKind, lerp_color};
 use kompoz_runtime::{KotlinProperties, named, remember};
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
@@ -178,6 +185,56 @@ impl From<Brush> for VicoFill {
     fn from(brush: Brush) -> VicoFill {
         VicoFill { color: Color::Black, brush: Some(brush) }
     }
+}
+
+/// An x-value as a key in its order (0 and -0 one key).
+pub(crate) fn x_key(x: f64) -> i64 {
+    let bits = (x + 0.0).to_bits() as i64;
+    bits ^ ((bits >> 63) as u64 >> 1) as i64
+}
+
+/// The color `fill` paints at `point` of `area` (Vico's `extractColor`, for a marker's indicator): its color, or its
+/// gradient's there.
+pub(crate) fn fill_color_at(fill: &VicoFill, area: Rect, point: Offset) -> Color {
+    let Some(brush) = &fill.brush else { return fill.color };
+    if let BrushKind::SolidColor(color) = brush.kind() {
+        return *color;
+    }
+    let size = kompoz_graphics::Size::new(area.width().max(1.0), area.height().max(1.0));
+    let shader = brush.create_shader(size);
+    let stops = shader.stops();
+    let Some(first) = stops.first() else { return Color::Black };
+    let local = Offset::new(point.x - area.left, point.y - area.top);
+    let t = match shader.kind() {
+        ShaderKind::Linear => {
+            let (start, end) = (shader.start(), shader.end());
+            let d = Offset::new(end.x - start.x, end.y - start.y);
+            let length = d.x * d.x + d.y * d.y;
+            if length == 0.0 { 0.0 } else { ((local.x - start.x) * d.x + (local.y - start.y) * d.y) / length }
+        }
+        ShaderKind::Radial => {
+            let (center, radius) = (shader.start(), shader.radius());
+            let (dx, dy) = (local.x - center.x, local.y - center.y);
+            if radius == 0.0 { 0.0 } else { (dx * dx + dy * dy).sqrt() / radius }
+        }
+        ShaderKind::Sweep => {
+            let center = shader.start();
+            let angle = (local.y - center.y).atan2(local.x - center.x);
+            angle.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU
+        }
+        _ => return first.color,
+    };
+    let t = t.clamp(0.0, 1.0);
+    let mut previous = first;
+    for stop in stops {
+        if t <= stop.offset {
+            let span = stop.offset - previous.offset;
+            let f = if span <= 0.0 { 1.0 } else { (t - previous.offset) / span };
+            return lerp_color(previous.color, stop.color, f);
+        }
+        previous = stop;
+    }
+    previous.color
 }
 
 // ---- Insets ----------------------------------------------------------------------------------------------------------

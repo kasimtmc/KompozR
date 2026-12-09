@@ -25,6 +25,8 @@ cargo xtask new my-app --rust             # arayüzü Rust ile (src/lib.rs)
 cargo xtask new my-app --android --web    # Android projesi ve web sayfasıyla birlikte
 ```
 
+Uygulama bulunduğunuz klasörde, ya da `--path <klasör>` ile verilen klasörde yapılır. Kopyanın `examples/` klasöründe yapılırsa (`--path examples`) KompozR'ın çalışma alanının bir paketi olur ve aşağıdaki görevler onu adıyla bulur; başka her yerde kendi çalışma alanıdır.
+
 Yeni paket; bildirim dosyasını (`[package.metadata.kompoz]` ile: uygulamanın adı, kimliği, simgeleri, paketlerin onun için söyledikleri), simgelerini, Windows kaynaklarını ve tıklamaları sayan bir arayüzü içerir. `cargo run` ile çalışır; ekran yoksa `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` onu bir PNG'ye çizer.
 
 ## İki yazım
@@ -141,10 +143,10 @@ fn main() -> ExitCode {
 cargo run                                          # bu bilgisayar: Wayland ya da X11, Windows, macOS
 cargo xtask dev -p my-app                          # her kaydedişte yeniden derlenip başlatılır (13. bölüm)
 cargo xtask dev web -p my-app                      # web: http://127.0.0.1:8765/ adresinde
-cargo xtask dev android -p my-app                  # Android, bir cihazda ya da öykünücüde (--android ile yapılmış uygulama)
+cargo xtask dev android -p my-app                  # Android, bir cihazda ya da öykünücüde (adb ile)
 cargo xtask package linux --package my-app         # dağıtacağınız paketler (13. bölüm)
 ```
 
-KompozR'ın kopyası dışında yapılmış bir uygulamanın kendi klasöründe `cargo kompoz …` vardır (kopyaya yol ile bağlıysa, kopyanın görevleri): `cargo kompoz dev -p my-app`.
+`-p` ve `--package`, KompozR'ın çalışma alanındaki bir paketi adlandırır: `--path examples` ile yapılmış bir uygulamayı. Başka bir yerde yapılmış bir uygulamanın kendi klasöründe `cargo kompoz …` vardır (kopyaya yol ile bağlıysa, kopyanın görevleri); paketleri bildirim dosyasından yapılır: `cargo kompoz package linux --manifest-path Cargo.toml`. Sıcak yeniden başlatma yalnızca çalışma alanının paketlerini alır.
 
 Her platform KompozR'ın kendisinindir: Wayland ve X11 (XDG portalları ve AT-SPI ile), Win32 (UI Automation ile), AppKit (NSAccessibility ile), Android (etkinliği, giriş bağlantısı ve erişilebilirliği) ve web (WebGPU, DOM'un girişi ve erişilebilirliği). Çizici Vulkan, Metal ya da WebGPU ile çizer.

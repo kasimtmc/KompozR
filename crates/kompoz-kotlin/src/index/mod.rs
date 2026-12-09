@@ -56,8 +56,8 @@ mod generated;
 pub mod overlay;
 
 pub use generated::{
-    ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PACKAGES, PARAM_BOUNDS, PRELUDE_PICKS, SUPERTRAITS_ONLY,
-    THREAD_SAFE, TWIN_BOUNDS, TYPES,
+    ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PACKAGES, PARAM_BOUNDS, PRELUDE_PICKS, SUBTYPES,
+    SUPERTRAITS_ONLY, THREAD_SAFE, TWIN_BOUNDS, TYPES,
 };
 
 /// An item of the Rust API.
@@ -354,6 +354,22 @@ pub fn rust_type(kotlin: &str) -> Option<&'static str> {
 /// ([`PRELUDE_PICKS`]: `RepeatMode` is the animations', the media engine's named by its path).
 pub fn prelude_pick(name: &str) -> Option<&'static str> {
     PRELUDE_PICKS.iter().find(|(n, _)| *n == name).map(|(_, k)| *k)
+}
+
+/// (stage 18) Whether the API's `sub` is Kotlin's subtype of its interface `sup` Rust has as a conversion
+/// ([`SUBTYPES`]: `HslAdjustment` of `Effect`, `TextOverlay` of `TextureOverlay`).
+pub fn api_subtype(sub: &str, sup: &str) -> bool {
+    SUBTYPES.iter().any(|(a, b)| *a == sub && *b == sup)
+}
+
+/// (stage 18) The API's interfaces `sub` is Kotlin's subtype of as conversions ([`SUBTYPES`]).
+pub fn api_supertypes(sub: &str) -> impl Iterator<Item = &'static str> {
+    SUBTYPES.iter().filter(move |(a, _)| *a == sub).map(|(_, b)| *b)
+}
+
+/// (stage 18) Whether the API's `sup` is an interface types convert to ([`SUBTYPES`]).
+pub fn api_interface_of_conversions(sup: &str) -> bool {
+    SUBTYPES.iter().any(|(_, b)| *b == sup)
 }
 
 /// Kotlin's name of a Rust type: what [`TYPES`] says, else the Rust one.

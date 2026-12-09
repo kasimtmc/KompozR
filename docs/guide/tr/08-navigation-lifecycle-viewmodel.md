@@ -92,7 +92,7 @@ pub fn AppNavigation() {
 
 Rust'ta başlangıcı türlü bir rota olan `NavHost`, `NavHost_of`'tur; Kotlin'in `composable<T> { }`'i `graph.kompozable_of::<T>(…)` olur. Metinden rotalar (`"profile/{id}"`) da Compose'daki gibi vardır.
 
-Navigation 3 (`kompoz-navigation3`) da vardır: sizin tuttuğunuz bir geri yığını (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, sahneler ve stratejileri (liste-ayrıntı, iletişim pencereleri, alt sayfalar). Öngörülü geri hareketiyle geri ve ileri olayları `kompoz-navigationevent`'ten gelir (`BackHandler`, `PredictiveBackHandler`, `NavigationBackHandler`).
+Navigation 3 (`kompoz-navigation3`) da vardır: sizin tuttuğunuz bir geri yığını (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, sahneler ve stratejileri (tek bölme ve iletişim pencereleri onunla gelir; liste-ayrıntı ya da alt sayfa gibi bir `SceneStrategy`'yi uygulama, Compose'daki gibi kendisi yazar). Öngörülü geri hareketiyle geri ve ileri olayları `kompoz-navigationevent`'in dağıtıcısından geçer: onun `NavigationBackHandler`'ı, activity-compose'un `BackHandler`'ı ve `PredictiveBackHandler`'ı (`kompoz-ui`'de).
 
 ## ViewModel ve yaşam döngüsü
 

@@ -34,6 +34,9 @@ const ORIGINAL_ROOTS: &[(&str, &str)] = &[
     ("org.jetbrains.jewel", "kompoz_jewel"),
     ("io.github.vinceglb.filekit", "kompoz_filekit"),
     ("com.multiplatform.webview", "kompoz_webview"),
+    // (stage 18: Media3's Transformer and effects)
+    ("androidx.media3.transformer", "kompoz_media_transformer"),
+    ("androidx.media3.effect", "kompoz_media_effect"),
     // (stage 17 V6b: Nucleus's media-session and audio-player packages, under media-player's; media-control's)
     ("dev.nucleusframework.mediaplayer.session", "kompoz_media_session"),
     ("dev.nucleusframework.mediaplayer.audio", "kompoz_audio_player"),

@@ -63,7 +63,7 @@ pub fn Chips(selected: bool, wide: bool) {
                 Modifier.size_dp(IconButtonDefaults.medium_container_size(width_option = IconButtonWidthOption::Wide)),
             content = || {
                 Icon(
-                    ::std::rc::Rc::new(remember_vector_painter(Icons::Filled::Lock())),
+                    (::std::rc::Rc::new(remember_vector_painter(Icons::Filled::Lock())) as ::std::rc::Rc<dyn Painter>),
                     content_description = ::core::option::Option::None,
                     tint = Color::Red,
                 );

@@ -4,8 +4,8 @@ KompozR's Kotlin syntax is Kotlin as Compose apps write it, translated to Rust a
 
 ## Where it goes
 
-- A `.kt` file, read by `kompoz_file!("src/app.kt")` (path from the crate's folder). The file is plain Kotlin: anything Kotlin allows can be written in it, and errors point at its lines.
-- A `kompoz! { … }` block in a Rust source. Rust's lexer reads the block first, so a few things Kotlin allows can't be written in it: backtick names (`` `fun name` ``), the escapes `\$` and `\b` and four-digit `\u` (write `${'$'}`, `\u{8}`, `\u{41}`), raw strings with backslashes. The macro says what to write instead.
+- A `.kt` file, read by `kompoz_file!("src/app.kt")` (path from the crate's folder). The file is plain Kotlin: anything Kotlin allows can be written in it, and the translation's errors name its lines (`file:line:column`). rustc's own errors in the Rust it becomes (a type mismatch) are at the `kompoz_file!` call; kompoz-lsp shows them on the Kotlin line.
+- A `kompoz! { … }` block in a Rust source. Rust's lexer reads the block first, so a few things Kotlin allows can't be written in it: backtick names (`` `fun name` ``), the escapes `\$` and `\b` and four-digit `\u` (write `${'$'}`, `\u{8}`, `\u{41}`), raw strings with backslashes, a name right before a quote (`else"y"`). The macro says what to write instead.
 
 The declarations of a crate's `.kt` files and `kompoz!` blocks see each other as a Kotlin package's do, and they see the crate's `pub` Rust items; Rust sees what the Kotlin declares. Here a Rust program has Kotlin in it, and each calls the other:
 
@@ -186,8 +186,9 @@ Imports are checked, not needed: a name is found whether or not it is imported (
 
 ## Limits
 
-- Kotlin's own compiler isn't there: what can't be translated is a compile error saying what isn't supported, at the Kotlin's line, never a silent difference.
-- Java's libraries aren't there, except the parts Compose apps use that KompozR provides (`java.time`'s dates, `java.util`'s `Calendar`, `Locale`, `UUID`).
+- Kotlin's own compiler isn't there: what can't be translated is a compile error saying what isn't supported, at the Kotlin's line, never a silent difference (the few differences on purpose are in the known limits).
+- Java's libraries aren't there, except the parts Compose apps use that KompozR provides (`java.time`'s dates, `java.util`'s `Calendar`, `Date`, `TimeZone`, `Locale`, `UUID`, `java.text.SimpleDateFormat`, `java.io.File`).
 - Identity: a value seen through a variance adapter (`out T`) is a new object to `===`, and so is a collection of narrower elements given as one of wider elements (a `List<Dog>` as a `List<Animal>`: a new list of the same elements); a `MutableList<Dog>` given as a `List<Animal>` is read when it is given. A `StateFlow<Dog>` is a `Flow<Animal>` but not a `StateFlow<Animal>`.
+- A top-level `var` (and a top-level `val` that isn't a constant) and an `object`'s properties are each thread's own: code run on another thread (`withContext(Dispatchers.IO)`) sees that thread's, made anew there.
 - Exceptions and jumps out of lambdas unwind the stack: an app keeps Rust's default `panic = "unwind"`.
 - The [known limits](../../limits.md) list what the translation doesn't do yet.

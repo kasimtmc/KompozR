@@ -100,6 +100,9 @@ pub use kompoz_filekit as filekit;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
 pub use kompoz_media_engine as media_engine;
 pub use kompoz_media_player as media_player;
+// (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
+pub use kompoz_media_effect as media_effect;
+pub use kompoz_media_transformer as media_transformer;
 // (stage 17 V6b: Nucleus's media-control — the desktop's media center: MPRIS, SMTC, Now Playing —, media-session — a
 // playback shown in the system's media controls — and audio-player)
 pub use kompoz_audio_player as audio_player;
@@ -281,6 +284,12 @@ pub mod prelude {
     pub use kompoz_media_control::{MediaControlEvent, MediaControlService, MediaMetadata, MediaPlaybackStatus};
     pub use kompoz_media_engine::MediaPlaybackState;
     pub use kompoz_media_session::prelude::*;
+    // (stage 18: androidx.media3.effect and .transformer — Effect, HslAdjustment, Presentation, OverlayEffect…,
+    // Transformer, EditedMediaItem…; Media3's `MediaItem` and `Composition` are the transformer's, the prelude's the
+    // player's and the runtime's: named by their path, or the Kotlin syntax's import of
+    // `plyg.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
+    pub use kompoz_media_effect::prelude::*;
+    pub use kompoz_media_transformer::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

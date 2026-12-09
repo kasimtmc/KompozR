@@ -7,8 +7,11 @@
 //! [`RangeSlider`], [`VerticalSlider`]), the progress and loading indicators ([`LinearProgressIndicator`],
 //! [`CircularProgressIndicator`], their wavy forms, [`LoadingIndicator`], [`ContainedLoadingIndicator`]), the date
 //! and time pickers ([`DatePicker`], [`DateRangePicker`], [`TimePicker`], [`TimeInput`], their dialogs; dates in
-//! the locale's CLDR forms), and the
-//! design tokens and texts (in Compose for desktop's 80 or so languages) its components are made of.
+//! the locale's CLDR forms), the other components — buttons ([`Button`], [`FloatingActionButton`], …), cards, chips,
+//! app bars ([`TopAppBar`]), navigation ([`NavigationBar`], [`NavigationRail`], drawers), text fields ([`TextField`]),
+//! menus ([`DropdownMenu`]), dialogs ([`AlertDialog`]), sheets ([`ModalBottomSheet`]), snackbars, tabs, search bars,
+//! the [`Scaffold`] and the rest of Compose's (`docs/components.md` lists them all) —, and the design tokens and texts
+//! (in Compose for desktop's 80 or so languages) its components are made of.
 //!
 //! Its modifiers extend `Modifier` through traits: `use kompoz_material3::prelude::*`.
 

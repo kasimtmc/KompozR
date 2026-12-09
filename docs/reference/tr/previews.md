@@ -1,6 +1,6 @@
 # Önizlemeler
 
-Bir önizleme, tek bir kompozable'ı, verdiğiniz boyut, tema, yazı ölçeği ve yerel ayarla, bütün uygulamayı çalıştırmadan tek başına gösterir. Rust'ta `#[preview]` ve Kotlin sözdiziminde `@Preview`, Compose'un `@Preview`'üdür:
+Bir önizleme, tek bir oluşturulabilir işlevi, verdiğiniz boyut, tema, yazı ölçeği ve yerel ayarla, bütün uygulamayı çalıştırmadan tek başına gösterir. Rust'ta `#[preview]` ve Kotlin yazımında `@Preview`, Compose'un `@Preview`'üdür:
 
 ```kotlin
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
@@ -20,7 +20,7 @@ fn CounterPreview() {
 }
 ```
 
-Önizleme, hiçbir şey almayan (ya da yalnızca varsayılanı olan parametreler alan, değerlerini bir sağlayıcının verdiği bir parametre dışında: aşağıda) ve genel olmayan bir kompozable'dır. Kotlin'de başka bir işlevin üstündeki `@Preview`, Kotlin derleyicisinin yaptığı gibi yok sayılır; Rust'ta bir hatadır.
+Önizleme, hiçbir şey almayan (ya da yalnızca varsayılanı olan parametreler alan, değerlerini bir sağlayıcının verdiği bir parametre dışında: aşağıda) ve genel olmayan oluşturulabilir bir işlevdir. Kotlin'de başka bir işlevin üstündeki `@Preview`, Kotlin derleyicisinin yaptığı gibi yok sayılır; Rust'ta bir hatadır.
 
 ## Bir sağlayıcının değerleri
 
@@ -76,15 +76,15 @@ fn UserPreview(#[preview_parameter(UserProvider, limit = 2)] user: User) {
 | `background_color` | `backgroundColor` | ARGB, Kotlin'in `Long`'u: `0xFF202020`. |
 | `ui_mode` | `uiMode` | Android'in `Configuration.UI_MODE_*` bitleri: `UI_MODE_NIGHT_YES` koyu temayı (`is_system_in_dark_theme`), `UI_MODE_NIGHT_NO` açık temayı gösterir. |
 | `font_scale` | `fontScale` | Yazı boyutu (`LocalDensity`'nin yazı ölçeği). |
-| `locale` | `locale` | Bir BCP 47 etiketi (`"tr-TR"`) ya da Android'in biçimi (`"fr-rCA"`, `"b+sr+Latn"`): yapılandırmanın yerel ayarları, kitaplığın metinleri, yerleşim yönü, kaynakların dili. |
+| `locale` | `locale` | Bir BCP 47 etiketi (`"tr-TR"`) ya da Android'in biçimi (`"fr-rCA"`, `"b+sr+Latn"`): yapılandırmanın yerel ayarları, KompozR'ın metinleri, yerleşim yönü, kaynakların dili. |
 | `device` | `device` | `Devices.PIXEL_5`, `Devices.TABLET`, bir `"id:…"` ya da bir `"spec:width=…dp,height=…dp,dpi=…"` (`parent=` ve `orientation=` ile): ekranın boyutu ve yoğunluğu. |
 | `show_system_ui` | `showSystemUi` | Cihazın bütün ekranı (KompozR durum çubuğu çizmez). |
 | `wallpaper` | `wallpaper` | `Wallpapers.*`: Compose'un örnek duvar kâğıtlarının dinamik renk düzeni. |
 | `api_level` | `apiLevel` | Onu okuyan kod için tutulur; Android dışında API düzeyi yoktur. |
 
-`@Preview` yinelenebilir. Compose'un çoklu önizleme açıklamaları da vardır: `#[preview_light_dark]` / `@PreviewLightDark`, `#[preview_font_scale]` / `@PreviewFontScale`, `#[preview_screen_sizes]` / `@PreviewScreenSizes`, `#[preview_dynamic_colors]` / `@PreviewDynamicColors`. Kotlin sözdiziminde argümanlar sabit olmalıdır: değişmezler, `Configuration.UI_MODE_*` (`or` ile birleştirilmiş), `Devices.*`, `Wallpapers.*`.
+`@Preview` yinelenebilir. Compose'un çoklu önizleme açıklamaları da vardır: `#[preview_light_dark]` / `@PreviewLightDark`, `#[preview_font_scale]` / `@PreviewFontScale`, `#[preview_screen_sizes]` / `@PreviewScreenSizes`, `#[preview_dynamic_colors]` / `@PreviewDynamicColors`. Kotlin yazımında bağımsız değişkenler sabit olmalıdır: değişmezler, `Configuration.UI_MODE_*` (`or` ile birleştirilmiş), `Devices.*`, `Wallpapers.*`.
 
-Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `kompoz` crate'ini kullanmadığınız yerde `kompoz-preview` crate'inden gelir. `#[kompozable]`'dan önce ya da sonra yazılabilir.
+Rust: `#[preview]` `kompoz::preview`'dan (ayrıca `kompoz::prelude`'de) ya da `kompoz` paketini kullanmadığınız yerde `kompoz-preview` paketinden gelir. `#[kompozable]`'dan önce ya da sonra yazılabilir.
 
 ## Görmek
 
@@ -110,4 +110,4 @@ cargo xtask preview -p counter render out/ --file src/counter.rs
 
 ## Nasıl bulunurlar
 
-`#[preview]`, programın bağlayıcının bağladığı her crate'ten topladığı bir bölümüne küçük bir kayıt koyar: Linux ve Android'de `kompoz_previews` (ELF, `__start_` ile `__stop_` arasında okunur), macOS'ta `__DATA,__kompozprev`, Windows'ta `.kpzprev$a` ile `.kpzprev$z` arasındaki `.kpzprev$m`. `main`'den önce hiçbir şey çalışmaz ve hiçbir şey elle kaydedilmez. Böyle bölümleri olmayan web'de her kayıt modülden dışa aktarılır ve sayfa onları listeler. Programın kullanmadığı bir crate bağlanmaz; onun önizlemeleri de orada olmaz.
+`#[preview]`, programın bağlayıcının bağladığı her paketten topladığı bir bölümüne küçük bir kayıt koyar: Linux ve Android'de `kompoz_previews` (ELF, `__start_` ile `__stop_` arasında okunur), macOS'ta `__DATA,__kompozprev`, Windows'ta `.kpzprev$a` ile `.kpzprev$z` arasındaki `.kpzprev$m`. `main`'den önce hiçbir şey çalışmaz ve hiçbir şey elle kaydedilmez. Böyle bölümleri olmayan web'de her kayıt modülden dışa aktarılır ve sayfa onları listeler. Programın kullanmadığı bir paket bağlanmaz; onun önizlemeleri de orada olmaz.

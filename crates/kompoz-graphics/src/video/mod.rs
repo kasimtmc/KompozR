@@ -16,7 +16,9 @@ pub mod grading;
 
 pub use container::{ContainerColor, Hdr10PlusIndex};
 pub use dynamic::{DolbyVisionConfig, DolbyVisionPlayback, DynamicHdr, Hdr10Plus};
-pub use grading::{ColorTransform, LogCurve, LogView, Lut3d, LutStage, VideoLut};
+pub use grading::{
+    ColorTransform, LogCurve, LogView, LookHdr, Lut3d, LutStage, VideoLook, VideoLut, resolve_with_look,
+};
 
 use std::fmt;
 use std::sync::{Arc, Mutex};

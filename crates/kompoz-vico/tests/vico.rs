@@ -94,6 +94,7 @@ fn draw_layers(
                 remember_cartesian_chart(layers.clone()),
                 model.clone(),
                 modifier = Modifier.fill_max_size(),
+                scroll_state = remember_vico_scroll_state(scroll_enabled = false),
             );
         }),
     )

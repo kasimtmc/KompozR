@@ -30,6 +30,8 @@ struct Frames {
     pixel_aspect_ratio: Cell<f32>,
     tick: MutableState<u64>,
     seen: Cell<u64>,
+    /// (stage 18) What the video effects' text overlays are laid out with (made when first drawn).
+    overlay_text: std::cell::OnceCell<kompoz_media_effect::OverlayText>,
 }
 
 /// Shows `player_state`'s video (Nucleus's `VideoPlayerSurface`): its frames scaled into the surface as
@@ -238,6 +240,7 @@ fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
             pixel_aspect_ratio: Cell::new(1.0),
             tick: mutable_state_of(0),
             seen: Cell::new(0),
+            overlay_text: std::cell::OnceCell::new(),
         })
     });
     let taken = frames.clone();
@@ -311,7 +314,7 @@ fn VideoSurfaceLayout(
                 } else if let Some(layer) = layer.clone() {
                     DesktopVideoLayer(s.playback(), content_scale.clone(), layer);
                 } else {
-                    VideoFrames(frames.clone(), content_scale.clone());
+                    VideoFrames(frames.clone(), content_scale.clone(), s.clone());
                 }
             }
             let track = s.current_subtitle_track();
@@ -352,8 +355,12 @@ fn VideoSurfaceLayout(
 /// The frames drawn filling the space, scaled by `content_scale` and centred (cut where they go past):
 /// the picture's size is the one it is shown at — its pixels' aspect ratio applied, so an anamorphic picture is
 /// scaled as wide as it is meant to be, never as it is stored.
+///
+/// (stage 18) With video effects set ([`VideoPlayerState::set_video_effects`]) the frames are drawn through them —
+/// their geometry, their overlays at the position playing (their colours are the output's look) — and what they give
+/// is scaled so.
 #[kompozable]
-fn VideoFrames(frames: Rc<Frames>, content_scale: ContentScale) {
+fn VideoFrames(frames: Rc<Frames>, content_scale: ContentScale, state: Rc<dyn VideoPlayerState>) {
     let drawn = frames.clone();
     Box(modifier = Modifier.fill_max_size().clip_to_bounds().draw_behind(move |d| {
         let _ = drawn.tick.get(); // (drawn again with each frame)
@@ -364,6 +371,24 @@ fn VideoFrames(frames: Rc<Frames>, content_scale: ContentScale) {
         let src = Size::new(image.width() as f32 * par, image.height() as f32);
         let dst = d.size();
         if src.width <= 0.0 || src.height <= 0.0 || dst.width <= 0.0 || dst.height <= 0.0 {
+            return;
+        }
+        let effects = state.video_effects();
+        if !effects.is_empty() {
+            use kompoz_media_effect::Affine;
+            let t_us = (state.current_time() * 1_000_000.0) as i64;
+            let plan = effects.plan(src.width, src.height, t_us);
+            let (pw, ph) = plan.output_size();
+            if pw <= 0.0 || ph <= 0.0 {
+                return;
+            }
+            let scale = content_scale.compute_scale_factor(Size::new(pw, ph), dst);
+            let (w, h) = (pw * scale.scale_x, ph * scale.scale_y);
+            let origin = d.origin();
+            let place = Affine::scale(scale.scale_x, scale.scale_y)
+                .then(Affine::translate(origin.x + (dst.width - w) / 2.0, origin.y + (dst.height - h) / 2.0));
+            let text = drawn.overlay_text.get_or_init(kompoz_media_effect::OverlayText::system);
+            effects.draw(d.context(), Some(image), &plan, place, t_us, false, text);
             return;
         }
         let scale = content_scale.compute_scale_factor(src, dst);

@@ -81,6 +81,7 @@ cargo xtask android install             # bir Android cihazında ya da öykünü
 - [Rehber](docs/guide/tr/README.md) (Türkçe) · [The guide](docs/guide/en/README.md) (English)
 - [Bileşenler listesi](docs/components.tr.md) · [Bilinen sınırlar](docs/limits.tr.md) · [Değişiklik günlüğü](CHANGELOG.md) (İngilizce)
 - Araçlar: [sıcak yeniden başlatma](docs/reference/tr/hot-restart.md), [önizlemeler](docs/reference/tr/previews.md), paketleme (`cargo xtask package`), düzenleyiciler ([VS Code](editors/vscode-kompozr/README.md), [RustRover ve CLion](editors/jetbrains-kompozr/README.md), `kompoz-lsp --kate` ile Kate)
+- Video: [AV1 çözücüsü](docs/reference/tr/av1-decoder.md), lisansı ve patentleri
 - [Katkı rehberi](CONTRIBUTING.tr.md)
 
 ## Durum

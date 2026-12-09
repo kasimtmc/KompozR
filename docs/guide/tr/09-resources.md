@@ -1,6 +1,6 @@
 # 9. Kaynaklar
 
-`kompoz-resources`, Compose Multiplatform'un kaynaklarıdır: `Cargo.toml`'unuzun yanında bir `kompozResources/` klasörü (Compose Multiplatform'un `composeResources/`'u, KompozR'ın adıyla: onsuz bir `composeResources/` klasörü, yeni adı söyleyen bir derleme hatasıdır; içi Compose Multiplatform'unkiyle aynıdır); içinde `values/` (dizgiler, çoğullar, dizgi dizileri), `drawable/` (PNG, JPEG, WebP, Android'in vektör çizimleri), `font/` ve `files/`; diller, bölgeler, koyu tema ve yoğunluklar için niteleyiciler (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). Paketin kökündeki (`lib.rs` ya da `main.rs`) tek bir satır, Compose Multiplatform'un Gradle eklentisinin yaptığı gibi, onlardan `Res`'i yapar:
+`kompoz-resources`, Compose Multiplatform'un kaynaklarıdır: `Cargo.toml`'unuzun yanında bir `kompozResources/` klasörü (Compose Multiplatform'un `composeResources/`'u, KompozR'ın adıyla: onsuz bir `composeResources/` klasörü, yeni adı söyleyen bir derleme hatasıdır; içi Compose Multiplatform'unkiyle aynıdır); içinde `values/` (dizgiler, çoğullar, dizgi dizileri), `drawable/` (PNG, JPEG, WebP, BMP, bir GIF'in ilk karesi, Android'in vektör çizimleri, SVG), `font/` ve `files/`; diller, bölgeler, koyu tema ve yoğunluklar için niteleyiciler (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). Paketin kökündeki (`lib.rs` ya da `main.rs`) tek bir satır, Compose Multiplatform'un Gradle eklentisinin yaptığı gibi, onlardan `Res`'i yapar:
 
 ```rust
 kompoz_resources!();

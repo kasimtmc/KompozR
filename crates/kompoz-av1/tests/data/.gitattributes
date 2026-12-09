@@ -1,0 +1,3 @@
+# Streams are binary: no line-ending conversion, no diffs.
+*.ivf binary
+*.obu binary

@@ -1,0 +1,3 @@
+# Encoded streams and raw frames: bytes, never text (no end-of-line conversion).
+* binary
+.gitattributes text eol=lf

@@ -1,22 +1,26 @@
 //! Lines.
 
 use super::{
-    AreaFill, CartesianLayer, LineFill, LineInterpolator, SharpInterpolator, entries_in_view, single_line_fill,
+    AreaFill, CartesianLayer, LineFill, LineInterpolator, SharpInterpolator, entries_in_view, save_opacity,
+    single_line_fill,
 };
 use crate::cartesian::axis::AxisPositionVertical;
 use crate::cartesian::context::{
     CartesianDrawingContext, CartesianLayerDimensions, CartesianLayerMargins, CartesianMeasuringContext,
 };
 use crate::cartesian::data::{
-    CartesianChartRanges, CartesianLayerModel, CartesianLayerRangeProvider, CartesianValueFormatter,
+    CartesianChartRanges, CartesianLayerDrawingModelInterpolator, CartesianLayerModel, CartesianLayerRangeProvider,
+    CartesianValueFormatter, DrawingEntries, LineCartesianLayerDrawingModel, LineCartesianLayerDrawingModelEntry,
     LineCartesianLayerModel, LineCartesianLayerModelEntry, SeriesKey, auto_range_provider, decimal_value_formatter,
+    line_drawing_model_interpolator,
 };
+use crate::cartesian::marker::{LineCartesianLayerMarkerTarget, LineCartesianLayerMarkerTargetPoint};
 use crate::common::{
-    Component, DefaultTextLayoutSize, ExtraStore, PositionHorizontal, PositionVertical, SameValue, TextComponent,
-    interface_eq, parts_eq, remember_equal, vico_theme,
+    Component, DefaultTextLayoutSize, ExtraStore, ExtraStoreKey, PositionHorizontal, PositionVertical, SameValue,
+    TextComponent, interface_eq, parts_eq, remember_equal, vico_theme,
 };
 use kompoz_graphics::{BlendMode, Color, Dp, Offset, Path, PathEffect, Rect, StrokeCap};
-use kompoz_runtime::{KotlinProperties, kompozable, named};
+use kompoz_runtime::{KotlinProperties, kompozable, named, remember};
 use kompoz_ui::draw::{Paint, PaintingStyle};
 use kompoz_ui::graphics_context::ClipOp;
 use std::rc::Rc;
@@ -246,9 +250,16 @@ pub struct LineCartesianLayer {
     point_spacing: Dp,
     range_provider: Rc<dyn CartesianLayerRangeProvider>,
     vertical_axis_position: Option<AxisPositionVertical>,
+    drawing_model_interpolator: Rc<dyn CartesianLayerDrawingModelInterpolator<LineCartesianLayerDrawingModel>>,
+    drawing_model_key: ExtraStoreKey<LineCartesianLayerDrawingModel>,
 }
 
-parts_eq!(LineCartesianLayer { point_spacing, vertical_axis_position; line_provider, range_provider });
+parts_eq!(LineCartesianLayer {
+    point_spacing, vertical_axis_position; line_provider, range_provider, drawing_model_interpolator
+});
+
+/// What draws a line layer's series: the drawing model as animated, each series' by its key.
+type Drawn<'a> = Option<&'a DrawingEntries<LineCartesianLayerDrawingModelEntry>>;
 
 /// A line layer.
 #[named(type)]
@@ -257,8 +268,19 @@ pub fn LineCartesianLayer(
     #[default(Dp(32.0))] point_spacing: Dp,
     #[default(auto_range_provider())] range_provider: Rc<dyn CartesianLayerRangeProvider>,
     #[default(None)] vertical_axis_position: Option<AxisPositionVertical>,
+    #[default(line_drawing_model_interpolator())] drawing_model_interpolator: Rc<
+        dyn CartesianLayerDrawingModelInterpolator<LineCartesianLayerDrawingModel>,
+    >,
+    #[default(ExtraStoreKey::new())] drawing_model_key: ExtraStoreKey<LineCartesianLayerDrawingModel>,
 ) -> LineCartesianLayer {
-    LineCartesianLayer { line_provider, point_spacing, range_provider, vertical_axis_position }
+    LineCartesianLayer {
+        line_provider,
+        point_spacing,
+        range_provider,
+        vertical_axis_position,
+        drawing_model_interpolator,
+        drawing_model_key,
+    }
 }
 
 fn line_model(model: &dyn CartesianLayerModel) -> &LineCartesianLayerModel {
@@ -282,6 +304,40 @@ impl LineCartesianLayer {
         layer.bottom - range.fraction(y) * layer.height()
     }
 
+    /// Where `entry` is drawn up and down: as its drawing model has it while a change is animated.
+    fn entry_y(
+        &self,
+        context: &CartesianDrawingContext<'_, '_>,
+        drawn: Drawn<'_>,
+        entry: &LineCartesianLayerModelEntry,
+    ) -> f32 {
+        match drawn.and_then(|d| d.get(entry.x)) {
+            Some(d) => context.layer_bounds.bottom - d.y * context.layer_bounds.height(),
+            None => self.y(context, entry.y),
+        }
+    }
+
+    /// The data as a drawing model (Vico's `toDrawingModel`): each y a fraction of the height.
+    fn to_drawing_model(
+        &self,
+        model: &LineCartesianLayerModel,
+        ranges: &CartesianChartRanges,
+    ) -> LineCartesianLayerDrawingModel {
+        let range = ranges.get_y_range(self.vertical_axis_position);
+        let entries = model.series().iter().map(|series| {
+            let entries = series.iter().filter(|e| !e.y.is_nan());
+            DrawingEntries::new(
+                entries.map(|e| (e.x, LineCartesianLayerDrawingModelEntry { y: range.fraction(e.y) })).collect(),
+            )
+        });
+        LineCartesianLayerDrawingModel {
+            entries: entries.collect(),
+            series_keys: model.series_keys().to_vec(),
+            opacity: 1.0,
+            sweep_fraction: 1.0,
+        }
+    }
+
     /// A part of a line as a path: what is in view of it, and to the next points; all of it where it is dashed (its
     /// dashes stay where they are as it scrolls).
     fn run_path(
@@ -289,6 +345,7 @@ impl LineCartesianLayer {
         context: &CartesianDrawingContext<'_, '_>,
         line: &LineCartesianLayerLine,
         run: &[LineCartesianLayerModelEntry],
+        drawn: Drawn<'_>,
     ) -> Path {
         let shown = if line.stroke.dashes.is_some() { 0..run.len() } else { entries_in_view(context, run, |e| e.x) };
         let mut path = Path::new();
@@ -305,7 +362,7 @@ impl LineCartesianLayer {
         let start = context.content_start();
         let points: Vec<Offset> = run[padded.clone()]
             .iter()
-            .map(|e| Offset::new(start + context.x_offset(e.x), self.y(context, e.y)))
+            .map(|e| Offset::new(start + context.x_offset(e.x), self.entry_y(context, drawn, e)))
             .collect();
         let (first, last) = ((shown.start - padded.start) as i32, (shown.end - 1 - padded.start) as i32);
         line.interpolator.interpolate(context, &mut path, &points, first..=last);
@@ -317,12 +374,13 @@ impl LineCartesianLayer {
         context: &mut CartesianDrawingContext<'_, '_>,
         line: &LineCartesianLayerLine,
         series: &[LineCartesianLayerModelEntry],
+        drawn: Drawn<'_>,
     ) {
         let thickness = context.px(line.stroke.thickness);
         let half = thickness / 2.0;
         let mut whole = Path::new();
         for run in runs(series) {
-            let path = self.run_path(context, line, run);
+            let path = self.run_path(context, line, run, drawn);
             if let Some(area) = line.area_fill.as_ref().filter(|_| run.len() > 1) {
                 area.draw(context, &path, half, self.vertical_axis_position);
             }
@@ -358,11 +416,46 @@ impl LineCartesianLayer {
         context.scope.canvas().restore();
     }
 
+    /// The points in view a marker may point at, by x, in their lines' colors.
+    fn add_marker_targets<'d>(
+        &self,
+        context: &mut CartesianDrawingContext<'_, '_>,
+        model: &LineCartesianLayerModel,
+        lines: &[LineCartesianLayerLine],
+        drawn_of: &dyn Fn(&SeriesKey) -> Drawn<'d>,
+    ) {
+        let start = context.content_start();
+        let layer = context.layer_bounds;
+        let mut targets: std::collections::BTreeMap<i64, LineCartesianLayerMarkerTarget> = Default::default();
+        for ((line, series), key) in lines.iter().zip(model.series()).zip(model.series_keys()) {
+            let drawn = drawn_of(key);
+            let half = context.px(line.stroke.thickness) / 2.0;
+            for i in entries_in_view(context, series, |e| e.x) {
+                let entry = &series[i];
+                let canvas_x = start + context.x_offset(entry.x);
+                if entry.y.is_nan() || canvas_x < layer.left - 0.5 || canvas_x > layer.right + 0.5 {
+                    continue;
+                }
+                let canvas_y = self.entry_y(context, drawn, entry);
+                let color =
+                    line.fill.__color_at(context, Offset::new(canvas_x, canvas_y), half, self.vertical_axis_position);
+                let target = targets
+                    .entry(crate::common::x_key(entry.x))
+                    .or_insert_with(|| LineCartesianLayerMarkerTarget { x: entry.x, canvas_x, points: Vec::new() });
+                target.points.push(LineCartesianLayerMarkerTargetPoint { entry: entry.clone(), canvas_y, color });
+            }
+        }
+        for (_, target) in targets {
+            context.add_marker_target(Rc::new(target));
+        }
+    }
+
     fn draw_points_and_labels(
         &self,
         context: &mut CartesianDrawingContext<'_, '_>,
         line: &LineCartesianLayerLine,
         series: &[LineCartesianLayerModelEntry],
+        drawn: Drawn<'_>,
     ) {
         if line.point_provider.is_none() && line.data_label.is_none() {
             return;
@@ -373,7 +466,7 @@ impl LineCartesianLayer {
             if entry.y.is_nan() {
                 continue;
             }
-            let (x, y) = (start + context.x_offset(entry.x), self.y(context, entry.y));
+            let (x, y) = (start + context.x_offset(entry.x), self.entry_y(context, drawn, entry));
             let point = line.point_provider.as_ref().and_then(|p| p.get_point(entry, &context.extra_store));
             let size = point.as_ref().map_or(0.0, |p| context.px(p.size));
             if let Some(point) = &point {
@@ -432,11 +525,50 @@ impl CartesianLayer for LineCartesianLayer {
         context.scope.canvas().save();
         context.scope.canvas().clip_rect_ltrb(layer.left, top, layer.right, bottom, ClipOp::Intersect);
         let model = line_model(model);
-        for (line, series) in self.lines(model).iter().zip(model.series()) {
-            self.draw_line(context, line, series);
-            self.draw_points_and_labels(context, line, series);
+        let drawing = context.host_extra_store.get_or_null(self.drawing_model_key);
+        let sweep = drawing.as_ref().map_or(1.0, |d| d.sweep_fraction);
+        if sweep < 1.0 {
+            // (swept in from the content's start)
+            let (left, right) = if context.is_ltr() {
+                (layer.left, layer.left + sweep * layer.width())
+            } else {
+                (layer.right - sweep * layer.width(), layer.right)
+            };
+            context.scope.canvas().clip_rect_ltrb(left, top, right, bottom, ClipOp::Intersect);
+        }
+        let faded = save_opacity(context, drawing.as_ref().map_or(1.0, |d| d.opacity));
+        let lines = self.lines(model);
+        let drawn_of = |key: &SeriesKey| {
+            let d = drawing.as_ref()?;
+            d.series_keys.iter().position(|k| k == key).map(|i| &d.entries[i])
+        };
+        for ((line, series), key) in lines.iter().zip(model.series()).zip(model.series_keys()) {
+            let drawn = drawn_of(key);
+            self.draw_line(context, line, series, drawn);
+            self.draw_points_and_labels(context, line, series, drawn);
+        }
+        if faded {
+            context.scope.canvas().restore();
         }
         context.scope.canvas().restore();
+        self.add_marker_targets(context, model, &lines, &drawn_of);
+    }
+
+    fn prepare_for_transformation(
+        &self,
+        model: Option<&dyn CartesianLayerModel>,
+        ranges: &CartesianChartRanges,
+        extra_store: &mut ExtraStore,
+    ) {
+        let new = model.map(|m| self.to_drawing_model(line_model(m), ranges));
+        self.drawing_model_interpolator.set_models(extra_store.get_or_null(self.drawing_model_key), new);
+    }
+
+    fn transform(&self, extra_store: &mut ExtraStore, fraction: f32) {
+        match self.drawing_model_interpolator.transform(fraction) {
+            Some(drawing) => extra_store.set(self.drawing_model_key, drawing),
+            None => extra_store.remove(self.drawing_model_key),
+        }
     }
 
     fn update_dimensions(
@@ -522,12 +654,18 @@ pub fn remember_line_cartesian_layer(
     #[default(Dp(32.0))] point_spacing: Dp,
     #[default(auto_range_provider())] range_provider: Rc<dyn CartesianLayerRangeProvider>,
     #[default(None)] vertical_axis_position: Option<AxisPositionVertical>,
+    #[default(line_drawing_model_interpolator())] drawing_model_interpolator: Rc<
+        dyn CartesianLayerDrawingModelInterpolator<LineCartesianLayerDrawingModel>,
+    >,
 ) -> Rc<dyn CartesianLayer> {
+    let drawing_model_key = remember(ExtraStoreKey::new);
     remember_equal::<Rc<dyn CartesianLayer>>(Rc::new(LineCartesianLayer {
         line_provider,
         point_spacing,
         range_provider,
         vertical_axis_position,
+        drawing_model_interpolator,
+        drawing_model_key,
     }))
 }
 
