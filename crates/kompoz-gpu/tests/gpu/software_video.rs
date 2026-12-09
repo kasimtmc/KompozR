@@ -290,13 +290,6 @@ fn compare(
 /// kompoz-av1's frames: 4:2:0 (chroma left and top-left), 4:2:2, 4:4:4 at 8, 10, 12 bits, BT.709 and BT.601, limited
 /// and full range, RGB (the identity matrix), monochrome, PQ and HLG.
 pub fn av1_frames_match_ffmpeg(g: &mut Gpu) {
-    // (A debug build for the web: kompoz-av1 makes its task context (large: its scratch buffers) on the stack
-    // before boxing it, past wasm's 1 MiB; release builds make it in place. `cargo xtask web-gpu-test --release
-    // av1` runs it.)
-    if cfg!(all(target_family = "wasm", debug_assertions)) {
-        println!("  (kompoz-av1 on the web: release builds only; skipped)");
-        return;
-    }
     streams_match_ffmpeg(g, Codec::Av1);
 }
 
