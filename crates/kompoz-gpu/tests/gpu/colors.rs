@@ -6,7 +6,7 @@ use crate::harness::Gpu;
 use crate::scenes::xywh;
 use kompoz_gpu::device::{ClearColor, Format, IRect, TextureUsage};
 use kompoz_gpu::renderer::RendererBitmaps;
-use kompoz_gpu::{Renderer, VideoTarget};
+use kompoz_gpu::{HdrEncoding, Renderer, VideoTarget};
 use kompoz_graphics::{BlurEffect, FilterQuality, Gainmap, GainmapPrimaries, ImageBitmap, ImageColors, Rect, TileMode};
 use kompoz_ui::draw::{BitmapRenderer, Canvas, Paint, set_bitmap_renderer};
 use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext, LayerTransform};
@@ -161,7 +161,7 @@ fn gained(c: [u8; 4], g: f64, map: &Gainmap, headroom: f64) -> [f64; 3] {
 
 /// An HDR display showing `headroom` times SDR white.
 fn hdr(headroom: f32) -> VideoTarget {
-    VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 203.0 * headroom, headroom }
+    VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 203.0 * headroom, headroom, wide_gamut: false }
 }
 
 pub fn gain_maps_brighten_pictures_as_the_display_shows(g: &mut Gpu) {
@@ -261,4 +261,99 @@ pub fn gain_maps_follow_crops_tiles_layers_and_effects(g: &mut Gpu) {
     check!((middle - want).abs() < 0.01, "  blurred: {middle}, want {want}");
     white.set_gainmap(None); // (it holds itself)
     g.renderer.set_video_target(VideoTarget::default());
+}
+
+const WIDE: VideoTarget =
+    VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0, wide_gamut: true };
+
+/// `draw` on a wide-gamut window's frame cleared with `clear`, as its Display P3 swapchain gets it.
+fn shown_in_p3(
+    r: &mut Renderer,
+    (w, h): (i32, i32),
+    clear: ClearColor,
+    draw: impl FnOnce(&mut Renderer),
+) -> Vec<[u8; 4]> {
+    r.set_video_target(WIDE);
+    r.device_mut().begin_frame();
+    let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
+    let frame = r.device_mut().create_texture(w, h, Format::Rgba16f, usage).expect("a frame");
+    let window = r.device_mut().create_texture(w, h, Format::Rgba8, usage).expect("a window");
+    r.begin_target(frame.id(), Some(clear));
+    draw(r);
+    r.end_target();
+    r.present_hdr(frame.id(), window.id(), 0, HdrEncoding::DisplayP3);
+    r.flush();
+    let pixels = r.device_mut().read_pixels(window.id(), IRect::new(0, 0, w, h));
+    r.device_mut().end_frame(false);
+    r.end_frame();
+    r.set_video_target(VideoTarget::default());
+    pixels.as_chunks::<4>().0.to_vec()
+}
+
+/// An sRGB pixel (premultiplied, 8 bits) as Display P3's (CSS Color 4's matrix).
+fn srgb_in_p3(p: [u8; 4]) -> [f64; 3] {
+    let a = if p[3] == 0 { 255.0 } else { p[3] as f64 };
+    let l = [p[0], p[1], p[2]].map(|v| srgb_decode(v as f64 / a));
+    let m = [
+        [0.8224619687, 0.1775380313, 0.0],
+        [0.0331941989, 0.9668058011, 0.0],
+        [0.0170826307, 0.0723974407, 0.9105199286],
+    ];
+    m.map(|r| srgb_encode((r[0] * l[0] + r[1] * l[1] + r[2] * l[2]).clamp(0.0, 1.0)) * a)
+}
+
+/// A wide-gamut window: a Display P3 picture's own bytes reach the display, in a layer too; sRGB content, blended and
+/// translucent, is the same color as in an sRGB window; a gain map isn't applied.
+pub fn wide_gamut_windows_show_display_p3_and_the_same_srgb(g: &mut Gpu) {
+    let (w, h) = (COLORS.len() as i32, 1);
+    let p3 = picture(w, h);
+    let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+    let map = ImageBitmap::from_pixels(1, 1, vec![255; 4]).expect("a map");
+    p3.set_gainmap(Some(Gainmap::new(map)));
+    for layer in [false, true] {
+        let got = shown_in_p3(&mut g.renderer, (w, h), BLACK, |c| {
+            if layer {
+                c.push_layer(all, CornerRadii::Zero, 1.0, LayerTransform::Identity);
+            }
+            c.draw_image(&p3, all, all, 1.0, FilterQuality::None);
+            if layer {
+                c.pop_layer();
+            }
+        });
+        for (c, p) in COLORS.into_iter().zip(&got).filter(|(c, _)| c[3] == 255) {
+            check!((0..3).all(|i| p[i].abs_diff(c[i]) <= 1), "  layer {layer}: {c:?} shown as {p:?}");
+        }
+    }
+    // Every gray, and colors, under a translucent picture and at half alpha on a window that is itself transparent.
+    let (w, h) = (256, 4);
+    let colors = |i: i32| match i / w {
+        0 => [(i % w) as u8; 3],
+        1 => [(i % w) as u8, 0, 0],
+        2 => [30, (i % w) as u8, 200],
+        _ => [255, 255 - (i % w) as u8, 0],
+    };
+    let rgba = |alpha: u8| (0..w * h).flat_map(|i| colors(i).into_iter().chain([alpha])).collect();
+    let opaque = ImageBitmap::from_pixels(w, h, rgba(255)).expect("a picture");
+    let glass = ImageBitmap::from_pixels(w, h, [20, 120, 220, 100].repeat((w * h) as usize)).expect("a picture");
+    let half = ImageBitmap::from_pixels(w, h, rgba(128)).expect("a picture");
+    let all = Rect::new(0.0, 0.0, w as f32, h as f32);
+    for (what, clear, images, allowed) in [
+        ("opaque", BLACK, vec![&opaque], 1.0),
+        ("blended", BLACK, vec![&opaque, &glass], 2.0),
+        ("translucent", ClearColor::TRANSPARENT, vec![&half], 3.0),
+    ] {
+        let draw = |c: &mut Renderer| images.iter().for_each(|i| c.draw_image(i, all, all, 1.0, FilterQuality::None));
+        let srgb = g.render_cleared(w, h, clear, draw);
+        let shown = shown_in_p3(&mut g.renderer, (w, h), clear, draw);
+        let mut worst = 0.0f64;
+        for (i, p) in shown.iter().enumerate() {
+            let s = srgb.at(i as i32 % w, i as i32 / w);
+            let want = srgb_in_p3(s);
+            worst = (0..3).map(|c| (p[c] as f64 - want[c]).abs()).fold(worst, f64::max);
+            if what == "opaque" && i < 256 {
+                check!(*p == s, "  gray {i}: {p:?}, in sRGB {s:?}");
+            }
+        }
+        check!(worst <= allowed, "  {what}: off by {worst}");
+    }
 }

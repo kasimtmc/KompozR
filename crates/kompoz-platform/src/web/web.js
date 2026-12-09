@@ -3354,6 +3354,8 @@ class WebPlatform {
             web_media_color: (h) => this.mediaColor(h),
             web_dynamic_range_high: () =>
                 typeof matchMedia === "function" && matchMedia("(dynamic-range: high)").matches ? 1 : 0,
+            web_color_gamut_p3: () =>
+                typeof matchMedia === "function" && matchMedia("(color-gamut: p3)").matches ? 1 : 0,
             web_media_info: (h, what) => this.mediaInfo(h, what),
             web_media_fast_seek: (h) => {
                 const m = this.media.get(h);

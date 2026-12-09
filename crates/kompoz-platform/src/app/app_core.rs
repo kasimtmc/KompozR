@@ -240,6 +240,9 @@ pub struct AppCore<P: Platform> {
     /// The window is in HDR; `KOMPOZ_HDR`, read with the metrics.
     hdr_on: bool,
     hdr_option: Option<String>,
+    /// The window's display shows a wide gamut (read with the metrics); the window was last drawn for one.
+    display_wide: bool,
+    drawn_wide: bool,
     /// The window's size, scale, insets, theme or language changed: read once before the next frame or input.
     metrics_changed: bool,
     focused: bool,
@@ -334,6 +337,8 @@ impl<P: Platform> AppCore<P> {
             hdr_lingering: false,
             hdr_on: false,
             hdr_option: None,
+            display_wide: false,
+            drawn_wide: false,
             metrics_changed: false,
             focused: true,
             minimized: false,
@@ -1012,6 +1017,7 @@ impl<P: Platform> AppCore<P> {
         self.point_to_px = if m.point_to_px > 0.0 { m.point_to_px } else { 1.0 };
         host.set_density(Density::new(scale, m.font_scale));
         self.hdr_option = self.platform.option("KOMPOZ_HDR");
+        self.display_wide = self.platform.wide_color_gamut();
         let hdr = self.platform.hdr_capabilities();
         if self.hdr_on && hdr != host.hdr_capabilities() {
             // (What the display shows now: HDR pictures drawn for it.)
@@ -1565,6 +1571,10 @@ impl<P: Platform> AppCore<P> {
         if self.hdr_lingering {
             self.show_frame = true; // (the render thread to see the HDR content gone long enough: back in SDR)
         }
+        let wide = self.display_wide && self.host.as_ref().is_some_and(|h| h.wide_color_gamut());
+        if std::mem::replace(&mut self.drawn_wide, wide) != wide {
+            self.show_frame = true; // (the render thread told, whatever else this frame changes)
+        }
         // (Drawn where there is a window to show it in: not the app's composition's, nor a hidden window's. While a
         // frame of ours still waits on the render thread — busy with the one before —, this one is composed but not
         // drawn: the frame drawn as the render thread takes that one, woken for, has what is latest by then.)
@@ -1705,6 +1715,7 @@ impl<P: Platform> AppCore<P> {
             presents_pixels: self.platform.presents_pixels(),
             hdr: host.hdr_capabilities(),
             hdr_option: self.hdr_option.clone(),
+            wide_gamut: self.drawn_wide,
             counts: self.flags.profile && ui.redraw,
             ui,
         };
@@ -1769,9 +1780,9 @@ impl<P: Platform> AppCore<P> {
                 gpu.kept_size = None;
             }
         }
-        if let Some(on) = report.hdr_output {
+        if let Some((on, wide)) = report.hdr_output {
             self.hdr_on = on;
-            self.platform.set_window_hdr(on);
+            self.platform.set_window_hdr(on, wide);
         }
         self.hdr_lingering = report.hdr_lingering;
         if report.redraw_all

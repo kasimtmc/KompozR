@@ -127,11 +127,18 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,
-  resim sRGB sayılır. BMP'nin profili okunmaz. sRGB dışındaki renkler, HDR çıkışındaki bir pencerede gösterilir; öteki
-  pencereler, bir uygulama Android'den geniş gamut istemedikçe Compose'unkiler gibi sRGB'dir (KompozR'da böyle bir
-  anahtar yoktur). Böyle bir resim, resim gölgelendiricisi ya da bir ağın dokusu olarak ya da CPU'da yapılan bir
+  resim sRGB sayılır. BMP'nin profili okunmaz. sRGB dışındaki renkler, HDR çıkışındaki ya da geniş gamuttaki
+  (`Modifier.windowColorMode`) bir pencerede gösterilir; öteki pencereler Compose'unkiler gibi sRGB'dir. Böyle bir resim, resim gölgelendiricisi ya da bir ağın dokusu olarak ya da CPU'da yapılan bir
   süzgecin altında da sRGB'dir; okunan pikselleri ve `compress`'in yazdığı da öyledir. Web'de http(s) adreslerinin
   resimleri tarayıcıdan sRGB olarak gelir. PQ ya da HLG PNG'ler (cICP) çözülürken sRGB'ye ton eşlenir.
+- Geniş gamuttaki pencereler (`Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)`): Android 8+'ta,
+  macOS'ta ve web'de, ekran gösterebiliyorsa 8 bitlik Display P3; HDR içerik varken HDR çıkışı önce gelir. Kendiliğinden
+  hiç açılmaz: telefon fotoğraflarının çoğu Display P3'tür, her geçiş de ekranın kipini değiştirir. Kareler ve ekran dışı
+  katmanlar o sırada yarım kayan noktalıdır, her karede pencerenin tümü kodlanır. SDR video sRGB'de kalır, HDR'siz bir
+  ekranda HDR video ona ton eşlenir. macOS'ta sistem sRGB bir pencerenin renklerini eşlemez (değerleri ekrana olduğu gibi
+  gider), Display P3 ya da HDR olanınkini eşler: geniş gamutlu bir ekranda arayüzün renkleri onunla birlikte daha az doygun
+  (sRGB'nin dediği gibi) olur. Windows'ta (SDR masaüstü uygulamalar için sRGB'dir) ve Linux'ta (bir bileşikleyicinin bir
+  sRGB rengi Display P3 yüzeyde aynı gösterdiği doğrulanmadı) yoktur: orada sRGB. Henüz bir cihazda sınanmadı.
 - Ultra HDR: kazanç haritaları JPEG'lerden okunur (Adobe'nin XMP `hdrgm` 1.0'ı, ISO 21496-1), HEIF ya da AVIF'ten
   okunmaz; istendiğinde JPEG'lere yazılır (`JpegOptions.withGainmap`; `compress`, Android'inki gibi bitmap'in kendi
   haritasını yazmaz); kendi resmi HDR olan bir dosya olduğu gibi gösterilir. Bir istek izin verdiğinde (`allowHdr`)

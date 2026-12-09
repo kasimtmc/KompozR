@@ -328,9 +328,15 @@ pub trait Platform {
         false
     }
     /// (stage 17 V7) The window turned to an HDR color space (an HDR video showing on an HDR display) or back: what
-    /// a system needs told beside the swapchain's color space (Android's window color mode).
-    fn set_window_hdr(&mut self, on: bool) {
-        let _ = on;
+    /// a system needs told beside the swapchain's color space (Android's window color mode); `wide`: without HDR, in a
+    /// wide gamut (`Modifier.window_color_mode`).
+    fn set_window_hdr(&mut self, on: bool, wide: bool) {
+        let _ = (on, wide);
+    }
+    /// Whether the window's display shows a wide gamut and the system shows windows in Display P3 with sRGB content
+    /// as it is: read with the metrics.
+    fn wide_color_gamut(&self) -> bool {
+        false
     }
     /// (stage 17 V7) What HDR the window's display shows (LocalHdrCapabilities; HDR video shown as HDR there): read
     /// with the metrics. By default SDR, or with `KOMPOZ_HDR=1` an HDR display of 1000 cd/m² with SDR white at

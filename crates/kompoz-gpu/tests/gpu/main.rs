@@ -143,6 +143,10 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("stretched_layers_match_their_picture", stretch::stretched_layers_match_their_picture),
     ("gain_maps_brighten_pictures_as_the_display_shows", colors::gain_maps_brighten_pictures_as_the_display_shows),
     ("gain_maps_follow_crops_tiles_layers_and_effects", colors::gain_maps_follow_crops_tiles_layers_and_effects),
+    (
+        "wide_gamut_windows_show_display_p3_and_the_same_srgb",
+        colors::wide_gamut_windows_show_display_p3_and_the_same_srgb,
+    ),
     ("pictures_are_drawn_in_their_own_colors", colors::pictures_are_drawn_in_their_own_colors),
     (
         "pictures_in_their_own_colors_tile_paint_and_are_drawn_into",

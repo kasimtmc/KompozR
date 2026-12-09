@@ -117,11 +117,20 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A
-  BMP's profile isn't read. Colors outside sRGB are shown on a window while it is in HDR output; other windows are
-  sRGB, as Compose's are unless an app asks Android for a wide gamut (KompozR has no such switch). As an image shader,
+  BMP's profile isn't read. Colors outside sRGB are shown on a window while it is in HDR output or in a wide gamut
+  (`Modifier.windowColorMode`); other windows are sRGB, as Compose's are. As an image shader,
   a mesh's texture or under a filter made on the CPU such a picture is sRGB too; so are its pixels when read and what
   `compress` writes. On the web http(s) URLs' images come from the browser in sRGB. PNGs in PQ or HLG (cICP) are tone
   mapped to sRGB as they are decoded.
+- Windows in a wide gamut (`Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)`): Display P3 in 8 bits on
+  Android 8+, macOS and the web, where the display shows it; HDR output comes first while there is HDR content. It is
+  never turned on by itself: most phones' photos are Display P3, and each change changes the display's mode. Frames and
+  offscreen layers are then half floats and the whole window is encoded each frame. SDR video stays in sRGB, and HDR
+  video on a display without HDR is tone mapped to it. On macOS an sRGB window isn't color matched by the system (its
+  values go to the display as they are), and one in Display P3 or HDR is: on a wide-gamut display the UI's colors turn
+  less saturated (to what sRGB says) with it. Not on Windows (its SDR desktop is sRGB to apps) nor on Linux (whether a
+  compositor shows an sRGB color the same through a Display P3 surface isn't verified): sRGB there. Not checked on a
+  device yet.
 - Ultra HDR: gain maps are read from JPEGs (Adobe's XMP `hdrgm` 1.0, ISO 21496-1), not from HEIF or AVIF, and written
   into JPEGs where asked (`JpegOptions.withGainmap`; `compress` doesn't write a bitmap's own, as Android's does); a file whose own picture is the HDR one is shown as it is. Shown in HDR where a request allows it
   (`allowHdr`) and the window can go to HDR output (the platforms and the 2 s of HDR video, below); as a brush, an

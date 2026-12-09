@@ -581,13 +581,19 @@ impl Renderer {
     /// Whether what is drawn now goes to an HDR display (its window's frame, or a layer in it: half floats, what is past
     /// SDR white shown), not into a bitmap.
     fn in_hdr_frame(&self) -> bool {
-        let wide = self.pass_index().is_some_and(|p| self.passes[p].target.format() == Format::Rgba16f);
-        wide && self.video.target.hdr && !self.in_exact_target()
+        self.video.target.hdr && self.in_wide_frame()
     }
 
-    /// The format of a layer drawn now: 8 bits a channel; half floats for an HDR display (what is past SDR white kept).
+    /// The same for an HDR display or one of a wide gamut (colors past sRGB's shown).
+    fn in_wide_frame(&self) -> bool {
+        let halves = self.pass_index().is_some_and(|p| self.passes[p].target.format() == Format::Rgba16f);
+        halves && (self.video.target.hdr || self.video.target.wide_gamut) && !self.in_exact_target()
+    }
+
+    /// The format of a layer drawn now: 8 bits a channel; half floats for an HDR or wide-gamut display (what is past SDR
+    /// white or sRGB kept).
     fn layer_format(&self) -> Format {
-        if self.in_hdr_frame() { Format::Rgba16f } else { Format::Rgba8 }
+        if self.in_wide_frame() { Format::Rgba16f } else { Format::Rgba8 }
     }
 
     /// The pixels the current clip leaves of the current target (none outside a target).

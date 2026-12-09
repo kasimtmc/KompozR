@@ -1454,6 +1454,12 @@ impl KompozHost {
         self.owner.window_controls.borrow().brightness()
     }
 
+    /// Whether the tree asks for a window in a wide gamut (the last `window_color_mode` laid out).
+    pub fn wide_color_gamut(&self) -> bool {
+        self.owner.window_controls.borrow().color_mode()
+            == Some(kompoz_lifecycle::ActivityInfo::COLOR_MODE_WIDE_COLOR_GAMUT)
+    }
+
     /// The orientation the activity asks for: the last `screen_orientation` laid out, else the one the app set on
     /// its activity (`set_requested_orientation`); `SCREEN_ORIENTATION_UNSET`: neither, the activity's own.
     pub fn requested_orientation(&self) -> i32 {

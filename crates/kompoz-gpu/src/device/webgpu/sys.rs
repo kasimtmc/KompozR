@@ -258,8 +258,8 @@ numbers_only! {
     /// A mapped read's bytes: their number once they are there, -1 while being mapped, -2 if it failed.
     fn gpu_map_state(buffer: u32) -> i32;
     /// Configures the canvas's `webgpu` context for the device (its size the drawable's; its alpha mode
-    /// premultiplied, else opaque); 0 if it can't be.
-    fn gpu_canvas_configure(device: u32, canvas: u32, format: u32, width: u32, height: u32, premultiplied: u32) -> u32;
+    /// premultiplied where `flags` has 1, else opaque; in Display P3 where it has 2); 0 if it can't be.
+    fn gpu_canvas_configure(device: u32, canvas: u32, format: u32, width: u32, height: u32, flags: u32) -> u32;
     /// Whether the canvas can show HDR (the display's dynamic range high, WebGPU's extended tone mapping).
     fn gpu_canvas_hdr(canvas: u32) -> u32;
     /// The canvas's texture for this frame (a handle of its own; 0: none).

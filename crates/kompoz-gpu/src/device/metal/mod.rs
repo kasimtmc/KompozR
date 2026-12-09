@@ -37,7 +37,7 @@ use crate::device::{
 };
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
-use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearSRGB};
+use objc2_core_graphics::{CGColorSpace, kCGColorSpaceDisplayP3, kCGColorSpaceExtendedLinearSRGB};
 use objc2_foundation::NSError;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLGPUFamily,
@@ -268,13 +268,17 @@ impl Device for MetalDevice {
     }
 
     fn swapchain_format(&self) -> Format {
-        if self.hdr.is_some() { Format::Rgba16f } else { Format::Bgra8 }
+        if self.hdr.is_some_and(|e| e.is_hdr()) { Format::Rgba16f } else { Format::Bgra8 }
     }
 
     fn hdr_encodings(&self) -> crate::device::HdrEncodings {
         // (EDR: a layer of half floats in extended linear sRGB — 1.0 SDR white, past it what the display's headroom
         // shows —, on every Mac since 10.15: the display's headroom is the platform's to tell.)
         if self.layer.is_some() { vec![crate::device::HdrEncoding::ExtendedLinear] } else { Vec::new() }
+    }
+
+    fn shows_display_p3(&self) -> bool {
+        self.layer.is_some()
     }
 
     fn set_hdr_output(
@@ -284,15 +288,17 @@ impl Device for MetalDevice {
     ) -> bool {
         use crate::device::HdrEncoding;
         let Some(layer) = &self.layer else { return encoding.is_none() };
-        if encoding.is_some_and(|e| e != HdrEncoding::ExtendedLinear) {
+        if encoding.is_some_and(|e| !matches!(e, HdrEncoding::ExtendedLinear | HdrEncoding::DisplayP3)) {
             return false;
         }
         if encoding == self.hdr {
             return true;
         }
-        let edr = encoding.is_some();
-        // SAFETY: a constant of CoreGraphics' (a CFString it owns).
-        let space = if edr { CGColorSpace::with_name(Some(unsafe { kCGColorSpaceExtendedLinearSRGB })) } else { None };
+        let edr = encoding == Some(HdrEncoding::ExtendedLinear);
+        // SAFETY: constants of CoreGraphics' (CFStrings it owns).
+        let name =
+            encoding.map(|_| unsafe { if edr { kCGColorSpaceExtendedLinearSRGB } else { kCGColorSpaceDisplayP3 } });
+        let space = name.and_then(|name| CGColorSpace::with_name(Some(name)));
         in_transaction(|| {
             layer.setPixelFormat(if edr { MTLPixelFormat::RGBA16Float } else { MTLPixelFormat::BGRA8Unorm });
             layer.setColorspace(space.as_deref());

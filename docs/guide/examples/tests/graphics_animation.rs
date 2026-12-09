@@ -138,6 +138,8 @@ fn photo_loads(shown: MutableState<bool>, dct_scaling: bool, hdr: bool, content:
     shown.set(true);
     rule.wait_for_idle();
     assert_eq!(*loads.0.borrow(), [("photo.jpg".to_string(), dct_scaling, hdr)]);
+    // (the viewer's window in a wide gamut, a gallery's not)
+    assert_eq!(rule.host().wide_color_gamut(), hdr);
 }
 
 fn photo_kotlin() {

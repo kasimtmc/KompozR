@@ -273,6 +273,8 @@ pub struct WebGpuDevice {
     hdr: Option<crate::device::HdrEncoding>,
     /// (stage 17 V7) The browser refused the HDR canvas once: not offered again.
     hdr_refused: bool,
+    /// The same of the Display P3 canvas.
+    p3_refused: bool,
     drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     retired: Arc<RetiredQueue>,
 
@@ -346,6 +348,7 @@ impl WebGpuDevice {
             configured: (0, 0),
             hdr: None,
             hdr_refused: false,
+            p3_refused: false,
             drawable_size,
             retired: Arc::default(),
             slots: Vec::new(),
@@ -730,7 +733,7 @@ impl Device for WebGpuDevice {
     }
 
     fn swapchain_format(&self) -> Format {
-        if self.hdr.is_some() { Format::Rgba16f } else { self.canvas_format }
+        if self.hdr.is_some_and(|e| e.is_hdr()) { Format::Rgba16f } else { self.canvas_format }
     }
 
     fn hdr_encodings(&self) -> crate::device::HdrEncodings {
@@ -742,12 +745,17 @@ impl Device for WebGpuDevice {
         }
     }
 
+    fn shows_display_p3(&self) -> bool {
+        self.canvas.is_some() && !self.p3_refused
+    }
+
     fn set_hdr_output(
         &mut self,
         encoding: Option<crate::device::HdrEncoding>,
         _metadata: Option<kompoz_graphics::video::HdrMetadata>,
     ) -> bool {
-        if encoding.is_some_and(|e| e != crate::device::HdrEncoding::ExtendedSrgb)
+        use crate::device::HdrEncoding;
+        if encoding.is_some_and(|e| !matches!(e, HdrEncoding::ExtendedSrgb | HdrEncoding::DisplayP3))
             || (encoding.is_some() && self.canvas.is_none())
         {
             return false;
@@ -799,11 +807,16 @@ impl Device for WebGpuDevice {
         }
         if (w, h) != self.configured {
             let premultiplied = u32::from(self.transparent);
+            // (2: the canvas in Display P3)
+            let p3 = if self.hdr == Some(crate::device::HdrEncoding::DisplayP3) { 2 } else { 0 };
             let format = format_code(Device::swapchain_format(self));
-            if sys::gpu_canvas_configure(self.raw(), canvas, format, w as u32, h as u32, premultiplied) == 0 {
-                self.hdr.take()?;
-                // (the browser can't show this canvas in HDR after all: SDR, for good)
-                self.hdr_refused = true;
+            if sys::gpu_canvas_configure(self.raw(), canvas, format, w as u32, h as u32, premultiplied | p3) == 0 {
+                // (the browser can't show this canvas in HDR, or Display P3, after all: SDR, for good)
+                if self.hdr.take()?.is_hdr() {
+                    self.hdr_refused = true;
+                } else {
+                    self.p3_refused = true;
+                }
                 let format = format_code(self.canvas_format);
                 if sys::gpu_canvas_configure(self.raw(), canvas, format, w as u32, h as u32, premultiplied) == 0 {
                     return None;

@@ -23,6 +23,11 @@ pub(super) fn hdr_surface_format(encoding: HdrEncoding) -> Option<vk::SurfaceFor
             format: vk::Format::R16G16B16A16_SFLOAT,
             color_space: vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT,
         }),
+        // (Android's and Wayland's order; 8 bits as their own wide-gamut windows: a transparent one's alpha whole)
+        HdrEncoding::DisplayP3 => Some(vk::SurfaceFormatKHR {
+            format: vk::Format::R8G8B8A8_UNORM,
+            color_space: vk::ColorSpaceKHR::DISPLAY_P3_NONLINEAR_EXT,
+        }),
         HdrEncoding::ExtendedSrgb => None,
     }
 }
@@ -299,19 +304,23 @@ impl VulkanDevice {
     /// The HDR encodings the surface offers (its formats in HDR color spaces), best first: HDR10, then scRGB (whose 1.0
     /// is SDR white on Android, as its extended sRGB is).
     pub(super) fn surface_hdr_encodings(&self) -> Vec<HdrEncoding> {
+        let linear = if cfg!(target_os = "android") { HdrEncoding::ExtendedLinear } else { HdrEncoding::ScRgb };
+        self.surface_offers(&[HdrEncoding::Pq, linear])
+    }
+
+    /// Those of `encodings` the surface offers.
+    pub(super) fn surface_offers(&self, encodings: &[HdrEncoding]) -> Vec<HdrEncoding> {
         let Some(surface_fn) = &self.instance.surface_fn else { return Vec::new() };
-        if !self.instance.color_spaces {
+        // (No surface: Android's app in the background.)
+        if !self.instance.color_spaces || self.instance.surface == vk::SurfaceKHR::null() {
             return Vec::new();
         }
         // SAFETY: a query of the surface, made on this instance for this physical device's queue.
         let formats =
             unsafe { surface_fn.get_physical_device_surface_formats(self.choice.physical, self.instance.surface) }
                 .unwrap_or_default();
-        let linear = if cfg!(target_os = "android") { HdrEncoding::ExtendedLinear } else { HdrEncoding::ScRgb };
-        [HdrEncoding::Pq, linear]
-            .into_iter()
-            .filter(|&e| hdr_surface_format(e).is_some_and(|f| formats.contains(&f)))
-            .collect()
+        let offered = |e: &HdrEncoding| hdr_surface_format(*e).is_some_and(|f| formats.contains(&f));
+        encodings.iter().copied().filter(offered).collect()
     }
 
     /// An HDR10 swapchain told the content's mastering display and light levels (VK_EXT_hdr_metadata), where known:

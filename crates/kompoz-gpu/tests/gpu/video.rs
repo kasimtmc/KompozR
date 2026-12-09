@@ -186,8 +186,10 @@ fn off(p: [u8; 4], want: [u8; 3]) -> i32 {
     (0..3).map(|i| (p[i] as i32 - want[i] as i32).abs()).max().unwrap_or(0)
 }
 
-const SDR: VideoTarget = VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0 };
-const HDR: VideoTarget = VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 1000.0, headroom: 1000.0 / 203.0 };
+const SDR: VideoTarget =
+    VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0, wide_gamut: false };
+const HDR: VideoTarget =
+    VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 1000.0, headroom: 1000.0 / 203.0, wide_gamut: false };
 
 // ---- Tests ----------------------------------------------------------------------------------------------------------
 

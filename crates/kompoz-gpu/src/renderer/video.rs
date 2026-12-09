@@ -54,11 +54,14 @@ pub struct VideoTarget {
     /// How many times SDR white the display shows now (HDR targets; Android's HDR/SDR ratio, macOS' current EDR
     /// headroom): what a picture's gain map is applied by. 1: none.
     pub headroom: f32,
+    /// The frame is shown in a wide gamut without HDR ([`HdrEncoding::DisplayP3`]; its kept frame half floats): pictures
+    /// keep their colors past sRGB's. Video is as on an SDR target (8-bit sRGB textures).
+    pub wide_gamut: bool,
 }
 
 impl Default for VideoTarget {
     fn default() -> VideoTarget {
-        VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0 }
+        VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0, wide_gamut: false }
     }
 }
 
@@ -199,7 +202,7 @@ impl Renderer {
     pub fn set_video_target(&mut self, target: VideoTarget) {
         let before = std::mem::replace(&mut self.video.target, target);
         // (Layers kept hold their pictures as the display showed them.)
-        if (before.hdr, before.headroom) != (target.hdr, target.headroom) {
+        if (before.hdr, before.headroom, before.wide_gamut) != (target.hdr, target.headroom, target.wide_gamut) {
             self.drop_kept_layers();
         }
     }
@@ -505,6 +508,7 @@ impl Renderer {
                     HdrEncoding::ExtendedLinear => 1.0,
                     HdrEncoding::Pq => 2.0,
                     HdrEncoding::ExtendedSrgb => 3.0,
+                    HdrEncoding::DisplayP3 => 4.0,
                 },
                 0.0,
                 0.0,

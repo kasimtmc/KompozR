@@ -77,7 +77,7 @@ pub fn Gauge(fraction: f32) {
 
 Resimler gösterildikleri boyutta çözülür: `ImageRequestSize` (ve Coil'in istek boyutu) büyük bir fotoğrafın ikinin kuvvetleriyle küçültülerek çözülmesini sağlar; ekrana gidenin bir dokuya sığması için varsayılan olarak her yönde en çok 4096 px (Coil'in `maxBitmapSize`'ı). Bir fotoğrafı tam boyutunda düzenlemek için bunu isteyin: Rust'ta `ImageRequestSize::original()` (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory'nin `inSampleSize = 1`'i), bir Coil isteğinde ya da yükleyicisinde `maxBitmapSize(Size.ORIGINAL)`. `decode_image_oriented` bir kamera fotoğrafını EXIF yönünün dediği gibi dik çevirir.
 
-Bir resim, dosyasının söylediği renklerde gösterilir: JPEG'in, PNG'nin ya da WebP'nin ICC profili (Display P3, Adobe RGB, ProPhoto RGB ve benzerleri), PNG'nin cICP, sRGB, gAMA ve cHRM parçaları; ayarlanacak bir şey yoktur. Hangisi olduğunu `colorSpace` söyler (Rust: `color_space()`). Pikselleri o renklerde kalır, çizici onları çizerken çevirir; bu yüzden Display P3 bir fotoğraf sRGB olan kadar hızlı çözülür, geniş renkleri de HDR çıkışındaki bir pencerede görünür. `readPixels` ve `compress` sRGB verir. Uygulamanın elindeki ham pikseller de neyin içinde oldukları söylenirse aynı biçimde çizilir: `ImageBitmap::from_pixels_with_color_space(width, height, rgba, &ColorSpaces::DisplayP3)` ya da fotoğrafın kendi profiliyle `from_pixels_with_icc_profile` (Kotlin yazımında `ImageBitmap.fromPixelsWithColorSpace`, `fromPixelsWithIccProfile`); `from_pixels` onları sRGB sayar.
+Bir resim, dosyasının söylediği renklerde gösterilir: JPEG'in, PNG'nin ya da WebP'nin ICC profili (Display P3, Adobe RGB, ProPhoto RGB ve benzerleri), PNG'nin cICP, sRGB, gAMA ve cHRM parçaları; ayarlanacak bir şey yoktur. Hangisi olduğunu `colorSpace` söyler (Rust: `color_space()`). Pikselleri o renklerde kalır, çizici onları çizerken çevirir; bu yüzden Display P3 bir fotoğraf sRGB olan kadar hızlı çözülür, geniş renkleri de HDR çıkışındaki ya da geniş gamuttaki bir pencerede görünür: `Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)` (Android'in `Window.colorMode`'u), yerleşimi oradayken Android'de, macOS'ta ve web'de, ekran gösterebiliyorsa Display P3 ister. Bir fotoğraf görüntüleyici bunu ister; kareleri yarım kayan noktalı yaptığından, istemeyen bir pencere olduğu gibi kalır. `readPixels` ve `compress` sRGB verir. Uygulamanın elindeki ham pikseller de neyin içinde oldukları söylenirse aynı biçimde çizilir: `ImageBitmap::from_pixels_with_color_space(width, height, rgba, &ColorSpaces::DisplayP3)` ya da fotoğrafın kendi profiliyle `from_pixels_with_icc_profile` (Kotlin yazımında `ImageBitmap.fromPixelsWithColorSpace`, `fromPixelsWithIccProfile`); `from_pixels` onları sRGB sayar.
 
 Daha küçük çözülen bir JPEG bütünüyle çözülür, sonra piksellerinin ortalaması alınır; bir Coil isteğinde ya da yükleyicisinde `allowJpegDctScaling(true)` ile (isteğin seçimi yükleyicisininkinden önce gelir; Rust: `allow_jpeg_dct_scaling`, `decode_image` için `ImageRequestSize::with_jpeg_dct_scaling`), libjpeg'in `scale_denom`'u ve BitmapFactory'nin `inSampleSize`'ı gibi, çözülürken 1/2, 1/4 ya da 1/8'ine küçültülür. 37 MB'lik 8064 x 4536 bir fotoğraf o zaman 1/2'de yaklaşık yarı sürede, 1/4'te üçte birinde çözülür (tek masaüstü çekirdeğinde 340, 184 ve 130 ms), yolda da 146 MB yerine gösterilen bitmap kadar yer tutar. Resim iki yolda da aynı boyuttadır ve EXIF yönüne göre aynı biçimde çevrilir; pikselleri biraz farklıdır, bu yüzden her yolun resmi bellek önbelleğinde ayrıdır. Yalnız JPEG'ler içindir; web'de tarayıcının çözdüğü http(s) adreslerine etkisi yoktur.
 
@@ -129,10 +129,11 @@ package guide.graphics
 
 import plyg.kompozr.coil.*
 import plyg.kompozr.graphics.ContentScale
+import plyg.kompozr.lifecycle.ActivityInfo
 import plyg.kompozr.runtime.Kompozable
-import plyg.kompozr.ui.Modifier
+import plyg.kompozr.ui.*
 
-// One photo, looked at: an Ultra HDR one as bright as the display shows it.
+// One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 @Kompozable
 fun ViewedPhoto(uri: String, modifier: Modifier = Modifier) {
     AsyncImage(
@@ -141,7 +142,7 @@ fun ViewedPhoto(uri: String, modifier: Modifier = Modifier) {
             .allowHdr(true)
             .build(),
         contentDescription = "Photo",
-        modifier = modifier,
+        modifier = modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT),
         contentScale = ContentScale.Fit,
     )
 }
@@ -151,13 +152,13 @@ fun ViewedPhoto(uri: String, modifier: Modifier = Modifier) {
 ```rust
 use kompoz::prelude::*;
 
-// One photo, looked at: an Ultra HDR one as bright as the display shows it.
+// One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
 #[kompozable]
 pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
     AsyncImage(
         ImageRequest::Builder(&LocalPlatformContext.current()).data(uri).allow_hdr(true).build(),
         "Photo".to_string(),
-        modifier = modifier,
+        modifier = modifier.window_color_mode(ActivityInfo::COLOR_MODE_WIDE_COLOR_GAMUT),
         content_scale = ContentScale::Fit,
     );
 }

@@ -658,6 +658,16 @@ pub enum HdrEncoding {
     /// Extended sRGB as it is drawn (1.0 = SDR white, sRGB's curve past 1): the web's half-float canvas with
     /// extended tone mapping.
     ExtendedSrgb,
+    /// No HDR, a wide gamut: Display P3 with sRGB's curve in 8 bits (Vulkan's DISPLAY_P3_NONLINEAR, a Display P3 layer
+    /// or canvas). Never among [`Device::hdr_encodings`]: [`Device::shows_display_p3`] tells.
+    DisplayP3,
+}
+
+impl HdrEncoding {
+    /// Whether it shows HDR (all but Display P3).
+    pub fn is_hdr(self) -> bool {
+        self != HdrEncoding::DisplayP3
+    }
 }
 
 /// The HDR encodings a window's surface can be shown in ([`Device::hdr_encodings`]), best first.
@@ -868,6 +878,10 @@ pub trait Device {
     /// the web's extended canvas), best first; none where it has none (or there is no window).
     fn hdr_encodings(&self) -> HdrEncodings {
         Vec::new()
+    }
+    /// Whether the window's surface can be shown in Display P3 ([`HdrEncoding::DisplayP3`]).
+    fn shows_display_p3(&self) -> bool {
+        false
     }
     /// Shows the window in `encoding`'s HDR color space from the next frame (its swapchain made again in it; HDR10's
     /// told `metadata`, the content's mastering display and light levels where known), or SDR (none); false if it

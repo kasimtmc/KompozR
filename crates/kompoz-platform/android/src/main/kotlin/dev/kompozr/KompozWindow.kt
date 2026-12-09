@@ -137,16 +137,21 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
      * (stage 17 V7) The window in HDR or back (Window.colorMode: COLOR_MODE_HDR while an HDR video shows on an HDR
      * display — the renderer's swapchain then in an HDR color space —, the default otherwise). Meanwhile the app is told
      * of the display's HDR/SDR ratio as it changes (Android 14: what an Ultra HDR picture is drawn by). `extended`: the
-     * swapchain is in extended sRGB, relative to SDR white, which asks the system for the range itself.
+     * swapchain is in extended sRGB, relative to SDR white, which asks the system for the range itself. `wide`: without
+     * HDR, the window in a wide gamut (COLOR_MODE_WIDE_COLOR_GAMUT, its swapchain in Display P3).
      */
     @Suppress("unused") // (the app's)
-    fun setHdr(on: Boolean, extended: Boolean) {
+    fun setHdr(on: Boolean, extended: Boolean, wide: Boolean) {
         if (Build.VERSION.SDK_INT >= 34) {
             hdr?.stop()
             hdr = if (on) Hdr34(activity, view, extended) { nativeHdrSdrRatio(view) } else null
         }
         if (Build.VERSION.SDK_INT < 26) return
-        val mode = if (on) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        val mode = when {
+            on -> android.content.pm.ActivityInfo.COLOR_MODE_HDR
+            wide -> android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+            else -> android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        }
         if (activity.window.colorMode != mode) activity.window.colorMode = mode
     }
 
@@ -170,6 +175,11 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
             ratio,
         ) + FloatArray(types.size) { types[it].toFloat() }
     }
+
+    /** Whether the window's screen shows a wide gamut, and the device apps' windows in one (1 or 0). */
+    @Suppress("unused") // (the app's)
+    fun wideColorGamut(): Int =
+        if (Build.VERSION.SDK_INT >= 26 && activity.resources.configuration.isScreenWideColorGamut) 1 else 0
 
     /** The window's screen brightness (0 to 1; -1: the user's). */
     @Suppress("unused") // (the app's)

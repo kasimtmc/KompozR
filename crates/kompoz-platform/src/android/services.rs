@@ -68,6 +68,7 @@ pub(super) struct Services {
     set_system_bars_hidden: MethodId,
     set_hdr: MethodId,
     hdr_capabilities: MethodId,
+    wide_color_gamut: MethodId,
 }
 
 impl Services {
@@ -113,7 +114,8 @@ impl Services {
             set_requested_orientation: m(&cw, c"setRequestedOrientation", c"(I)V")?,
             set_screen_brightness: m(&cw, c"setScreenBrightness", c"(F)V")?,
             set_system_bars_hidden: m(&cw, c"setSystemBarsHidden", c"(II)V")?,
-            set_hdr: m(&cw, c"setHdr", c"(ZZ)V")?,
+            set_hdr: m(&cw, c"setHdr", c"(ZZZ)V")?,
+            wide_color_gamut: m(&cw, c"wideColorGamut", c"()I")?,
             hdr_capabilities: m(&cw, c"hdrCapabilities", c"()[F")?,
             window: env.new_global(window)?,
             insets: env.new_global(insets)?,
@@ -266,9 +268,15 @@ impl Services {
         self.call(&self.window, self.set_screen_brightness, &[jvalue::from(brightness)]);
     }
 
-    /// (stage 17 V7) The window in HDR (its color mode HDR) or back; `extended`: its surface in extended sRGB.
-    pub fn set_hdr(&self, on: bool, extended: bool) {
-        self.call(&self.window, self.set_hdr, &[jvalue::from(on), jvalue::from(extended)]);
+    /// (stage 17 V7) The window in HDR (its color mode HDR) or back; `extended`: its surface in extended sRGB;
+    /// `wide`: in a wide gamut where not in HDR.
+    pub fn set_hdr(&self, on: bool, extended: bool, wide: bool) {
+        self.call(&self.window, self.set_hdr, &[jvalue::from(on), jvalue::from(extended), jvalue::from(wide)]);
+    }
+
+    /// Whether the window's screen shows a wide gamut (Configuration.isScreenWideColorGamut).
+    pub fn wide_color_gamut(&self) -> bool {
+        self.with(|env| env.call_int(self.window.object(), self.wide_color_gamut, &[])) == Some(1)
     }
 
     /// (stage 17 V7) What HDR the window's display shows (Display.getHdrCapabilities): SDR's where it shows none.

@@ -730,6 +730,7 @@ fn a_video_players_window_controls_hold_while_laid_out() {
                         .size(10.dp())
                         .screen_brightness(d.get())
                         .screen_orientation(ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+                        .window_color_mode(ActivityInfo::COLOR_MODE_WIDE_COLOR_GAMUT)
                         .hide_system_bars());
                 }
             },
@@ -742,6 +743,7 @@ fn a_video_players_window_controls_hold_while_laid_out() {
     player.set(true);
     rule.wait_for_idle();
     assert_eq!(h.screen_brightness(), Some(0.3));
+    assert!(h.wide_color_gamut());
     assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     assert_eq!(
         h.hidden_system_bars(),
@@ -754,6 +756,7 @@ fn a_video_players_window_controls_hold_while_laid_out() {
     player.set(false);
     rule.wait_for_idle();
     assert_eq!(h.screen_brightness(), Some(0.8));
+    assert!(!h.wide_color_gamut());
     assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_UNSET);
     assert_eq!(h.hidden_system_bars(), None);
 }
