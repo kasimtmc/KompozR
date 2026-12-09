@@ -1373,6 +1373,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-vpx"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-web"
 version = "0.1.0"
 dependencies = [
