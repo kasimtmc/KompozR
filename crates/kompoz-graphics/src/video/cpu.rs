@@ -240,10 +240,20 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
         rows = [rows[2], rows[1], rows[0]]; // (its bytes B, G, R: as the GPU's upload swaps them back)
     }
     let siting = frame.color.chroma_siting;
-    let (cx, cy) = if format.is_ycbcr() {
-        (if siting.horizontal_center { 0.0 } else { 0.5 / tw }, if siting.vertical_top { 0.5 / th } else { 0.0 })
-    } else {
-        (0.0, 0.0)
+    // (Chroma subsampled across sited left, or down sited at the top: half a luma texel from where the plain map
+    // puts it.)
+    let (sx, sy) = format.chroma_shift();
+    let cx = if sx > 0 && !siting.horizontal_center { 0.5 / tw } else { 0.0 };
+    let cy = if sy > 0 && siting.vertical_top { 0.5 / th } else { 0.0 };
+    // (Chroma's coordinates from luma's, as video.slang's: the planes' sizes say the subsampling, a subsampled odd
+    // size's last chroma texel half past luma's edge.)
+    let chroma_scale = |luma: usize, chroma: usize| {
+        let (l, c) = (luma as f32, chroma as f32);
+        l / ((l / c + 0.5).floor().max(1.0) * c)
+    };
+    let (kx, ky) = match planes.get(1) {
+        Some(c) => (chroma_scale(planes[0].width, c.width), chroma_scale(planes[0].height, c.height)),
+        None => (1.0, 1.0),
     };
     let lut = frame.lut();
     let input_lut = lut.as_ref().filter(|l| l.stage == LutStage::Input);
@@ -267,16 +277,19 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
             let s = unturn(q, frame.quarter_turns, frame.mirrored);
             let (u, v) = ((vx as f32 + s.0 * vw as f32) / tw, (vy as f32 + s.1 * vh as f32) / th);
             let (sample, alpha) = match planes.len() {
+                // (luma alone: its chroma columns of the map zero)
+                1 if format.is_monochrome() => ([planes[0].sample(u, v)[0], 0.0, 0.0], 1.0),
                 1 => {
                     let t = planes[0].sample(u, v);
                     ([t[0], t[1], t[2]], t[3])
                 }
                 2 => {
-                    let cbcr = planes[1].sample(u + cx, v + cy);
+                    let cbcr = planes[1].sample((u + cx) * kx, (v + cy) * ky);
                     ([planes[0].sample(u, v)[0], cbcr[0], cbcr[1]], 1.0)
                 }
                 _ => {
-                    let (cb, cr) = (planes[1].sample(u + cx, v + cy)[0], planes[2].sample(u + cx, v + cy)[0]);
+                    let (cu, cv) = ((u + cx) * kx, (v + cy) * ky);
+                    let (cb, cr) = (planes[1].sample(cu, cv)[0], planes[2].sample(cu, cv)[0]);
                     ([planes[0].sample(u, v)[0], cb, cr], 1.0)
                 }
             };

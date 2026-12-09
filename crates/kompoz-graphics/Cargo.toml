@@ -9,7 +9,17 @@ repository.workspace = true
 [lints]
 workspace = true
 
+# (stage 18) KompozR's own software video decoders' frames as GPU video frames (video::software), each decoder
+# behind the feature of its name: what a player engine that decodes with them turns on.
+[features]
+av1 = ["dep:kompoz-av1"]
+vpx = ["dep:kompoz-vpx"]
+theora = ["dep:kompoz-theora"]
+
 [dependencies]
 kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-av1 = { path = "../kompoz-av1", optional = true }
+kompoz-vpx = { path = "../kompoz-vpx", optional = true }
+kompoz-theora = { path = "../kompoz-theora", optional = true }
 image-webp = "0.2"
 png = "0.18"

@@ -1,7 +1,8 @@
 // Video (stage 17 V7): a decoder's frame made RGB on the GPU, and an HDR frame encoded for the
 // display.
 //
-//   fs:      a frame's planes (YCbCr 4:2:0 in two or three planes at 8..16 bits, or RGB) sampled
+//   fs:      a frame's planes (YCbCr 4:2:0 in two planes, 4:2:0, 4:2:2, 4:4:0 or 4:4:4 in three, luma
+//            alone, at 8..16 bits; or RGB) sampled
 //            where the destination texel shows them (the visible part, turned and mirrored as
 //            the stream says), chroma at its siting; the affine map `rowR/G/B` (matrix, range,
 //            bit depth folded in by the renderer; RGB: its channels in order) gives R'G'B'. SDR frames of BT.709's
@@ -210,7 +211,15 @@ float4 fs(Varyings v) : SV_Target {
         ycbcr = t.rgb;
         alpha = t.a;
     } else {
-        float2 cuv = uv + uniforms.chroma.xy;
+        // (Chroma's coordinates from luma's: the planes' sizes say how it is subsampled — 4:2:0, 4:2:2, 4:4:0,
+        // 4:4:4; a subsampled odd size's last chroma texel half past luma's edge —, chroma.xy its siting's offset.)
+        uint w0, h0, w1, h1;
+        plane0.GetDimensions(w0, h0);
+        plane1.GetDimensions(w1, h1);
+        float2 lumaSize = float2(float(w0), float(h0));
+        float2 chromaSize = float2(float(w1), float(h1));
+        float2 factor = max(floor(lumaSize / chromaSize + 0.5), float2(1.0, 1.0));
+        float2 cuv = (uv + uniforms.chroma.xy) * lumaSize / (factor * chromaSize);
         ycbcr.x = plane0.SampleLevel(uv, 0).r;
         if (planes == 2) {
             ycbcr.yz = plane1.SampleLevel(cuv, 0).rg;

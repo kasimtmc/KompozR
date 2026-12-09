@@ -233,7 +233,15 @@ fn fs( _S11 : pixelInput_0, @builtin(position) position_0 : vec4<f32>) -> pixelO
     }
     else
     {
-        var cuv_0 : vec2<f32> = uv_0 + uniforms_0.chroma_0.xy;
+        var w0_0 : u32;
+        var h0_0 : u32;
+        {var dim = textureDimensions((plane0_texture_0));((w0_0)) = dim.x;((h0_0)) = dim.y;};
+        var w1_0 : u32;
+        var h1_0 : u32;
+        {var dim = textureDimensions((plane1_texture_0));((w1_0)) = dim.x;((h1_0)) = dim.y;};
+        var lumaSize_0 : vec2<f32> = vec2<f32>(f32(w0_0), f32(h0_0));
+        var chromaSize_0 : vec2<f32> = vec2<f32>(f32(w1_0), f32(h1_0));
+        var cuv_0 : vec2<f32> = (uv_0 + uniforms_0.chroma_0.xy) * lumaSize_0 / (max(floor(lumaSize_0 / chromaSize_0 + vec2<f32>(0.5f)), vec2<f32>(1.0f, 1.0f)) * chromaSize_0);
         ycbcr_0[i32(0)] = (textureSampleLevel((plane0_texture_0), (plane0_sampler_0), (uv_0), (0.0f))).x;
         if(planes_0 == i32(2))
         {

@@ -254,7 +254,17 @@ struct pixelInput_0
     }
     else
     {
-        float2 cuv_0 = uv_0 + uniforms_1->chroma_0.xy;
+        texture2d<float, access::sample> _S20 = (&kernelContext_3)->plane0_texture_0;
+        thread uint w0_0;
+        thread uint h0_0;
+        (*((&w0_0)) = (_S20).get_width(0)),(*((&h0_0)) = (_S20).get_height(0));
+        texture2d<float, access::sample> _S21 = (&kernelContext_3)->plane1_texture_0;
+        thread uint w1_0;
+        thread uint h1_0;
+        (*((&w1_0)) = (_S21).get_width(0)),(*((&h1_0)) = (_S21).get_height(0));
+        float2 lumaSize_0 = float2(float(w0_0), float(h0_0));
+        float2 chromaSize_0 = float2(float(w1_0), float(h1_0));
+        float2 cuv_0 = (uv_0 + uniforms_1->chroma_0.xy) * lumaSize_0 / (max(floor(lumaSize_0 / chromaSize_0 + float2(0.5f) ), float2(1.0f, 1.0f)) * chromaSize_0);
         ycbcr_0.x = (((&kernelContext_3)->plane0_texture_0).sample(((&kernelContext_3)->plane0_sampler_0), (uv_0), level((0.0f)))).x;
         if(planes_0 == int(2))
         {
@@ -271,8 +281,8 @@ struct pixelInput_0
     float3 rgb_1;
     if(lutStage_0 == int(1))
     {
-        float3 _S20 = lutSample_0(rgb_0, lutSize_0, &kernelContext_3);
-        rgb_1 = _S20;
+        float3 _S22 = lutSample_0(rgb_0, lutSize_0, &kernelContext_3);
+        rgb_1 = _S22;
     }
     else
     {
@@ -296,19 +306,19 @@ struct pixelInput_0
         float3 c_4 = clamp(rgb_1, float3(0.0f) , float3(1.0f) );
         if(lutStage_0 == int(2))
         {
-            float3 _S21 = lutSample_0(c_4, lutSize_0, &kernelContext_3);
-            c_3 = _S21;
+            float3 _S23 = lutSample_0(c_4, lutSize_0, &kernelContext_3);
+            c_3 = _S23;
         }
         else
         {
             c_3 = c_4;
         }
-        pixelOutput_0 _S22 = { float4(c_3, alpha_0) };
-        return _S22;
+        pixelOutput_0 _S24 = { float4(c_3, alpha_0) };
+        return _S24;
     }
-    bool _S23 = transfer_0 == int(1);
+    bool _S25 = transfer_0 == int(1);
     float3 light_2;
-    if(_S23)
+    if(_S25)
     {
         light_2 = pow(clamp(rgb_1, float3(0.0f) , float3(1.0f) ), float3(2.4000000953674316f) );
     }
@@ -335,48 +345,48 @@ struct pixelInput_0
         }
     }
     float3 light_3 = primariesTo709_0(light_2, int((&kernelContext_3)->uniforms_0->tone_0.y));
-    if(_S23)
+    if(_S25)
     {
         float3 c_7 = pow(clamp(light_3, float3(0.0f) , float3(1.0f) ), float3(0.4166666567325592f) );
         if(lutStage_0 == int(2))
         {
-            float3 _S24 = lutSample_0(c_7, lutSize_0, &kernelContext_3);
-            c_3 = _S24;
+            float3 _S26 = lutSample_0(c_7, lutSize_0, &kernelContext_3);
+            c_3 = _S26;
         }
         else
         {
             c_3 = c_7;
         }
-        pixelOutput_0 _S25 = { float4(c_3, alpha_0) };
-        return _S25;
+        pixelOutput_0 _S27 = { float4(c_3, alpha_0) };
+        return _S27;
     }
     float peak_1 = (&kernelContext_3)->uniforms_0->tone_0.z;
     float target_1 = (&kernelContext_3)->uniforms_0->tone_0.w;
-    float3 _S26 = float3(0.0f) ;
-    float3 _S27 = max(light_3, _S26);
-    float m_0 = max(_S27.x, max(_S27.y, _S27.z)) * white_0;
-    bool _S28;
+    float3 _S28 = float3(0.0f) ;
+    float3 _S29 = max(light_3, _S28);
+    float m_0 = max(_S29.x, max(_S29.y, _S29.z)) * white_0;
+    bool _S30;
     if(m_0 > 0.0f)
     {
-        _S28 = peak_1 > target_1;
+        _S30 = peak_1 > target_1;
     }
     else
     {
-        _S28 = false;
+        _S30 = false;
     }
-    if(_S28)
+    if(_S30)
     {
-        c_3 = _S27 * float3((eetf_0(m_0, peak_1, target_1) / m_0)) ;
+        c_3 = _S29 * float3((eetf_0(m_0, peak_1, target_1) / m_0)) ;
     }
     else
     {
-        c_3 = min(_S27, float3((target_1 / white_0)) );
+        c_3 = min(_S29, float3((target_1 / white_0)) );
     }
     float3 encoded_1 = float3(srgbEncode_0(c_3.x), srgbEncode_0(c_3.y), srgbEncode_0(c_3.z));
     float3 encoded_2;
     if(!hdrTarget_0)
     {
-        encoded_2 = clamp(encoded_1, _S26, float3(1.0f) );
+        encoded_2 = clamp(encoded_1, _S28, float3(1.0f) );
     }
     else
     {
@@ -384,10 +394,10 @@ struct pixelInput_0
     }
     if(lutStage_0 == int(2))
     {
-        float3 _S29 = displayLut_0(encoded_2, lutSize_0, headroom_1, &kernelContext_3);
-        encoded_2 = _S29;
+        float3 _S31 = displayLut_0(encoded_2, lutSize_0, headroom_1, &kernelContext_3);
+        encoded_2 = _S31;
     }
-    pixelOutput_0 _S30 = { float4(encoded_2, alpha_0) };
-    return _S30;
+    pixelOutput_0 _S32 = { float4(encoded_2, alpha_0) };
+    return _S32;
 }
 

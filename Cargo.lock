@@ -811,10 +811,13 @@ version = "0.1.0"
 dependencies = [
  "ash",
  "block2",
+ "kompoz-av1",
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-text",
+ "kompoz-theora",
  "kompoz-ui",
+ "kompoz-vpx",
  "kompoz-web",
  "libloading",
  "objc2",
@@ -833,7 +836,10 @@ name = "kompoz-graphics"
 version = "0.1.0"
 dependencies = [
  "image-webp",
+ "kompoz-av1",
  "kompoz-runtime",
+ "kompoz-theora",
+ "kompoz-vpx",
  "png",
 ]
 

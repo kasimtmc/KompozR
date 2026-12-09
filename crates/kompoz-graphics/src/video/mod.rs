@@ -13,6 +13,7 @@ pub mod container;
 pub mod cpu;
 pub mod dynamic;
 pub mod grading;
+pub mod software;
 
 pub use container::{ContainerColor, Hdr10PlusIndex};
 pub use dynamic::{DolbyVisionConfig, DolbyVisionPlayback, DynamicHdr, Hdr10Plus};
@@ -27,10 +28,23 @@ use std::sync::{Arc, Mutex};
 ///
 /// YCbCr 4:2:0 in two planes (luma, then interleaved Cb Cr at half the width and height): `Nv12` 8 bits; `P010`,
 /// `P012`, `P016` 10, 12 and 16 bits in 16-bit containers, the value in their high bits (Microsoft's P010; VA-API's,
-/// MediaCodec's, AVFoundation's x420/xf20 are this layout). In three planes (luma, Cb, Cr): `I420` 8 bits; `I010`
-/// 10 bits in the low bits of 16-bit containers (what software decoders give: FFmpeg's yuv420p10le, GStreamer's
-/// I420_10LE). RGB in one plane: `Bgra8`, `Rgba8`, `Rgb10a2` (10 bits a color, Vulkan's A2B10G10R10, Metal's
-/// RGB10A2), `Rgba16f` (half floats, linear: what an HDR decoder may give, Windows' scRGB).
+/// MediaCodec's, AVFoundation's x420/xf20 are this layout).
+///
+/// YCbCr in three planes (luma, Cb, Cr), as software decoders give them (KompozR's own AV1, VP8/VP9 and Theora
+/// decoders: see `video::software`; FFmpeg's yuv4xxp formats, GStreamer's I420/Y42B/Y444): 8 bits a sample, or 10 and 12
+/// bits in the low bits of 16-bit little-endian containers (FFmpeg's `…p10le`/`…p12le`, GStreamer's `…_10LE`/`…_12LE`),
+/// chroma
+/// - at half the width and height (4:2:0): `I420`, `I010`, `I012`;
+/// - at half the width (4:2:2): `I422`, `I210`, `I212`;
+/// - at the full size (4:4:4): `I444`, `I410`, `I412`;
+/// - at half the height (4:4:0, VP9's): `I440`, `I440_10`, `I440_12`.
+///
+/// RGB coded in planes (VP9's sRGB, AV1's and H.273's identity matrix: G, B and R in the luma, Cb and Cr planes; FFmpeg's
+/// gbrp) is a 4:4:4 format whose colour says [`YCbCrMatrix::Identity`]. Luma alone (AV1's monochrome; FFmpeg's gray):
+/// `Gray8`, `Gray10`, `Gray12` in one plane, its chroma neutral (grey).
+///
+/// RGB in one plane: `Bgra8`, `Rgba8`, `Rgb10a2` (10 bits a color, Vulkan's A2B10G10R10, Metal's RGB10A2), `Rgba16f`
+/// (half floats, linear: what an HDR decoder may give, Windows' scRGB).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum VideoPixelFormat {
     Nv12,
@@ -39,6 +53,19 @@ pub enum VideoPixelFormat {
     P016,
     I420,
     I010,
+    I012,
+    I422,
+    I210,
+    I212,
+    I444,
+    I410,
+    I412,
+    I440,
+    I440_10,
+    I440_12,
+    Gray8,
+    Gray10,
+    Gray12,
     Bgra8,
     Rgba8,
     Rgb10a2,
@@ -46,50 +73,87 @@ pub enum VideoPixelFormat {
 }
 
 impl VideoPixelFormat {
+    /// Every format.
+    pub const ALL: [VideoPixelFormat; 23] = {
+        use VideoPixelFormat::*;
+        [
+            Nv12, P010, P012, P016, I420, I010, I012, I422, I210, I212, I444, I410, I412, I440, I440_10, I440_12,
+            Gray8, Gray10, Gray12, Bgra8, Rgba8, Rgb10a2, Rgba16f,
+        ]
+    };
+
     /// How many planes it has.
     pub const fn planes(self) -> usize {
+        use VideoPixelFormat::*;
         match self {
-            VideoPixelFormat::Nv12 | VideoPixelFormat::P010 | VideoPixelFormat::P012 | VideoPixelFormat::P016 => 2,
-            VideoPixelFormat::I420 | VideoPixelFormat::I010 => 3,
-            _ => 1,
+            Nv12 | P010 | P012 | P016 => 2,
+            Gray8 | Gray10 | Gray12 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => 1,
+            I420 | I010 | I012 | I422 | I210 | I212 | I444 | I410 | I412 | I440 | I440_10 | I440_12 => 3,
         }
     }
 
-    /// Whether its values are YCbCr (else RGB).
+    /// Whether its values are YCbCr (luma alone included; else RGB).
     pub const fn is_ycbcr(self) -> bool {
-        self.planes() > 1
+        !matches!(
+            self,
+            VideoPixelFormat::Bgra8 | VideoPixelFormat::Rgba8 | VideoPixelFormat::Rgb10a2 | VideoPixelFormat::Rgba16f
+        )
+    }
+
+    /// Whether it is luma alone (its chroma neutral: grey).
+    pub const fn is_monochrome(self) -> bool {
+        matches!(self, VideoPixelFormat::Gray8 | VideoPixelFormat::Gray10 | VideoPixelFormat::Gray12)
+    }
+
+    /// How its chroma is subsampled: log2 of the factor across and down ((1, 1) 4:2:0, (1, 0) 4:2:2, (0, 0) 4:4:4,
+    /// (0, 1) 4:4:0; luma alone and RGB (0, 0)).
+    pub const fn chroma_shift(self) -> (u32, u32) {
+        use VideoPixelFormat::*;
+        match self {
+            Nv12 | P010 | P012 | P016 | I420 | I010 | I012 => (1, 1),
+            I422 | I210 | I212 => (1, 0),
+            I440 | I440_10 | I440_12 => (0, 1),
+            I444 | I410 | I412 | Gray8 | Gray10 | Gray12 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => (0, 0),
+        }
     }
 
     /// The bytes of one sample of a plane (a luma's or a chroma's; RGB: a pixel's).
     pub const fn sample_bytes(self) -> usize {
+        use VideoPixelFormat::*;
         match self {
-            VideoPixelFormat::Nv12 | VideoPixelFormat::I420 => 1,
-            VideoPixelFormat::P010 | VideoPixelFormat::P012 | VideoPixelFormat::P016 | VideoPixelFormat::I010 => 2,
-            VideoPixelFormat::Rgba16f => 8,
-            VideoPixelFormat::Bgra8 | VideoPixelFormat::Rgba8 | VideoPixelFormat::Rgb10a2 => 4,
+            Nv12 | I420 | I422 | I444 | I440 | Gray8 => 1,
+            P010 | P012 | P016 | I010 | I012 | I210 | I212 | I410 | I412 | I440_10 | I440_12 | Gray10 | Gray12 => 2,
+            Rgba16f => 8,
+            Bgra8 | Rgba8 | Rgb10a2 => 4,
         }
     }
 
     /// The bits of a sample's value (YCbCr), what a 16-bit container's value is divided by to give it: a value `v`
     /// read from the texture (0..1 of the container's range) is the code `v * scale`. `(bits, scale)`.
     pub fn code_scale(self) -> (u32, f32) {
+        use VideoPixelFormat::*;
         match self {
-            VideoPixelFormat::Nv12 | VideoPixelFormat::I420 => (8, 255.0),
+            Nv12 | I420 | I422 | I444 | I440 | Gray8 => (8, 255.0),
             // (High bits: a 10-bit code c is stored as c << 6, read as c * 64 / 65535.)
-            VideoPixelFormat::P010 => (10, 65535.0 / 64.0),
-            VideoPixelFormat::P012 => (12, 65535.0 / 16.0),
-            VideoPixelFormat::P016 => (16, 65535.0),
-            // (Low bits: read as c / 65535.)
-            VideoPixelFormat::I010 => (10, 65535.0),
-            VideoPixelFormat::Bgra8 | VideoPixelFormat::Rgba8 => (8, 255.0),
-            VideoPixelFormat::Rgb10a2 => (10, 1023.0),
-            VideoPixelFormat::Rgba16f => (16, 1.0),
+            P010 => (10, 65535.0 / 64.0),
+            P012 => (12, 65535.0 / 16.0),
+            P016 => (16, 65535.0),
+            // (Low bits: read as c / 65535; a 12-bit code's 4095 as 4095 / 65535.)
+            I010 | I210 | I410 | I440_10 | Gray10 => (10, 65535.0),
+            I012 | I212 | I412 | I440_12 | Gray12 => (12, 65535.0),
+            Bgra8 | Rgba8 => (8, 255.0),
+            Rgb10a2 => (10, 1023.0),
+            Rgba16f => (16, 1.0),
         }
     }
 
-    /// The size of plane `plane` of a `width` × `height` frame, in samples (4:2:0's chroma: half, rounded up).
+    /// The size of plane `plane` of a `width` × `height` frame, in samples (subsampled chroma: rounded up).
     pub fn plane_size(self, plane: usize, width: i32, height: i32) -> (i32, i32) {
-        if plane == 0 || !self.is_ycbcr() { (width, height) } else { ((width + 1) / 2, (height + 1) / 2) }
+        if plane == 0 {
+            return (width, height);
+        }
+        let (sx, sy) = self.chroma_shift();
+        ((width + (1 << sx) - 1) >> sx, (height + (1 << sy) - 1) >> sy)
     }
 
     /// The bytes a sample of plane `plane` takes (NV12's chroma: Cb and Cr together; RGB: a pixel).
@@ -97,13 +161,41 @@ impl VideoPixelFormat {
         if self.is_ycbcr() { self.sample_bytes() * self.plane_channels(plane) } else { self.sample_bytes() }
     }
 
-    /// How many values a sample of plane `plane` has (NV12's chroma: Cb and Cr together).
+    /// How many values a sample of plane `plane` has (NV12's chroma: Cb and Cr together; RGB: 4).
     pub fn plane_channels(self, plane: usize) -> usize {
-        match (self.planes(), plane) {
-            (2, 1) => 2,
-            (1, _) => 4,
-            _ => 1,
+        if !self.is_ycbcr() {
+            4
+        } else if self.planes() == 2 && plane == 1 {
+            2
+        } else {
+            1
         }
+    }
+
+    /// The format of a software decoder's planar frame: three planes (luma, Cb, Cr) whose chroma is subsampled by
+    /// `shift` (log2 across and down, as [`chroma_shift`](VideoPixelFormat::chroma_shift)), or luma alone
+    /// (`monochrome`), its samples of `bits` (8; 10 or 12 in the low bits of 16-bit containers). None for a layout
+    /// no format is (another depth, a subsampling by 4).
+    pub const fn planar(bits: u32, shift: (u32, u32), monochrome: bool) -> Option<VideoPixelFormat> {
+        use VideoPixelFormat::*;
+        Some(match (monochrome, bits, shift) {
+            (true, 8, _) => Gray8,
+            (true, 10, _) => Gray10,
+            (true, 12, _) => Gray12,
+            (false, 8, (1, 1)) => I420,
+            (false, 10, (1, 1)) => I010,
+            (false, 12, (1, 1)) => I012,
+            (false, 8, (1, 0)) => I422,
+            (false, 10, (1, 0)) => I210,
+            (false, 12, (1, 0)) => I212,
+            (false, 8, (0, 0)) => I444,
+            (false, 10, (0, 0)) => I410,
+            (false, 12, (0, 0)) => I412,
+            (false, 8, (0, 1)) => I440,
+            (false, 10, (0, 1)) => I440_10,
+            (false, 12, (0, 1)) => I440_12,
+            _ => return None,
+        })
     }
 }
 
@@ -302,11 +394,18 @@ impl VideoColor {
     /// The affine map from the samples a GPU reads of a frame in `format` (0..1 of each plane's container, Y Cb Cr)
     /// to R'G'B' (0..1 in range), as three rows `[a, b, c, d]`: `R' = a·Y + b·Cb + c·Cr + d` (and G', B'). Its
     /// bit depth, the container's alignment, the range and the matrix all folded in. RGB formats: the identity.
+    /// Luma alone ([`VideoPixelFormat::is_monochrome`]): its chroma neutral (grey: R' = G' = B' = Y'), the Cb and Cr
+    /// columns zero (what is sampled there unread).
     pub fn ycbcr_to_rgb(&self, format: VideoPixelFormat) -> [[f32; 4]; 3] {
         if !format.is_ycbcr() {
             return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
         }
         let (bits, scale) = format.code_scale();
+        if format.is_monochrome() {
+            // (Y' in luma's range, whatever the matrix: the Identity's G' row is that map alone.)
+            let g = VideoColor { matrix: YCbCrMatrix::Identity, ..*self }.ycbcr_to_rgb_scaled(bits, scale)[1];
+            return [g; 3];
+        }
         self.ycbcr_to_rgb_scaled(bits, scale)
     }
 
@@ -399,7 +498,8 @@ pub mod drm {
             VideoPixelFormat::Bgra8 => ARGB8888,
             VideoPixelFormat::Rgba8 => ABGR8888,
             VideoPixelFormat::Rgb10a2 => ABGR2101010,
-            VideoPixelFormat::I010 | VideoPixelFormat::Rgba16f => return None,
+            // (software decoders' layouts: never dmabufs here)
+            _ => return None,
         })
     }
 

@@ -119,6 +119,8 @@ pub(super) fn plane_formats(format: VideoPixelFormat) -> Option<(vk::Format, &'s
         VideoPixelFormat::Rgba8 => (F::R8G8B8A8_UNORM, &[(F::R8G8B8A8_UNORM, Format::Rgba8)]),
         VideoPixelFormat::Rgb10a2 => (F::A2B10G10R10_UNORM_PACK32, &[(F::A2B10G10R10_UNORM_PACK32, Format::Rgb10a2)]),
         VideoPixelFormat::Rgba16f => (F::R16G16B16A16_SFLOAT, &[(F::R16G16B16A16_SFLOAT, Format::Rgba16f)]),
+        // (software decoders' layouts, in memory: never imported)
+        _ => return None,
     })
 }
 

@@ -1012,6 +1012,7 @@ kompoz-material3-adaptive/pane_scaffolds kompozable FocusingScaffold rrr crates/
 * super FontFamilyResolverImpl - FontFamilyResolver
 kompoz-runtime/macros kompozable Forwarding rr crates/kompoz-runtime/tests/macros.rs
 * super FractionLazyLayoutCacheWindow - LazyLayoutCacheWindow
+* super Frame - SoftwareFrame
 * super FrameRateElement - ModifierNodeElement
 * super FrameRateNode - ModifierNode
 kompoz-platform/app_core kompozable Framer r crates/kompoz-platform/tests/app_core.rs

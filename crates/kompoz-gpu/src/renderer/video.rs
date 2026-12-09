@@ -102,17 +102,21 @@ pub(super) struct VideoState {
 /// The texture formats a frame's planes are uploaded into, and whether its B and R come swapped (BGRA uploaded as
 /// RGBA: its rows swap them back).
 fn plane_formats(format: VideoPixelFormat) -> (&'static [Format], bool) {
+    use VideoPixelFormat as P;
     match format {
-        VideoPixelFormat::Nv12 => (&[Format::R8, Format::Rg8], false),
-        VideoPixelFormat::P010 | VideoPixelFormat::P012 | VideoPixelFormat::P016 => {
-            (&[Format::R16, Format::Rg16], false)
+        P::Nv12 => (&[Format::R8, Format::Rg8], false),
+        P::P010 | P::P012 | P::P016 => (&[Format::R16, Format::Rg16], false),
+        // (three planes of one value a sample, at any subsampling: each plane's texture at its own size)
+        P::I420 | P::I422 | P::I444 | P::I440 => (&[Format::R8, Format::R8, Format::R8], false),
+        P::I010 | P::I012 | P::I210 | P::I212 | P::I410 | P::I412 | P::I440_10 | P::I440_12 => {
+            (&[Format::R16, Format::R16, Format::R16], false)
         }
-        VideoPixelFormat::I420 => (&[Format::R8, Format::R8, Format::R8], false),
-        VideoPixelFormat::I010 => (&[Format::R16, Format::R16, Format::R16], false),
-        VideoPixelFormat::Bgra8 => (&[Format::Rgba8], true),
-        VideoPixelFormat::Rgba8 => (&[Format::Rgba8], false),
-        VideoPixelFormat::Rgb10a2 => (&[Format::Rgb10a2], false),
-        VideoPixelFormat::Rgba16f => (&[Format::Rgba16f], false),
+        P::Gray8 => (&[Format::R8], false),
+        P::Gray10 | P::Gray12 => (&[Format::R16], false),
+        P::Bgra8 => (&[Format::Rgba8], true),
+        P::Rgba8 => (&[Format::Rgba8], false),
+        P::Rgb10a2 => (&[Format::Rgb10a2], false),
+        P::Rgba16f => (&[Format::Rgba16f], false),
     }
 }
 
@@ -151,9 +155,11 @@ pub(super) fn convert_uniforms(
         rows = [rows[2], rows[1], rows[0]];
     }
     let siting = frame.color.chroma_siting;
-    // (4:2:0's chroma texel k is at luma 2k + ½ when sited left — not 2k + 1 —, at row 2k + ½ when sited at the top.)
-    let chroma_x = if frame.format.is_ycbcr() && !siting.horizontal_center { 0.5 / tw } else { 0.0 };
-    let chroma_y = if frame.format.is_ycbcr() && siting.vertical_top { 0.5 / th } else { 0.0 };
+    // (Chroma at half the width: texel k is at luma 2k + ½ when sited left — not 2k + 1 —; at half the height, at
+    // row 2k + ½ when sited at the top. Not subsampled that way (4:4:4, 4:2:2 down, 4:4:0 across): where luma is.)
+    let (sx, sy) = frame.format.chroma_shift();
+    let chroma_x = if sx > 0 && !siting.horizontal_center { 0.5 / tw } else { 0.0 };
+    let chroma_y = if sy > 0 && siting.vertical_top { 0.5 / th } else { 0.0 };
     let orientation = (frame.quarter_turns & 3) + if frame.mirrored { 4 } else { 0 };
     // (an input LUT's output is in the colour it says: the conversion goes on from there)
     let lut = frame.lut();
@@ -180,7 +186,12 @@ pub(super) fn convert_uniforms(
         ColorTransfer::Hlg => hlg_peak,
         _ => white,
     };
-    let planes = if converted { 1.0 } else { frame.format.planes() as f32 };
+    // (Luma alone: sampled as three planes, its own texture bound for the others — the map's chroma columns zero.)
+    let planes = match frame.format {
+        _ if converted => 1.0,
+        f if f.is_monochrome() => 3.0,
+        f => f.planes() as f32,
+    };
     let (stage, size) = match &lut {
         Some(l) => (if l.stage == LutStage::Input { 1.0 } else { 2.0 }, l.lut.size as f32),
         None => (0.0, 0.0),
