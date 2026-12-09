@@ -1019,7 +1019,17 @@ impl Gen<'_, '_> {
                 let takes_function = self.peek_ty(receiver).owner().is_some_and(|o| {
                     members_of(o, &kotlin_setter).any(|i| i.params.len() == 1 && i.params[0].lambda.is_some())
                 });
-                if op == AssignOp::Assign && takes_function {
+                // ((stage 18) a property of an API object Rust has as a type's associated functions —
+                // `KompozFoundationFlags.isInheritedTextStyleEnabled = true` —: its setter called on the type)
+                let static_setter = matches!(&receiver.kind, ExprKind::Name(n)
+                if !self.is_local(&n.name)
+                    && lookup(&kotlin_setter).iter().any(|i| {
+                        i.owner == n.name.as_str()
+                            && i.kind == crate::index::Kind::Function
+                            && i.receiver == crate::index::Receiver::None
+                            && i.params.len() == 1
+                    }));
+                if op == AssignOp::Assign && (takes_function || static_setter) {
                     let call = Expr {
                         kind: ExprKind::Call {
                             callee: Box::new(Expr {

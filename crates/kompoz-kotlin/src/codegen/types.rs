@@ -622,6 +622,11 @@ impl Gen<'_, '_> {
                 let t = self.rust_of_ty(t, span);
                 quote_spanned!(span=> ::core::ops::RangeInclusive<#t>)
             }
+            // ((stage 18) Kotlin's `Pair`: a tuple, as `to` makes one)
+            Ty::Pair(a, b) => {
+                let (a, b) = (self.rust_of_ty(a, span), self.rust_of_ty(b, span));
+                quote_spanned!(span=> (#a, #b))
+            }
             // (a shared or boxed trait object: `Rc<dyn Style>`, the pointer's path written out)
             Ty::Named(n, args)
                 if matches!(n.as_str(), "Rc" | "Arc" | "Box")

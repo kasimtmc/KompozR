@@ -847,6 +847,12 @@ impl Gen<'_, '_> {
             }
             return Out::plain(quote_spanned!(span=> #r.#m()), ty);
         }
+        // ((stage 18) a member extension property of an implicit receiver whose receiver is another implicit one —
+        // `lookaheadScopeCoordinates` of a LookaheadScope, read where a PlacementScope is `this` too (Compose's
+        // `PlacementScope.lookaheadScopeCoordinates` in a LookaheadScope): the nearer receiver's member given the other)
+        if let Some(ts) = self.member_extension_property(&n.name, span) {
+            return ts;
+        }
         // (stage 14 WPA) an entry of the enum class whose member this is (`LOW` in `Rank`'s body): `Rank::LOW`
         if let Some((owner, ty)) = self.receivers.iter().rev().find_map(|r| {
             lookup(&n.name)
@@ -913,6 +919,48 @@ impl Gen<'_, '_> {
             // thread-local), or Rust's own; read as Kotlin reads it.
             None => Out::plain(quote_spanned!(span=> #kt::top_level!(#i)), Ty::Unknown),
         }
+    }
+
+    /// (stage 18) A member extension property `kotlin` of an implicit receiver, its extension receiver another
+    /// implicit one: the index's member of the nearest receiver taking one parameter, of a type another receiver is
+    /// (nearest first), called with that receiver. Kotlin's `PlacementScope.lookaheadScopeCoordinates`, a member of
+    /// `LookaheadScope`.
+    pub(crate) fn member_extension_property(&mut self, kotlin: &str, span: Span) -> Option<Out> {
+        let owner_of = |ty: &str| {
+            let t = ty.trim().trim_start_matches('&').trim();
+            let t = t.strip_prefix("mut ").unwrap_or(t).trim();
+            let t = t.strip_prefix("dyn ").unwrap_or(t).trim();
+            let t = t.split('<').next().unwrap_or(t);
+            t.rsplit("::").next().unwrap_or(t).to_string()
+        };
+        let receivers = self.receivers.clone();
+        // (of the receivers' members, an interface's first — called on the scope object it is (`Rc<dyn
+        // LookaheadScope>` derefs to it), given the other receiver lent —, the nearest receiver's first)
+        let mut found: Option<(usize, usize, &index::Item)> = None;
+        for (k, a) in receivers.iter().enumerate().rev() {
+            for item in members_read(&a.ty, kotlin).filter(|i| i.params.len() == 1 && i.params[0].lambda.is_none()) {
+                let wanted = owner_of(item.params[0].ty);
+                let Some(j) = (0..receivers.len())
+                    .rev()
+                    .find(|&j| j != k && index::deref_chain(&receivers[j].ty).contains(&wanted.as_str()))
+                else {
+                    continue;
+                };
+                let better = match found {
+                    None => true,
+                    Some((_, _, it)) => item.via.is_empty() < it.via.is_empty(),
+                };
+                if better {
+                    found = Some((k, j, item));
+                }
+            }
+        }
+        let (k, j, item) = found?;
+        let a = self.use_receiver(&receivers[k]);
+        let b = self.use_receiver(&receivers[j]);
+        let (ai, bi) = (ident(&a.rust, span), ident(&b.rust, span));
+        let m = ident(item.rust, span);
+        Some(Out::plain(quote_spanned!(span=> #ai.#m(&#bi)), Ty::from_rust(item.ret)))
     }
 
     /// The innermost implicit receiver with a member `kotlin` (that `accept` takes), and the member.

@@ -4,9 +4,12 @@
 pub(crate) static RENAMED: &[(&str, &str, &str)] = &[
     ("kompoz_animation", "DeferredAnimation", "Transition.DeferredAnimation"),
     ("kompoz_animation", "InfiniteTransitionAnimationState", "InfiniteTransition.TransitionAnimationState"),
+    ("kompoz_animation", "OverlayClip", "SharedTransitionScope.OverlayClip"),
     ("kompoz_animation", "PlaceholderSize", "SharedTransitionScope.PlaceholderSize"),
     ("kompoz_animation", "ResizeMode", "SharedTransitionScope.ResizeMode"),
     ("kompoz_animation", "Segment", "Transition.Segment"),
+    ("kompoz_animation", "SharedContentConfig", "SharedTransitionScope.SharedContentConfig"),
+    ("kompoz_animation", "SharedContentState", "SharedTransitionScope.SharedContentState"),
     ("kompoz_animation", "SlideDirection", "AnimatedContentTransitionScope.SlideDirection"),
     ("kompoz_animation", "TransitionAnimationState", "Transition.TransitionAnimationState"),
     ("kompoz_audio_player", "AudioPlayer", "AudioPlayer"),

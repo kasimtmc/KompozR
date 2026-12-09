@@ -160,6 +160,245 @@ fn a_draw_scope_s_density_is_a_float() {
     assert_eq!((a, b, c), (1.0, 2.0, 2.0));
 }
 
+// ---- custom style scopes and state keys; the inherited text style flag ----------------------------------------------
+
+mod custom_styles {
+    use kompoz::prelude::*;
+    kompoz! {
+        val Muted = StyleStateKey(false)
+
+        @Kompozable
+        fun Keyed(muted: Boolean) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val styleState = remember(interactionSource) { MutableStyleState(interactionSource) }
+            styleState[Muted] = muted
+            Box(
+                Modifier
+                    .clickable(interactionSource = interactionSource, indication = null, onClick = {})
+                    .styleable(styleState) {
+                        size(20.dp)
+                        background(Color.Red)
+                        state(Muted) { background(Color.Gray) }
+                    }
+                    .testTag("anahtar")
+            )
+        }
+
+        fun inheritTextStyle(on: Boolean): Boolean {
+            KompozFoundationFlags.isInheritedTextStyleEnabled = on
+            return KompozFoundationFlags.isInheritedTextStyleEnabled
+        }
+
+        @Kompozable
+        fun Inherited() {
+            Column {
+                Box(Modifier.styleable(null) { fontSize(40.sp); contentColor(Color.Red) }) {
+                    BasicText("miras", modifier = Modifier.testTag("miras"))
+                }
+                BasicText("dışarıda", modifier = Modifier.testTag("dışarıda"))
+            }
+        }
+    }
+}
+
+fn state_keys_set_by_a_component() {
+    let muted = mutable_state_of(false);
+    let m = muted.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || custom_styles::Keyed(m.get())));
+    assert_eq!(rule.draw().rect_colors[0], Color::Red);
+    muted.set(true);
+    rule.wait_for_idle();
+    assert_eq!(rule.draw().rect_colors[0], Color::Gray);
+}
+
+fn the_inherited_text_style_flag_written_from_kotlin() {
+    assert!(custom_styles::inherit_text_style(true));
+    let rule = KompozTestRule::new(custom_styles::Inherited);
+    let height = |tag: &str| rule.on_node_with_tag(tag).get_unclipped_bounds_in_root().height();
+    let (inside, outside) = (height("miras"), height("dışarıda"));
+    let c = rule.draw();
+    let red = c.texts.iter().position(|t| t == "miras").map(|i| c.colors[i]);
+    assert!(!custom_styles::inherit_text_style(false));
+    assert!(inside > outside * 1.5, "{inside} {outside}");
+    assert_eq!(red, Some(Color::Red));
+}
+
+// ---- `lookaheadScopeCoordinates` of a placement scope ----------------------------------------------------------------
+
+mod lookahead_coordinates {
+    use kompoz::prelude::*;
+    kompoz! {
+        // (as Compose's LookaheadLayoutCoordinatesSample reads them: the scope's coordinates while placing, from the
+        // approach's own scope and through `with(lookaheadScope)`)
+        @Kompozable
+        fun Placed(seen: (IntOffset, IntOffset, IntOffset) -> Unit) {
+            LookaheadScope {
+                val lookaheadScope = this
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier.padding(start = 30.dp, top = 10.dp).size(20.dp).approachLayout(
+                            isMeasurementApproachInProgress = { false },
+                            isPlacementApproachInProgress = { lookaheadCoordinates ->
+                                val target =
+                                    lookaheadScopeCoordinates.localLookaheadPositionOf(lookaheadCoordinates).round()
+                                target.x < 0
+                            },
+                            approachMeasure = { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                layout(placeable.width, placeable.height) {
+                                    val coordinates = coordinates
+                                    if (coordinates != null) {
+                                        val target =
+                                            with(lookaheadScope) {
+                                                lookaheadScopeCoordinates.localLookaheadPositionOf(coordinates).round()
+                                            }
+                                        val placementOffset =
+                                            with(lookaheadScope) {
+                                                lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
+                                            }
+                                        val own = lookaheadScopeCoordinates.localPositionOf(coordinates, Offset.Zero).round()
+                                        seen(target, placementOffset, own)
+                                    }
+                                    placeable.place(0, 0)
+                                }
+                            },
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+fn lookahead_scope_coordinates_as_a_property() {
+    let seen = std::rc::Rc::new(std::cell::Cell::new(None));
+    let s = seen.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let s = s.clone();
+        lookahead_coordinates::Placed(move |a, b, c| s.set(Some((a, b, c))))
+    }));
+    rule.wait_for_idle();
+    let d = rule.density().density;
+    let (target, placed, own) = seen.get().expect("placed");
+    let expected = IntOffset::new((30.0 * d).round() as i32, (10.0 * d).round() as i32);
+    assert_eq!((target, placed, own), (expected, expected, expected));
+}
+
+// ---- objects of SharedContentConfig and OverlayClip ------------------------------------------------------------------
+
+mod shared_objects {
+    use kompoz::prelude::*;
+    kompoz! {
+        // (Compose's SharedContentConfigSample's config)
+        val Alternative = object : SharedTransitionScope.SharedContentConfig {
+            override fun SharedTransitionScope.SharedContentState
+                .alternativeTargetBoundsInTransitionScopeAfterRemoval(
+                targetBoundsBeforeRemoval: Rect,
+                sharedTransitionLayoutSize: Size,
+            ): Rect? {
+                if (targetBoundsBeforeRemoval.bottom >= sharedTransitionLayoutSize.height) {
+                    return Rect(
+                        Offset(targetBoundsBeforeRemoval.left, sharedTransitionLayoutSize.height + 300f),
+                        targetBoundsBeforeRemoval.size,
+                    )
+                }
+                if (targetBoundsBeforeRemoval.top < 0) {
+                    return Rect(
+                        Offset(targetBoundsBeforeRemoval.left, -300 - targetBoundsBeforeRemoval.height),
+                        targetBoundsBeforeRemoval.size,
+                    )
+                }
+                return targetBoundsBeforeRemoval
+            }
+        }
+
+        // (an overlay clip of its own: the bounds' left half)
+        val HalfClip = object : OverlayClip {
+            override fun getClipPath(
+                sharedContentState: SharedTransitionScope.SharedContentState,
+                bounds: Rect,
+                layoutDirection: LayoutDirection,
+                density: Density,
+            ): Path? = Path().apply { addRect(Rect(bounds.left, bounds.top, bounds.center.x, bounds.bottom)) }
+        }
+
+        @Kompozable
+        fun Alternatives(seen: (Rect?, Rect?, Path?) -> Unit) {
+            SharedTransitionLayout {
+                val state = rememberSharedContentState("k", Alternative)
+                val below = with(Alternative) {
+                    state.alternativeTargetBoundsInTransitionScopeAfterRemoval(Rect(0f, 900f, 10f, 1010f), Size(100f, 1000f))
+                }
+                val within = with(Alternative) {
+                    state.alternativeTargetBoundsInTransitionScopeAfterRemoval(Rect(1f, 2f, 3f, 4f), Size(100f, 1000f))
+                }
+                seen(below, within, HalfClip.getClipPath(state, Rect(0f, 0f, 10f, 10f), LayoutDirection.Ltr, Density(1f)))
+            }
+        }
+
+        // (Compose's DynamicallyEnableSharedElementsSample: a config enabling the shared element from A to B only)
+        @Kompozable
+        fun Screens(targetState: String, enabledSeen: (Boolean) -> Unit) {
+            val listOfEnabledStatePairs = remember { mutableStateListOf("A" to "B") }
+            SharedTransitionLayout {
+                Box(Modifier.fillMaxSize()) {
+                    val animatedContentTransition = updateTransition(targetState)
+                    val config = remember {
+                        object : SharedTransitionScope.SharedContentConfig {
+                            override val SharedContentState.isEnabled: Boolean
+                                get() {
+                                    val on = listOfEnabledStatePairs.contains(
+                                        animatedContentTransition.currentState to animatedContentTransition.targetState
+                                    )
+                                    enabledSeen(on)
+                                    return on
+                                }
+                        }
+                    }
+                    animatedContentTransition.AnimatedContent(
+                        transitionSpec = { fadeIn() togetherWith fadeOut() using null }
+                    ) {
+                        val size = if (it == "A") 20.dp else 40.dp
+                        Box(
+                            Modifier.sharedElement(
+                                rememberSharedContentState("square", config),
+                                this@AnimatedContent,
+                                clipInOverlayDuringTransition = HalfClip,
+                            ).size(size).background(Color.Red)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn shared_content_configs_and_overlay_clips_of_kotlin_objects() {
+    use kompoz::graphics::Rect;
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let s = seen.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let s = s.clone();
+        shared_objects::Alternatives(move |a, b, p| *s.borrow_mut() = Some((a, b, p.map(|p| p.get_bounds()))))
+    }));
+    rule.wait_for_idle();
+    let (below, within, clip) = seen.borrow().clone().expect("composed");
+    assert_eq!(below, Some(Rect::new(0.0, 1300.0, 10.0, 1410.0)));
+    assert_eq!(within, Some(Rect::new(1.0, 2.0, 3.0, 4.0)));
+    assert_eq!(clip, Some(Rect::new(0.0, 0.0, 5.0, 10.0)));
+    let enabled = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let target = mutable_state_of("A".to_string());
+    let (t, e) = (target.clone(), enabled.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let e = e.clone();
+        shared_objects::Screens(t.get(), move |on| e.borrow_mut().push(on))
+    }));
+    rule.wait_for_idle();
+    target.set("B".to_string());
+    rule.wait_for_idle();
+    assert!(enabled.borrow().contains(&true), "{:?}", enabled.borrow());
+}
+
 fn main() {
     common::run(&[
         ("class_names_are_kotlin_s", class_names_are_kotlin_s),
@@ -167,5 +406,12 @@ fn main() {
         ("lambdas_by_name_share_the_function_s_vars", lambdas_by_name_share_the_function_s_vars),
         ("a_safe_call_s_arguments_see_its_receiver_cast", a_safe_call_s_arguments_see_its_receiver_cast),
         ("a_draw_scope_s_density_is_a_float", a_draw_scope_s_density_is_a_float),
+        ("state_keys_set_by_a_component", state_keys_set_by_a_component),
+        ("the_inherited_text_style_flag_written_from_kotlin", the_inherited_text_style_flag_written_from_kotlin),
+        ("lookahead_scope_coordinates_as_a_property", lookahead_scope_coordinates_as_a_property),
+        (
+            "shared_content_configs_and_overlay_clips_of_kotlin_objects",
+            shared_content_configs_and_overlay_clips_of_kotlin_objects,
+        ),
     ]);
 }
