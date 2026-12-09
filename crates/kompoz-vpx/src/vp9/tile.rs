@@ -2,7 +2,8 @@
 //! prediction, coefficient tokens, and the block's prediction and reconstruction.
 //!
 //! A tile column touches only its own columns of the frame (pixels, mode info, above contexts), so tile columns
-//! are decoded on separate threads, each through its own [`Stripe`]s.
+//! are decoded on separate threads, each through its own [`Stripe`]s, superblock row by superblock row (a row's
+//! samples and mode info go on to the loop filter once the next row is decoded).
 
 use std::sync::OnceLock;
 

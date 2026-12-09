@@ -1,7 +1,8 @@
 //! KompozR's VP9 decoder, written from the VP9 Bitstream & Decoding Process Specification (v0.6): profiles 0 to
 //! 3 (8, 10 and 12 bits; 4:2:0, 4:2:2, 4:4:0 and 4:4:4), every intra and inter tool, scaled references,
-//! segmentation, the loop filter, tiles (tile columns decoded on separate threads), superframes,
-//! show_existing_frame and frame size changes.
+//! segmentation, the loop filter, tiles, superframes, show_existing_frame and frame size changes. Tile columns
+//! are decoded on separate threads, and the loop filter runs on threads as a wavefront of superblock rows behind
+//! the decoding.
 
 mod header;
 mod idct;
@@ -69,13 +70,15 @@ impl Default for Vp9Decoder {
 }
 
 impl Vp9Decoder {
-    /// A decoder that decodes tile columns on as many threads as the machine has (at most 8).
+    /// A decoder using as many threads as the machine has (at most 8).
     pub fn new() -> Vp9Decoder {
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
         Vp9Decoder::with_threads(threads)
     }
 
-    /// A decoder using at most `threads` threads for a frame's tile columns (1: all on the caller's thread).
+    /// A decoder using at most `threads` threads (1: all on the caller's thread). A frame's tile columns are
+    /// decoded on up to that many threads, superblock row by row; the threads left over filter the rows already
+    /// decoded (several rows at once, each behind the one above), and the decoding threads join them when done.
     pub fn with_threads(threads: usize) -> Vp9Decoder {
         Vp9Decoder {
             pool: FramePool::default(),
