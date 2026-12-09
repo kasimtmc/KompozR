@@ -321,6 +321,13 @@ fn exact_seeks_show_the_target_frame_and_key_seeks_the_key_frame() {
         });
         let shown = video.displayed_us().unwrap();
         assert!(near(shown, 15 * FRAME_US), "{}: exact seek showed {shown}", path.display());
+        // (a time between two frames: the frame on screen then, the one before it)
+        let n = video.seek(15 * FRAME_US + FRAME_US / 2, true);
+        wait_for("the seek between frames", || {
+            events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n))
+        });
+        let shown = video.displayed_us().unwrap();
+        assert!(near(shown, 15 * FRAME_US), "{}: a seek between frames showed {shown}", path.display());
         let n = video.seek(500_000, false);
         wait_for("the key seek", || {
             events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n))

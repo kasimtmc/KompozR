@@ -458,9 +458,14 @@ impl Pipeline {
 
     /// Shows what is due; whether it did anything.
     fn present(&mut self, shared: &Shared) -> bool {
-        if let Some((_, n)) = self.seeking {
-            // (the first frame after a seek at once; at the end without one past the target, the last before it)
+        if let Some((target, n)) = self.seeking {
+            // (the first frame after a seek at once; at the end without one past the target, the last before it; a
+            // target between two frames shows the one on screen then, the one before it)
             let first = match self.queue.pop_front() {
+                Some(f) if f.pts_us > target && self.before_target.is_some() => {
+                    self.queue.push_front(f);
+                    self.before_target.take().expect("just looked at")
+                }
                 Some(f) => f,
                 None if self.ended => match self.before_target.take() {
                     Some(f) => f,

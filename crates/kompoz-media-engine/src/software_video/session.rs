@@ -194,6 +194,7 @@ pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64) -> Option<Video
     let mut out = Vec::new();
     let mut last = None;
     let mut started = false;
+    let mut done = false;
     for _ in 0..100_000 {
         match demuxer.next() {
             SourceNext::Frame(f) => {
@@ -212,13 +213,19 @@ pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64) -> Option<Video
             }
         }
         for f in out.drain(..) {
+            // (the frame on screen at `us`: the last one at or before it, the first after it where none is)
+            if f.pts_us > us && last.is_some() {
+                done = true;
+                break;
+            }
             let past = f.pts_us >= us;
             last = Some(f);
             if past {
+                done = true;
                 break;
             }
         }
-        if last.as_ref().is_some_and(|f| f.pts_us >= us) {
+        if done {
             break;
         }
     }
