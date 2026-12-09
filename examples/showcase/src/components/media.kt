@@ -70,7 +70,7 @@ fun videoEffectsOf(choice: Int): List<Effect> = when (choice) {
 @Kompozable
 fun VideoEffectsControls(playerState: VideoPlayerState) {
     var chosen by remember { mutableStateOf(0) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Efekt:", modifier = Modifier.align(Alignment.CenterVertically))
         listOf("Yok", "Siyah-beyaz", "Döndür + yazı").forEachIndexed { i, name ->
             FilterChip(selected = chosen == i, onClick = { chosen = i; playerState.setVideoEffects(videoEffectsOf(i)) },
@@ -124,7 +124,7 @@ val streamItems = listOf(
 // the item playing downloaded (MediaDownloads: its progress, paused, resumed, removed; once stored it plays offline).
 @Kompozable
 fun StreamControls(playerState: VideoPlayerState) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Akış:", modifier = Modifier.align(Alignment.CenterVertically))
         streamItems.forEach { stream ->
             val title = stream.title ?: stream.uri
@@ -134,7 +134,7 @@ fun StreamControls(playerState: VideoPlayerState) {
     }
     val variants = playerState.tracks.filter { it.type == TrackType.VIDEO }
     if (variants.size > 1) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Görüntü:", modifier = Modifier.align(Alignment.CenterVertically))
             AssistChip(onClick = { playerState.clearTrackSelection(TrackType.VIDEO) }, label = { Text("Otomatik") })
             variants.forEach { track ->
@@ -149,7 +149,7 @@ fun StreamControls(playerState: VideoPlayerState) {
     if (uri.startsWith("http")) {
         val download = downloads.value.find { it.uri == uri }
         val state = download?.state
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state == null || state == DownloadState.FAILED) {
                 OutlinedButton(onClick = { MediaDownloads.download(uri) }) { Text("İndir") }
             } else if (state == DownloadState.PAUSED) {
@@ -211,7 +211,7 @@ fun VideoPlayerSection() {
         )
         Text("${playerState.positionText} / ${playerState.durationText}", style = MaterialTheme.typography.bodySmall)
         PlayerControls(playerState)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.5f, 1f, 1.5f, 2f).forEach { speed ->
                 FilterChip(selected = playerState.playbackSpeed == speed, onClick = { playerState.playbackSpeed = speed },
                            label = { Text("${speed}x") })
@@ -221,7 +221,7 @@ fun VideoPlayerSection() {
         AudioEffectsControls(playerState)
         val audioTracks = playerState.tracks.filter { it.type == TrackType.AUDIO }
         if (audioTracks.size > 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Ses:", modifier = Modifier.align(Alignment.CenterVertically))
                 audioTracks.forEach { track ->
                     FilterChip(selected = track.selected, enabled = track.playable, onClick = { playerState.selectTrack(track) },
@@ -230,7 +230,7 @@ fun VideoPlayerSection() {
             }
         }
         val textTracks = playerState.tracks.filter { it.type == TrackType.TEXT }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Altyazı:", modifier = Modifier.align(Alignment.CenterVertically))
             FilterChip(selected = playerState.cues.isEmpty() && !playerState.subtitlesEnabled,
                        onClick = { playerState.clearTrackSelection(TrackType.TEXT); playerState.disableSubtitles() },
@@ -315,7 +315,7 @@ fun AudioPlayerSection() {
         }
         Text("Ses: ${(live.volume * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
         Slider(value = live.volume, onValueChange = { player.setVolume(it) })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.5f, 1f, 2f).forEach { rate ->
                 FilterChip(selected = player.rate == rate, onClick = { player.setRate(rate) }, label = { Text("${rate}x") })
             }
