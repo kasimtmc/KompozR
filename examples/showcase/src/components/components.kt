@@ -19,6 +19,7 @@ val componentGroups: List<ComponentGroup> = listOf(
     ComponentGroup("Platform", listOf("PlatformServicesSection", "FileDialogsSection", "WindowsSection", "WebViewSection", "VideoPlayerSection", "AudioPlayerSection")),
     ComponentGroup("Kütüphaneler", listOf("DisclosureSection", "PlaceholderSection", "ToastSection", "ZoomableSection", "RatingSection", "StepperSection", "BreadcrumbSection", "ColorPickerSection")),
     ComponentGroup("Güvenlik", listOf("SecuritySection")),
+    ComponentGroup("Titreşim", listOf("HapticsSection")),
 )
 
 // A section by its name.
@@ -101,6 +102,7 @@ fun ComponentSection(name: String) {
         "BreadcrumbSection" -> BreadcrumbSection()
         "ColorPickerSection" -> ColorPickerSection()
         "SecuritySection" -> SecuritySection()
+        "HapticsSection" -> HapticsSection()
     }
 }
 

@@ -996,12 +996,18 @@ kompoz-foundation/grid kompozable GridLeaf rrrr crates/kompoz-foundation/tests/g
 kompoz-runtime/macros fn Handler dd crates/kompoz-runtime/tests/macros.rs
 * super HandlerCallbacks - NavigationEventHandlerCallbacks
 * super HandlesVmFactory - ViewModelProviderFactory
+* fn HapticContinuous rddd crates/kompoz-ui/src/haptics.rs
+* fn HapticCurvePoint rr crates/kompoz-ui/src/haptics.rs
+* fn HapticParameterCurve rrd crates/kompoz-ui/src/haptics.rs
+* fn HapticPattern rdd crates/kompoz-ui/src/haptics.rs
+* fn HapticTransient ddd crates/kompoz-ui/src/haptics.rs
 * fn HardwareShortcutsSpec dd crates/kompoz-zoomable/src/spec.rs
 * super HarfrustBackend - FontBackend
 * super HasDefaultViewModelProviderFactory - KtClassOf
 * super HeadAndTail - ByteSource
 guide-examples/text_input kompozable Headline rr docs/guide/examples/rs/text_input/styled.rs
 * super Hears - NavigationEventInputCallbacks
+guide-examples/platform kompozable Heart - docs/guide/examples/rs/platform/haptics.rs
 * super HeightForSingleLineFieldElement - ModifierNodeElement
 * super HeightForSingleLineFieldNode - LayoutModifierNode
 * super HeightForSingleLineFieldNode - ModifierNode
@@ -3540,6 +3546,7 @@ kompoz-runtime/macros method padding_sides dddd crates/kompoz-runtime/tests/macr
 * method path ddddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
 * method path_async ddddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
 * method peek_previous_scaffold_value d crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+* method perform rd crates/kompoz-ui/src/haptics.rs HapticEngine
 * method pinch rrrrd crates/kompoz-test/src/input.rs TouchInjectionScope
 * method pinned_scroll_behavior dD crates/kompoz-material3/src/top_app_bar_defaults.rs TopAppBarDefaults
 * method pinned_scroll_behavior_scrollable_state rdD crates/kompoz-material3/src/top_app_bar_defaults.rs TopAppBarDefaults
@@ -3559,6 +3566,7 @@ kompoz-runtime/macros method padding_sides dddd crates/kompoz-runtime/tests/macr
 * method pointer_hover_icon rd crates/kompoz-ui/src/input/hover_icon.rs Modifier
 kompoz-runtime/macros fn popper rd crates/kompoz-runtime/tests/macros.rs
 * kompozable popup_properties_for_anchor_type rr crates/kompoz-material3/src/exposed_dropdown_menu_desktop.rs
+* method prepare rd crates/kompoz-ui/src/haptics.rs HapticEngine
 * method press d crates/kompoz-test/src/input.rs MouseInjectionScope
 * method press_key rd crates/kompoz-test/src/input.rs KeyInjectionScope
 * fn probe_media rd crates/kompoz-media-engine/src/probe/mod.rs
@@ -3623,6 +3631,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_file_saver_launcher ddr crates/kompoz-filekit/src/launcher.rs
 * kompozable remember_floating_toolbar_state ddd crates/kompoz-material3/src/floating_toolbar.rs
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
+* kompozable remember_haptic_player rd crates/kompoz-ui/src/haptics.rs
 * kompozable remember_infinite_transition d crates/kompoz-animation/src/infinite_transition.rs
 * kompozable remember_is_in_pip_mode - crates/kompoz-lifecycle/src/activity.rs
 * kompozable remember_is_top_resumed_activity - crates/kompoz-lifecycle/src/activity.rs

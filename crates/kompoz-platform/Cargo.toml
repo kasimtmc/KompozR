@@ -219,6 +219,7 @@ features = [
     "NSEvent",
     "NSGraphics",
     "NSGraphicsContext",
+    "NSHapticFeedback",
     "NSImage",
     "NSImageRep",
     "NSMenu",

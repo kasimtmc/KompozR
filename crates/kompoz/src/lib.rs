@@ -362,6 +362,12 @@ pub mod prelude {
     };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
+    // (stage 18 H: haptic patterns, their players, the ready-made effects)
+    pub use kompoz_ui::haptics::{
+        HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,
+        HapticParameter, HapticParameterCurve, HapticPattern, HapticPatternError, HapticPlayer, HapticPrimitive,
+        HapticTransient, LocalHapticEngine, remember_haptic_player,
+    };
     pub use kompoz_ui::platform::{
         LocalClipboard, LocalClipboardManager, LocalCursorBlinkEnabled, LocalDeepLinks, LocalDensity,
         LocalDynamicTonalPalette, LocalFocusManager, LocalFontFamilyResolver, LocalHapticFeedback, LocalImeController,

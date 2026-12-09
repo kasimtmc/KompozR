@@ -25,6 +25,8 @@ pub mod authentication;
 pub mod file_dialog;
 pub mod focus;
 pub mod graphics_context;
+// (stage 18 H) Haptic patterns, their players, ready-made effects, the platform's contract.
+pub mod haptics;
 pub mod host;
 pub mod idle;
 pub mod infinite_animation_policy;

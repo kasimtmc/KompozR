@@ -270,6 +270,9 @@ impl PlatformCallbacks for AndroidCallbacks {
             s.haptic(kind);
         }
     }
+    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
+        super::haptics::haptics()
+    }
     fn can_control_ime(&self) -> bool {
         self.shared.services().is_some_and(|s| s.can_control_ime())
     }

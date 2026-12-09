@@ -30,6 +30,10 @@ pub mod android;
 #[cfg(feature = "platform")]
 pub mod app;
 pub mod build;
+// (stage 18 H) Haptic patterns as the platforms' vibrators take them: each uses its part, tested on every host.
+#[cfg(feature = "platform")]
+#[allow(dead_code)]
+mod haptics;
 #[cfg(feature = "platform")]
 pub mod headless;
 #[cfg(feature = "platform")]

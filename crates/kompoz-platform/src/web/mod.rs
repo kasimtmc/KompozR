@@ -49,6 +49,7 @@ mod events;
 pub mod files;
 // (FileKit's picked files and their dialogs: the store everywhere, the page's calls on the web.)
 mod filekit;
+mod haptics;
 mod ime;
 mod keys;
 mod media_downloads;

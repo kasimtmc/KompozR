@@ -441,6 +441,105 @@ authentication = "Authenticate to show your notes"
 
 Android'de `rememberIsTopResumedActivity()`, başka bir uygulama ya da son uygulamalar ekranı öne geçer geçmez, etkinlik duraklatılmadan önce false olur: bazı sistemler son uygulamalar resmini geç alır, arayüz o zamana kadar kendini örtebilir. Bölünmüş ekranda odak öteki uygulamadayken de false'tur, ama pencere hâlâ görünür: ikisini `LocalActivity.current?.isInMultiWindowMode` ayırır. `addOnTopResumedActivityChangedListener` hemen haber alır; `setRecentsScreenshotEnabled(false)` (Android 13) ise ekran görüntüleri çalışırken uygulamayı son uygulamalar ekranının resimlerinin dışında bırakır. Android dışında etkinlik hep en öndekidir.
 
+## Titreşim
+
+`LocalHapticFeedback`, Compose'daki gibi, sistemin kendi geri bildirimini anlamıyla ister. `LocalHapticEngine`, Apple'ın Core Haptics'i gibi, daha ileri gider: `perform` hazır etkileri verir (hafiften serte çarpmalar, seçim, başarı, uyarı, hata); `HapticPattern` ise uygulamanın kendi desenidir: zamanı, gücü (0 ile 1 arası) ve keskinliği (boğuk bir vuruş olan 0'dan net bir tık olan 1'e) belli vuruşlar (`HapticTransient`) ve süren titreşimler (`HapticContinuous`), bir de ikisini zamanla değiştiren eğriler. Desen kurulurken denetlenir: `HapticPattern::checked` yanlışı hata olarak verir, `HapticPattern(…)` fırlatır.
+
+`rememberHapticPlayer` (ya da motorun `prepare` işlevi) deseni önceden hazırlar; `start` yalnızca sisteme haber verir. Yineleyen bir oynatıcı desenin `durationMillis` süresi dolunca baştan başlar; `intensity` ve `sharpness` değerleri çalarken değiştirilebilir. Aynı anda tek şey hissedilir: başlayan, ötekini durdurur; uygulama gizlenince hepsi durur.
+
+<!-- example: kt/platform/haptics.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// Two taps, the second weaker and duller, every 0.9 seconds.
+val heartbeat = HapticPattern(
+    listOf(HapticTransient(), HapticTransient(timeMillis = 150, intensity = 0.6f, sharpness = 0.2f)),
+    durationMillis = 900,
+)
+
+// A heart that is felt while it beats, as strongly as the slider says; saving is a ready-made effect.
+@Kompozable
+fun Heart() {
+    val haptics = LocalHapticEngine.current
+    val beat = rememberHapticPlayer(heartbeat, isLooping = true)
+    var strength by remember { mutableStateOf(1f) }
+    Column {
+        Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
+            Text(if (beat.isPlaying()) "Stop" else "Beat")
+        }
+        Slider(value = strength, onValueChange = {
+            strength = it
+            beat.intensity = it
+        })
+        Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }
+        if (!haptics.capabilities().hasVibrator) Text("No vibrator here")
+    }
+}
+```
+
+<!-- example: rs/platform/haptics.rs -->
+```rust
+use kompoz::prelude::*;
+
+// Two taps, the second weaker and duller, every 0.9 seconds.
+fn heartbeat() -> HapticPattern {
+    let first = HapticEvent { time_millis: 0, duration_millis: 0, intensity: 1.0, sharpness: 0.5 };
+    let second = HapticEvent { time_millis: 150, intensity: 0.6, sharpness: 0.2, ..first };
+    HapticPattern::checked(vec![first, second], vec![], Some(900)).expect("a pattern")
+}
+
+// A heart that is felt while it beats, as strongly as the slider says; saving is a ready-made effect.
+#[kompozable]
+pub fn Heart() {
+    let haptics = LocalHapticEngine.current();
+    let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
+    let strength = remember(|| mutable_state_of(1.0f32));
+    Column(
+        content = || {
+            Button(
+                on_click = || {
+                    if beat.is_playing() {
+                        beat.stop();
+                    } else {
+                        beat.start();
+                    }
+                },
+                content = || Text(if beat.is_playing() { "Stop" } else { "Beat" }),
+            );
+            Slider(
+                value = strength.get(),
+                on_value_change = |value: f32| {
+                    strength.set(value);
+                    beat.set_intensity(value);
+                },
+            );
+            Button(
+                on_click = || {
+                    haptics.perform(HapticEffect::Success);
+                },
+                content = || Text("Save"),
+            );
+            if !haptics.capabilities().has_vibrator {
+                Text("No vibrator here");
+            }
+        },
+    );
+}
+```
+
+`capabilities()` aygıtın neler yapabildiğini söyler: titreşim motoru var mı, gücü ayarlanabiliyor mu, Android'in hazır vuruşlarından hangileri var. Android'de vuruşlar, varsa motorun kendi hazır vuruşlarıdır; süren titreşimlerin keskinliğine Android 16'da bunu yapabilen donanım uyar; gerisi güç basamaklarından ya da açıp kapamadan oluşur. Hissedilip hissedilmeyeceğine kullanıcının dokunma geri bildirimi ayarı karar verir. Web'de telefonun tarayıcısı motoru açıp kapar (Android'de Chrome), Linux telefonlarda feedbackd titretir, Mac'in izleme dörtgeni hazır etkileri verir; başka yerlerde çağrılar bir şey yapmaz ve `false` döner.
+
+Android'de izni uygulamanın kendi bildirim dosyası (`AndroidManifest.xml`) ister; sıradan bir izindir, kullanıcıya sorulmaz. İzin yoksa hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
+
+```xml
+<uses-permission android:name="android.permission.VIBRATE" />
+```
+
 ## WebView
 
 `kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).

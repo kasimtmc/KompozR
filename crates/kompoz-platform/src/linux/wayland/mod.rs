@@ -455,6 +455,11 @@ impl PlatformCallbacks for WaylandCallbacks {
         let _ = self.shared.connection.flush();
     }
 
+    /// feedbackd's (phones).
+    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
+        super::haptics::haptics()
+    }
+
     fn open_uri(&self, uri: &str) {
         super::desktop::open_uri(uri);
     }

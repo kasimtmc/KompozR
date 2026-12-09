@@ -539,6 +539,8 @@ impl KompozHost {
                 LocalWindowInfo.provides(window_info.clone()),
                 LocalInputModeManager.provides(input_mode_manager.clone()),
                 LocalHapticFeedback.provides(HapticFeedback(platform.clone())),
+                crate::haptics::LocalHapticEngine
+                    .provides(crate::haptics::HapticEngine::new(platform.clone(), dispatcher.clone())),
                 LocalClipboard.provides(Clipboard(platform.clone())),
                 crate::authentication::LocalAuthenticator
                     .provides(crate::authentication::Authenticator(platform.clone())),
@@ -610,6 +612,11 @@ impl KompozHost {
     /// Out of `DESTROYED` (as Compose's LifecycleRegistry).
     pub fn set_lifecycle_state(&self, state: LifecycleState) {
         self.architecture.peek().set_lifecycle_state(state);
+        self.stop_haptics_if_hidden(state);
+    }
+
+    fn stop_haptics_if_hidden(&self, state: LifecycleState) {
+        crate::haptics::HapticEngine::new(self.platform.clone(), self.dispatcher.clone()).lifecycle_changed(state);
     }
 
     /// Composes `content` instead (at the next frame): a generation of its own, so the content's scope (which
@@ -1906,6 +1913,7 @@ impl Drop for KompozHost {
         if owner.lifecycle().current_state() != LifecycleState::Destroyed {
             owner.set_lifecycle_state(LifecycleState::Destroyed);
         }
+        self.stop_haptics_if_hidden(LifecycleState::Destroyed);
         self.composition.borrow_mut().take();
         if self.root.is_attached() {
             self.root.detach();

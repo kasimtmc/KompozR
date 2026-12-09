@@ -626,6 +626,86 @@ fun SecuritySection() {
     }
 }
 
+// A pattern to try by hand, with its name.
+data class HapticSample(val name: String, val pattern: HapticPattern)
+
+// Taps alone, a vibration rising and falling, both together, a vibration getting sharper.
+val hapticSamples: List<HapticSample> = listOf(
+    HapticSample("Kalp atışı", HapticPattern(
+        listOf(HapticTransient(), HapticTransient(timeMillis = 150, intensity = 0.6f, sharpness = 0.2f)), durationMillis = 900)),
+    HapticSample("Dalga", HapticPattern(
+        listOf(HapticContinuous(durationMillis = 1200)),
+        curves = listOf(HapticParameterCurve(HapticParameter.Intensity,
+            listOf(HapticCurvePoint(0, 0f), HapticCurvePoint(600, 1f), HapticCurvePoint(1200, 0f)))))),
+    HapticSample("Vuruş ve yankı", HapticPattern(
+        listOf(HapticTransient(sharpness = 0.8f), HapticContinuous(durationMillis = 500, timeMillis = 60, intensity = 0.5f, sharpness = 0.1f)),
+        curves = listOf(HapticParameterCurve(HapticParameter.Intensity, listOf(HapticCurvePoint(0, 1f), HapticCurvePoint(500, 0f)), timeMillis = 60)),
+        durationMillis = 800)),
+    HapticSample("Keskinleşen", HapticPattern(
+        listOf(HapticContinuous(durationMillis = 1000, intensity = 0.7f, sharpness = 0f)),
+        curves = listOf(HapticParameterCurve(HapticParameter.Sharpness, listOf(HapticCurvePoint(0, 0f), HapticCurvePoint(1000, 1f)))))),
+    HapticSample("Motor", HapticPattern(listOf(HapticContinuous(durationMillis = 1000, intensity = 0.8f, sharpness = 0.3f)))),
+)
+
+// The haptics engine: what the device can do, the ready-made effects, patterns played once or over and over, their
+// intensity and sharpness moved as they play.
+@Kompozable
+fun HapticsSection() {
+    val cs = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val haptics = LocalHapticEngine.current
+    val can = haptics.capabilities()
+    var chosen by remember { mutableStateOf(0) }
+    var looping by remember { mutableStateOf(false) }
+    var intensity by remember { mutableStateOf(1f) }
+    var sharpness by remember { mutableStateOf(0f) }
+    val player = rememberHapticPlayer(hapticSamples[chosen].pattern, isLooping = looping)
+    Section("LocalHapticEngine · titreşim desenleri") {
+        Text("Core Haptics gibi: hazır etkiler ve uygulamanın kendi desenleri (vuruşlar, süren titreşimler, eğriler). " +
+                 "Android'de sistemin dokunma geri bildirimi ayarına uyar.",
+             color = cs.onSurfaceVariant, style = typography.bodyMedium)
+        Text(if (can.hasVibrator) "Titreşim motoru var · güç denetimi: ${if (can.hasAmplitudeControl) "var" else "yok"} · " +
+                 "keskinlik denetimi: ${if (can.hasSharpnessControl) "var" else "yok"} · hazır vuruşlar: ${can.primitives.joinToString().ifEmpty { "yok" }}"
+             else if (can.hasEffects) "Yalnız hazır etkiler"
+             else if (can.isPermissionMissing) "Uygulamanın titreşim izni (VIBRATE) yok" else "Bu aygıtta titreşim yok",
+             color = cs.primary, style = typography.bodyMedium)
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((effect, label) in listOf(HapticEffect.ImpactLight to "Hafif", HapticEffect.ImpactMedium to "Orta", HapticEffect.ImpactHeavy to "Ağır",
+                                           HapticEffect.ImpactSoft to "Yumuşak", HapticEffect.ImpactRigid to "Sert", HapticEffect.Selection to "Seçim",
+                                           HapticEffect.Success to "Başarı", HapticEffect.Warning to "Uyarı", HapticEffect.Error to "Hata"))
+                FilledTonalButton(onClick = { haptics.perform(effect, intensity = intensity) }) { Text(label) }
+        }
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            hapticSamples.forEachIndexed { i, sample ->
+                FilterChip(selected = chosen == i, onClick = { chosen = i }, label = { Text(sample.name) })
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = {
+                if (player.isPlaying()) {
+                    player.stop()
+                } else {
+                    player.intensity = intensity
+                    player.sharpness = sharpness
+                    player.start()
+                }
+            }) { Text(if (player.isPlaying()) "Durdur" else "Çal") }
+            Switch(checked = looping, onCheckedChange = { looping = it })
+            Text("Yinele", modifier = Modifier.weight(1f))
+        }
+        Text("Güç", style = typography.bodyMedium)
+        Slider(value = intensity, onValueChange = {
+            intensity = it
+            player.intensity = it
+        })
+        Text("Keskinlik", style = typography.bodyMedium)
+        Slider(value = sharpness, valueRange = -1f..1f, onValueChange = {
+            sharpness = it
+            player.sharpness = it
+        })
+    }
+}
+
 // The system's file dialogs, with FileKit's API: a text opened and saved, images picked, a folder's
 // files listed (on Android the picked files are content:// URIs, read and written all the same).
 @Kompozable

@@ -41,6 +41,7 @@ mod desktop;
 mod display_link;
 pub mod exception;
 pub mod file_dialog;
+pub mod haptics;
 mod keyboard;
 pub mod media_control;
 pub mod media_http;
