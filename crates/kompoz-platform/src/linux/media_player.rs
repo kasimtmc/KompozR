@@ -47,7 +47,7 @@ use kompoz_media_engine::engine::{
     unplayable_sound,
 };
 use kompoz_media_engine::{
-    ChromaSiting, EqualizerBand, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats, SeekMode, TimedMetadata,
+    ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats, SeekMode, TimedMetadata,
     TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
 };
 use std::collections::{BTreeMap, HashMap};
@@ -57,6 +57,14 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
+
+mod software_decoder;
+
+/// (stage 18) How many times KompozR's decoder elements (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`,
+/// `kompoztheoradec`) opened to decode a stream in this process: which decoder played, for tests and diagnostics.
+pub fn kompoz_decoders_opened() -> u64 {
+    software_decoder::OPENED.load(Ordering::Relaxed)
+}
 
 type Ptr = *mut c_void;
 type GType = usize;
@@ -225,10 +233,10 @@ const PLAY_NATIVE_VIDEO: c_uint = 1 << 6;
 const PLAY_BUFFERING: c_uint = 1 << 8;
 
 macro_rules! functions {
-    ($($field:ident: fn($($arg:ty),* $(; $dots:tt)?) $(-> $ret:ty)? = $sym:literal;)*) => {
+    ($($(#[$attr:meta])* $field:ident: fn($($arg:ty),* $(; $dots:tt)?) $(-> $ret:ty)? = $sym:literal;)*) => {
         /// The functions used, looked up once.
         struct Functions {
-            $($field: unsafe extern "C" fn($($arg),* $(, $dots)?) $(-> $ret)?,)*
+            $($(#[$attr])* $field: unsafe extern "C" fn($($arg),* $(, $dots)?) $(-> $ret)?,)*
         }
         impl Functions {
             /// Looks each up in one of `libs`.
@@ -384,6 +392,50 @@ functions! {
     gst_video_color_primaries_to_iso: fn(c_int) -> c_uint = c"gst_video_color_primaries_to_iso";
     gst_video_mastering_display_info_from_caps: fn(*mut MasteringDisplayInfo, Ptr) -> Gboolean = c"gst_video_mastering_display_info_from_caps";
     gst_video_content_light_level_from_caps: fn(*mut ContentLightLevel, Ptr) -> Gboolean = c"gst_video_content_light_level_from_caps";
+    // (stage 18) KompozR's decoders as elements (software_decoder.rs): GObject's types, GstVideoDecoder's API
+    g_type_register_static: fn(GType, *const c_char, *const software_decoder::TypeInfo, c_uint) -> GType = c"g_type_register_static";
+    g_type_query: fn(GType, *mut software_decoder::TypeQuery) = c"g_type_query";
+    g_type_class_ref: fn(GType) -> Ptr = c"g_type_class_ref";
+    g_strdup: fn(*const c_char) -> *mut c_char = c"g_strdup";
+    g_value_get_boxed: fn(Ptr) -> Ptr = c"g_value_get_boxed";
+    gst_element_register: fn(Ptr, *const c_char, c_uint, GType) -> Gboolean = c"gst_element_register";
+    gst_pad_template_new: fn(*const c_char, c_uint, c_uint, Ptr) -> Ptr = c"gst_pad_template_new";
+    gst_element_class_add_pad_template: fn(Ptr, Ptr) = c"gst_element_class_add_pad_template";
+    gst_element_class_set_static_metadata: fn(Ptr, *const c_char, *const c_char, *const c_char, *const c_char) = c"gst_element_class_set_static_metadata";
+    gst_element_message_full: fn(Ptr, c_uint, u32, c_int, *mut c_char, *mut c_char, *const c_char, *const c_char, c_int) = c"gst_element_message_full";
+    gst_object_get_parent: fn(Ptr) -> Ptr = c"gst_object_get_parent";
+    gst_structure_get_value: fn(Ptr, *const c_char) -> Ptr = c"gst_structure_get_value";
+    gst_value_array_get_size: fn(Ptr) -> c_uint = c"gst_value_array_get_size";
+    gst_value_array_get_value: fn(Ptr, c_uint) -> Ptr = c"gst_value_array_get_value";
+    gst_query_find_allocation_meta: fn(Ptr, GType, *mut c_uint) -> Gboolean = c"gst_query_find_allocation_meta";
+    gst_buffer_new_wrapped_full: fn(c_uint, Ptr, usize, usize, usize, Ptr, Option<unsafe extern "C" fn(Ptr)>) -> *mut Buffer = c"gst_buffer_new_wrapped_full";
+    gst_buffer_add_video_meta_full: fn(*mut Buffer, c_uint, c_int, c_uint, c_uint, c_uint, *const usize, *const c_int) -> Ptr = c"gst_buffer_add_video_meta_full";
+    gst_video_format_from_string: fn(*const c_char) -> c_int = c"gst_video_format_from_string";
+    gst_video_decoder_get_type: fn() -> GType = c"gst_video_decoder_get_type";
+    gst_video_info_to_caps: fn(Ptr) -> Ptr = c"gst_video_info_to_caps";
+    // (the layouts' test: GStreamer's own)
+    #[cfg_attr(not(test), allow(dead_code))]
+    gst_video_info_new: fn() -> Ptr = c"gst_video_info_new";
+    #[cfg_attr(not(test), allow(dead_code))]
+    gst_video_info_free: fn(Ptr) = c"gst_video_info_free";
+    #[cfg_attr(not(test), allow(dead_code))]
+    gst_video_info_set_format: fn(Ptr, c_int, c_uint, c_uint) -> Gboolean = c"gst_video_info_set_format";
+    gst_video_mastering_display_info_add_to_caps: fn(*const MasteringDisplayInfo, Ptr) -> Gboolean = c"gst_video_mastering_display_info_add_to_caps";
+    gst_video_content_light_level_add_to_caps: fn(*const ContentLightLevel, Ptr) -> Gboolean = c"gst_video_content_light_level_add_to_caps";
+    gst_video_decoder_set_output_state: fn(Ptr, c_int, c_uint, c_uint, Ptr) -> Ptr = c"gst_video_decoder_set_output_state";
+    gst_video_decoder_get_output_state: fn(Ptr) -> Ptr = c"gst_video_decoder_get_output_state";
+    gst_video_decoder_negotiate: fn(Ptr) -> Gboolean = c"gst_video_decoder_negotiate";
+    gst_video_decoder_finish_frame: fn(Ptr, Ptr) -> c_int = c"gst_video_decoder_finish_frame";
+    gst_video_decoder_drop_frame: fn(Ptr, Ptr) -> c_int = c"gst_video_decoder_drop_frame";
+    gst_video_decoder_release_frame: fn(Ptr, Ptr) = c"gst_video_decoder_release_frame";
+    gst_video_decoder_get_frame: fn(Ptr, c_int) -> Ptr = c"gst_video_decoder_get_frame";
+    gst_video_decoder_allocate_output_frame: fn(Ptr, Ptr) -> c_int = c"gst_video_decoder_allocate_output_frame";
+    gst_video_codec_frame_unref: fn(Ptr) = c"gst_video_codec_frame_unref";
+    gst_video_codec_state_ref: fn(Ptr) -> Ptr = c"gst_video_codec_state_ref";
+    gst_video_codec_state_unref: fn(Ptr) = c"gst_video_codec_state_unref";
+    gst_video_color_matrix_from_iso: fn(c_uint) -> c_int = c"gst_video_color_matrix_from_iso";
+    gst_video_transfer_function_from_iso: fn(c_uint) -> c_int = c"gst_video_transfer_function_from_iso";
+    gst_video_color_primaries_from_iso: fn(c_uint) -> c_int = c"gst_video_color_primaries_from_iso";
     // The allocators library
     gst_is_dmabuf_memory: fn(Ptr) -> Gboolean = c"gst_is_dmabuf_memory";
     gst_dmabuf_memory_get_fd: fn(Ptr) -> c_int = c"gst_dmabuf_memory_get_fd";
@@ -434,7 +486,11 @@ impl Lib {
 fn lib() -> Result<&'static Lib, &'static str> {
     static LIB: OnceLock<Result<Lib, String>> = OnceLock::new();
     match LIB.get_or_init(Lib::load) {
-        Ok(lib) => Ok(lib),
+        Ok(lib) => {
+            // (stage 18) KompozR's decoders, as elements of this process
+            software_decoder::register(&lib.f);
+            Ok(lib)
+        }
         Err(why) => {
             static TOLD: AtomicBool = AtomicBool::new(false);
             if !TOLD.swap(true, Ordering::Relaxed) {
@@ -529,36 +585,28 @@ unsafe fn factory_name(f: &Functions, element: Ptr) -> String {
 }
 
 /// Whether a decoder decodebin3 would plug takes `caps` (a stream's, `text` their text): of rank marginal or more
-/// (`GST_PLUGIN_FEATURE_RANK` applied), as Android's tracks ask MediaCodecList. Raw ones need none. Remembered by
+/// (`GST_PLUGIN_FEATURE_RANK` applied), as Android's tracks ask MediaCodecList — KompozR's own (stage 18) where the
+/// session's `mode` uses them. Raw ones need none. Remembered by
 /// their text: the registry doesn't change while the app runs.
 ///
 /// # Safety
 /// `caps` are live caps.
-unsafe fn decodable(f: &Functions, caps: Ptr, text: &str) -> bool {
-    const FACTORY_TYPE_DECODER: u64 = 1;
-    const RANK_MARGINAL: c_uint = 64;
-    const PAD_SINK: c_uint = 2;
-    static KNOWN: Mutex<BTreeMap<String, bool>> = Mutex::new(BTreeMap::new());
+unsafe fn decodable(f: &Functions, caps: Ptr, text: &str, mode: ExtensionRendererMode) -> bool {
+    static KNOWN: Mutex<BTreeMap<String, (bool, bool)>> = Mutex::new(BTreeMap::new());
     let name = text.split([',', ';']).next().unwrap_or("").trim();
     if name.is_empty() || name.ends_with("/x-raw") {
         return true;
     }
     let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(&known) = known().get(text) {
-        return known;
-    }
-    // SAFETY: the registry's decoders (a new list of references), those taking the caps (another new list), both
-    // freed with their references.
-    let found = unsafe {
-        let all = (f.gst_element_factory_list_get_elements)(FACTORY_TYPE_DECODER, RANK_MARGINAL);
-        let taking = (f.gst_element_factory_list_filter)(all, caps, PAD_SINK, 0);
-        let found = !taking.is_null();
-        (f.gst_plugin_feature_list_free)(taking);
-        (f.gst_plugin_feature_list_free)(all);
+    let found = known().get(text).copied();
+    let (others, ours) = found.unwrap_or_else(|| {
+        // SAFETY: the caller's live caps.
+        let found = unsafe { software_decoder::decoders_of(f, caps) };
+        known().insert(text.to_string(), found);
         found
-    };
-    known().insert(text.to_string(), found);
-    found
+    });
+    // (stage 18) KompozR's decoders count unless the session's mode leaves them out
+    others || (ours && mode != ExtensionRendererMode::OFF)
 }
 
 /// A cue of the media's subtitles: its times and its text.
@@ -678,6 +726,8 @@ struct Shared {
     uri: String,
     is_file: bool,
     audio_only: bool,
+    /// (stage 18) Whether KompozR's decoders play (software_decoder.rs).
+    mode: ExtensionRendererMode,
     headers: BTreeMap<String, String>,
     state: Mutex<State>,
     /// Held while reporting; true once released (nothing is reported then).
@@ -1089,7 +1139,7 @@ impl Shared {
             if !caps.is_null() {
                 let text = take_string(f, (f.gst_caps_to_string)(caps)).unwrap_or_default();
                 mime = kompoz_media_engine::codec_mime::of_gstreamer_caps(&text).map(str::to_string);
-                decodable = self::decodable(f, caps, &text);
+                decodable = self::decodable(f, caps, &text, self.mode);
                 (f.gst_mini_object_unref)(caps);
             }
         }
@@ -1956,9 +2006,11 @@ struct ContentLightLevel {
     max_frame_average_light_level: u16,
 }
 
-/// GStreamer's raw video formats the GPU takes as they are (the app sink's caps after the dmabufs'): 4:2:0 YCbCr in
-/// two or three planes at 8 to 16 bits, and RGB. Others are converted by `videoconvert` into one of these (on the
-/// CPU: the decoders that give them are software ones).
+/// GStreamer's raw video formats the GPU takes as they are (the app sink's caps after the dmabufs'): YCbCr 4:2:0
+/// in two or three planes at 8 to 16 bits, (stage 18) 4:2:2 and 4:4:4 in three at 8, 10 and 12 bits, planar G'B'R'
+/// (as 4:4:4 of the identity matrix, full range) and grey at 8 and 10 bits, and RGB. Others are converted by
+/// `videoconvert` into one of these (on the CPU: the decoders that give them are software ones; 16-bit grey among
+/// them: the GPU has no 16-bit grey).
 const GPU_FORMATS: &[(&str, VideoPixelFormat)] = &[
     ("NV12", VideoPixelFormat::Nv12),
     ("P010_10LE", VideoPixelFormat::P010),
@@ -1967,6 +2019,18 @@ const GPU_FORMATS: &[(&str, VideoPixelFormat)] = &[
     ("I420", VideoPixelFormat::I420),
     ("YV12", VideoPixelFormat::I420),
     ("I420_10LE", VideoPixelFormat::I010),
+    ("I420_12LE", VideoPixelFormat::I012),
+    ("Y42B", VideoPixelFormat::I422),
+    ("I422_10LE", VideoPixelFormat::I210),
+    ("I422_12LE", VideoPixelFormat::I212),
+    ("Y444", VideoPixelFormat::I444),
+    ("Y444_10LE", VideoPixelFormat::I410),
+    ("Y444_12LE", VideoPixelFormat::I412),
+    ("GBR", VideoPixelFormat::I444),
+    ("GBR_10LE", VideoPixelFormat::I410),
+    ("GBR_12LE", VideoPixelFormat::I412),
+    ("GRAY8", VideoPixelFormat::Gray8),
+    ("GRAY10_LE16", VideoPixelFormat::Gray10),
     ("BGRA", VideoPixelFormat::Bgra8),
     ("RGBA", VideoPixelFormat::Rgba8),
 ];
@@ -2187,22 +2251,28 @@ impl HeldBuffer {
 fn default_planes(format: VideoPixelFormat, width: i32, height: i32) -> Vec<PlaneLayout> {
     let up4 = |n: usize| n.div_ceil(4) * 4;
     let (w, h) = (width as usize, height as usize);
-    let (w2, h2) = (w.div_ceil(2) * 2, h.div_ceil(2) * 2);
     let s = format.sample_bytes();
+    let (sx, sy) = format.chroma_shift();
+    // (4:2:0's planes start after rows rounded up to even, and 4:2:2's of 10 and 12 bits: their chroma rows too)
+    let deep_422 = matches!(format, VideoPixelFormat::I210 | VideoPixelFormat::I212);
+    let rows = if sy == 1 || deep_422 { h.div_ceil(2) * 2 } else { h };
+    let chroma_rows = if deep_422 { rows } else { h.div_ceil(1 << sy) };
     match format.planes() {
         2 => {
             let stride = up4(w * s);
-            vec![PlaneLayout { offset: 0, stride }, PlaneLayout { offset: stride * h2, stride }]
+            vec![PlaneLayout { offset: 0, stride }, PlaneLayout { offset: stride * rows, stride }]
         }
         3 => {
-            let (y, c) = (up4(w * s), up4(w2 / 2 * s));
-            let first = y * h2;
+            let y = up4(w * s);
+            let c = up4(w.div_ceil(1 << sx) * s);
+            let first = y * rows;
             vec![
                 PlaneLayout { offset: 0, stride: y },
                 PlaneLayout { offset: first, stride: c },
-                PlaneLayout { offset: first + c * (h2 / 2), stride: c },
+                PlaneLayout { offset: first + c * chroma_rows, stride: c },
             ]
         }
+        _ if format.is_ycbcr() => vec![PlaneLayout { offset: 0, stride: up4(w * s) }],
         _ => vec![PlaneLayout { offset: 0, stride: w * s }],
     }
 }
@@ -2272,6 +2342,16 @@ impl Shared {
                 )
             } else {
                 let &(name, pixel) = GPU_FORMATS.iter().find(|(n, _)| *n == format)?;
+                // (stage 18) planar G'B'R': 4:4:4 whose planes are G, B and R, full range
+                let color = if name.starts_with("GBR") {
+                    VideoColor {
+                        matrix: kompoz_media_engine::YCbCrMatrix::Identity,
+                        range: kompoz_media_engine::ColorRange::Full,
+                        ..color
+                    }
+                } else {
+                    color
+                };
                 let mut planes = if meta.is_null() {
                     default_planes(pixel, w, h)
                 } else {
@@ -3391,6 +3471,7 @@ impl Drop for Shared {
             if !self.audio_bin.is_null() {
                 (f.gst_object_unref)(self.audio_bin);
             }
+            software_decoder::forget(self.pipeline);
             (f.gst_object_unref)(self.pipeline);
         }
     }
@@ -3443,6 +3524,7 @@ fn open_session(
     headers: &BTreeMap<String, String>,
     audio_only: bool,
     audio_sink: Option<&str>,
+    mode: ExtensionRendererMode,
 ) -> Result<GstSession, (SessionListener, String)> {
     let f = &lib.f;
     let (gst_uri, is_file, missing) = engine_uri(f, uri);
@@ -3454,6 +3536,8 @@ fn open_session(
             return Err((listener, "GStreamer couldn't make a playbin3".into()));
         }
         (f.gst_object_ref_sink)(pipeline);
+        // (stage 18) whether KompozR's decoders open in it
+        software_decoder::set_mode(pipeline, mode);
         let mut flags = PLAY_AUDIO | PLAY_SOFT_VOLUME | PLAY_BUFFERING;
         let mut video_sink: Ptr = std::ptr::null_mut();
         let mut video_bin: Ptr = std::ptr::null_mut();
@@ -3585,6 +3669,7 @@ fn open_session(
             uri: gst_uri,
             is_file,
             audio_only,
+            mode,
             headers: headers.clone(),
             state: Mutex::new(State {
                 orientation: String::new(),
@@ -3722,6 +3807,7 @@ fn open_session(
 pub struct GstEngine {
     audio_only: bool,
     audio_sink: Option<String>,
+    mode: ExtensionRendererMode,
 }
 
 impl GstEngine {
@@ -3729,7 +3815,14 @@ impl GstEngine {
     /// desktop's, `autoaudiosink`'s choice) — what a test without a sound device plays through (`fakeaudiosink`) —,
     /// without their picture when `audio_only`.
     pub fn new(audio_only: bool, audio_sink: Option<&str>) -> GstEngine {
-        GstEngine { audio_only, audio_sink: audio_sink.map(str::to_string) }
+        GstEngine { audio_only, audio_sink: audio_sink.map(str::to_string), mode: ExtensionRendererMode::ON }
+    }
+
+    /// (stage 18) Whether its sessions decode video with KompozR's decoders (AV1, VP9, VP8, Theora): where GStreamer
+    /// has none for the stream (ON, the default), before GStreamer's (PREFER), or never (OFF).
+    pub fn with_mode(mut self, mode: ExtensionRendererMode) -> GstEngine {
+        self.mode = mode;
+        self
     }
 }
 
@@ -3749,7 +3842,7 @@ impl PlaybackEngine for GstEngine {
         };
         // (stage 17 V6a) A stored download plays from the device.
         let playable = kompoz_media_engine::downloads::playable_uri(uri);
-        match open_session(lib, &playable, listener, headers, self.audio_only, self.audio_sink.as_deref()) {
+        match open_session(lib, &playable, listener, headers, self.audio_only, self.audio_sink.as_deref(), self.mode) {
             Ok(session) => {
                 session.shared.read_manifest(playable);
                 Rc::new(session)
@@ -3913,7 +4006,8 @@ pub fn install_media_engine() {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;
         }
-        Rc::new(GstEngine::new(config.audio_only, sink.as_deref())) as Rc<dyn PlaybackEngine>
+        Rc::new(GstEngine::new(config.audio_only, sink.as_deref()).with_mode(config.extension_renderer_mode))
+            as Rc<dyn PlaybackEngine>
     })));
 }
 
@@ -3935,6 +4029,83 @@ mod tests {
         assert_eq!(mime_for("https://e.org/a.MKV?x=1"), Some("video/x-matroska"));
         assert_eq!(mime_for("/a/b.webm"), Some("video/webm"));
         assert_eq!(mime_for("/a/b"), None);
+    }
+
+    /// (stage 18) A frame in memory without a video meta is laid out as GStreamer lays out each format of
+    /// [`GPU_FORMATS`] (its planes' offsets and strides: `gst_video_info_set_format`'s), odd sizes too.
+    #[test]
+    fn default_layouts_are_gstreamers() {
+        let Ok(lib) = lib() else { return println!("skipped: no GStreamer") };
+        let f = &lib.f;
+        for &(name, pixel) in GPU_FORMATS {
+            for (w, h) in [(160, 96), (161, 97), (2, 2), (63, 35)] {
+                // SAFETY: a GstVideoInfo made, set and read (its offsets and strides as the ABI lays them), freed.
+                let (offsets, strides) = unsafe {
+                    let info = (f.gst_video_info_new)();
+                    let c_name = CString::new(name).unwrap();
+                    let format = (f.gst_video_format_from_string)(c_name.as_ptr());
+                    assert!((f.gst_video_info_set_format)(info, format, w as c_uint, h as c_uint) != 0, "{name}");
+                    let o = *(info.byte_add(72) as *const [usize; 4]);
+                    let s = *(info.byte_add(104) as *const [c_int; 4]);
+                    (f.gst_video_info_free)(info);
+                    (o, s)
+                };
+                let ours = default_planes(pixel, w, h);
+                for (i, p) in ours.iter().enumerate() {
+                    assert_eq!(
+                        (p.offset, p.stride as c_int),
+                        (offsets[i], strides[i]),
+                        "{name} {w}x{h}: plane {i} (ours {ours:?}, GStreamer's {offsets:?} {strides:?})"
+                    );
+                }
+            }
+        }
+    }
+
+    /// (stage 18) KompozR's decoder elements copy their frames into a buffer of GStreamer's layout where downstream
+    /// reads no video metas (an app sink without the allocation answer): the picture as decoded (sw-vp8.webm's
+    /// first frame: its 8-pixel white bar), whatever the decoder's own strides.
+    #[test]
+    fn kompoz_decoders_copy_where_downstream_reads_no_video_meta() {
+        let Ok(lib) = lib() else { return println!("skipped: no GStreamer") };
+        let f = &lib.f;
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/media/sw-vp8.webm");
+        let description =
+            CString::new(format!("filesrc location={path} ! matroskademux ! kompozvp8dec ! appsink name=out sync=false"))
+                .unwrap();
+        // SAFETY: a bin of its own, run until its first sample, read (mapped and unmapped), stopped and freed.
+        unsafe {
+            let mut error = std::ptr::null_mut();
+            let bin = (f.gst_parse_bin_from_description)(description.as_ptr(), 0, &mut error);
+            assert!(!bin.is_null(), "{}", take_error(f, error));
+            (f.gst_object_ref_sink)(bin);
+            software_decoder::set_mode(bin, ExtensionRendererMode::PREFER);
+            let sink = (f.gst_bin_get_by_name)(bin, c"out".as_ptr());
+            (f.gst_element_set_state)(bin, STATE_PLAYING);
+            let sample = (f.gst_app_sink_pull_sample)(sink);
+            assert!(!sample.is_null(), "a frame");
+            let caps = (f.gst_sample_get_caps)(sample);
+            let st = (f.gst_caps_get_structure)(caps, 0);
+            let format = c_string((f.gst_structure_get_string)(st, c"format".as_ptr()));
+            let (mut w, mut h) = (0, 0);
+            (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
+            (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+            assert_eq!((format.as_str(), w, h), ("I420", 160, 96));
+            let buffer = (f.gst_sample_get_buffer)(sample);
+            assert!((f.gst_buffer_get_video_meta)(buffer).is_null(), "copied, not wrapped");
+            let mut map: MapInfo = std::mem::zeroed();
+            assert!((f.gst_buffer_map)(buffer, &mut map, 1) != 0);
+            let data = std::slice::from_raw_parts(map.data, map.size);
+            let luma = default_planes(VideoPixelFormat::I420, 160, 96)[0];
+            let white = (0..160).take_while(|&x| data[luma.offset + 76 * luma.stride + x] > 160).count();
+            (f.gst_buffer_unmap)(buffer, &mut map);
+            (f.gst_mini_object_unref)(sample);
+            (f.gst_element_set_state)(bin, STATE_NULL);
+            (f.gst_object_unref)(sink);
+            software_decoder::forget(bin);
+            (f.gst_object_unref)(bin);
+            assert!((6..=10).contains(&white), "frame 0's bar, 8 pixels wide: {white}");
+        }
     }
 
     #[test]

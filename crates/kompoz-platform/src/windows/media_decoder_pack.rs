@@ -359,13 +359,18 @@ pub(crate) fn mf_color(color: &VideoColor, format: OutFormat, bits: u32) -> MfCo
     let matrix = (!format.is_rgb()).then_some(match color.matrix {
         YCbCrMatrix::Bt601 => 2,
         YCbCrMatrix::Bt709 | YCbCrMatrix::Identity => 1,
-        YCbCrMatrix::Bt2020 => {
+        YCbCrMatrix::Bt2020 | YCbCrMatrix::Bt2020Constant => {
             if bits > 10 {
                 5
             } else {
                 4
             }
         }
+        YCbCrMatrix::Smpte240 => 3,
+        // (FCC's is BT.601's within a thousandth)
+        YCbCrMatrix::Fcc => 2,
+        // (Media Foundation has no name for the others (YCgCo, ICtCp, ST 2085, derived): unknown)
+        _ => 0,
     });
     let range = if format.is_rgb() || color.range == ColorRange::Full { 1 } else { 2 };
     let s = color.chroma_siting;
