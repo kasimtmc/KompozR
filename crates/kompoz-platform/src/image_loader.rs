@@ -653,6 +653,61 @@ mod tests {
         d
     }
 
+    /// A format only the platform decodes loads from bytes as from a file; what nobody does, from neither.
+    #[test]
+    fn bytes_are_decoded_as_files_are() {
+        const MAGIC: &[u8] = b"a format of the platform's";
+        set_fallback_decoder(Some(|bytes, size| {
+            let width = if size.width > 0 { size.width } else { 8 };
+            ImageBitmap::from_pixels(width, 2, vec![9; width as usize * 8]).filter(|_| bytes == MAGIC)
+        }));
+        let dir = temp_dir("bytes");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.heic");
+        for (bytes, expected) in [(MAGIC, Some((4, 2))), (b"nothing at all", None)] {
+            fs::write(&path, bytes).unwrap();
+            let size = ImageRequestSize { width: 4, ..Default::default() };
+            let (sender, images) = std::sync::mpsc::channel();
+            let s = sender.clone();
+            decode_image_async(bytes.into(), size, Box::new(move |image| s.send(image).unwrap()));
+            load_image_async(path.to_str().unwrap(), size, Box::new(move |image| sender.send(image).unwrap()));
+            for _ in 0..2 {
+                let image = images.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+                assert_eq!(image.map(|i| (i.width(), i.height())), expected);
+            }
+        }
+        set_fallback_decoder(None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A file's stamp is another once it is changed (its time or its size), the same as a path and a `file://` URI; none
+    /// for no file, or a URL.
+    #[test]
+    fn a_changed_files_stamp_is_another() {
+        let dir = temp_dir("stamp");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.png");
+        let model = path.to_str().unwrap();
+        assert_eq!(model_stamp(model), None);
+        fs::write(&path, b"one").unwrap();
+        let first = model_stamp(model);
+        assert!(first.is_some() && model_stamp(model) == first);
+        if cfg!(unix) {
+            assert_eq!(model_stamp(&format!("file://{model}")), first);
+        }
+        fs::write(&path, b"three").unwrap();
+        let second = model_stamp(model);
+        assert!(second.is_some() && second != first);
+        let file = fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH - std::time::Duration::from_secs(5)).unwrap();
+        assert!(model_stamp(model).is_some_and(|s| Some(&s) != second.as_ref()));
+        assert_eq!(model_stamp("https://example.org/a.png"), None);
+        let (sender, stamps) = std::sync::mpsc::channel();
+        load_image_stamped_async(model, ImageRequestSize::default(), Box::new(move |_, s| sender.send(s).unwrap()));
+        assert_eq!(stamps.recv_timeout(std::time::Duration::from_secs(10)).unwrap(), model_stamp(model));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_disk_cache_keeps_the_most_recently_used() {
         let dir = temp_dir("lru");

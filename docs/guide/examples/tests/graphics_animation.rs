@@ -18,6 +18,7 @@ mod kotlin {
     kompoz_file!("kt/graphics_animation/cropped.kt");
     kompoz_file!("kt/graphics_animation/photo.kt");
     kompoz_file!("kt/graphics_animation/viewed.kt");
+    kompoz_file!("kt/graphics_animation/sticker.kt");
 }
 
 #[path = "../rs/graphics_animation/cropped.rs"]
@@ -30,6 +31,8 @@ mod framed;
 mod gauge;
 #[path = "../rs/graphics_animation/photo.rs"]
 mod photo;
+#[path = "../rs/graphics_animation/sticker.rs"]
+mod sticker;
 #[path = "../rs/graphics_animation/viewed.rs"]
 mod viewed;
 
@@ -200,6 +203,70 @@ fn viewed_rust() {
     );
 }
 
+/// A file's two frames, red and blue, decoded as the request says.
+struct Stickers;
+
+impl PlatformCallbacks for Stickers {
+    fn load_image_async(
+        &self,
+        _: &str,
+        size: kompoz::ui::platform::ImageRequestSize,
+        done: std::boxed::Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
+    ) {
+        let file = include_bytes!("../../../../crates/kompoz-graphics/tests/data/animated.webp");
+        done(decode_image(file, size.decode_size()));
+    }
+}
+
+/// Played twice and told of once, or, still, its first frame alone.
+fn sticker_plays(shown: MutableState<Option<bool>>, played: Rc<std::cell::Cell<i32>>, content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.host().set_callbacks(Rc::new(Stickers));
+    for (still, told) in [(true, 0), (false, 1)] {
+        shown.set(Some(still));
+        rule.wait_for_idle();
+        let mut first = 0;
+        let mut last = Vec::new();
+        for _ in 0..200 {
+            let drawn = rule.draw().drawn_images.last().map(|i| i.pixels()[..4].to_vec()).unwrap_or_default();
+            first += i32::from(drawn == [255, 0, 0, 255] && last != drawn);
+            last = drawn;
+            rule.advance_time_by(16);
+            rule.wait_for_idle();
+        }
+        assert_eq!((played.get(), first), (told, 1 + told), "still: {still}");
+    }
+}
+
+fn sticker_kotlin() {
+    let (shown, played) = (mutable_state_of(None), Rc::new(std::cell::Cell::new(0)));
+    let (s, p) = (shown.clone(), played.clone());
+    sticker_plays(
+        shown,
+        played,
+        kompozable_lambda!(move || {
+            if let Some(still) = s.get() {
+                let p = p.clone();
+                kotlin::Sticker("wave.webp".to_string(), still, on_played = move || p.set(p.get() + 1));
+            }
+        }),
+    );
+}
+fn sticker_rust() {
+    let (shown, played) = (mutable_state_of(None), Rc::new(std::cell::Cell::new(0)));
+    let (s, p) = (shown.clone(), played.clone());
+    sticker_plays(
+        shown,
+        played,
+        kompozable_lambda!(move || {
+            if let Some(still) = s.get() {
+                let p = p.clone();
+                sticker::Sticker("wave.webp".to_string(), still, Rc::new(move || p.set(p.get() + 1)));
+            }
+        }),
+    );
+}
+
 guide_examples::checks!(
     gauge_kotlin,
     gauge_rust,
@@ -211,6 +278,8 @@ guide_examples::checks!(
     photo_rust,
     viewed_kotlin,
     viewed_rust,
+    sticker_kotlin,
+    sticker_rust,
     cropped_kotlin,
     cropped_rust
 );

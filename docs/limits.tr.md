@@ -120,10 +120,22 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Resimler küçültülmeden önce bütünüyle çözülür: bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB
   tutar. JPEG'ler, bir istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) çözülürken küçültülür (aşamalı
   olanın gereken katsayıları yine tutulur: 37 MP için 1/2'de yaklaşık 70 MB); bunun web'de http(s) adreslerine (onları
-  tarayıcı çözer), Android'de de BitmapFactory'nin çözdüklerine (HEIF, AVIF, GIF) etkisi yoktur. Gösterilecek resimler
+  tarayıcı çözer), Android'de de BitmapFactory'nin çözdüklerine (HEIF, AVIF) etkisi yoktur. Gösterilecek resimler
   varsayılan olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
   `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve 2^28
   piksele kadar.
+- KompozR PNG, JPEG, WebP, GIF ve BMP'yi her platformda, dosyadan, adresten ve bayttan aynı biçimde çözer. HEIC ve
+  AVIF'i, çözebiliyorsa sistem çözer: Android'de BitmapFactory (HEIC Android 9'dan, AVIF Android 12'den beri), web'de
+  tarayıcı (AVIF; HEIC Safari'de); Linux'ta, Windows'ta ve macOS'ta yüklenmezler. Bu, bir Coil isteğinin ya da
+  platformun yüklediği resimler içindir; `decode_image`'da (`decodeToImageBitmap`, kaynaklar) yalnız KompozR'ın
+  çözücüleri vardır.
+- Animasyonlu resimler: GIF ve WebP oynatılır; animasyonlu bir PNG, AVIF ya da HEIC ilk resmini gösterir. Tuvali 2^24
+  pikselden (4096 x 4096) büyük olan da öyle. GIF'in renk profili okunmaz. Web'de kareler sayfanın iş parçacığında,
+  kareleri arasında çözülür: büyük bir animasyonlu WebP birkaç kare düşürtebilir. Bir gölgelendiriciye verilen ya da
+  bitmap'inden çizilen resim, ilk karesidir.
+- Bellek önbelleği yerel bir dosyanın değiştiğini, resmi yeniden gösterilirken görür, gösterilip dururken değil;
+  yalnız zamanından ve boyutundan anlar, `content://` olanınkini de sağlayıcısında böyle bir sütun varsa. Uygulamanın
+  varlıklarına ve http(s) adreslerine bakılmaz.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,

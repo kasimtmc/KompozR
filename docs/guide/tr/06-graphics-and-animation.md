@@ -71,7 +71,7 @@ pub fn Gauge(fraction: f32) {
 }
 ```
 
-`graphicsLayer` (saydamlık, ölçek, döndürme, kırpma, gölgeler, çizim efektleri), `Path` ve işlemleri, `ImageVector` ve Android'in vektör çizimleri, `ImageBitmap` (PNG, JPEG, WebP) ve renk uzayları Compose'daki gibi vardır.
+`graphicsLayer` (saydamlık, ölçek, döndürme, kırpma, gölgeler, çizim efektleri), `Path` ve işlemleri, `ImageVector` ve Android'in vektör çizimleri, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) ve renk uzayları Compose'daki gibi vardır.
 
 ## Resimler: çözme, ekran dışında çizme, kaydetme
 
@@ -163,6 +163,55 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
     );
 }
 ```
+
+Animasyonlu GIF'leri ve WebP'leri `AsyncImage` ve boyacılar, bir URI'den ya da baytlardan, her platformda KompozR'ın kendi çözücüleriyle oynatır: her kareyi dosyanın dediği kadar (10 ms ve daha kısasını, tarayıcılar gibi, 100 ms), dosyanın dediği kez. Yeni bir kare yalnızca çizilir (yeniden birleştirme de yerleşim de olmaz), hemen öncesinde bir işçi iş parçacığında çözülür; kaç kare olursa olsun bellekte iki kadarı durur. Çizilmediği yerde — kaydırılıp gittiğinde, pencere simge durumundayken, uygulama arka plandayken — durur, sonra kaldığı yerden sürer. İstekte coil-gif'teki gibi `repeatCount` (`ImageRequest.REPEAT_INFINITE`, varsayılan olarak `ENCODED_LOOP_COUNT`), `onAnimationStart`, `onAnimationEnd` vardır; bir istekte ya da yükleyicide `allowAnimation(false)` yalnız ilk kareyi gösterir. `decode_image` ilk kareyi verir; `ImageRequestSize::with_allow_animation(true)` ile ötekileri bitmap'in `animation()`'ı verir.
+
+<!-- example: kt/graphics_animation/sticker.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+
+// An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
+@Kompozable
+fun Sticker(uri: String, still: Boolean, onPlayed: () -> Unit, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowAnimation(!still)
+            .repeatCount(1)
+            .onAnimationEnd { onPlayed() }
+            .build(),
+        contentDescription = "Sticker",
+        modifier = modifier,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/sticker.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
+#[kompozable]
+pub fn Sticker(uri: String, still: bool, on_played: Rc<dyn Fn()>, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current())
+            .data(uri)
+            .allow_animation(!still)
+            .repeat_count(1)
+            .on_animation_end(move || on_played())
+            .build(),
+        "Sticker".to_string(),
+        modifier = modifier,
+    );
+}
+```
+
+Bellek önbelleği bir resmi verisine göre tutar. Yerel bir dosyanınki (bir yol, `file://`, sağlayıcısı söylüyorsa `content://`) dosyanın değiştirilme zamanı ve boyutuyla tutulur: önbellekteki resim hemen gösterilir, dosyaya bir işçi iş parçacığında bakılır, değiştiyse yeniden yüklenir. Bir istekteki `memoryCacheKey("avatar-$version")` (Rust: `memory_cache_key`) verinin yerine geçen anahtardır; o zaman dosyaya bakılmaz.
 
 Bir bitmap her yönde 32768 px'e, toplamda 2^28 piksele kadar her boyutta olabilir (çevresine çerçeve çizilmiş 50 MP'lik bir fotoğraf 8192 x 7000'dir): `ImageBitmap(width, height)` ve `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`), Android'in `Bitmap.createBitmap`'i ve `Canvas(bitmap)`'i gibi, bir `DrawScope`'un her şeyiyle ona çizer. Bir bitmap GPU dokusundan büyükse (KompozR'ın karoları en çok 4096 px'tir, aygıtın dokuları daha küçükse daha az) çizici ona karolar hâlinde, fark ettirmeden çizer, onu karolar hâlinde tutar ve çizer: her karoya çizim karonun köşesi kadar kaydırılarak gider, `pixels()` hepsini geri okur. Geri gelen, hepsini tutan tek bir dokunun verdiğidir, bit bit: bir bitmap'in çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynaklarında bulundukları yerden okunur (ağlar ve perspektifteki şekiller dışında: sınırlara bakın). Bir dokuya sığmayan bir bitmap ekrana da karolarından çizilir (tek bir doku gibi örneklenerek), bir resim gölgelendiricisi içinse bir dokuya küçültülür. Bellek: pikseller (her biri 4 bayt: 8192 x 7000'de 229 MB), GPU tuttuğu sürece onun kopyası ve çizilen geri okunurken bir kopya daha; yüklemeler ve geri okumalar birkaç MB'lik bantlar hâlinde gider.
 
