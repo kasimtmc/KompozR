@@ -1,13 +1,13 @@
 //! The fonts a system falls back to, in its own order, where fontique gives a family for a script only: what fills
-//! in the symbols (arrows, dingbats, the characters Unicode shows as text unless U+FE0F asks for emoji: ↕ ☀ ❤)
-//! before the emoji font is asked.
+//! in the symbols (arrows, dingbats, the characters Unicode shows as text unless U+FE0F asks for emoji: ↕ ☀ ❤).
 //!
 //! - Android: the families without a name of `/system/etc/font_fallback.xml` (Android 15; `fonts.xml` before it),
-//!   in the order minikin asks them: each its files in `/system/fonts`, with their index in a collection. (fontique
+//!   in the order minikin asks them, the emoji font among them (↕ is in a symbol font before it, ☀ and ❤ only in one
+//!   after it: those are in colour, as in Compose): each its files in `/system/fonts`, with their index in a collection. (fontique
 //!   knows the scripts of those that name a PostScript name; its families are by name, where
 //!   `NotoSansSymbols-Regular-Subsetted.ttf` and `…-Subsetted2.ttf`, two halves of the symbols, are one family of two
 //!   regular faces, one of them never asked.)
-//! - Windows and macOS: the symbol fonts they ship, by name.
+//! - Windows and macOS: the symbol fonts they ship, by name, before the emoji font.
 //! - Linux: none (fontconfig's generic families are all the system's fonts).
 
 use std::path::{Path, PathBuf};

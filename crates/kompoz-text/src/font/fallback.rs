@@ -8,7 +8,9 @@
 //!   wants a color font: the emoji families first, then the other candidates; a font without color only if none
 //!   with color has it (and the typeface's own then, if it has it).
 //! - Text presentation wants an outline font: the typeface's own if it has the character; else the first
-//!   candidate without color that has it, else one with color.
+//!   candidate without color that has it, else one with color. Android's own fallback chain is followed as minikin
+//!   follows it, though: without a variation selector its first font that has the character is taken, with color or
+//!   not (U+FE0E and U+FE0F ask for one kind, minikin's scores for them).
 //! - A character neutral as to direction or a European digit (spaces, punctuation, digits, marks) stays in the
 //!   fallback font the cluster before it took, if that has it (Arabic words keep their font's spaces), unless
 //!   that was a color font.
@@ -21,8 +23,9 @@
 //! writes it its own way (Persian's Arabic, Japanese Han), then in none (fontconfig's choice for the system's
 //! fonts), the typeface's generic family (all its fonts, the
 //! system's sorted by coverage), the system's symbol families and its own fallback chain
-//! ([`system_chain`](super::system_chain): so ↕, which Roboto lacks, is Android's symbol font's and not its emoji
-//! font's), the emoji families, then every family registered with the collection. A
+//! ([`system_chain`](super::system_chain): so on Android ↕, which Roboto lacks, is the symbol font's that comes before
+//! the emoji font, and ☀ the emoji font's, the symbol font that has it coming after), the emoji families, then every
+//! family registered with the collection. A
 //! fallback face takes the weight and style asked for (its axes set for them if it has some) and is faked as
 //! minikin fakes: emboldened when 600 or more is asked of a face 200 or more lighter, slanted when italics are
 //! asked of an upright face.
@@ -51,6 +54,12 @@ struct ChoiceKey {
     locales: LocaleList,
     first: char,
     presentation: Presentation,
+    selector: Option<char>,
+}
+
+/// The variation selector of a cluster that asks for text or emoji (U+FE0E, U+FE0F).
+fn selector_of(cluster: &str) -> Option<char> {
+    cluster.chars().find(|&c| c == segment::EMOJI_PRESENTATION_SELECTOR || c == segment::TEXT_PRESENTATION_SELECTOR)
 }
 
 /// Picks the faces clusters are shaped in, remembering what it picked for a character in a typeface.
@@ -138,6 +147,7 @@ impl FontFallback {
             locales: request.locales.clone(),
             first,
             presentation,
+            selector: selector_of(cluster),
         };
         let cached = self.choices.borrow().get(&key).cloned();
         let choice = match cached {
@@ -223,15 +233,13 @@ impl FontFallback {
         last.retain(|f| !families.contains(f));
         // (each face made as it is asked: the system's chain is most of its fonts)
         let (weight, style) = (typeface.weight, typeface.style);
-        let candidates = (families.iter().map(|&f| self.face(collection, f, weight, style)))
-            .chain((0..collection.chain_len()).map(|i| collection.chain_face(i, weight, style)))
-            .chain(last.iter().map(|&f| self.face(collection, f, weight, style)))
-            .flatten();
-        let selector = cluster
-            .chars()
-            .find(|&c| c == segment::EMOJI_PRESENTATION_SELECTOR || c == segment::TEXT_PRESENTATION_SELECTOR);
+        let candidates = (families.iter().map(|&f| (false, self.face(collection, f, weight, style))))
+            .chain((0..collection.chain_len()).map(|i| (true, collection.chain_face(i, weight, style))))
+            .chain(last.iter().map(|&f| (false, self.face(collection, f, weight, style))))
+            .filter_map(|(in_chain, face)| Some((in_chain, face?)));
+        let selector = selector_of(cluster);
         let mut other: Option<CollectionFace> = None;
-        for face in candidates {
+        for (in_chain, face) in candidates {
             if face.font == typeface.font {
                 continue;
             }
@@ -245,7 +253,8 @@ impl FontFallback {
             if !covers {
                 continue;
             }
-            if read.is_color() == emoji {
+            // (the chain's order decides for a character as it is: minikin gives a color font no score there)
+            if read.is_color() == emoji || (in_chain && !emoji && selector.is_none()) {
                 return Some(face);
             }
             if other.is_none() {
