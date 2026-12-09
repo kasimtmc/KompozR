@@ -1222,15 +1222,16 @@ fn makes_state(e: &Expr) -> bool {
 }
 
 /// `let mut name = <a state>` (no type written, no `else`): a state variable's name.
+///
+/// The `mut` written so in the source: code generated with spans of another text — the Kotlin syntax's, whose `var s
+/// = remember { mutableStateOf(0) }` is the state object, `s.value` — makes no state variable. (Where the source's
+/// text isn't known, as in an IDE's expansion, a `let mut` is taken as written.)
 fn state_let(l: &Local) -> Option<String> {
     let Pat::Ident(pi) = &l.pat else { return None };
     let init = l.init.as_ref()?;
-    (pi.mutability.is_some()
-        && pi.by_ref.is_none()
-        && pi.subpat.is_none()
-        && init.diverge.is_none()
-        && makes_state(&init.expr))
-    .then(|| pi.ident.to_string())
+    let written = pi.mutability.is_some_and(|m| m.span.source_text().is_none_or(|t| t == "mut"));
+    (written && pi.by_ref.is_none() && pi.subpat.is_none() && init.diverge.is_none() && makes_state(&init.expr))
+        .then(|| pi.ident.to_string())
 }
 
 impl Transformer {
