@@ -138,6 +138,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
     imports::guava_lists(&mut tokens);
     let mut file = parser::parse(&tokens, &mut diags);
     refine::state_collections(&mut file);
+    refine::inherited_sams(&mut file);
     let cx = codegen::Context {
         spans,
         paths: &opts.paths,

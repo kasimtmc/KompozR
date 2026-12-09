@@ -466,6 +466,89 @@ fn shared_content_configs_and_overlay_clips_of_kotlin_objects() {
     assert!(enabled.borrow().contains(&true), "{:?}", enabled.borrow());
 }
 
+mod custom_scope {
+    use kompoz::prelude::*;
+    kompoz! {
+        // (Compose's StyleStateKeySample, its module-scope declarations as the sample gives them)
+        interface MediaPlayerStyleScope : StyleScope
+
+        fun interface MediaPlayerStyle : CustomStyle<MediaPlayerStyleScope> {
+            companion object : MediaPlayerStyle {
+                override fun MediaPlayerStyleScope.applyStyle() {}
+            }
+        }
+
+        fun MediaPlayerStyle.toStyle(): Style = Style {
+            val scope = object : StyleScope by this, MediaPlayerStyleScope {}
+            with(scope) { applyStyle() }
+        }
+
+        val playingStateKey = StyleStateKey(false)
+
+        fun MediaPlayerStyleScope.playerPlaying(block: () -> Unit) {
+            state(playingStateKey, block)
+        }
+
+        @Kompozable
+        fun MediaPlayer(
+            url: String,
+            modifier: Modifier = Modifier,
+            style: MediaPlayerStyle = MediaPlayerStyle,
+            playing: Boolean = true,
+        ) {
+            val styleState = rememberUpdatedStyleState(null) { state -> state[playingStateKey] = playing }
+            Box(modifier = modifier.styleable(styleState, style.toStyle())) {
+                // Implementation of the media player
+            }
+        }
+
+        @Kompozable
+        fun StyleStateKeySample(playing: Boolean) {
+            MediaPlayer(
+                url = "https://example.com/media/video",
+                modifier = Modifier.size(20.dp),
+                playing = playing,
+                style = {
+                    borderWidth(2.dp)
+                    borderColor(Color.Gray)
+                    // This only sets the border color to green when the media player is playing
+                    playerPlaying { borderColor(Color.Green) }
+                },
+            )
+        }
+
+        @Kompozable
+        fun Plain() {
+            MediaPlayer(url = "", modifier = Modifier.size(20.dp).border(2.dp, Color.Blue))
+        }
+
+        // (an extension of the style scope itself, called in a style)
+        fun StyleScope.red() {
+            background(Color.Red)
+        }
+
+        @Kompozable
+        fun Red() {
+            Box(Modifier.size(20.dp).styleable(null, Style { red() }))
+        }
+    }
+}
+
+fn custom_style_scopes_as_compose_s_sample() {
+    let playing = mutable_state_of(false);
+    let p = playing.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || custom_scope::StyleStateKeySample(p.get())));
+    assert_eq!(rule.draw().stroke_colors, vec![Color::Gray]);
+    playing.set(true);
+    rule.wait_for_idle();
+    assert_eq!(rule.draw().stroke_colors, vec![Color::Green]);
+    // (the companion object, the style by default: nothing of its own)
+    let rule = KompozTestRule::new(custom_scope::Plain);
+    assert_eq!(rule.draw().stroke_colors, vec![Color::Blue]);
+    let rule = KompozTestRule::new(custom_scope::Red);
+    assert!(rule.draw().rect_colors.contains(&Color::Red));
+}
+
 fn main() {
     common::run(&[
         ("class_names_are_kotlin_s", class_names_are_kotlin_s),
@@ -481,5 +564,6 @@ fn main() {
             "shared_content_configs_and_overlay_clips_of_kotlin_objects",
             shared_content_configs_and_overlay_clips_of_kotlin_objects,
         ),
+        ("custom_style_scopes_as_compose_s_sample", custom_style_scopes_as_compose_s_sample),
     ]);
 }

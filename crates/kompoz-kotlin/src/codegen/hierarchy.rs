@@ -613,14 +613,23 @@ impl Gen<'_, '_> {
             if bounds.is_empty() { quote!() } else { quote_spanned!(span=> where #(#bounds),*) },
         );
         let mut supertraits = Vec::new();
+        // ((stage 18) one of the API's generic fun interfaces, `CustomStyle<MyScope>`: its function the trait's own
+        // (`refine::inherited_sams`), its values the API interface's too)
+        let mut sam_bridges = Vec::new();
         for s in self.supers_of(d) {
             let a = Ancestor { kind: s.kind.clone(), args: type_args_of(&s.ty) };
             match &s.kind {
+                SuperKind::Api(n) if crate::refine::API_SAMS.iter().any(|(t, _, _)| t == n) => {
+                    sam_bridges.push((n.clone(), s.ty.clone()))
+                }
                 SuperKind::Interface(_) | SuperKind::Api(_) => supertraits.push(self.ancestor_trait(&a, false, span)),
                 _ => self.error(s.loc, "an interface derives from interfaces only"),
             }
         }
-        let root = self.is_root(d);
+        // ((stage 18) a style scope of the crate's, `interface MediaPlayerStyleScope : StyleScope`: lent as Rust lends
+        // the style scope (`&dyn`, its implementations the node's build's), not a Kotlin object of its own)
+        let lent = self.lent_scope_name(&info.kotlin);
+        let root = self.is_root(d) && !lent;
         if root {
             supertraits.push(quote_spanned!(span=> #kt::KtObject));
         }
@@ -660,9 +669,13 @@ impl Gen<'_, '_> {
             None => quote!(),
         };
         let fun = if info.fun_interface { self.fun_interface_impl(d, &g_decl, span) } else { quote!() };
-        let dyn_impls = self.dyn_impls(d, span);
-        // ((stage 16 K4) the adapter Kotlin's variance of it makes one object of other type arguments with)
-        let adapter = self.variance_adapter(d, span);
+        let bridges: Vec<TokenStream> = sam_bridges.iter().map(|(api, ty)| self.sam_bridge(d, api, ty, span)).collect();
+        let (dyn_impls, adapter) = if lent {
+            (self.lent_scope_by_style_scope(d, span), quote!())
+        } else {
+            // ((stage 16 K4) the adapter Kotlin's variance of it makes one object of other type arguments with)
+            (self.dyn_impls(d, span), self.variance_adapter(d, span))
+        };
         let ext = self.trait_ext(&info.rust, &c.type_params, &vis, span);
         quote_spanned! {span=>
             #allow
@@ -670,8 +683,60 @@ impl Gen<'_, '_> {
             #ext
             #companion
             #fun
+            #(#bridges)*
             #dyn_impls
             #adapter
+        }
+    }
+
+    /// (stage 18) A fun interface's values as the API's generic fun interface it derives from ([`crate::refine::
+    /// API_SAMS`]): `impl CustomStyle<dyn MediaPlayerStyleScope + '_> for dyn MediaPlayerStyle`, its function the
+    /// trait's (what `scope.apply(style)` runs).
+    fn sam_bridge(&mut self, d: &ClassDecl, api: &str, ty: &Type, span: Span) -> TokenStream {
+        let Some((_, kotlin, index)) = crate::refine::API_SAMS.iter().find(|(t, _, _)| *t == api) else {
+            return quote!();
+        };
+        let TypeKind::Named(segs) = &ty.kind else { return quote!() };
+        let Some(TypeArg::Type { ty: scope, .. }) = segs.last().and_then(|l| l.args.get(*index)) else {
+            return quote!();
+        };
+        if !self.lent_scope(scope) {
+            return quote!();
+        }
+        let scope = self.rust_type(scope, TypePos::Value);
+        let name = ident(&d.info.rust, span);
+        let api = ident(api, span);
+        let m = ident(&snake(kotlin), span);
+        let allow = super::class::class_allow(span);
+        quote_spanned! {span=>
+            #allow
+            impl<'s> #api<#scope + 's> for dyn #name {
+                fn #m(&self, scope: &(#scope + 's)) {
+                    #name::#m(self, scope)
+                }
+            }
+        }
+    }
+
+    /// (stage 18) A style scope of the crate's made of the style scope (Kotlin's `object : StyleScope by this,
+    /// MediaPlayerStyleScope {}`): `impl MediaPlayerStyleScope for StyleScopeRef<'_> {}`, when it has nothing of its own
+    /// to give (every member with a body).
+    fn lent_scope_by_style_scope(&mut self, d: &ClassDecl, span: Span) -> TokenStream {
+        let ClassAst::Class(c) = &d.ast else { return quote!() };
+        let abstract_member = c.body.members.iter().any(|m| match m {
+            Member::Decl(Decl::Function(f)) => f.body.is_none(),
+            Member::Decl(Decl::Property(p)) => matches!(p.init, PropertyInit::None) && p.getter.is_none(),
+            _ => false,
+        });
+        if abstract_member || !c.type_params.is_empty() {
+            return quote!();
+        }
+        let name = ident(&d.info.rust, span);
+        let allow = super::class::class_allow(span);
+        let foundation = super::respan(self.cx.paths.foundation.clone(), span);
+        quote_spanned! {span=>
+            #allow
+            impl #name for #foundation::style::StyleScopeRef<'_> {}
         }
     }
 
@@ -691,8 +756,10 @@ impl Gen<'_, '_> {
         let out = sig.ret.clone().unwrap_or_else(|| quote_spanned!(span=> ()));
         let kt = self.kt(span);
         let _ = g_decl;
+        let allow = super::class::class_allow(span);
         if sig.suspend {
             quote_spanned! {span=>
+                #allow
                 impl<#(#inner,)* __KzF, __KzFut> #name #g_use for __KzF
                 where
                     __KzF: ::core::ops::Fn(#(#tys),*) -> __KzFut + 'static,
@@ -705,6 +772,7 @@ impl Gen<'_, '_> {
             }
         } else {
             quote_spanned! {span=>
+                #allow
                 impl<#(#inner,)* __KzF: ::core::ops::Fn(#(#tys),*) -> #out + 'static> #name #g_use for __KzF {
                     fn #m(&self, #(#names: #tys),*) -> #out {
                         self(#(#names),*)
@@ -1570,6 +1638,11 @@ impl Gen<'_, '_> {
         let casts = if casts.is_empty() { quote_spanned!(span=> let _ = to;) } else { casts };
         let mut out = TokenStream::new();
         for a in &ancestors {
+            // ((stage 18) the API's generic fun interface a crate's fun interface derives from, `CustomStyle<S>`: its
+            // function the crate's interface's, its values the API's through that (`sam_bridge`))
+            if matches!(&a.kind, SuperKind::Api(t) if crate::refine::API_SAMS.iter().any(|(n, _, _)| n == t)) {
+                continue;
+            }
             let tr = self.ancestor_trait(a, false, span);
             let mut items = Vec::new();
             match &a.kind {
@@ -4140,6 +4213,57 @@ impl Gen<'_, '_> {
 }
 
 impl Gen<'_, '_> {
+    /// (stage 18) The lambda a parameter of a user's fun interface of no type parameters takes (its SAM conversion,
+    /// `style: MediaPlayerStyle` given `{ borderWidth(2.dp) }`): its function's receiver (a style scope's, lent) and
+    /// parameters, kept as the trait's object.
+    pub(crate) fn user_sam_info(&mut self, name: &str) -> Option<LInfo> {
+        let c = self.user_class(name)?.clone();
+        if !c.fun_interface || !c.type_params.is_empty() {
+            return None;
+        }
+        let d = self.decl_of(&c.rust)?;
+        let ClassAst::Class(k) = &d.ast else { return None };
+        let f = k.body.members.iter().find_map(|m| match m {
+            Member::Decl(Decl::Function(f)) if f.body.is_none() => Some(f.clone()),
+            _ => None,
+        })?;
+        let mut inputs = Vec::new();
+        let mut receiver = None;
+        if let Some(r) = &f.receiver {
+            let rname = r.simple_name()?;
+            if !self.lent_scope(r) {
+                return None;
+            }
+            let rust = self.user_class(&rname).map_or(rname.clone(), |c| c.rust.clone());
+            inputs.push(format!("&dyn {rust}"));
+            receiver = Some(rust);
+        }
+        for p in &f.params {
+            let t = p.ty.as_ref()?;
+            inputs.push(self.quiet(|me| me.rust_type(t, TypePos::Value)).to_string());
+        }
+        let output = match &f.result {
+            Some(t) if self.ty_of(t) != Ty::Unit => self.quiet(|me| me.rust_type(t, TypePos::Value)).to_string(),
+            _ => "()".to_string(),
+        };
+        Some(LInfo {
+            kind: index::LambdaKind::Fn,
+            inputs,
+            output,
+            receiver,
+            receiver_value: None,
+            suspend: f.is_suspend(),
+            boxed: false,
+            stored: true,
+            measure_policy: false,
+            typed: true,
+            twin: false,
+            file_inline: false,
+            snapshot_block: false,
+            crossinline: None,
+        })
+    }
+
     /// `F { x -> … }` of a user's fun interface `F` (its type arguments those the call writes, `Mapper<Int> { … }`):
     /// the lambda as the closure its trait is implemented for, made the shared object (`Rc<dyn F>`).
     pub(crate) fn user_sam(&mut self, n: &Ident, l: &Lambda, loc: Loc) -> Option<super::expr::Out> {
@@ -4167,6 +4291,17 @@ impl Gen<'_, '_> {
             me.quiet(|me| me.rust_type(t, TypePos::Value)).to_string()
         };
         let mut inputs = Vec::new();
+        // ((stage 18) its function's receiver, a style scope's: the lambda's, lent — `fun MyScope.applyStyle()`'s
+        // lambda takes `&dyn MyScope`, the scope's members its free names')
+        let mut receiver = None;
+        if let Some(r) = &f.receiver
+            && self.lent_scope(r)
+            && let Some(name) = r.simple_name()
+        {
+            let rust = self.user_class(&name).map_or(name.clone(), |c| c.rust.clone());
+            inputs.push(format!("&dyn {rust}"));
+            receiver = Some(rust);
+        }
         for p in &f.params {
             let Some(t) = &p.ty else { continue };
             inputs.push(text_of(self, t));
@@ -4179,7 +4314,7 @@ impl Gen<'_, '_> {
             kind: index::LambdaKind::Fn,
             inputs,
             output,
-            receiver: None,
+            receiver,
             receiver_value: None,
             suspend: f.is_suspend(),
             boxed: false,

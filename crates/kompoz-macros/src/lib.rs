@@ -770,6 +770,15 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
     let self_ty = (*imp.self_ty).clone();
     let ty_name = match &self_ty {
         Type::Path(p) => p.path.segments.last().unwrap().ident.clone(),
+        // ((stage 18) a trait object, `dyn StyleScope + '_`: the Kotlin syntax's extension of a lent style scope —
+        // its trait's name)
+        Type::TraitObject(o) => match o.bounds.iter().find_map(|b| match b {
+            TypeParamBound::Trait(t) => t.path.segments.last().map(|s| s.ident.clone()),
+            _ => None,
+        }) {
+            Some(i) => i,
+            None => return Err(Error::new(self_ty.span(), "kompoz: #[named] impl: a plain type")),
+        },
         _ => return Err(Error::new(self_ty.span(), "kompoz: #[named] impl: a plain type")),
     };
     if let Some((path, _)) = &imp.trait_ {

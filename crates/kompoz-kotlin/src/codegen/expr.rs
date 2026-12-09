@@ -460,6 +460,14 @@ impl Gen<'_, '_> {
                 Out::plain(ts, ty)
             }
             ExprKind::AnonymousFunction(f) => self.anonymous_function(f),
+            // ((stage 18) a style scope of the crate's made of the style scope: `StyleScopeRef(this)`)
+            ExprKind::Object { supers, body } if let Some((by, scope)) = self.style_scope_by(supers, body) => {
+                let span = self.span(e.loc);
+                let foundation = respan(self.cx.paths.foundation.clone(), span);
+                // (the lent scope itself, not a copy of its reference)
+                let v = self.expr(by).ts;
+                Out::plain(quote_spanned!(span=> #foundation::style::StyleScopeRef(#v)), Ty::named(&scope))
+            }
             ExprKind::Object { supers, body } => {
                 let ty = self.object_expr_ty(supers, e.loc);
                 Out::plain(self.object_expr_value(supers, body, e.loc), ty)
@@ -3861,5 +3869,29 @@ fn top_level_getter(name: &str) -> Option<&'static crate::index::Item> {
     match lookup(name) {
         [i] if i.kind == Kind::Function && i.owner.is_empty() && i.params.is_empty() && !is_pascal(name) => Some(i),
         _ => None,
+    }
+}
+
+impl Gen<'_, '_> {
+    /// (stage 18) `object : StyleScope by this, MediaPlayerStyleScope {}` — a style scope of the crate's made of the
+    /// style scope, nothing of its own —: the style scope it delegates to, and the crate's scope's Rust name (the
+    /// last written), its value `StyleScopeRef(this)` (which the crate's scope is implemented for, `hierarchy`).
+    pub(crate) fn style_scope_by<'e>(&self, supers: &'e [SuperType], body: &ClassBody) -> Option<(&'e Expr, String)> {
+        if !body.members.is_empty() {
+            return None;
+        }
+        let mut by = None;
+        let mut scope = None;
+        for s in supers {
+            let name = s.ty.simple_name()?;
+            match &s.delegate {
+                Some(d) if name == "StyleScope" && self.user_class(&name).is_none() => by = Some(d),
+                None if self.lent_scope(&s.ty) && self.user_class(&name).is_some() => {
+                    scope = self.user_class(&name).map(|c| c.rust.clone())
+                }
+                _ => return None,
+            }
+        }
+        Some((by?, scope?))
     }
 }
