@@ -1,6 +1,6 @@
 # 5. Metin ve giriş
 
-Metin KompozR'ın kendisinindir ve saf Rust'tır: yazı tipleri `skrifa` ile okunur, HarfRust ile şekillendirilir, sistemin yazı tipleri ve yedekleri fontique ile bulunur, emoji de dahil. Paragraflar Unicode'un çift yön algoritmasının tamamına ve satır kırma kurallarına uyar.
+Metin KompozR'ın kendisinindir ve saf Rust'tır: yazı tipleri `skrifa` ile okunur, HarfRust ile şekillendirilir, sistemin yazı tipleri ve yedekleri fontique ile bulunur, emoji de dahil; ↕ gibi simgeler sistemin kendi yedek yazı tiplerinden, sistemin verdiği sırayla gelir. Paragraflar Unicode'un çift yön algoritmasının tamamına ve satır kırma kurallarına uyar.
 
 ## Biçemli metin
 

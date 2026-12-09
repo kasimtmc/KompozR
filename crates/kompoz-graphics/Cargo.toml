@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-graphics"
-description = "KompozR's graphics foundations: units and geometry, colors and color spaces, HCT and dynamic color, paths and their effects, brushes, shapes, vector images, bitmaps and decoding"
+description = "KompozR's graphics foundations: units and geometry, colors and color spaces, HCT and dynamic color, paths and their effects, brushes, shapes, vector images, bitmaps, image files decoded and written (ICC profiles, Ultra HDR gain maps, animated GIF and WebP), decoded video frames"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -92,7 +92,7 @@ pub fn AppNavigation() {
 
 In Rust a `NavHost` whose start is a typed route is `NavHost_of`, and Kotlin's `composable<T> { }` is `graph.kompozable_of::<T>(…)`. Routes made of text (`"profile/{id}"`) are there too, as in Compose.
 
-Navigation 3 (`kompoz-navigation3`) is there as well: a back stack you own (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, scenes and their strategies (list-detail, dialogs, bottom sheets). Back and forward events, with the predictive back gesture, come from `kompoz-navigationevent` (`BackHandler`, `PredictiveBackHandler`, `NavigationBackHandler`).
+Navigation 3 (`kompoz-navigation3`) is there as well: a back stack you own (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, scenes and their strategies (a single pane and dialogs come with it; an app writes its own `SceneStrategy`, a list-detail or a bottom sheet one, as in Compose). Back and forward events, with the predictive back gesture, go through `kompoz-navigationevent`'s dispatcher: its `NavigationBackHandler`, and activity-compose's `BackHandler` and `PredictiveBackHandler` (in `kompoz-ui`).
 
 ## ViewModel and lifecycle
 

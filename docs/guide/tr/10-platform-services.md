@@ -168,7 +168,7 @@ pub fn ShareCode(code: String) {
 
 ## Sürükle-bırak
 
-`Modifier.dragAndDropSource` ve `Modifier.dragAndDropTarget` Compose'unkilerdir ve uygulamalar arasında da çalışır: sistemin dosya yöneticisinden ya da tarayıcıdan sürüklenen metin, dosya ve resimler içeri, uygulamadan dışarı; Wayland'de, X11'de (XDND), Windows'ta (OLE), macOS'ta ve webde. `contentReceiver`, bir metin alanına bırakılanı ya da yapıştırılanı alır.
+`Modifier.dragAndDropSource` ve `Modifier.dragAndDropTarget` Compose'unkilerdir ve uygulamalar arasında da çalışır: sistemin dosya yöneticisinden ya da tarayıcıdan sürüklenen metin, dosya ve resimler içeri, uygulamadan dışarı; Wayland'de, X11'de (XDND), Windows'ta (OLE), macOS'ta, Android'de ve webde. `contentReceiver`, bir metin alanına bırakılanı ya da yapıştırılanı alır.
 
 Bir kaynak, sürükleme başlarken sürüklenenin taşıdığını verir; bir hedef, her sürükleme başlarken onu isteyip istemediğini söyler (burada: metin taşıyabilen birini) ve üzerine bırakılanı alır. `event.dragData()` onu Compose'un masaüstündeki gibi okur: aşağıdaki sepet meyveleri de başka bir uygulamadan bırakılan metni de aynı biçimde alır.
 
@@ -341,9 +341,9 @@ pub fn OpenNote() {
 
 ## Kimlik doğrulama istemi ve güvenli pencereler
 
-`LocalAuthenticator`, kullanıcıdan kendisi olduğunu cihazın kilidini açan şeyle kanıtlamasını, sistemin kendi istemiyle ister: Android'in `BiometricPrompt`'u (parmak izi, yüz, PIN, desen ya da parola), Windows Hello, macOS'ta Touch ID ya da parola, Linux'ta polkit'inki. `authenticate` istem bitene kadar askıda kalır ve `Succeeded`, `Cancelled` ya da nedeniyle `Failed` verir; eşyordamı iptal edilirse istem kaldırılır. `availability`, böyle bir istemin olup olmadığını (`isAvailable()`) ve kayıtlı bir şey olup olmadığını (`NoneEnrolled`: ekran kilidi ya da parmak izi yok) önceden söyler. Yanıtı, sistemin uygulamaya verdiği sözdür; bir anahtarın kilidini açmaz, hiçbir şeyin şifresini çözmez.
+`LocalAuthenticator`, kullanıcıdan kendisi olduğunu cihazın kilidini açan şeyle kanıtlamasını, sistemin kendi istemiyle ister: Android'in `BiometricPrompt`'u (parmak izi, yüz, PIN, desen ya da parola), Windows Hello, macOS'ta Touch ID ya da parola, Linux'ta polkit'inki; webde yoktur. `authenticate` istem bitene kadar askıda kalır ve `Succeeded`, `Cancelled` ya da nedeniyle `Failed` verir; eşyordamı iptal edilirse istem kaldırılır. `availability`, böyle bir istemin olup olmadığını (`isAvailable()`) ve kayıtlı bir şey olup olmadığını (`NoneEnrolled`: ekran kilidi ya da parmak izi yok) önceden söyler. Yanıtı, sistemin uygulamaya verdiği sözdür; bir anahtarın kilidini açmaz, hiçbir şeyin şifresini çözmez.
 
-`Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de.
+`Modifier.secureWindow()`, yerleşim ağaçta olduğu sürece (`keepScreenOn` gibi) pencereyi ekran görüntülerinin, ekran kayıtlarının ve paylaşımlarının, resmini de Android'in son uygulamalar ekranının dışında tutar: bir iletişim kutusunda ya da açılır pencerede de, güvenli bir pencerenin açtığı `Window`'lar için de. Android'de, Windows'ta ve macOS'ta vardır; Linux ve web, bir pencerenin kendini ekran yakalamalarının dışında tutmasına izin vermez.
 
 <!-- example: kt/platform/authentication.kt -->
 ```kotlin
@@ -745,9 +745,8 @@ parlaklıkları, `is_hdr()`, `headroom()`), Android'in `Display.getHdrCapabiliti
 pencere kendiliğinden HDR renk uzayına geçer. Bir oynatıcının `VideoOutput::video_color()`'ı (ve `is_hdr()`'ı)
 videonun renklerini söyler, media3'ün `Format.colorInfo`'su gibi. `KOMPOZ_HDR=0` pencereleri SDR'de tutar;
 `KOMPOZ_HDR=1` sistemin söylemediği yerde ekranı HDR sayar (HDR'yi yöneten bir Wayland bileşikleyicisi);
-`KOMPOZ_HDR=extended` Android 14+'ta HDR10 yerine genişletilmiş aralıklı çıkışı dener (sınırlara bakın). Her platform
-için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın. Web'de HDR bir videonun tuvali WebGPU'nun genişletilmiş ton
-eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
+`KOMPOZ_HDR=extended` Android 14+'ta HDR10 yerine genişletilmiş aralıklı çıkışı dener (sınırlara bakın). Web'de HDR bir videonun tuvali WebGPU'nun
+genişletilmiş ton eşlemesiyle yarım kayan noktalı olur (tarayıcıda yoksa SDR).
 
 `VideoPlayerSurface(state, surface_type = VideoSurfaceType::NativeLayer)` (media3'ün `SURFACE_TYPE_SURFACE_VIEW`'ı;
 varsayılan `Texture`, `SURFACE_TYPE_TEXTURE_VIEW`'dır) videoyu bunun yerine sistemin kendi yüzeyinde gösterir —
@@ -755,10 +754,11 @@ Android'de pencerenin arkasındaki SurfaceView, Wayland'de bir alt yüzey, web'd
 görünümünün Metal katmanının altındaki bir AVPlayerLayer, Windows penceresinin arayüzünün altındaki bir
 DirectComposition görseli (bir tane varken pencere DirectComposition üzerinden gösterilir); X11'de içeriğin üstünde,
 uygulamanın çizdiği yerden kesilen bir çocuk pencere — çözücünün tamponlarını sistem birleştirir: en az güç ve kopya,
-ama KompozR'un kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz. Uygulamanın üstüne çizdikleri
+ama KompozR'ın kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz. Uygulamanın üstüne çizdikleri
 (altyazılar, üst katman, yarı saydam denetimler ve gölgeleri) resimle karışır; yalnızca X11'de yarı saydam bir kısım
 orada resmi değil uygulamanın karesini gösterir.
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
+Her platform için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
 ## Android'in medya motorları
 
@@ -906,8 +906,8 @@ pub async fn is_hdr_online(url: String, token: String) -> bool {
 }
 ```
 
-Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime ve Matroska/WebM dosyalarını her platformda aynı biçimde
-kendisi okur, yalnızca başlıklarını (HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
+Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime, Matroska/WebM ve MPEG-TS dosyalarını her platformda aynı
+biçimde kendisi okur, yalnızca başlıklarını (bir taşıma akışının başını ve sonunu; HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
 söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
 ## Log görüntü ve LUT'lar
@@ -927,7 +927,7 @@ let lut = Arc::new(Lut3d::parse_cube(&std::fs::read_to_string(path)?)?);
 state.playback().set_color_transform(ColorTransform::ToDisplayThenLut { curve: None, lut });
 ```
 
-Her motor ortamın kabının söylediklerini aynı biçimde okur (aşama 17 V9): kamera üst verisinin adlandırdığı log
+Her motor ortamın kabının söylediklerini aynı biçimde okur: kamera üst verisinin adlandırdığı log
 eğrisi (MP4/MOV kutuları, Matroska etiketleri; AVFoundation'ın koyduğu Apple Log etiketi), her karenin HDR10+ üst
 verisi (sahnenin tepesi ton eşlemeyi yönlendirir; platformun çözücüsü onu vermiyorsa dosyanın kendi örneklerinden
 okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve Dolby Vision, platformun Dolby Vision

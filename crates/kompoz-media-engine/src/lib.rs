@@ -15,8 +15,9 @@
 //! told, a seek's position is the one asked for, a paused position is the frame on screen, a playlist's next item is
 //! opened ahead of the end and swapped in, errors fall in four kinds, events of a source replaced are dropped…).
 //! The platform's engine only plays (the [`engine`] module's contract, set by kompoz-platform: GStreamer on Linux,
-//! loaded at run time; an HTML `<video>` on the web; the other platforms' engines come next, opening a media there
-//! failing until then with an error saying so). [`test_engine`] is a scripted engine for tests.
+//! loaded at run time; Media Foundation's media engine on Windows; AVFoundation on macOS; Media3's ExoPlayer or
+//! KompozR's own MediaCodec engine on Android; an HTML `<video>` on the web). [`test_engine`] is a scripted engine for
+//! tests.
 
 #![allow(non_snake_case)]
 

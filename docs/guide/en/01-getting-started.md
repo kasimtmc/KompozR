@@ -25,6 +25,8 @@ cargo xtask new my-app --rust             # its UI in Rust (src/lib.rs)
 cargo xtask new my-app --android --web    # with its Android project and its web page
 ```
 
+The app is made in the current folder, or in `--path <dir>`. Made in the checkout's `examples/` (`--path examples`), it is a package of KompozR's workspace, and the tasks below find it by its name; anywhere else it is a workspace of its own.
+
 The new crate has its manifest (with `[package.metadata.kompoz]`: the app's name, its id, its icons, what the packages say of it), its icons and Windows resources, and a UI that counts clicks. Run it with `cargo run`; without a display, `KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 30; shot shot.png; quit" cargo run` draws it into a PNG.
 
 ## The two syntaxes
@@ -141,11 +143,13 @@ Both syntaxes are the same API: a Kotlin file can call Rust composables and Rust
 cargo run                                          # this computer: Wayland or X11, Windows, macOS
 cargo xtask dev -p my-app                          # rebuilt and restarted at each save (part 13)
 cargo xtask dev web -p my-app                      # the web, served at http://127.0.0.1:8765/
-cargo xtask dev android -p my-app                  # Android, on a device or an emulator (an app made with --android)
+cargo xtask dev android -p my-app                  # Android, on a device or an emulator (adb)
 cargo xtask package linux --package my-app         # what you ship (part 13)
 ```
 
-An app made outside KompozR's checkout gets `cargo kompoz …` in its own folder (the checkout's tasks, where it
-depends on the checkout by path): `cargo kompoz dev -p my-app`.
+`-p` and `--package` name a package of KompozR's workspace: an app made with `--path examples`. An app made anywhere
+else gets `cargo kompoz …` in its own folder (the checkout's tasks, where it depends on the checkout by path), and its
+packages are made from its manifest: `cargo kompoz package linux --manifest-path Cargo.toml`. Hot restart takes the
+workspace's packages only.
 
 Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU.

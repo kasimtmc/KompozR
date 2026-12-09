@@ -7,6 +7,10 @@
 //!
 //! It knows nothing of layout or drawing: what composables emit is a [`Node`] the UI layer defines, and a host
 //! drives a [`Composition`] frame by frame (its child compositions with it).
+//!
+//! What every crate shares sits here too: Kotlin's standard library as the Kotlin syntax calls it ([`kt`]), the
+//! process's environment, the user's languages and the time zone ([`environment`]), clocks that work on the web
+//! ([`clock`]), and thread-locals without Android's limit ([`tls`]).
 
 #![allow(non_upper_case_globals)]
 

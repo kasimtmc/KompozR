@@ -76,7 +76,7 @@ fn UserPreview(#[preview_parameter(UserProvider, limit = 2)] user: User) {
 | `background_color` | `backgroundColor` | ARGB, Kotlin's `Long`: `0xFF202020`. |
 | `ui_mode` | `uiMode` | Android's `Configuration.UI_MODE_*` bits: `UI_MODE_NIGHT_YES` shows the dark theme (`is_system_in_dark_theme`), `UI_MODE_NIGHT_NO` the light one. |
 | `font_scale` | `fontScale` | The text size (`LocalDensity`'s font scale). |
-| `locale` | `locale` | A BCP 47 tag (`"tr-TR"`) or Android's form (`"fr-rCA"`, `"b+sr+Latn"`): the configuration's locales, the library's texts, the layout direction, the resources' language. |
+| `locale` | `locale` | A BCP 47 tag (`"tr-TR"`) or Android's form (`"fr-rCA"`, `"b+sr+Latn"`): the configuration's locales, KompozR's texts, the layout direction, the resources' language. |
 | `device` | `device` | `Devices.PIXEL_5`, `Devices.TABLET`, an `"id:…"` or a `"spec:width=…dp,height=…dp,dpi=…"` (with `parent=` and `orientation=`): the screen's size and density. |
 | `show_system_ui` | `showSystemUi` | The device's whole screen (KompozR draws no status bar). |
 | `wallpaper` | `wallpaper` | `Wallpapers.*`: the dynamic color scheme of Compose's example wallpapers. |

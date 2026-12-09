@@ -1,6 +1,6 @@
 # 5. Text and input
 
-Text is KompozR's own and pure Rust: fonts are read with `skrifa`, shaped with HarfRust, the system's fonts and fallbacks found with fontique, emoji included. Paragraphs follow the full Unicode bidirectional algorithm and line breaking.
+Text is KompozR's own and pure Rust: fonts are read with `skrifa`, shaped with HarfRust, the system's fonts and fallbacks found with fontique, emoji included; symbols such as ↕ come from the system's own fallback fonts, in the order the system gives them. Paragraphs follow the full Unicode bidirectional algorithm and line breaking.
 
 ## Styled text
 

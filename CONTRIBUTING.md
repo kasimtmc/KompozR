@@ -25,6 +25,7 @@ cargo run -p counter           # a small example; cargo run -p showcase --releas
 | `KOMPOZ_DISPLAY_TESTS=1` | a real display: Wayland (Weston), X11 (Xvfb), Windows' and macOS's windows |
 | `KOMPOZ_XKB_REQUIRED=1`, `KOMPOZ_DBUS_REQUIRED=1`, `KOMPOZ_CURL_REQUIRED=1` | libxkbcommon, a D-Bus daemon, libcurl on Linux |
 | `KOMPOZ_WPE_REQUIRED=1` | WPE WebKit (the Linux WebView) |
+| `KOMPOZ_GSTREAMER_REQUIRED=1`, `KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1`, `KOMPOZ_SMTC_REQUIRED=1` | GStreamer (the Linux media engine), Media Foundation and the System Media Transport Controls (Windows) |
 | `KOMPOZ_RUST_ANALYZER_REQUIRED=1`, `KOMPOZ_KATE_REQUIRED=1` | rust-analyzer and Kate for the language server's tests |
 
 Per platform:
@@ -32,8 +33,8 @@ Per platform:
 - **Linux**: all of the above; the display tests on Weston and Xvfb as CI's `linux-display` job runs them.
 - **Windows**: `cargo test` on Windows (MSVC), the display tests with `KOMPOZ_DISPLAY_TESTS=1`; the Windows target is also checked from Linux with MinGW.
 - **macOS**: `cargo test` and the display tests on a Mac.
-- **Android**: `cargo xtask android build|install|shots|compare|a11y` with the SDK and NDK, on a device or an emulator; `cargo xtask android ci-emulator` runs CI's emulator checks.
-- **Web**: `cargo +nightly check-web --workspace`; `cargo xtask web test` (the Counter's and the showcase's shots in a headless browser) and `cargo xtask web-gpu-test` (the renderer on WebGPU).
+- **Android**: `cargo xtask android build|install|shots|compare|a11y` with the SDK and NDK, on a device or an emulator; `cargo xtask android ci-emulator` runs CI's emulator checks, and `webview-check`, `filekit-check`, `window-check` and `media-check` the examples' and the media engines' checks.
+- **Web**: `cargo +nightly check-web --workspace`; `cargo xtask web test` (the Counter's and the showcase's shots in a headless browser), `cargo xtask web webview-check` and `web media-check` (the WebView and the media player in the browser) and `cargo xtask web-gpu-test` (the renderer on WebGPU).
 - **Unsafe code** in `kompoz-runtime` runs under Miri: `cargo +nightly miri test -p kompoz-runtime --lib --test runtime --test macros`.
 
 ## CI
@@ -42,7 +43,7 @@ Per platform:
 
 ## The xtask commands
 
-`cargo xtask <task>` (`xtask/src/main.rs` lists them all). Those that write committed files have a `--check` that CI runs; run the writing form when you change what they read:
+`cargo xtask <task>` (`xtask/src/main.rs` lists them all). Those that write committed files have a `--check` (CI runs those of `kotlin-index`, `docs`, `components-list`, `tzdata` and `shaders`); run the writing form when you change what they read:
 
 | Command | Writes | From |
 | --- | --- | --- |

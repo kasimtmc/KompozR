@@ -1,6 +1,6 @@
-# KompozR 0.1.0'ın bilinen sınırları
+# KompozR'ın bilinen sınırları
 
-0.1.0'ın henüz yapmadıkları, bilerek sonraya bırakılanlar ve gerçek donanımda elle değil yalnızca sürekli
+KompozR'ın henüz yapmadıkları, bilerek sonraya bırakılanlar ve gerçek donanımda elle değil yalnızca sürekli
 tümleştirmede, wine altında ya da öykünücüde denenenler. Burada yazmayan her şeyin Compose'daki gibi çalışması
 beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 
@@ -14,6 +14,12 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   derlenir.
 - Flatpak, uygulamanın programından yerelde oluşturulur; Flathub'a bir şey yayımlanmadı.
 
+## Linux
+
+- Giriş yöntemleri (text-input-v3, XIM) gerçek bir fcitx5 ya da IBus ile elle denenmedi.
+- Gerçek bir pencerede elle denenmeyenler: kaydırma çubuklarının üstünde durma ve onları sürükleme, menülerde klavyeyle
+  dolaşma, ölçekleri farklı ekranlar arasında sürükleme simgeleri, X11'de dokunarak sürükleme.
+
 ## Linux (Wayland)
 
 - Bir `Window`'un konumu ve `alwaysOnTop` uygulanmaz: Wayland'de bir istemcinin bunları belirlemesine yarayan bir
@@ -24,6 +30,7 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   masaüstlerinde gitmez.
 - Giriş yöntemleri zengin içerik (resim, dosya) gönderemez: text-input-v3 yalnızca metin taşır.
 - PRIMARY seçimi (orta tıkla yapıştırma) desteklenmez; Compose for Desktop'ta da yoktur.
+- Kalem bir pencereyi başlık çubuğundan taşıyamaz: basışı, taşımanın sıra numarası olarak birleştiriciye verilmez.
 
 ## Linux (X11)
 
@@ -83,6 +90,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ana makine başına tek pencere durumu); Android'deki Compose her açılır pencereye kendi penceresini verir.
 - Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
 - Sıcak yeniden başlatma (`cargo xtask dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
+- Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
+  masaüstündeki gibi.
+- Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
+  aygıtları dinlenmez, bu yüzden masaüstündeki gibi kapalı kalır.
+- Android TV'nin eksen kaydırması (`PivotBringIntoViewSpec`) yok: kaydırılabilirler öğeleri masaüstündeki gibi görünüme
+  getirir.
+- Esneyen kaydırma taşması Android'in "animasyonları kaldır" ayarına uymaz: yine esner.
 
 ## Web
 
@@ -105,7 +119,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Windows, sürekli tümleştirmede lavapipe (yazılımla Vulkan) üzerinde ve wine altında çalıştı; gerçek bir Windows
   GPU sürücüsü denenmedi.
 - Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
-  kareler görüldü; araştırılmadı.
+  kareler görüldü; araştırılmadı. Bir yazı tipinin ipuçlayıcıdaki ilk kullanımı bir karenin yaklaşık 34 ms'sini alır.
+- Bir NVIDIA RTX GPU'da çizgiyle çizilmiş bir yolun son pikselinin saydamlığı çizicinin bir durumunda 18, ötekinde 17
+  görüldü (başvuru resimlerinin hoşgörüsü içinde); nedeni araştırılmadı.
 - Bir karodan (4096 px; aygıtın dokuları daha küçükse daha az) büyük bir bitmap'e karolar hâlinde çizilir, karolar
   hâlinde tutulur ve çizilir. Tuttuğu, hepsini tutan tek bir dokunun tuttuğuyla bit bit aynıdır (bir bitmap'in
   çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynakta bulundukları yerden
@@ -136,6 +152,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Bellek önbelleği yerel bir dosyanın değiştiğini, resmi yeniden gösterilirken görür, gösterilip dururken değil;
   yalnız zamanından ve boyutundan anlar, `content://` olanınkini de sağlayıcısında böyle bir sütun varsa. Uygulamanın
   varlıklarına ve http(s) adreslerine bakılmaz.
+- SVG resimleri (kaynakların `.svg`'leri): `text`, `image` ve `foreignObject` öğeleri çizilmez; `filter`, `mask`,
+  `pattern` ve `marker` okunmaz (değiştirecekleri şey onlarsız çizilir).
+- Animasyonlu bir vektör (`<animated-vector>`), `painterResource`'un kullandığından daha eski bir vektör okuyucusuyla
+  okunur; bu okuyucu vektörün `alpha`'sını yollarının saydamlığına katar, Compose ise ayrı tutar.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,
@@ -149,7 +169,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   katmanlar o sırada yarım kayan noktalıdır, her karede pencerenin tümü kodlanır. SDR video sRGB'de kalır, HDR'siz bir
   ekranda HDR video ona ton eşlenir. macOS'ta her pencere renk uzayını (sRGB, Display P3 ya da HDR'ınki)
   sisteme bildirir, arayüzün renkleri hepsinde aynıdır. Windows'ta (SDR masaüstü uygulamalar için sRGB'dir) ve Linux'ta (bir bileşikleyicinin bir
-  sRGB rengi Display P3 yüzeyde aynı gösterdiği doğrulanmadı) yoktur: orada sRGB. Henüz bir cihazda sınanmadı.
+  sRGB rengi Display P3 yüzeyde aynı gösterdiği doğrulanmadı) yoktur: orada sRGB. Yalnızca bir Android telefonda
+  (Xiaomi 14 Ultra) elle denendi.
 - Ultra HDR: kazanç haritaları JPEG'lerden okunur (Adobe'nin XMP `hdrgm` 1.0'ı, ISO 21496-1), HEIF ya da AVIF'ten
   okunmaz; istendiğinde JPEG'lere yazılır (`JpegOptions.withGainmap`; `compress`, Android'inki gibi bitmap'in kendi
   haritasını yazmaz); kendi resmi HDR olan bir dosya olduğu gibi gösterilir. Bir istek izin verdiğinde (`allowHdr`)
@@ -171,6 +192,35 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sırasını izler: ↕ ve ↔ metin, ☀, ☎, ♥ ve ❤ emoji olur (U+FE0E ve U+FE0F seçer). Windows, macOS ve Linux'ta bir metin
   yazı tipinde bulundukları sürece metindirler; Windows ve macOS'ta bu, Compose Multiplatform'la karşılaştırılmadı.
 - Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
+- `Hyphens.Auto` hiçbir sözcüğü hecelerinden bölmez: KompozR heceleme örüntüleriyle gelmez, platformlarınkiler de
+  kullanılmaz.
+- Metindeki madde imli listeler (`withBulletList`) aktarılmadı.
+
+## Çalışma zamanı
+
+- `retain { }` (Compose'un saklanan değerleri: kaydedilmeden bir yapılandırma değişikliğinden geçenler) aktarılmadı.
+- Birlikte geçersizleşen kapsamlar, Compose'daki gibi yuva tablosundaki sıralarıyla değil, derinliklerine göre en
+  dıştakinden başlayarak yeniden oluşturulur; oluşturulan şey aynıdır.
+- `Channel.CONFLATED` yok (`Channel(capacity, onBufferOverflow)` var).
+- `compositionLocalOf(policy) { … }` Rust'ta `static` olamaz (ilke işlevleri `const fn` değildir);
+  `compositionLocalOf { … }` olabilir.
+
+## Gezinme
+
+- Bilerek: KompozR'ın gezinmesi XML değil koddur (türlü rotalar, Navigation 3). Navigation 2'nin yalnızca Android'e
+  özgü arayüzü — XML gezinme çizgeleri ve onları okuyan, Safe Args'ın `NavDirections`'ı ve eylemleri,
+  `ActivityNavigator`, `NavDeepLinkBuilder` ve onun `PendingIntent`'i — olduğu gibi aktarılmadı; KompozR'ın kendi
+  gezinmesine yarayan parçaları ileride alınabilir.
+- Başlangıç hedefinde `navigateUp()`, uygulamanın üst ekranına gitmek yerine false verir.
+- Bir `NavType`'ın float ve double bağımsız değişkenleri Java'nın on altılık kayan noktalı sayılarını (`0x1.8p1`)
+  okumaz.
+
+## Rust yazımı
+
+- `Some(Rc::new(…))` içinde verilen bir kapanış belleğe alınmaz: onu alan bir oluşturulabilir işlev atlanmaz (Compose
+  boş olabilen lambdaları belleğe alır). Kapanışı onu alan bir parametreye adıyla verin.
+- Kurucu olmayan bir işleve sırayla verilen bağımsız değişkenler parametrelerinin türlerine dönüştürülmez; bir
+  `Option<Option<T>>` parametresine verilen `None` belirsizdir.
 
 ## Kotlin yazımı
 
@@ -209,6 +259,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     uygulama tek bir etkinliktir.
   - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
+  - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
+    kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
+    kopyasını görür.
 
 ## WebView
 
@@ -314,8 +367,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
   oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
 - Android aygıtın çözücülerinin oynattığını oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH ve
-  Smooth Streaming Gradle modülleriyle). Motorları yalnızca API 34 öykünücüsünde çalıştı (`cargo xtask android
-  media-check [--engine exoplayer|mediacodec]`, ikisi de CI'da), bir telefonda değil.
+  Smooth Streaming Gradle modülleriyle). Motorları sürekli tümleştirmede API 34 öykünücüsünde çalışır (`cargo xtask
+  android media-check [--engine exoplayer|mediacodec]`) ve bir telefonda (Xiaomi 14 Ultra) elle denendi.
 - Android'in iki motoru vardır (aşama 17 V8), `AndroidEngine` ile seçilir (`EngineConfig.android_engine`,
   `create_media_playback_state(android_engine = …)` ya da uygulama genelinde `set_default_android_engine`): ExoPlayer
   (`:kompoz-media` ve onun AndroidX Media3 kitaplıkları) ve KompozR'ın kendi MediaCodec motoru (NDK'nin
@@ -576,8 +629,8 @@ Vico'dan ayrılanlar:
 
 ## Kimlik doğrulama istemi ve güvenli pencereler
 
-- İstem henüz bir cihazda denenmedi: Android'inki, Windows Hello'nunki ve macOS'unki derlenir, yanıtları birim
-  sınamalarından geçer; polkit'inki sınamanın kendi polkit'ine karşı sınanır.
+- İstem yalnızca bir Android telefonda (parmak iziyle, Xiaomi 14 Ultra) elle denendi: Windows Hello'nunki ve
+  macOS'unki derlenir, yanıtları birim sınamalarından geçer; polkit'inki sınamanın kendi polkit'ine karşı sınanır.
 - Webde yoktur: WebAuthn bir kullanıcıyı, onu kaydetmiş bir sunucuya kanıtlar; tek başına bir uygulama için istemi
   yoktur. Başsız çalışmada da yoktur.
 - Windows Hello ve polkit tek başına biyometri ya da tek başına PIN veya parola, macOS ise tek başına parola
@@ -599,7 +652,8 @@ Vico'dan ayrılanlar:
 
 ## Titreşim
 
-Henüz hiçbir aygıtta elde denenmedi: desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl hissedildiği değil.
+Yalnızca bir Android telefonda hissedildi (motoru hazır ilkelleri değil dalga biçimlerini çalan Xiaomi 14 Ultra): başka
+yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl hissedildiği değil.
 
 - Süren bir titreşimin keskinliğini yalnızca zarf etkileri olan Android 16 donanımı denetler; başka yerlerde keskinlik
   yalnız vuruşları değiştirir (hangi hazır vuruş, ne uzunlukta bir darbe). O donanımda da aralıksız titreşen bir
@@ -627,6 +681,10 @@ Henüz hiçbir aygıtta elde denenmedi: desenlerin her platformun biçimine çev
   dizini kullanılır.
 - Sıcak yeniden başlatma ve önizlemeler: Windows ve macOS'taki dosya izleyiciler derlenir ama o sistemlerde
   çalıştırılmadı.
+- `cargo xtask dev` ve `cargo xtask preview` yalnızca KompozR'ın kendi çalışma alanının paketlerini alır
+  (`cargo xtask new --path examples` ile yapılan bir uygulama): başka yerde yapılan bir uygulama `cargo kompoz package …
+  --manifest-path Cargo.toml` ile paketlenir, ama sıcak yeniden başlatması ve önizlemeleri yoktur. `cargo xtask dev
+  android` uygulamanın kendi `android/` projesini değil, uygulamanın koduyla vitrinin Gradle projesini derler.
 
 ## Paketleme ve yayın
 

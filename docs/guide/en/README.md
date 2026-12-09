@@ -13,14 +13,14 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 3. [Layout](03-layout.md): rows, columns, boxes, weights, lazy lists, a layout of your own.
 4. [Modifiers](04-modifiers.md): their order, modifiers of your own, drawing behind content.
 5. [Text and input](05-text-and-input.md): styled text, text fields.
-6. [Graphics and animation](06-graphics-and-animation.md): `Canvas`, animated values, `AnimatedVisibility`.
+6. [Graphics and animation](06-graphics-and-animation.md): `Canvas`, images (decoding, their colors and Ultra HDR, animated GIFs and WebPs, drawing offscreen, saving), animated values, `AnimatedVisibility`.
 7. [Material 3](07-material3.md): `Scaffold`, bars, snackbars, themes.
 8. [Navigation, lifecycle and ViewModel](08-navigation-lifecycle-viewmodel.md): typed routes, ViewModels and their state flows.
 9. [Resources](09-resources.md): `kompozResources/`, strings in the UI's language, plurals, images.
-10. [Platform services](10-platform-services.md): windows, the tray, notifications, the clipboard, drag and drop, file dialogs, the WebView, the app's identity, a video's window on Android (external surfaces, picture-in-picture, brightness, orientation, the system bars).
+10. [Platform services](10-platform-services.md): windows, the tray, notifications, the clipboard, drag and drop, file dialogs, the authentication prompt and secure windows, haptics, the WebView, the app's identity, a video's window on Android (external surfaces, picture-in-picture, brightness, orientation, the system bars), video and HDR, Android's media engines, what a media is, log footage and LUTs.
 11. [Accessibility](11-accessibility.md): semantics, screen readers on each platform.
 12. [Testing](12-testing.md): `kompoz::test`, headless UI tests.
-13. [Tools](13-tools.md): hot restart, previews, packaging, the editors.
+13. [Tools](13-tools.md): hot restart, previews, the editors, packaging, profiling and scripts.
 14. [The Kotlin syntax](14-kotlin-syntax.md): what is supported, how it maps to Rust, its limits.
 15. [Charts](15-charts.md): lines and columns, their data, axes and colors.
 

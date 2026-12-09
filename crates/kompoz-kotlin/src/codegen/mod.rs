@@ -54,8 +54,8 @@
 //! (`overloads`), operator and infix functions (`operators`), properties by delegates, with accessors, `lateinit`,
 //! top-level `var`s and extension properties (`property`), local and anonymous functions, callable references and
 //! Kotlin's capture of `var`s by reference (`capture`), jumps out of inline lambdas and inline functions' suspending
-//! twins (`jumps`), varargs and spreads, nullable and suspending function types. What isn't translated yet is an error
-//! saying it comes with stage 16, at the Kotlin construct.
+//! twins (`jumps`), varargs and spreads, nullable and suspending function types. What isn't translated is an error at
+//! the Kotlin construct, saying so.
 //!
 //! Stage 15's closing adds the Android APIs Compose's samples use, on every platform: `LocalConfiguration` and
 //! `LocalContext` (an `android.content.res.Configuration`: the activity's on Android, the window's elsewhere;
