@@ -688,7 +688,7 @@ pub(crate) type IsEnabled = Rc<dyn Fn() -> bool>;
 
 /// Enabled always (Compose's default `{ true }`).
 pub(crate) fn always_enabled() -> IsEnabled {
-    kompoz_runtime::thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static ALWAYS: IsEnabled = Rc::new(|| true);
     }
     ALWAYS.with(|a| a.clone())

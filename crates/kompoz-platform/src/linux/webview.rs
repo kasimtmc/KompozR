@@ -886,7 +886,7 @@ impl Web {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static WEB: RefCell<Web> = RefCell::new(Web::default());
 }
 

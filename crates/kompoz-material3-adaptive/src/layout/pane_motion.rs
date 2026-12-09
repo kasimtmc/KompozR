@@ -164,7 +164,7 @@ const IntRectVisibilityThreshold: IntRect = IntRect { left: 1, top: 1, right: 1,
 impl PaneMotionDefaults {
     /// The bounds' spring (Compose's `AnimationSpec`): damping 0.8, stiffness 380, to within 1 px.
     pub fn AnimationSpec() -> Arc<dyn FiniteAnimationSpec<IntRect>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<IntRect>> = Arc::new(SpringSpec::new(0.8, 380.0, Some(IntRectVisibilityThreshold)));
         }
         SPEC.with(Arc::clone)
@@ -172,7 +172,7 @@ impl PaneMotionDefaults {
 
     /// The same spring started a tenth of its duration later (Compose's `DelayedAnimationSpec`).
     pub fn DelayedAnimationSpec() -> Arc<dyn FiniteAnimationSpec<IntRect>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<IntRect>> = Arc::new(DelayedSpringSpec::new(0.8, 380.0, 0.1, Some(IntRectVisibilityThreshold)));
         }
         SPEC.with(Arc::clone)
@@ -180,7 +180,7 @@ impl PaneMotionDefaults {
 
     /// The visibility's spring (Compose's `VisibilityAnimationSpec`): damping 0.8, stiffness 380.
     pub fn VisibilityAnimationSpec() -> Arc<dyn FiniteAnimationSpec<f32>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<f32>> = Arc::new(SpringSpec::<f32>::new(0.8, 380.0, None));
         }
         SPEC.with(Arc::clone)
@@ -188,7 +188,7 @@ impl PaneMotionDefaults {
 
     /// The bounds' spring of an offset (Compose's `OffsetAnimationSpec`).
     pub fn OffsetAnimationSpec() -> Arc<dyn FiniteAnimationSpec<IntOffset>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<IntOffset>> = Arc::new(DerivedOffsetAnimationSpec { bounds_spec: PaneMotionDefaults::AnimationSpec() });
         }
         SPEC.with(Arc::clone)
@@ -196,7 +196,7 @@ impl PaneMotionDefaults {
 
     /// The bounds' spring of a size (Compose's `SizeAnimationSpec`).
     pub fn SizeAnimationSpec() -> Arc<dyn FiniteAnimationSpec<IntSize>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<IntSize>> = Arc::new(DerivedSizeAnimationSpec { bounds_spec: PaneMotionDefaults::AnimationSpec() });
         }
         SPEC.with(Arc::clone)
@@ -204,7 +204,7 @@ impl PaneMotionDefaults {
 
     /// The delayed spring of an offset (Compose's `DelayedOffsetAnimationSpec`).
     pub fn DelayedOffsetAnimationSpec() -> Arc<dyn FiniteAnimationSpec<IntOffset>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<IntOffset>> = Arc::new(DerivedOffsetAnimationSpec { bounds_spec: PaneMotionDefaults::DelayedAnimationSpec() });
         }
         SPEC.with(Arc::clone)
@@ -212,7 +212,7 @@ impl PaneMotionDefaults {
 
     /// The delayed spring of a size (Compose's `DelayedSizeAnimationSpec`).
     pub fn DelayedSizeAnimationSpec() -> Arc<dyn FiniteAnimationSpec<IntSize>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static SPEC: Arc<dyn FiniteAnimationSpec<IntSize>> = Arc::new(DerivedSizeAnimationSpec { bounds_spec: PaneMotionDefaults::DelayedAnimationSpec() });
         }
         SPEC.with(Arc::clone)

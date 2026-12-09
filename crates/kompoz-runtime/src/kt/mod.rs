@@ -471,4 +471,4 @@ pub use crate::__kt_template as template;
 pub use crate::__kt_top_level as top_level;
 pub use crate::__kt_top_level_with as top_level_with;
 /// (top-level values and objects: one per thread)
-pub use crate::thread_local;
+pub use crate::tls::thread_local;

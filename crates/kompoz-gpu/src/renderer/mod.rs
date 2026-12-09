@@ -417,10 +417,17 @@ fn intersect(a: IRect, b: IRect) -> IRect {
     IRect::new(x0, y0, (x1 - x0).max(0), (y1 - y0).max(0))
 }
 
+/// A pixel's coordinate, kept where a rect's size and its far edge fit an i32: an endless clip (a pull-to-refresh
+/// indicator's, left and right) still reaches over every target.
+fn whole(v: f32) -> i32 {
+    const FAR: f32 = (1 << 29) as f32;
+    v.clamp(-FAR, FAR) as i32
+}
+
 /// The whole pixels `r` touches.
 fn pixels_of(r: Rect) -> IRect {
-    let (x0, y0) = (r.left.floor() as i32, r.top.floor() as i32);
-    IRect::new(x0, y0, r.right.ceil() as i32 - x0, r.bottom.ceil() as i32 - y0)
+    let (x0, y0) = (whole(r.left.floor()), whole(r.top.floor()));
+    IRect::new(x0, y0, whole(r.right.ceil()) - x0, whole(r.bottom.ceil()) - y0)
 }
 
 impl Renderer {

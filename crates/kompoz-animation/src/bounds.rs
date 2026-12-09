@@ -50,7 +50,7 @@ pub fn BoundsTransform<S: FiniteAnimationSpec<Rect>>(
     Rc::new(block)
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The one default bounds transform (so the elements given it stay equal).
     static DEFAULT_BOUNDS_TRANSFORM: Rc<dyn BoundsTransform> = Rc::new(|_: Rect, _: Rect| {
         named_args!(spring(

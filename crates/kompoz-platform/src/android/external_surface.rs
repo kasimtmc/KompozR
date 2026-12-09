@@ -57,7 +57,7 @@ struct Given {
     _surface: Global,
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The engines' composables, by their ids (what the Kotlin classes' natives are given).
     static ENGINES: RefCell<HashMap<jlong, ExternalSurfaceEvents>> = RefCell::new(HashMap::new());
     /// The surfaces given now, by their engines' ids.

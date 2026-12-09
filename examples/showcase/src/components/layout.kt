@@ -195,9 +195,12 @@ fun SupportingPaneSection() {
     val typography = MaterialTheme.typography
     val scope = rememberCoroutineScope()
     Section("SupportingPaneScaffold") {
-        Text("Dikey telefonda ana bölme; \"İlgili\" destek bölmesini kaydırarak getirir (geri tuşu döner). Geniş pencerede destek bölmesi sonda.",
+        // A tall window (900 dp and more) has room for both panes, one above the other: the box is as tall as they need.
+        val stacked = navigator.scaffoldDirective.maxVerticalPartitions > 1 && navigator.scaffoldDirective.maxHorizontalPartitions == 1
+        Text(if (stacked) "Uzun ekranda destek bölmesi ana bölmenin altında; kısa ve dar pencerede \"İlgili\" ile gelir, geniş pencerede sonda."
+             else "Dikey telefonda ana bölme; \"İlgili\" destek bölmesini kaydırarak getirir (geri tuşu döner). Geniş pencerede destek bölmesi sonda.",
              color = cs.onSurfaceVariant, style = typography.bodySmall)
-        Box(modifier = Modifier.fillMaxWidth().height(240.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) {
+        Box(modifier = Modifier.fillMaxWidth().height(if (stacked) 480.dp else 240.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))) {
             NavigableSupportingPaneScaffold(
                 navigator = navigator,
                 mainPane = {
@@ -338,7 +341,7 @@ fun PositionLines(where: State<LayoutCoordinates?>, placed: State<IntOffset>, co
 @Kompozable
 fun PositionSection() {
     val cs = MaterialTheme.colorScheme
-    val where = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val where = remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }  // (the same coordinates each time, moved)
     val placed = remember { mutableStateOf(IntOffset.Zero) }
     Section("onGloballyPositioned · onPlaced · LayoutCoordinates") {
         Column(modifier = Modifier.fillMaxWidth().background(cs.tertiaryContainer, RoundedCornerShape(16.dp)).padding(16.dp)
@@ -403,8 +406,8 @@ fun CarouselSection() {
         // The name fades with the item's size (carouselItemDrawInfo, read while drawing).
         HorizontalMultiBrowseCarousel(state = browse, preferredItemWidth = 186.dp, modifier = Modifier.fillMaxWidth().height(200.dp), itemSpacing = 8.dp) { i ->
             val info = carouselItemDrawInfo
-            // maskBorder: a thin light line along the part of the photo the item shows.
-            Box(modifier = Modifier.fillMaxSize().background(hueColor(i * 7)).maskBorder(BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)), RoundedCornerShape(28.dp)),
+            // maskClip, maskBorder: the part of the photo the item shows, its corners round, a thin light line along it.
+            Box(modifier = Modifier.fillMaxSize().maskClip(RoundedCornerShape(28.dp)).background(hueColor(i * 7)).maskBorder(BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)), RoundedCornerShape(28.dp)),
                 contentAlignment = Alignment.BottomStart) {
                 AsyncImage(model = photos[i % 3], contentDescription = names[i], modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Text(names[i], modifier = Modifier.graphicsLayer {
@@ -421,8 +424,8 @@ fun CarouselSection() {
         // One large in the middle, a small one either side (the first and the last large at the ends).
         Text("Ortada büyük olan: ${names[hero.currentItem]}", color = cs.onSurfaceVariant, style = typography.bodyMedium)
         HorizontalCenteredHeroCarousel(state = hero, modifier = Modifier.fillMaxWidth().height(180.dp), itemSpacing = 8.dp) { i ->
-            Box(modifier = Modifier.fillMaxSize().background(hueColor(i * 9)), contentAlignment = Alignment.BottomStart) {
-                AsyncImage(model = photos[(i + 1) % 3], contentDescription = names[i], modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(modifier = Modifier.fillMaxSize().maskClip(RoundedCornerShape(28.dp)).background(hueColor(i * 9)), contentAlignment = Alignment.BottomStart) {
+                AsyncImage(model = photos[i % 3], contentDescription = names[i], modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Text(names[i], modifier = Modifier.padding(16.dp, 12.dp), color = Color.White, style = typography.titleMedium)
             }
         }

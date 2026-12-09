@@ -15,7 +15,7 @@ use std::sync::Arc;
 /// An animation spec of the fraction a style's property animates by.
 pub(crate) type FloatSpec = Arc<dyn AnimationSpec<f32>>;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// Compose's DefaultSpringSpec (`spring<Float>()`), shared so it is known by its identity as well.
     static DEFAULT_SPRING_SPEC: FloatSpec = Arc::new(spring::<f32>());
 }

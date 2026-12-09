@@ -494,7 +494,7 @@ fn FloatingActionButtonMenuItemImpl(
     });
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// Compose's private `MenuItemRuler`: how far down from the column's top the shown items start (a ruler holds a
     /// reference counted value, so one per thread here; the UI is one thread).
     static MENU_ITEM_RULER: HorizontalRuler = HorizontalRuler::named("MenuItemRuler");
@@ -811,7 +811,7 @@ impl ToggleFloatingActionButtonDefaults {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     // The defaults' lambdas, one each (1.6's private `DefaultContainerSize`, … vals): the same instance each call, so
     // a toggleable FAB remembering what it computes of them (keyed by the lambda) keeps it.
     static DEFAULT_CONTAINER_SIZE: Rc<dyn Fn(f32) -> Dp> = Rc::new(|progress| lerp_dp(FabInitialSize, FabFinalSize, progress));

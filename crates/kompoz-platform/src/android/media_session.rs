@@ -172,7 +172,7 @@ impl PlatformMediaSession for AndroidMediaSession {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The session started last (what [`control`] acts on).
     static CURRENT: RefCell<Option<Global>> = const { RefCell::new(None) };
 }
@@ -191,7 +191,7 @@ fn command_of(code: jint, value: jlong) -> Option<SessionCommand> {
     })
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The tree shown last (the UI thread's: Java's main thread, where `nativePlay` comes): what the numbers a
     /// browser's request comes back as mean.
     static LIBRARY: RefCell<Option<LibraryItem>> = const { RefCell::new(None) };

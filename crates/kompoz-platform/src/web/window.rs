@@ -273,7 +273,7 @@ impl Drop for WebLayer {
 
 impl PlatformCallbacks for WebCallbacks {
     fn native_layer(&self) -> Option<std::rc::Rc<dyn kompoz_ui::platform::NativeLayer>> {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             static NEXT: std::cell::Cell<u32> = const { std::cell::Cell::new(1) };
         }
         let id = NEXT.with(|n| n.replace(n.get() + 1));

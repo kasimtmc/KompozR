@@ -980,4 +980,4 @@ impl KSerializerImpl for DecodeWithExplicitSerializerUUIDSerializer {
         )
     }
 }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static uuid_saved_state : SavedState = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (saved_state (| this | { this . put_string ("" , :: kompoz :: runtime :: kt :: to_string (& UUID :: random_uuid ())) ; })) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static uuid_saved_state : SavedState = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (saved_state (| this | { this . put_string ("" , :: kompoz :: runtime :: kt :: to_string (& UUID :: random_uuid ())) ; })) } ; }

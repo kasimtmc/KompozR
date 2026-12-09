@@ -105,7 +105,7 @@ struct Gpu {
 /// Each core's number (its window's GPU's on the render thread).
 static NEXT_CORE: AtomicU64 = AtomicU64::new(1);
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// On the web: a core's renderer draws the app's bitmaps (see `AppCore::draws_bitmaps`).
     static WEB_BITMAPS_TAKEN: Cell<bool> = const { Cell::new(false) };
 }

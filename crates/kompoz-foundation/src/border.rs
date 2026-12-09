@@ -10,8 +10,9 @@ use kompoz_graphics::{
 use kompoz_runtime::named;
 use kompoz_ui::draw::{Canvas, ContentDrawScope, DrawModifierNode, DrawScope, DrawStyle, Fill, Stroke};
 use kompoz_ui::graphics_context::ClipOp;
+use kompoz_ui::modifier::ObserverModifierNode;
 use kompoz_ui::semantics::{SemanticsConfiguration, SemanticsModifierNode};
-use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, node_capabilities};
+use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
 use std::sync::Arc;
 
 /// The border modifiers (Compose's `Modifier.border` overloads).
@@ -64,7 +65,13 @@ impl PartialEq for BorderElement {
 impl ModifierNodeElement for BorderElement {
     type Node = BorderModifierNode;
     fn create(&self) -> BorderModifierNode {
-        BorderModifierNode { width: self.width, brush: self.brush.clone(), shape: self.shape.clone(), cache: None }
+        BorderModifierNode {
+            width: self.width,
+            brush: self.brush.clone(),
+            shape: self.shape.clone(),
+            cache: None,
+            handle: None,
+        }
     }
     fn update(&self, node: &mut BorderModifierNode) {
         if node.width != self.width || node.brush != self.brush || *node.shape != *self.shape {
@@ -102,16 +109,30 @@ enum RoundKind {
 }
 
 /// The node of `Modifier.border` (Compose's BorderModifierNode): what it draws worked out again for another size,
-/// density or direction, or another width, brush or shape; its shape is its layout's `Shape` semantics property.
+/// density or direction, or another width, brush or shape, or once what making the shape's outline read changes (a
+/// carousel item's mask); its shape is its layout's `Shape` semantics property.
 pub struct BorderModifierNode {
     width: Dp,
     brush: Brush,
     shape: Arc<dyn Shape>,
     cache: Option<((Size, Density, LayoutDirection), BorderDraw)>,
+    handle: Option<NodeHandle>,
 }
 
 impl ModifierNode for BorderModifierNode {
-    node_capabilities!(draw, semantics);
+    node_capabilities!(draw, observer, semantics);
+    fn on_attach(&mut self, cx: &NodeCx) {
+        self.handle = Some(cx.handle());
+    }
+}
+
+impl ObserverModifierNode for BorderModifierNode {
+    fn on_observed_reads_changed(&mut self) {
+        self.cache = None;
+        if let Some(h) = &self.handle {
+            h.invalidate_draw();
+        }
+    }
 }
 
 impl SemanticsModifierNode for BorderModifierNode {
@@ -248,7 +269,11 @@ impl DrawModifierNode for BorderModifierNode {
         let draw = match &self.cache {
             Some((k, d)) if *k == key => d.clone(),
             _ => {
-                let d = self.work_out(key.0, &key.1, key.2);
+                let make = || self.work_out(key.0, &key.1, key.2);
+                let d = match &self.handle {
+                    Some(h) => h.observe_reads(make),
+                    None => make(),
+                };
                 self.cache = Some((key, d.clone()));
                 d
             }

@@ -39,7 +39,7 @@ import java.util.function.Consumer
  * NDK's choreographer itself. Opaque (the compositor's fast path) unless an external surface is behind it
  * ([setExternalSurfaces]).
  *
- * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `accessibilityChanged`, `autofillNotify` and
+ * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `accessibilityChanged`, `frameDone`, `autofillNotify` and
  * `scrollCapture*` are the app's to call (by name, from the native side, on this thread).
  */
 open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
@@ -368,6 +368,30 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         contentCapture.changed()
     }
 
+    /** What waits for the frame coming. */
+    private val afterFrame = ArrayList<Runnable>()
+
+    /**
+     * [work] on the app's tree run now, or right after the frame coming if there is one: between two frames it would
+     * make the next one late.
+     */
+    internal fun afterFrame(work: Runnable) {
+        if (nativeAfterFrame()) afterFrame += work else work.run()
+    }
+
+    /** [work] no longer waits, for its time or for a frame. */
+    internal fun cancelWork(work: Runnable) {
+        removeCallbacks(work)
+        afterFrame -= work
+    }
+
+    @Suppress("unused") // (the app's)
+    private fun frameDone() {
+        val due = afterFrame.toList()
+        afterFrame.clear()
+        due.forEach { it.run() }
+    }
+
     @Suppress("unused") // (the app's)
     private fun autofillNotify(notices: ByteArray) = autofill.notify(notices)
 
@@ -456,6 +480,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private external fun nativeToolbarAction(item: Int)
 
     private external fun nativeAccessibilityTree(withEvents: Boolean): ByteArray?
+
+    private external fun nativeAfterFrame(): Boolean
 
     private external fun nativeAccessibilityServices(enabled: Boolean, touchExploration: Boolean, switchAccess: Boolean, voiceAccess: Boolean)
 

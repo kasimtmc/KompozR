@@ -194,7 +194,7 @@ impl Tally {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzTally {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzTally > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzTally > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(
                 || __KzTally {
@@ -430,7 +430,7 @@ impl LedgerCompanion {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzLedgerCompanion {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzLedgerCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzLedgerCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(
                 || __KzLedgerCompanion {
@@ -1055,7 +1055,7 @@ impl CatalogDefaults {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzCatalogDefaults {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzCatalogDefaults > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzCatalogDefaults > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(
                 || __KzCatalogDefaults { limit: ::kompoz::runtime::kt::KtVal::new() },

@@ -1444,7 +1444,7 @@ pub(crate) fn menu_arrangement(
     })
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The menu arrangements made, by their spacing's bits and two flags: Compose makes a new `MenuArrangement`
     /// each time, compared by its class (`is MenuArrangement`); KompozR's custom arrangements are equal only to
     /// themselves, so each is made once — a Row keeps its measure policy while its arrangement stays the same — and

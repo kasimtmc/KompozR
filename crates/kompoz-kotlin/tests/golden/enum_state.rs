@@ -252,7 +252,7 @@ impl Light {
     #[doc = r" (The entries' state, made at the enum's first use: each entry's in order.)"]
     #[doc(hidden)]
     fn __kz_states() -> &'static [__KzLight; 3usize] {
-        ::std::thread_local! { static __KZ_STATES : :: kompoz :: runtime :: kt :: KtSingleton < [__KzLight ; 3usize] > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATES : :: kompoz :: runtime :: kt :: KtSingleton < [__KzLight ; 3usize] > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATES.with(|s| {
             s.get(
                 || {
@@ -466,7 +466,7 @@ impl Speed {
     #[doc = r" (The entries' state, made at the enum's first use: each entry's in order.)"]
     #[doc(hidden)]
     fn __kz_states() -> &'static [__KzSpeed; 2usize] {
-        ::std::thread_local! { static __KZ_STATES : :: kompoz :: runtime :: kt :: KtSingleton < [__KzSpeed ; 2usize] > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATES : :: kompoz :: runtime :: kt :: KtSingleton < [__KzSpeed ; 2usize] > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATES.with(|s| {
             s.get(
                 || {

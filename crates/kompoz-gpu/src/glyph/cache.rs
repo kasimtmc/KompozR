@@ -9,7 +9,7 @@
 //! text's style, colour glyphs (COLR, bitmaps) as their fonts colour them.
 
 use super::atlas::{AtlasSlot, GlyphAtlas, PageFormat};
-use super::autohint::{Autohinter, Target};
+use super::autohint::{Autohinter, FontStyles, Target};
 use super::bitmap::{BitmapImage, bitmap_glyph};
 use super::blur::blurred;
 use super::color::{ColorImage, paint_colr};
@@ -25,6 +25,7 @@ use skrifa::raw::types::F2Dot14;
 use skrifa::{Font, FontRef, HintEngine, ScalerFont};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 /// Where a glyph is drawn and where it is on the atlas: its quad (px, in the space of the request's origin times
 /// its scale), its page and texels there; `color`: drawn as it is (an emoji, on a colour page), else on a coverage
@@ -86,7 +87,7 @@ pub enum GlyphImage {
 
 /// A font at a location in its design space, with skrifa's scalers by size and hinting (a scaler keeps what its
 /// hinting works out for the size: TrueType's programs run once), and the automatic hinter's state for it (its
-/// glyphs' styles and their metrics: made when first needed).
+/// glyphs' styles, shared by the font's locations, and their metrics: made when first needed).
 pub struct Face {
     blob: FontBytes,
     index: u32,
@@ -94,7 +95,12 @@ pub struct Face {
     scalers: HashMap<(u32, Hinting), ScalerFont>,
     units: Option<ScalerFont>,
     autohinter: Option<Autohinter>,
+    pub(super) styles: Arc<OnceLock<Arc<FontStyles>>>,
 }
+
+/// The automatic hinter's [`FontStyles`] of each registered font (registered fonts stay for the process's life):
+/// shared by its locations (a variable font's weights) and by the windows' glyph caches.
+static FONT_STYLES: LazyLock<Mutex<HashMap<FontId, Arc<OnceLock<Arc<FontStyles>>>>>> = LazyLock::new(Default::default);
 
 impl Face {
     /// Face `index` of `blob` at variation coordinates `coords` (normalized, F2Dot14 bits); None if it isn't a font.
@@ -105,7 +111,7 @@ impl Face {
         } else {
             font.instance_builder().normalized_coords(coords.iter().map(|&c| F2Dot14::from_bits(c))).build()
         };
-        Some(Face { blob, index, font, scalers: HashMap::new(), units: None, autohinter: None })
+        Some(Face { blob, index, font, scalers: HashMap::new(), units: None, autohinter: None, styles: Arc::default() })
     }
 
     pub fn font(&self) -> &Font {
@@ -130,7 +136,11 @@ impl Face {
         if self.hint_engine(hinting) == Some(HintEngine::Auto) {
             let target = if hinting == Hinting::Light { Target::Light } else { Target::Normal };
             let font = &self.font;
-            let hinter = self.autohinter.get_or_insert_with(|| Autohinter::new(font));
+            let styles = &self.styles;
+            let hinter = self.autohinter.get_or_insert_with(|| {
+                let styles = styles.get_or_init(|| Arc::new(FontStyles::new(font))).clone();
+                Autohinter::with_styles(font, styles)
+            });
             return hinter.hint(font, glyph, px, target).map(|hinted| hinted.outline);
         }
         let blob = self.blob.clone();
@@ -366,7 +376,10 @@ impl GlyphCache {
         if let Some(&i) = self.face_index.get(&font).and_then(|m| m.get(coords)) {
             return self.faces[i].as_ref().map(|_| i);
         }
-        let face = FontRegistry::get(font).and_then(|data| Face::new(data.blob, data.index, coords));
+        let mut face = FontRegistry::get(font).and_then(|data| Face::new(data.blob, data.index, coords));
+        if let Some(face) = &mut face {
+            face.styles = FONT_STYLES.lock().expect("font styles").entry(font).or_default().clone();
+        }
         let i = self.faces.len();
         self.faces.push(face);
         self.face_index.entry(font).or_default().insert(coords.into(), i);

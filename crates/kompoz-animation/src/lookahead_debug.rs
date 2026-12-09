@@ -104,7 +104,7 @@ pub fn CustomizedLookaheadAnimationVisualDebugging(debug_color: Color, content: 
     KompozitionLocalProvider(&[LocalLookaheadAnimationVisualDebugColor.provides(debug_color)], content);
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The next of the helper's colors for an animation without one of its own (Compose's `colorIndex`).
     static COLOR_INDEX: Cell<usize> = const { Cell::new(0) };
     /// The color each key was given, so a key keeps its color (Compose's `keyToColor`).

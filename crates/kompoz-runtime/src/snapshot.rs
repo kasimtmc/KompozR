@@ -483,7 +483,7 @@ fn global_write_observer() -> &'static Mutex<Option<Arc<dyn Fn() + Send + Sync>>
     &O
 }
 
-crate::thread_local! {
+crate::tls::thread_local! {
     /// The snapshot this thread runs in (null: the global one); kept alive by the `Entered` that set it.
     static CURRENT: Cell<*const SnapshotCore> = const { Cell::new(ptr::null()) };
     /// How many record values this thread is reading (borrowed by a `with`): nothing it may be reading is freed

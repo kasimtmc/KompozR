@@ -138,3 +138,10 @@ fun DesktopNote(text: String) {
         Text(text, modifier = Modifier.weight(1f), color = cs.onTertiaryContainer, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+// Drawing with a dp as its unit: `block`, given the area's size in dp, draws the same on every screen's density.
+fun DrawScope.inDp(block: DrawScope.(Size) -> Unit) {
+    val px = 1.dp.toPx()
+    val area = Size(size.width / px, size.height / px)
+    scale(px, px, Offset.Zero) { block(area) }
+}

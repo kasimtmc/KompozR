@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Waker;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// What the WebViews tell of their work from this level up (`WebSettings.logSeverity`, KLogger's).
     pub(crate) static MIN_SEVERITY: Cell<KLogSeverity> = const { Cell::new(KLogSeverity::Info) };
 }
@@ -124,7 +124,7 @@ impl std::fmt::Debug for EngineEvent {
 /// What handles an engine's events on the UI thread (the WebView's).
 pub(crate) type EventHandler = Rc<dyn Fn(EngineEvent)>;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The WebViews' event handlers on this thread (the UI thread's), by their engines' sinks' ids.
     static HANDLERS: RefCell<HashMap<u64, EventHandler>> = RefCell::new(HashMap::new());
     /// Whether a handler is running (an event told meanwhile waits its turn: what handles it may be in use).
@@ -377,7 +377,7 @@ pub trait WebCookieStore: kompoz_runtime::kt::KtClassOf {
     fn remove(&self, url: &str, done: Box<dyn FnOnce() + Send>);
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static FACTORY: RefCell<Option<WebEngineFactory>> = const { RefCell::new(None) };
     static COOKIES: RefCell<Option<Rc<dyn WebCookieStore>>> = const { RefCell::new(None) };
 }

@@ -2777,7 +2777,7 @@ impl LookupMissing {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzLookupMissing {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzLookupMissing > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzLookupMissing > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzLookupMissing { __kz_super: LookupBase::__kz_empty() }, |_| LookupMissing {}.__kz_init())
         })
@@ -4684,7 +4684,7 @@ impl QuietOff {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzQuietOff {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzQuietOff > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzQuietOff > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzQuietOff { __kz_super: QuietBase::__kz_empty() }, |_| QuietOff {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -5545,7 +5545,7 @@ impl BackLog {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzBackLog {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzBackLog > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzBackLog > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE
             .with(|s| s.get(|| __KzBackLog { log: ::kompoz::runtime::kt::KtVar::new() }, |_| BackLog {}.__kz_init()))
     }
@@ -5608,7 +5608,7 @@ impl ::core::fmt::Debug for BackLog {
 #[allow(dead_code)]
 impl ::core::convert::From<BackLog> for NavigationEventHandler<NavigationEventInfoNone> {
     fn from(o: BackLog) -> NavigationEventHandler<NavigationEventInfoNone> {
-        ::std::thread_local! { static __KZ_ONE : :: std :: cell :: OnceCell < NavigationEventHandler < NavigationEventInfoNone > > = const { :: std :: cell :: OnceCell :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_ONE : :: std :: cell :: OnceCell < NavigationEventHandler < NavigationEventInfoNone > > = const { :: std :: cell :: OnceCell :: new () } ; }
         __KZ_ONE.with(|one| {
             ::core::clone::Clone::clone(
                 one.get_or_init(|| NavigationEventHandler::new(NavigationEventInfoNone, true, o)),

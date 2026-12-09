@@ -131,7 +131,7 @@ fn get_excluded_vertical_bounds(posture: &Posture, hinge_policy: HingePolicy) ->
 /// (hinges, in window coordinates), and whether the scaffold moves the focus onto the current destination's pane
 /// when it changes (`should_auto_focus_current_destination`, new in 1.4). Equal by its values but that last one (as
 /// Compose's `equals`, which leaves it out).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, kompoz_runtime::KotlinProperties)]
 pub struct PaneScaffoldDirective {
     pub max_horizontal_partitions: i32,
     pub horizontal_partition_spacer_size: Dp,

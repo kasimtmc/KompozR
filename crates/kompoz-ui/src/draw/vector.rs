@@ -21,7 +21,7 @@ use std::rc::Rc;
 /// Compose's RootGroupName: the name of a vector made by content, unless given.
 pub const RootGroupName: &str = "VectorRootGroup";
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// What `Group` and `Path` add to now (the innermost vector's content being composed).
     static CONTENT: RefCell<Vec<Rc<RefCell<ImageVectorBuilder>>>> = const { RefCell::new(Vec::new()) };
 }

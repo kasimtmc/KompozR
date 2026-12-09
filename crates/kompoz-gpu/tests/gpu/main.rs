@@ -97,6 +97,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("edges_are_covered_exactly", exact::edges_are_covered_exactly),
     ("edges_cut_pixels_exactly", exact::edges_cut_pixels_exactly),
     ("clips_and_translations_are_exact", exact::clips_and_translations_are_exact),
+    ("endless_clips_cut_only_where_they_end", exact::endless_clips_cut_only_where_they_end),
     ("paths_are_covered_exactly", exact::paths_are_covered_exactly),
     ("strokes_cover_once", exact::strokes_cover_once),
     ("gradients_match_color_at", exact::gradients_match_color_at),

@@ -216,6 +216,18 @@ pub fn clips_and_translations_are_exact(g: &mut Gpu) {
     check!(near(p.at(26, 12), 255, 255, 255, 2));
 }
 
+pub fn endless_clips_cut_only_where_they_end(g: &mut Gpu) {
+    // A pull-to-refresh indicator's clip: endless to the left, the right and below (its size fits no i32).
+    let p = g.render(32, 32, |c| {
+        c.push_clip(Rect::new(-f32::MAX, 8.0, f32::MAX, f32::MAX));
+        c.fill_round_rect(xywh(0.0, 0.0, 32.0, 32.0), CornerRadii::Zero, rgba(0.0, 0.0, 0.0, 1.0));
+        c.pop_clip();
+    });
+    check!(near(p.at(16, 7), 255, 255, 255, 2));
+    check!(near(p.at(0, 8), 0, 0, 0, 2));
+    check!(near(p.at(31, 31), 0, 0, 0, 2));
+}
+
 pub fn paths_are_covered_exactly(g: &mut Gpu) {
     let none = Rect::Zero;
     let p = g.render(64, 40, |c| {

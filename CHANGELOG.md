@@ -209,11 +209,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Material's merged semantics was let go while the list measured.
 - `Modifier.shimmer` follows its place in the window as it scrolls.
 
+### Drawing
+
+- What the automatic hinter derives from a font (its glyphs' styles, its reverse character maps) is made once for
+  all its weights and all the windows, in about half the time: a new weight's first glyph is far quicker.
+- Fixed: a clip without an end to the left and right cut everything, so `PullToRefreshBox`'s indicator was never seen.
+- Fixed: a border whose shape reads a state (a carousel item's `maskBorder`) stayed as it was first drawn.
+- `PaneScaffoldDirective`'s properties are read from Kotlin's syntax.
+
 ### Android
 
+- The accessibility tree is built right after a frame, before the work between frames, where a service is on: built
+  between two frames it made the next one late while a list scrolled.
 - Apps no longer abort once they have used more than about a hundred thread-locals (KompozR's own and those of `.kt`
   files' top-level values together): Android has 128 keys a process and std's `thread_local!` takes one each.
-  `kompoz::runtime::thread_local!` shares one key between all, for an app's own too.
+  `kompoz::runtime::tls::thread_local!` shares one key between all, for an app's own too.
 
 ## [0.1.0] - 2026-12-02
 

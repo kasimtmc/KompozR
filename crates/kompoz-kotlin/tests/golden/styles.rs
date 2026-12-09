@@ -36,8 +36,8 @@ pub fn Container(
         )
         .styleable(::core::option::Option::None, style = style.clone()));
 }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static PlayingKey : StyleStateKey < bool > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (StyleStateKey :: new (false)) } ; }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static Base : :: std :: rc :: Rc < dyn Style > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! ({ let __kz_f1 : :: std :: rc :: Rc < dyn Style > = :: std :: rc :: Rc :: new (move | this : & dyn StyleScope | { this . r#background (Color :: Red) ; }) ; __kz_f1 }) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static PlayingKey : StyleStateKey < bool > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (StyleStateKey :: new (false)) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static Base : :: std :: rc :: Rc < dyn Style > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! ({ let __kz_f1 : :: std :: rc :: Rc < dyn Style > = :: std :: rc :: Rc :: new (move | this : & dyn StyleScope | { this . r#background (Color :: Red) ; }) ; __kz_f1 }) } ; }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Uses(playing: bool) {

@@ -292,7 +292,7 @@ impl OverlayClip for ParentClipImpl {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static PARENT_CLIP: Rc<dyn OverlayClip> = Rc::new(ParentClipImpl);
 }
 
@@ -361,7 +361,7 @@ impl SharedContentConfig for NotTransformedDuringDeferredTransition {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static CACHED_CONFIG: Rc<dyn SharedContentConfig> = Rc::new(CachedSharedContentConfig);
     static DEFAULT_CONFIG: Rc<dyn SharedContentConfig> = Rc::new(DefaultSharedContentConfig);
     static DEFAULT_BOUNDS_TRANSFORM: Rc<dyn BoundsTransform> = Rc::new(|_: Rect, _: Rect| {

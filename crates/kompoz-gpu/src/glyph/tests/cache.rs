@@ -302,3 +302,19 @@ fn keys_tell_styles_apart() {
     // The foreground isn't in a key made from a spec (the cache adds it for a glyph that uses it).
     assert_eq!(GlyphKey::new(0, 5, &GlyphSpec { foreground: [1, 2, 3, 4], ..GlyphSpec::new(16) }), a);
 }
+
+/// A font's locations (a variable font's weights) and other windows' caches share what the automatic hinter derives
+/// from the font itself.
+#[test]
+#[cfg_attr(miri, ignore)]
+fn a_fonts_locations_share_its_hinter_styles() {
+    let font = registered(REGULAR);
+    let (mut one, mut other) = (GlyphCache::new(), GlyphCache::new());
+    let styles = |cache: &mut GlyphCache, coords: &[i16]| {
+        let i = cache.face(font, coords).unwrap();
+        cache.face_mut(i).unwrap().styles.clone()
+    };
+    let first = styles(&mut one, &[]);
+    assert!(Arc::ptr_eq(&first, &styles(&mut one, &[4000])));
+    assert!(Arc::ptr_eq(&first, &styles(&mut other, &[])));
+}

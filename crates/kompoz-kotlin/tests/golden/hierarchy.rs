@@ -1420,7 +1420,7 @@ impl ScreenHome {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzScreenHome {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzScreenHome > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzScreenHome > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE
             .with(|s| s.get(|| __KzScreenHome { __kz_super: ScreenBase::__kz_empty() }, |_| ScreenHome {}.__kz_init()))
     }
@@ -2967,7 +2967,7 @@ impl WidgetCompanion {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzWidgetCompanion {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzWidgetCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzWidgetCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzWidgetCompanion {}, |_| WidgetCompanion {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -3829,7 +3829,7 @@ impl OutcomeLoading {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzOutcomeLoading {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzOutcomeLoading > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzOutcomeLoading > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzOutcomeLoading { __kz_super: OutcomeBase::__kz_empty() }, |_| OutcomeLoading {}.__kz_init())
         })
@@ -4013,7 +4013,7 @@ impl IntPairType {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzIntPairType {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzIntPairType > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzIntPairType > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzIntPairType {}, |_| IntPairType {}.__kz_init()))
     }
     #[doc(hidden)]

@@ -326,6 +326,7 @@ fun ImagesSection() {
             Text("CutCornerShape", modifier = Modifier.weight(1f), fontSize = 12.sp, color = cs.onSurfaceVariant)
         }
         // Modifier.magnifier: a finger on the photo shows what is under it, bigger, above it.
+        val px = LocalDensity.current.density
         var lens by remember { mutableStateOf(Offset.Unspecified) }
         Box(modifier = Modifier
                 .fillMaxWidth()
@@ -340,7 +341,7 @@ fun ImagesSection() {
                 }) {
             Image(bitmap = photo, contentDescription = "Büyüteçle bakın", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Text("Modifier.magnifier: parmağınızı sürükleyin", modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
-                 fontSize = 12.sp, color = Color.White, style = TextStyle(shadow = Shadow(Color(0f, 0f, 0f, 0.8f), Offset(1f, 1f), 3f)))
+                 fontSize = 12.sp, color = Color.White, style = TextStyle(shadow = Shadow(Color(0f, 0f, 0f, 0.8f), Offset(px, px), 3 * px)))
         }
         // Painter: an asset (painterResource), a vector, a brush and drawing of your own, as
         // an Image, an Icon or Modifier.paint behind content.
@@ -452,6 +453,7 @@ fun MaterialShapesSection() {
 fun ShapesSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
+    val px = LocalDensity.current.density  // (a shadow's sizes are in pixels)
     var taps by remember { mutableStateOf(0) }
     Section("Şekiller (OutlineShape)") {
         // dropShadow / innerShadow: a soft shadow under a card, a glow (spread) in a gradient
@@ -459,14 +461,14 @@ fun ShapesSection() {
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Box(modifier = Modifier
                     .size(88.dp, 64.dp)
-                    .dropShadow(RoundedCornerShape(16.dp), Shadow(color = Color(0f, 0f, 0f, 0.35f), offset = Offset(0f, 6f), blurRadius = 10f))
+                    .dropShadow(RoundedCornerShape(16.dp), Shadow(color = Color(0f, 0f, 0f, 0.35f), offset = Offset(0f, 6 * px), blurRadius = 10 * px))
                     .background(cs.surface, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center) { Text("dropShadow", style = typography.labelSmall) }
             Box(modifier = Modifier
                     .size(88.dp, 64.dp)
                     .dropShadow(CircleShape) {
-                        radius = 12f
-                        spread = 4f
+                        radius = 12 * px
+                        spread = 4 * px
                         brush = Brush.horizontalGradient(listOf(cs.primary, cs.tertiary))
                         alpha = 0.7f
                     }
@@ -475,7 +477,7 @@ fun ShapesSection() {
             Box(modifier = Modifier
                     .size(88.dp, 64.dp)
                     .background(cs.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                    .innerShadow(RoundedCornerShape(16.dp), Shadow(color = Color(0f, 0f, 0f, 0.45f), offset = Offset(2f, 4f), blurRadius = 6f)),
+                    .innerShadow(RoundedCornerShape(16.dp), Shadow(color = Color(0f, 0f, 0f, 0.45f), offset = Offset(2 * px, 4 * px), blurRadius = 6 * px)),
                 contentAlignment = Alignment.Center) { Text("innerShadow", style = typography.labelSmall) }
         }
         // The same shadows following an outline shape: a glow round a heart, a well in a cookie.
@@ -484,18 +486,18 @@ fun ShapesSection() {
                     .size(72.dp)
                     .dropShadow(MaterialShapes.Heart.toShape()) {
                         color = cs.tertiary.copy(alpha = 0.7f)
-                        radius = 10f
-                        spread = 3f
+                        radius = 10 * px
+                        spread = 3 * px
                     }
                     .background(cs.tertiary, MaterialShapes.Heart.toShape()))
             Box(modifier = Modifier
                     .size(72.dp)
-                    .dropShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.4f), offset = Offset(0f, 6f), blurRadius = 8f))
+                    .dropShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.4f), offset = Offset(0f, 6 * px), blurRadius = 8 * px))
                     .background(cs.surface, MaterialShapes.Cookie9Sided.toShape()))
             Box(modifier = Modifier
                     .size(72.dp)
                     .background(cs.surfaceContainerHigh, MaterialShapes.Cookie9Sided.toShape())
-                    .innerShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.5f), offset = Offset(2f, 4f), blurRadius = 6f)))
+                    .innerShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.5f), offset = Offset(2 * px, 4 * px), blurRadius = 6 * px)))
         }
         // shadow(elevation, shape, clip, ambientColor, spotColor): a tinted shadow, the content
         // clipped to the shape; BorderStroke with a brush: a gradient border.
@@ -593,7 +595,7 @@ fun BlendModeSection() {
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        drawCircle(Color.Black, radius = 36f, blendMode = BlendMode.DstOut)
+                        drawCircle(Color.Black, radius = 36.dp.toPx(), blendMode = BlendMode.DstOut)
                     }
                     .background(Brush.linearGradient(listOf(cs.primary, cs.tertiary)), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.BottomCenter) {
@@ -611,6 +613,7 @@ fun TileModeSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val photo = imageResource(Res.drawable.landscape)
+    val px = LocalDensity.current.density
     Section("Brush · TileMode · Shader") {
         for ((mode, name) in listOf(TileMode.Clamp to "Clamp", TileMode.Repeated to "Repeated", TileMode.Mirror to "Mirror", TileMode.Decal to "Decal"))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -619,15 +622,15 @@ fun TileModeSection() {
                         .weight(1f)
                         .height(32.dp)
                         .border(1.dp, cs.outlineVariant, RoundedCornerShape(8.dp))
-                        .background(Brush.horizontalGradient(listOf(cs.primary, cs.tertiaryContainer), 0f, 60f, mode), RoundedCornerShape(8.dp)))
+                        .background(Brush.horizontalGradient(listOf(cs.primary, cs.tertiaryContainer), 0f, 60 * px, mode), RoundedCornerShape(8.dp)))
             }
         Row(modifier = Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val small = Matrix().apply { scale(0.1f, 0.1f) }
+            val small = Matrix().apply { scale(0.1f * px, 0.1f * px) }
             Box(modifier = Modifier.weight(1f).fillMaxHeight().background(
                 ShaderBrush(ImageShader(photo, TileMode.Mirror, TileMode.Mirror).transformed(small)), RoundedCornerShape(12.dp)))
             Box(modifier = Modifier.weight(1f).fillMaxHeight().background(
                 Brush.composite(Brush.linearGradient(listOf(cs.primary, cs.tertiary)),
-                                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Transparent), Offset(24f, 20f), 48f), BlendMode.Screen),
+                                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Transparent), Offset(24 * px, 20 * px), 48 * px), BlendMode.Screen),
                 RoundedCornerShape(12.dp)))
             Box(modifier = Modifier.weight(1f).fillMaxHeight().background(
                 // (a brush of one's own, Compose's `object : ShaderBrush() { override fun createShader(size) }`)
@@ -702,8 +705,11 @@ fun CanvasSection() {
     Section("Canvas · Paint · drawVertices") {
         Row(modifier = Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val s = size  // (read before the canvas: it borrows the scope)
+                val px = 1.dp.toPx()  // (read before the canvas: it borrows the scope)
+                val s = Size(size.width / px, size.height / px)
                 drawIntoCanvas { c ->
+                    c.save()
+                    c.scale(px, px)
                     val spoke = Paint().apply { color = primary; style = PaintingStyle.Stroke; strokeWidth = 4f; strokeCap = StrokeCap.Round }
                     for (i in 0 until 12) {
                         spoke.color = lerp(primary, tertiary, i / 11f)
@@ -712,37 +718,50 @@ fun CanvasSection() {
                         c.drawLine(Offset(s.width / 2, s.height / 2 - 18), Offset(s.width / 2, s.height / 2 - 40), spoke)
                         c.restore()
                     }
+                    c.restore()
                 }
             }
             Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val px = 1.dp.toPx()
                 drawIntoCanvas { c ->
-                    val line =Paint().apply { color = outline; style = PaintingStyle.Stroke; strokeWidth = 1f }
+                    c.save()
+                    c.scale(px, px)
+                    val line = Paint().apply { color = outline; style = PaintingStyle.Stroke; strokeWidth = 1f }
                     c.translate(24f, 8f)
                     c.skew(-0.4f, 0f)
                     for (i in 0..8) {
                         c.drawLine(Offset(i * 10f, 0f), Offset(i * 10f, 80f), line)
                         c.drawLine(Offset(0f, i * 10f), Offset(80f, i * 10f), line)
                     }
+                    c.restore()
                 }
             }
             Canvas(modifier = Modifier.weight(1f).fillMaxHeight().background(cs.secondaryContainer, RoundedCornerShape(12.dp))) {
-                val s = size  // (read before the canvas: it borrows the scope)
+                val px = 1.dp.toPx()  // (read before the canvas: it borrows the scope)
+                val s = Size(size.width / px, size.height / px)
                 drawIntoCanvas { c ->
+                    c.save()
+                    c.scale(px, px)
                     val faded = Paint()
                     faded.alpha = 0.6f
                     c.saveLayer(Rect(0f, 0f, s.width, s.height), faded)
                     c.drawCircle(Offset(s.width / 2 - 14, s.height / 2), 26f, Paint().apply { color = primary })
                     c.drawCircle(Offset(s.width / 2 + 14, s.height / 2), 26f, Paint().apply { color = Color(0xFFFFB300) })
                     c.restore()
+                    c.restore()
                 }
             }
             Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                val s = size  // (read before the canvas: it borrows the scope)
+                val px = 1.dp.toPx()  // (read before the canvas: it borrows the scope)
+                val s = Size(size.width / px, size.height / px)
                 drawIntoCanvas { c ->
+                    c.save()
+                    c.scale(px, px)
                     c.drawRect(Rect(8f, 8f, s.width - 8, s.height / 2 - 4),
                                Paint().apply { color = tertiary; pathEffect = PathEffect.cornerPathEffect(10f) })
                     c.drawRect(Rect(8f, s.height / 2 + 4, s.width - 8, s.height - 8),
                                Paint().apply { color = primary; style = PaintingStyle.Stroke; strokeWidth = 3f; pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f)) })
+                    c.restore()
                 }
             }
         }
@@ -763,8 +782,10 @@ fun CanvasSection() {
                 val fan = Vertices(VertexMode.TriangleFan, points.toList(), points.toList(), colors.toList(), emptyList())  // (no shader: the texture coordinates unused, as many as the points)
                 val round = Path()
                 round.addOval(Rect(4f, 4f, 92f, 92f))
+                val px = 1.dp.toPx()
                 drawIntoCanvas { c ->
                     c.save()
+                    c.scale(px, px)
                     c.clipPath(round)
                     c.drawVertices(fan, BlendMode.Modulate, Paint().apply { color = Color.White })
                     c.restore()
@@ -777,10 +798,10 @@ fun CanvasSection() {
                 val colors = mutableListOf<Color>()
                 for (i in 0..16) {
                     val t = i / 16f
-                    val x = 8 + t * (size.width - 16)
+                    val x = 8 + t * (size.width / 1.dp.toPx() - 16)
                     val wave = 8 * sin(t * 2 * PI.toFloat())
                     points.add(Offset(x, 12 + wave))
-                    points.add(Offset(x, size.height - 12 + wave))
+                    points.add(Offset(x, size.height / 1.dp.toPx() - 12 + wave))
                     tex.add(Offset(t * photo.width, 0f))
                     tex.add(Offset(t * photo.width, photo.height.toFloat()))
                     val c = lerp(Color.White, primary, t)
@@ -788,7 +809,13 @@ fun CanvasSection() {
                     colors.add(c)
                 }
                 val strip = Vertices(VertexMode.TriangleStrip, points.toList(), tex.toList(), colors.toList(), emptyList())
-                drawIntoCanvas { c -> c.drawVertices(strip, BlendMode.Multiply, Paint().apply { shader = ImageShader(photo) }) }
+                val px = 1.dp.toPx()
+                drawIntoCanvas { c ->
+                    c.save()
+                    c.scale(px, px)
+                    c.drawVertices(strip, BlendMode.Multiply, Paint().apply { shader = ImageShader(photo) })
+                    c.restore()
+                }
             }
         }
         // Bitmaps drawn into (Canvas(ImageBitmap)): a pattern drawn once and shown by Image;
@@ -817,7 +844,10 @@ fun CanvasSection() {
             Image(bitmap = pattern, contentDescription = "Bitmap", modifier = Modifier.size(96.dp))
             // Not anti-aliased (isAntiAlias false) beside anti-aliased: a circle and a line.
             Canvas(modifier = Modifier.size(72.dp, 96.dp)) {
+                val px = 1.dp.toPx()
                 drawIntoCanvas { c ->
+                    c.save()
+                    c.scale(px, px)
                     for (smooth in listOf(true, false)) {
                         val top = if (smooth) 0f else 48f
                         val p = Paint().apply { color = tertiary; isAntiAlias = smooth }
@@ -825,12 +855,17 @@ fun CanvasSection() {
                         p.strokeWidth = 2f
                         c.drawLine(Offset(42f, top + 40), Offset(70f, top + 6), p)
                     }
+                    c.restore()
                 }
             }
-            Canvas(modifier = Modifier.size(200.dp, 96.dp)) {
+            Canvas(modifier = Modifier.weight(1f).height(96.dp)) {
+                val px = min(1.dp.toPx(), size.width / 196)  // (both stars fit a narrow phone too)
                 drawIntoCanvas { c ->
+                    c.save()
+                    c.scale(px, px)
                     c.drawImage(stencil, Offset.Zero, Paint().apply { color = primary })
                     c.drawImage(stencil, Offset(100f, 0f), Paint().apply { color = Color(0xFFFFB300) })
+                    c.restore()
                 }
             }
         }

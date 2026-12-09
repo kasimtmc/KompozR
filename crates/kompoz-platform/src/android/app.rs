@@ -46,7 +46,7 @@ const LIFECYCLE: [Event; 7] = [
     Event::FocusLost,
 ];
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static APP: RefCell<Option<Running>> = const { RefCell::new(None) };
     /// Events that came while the app was busy, for when it is done.
     static LATE: RefCell<Vec<Event>> = const { RefCell::new(Vec::new()) };
@@ -469,12 +469,12 @@ impl Running {
     }
 
     /// The display's beat (C++'s `frame`): a frame, unless there is nothing to show it on; then a wake due before
-    /// the next beat taken in it (a timer would make it the one after), else the timer armed for it; what is left
-    /// until the next beat (less 2 ms for its input) the host's for work between frames (a lazy list's next items).
-    pub fn frame(&mut self, frame_time: i64) {
+    /// the next beat taken in it (a timer would make it the one after), else the timer armed for it. Whether what is
+    /// left until the next beat is for [`idle`](Self::idle).
+    pub fn frame(&mut self, frame_time: i64) -> bool {
         self.frame_posted.set(false);
         if !self.started || self.ended || self.stopped || self.window.is_none() {
-            return;
+            return false;
         }
         let next = self.core.frame(Some(frame_time));
         super::delegate::after_frame(self);
@@ -482,7 +482,7 @@ impl Running {
             if let Some(env) = VM.get().and_then(Vm::env) {
                 self.end(&env);
             }
-            return;
+            return false;
         }
         let period = self.shared.configuration.borrow().frame_period_ns();
         let now = sys::monotonic_now();
@@ -491,6 +491,21 @@ impl Running {
             self.request_frame();
         }
         let _ = sys::timerfd_set_at(self.timer.as_fd(), if next.busy || soon { None } else { next.wake_at });
+        true
+    }
+
+    /// A frame is posted for the display's next beat.
+    pub fn frame_coming(&self) -> bool {
+        self.frame_posted.get() && !self.ended
+    }
+
+    /// What is left after the frame at `frame_time` until the next beat (less 2 ms for its input): the host's, for
+    /// work between frames (a lazy list's next items).
+    pub fn idle(&mut self, frame_time: i64) {
+        if !self.started || self.ended || self.stopped || self.window.is_none() {
+            return;
+        }
+        let period = self.shared.configuration.borrow().frame_period_ns();
         let until = frame_time + period - 2_000_000;
         let now = sys::monotonic_now();
         if until > now {

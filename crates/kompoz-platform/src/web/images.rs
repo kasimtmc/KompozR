@@ -12,7 +12,7 @@ use kompoz_graphics::ImageBitmap;
 use kompoz_ui::platform::ImageRequestSize;
 use std::cell::RefCell;
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The loads under way: the page's number of each and what gets the image.
     static LOADS: RefCell<Vec<(u32, UrlLoadDone)>> = const { RefCell::new(Vec::new()) };
 }

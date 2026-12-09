@@ -456,7 +456,7 @@ impl ItemCREATOR {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzItemCREATOR {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzItemCREATOR > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzItemCREATOR > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzItemCREATOR {}, |_| ItemCREATOR {}.__kz_init()))
     }
     #[doc(hidden)]

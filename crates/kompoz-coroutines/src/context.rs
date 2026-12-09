@@ -89,7 +89,7 @@ impl std::fmt::Debug for CoroutineContext {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The context of the coroutine being polled (innermost last): its job's, then a `with_context`'s inside it.
     static CONTEXT: RefCell<Vec<CoroutineContext>> = const { RefCell::new(Vec::new()) };
 }

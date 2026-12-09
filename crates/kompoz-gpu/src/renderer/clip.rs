@@ -4,7 +4,7 @@
 //! row of the frame's table; a path's polygons go into the coverage mask, in the same generation as the primitives
 //! drawn in it. No stencil.
 
-use super::{Clip, ClipChain, ClipElement, Renderer, STOPS_WIDTH, intersect, pixels_of};
+use super::{Clip, ClipChain, ClipElement, Renderer, STOPS_WIDTH, intersect, pixels_of, whole};
 use crate::device::IRect;
 use crate::path::PathPlacement;
 use crate::shaders::Prim;
@@ -119,10 +119,9 @@ pub(super) fn push_clip(r: &mut Renderer, rect: Rect) {
     match on {
         Some(on) if r.transform.axis_aligned() => {
             // Edges go to the nearest pixel (rounding outwards would show a row of what scrolled past).
-            let (left, top) = (on.left.round() as i32, on.top.round() as i32);
-            let (right, bottom) = (on.right.round() as i32, on.bottom.round() as i32);
-            // (an endless clip — a lazy list's, a pull-to-refresh box's — rounds to i32's ends: its size saturates)
-            clip.scissor = IRect::new(left, top, right.saturating_sub(left).max(0), bottom.saturating_sub(top).max(0));
+            let (left, top) = (whole(on.left.round()), whole(on.top.round()));
+            let (right, bottom) = (whole(on.right.round()), whole(on.bottom.round()));
+            clip.scissor = IRect::new(left, top, (right - left).max(0), (bottom - top).max(0));
         }
         _ => {
             // Turned (or in perspective): the pixels it can reach, and the rect itself in the chain, its edges

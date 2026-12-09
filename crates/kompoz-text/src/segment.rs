@@ -158,7 +158,7 @@ pub struct WordSegment {
     pub kind: WordKind,
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// Word and sentence segmenters by content locale (the tailorings ICU has for some), made once.
     static WORD_SEGMENTERS: RefCell<HashMap<Option<LanguageIdentifier>, Rc<WordSegmenter>>> =
         RefCell::new(HashMap::new());

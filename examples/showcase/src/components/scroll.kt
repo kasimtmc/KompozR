@@ -8,10 +8,11 @@ fun FlingTrack(a: Animatable<Float, AnimationVector1D>, decays: Boolean, onRelea
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()
+    val density = LocalDensity.current
     Box(modifier = Modifier.fillMaxWidth().padding(0.dp, 12.dp, 0.dp, 0.dp).height(56.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(28.dp))
-            .onSizeChanged { if (decays) a.updateBounds(0f, max(0f, it.width - 56f)) },
+            .onSizeChanged { if (decays) a.updateBounds(0f, max(0f, it.width - with(density) { 56.dp.toPx() })) },
         contentAlignment = if (decays) Alignment.CenterStart else Alignment.Center) {
-        Box(modifier = Modifier.offset { IntOffset((a.value + (if (decays) 4f else 0f)).roundToInt(), 0) }.size(48.dp)
+        Box(modifier = Modifier.offset { IntOffset((a.value + (if (decays) 4.dp.toPx() else 0f)).roundToInt(), 0) }.size(48.dp)
                 .background(if (decays) cs.primary else cs.tertiary, CircleShape)
                 .pointerInput(Unit) {
                     // (lib.rs's SharedVelocityTracker: a VelocityTracker the drag's callbacks share, as Kotlin's object)
@@ -52,7 +53,7 @@ fun FlingSection() {
              color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         FlingTrack(slide, true) { released = it }
         FlingTrack(bounce, false) { released = it }
-        Text("Bırakış hızı: ${released.roundToInt()} dp/s", modifier = Modifier.padding(0.dp, 8.dp, 0.dp, 0.dp), style = MaterialTheme.typography.bodyMedium)
+        Text("Bırakış hızı: ${(released / LocalDensity.current.density).roundToInt()} dp/s", modifier = Modifier.padding(0.dp, 8.dp, 0.dp, 0.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -184,7 +185,7 @@ fun PredictiveBackSection() {
                         val p = progress
                         scaleX = 1 - 0.1f * p
                         scaleY = 1 - 0.1f * p
-                        translationX = (if (fromRight) -1f else 1f) * 24 * p
+                        translationX = (if (fromRight) -1f else 1f) * 24.dp.toPx() * p
                     }
                     .background(cs.primaryContainer, RoundedCornerShape(24.dp))
                     .padding(20.dp),
@@ -241,9 +242,10 @@ fun ScrollableSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current.density
     var angle by remember { mutableFloatStateOf(0f) }
     val knob = rememberScrollableState { delta ->
-        angle = (angle + delta).coerceIn(0f, 270f)
+        angle = (angle + delta / density).coerceIn(0f, 270f)
         if (angle == 0f || angle == 270f) 0f else delta  // at the ends the page takes it
     }
     Section("Modifier.scrollable · rotate · scale") {
@@ -258,25 +260,32 @@ fun ScrollableSection() {
         Text("Satırı yana sürükleyin: düğme döner, kare büyür.", color = cs.onSurfaceVariant, style = typography.bodyMedium)
         // scrollableArea: a ruler that draws itself from where it is scrolled to (0..100 cm,
         // 4 dp a millimetre), clipped, stretching past its ends.
-        var rulerAt by remember { mutableFloatStateOf(0f) }
+        // (scrollableArea's deltas go on with the content, as a scroll position does: the finger to the left, up.)
+        var rulerAt by remember { mutableFloatStateOf(0f) }  // dp
+        var rulerWidth by remember { mutableFloatStateOf(300f) }
         val ruler = rememberScrollableState { delta ->
-            val next = (rulerAt - delta).coerceIn(0f, 100 * 40f - 300)
-            val used = rulerAt - next
+            val next = (rulerAt + delta / density).coerceIn(0f, max(0f, 16 + 100 * 40f + 24 - rulerWidth))
+            val used = (next - rulerAt) * density
             rulerAt = next
             used
         }
-        Canvas(modifier = Modifier.fillMaxWidth().height(56.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)).scrollableArea(ruler, Orientation.Horizontal)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(56.dp).onSizeChanged { rulerWidth = it.width / density }
+                   .background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)).scrollableArea(ruler, Orientation.Horizontal)) {
             val at = rulerAt
-            var cm = (at / 40).toInt()
-            while (cm <= 100 && cm * 40 - at < size.width + 40) {
-                val x = 16 + cm * 40 - at
-                drawLine(cs.onSurfaceVariant, Offset(x, 0f), Offset(x, 22f), strokeWidth = 2f)
-                if (cm < 100)
-                    for (mm in 1 until 10)
-                        drawLine(cs.onSurfaceVariant, Offset(x + mm * 4, 0f), Offset(x + mm * 4, if (mm == 5) 14f else 8f), strokeWidth = 1f)
-                drawText(measurer, cm.toString(), topLeft = Offset(x - 4, 28f), style = TextStyle(fontSize = 12.sp, color = cs.primary))
-                cm++
+            val first = max(0, (at / 40).toInt() - 1)
+            val last = min(100, ((at + size.width / density) / 40).toInt())
+            inDp {
+                for (cm in first..last) {
+                    val x = 16 + cm * 40 - at
+                    drawLine(cs.onSurfaceVariant, Offset(x, 0f), Offset(x, 22f), strokeWidth = 2f)
+                    if (cm < 100)
+                        for (mm in 1 until 10)
+                            drawLine(cs.onSurfaceVariant, Offset(x + mm * 4, 0f), Offset(x + mm * 4, if (mm == 5) 14f else 8f), strokeWidth = 1f)
+                }
             }
+            for (cm in first..last)
+                drawText(measurer, cm.toString(), topLeft = Offset((12 + cm * 40 - at).dp.toPx(), 28.dp.toPx()),
+                         style = TextStyle(fontSize = 12.sp, color = cs.primary), softWrap = false)  // (one line at the edge too)
         }
         Text("Modifier.scrollableArea: cetvel kendini kaydırıldığı yerden çizer; kırpılır, uçlarında esner.",
              color = cs.onSurfaceVariant, style = typography.bodyMedium)

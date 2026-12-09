@@ -87,7 +87,7 @@ fun PointerSection() {
                     e.changes.first().consume()  // the page doesn't scroll
                 },
             contentAlignment = Alignment.Center) {
-            Text("${if (inside) "içeride" else "dışarıda"} · ${at.x.roundToInt()}, ${at.y.roundToInt()} · tekerlek ${"%+.0f".format(wheel)} · son tuş: $button",
+            Text("${if (inside) "içeride" else "dışarıda"} · ${(at.x / LocalDensity.current.density).roundToInt()}, ${(at.y / LocalDensity.current.density).roundToInt()} dp · tekerlek ${"%+.0f".format(wheel)} · son tuş: $button",
                  color = if (inside) cs.onTertiaryContainer else cs.onSurface)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,8 +189,9 @@ private class OutlineIndicationNode(private val interactionSource: InteractionSo
         drawContent()
         val a = alpha.value
         if (a > 0f) {
-            drawRoundRect(color.copy(alpha = a), topLeft = Offset(1.5f, 1.5f), size = Size(size.width - 3, size.height - 3),
-                          cornerRadius = CornerRadius(12f), style = Stroke(3f))
+            val line = 3.dp.toPx()
+            drawRoundRect(color.copy(alpha = a), topLeft = Offset(line / 2, line / 2), size = Size(size.width - line, size.height - line),
+                          cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(line))
         }
     }
 }
@@ -277,11 +278,12 @@ fun TextToolbarSection() {
         }
         if (changes.value >= 0 && pill.shown) {  // shown and hidden by the toolbar's calls
             val r = pill.rect
+            val dp = LocalDensity.current.density
             Popup(popupPositionProvider = object : PopupPositionProvider {
                 override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-                    val y = r.top - popupContentSize.height - 12
-                    val x = (r.left + r.width / 2 - popupContentSize.width / 2f).coerceIn(8f, max(8f, windowSize.width - popupContentSize.width - 8f))
-                    return IntOffset(x.roundToInt(), (if (y < 0) r.bottom + 36 else y).roundToInt())
+                    val y = r.top - popupContentSize.height - 12 * dp
+                    val x = (r.left + r.width / 2 - popupContentSize.width / 2f).coerceIn(8 * dp, max(8 * dp, windowSize.width - popupContentSize.width - 8 * dp))
+                    return IntOffset(x.roundToInt(), (if (y < 0) r.bottom + 36 * dp else y).roundToInt())
                 }
             }, properties = PopupProperties(focusable = false)) {
                 Row(modifier = Modifier.shadow(4.dp, RoundedCornerShape(24.dp)).background(cs.tertiaryContainer, RoundedCornerShape(24.dp)).padding(4.dp),
@@ -545,9 +547,10 @@ fun DragAndDropSection() {
                         key(card.id) {
                             Box(modifier = Modifier
                                     .fillMaxWidth()
+                                    // (first: what it holds — the background too — is what is dragged)
+                                    .dragAndDropSource { DragAndDropTransferData(text = card.text, localState = card) }
                                     .shadow(1.dp, RoundedCornerShape(12.dp))
                                     .background(cs.surface, RoundedCornerShape(12.dp))
-                                    .dragAndDropSource { DragAndDropTransferData(text = card.text, localState = card) }
                                     .padding(12.dp, 10.dp)) { Text(card.text, style = typography.bodyMedium) }
                         }
                     }

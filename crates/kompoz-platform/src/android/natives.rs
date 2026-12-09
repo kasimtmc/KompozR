@@ -406,9 +406,14 @@ pub(super) unsafe extern "C" fn on_timer(fd: c_int, _events: c_int, data: *mut c
     })
 }
 
-/// The display's beat: the frame posted for the app of `data`'s generation, at the vsync's time.
+/// The display's beat: the frame posted for the app of `data`'s generation, at the vsync's time; after it what
+/// waited for it (the accessibility tree), then the work between frames.
 pub(super) unsafe extern "C" fn on_frame(frame_time_nanos: i64, data: *mut c_void) {
     guard("a frame", (), || {
-        with_generation(data as usize, |app| app.frame(frame_time_nanos));
+        let idle = with_generation(data as usize, |app| app.frame(frame_time_nanos));
+        super::delegate::frame_done();
+        if idle == Some(true) {
+            with_generation(data as usize, |app| app.idle(frame_time_nanos));
+        }
     })
 }

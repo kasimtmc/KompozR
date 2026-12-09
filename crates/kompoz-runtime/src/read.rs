@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-crate::thread_local! {
+crate::tls::thread_local! {
     static OBSERVERS: RefCell<Vec<Option<Rc<dyn Fn(StateKey)>>>> = const { RefCell::new(Vec::new()) };
     /// The derived states computing, innermost last (`None`: reads not observed there, which aren't theirs).
     static DEPENDENCIES: RefCell<Vec<Option<Dependencies>>> = const { RefCell::new(Vec::new()) };

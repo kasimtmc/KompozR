@@ -113,7 +113,7 @@ impl PrefetchScheduler for NoopPrefetchScheduler {
     fn schedule_low_priority_prefetch(&self, _: Rc<dyn PrefetchRequest>) {}
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The schedulers of the hosts (Compose keeps one in a tag of the View).
     static SCHEDULERS: RefCell<Vec<Weak<HostPrefetchScheduler>>> = const { RefCell::new(Vec::new()) };
 }

@@ -176,6 +176,7 @@ kompoz-material3-adaptive/samples kompozable BasicScreen rrrdr crates/kompoz-mat
 * super BorderElement - ModifierNodeElement
 * super BorderModifierNode - DrawModifierNode
 * super BorderModifierNode - ModifierNode
+* super BorderModifierNode - ObserverModifierNode
 * super BorderModifierNode - SemanticsModifierNode
 * super BorderScopeExt - BorderScope
 * fn BorderStyle ddd crates/kompoz-kotstep/src/lib.rs
@@ -290,6 +291,7 @@ kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueIt
 * super CacheDrawModifierNode - ObserverModifierNode
 * super CacheDrawScope - Density
 * super CachedSharedContentConfig - SharedContentConfig
+kompoz-runtime/subcomposition kompozable Caller rrr crates/kompoz-runtime/tests/subcomposition.rs
 kompoz-animation/shared kompozable CallerManaged rrrr crates/kompoz-animation/tests/shared.rs
 * kompozable Canvas rdr crates/kompoz-foundation/src/canvas.rs
 * kompozable CaptionBar rrr crates/kompoz-platform/src/app/title_bar.rs
@@ -457,6 +459,7 @@ kompoz-runtime/runtime kompozable ContextUser - crates/kompoz-runtime/tests/runt
 * super CornerBasedShape - Shape
 * method CornerSizeTrack rrddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 kompoz-ui/tree kompozable Counted rr crates/kompoz-ui/tests/tree.rs
+kompoz-runtime/subcomposition kompozable CountedItem rr crates/kompoz-runtime/tests/subcomposition.rs
 counter/counter kompozable Counter - examples/counter/src/counter.rs
 counter/macos kompozable Counter - examples/counter/src/counter.rs
 counter/windows kompozable Counter - examples/counter/src/counter.rs
@@ -2282,6 +2285,7 @@ kompoz-navigation3/navigation3 kompozable SharedCats r crates/kompoz-navigation3
 * super SheetWindowInsets - CustomWindowInsets
 * super ShimmerElement - ModifierNodeElement
 * super ShimmerNode - DrawModifierNode
+* super ShimmerNode - GlobalPositionAwareModifierNode
 * super ShimmerNode - ModifierNode
 * kompozable ShortNavigationBar dddddr crates/kompoz-material3/src/short_navigation_bar.rs
 * kompozable ShortNavigationBarItem rrrrddddd crates/kompoz-material3/src/short_navigation_bar.rs

@@ -53,7 +53,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 // ---- Helpers ---------------------------------------------------------------------------------------------------
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The draw commands recorded that can show (not clipped away), by any list on this thread (a layer's drawn
     /// inside a node too), and those copied with kept nodes: a node that adds none drew nothing that shows
     /// (`ended_node_shows`).

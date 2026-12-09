@@ -541,7 +541,7 @@ fn numbers_and_math() {
     assert_eq!(to_char(65), 'A');
 }
 
-crate::thread_local! {
+crate::tls::thread_local! {
     static GREETING: String = String::from("selam");
 }
 

@@ -424,7 +424,7 @@ fn default_detect_scroll(event: &PointerEvent) -> Option<ShortcutEvent> {
     })
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static DEFAULT_DETECTOR: HardwareShortcutDetector = HardwareShortcutDetector {
         detect_key: Rc::new(default_detect_key),
         detect_scroll: Rc::new(default_detect_scroll),

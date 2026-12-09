@@ -24,7 +24,7 @@ enum Host {
     Failed,
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static HOST: RefCell<Host> = const { RefCell::new(Host::Unstarted) };
 }
 
