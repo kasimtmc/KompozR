@@ -1,7 +1,9 @@
-//! VP9 and VP8 decoded on 1, 2, 3, 4 and 8 threads (VP9's tile columns decoded side by side; both loop filters a
-//! wavefront of rows overlapping the decoding): every thread count gives libvpx's frames. These streams have many
-//! superblock (macroblock) rows and columns, one or several tile columns and tile rows, sizes that are not whole
-//! superblocks, every subsampling, and both VP8 filters.
+//! VP9 and VP8 decoded on 1, 2, 3, 4 and 8 threads (VP9's tile columns decoded side by side, and with more
+//! threads than tile columns, superblock rows reconstructed at once; VP8's macroblock rows decoded at once with
+//! several token partitions; both loop filters a wavefront of rows overlapping the decoding): every thread count
+//! gives libvpx's frames. These streams have many superblock (macroblock) rows and columns, one or several tile
+//! columns and tile rows, one to eight token partitions, intra-heavy and inter-heavy frames, sizes that are not
+//! whole superblocks, every subsampling, and both VP8 filters.
 
 mod common;
 
@@ -31,6 +33,14 @@ fn one_tile_column() {
     // One tile column: one thread decodes, the others filter behind it.
     let src = moving("640x360", 8);
     conformance("vp9-mt-640", &args(&src, &["-b:v", "800k", "-tile-columns", "0"]));
+}
+
+#[test]
+fn one_tile_column_intra_heavy() {
+    // Key frames every other frame: most blocks intra, whose prediction reads the superblock row above (passed
+    // between the threads reconstructing the rows); 1288 wide: a last superblock column 8 samples wide.
+    let src = moving("1288x724", 6);
+    conformance("vp9-mt-intra", &args(&src, &["-b:v", "3M", "-tile-columns", "0", "-g", "2"]));
 }
 
 #[test]
@@ -110,6 +120,28 @@ fn vp8_odd_size_partitions() {
 }
 
 #[test]
+fn vp8_eight_partitions_intra_heavy() {
+    // Eight token partitions (rows decoded on up to eight threads at once), key frames every other frame (intra
+    // prediction reading the row above, passed between the threads).
+    let src = moving("1288x724", 6);
+    conformance("vp8-mt-p8", &vp8(&src, &["-b:v", "3M", "-slices", "8", "-g", "2"]));
+}
+
+#[test]
+fn vp8_two_partitions_simple_filter() {
+    let src = moving("520x300", 8);
+    conformance("vp8-mt-p2-simple", &vp8(&src, &["-b:v", "300k", "-slices", "2", "-profile:v", "1"]));
+}
+
+#[test]
+fn vp8_more_partitions_than_rows() {
+    for size in ["34x18", "50x40"] {
+        let src = moving(size, 4);
+        conformance(&format!("vp8-mt-p8-{size}"), &vp8(&src, &["-b:v", "40k", "-slices", "8"]));
+    }
+}
+
+#[test]
 fn vp8_low_rate() {
     let src = moving("640x360", 8);
     conformance("vp8-mt-low", &vp8(&src, &["-b:v", "50k", "-sharpness", "3"]));
@@ -140,7 +172,17 @@ fn damaged_frames_end() {
         return;
     };
     damage(&std::fs::read(path).unwrap(), true);
+    // One tile column: rows reconstructed on threads at once.
+    if let Some(path) =
+        common::stream("vp9-mt-640", &args(&moving("640x360", 8), &["-b:v", "800k", "-tile-columns", "0"]))
+    {
+        damage(&std::fs::read(path).unwrap(), true);
+    }
     if let Some(path) = common::stream("vp8-mt-1288", &vp8(&moving("1288x724", 6), &["-b:v", "2M"])) {
+        damage(&std::fs::read(path).unwrap(), false);
+    }
+    // Token partitions: rows decoded on threads at once.
+    if let Some(path) = common::stream("vp8-mt-714", &vp8(&moving("714x405", 8), &["-b:v", "500k", "-slices", "4"])) {
         damage(&std::fs::read(path).unwrap(), false);
     }
 }

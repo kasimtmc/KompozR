@@ -171,3 +171,15 @@ impl<T: Copy + Default> Drop for AbortOnUnwind<'_, T> {
         }
     }
 }
+
+/// Aborts a halo when dropped, however the thread holding this ends (once all is published, that changes nothing;
+/// else the thread below stops waiting for what never will be).
+pub(crate) struct AbortOnDrop<'h, T: Copy + Default>(pub Option<&'h Halo<T>>);
+
+impl<T: Copy + Default> Drop for AbortOnDrop<'_, T> {
+    fn drop(&mut self) {
+        if let Some(h) = self.0 {
+            h.abort();
+        }
+    }
+}

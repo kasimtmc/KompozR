@@ -3,12 +3,12 @@
 //! source in them. They are what a player falls back on where the platform has no VP8/VP9 decoder of its own.
 //!
 //! - [`Vp8Decoder`]: every VP8 feature (key and inter frames, golden and alt-ref references with sign bias,
-//!   segmentation, token partitions, the normal and simple loop filters, all four versions' filters), its loop
-//!   filter on threads beside the decoding. VP8's alpha is a second stream the container carries; decode it with
+//!   segmentation, token partitions (their rows decoded on several threads at once), the normal and simple loop
+//!   filters, all four versions' filters), its loop filter on threads beside the decoding. VP8's alpha is a second stream the container carries; decode it with
 //!   a second decoder.
 //! - [`Vp9Decoder`]: profiles 0 to 3 (8, 10 and 12 bits; 4:2:0, 4:2:2, 4:4:0, 4:4:4), every intra and inter mode,
-//!   compound prediction, scaled references, segmentation, the loop filter, tiles (decoded on several threads, the
-//!   loop filter on threads too),
+//!   compound prediction, scaled references, segmentation, the loop filter, tiles (decoded on several threads, and
+//!   with threads to spare, superblock rows reconstructed on several at once; the loop filter on threads too),
 //!   show_existing_frame, superframes, frame size changes, lossless (WHT) frames.
 //!
 //! Both turn one compressed frame (a container's packet) into at most one shown [`Frame`]: planar samples in one

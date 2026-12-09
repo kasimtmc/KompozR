@@ -6,11 +6,11 @@ mod predict;
 mod tables;
 mod tokens;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::bool_decoder::BoolDecoder;
 use crate::frame::{ColorSpace, Frame, FramePool, Pixel, Samples};
-use crate::wavefront::{AbortOnUnwind, FailOnUnwind, Halo, Pipe};
+use crate::wavefront::{AbortOnDrop, AbortOnUnwind, FailOnUnwind, Halo, Pipe};
 use crate::{Error, Result};
 use loopfilter::{Above, MbFilter};
 use modes::*;
@@ -105,8 +105,10 @@ impl Vp8Decoder {
         Vp8Decoder::with_threads(threads)
     }
 
-    /// A decoder using at most `threads` threads (1: all on the caller's thread). The macroblock rows are decoded
-    /// in order on the caller's thread; the others filter the rows already decoded, several rows at once.
+    /// A decoder using at most `threads` threads (1: all on the caller's thread). With one token partition, the
+    /// macroblock rows are decoded in order on the caller's thread and the others filter the rows already decoded,
+    /// several rows at once; with several (and four threads or more), half the threads decode rows at once (one a
+    /// partition at most), the others filter.
     pub fn with_threads(threads: usize) -> Vp8Decoder {
         Vp8Decoder {
             pool: FramePool::default(),
@@ -427,6 +429,76 @@ impl Vp8Decoder {
                     pipe.fail();
                 }
             };
+            let mbd = MbDecode {
+                coeff_probs: &self.probs.coeff,
+                dequant: &dequant,
+                refs: &refs,
+                strides: &strides,
+                filters,
+                full_pixel,
+                mb_cols,
+            };
+            // A macroblock's loop filter (its mode's level; its inner edges if it has coefficients or subblocks).
+            let segmentation = &self.segmentation;
+            let (lf_delta_enabled, ref_lf_delta, mode_lf_delta) =
+                (self.lf_delta_enabled, self.ref_lf_delta, self.mode_lf_delta);
+            let mb_filter = |mb: &MbInfo, nz: tokens::Nonzero| -> MbFilter {
+                let mut level = filter_level;
+                if segmentation.enabled {
+                    let v = segmentation.filter_level[mb.segment as usize] as i32;
+                    level = if segmentation.absolute { v } else { level + v };
+                    level = level.clamp(0, 63);
+                }
+                if lf_delta_enabled {
+                    level += ref_lf_delta[mb.ref_frame as usize] as i32;
+                    if mb.ref_frame == INTRA_FRAME {
+                        if mb.y_mode == B_PRED {
+                            level += mode_lf_delta[0] as i32;
+                        }
+                    } else if mb.y_mode == ZEROMV {
+                        level += mode_lf_delta[1] as i32;
+                    } else if mb.y_mode == SPLITMV {
+                        level += mode_lf_delta[3] as i32;
+                    } else {
+                        level += mode_lf_delta[2] as i32;
+                    }
+                }
+                let mut f = filter_params(level, key);
+                f.inner = nz.any != 0 || mb.y_mode == B_PRED || mb.y_mode == SPLITMV;
+                f
+            };
+            // A macroblock's modes (section 19.3), from the first partition, in order.
+            let mbs = &mut self.mbs;
+            let segment_map = &mut self.segment_map;
+            let mut read_modes = |bd: &mut BoolDecoder, mb_x: usize, mb_y: usize| -> MbInfo {
+                let idx = (mb_y + 1) * mbs_stride + mb_x + 1;
+                let mut mb = MbInfo::default();
+                let map_idx = mb_y * mb_cols + mb_x;
+                if segmentation.update_map {
+                    let p = &segmentation.tree_probs;
+                    let s = if bd.read(p[0]) { 2 + bd.read(p[2]) as u8 } else { bd.read(p[1]) as u8 };
+                    segment_map[map_idx] = s;
+                } else if key {
+                    segment_map[map_idx] = 0;
+                }
+                mb.segment = if segmentation.enabled { segment_map[map_idx] } else { 0 };
+                mb.skip = skip_enabled && bd.read(skip_prob);
+                let (above, left, above_left) = (mbs[idx - mbs_stride], mbs[idx - 1], mbs[idx - mbs_stride - 1]);
+                if key {
+                    read_kf_modes(bd, &mut mb, &above, &left);
+                } else {
+                    let bounds = Bounds::of(mb_x, mb_y, mb_cols, mb_rows);
+                    read_inter_modes(bd, &mode_probs, &mut mb, &above, &left, &above_left, &bounds);
+                }
+                mbs[idx] = mb;
+                mb
+            };
+            // With several token partitions, macroblock rows are decoded on threads at once, as libvpx does: the
+            // modes first (the first partition, every row), then each row from its partition, a wavefront of rows
+            // (a macroblock after the row above's next one), each row's last samples and token contexts passed
+            // down macroblock by macroblock; a partition's rows in order (row r + partitions starts once row r is
+            // done).
+            let rows_mt = row_decoders(threads, num_partitions) > 1 && mb_rows > 1;
             // Whether the rows are filtered on other threads (else here, in place, each row once the next one is
             // decoded).
             let apart = lf_on && threads > 1;
@@ -450,95 +522,13 @@ impl Vp8Decoder {
                     let tokens = &mut partitions[mb_y % num_partitions];
                     let mut left_ctx: TokenCtx = [false; 9];
                     for mb_x in 0..mb_cols {
-                        // Modes.
-                        let idx = (mb_y + 1) * mbs_stride + mb_x + 1;
-                        let mut mb = MbInfo::default();
-                        let map_idx = mb_y * mb_cols + mb_x;
-                        if self.segmentation.update_map {
-                            let p = &self.segmentation.tree_probs;
-                            let s = if bd.read(p[0]) { 2 + bd.read(p[2]) as u8 } else { bd.read(p[1]) as u8 };
-                            self.segment_map[map_idx] = s;
-                        } else if key {
-                            self.segment_map[map_idx] = 0;
-                        }
-                        mb.segment = if self.segmentation.enabled { self.segment_map[map_idx] } else { 0 };
-                        mb.skip = skip_enabled && bd.read(skip_prob);
-                        let (above, left, above_left) =
-                            (self.mbs[idx - mbs_stride], self.mbs[idx - 1], self.mbs[idx - mbs_stride - 1]);
-                        if key {
-                            read_kf_modes(&mut bd, &mut mb, &above, &left);
-                        } else {
-                            let bounds = Bounds::of(mb_x, mb_y, mb_cols, mb_rows);
-                            read_inter_modes(&mut bd, &mode_probs, &mut mb, &above, &left, &above_left, &bounds);
-                        }
-                        self.mbs[idx] = mb;
-
-                        // Coefficients.
-                        let has_y2 = mb.y_mode != B_PRED && mb.y_mode != SPLITMV;
-                        let nz = if mb.skip {
-                            tokens::skip_mb_tokens(has_y2, &mut above_ctx[mb_x], &mut left_ctx);
-                            tokens::Nonzero::default()
-                        } else {
-                            coeffs = [[0; 16]; 25];
-                            tokens::read_mb_tokens(
-                                tokens,
-                                &self.probs.coeff,
-                                &dequant[mb.segment as usize],
-                                has_y2,
-                                &mut above_ctx[mb_x],
-                                &mut left_ctx,
-                                &mut coeffs,
-                            )
-                        };
-                        if has_y2 && nz.any != 0 {
-                            // The Y2 block's inverse WHT gives the Y blocks' DC values.
-                            let dc = if nz.any & (1 << 24) != 0 { predict::inverse_wht(&coeffs[24]) } else { [0; 16] };
-                            for i in 0..16 {
-                                coeffs[i][0] = dc[i];
-                            }
-                        }
-                        let mut nz = nz;
-                        if has_y2 && nz.any & (1 << 24) != 0 {
-                            // Every Y block may have a DC now.
-                            nz.any |= 0xffff;
-                        }
-
-                        // Prediction and reconstruction.
+                        let mb = read_modes(&mut bd, mb_x, mb_y);
                         let [a, b, c] = &mut tails;
                         let mut cur3: [&mut [u8]; 3] = [&mut **a, &mut **b, &mut **c];
-                        if mb.ref_frame == INTRA_FRAME {
-                            reconstruct_intra(&mut cur3, &strides, mb_x, mb_y - base, mb_cols, &mb, &coeffs, nz);
-                        } else {
-                            let r = refs[mb.ref_frame as usize].as_ref().ok_or(Error::MissingReference)?;
-                            reconstruct_inter(
-                                &mut cur3, &strides, r, mb_x, mb_y, &mb, &coeffs, nz, filters, full_pixel, base,
-                            );
-                        }
-
-                        // Loop filter parameters.
-                        let mut level = filter_level;
-                        if self.segmentation.enabled {
-                            let v = self.segmentation.filter_level[mb.segment as usize] as i32;
-                            level = if self.segmentation.absolute { v } else { level + v };
-                            level = level.clamp(0, 63);
-                        }
-                        if self.lf_delta_enabled {
-                            level += self.ref_lf_delta[mb.ref_frame as usize] as i32;
-                            if mb.ref_frame == INTRA_FRAME {
-                                if mb.y_mode == B_PRED {
-                                    level += self.mode_lf_delta[0] as i32;
-                                }
-                            } else if mb.y_mode == ZEROMV {
-                                level += self.mode_lf_delta[1] as i32;
-                            } else if mb.y_mode == SPLITMV {
-                                level += self.mode_lf_delta[3] as i32;
-                            } else {
-                                level += self.mode_lf_delta[2] as i32;
-                            }
-                        }
-                        let mut f = filter_params(level, key);
-                        f.inner = nz.any != 0 || mb.y_mode == B_PRED || mb.y_mode == SPLITMV;
-                        filters_row[mb_x] = f;
+                        let at = MbAt { x: mb_x, y: mb_y, base, top: None };
+                        let ctx = (&mut above_ctx[mb_x], &mut left_ctx);
+                        let nz = mbd.decode(tokens, &mb, &at, ctx, &mut coeffs, &mut cur3)?;
+                        filters_row[mb_x] = mb_filter(&mb, nz);
                     }
                     row_filters.push(filters_row);
                     if lf_on && !apart && mb_y > 0 {
@@ -555,17 +545,71 @@ impl Vp8Decoder {
                 }
                 Ok(())
             };
-            let result = if !apart {
+            let filter_rows = || {
+                let _fail = FailOnUnwind(&pipe);
+                while let Some((k, bands)) = pipe.take(true) {
+                    filter(k, bands);
+                }
+            };
+            let result = if rows_mt {
+                // Modes.
+                for mb_y in 0..mb_rows {
+                    for mb_x in 0..mb_cols {
+                        read_modes(&mut bd, mb_x, mb_y);
+                    }
+                }
+                drop(read_modes);
+                let mbs = &*mbs;
+                let bands: Vec<Mutex<Option<[&mut [u8]; 3]>>> =
+                    (0..mb_rows).map(|_| Mutex::new(Some(split_band(&mut tails, &band_len)))).collect();
+                let parts: Vec<Mutex<BoolDecoder>> = partitions.into_iter().map(Mutex::new).collect();
+                let lines: Vec<Halo<u8>> = (1..mb_rows).map(|_| Halo::new(mb_cols, LINE_CELL, 1)).collect();
+                let decoders = row_decoders(threads, num_partitions);
+                let rows = MtRows { mbd: &mbd, mbs, mb_cols, bands: &bands, parts: &parts, lines: &lines };
+                let decode = |i: usize| -> Result<()> {
+                    let _fail = FailOnUnwind(&pipe);
+                    for mb_y in (i..mb_rows).step_by(decoders) {
+                        if pipe.failed() {
+                            return Ok(());
+                        }
+                        match rows.decode_row(mb_y, &mb_filter) {
+                            Ok(band) => {
+                                if lf_on {
+                                    pipe.give(mb_y, 0, band);
+                                }
+                            }
+                            Err(e) => {
+                                pipe.fail();
+                                return Err(e);
+                            }
+                        }
+                    }
+                    if lf_on {
+                        filter_rows();
+                    }
+                    Ok(())
+                };
+                std::thread::scope(|s| {
+                    let decoding: Vec<_> = (1..decoders).map(|i| s.spawn(move || decode(i))).collect();
+                    let filtering: Vec<_> =
+                        if lf_on { (decoders..threads).map(|_| s.spawn(filter_rows)).collect() } else { Vec::new() };
+                    let mut r = decode(0);
+                    for d in decoding {
+                        let d = d.join().unwrap_or(Err(Error::Invalid("VP8 row thread")));
+                        r = r.and(d);
+                    }
+                    for w in filtering {
+                        if w.join().is_err() {
+                            pipe.fail();
+                        }
+                    }
+                    r
+                })
+            } else if !apart {
                 decode_rows()
             } else {
                 // The decoding on this thread, the filtering on the others (a wavefront of rows), then here too.
                 std::thread::scope(|s| {
-                    let filter_rows = || {
-                        let _fail = FailOnUnwind(&pipe);
-                        while let Some((k, bands)) = pipe.take(true) {
-                            filter(k, bands);
-                        }
-                    };
                     let workers: Vec<_> = (1..threads).map(|_| s.spawn(filter_rows)).collect();
                     let r = {
                         let _fail = FailOnUnwind(&pipe);
@@ -642,6 +686,181 @@ impl Vp8Decoder {
     }
 }
 
+/// What decoding a macroblock's tokens and samples reads of the frame.
+struct MbDecode<'a> {
+    coeff_probs: &'a CoeffProbs,
+    dequant: &'a [Dequant; 4],
+    refs: &'a [Option<[RefPlane<'a>; 3]>; 4],
+    strides: &'a [usize; 3],
+    filters: &'a [[i32; 6]; 8],
+    full_pixel: bool,
+    mb_cols: usize,
+}
+
+/// Where a macroblock is: its column and row, the row its planes' samples start at (`base`), and the samples
+/// right above them, if they are elsewhere (`top`, each plane's row).
+struct MbAt<'t> {
+    x: usize,
+    y: usize,
+    base: usize,
+    top: Option<[&'t [u8]; 3]>,
+}
+
+impl MbDecode<'_> {
+    /// Reads macroblock `mb`'s tokens from its partition (`ctx`: the token contexts above and on the left) and
+    /// reconstructs it; returns which blocks have coefficients.
+    fn decode(
+        &self,
+        tokens: &mut BoolDecoder,
+        mb: &MbInfo,
+        at: &MbAt,
+        ctx: (&mut TokenCtx, &mut TokenCtx),
+        coeffs: &mut MbCoeffs,
+        planes: &mut [&mut [u8]; 3],
+    ) -> Result<tokens::Nonzero> {
+        let has_y2 = mb.y_mode != B_PRED && mb.y_mode != SPLITMV;
+        let nz = if mb.skip {
+            tokens::skip_mb_tokens(has_y2, ctx.0, ctx.1);
+            tokens::Nonzero::default()
+        } else {
+            *coeffs = [[0; 16]; 25];
+            tokens::read_mb_tokens(
+                tokens,
+                self.coeff_probs,
+                &self.dequant[mb.segment as usize],
+                has_y2,
+                ctx.0,
+                ctx.1,
+                coeffs,
+            )
+        };
+        if has_y2 && nz.any != 0 {
+            // The Y2 block's inverse WHT gives the Y blocks' DC values.
+            let dc = if nz.any & (1 << 24) != 0 { predict::inverse_wht(&coeffs[24]) } else { [0; 16] };
+            for i in 0..16 {
+                coeffs[i][0] = dc[i];
+            }
+        }
+        let mut nz = nz;
+        if has_y2 && nz.any & (1 << 24) != 0 {
+            // Every Y block may have a DC now.
+            nz.any |= 0xffff;
+        }
+        // Prediction and reconstruction.
+        if mb.ref_frame == INTRA_FRAME {
+            reconstruct_intra(planes, self.strides, self.mb_cols, at, mb, coeffs, nz);
+        } else {
+            let r = self.refs[mb.ref_frame as usize].as_ref().ok_or(Error::MissingReference)?;
+            reconstruct_inter(
+                planes,
+                self.strides,
+                r,
+                at.x,
+                at.y,
+                mb,
+                coeffs,
+                nz,
+                self.filters,
+                self.full_pixel,
+                at.base,
+            );
+        }
+        Ok(nz)
+    }
+}
+
+/// How many threads decode macroblock rows at once: half the threads (the others filter; the filter takes about
+/// as long as the rest), at most one a token partition.
+fn row_decoders(threads: usize, partitions: usize) -> usize {
+    (threads / 2).min(partitions)
+}
+
+/// A line cell ([`Halo`]): a macroblock's last row of luma, then of each chroma plane, then its token contexts
+/// below (what the next row's intra prediction and tokens read of it).
+const LINE_CELL: usize = 16 + 8 + 8 + 9;
+
+/// The macroblock rows of a frame decoded on threads at once (with several token partitions).
+struct MtRows<'r, 'a> {
+    mbd: &'r MbDecode<'a>,
+    mbs: &'r [MbInfo],
+    mb_cols: usize,
+    /// Each row's samples, until its decoding takes them.
+    bands: &'r [Mutex<Option<[&'a mut [u8]; 3]>>],
+    parts: &'r [Mutex<BoolDecoder<'a>>],
+    /// `lines[k]`: row `k`'s last samples and token contexts, macroblock by macroblock, for row `k + 1`.
+    lines: &'r [Halo<u8>],
+}
+
+impl<'a> MtRows<'_, 'a> {
+    /// Decodes macroblock row `mb_y`, each macroblock once the row above has it and the next one.
+    fn decode_row(&self, mb_y: usize, mb_filter: &impl Fn(&MbInfo, tokens::Nonzero) -> MbFilter) -> Result<Band<'a>> {
+        let cols = self.mb_cols;
+        // The row below waits for this row's line; it stops waiting however this ends.
+        let line = self.lines.get(mb_y);
+        let _abort = AbortOnDrop(line);
+        let above = mb_y.checked_sub(1).map(|a| &self.lines[a]);
+        let mut planes = lock(&self.bands[mb_y]).take().expect("a row's samples");
+        let mut tokens = lock(&self.parts[mb_y % self.parts.len()]);
+        let mut top: [Vec<u8>; 3] = [vec![0; cols * 16], vec![0; cols * 8], vec![0; cols * 8]];
+        let mut above_ctx: Vec<TokenCtx> = vec![[false; 9]; cols];
+        let mut left_ctx: TokenCtx = [false; 9];
+        let mut coeffs: MbCoeffs = [[0; 16]; 25];
+        let mut filters = vec![MbFilter::default(); cols];
+        let sizes = [16, 8, 8];
+        let offs = [0, 16, 24];
+        let strides = self.mbd.strides;
+        for mb_x in 0..cols {
+            if let Some(a) = above {
+                if !a.wait_for(mb_x + 1) {
+                    return Err(Error::Invalid("VP8 macroblock row above"));
+                }
+                for c in if mb_x == 0 { 0..2 } else { mb_x + 1..mb_x + 2 } {
+                    if c >= cols {
+                        break;
+                    }
+                    let cell = a.cell(c);
+                    for p in 0..3 {
+                        let n = sizes[p];
+                        top[p][c * n..c * n + n].copy_from_slice(&cell[offs[p]..offs[p] + n]);
+                    }
+                    for (d, s) in above_ctx[c].iter_mut().zip(&cell[32..41]) {
+                        *d = *s != 0;
+                    }
+                }
+            }
+            let mb = self.mbs[(mb_y + 1) * (cols + 1) + mb_x + 1];
+            let at = MbAt { x: mb_x, y: mb_y, base: mb_y, top: above.map(|_| [&top[0][..], &top[1][..], &top[2][..]]) };
+            let nz = self.mbd.decode(
+                &mut tokens,
+                &mb,
+                &at,
+                (&mut above_ctx[mb_x], &mut left_ctx),
+                &mut coeffs,
+                &mut planes,
+            )?;
+            filters[mb_x] = mb_filter(&mb, nz);
+            if let Some(l) = line {
+                let mut cell = l.cell(mb_x);
+                for p in 0..3 {
+                    let n = sizes[p];
+                    let at = (n - 1) * strides[p] + mb_x * n;
+                    cell[offs[p]..offs[p] + n].copy_from_slice(&planes[p][at..at + n]);
+                }
+                for (d, s) in cell[32..41].iter_mut().zip(&above_ctx[mb_x]) {
+                    *d = *s as u8;
+                }
+                drop(cell);
+                l.publish(mb_x + 1);
+            }
+        }
+        Ok(Band { planes, filters })
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// A flag, then if set an `n`-bit magnitude and a sign: 0 when the flag is clear.
 fn read_signed(bd: &mut BoolDecoder, n: u32) -> i32 {
     if bd.read_bit() { read_magnitude_sign(bd, n) } else { 0 }
@@ -662,13 +881,13 @@ fn edges(
     n: usize,
     extra: usize,
     plane_width: usize,
+    top: Option<&[u8]>,
     above: &mut [u8],
     left: &mut [u8],
 ) {
-    if y0 == 0 {
-        above[..1 + n + extra].fill(127);
-    } else {
-        let row = &px[(y0 - 1) * stride..(y0 - 1) * stride + plane_width];
+    // The row above: in `px`, or `top` (the row above `px`'s first, if any: else the frame's top).
+    let row = if y0 > 0 { Some(&px[(y0 - 1) * stride..(y0 - 1) * stride + plane_width]) } else { top };
+    if let Some(row) = row {
         above[0] = if x0 == 0 { 129 } else { row[x0 - 1] };
         above[1..1 + n].copy_from_slice(&row[x0..x0 + n]);
         if extra > 0 {
@@ -680,6 +899,8 @@ fn edges(
                 above[1 + n..1 + n + extra].fill(last);
             }
         }
+    } else {
+        above[..1 + n + extra].fill(127);
     }
     if x0 == 0 {
         left[..n].fill(129);
@@ -693,13 +914,15 @@ fn edges(
 fn reconstruct_intra(
     planes: &mut [&mut [u8]; 3],
     strides: &[usize; 3],
-    mb_x: usize,
-    mb_y: usize,
     mb_cols: usize,
+    at: &MbAt,
     mb: &MbInfo,
     coeffs: &MbCoeffs,
     nz: tokens::Nonzero,
 ) {
+    let (mb_x, mb_y) = (at.x, at.y - at.base);
+    // Whether there is a row above in the frame.
+    let has_above = at.y > 0;
     let mut above = [0u8; 21];
     let mut left = [0u8; 16];
     // Luma.
@@ -707,7 +930,8 @@ fn reconstruct_intra(
         let stride = strides[0];
         let px = &mut *planes[0];
         let (x0, y0) = (mb_x * 16, mb_y * 16);
-        edges(px, stride, x0, y0, 16, 4, mb_cols * 16, &mut above, &mut left);
+        let top = at.top.map(|t| t[0]);
+        edges(px, stride, x0, y0, 16, 4, mb_cols * 16, top, &mut above, &mut left);
         if mb.y_mode == B_PRED {
             for b in 0..16 {
                 let (bx, by) = (b & 3, b >> 2);
@@ -742,7 +966,7 @@ fn reconstruct_intra(
         } else {
             let e = Edges { above: &above, left: &left };
             let pos = y0 * stride + x0;
-            predict::predict_mb(mb.y_mode, 16, &e, mb_y > 0, mb_x > 0, px, pos, stride);
+            predict::predict_mb(mb.y_mode, 16, &e, has_above, mb_x > 0, px, pos, stride);
             for b in 0..16 {
                 let p = pos + (b >> 2) * 4 * stride + (b & 3) * 4;
                 add_residual(&coeffs[b], nz, b, px, p, stride);
@@ -754,10 +978,10 @@ fn reconstruct_intra(
         let stride = strides[plane];
         let px = &mut *planes[plane];
         let (x0, y0) = (mb_x * 8, mb_y * 8);
-        edges(px, stride, x0, y0, 8, 0, mb_cols * 8, &mut above, &mut left);
+        edges(px, stride, x0, y0, 8, 0, mb_cols * 8, at.top.map(|t| t[plane]), &mut above, &mut left);
         let e = Edges { above: &above, left: &left };
         let pos = y0 * stride + x0;
-        predict::predict_mb(mb.uv_mode, 8, &e, mb_y > 0, mb_x > 0, px, pos, stride);
+        predict::predict_mb(mb.uv_mode, 8, &e, has_above, mb_x > 0, px, pos, stride);
         let first = if plane == 1 { 16 } else { 20 };
         for j in 0..4 {
             let p = pos + (j >> 1) * 4 * stride + (j & 1) * 4;
