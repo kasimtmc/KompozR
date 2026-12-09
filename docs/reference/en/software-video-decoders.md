@@ -1,0 +1,44 @@
+# Software video decoders: VP8 and VP9
+
+Where a platform has no decoder of its own for a video's format, a player needs one in the app. KompozR has its own, written in Rust from the formats' specifications: `kompoz-vpx` decodes VP8 (RFC 6386) and VP9 (the VP9 Bitstream & Decoding Process Specification). No C code and no other decoder's source are in it; it builds with `cargo` alone on every platform KompozR runs on, the web included.
+
+## What they decode
+
+- **VP8**: every feature of the format: key and inter frames, golden and alt-ref references with sign bias, segmentation, token partitions, the normal and simple loop filters, all four versions. VP8's alpha (WebM's `BlockAdditional`) is a second VP8 stream: decode it with a second decoder.
+- **VP9**: profiles 0 to 3: 8, 10 and 12 bits; 4:2:0, 4:2:2, 4:4:0 and 4:4:4 (and sRGB, stored as G, B, R planes); every intra and inter mode, compound prediction, references of another size (scaled prediction), segmentation, the loop filter, lossless frames, tiles, superframes (hidden alt-ref frames), `show_existing_frame`, intra-only frames, size and format changes.
+
+Both are bit-exact with libvpx, the formats' reference decoder: the tests encode streams with libvpx's encoder (through ffmpeg and `vpxenc`, with many settings) and check every decoded frame's MD5 against libvpx's own decode. Small streams with their MD5s are kept in the repository, so part of the check runs without ffmpeg.
+
+## Using them
+
+```rust
+let mut decoder = kompoz_vpx::Vp9Decoder::new(); // or Vp8Decoder::new()
+for packet in packets {
+    // One container packet (a superframe is one packet) in, at most one frame to show out.
+    if let Some(frame) = decoder.decode(&packet)? {
+        // frame.data: the three planes' bytes in one shared buffer; frame.planes[i]: offset, stride, size.
+    }
+}
+decoder.reset(); // after a seek: the next frame must be a key frame
+```
+
+A `Frame` is planar Y'CbCr, top row first: 8-bit samples one byte each, 10- and 12-bit ones two (little-endian, the value in the low bits). Its planes are what a GPU video frame takes as they are, with no colour conversion on the CPU. It also says the bit depth, the subsampling, the colour space (with its ITU-T H.273 code points), whether the range is full, the size VP9 asks the picture be shown at, and whether it is a key frame. Cloning a frame is cheap (the buffer is shared); the decoder reuses a buffer once no frame holds it. An empty packet (a frame the encoder dropped) gives the last frame again, marked `repeated`.
+
+VP9 decodes a frame's tile columns on separate threads (`Vp9Decoder::with_threads(n)` sets how many; 1 keeps all on the caller's thread). The hot loops are written so the compiler vectorizes them; on x86-64 a copy built for AVX2 runs where the CPU has it, AArch64 uses NEON, and on the web WebAssembly's SIMD is used when the app is built with `-C target-feature=+simd128`.
+
+Speed, measured on a desktop x86-64 (16 threads, AVX2) while the machine was busy with other work: 1080p VP9 (4 tile columns) about 43 frames a second on one thread and 56 with its tile threads (10-bit: 45); 1080p VP8 about 53 on one thread. A phone decodes slower; a platform decoder, where there is one, is still the first choice.
+
+## Licences and patents
+
+This is not legal advice.
+
+**Copyright.** `kompoz-vpx` is KompozR's own code under KompozR's licence (Apache-2.0). It contains no third-party code (libvpx was used only as the tests' reference), so it adds nothing to the NOTICE an app carries.
+
+**VP8.** Google's patent grant shipped with libvpx (the WebM Project's "Additional IP Rights Grant") covers Google's patents for Google's own implementation; our decoder is a separate implementation of the same format, so it is not plainly within that grant's wording. In 2013 Google took a licence from MPEG LA under the patents of 11 holders that may be essential to VP8, and offers it to any VP8 user, whatever the implementation, as the **VP8 Patent Cross-License Agreement** (https://www.webmproject.org/cross-license/). It is not automatic: each company accepts it for itself, at no charge, in return for licensing its own VP8-necessary patents alike. An app maker shipping VP8 decoding may sign it.
+
+**VP9.** Google's grant again covers Google's patents for libvpx as Google distributes it. A patent pool, Sisvel's VP9 programme, licenses patents of other holders that it says are essential to VP9; it charges makers of consumer devices per device, excludes components, and says nothing about software, apps or browsers. No court has ruled on the essentiality of those patents. Browsers and players have shipped VP9 software decoders for years without a published software royalty demand, but no written exemption for software exists either. KompozR does not indemnify app makers; one that needs certainty should get a lawyer's opinion.
+
+## See also
+
+- [The known limits](../../limits.md#video-player) of each platform's video player.
+- The crate's API documentation: `cargo doc -p kompoz-vpx --open`.

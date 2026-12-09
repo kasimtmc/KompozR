@@ -760,6 +760,9 @@ blends with the picture, except on X11, where a translucent part shows the app's
 platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
 
+KompozR's own software decoders for VP8 and VP9 (`kompoz-vpx`, for where a platform has no decoder of its own), their
+speed and their licence and patent situation: [software video decoders](../../reference/en/software-video-decoders.md).
+
 ## Android's media engines
 
 Android has two engines behind the same player. ExoPlayer (Media3, KompozR's `:kompoz-media` Gradle module and its

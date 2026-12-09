@@ -760,6 +760,9 @@ ama KompozR'un kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ul
 orada resmi değil uygulamanın karesini gösterir.
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
 
+KompozR'ın VP8 ve VP9 için kendi yazılım çözücüleri (`kompoz-vpx`, bir platformun kendi çözücüsü olmadığı yerler için),
+hızları, lisans ve patent durumları: [yazılım video çözücüleri](../../reference/tr/software-video-decoders.md).
+
 ## Android'in medya motorları
 
 Android'de aynı oynatıcının arkasında iki motor vardır. ExoPlayer (Media3, KompozR'ın `:kompoz-media` Gradle modülü ve
