@@ -1435,7 +1435,7 @@ fn refresh_description(v: &mut Video, f: &Format) {
 
 /// Dolby Vision's base layer's colours (`forced`) and a camera's log curve (`log`, on SDR-tagged footage) over a
 /// description.
-fn apply_forced(
+pub(super) fn apply_forced(
     desc: &mut VideoDescription,
     forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
     log: Option<LogCurve>,

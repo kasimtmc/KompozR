@@ -82,6 +82,8 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_filekit", "FileKit"),
             ("kompoz_media_player", "Nucleus's media-player"),
             ("kompoz_media_engine", "Nucleus's media-engine"),
+            ("kompoz_media_transformer", "Media3's transformer"),
+            ("kompoz_media_effect", "Media3's effect"),
             ("kompoz_media_session", "Nucleus's media-session"),
             ("kompoz_media_control", "Nucleus's media-control"),
             ("kompoz_audio_player", "Nucleus's audio-player"),

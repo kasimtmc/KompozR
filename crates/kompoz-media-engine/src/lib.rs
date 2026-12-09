@@ -25,6 +25,7 @@ pub mod audio;
 pub mod bridge;
 pub mod downloads;
 pub mod engine;
+pub mod export;
 pub mod http;
 #[cfg(not(target_family = "wasm"))]
 pub mod loopback;

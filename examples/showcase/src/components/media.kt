@@ -10,6 +10,9 @@
 // and the item playing downloaded for offline playback (Nucleus's media-hls, -dash and MediaDownloads), where the
 // platform has an engine. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate,
 // shown in the media controls too, with a library of the bundled media the system's media browsers play from.
+// (stage 18) The video drawn through Media3's effects while it plays (setVideoEffects: the media transformer's, which
+// exports them on Android): none, black and white, or turned with a caption (`videoEffectsOf`, in lib.rs: Kotlin's
+// syntax doesn't convert Media3's effect classes into `Effect` in a list yet).
 
 // The equalizer's bands, in Hz.
 val equalizerBands = listOf(60f, 250f, 1000f, 4000f, 12000f)
@@ -52,6 +55,18 @@ fun AudioEffectsControls(playerState: VideoPlayerState) {
     val db = level ?: -100f
     Text(if (level == null) "Çıkış düzeyi: —" else "Çıkış düzeyi: ${db.toInt()} dBFS", style = MaterialTheme.typography.bodySmall)
     LinearProgressIndicator(progress = { if (ticks.isEmpty()) 0f else (db + 60f) / 60f }, modifier = Modifier.fillMaxWidth())
+}
+
+@Kompozable
+fun VideoEffectsControls(playerState: VideoPlayerState) {
+    var chosen by remember { mutableStateOf(0) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Efekt:", modifier = Modifier.align(Alignment.CenterVertically))
+        listOf("Yok", "Siyah-beyaz", "Döndür + yazı").forEachIndexed { i, name ->
+            FilterChip(selected = chosen == i, onClick = { chosen = i; playerState.setVideoEffects(videoEffectsOf(i)) },
+                       label = { Text(name) })
+        }
+    }
 }
 
 // The transport: previous, play / pause, next, repeat (off → all → one), shuffle, fullscreen.
@@ -192,6 +207,7 @@ fun VideoPlayerSection() {
                            label = { Text("${speed}x") })
             }
         }
+        VideoEffectsControls(playerState)
         AudioEffectsControls(playerState)
         val audioTracks = playerState.tracks.filter { it.type == TrackType.AUDIO }
         if (audioTracks.size > 1) {

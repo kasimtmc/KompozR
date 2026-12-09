@@ -88,6 +88,9 @@ kompoz-media-session = { path = "../kompoz-media-session" }
 kompoz-media-dash = { path = "../kompoz-media-dash" }
 kompoz-media-hls = { path = "../kompoz-media-hls" }
 kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
+# (stage 18: Media3's Transformer and its effects: editing and exporting video)
+kompoz-media-effect = { path = "../kompoz-media-effect" }
+kompoz-media-transformer = { path = "../kompoz-media-transformer" }
 
 [dev-dependencies]
 # (its own tests use `kompoz::test`)

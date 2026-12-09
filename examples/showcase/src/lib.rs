@@ -124,6 +124,28 @@ mod media {
     use kompoz::media_engine::has_playback_engine;
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/media.kt");
+
+    /// (stage 18) The video effects the video player's chips choose (Media3's effects, drawn while it plays): none,
+    /// black and white, or turned a little with a caption. In Rust: Kotlin's syntax doesn't convert Media3's effect
+    /// classes into `Effect` in a list yet.
+    pub fn video_effects_of(choice: i32) -> Vec<kompoz::media_effect::Effect> {
+        use kompoz::media_effect::*;
+        match choice {
+            1 => vec![HslAdjustment::Builder().adjust_saturation(-100.0).build().into()],
+            2 => vec![
+                ScaleAndRotateTransformation::Builder().set_rotation_degrees(10.0).build().into(),
+                OverlayEffect::new(vec![
+                    TextOverlay::create_static_text_overlay(
+                        "KompozR",
+                        StaticOverlaySettings::Builder().set_background_frame_anchor(0.0, -0.7).build(),
+                    )
+                    .into(),
+                ])
+                .into(),
+            ],
+            _ => Vec::new(),
+        }
+    }
 }
 mod state {
     use super::*;

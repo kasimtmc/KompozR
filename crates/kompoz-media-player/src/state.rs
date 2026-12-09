@@ -115,6 +115,25 @@ pub trait VideoPlayerState: kompoz_runtime::kt::KtClassOf {
     fn set_is_fullscreen(&self, value: bool);
     /// The video's width over its height (16:9 until it is known).
     fn aspect_ratio(&self) -> f32;
+    /// (stage 18) Draws the video through `video_effects` while it plays (ExoPlayer's `setVideoEffects`, the media
+    /// transformer's effects: geometry, colours — a `.cube` look on HDR video kept HDR —, timed overlays), on the
+    /// GPU as the export draws them; an empty list: the video as it is. This media and the next ones. Shown where
+    /// the frames are drawn as content (not in `VideoSurfaceType::NativeLayer`'s surface of the system's own).
+    ///
+    /// Kotlin: `setVideoEffects(videoEffects: List<Effect>)`
+    fn set_video_effects(&self, video_effects: Vec<kompoz_media_effect::Effect>) {
+        let effects = kompoz_media_effect::VideoEffects::new(video_effects);
+        let look = effects.look(kompoz_graphics::video::LookHdr::KeepHdr);
+        let kept = (!effects.is_empty()).then(|| Rc::new(effects) as Rc<dyn std::any::Any>);
+        self.playback().set_video_effects(look, kept);
+    }
+    /// The video effects it draws the video through (empty: none).
+    fn video_effects(&self) -> kompoz_media_effect::VideoEffects {
+        self.playback()
+            .video_effects()
+            .and_then(|e| e.downcast_ref::<kompoz_media_effect::VideoEffects>().cloned())
+            .unwrap_or_default()
+    }
     /// Whether the platform has picture-in-picture.
     fn is_pip_supported(&self) -> bool {
         false

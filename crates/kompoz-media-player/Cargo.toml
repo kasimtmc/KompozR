@@ -14,6 +14,7 @@ kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-filekit = { path = "../kompoz-filekit" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-media-effect = { path = "../kompoz-media-effect" }
 kompoz-media-engine = { path = "../kompoz-media-engine" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-text = { path = "../kompoz-text" }

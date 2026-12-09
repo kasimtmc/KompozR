@@ -100,6 +100,9 @@ pub use kompoz_filekit as filekit;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
 pub use kompoz_media_engine as media_engine;
 pub use kompoz_media_player as media_player;
+// (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
+pub use kompoz_media_effect as media_effect;
+pub use kompoz_media_transformer as media_transformer;
 // (stage 17 V6b: Nucleus's media-control — the desktop's media center: MPRIS, SMTC, Now Playing —, media-session — a
 // playback shown in the system's media controls — and audio-player)
 pub use kompoz_audio_player as audio_player;

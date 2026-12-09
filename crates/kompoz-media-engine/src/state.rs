@@ -101,6 +101,10 @@ struct Inner {
     native_surface: Cell<Option<NativeVideoSurface>>,
     /// (stage 17 V8) The colour transform of every session's frames.
     color_transform: RefCell<kompoz_graphics::video::ColorTransform>,
+    /// (stage 18) The video effects' look, and the effects themselves for the surface (kompoz-media-effect's
+    /// `VideoEffects`, held here without this crate knowing them).
+    video_look: RefCell<Option<kompoz_graphics::video::VideoLook>>,
+    video_effects: RefCell<Option<Rc<dyn std::any::Any>>>,
     /// The listener of the current session (its events are the current one's).
     session_listener: Cell<u64>,
     ready: Cell<bool>,
@@ -245,6 +249,8 @@ impl MediaPlaybackState {
             session: RefCell::new(None),
             native_surface: Cell::new(None),
             color_transform: RefCell::new(kompoz_graphics::video::ColorTransform::None),
+            video_look: RefCell::new(None),
+            video_effects: RefCell::new(None),
             session_listener: Cell::new(0),
             ready: Cell::new(false),
             ended: Cell::new(false),
@@ -369,6 +375,28 @@ impl MediaPlaybackState {
             output.set_color_transform(transform.clone());
         }
         *self.0.color_transform.borrow_mut() = transform;
+    }
+
+    /// (stage 18) The video effects its surface draws the frames through (ExoPlayer's `setVideoEffects`, from
+    /// kompoz-media-player's `VideoPlayerState::set_video_effects`): `look`, their colours, applied by the output
+    /// after the colour transform; `effects`, what the surface draws them with (none: as they are). This session and
+    /// the next ones.
+    pub fn set_video_effects(
+        &self,
+        look: Option<kompoz_graphics::video::VideoLook>,
+        effects: Option<Rc<dyn std::any::Any>>,
+    ) {
+        *self.0.video_effects.borrow_mut() = effects;
+        *self.0.video_look.borrow_mut() = look.clone();
+        if let Some(output) = self.0.video_output.get() {
+            output.set_look(look);
+            output.show_again();
+        }
+    }
+
+    /// The video effects set (see [`set_video_effects`](MediaPlaybackState::set_video_effects)).
+    pub fn video_effects(&self) -> Option<Rc<dyn std::any::Any>> {
+        self.0.video_effects.borrow().clone()
     }
 
     /// The colour transform of the video.
@@ -1080,6 +1108,7 @@ impl Inner {
                 self.video_output.set(session.video_output());
                 if let Some(output) = session.video_output() {
                     output.set_color_transform(self.color_transform.borrow().clone());
+                    output.set_look(self.video_look.borrow().clone());
                 }
                 if let Some(surface) = self.native_surface.get() {
                     session.set_native_surface(Some(surface));
@@ -1188,6 +1217,7 @@ impl Inner {
                 self.video_output.set(p.session.video_output());
                 if let Some(output) = p.session.video_output() {
                     output.set_color_transform(self.color_transform.borrow().clone());
+                    output.set_look(self.video_look.borrow().clone());
                 }
                 if let Some(surface) = self.native_surface.get() {
                     p.session.set_native_surface(Some(surface));

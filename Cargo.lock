@@ -596,11 +596,13 @@ dependencies = [
  "kompoz-material3-ripple",
  "kompoz-media-control",
  "kompoz-media-dash",
+ "kompoz-media-effect",
  "kompoz-media-engine",
  "kompoz-media-hls",
  "kompoz-media-player",
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
+ "kompoz-media-transformer",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
@@ -1014,6 +1016,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media-effect"
+version = "0.1.0"
+dependencies = [
+ "kompoz-graphics",
+ "kompoz-runtime",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-media-engine"
 version = "0.1.0"
 dependencies = [
@@ -1039,6 +1051,7 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-foundation",
  "kompoz-graphics",
+ "kompoz-media-effect",
  "kompoz-media-engine",
  "kompoz-runtime",
  "kompoz-test",
@@ -1064,6 +1077,20 @@ version = "0.1.0"
 dependencies = [
  "kompoz-media-engine",
  "roxmltree",
+]
+
+[[package]]
+name = "kompoz-media-transformer"
+version = "0.1.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-media-effect",
+ "kompoz-media-engine",
+ "kompoz-runtime",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]

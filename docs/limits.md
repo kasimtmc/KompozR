@@ -196,6 +196,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     one activity.
   - Android resource ids are a `Res`'s own.
   - A member property's `saved { }` key is the class's simple name and the property's.
+  - Media3's effect classes (`HslAdjustment`, `Presentation`, `OverlayEffect`, …) aren't converted into `Effect`
+    where a list of effects is expected (`listOf<Effect>(…)`, `setVideoEffects(listOf(…))`), nor `TextOverlay` into
+    `TextureOverlay`: such a list is made in Rust (`.into()` on each).
 
 ## WebView
 
@@ -407,6 +410,29 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - On Linux, an audio or subtitle track chosen while paused switches when playback resumes (GStreamer's `playbin3`
   can't switch a paused stream).
 - Fullscreen fills the app's window (a dialog over it), not the screen.
+
+## Video editing and export
+
+- The media transformer (`kompoz-media-transformer`, Media3's Transformer) exports on Android only (MediaCodec's
+  decoders and encoders, MediaMuxer). Linux, Windows, macOS and the web tell the listener's `on_error`
+  (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) that it isn't supported there yet; a player's `set_video_effects` works
+  everywhere.
+- Its items are video and audio files; image items (Media3's `setImageDurationMs`) aren't supported, and
+  `set_transmux_audio` / `set_transmux_video` are ignored: everything is decoded and encoded again.
+  `set_flatten_for_slow_motion` is kept but does nothing.
+- The colour effects of an item (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) are baked into one table: they can't
+  change over time (an `RgbMatrix` whose matrix depends on the time is taken at 0), and they colour the frame only,
+  never the overlays, wherever the overlay is in the list (Media3 colours an overlay drawn before a colour effect).
+- The output's frame rate is the first video item's (60 at most); a later item of a higher rate has frames dropped
+  to it. Its size is the first item's after its effects (made even); other items are fitted into it, centred.
+- The output's sound is AAC at the first sound item's rate (8 to 48 kHz), mono or stereo (more channels mixed down).
+  The composition's own audio processors aren't told the end of the stream: one that holds samples back (a delay, a
+  time stretch) loses its last ones.
+- HDR: HLG is made with a 1000 cd/m² display's OOTF; Dolby Vision is exported as its base layer's HDR (HDR10 or HLG),
+  never as Dolby Vision. A device without an HEVC Main 10 encoder gets SDR (said in `on_fallback_applied`).
+- The preview (`VideoPlayerState::set_video_effects`) times overlays by the media's position (a composition's
+  clipping and speed aren't the player's), and isn't drawn in `VideoSurfaceType::NativeLayer`'s surface of the
+  system's own.
 
 ## Android's external surfaces and a video's window
 

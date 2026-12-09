@@ -17,6 +17,10 @@ pub struct AMediaCodec {
     _p: [u8; 0],
 }
 #[repr(C)]
+pub struct AMediaMuxer {
+    _private: [u8; 0],
+}
+#[repr(C)]
 pub struct AMediaFormat {
     _p: [u8; 0],
 }
@@ -169,6 +173,23 @@ unsafe extern "C" {
     pub fn AMediaFormat_copy(to: *mut AMediaFormat, from: *mut AMediaFormat) -> media_status_t;
 
     pub fn AMediaCodec_createDecoderByType(mime: *const c_char) -> *mut AMediaCodec;
+    pub fn AMediaCodec_createEncoderByType(mime: *const c_char) -> *mut AMediaCodec;
+    pub fn AMediaCodec_getInputFormat(c: *mut AMediaCodec) -> *mut AMediaFormat;
+    pub fn AMediaCodec_signalEndOfInputStream(c: *mut AMediaCodec) -> media_status_t;
+    pub fn AMediaFormat_setInt64(f: *mut AMediaFormat, name: *const c_char, value: i64);
+    pub fn AMediaFormat_setFloat(f: *mut AMediaFormat, name: *const c_char, value: f32);
+    pub fn AMediaMuxer_new(fd: c_int, format: c_int) -> *mut AMediaMuxer;
+    pub fn AMediaMuxer_delete(m: *mut AMediaMuxer) -> media_status_t;
+    pub fn AMediaMuxer_setOrientationHint(m: *mut AMediaMuxer, degrees: c_int) -> media_status_t;
+    pub fn AMediaMuxer_addTrack(m: *mut AMediaMuxer, format: *const AMediaFormat) -> isize;
+    pub fn AMediaMuxer_start(m: *mut AMediaMuxer) -> media_status_t;
+    pub fn AMediaMuxer_stop(m: *mut AMediaMuxer) -> media_status_t;
+    pub fn AMediaMuxer_writeSampleData(
+        m: *mut AMediaMuxer,
+        track: usize,
+        data: *const u8,
+        info: *const AMediaCodecBufferInfo,
+    ) -> media_status_t;
     pub fn AMediaCodec_delete(c: *mut AMediaCodec) -> media_status_t;
     pub fn AMediaCodec_configure(
         c: *mut AMediaCodec,
@@ -327,6 +348,14 @@ pub fn open_read(path: &str) -> Option<i32> {
     (fd >= 0).then_some(fd)
 }
 
+/// Opens (made, emptied) a file for writing and reading (none if it can't be).
+pub fn open_write(path: &str) -> Option<i32> {
+    let c = CString::new(path).ok()?;
+    // SAFETY: a NUL-ended path; O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, mode 0644.
+    let fd = unsafe { open(c.as_ptr(), 0o2 | 0o100 | 0o1000 | 0o2000000, 0o644 as c_int) };
+    (fd >= 0).then_some(fd)
+}
+
 /// A descriptor's file size (0 if unknown; its offset left at the end, which nothing here reads by).
 pub fn fd_size(fd: i32) -> i64 {
     // SAFETY: a valid descriptor; SEEK_END.
@@ -365,6 +394,9 @@ pub fn monotonic_ns() -> i64 {
 
 /// An owned AMediaFormat.
 pub struct Format(pub *mut AMediaFormat);
+
+// SAFETY: an owned AMediaFormat, used by one thread at a time (an encoder's output format kept by the export's sink).
+unsafe impl Send for Format {}
 
 impl Format {
     pub fn int(&self, key: &CStr) -> Option<i32> {
@@ -408,6 +440,14 @@ impl Format {
     pub fn set_int(&self, key: &CStr, value: i32) {
         // SAFETY: a live format.
         unsafe { AMediaFormat_setInt32(self.0, key.as_ptr(), value) };
+    }
+    pub fn set_long(&self, key: &CStr, value: i64) {
+        // SAFETY: a live format.
+        unsafe { AMediaFormat_setInt64(self.0, key.as_ptr(), value) };
+    }
+    pub fn set_float(&self, key: &CStr, value: f32) {
+        // SAFETY: a live format.
+        unsafe { AMediaFormat_setFloat(self.0, key.as_ptr(), value) };
     }
     pub fn set_string(&self, key: &CStr, value: &str) {
         if let Ok(v) = CString::new(value) {
@@ -519,6 +559,74 @@ impl Drop for Extractor {
     }
 }
 
+/// An owned AMediaMuxer writing an MP4 to a descriptor of its own (stopped if started, deleted, the descriptor
+/// closed when dropped).
+pub struct Muxer {
+    pub muxer: *mut AMediaMuxer,
+    fd: i32,
+    started: bool,
+}
+
+// SAFETY: used by one thread at a time.
+unsafe impl Send for Muxer {}
+
+impl Muxer {
+    /// An MP4 muxer writing `fd` (taken).
+    pub fn mp4(fd: i32) -> Option<Muxer> {
+        // SAFETY: an open, writable descriptor; AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4 (0).
+        let muxer = unsafe { AMediaMuxer_new(fd, 0) };
+        if muxer.is_null() {
+            close_fd(fd);
+            return None;
+        }
+        Some(Muxer { muxer, fd, started: false })
+    }
+    pub fn set_orientation(&self, degrees: i32) {
+        // SAFETY: a live muxer, not started.
+        unsafe { AMediaMuxer_setOrientationHint(self.muxer, degrees) };
+    }
+    /// A track of `format` (an encoder's output format), its index.
+    pub fn add_track(&self, format: &Format) -> Option<usize> {
+        // SAFETY: a live muxer, not started; a live format.
+        let i = unsafe { AMediaMuxer_addTrack(self.muxer, format.0) };
+        (i >= 0).then_some(i as usize)
+    }
+    pub fn start(&mut self) -> bool {
+        // SAFETY: a live muxer with its tracks.
+        self.started = unsafe { AMediaMuxer_start(self.muxer) } == AMEDIA_OK;
+        self.started
+    }
+    pub fn write(&self, track: usize, data: &[u8], info: &AMediaCodecBufferInfo) -> bool {
+        let mut at = *info;
+        at.offset = 0;
+        at.size = data.len() as i32;
+        // SAFETY: a started muxer; `data` is `at.size` bytes.
+        unsafe { AMediaMuxer_writeSampleData(self.muxer, track, data.as_ptr(), &at) == AMEDIA_OK }
+    }
+    /// Stops it (the file's index written), whether that went well.
+    pub fn stop(&mut self) -> bool {
+        if !self.started {
+            return false;
+        }
+        self.started = false;
+        // SAFETY: a started muxer, stopped once.
+        unsafe { AMediaMuxer_stop(self.muxer) == AMEDIA_OK }
+    }
+}
+
+impl Drop for Muxer {
+    fn drop(&mut self) {
+        // SAFETY: owned; stopped if started, deleted once; its descriptor closed after.
+        unsafe {
+            if self.started {
+                AMediaMuxer_stop(self.muxer);
+            }
+            AMediaMuxer_delete(self.muxer);
+        }
+        close_fd(self.fd);
+    }
+}
+
 /// An owned AMediaCodec (stopped if it was started, and deleted when dropped).
 pub struct Codec(pub *mut AMediaCodec, std::cell::Cell<bool>);
 
@@ -536,6 +644,26 @@ impl Codec {
         // SAFETY: a NUL-ended MIME type.
         let c = unsafe { AMediaCodec_createDecoderByType(m.as_ptr()) };
         (!c.is_null()).then(|| Codec(c, std::cell::Cell::new(false)))
+    }
+    /// An encoder of `mime` (the device asked first, as for decoders).
+    pub fn encoder(mime: &str, hdr: bool) -> Option<Codec> {
+        if !super::has_encoder(mime, hdr) {
+            return None;
+        }
+        let m = CString::new(mime).ok()?;
+        // SAFETY: a NUL-ended MIME type.
+        let c = unsafe { AMediaCodec_createEncoderByType(m.as_ptr()) };
+        (!c.is_null()).then(|| Codec(c, std::cell::Cell::new(false)))
+    }
+    /// Configured as an encoder of `format` (input in buffers) and started.
+    pub fn start_encoder(&self, format: &Format) -> bool {
+        // SAFETY: a live codec and format; CONFIGURE_FLAG_ENCODE.
+        let started = unsafe {
+            AMediaCodec_configure(self.0, format.0, std::ptr::null_mut(), std::ptr::null_mut(), 1) == AMEDIA_OK
+                && AMediaCodec_start(self.0) == AMEDIA_OK
+        };
+        self.1.set(started);
+        started
     }
     /// Configured for `format`, its output into `window` (none: buffers), and started.
     pub fn start(&self, format: &Format, window: *mut ANativeWindow) -> bool {
@@ -606,6 +734,12 @@ impl Codec {
         let f = unsafe { AMediaCodec_getOutputFormat(self.0) };
         (!f.is_null()).then_some(Format(f))
     }
+    /// What a started encoder takes (its pictures' stride and slice height).
+    pub fn input_format(&self) -> Option<Format> {
+        // SAFETY: a live, configured codec; the format ours.
+        let f = unsafe { AMediaCodec_getInputFormat(self.0) };
+        (!f.is_null()).then_some(Format(f))
+    }
     pub fn buffer_format(&self, index: usize) -> Option<Format> {
         // SAFETY: as above.
         let f = unsafe { AMediaCodec_getBufferFormat(self.0, index) };
@@ -641,6 +775,9 @@ pub struct ImageReader {
 
 // SAFETY: AImageReader is thread-safe for acquiring; used by its player thread.
 unsafe impl Send for ImageReader {}
+// SAFETY: the NDK's AImageReader takes its own lock in each call (acquiring an image, an image let go of); its window
+// is only read. Shared by the frames of an export's decoder, which the export's renderer lets go of.
+unsafe impl Sync for ImageReader {}
 
 impl ImageReader {
     pub fn new(width: i32, height: i32, format: i32, usage: u64, max_images: i32) -> Option<ImageReader> {

@@ -268,3 +268,15 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::video::grading::LookHdr;
+    impl ::kompoz_runtime::kt::KtToString for LookHdr {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::KeepHdr => "KeepHdr",
+                Self::ToneMapToSdr => "ToneMapToSdr",
+            });
+        }
+    }
+};
