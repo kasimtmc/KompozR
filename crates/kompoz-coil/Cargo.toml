@@ -21,5 +21,9 @@ kompoz-material3 = { path = "../kompoz-material3" }
 kompoz-test = { path = "../kompoz-test" }
 
 [[test]]
+name = "animated"
+harness = false
+
+[[test]]
 name = "async_image"
 harness = false

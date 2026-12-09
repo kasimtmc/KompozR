@@ -380,6 +380,11 @@ impl ImageAnimationFrames {
         true
     }
 
+    /// Which frame the last one given is (from 0; 0 before the first too).
+    pub fn index(&self) -> usize {
+        self.next.saturating_sub(1)
+    }
+
     /// Back to the first frame; false if there aren't two that can be shown.
     pub fn restart(&mut self) -> bool {
         self.next = 0;

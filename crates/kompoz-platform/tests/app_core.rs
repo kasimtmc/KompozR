@@ -853,6 +853,39 @@ fn the_windows_events_move_the_apps_lifecycle() {
     assert_eq!(taken(&events), ["ON_STOP", "ON_DESTROY"]);
 }
 
+/// What changes in a minimized window, or one out of sight, is drawn as it comes back, not before.
+fn an_unseen_window_is_not_drawn() {
+    let (tick, draws) = (mutable_state_of(0), Rc::new(Cell::new(0)));
+    let (t, d) = (tick.clone(), draws.clone());
+    let content = kompozable_lambda!(move || {
+        let (t, d) = (t.clone(), d.clone());
+        Box(modifier = Modifier.size(10.dp()).draw_behind(move |_| {
+            t.get();
+            d.set(d.get() + 1);
+        }));
+    });
+    let mut core = started(TestPlatform::new(&[]), 100.0, 100.0, content);
+    let changed = |core: &mut AppCore<TestPlatform>| {
+        let before = draws.get();
+        tick.set(tick.get() + 1);
+        for _ in 0..3 {
+            core.frame(None);
+            core.read_frame(0, 0, 1, 1); // (the render thread done with it)
+        }
+        draws.get() > before
+    };
+    for _ in 0..6 {
+        changed(&mut core); // (its first frames)
+    }
+    for (gone, back) in [(Event::Minimized, Event::Restored), (Event::Hidden, Event::Shown)] {
+        assert!(changed(&mut core));
+        core.handle(&gone);
+        assert!(!changed(&mut core), "{gone:?}");
+        core.handle(&back);
+        assert!(changed(&mut core), "{back:?}");
+    }
+}
+
 // ---- The render thread: frames handed over while one is in flight -------------------------------------------------
 
 /// A gate the render thread's device waits at as a frame begins (a long GPU frame: the first frame's pipelines
@@ -1178,6 +1211,7 @@ fn main() {
         ("the_title_bar_frames_the_content_and_asks_the_window", the_title_bar_frames_the_content_and_asks_the_window),
         ("metrics_are_read_once_before_the_next_input_or_frame", metrics_are_read_once_before_the_next_input_or_frame),
         ("the_kept_frame_reaches_swapchain_images_of_every_age", the_kept_frame_reaches_swapchain_images_of_every_age),
+        ("an_unseen_window_is_not_drawn", an_unseen_window_is_not_drawn),
         ("the_windows_events_move_the_apps_lifecycle", the_windows_events_move_the_apps_lifecycle),
         ("a_resize_during_a_frame_draws_the_next_at_its_size", a_resize_during_a_frame_draws_the_next_at_its_size),
         (

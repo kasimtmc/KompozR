@@ -2,6 +2,7 @@
 //! load (a path, a `file:`/`http(s):` URI, bytes), at what size and scale, cross-faded or not, with which
 //! placeholder, error and fallback images; what came of it.
 
+use crate::animated::{AnimatedImagePainter, AnimationListener};
 use crate::compose::ConstraintsSizeResolver;
 use kompoz_graphics::{FilterQuality, ImageBitmap};
 use kompoz_ui::draw::{BitmapPainter, Painter};
@@ -163,7 +164,37 @@ impl fmt::Debug for SizeResolver {
     }
 }
 
-/// An image a request gives (Coil's `Image`): a bitmap here.
+/// What [`ImageRequestBuilder::memory_cache_key`] takes (Kotlin's `String?`): a text, or none.
+pub trait MemoryCacheKey {
+    fn key(self) -> Option<String>;
+}
+
+impl MemoryCacheKey for &str {
+    fn key(self) -> Option<String> {
+        Some(self.to_string())
+    }
+}
+
+impl MemoryCacheKey for String {
+    fn key(self) -> Option<String> {
+        Some(self)
+    }
+}
+
+impl MemoryCacheKey for &String {
+    fn key(self) -> Option<String> {
+        Some(self.clone())
+    }
+}
+
+impl<K: MemoryCacheKey> MemoryCacheKey for Option<K> {
+    fn key(self) -> Option<String> {
+        self.and_then(K::key)
+    }
+}
+
+/// An image a request gives (Coil's `Image`): a bitmap here, an animated picture's with its animation
+/// ([`ImageBitmap::animation`]).
 #[derive(Clone, PartialEq, Debug)]
 pub struct Image {
     pub bitmap: ImageBitmap,
@@ -179,8 +210,24 @@ impl Image {
     pub fn height(&self) -> i32 {
         self.bitmap.height()
     }
-    /// Its painter (Coil compose's `Image.asPainter(context, filterQuality)`).
+    /// Its painter (Coil compose's `Image.asPainter(context, filterQuality)`): an animated picture's plays it, as many
+    /// times as its file says.
     pub fn as_painter(&self, filter_quality: FilterQuality) -> Rc<dyn Painter> {
+        self.painter(filter_quality, None)
+    }
+    /// Its painter as `request` has an animated picture played.
+    pub(crate) fn painter(&self, filter_quality: FilterQuality, request: Option<&ImageRequest>) -> Rc<dyn Painter> {
+        let (repeat_count, on_start, on_end) = request.map_or_else(Default::default, |r| {
+            let repeat_count = r.repeat_count.filter(|n| *n != ImageRequest::ENCODED_LOOP_COUNT);
+            (repeat_count, r.on_animation_start.clone(), r.on_animation_end.clone())
+        });
+        match AnimatedImagePainter::new(&self.bitmap, filter_quality, repeat_count, on_start, on_end) {
+            Some(painter) => Rc::new(painter),
+            None => self.still_painter(filter_quality),
+        }
+    }
+    /// The painter of its bitmap alone (an animated picture's first frame).
+    pub(crate) fn still_painter(&self, filter_quality: FilterQuality) -> Rc<dyn Painter> {
         Rc::new(BitmapPainter::with_quality(self.bitmap.clone(), filter_quality))
     }
 }
@@ -192,7 +239,8 @@ impl From<ImageBitmap> for Image {
 }
 
 /// A request (Coil's `ImageRequest`): its data, its size resolver, scale and precision (none: the loader's),
-/// its cross-fade (ms; 0: none), its placeholder, error and fallback images. Equal by all of it (Coil's `@Poko`).
+/// its cross-fade (ms; 0: none), its placeholder, error and fallback images. Equal by all of it (Coil's `@Poko`) but
+/// what its animation's start and end are told to.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct ImageRequest {
     pub data: ImageData,
@@ -216,6 +264,15 @@ pub struct ImageRequest {
     /// Whether an Ultra HDR picture is shown in HDR (none: the loader's, false by default; see
     /// [`ImageRequestBuilder::allow_hdr`]).
     pub allow_hdr: Option<bool>,
+    /// What the image is kept by in the memory cache (none: its data; see [`ImageRequestBuilder::memory_cache_key`]).
+    pub memory_cache_key: Option<String>,
+    /// Whether an animated picture is played (none: the loader's, true by default; see
+    /// [`ImageRequestBuilder::allow_animation`]).
+    pub allow_animation: Option<bool>,
+    /// How many times it is played again (none: as its file says; see [`ImageRequestBuilder::repeat_count`]).
+    pub repeat_count: Option<i32>,
+    pub on_animation_start: AnimationListener,
+    pub on_animation_end: AnimationListener,
 }
 
 /// Which image files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`): the
@@ -241,6 +298,11 @@ impl Default for ExifOrientationStrategy {
 }
 
 impl ImageRequest {
+    /// [`ImageRequestBuilder::repeat_count`]'s forever (coil-gif's `MovieDrawable.REPEAT_INFINITE`).
+    pub const REPEAT_INFINITE: i32 = -1;
+    /// [`ImageRequestBuilder::repeat_count`]'s as the file says (coil-gif's `AnimatedImageDecoder.ENCODED_LOOP_COUNT`).
+    pub const ENCODED_LOOP_COUNT: i32 = -2;
+
     /// A builder (Coil's `ImageRequest.Builder(context)`).
     #[allow(non_snake_case)]
     pub fn Builder(context: &PlatformContext) -> ImageRequestBuilder {
@@ -361,6 +423,40 @@ impl ImageRequestBuilder {
     /// is loaded).
     pub fn allow_hdr(mut self, enable: bool) -> Self {
         self.request.allow_hdr = Some(enable);
+        self
+    }
+    /// What the image is kept by in the memory cache, in place of its data (Coil's `memoryCacheKey(key)`): requests of
+    /// one key share an image, whatever they load, and a file isn't looked at for changes: another key for another
+    /// version of it. (Without one, a local file changed since its image was cached is loaded again.) How the image is
+    /// decoded (its EXIF orientation, `max_bitmap_size` and the like) still keeps images apart. None: by its data.
+    pub fn memory_cache_key(mut self, key: impl MemoryCacheKey) -> Self {
+        self.request.memory_cache_key = key.key();
+        self
+    }
+    /// Whether an animated GIF or WebP is played (by default the loader's: yes) or only its first frame shown.
+    pub fn allow_animation(mut self, enable: bool) -> Self {
+        self.request.allow_animation = Some(enable);
+        self
+    }
+    /// How many times an animated picture is played again after the first (coil-gif's `repeatCount`): 0, once;
+    /// [`REPEAT_INFINITE`](ImageRequest::REPEAT_INFINITE), forever; by default, or
+    /// [`ENCODED_LOOP_COUNT`](ImageRequest::ENCODED_LOOP_COUNT), as its file says, as browsers do. Panics, as Coil
+    /// throws, for less.
+    #[track_caller]
+    pub fn repeat_count(mut self, repeat_count: i32) -> Self {
+        assert!(repeat_count >= ImageRequest::ENCODED_LOOP_COUNT, "Invalid repeatCount: {repeat_count}");
+        self.request.repeat_count = Some(repeat_count);
+        self
+    }
+    /// Called as an animated picture starts playing: as it is first drawn (coil-gif's `onAnimationStart`).
+    pub fn on_animation_start(mut self, callback: impl Fn() + 'static) -> Self {
+        self.request.on_animation_start = AnimationListener(Some(Rc::new(callback)));
+        self
+    }
+    /// Called once an animated picture has been played as many times as it is (coil-gif's `onAnimationEnd`); not where it
+    /// goes before that.
+    pub fn on_animation_end(mut self, callback: impl Fn() + 'static) -> Self {
+        self.request.on_animation_end = AnimationListener(Some(Rc::new(callback)));
         self
     }
     pub fn build(self) -> ImageRequest {

@@ -105,6 +105,29 @@ pub fn read_file(path: &str) -> Option<Vec<u8>> {
     program_directory().and_then(|dir| plain(&dir.join(path)))
 }
 
+/// What tells the file [`read_file`] reads for `path` from what it was before it was changed: its modified time and
+/// size (a `content://` URI's as far as its provider tells them); none for the platform's assets, or no file.
+pub fn file_stamp(path: &str) -> Option<String> {
+    #[cfg(target_os = "android")]
+    if path.starts_with("content://") {
+        return crate::android::network::content_stamp(path);
+    }
+    let plain = |p: &Path| {
+        let file = std::fs::metadata(p).ok().filter(|m| m.is_file() && m.len() > 0)?;
+        // (nanoseconds from 1970 on, or before it)
+        let time = match file.modified().ok()?.duration_since(std::time::UNIX_EPOCH) {
+            Ok(since) => since.as_nanos() as i128,
+            Err(before) => -(before.duration().as_nanos() as i128),
+        };
+        Some(format!("{time}-{}", file.len()))
+    };
+    if path.is_empty() {
+        return None;
+    }
+    // (A relative one next to the program; an absolute one joined to it is itself.)
+    plain(Path::new(path)).or_else(|| plain(&program_directory()?.join(path)))
+}
+
 /// A name that makes a directory of `app_name`: its letters, digits, '-', '_', '.' and anything beyond ASCII,
 /// the rest '_'; never empty, never hidden.
 fn directory_name(app_name: &str) -> String {

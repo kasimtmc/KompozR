@@ -3,12 +3,18 @@
 //! thread at the size asked, downloads in a disk cache): a memory cache of the images loaded, by their data (the
 //! biggest one loaded so far, the least recently used going past 64 MB); one load of a data at a time, who waits
 //! for a bigger image than it brought loading another; failures not kept (tried again next time).
+//!
+//! A local file's image is kept with the file's stamp (its modified time and size, the platform's
+//! `image_stamp_async`), and loaded again once that is another. Coil 3 has the time in the key too
+//! (`addLastModifiedToFileCacheKey`), but off by default: it reads it before it looks into the cache, on the main
+//! thread or a frame late. Here the cached image is shown at once and its file looked at after, on a worker thread, so
+//! it is always on. A file that can't be looked at (deleted meanwhile) leaves its image as it is.
 
 use crate::request::{
     CoilSize, DataSource, Dimension, ErrorResult, ExifOrientationStrategy, Image, ImageData, ImageError, ImageRequest,
     ImageResult, PlatformContext, Scale, SuccessResult,
 };
-use kompoz_graphics::{ExifOrientationPolicy, ImageBitmap, MAX_IMAGE_DIMENSION, decode_image_oriented, image_covers};
+use kompoz_graphics::{ExifOrientationPolicy, ImageBitmap, MAX_IMAGE_DIMENSION, image_covers};
 use kompoz_ui::platform::ImageRequestSize;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -26,6 +32,8 @@ struct Entry {
     used: u64,
     /// Not decoded smaller: good for any size.
     whole: bool,
+    /// Its file's as it was loaded.
+    stamp: Option<String>,
 }
 
 /// Who waits for a load of the same data (on the UI thread): what it asked for, where the result goes.
@@ -35,9 +43,18 @@ struct Waiter {
 
 #[derive(Default)]
 struct WaitSlot {
-    /// The load's result, once it ended (none inside: it failed).
-    result: Option<Option<ImageBitmap>>,
+    /// The load's result, once it ended.
+    result: Option<Ended>,
     waker: Option<Waker>,
+}
+
+/// How a load another request waits for ended.
+#[derive(Clone)]
+enum Ended {
+    Loaded(ImageBitmap),
+    Failed,
+    /// Its request was cancelled (scrolled away, say): who waits loads it.
+    Cancelled,
 }
 
 /// Images by their data's key, and the loads in flight (C++'s `ImageCache`; the UI thread's).
@@ -63,6 +80,7 @@ struct Decoding {
     max: CoilSize,
     jpeg_dct_scaling: bool,
     hdr: bool,
+    animation: bool,
 }
 
 fn to_platform_size(size: CoilSize, scale: Scale, decoding: Decoding) -> ImageRequestSize {
@@ -80,15 +98,17 @@ fn to_platform_size(size: CoilSize, scale: Scale, decoding: Decoding) -> ImageRe
         max_height: px(decoding.max.height),
         jpeg_dct_scaling: decoding.jpeg_dct_scaling,
         allow_hdr: decoding.hdr,
+        allow_animation: decoding.animation,
     }
 }
 
 /// The memory cache's key of a data's image decoded as `size` says: with its EXIF orientation (the data's own key for
 /// the default strategy: one picture each way it is shown), at most its `max_width` x `max_height` (one of its own past
 /// Coil's default 4096 x 4096: a photo at its full size doesn't stand for the one shown, nor the other way), JPEGs
-/// scaled down as they are decoded or not (their pixels differ), with their gain map or without.
-fn cache_key(data: &ImageData, size: ImageRequestSize) -> String {
-    let mut key = data.key();
+/// scaled down as they are decoded or not (their pixels differ), with or without their animation, or their gain map.
+/// `own`: the request's `memory_cache_key`, in the data's place.
+fn cache_key(data: &ImageData, own: Option<&str>, size: ImageRequestSize) -> String {
+    let mut key = own.map_or_else(|| data.key(), |own| format!("key:{own}"));
     key += match size.exif_orientation {
         ExifOrientationPolicy::RespectPerformant => "",
         ExifOrientationPolicy::Ignore => "#exif-ignore",
@@ -99,6 +119,9 @@ fn cache_key(data: &ImageData, size: ImageRequestSize) -> String {
     }
     if size.jpeg_dct_scaling {
         key += "#jpeg-dct";
+    }
+    if !size.allow_animation {
+        key += "#still";
     }
     if size.allow_hdr {
         key += "#hdr";
@@ -115,8 +138,8 @@ fn any(s: ImageRequestSize) -> bool {
 }
 
 impl MemoryCache {
-    /// The data's image if one big enough for `size` is here (none: any).
-    fn find(&mut self, key: &str, size: Option<ImageRequestSize>) -> Option<ImageBitmap> {
+    /// The data's image if one big enough for `size` is here (none: any), and its file's stamp.
+    fn find(&mut self, key: &str, size: Option<ImageRequestSize>) -> Option<(ImageBitmap, Option<String>)> {
         self.clock += 1;
         let clock = self.clock;
         let e = self.entries.get_mut(key)?;
@@ -127,24 +150,36 @@ impl MemoryCache {
             return None;
         }
         e.used = clock;
-        Some(e.image.clone())
+        Some((e.image.clone(), e.stamp.clone()))
     }
 
-    fn put(&mut self, key: &str, image: &ImageBitmap, whole: bool) {
+    /// Forgets the data's image of a file that was `stamp`.
+    fn remove(&mut self, key: &str, stamp: &Option<String>) {
+        if self.entries.get(key).is_some_and(|e| e.stamp == *stamp)
+            && let Some(e) = self.entries.remove(key)
+        {
+            self.total -= e.bytes;
+        }
+    }
+
+    fn put(&mut self, key: &str, image: &ImageBitmap, whole: bool, stamp: Option<String>) {
         self.clock += 1;
         let pixels = |i: &ImageBitmap| i.width() as usize * i.height() as usize * 4;
-        let bytes = pixels(image) + image.gainmap().map_or(0, |g| pixels(&g.gainmap_contents));
+        let bytes = pixels(image)
+            + image.gainmap().map_or(0, |g| pixels(&g.gainmap_contents))
+            + image.animation().map_or(0, |a| a.byte_count());
         if bytes > MEMORY_CACHE_BYTES {
             return; // (bigger than all it keeps — a photo at its full size —: not kept, as Coil's LruCache does)
         }
         if let Some(old) = self.entries.get_mut(key) {
-            if old.whole || (!whole && old.image.width() >= image.width() && old.image.height() >= image.height()) {
+            let bigger = old.image.width() >= image.width() && old.image.height() >= image.height();
+            if old.stamp == stamp && (old.whole || (!whole && bigger)) {
                 old.used = self.clock; // (a smaller one than what is here)
                 return;
             }
             self.total -= old.bytes;
         }
-        self.entries.insert(key.to_string(), Entry { image: image.clone(), bytes, used: self.clock, whole });
+        self.entries.insert(key.to_string(), Entry { image: image.clone(), bytes, used: self.clock, whole, stamp });
         self.total += bytes;
         while self.total > MEMORY_CACHE_BYTES && self.entries.len() > 1 {
             let oldest = self.entries.iter().min_by_key(|(_, e)| e.used).map(|(k, _)| k.clone());
@@ -176,18 +211,38 @@ pub fn image_cache_size() -> usize {
 
 // ---- A load's result from another thread --------------------------------------------------------------------------
 
-#[derive(Default)]
-struct Shared {
-    result: Option<Option<ImageBitmap>>,
+struct Shared<T> {
+    result: Option<T>,
     waker: Option<Waker>,
 }
 
-/// The platform's `done` (called from any thread), awaited on the UI thread.
-struct Loaded(Arc<Mutex<Shared>>);
+/// What the platform's `done` is given (from any thread), awaited on the UI thread.
+struct Answer<T>(Arc<Mutex<Shared<T>>>);
 
-impl Future for Loaded {
-    type Output = Option<ImageBitmap>;
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<ImageBitmap>> {
+/// An answer, and what gives it.
+fn answer<T: Send + 'static>() -> (Answer<T>, impl FnOnce(T) + Send + 'static) {
+    let shared = Arc::new(Mutex::new(Shared { result: None, waker: None }));
+    let s = shared.clone();
+    let done = move |result: T| {
+        let mut s = s.lock().unwrap_or_else(|e| e.into_inner());
+        s.result = Some(result);
+        if let Some(w) = s.waker.take() {
+            w.wake();
+        }
+    };
+    (Answer(shared), done)
+}
+
+impl<T> Answer<T> {
+    /// Whether it is here already.
+    fn is_here(&self) -> bool {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).result.is_some()
+    }
+}
+
+impl<T> Future for Answer<T> {
+    type Output = T;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
         let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
         match s.result.take() {
             Some(r) => Poll::Ready(r),
@@ -203,8 +258,8 @@ impl Future for Loaded {
 struct Waiting(Rc<RefCell<WaitSlot>>);
 
 impl Future for Waiting {
-    type Output = Option<ImageBitmap>;
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<ImageBitmap>> {
+    type Output = Ended;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Ended> {
         let mut s = self.0.borrow_mut();
         match s.result.take() {
             Some(r) => Poll::Ready(r),
@@ -216,51 +271,77 @@ impl Future for Waiting {
     }
 }
 
-/// `data` loaded by the platform at `size` (bytes decoded on a background thread).
+/// The load of a key under way: those who wait for it told as it ends, or as it is dropped before that.
+struct Loading {
+    key: String,
+    ended: Ended,
+}
+
+impl Drop for Loading {
+    fn drop(&mut self) {
+        // (Gone with its thread: nobody waits.)
+        let waiters = MEMORY_CACHE.try_with(|c| c.borrow_mut().loading.remove(&self.key)).ok().flatten();
+        for w in waiters.unwrap_or_default() {
+            let waker = {
+                let mut s = w.slot.borrow_mut();
+                s.result = Some(self.ended.clone());
+                s.waker.take()
+            };
+            if let Some(waker) = waker {
+                waker.wake();
+            }
+        }
+    }
+}
+
+/// `data` loaded by the platform at `size`, and its file's stamp.
 async fn load_from_platform(
     context: &PlatformContext,
     data: &ImageData,
     size: ImageRequestSize,
-) -> Option<ImageBitmap> {
-    let shared = Arc::new(Mutex::new(Shared::default()));
-    let s = shared.clone();
-    let done = Box::new(move |image: Option<ImageBitmap>| {
-        let mut s = s.lock().unwrap_or_else(|e| e.into_inner());
-        s.result = Some(image);
-        if let Some(w) = s.waker.take() {
-            w.wake();
-        }
-    });
+) -> (Option<ImageBitmap>, Option<String>) {
+    let (loaded, done) = answer();
+    let platform = context.0.get();
     match data {
-        ImageData::Uri(model) => context.0.get().load_image_async(model, size, done),
-        ImageData::Bytes(bytes) => {
-            let bytes = bytes.clone();
-            let (exif, size) = (size.exif_orientation, graphics_size(size));
-            kompoz_coroutines::run_in_background(move || done(decode_image_oriented(&bytes, size, exif)));
+        ImageData::Uri(model) => {
+            platform.load_image_stamped_async(model, size, Box::new(move |image, stamp| done((image, stamp))));
         }
-        ImageData::Null => done(None),
+        ImageData::Bytes(bytes) => {
+            platform.decode_image_async(bytes.clone(), size, Box::new(move |image| done((image, None))));
+        }
+        ImageData::Null => done((None, None)),
     }
-    Loaded(shared).await
+    loaded.await
 }
 
-/// The data's image for `size`: from the memory cache (by `key`, its [`cache_key`]), or once a load ends; one load per data at a time, who
-/// waits for a bigger image than it brought loading another (C++'s `requestImage`). The source it came from.
+/// What a target is shown from the memory cache before its file was looked at.
+type OnCached<'a> = &'a dyn Fn(ImageBitmap, DataSource);
+
+/// The data's image for `size`: from the memory cache (by `key`, its [`cache_key`]), or once a load ends; one load per
+/// data at a time, who waits for a bigger image than it brought loading another (C++'s `requestImage`). The source it
+/// came from. With `stamped`, a cached one only if its file is still the one it was loaded from: given to `on_cached`
+/// until that is known, and, if it is, `Shown` after.
 async fn request_image(
     context: &PlatformContext,
     data: &ImageData,
     key: String,
+    stamped: bool,
     size: ImageRequestSize,
-) -> Option<(ImageBitmap, DataSource)> {
+    on_cached: Option<OnCached<'_>>,
+) -> Requested {
+    // (The image another request's load brought isn't the cache's to who waited for it.)
+    let mut source = DataSource::MemoryCache;
+    let mut shown: Option<u64> = None;
     loop {
         enum Next {
-            Hit(ImageBitmap),
+            Hit(ImageBitmap, Option<String>),
             Wait(Rc<RefCell<WaitSlot>>),
             Load,
         }
         let next = MEMORY_CACHE.with(|c| {
             let mut c = c.borrow_mut();
-            if let Some(hit) = c.find(&key, Some(size)) {
-                return Next::Hit(hit);
+            if let Some((hit, stamp)) = c.find(&key, Some(size)) {
+                return Next::Hit(hit, stamp);
             }
             match c.loading.get_mut(&key) {
                 Some(waiters) => {
@@ -275,42 +356,63 @@ async fn request_image(
             }
         });
         match next {
-            Next::Hit(image) => {
-                return Some((image, DataSource::MemoryCache));
+            Next::Hit(image, stamp) => {
+                if let (true, ImageData::Uri(model)) = (stamped, data) {
+                    let (current, done) = answer();
+                    context.0.get().image_stamp_async(model, Box::new(done));
+                    if let Some(on_cached) = on_cached
+                        && !current.is_here()
+                        && shown != Some(image.id())
+                    {
+                        shown = Some(image.id());
+                        on_cached(image.clone(), source);
+                    }
+                    let current = current.await;
+                    if current.is_some() && current != stamp {
+                        MEMORY_CACHE.with(|c| c.borrow_mut().remove(&key, &stamp));
+                        continue;
+                    }
+                }
+                return if shown == Some(image.id()) { Requested::Shown } else { Requested::Image(image, source) };
             }
             Next::Wait(slot) => {
                 // (another request's load: its image if it is big enough, else another load)
-                let image = Waiting(slot).await?;
+                let image = match Waiting(slot).await {
+                    Ended::Loaded(image) => image,
+                    Ended::Failed => return Requested::Failed,
+                    Ended::Cancelled => continue,
+                };
                 let covers = MEMORY_CACHE.with(|c| c.borrow_mut().find(&key, Some(size)).is_some());
-                if covers || any(size) {
-                    return Some((image, source_of(data)));
+                if !covers && any(size) {
+                    return Requested::Image(image, source_of(data));
                 }
-                continue;
+                source = source_of(data);
             }
             Next::Load => {
-                let loaded = load_from_platform(context, data, size).await;
+                let mut loading = Loading { key: key.clone(), ended: Ended::Cancelled };
+                let (loaded, stamp) = load_from_platform(context, data, size).await;
                 // Smaller than asked for: the decoder couldn't do better, it is the whole image.
                 let whole = loaded
                     .as_ref()
                     .is_some_and(|i| any(size) || !image_covers(i.width(), i.height(), graphics_size(size)));
-                let waiters = MEMORY_CACHE.with(|c| {
-                    let mut c = c.borrow_mut();
-                    if let Some(image) = &loaded {
-                        c.put(&key, image, whole); // (failures are tried again next time)
-                    }
-                    c.loading.remove(&key).unwrap_or_default()
-                });
-                for w in waiters {
-                    let mut s = w.slot.borrow_mut();
-                    s.result = Some(loaded.clone());
-                    if let Some(waker) = s.waker.take() {
-                        waker.wake();
-                    }
+                if let Some(image) = &loaded {
+                    MEMORY_CACHE.with(|c| c.borrow_mut().put(&key, image, whole, stamp));
                 }
-                return loaded.map(|i| (i, source_of(data)));
+                // (failures are tried again next time)
+                loading.ended = loaded.clone().map_or(Ended::Failed, Ended::Loaded);
+                drop(loading);
+                return loaded.map_or(Requested::Failed, |i| Requested::Image(i, source_of(data)));
             }
         }
     }
+}
+
+/// What [`request_image`] gives.
+enum Requested {
+    Image(ImageBitmap, DataSource),
+    /// What `on_cached` was given.
+    Shown,
+    Failed,
 }
 
 fn source_of(data: &ImageData) -> DataSource {
@@ -330,6 +432,7 @@ struct RealImageLoader {
     max_bitmap_size: CoilSize,
     allow_jpeg_dct_scaling: bool,
     allow_hdr: bool,
+    allow_animation: bool,
 }
 
 /// What loads images (Coil's `ImageLoader`): through its platform context's image loader, a request's crossfade
@@ -353,6 +456,9 @@ impl std::fmt::Debug for ImageLoader {
 /// whether that came from the memory cache.
 pub(crate) type OnStart<'a> = &'a dyn Fn(Option<Image>, bool);
 
+/// What it is told of an image in the memory cache whose file is still to be looked at for changes.
+pub(crate) type OnCachedResult<'a> = &'a dyn Fn(SuccessResult);
+
 impl ImageLoader {
     /// A builder (Coil's `ImageLoader.Builder(context)`).
     #[allow(non_snake_case)]
@@ -364,6 +470,7 @@ impl ImageLoader {
             max_bitmap_size: DEFAULT_MAX_BITMAP_SIZE,
             allow_jpeg_dct_scaling: false,
             allow_hdr: false,
+            allow_animation: true,
         }
     }
 
@@ -374,55 +481,74 @@ impl ImageLoader {
 
     /// Runs `request` (Coil's suspending `execute`).
     pub async fn execute(&self, request: ImageRequest) -> ImageResult {
-        self.execute_with(request, &|_, _| {}).await
+        // (Nothing is shown meanwhile, so there always is one.)
+        let result = self.execute_with(request.clone(), &|_, _| {}, None).await;
+        result.unwrap_or_else(|| failed(request))
     }
 
     /// Runs `request`, its target told as it starts (Coil's `RealImageLoader.execute`): no data an error; the
     /// placeholder (the data's image in the memory cache, of any size, else the request's — KompozR's
-    /// placeholder memory cache key), the size resolved, the image from the memory cache or loaded.
-    pub(crate) async fn execute_with(&self, mut request: ImageRequest, on_start: OnStart<'_>) -> ImageResult {
+    /// placeholder memory cache key), the size resolved, the image from the memory cache or loaded. A cached image
+    /// whose file has to be looked at first is given to `on_cached`; none once it proves right.
+    pub(crate) async fn execute_with(
+        &self,
+        mut request: ImageRequest,
+        on_start: OnStart<'_>,
+        on_cached: Option<OnCachedResult<'_>>,
+    ) -> Option<ImageResult> {
         if request.crossfade_millis == 0 {
             request.crossfade_millis = self.0.crossfade_millis;
         }
         if request.data == ImageData::Null {
             on_start(request.placeholder.clone(), false);
             let image = request.fallback.clone().or_else(|| request.error.clone());
-            return ImageResult::Error(ErrorResult { image, request, throwable: ImageError::NullRequestData });
+            return Some(ImageResult::Error(ErrorResult { image, request, throwable: ImageError::NullRequestData }));
         }
         let decoding = Decoding {
             exif: request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy),
             max: request.max_bitmap_size.unwrap_or(self.0.max_bitmap_size),
             jpeg_dct_scaling: request.allow_jpeg_dct_scaling.unwrap_or(self.0.allow_jpeg_dct_scaling),
             hdr: request.allow_hdr.unwrap_or(self.0.allow_hdr),
+            animation: request.allow_animation.unwrap_or(self.0.allow_animation),
         };
-        let key = cache_key(&request.data, to_platform_size(CoilSize::ORIGINAL, Scale::Fit, decoding));
+        let own_key = request.memory_cache_key.as_deref();
+        let stamped = own_key.is_none();
+        let key = cache_key(&request.data, own_key, to_platform_size(CoilSize::ORIGINAL, Scale::Fit, decoding));
         let cached = MEMORY_CACHE.with(|c| {
             let mut c = c.borrow_mut();
             // (Until an HDR one is here, the SDR one: a viewer's opened from a grid's.)
             c.find(&key, None).or_else(|| c.find(key.strip_suffix("#hdr")?, None))
         });
-        let cached = cached.map(Image::new);
+        let cached = cached.map(|(image, _)| Image::new(image));
         let is_placeholder_cached = cached.is_some();
         on_start(cached.or_else(|| request.placeholder.clone()), is_placeholder_cached);
         let size = request.size_resolver().size().await;
         let scale = request.scale.unwrap_or(Scale::Fit);
-        match request_image(&self.0.context, &request.data, key, to_platform_size(size, scale, decoding)).await {
-            Some((bitmap, data_source)) => ImageResult::Success(SuccessResult {
-                image: Image::new(bitmap),
-                request,
-                data_source,
-                is_placeholder_cached,
-            }),
-            None => {
-                let image = request.error.clone();
-                let message = match &request.data {
-                    ImageData::Uri(u) => u.to_string(),
-                    _ => "bytes".into(),
-                };
-                ImageResult::Error(ErrorResult { image, request, throwable: ImageError::LoadFailed(message) })
-            }
+        let success = |bitmap: ImageBitmap, data_source: DataSource| SuccessResult {
+            image: Image::new(bitmap),
+            request: request.clone(),
+            data_source,
+            is_placeholder_cached,
+        };
+        let tell = on_cached.map(|tell| move |bitmap, source| tell(success(bitmap, source)));
+        let tell = tell.as_ref().map(|tell| tell as OnCached<'_>);
+        let size = to_platform_size(size, scale, decoding);
+        match request_image(&self.0.context, &request.data, key, stamped, size, tell).await {
+            Requested::Image(bitmap, data_source) => Some(ImageResult::Success(success(bitmap, data_source))),
+            Requested::Shown => None,
+            Requested::Failed => Some(failed(request)),
         }
     }
+}
+
+/// The result of a request whose image couldn't be loaded.
+fn failed(request: ImageRequest) -> ImageResult {
+    let image = request.error.clone();
+    let message = match &request.data {
+        ImageData::Uri(u) => u.to_string(),
+        _ => "bytes".into(),
+    };
+    ImageResult::Error(ErrorResult { image, request, throwable: ImageError::LoadFailed(message) })
 }
 
 /// Coil's `ImageLoader.Builder`.
@@ -433,6 +559,7 @@ pub struct ImageLoaderBuilder {
     max_bitmap_size: CoilSize,
     allow_jpeg_dct_scaling: bool,
     allow_hdr: bool,
+    allow_animation: bool,
 }
 
 impl ImageLoaderBuilder {
@@ -470,6 +597,12 @@ impl ImageLoaderBuilder {
         self.allow_hdr = enable;
         self
     }
+    /// Whether its requests' animated GIFs and WebPs are played unless they say (yes by default), or only their first
+    /// frame shown.
+    pub fn allow_animation(mut self, enable: bool) -> Self {
+        self.allow_animation = enable;
+        self
+    }
     pub fn build(self) -> ImageLoader {
         ImageLoader(Rc::new(RealImageLoader {
             context: self.context,
@@ -478,6 +611,7 @@ impl ImageLoaderBuilder {
             max_bitmap_size: self.max_bitmap_size,
             allow_jpeg_dct_scaling: self.allow_jpeg_dct_scaling,
             allow_hdr: self.allow_hdr,
+            allow_animation: self.allow_animation,
         }))
     }
 }

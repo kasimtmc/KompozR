@@ -198,7 +198,11 @@ fn async_image_painter_paints_the_image_once_loaded() {
     assert_eq!(loads.len(), 1);
     assert_eq!(
         loads.size(0),
-        ImageRequestSize { exif_orientation: ExifOrientationPolicy::RespectPerformant, ..ImageRequestSize::default() }
+        ImageRequestSize {
+            exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            allow_animation: true,
+            ..ImageRequestSize::default()
+        }
     );
     assert!(rule.draw().images.is_empty());
     (loads.done(0))(Some(photo(30, 20)));
@@ -278,6 +282,7 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             height: 120,
             fill: true,
             exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            allow_animation: true,
             ..ImageRequestSize::default()
         }
     ); // its box, in pixels
@@ -298,6 +303,7 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             height: 0,
             fill: false,
             exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            allow_animation: true,
             ..ImageRequestSize::default()
         }
     );
@@ -328,7 +334,11 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
     assert_eq!(loads.len(), 3);
     assert_eq!(
         loads.size(2),
-        ImageRequestSize { exif_orientation: ExifOrientationPolicy::RespectPerformant, ..ImageRequestSize::default() }
+        ImageRequestSize {
+            exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            allow_animation: true,
+            ..ImageRequestSize::default()
+        }
     );
     assert_eq!(widths.borrow().last(), Some(&800));
     (loads.done(2))(Some(photo(1600, 1200)));
@@ -351,6 +361,7 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             height: 120,
             fill: true,
             exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            allow_animation: true,
             ..ImageRequestSize::default()
         }
     );
@@ -364,6 +375,7 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
             height: 0,
             fill: false,
             exif_orientation: ExifOrientationPolicy::RespectPerformant,
+            allow_animation: true,
             ..ImageRequestSize::default()
         }
     );

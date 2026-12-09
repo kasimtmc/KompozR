@@ -2,8 +2,9 @@
 //! `decodeImage`, its threads attached to the VM): an http(s) URL's body through HttpURLConnection (the image
 //! loader's HTTP client, as libcurl is on Linux and WinHTTP on Windows), a `content://` URI's bytes through the
 //! ContentResolver (what the asset reader gives for one: a keyboard's picture, a drop's, the clipboard's), and the
-//! pictures our decoders lack (HEIF, AVIF, GIF's first frame) decoded by BitmapFactory (the image loader's fallback
-//! decoder). KompozContent's static methods, found as the library loads (on the UI thread: a worker thread's class
+//! pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory (the image loader's fallback decoder).
+//! BitmapFactory rather than ImageDecoder: that one always turns a picture as its file says, where the loader does it as
+//! the request says; what else it does better, animations, KompozR's decoders do, and both decode with the same codecs. KompozContent's static methods, found as the library loads (on the UI thread: a worker thread's class
 //! loader can't see the app's classes); a worker thread attached as it first calls, detached as it ends. Its one
 //! `unsafe` says why it holds.
 
@@ -21,6 +22,7 @@ struct Content {
     class: Global,
     http_get: MethodId,
     read_content: MethodId,
+    content_stamp: MethodId,
     decode_image: MethodId,
 }
 
@@ -40,6 +42,7 @@ pub(super) fn load(env: &Env<'_>) -> bool {
         Some(Content {
             http_get: m(c"httpGet", c"([B)[B")?,
             read_content: m(c"readContent", c"([B)[B")?,
+            content_stamp: m(c"contentStamp", c"([B)[B")?,
             decode_image: m(c"decodeImage", c"([BIIZII)[I")?,
             class: env.new_global(class.object())?,
         })
@@ -107,6 +110,12 @@ pub fn http_get(url: &str) -> Option<Vec<u8>> {
 /// A `content://` URI's bytes from its provider (none if it can't be read).
 pub fn read_content(uri: &str) -> Option<Vec<u8>> {
     call_bytes(|c| c.read_content, uri.as_bytes())
+}
+
+/// What tells a `content://` URI's content from what it was before it was changed, as far as its provider does (none if
+/// it doesn't).
+pub fn content_stamp(uri: &str) -> Option<String> {
+    call_bytes(|c| c.content_stamp, uri.as_bytes()).and_then(|b| String::from_utf8(b).ok())
 }
 
 /// A picture BitmapFactory decodes (the formats ours lack), for `size` as the loader asks (scaled down by a power of
