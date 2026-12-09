@@ -18,8 +18,11 @@
 //!   click's).
 //!
 //! - `webview-check [--firefox]`: the WebView's engine checked by examples/webview's check; `media-check
-//!   [--firefox]`: the media player's engine (a `<video>` per session) checked by the showcase's check on its bundled
-//!   clips, with a header and another origin's CORS served for it.
+//!   [--firefox] [--software]`: the media player's engine (a `<video>` per session) checked by the showcase's check on
+//!   its bundled clips, with a header and another origin's CORS served for it; (stage 18) pictures the browser doesn't
+//!   decode shown by KompozR's decoders (kompoz-platform's tests/media/make-software.sh's fixtures), once with
+//!   WebCodecs where the browser has it and once with KompozR's decoders in the module — `--software` those steps
+//!   alone.
 //!
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as `web-gpu-test` reads
 //! them. Nothing is downloaded: the browsers are the machine's.
@@ -83,9 +86,11 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         }
         Some("test") => test(workspace, args, &plain[1..], release),
         Some("webview-check") => webview_check(workspace, args.contains(&"--firefox"), release),
-        Some("media-check") => media_check(workspace, args.contains(&"--firefox"), release),
+        Some("media-check") => {
+            media_check(workspace, args.contains(&"--firefox"), release, args.contains(&"--software"))
+        }
         _ => Err("web: build <app> | serve <app> [--port <n>] | test [--firefox] [--gpu] [--release] [apps…] | \
-                  webview-check [--firefox] [--release] | media-check [--firefox] [--release]"
+                  webview-check [--firefox] [--release] | media-check [--firefox] [--release] [--software]"
             .into()),
     }
 }
@@ -695,7 +700,7 @@ fn watch_page(
 /// `/media/auth/` only to a request with the check's header, and a server of another origin (another port) serves
 /// it at `/media/cors/` with CORS and at `/media/plain/` without (and the media tests' HDR clips: the check's HDR step,
 /// the display said to be HDR, KOMPOZ_HDR=1: the canvas HDR while the HDR clip's frame shows).
-fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), String> {
+fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -> Result<(), String> {
     let app = app_of("showcase");
     let dist = build_dist(workspace, &app, release)?;
     let dir = workspace.join("target/web-test/media-check");
@@ -720,13 +725,36 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
         std::sync::Arc::new(Seen::default()),
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
     )?;
-    let url = format!(
-        "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
-         &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}\
-         &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm\
-         &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/"
-    );
-    let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
+    // (stage 18) The pictures KompozR decodes: with WebCodecs where the browser has it (the full check's), then with
+    // KompozR's decoders in the module.
+    let software_at = format!("KOMPOZ_MEDIA_SOFTWARE=http://127.0.0.1:{other_port}/media/cors/");
+    let passes: Vec<String> = if software {
+        ["webcodecs", "wasm"]
+            .iter()
+            .map(|d| format!("http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}"))
+            .collect()
+    } else {
+        vec![
+            format!(
+                "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
+                 &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}\
+                 &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm\
+                 &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}"
+            ),
+            format!(
+                "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER=wasm"
+            ),
+        ]
+    };
+    for url in passes {
+        media_check_pass(&dir, &url, firefox, &messages)?;
+    }
+    Ok(())
+}
+
+/// A run of the media check's page at `url`, followed to its verdict and its end.
+fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Receiver<Message>) -> Result<(), String> {
+    let mut browser = if firefox { open_firefox(dir, url)? } else { open_chrome(dir, url, false)? };
     println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
     let deadline = Instant::now() + Duration::from_secs(300);
     let mut passed = false;
@@ -745,7 +773,7 @@ fn media_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), Str
             Ok(Message::Done(_)) => {
                 break if !passed {
                     Err("web: the media check didn't pass (above)".to_string())
-                } else if !firefox && !hdr_shown {
+                } else if !firefox && !hdr_shown && !url.contains("KOMPOZ_MEDIA_CHECK=software") {
                     // (Chrome has HDR canvases and tells an element's transfer: its HDR step must have shown it)
                     Err("web: Chrome didn't show the HDR clip in HDR (above)".to_string())
                 } else {
@@ -779,6 +807,8 @@ fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
     let kind = match name.rsplit('.').next() {
         Some("mkv") => "video/x-matroska",
         Some("webm") => "video/webm",
+        Some("ogv") => "video/ogg",
+        Some("ivf") => "video/x-ivf",
         Some("mp4") => "video/mp4",
         Some("vtt") => "text/vtt",
         _ => "application/octet-stream",
@@ -798,7 +828,7 @@ fn respond_with(stream: &mut TcpStream, status: &str, kind: &str, extra: &str, c
 }
 
 /// The media check's other origin: the clips at `/media/cors/<name>` with CORS (any origin), at `/media/plain/<name>`
-/// without.
+/// without; a byte range asked for answered as one (stage 18: a media element seeks with them).
 fn serve_other_origin(listener: TcpListener) {
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
@@ -808,21 +838,45 @@ fn serve_other_origin(listener: TcpListener) {
         if reader.read_line(&mut request).is_err() {
             continue;
         }
+        // (stage 18) A range asked for (`Range: bytes=a-b`): what a media element seeks with before it has the whole
+        // file
+        let mut range: Option<(u64, Option<u64>)> = None;
         loop {
             let mut header = String::new();
             if reader.read_line(&mut header).map_or(true, |n| n == 0) || header.trim().is_empty() {
                 break;
+            }
+            if let Some((name, value)) = header.split_once(':')
+                && name.trim().eq_ignore_ascii_case("range")
+                && let Some((a, b)) = value.trim().strip_prefix("bytes=").and_then(|r| r.split_once('-'))
+                && let Ok(a) = a.trim().parse::<u64>()
+            {
+                range = Some((a, b.trim().parse::<u64>().ok()));
             }
         }
         let mut parts = request.split_whitespace();
         let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
         let path = path.split('?').next().unwrap_or(path);
         let found = |prefix: &str| path.strip_prefix(prefix).and_then(media_fixture);
-        let cors = "Access-Control-Allow-Origin: *\r\n";
+        let cors = "Access-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length\r\n\
+                    Accept-Ranges: bytes\r\n";
         let body = |bytes: Vec<u8>| if method == "HEAD" { Vec::new() } else { bytes };
+        let answer = |stream: &mut TcpStream, kind: &str, extra: &str, bytes: Vec<u8>| {
+            let len = bytes.len() as u64;
+            match range {
+                Some((a, b)) if a < len => {
+                    let b = b.unwrap_or(len - 1).min(len - 1).max(a);
+                    let extra = format!("{extra}Content-Range: bytes {a}-{b}/{len}\r\n");
+                    let part = bytes[a as usize..=b as usize].to_vec();
+                    respond_with(stream, "206 Partial Content", kind, &extra, &body(part))
+                }
+                Some(_) => respond_with(stream, "416 Range Not Satisfiable", kind, extra, b""),
+                None => respond_with(stream, "200 OK", kind, extra, &body(bytes)),
+            }
+        };
         let _ = match (found("/media/cors/"), found("/media/plain/")) {
-            (Some((bytes, kind)), _) => respond_with(&mut stream, "200 OK", kind, cors, &body(bytes)),
-            (_, Some((bytes, kind))) => respond_with(&mut stream, "200 OK", kind, "", &body(bytes)),
+            (Some((bytes, kind)), _) => answer(&mut stream, kind, cors, bytes),
+            (_, Some((bytes, kind))) => answer(&mut stream, kind, "Accept-Ranges: bytes\r\n", bytes),
             _ => respond_with(&mut stream, "404 Not Found", "text/plain", cors, b"not here"),
         };
     }

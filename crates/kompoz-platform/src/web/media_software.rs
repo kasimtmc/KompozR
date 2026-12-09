@@ -1,0 +1,934 @@
+//! (stage 18) The picture of a media the browser doesn't decode, decoded by KompozR: the web's media engine keeps a
+//! `<video>` per session for what the browser plays, and where its video is one the browser can't decode (Theora in
+//! Ogg on Chrome, VP9 and AV1 on a Safari without them, WebM on an old Safari, any IVF file) — or the session's
+//! [`ExtensionRendererMode`] is `PREFER` — the picture is decoded here instead:
+//!
+//! - **What decides**: the file's container and video, read by KompozR's demuxer from its first and last MiB (a URL's,
+//!   fetched as for its colours) or its bytes (a file the app holds); the browser asked whether its elements play that
+//!   container with that codec (`canPlayType`). An element that fails to decode a media (`MediaError` 3, or 4 from a
+//!   server that answered) has its file tried the same way before the failure is told.
+//! - **Which decoder**: WebCodecs' `VideoDecoder` where the browser has one for the codec (`isConfigSupported`), its
+//!   `VideoFrame`s copied into the canvas as an element's frames are (`copyExternalImageToTexture`); else KompozR's own
+//!   decoders (AV1, VP9, VP8, Theora) in the app's module, their planes drawn by the renderer as on every platform.
+//!   `KOMPOZ_WEB_VIDEO_DECODER=wasm` (or `webcodecs`) picks one of the two where both could.
+//! - **The sound**: the element still plays the file where the browser plays its sound (a WebM's Opus, an Ogg's
+//!   Vorbis on Chrome), and the picture follows the element's time; where it plays none (an Ogg on Safari, a media
+//!   without sound), the picture follows a clock of its own (the session's sound tracks then listed as not playable).
+//! - **On the module's thread**: a module of the web has no threads (the app's is built without shared memory), so
+//!   KompozR's decoders run in the platform's loop at each animation frame for a few milliseconds
+//!   ([`SoftwareVideo::pump`](kompoz_media_engine::software_video::SoftwareVideo::pump)); WebCodecs decodes off the
+//!   page's thread by itself. A worker of their own would need a second module of the decoders (a build of its own,
+//!   frames sent back as transferred planes): not done.
+//! - **The file**: read whole (fetched with the session's headers) — the demuxer reads at will, the page's fetches
+//!   answer later —; an adaptive stream (HLS, DASH) and a stored download play as before, by the element.
+
+use kompoz_graphics::video::container::ByteSource;
+use kompoz_media_engine::ExtensionRendererMode;
+use kompoz_media_engine::software_video::VideoCodec;
+use kompoz_media_engine::software_video::demux::Container;
+use std::sync::Arc;
+
+/// What a decoder of the browser's showed at a turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Shown {
+    /// A frame, of this time (µs).
+    Frame(i64),
+    /// None now.
+    Nothing,
+    /// Every frame of the stream has been shown.
+    End,
+    /// The decoder failed.
+    Failed,
+}
+
+impl Shown {
+    /// As web.js's `codecsShow` returns it.
+    pub(crate) fn of(got: f64) -> Shown {
+        match got {
+            t if t >= 0.0 => Shown::Frame(t as i64),
+            -2.0 => Shown::End,
+            -3.0 => Shown::Failed,
+            _ => Shown::Nothing,
+        }
+    }
+}
+
+/// Which of KompozR's decoding paths a picture takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Decoder {
+    /// WebCodecs' `VideoDecoder`.
+    WebCodecs,
+    /// KompozR's own decoders in the module.
+    Wasm,
+}
+
+/// The path `KOMPOZ_WEB_VIDEO_DECODER` asks for, if any.
+pub(crate) fn forced_decoder(value: Option<&str>) -> Option<Decoder> {
+    match value?.trim() {
+        "wasm" | "kompoz" => Some(Decoder::Wasm),
+        "webcodecs" => Some(Decoder::WebCodecs),
+        _ => None,
+    }
+}
+
+/// A file's bytes, shared by its sessions' demuxers (a thumbnail's, a decoder's fallback).
+#[derive(Clone)]
+pub(crate) struct SharedBytes(pub Arc<Vec<u8>>);
+
+impl ByteSource for SharedBytes {
+    fn len(&self) -> u64 {
+        self.0.len() as u64
+    }
+
+    fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+        let Some(rest) = usize::try_from(at).ok().and_then(|at| self.0.get(at..)) else { return 0 };
+        let n = rest.len().min(buf.len());
+        buf[..n].copy_from_slice(&rest[..n]);
+        n
+    }
+}
+
+/// Bits read MSB first (a VP9 frame's uncompressed header).
+struct Bits<'a> {
+    data: &'a [u8],
+    at: usize,
+}
+
+impl Bits<'_> {
+    fn bit(&mut self) -> Option<u32> {
+        let b = self.data.get(self.at / 8)?;
+        let v = (b >> (7 - self.at % 8)) & 1;
+        self.at += 1;
+        Some(v as u32)
+    }
+
+    fn bits(&mut self, n: u32) -> Option<u32> {
+        (0..n).try_fold(0, |v, _| Some(v << 1 | self.bit()?))
+    }
+}
+
+/// A VP9 key frame's profile and bit depth (VP9 bitstream 6.2: frame marker, profile, show_existing_frame,
+/// frame_type, show_frame, error_resilient_mode, the sync code, then color_config's ten_or_twelve_bit).
+fn vp9_profile(key_frame: &[u8]) -> Option<(u32, u32)> {
+    let mut b = Bits { data: key_frame, at: 0 };
+    if b.bits(2)? != 2 {
+        return None;
+    }
+    let low = b.bit()?;
+    let profile = (b.bit()? << 1) | low;
+    if profile == 3 {
+        b.bit()?;
+    }
+    if b.bit()? == 1 || b.bit()? != 0 {
+        // (a frame shown again, or not a key frame: the depth not said)
+        return Some((profile, 8));
+    }
+    b.bits(2)?;
+    if b.bits(24)? != 0x49_83_42 {
+        return Some((profile, 8));
+    }
+    let depth = if profile >= 2 { if b.bit()? == 1 { 12 } else { 10 } } else { 8 };
+    Some((profile, depth))
+}
+
+/// The codec string WebCodecs and `canPlayType` take for a video (RFC 6381's, as the WebCodecs codec registry
+/// names them): VP9's profile and depth from its first key frame, AV1's from its `av1C` record (Matroska's
+/// CodecPrivate, MP4's `av1C`) where the container has one; none for Theora (no browser's WebCodecs decodes it).
+pub(crate) fn codec_string(codec: VideoCodec, config: &[u8], first_key_frame: &[u8]) -> Option<String> {
+    Some(match codec {
+        VideoCodec::Vp8 => "vp8".to_string(),
+        VideoCodec::Vp9 => {
+            let (profile, depth) = vp9_profile(first_key_frame).unwrap_or((0, 8));
+            format!("vp09.{profile:02}.10.{depth:02}")
+        }
+        VideoCodec::Av1 => match config {
+            // (AV1-ISOBMFF 2.3: marker and version 0x81; seq_profile, seq_level_idx_0; seq_tier_0, high_bitdepth,
+            // twelve_bit)
+            [0x81, a, b, ..] => {
+                let depth = match (b >> 6 & 1, b >> 5 & 1) {
+                    (1, 1) => 12,
+                    (1, _) => 10,
+                    _ => 8,
+                };
+                let tier = if b >> 7 == 1 { 'H' } else { 'M' };
+                format!("av01.{}.{:02}{tier}.{depth:02}", a >> 5, a & 31)
+            }
+            // (no record: Main, level 4.0, 8 bits — a stream WebCodecs refuses then falls back to KompozR's decoder)
+            _ => "av01.0.08M.08".to_string(),
+        },
+        VideoCodec::Theora => return None,
+    })
+}
+
+/// The types an element of the page's is asked about (`canPlayType`) for a video of `codec` (its codec string
+/// `codecs`, as [`codec_string`] gives it) in `container`: any it plays, it plays the file. None: no browser plays
+/// that container (IVF).
+pub(crate) fn element_types(container: Container, webm: bool, codec: VideoCodec, codecs: Option<&str>) -> Vec<String> {
+    let codecs = match (codec, codecs) {
+        (VideoCodec::Theora, _) => "theora",
+        (_, Some(c)) => c,
+        (VideoCodec::Vp8, None) => "vp8",
+        (VideoCodec::Vp9, None) => "vp9",
+        (VideoCodec::Av1, None) => "av01.0.08M.08",
+    };
+    let with = |mime: &str| format!("{mime}; codecs=\"{codecs}\"");
+    match container {
+        // (Chrome and Firefox read a Matroska file as WebM; Safari reads none that isn't WebM)
+        Container::Matroska if webm => vec![with("video/webm")],
+        Container::Matroska => vec![with("video/x-matroska"), with("video/webm")],
+        Container::Mp4 => vec![with("video/mp4")],
+        Container::Ogg => vec![with("video/ogg")],
+        Container::Ivf => Vec::new(),
+    }
+}
+
+/// Whether KompozR decodes a video of `codec` (none: no video, or one it doesn't decode) under `mode`, the browser
+/// playing it or not.
+pub(crate) fn uses_ours(mode: ExtensionRendererMode, codec: Option<VideoCodec>, browser_plays: bool) -> bool {
+    codec.is_some_and(|c| mode.uses_ours(browser_plays, c.decodes()))
+}
+
+/// A picture of `w` × `h` fitted to `max` on its longer side (a thumbnail's size; never made larger).
+pub(crate) fn fit(w: i32, h: i32, max: i32) -> (i32, i32) {
+    let longer = w.max(h);
+    if longer <= max || max <= 0 {
+        return (w, h);
+    }
+    let scale = max as f64 / longer as f64;
+    (((w as f64 * scale).round() as i32).max(1), ((h as f64 * scale).round() as i32).max(1))
+}
+
+/// RGBA of `w` × `h` made `to_w` × `to_h` (smaller), each pixel the mean of those it covers.
+pub(crate) fn shrink(rgba: &[u8], w: i32, h: i32, to_w: i32, to_h: i32) -> Vec<u8> {
+    let (w, h, to_w, to_h) = (w as usize, h as usize, to_w.max(1) as usize, to_h.max(1) as usize);
+    let mut out = vec![0u8; to_w * to_h * 4];
+    for y in 0..to_h {
+        let (y0, y1) = (y * h / to_h, ((y + 1) * h / to_h).max(y * h / to_h + 1).min(h));
+        for x in 0..to_w {
+            let (x0, x1) = (x * w / to_w, ((x + 1) * w / to_w).max(x * w / to_w + 1).min(w));
+            let mut sum = [0u32; 4];
+            for sy in y0..y1 {
+                for sx in x0..x1 {
+                    let i = (sy * w + sx) * 4;
+                    for (c, total) in sum.iter_mut().enumerate() {
+                        *total += rgba.get(i + c).copied().unwrap_or(0) as u32;
+                    }
+                }
+            }
+            let n = ((y1 - y0) * (x1 - x0)).max(1) as u32;
+            let o = (y * to_w + x) * 4;
+            for c in 0..4 {
+                out[o + c] = (sum[c] / n) as u8;
+            }
+        }
+    }
+    out
+}
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub(crate) use page::{Soft, decode_thumbnail, start};
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod page {
+    use super::{Decoder, SharedBytes, Shown};
+    use crate::web::sys;
+    use kompoz_media_engine::software_video::demux::{Demuxed, VideoDemuxer};
+    use kompoz_media_engine::software_video::{
+        CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SoftwareVideoDecoder, SourceNext, WallClock,
+    };
+    use kompoz_media_engine::{
+        ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, PlaybackStats, SessionListener, TrackType, VideoBuffer,
+        VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
+    };
+    use std::cell::{Cell, RefCell};
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    /// How long KompozR's decoders may run at a turn of the loop (an animation frame's 16 ms shared with the app).
+    const BUDGET: Duration = Duration::from_millis(8);
+    /// How many frames WebCodecs is given ahead (decoding and decoded, not shown yet).
+    const CODECS_AHEAD: u32 = 6;
+
+    /// The time a picture follows: the element's while it plays the media's sound, else a clock of its own.
+    pub(crate) struct SoundClock {
+        /// The element whose time it is; 0: the wall clock's.
+        element: AtomicU32,
+        wall: WallClock,
+        playing: AtomicBool,
+        rate: AtomicU64,
+    }
+
+    impl SoundClock {
+        fn new(element: u32, end_us: i64) -> SoundClock {
+            let wall = WallClock::new();
+            wall.set_end_us((end_us > 0).then_some(end_us));
+            SoundClock {
+                element: AtomicU32::new(element),
+                wall,
+                playing: AtomicBool::new(false),
+                rate: AtomicU64::new(1f64.to_bits()),
+            }
+        }
+
+        fn element(&self) -> Option<u32> {
+            Some(self.element.load(Ordering::Acquire)).filter(|h| *h != 0)
+        }
+
+        fn set_playing(&self, playing: bool) {
+            self.playing.store(playing, Ordering::Release);
+            self.wall.set_playing(playing);
+        }
+
+        fn set_rate(&self, rate: f64) {
+            self.rate.store(rate.to_bits(), Ordering::Release);
+            self.wall.set_rate(rate);
+        }
+
+        fn set_position_us(&self, us: i64) {
+            self.wall.set_position_us(us);
+        }
+
+        /// The element no longer plays the sound: the clock its own from where the element was.
+        fn lose_element(&self) {
+            if let Some(h) = self.element() {
+                self.wall.set_position_us((sys::media_time(h) * 1000.0) as i64);
+                self.element.store(0, Ordering::Release);
+            }
+        }
+    }
+
+    impl PresentationClock for SoundClock {
+        fn now_us(&self) -> Option<i64> {
+            match self.element() {
+                Some(h) => Some((sys::media_time(h) * 1000.0) as i64),
+                None => self.wall.now_us(),
+            }
+        }
+
+        fn rate(&self) -> f64 {
+            match self.element() {
+                Some(_) if self.playing.load(Ordering::Acquire) => f64::from_bits(self.rate.load(Ordering::Acquire)),
+                Some(_) => 0.0,
+                None => PresentationClock::rate(&self.wall),
+            }
+        }
+    }
+
+    /// A picture decoded by WebCodecs, shown against a clock: the demuxer's frames fed to it a few ahead, the frame
+    /// due shown at each turn (as [`SoftwareVideo`]'s presenter does for KompozR's decoders).
+    struct Codecs {
+        decoder: u32,
+        source: VideoDemuxer,
+        fed_end: bool,
+        to_key: bool,
+        /// The seek waiting for its first frame (0: the start).
+        seeking: Option<u64>,
+        seeks: u64,
+        ended_told: bool,
+        size: Option<(i32, i32)>,
+        shown: u64,
+        shown_us: Option<i64>,
+        passed_over: u64,
+    }
+
+    impl Codecs {
+        fn seek(&mut self, us: i64, exact: bool) -> u64 {
+            self.seeks += 1;
+            let key = self.source.seek(us);
+            sys::codecs_reset(self.decoder, exact.then_some(us).or(key.map(|k| k.min(us))));
+            self.fed_end = false;
+            self.to_key = true;
+            self.ended_told = false;
+            self.seeking = Some(self.seeks);
+            self.seeks
+        }
+
+        /// A turn: frames fed, the one due shown. Whether the decoder failed.
+        fn pump(
+            &mut self,
+            clock: &dyn PresentationClock,
+            output: &VideoOutput,
+            events: &mut Vec<PresenterEvent>,
+        ) -> bool {
+            for _ in 0..64 {
+                if self.fed_end || sys::codecs_queued(self.decoder) >= CODECS_AHEAD {
+                    break;
+                }
+                match self.source.next() {
+                    SourceNext::Frame(f) => {
+                        if self.to_key && !f.key {
+                            self.passed_over += 1;
+                            continue;
+                        }
+                        self.to_key = false;
+                        sys::codecs_decode(self.decoder, f.key, f.pts_us, &f.data);
+                    }
+                    SourceNext::Pending => break,
+                    SourceNext::End => {
+                        sys::codecs_flush(self.decoder);
+                        self.fed_end = true;
+                    }
+                }
+            }
+            let now = clock.now_us().unwrap_or(0);
+            match sys::codecs_show(self.decoder, now, self.seeking.is_some()) {
+                Shown::Frame(us) => {
+                    let [picture, w, h, _, _] = sys::codecs_info(self.decoder);
+                    let (w, h) = (w as i32, h as i32);
+                    if w > 0 && h > 0 {
+                        if self.size != Some((w, h)) {
+                            self.size = Some((w, h));
+                            events.push(PresenterEvent::Size(w, h));
+                        }
+                        output.publish_video(web_frame(w, h, picture as u32));
+                    }
+                    self.shown += 1;
+                    self.shown_us = Some(us);
+                    if let Some(n) = self.seeking.take() {
+                        events.push(PresenterEvent::Shown { pts_us: us, seek: n });
+                    }
+                }
+                Shown::End => {
+                    self.seeking = None;
+                    if !self.ended_told {
+                        self.ended_told = true;
+                        events.push(PresenterEvent::Ended);
+                    }
+                }
+                Shown::Nothing => {}
+                Shown::Failed => return true,
+            }
+            false
+        }
+
+        fn stats(&self) -> (u64, u64) {
+            let [_, _, _, _, dropped] = sys::codecs_info(self.decoder);
+            (self.shown, dropped as u64 + self.passed_over)
+        }
+    }
+
+    impl Drop for Codecs {
+        fn drop(&mut self) {
+            sys::codecs_drop(self.decoder);
+        }
+    }
+
+    /// A frame of the page's (a WebCodecs `VideoFrame`, the object of handle `source`), copied by the renderer.
+    fn web_frame(w: i32, h: i32, source: u32) -> Arc<GpuVideoFrame> {
+        Arc::new(GpuVideoFrame::new(
+            w,
+            h,
+            VideoPixelFormat::Rgba8,
+            VideoColor { range: ColorRange::Full, transfer: ColorTransfer::Sdr, ..Default::default() },
+            VideoBuffer::Web { source },
+            None,
+        ))
+    }
+
+    enum Picture {
+        Wasm(Arc<SoftwareVideo>),
+        Codecs(Box<Codecs>),
+        None,
+    }
+
+    /// A session's picture decoded by KompozR (module docs), its element kept for the sound.
+    pub(crate) struct Soft {
+        element: u32,
+        /// Whether the element plays the media's sound (the picture following its time).
+        sound: Cell<bool>,
+        clock: Arc<SoundClock>,
+        picture: RefCell<Picture>,
+        events: Arc<Mutex<Vec<PresenterEvent>>>,
+        listener: SessionListener,
+        output: VideoOutput,
+        info: Demuxed,
+        bytes: Arc<Vec<u8>>,
+        playing: Cell<bool>,
+        looping: Cell<bool>,
+        to_key: Cell<bool>,
+        /// The seek waiting for its first frame: its number, where it was asked to, whether to the key frame.
+        seek: Cell<Option<(u64, i64, bool)>>,
+        first_shown: Cell<bool>,
+        released: Cell<bool>,
+        which: Cell<Decoder>,
+        /// A demuxer of its own finding key frames' times (key-frame seeks).
+        keys: RefCell<Option<VideoDemuxer>>,
+    }
+
+    /// The session's picture decoded by KompozR from `bytes` (the file `info` tells of), on `output`, the element
+    /// `element` playing its sound where it has some (else stopped); `decoder` the path. Told to `listener` as an
+    /// engine's media are: its tracks, then ready.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn start(
+        bytes: Arc<Vec<u8>>,
+        info: Demuxed,
+        decoder: Decoder,
+        codecs: Option<String>,
+        element: u32,
+        state: (bool, f32, bool, bool),
+        output: VideoOutput,
+        listener: SessionListener,
+    ) -> Option<Soft> {
+        let (playing, rate, looping, to_key) = state;
+        let has_sound = info.tracks.iter().any(|t| t.kind == TrackType::AUDIO);
+        if !has_sound {
+            sys::media_detach(element);
+        }
+        let clock = Arc::new(SoundClock::new(if has_sound { element } else { 0 }, info.duration_us));
+        clock.set_rate(rate as f64);
+        clock.set_playing(playing);
+        let soft = Soft {
+            element,
+            sound: Cell::new(has_sound),
+            clock,
+            picture: RefCell::new(Picture::None),
+            events: Arc::default(),
+            listener,
+            output,
+            info,
+            bytes,
+            playing: Cell::new(playing),
+            looping: Cell::new(looping),
+            to_key: Cell::new(to_key),
+            seek: Cell::new(None),
+            first_shown: Cell::new(false),
+            released: Cell::new(false),
+            which: Cell::new(decoder),
+            keys: RefCell::new(None),
+        };
+        let started = match (decoder, codecs) {
+            (Decoder::WebCodecs, Some(codec)) => soft.start_codecs(&codec),
+            _ => false,
+        };
+        if !started && !soft.start_wasm() {
+            return None;
+        }
+        let stream = soft.info.video.as_ref()?;
+        let (w, h) = stream.display_size();
+        let media = MediaInfo {
+            mime_type: Some(soft.info.container.mime(soft.info.webm).into()),
+            frame_rate: stream.frame_rate,
+            has_audio: has_sound,
+            ..MediaInfo::new(soft.info.duration_us / 1000, w, h)
+        };
+        crate::system::log(&format!(
+            "kompoz: media: {}x{} {:?} decoded by {}, {}",
+            w,
+            h,
+            stream.codec,
+            match soft.which.get() {
+                Decoder::WebCodecs => "WebCodecs",
+                Decoder::Wasm => "KompozR's decoder",
+            },
+            if has_sound { "its sound the browser's" } else { "no sound played" }
+        ));
+        soft.tell_tracks();
+        soft.listener.on_ready(media);
+        Some(soft)
+    }
+
+    impl Soft {
+        fn start_codecs(&self, codec: &str) -> bool {
+            let Some(stream) = self.info.video.as_ref() else { return false };
+            let Some(source) = VideoDemuxer::open(Box::new(SharedBytes(self.bytes.clone()))) else { return false };
+            let decoder = sys::codecs_new(codec, stream.width.max(1) as u32, stream.height.max(1) as u32);
+            if decoder == 0 {
+                return false;
+            }
+            *self.picture.borrow_mut() = Picture::Codecs(Box::new(Codecs {
+                decoder,
+                source,
+                fed_end: false,
+                to_key: true,
+                seeking: Some(0),
+                seeks: 0,
+                ended_told: false,
+                size: None,
+                shown: 0,
+                shown_us: None,
+                passed_over: 0,
+            }));
+            self.which.set(Decoder::WebCodecs);
+            true
+        }
+
+        fn start_wasm(&self) -> bool {
+            let Some(demuxer) = VideoDemuxer::open(Box::new(SharedBytes(self.bytes.clone()))) else { return false };
+            let Some(stream) = demuxer.info().video.clone() else { return false };
+            let Some(codec) = stream.codec.filter(|c| c.decodes()) else { return false };
+            let decoder = match SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0) {
+                Ok(d) => d,
+                Err(e) => {
+                    crate::system::log(&format!("kompoz: media: KompozR's decoder of {codec:?}: {e}"));
+                    return false;
+                }
+            };
+            let events = self.events.clone();
+            let video = SoftwareVideo::start(
+                Box::new(demuxer),
+                decoder,
+                self.output.clone(),
+                self.clock.clone() as Arc<dyn PresentationClock>,
+                Box::new(move |e| events.lock().unwrap_or_else(|e| e.into_inner()).push(e)),
+            );
+            *self.picture.borrow_mut() = Picture::Wasm(Arc::new(video));
+            self.which.set(Decoder::Wasm);
+            true
+        }
+
+        fn tell_tracks(&self) {
+            let sound = self.sound.get();
+            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info)
+                .into_iter()
+                .map(|mut t| {
+                    if t.r#type == TrackType::AUDIO {
+                        t.playable = sound;
+                        t.selected = sound && t.selected;
+                    }
+                    t
+                })
+                .collect();
+            self.listener.on_tracks(tracks);
+        }
+
+        /// A turn of the loop: the decoding's due work done, the frames due shown, what happened told. Whether it
+        /// wants the next animation frame (playing, or a frame still to show).
+        pub(crate) fn tick(&self) -> bool {
+            if self.released.get() {
+                return false;
+            }
+            let failed = {
+                let mut picture = self.picture.borrow_mut();
+                match &mut *picture {
+                    Picture::Wasm(v) => {
+                        v.pump(BUDGET);
+                        false
+                    }
+                    Picture::Codecs(c) => {
+                        let mut got = Vec::new();
+                        let failed = c.pump(&*self.clock, &self.output, &mut got);
+                        self.events.lock().unwrap_or_else(|e| e.into_inner()).extend(got);
+                        failed
+                    }
+                    Picture::None => false,
+                }
+            };
+            if failed {
+                self.fall_back();
+            }
+            let events: Vec<PresenterEvent> =
+                std::mem::take(&mut *self.events.lock().unwrap_or_else(|e| e.into_inner()));
+            for event in events {
+                self.handle(event);
+            }
+            self.playing.get() || self.seek.get().is_some() || !self.first_shown.get()
+        }
+
+        /// WebCodecs failed: KompozR's decoder from where the picture was.
+        fn fall_back(&self) {
+            let at = self.displayed_us().or_else(|| self.clock.now_us()).unwrap_or(0);
+            crate::system::log("kompoz: media: WebCodecs' decoder failed: KompozR's decoder goes on");
+            *self.picture.borrow_mut() = Picture::None;
+            if self.start_wasm() {
+                if let Picture::Wasm(v) = &*self.picture.borrow() {
+                    match self.seek.get() {
+                        // (a seek of the app's waiting goes on as this one)
+                        Some((_, target, key)) => {
+                            let n = v.seek(target, !key);
+                            self.seek.set(Some((n, target, key)));
+                        }
+                        None => {
+                            v.seek(at, true);
+                        }
+                    }
+                }
+            } else {
+                self.listener.on_error(
+                    kompoz_media_engine::SessionErrorKind::Codec,
+                    "the video's decoder failed, and KompozR has none for it".to_string(),
+                );
+            }
+        }
+
+        fn handle(&self, event: PresenterEvent) {
+            match event {
+                PresenterEvent::Size(w, h) => self.listener.on_video_size(w, h),
+                PresenterEvent::Shown { pts_us, seek } => {
+                    self.first_shown.set(true);
+                    if let Some((n, target, to_key)) = self.seek.get()
+                        && n == seek
+                    {
+                        self.seek.set(None);
+                        let at = if to_key { pts_us } else { target };
+                        if !self.sound.get() {
+                            self.clock.set_position_us(at);
+                        }
+                        self.listener.on_seek_completed(at / 1000);
+                    }
+                }
+                PresenterEvent::Ended => {
+                    self.first_shown.set(true);
+                    // (with the sound, the element's end is the media's: told by its record)
+                    if self.sound.get() || self.seek.get().is_some() {
+                        return;
+                    }
+                    if self.looping.get() {
+                        self.clock.set_position_us(0);
+                        self.seek_picture(0, true);
+                        self.listener.on_looped();
+                        return;
+                    }
+                    self.playing.set(false);
+                    self.clock.set_playing(false);
+                    if self.info.duration_us > 0 {
+                        self.clock.set_position_us(self.info.duration_us);
+                    }
+                    self.listener.on_ended();
+                }
+                PresenterEvent::Error(e) => crate::system::log(&format!("kompoz: media: decoder: {e}")),
+            }
+        }
+
+        /// The picture to `us` (exactly, or to the key frame before): the seek's number.
+        fn seek_picture(&self, us: i64, exact: bool) -> u64 {
+            match &mut *self.picture.borrow_mut() {
+                Picture::Wasm(v) => v.seek(us, exact),
+                Picture::Codecs(c) => c.seek(us, exact),
+                Picture::None => 0,
+            }
+        }
+
+        /// What the element told (its `media` record), as this session takes it.
+        pub(crate) fn record(&self, told: super::super::media_player::MediaRecord) {
+            use super::super::media_player::MediaRecord as R;
+            if self.released.get() || !self.sound.get() {
+                return;
+            }
+            match told {
+                R::Buffering(on) => self.listener.on_buffering(on),
+                R::Looped => {
+                    self.seek_picture(0, true);
+                    self.listener.on_looped();
+                }
+                R::Ended => {
+                    self.playing.set(false);
+                    self.clock.set_playing(false);
+                    self.listener.on_ended();
+                }
+                R::PausedByBrowser => {
+                    self.playing.set(false);
+                    self.clock.set_playing(false);
+                    self.listener.on_paused_by_engine();
+                }
+                R::Error(_, message) => {
+                    // (the browser plays none of it: the picture alone, on a clock of its own)
+                    crate::system::log(&format!("kompoz: media: the element plays no sound ({message})"));
+                    self.clock.lose_element();
+                    self.sound.set(false);
+                    self.tell_tracks();
+                }
+                R::Cues(cues) => self.listener.on_cues(cues),
+                R::Metadata(m) => self.listener.on_timed_metadata(m),
+                R::Ready(_) | R::Seeked(_) | R::Resize(..) | R::Tracks(_) | R::Done => {}
+            }
+        }
+
+        /// Whether the element plays the sound (what it is told of the sound goes to it).
+        pub(crate) fn sound(&self) -> bool {
+            self.sound.get()
+        }
+
+        pub(crate) fn play(&self) {
+            self.playing.set(true);
+            self.clock.set_playing(true);
+            if self.sound.get() {
+                sys::media_play(self.element);
+            }
+            self.wake();
+        }
+
+        pub(crate) fn pause(&self) {
+            self.playing.set(false);
+            self.clock.set_playing(false);
+            if self.sound.get() {
+                sys::media_pause(self.element);
+            }
+            self.wake();
+        }
+
+        fn wake(&self) {
+            if let Picture::Wasm(v) = &*self.picture.borrow() {
+                v.wake();
+            }
+            sys::request_frame();
+        }
+
+        pub(crate) fn seek_to(&self, ms: i64) {
+            let us = ms.max(0).saturating_mul(1000);
+            let us = if self.info.duration_us > 0 { us.min(self.info.duration_us) } else { us };
+            // (to the key frame: its time found first, the sound and the picture both going there)
+            let to_key = self.to_key.get();
+            let us = if to_key { self.key_frame_before(us) } else { us };
+            if self.sound.get() {
+                sys::media_seek(self.element, (us / 1000) as f64, false);
+            } else {
+                self.clock.set_position_us(us);
+            }
+            let n = self.seek_picture(us, true);
+            self.seek.set(Some((n, us, false)));
+            self.wake();
+        }
+
+        /// The time of the key frame at or before `us` (`us` where none is known).
+        fn key_frame_before(&self, us: i64) -> i64 {
+            let mut keys = self.keys.borrow_mut();
+            if keys.is_none() {
+                *keys = VideoDemuxer::open(Box::new(SharedBytes(self.bytes.clone())));
+            }
+            keys.as_mut().and_then(|d| d.seek(us)).map_or(us, |k| k.clamp(0, us))
+        }
+
+        pub(crate) fn set_seek_to_key(&self, to_key: bool) {
+            self.to_key.set(to_key);
+        }
+
+        pub(crate) fn set_rate(&self, rate: f32) {
+            self.clock.set_rate(rate as f64);
+            if self.sound.get() {
+                sys::media_set(self.element, 1, rate as f64);
+            }
+            self.wake();
+        }
+
+        pub(crate) fn set_looping(&self, looping: bool) {
+            self.looping.set(looping);
+            if self.sound.get() {
+                sys::media_set(self.element, 2, looping as u32 as f64);
+            }
+        }
+
+        pub(crate) fn position_ms(&self) -> i64 {
+            self.clock.now_us().unwrap_or(0) / 1000
+        }
+
+        fn displayed_us(&self) -> Option<i64> {
+            match &*self.picture.borrow() {
+                Picture::Wasm(v) => v.displayed_us(),
+                Picture::Codecs(c) => c.shown_us,
+                Picture::None => None,
+            }
+        }
+
+        pub(crate) fn displayed_frame_ms(&self) -> Option<i64> {
+            self.displayed_us().map(|us| us / 1000)
+        }
+
+        pub(crate) fn stats(&self) -> PlaybackStats {
+            let (shown, dropped) = match &*self.picture.borrow() {
+                Picture::Wasm(v) => {
+                    let s = v.stats();
+                    (s.shown, s.dropped)
+                }
+                Picture::Codecs(c) => c.stats(),
+                Picture::None => (0, 0),
+            };
+            PlaybackStats { rendered_frames: shown as i64, dropped_frames: dropped as i64, buffered_ahead_ms: 0 }
+        }
+
+        /// The decoding stopped, its decoder and frames let go of (the element is the session's to drop).
+        pub(crate) fn release(&self) {
+            if self.released.replace(true) {
+                return;
+            }
+            self.clock.set_playing(false);
+            let picture = std::mem::replace(&mut *self.picture.borrow_mut(), Picture::None);
+            if let Picture::Wasm(v) = &picture {
+                v.release();
+            }
+            drop(picture);
+        }
+    }
+
+    /// The frame at `us` of a file's bytes decoded by KompozR's decoders, fitted to `max` (a thumbnail).
+    pub(crate) fn decode_thumbnail(bytes: Arc<Vec<u8>>, us: i64, max: i32) -> Option<VideoFrame> {
+        let frame = kompoz_media_engine::software_video::decode_frame(Box::new(SharedBytes(bytes)), us)?;
+        let (w, h) = super::fit(frame.width, frame.height, max);
+        if (w, h) == (frame.width, frame.height) {
+            return Some(frame);
+        }
+        Some(VideoFrame::new(w, h, super::shrink(&frame.rgba, frame.width, frame.height, w, h)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codec_strings_as_webcodecs_names_them() {
+        // (a VP9 key frame of profile 0: marker 2, profile 0, shown, key, …, the sync code)
+        let vp9_p0 = [0b1000_0010, 0x49, 0x83, 0x42, 0];
+        assert_eq!(codec_string(VideoCodec::Vp9, &[], &vp9_p0).as_deref(), Some("vp09.00.10.08"));
+        // (profile 2: low bit 0, high bit 1; ten_or_twelve_bit 0: 10 bits)
+        let vp9_p2 = [0b1001_0010, 0x49, 0x83, 0x42, 0];
+        assert_eq!(codec_string(VideoCodec::Vp9, &[], &vp9_p2).as_deref(), Some("vp09.02.10.10"));
+        assert_eq!(codec_string(VideoCodec::Vp8, &[], &[]).as_deref(), Some("vp8"));
+        // (av1C: Main, level 8 (4.0), Main tier, 10 bits)
+        assert_eq!(codec_string(VideoCodec::Av1, &[0x81, 0x08, 0x40, 0], &[]).as_deref(), Some("av01.0.08M.10"));
+        assert_eq!(codec_string(VideoCodec::Av1, &[0x81, 0x2d, 0x80, 0], &[]).as_deref(), Some("av01.1.13H.08"));
+        assert_eq!(codec_string(VideoCodec::Av1, &[], &[]).as_deref(), Some("av01.0.08M.08"));
+        assert_eq!(codec_string(VideoCodec::Theora, &[], &[]), None);
+    }
+
+    #[test]
+    fn the_element_is_asked_of_the_container_and_the_codec() {
+        assert_eq!(
+            element_types(Container::Matroska, true, VideoCodec::Vp9, Some("vp09.00.10.08")),
+            ["video/webm; codecs=\"vp09.00.10.08\""]
+        );
+        assert_eq!(
+            element_types(Container::Matroska, false, VideoCodec::Av1, None),
+            ["video/x-matroska; codecs=\"av01.0.08M.08\"", "video/webm; codecs=\"av01.0.08M.08\""]
+        );
+        assert_eq!(element_types(Container::Ogg, false, VideoCodec::Theora, None), ["video/ogg; codecs=\"theora\""]);
+        assert!(element_types(Container::Ivf, false, VideoCodec::Vp8, Some("vp8")).is_empty());
+    }
+
+    #[test]
+    fn ours_where_the_mode_says() {
+        use ExtensionRendererMode as M;
+        assert!(uses_ours(M::ON, Some(VideoCodec::Theora), false));
+        assert!(!uses_ours(M::ON, Some(VideoCodec::Vp9), true));
+        assert!(uses_ours(M::PREFER, Some(VideoCodec::Vp9), true));
+        assert!(!uses_ours(M::OFF, Some(VideoCodec::Theora), false));
+        assert!(!uses_ours(M::PREFER, None, false));
+    }
+
+    #[test]
+    fn what_a_decoder_of_the_browsers_showed() {
+        assert_eq!(Shown::of(40_000.0), Shown::Frame(40_000));
+        assert_eq!(Shown::of(0.0), Shown::Frame(0));
+        assert_eq!(Shown::of(-1.0), Shown::Nothing);
+        assert_eq!(Shown::of(-2.0), Shown::End);
+        assert_eq!(Shown::of(-3.0), Shown::Failed);
+        assert_eq!(forced_decoder(Some("wasm")), Some(Decoder::Wasm));
+        assert_eq!(forced_decoder(Some("webcodecs")), Some(Decoder::WebCodecs));
+        assert_eq!(forced_decoder(Some("")), None);
+    }
+
+    #[test]
+    fn thumbnails_fitted_and_shrunk() {
+        assert_eq!(fit(480, 270, 160), (160, 90));
+        assert_eq!(fit(100, 50, 160), (100, 50));
+        assert_eq!(fit(90, 160, 80), (45, 80));
+        // (2 × 2 of white and black to 1 × 1: their mean)
+        let rgba = [255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255];
+        assert_eq!(shrink(&rgba, 2, 2, 1, 1), [127, 127, 127, 255]);
+        let mut bytes = SharedBytes(Arc::new(vec![1, 2, 3]));
+        let mut buf = [0; 4];
+        assert_eq!(bytes.read_at(1, &mut buf), 2);
+        assert_eq!(&buf[..2], &[2, 3]);
+        assert_eq!(bytes.read_at(9, &mut buf), 0);
+    }
+}

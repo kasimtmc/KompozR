@@ -351,7 +351,23 @@ pub fn MediaCheck() {
     let layer = remember_graphics_layer();
     let display_hdr = kompoz::ui::platform::LocalHdrCapabilities.current().is_hdr();
     let (p, l) = (player.clone(), layer.clone());
+    // (stage 18) KompozR's decoders on the web: the fixtures' folder, and whether only they are checked
+    let software = kompoz::runtime::environment::var("KOMPOZ_MEDIA_SOFTWARE");
+    let only_software = kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK").is_some_and(|v| v == "software");
+    let platform = LocalPlatform.current().get();
     LaunchedEffect((), async move {
+        if only_software {
+            let result = match &software {
+                Some(base) => super::software::steps(base, platform).await,
+                None => Err("no KOMPOZ_MEDIA_SOFTWARE".into()),
+            };
+            match result {
+                Ok(()) => say("passed"),
+                Err(why) => say(&format!("FAILED: {why}")),
+            }
+            exit_application();
+            return;
+        }
         let result = steps(p.clone(), l).await;
         // (stage 17 V6b: then the browser's media session, on the same playback)
         let result = match result {
@@ -368,6 +384,11 @@ pub fn MediaCheck() {
         let result = match result {
             Ok(()) => hdr(&p, display_hdr).await,
             failed => failed,
+        };
+        // (stage 18: then pictures the browser doesn't decode, by KompozR's decoders)
+        let result = match (result, &software) {
+            (Ok(()), Some(base)) => super::software::steps(base, platform).await,
+            (result, _) => result,
         };
         match result {
             Ok(()) => say("passed"),
