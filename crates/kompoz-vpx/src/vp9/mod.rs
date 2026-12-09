@@ -22,7 +22,7 @@ use tables::{AC_QLOOKUP, DC_QLOOKUP};
 use tile::{FrameInfo, MiInfo, PrevMv, RefView, TileCtx};
 
 use crate::frame::{FramePool, Pixel, Samples};
-use crate::wavefront::{FailOnUnwind, Halo, Pipe};
+use crate::wavefront::{AbortOnDrop, FailOnUnwind, Halo, Pipe};
 use crate::{ColorSpace, Error, Frame, Result};
 
 /// A decoded frame kept in one of the eight reference slots.
@@ -896,17 +896,6 @@ impl<T: Pixel, P> Drop for MtFailOnUnwind<'_, '_, T, P> {
     fn drop(&mut self) {
         if std::thread::panicking() {
             self.0.fail(self.1);
-        }
-    }
-}
-
-/// Aborts a halo (the thread below stops waiting for what was not published) when dropped, however.
-struct AbortOnDrop<'h, T: Copy + Default>(Option<&'h Halo<T>>);
-
-impl<T: Copy + Default> Drop for AbortOnDrop<'_, T> {
-    fn drop(&mut self) {
-        if let Some(h) = self.0 {
-            h.abort();
         }
     }
 }
