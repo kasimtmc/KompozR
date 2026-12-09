@@ -1,0 +1,4 @@
+# Encoded streams and raw RGB references: bytes, never text (no end-of-line conversion).
+* binary
+make.sh text eol=lf
+.gitattributes text eol=lf

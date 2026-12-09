@@ -71,6 +71,7 @@ mod harness;
 mod images;
 mod layers;
 mod scenes;
+mod software_video;
 mod stretch;
 mod submit;
 mod tiles;
@@ -160,6 +161,9 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("hdr_frames_keep_their_range_for_hdr", video::hdr_frames_keep_their_range_for_hdr),
     ("hdr_frames_are_encoded_for_the_display", video::hdr_frames_are_encoded_for_the_display),
     ("frames_go_back_once_the_gpu_is_done", video::frames_go_back_once_the_gpu_is_done),
+    ("av1_frames_match_ffmpeg", software_video::av1_frames_match_ffmpeg),
+    ("vp9_frames_match_ffmpeg", software_video::vp9_frames_match_ffmpeg),
+    ("theora_frames_match_ffmpeg", software_video::theora_frames_match_ffmpeg),
     (
         "colour_transforms_and_dynamic_metadata_match_the_model",
         video::colour_transforms_and_dynamic_metadata_match_the_model,
