@@ -113,7 +113,7 @@ pub trait Hyphenator {
     fn hyphenate(&self, word: &str, locale: &Locale) -> Vec<(usize, HyphenationType)>;
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static HYPHENATOR: std::cell::RefCell<Option<std::rc::Rc<dyn Hyphenator>>> = const { std::cell::RefCell::new(None) };
 }
 

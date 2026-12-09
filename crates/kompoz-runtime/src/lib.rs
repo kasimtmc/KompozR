@@ -24,6 +24,9 @@ mod derived;
 pub mod environment;
 pub mod kt;
 mod local;
+/// (Linux's for its tests.)
+#[cfg(any(target_os = "android", all(test, target_os = "linux")))]
+mod local_key;
 mod movable;
 mod private;
 mod read;
@@ -34,17 +37,19 @@ mod serialization;
 mod snapshot;
 mod state;
 mod state_observer;
-/// (Linux's for its tests.)
-#[cfg(any(target_os = "android", all(test, target_os = "linux")))]
-pub mod tls;
 
-/// Declares thread-locals as std's `thread_local!` does, without Android's limit of 128 a process (see [`tls`]).
-#[cfg(target_os = "android")]
-pub use crate::__kz_numbered_thread_local as thread_local;
-/// Declares thread-locals: std's `thread_local!`, on Android the same without its limit of 128 a process (the module
-/// `tls` says why). KompozR's crates and Kotlin's syntax use it; an app with many of its own can too.
-#[cfg(not(target_os = "android"))]
-pub use std::thread_local;
+/// Thread-locals: [`thread_local!`](tls::thread_local) declares them as std's does, on Android without its limit of
+/// 128 a process (Rust has no native thread-locals there: each of std's takes one of the process's pthread keys).
+/// KompozR's crates and Kotlin's syntax use it; an app with many of its own can too. (Not at the crate's root: a
+/// `use kompoz_runtime::*` would make it ambiguous with std's.)
+pub mod tls {
+    #[cfg(target_os = "android")]
+    pub use crate::__kz_numbered_thread_local as thread_local;
+    #[cfg(any(target_os = "android", all(test, target_os = "linux")))]
+    pub use crate::local_key::*;
+    #[cfg(not(target_os = "android"))]
+    pub use std::thread_local;
+}
 // (WP8: adaptive — an Rc in a transition's state)
 
 pub use crate::__mutable_state_of as mutable_state_of;

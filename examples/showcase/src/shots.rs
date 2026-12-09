@@ -373,6 +373,8 @@ impl Picture {
 /// The app's bars, dp: the top app bar over the content on the first page (it scrolls away after), the navigation
 /// bar under it on every page.
 pub const TOP_BAR: i32 = 64;
+/// The fewest telling rows an overlap of two pages is matched by share with.
+const MIN_TELLING: usize = 20;
 pub const BOTTOM_BAR: i32 = 64;
 
 /// A run's pictures cut as they are compared: the top app bar and the navigation bar (from the first page), and
@@ -411,21 +413,33 @@ pub fn cut(pages: &[Picture], scale: u32) -> Cut {
         // At most the drag's length: the script's drags are slow and let go still, so a scroll never goes further.
         let from = TOP_BAR * k;
         let telling: Vec<bool> = (0..band_end).map(|y| y > from && band.row(y) != band.row(y - 1)).collect();
+        // (how many telling rows of the overlap match, of how many there are: the share, not the count, so that a
+        // small shift's big overlap doesn't outvote the true one where the pages have few telling rows — an empty
+        // web view's box, a video's black — or moving parts; a shift whose overlap has too few to tell goes by count)
         let score = |shift: i32| {
-            (from..band_end - shift).filter(|&y| telling[y as usize] && band.row(y) == last.row(y + shift)).count()
+            let rows = || (from..band_end - shift).filter(|&y| telling[y as usize]);
+            let same = rows().filter(|&y| band.row(y) == last.row(y + shift)).count();
+            (same, rows().count())
         };
+        let share = |(same, of): (usize, usize)| if of >= MIN_TELLING { same as f64 / of as f64 } else { -1.0 };
         let mut best = (0usize, 0i32);
+        let mut best_share = (-1.0f64, 0i32);
         for shift in 0..band_end.min(DRAG * k + 1) {
-            let same = score(shift);
-            if same > best.0 {
-                best = (same, shift);
+            let s = score(shift);
+            if s.0 > best.0 {
+                best = (s.0, shift);
+            }
+            if share(s) > best_share.0 {
+                best_share = (share(s), shift);
             }
         }
+        let best = if best_share.0 >= 0.0 { best_share } else { (best.0 as f64, best.1) };
+        let measure = |shift: i32| if best_share.0 >= 0.0 { share(score(shift)) } else { score(shift).0 as f64 };
         // (the last drag's scroll where it matches nearly as well: moving parts — a marquee, a shimmer, a progress
         // indicator — spoil the true match and let a chance one win; a drag that reached the end scrolls less, and
         // then that one matches best by far)
         let shift = match expected {
-            Some(e) if e != best.1 && e < band_end && score(e) * 5 >= best.0 * 4 => e,
+            Some(e) if e != best.1 && e < band_end && measure(e) * 5.0 >= best.0 * 4.0 => e,
             _ => best.1,
         };
         if shift > 0 {

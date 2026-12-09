@@ -202,7 +202,7 @@ struct Read {
     done: Box<dyn FnOnce(Vec<u8>)>,
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The reads of every device on this thread waiting for their buffers.
     static READS: RefCell<Vec<Read>> = const { RefCell::new(Vec::new()) };
     static DEVICES: Cell<u32> = const { Cell::new(0) };

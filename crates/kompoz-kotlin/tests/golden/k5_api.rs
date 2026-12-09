@@ -255,7 +255,7 @@ impl NoIndication {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzNoIndication {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzNoIndication > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzNoIndication > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzNoIndication {}, |_| NoIndication {}.__kz_init()))
     }
     #[doc(hidden)]

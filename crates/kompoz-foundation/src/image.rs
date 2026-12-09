@@ -91,7 +91,7 @@ fn image_layout(
     layout_into(m, EMPTY_MEASURE_POLICY.with(Rc::clone), false, || {});
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// Compose's EmptyMeasurePolicy, shared.
     static EMPTY_MEASURE_POLICY: Rc<dyn MeasurePolicy> = Rc::new(EmptyMeasurePolicy);
 }

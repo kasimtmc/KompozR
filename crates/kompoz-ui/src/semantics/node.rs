@@ -406,9 +406,14 @@ impl SemanticsNode {
 
     /// Whether it tells accessibility something (Compose's `isImportantForAccessibility`).
     pub fn is_important_for_accessibility(&self) -> bool {
-        !self.is_hidden()
-            && (self.unmerged_config.is_merging_semantics_of_descendants
-                || self.unmerged_config.contains_important_for_accessibility())
+        !self.is_hidden() && self.tells_something()
+    }
+
+    /// [`is_important_for_accessibility`](Self::is_important_for_accessibility) for one known not to be hidden
+    /// (which looks at every layer above it).
+    pub(crate) fn tells_something(&self) -> bool {
+        self.unmerged_config.is_merging_semantics_of_descendants
+            || self.unmerged_config.contains_important_for_accessibility()
     }
 
     /// Whether it scrolls (it has a scroll axis range).

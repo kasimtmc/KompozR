@@ -143,7 +143,7 @@ const KEY_BACK_STACK_STATES_IDS: &str = "android-support-nav:controller:backStac
 const KEY_BACK_STACK_STATES_PREFIX: &str = "android-support-nav:controller:backStackStates:";
 const KEY_DEEP_LINK_HANDLED: &str = "android-support-nav:controller:deepLinkHandled";
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static DEEP_LINK_SAVE_STATE: Cell<bool> = const { Cell::new(true) };
 }
 

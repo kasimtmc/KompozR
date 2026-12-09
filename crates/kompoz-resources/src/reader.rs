@@ -234,7 +234,7 @@ impl DefaultResourceReader {
 /// An embedded file's `blob:` URL on the web (its type by its extension), made once a path.
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 fn web_blob_uri(path: &str, bytes: &'static [u8]) -> Result<String, MissingResourceException> {
-    kompoz_runtime::thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static URIS: std::cell::RefCell<std::collections::HashMap<String, String>> = Default::default();
     }
     if let Some(uri) = URIS.with(|u| u.borrow().get(path).cloned()) {
@@ -302,7 +302,7 @@ impl ResourceReader for DefaultResourceReader {
     }
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static DEFAULT_READER: ResourceReaderRef = ResourceReaderRef::new(DefaultResourceReader);
 }
 

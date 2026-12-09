@@ -154,7 +154,7 @@ impl Start {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzStart {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzStart > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzStart > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzStart {}, |_| Start {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -377,7 +377,7 @@ impl Shell {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzShell {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzShell > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzShell > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzShell {}, |_| Shell {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -470,7 +470,7 @@ impl AccountGraph {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzAccountGraph {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzAccountGraph > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzAccountGraph > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzAccountGraph {}, |_| AccountGraph {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -796,7 +796,7 @@ impl Profile {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzProfile {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzProfile > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzProfile > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzProfile { resource_id: ::kompoz::runtime::kt::KtVal::new() }, |_| Profile {}.__kz_init())
         })
@@ -898,7 +898,7 @@ impl Scrollable {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzScrollable {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzScrollable > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzScrollable > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzScrollable { resource_id: ::kompoz::runtime::kt::KtVal::new() }, |_| Scrollable {}.__kz_init())
         })
@@ -1000,7 +1000,7 @@ impl Dialog {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzDialog {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzDialog > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzDialog > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzDialog { resource_id: ::kompoz::runtime::kt::KtVal::new() }, |_| Dialog {}.__kz_init())
         })
@@ -1195,7 +1195,7 @@ impl DashboardCompanion {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzDashboardCompanion {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzDashboardCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzDashboardCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(
                 || __KzDashboardCompanion { resource_id: ::kompoz::runtime::kt::KtVal::new() },
@@ -1298,7 +1298,7 @@ impl Nested {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzNested {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzNested > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzNested > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzNested {}, |_| Nested {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -1929,7 +1929,7 @@ impl WrappedUUIDNavType {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzWrappedUUIDNavType {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzWrappedUUIDNavType > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzWrappedUUIDNavType > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzWrappedUUIDNavType {}, |_| WrappedUUIDNavType {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -2353,7 +2353,7 @@ impl UUIDSerializer {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzUUIDSerializer {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzUUIDSerializer > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzUUIDSerializer > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(
                 || __KzUUIDSerializer { descriptor: ::kompoz::runtime::kt::KtVal::new() },
@@ -2449,4 +2449,4 @@ impl KSerializerImpl for UUIDSerializer {
         UUIDSerializer::serialize(self, ::core::clone::Clone::clone(encoder), ::core::clone::Clone::clone(value))
     }
 }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] static phrases : :: std :: vec :: Vec < :: std :: string :: String > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: kompoz :: runtime :: kt :: list_of ([:: std :: string :: String :: from ("Easy As Pie") , :: std :: string :: String :: from ("Wouldn't Harm a Fly") , :: std :: string :: String :: from ("No-Brainer") , :: std :: string :: String :: from ("Keep On Truckin'") , :: std :: string :: String :: from ("An Arm and a Leg") , :: std :: string :: String :: from ("Down To Earth") , :: std :: string :: String :: from ("Under the Weather") , :: std :: string :: String :: from ("Up In Arms") , :: std :: string :: String :: from ("Cup Of Joe") , :: std :: string :: String :: from ("Not the Sharpest Tool in the Shed") , :: std :: string :: String :: from ("Ring Any Bells?") , :: std :: string :: String :: from ("Son of a Gun") , :: std :: string :: String :: from ("Hard Pill to Swallow") , :: std :: string :: String :: from ("Close But No Cigar") , :: std :: string :: String :: from ("Beating a Dead Horse") , :: std :: string :: String :: from ("If You Can't Stand the Heat, Get Out of the Kitchen") , :: std :: string :: String :: from ("Cut To The Chase") , :: std :: string :: String :: from ("Heads Up") , :: std :: string :: String :: from ("Goody Two-Shoes") , :: std :: string :: String :: from ("Fish Out Of Water") , :: std :: string :: String :: from ("Cry Over Spilt Milk") , :: std :: string :: String :: from ("Elephant in the Room") , :: std :: string :: String :: from ("There's No I in Team") , :: std :: string :: String :: from ("Poke Fun At") , :: std :: string :: String :: from ("Talk the Talk") , :: std :: string :: String :: from ("Know the Ropes") , :: std :: string :: String :: from ("Fool's Gold") , :: std :: string :: String :: from ("It's Not Brain Surgery") , :: std :: string :: String :: from ("Fight Fire With Fire") , :: std :: string :: String :: from ("Go For Broke")])) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] static phrases : :: std :: vec :: Vec < :: std :: string :: String > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: kompoz :: runtime :: kt :: list_of ([:: std :: string :: String :: from ("Easy As Pie") , :: std :: string :: String :: from ("Wouldn't Harm a Fly") , :: std :: string :: String :: from ("No-Brainer") , :: std :: string :: String :: from ("Keep On Truckin'") , :: std :: string :: String :: from ("An Arm and a Leg") , :: std :: string :: String :: from ("Down To Earth") , :: std :: string :: String :: from ("Under the Weather") , :: std :: string :: String :: from ("Up In Arms") , :: std :: string :: String :: from ("Cup Of Joe") , :: std :: string :: String :: from ("Not the Sharpest Tool in the Shed") , :: std :: string :: String :: from ("Ring Any Bells?") , :: std :: string :: String :: from ("Son of a Gun") , :: std :: string :: String :: from ("Hard Pill to Swallow") , :: std :: string :: String :: from ("Close But No Cigar") , :: std :: string :: String :: from ("Beating a Dead Horse") , :: std :: string :: String :: from ("If You Can't Stand the Heat, Get Out of the Kitchen") , :: std :: string :: String :: from ("Cut To The Chase") , :: std :: string :: String :: from ("Heads Up") , :: std :: string :: String :: from ("Goody Two-Shoes") , :: std :: string :: String :: from ("Fish Out Of Water") , :: std :: string :: String :: from ("Cry Over Spilt Milk") , :: std :: string :: String :: from ("Elephant in the Room") , :: std :: string :: String :: from ("There's No I in Team") , :: std :: string :: String :: from ("Poke Fun At") , :: std :: string :: String :: from ("Talk the Talk") , :: std :: string :: String :: from ("Know the Ropes") , :: std :: string :: String :: from ("Fool's Gold") , :: std :: string :: String :: from ("It's Not Brain Surgery") , :: std :: string :: String :: from ("Fight Fire With Fire") , :: std :: string :: String :: from ("Go For Broke")])) } ; }

@@ -51,7 +51,7 @@ mod unscaled;
 #[cfg(test)]
 mod tests;
 
-pub use instance::{Autohinter, HintedGlyph, Target};
+pub use instance::{Autohinter, FontStyles, HintedGlyph, Target};
 pub use metrics::{
     BlueZones, Scale, ScaleFlags, ScaledAxisMetrics, ScaledBlue, ScaledStyleMetrics, ScaledWidth, UnscaledAxisMetrics,
     UnscaledBlue, UnscaledStyleMetrics, WidthMetrics,

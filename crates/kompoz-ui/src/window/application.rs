@@ -918,7 +918,7 @@ pub trait ApplicationControl {
     fn tray_supported(&self) -> bool;
 }
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static CONTROL: RefCell<Option<Rc<dyn ApplicationControl>>> = const { RefCell::new(None) };
 }
 

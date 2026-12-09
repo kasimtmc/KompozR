@@ -21,7 +21,7 @@ use std::rc::Rc;
 const PATH_REGEX: &str = "([^/]*?|)";
 const ANY_SYMBOLS_IN_THE_TAIL: &str = "([\\s\\S]+?)?";
 
-kompoz_runtime::thread_local! {
+kompoz_runtime::tls::thread_local! {
     static FILL_IN_PATTERN: Regex = Regex::new("\\{(.+?)\\}");
     static SCHEME_PATTERN: Regex = Regex::new("^[a-zA-Z]+[+\\w\\-.]*:");
     static QUERY_PATTERN: Regex = Regex::new("^[^?#]+\\?([^#]*).*");

@@ -101,16 +101,17 @@ fun TextSection() {
              maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = typography.bodyMedium)
         Text("minLines = 3: tek satırlık metin bile üç satır yer kaplar", modifier = Modifier.fillMaxWidth().border(1.dp, cs.outlineVariant, RoundedCornerShape(8.dp)).padding(8.dp),
              minLines = 3, style = typography.bodyMedium)
+        val px = LocalDensity.current.density  // (a shadow's and a stroke's sizes are in pixels)
         // brush: a gradient across the text; shadow: blurred (or sharp) glyphs under it.
         Text("Degrade yazı (TextStyle.brush)", style = typography.headlineSmall.copy(brush = Brush.horizontalGradient(listOf(cs.primary, cs.tertiary, Color(0.9f, 0.3f, 0.2f, 1f)))))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Text("Bulanık gölge", style = typography.titleLarge.copy(shadow = Shadow(cs.primary.copy(alpha = 0.7f), Offset(2f, 3f), 4f)))
-            Text("Keskin gölge", style = typography.titleLarge.copy(shadow = Shadow(cs.tertiary, Offset(2f, 2f), 0f)))
+            Text("Bulanık gölge", style = typography.titleLarge.copy(shadow = Shadow(cs.primary.copy(alpha = 0.7f), Offset(2 * px, 3 * px), 4 * px)))
+            Text("Keskin gölge", style = typography.titleLarge.copy(shadow = Shadow(cs.tertiary, Offset(2 * px, 2 * px), 0f)))
         }
         // drawStyle: Stroke outlines the glyphs (a span's too) instead of filling them.
         Text(buildAnnotatedString {
             append("Dolu ")
-            withStyle(SpanStyle(color = cs.primary, drawStyle = Stroke(width = 1.5f, miter = 4f, cap = StrokeCap.Butt, join = StrokeJoin.Round))) { append("DIŞ HAT") }
+            withStyle(SpanStyle(color = cs.primary, drawStyle = Stroke(width = 1.5f * px, miter = 4f, cap = StrokeCap.Butt, join = StrokeJoin.Round))) { append("DIŞ HAT") }
             append(" yazı")
         }, fontWeight = FontWeight.Black, style = typography.headlineMedium)
         VariableFontSample()
@@ -123,7 +124,7 @@ fun TextSection() {
             withStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(1f, 0.35f))) { append("eğik") }
             append(" · ")
             withStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(1f, -0.35f))) { append("ters eğik") }
-        }, style = typography.titleLarge.copy(shadow = Shadow(cs.primary.copy(alpha = 0.6f), Offset(2f, 2f), 3f)))  // its shadow as they are
+        }, style = typography.titleLarge.copy(shadow = Shadow(cs.primary.copy(alpha = 0.6f), Offset(2 * px, 2 * px), 3 * px)))  // its shadow as they are
         // letterSpacing (sp after each letter, here and in a span) and lineHeight (baseline to
         // baseline; Material's styles have theirs, 20 sp for bodyMedium).
         Text(buildAnnotatedString {

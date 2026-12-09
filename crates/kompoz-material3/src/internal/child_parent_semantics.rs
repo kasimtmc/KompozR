@@ -28,7 +28,7 @@ impl ChildParentSemanticsModifiers for Modifier {
     }
 
     fn child_semantics(self) -> Modifier {
-        kompoz_runtime::thread_local! {
+        kompoz_runtime::tls::thread_local! {
             // (Kotlin's default `{}`, the same lambda each time: the element is equal to the last)
             static NONE: Properties = Rc::new(|_| {});
         }

@@ -91,7 +91,7 @@ pub fn remember_observer_keyed<K: PartialEq + 'static, T: RememberObserver + 'st
     value
 }
 
-crate::thread_local! {
+crate::tls::thread_local! {
     /// The last memoized closure identity given out (identities are unique on their thread, the UI's).
     static LAST_ID: Cell<u64> = const { Cell::new(0) };
 }

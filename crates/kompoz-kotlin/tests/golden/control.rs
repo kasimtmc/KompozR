@@ -368,8 +368,8 @@ pub fn total(xs: ::std::vec::Vec<i32>) -> i32 {
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({ ::kompoz::runtime::kt::KtList::sum(&xs) })
 }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static visits : :: kompoz :: runtime :: kt :: Ref < i32 > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: kompoz :: runtime :: kt :: Ref :: new (0)) } ; }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static greeting : :: std :: rc :: Rc < dyn :: kompoz :: runtime :: kt :: KtDelegate < Value = :: std :: string :: String >> = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: std :: rc :: Rc :: new (:: kompoz :: runtime :: kt :: delegate_of :: < :: std :: string :: String , _ > (:: kompoz :: runtime :: kt :: lazy (move | | { :: std :: string :: String :: from ("merhaba") })))) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static visits : :: kompoz :: runtime :: kt :: Ref < i32 > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: kompoz :: runtime :: kt :: Ref :: new (0)) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static greeting : :: std :: rc :: Rc < dyn :: kompoz :: runtime :: kt :: KtDelegate < Value = :: std :: string :: String >> = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (:: std :: rc :: Rc :: new (:: kompoz :: runtime :: kt :: delegate_of :: < :: std :: string :: String , _ > (:: kompoz :: runtime :: kt :: lazy (move | | { :: std :: string :: String :: from ("merhaba") })))) } ; }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn now() -> i32 {
     #[allow(unused_imports)]
@@ -790,7 +790,7 @@ pub fn Coroutines() {
         };
     });
 }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [doc (hidden)] static __kz_field_stored : :: kompoz :: runtime :: kt :: Ref < i32 > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! ({ :: kompoz :: runtime :: kt :: Ref :: new (1) }) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] # [doc (hidden)] static __kz_field_stored : :: kompoz :: runtime :: kt :: Ref < i32 > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! ({ :: kompoz :: runtime :: kt :: Ref :: new (1) }) } ; }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub fn stored() -> i32 {
     #[allow(unused_imports)]
