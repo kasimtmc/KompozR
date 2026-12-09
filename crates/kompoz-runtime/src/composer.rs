@@ -286,8 +286,8 @@ struct Scope {
     /// Invalid only if one of these derived states it read changed (Compose's conditional invalidation: an input
     /// of theirs written while composing); `None` while it is invalid unconditionally (or valid).
     invalid_for: Option<Vec<StateKey>>,
-    /// Paused (or set) while content was being reused: run again in reuse, its old content's values forgotten
-    /// and its nodes reused.
+    /// Paused (or set) while content was being reused: its next run, on its own or called, is in reuse, its old
+    /// content's values forgotten and its nodes reused.
     reuse_on_restart: bool,
 }
 
@@ -1388,9 +1388,12 @@ impl Composer {
 
     /// Runs `s`'s body in its group, its reads recorded.
     fn run(&self, s: ScopeId) {
-        let (outer, body, args, g) = {
+        let (outer, body, args, reuse) = {
             let mut st = self.state.borrow_mut();
             let st = &mut *st;
+            // (once, whoever runs it: left for a later run, that one would reuse what this one makes)
+            let reuse = std::mem::take(&mut st.scopes.get_mut(s.0).reuse_on_restart);
+            st.reusing += u32::from(reuse);
             let outer = st.current_scope.replace(s);
             Self::clear_reads(st, s);
             st.timed_scopes.retain(|t| t.1 != s); // (asked again if still due)
@@ -1400,9 +1403,8 @@ impl Composer {
             let (body, args, g) = (scope.body.clone(), scope.args.clone(), scope.group.expect("an observer run"));
             st.groups.get_mut(g.0).composed_in = st.pass; // (a restarted scope's: composed in this pass)
             Self::enter(st, g);
-            (outer, body, args, g)
+            (outer, body, args, reuse)
         };
-        let _ = g;
         observe_reads(self.reader.clone(), || {
             if let (Some(body), Some(args)) = (body, args) {
                 body(&*args);
@@ -1411,6 +1413,7 @@ impl Composer {
         self.end_group();
         let mut st = self.state.borrow_mut();
         st.current_scope = outer;
+        st.reusing -= u32::from(reuse);
         st.stats.scopes_run += 1;
     }
 
@@ -1418,7 +1421,7 @@ impl Composer {
     /// the node it emits into is told its children.
     fn restart(&self, s: ScopeId) {
         let context_locals = self.parent.as_ref().map(|p| p.0.locals.borrow().clone()).unwrap_or_default();
-        let reuse = {
+        {
             let mut st = self.state.borrow_mut();
             let st = &mut *st;
             let g = st.scopes.get(s.0).group.unwrap();
@@ -1427,19 +1430,11 @@ impl Composer {
             let above = Self::locals_above(st, g);
             st.locals.extend(above);
             st.current_scope = None;
-            let reuse = std::mem::take(&mut st.scopes.get_mut(s.0).reuse_on_restart);
-            if reuse {
-                st.reusing += 1;
-            }
-            reuse
-        };
+        }
         self.run(s);
         let update = {
             let mut st = self.state.borrow_mut();
             let st = &mut *st;
-            if reuse {
-                st.reusing -= 1;
-            }
             let locals = std::mem::take(&mut st.locals); // (what they hold isn't the composer's to keep)
             st.garbage.push(Box::new(locals));
             let g = st.scopes.try_get(s.0).and_then(|s| s.group);
