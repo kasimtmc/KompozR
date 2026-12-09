@@ -206,6 +206,9 @@ fn every_component_section_composes() {
         ("LineChartSection", "Vico · LineCartesianLayer"),
         ("ColumnChartSection", "Vico · ColumnCartesianLayer"),
         ("CombinedChartSection", "Vico · iki katman, dört eksen"),
+        ("ScrollingChartSection", "Vico · kaydırma, yakınlaştırma, işaretçi"),
+        ("CandlestickChartSection", "Vico · CandlestickCartesianLayer"),
+        ("PieChartSection", "Vico · PieChart"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

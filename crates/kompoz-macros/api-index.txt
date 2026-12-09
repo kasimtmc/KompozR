@@ -235,6 +235,7 @@ kompoz-runtime/runtime kompozable BreaksItsRows rrr crates/kompoz-runtime/tests/
 * super BringIntoViewSpec - KtClassOf
 guide-examples/platform kompozable Browser - docs/guide/examples/rs/platform/webview.rs
 * super BrushPainter - Painter
+guide-examples/charts kompozable BudgetChart d docs/guide/examples/rs/charts/budget.rs
 * super BufferEditingScope - TextEditingScope
 * super BuildScope - AlphaScope
 * super BuildScope - BackgroundScope
@@ -3019,6 +3020,7 @@ guide-examples/graphics_animation kompozable ViewedPhoto rd docs/guide/examples/
 * super VisibleModifier - LayoutModifierNode
 * super VisibleModifier - ModifierNode
 * super VisibleModifier - ModifierNodeElement
+guide-examples/charts kompozable VisitsChart d docs/guide/examples/rs/charts/visits.rs
 * super WaylandCallbacks - Rc
 * super Weak - Instance
 * super WebCookieStore - KtClassOf

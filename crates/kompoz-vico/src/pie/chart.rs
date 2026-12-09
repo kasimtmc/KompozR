@@ -506,11 +506,19 @@ impl PieChartSliceProvider for SeriesSliceProvider {
 /// The `i`th value's slice `slices[i]`, repeated past the last (Vico's `PieChart.SliceProvider.series`). Panics for
 /// none.
 ///
-/// Kotlin: `PieChart.SliceProvider.series(vararg slices: PieChart.Slice)`
+/// Kotlin: `PieChart.SliceProvider.series(slices: List<PieChart.Slice>)`
 #[track_caller]
 pub fn series_slice_provider(slices: Vec<PieChartSlice>) -> Rc<dyn PieChartSliceProvider> {
     assert!(!slices.is_empty(), "kompoz: PieChart.SliceProvider.series: at least one slice should be added");
     Rc::new(SeriesSliceProvider(slices))
+}
+
+/// [`series_slice_provider`] of slices given one by one (Kotlin's `series(a, b)`).
+///
+/// Kotlin: `PieChart.SliceProvider.series(vararg slices: PieChart.Slice)`
+#[track_caller]
+pub fn series_slice_provider_of(slices: Vec<PieChartSlice>) -> Rc<dyn PieChartSliceProvider> {
+    series_slice_provider(slices)
 }
 
 // ---- Drawing models --------------------------------------------------------------------------------------------------

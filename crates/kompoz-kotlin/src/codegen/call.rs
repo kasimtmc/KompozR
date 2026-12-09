@@ -2827,6 +2827,26 @@ impl Gen<'_, '_> {
                 quote_spanned!(span=> { let f = #closure; move |s: &ExtraStore| #t::from(f(s)) })
             };
         }
+        // ((stage 18) a shared one giving a `CharSequence`, a decoration's `label = { "average" }`: its text made an
+        // AnnotatedString)
+        if let Some(l) = a.value.lambda()
+            && p.ty.replace(' ', "") == "Option<Rc<dynFn(&ExtraStore)->AnnotatedString>>"
+            && let Some(info) = &p.lambda
+        {
+            let mut info = info.clone();
+            info.typed = true;
+            info.output = "_".to_string();
+            let closure = self.lambda_for(l, Some(&info), None, false);
+            let f = self.fresh("f", span);
+            return quote_spanned! {span=>
+                ::core::option::Option::Some({
+                    let #f = #closure;
+                    let shared: ::std::rc::Rc<dyn ::core::ops::Fn(&ExtraStore) -> AnnotatedString> =
+                        ::std::rc::Rc::new(move |s: &ExtraStore| AnnotatedString::from(#f(s)));
+                    shared
+                })
+            };
+        }
         // ((stage 18 E) a chart's series as a list literal of numbers of any types: each made the series' value)
         if let ArgValue::Expr(e) = &a.value
             && self.call_labels.last().is_some_and(|l| l == "series")
