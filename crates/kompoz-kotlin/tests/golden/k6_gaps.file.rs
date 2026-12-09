@@ -501,7 +501,7 @@ impl FilterAll {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzFilterAll {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzFilterAll > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzFilterAll > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzFilterAll { label: ::kompoz::runtime::kt::KtVal::new() }, |_| FilterAll {}.__kz_init())
         })
@@ -627,7 +627,7 @@ impl FilterOpen {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzFilterOpen {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzFilterOpen > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzFilterOpen > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(|| __KzFilterOpen { label: ::kompoz::runtime::kt::KtVal::new() }, |_| FilterOpen {}.__kz_init())
         })

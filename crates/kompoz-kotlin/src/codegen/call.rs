@@ -3496,10 +3496,7 @@ impl Gen<'_, '_> {
                     return made;
                 }
                 return match self.written_type(p.ty.trim(), span) {
-                    Some(ty) => {
-                        let f = self.fresh("f", span);
-                        quote_spanned!(span=> { let #f: #ty = #made; #f })
-                    }
+                    Some(ty) => quote_spanned!(span=> (#made as #ty)),
                     None => made,
                 };
             }

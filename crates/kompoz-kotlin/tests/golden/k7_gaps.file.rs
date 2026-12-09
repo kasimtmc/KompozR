@@ -1819,7 +1819,7 @@ pub fn inner_steps() -> ::std::string::String {
         return ::kompoz::runtime::kt::template!(c.next());
     })
 }
-::std::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static top_mapper : :: std :: rc :: Rc < dyn Mapper > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (types (TopMapperObject ()) , :: std :: rc :: Rc :: new (TopMapperObject ())) } ; }
+::kompoz::runtime::kt::thread_local! { # [allow (non_snake_case , non_upper_case_globals , unused_parens , unused_braces , unused_mut , while_true , clippy :: all)] pub static top_mapper : :: std :: rc :: Rc < dyn Mapper > = { # [allow (unused_imports)] use :: kompoz :: runtime :: kt :: ext :: * ; :: kompoz :: runtime :: named_args ! (types (TopMapperObject ()) , :: std :: rc :: Rc :: new (TopMapperObject ())) } ; }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[doc(hidden)]
@@ -2128,7 +2128,7 @@ impl InitializedCompanion {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzInitializedCompanion {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzInitializedCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzInitializedCompanion > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| s.get(|| __KzInitializedCompanion {}, |_| InitializedCompanion {}.__kz_init()))
     }
     #[doc(hidden)]
@@ -2565,7 +2565,7 @@ impl Registry {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzRegistry {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzRegistry > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzRegistry > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE
             .with(|s| s.get(|| __KzRegistry { base: ::kompoz::runtime::kt::KtVar::new() }, |_| Registry {}.__kz_init()))
     }
@@ -3739,7 +3739,7 @@ impl Settings {
     }
     #[doc(hidden)]
     fn __kz_state() -> &'static __KzSettings {
-        ::std::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzSettings > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
+        ::kompoz::runtime::kt::thread_local! { static __KZ_STATE : :: kompoz :: runtime :: kt :: KtSingleton < __KzSettings > = const { :: kompoz :: runtime :: kt :: KtSingleton :: new () } ; }
         __KZ_STATE.with(|s| {
             s.get(
                 || __KzSettings {

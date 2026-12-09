@@ -8,10 +8,10 @@ pub fn AnimatedVectorSample(xml: impl ::core::convert::Into<::std::string::Strin
     });
     let at_end = remember(|| ::kompoz::runtime::mutable_state_of!(false));
     Image(
-        painter = ::std::rc::Rc::new(remember_animated_vector_painter(
+        painter = (::std::rc::Rc::new(remember_animated_vector_painter(
             image.clone(),
             ::kompoz::runtime::kt::KtDelegate::get_value(&at_end),
-        )),
+        )) as ::std::rc::Rc<dyn Painter>),
         content_description = ::core::option::Option::Some(::std::string::String::from("Your content description")),
         modifier = Modifier.size(64.dp()).clickable({
             let at_end = ::kompoz::runtime::__private::capture(&at_end);
