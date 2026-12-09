@@ -4267,6 +4267,11 @@ impl Gen<'_, '_> {
             return self.user_class_rust(&f).is_some_and(|c| !c.is_dyn() && c.shape != Shape::Interface);
         }
         let (Ty::Named(f, _), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return false };
+        // ((stage 18) an API class's value where an API interface it is is, Rust's conversion: `HslAdjustment` an
+        // `Effect`)
+        if self.api_converts(&f, &t) {
+            return true;
+        }
         // ((stage 14 FINAL-T) one class of other type arguments: by its variance; (stage 16 K4) an interface's
         // through its adapter)
         if f == t {
@@ -4281,6 +4286,37 @@ impl Gen<'_, '_> {
             && !self.user_dyn_trait(&f)
             && !matches!(f.as_str(), "Rc" | "Arc" | "Box")
             && self.user_class_rust(&f).is_some()
+    }
+
+    /// (stage 18) Whether the API's class `from` is Kotlin's subtype of the API's interface `to` Rust has as a
+    /// conversion (the index's `SUBTYPES`: `HslAdjustment` of `Effect`); neither a name of the user's.
+    pub(crate) fn api_converts(&self, from: &str, to: &str) -> bool {
+        from != to
+            && self.user_class_rust(from).is_none()
+            && self.user_class_rust(to).is_none()
+            && crate::index::api_subtype(from, to)
+    }
+
+    /// (stage 18) The API interface Rust has as conversions that values of several API classes all are, Kotlin's
+    /// common supertype (`listOf(HslAdjustment…, Presentation…)` a `List<Effect>`): none where they are one type.
+    pub(crate) fn common_api_conversion(&self, tys: &[Ty]) -> Option<String> {
+        let names: Vec<String> = tys
+            .iter()
+            .filter(|t| **t != Ty::Unknown)
+            .map(|t| match t.non_null() {
+                Ty::Named(n, a) if a.is_empty() && self.user_class_rust(&n).is_none() => Some(n),
+                _ => None,
+            })
+            .collect::<Option<Vec<String>>>()?;
+        let first = names.first()?.as_str();
+        if names.iter().all(|n| n == first) {
+            return None;
+        }
+        let fits = |c: &str| names.iter().all(|n| n == c || self.api_converts(n, c));
+        if fits(first) {
+            return Some(first.to_string());
+        }
+        crate::index::api_supertypes(first).find(|c| fits(c)).map(str::to_string)
     }
 
     /// (stage 16 K4) The user's interface `to` names as a class's value `from` is one: its type arguments as the class
@@ -4310,6 +4346,8 @@ impl Gen<'_, '_> {
             // ((stage 17 K12) a flow: its values')
             || matches!(&to, Ty::Named(n, a) if n == "Flow" && a.len() == 1)
             || is_any(&to)
+            // ((stage 18) an API interface Rust has as conversions: `Effect`)
+            || matches!(&to, Ty::Named(n, _) if self.user_class_rust(n).is_none() && crate::index::api_interface_of_conversions(n))
             || api_shared(&to).is_some()
             || api_boxed(&to).is_some()
             || matches!(&to, Ty::Named(n, a) if !a.is_empty() && self.out_mappable(n))
@@ -4381,6 +4419,16 @@ impl Gen<'_, '_> {
             let kt = self.kt(span);
             let f = self.fresh("any", span);
             quote_spanned!(span=> { let #f: ::std::rc::Rc<dyn #kt::KtObject> = ::std::rc::Rc::new(#v); #f })
+        } else if let Ty::Named(f, _) = from.non_null()
+            && self.api_converts(&f, &t)
+        {
+            // ((stage 18) an API class's value as its API interface: Rust's conversion)
+            let tt = self.rust_of_ty(&to.non_null(), span);
+            if from.is_nullable() {
+                quote_spanned!(span=> ::core::option::Option::map(#v, ::core::convert::Into::<#tt>::into))
+            } else {
+                quote_spanned!(span=> ::core::convert::Into::<#tt>::into(#v))
+            }
         } else if self.user_class_rust(&t).is_some_and(|c| c.inherit == Inherit::Sealed) {
             // (a generic one's arguments unknown here: Rust's inference)
             let n = self.user_class_rust(&t).map_or(0, |c| c.type_params.len());

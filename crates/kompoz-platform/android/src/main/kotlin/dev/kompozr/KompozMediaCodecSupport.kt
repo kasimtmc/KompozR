@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Build
@@ -60,6 +61,24 @@ internal object KompozMediaCodecSupport {
         val type = mime.toString(Charsets.UTF_8)
         return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
             !info.isEncoder && info.supportedTypes.any { it.equals(type, ignoreCase = true) }
+        }
+    }
+
+    /**
+     * Whether the device has a hardware-or-software encoder of `mime`; with `hdr`, one that encodes HEVC Main 10
+     * HDR10 (the media transformer's HDR output).
+     */
+    @JvmStatic
+    fun hasEncoder(mime: ByteArray, hdr: Boolean): Boolean {
+        val type = mime.toString(Charsets.UTF_8)
+        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            info.isEncoder && info.supportedTypes.any { it.equals(type, ignoreCase = true) } &&
+                (!hdr || runCatching {
+                    info.getCapabilitiesForType(type).profileLevels.any {
+                        it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10 ||
+                            it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
+                    }
+                }.getOrDefault(false))
         }
     }
 

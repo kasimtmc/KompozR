@@ -2869,10 +2869,12 @@ impl Gen<'_, '_> {
         }
         // ((stage 17 K10) a collection's element, key or value parameter (`T`, `K`, `Self::Item`, `Self::K`, …) where
         // it holds an open class's or interface's shared objects, given a value of a class of it — `set.add(Dog("a"))`,
-        // `map[Animal("k")]` —: its shared object)
+        // `map[Animal("k")]` —: its shared object; (stage 18) where it holds an API interface's values, given an API
+        // class's — `effects.add(Crop(…))` —: Rust's conversion)
         if let ArgValue::Expr(e) = &a.value
             && let Some(to) = self.held_param_ty(&p.ty)
-            && matches!(to.non_null(), Ty::Named(ref n, _) if self.user_dyn_trait(n))
+            && matches!(to.non_null(), Ty::Named(ref n, _) if self.user_dyn_trait(n)
+                || (self.user_class_rust(n).is_none() && crate::index::api_interface_of_conversions(n)))
         {
             let from = self.peek_ty(e);
             if self.coerces(&from, &to) {
@@ -3280,8 +3282,14 @@ impl Gen<'_, '_> {
         let converts = |a: &Ty, b: &Ty| plain(a) && plain(b) && a != b && plain_path(target) && !takes_any(target);
         let target_ts: TokenStream = respan(target.parse().unwrap_or_default(), span);
         let v = match (&arg_ty.non_null(), Ty::from_rust(target)) {
-            // (in an `Option`, named: a builder's setter takes anything `Into<Option<T>>`)
-            (a, b) if converts(a, &b) && inner.is_some() => {
+            // (in an `Option`, named: a builder's setter takes anything `Into<Option<T>>`; (stage 18) an API class's
+            // value as its API interface too, where the place's type isn't told — a default value's, `Holder(effect:
+            // Effect = Presentation…)`)
+            (a, b)
+                if converts(a, &b)
+                    && (inner.is_some()
+                        || matches!((a, &b), (Ty::Named(f, _), Ty::Named(t, _)) if self.api_converts(f, t))) =>
+            {
                 let ty: TokenStream = respan(target.parse().expect("a type's path"), span);
                 quote_spanned!(span=> ::core::convert::Into::<#ty>::into(#v))
             }
@@ -3443,6 +3451,13 @@ impl Gen<'_, '_> {
             && matches!(generic_target.non_null(), Ty::Named(ref n, ref a) if !a.is_empty()
                 && self.user_class_rust(n).is_some_and(|c| c.inherit == super::hierarchy::Inherit::Sealed || c.shape == super::class::Shape::Data))
             && self.coerces(&arg_ty, &generic_target)
+        {
+            return self.coerce(v, &arg_ty, &generic_target, span);
+        }
+        // ((stage 18) an API class's value where its API interface is taken, a generic one's too — a
+        // `MutableList<Effect>`'s `add(Crop(…))`: Rust's conversion)
+        if matches!((arg_ty.non_null(), generic_target.non_null()), (Ty::Named(f, _), Ty::Named(t, _))
+            if self.api_converts(&f, &t))
         {
             return self.coerce(v, &arg_ty, &generic_target, span);
         }

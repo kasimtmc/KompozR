@@ -42,11 +42,42 @@ pub fn hlg_to_scene(e: f32) -> f32 {
     if e <= 0.5 { e * e / 3.0 } else { (((e - c) / a).exp() + b) / 12.0 }
 }
 
+/// (stage 18) ARIB STD-B67's OETF: scene light (0..1) to an HLG value, [`hlg_to_scene`]'s inverse.
+pub fn scene_to_hlg(scene: f32) -> f32 {
+    let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
+    let e = scene.max(0.0);
+    if e <= 1.0 / 12.0 { (3.0 * e).sqrt() } else { (a * (12.0 * e - b).ln() + c).min(1.0) }
+}
+
+/// (stage 18) BT.2100's HLG OOTF at a display of `peak` cd/m² (gamma 1.2 at 1000, its extension elsewhere): scene
+/// light (BT.2020, 0..1) to display light in cd/m².
+pub fn hlg_ootf(scene: [f32; 3], peak: f32) -> [f32; 3] {
+    let gamma = 1.2 + 0.42 * (peak / 1000.0).log10();
+    let ys = (0.2627 * scene[0] + 0.6780 * scene[1] + 0.0593 * scene[2]).max(1e-6);
+    let k = peak * ys.powf(gamma - 1.0);
+    scene.map(|s| s * k)
+}
+
+/// (stage 18) [`hlg_ootf`]'s inverse: display light in cd/m² (BT.2020) to scene light.
+pub fn hlg_inverse_ootf(nits: [f32; 3], peak: f32) -> [f32; 3] {
+    let gamma = 1.2 + 0.42 * (peak / 1000.0).log10();
+    let yd = ((0.2627 * nits[0] + 0.6780 * nits[1] + 0.0593 * nits[2]) / peak).max(1e-9);
+    let k = yd.powf((1.0 - gamma) / gamma) / peak;
+    nits.map(|n| (n * k).max(0.0))
+}
+
 /// sRGB's curve, extended past 0..1 with its sign kept.
 pub fn srgb_encode(v: f32) -> f32 {
     let a = v.abs();
     let e = if a <= 0.003_130_8 { a * 12.92 } else { 1.055 * a.powf(1.0 / 2.4) - 0.055 };
     if v < 0.0 { -e } else { e }
+}
+
+/// (stage 18) [`srgb_encode`]'s inverse, extended the same way.
+pub fn srgb_decode(e: f32) -> f32 {
+    let a = e.abs();
+    let v = if a <= 0.040_45 { a / 12.92 } else { ((a + 0.055) / 1.055).powf(2.4) };
+    if e < 0.0 { -v } else { v }
 }
 
 /// ITU-R BT.2390's EETF: cd/m² of content peaking at `peak` brought under `target`.

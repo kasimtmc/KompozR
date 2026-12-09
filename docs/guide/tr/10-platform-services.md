@@ -938,3 +938,77 @@ okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve
 söyleyen bir `VideoPlayerError::CodecError`'dır, asla yanlış renkli bir resim değil.
 `kompoz_graphics::video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
 dolby_vision, hdr10plus }`), bir kitaplığın videolarının oynamadan önce ne olduğunu söylemek için.
+
+## Video düzenleme ve dışa aktarma
+
+`kompoz::media_transformer`, Media3'ün Transformer'ıdır (`androidx.media3.transformer`), Media3'ün adlarıyla:
+`EditedMediaItem`'lardan oluşan `EditedMediaItemSequence`'lerin bir `Composition`'ı, kendi iş parçacığında bir MP4
+dosyasına aktarılır. `kompoz::media_effect` onun efektlerini taşır (`androidx.media3.effect`); bir oynatıcı aynı
+efektleri oynatırken de çizer.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+let look = SingleColorLut::create_from_cube_file("/sdcard/Looks/teal.cube")?;
+let clip = EditedMediaItem::Builder(
+    MediaItem::Builder()
+        .set_uri("/sdcard/DCIM/a.mp4")
+        .set_clipping_configuration(
+            ClippingConfiguration::Builder().set_start_position_ms(2_000).set_end_position_ms(9_000).build(),
+        )
+        .build(),
+)
+.set_speed(ConstantSpeedProvider(0.5))
+.set_effects(Effects::new(vec![], vec![look.into(), Presentation::create_for_height(1080).into()]))
+.build();
+let music = EditedMediaItemSequence::Builder(vec![
+    EditedMediaItem::Builder(MediaItem::from_uri("/sdcard/Music/b.m4a")).set_remove_video(true).build(),
+])
+.set_is_looping(true)
+.build();
+let composition = Composition::Builder(vec![EditedMediaItemSequence::new(vec![clip], false), music]).build();
+
+let transformer = Transformer::Builder().add_listener(Rc::new(ListenerFns {
+    on_completed: Some(Box::new(|_, result| println!("{} bayt", result.file_size_bytes))),
+    on_error: Some(Box::new(|_, _, e| println!("{e}"))),
+    ..ListenerFns::default()
+})).build();
+transformer.start(composition, "/sdcard/Movies/out.mp4");
+// transformer.get_progress(&mut holder) == ProgressState::Available: holder.progress 0..100
+// transformer.cancel(): durur, dosya silinir, hiçbir dinleyiciye söylenmez
+```
+
+- **Zaman çizelgesi.** Bir dizinin öğeleri birbirini izler; her biri kırpılmış (`ClippingConfiguration`) ve kendi
+  hızındadır (`ConstantSpeedProvider` ya da hızı zamanla değiştiren bir `SpeedProvider`: 0,25× ile 4× arası, ses
+  perdesi korunarak uzatılır). Görüntüyü videosu olan ilk dizi verir; her dizinin sesi karıştırılır. Döngülü bir dizi
+  (arka plan müziği), döngülü olmayan en uzun dizi bitene dek yinelenir. `set_remove_audio` / `set_remove_video` bir
+  izi dışarıda bırakır.
+- **Video efektleri.** `ScaleAndRotateTransformation`, `Presentation` (bir boyut, bir en-boy oranı; sığdır, kırp ya
+  da ger), `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`),
+  `HslAdjustment`, `SingleColorLut` (bir `.cube` dosyası, 33³ ya da her boyut) ve `TextOverlay` ile `BitmapOverlay`
+  taşıyan `OverlayEffect`; sabit ya da zamanla değişen, `StaticOverlaySettings` ile yerleştirilen ve bir zaman
+  aralığında gösterilen (`TextureOverlay::with_time_range`). Renk efektleri işleyicinin uyguladığı tek bir tabloya
+  pişirilir; geometri ve bindirmeleri KompozR'ın GPU işleyicisi çizer. Kotlin söz diziminde her efekt sınıfı, bir
+  `Effect` beklenen yerde bir `Effect`'tir; `TextOverlay` ile `BitmapOverlay` da Kotlin'deki gibi birer
+  `TextureOverlay`'dir
+  (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
+  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in prelude'unda efekt ve dönüştürücü sınıfları vardır.
+- **HDR.** `Composition::HDR_MODE_KEEP_HDR` (varsayılan) PQ ve HLG videoyu HDR tutar: çıktı, girdinin aktarım
+  eğrisinde ve HDR10 üst verisiyle HEVC Main 10'dur; SDR için yapılmış bir `.cube` görünümü ışığa SDR'ın aralığında
+  uygulanıp geri getirilir (SDR beyazının ötesindeki parlak yerler parlaklığını korur).
+  `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL` (ya da `…_USING_MEDIACODEC`) SDR'a ton eşler. Aygıt HEVC Main 10
+  kodlayamıyorsa dışa aktarma ton eşler ve bunu `Listener::on_fallback_applied` ile söyler.
+- **Ses.** `Effects`'in ses işlemcileri her öğenin sesinde çalışır (bir `ChannelMixingMatrix` ile
+  `ChannelMixingAudioProcessor`, `SonicAudioProcessor` ya da uygulamanın kendi `AudioProcessor`'ı); kompozisyonunkiler
+  karışımda. Çıktı, ilk öğenin örnekleme hızında, tek ya da çift kanallı AAC'dir.
+- **Çıktı.** H.264 (`VIDEO_H264`, varsayılan) ya da HEVC (`set_video_mime_type(VIDEO_H265)`) ile MP4; aygıtın
+  kodlayıcılarıyla (varsa donanım kodlayıcıları; istenen biçimin kodlayıcısı yoksa başka biçim, `on_fallback_applied`
+  ile söylenir). Dinleyicilere arayüz iş parçacığında söylenir; arayüz iş parçacığı yoksa (bir araç, bir sınama)
+  `wait_for_completion()` bekler ve onlara çağıran iş parçacığında söyler.
+- **Önizleme.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer'ın `setVideoEffects`'i) oynayan bir videoyu
+  aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan), yerel katmanında
+  değil.
+
+Dışa aktarma Android'de çalışır (MediaCodec ve MediaMuxer); öteki platformlar dinleyicinin `on_error`'ına orada henüz
+desteklenmediğini söyler (sınırlara bakın).

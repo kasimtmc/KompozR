@@ -339,6 +339,8 @@ struct OutputSlot {
     change: Option<OutputChange>,
     /// (stage 17 V8) The colour transform asked for, and its LUT as made for frames of the transfer it was made for.
     transform: kompoz_graphics::video::ColorTransform,
+    /// (stage 18) The look of the video effects (their colours baked into a table) applied after the transform.
+    look: Option<kompoz_graphics::video::VideoLook>,
     resolved: Option<(kompoz_graphics::video::ColorTransfer, Option<Arc<kompoz_graphics::video::VideoLut>>)>,
     /// The decoder's frame handed last, while a surface still holds it (shown again when the transform changes).
     last_video: std::sync::Weak<GpuVideoFrame>,
@@ -406,6 +408,31 @@ impl VideoOutput {
         }
     }
 
+    /// (stage 18) The look of the video effects (their colour effects baked into one table, HDR kept or tone mapped:
+    /// kompoz-media-effect's `VideoEffects::look`) applied after the colour transform from now on, the frame showing
+    /// now converted again (none: no look). As ExoPlayer's `setVideoEffects` shows them while it plays.
+    pub fn set_look(&self, look: Option<kompoz_graphics::video::VideoLook>) {
+        {
+            let mut s = self.0.lock();
+            if s.look == look {
+                return;
+            }
+            s.look = look;
+            s.resolved = None;
+        }
+        self.show_again();
+    }
+
+    /// The frame showing now handed again (drawn again: what it is drawn through changed).
+    pub fn show_again(&self) {
+        let again = self.0.lock().last_video.upgrade();
+        if let Some(frame) = again
+            && self.0.lock().change.is_none()
+        {
+            self.hand(OutputChange::Video(frame));
+        }
+    }
+
     /// The colour transform applied to its frames.
     pub fn color_transform(&self) -> kompoz_graphics::video::ColorTransform {
         self.0.lock().transform.clone()
@@ -415,11 +442,14 @@ impl VideoOutput {
     fn lut_for(
         s: &mut OutputSlot,
         transfer: kompoz_graphics::video::ColorTransfer,
+        peak: f32,
     ) -> Option<Arc<kompoz_graphics::video::VideoLut>> {
         match &s.resolved {
             Some((t, lut)) if *t == transfer => lut.clone(),
             _ => {
-                let lut = s.transform.resolve(transfer).map(Arc::new);
+                // (a look's table of the preview's size: 33³, as Media3's and the .cube files' usual one)
+                let lut = kompoz_graphics::video::resolve_with_look(&s.transform, s.look.as_ref(), transfer, 33, peak)
+                    .map(Arc::new);
                 s.resolved = Some((transfer, lut.clone()));
                 lut
             }
@@ -488,7 +518,7 @@ impl VideoOutput {
         let change = s.change.take();
         if let Some(OutputChange::Video(frame)) = &change {
             // (the transform's LUT goes with the frame to the renderer)
-            let lut = VideoOutput::lut_for(&mut s, frame.color.transfer);
+            let lut = VideoOutput::lut_for(&mut s, frame.color.transfer, frame.content_peak(1000.0));
             frame.set_lut(lut);
         }
         change

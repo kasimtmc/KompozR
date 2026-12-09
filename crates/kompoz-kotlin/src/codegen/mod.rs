@@ -1642,6 +1642,13 @@ impl<'a, 'd> Gen<'a, 'd> {
                     Some(d) if self.collection_coerces(&value_ty, &d) => {
                         self.collection_coerce(v, &value_ty, &d, span).unwrap_or_else(|v| v)
                     }
+                    // ((stage 18) an API class's value of its API interface: `val e: Effect = Crop(…)`)
+                    Some(d)
+                        if matches!((value_ty.non_null(), d.non_null()), (Ty::Named(f, _), Ty::Named(t, _))
+                            if self.api_converts(&f, &t)) =>
+                    {
+                        self.coerce(v, &value_ty, &d, span)
+                    }
                     _ => self.as_declared(v, &value_ty, &rt, span),
                 };
                 let kt = self.kt(span);

@@ -936,3 +936,75 @@ Vision decoder, else by its compatible base layer; a profile 5 stream on a devic
 `VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_graphics::video::container::probe`
 gives an app the same reading of a file (`ContainerColor { log, dolby_vision, hdr10plus }`), to say what a library's
 videos are before they play.
+
+## Editing and exporting video
+
+`kompoz::media_transformer` is Media3's Transformer (`androidx.media3.transformer`), with Media3's names: a
+`Composition` of `EditedMediaItemSequence`s of `EditedMediaItem`s, exported to an MP4 file on a thread of its own.
+`kompoz::media_effect` has its effects (`androidx.media3.effect`); a player draws the same effects while it plays.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+let look = SingleColorLut::create_from_cube_file("/sdcard/Looks/teal.cube")?;
+let clip = EditedMediaItem::Builder(
+    MediaItem::Builder()
+        .set_uri("/sdcard/DCIM/a.mp4")
+        .set_clipping_configuration(
+            ClippingConfiguration::Builder().set_start_position_ms(2_000).set_end_position_ms(9_000).build(),
+        )
+        .build(),
+)
+.set_speed(ConstantSpeedProvider(0.5))
+.set_effects(Effects::new(vec![], vec![look.into(), Presentation::create_for_height(1080).into()]))
+.build();
+let music = EditedMediaItemSequence::Builder(vec![
+    EditedMediaItem::Builder(MediaItem::from_uri("/sdcard/Music/b.m4a")).set_remove_video(true).build(),
+])
+.set_is_looping(true)
+.build();
+let composition = Composition::Builder(vec![EditedMediaItemSequence::new(vec![clip], false), music]).build();
+
+let transformer = Transformer::Builder().add_listener(Rc::new(ListenerFns {
+    on_completed: Some(Box::new(|_, result| println!("{} bytes", result.file_size_bytes))),
+    on_error: Some(Box::new(|_, _, e| println!("{e}"))),
+    ..ListenerFns::default()
+})).build();
+transformer.start(composition, "/sdcard/Movies/out.mp4");
+// transformer.get_progress(&mut holder) == ProgressState::Available: holder.progress is 0..100
+// transformer.cancel(): stopped, the file deleted, no listener told
+```
+
+- **Timeline.** The items of a sequence follow one another, each clipped (`ClippingConfiguration`) and at its speed
+  (`ConstantSpeedProvider`, or a `SpeedProvider` changing it over time: 0.25× to 4×, the sound stretched with its
+  pitch kept). The first sequence with video gives the picture; every sequence's sound is mixed. A looping sequence
+  (background music) repeats until the longest one that doesn't loop ends. `set_remove_audio` / `set_remove_video`
+  leave a track out.
+- **Video effects.** `ScaleAndRotateTransformation`, `Presentation` (a size, an aspect ratio, fit, crop or stretch),
+  `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`),
+  `HslAdjustment`, `SingleColorLut` (a `.cube` file, 33³ or any size) and `OverlayEffect` with `TextOverlay` and
+  `BitmapOverlay`, static or changing with the time, placed by `StaticOverlaySettings` and shown in a time range
+  (`TextureOverlay::with_time_range`). The colour effects are baked into one table the renderer applies; geometry
+  and overlays are drawn by KompozR's GPU renderer. In Kotlin's syntax each effect class is an `Effect` where one
+  is taken, and `TextOverlay` and `BitmapOverlay` are `TextureOverlay`s, as in Kotlin
+  (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
+  Guava's `ImmutableList.of(…)` too); the umbrella crate's prelude has the effect and transformer classes.
+- **HDR.** `Composition::HDR_MODE_KEEP_HDR` (the default) keeps PQ and HLG video HDR: the output is HEVC Main 10 in
+  the input's transfer with its HDR10 metadata, and a `.cube` look made for SDR is applied to the light in SDR's
+  range and back (highlights past SDR white keep their brightness). `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`
+  (or `…_USING_MEDIACODEC`) tone maps to SDR. Where the device can't encode HEVC Main 10 the export tone maps and
+  says so in `Listener::on_fallback_applied`.
+- **Audio.** `Effects`' audio processors run on each item's sound (`ChannelMixingAudioProcessor` with a
+  `ChannelMixingMatrix`, `SonicAudioProcessor`, or one of the app's own `AudioProcessor`); the composition's on the
+  mix. The output is AAC at the first item's rate, mono or stereo.
+- **Output.** MP4 with H.264 (`VIDEO_H264`, the default) or HEVC (`set_video_mime_type(VIDEO_H265)`), by the
+  device's encoders (hardware ones where it has them; another format when the one asked for has none, said in
+  `on_fallback_applied`). The listeners are told on the UI thread; without one (a tool, a test)
+  `wait_for_completion()` waits and tells them on the calling thread.
+- **Preview.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer's `setVideoEffects`) draws a playing video
+  through the same effects, HDR kept HDR — in `VideoPlayerSurface`'s texture mode (the default), not in its native
+  layer.
+
+The export runs on Android (MediaCodec and MediaMuxer); other platforms tell the listener's `on_error` it isn't
+supported there yet (see the limits).

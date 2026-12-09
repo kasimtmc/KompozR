@@ -477,6 +477,30 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   duraklatılmış bir akışı değiştiremez).
 - Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
 
+## Video düzenleme ve dışa aktarma
+
+- Ortam dönüştürücü (`kompoz-media-transformer`, Media3'ün Transformer'ı) yalnızca Android'de dışa aktarır
+  (MediaCodec'in çözücüleri ve kodlayıcıları, MediaMuxer). Linux, Windows, macOS ve web dinleyicinin `on_error`'ına
+  (`ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`) orada henüz desteklenmediğini söyler; bir oynatıcının
+  `set_video_effects`'i her yerde çalışır.
+- Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
+  `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
+  `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.
+- Bir öğenin renk efektleri (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) tek bir tabloya pişirilir: zamanla
+  değişemezler (matrisi zamana bağlı bir `RgbMatrix` 0 anındaki haliyle alınır) ve bindirme listenin neresinde olursa
+  olsun yalnızca kareyi boyarlar, bindirmeleri asla (Media3 bir renk efektinden önce çizilen bindirmeyi boyar).
+- Çıktının kare hızı ilk video öğesininkidir (en çok 60); sonraki, daha yüksek hızlı bir öğenin kareleri ona göre
+  atılır. Boyutu ilk öğenin efektlerinden sonraki boyutudur (çift sayıya yuvarlanır); öteki öğeler ortalanarak içine
+  sığdırılır.
+- Çıktının sesi ilk ses öğesinin örnekleme hızında (8 ile 48 kHz arası), tek ya da çift kanallı AAC'dir (daha çok
+  kanal aşağı karıştırılır). Kompozisyonun kendi ses işlemcilerine akışın sonu söylenmez: örnekleri geride tutan
+  biri (bir gecikme, bir zaman uzatma) son örneklerini yitirir.
+- HDR: HLG, 1000 cd/m²'lik bir ekranın OOTF'siyle yapılır; Dolby Vision, temel katmanının HDR'ı (HDR10 ya da HLG)
+  olarak dışa aktarılır, asla Dolby Vision olarak değil. HEVC Main 10 kodlayıcısı olmayan bir aygıt SDR alır
+  (`on_fallback_applied` ile söylenir).
+- Önizleme (`VideoPlayerState::set_video_effects`) bindirmeleri ortamın konumuna göre zamanlar (bir kompozisyonun
+  kırpması ve hızı oynatıcınınki değildir) ve `VideoSurfaceType::NativeLayer`'ın sistemin kendi yüzeyinde çizilmez.
+
 ## Android'in dış yüzeyleri ve bir videonun penceresi
 
 - `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface`, resim içinde resim ve pencerenin parlaklığı, yönü ve

@@ -438,9 +438,230 @@ impl ColorTransform {
     }
 }
 
+// ---- Looks (stage 18: the media transformer's colour effects, and a player's video effects) -------------------
+
+/// The luminance SDR white is taken at when HDR video goes into a look's SDR space and back (BT.2408's diffuse
+/// white, cd/m²).
+pub const LOOK_SDR_WHITE: f32 = 203.0;
+
+/// The peak HLG video is shown at (cd/m²: BT.2100's reference display), its OOTF's.
+pub const HLG_PEAK: f32 = 1000.0;
+
+/// What a look does with HDR video (Media3's `Composition.HDR_MODE_*`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum LookHdr {
+    /// The video stays HDR: PQ and HLG values are made light, brought into the look's SDR space (BT.709, SDR white
+    /// at 1.0, BT.1886's gamma), changed by the look and brought back; what is brighter than SDR white keeps its
+    /// brightness (its colour scaled under 1.0 for the look, the look's result scaled back by as much).
+    #[default]
+    KeepHdr,
+    /// HDR video is tone mapped to SDR (BT.2390's EETF from its mastering peak, `HLG_PEAK` for HLG, to SDR white)
+    /// before the look: the result is SDR BT.709.
+    ToneMapToSdr,
+}
+
+/// A colour change of video made in SDR space: one table of what it does to SDR BT.709 values (BT.1886-encoded,
+/// 0..1 in and out: a creative `.cube` LUT, colour adjustments composed), and what it does with HDR video. None
+/// for the table: no change but the HDR one ([`LookHdr::ToneMapToSdr`]).
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct VideoLook {
+    pub lut: Option<Arc<Lut3d>>,
+    pub hdr: LookHdr,
+}
+
+/// The size of the tables a look of HDR video is made into for export (its curves sampled finely; 65³).
+pub const HDR_LOOK_EXPORT_SIZE: usize = 65;
+
+/// An HDR code value (`Pq` or `Hlg`, BT.2020) to linear light relative to SDR white, in BT.709's primaries (out of
+/// BT.709's gamut: negative parts).
+pub fn hdr_code_to_relative(code: [f32; 3], transfer: ColorTransfer) -> [f32; 3] {
+    let nits = match transfer {
+        ColorTransfer::Hlg => super::cpu::hlg_ootf(code.map(super::cpu::hlg_to_scene), HLG_PEAK),
+        _ => code.map(super::cpu::pq_to_nits),
+    };
+    super::cpu::to_bt709(nits.map(|n| n / LOOK_SDR_WHITE), ColorPrimaries::Bt2020)
+}
+
+/// Linear light relative to SDR white in BT.709's primaries to a PQ code value (BT.2020), [`hdr_code_to_relative`]'s
+/// inverse for PQ.
+pub fn relative_to_pq(light: [f32; 3]) -> [f32; 3] {
+    let m = gamut_matrix(ColorPrimaries::Bt709.chromaticities(), ColorPrimaries::Bt2020.chromaticities());
+    apply(&m, light).map(|v| nits_to_pq((v * LOOK_SDR_WHITE).max(0.0)))
+}
+
+/// Linear light relative to SDR white in BT.709's primaries to an HLG code value (BT.2020, at [`HLG_PEAK`]).
+pub fn relative_to_hlg(light: [f32; 3]) -> [f32; 3] {
+    let m = gamut_matrix(ColorPrimaries::Bt709.chromaticities(), ColorPrimaries::Bt2020.chromaticities());
+    let nits = apply(&m, light).map(|v| (v * LOOK_SDR_WHITE).clamp(0.0, HLG_PEAK));
+    super::cpu::hlg_inverse_ootf(nits, HLG_PEAK).map(super::cpu::scene_to_hlg)
+}
+
+/// `look` applied to linear light relative to SDR white (BT.709), keeping HDR: brought under 1.0 by its largest
+/// component where that is past it, BT.1886-encoded, looked up, decoded and scaled back.
+pub fn look_on_light(look: &Lut3d, light: [f32; 3]) -> [f32; 3] {
+    let positive = light.map(|v| v.max(0.0));
+    let scale = positive[0].max(positive[1]).max(positive[2]).max(1.0);
+    let encoded = positive.map(|v| (v / scale).powf(1.0 / 2.4));
+    look.sample(encoded).map(|v| v.clamp(0.0, 1.0).powf(2.4) * scale)
+}
+
+/// Linear light relative to SDR white (BT.709) tone mapped to SDR: BT.2390's EETF on its largest component from
+/// `peak` cd/m² to SDR white, the others scaled with it (as the renderer tone maps), clipped to 0..1.
+pub fn tone_map_light(light: [f32; 3], peak: f32) -> [f32; 3] {
+    let positive = light.map(|v| v.max(0.0));
+    let m = positive[0].max(positive[1]).max(positive[2]) * LOOK_SDR_WHITE;
+    if m <= 0.0 {
+        return [0.0; 3];
+    }
+    let k = eetf(m, peak.max(LOOK_SDR_WHITE), LOOK_SDR_WHITE) / m;
+    positive.map(|v| (v * k).min(1.0))
+}
+
+impl VideoLook {
+    /// The table this look applies to the decoded code values of video whose transfer is `transfer` (`size`³ for
+    /// HDR video), and the colour its output is in; none where it changes nothing (no table, SDR video), or video
+    /// it doesn't apply to (linear: scRGB). SDR and log video: its table as it is (log footage's code values taken as
+    /// SDR's, as Media3 does). `peak`: the HDR video's mastering peak (cd/m²), what tone mapping starts from.
+    pub fn table_for(
+        &self,
+        transfer: ColorTransfer,
+        size: usize,
+        peak: f32,
+    ) -> Option<(Lut3d, (ColorTransfer, ColorPrimaries))> {
+        match transfer {
+            ColorTransfer::Pq | ColorTransfer::Hlg => {
+                let peak = if transfer == ColorTransfer::Hlg { HLG_PEAK } else { peak };
+                Some(match self.hdr {
+                    LookHdr::KeepHdr => {
+                        let lut = Lut3d::from_fn(size, |c| {
+                            let light = hdr_code_to_relative(c, transfer);
+                            let looked = match &self.lut {
+                                Some(look) => look_on_light(look, light),
+                                None => light,
+                            };
+                            relative_to_pq(looked)
+                        });
+                        (lut, (ColorTransfer::Pq, ColorPrimaries::Bt2020))
+                    }
+                    LookHdr::ToneMapToSdr => {
+                        let lut = Lut3d::from_fn(size, |c| {
+                            let sdr =
+                                tone_map_light(hdr_code_to_relative(c, transfer), peak).map(|v| v.powf(1.0 / 2.4));
+                            match &self.lut {
+                                Some(look) => look.sample(sdr),
+                                None => sdr,
+                            }
+                        });
+                        (lut, (ColorTransfer::Sdr, ColorPrimaries::Bt709))
+                    }
+                })
+            }
+            ColorTransfer::Linear => None,
+            ColorTransfer::Sdr | ColorTransfer::Log(_) => {
+                self.lut.as_ref().map(|l| ((**l).clone(), (ColorTransfer::Sdr, ColorPrimaries::Bt709)))
+            }
+        }
+    }
+}
+
+/// `transform` (a player's colour transform: log footage made viewable, a LUT) then `look` (video effects' colours),
+/// for frames whose transfer is `transfer`, as one table the renderer applies; `size`³ where a look of HDR video is
+/// made (33 for a player's, [`HDR_LOOK_EXPORT_SIZE`] for export), `peak` the video's mastering peak. None: nothing
+/// to apply.
+pub fn resolve_with_look(
+    transform: &ColorTransform,
+    look: Option<&VideoLook>,
+    transfer: ColorTransfer,
+    size: usize,
+    peak: f32,
+) -> Option<VideoLut> {
+    let Some(look) = look.filter(|l| l.lut.is_some() || (l.hdr == LookHdr::ToneMapToSdr && transfer.is_hdr())) else {
+        return transform.resolve(transfer);
+    };
+    let Some(base) = transform.resolve(transfer) else {
+        let (lut, output) = look.table_for(transfer, size, peak)?;
+        return Some(VideoLut::new(lut, LutStage::Input, output));
+    };
+    match (base.stage, base.output.0) {
+        // (a creative LUT on what the frame shows: the look's after it, on the same values)
+        (LutStage::Display, _) => {
+            let lut = match &look.lut {
+                Some(l) => base.lut.then(l),
+                None => base.lut,
+            };
+            Some(VideoLut::new(lut, LutStage::Display, base.output))
+        }
+        // (its output HDR: the look as on PQ video, from what it gives)
+        (LutStage::Input, ColorTransfer::Pq | ColorTransfer::Hlg) => {
+            let (wrap, output) = look.table_for(base.output.0, size, peak)?;
+            let n = base.lut.size.max(size);
+            let lut = Lut3d::from_fn(n, |c| wrap.sample(base.lut.sample(c)));
+            Some(VideoLut::new(lut, LutStage::Input, output))
+        }
+        (LutStage::Input, _) => {
+            let lut = match &look.lut {
+                Some(l) => base.lut.then(l),
+                None => base.lut,
+            };
+            Some(VideoLut::new(lut, LutStage::Input, base.output))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hdr_looks_keep_hdr_and_are_identities_without_a_table() {
+        // (a PQ value through light and back: the same)
+        for code in [0.1f32, 0.3, 0.508, 0.58, 0.75, 0.9] {
+            let back = relative_to_pq(hdr_code_to_relative([code; 3], ColorTransfer::Pq));
+            assert!(back.iter().all(|v| (v - code).abs() < 2e-3), "{code}: {back:?}");
+        }
+        // HLG's too.
+        for code in [0.2f32, 0.5, 0.75, 0.9] {
+            let back = relative_to_hlg(hdr_code_to_relative([code; 3], ColorTransfer::Hlg));
+            assert!(back.iter().all(|v| (v - code).abs() < 2e-3), "{code}: {back:?}");
+        }
+        // An identity look keeps a 1000 cd/m² highlight at 1000 cd/m².
+        let look = VideoLook { lut: Some(Arc::new(Lut3d::identity(33))), hdr: LookHdr::KeepHdr };
+        let (table, output) = look.table_for(ColorTransfer::Pq, 33, 1000.0).unwrap();
+        assert_eq!(output, (ColorTransfer::Pq, ColorPrimaries::Bt2020));
+        let bright = nits_to_pq(1000.0);
+        let v = table.sample([bright; 3]);
+        assert!(v.iter().all(|c| (super::super::cpu::pq_to_nits(*c) - 1000.0).abs() < 25.0), "{v:?}");
+        // An inverting look darkens SDR white and keeps a highlight's brightness above it scaled the same way.
+        let invert =
+            VideoLook { lut: Some(Arc::new(Lut3d::from_fn(17, |c| c.map(|v| 1.0 - v)))), hdr: LookHdr::KeepHdr };
+        let white = invert.table_for(ColorTransfer::Pq, 33, 1000.0).unwrap().0.sample([nits_to_pq(203.0); 3]);
+        assert!(white.iter().all(|c| super::super::cpu::pq_to_nits(*c) < 1.0), "{white:?}");
+    }
+
+    #[test]
+    fn tone_mapped_looks_give_sdr_and_compose_with_transforms() {
+        let look = VideoLook { lut: None, hdr: LookHdr::ToneMapToSdr };
+        let (table, output) = look.table_for(ColorTransfer::Pq, 33, 1000.0).unwrap();
+        assert_eq!(output, (ColorTransfer::Sdr, ColorPrimaries::Bt709));
+        // The mastering peak is white, black is black.
+        let w = table.sample([nits_to_pq(1000.0); 3]);
+        assert!(w.iter().all(|v| *v > 0.97), "{w:?}");
+        let k = table.sample([0.0; 3]);
+        assert!(k.iter().all(|v| *v < 0.01), "{k:?}");
+        // Nothing to do for SDR video without a table.
+        assert!(look.table_for(ColorTransfer::Sdr, 33, 1000.0).is_none());
+        assert!(resolve_with_look(&ColorTransform::None, Some(&look), ColorTransfer::Sdr, 33, 1000.0).is_none());
+        // A look after a log conversion: one input table, SDR out.
+        let red = VideoLook { lut: Some(Arc::new(Lut3d::from_fn(9, |c| [1.0, c[1], c[2]]))), hdr: LookHdr::KeepHdr };
+        let t = ColorTransform::ToDisplay { curve: Some(LogCurve::SLog3), view: LogView::Sdr };
+        let lut = resolve_with_look(&t, Some(&red), ColorTransfer::Sdr, 33, 1000.0).unwrap();
+        assert_eq!((lut.stage, lut.output.0), (LutStage::Input, ColorTransfer::Sdr));
+        assert!((lut.lut.sample([0.4; 3])[0] - 1.0).abs() < 1e-3);
+        // HDR view of log: still PQ out.
+        let t = ColorTransform::ToDisplay { curve: Some(LogCurve::SLog3), view: LogView::Hdr };
+        let lut = resolve_with_look(&t, Some(&red), ColorTransfer::Sdr, 17, 1000.0).unwrap();
+        assert_eq!(lut.output.0, ColorTransfer::Pq);
+    }
 
     #[test]
     fn log_curves_put_mid_grey_where_their_makers_say() {

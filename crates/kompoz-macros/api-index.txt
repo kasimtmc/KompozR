@@ -325,6 +325,7 @@ kompoz-material3/floating_toolbar kompozable CenteredHorizontalFloatingToolbarWi
 kompoz-material3/floating_toolbar kompozable CenteredVerticalFloatingToolbarWithFabSample - crates/kompoz-material3/tests/floating_toolbar.rs
 * super ChangeList - KtClassOf
 * super ChangeTracker - ChangeList
+* super ChannelMixingAudioProcessor - AudioProcessor
 * kompozable Check - examples/filekit/src/lib.rs
 * kompozable Check - examples/videowindow/src/lib.rs
 * kompozable Check - examples/webview/src/lib.rs
@@ -435,6 +436,7 @@ kompoz-runtime/subcomposition kompozable Column rr crates/kompoz-runtime/tests/c
 * kompozable ComposeSubtitleLayer rrrrrddd crates/kompoz-media-player/src/subtitle.rs
 * super CompositionLocalConsumerModifierNode - KtClassOf
 * super ComputeScaleFactor - KtClassOf
+* super ConstantSpeedProvider - SpeedProvider
 * fn Constraints dddd crates/kompoz-graphics/src/constraints.rs
 * super ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection - NestedScrollConnection
 * super ConsumedInsetsElement - ModifierNodeElement
@@ -852,8 +854,12 @@ kompoz-material3/buttons kompozable FabTip r crates/kompoz-material3/tests/butto
 kompoz-material3/navigation_transitions kompozable FadeThroughTransitionSample - crates/kompoz-material3/tests/navigation_transitions.rs
 kompoz-material3/carousel kompozable FadingHorizontalMultiBrowseCarouselSample - crates/kompoz-material3/tests/carousel.rs
 * super FailedSession - PlaybackSession
+* super FakeAudio - AudioDecoder
 * super FakeBackend - FontBackend
 * super FakeFontFamilyResolver - FontFamilyResolver
+* super FakePlatform - ExportPlatform
+* super FakeSink - MediaSink
+* super FakeVideo - VideoDecoder
 kompoz-material3/tabs kompozable FancyAnimatedIndicatorWithModifier rrd crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/tabs kompozable FancyIndicator rd crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/tabs kompozable FancyIndicatorContainerTabs - crates/kompoz-material3/tests/tabs.rs
@@ -1003,6 +1009,7 @@ guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/grap
 * super GestureNode - ModifierNode
 * super GestureNode - TraversableNode
 * super GlobalPositionAwareModifierNode - KtClassOf
+* super GpuFrames - FrameRenderer
 kompoz-runtime/macros kompozable GradientCard r crates/kompoz-runtime/tests/macros.rs
 * super GraphicsLayerElement - ModifierNodeElement
 * super GraphicsLayerScope - Density
@@ -1422,6 +1429,7 @@ kompoz-material3-adaptive/samples kompozable ListPaneContent rrrdr crates/kompoz
 * super ListScrollScope - ScrollScope
 * super ListView - BackStackList
 * super ListView - LazyListItems
+* super ListenerFns - Listener
 * kompozable LoadingIndicator rddd crates/kompoz-material3/src/loading_indicator.rs
 * method LoadingIndicator rrddddd crates/kompoz-material3/src/pulltorefresh.rs PullToRefreshDefaults
 kompoz-material3/swipe_pull kompozable LoadingIndicatorPullToRefreshSample - crates/kompoz-material3/tests/swipe_pull.rs
@@ -1675,6 +1683,7 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 * super NewScrollbarAdapterAsOld - OldScrollbarAdapter
 * super NoApproach - SnapLayoutInfoProvider
 * super NoConfig - VectorConfig
+* super NoGpu - FrameRenderer
 * super NoMediaLibrary - PlatformMediaLibrary
 * super NoOpDecayAnimationSpec - FloatDecayAnimationSpec
 * super NoOpNavigator - Navigator
@@ -1997,6 +2006,7 @@ kompoz-runtime/runtime kompozable ReadsItsImplCallback rrrr crates/kompoz-runtim
 * super RecomposeHighlighterNode - ModifierNode
 * super RecordedOutline - Shape
 * super Recorder - GraphicsContext
+* super Recording - Listener
 * super RecordingCanvas - GraphicsContext
 * super RectangleShape - Shape
 * super ReferenceToken - AutoCloseable
@@ -2245,6 +2255,7 @@ kompoz-material3/tabs kompozable SecondaryTextTabs - crates/kompoz-material3/tes
 * super SecureWindowNode - ModifierNode
 kompoz-platform/windows kompozable SecureWindows r crates/kompoz-platform/tests/windows.rs
 * super Seekable - ByteSource
+* super SegmentSpeedProvider - SpeedProvider
 * method SegmentedButton rrrdddddddr crates/kompoz-material3/src/segmented_button.rs MultiChoiceSegmentedButtonRowScope
 * method SegmentedButton rrrdddddddr crates/kompoz-material3/src/segmented_button.rs SingleChoiceSegmentedButtonRowScope
 * kompozable SegmentedButtonContent rrr crates/kompoz-material3/src/segmented_button.rs
@@ -2437,6 +2448,7 @@ kompoz-runtime/macros kompozable Slotted rdd crates/kompoz-runtime/tests/macros.
 * super SnapshotStateMap - Saveable
 * super SoftKeyboardInterceptionElement - ModifierNodeElement
 * super SoftKeyboardInterceptionModifierNode - KtClassOf
+* super SonicAudioProcessor - AudioProcessor
 kompoz-runtime/macros fn Source rd crates/kompoz-runtime/tests/macros.rs dyn Source<_>
 * kompozable Spacer r crates/kompoz-foundation/src/layout/spacer.rs
 * super SpacerMeasurePolicy - MeasurePolicy
@@ -2950,7 +2962,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * fn VicoFill r crates/kompoz-vico/src/common/mod.rs
 * fn VicoTheme rrddrr crates/kompoz-vico/src/common/theme.rs
 guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs
-* kompozable VideoFrames rr crates/kompoz-media-player/src/surface.rs
+* kompozable VideoFrames rrr crates/kompoz-media-player/src/surface.rs
 * fn VideoMetadata ddddddddd crates/kompoz-media-engine/src/metadata.rs
 * super VideoPlayerState - KtClassOf
 * kompozable VideoPlayerSurface rdddd crates/kompoz-media-player/src/surface.rs

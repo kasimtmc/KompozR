@@ -736,6 +736,9 @@ impl Gen<'_, '_> {
                             && ((!matches!(d, Ty::Fun(_))
                                 && (super::hierarchy::is_any(&d.non_null())
                                     || self.sealed_of(&d.non_null()).is_some()
+                                    // ((stage 18) an API class's value of its API interface: `val e: Effect = Crop(…)`)
+                                    || matches!((value_ty.non_null(), d.non_null()), (Ty::Named(f, _), Ty::Named(t, _))
+                                        if self.api_converts(&f, &t))
                                     || self.collection_coerces(&value_ty, d)
                                     || self.variance_adapts(&value_ty, d)))
                                 || self.covariant(&value_ty, d))
@@ -1525,8 +1528,13 @@ impl Gen<'_, '_> {
 
     /// (stage 16 K6) The nearest type of the user's that every one of `tys` (known ones; at least two different
     /// types of the user's) is — a sealed class or interface, an interface, an open or abstract class —, as Kotlin
-    /// types an `if`/`when` of them (none where they are one type, or some isn't the user's).
+    /// types an `if`/`when` of them (none where they are one type, or some isn't the user's); (stage 18) or the API
+    /// interface API classes all are ([`common_api_conversion`](Self::common_api_conversion)).
     pub(crate) fn common_supertype(&self, tys: &[Ty]) -> Option<String> {
+        // ((stage 18) the API's classes' API interface Rust has as conversions: `Effect`)
+        if let Some(t) = self.common_api_conversion(tys) {
+            return Some(t);
+        }
         let names: Vec<&str> = tys
             .iter()
             .filter(|t| **t != Ty::Unknown)
