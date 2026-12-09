@@ -1132,6 +1132,7 @@ kompoz-runtime/runtime kompozable HostReader r crates/kompoz-runtime/tests/runti
 * super HoverableNode - ModifierNode
 * super HoverableNode - PointerInputModifierNode
 * kompozable HsvColorPicker rrdddddddd crates/kompoz-colorpicker/src/picker.rs
+* super HttpSource - ByteSource
 * kompozable HueSlider drddddddddddddd crates/kompoz-colorpicker/src/slider.rs
 * super IJsMessageHandler - KtClassOf
 * kompozable Icon rrdd crates/kompoz-material3/src/icon.rs
@@ -1848,6 +1849,7 @@ kompoz-material3/floating_toolbar kompozable OverflowingVerticalFloatingToolbarS
 * super OwnOwners - LifecycleOwner
 * super OwnOwners - SavedStateRegistryOwner
 * super OwnOwners - ViewModelStoreOwner
+* super OwnedBytes - ByteSource
 * super PaddingElement - ModifierNodeElement
 * super PaddingNode - LayoutModifierNode
 * super PaddingNode - ModifierNode
@@ -2499,6 +2501,8 @@ kompoz-runtime/macros kompozable Slotted rdd crates/kompoz-runtime/tests/macros.
 * super SnapshotStateMap - Saveable
 * super SoftKeyboardInterceptionElement - ModifierNodeElement
 * super SoftKeyboardInterceptionModifierNode - KtClassOf
+* super SoftwareEngine - PlaybackEngine
+* super SoftwareSession - PlaybackSession
 * super SonicAudioProcessor - AudioProcessor
 kompoz-runtime/macros fn Source rd crates/kompoz-runtime/tests/macros.rs dyn Source<_>
 * kompozable Spacer r crates/kompoz-foundation/src/layout/spacer.rs
@@ -2669,6 +2673,7 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TargetBasedAnimation - Animation
 * super TargetedFlingBehavior - FlingBehavior
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
+* super TestClock - PresentationClock
 * super TestEngine - PlaybackEngine
 * super TestSession - PlaybackSession
 * super TestTagElement - ModifierNodeElement
@@ -3020,6 +3025,7 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/kompoz-fou
 * fn VicoScrollState ddddddd crates/kompoz-vico/src/cartesian/scroll.rs
 * fn VicoTheme rrddrr crates/kompoz-vico/src/common/theme.rs
 guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs
+* super VideoDemuxer - CodedSource
 * kompozable VideoFrames rrr crates/kompoz-media-player/src/surface.rs
 * fn VideoMetadata ddddddddd crates/kompoz-media-engine/src/metadata.rs
 * super VideoPlayerState - KtClassOf
@@ -3041,6 +3047,7 @@ guide-examples/graphics_animation kompozable ViewedPhoto rd docs/guide/examples/
 * super VisibleModifier - ModifierNode
 * super VisibleModifier - ModifierNodeElement
 guide-examples/charts kompozable VisitsChart d docs/guide/examples/rs/charts/visits.rs
+* super WallClock - PresentationClock
 * super WaylandCallbacks - Rc
 * super Weak - Instance
 * super WebCookieStore - KtClassOf
@@ -3385,7 +3392,7 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * fn count_item_placer dd crates/kompoz-vico/src/cartesian/axis/vertical_placer.rs
 * method create_child_transition dr crates/kompoz-animation/src/transition.rs Transition
 * method create_deferred_animation rd crates/kompoz-animation/src/transition.rs Transition
-* fn create_media_playback_state dddd crates/kompoz-media-engine/src/state.rs
+* fn create_media_playback_state ddddd crates/kompoz-media-engine/src/state.rs
 * fn create_video_player_state dd crates/kompoz-media-player/src/state.rs
 * fn cubic_interpolator d crates/kompoz-vico/src/cartesian/layer/interpolator.rs
 * kompozable current_window_adaptive_info d crates/kompoz-material3-adaptive/src/window_adaptive_info.rs

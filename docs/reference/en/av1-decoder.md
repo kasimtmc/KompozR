@@ -1,7 +1,7 @@
 # The AV1 decoder
 
 `kompoz-av1` is KompozR's AV1 decoder, ported from rav1d, which is a Rust port of dav1d. It decodes AV1 in software,
-for devices whose platform has no AV1 decoder of its own. (The player's engines don't use it yet.)
+for devices whose platform has no AV1 decoder of its own. The video player uses it where the platform can't decode an AV1 video ([software video decoders](software-video-decoders.md#in-the-video-player)).
 
 - It is stable Rust, on every platform. It uses dav1d's hand-written assembly on x86-64 (built with nasm) and on Arm
   (built with the C compiler), and Rust code where there is no assembler and on wasm32, where it decodes on one

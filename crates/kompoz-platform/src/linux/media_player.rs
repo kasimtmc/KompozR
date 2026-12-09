@@ -47,8 +47,8 @@ use kompoz_media_engine::engine::{
     unplayable_sound,
 };
 use kompoz_media_engine::{
-    ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats, SeekMode, TimedMetadata,
-    TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
+    ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats,
+    SeekMode, TimedMetadata, TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
@@ -4070,9 +4070,10 @@ mod tests {
         let Ok(lib) = lib() else { return println!("skipped: no GStreamer") };
         let f = &lib.f;
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/media/sw-vp8.webm");
-        let description =
-            CString::new(format!("filesrc location={path} ! matroskademux ! kompozvp8dec ! appsink name=out sync=false"))
-                .unwrap();
+        let description = CString::new(format!(
+            "filesrc location={path} ! matroskademux ! kompozvp8dec ! appsink name=out sync=false"
+        ))
+        .unwrap();
         // SAFETY: a bin of its own, run until its first sample, read (mapped and unmapped), stopped and freed.
         unsafe {
             let mut error = std::ptr::null_mut();

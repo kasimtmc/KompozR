@@ -29,6 +29,7 @@ mod kotlin {
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
     kompoz_file!("kt/platform/media_probe.kt");
+    kompoz_file!("kt/platform/software_decoders.kt");
 }
 
 #[path = "../rs/platform/authentication.rs"]
@@ -45,6 +46,8 @@ mod haptics;
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
 mod media_probe;
+#[path = "../rs/platform/software_decoders.rs"]
+mod software_decoders;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -423,6 +426,32 @@ fn media_engine_rust() {
     engine_choice(media_engine::use_own_engine, media_engine::stream_player);
 }
 
+/// (stage 18) A player that asks for KompozR's own decoders: the engine is made with that mode.
+fn decoder_choice(library_player: fn() -> kompoz::media_engine::MediaPlaybackState) {
+    use kompoz::media_engine::engine::{EngineConfig, PlaybackEngine, UnavailableEngine, set_playback_engine_factory};
+    use kompoz::media_engine::ExtensionRendererMode;
+    let asked = Rc::new(Cell::new(None));
+    let seen = asked.clone();
+    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+        seen.set(Some(config.extension_renderer_mode));
+        Rc::new(UnavailableEngine::new("none here")) as Rc<dyn PlaybackEngine>
+    })));
+    // (a host's UI thread, whose dispatcher the player runs on)
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {}));
+    let player = library_player();
+    assert_eq!(asked.get(), Some(ExtensionRendererMode::PREFER));
+    player.dispose();
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn software_decoders_kotlin() {
+    decoder_choice(kotlin::library_player);
+}
+fn software_decoders_rust() {
+    decoder_choice(software_decoders::library_player);
+}
+
 /// (stage 17 P1) A gallery's caption of a video, from the file itself.
 fn captions<C: Content + 'static>(caption: fn(String) -> C) {
     let media =
@@ -519,4 +548,6 @@ guide_examples::checks!(
     media_engine_rust,
     media_probe_kotlin,
     media_probe_rust,
+    software_decoders_kotlin,
+    software_decoders_rust,
 );

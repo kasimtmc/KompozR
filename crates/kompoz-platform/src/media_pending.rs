@@ -7,12 +7,12 @@
 //! with the framework's text for it ([`Strings::video_player_unavailable`](kompoz_ui::strings::Strings), in the
 //! app's language) — rather than an engine pretending to play.
 
+use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionListener, UnavailableEngine,
     set_playback_engine_factory,
 };
 use kompoz_media_engine::software_video::SoftwareEngine;
-use kompoz_media_engine::ExtensionRendererMode;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -36,7 +36,12 @@ impl HeadlessEngine {
 }
 
 impl PlaybackEngine for HeadlessEngine {
-    fn open(&self, uri: &str, listener: SessionListener, headers: &BTreeMap<String, String>) -> Rc<dyn PlaybackSession> {
+    fn open(
+        &self,
+        uri: &str,
+        listener: SessionListener,
+        headers: &BTreeMap<String, String>,
+    ) -> Rc<dyn PlaybackSession> {
         match self.ours(uri) {
             Some(software) => software.open(uri, listener, headers),
             None => HeadlessEngine::unavailable().open(uri, listener, headers),

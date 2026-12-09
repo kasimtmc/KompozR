@@ -766,6 +766,62 @@ for AV1 (`kompoz-av1`): [the AV1 decoder](../../reference/en/av1-decoder.md). Th
 they give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, RGB in planes, monochrome), their planes handed over
 as the decoder wrote them.
 
+## Videos KompozR decodes itself
+
+AV1, VP9, VP8 and Theora play on every platform, whatever decoders the device has: where the platform has none for a
+video — none for its codec, or none for its profile or depth (a 10-bit AV1 on a phone whose AV1 decoder is 8-bit, a
+VP9 profile 2) — KompozR decodes the picture with its own decoders (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`), on
+the CPU, off the UI thread, and hands its frames to the renderer as the decoder wrote them. The player behaves as it
+does with the platform's decoder: the sound in sync, exact and key-frame seeks, frames dropped when decoding falls
+behind, statistics, thumbnails, and the video track `playable`. `create_media_playback_state(extension_renderer_mode = …)`
+(Media3's `EXTENSION_RENDERER_MODE_*`) chooses for each player: `ON`, the default, uses KompozR's decoders only where
+the platform can't decode the video; `PREFER` uses them for every video they decode, the same pictures on every
+device; `OFF` never (such a video's track is then reported not playable).
+
+- **Linux**: KompozR's decoders are GStreamer elements of the app's process (`kompozav1dec`, `kompozvp9dec`,
+  `kompozvp8dec`, `kompoztheoradec`), so GStreamer plays the rest of the media as ever — the sound, the subtitles,
+  adaptive streams.
+- **Android**: ExoPlayer gets them as a Media3 extension renderer; the MediaCodec engine shows them against the sound's
+  clock. Theora (in Ogg or Matroska), which Android's extractors don't read, plays with its sound.
+- **Windows**: a Media Foundation decoder of KompozR's, registered in the process, so the codecs play without the
+  Store's video extensions. The registration is the process's: with players of different modes open at once, the
+  most permissive applies.
+- **macOS**: in MP4 and QuickTime files AVFoundation keeps playing the sound while KompozR decodes the picture
+  VideoToolbox can't (VP8; VP9 and AV1 without the Mac's hardware decoder).
+- **Web**: the browser's WebCodecs decoder where it has one for the codec, else KompozR's decoders compiled into the
+  app's module (Theora on Chrome, AV1 or Ogg on Safari, IVF anywhere); the `<video>` still plays the sound where the
+  browser can, the picture following it.
+- **Headless**: KompozR's own engine plays these codecs, the same on every machine.
+
+Where a platform can't read the file's container (WebM, Matroska, Ogg and IVF on macOS; IVF on Windows; an Ogg
+Windows doesn't read; IVF or Ogg the browser can't play), KompozR's own engine plays its picture, on a clock of its
+own, and its sound tracks are listed as not playable. See [the limits](../../limits.md#video-player).
+
+<!-- example: kt/platform/software_decoders.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.media.engine.*
+
+// A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
+// same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
+// `ON`, the default, uses them only where the platform has no decoder for the video; `OFF` never.
+fun libraryPlayer(): MediaPlaybackState =
+    createMediaPlaybackState(extensionRendererMode = ExtensionRendererMode.PREFER)
+```
+
+<!-- example: rs/platform/software_decoders.rs -->
+```rust
+use kompoz::media_engine::{ExtensionRendererMode, MediaPlaybackState, create_media_playback_state};
+
+// A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
+// same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
+// `ON`, the default, uses them only where the platform has no decoder for the video; `OFF` never.
+pub fn library_player() -> MediaPlaybackState {
+    kompoz::named_args!(create_media_playback_state(extension_renderer_mode = ExtensionRendererMode::PREFER))
+}
+```
+
 ## Android's media engines
 
 Android has two engines behind the same player. ExoPlayer (Media3, KompozR's `:kompoz-media` Gradle module and its

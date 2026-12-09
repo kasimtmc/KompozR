@@ -485,7 +485,8 @@ unsafe fn stream_headers(f: &Functions, caps: Ptr) -> Vec<Vec<u8>> {
     // SAFETY: the structure's array value and its buffers, borrowed.
     unsafe {
         let st = (f.gst_caps_get_structure)(caps, 0);
-        let value = if st.is_null() { std::ptr::null_mut() } else { (f.gst_structure_get_value)(st, c"streamheader".as_ptr()) };
+        let value =
+            if st.is_null() { std::ptr::null_mut() } else { (f.gst_structure_get_value)(st, c"streamheader".as_ptr()) };
         if value.is_null() {
             return Vec::new();
         }
@@ -794,8 +795,8 @@ impl Picture {
         let VideoBuffer::Planes { planes, .. } = &frame.buffer else { return None };
         let (x, y, w, h) = frame.visible;
         let format = frame.format;
-        let rgb = frame.color.matrix == kompoz_media_engine::YCbCrMatrix::Identity
-            && matches!(format, I444 | I410 | I412);
+        let rgb =
+            frame.color.matrix == kompoz_media_engine::YCbCrMatrix::Identity && matches!(format, I444 | I410 | I412);
         let name = match format {
             I420 => "I420",
             I010 => "I420_10LE",

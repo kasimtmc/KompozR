@@ -14,8 +14,8 @@ mod common;
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use kompoz_coroutines::Dispatcher;
     use super::common;
+    use kompoz_coroutines::Dispatcher;
     use kompoz_media_engine::engine::{PlaybackEngine, VideoOutput};
     use kompoz_media_engine::*;
     use kompoz_platform::linux::media_player::GstEngine;
@@ -482,7 +482,10 @@ mod linux {
             p.play();
             assert!(t.until(Duration::from_secs(10), |_| ended.get() == 1), "{clip}: ends");
             let took = started.elapsed();
-            assert!(took > Duration::from_millis(1_500), "{clip}: played on the clock, not as fast as it decodes: {took:?}");
+            assert!(
+                took > Duration::from_millis(1_500),
+                "{clip}: played on the clock, not as fast as it decodes: {took:?}"
+            );
             assert!(p.stats().rendered_frames >= 15, "{clip}: {:?}", p.stats());
         }
     }
@@ -545,8 +548,11 @@ mod linux {
         for (encoder, pix, ext, want) in cases {
             let file = dir.join(format!("{pix}.{ext}"));
             if !file.is_file() {
-                let (colour, extra): (&str, &[&str]) =
-                    if pix.starts_with("gray") { ("gray", &["-cpu-used", "8"]) } else { ("red", &["-deadline", "realtime"]) };
+                let (colour, extra): (&str, &[&str]) = if pix.starts_with("gray") {
+                    ("gray", &["-cpu-used", "8"])
+                } else {
+                    ("red", &["-deadline", "realtime"])
+                };
                 let made = std::process::Command::new("ffmpeg")
                     .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
                     .arg(format!("color=c={colour}:s=64x48:r=10:d=0.5"))
@@ -595,7 +601,10 @@ mod linux {
                 let px = &rgba[(24 * 64 + 32) * 4..][..3];
                 let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
                 if pix.starts_with("gray") {
-                    assert!((r - g).abs() < 8 && (g - b).abs() < 8 && (100..160).contains(&g), "{pix} {mode:?}: grey {px:?}");
+                    assert!(
+                        (r - g).abs() < 8 && (g - b).abs() < 8 && (100..160).contains(&g),
+                        "{pix} {mode:?}: grey {px:?}"
+                    );
                 } else {
                     assert!(r > 200 && g < 50 && b < 50, "{pix} {mode:?}: red {px:?}");
                 }
