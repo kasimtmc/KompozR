@@ -1260,6 +1260,18 @@ impl Gen<'_, '_> {
             let path = theme.iter().chain([&name.name]).map(|n| self.name_ident(n, name.loc)).collect::<Vec<_>>();
             return Out::plain(quote_spanned!(span=> #(#path)::*()), Ty::named("ImageVector"));
         }
+        // ((stage 18) an object of a base of the second kind: a member of the base's — `Silent.defaultValue` of an
+        // `object Silent : StyleStateKey<Boolean>(false)` — the struct's, the object's value)
+        if !safe
+            && let ExprKind::Name(n) = &receiver.kind
+            && !self.is_local(&n.name)
+            && let Some(c) = self.user_class(&n.name).filter(|c| c.shape == super::class::Shape::Object)
+            && self.callbacks_base_of(&c.rust.clone()).is_some()
+            && members_of(&c.rust.clone(), &name.name).next().is_none()
+            && let Some((v, ty)) = self.user_name_value(&n.name, self.span(receiver.loc))
+        {
+            return self.property_read(Out::plain(v, ty), name, loc);
+        }
         // (a user's object, or a companion's member: a member of the object's value)
         if !safe && let Some((v, rust)) = self.user_object_value(receiver, &name.name, self.span(receiver.loc)) {
             if name.name == "Companion" {
@@ -3155,6 +3167,9 @@ impl Gen<'_, '_> {
                     !self.fits_file_fn(&n.name, &named, &positional, args.len() + usize::from(trailing.is_some()))
                 };
                 if class_ctor && let Some(c) = self.user_class(&n.name) {
+                    if let Some(v) = self.callbacks_class_value(&c.rust.clone()) {
+                        return v;
+                    }
                     return self.written_constructor_ty(callee, type_args).unwrap_or_else(|| Ty::named(&c.rust));
                 }
                 if self.file.function(&n.name).is_some() {

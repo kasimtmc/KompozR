@@ -1021,6 +1021,9 @@ struct Scan {
     /// (stage 16 K5) The traits that are `Send` or `Sync` themselves (a supertrait: `Shape: … + Send + Sync`): a
     /// class of the Kotlin syntax implementing one (or one of its subtraits) has a thread-safe object.
     thread_safe: BTreeSet<String>,
+    /// (stage 18) The traits of supertraits only, nothing of their own (`StyleScope`): Kotlin's interfaces all the
+    /// same, though the index has no method of theirs.
+    supertraits_only: BTreeSet<String>,
     /// (stage 16 KN) The public types (structs, enums, traits, type aliases) of each crate by Kotlin's name (a doc
     /// line's first name, `Arrangement` of `Arrangement.Absolute`, else Rust's): (name, crate), what an import of the
     /// crate's package names besides its free items ([`PACKAGES`](render_packages)).
@@ -1155,6 +1158,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<(String, BTreeSet<(
     let mut text = render_kotlin(&items, &scan.derefs, &scan.types, &scan.generics, &scan.type_aliases, &scan.bases);
     text.push_str(&render_param_bounds(&scan.param_bounds));
     text.push_str(&render_thread_safe(&scan.thread_safe));
+    text.push_str(&render_supertraits_only(&scan.supertraits_only));
     text.push_str(&render_packages(&items, &scan.declared, &scan.types, root)?);
     let mut supers = scan.derefs;
     supers.extend(scan.alias_supers);
@@ -1449,6 +1453,9 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                 // (a trait's supertraits are Kotlin's supertypes of the interface it is: their members are its too —
                 // `StyleScope : BorderScope, …`; a `Deref<Target = Density>` one makes it a `Density`)
                 if let Item::Trait(t) = item {
+                    if t.items.is_empty() && !t.supertraits.is_empty() && matches!(t.vis, syn::Visibility::Public(_)) {
+                        scan.supertraits_only.insert(ident.to_string());
+                    }
                     for bound in &t.supertraits {
                         let TypeParamBound::Trait(tb) = bound else { continue };
                         let Some(seg) = tb.path.segments.last() else { continue };
@@ -2501,6 +2508,19 @@ fn render_param_bounds(bounds: &BTreeMap<String, Vec<BTreeSet<String>>>) -> Stri
             .map(|b| format!("&[{}]", b.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>().join(", ")))
             .collect();
         let _ = writeln!(out, "    ({name:?}, &[{}]),", each.join(", "));
+    }
+    out.push_str("];\n");
+    out
+}
+
+fn render_supertraits_only(traits: &BTreeSet<String>) -> String {
+    let mut out = String::from(
+        "\n/// (stage 18) The API's traits of supertraits only, nothing of their own (`StyleScope`): Kotlin's interfaces, \
+         though no method is theirs.\n",
+    );
+    out.push_str("pub static SUPERTRAITS_ONLY: &[&str] = &[\n");
+    for name in traits {
+        let _ = writeln!(out, "    {name:?},");
     }
     out.push_str("];\n");
     out

@@ -740,6 +740,8 @@ pub(crate) fn trait_object(name: &str) -> Option<&'static str> {
     let is_trait = index::ITEMS
         .iter()
         .any(|i| i.via == name && i.owner.is_empty() && i.kind == Kind::Method && i.module != "private");
+    // ((stage 18) a trait of supertraits only, `StyleScope` of the style scopes)
+    let is_trait = is_trait || index::SUPERTRAITS_ONLY.contains(&name);
     if !is_trait && arcs + rcs == 0 {
         return None;
     }

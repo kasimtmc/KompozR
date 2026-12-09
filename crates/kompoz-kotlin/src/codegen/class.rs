@@ -1462,6 +1462,11 @@ impl Gen<'_, '_> {
                         let mut ctor = item(&k.name.name, &c.rust, Kind::Function, "");
                         ctor.params = self.item_params(&params, None);
                         ctor.ret = overlay::intern(&self_ty);
+                        // ((stage 18) of a base of the second kind: the base's struct it makes)
+                        if let Some(v) = self.callbacks_class_value(&c.rust) {
+                            let text = self.rust_of_ty(&v, proc_macro2::Span::call_site()).to_string().replace(' ', "");
+                            ctor.ret = overlay::intern(&text);
+                        }
                         ctor.flags |= flags::NAMED;
                         if !c.type_params.is_empty() {
                             ctor.flags |= flags::TURBOFISH;
@@ -4081,6 +4086,8 @@ impl Gen<'_, '_> {
                         body_init.extend(i);
                     }
                 }
+                // ((stage 18) an override given its base's struct, of a class's too: the trait's method's)
+                Member::Decl(Decl::Function(f)) if self.handler_override(&d.info.rust, f) => {}
                 Member::Decl(Decl::Function(f)) => {
                     own_to_string |= f.name.name == "toString" && f.params.is_empty();
                     let saved = std::mem::take(&mut self.scopes);
@@ -4189,6 +4196,17 @@ impl Gen<'_, '_> {
         };
         let ctor_fn = if outer.is_some() || by_secondaries {
             quote!()
+        } else if let Some(v) = self.callbacks_class_value(&d.info.rust) {
+            // ((stage 18) of a base of the second kind: the base's struct made of the object, `From`)
+            let v = self.rust_of_ty(&v, span);
+            quote_spanned! {span=>
+                #allow
+                #[#rt::named(type)]
+                #vis fn #name #g_decl (#(#ctor_params),*) -> #v {
+                    #(#converts)*
+                    <#v as ::core::convert::From<#name #g_use>>::from(#name::__kz_new(#(#names),*))
+                }
+            }
         } else {
             quote_spanned! {span=>
                 #allow

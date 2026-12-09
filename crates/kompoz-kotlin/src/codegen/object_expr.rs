@@ -938,11 +938,13 @@ impl Gen<'_, '_> {
         let this = receiver.map(|(t, _)| quote_spanned!(span=> __kz_this: &#t,));
         if suspend {
             // (a future borrowing the object, `KtFuture<'_, R>`: the closure's result told by the function it is given to)
-            let ret = if sig.ret.as_ref().is_some_and(|r| r.to_string().replace("'static", "").contains('\'')) {
-                None
-            } else {
-                ret
-            };
+            let borrowing = sig.ret.as_ref().is_some_and(|r| r.to_string().replace("'static", "").contains('\''));
+            let ret = if borrowing { None } else { ret };
+            // ((stage 18) a future of its own, `'static`, given the struct the object is (a `StyleStateKey`'s
+            // `processInteraction`): it holds a clone of it, Kotlin's `this`)
+            if !borrowing && this.is_some() {
+                clones.insert(0, quote_spanned!(span=> let __kz_this = ::core::clone::Clone::clone(__kz_this);));
+            }
             return quote_spanned! {span=>
                 {
                     #(#outer_clones)*

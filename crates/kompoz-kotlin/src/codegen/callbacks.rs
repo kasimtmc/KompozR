@@ -60,6 +60,7 @@ pub(crate) fn substituted(text: &str, binds: &HashMap<String, TokenStream>, span
             TokenTree::Ident(i) if !after_path && i == "Vec" => out.extend(quote_spanned!(span=> ::std::vec::Vec)),
             TokenTree::Ident(i) if !after_path && i == "Box" => out.extend(quote_spanned!(span=> ::std::boxed::Box)),
             TokenTree::Ident(i) if !after_path && i == "Rc" => out.extend(quote_spanned!(span=> ::std::rc::Rc)),
+            TokenTree::Ident(i) if !after_path && i == "Arc" => out.extend(quote_spanned!(span=> ::std::sync::Arc)),
             TokenTree::Ident(i) if !after_path && i == "Pin" => out.extend(quote_spanned!(span=> ::core::pin::Pin)),
             TokenTree::Ident(i) if !after_path && i == "Future" => {
                 out.extend(quote_spanned!(span=> ::core::future::Future))
@@ -403,13 +404,26 @@ impl Gen<'_, '_> {
     /// NavType<WrappedUUID>(…)`), by the object's Rust name.
     pub(crate) fn callbacks_base_of(&self, rust: &str) -> Option<index::Base> {
         let d = self.decl_of(rust)?;
-        if d.info.shape != super::class::Shape::Object {
+        if !matches!(d.info.shape, super::class::Shape::Object | super::class::Shape::Plain) {
             return None;
         }
         match self.superclass(&d)?.kind {
             super::hierarchy::SuperKind::Base(b) if !b.value.is_empty() => Some(b),
             _ => None,
         }
+    }
+
+    /// (stage 18) The struct a class of the user's deriving from a base of the second kind makes (`class Presses :
+    /// StyleStateKey<Int>(0)`, a `StyleStateKey<i32>`): its constructor's value, Kotlin's object of the class being
+    /// the base's — one struct made once, as Kotlin's one object (a key known by its identity).
+    pub(crate) fn callbacks_class_value(&self, rust: &str) -> Option<Ty> {
+        let d = self.decl_of(rust)?;
+        if d.info.shape != super::class::Shape::Plain {
+            return None;
+        }
+        let b = self.callbacks_base_of(rust)?;
+        let args = self.superclass(&d).map(|s| super::hierarchy::type_args_of(&s.ty)).unwrap_or_default();
+        Some(self.callbacks_value_ty(b, &args))
     }
 
     /// A class (an object) deriving from a base of the second kind: the trait's items its object implements (its

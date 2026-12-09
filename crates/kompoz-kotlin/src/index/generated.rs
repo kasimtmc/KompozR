@@ -12502,6 +12502,7 @@ pub static ITEMS: &[Item] = &[
     Item { kotlin: "processBuffers", rust: "process_buffers", kind: Kind::Method, krate: "kompoz_media_engine", module: "audio", owner: "EffectsProcessor", via: "", receiver: Receiver::RefMut, params: &[Param { rust: "buffers", kotlin: "buffers", ty: "&mut [(&mut [f32], usize)]", default: Default::None, vararg: false, lambda: None }], ret: "()", flags: flags::REACHABLE },
     Item { kotlin: "processF32", rust: "process_f32", kind: Kind::Method, krate: "kompoz_media_engine", module: "audio", owner: "EffectsProcessor", via: "", receiver: Receiver::RefMut, params: &[Param { rust: "samples", kotlin: "samples", ty: "&mut [f32]", default: Default::None, vararg: false, lambda: None }], ret: "()", flags: flags::REACHABLE },
     Item { kotlin: "processI16", rust: "process_i16", kind: Kind::Method, krate: "kompoz_media_engine", module: "audio", owner: "EffectsProcessor", via: "", receiver: Receiver::RefMut, params: &[Param { rust: "samples", kotlin: "samples", ty: "&mut [i16]", default: Default::None, vararg: false, lambda: None }], ret: "()", flags: flags::REACHABLE },
+    Item { kotlin: "processInteraction", rust: "process_interaction", kind: Kind::Method, krate: "kompoz_foundation", module: "style::state", owner: "", via: "StyleStateKeyCallbacks", receiver: Receiver::Ref, params: &[Param { rust: "key", kotlin: "key", ty: "&StyleStateKey<T>", default: Default::None, vararg: false, lambda: None }, Param { rust: "interaction", kotlin: "interaction", ty: "Arc<dyn Interaction>", default: Default::None, vararg: false, lambda: None }, Param { rust: "style_state", kotlin: "styleState", ty: "MutableStyleState", default: Default::None, vararg: false, lambda: None }], ret: "Pin<Box<dyn Future<Output = ()>>>", flags: 0 },
     Item { kotlin: "processInvalidations", rust: "process_invalidations", kind: Kind::Method, krate: "kompoz_ui", module: "focus::owner", owner: "FocusOwner", via: "", receiver: Receiver::Ref, params: &[], ret: "()", flags: 0 },
     Item { kotlin: "processParams", rust: "process_params", kind: Kind::Function, krate: "kompoz_webview", module: "json", owner: "", via: "", receiver: Receiver::None, params: &[Param { rust: "message", kotlin: "message", ty: "&JsMessage", default: Default::None, vararg: false, lambda: None }], ret: "T", flags: flags::REACHABLE | flags::TURBOFISH },
     Item { kotlin: "processed", rust: "processed", kind: Kind::Method, krate: "kompoz_filekit", module: "mode", owner: "FileKitPickerStateProgress", via: "", receiver: Receiver::Ref, params: &[], ret: "Vec<PlatformFile>", flags: 0 },
@@ -16231,6 +16232,7 @@ pub static ITEMS: &[Item] = &[
     Item { kotlin: "withBlinkInterval", rust: "with_blink_interval", kind: Kind::Function, krate: "kompoz_foundation", module: "text::input::internal::cursor_animation_state", owner: "CursorAnimationState", via: "", receiver: Receiver::None, params: &[Param { rust: "animate", kotlin: "animate", ty: "bool", default: Default::None, vararg: false, lambda: None }, Param { rust: "interval", kotlin: "interval", ty: "Option<Duration>", default: Default::None, vararg: false, lambda: None }], ret: "Rc<CursorAnimationState>", flags: flags::REACHABLE },
     Item { kotlin: "withBorrow", rust: "with_borrow", kind: Kind::Method, krate: "kompoz_runtime", module: "local_key", owner: "LocalKey", via: "", receiver: Receiver::Ref, params: &[Param { rust: "f", kotlin: "f", ty: "impl FnOnce(&T) -> R", default: Default::None, vararg: false, lambda: Some(Lambda { kind: LambdaKind::FnOnce, inputs: &["&T"], output: "R", receiver: "", suspend: false, boxed: false }) }], ret: "R", flags: 0 },
     Item { kotlin: "withBorrowMut", rust: "with_borrow_mut", kind: Kind::Method, krate: "kompoz_runtime", module: "local_key", owner: "LocalKey", via: "", receiver: Receiver::Ref, params: &[Param { rust: "f", kotlin: "f", ty: "impl FnOnce(&mut T) -> R", default: Default::None, vararg: false, lambda: Some(Lambda { kind: LambdaKind::FnOnce, inputs: &["&mut T"], output: "R", receiver: "", suspend: false, boxed: false }) }], ret: "R", flags: 0 },
+    Item { kotlin: "withCallbacks", rust: "with_callbacks", kind: Kind::Function, krate: "kompoz_foundation", module: "style::state", owner: "StyleStateKey", via: "", receiver: Receiver::None, params: &[Param { rust: "default_value", kotlin: "defaultValue", ty: "T", default: Default::None, vararg: false, lambda: None }, Param { rust: "callbacks", kotlin: "callbacks", ty: "impl StyleStateKeyCallbacks<T>", default: Default::None, vararg: false, lambda: None }], ret: "StyleStateKey<T>", flags: 0 },
     Item { kotlin: "withCanBeSaved", rust: "with_can_be_saved", kind: Kind::Function, krate: "kompoz_runtime", module: "saveable", owner: "SaveableStateRegistry", via: "", receiver: Receiver::None, params: &[Param { rust: "saved", kotlin: "saved", ty: "Option<&SavedValue>", default: Default::None, vararg: false, lambda: None }, Param { rust: "can_be_saved", kotlin: "canBeSaved", ty: "impl Fn(&SavedValue) -> bool + 'static", default: Default::None, vararg: false, lambda: Some(Lambda { kind: LambdaKind::Fn, inputs: &["&SavedValue"], output: "bool", receiver: "", suspend: false, boxed: false }) }], ret: "Self", flags: 0 },
     Item { kotlin: "withCapacity", rust: "with_capacity", kind: Kind::Function, krate: "kompoz_text", module: "annotated_string", owner: "AnnotatedStringBuilder", via: "", receiver: Receiver::None, params: &[Param { rust: "capacity", kotlin: "capacity", ty: "usize", default: Default::None, vararg: false, lambda: None }], ret: "AnnotatedStringBuilder", flags: flags::REACHABLE },
     Item { kotlin: "withCloseables", rust: "with_closeables", kind: Kind::Function, krate: "kompoz_lifecycle", module: "viewmodel", owner: "ViewModelImpl", via: "", receiver: Receiver::None, params: &[Param { rust: "closeables", kotlin: "closeables", ty: "impl IntoIterator<Item = Rc<dyn AutoCloseable>>", default: Default::None, vararg: false, lambda: None }], ret: "ViewModelImpl", flags: 0 },
@@ -17842,6 +17844,7 @@ pub static DEREFS: &[(&str, &str)] = &[
     ("StyleScope", "StyleStateScope"),
     ("StyleScope", "TextStyleStyleScope"),
     ("StyleScopeRef", "Density"),
+    ("StyleStateKeyCallbacks", "KtClassOf"),
     ("StyleStateScopeExt", "StyleStateScope"),
     ("StylusHandwritingElement", "ModifierNodeElement"),
     ("StylusHandwritingNode", "FocusEventModifierNode"),
@@ -18498,6 +18501,7 @@ pub static GENERICS: &[(&str, &[&str])] = &[
     ("StateViaShared", &["T"]),
     ("StaticKeyDeepLinkMatcher", &["T"]),
     ("StyleStateKey", &["T"]),
+    ("StyleStateKeyCallbacks", &["T"]),
     ("TargetBasedAnimation", &["T", "V"]),
     ("ThreePaneScaffoldDestinationItem", &["T"]),
     ("ThreePaneScaffoldNavigator", &["T"]),
@@ -19159,6 +19163,7 @@ pub static BASES: &[Base] = &[
     Base { kotlin: "ModifierNodeBase", rust: "ModifierNodeBase", open: false, required: &["modifier_node_impl"], value: "", params: &[], assoc: &[] },
     Base { kotlin: "NavType", rust: "NavTypeImpl", open: false, required: &["is_nullable_allowed", "put", "get", "parse_value", "serialize_as_value"], value: "NavType", params: &["isNullableAllowed"], assoc: &["Value"] },
     Base { kotlin: "NavigationEventHandler", rust: "NavigationEventHandlerCallbacks", open: false, required: &[], value: "NavigationEventHandler", params: &["initialInfo", "isBackEnabled", "isForwardEnabled"], assoc: &[] },
+    Base { kotlin: "StyleStateKey", rust: "StyleStateKeyCallbacks", open: true, required: &[], value: "StyleStateKey", params: &["defaultValue"], assoc: &[] },
     Base { kotlin: "ViewModel", rust: "ViewModel", open: false, required: &["view_model_impl"], value: "", params: &[], assoc: &[] },
 ];
 
@@ -19249,6 +19254,30 @@ pub static THREAD_SAFE: &[&str] = &[
     "PlatformGlyphs",
     "Shape",
     "StreamingFormat",
+];
+
+/// (stage 18) The API's traits of supertraits only, nothing of their own (`StyleScope`): Kotlin's interfaces, though no method is theirs.
+pub static SUPERTRAITS_ONLY: &[&str] = &[
+    "ActivityOwners",
+    "AnchorKey",
+    "AnimationValue",
+    "AppBarColumnScope",
+    "AppBarRowScope",
+    "AppBarScope",
+    "ArrangementAxis",
+    "Capture",
+    "DrawStyleScope",
+    "Interaction",
+    "LayerStyleScope",
+    "LayoutStyleScope",
+    "NavKey",
+    "NavigatorContentKey",
+    "NavigatorExtras",
+    "PlatformTextInputModifierNode",
+    "StyleScope",
+    "SuspendingBuilderStyle",
+    "TextStyleStyleScope",
+    "VectorizedFiniteAnimationSpec",
 ];
 
 /// (stage 16 KN) The names an import of KompozR's packages names, sorted: (Kotlin's name, the crate whose package has it; `kompoz_material3` is `plyg.kompozr.material3`).
@@ -23653,6 +23682,7 @@ pub static PACKAGES: &[(&str, &str)] = &[
     ("StyleState", "kompoz_foundation"),
     ("StyleStateInteractionProcessor", "kompoz_foundation"),
     ("StyleStateKey", "kompoz_foundation"),
+    ("StyleStateKeyCallbacks", "kompoz_foundation"),
     ("StyleStateScope", "kompoz_foundation"),
     ("StyleStateScopeExt", "kompoz_foundation"),
     ("StylusHandwritingModifiers", "kompoz_foundation"),
@@ -29078,6 +29108,7 @@ pub static PACKAGES: &[(&str, &str)] = &[
     ("processBuffers", "kompoz_media_engine"),
     ("processF32", "kompoz_media_engine"),
     ("processI16", "kompoz_media_engine"),
+    ("processInteraction", "kompoz_foundation"),
     ("processInvalidations", "kompoz_ui"),
     ("processParams", "kompoz_webview"),
     ("processed", "kompoz_filekit"),

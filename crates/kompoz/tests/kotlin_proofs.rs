@@ -223,6 +223,73 @@ fn the_inherited_text_style_flag_written_from_kotlin() {
     assert_eq!(red, Some(Color::Red));
 }
 
+// ---- custom style scopes and state keys of classes of their own ------------------------------------------------------
+
+mod key_classes {
+    use kompoz::prelude::*;
+    kompoz! {
+        // (state keys of classes of their own: an object, and one counting the taps it is told of — an interaction
+        // of a kind a state doesn't know itself, as Compose tells its keys only those)
+        object Silent : StyleStateKey<Boolean>(false)
+
+        class Tapped : Interaction
+
+        class Taps : StyleStateKey<Int>(0) {
+            override suspend fun processInteraction(interaction: Interaction, styleState: MutableStyleState) {
+                if (interaction is Tapped) {
+                    styleState[this] = styleState[this] + 1
+                }
+            }
+        }
+
+        val TapsKey = Taps()
+
+        fun tap(source: MutableInteractionSource) {
+            source.tryEmit(Tapped())
+        }
+
+        @Kompozable
+        fun Tapping(silent: Boolean, interactionSource: MutableInteractionSource) {
+            val styleState = remember(interactionSource) {
+                MutableStyleState(interactionSource).also { it[TapsKey] = 0 }
+            }
+            styleState[Silent] = silent
+            Box(
+                Modifier
+                    .styleable(styleState) {
+                        size(20.dp)
+                        background(Color.Red)
+                        state(Silent) { background(Color.Gray) }
+                        if (state[TapsKey] >= 2) background(Color.Blue)
+                    }
+            )
+        }
+
+        fun same(): Boolean = Silent == Silent && TapsKey == TapsKey && !Silent.defaultValue && TapsKey.defaultValue == 0
+    }
+}
+
+fn state_keys_of_their_own_classes() {
+    assert!(key_classes::same());
+    let silent = mutable_state_of(false);
+    let source = MutableInteractionSource::new();
+    let (s, src) = (silent.clone(), source.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || key_classes::Tapping(s.get(), src.clone())));
+    assert_eq!(rule.draw().rect_colors[0], Color::Red);
+    silent.set(true);
+    rule.wait_for_idle();
+    assert_eq!(rule.draw().rect_colors[0], Color::Gray);
+    silent.set(false);
+    rule.wait_for_idle();
+    // (two taps told to the key: its own processing counts them)
+    key_classes::tap(source.clone());
+    rule.wait_for_idle();
+    assert_eq!(rule.draw().rect_colors[0], Color::Red);
+    key_classes::tap(source.clone());
+    rule.wait_for_idle();
+    assert_eq!(rule.draw().rect_colors[0], Color::Blue);
+}
+
 // ---- `lookaheadScopeCoordinates` of a placement scope ----------------------------------------------------------------
 
 mod lookahead_coordinates {
@@ -408,6 +475,7 @@ fn main() {
         ("a_draw_scope_s_density_is_a_float", a_draw_scope_s_density_is_a_float),
         ("state_keys_set_by_a_component", state_keys_set_by_a_component),
         ("the_inherited_text_style_flag_written_from_kotlin", the_inherited_text_style_flag_written_from_kotlin),
+        ("state_keys_of_their_own_classes", state_keys_of_their_own_classes),
         ("lookahead_scope_coordinates_as_a_property", lookahead_scope_coordinates_as_a_property),
         (
             "shared_content_configs_and_overlay_clips_of_kotlin_objects",

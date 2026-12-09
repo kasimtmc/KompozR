@@ -48,7 +48,8 @@ pub use scope::{
     TranslationScope, TranslationScopeExt, ZIndexScope,
 };
 pub use state::{
-    MutableStyleState, StyleState, StyleStateInteractionProcessor, StyleStateKey, remember_updated_style_state,
+    MutableStyleState, StyleState, StyleStateInteractionProcessor, StyleStateKey, StyleStateKeyCallbacks,
+    remember_updated_style_state,
 };
 pub use styles::{CustomStyle, EmptyStyle, Style, combined_style, combined_style3, combined_styles};
 
