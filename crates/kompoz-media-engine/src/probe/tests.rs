@@ -226,9 +226,35 @@ fn damaged_files_are_read_without_harm() {
 }
 
 #[test]
-fn what_isnt_mp4_or_matroska_is_left_to_the_platform() {
+fn a_transport_stream_is_what_ffprobe_says() {
+    let probe = of("streams/ts-0.ts");
+    assert_eq!(probe.mime_type.as_deref(), Some("video/mp2ts"));
+    // (from its first sound to its last picture)
+    assert_eq!(probe.duration_ms, Some(1021));
+    let v = probe.video.as_ref().unwrap();
+    assert_eq!((v.width, v.height, v.frame_rate, v.bit_depth), (320, 240, Some(30.0), Some(8)));
+    assert_eq!((v.mime_type.as_deref(), v.codecs.as_deref()), (Some("video/avc"), Some("avc3.42c00d")));
+    let sound = ProbedAudioTrack {
+        mime_type: Some("audio/mp4a-latm".into()),
+        channels: Some(2),
+        sample_rate: Some(48_000),
+        is_default: true,
+        ..ProbedAudioTrack::default()
+    };
+    assert_eq!(probe.audio_tracks, [sound]);
+    // As a page fetches it: the same, but for its length where its end isn't known.
+    let data = bytes("streams/ts-0.ts");
+    let mut parts = Fetched::new(data.len() as u64, vec![(0, data.clone())]);
+    assert_eq!(known(probe_source(&mut parts, Budget::REMOTE)), probe);
+    let mut endless = Fetched::new(u64::MAX / 2, vec![(0, data)]);
+    let cut = known(probe_source(&mut endless, Budget::REMOTE));
+    assert!(lacks(&cut) && !lacks(&probe));
+    assert_eq!(completed(cut, Some(probe.clone())), probe);
+}
+
+#[test]
+fn what_isnt_read_here_is_left_to_the_platform() {
     let none = BTreeMap::new();
-    assert_eq!(probe_uri(&path("streams/ts-0.ts"), &none), ProbeOutcome::Unknown);
     assert_eq!(probe_uri(&path("streams/hls-ts.m3u8"), &none), ProbeOutcome::Unknown);
     assert_eq!(probe_uri("data:video/mp4;base64,AAAA", &none), ProbeOutcome::Unknown);
     assert_eq!(probe_uri(&path("missing.mp4"), &none), ProbeOutcome::Unreadable);

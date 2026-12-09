@@ -841,6 +841,10 @@ fn tracks_cues_and_key_frame_seeks() {
         p.select_track(&text);
         c.run_current();
         assert_eq!(s.commands().last().unwrap(), "select:t:0");
+        // (a track the device can't play is never asked for)
+        p.select_track(&MediaTrack { playable: false, ..MediaTrack::new("a:1", TrackType::AUDIO) });
+        c.run_current();
+        assert_eq!(s.commands().last().unwrap(), "select:t:0");
         p.clear_track_selection(TrackType::TEXT);
         assert!(p.cues().is_empty());
         c.run_current();

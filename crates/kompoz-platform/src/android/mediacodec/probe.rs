@@ -1,7 +1,8 @@
 //! `probe_media` on Android, whichever engine plays: KompozR's own reader over this engine's sources (files,
 //! `content://` and `fd:` descriptors, assets, http(s) by ranges), then the NDK's MediaExtractor for what that doesn't
-//! know (MPEG-TS, Ogg, MP3, AVI…). What neither knows (an adaptive stream, a descriptor that is a pipe, an endless
-//! stream) is left to a session of the engine.
+//! know (Ogg, MP3, AVI…; the size of an MPEG-TS file's picture or its duration where the reader found none). What
+//! neither knows (an adaptive stream, a descriptor that is a pipe, an endless stream) is left to a session of the
+//! engine.
 
 use super::source::Source;
 use crate::android::media3::headers_bytes;
@@ -10,7 +11,7 @@ use kompoz_graphics::video::container::{Seekable, local_path};
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::MediaProber;
 use kompoz_media_engine::http::{HttpResponse, MediaHttp};
-use kompoz_media_engine::probe::{Budget, ProbeOutcome, measured_rate, probe_http, probe_source};
+use kompoz_media_engine::probe::{Budget, ProbeOutcome, completed, lacks, measured_rate, probe_http, probe_source};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -32,9 +33,9 @@ fn probe(uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome {
     let lower = uri.get(..8).unwrap_or(uri).to_ascii_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
         return match probe_http(Arc::new(JavaHttp), uri, headers) {
-            ProbeOutcome::Unknown if rereadable(uri, &bytes) => match Source::open(uri, &bytes) {
-                Ok(source) => extracted(&source),
-                Err(_) => ProbeOutcome::Unknown,
+            found if asks_extractor(&found) && rereadable(uri, &bytes) => match Source::open(uri, &bytes) {
+                Ok(source) => with_extractor(found, &source),
+                Err(_) => found,
             },
             found => found,
         };
@@ -50,9 +51,25 @@ fn probe(uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome {
         // (a provider that streams through a pipe: the engine's player may read it)
         return ProbeOutcome::Unknown;
     }
-    match probe_source(&mut Seekable(reader, len), Budget::LOCAL) {
-        ProbeOutcome::Unknown => extracted(&source),
-        found => found,
+    let found = probe_source(&mut Seekable(reader, len), Budget::LOCAL);
+    if asks_extractor(&found) { with_extractor(found, &source) } else { found }
+}
+
+/// Whether the reader left something for the extractor to tell.
+fn asks_extractor(found: &ProbeOutcome) -> bool {
+    match found {
+        ProbeOutcome::Known(probe) => lacks(probe),
+        ProbeOutcome::Unknown => true,
+        ProbeOutcome::Unreadable => false,
+    }
+}
+
+/// What the reader `found`, and what only the extractor knows.
+fn with_extractor(found: ProbeOutcome, source: &Source) -> ProbeOutcome {
+    match (found, extracted(source)) {
+        (ProbeOutcome::Known(probe), ProbeOutcome::Known(more)) => ProbeOutcome::Known(completed(probe, Some(more))),
+        (ProbeOutcome::Known(probe), _) => ProbeOutcome::Known(probe),
+        (_, told) => told,
     }
 }
 

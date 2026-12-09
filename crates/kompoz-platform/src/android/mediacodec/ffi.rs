@@ -164,6 +164,7 @@ unsafe extern "C" {
         size: *mut usize,
     ) -> bool;
     pub fn AMediaFormat_setInt32(f: *mut AMediaFormat, name: *const c_char, value: i32);
+    pub fn AMediaFormat_setBuffer(f: *mut AMediaFormat, name: *const c_char, data: *const c_void, size: usize);
     pub fn AMediaFormat_setString(f: *mut AMediaFormat, name: *const c_char, value: *const c_char);
     pub fn AMediaFormat_copy(to: *mut AMediaFormat, from: *mut AMediaFormat) -> media_status_t;
 
@@ -413,6 +414,16 @@ impl Format {
             // SAFETY: a live format; the format copies the string.
             unsafe { AMediaFormat_setString(self.0, key.as_ptr(), v.as_ptr()) };
         }
+    }
+    pub fn set_buffer(&self, key: &CStr, value: &[u8]) {
+        // SAFETY: a live format; the format copies the bytes.
+        unsafe { AMediaFormat_setBuffer(self.0, key.as_ptr(), value.as_ptr().cast(), value.len()) };
+    }
+    /// An empty one.
+    pub fn new() -> Option<Format> {
+        // SAFETY: a new format, ours.
+        let f = unsafe { AMediaFormat_new() };
+        (!f.is_null()).then_some(Format(f))
     }
     /// A copy of it.
     pub fn duplicate(&self) -> Option<Format> {

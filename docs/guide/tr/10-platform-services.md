@@ -570,7 +570,12 @@ arabellekleri GPU'da, HDR10/HLG/HDR10+, Dolby Vision (çözücüsüyle ya da uyu
 altyazıları, perdesi korunan hız, döngüler, atlamalar, yerel katman ve küçük resimlerle. `AndroidEngine::Auto`
 (varsayılan) uygulama `:kompoz-media`'yı içeriyorsa ExoPlayer'ı, yoksa MediaCodec'i seçer;
 `set_default_android_engine` bunu bütün uygulama için, `create_media_playback_state(android_engine = …)` tek bir
-oynatıcı için söyler:
+oynatıcı için söyler.
+
+İkisi de bir ortamın ses izlerini aynı biçimde listeler, AC-3, E-AC-3 ve DTS olanları da. Aygıtta çözücüsü olmayan bir
+izin (çoğu telefonda DTS) `tracks` içindeki `playable`'ı false'tur: onu seçmek bir şey yapmaz ve başka sesi olmayan bir
+video sessiz oynar; uygulama böylece nedenini söyleyebilir.
+
 
 <!-- example: kt/platform/media_engine.kt -->
 ```kotlin

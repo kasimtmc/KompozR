@@ -7,6 +7,7 @@ use super::language::{bcp47, mp4_language};
 use super::{FoundVideo, ProbeOutcome, ProbedAudioTrack, ProbedSubtitleTrack, Samples, finish_video, millis, text};
 use crate::MediaProbe;
 use crate::mp4::esds_codec;
+use crate::sound::{DTS_EXPRESS, SoundTrack};
 use kompoz_graphics::video::container::{be32, be64, boxes, child};
 use kompoz_graphics::video::dynamic::SampleCodec;
 use kompoz_graphics::video::{DolbyVisionConfig, HdrMetadata, LogCurve};
@@ -583,6 +584,23 @@ fn hdr_metadata(children: &[u8]) -> Option<HdrMetadata> {
     found.then_some(hdr)
 }
 
+/// An MP4 file's sound tracks (its `moov`'s; none without one).
+pub fn sound(input: &mut Input) -> Option<Vec<SoundTrack>> {
+    let mut at = 0;
+    for _ in 0..1024 {
+        let b = input.mp4_box(at, input.len())?;
+        if &b.kind == b"moov" {
+            let mut movie = Movie::default();
+            movie.moov(input, b);
+            let sounds = movie.tracks.iter().filter(|t| &t.handler == b"soun");
+            let track = |t: &Track| Some(SoundTrack { id: t.id.into(), track: audio_of(t)?, ..SoundTrack::default() });
+            return Some(sounds.filter_map(track).collect());
+        }
+        at = b.end;
+    }
+    None
+}
+
 fn audio_of(t: &Track) -> Option<ProbedAudioTrack> {
     let (kind, entry) = t.entry.as_ref()?;
     let be16 = |at: usize| entry.get(at..at + 2).map_or(0, |v| i32::from(u16::from_be_bytes([v[0], v[1]])));
@@ -606,7 +624,9 @@ fn audio_of(t: &Track) -> Option<ProbedAudioTrack> {
             (Some(0x69 | 0x6b), _) => ("audio/mpeg", (None, None)),
             (Some(0xa5), _) => ("audio/ac3", (None, None)),
             (Some(0xa6), _) => ("audio/eac3", (None, None)),
-            (Some(0xa9..=0xac), _) => ("audio/vnd.dts", (None, None)),
+            (Some(0xa9), _) => ("audio/vnd.dts", (None, None)),
+            (Some(0xaa | 0xab), _) => ("audio/vnd.dts.hd", (None, None)),
+            (Some(0xac), _) => (DTS_EXPRESS, (None, None)),
             (Some(0xad), _) => ("audio/opus", (None, None)),
             (Some(0xdd), _) => ("audio/vorbis", (None, None)),
             (_, config) => ("audio/mp4a-latm", codec::aac(config.unwrap_or(&[]))),
@@ -618,8 +638,9 @@ fn audio_of(t: &Track) -> Option<ProbedAudioTrack> {
         b"ac-3" => ("audio/ac3", codec::ac3(record(b"dac3").unwrap_or(&[]))),
         b"ec-3" => ("audio/eac3", codec::eac3(record(b"dec3").unwrap_or(&[]))),
         b"ac-4" => ("audio/ac4", (None, None)),
-        b"dtsc" | b"dtse" => ("audio/vnd.dts", (None, None)),
+        b"dtsc" => ("audio/vnd.dts", (None, None)),
         b"dtsh" | b"dtsl" => ("audio/vnd.dts.hd", (None, None)),
+        b"dtse" => (DTS_EXPRESS, (None, None)),
         b"mlpa" => ("audio/true-hd", (None, None)),
         b"samr" => ("audio/3gpp", (Some(1), Some(8_000))),
         b"sawb" => ("audio/amr-wb", (Some(1), Some(16_000))),

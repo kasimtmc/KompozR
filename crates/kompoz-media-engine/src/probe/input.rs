@@ -100,6 +100,18 @@ impl<'a> Input<'a> {
     }
 }
 
+impl ByteSource for Input<'_> {
+    fn len(&self) -> u64 {
+        self.len
+    }
+
+    fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+        let data = self.read(at, buf.len() as u64);
+        buf[..data.len()].copy_from_slice(&data);
+        data.len()
+    }
+}
+
 /// A box of an MP4 file: its kind, where it starts, where its body does, where it ends.
 #[derive(Clone, Copy, Debug)]
 pub struct Mp4Box {

@@ -46,9 +46,11 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.metadata.emsg.EventMessage
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.id3.UrlLinkFrame
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.floor
@@ -61,7 +63,7 @@ import org.xmlpull.v1.XmlPullParser
  * session's id: the main thread's events, the GL thread's frames ([KompozVideoFrames]). The common code (Rust's
  * MediaPlaybackState) holds every policy: this only plays, and reports.
  *
- * Text crosses as UTF-8 `byte[]`; a list of texts as one, each ended by a NUL (the tracks: eight fields a track).
+ * Text crosses as UTF-8 `byte[]`; a list of texts as one, each ended by a NUL (the tracks: nine fields a track).
  */
 @OptIn(UnstableApi::class)
 internal class KompozMediaPlayer private constructor(
@@ -269,7 +271,10 @@ internal class KompozMediaPlayer private constructor(
         } else {
             null
         }
-        return DefaultMediaSourceFactory(stored ?: source)
+        // (DTS in MPEG-TS as ffmpeg and Blu-ray write it, stream type 0x82: Media3 reads it only when asked)
+        val extractors = DefaultExtractorsFactory()
+            .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS)
+        return DefaultMediaSourceFactory(stored ?: source, extractors)
             .setLoadErrorHandlingPolicy(NoRetryOnRefusal)
             .createMediaSource(item(uri))
     }
@@ -469,7 +474,8 @@ internal class KompozMediaPlayer private constructor(
                         if (f.frameRate > 0) rate = f.frameRate
                         if (f.bitrate > 0) bitrate = f.bitrate.toLong()
                     }
-                    C.TRACK_TYPE_AUDIO -> {
+                    // (sound no decoder plays isn't heard: listed by tracks() only)
+                    C.TRACK_TYPE_AUDIO -> if (group.isTrackSupported(i, true)) {
                         hasAudio = true
                         if (f.channelCount > 0) channels = f.channelCount.toLong()
                         if (f.sampleRate > 0) sampleRate = f.sampleRate.toLong()
@@ -524,9 +530,10 @@ internal class KompozMediaPlayer private constructor(
     }
 
     /**
-     * The tracks the common code knows (audio, video, text; the supported ones), eight texts each: id
-     * ("group:track"), type (0 audio, 1 video, 2 text), label, language, width, height, bitrate, selected (1/0). An
-     * adaptive video group selects all its variants: the selected one is the variant on screen.
+     * The tracks the common code knows (audio, video, text), nine texts each: id ("group:track"), type (0 audio,
+     * 1 video, 2 text), label, language, width, height, bitrate, selected (1/0), playable (1/0). Of the ones this
+     * device can't play only the sound is listed (DTS without a decoder: an app can tell why a film is silent), as
+     * the MediaCodec engine lists it. An adaptive video group selects all its variants: the selected one is the variant on screen.
      */
     private fun tracks(tracks: Tracks): ByteArray {
         val playing: Format? = player.videoFormat
@@ -540,7 +547,9 @@ internal class KompozMediaPlayer private constructor(
                 else -> return@forEachIndexed
             }
             for (ti in 0 until group.length) {
-                if (!group.isTrackSupported(ti)) continue
+                // (sound past a decoder's stated capabilities is tried all the same, as ExoPlayer's selector does)
+                val playable = group.isTrackSupported(ti, type == 0)
+                if (!playable && type != 0) continue
                 val f = group.getTrackFormat(ti)
                 // (a video variant: one track selected in its group, a variant chosen, is the one played; several,
                 // ExoPlayer adapts among them: the one whose chunks the renderer reads — two variants of one size, or
@@ -564,6 +573,7 @@ internal class KompozMediaPlayer private constructor(
                     f.height.coerceAtLeast(0).toString(),
                     (f.bitrate.takeIf { it > 0 } ?: f.peakBitrate.coerceAtLeast(0)).toString(),
                     if (selected) "1" else "0",
+                    if (playable) "1" else "0",
                 )
             }
         }
@@ -635,6 +645,8 @@ internal class KompozMediaPlayer private constructor(
         if (released) return
         val group = player.currentTracks.groups.getOrNull(groupIndex) ?: return
         if (trackIndex !in 0 until group.length) return
+        // (one no decoder plays would leave nothing playing)
+        if (!group.isTrackSupported(trackIndex, true)) return
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(group.type, false)
             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, trackIndex))

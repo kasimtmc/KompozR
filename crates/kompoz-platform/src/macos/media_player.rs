@@ -1671,6 +1671,7 @@ impl Shared {
                             height: h,
                             bitrate: peak as i32,
                             selected,
+                            playable: true,
                         });
                     }
                 } else if let Some(video) = &item.video_track {
@@ -1685,6 +1686,7 @@ impl Shared {
                         height: item.display.1,
                         bitrate: rate as i32,
                         selected: true,
+                        playable: true,
                     });
                 }
             }
@@ -1707,6 +1709,7 @@ impl Shared {
                     height: 0,
                     bitrate: 0,
                     selected,
+                    playable: true,
                 }
             };
             if !item.audio_options.is_empty() {
@@ -1726,6 +1729,7 @@ impl Shared {
                     height: 0,
                     bitrate: rate as i32,
                     selected: true,
+                    playable: true,
                 });
             }
             if !item.text_options.is_empty() {

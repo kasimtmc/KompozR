@@ -89,11 +89,11 @@ pub fn texts(bytes: &[u8]) -> Vec<String> {
     out
 }
 
-/// The tracks KompozMediaPlayer reports: eight texts each — id, type (0 audio, 1 video, 2 text), label, language,
-/// width, height, bitrate, selected (1/0); an empty label or language is none.
+/// The tracks KompozMediaPlayer reports: nine texts each — id, type (0 audio, 1 video, 2 text), label, language,
+/// width, height, bitrate, selected (1/0), playable (1/0); an empty label or language is none.
 pub fn tracks(bytes: &[u8]) -> Vec<MediaTrack> {
     let fields = texts(bytes);
-    let (chunks, _) = fields.as_chunks::<8>();
+    let (chunks, _) = fields.as_chunks::<9>();
     chunks
         .iter()
         .filter_map(|f| {
@@ -113,6 +113,7 @@ pub fn tracks(bytes: &[u8]) -> Vec<MediaTrack> {
                 height: f[5].parse().unwrap_or(0),
                 bitrate: f[6].parse().unwrap_or(0),
                 selected: f[7] == "1",
+                playable: f[8] == "1",
             })
         })
         .collect()
@@ -415,11 +416,11 @@ mod tests {
     }
 
     #[test]
-    fn tracks_come_eight_texts_each() {
-        let bytes = b"1:0\x000\x00\x00en\x000\x000\x0080000\x001\x00\
-                      1:1\x000\x00Commentary\x00fr\x000\x000\x000\x000\x00\
-                      0:0\x001\x00\x00\x00480\x00270\x00\x001\x00\
-                      9:9\x007\x00\x00\x000\x000\x000\x000\x00";
+    fn tracks_come_nine_texts_each() {
+        let bytes = b"1:0\x000\x00\x00en\x000\x000\x0080000\x001\x001\x00\
+                      1:1\x000\x00Commentary\x00fr\x000\x000\x000\x000\x000\x00\
+                      0:0\x001\x00\x00\x00480\x00270\x00\x001\x001\x00\
+                      9:9\x007\x00\x00\x000\x000\x000\x000\x001\x00";
         let t = tracks(bytes);
         assert_eq!(t.len(), 3);
         assert_eq!(t[0].id, "1:0");
@@ -429,7 +430,7 @@ mod tests {
         assert_eq!(t[0].bitrate, 80000);
         assert!(t[0].selected);
         assert_eq!(t[1].label.as_deref(), Some("Commentary"));
-        assert!(!t[1].selected);
+        assert!(!t[1].selected && !t[1].playable && t[0].playable);
         assert_eq!((t[2].r#type, t[2].width, t[2].height, t[2].bitrate), (TrackType::VIDEO, 480, 270, 0));
     }
 

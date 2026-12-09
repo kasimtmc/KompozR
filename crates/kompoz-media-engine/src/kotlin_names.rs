@@ -32,6 +32,32 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::sound::SoundContainer;
+    impl ::kompoz_runtime::kt::KtToString for SoundContainer {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Mp4 => "Mp4",
+                Self::Matroska => "Matroska",
+                Self::MpegTs => "MpegTs",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::sound::ts::Kind;
+    impl ::kompoz_runtime::kt::KtToString for Kind {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Video => "Video",
+                Self::Audio => "Audio",
+                Self::Text => "Text",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::streaming::Container;
     impl ::kompoz_runtime::kt::KtToString for Container {
         fn kt_write(&self, out: &mut String) {

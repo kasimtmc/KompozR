@@ -227,6 +227,7 @@ impl StreamTrack {
             height,
             bitrate: self.bitrate.min(i32::MAX as u64) as i32,
             selected,
+            playable: true,
         }
     }
 }

@@ -634,9 +634,10 @@ impl MediaPlaybackState {
     // ---- Tracks ----
 
     /// Plays `track`: that audio language, that video variant (no longer adaptive: see
-    /// [`clear_track_selection`](Self::clear_track_selection)), those subtitles ([`cues`](Self::cues)).
+    /// [`clear_track_selection`](Self::clear_track_selection)), those subtitles ([`cues`](Self::cues)). One that can't
+    /// be played ([`MediaTrack::playable`]) isn't selected: what plays goes on.
     pub fn select_track(&self, track: &MediaTrack) {
-        if self.0.disposed.get() {
+        if self.0.disposed.get() || !track.playable {
             return;
         }
         let id = track.id.clone();

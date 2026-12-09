@@ -408,6 +408,47 @@ pub fn decoder_config(mime: &str, config: &[u8]) -> VideoConfig {
     c
 }
 
+/// MPEG-1's or MPEG-2's sequence header in a picture's data (ISO 13818-2), with what MPEG-2 adds after it.
+pub fn mpeg_video(data: &[u8]) -> VideoConfig {
+    let mut c = VideoConfig::default();
+    let start = |at: usize, code: u8| {
+        let rest = data.get(at..)?;
+        Some(at + rest.windows(4).position(|w| w == [0, 0, 1, code])? + 4)
+    };
+    let mut read = || {
+        let sequence = start(0, 0xB3)?;
+        let mut b = Bits::new(&data[sequence..]);
+        let (w, h, aspect) = (b.u(12)?, b.u(12)?, b.u(4)?);
+        let (n, d) = [(24_000, 1001), (24, 1), (25, 1), (30_000, 1001), (30, 1), (50, 1), (60_000, 1001), (60, 1)]
+            .get((b.u(4)? as usize).checked_sub(1)?)
+            .copied()?;
+        (c.size, c.bit_depth, c.frame_rate) = (size(w.into(), h.into()), Some(8), rate(n, d));
+        // (MPEG-2's extension; MPEG-1 has none, its pixels taken as square)
+        let mut b = Bits::new(&data[start(sequence, 0xB5)?..]);
+        if b.u(4)? != 1 {
+            return None;
+        }
+        b.u(8 + 1 + 2)?;
+        let (w, h) = (b.u(2)? << 12 | w, b.u(2)? << 12 | h);
+        b.u(12 + 1 + 8 + 1)?;
+        let (more_n, more_d) = (u64::from(b.u(2)?) + 1, u64::from(b.u(5)?) + 1);
+        (c.size, c.frame_rate) = (size(w.into(), h.into()), rate(n * more_n, d * more_d));
+        // (the shape of the whole picture)
+        let shape = [(4, 3), (16, 9), (221, 100)].get((aspect as usize).wrapping_sub(2));
+        c.pixel_aspect = shape.filter(|_| w > 0 && h > 0).map(|(x, y)| (x * h, y * w));
+        let mut b = Bits::new(&data[start(start(sequence, 0xB5)?, 0xB5)?..]);
+        if b.u(4)? == 2 {
+            b.u(3)?;
+            if b.flag()? {
+                c.codes = Codes::new(b.u(8)?, b.u(8)?, b.u(8)?, None);
+            }
+        }
+        Some(())
+    };
+    read();
+    c
+}
+
 /// What the 16-bit length at `at` counts.
 fn prefixed<'a>(b: &'a [u8], at: &mut usize) -> Option<&'a [u8]> {
     let n = usize::from(u16::from_be_bytes([*b.get(*at)?, *b.get(*at + 1)?]));
