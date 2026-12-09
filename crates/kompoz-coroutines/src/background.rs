@@ -43,6 +43,16 @@ pub fn run_queued_background_work() -> bool {
     run_queued_work()
 }
 
+/// Whether work given to the background waits for the dispatcher to run it: on the web alone.
+pub(crate) fn has_queued_work() -> bool {
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    {
+        !QUEUED.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+    false
+}
+
 /// [`run_queued_background_work`] on the web; natively there never is any (the workers run it).
 pub(crate) fn run_queued_work() -> bool {
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
