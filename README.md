@@ -81,6 +81,7 @@ cargo xtask android install             # on an Android device or emulator
 - [The guide](docs/guide/en/README.md) (English) · [Rehber](docs/guide/tr/README.md) (Türkçe)
 - [Components list](docs/components.md) · [Known limits](docs/limits.md) · [Changelog](CHANGELOG.md)
 - Tools: [hot restart](docs/reference/en/hot-restart.md), [previews](docs/reference/en/previews.md), packaging (`cargo xtask package`), the editors ([VS Code](editors/vscode-kompozr/README.md), [RustRover and CLion](editors/jetbrains-kompozr/README.md), Kate through `kompoz-lsp --kate`)
+- Video: [the AV1 decoder](docs/reference/en/av1-decoder.md), its license and patents
 - [Contributing](CONTRIBUTING.md)
 
 ## Status

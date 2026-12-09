@@ -289,6 +289,8 @@ kompoz-material3/button_groups kompozable ButtonGroupWithCustomItemSample - crat
 * super ByValue - Key
 kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueItems rr crates/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs
 * super Bytes - ByteSource
+* super CArc - T
+* super CRef - T
 * fn CacheConfig dd crates/kompoz-media-engine/src/types.rs
 * super CacheDrawModifierNode - DrawModifierNode
 * super CacheDrawModifierNode - ModifierNode
@@ -640,6 +642,8 @@ kompoz-navigation3/navigation3 kompozable DialogSample - crates/kompoz-navigatio
 * kompozable DisclosedContent dddr crates/kompoz-unstyled/src/disclosure.rs
 * kompozable Disclosure rrdr crates/kompoz-unstyled/src/disclosure.rs
 * kompozable DisclosureButton ddddddr crates/kompoz-unstyled/src/disclosure.rs
+* super DisjointImmutGuard - V
+* super DisjointMutGuard - V
 * kompozable DismissEffect rR crates/kompoz-material3/src/swipe_to_dismiss_box.rs
 * kompozable DismissibleDrawerSheet ddddddr crates/kompoz-material3/src/navigation_drawer.rs
 * kompozable DismissibleDrawerSheetWithDrawerState rddddddr crates/kompoz-material3/src/navigation_drawer.rs
@@ -1558,6 +1562,7 @@ kompoz-foundation/text_input kompozable ModelField rr crates/kompoz-foundation/t
 * super MotionSchemeSpecs - KtClassOf
 * super MouseInjectionScope - InjectionScope
 * super MouseObserver - MouseSelectionObserver
+* super MsacContext - MsacAsmContext
 kompoz-material3/carousel kompozable MultiAspectCarouselRowSample - crates/kompoz-material3/tests/carousel.rs
 * kompozable MultiChoiceSegmentedButtonRow ddr crates/kompoz-material3/src/segmented_button.rs
 * kompozable MultiContentLayout rdr crates/kompoz-ui/src/layout/composables.rs
@@ -3003,6 +3008,7 @@ guide-examples/accessibility kompozable WifiSettings - docs/guide/examples/rs/ac
 * super WithAlignmentLineNode - ModifierNode
 * super WithAlignmentLineNode - ParentDataModifierNode
 kompoz-runtime/macros kompozable WithContent rr crates/kompoz-runtime/tests/macros.rs
+* super WithStride - T
 kompoz-foundation/selection kompozable WithToolbar rr crates/kompoz-foundation/tests/selection.rs
 * super WrapContentElement - ModifierNodeElement
 * super WrapContentNode - LayoutModifierNode
