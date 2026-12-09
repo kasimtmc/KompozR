@@ -302,8 +302,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   kopyalanmadan verilir (kompoz-graphics'te `video::software`) ve düzlemler olarak yüklenir; sınamalar her düzeni
   FFmpeg'in kendi çevirmesiyle karşılaştırır. Alt örneklenmiş 8 bitlik renk, GPU'nun doku süzgecinde 8 bit
   duyarlıkla ara değerlenir: tam bir çevirmeden 255'te en çok 3 kod sapar (lavapipe; 10 ve 12 bitlik düzlemler tam
-  çıkar). BT.601, BT.709, BT.2020 (sabit olmayan parlaklık) ve birim dışındaki matrisler (SMPTE 240M, YCgCo,
-  BT.2020'nin sabit parlaklığı, ICtCp) resmin yüksekliğine göre BT.601 ya da BT.709 olarak gösterilir. Linux: çizicinin GPU'su çözücününkiyse VA-API
+  çıkar). H.273'ün her matrisi dediği gibi çevrilir: BT.601, BT.709, BT.2020, FCC'ninki, SMPTE 240M, YCgCo, ST
+  2085'in Y'D'zD'x'i, ana değerlerden türetilenler, birim; BT.2020'nin sabit parlaklığı aktarımdan geçerek (G doğrusal
+  ışıktan), ICtCp (PQ'nunki ve HLG'ninki, HLG'de BT.2100'ün sahne ışığı), YCgCo-R (kayıpsız, tam). Sınamalar her birini
+  zimg'in çevirmesiyle karşılaştırır (zimg'in başka türlü aldığı ya da hiç bilmediği HLG ICtCp'si ve YCgCo-R için
+  H.273'ün ve BT.2100'ün denklemleriyle). ST 2085'in XYZ ana değerleri (H.273 ana değerleri 10) çizicide yok:
+  BT.709'unkiler olarak gösterilir. Yalnız belirtilmemiş (2) bir matris tahmin edilir: resmin yüksekliğine göre
+  BT.601 ya da BT.709. Linux: çizicinin GPU'su çözücününkiyse VA-API
   çözücünün dmabuf'ları yerinde alınır (yoksa ve yazılım çözücülerde düzlemler bellekte, yüklenir: tek kopya, işlemcide
   çevirme yok); NVIDIA'nın kendi çözücüleri kareleri bellekte verir. macOS: piksel tamponlarının IOSurface'ları
   yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa

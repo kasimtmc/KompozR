@@ -199,8 +199,13 @@ impl VideoPixelFormat {
     }
 }
 
-/// How YCbCr values are R'G'B' (ITU-T H.273's MatrixCoefficients): BT.601's (SD), BT.709's (HD), BT.2020's
-/// non-constant luminance (UHD, HDR), or none (the values are G'B'R' already: RGB coded as YCbCr's planes).
+/// How YCbCr values are R'G'B' (ITU-T H.273's MatrixCoefficients, its code point in brackets): a luma and two
+/// colour differences weighted by Kr and Kb — BT.601's (SD, 5 and 6), BT.709's (HD, 1), BT.2020's non-constant
+/// luminance (UHD, HDR, 9), the FCC's (4), SMPTE 240M's (7), or derived from the frame's primaries (12) —; YCgCo
+/// (8); SMPTE ST 2085's Y'D'zD'x (11); none (the values are G'B'R' already: RGB coded as YCbCr's planes, 0). The
+/// ones not a matrix of the R'G'B' values: BT.2020's constant luminance (10; and derived from the primaries, 13),
+/// BT.2100's ICtCp (14, for PQ or HLG), and YCgCo-R (16 "even" and 17 "odd": lossless, integer lifting of RGB two
+/// or one bit shallower than the coded samples, full range). See [`VideoColor::matrix_step`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum YCbCrMatrix {
     Bt601,
@@ -208,16 +213,131 @@ pub enum YCbCrMatrix {
     Bt709,
     Bt2020,
     Identity,
+    /// (stage 18) The FCC's (H.273 4): Kr 0.30, Kb 0.11.
+    Fcc,
+    /// (stage 18) SMPTE 240M's (H.273 7): Kr 0.212, Kb 0.087.
+    Smpte240,
+    /// (stage 18) YCgCo (H.273 8): Cg in the Cb plane, Co in the Cr plane.
+    YCgCo,
+    /// (stage 18) YCgCo-R, "even" (H.273 16): RGB of the coded depth less 2, lifted losslessly.
+    YCgCoRe,
+    /// (stage 18) YCgCo-R, "odd" (H.273 17): RGB of the coded depth less 1.
+    YCgCoRo,
+    /// (stage 18) BT.2020's constant luminance (H.273 10): Y' the transfer of the linear light's luminance.
+    Bt2020Constant,
+    /// (stage 18) SMPTE ST 2085's Y'D'zD'x (H.273 11).
+    St2085,
+    /// (stage 18) Kr and Kb derived from the frame's primaries, non-constant luminance (H.273 12).
+    ChromaticityDerived,
+    /// (stage 18) Kr and Kb derived from the frame's primaries, constant luminance (H.273 13).
+    ChromaticityDerivedConstant,
+    /// (stage 18) BT.2100's ICtCp (H.273 14), its PQ or HLG form as the transfer says.
+    ICtCp,
 }
 
 impl YCbCrMatrix {
-    /// Its luma weights of red and blue (Kr, Kb).
+    /// Its luma weights of red and blue (Kr, Kb) where they are fixed; (0, 0) for the matrices without (identity,
+    /// YCgCo's, ST 2085's, ICtCp) or derived from the primaries ([`VideoColor::kr_kb`] has those).
     pub const fn kr_kb(self) -> (f32, f32) {
         match self {
             YCbCrMatrix::Bt601 => (0.299, 0.114),
             YCbCrMatrix::Bt709 => (0.2126, 0.0722),
-            YCbCrMatrix::Bt2020 => (0.2627, 0.0593),
-            YCbCrMatrix::Identity => (0.0, 0.0),
+            YCbCrMatrix::Bt2020 | YCbCrMatrix::Bt2020Constant => (0.2627, 0.0593),
+            YCbCrMatrix::Fcc => (0.30, 0.11),
+            YCbCrMatrix::Smpte240 => (0.212, 0.087),
+            YCbCrMatrix::Identity
+            | YCbCrMatrix::YCgCo
+            | YCbCrMatrix::YCgCoRe
+            | YCbCrMatrix::YCgCoRo
+            | YCbCrMatrix::St2085
+            | YCbCrMatrix::ChromaticityDerived
+            | YCbCrMatrix::ChromaticityDerivedConstant
+            | YCbCrMatrix::ICtCp => (0.0, 0.0),
+        }
+    }
+}
+
+/// (stage 18) The transfer function a non-linear [`MatrixStep`] goes through linear light with (scene light: the
+/// inverse OETF and the OETF; PQ's display light, normalised to 10000 cd/m²).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum StepCurve {
+    /// BT.709's and BT.2020's OETF (the SDR transfers).
+    Bt709,
+    Pq,
+    Hlg,
+    /// None (linear values).
+    Linear,
+}
+
+/// (stage 18) What follows the affine map of [`VideoColor::ycbcr_to_rgb`] to give R'G'B' (shaders/video.slang's
+/// `matrixStep`, `cpu::matrix_step`).
+///
+/// For all but [`Affine`](MatrixStep::Affine) the map's rows are diagonal — `rows[i][i]` scales component `i`,
+/// `rows[i][3]` offsets it — and their other entries carry the step's constants:
+/// - constant luminance: the normalised Y', Pb, Pr in, and `rows[0][1]`, `rows[0][2]` Kr and Kb, `rows[1][0]`,
+///   `rows[1][2]` Nb and Pb, `rows[2][0]`, `rows[2][1]` Nr and Pr (the colour differences' scales below and above
+///   zero: Nb = TF(1 − Kb), Pb = 1 − TF(Kb), H.273's equations 59 to 68);
+/// - ICtCp: the normalised I, Ct, Cp in (no constants);
+/// - YCgCo-R: the integer codes Y, Cg, Co in (Cg and Co centred on zero), and `rows[0][1]` RGB's largest code.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum MatrixStep {
+    /// The map gives R'G'B' itself.
+    Affine,
+    /// Y' and the colour differences to linear R, B and luminance, G from them, encoded again.
+    ConstantLuminance(StepCurve),
+    /// I, Ct, Cp to L'M'S', linear LMS, linear BT.2020 RGB, encoded again (PQ's matrix, or HLG's).
+    ICtCp { hlg: bool },
+    /// The lossless lifting of H.273's equations 62 to 65 on the rounded codes.
+    YCgCoR,
+}
+
+impl MatrixStep {
+    /// Its number in video.slang (in the uniforms' `chroma.z`, times 16).
+    pub const fn code(self) -> u32 {
+        match self {
+            MatrixStep::Affine => 0,
+            MatrixStep::ConstantLuminance(StepCurve::Bt709) => 1,
+            MatrixStep::ConstantLuminance(StepCurve::Pq) => 2,
+            MatrixStep::ConstantLuminance(StepCurve::Hlg) => 3,
+            MatrixStep::ConstantLuminance(StepCurve::Linear) => 4,
+            MatrixStep::ICtCp { hlg: false } => 5,
+            MatrixStep::ICtCp { hlg: true } => 6,
+            MatrixStep::YCgCoR => 7,
+        }
+    }
+}
+
+impl StepCurve {
+    /// Linear light from a value.
+    pub fn to_linear(self, v: f32) -> f32 {
+        match self {
+            StepCurve::Bt709 => {
+                if v < 0.081 {
+                    v / 4.5
+                } else {
+                    ((v + 0.099) / 1.099).powf(1.0 / 0.45)
+                }
+            }
+            StepCurve::Pq => cpu::pq_to_nits(v) / 10000.0,
+            StepCurve::Hlg => cpu::hlg_to_scene(v),
+            StepCurve::Linear => v,
+        }
+    }
+
+    /// A value from linear light ([`to_linear`](StepCurve::to_linear)'s inverse; BT.709's line extended below
+    /// zero, PQ and HLG from zero).
+    pub fn from_linear(self, l: f32) -> f32 {
+        match self {
+            StepCurve::Bt709 => {
+                if l < 0.018 {
+                    l * 4.5
+                } else {
+                    1.099 * l.powf(0.45) - 0.099
+                }
+            }
+            StepCurve::Pq => cpu::nits_to_pq(l * 10000.0),
+            StepCurve::Hlg => cpu::scene_to_hlg(l),
+            StepCurve::Linear => l,
         }
     }
 }
@@ -375,8 +495,18 @@ impl VideoColor {
         let matrix = match matrix {
             0 => YCbCrMatrix::Identity,
             1 => YCbCrMatrix::Bt709,
+            4 => YCbCrMatrix::Fcc,
             5 | 6 => YCbCrMatrix::Bt601,
-            9 | 10 => YCbCrMatrix::Bt2020,
+            7 => YCbCrMatrix::Smpte240,
+            8 => YCbCrMatrix::YCgCo,
+            9 => YCbCrMatrix::Bt2020,
+            10 => YCbCrMatrix::Bt2020Constant,
+            11 => YCbCrMatrix::St2085,
+            12 => YCbCrMatrix::ChromaticityDerived,
+            13 => YCbCrMatrix::ChromaticityDerivedConstant,
+            14 => YCbCrMatrix::ICtCp,
+            16 => YCbCrMatrix::YCgCoRe,
+            17 => YCbCrMatrix::YCgCoRo,
             _ if primaries == ColorPrimaries::Bt2020 => YCbCrMatrix::Bt2020,
             _ if sd => YCbCrMatrix::Bt601,
             _ => YCbCrMatrix::Bt709,
@@ -395,28 +525,101 @@ impl VideoColor {
     /// to R'G'B' (0..1 in range), as three rows `[a, b, c, d]`: `R' = a·Y + b·Cb + c·Cr + d` (and G', B'). Its
     /// bit depth, the container's alignment, the range and the matrix all folded in. RGB formats: the identity.
     /// Luma alone ([`VideoPixelFormat::is_monochrome`]): its chroma neutral (grey: R' = G' = B' = Y'), the Cb and Cr
-    /// columns zero (what is sampled there unread).
+    /// columns zero (what is sampled there unread). (stage 18) Where the matrix isn't a matrix of R'G'B'
+    /// ([`matrix_step`](VideoColor::matrix_step) not affine): what that step starts from, its rows diagonal and
+    /// carrying its constants.
     pub fn ycbcr_to_rgb(&self, format: VideoPixelFormat) -> [[f32; 4]; 3] {
         if !format.is_ycbcr() {
             return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
         }
         let (bits, scale) = format.code_scale();
         if format.is_monochrome() {
-            // (Y' in luma's range, whatever the matrix: the Identity's G' row is that map alone.)
+            if matches!(self.matrix, YCbCrMatrix::YCgCoRe | YCbCrMatrix::YCgCoRo) {
+                // (Grey of YCgCo-R: Y's code is RGB's, of the shallower depth.)
+                let g = [scale / self.ycgco_r_max(bits), 0.0, 0.0, 0.0];
+                return [g; 3];
+            }
+            // (Y' in luma's range, whatever the matrix: the Identity's G' row is that map alone — every matrix's
+            // grey, constant luminance's and ICtCp's too.)
             let g = VideoColor { matrix: YCbCrMatrix::Identity, ..*self }.ycbcr_to_rgb_scaled(bits, scale)[1];
             return [g; 3];
         }
         self.ycbcr_to_rgb_scaled(bits, scale)
     }
 
+    /// (stage 18) What turns the map's output into R'G'B' for a frame in `format`: nothing for the matrices of
+    /// R'G'B' (and for RGB formats and luma alone); constant luminance through the frame's transfer function (an
+    /// SDR one's BT.709 OETF); ICtCp's PQ form, or its HLG one for an HLG frame; YCgCo-R's lifting.
+    pub fn matrix_step(&self, format: VideoPixelFormat) -> MatrixStep {
+        if !format.is_ycbcr() || format.is_monochrome() {
+            return MatrixStep::Affine;
+        }
+        match self.matrix {
+            YCbCrMatrix::Bt2020Constant | YCbCrMatrix::ChromaticityDerivedConstant => {
+                MatrixStep::ConstantLuminance(match self.transfer {
+                    ColorTransfer::Pq => StepCurve::Pq,
+                    ColorTransfer::Hlg => StepCurve::Hlg,
+                    ColorTransfer::Linear => StepCurve::Linear,
+                    ColorTransfer::Sdr | ColorTransfer::Log(_) => StepCurve::Bt709,
+                })
+            }
+            // (ICtCp is PQ's or HLG's alone: PQ's for any other transfer.)
+            YCbCrMatrix::ICtCp => MatrixStep::ICtCp { hlg: self.transfer == ColorTransfer::Hlg },
+            YCbCrMatrix::YCgCoRe | YCbCrMatrix::YCgCoRo => MatrixStep::YCgCoR,
+            _ => MatrixStep::Affine,
+        }
+    }
+
+    /// (stage 18) Its luma weights of red and blue (Kr, Kb): the matrix's, or derived from the primaries (H.273's
+    /// equations 32 to 37: the primaries' luminances in the white's XYZ) for the chromaticity-derived ones; (0, 0)
+    /// for the matrices without.
+    pub fn kr_kb(&self) -> (f32, f32) {
+        if !matches!(self.matrix, YCbCrMatrix::ChromaticityDerived | YCbCrMatrix::ChromaticityDerivedConstant) {
+            return self.matrix.kr_kb();
+        }
+        let [r, g, b, w] = self.primaries.chromaticities().map(|(x, y)| (x as f64, y as f64));
+        // (Each primary's XYZ at luminance 1, scaled so they add up to the white's: their luminances then are
+        // the scales.)
+        let xyz = |(x, y): (f64, f64)| [x / y, 1.0, (1.0 - x - y) / y];
+        let m = [xyz(r), xyz(g), xyz(b)];
+        let white = xyz(w);
+        let det = |a: [[f64; 3]; 3]| {
+            a[0][0] * (a[1][1] * a[2][2] - a[2][1] * a[1][2]) - a[1][0] * (a[0][1] * a[2][2] - a[2][1] * a[0][2])
+                + a[2][0] * (a[0][1] * a[1][2] - a[1][1] * a[0][2])
+        };
+        // (Solve m^T·s = white by Cramer's rule: column k of the system is primary k's XYZ.)
+        let d = det(m);
+        let solve = |k: usize| {
+            let mut a = m;
+            a[k] = white;
+            det(a) / d
+        };
+        (solve(0) as f32, solve(2) as f32)
+    }
+
+    /// YCgCo-R's RGB largest code at a coded depth of `bits`.
+    fn ycgco_r_max(&self, bits: u32) -> f32 {
+        let shallower = if self.matrix == YCbCrMatrix::YCgCoRe { 2 } else { 1 };
+        ((1u64 << bits.saturating_sub(shallower).max(1)) - 1) as f32
+    }
+
     /// The same map for what a Vulkan sampler YCbCr conversion in the YCBCR_IDENTITY model and the ITU_FULL range
     /// gives: (Cr, Y, Cb), each code c of `format`'s own n bits read as c / (2ⁿ − 1), and chroma already centred on
     /// zero (that model expands the range: 2ⁿ⁻¹ / (2ⁿ − 1) taken off Cb and Cr; only RGB_IDENTITY leaves them).
+    /// (stage 18) A non-affine [`matrix_step`](VideoColor::matrix_step)'s diagonal rows stay in (Y, Cb, Cr)'s
+    /// order (video.slang takes the converted sample's (Cr, Y, Cb) in that order for them), only their offsets
+    /// moved.
     pub fn ycbcr_to_rgb_converted(&self, format: VideoPixelFormat) -> [[f32; 4]; 3] {
         let bits = format.code_scale().0;
         let max = ((1u64 << bits) - 1) as f32;
         let center = (1u64 << (bits - 1)) as f32 / max;
         let m = self.ycbcr_to_rgb_scaled(bits, max);
+        if self.matrix_step(format) != MatrixStep::Affine {
+            let mut m = m;
+            m[1][3] += m[1][1] * center;
+            m[2][3] += m[2][2] * center;
+            return m;
+        }
         m.map(|r| [r[2], r[0], r[1], r[3] + (r[1] + r[2]) * center])
     }
 
@@ -424,8 +627,17 @@ impl VideoColor {
     fn ycbcr_to_rgb_scaled(&self, bits: u32, scale: f32) -> [[f32; 4]; 3] {
         let max = ((1u64 << bits) - 1) as f32;
         let k = (1u64 << (bits - 8)) as f32; // (8-bit codes scaled to the depth)
+        if matches!(self.matrix, YCbCrMatrix::YCgCoRe | YCbCrMatrix::YCgCoRo) {
+            // (The codes themselves, chroma centred on zero; full range whatever the frame says: YCgCo-R has no
+            // limited range.)
+            let half = (1u64 << (bits - 1)) as f32;
+            return [[scale, self.ycgco_r_max(bits), 0.0, 0.0], [0.0, scale, 0.0, -half], [0.0, 0.0, scale, -half]];
+        }
         // A code c of luma is (c - y0) / ys, of chroma (c - c0) / cs (−0.5..0.5); c = v · scale.
         let (y0, ys, c0, cs) = match self.range {
+            // (YCgCo's limited range is R'G'B''s, made YCgCo after (H.273's equations 44 to 58): Cg and Co as wide
+            // as luma, 219 codes at 8 bits.)
+            ColorRange::Limited if self.matrix == YCbCrMatrix::YCgCo => (16.0 * k, 219.0 * k, 128.0 * k, 219.0 * k),
             ColorRange::Limited => (16.0 * k, 219.0 * k, 128.0 * k, 224.0 * k),
             ColorRange::Full => (0.0, max, 128.0 * k, max),
         };
@@ -436,15 +648,37 @@ impl VideoColor {
             // (G', B', R' coded as Y, Cb, Cr, each in luma's range.)
             return [[0.0, 0.0, ya, yb], [ya, 0.0, 0.0, yb], [0.0, ya, 0.0, yb]];
         }
-        let (kr, kb) = self.matrix.kr_kb();
-        let kg = 1.0 - kr - kb;
-        // R' = Y' + 2(1−Kr)·Pr; B' = Y' + 2(1−Kb)·Pb; G' = (Y' − Kr·R' − Kb·B') / Kg.
-        let r_pr = 2.0 * (1.0 - kr);
-        let b_pb = 2.0 * (1.0 - kb);
-        let g_pb = -kb * b_pb / kg;
-        let g_pr = -kr * r_pr / kg;
-        let row = |pb: f32, pr: f32| [ya, pb * ca, pr * ca, yb + pb * cb + pr * cb];
-        [row(0.0, r_pr), row(g_pb, g_pr), row(b_pb, 0.0)]
+        let (kr, kb) = self.kr_kb();
+        match self.matrix_step(VideoPixelFormat::I444) {
+            MatrixStep::ConstantLuminance(curve) => {
+                // (Y', Pb, Pr normalised; Kr, Kb and the differences' scales below and above zero.)
+                let nb = curve.from_linear(1.0 - kb);
+                let pb = 1.0 - curve.from_linear(kb);
+                let nr = curve.from_linear(1.0 - kr);
+                let pr = 1.0 - curve.from_linear(kr);
+                return [[ya, kr, kb, yb], [nb, ca, pb, cb], [nr, pr, ca, cb]];
+            }
+            MatrixStep::ICtCp { .. } => return [[ya, 0.0, 0.0, yb], [0.0, ca, 0.0, cb], [0.0, 0.0, ca, cb]],
+            _ => {}
+        }
+        // R'G'B' = m · (Y', Pb, Pr).
+        let m: [[f32; 3]; 3] = match self.matrix {
+            // (H.273's equations 44 to 58: Cg in Cb, Co in Cr.)
+            YCbCrMatrix::YCgCo => [[1.0, -1.0, 1.0], [1.0, 1.0, 0.0], [1.0, -1.0, -1.0]],
+            // (SMPTE ST 2085: Y' = G', D'z = (c1·B' − Y') / 2, D'x = (R' − c2·Y') / 2.)
+            YCbCrMatrix::St2085 => {
+                let (c1, c2) = (0.986_566, 0.991_902);
+                [[c2, 0.0, 2.0], [1.0, 0.0, 0.0], [1.0 / c1, 2.0 / c1, 0.0]]
+            }
+            _ => {
+                // R' = Y' + 2(1−Kr)·Pr; B' = Y' + 2(1−Kb)·Pb; G' = (Y' − Kr·R' − Kb·B') / Kg.
+                let kg = 1.0 - kr - kb;
+                let r_pr = 2.0 * (1.0 - kr);
+                let b_pb = 2.0 * (1.0 - kb);
+                [[1.0, 0.0, r_pr], [1.0, -kb * b_pb / kg, -kr * r_pr / kg], [1.0, b_pb, 0.0]]
+            }
+        };
+        m.map(|r| [r[0] * ya, r[1] * ca, r[2] * ca, r[0] * yb + (r[1] + r[2]) * cb])
     }
 }
 
@@ -862,9 +1096,213 @@ mod tests {
         );
         assert!(hdr10.is_hdr() && hdr10.chroma_siting == ChromaSiting::LEFT);
         assert_eq!(VideoColor::from_h273(9, 18, 2, true, 1080).matrix, YCbCrMatrix::Bt2020);
+        // (stage 18) Every matrix H.273 has but ST 2085's neighbours: none guessed.
+        for (code, matrix) in [
+            (4, YCbCrMatrix::Fcc),
+            (7, YCbCrMatrix::Smpte240),
+            (8, YCbCrMatrix::YCgCo),
+            (10, YCbCrMatrix::Bt2020Constant),
+            (11, YCbCrMatrix::St2085),
+            (12, YCbCrMatrix::ChromaticityDerived),
+            (13, YCbCrMatrix::ChromaticityDerivedConstant),
+            (14, YCbCrMatrix::ICtCp),
+            (16, YCbCrMatrix::YCgCoRe),
+            (17, YCbCrMatrix::YCgCoRo),
+        ] {
+            assert_eq!(VideoColor::from_h273(9, 16, code, false, 2160).matrix, matrix);
+        }
         // Unspecified: SD is BT.601, HD BT.709.
         assert_eq!(VideoColor::from_h273(2, 2, 2, false, 480).matrix, YCbCrMatrix::Bt601);
         assert_eq!(VideoColor::from_h273(2, 2, 2, false, 1080), VideoColor::BT709);
+    }
+
+    /// (stage 18) R'G'B' coded in `color`'s matrix by H.273's and BT.2100's equations, written independently of
+    /// the decoding (f64): the codes at `bits` bits.
+    fn encode(color: &VideoColor, rgb: [f64; 3], bits: u32) -> [f64; 3] {
+        let k = (1u32 << (bits - 8)) as f64;
+        let max = ((1u32 << bits) - 1) as f64;
+        let full = color.range == ColorRange::Full;
+        let (y0, ys, c0, cs) =
+            if full { (0.0, max, 128.0 * k, max) } else { (16.0 * k, 219.0 * k, 128.0 * k, 224.0 * k) };
+        let quantize = |[y, pb, pr]: [f64; 3], cs: f64| [y * ys + y0, pb * cs + c0, pr * cs + c0];
+        let [r, g, b] = rgb;
+        let bt709 = |l: f64| if l < 0.018 { 4.5 * l } else { 1.099 * l.powf(0.45) - 0.099 };
+        let bt709_inverse = |v: f64| if v < 0.081 { v / 4.5 } else { ((v + 0.099) / 1.099).powf(1.0 / 0.45) };
+        match color.matrix {
+            YCbCrMatrix::YCgCo => {
+                let y = 0.25 * r + 0.5 * g + 0.25 * b;
+                quantize([y, g - y, 0.5 * (r - b)], if full { max } else { 219.0 * k })
+            }
+            YCbCrMatrix::YCgCoRe | YCbCrMatrix::YCgCoRo => {
+                let shallower = if color.matrix == YCbCrMatrix::YCgCoRe { 2 } else { 1 };
+                let rgb_max = ((1i64 << (bits - shallower)) - 1) as f64;
+                let [r, g, b] = [r, g, b].map(|v| (v * rgb_max).round() as i64);
+                let co = r - b;
+                let t = b + (co >> 1);
+                let cg = g - t;
+                let half = 1i64 << (bits - 1);
+                [(t + (cg >> 1)) as f64, (cg + half) as f64, (co + half) as f64]
+            }
+            YCbCrMatrix::St2085 => {
+                let (c1, c2) = (0.986_566, 0.991_902);
+                quantize([g, (c1 * b - g) / 2.0, (r - c2 * g) / 2.0], cs)
+            }
+            YCbCrMatrix::Bt2020Constant => {
+                let (kr, kb) = (0.2627, 0.0593);
+                let [rl, gl, bl] = [r, g, b].map(bt709_inverse);
+                let y = bt709(kr * rl + (1.0 - kr - kb) * gl + kb * bl);
+                let diff =
+                    |d: f64, k: f64| if d < 0.0 { d / (2.0 * bt709(1.0 - k)) } else { d / (2.0 * (1.0 - bt709(k))) };
+                quantize([y, diff(b - y, kb), diff(r - y, kr)], cs)
+            }
+            YCbCrMatrix::ICtCp => {
+                let hlg = color.transfer == ColorTransfer::Hlg;
+                let mul = |m: [[f64; 3]; 3], v: [f64; 3]| -> [f64; 3] {
+                    std::array::from_fn(|i| (m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2]) / 4096.0)
+                };
+                let (a, bb): (f64, f64) = (0.178_832_77, 0.284_668_92);
+                let c = 0.5 - a * (4.0 * a).ln();
+                let hlg_oetf = |l: f64| if l <= 1.0 / 12.0 { (3.0 * l).sqrt() } else { a * (12.0 * l - bb).ln() + c };
+                let hlg_inverse = |e: f64| if e <= 0.5 { e * e / 3.0 } else { (((e - c) / a).exp() + bb) / 12.0 };
+                let (m1, m2) = (2610.0 / 16384.0, 2523.0 / 4096.0 * 128.0);
+                let (c1, c2, c3) = (3424.0 / 4096.0, 2413.0 / 4096.0 * 32.0, 2392.0 / 4096.0 * 32.0);
+                let pq = |l: f64| {
+                    let y = l.max(0.0).powf(m1);
+                    ((c1 + c2 * y) / (1.0 + c3 * y)).powf(m2)
+                };
+                let pq_inverse = |e: f64| {
+                    let p = e.powf(1.0 / m2);
+                    ((p - c1).max(0.0) / (c2 - c3 * p)).powf(1.0 / m1)
+                };
+                let linear = [r, g, b].map(|v| if hlg { hlg_inverse(v) } else { pq_inverse(v) });
+                let lms = mul([[1688.0, 2146.0, 262.0], [683.0, 2951.0, 462.0], [99.0, 309.0, 3688.0]], linear)
+                    .map(|v| if hlg { hlg_oetf(v) } else { pq(v) });
+                let to_itp = if hlg {
+                    [[2048.0, 2048.0, 0.0], [3625.0, -7465.0, 3840.0], [9500.0, -9212.0, -288.0]]
+                } else {
+                    [[2048.0, 2048.0, 0.0], [6610.0, -13613.0, 7003.0], [17933.0, -17390.0, -543.0]]
+                };
+                quantize(mul(to_itp, lms), cs)
+            }
+            _ => {
+                let (kr, kb) = color.kr_kb();
+                let (kr, kb) = (kr as f64, kb as f64);
+                let y = kr * r + (1.0 - kr - kb) * g + kb * b;
+                quantize([y, (b - y) / (2.0 * (1.0 - kb)), (r - y) / (2.0 * (1.0 - kr))], cs)
+            }
+        }
+    }
+
+    #[test]
+    fn every_matrix_gives_back_what_it_coded() {
+        use YCbCrMatrix as M;
+        let colours =
+            [[0.8, 0.1, 0.1], [0.1, 0.7, 0.2], [0.15, 0.2, 0.9], [0.5, 0.5, 0.5], [0.95, 0.9, 0.05], [0.02, 0.4, 0.6]];
+        let matrices = [
+            (M::Fcc, ColorTransfer::Sdr),
+            (M::Smpte240, ColorTransfer::Sdr),
+            (M::YCgCo, ColorTransfer::Sdr),
+            (M::St2085, ColorTransfer::Sdr),
+            (M::ChromaticityDerived, ColorTransfer::Sdr),
+            (M::Bt2020Constant, ColorTransfer::Sdr),
+            (M::ICtCp, ColorTransfer::Pq),
+            (M::ICtCp, ColorTransfer::Hlg),
+            (M::YCgCoRe, ColorTransfer::Sdr),
+            (M::YCgCoRo, ColorTransfer::Sdr),
+        ];
+        for (matrix, transfer) in matrices {
+            for range in [ColorRange::Limited, ColorRange::Full] {
+                for (format, bits) in
+                    [(VideoPixelFormat::I444, 8), (VideoPixelFormat::I410, 10), (VideoPixelFormat::I412, 12)]
+                {
+                    let color =
+                        VideoColor { matrix, range, transfer, primaries: ColorPrimaries::Bt2020, ..VideoColor::BT709 };
+                    if matrix == M::ICtCp && bits == 8 {
+                        continue; // (ICtCp is HDR's: 10 and 12 bits; 8 lose PQ's darks)
+                    }
+                    let scale = if bits == 8 { 255.0 } else { 65535.0 };
+                    // (ICtCp's saturated colours: small linear values out of large ones' differences, steep under
+                    // PQ — the codes' rounding spread over a hundredth there. Milder ones.)
+                    let mild = [[0.6, 0.4, 0.4], [0.4, 0.6, 0.45], [0.45, 0.5, 0.7], [0.5, 0.5, 0.5]];
+                    for rgb in if matrix == M::ICtCp { &mild[..] } else { &colours[..] } {
+                        let rgb = *rgb;
+                        let codes = encode(&color, rgb, bits).map(|c| c.round());
+                        let got = cpu::ycbcr_to_rgb(&color, format, codes.map(|c| (c / scale) as f32));
+                        // (YCgCo-R: lossless at RGB's own depth; the others within their codes' rounding, a little
+                        // more through PQ's and HLG's curves and at 8 bits.)
+                        let tolerance = match matrix {
+                            M::YCgCoRe | M::YCgCoRo => 1e-6,
+                            _ if bits == 8 => 0.02,
+                            M::ICtCp => 0.006,
+                            _ => 0.003,
+                        };
+                        let want = match matrix {
+                            M::YCgCoRe | M::YCgCoRo => {
+                                let max = ((1u32 << (bits - if matrix == M::YCgCoRe { 2 } else { 1 })) - 1) as f64;
+                                rgb.map(|v| ((v * max).round() / max) as f32)
+                            }
+                            _ => rgb.map(|v| v as f32),
+                        };
+                        assert!(
+                            got.iter().zip(want).all(|(a, b)| (a - b).abs() <= tolerance),
+                            "{matrix:?} {transfer:?} {range:?} {bits} bits: {rgb:?} coded {codes:?} came back {got:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn chromaticity_derived_weights_are_the_primaries_luminances() {
+        let derived =
+            |primaries| VideoColor { matrix: YCbCrMatrix::ChromaticityDerived, primaries, ..VideoColor::BT709 };
+        for (primaries, matrix) in
+            [(ColorPrimaries::Bt709, YCbCrMatrix::Bt709), (ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020)]
+        {
+            let (kr, kb) = derived(primaries).kr_kb();
+            let (wr, wb) = matrix.kr_kb();
+            assert!((kr - wr).abs() < 2e-4 && (kb - wb).abs() < 2e-4, "{primaries:?}: {kr}, {kb}");
+        }
+    }
+
+    #[test]
+    fn non_affine_steps_take_a_sampler_conversion_s_samples_too() {
+        let colors = [
+            VideoColor { matrix: YCbCrMatrix::Bt2020Constant, ..VideoColor::BT709 },
+            VideoColor { matrix: YCbCrMatrix::ICtCp, ..VideoColor::from_h273(9, 16, 9, false, 2160) },
+            VideoColor { matrix: YCbCrMatrix::ICtCp, ..VideoColor::from_h273(9, 18, 9, true, 2160) },
+            VideoColor { matrix: YCbCrMatrix::YCgCoRo, range: ColorRange::Full, ..VideoColor::BT709 },
+        ];
+        for color in colors {
+            for (format, bits) in [(VideoPixelFormat::Nv12, 8), (VideoPixelFormat::P010, 10)] {
+                let max = ((1u32 << bits) - 1) as f32;
+                let center = (1u32 << (bits - 1)) as f32 / max;
+                let stored = |code: f32| if bits == 8 { code / 255.0 } else { code * 64.0 / 65535.0 };
+                let step = color.matrix_step(format);
+                assert_ne!(step, MatrixStep::Affine);
+                for [y, cb, cr] in [[0.22, 0.5, 0.5], [0.5, 0.3, 0.7], [0.6, 0.55, 0.45]] {
+                    let [y, cb, cr] = [y, cb, cr].map(|v: f32| (v * max).round());
+                    let want = cpu::matrix_step(step, &color.ycbcr_to_rgb(format), [stored(y), stored(cb), stored(cr)]);
+                    // (video.slang takes the converted (Cr, Y, Cb) in Y, Cb, Cr's order for these steps)
+                    let sampled = [y / max, cb / max - center, cr / max - center];
+                    let got = cpu::matrix_step(step, &color.ycbcr_to_rgb_converted(format), sampled);
+                    assert!(close(got, want), "{format:?} {color:?}: {got:?}, want {want:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn luma_alone_is_grey_in_every_matrix() {
+        for matrix in [YCbCrMatrix::ICtCp, YCbCrMatrix::Bt2020Constant, YCbCrMatrix::YCgCo, YCbCrMatrix::YCgCoRe] {
+            let color = VideoColor { matrix, range: ColorRange::Full, ..VideoColor::BT709 };
+            assert_eq!(color.matrix_step(VideoPixelFormat::Gray10), MatrixStep::Affine);
+            let got = cpu::ycbcr_to_rgb(&color, VideoPixelFormat::Gray10, [255.0 / 65535.0, 0.0, 0.0]);
+            // (YCgCo-R's luma: RGB's code at 8 bits; the others' 255 of 1023)
+            let want = if matrix == YCbCrMatrix::YCgCoRe { 1.0 } else { 255.0 / 1023.0 };
+            assert!(close(got, [want; 3]), "{matrix:?}: {got:?}");
+        }
     }
 
     #[test]
