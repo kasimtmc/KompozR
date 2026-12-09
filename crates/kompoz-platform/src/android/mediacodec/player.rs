@@ -1554,7 +1554,7 @@ fn open_demuxer(source: &Source) -> Option<VideoDemuxer> {
 
 /// (stage 18) A video track of the source MediaExtractor doesn't list and KompozR reads itself: Theora's (in Ogg or
 /// Matroska, said in the file's first bytes before the whole file is indexed), its format.
-fn own_video_format(source: &Source) -> Option<TrackFormat> {
+pub(super) fn own_video_format(source: &Source) -> Option<TrackFormat> {
     let mut reader = source.reader()?;
     let mut head = vec![0; 64 * 1024];
     let n = std::io::Read::read(&mut reader, &mut head).ok()?;

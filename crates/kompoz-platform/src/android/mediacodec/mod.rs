@@ -136,6 +136,22 @@ fn video_path(
     super::ndk_media::video_path(format, mode, has_decoder, has_decoder_profile)
 }
 
+/// (stage 18) The frame at `position_ms` of `uri` as this engine's thumbnails decode it (the device's decoder, else
+/// KompozR's own): the ExoPlayer engine's too, where MediaMetadataRetriever can't decode it.
+pub(super) fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<kompoz_media_engine::engine::VideoFrame> {
+    thumbnail::frame_at(uri, position_ms, headers)
+}
+
+/// (stage 18) Whether `uri` has a video only KompozR's own reader lists (Theora's): local media by its first bytes,
+/// HTTP by its name (`.ogv`: nothing read on the calling thread, the UI thread).
+pub(super) fn has_own_video(uri: &str, headers: &[u8]) -> bool {
+    let lower = uri.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return super::media3::named_ogg_video(uri);
+    }
+    source::Source::open(uri, headers).is_ok_and(|s| player::own_video_format(&s).is_some())
+}
+
 /// Whether the device has an encoder of `mime` (`hdr`: HEVC Main 10's), asked once per type.
 pub(super) fn has_encoder(mime: &str, hdr: bool) -> bool {
     static KNOWN: Mutex<BTreeMap<(String, bool), bool>> = Mutex::new(BTreeMap::new());
