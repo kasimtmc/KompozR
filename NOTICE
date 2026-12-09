@@ -41,6 +41,10 @@ stb_image's, its upsampling and its color conversion: https://github.com/etemesi
 zune-image developers, licensed under the MIT License, the Apache License, Version 2.0, or the zlib License, at your
 option; KompozR uses it under the Apache License, Version 2.0.
 
+crates/kompoz-vico follows the API and the arithmetic of Vico 3.4 (its ranges, item placers, interpolators and layout:
+https://github.com/patrykandpatrick/vico), Copyright Patryk Goworowski and Patrick Michalik, licensed under the Apache
+License, Version 2.0; written anew in Rust, changed as its documentation says.
+
 crates/kompoz-platform/src/linux/wayland/protocols/appmenu.xml is KDE's appmenu Wayland protocol
 (plasma-wayland-protocols, as Qt ships it), Copyright 2017 David Edmundson, licensed under the GNU Lesser General
 Public License, version 2.1 or later (its SPDX header); crates/kompoz-platform/src/linux/wayland/generated/appmenu.rs

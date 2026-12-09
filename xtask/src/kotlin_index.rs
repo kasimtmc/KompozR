@@ -83,6 +83,7 @@ const API_CRATES: &[&str] = &[
     "kompoz-splitpane",
     "kompoz-jewel",
     "kompoz-datatable",
+    "kompoz-vico",
     // (stage 16 C2: telephoto's zoomable, compose-ratingbar, KotStep, compose-fluent-ui's BreadcrumbBar,
     // colorpicker-compose)
     "kompoz-zoomable",
@@ -2314,6 +2315,8 @@ fn receiver_of(first: &Type) -> String {
                 // ((stage 17 A1) an external surface's `surface.onChanged { width, height -> }`: Android's
                 // `Surface.(width: Int, height: Int) -> Unit`)
                 | "AndroidSurface"
+                // ((stage 18 E) Vico's `modelProducer.runTransaction { lineSeries { … } }`)
+                | "CartesianChartModelTransaction"
         );
     if scope { name } else { String::new() }
 }

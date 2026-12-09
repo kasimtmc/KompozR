@@ -4,7 +4,12 @@
 //! so: ``Kotlin: `java.util.Locale` ``). An import naming such a class by its whole name (`import java.util.Locale`,
 //! or `… as JLocale`) makes the file's name for it the Rust type's, before the file is parsed: its type
 //! (`val l: Locale`), constructor (`Locale("he")`) and companion (`Locale.getDefault()`) are that type's.
+//!
+//! (stage 18 E) So are the classes of a KompozR package whose names another package has ([`STARRED`]: Vico's `Fill`
+//! beside Compose's), a wildcard import of the package naming them too: `import plyg.kompozr.vico.*`. Without either
+//! import the name is the other one.
 
+use crate::diag::{Diagnostic, Diagnostics};
 use crate::lexer::{StringPiece, Token, TokenKind};
 
 /// The `java.lang` classes Kotlin/JVM sees without an import (`System.currentTimeMillis()`), whose Rust types are
@@ -13,16 +18,16 @@ use crate::lexer::{StringPiece, Token, TokenKind};
 /// are qualified: `ColorSource.System`).
 const JAVA_LANG: &[&str] = &["System"];
 
+/// The packages whose wildcard import brings classes named otherwise in Rust, and those.
+const STARRED: &[(&str, &[&str])] = &[("kompoz_vico", &["Fill", "Insets"])];
+
 /// Renames, in `tokens`, the names of the JVM classes their imports name whose Rust types are named otherwise (and
 /// of the `java.lang` ones, imported by themselves).
-pub(crate) fn rename_imported_jvm_classes(tokens: &mut [Token]) {
-    let renames = jvm_imports(tokens);
+pub(crate) fn rename_imported_jvm_classes(tokens: &mut [Token], diags: &mut Diagnostics) {
+    let Imports { mut renames, names, stars } = jvm_imports(tokens);
     for name in JAVA_LANG {
         let imported = renames.iter().any(|(n, _)| n == name);
-        let declared = tokens.windows(2).any(|w| {
-            (w[0].is_word("class") || w[0].is_word("object") || w[0].is_word("interface")) && w[1].text == *name
-        });
-        if imported || declared {
+        if imported || declared(tokens, name) {
             continue;
         }
         let Some(rust) = crate::index::rust_type(&format!("java.lang.{name}")) else { continue };
@@ -38,14 +43,63 @@ pub(crate) fn rename_imported_jvm_classes(tokens: &mut [Token]) {
             }
         }
     }
+    for (krate, classes) in STARRED.iter().filter(|(krate, _)| stars.contains(krate)) {
+        for &name in *classes {
+            // (an import by name, or the file's own class, comes before a wildcard's)
+            if names.iter().any(|n| n == name) || declared(tokens, name) {
+                continue;
+            }
+            let of = |krate| format!("{}.{name}", crate::names::package_of(krate));
+            let Some(rust) = crate::index::rust_type(&of(krate)) else { continue };
+            let other = crate::names::crates_of(name).find(|k| k != krate && stars.contains(k));
+            if let Some(other) = other {
+                if let Some(used) = first_use(tokens, name) {
+                    let (one, two) = (of(krate), of(other));
+                    let text = format!("`{name}` is `{one}` or `{two}` here: import the one you mean by its name");
+                    diags.push(Diagnostic::error(used, text));
+                }
+                continue;
+            }
+            renames.push((name.to_string(), rust));
+        }
+    }
     if !renames.is_empty() {
         rename(tokens, &renames);
     }
 }
 
-/// (the file's name of the class, the Rust type) of each such import.
-fn jvm_imports(tokens: &[Token]) -> Vec<(String, &'static str)> {
-    let mut renames = Vec::new();
+/// Whether the file declares a class of that name.
+fn declared(tokens: &[Token], name: &str) -> bool {
+    let words = ["class", "object", "interface", "typealias"];
+    tokens.windows(2).any(|w| words.iter().any(|word| w[0].is_word(word)) && w[1].text == name)
+}
+
+/// Where `name` is first used, not as a member's.
+fn first_use(tokens: &[Token], name: &str) -> Option<crate::pos::Loc> {
+    tokens.iter().enumerate().find_map(|(k, t)| {
+        if let TokenKind::String { pieces, .. } = &t.kind {
+            return pieces.iter().find_map(|p| match p {
+                StringPiece::Expr { tokens, .. } => first_use(tokens, name),
+                _ => None,
+            });
+        }
+        let member = k > 0 && (tokens[k - 1].is_op(".") || tokens[k - 1].is_op("?."));
+        (!member && t.kind == (TokenKind::Ident { backticked: false }) && t.text == name).then_some(t.loc)
+    })
+}
+
+/// What a file's imports say.
+struct Imports {
+    /// (the file's name of the class, the Rust type) of each import of a class named otherwise in Rust.
+    renames: Vec<(String, &'static str)>,
+    /// Every name imported.
+    names: Vec<String>,
+    /// The crates whose packages are imported whole.
+    stars: Vec<&'static str>,
+}
+
+fn jvm_imports(tokens: &[Token]) -> Imports {
+    let (mut renames, mut names, mut stars) = (Vec::new(), Vec::new(), Vec::new());
     let mut i = 0;
     while i < tokens.len() {
         if !tokens[i].is_word("import") {
@@ -66,17 +120,21 @@ fn jvm_imports(tokens: &[Token]) -> Vec<(String, &'static str)> {
         let alias = (tokens.get(j).is_some_and(|t| t.is_word("as")))
             .then(|| tokens.get(j + 1).filter(|t| t.is_ident()).map(|t| t.text.clone()))
             .flatten();
-        if path.len() > 1
-            && let Some(rust) = crate::index::rust_type(&path.join("."))
-        {
-            let name = alias.unwrap_or_else(|| path.last().expect("a path").to_string());
-            if name != rust {
+        if tokens.get(j).is_some_and(|t| t.is_op(".")) && tokens.get(j + 1).is_some_and(|t| t.is_op("*")) {
+            stars.extend(crate::names::crate_of(&path.join(".")));
+        } else if let Some(last) = path.last() {
+            let name = alias.unwrap_or_else(|| last.to_string());
+            names.push(name.clone());
+            if path.len() > 1
+                && let Some(rust) = crate::index::rust_type(&path.join("."))
+                && name != rust
+            {
                 renames.push((name, rust));
             }
         }
         i = j.max(i + 1);
     }
-    renames
+    Imports { renames, names, stars }
 }
 
 fn rename(tokens: &mut [Token], renames: &[(String, &'static str)]) {
@@ -111,13 +169,39 @@ fn rename(tokens: &mut [Token], renames: &[(String, &'static str)]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::diag::Diagnostics;
     use crate::pos::Pos;
 
     fn renamed(text: &str) -> Vec<String> {
         let mut tokens = crate::lexer::lex(text, Pos::start(1, 1), &mut Diagnostics::default());
-        rename_imported_jvm_classes(&mut tokens);
+        rename_imported_jvm_classes(&mut tokens, &mut Diagnostics::default());
         tokens.iter().filter(|t| t.is_ident()).map(|t| t.text.clone()).collect()
+    }
+
+    #[test]
+    fn vicos_fill_by_its_import() {
+        let last = |text: &str| renamed(text).pop().unwrap();
+        assert_eq!(last("val f = Fill"), "Fill");
+        assert_eq!(last("import plyg.kompozr.vico.Fill\nval f = Fill"), "VicoFill");
+        assert_eq!(last("import plyg.kompozr.vico.Fill as Paint\nval f = Paint"), "VicoFill");
+        assert_eq!(last("import plyg.kompozr.vico.*\nval f = Fill"), "VicoFill");
+        assert_eq!(last("import plyg.kompozr.vico.*\nval f = Insets"), "VicoInsets");
+        // (the import by name, the file's own class)
+        assert_eq!(last("import plyg.kompozr.vico.*\nimport plyg.kompozr.graphics.Fill\nval f = Fill"), "Fill");
+        assert_eq!(last("import plyg.kompozr.vico.*\nclass Fill\nval f = Fill"), "Fill");
+        let errors = |text: &str| {
+            let mut diags = Diagnostics::default();
+            let mut tokens = crate::lexer::lex(text, Pos::start(1, 1), &mut diags);
+            rename_imported_jvm_classes(&mut tokens, &mut diags);
+            diags.list.iter().map(|d| d.message.clone()).collect::<Vec<_>>()
+        };
+        let both = "import plyg.kompozr.graphics.*\nimport plyg.kompozr.vico.*\n";
+        let (one, two) = ("`plyg.kompozr.vico.Fill`", "`plyg.kompozr.graphics.Fill`");
+        assert_eq!(
+            errors(&format!("{both}val f = Fill")),
+            [format!("`Fill` is {one} or {two} here: import the one you mean by its name")]
+        );
+        assert!(errors(&format!("{both}val f = PageSize.Fill")).is_empty());
+        assert!(errors(&format!("{both}import plyg.kompozr.vico.Fill\nval f = Fill")).is_empty());
     }
 
     #[test]
@@ -153,7 +237,7 @@ mod tests {
             Pos::start(1, 1),
             &mut Diagnostics::default(),
         );
-        rename_imported_jvm_classes(&mut tokens);
+        rename_imported_jvm_classes(&mut tokens, &mut Diagnostics::default());
         let template = tokens.iter().find_map(|t| match &t.kind {
             TokenKind::String { pieces, .. } => pieces.iter().find_map(|p| match p {
                 StringPiece::Expr { tokens, .. } => Some(tokens[0].text.clone()),

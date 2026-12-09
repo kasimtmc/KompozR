@@ -37,6 +37,8 @@ kompoz-sonner = { path = "../kompoz-sonner" }
 kompoz-unstyled = { path = "../kompoz-unstyled" }
 # (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, Jewel's LazyTree, compose-data-table)
 kompoz-datatable = { path = "../kompoz-datatable" }
+# Charts (Vico's: patrykandpatrick/vico)
+kompoz-vico = { path = "../kompoz-vico" }
 kompoz-jewel = { path = "../kompoz-jewel" }
 kompoz-reorderable = { path = "../kompoz-reorderable" }
 kompoz-splitpane = { path = "../kompoz-splitpane" }
@@ -547,4 +549,9 @@ harness = false
 # (stage 17 P1) Kotlin's smart casts in a `when` without a subject; a condition that reads what it casts.
 [[test]]
 name = "kotlin_when_casts"
+harness = false
+
+# (stage 18 E) Vico's charts in Kotlin: its nested names, its `Fill` and `Insets` by the file's import, numbers and gaps.
+[[test]]
+name = "kotlin_vico"
 harness = false

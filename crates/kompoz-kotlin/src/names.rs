@@ -61,6 +61,7 @@ const ORIGINAL_ROOTS: &[(&str, &str)] = &[
     ("com.konyaco.fluent", "kompoz_fluent"),
     ("com.github.skydoves.colorpicker.compose", "kompoz_colorpicker"),
     ("com.seanproctor.datatable", "kompoz_datatable"),
+    ("com.patrykandpatrick.vico", "kompoz_vico"),
 ];
 
 /// Compose's packages and the crates whose packages are KompozR's for them, longest first: what a wildcard import of

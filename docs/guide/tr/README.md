@@ -22,5 +22,6 @@ English: [../en/README.md](../en/README.md).
 12. [Sınama](12-testing.md): `kompoz::test`, ekransız arayüz sınamaları.
 13. [Araçlar](13-tools.md): sıcak yeniden başlatma, önizlemeler, paketleme, düzenleyiciler.
 14. [Kotlin yazımı](14-kotlin-syntax.md): neyin desteklendiği, Rust'a nasıl karşılık geldiği, sınırları.
+15. [Çizelgeler](15-charts.md): çizgiler ve sütunlar, verileri, eksenleri ve renkleri.
 
 Ayrıca: [bileşenler listesi](../../components.tr.md), [bilinen sınırlar](../../limits.tr.md), [katkı rehberi](../../../CONTRIBUTING.tr.md).

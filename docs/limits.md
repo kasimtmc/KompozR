@@ -517,6 +517,31 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - `MediaControlService` delivers its events typed (`MediaControlEvent`), not as the JSON Nucleus's native bridges pass
   across JNI.
 
+## Charts
+
+`kompoz-vico` has Vico 3.x's line and column charts. Not there yet, in the order they are planned:
+
+- Candlestick layers (`VicoTheme` has their colors already).
+- Markers, `persistentMarkers`, legends and decorations (horizontal lines and boxes): a chart doesn't answer the
+  pointer yet.
+- Scrolling, zooming and fading edges: a chart is as Vico's with `scrollEnabled = false`, its content fitted to the
+  width. Columns and the space between them shrink with it, down to slivers where there are very many, and labels
+  that wouldn't fit are left out (`segmented` ones too). Where the width is unbounded the chart is as wide as Vico's
+  scrolled content.
+- Animated changes of the data: new data is shown at once. `runTransaction` builds the models where it is called.
+- Pie charts.
+
+These will add parameters between today's: give those after `modifier` and after a chart's axes by name.
+
+What differs from Vico:
+
+- A `null` or a NaN in a series is a gap, which Vico doesn't have.
+- A series' key is a text, an integer or Unit, not any object.
+- A horizontal axis's line reaches over both vertical axes' lines, and an `End` title has its room at the axis's end
+  from right to left too.
+- `BaseAxis.Size` limits the labels' width as well as the axis's.
+- A chart has no accessibility description of its own: give it one with `Modifier.semantics`.
+
 ## File dialogs
 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.

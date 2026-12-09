@@ -538,6 +538,32 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - `MediaControlService` olaylarını türleriyle (`MediaControlEvent`) iletir, Nucleus'un yerel köprülerinin JNI'dan
   geçirdiği JSON olarak değil.
 
+## Çizelgeler
+
+`kompoz-vico`'da Vico 3.x'in çizgi ve sütun çizelgeleri vardır. Henüz olmayanlar, planlanan sırasıyla:
+
+- Mum katmanları (renkleri `VicoTheme`'de şimdiden vardır).
+- İşaretleyiciler, `persistentMarkers`, göstergeler ve süslemeler (yatay çizgiler ve kutular): çizelge henüz imlece
+  yanıt vermez.
+- Kaydırma, yakınlaştırma ve solan kenarlar: çizelge, Vico'nun `scrollEnabled = false` hâli gibidir, içeriği genişliğe
+  sığdırılır. Sütunlar ve aralarındaki boşluk da onunla küçülür, çok fazla değer varsa incecik kalırlar; sığmayacak
+  etiketler atlanır (`segmented` olanlar da). Genişliğin sınırsız olduğu yerde çizelge, Vico'nun kaydırılan içeriği
+  kadar geniştir.
+- Verinin canlandırılan değişimi: yeni veri hemen gösterilir. `runTransaction` modelleri çağrıldığı yerde kurar.
+- Pasta çizelgeleri.
+
+Bunlar bugünkü parametrelerin arasına yenilerini ekleyecek: `modifier`'dan ve çizelgenin eksenlerinden sonrakileri
+adlarıyla verin.
+
+Vico'dan ayrılanlar:
+
+- Bir serideki `null` ya da NaN bir boşluktur; Vico'da bu yoktur.
+- Bir serinin anahtarı herhangi bir nesne değil, bir metin, bir tam sayı ya da Unit'tir.
+- Yatay eksenin çizgisi iki dikey eksenin çizgisinin de üstüne uzanır; `End` konumundaki başlığın yeri sağdan solayken
+  de eksenin sonundadır.
+- `BaseAxis.Size` eksenin yanında etiketlerin genişliğini de sınırlar.
+- Çizelgenin kendi erişilebilirlik açıklaması yoktur: `Modifier.semantics` ile verin.
+
 ## Dosya pencereleri
 
 - Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede
