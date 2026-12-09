@@ -146,7 +146,11 @@ fun CombinedChartSection() {
                             verticalAxisPosition = Axis.Position.Vertical.End,
                         ),
                         startAxis = VerticalAxis.rememberStart(valueFormatter = CartesianValueFormatter.decimal(suffix = " mm")),
-                        topAxis = HorizontalAxis.rememberTop(guideline = null, itemPlacer = HorizontalAxis.ItemPlacer.aligned({ 2 }, offset = { 1 })),
+                        topAxis = HorizontalAxis.rememberTop(
+                            guideline = null,
+                            valueFormatter = { _, x, _ -> "${x.toInt() + 1}" },
+                            itemPlacer = HorizontalAxis.ItemPlacer.aligned({ 2 }, offset = { 1 }),
+                        ),
                         endAxis = VerticalAxis.rememberEnd(
                             label = boxed,
                             guideline = null,

@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 313 oluşturulabilirler, 250 değiştiriciler, 150 durum ve etkiler.
+Toplam: 320 oluşturulabilirler, 251 değiştiriciler, 164 durum ve etkiler.
 
 ## runtime
 
@@ -53,6 +53,7 @@ Toplam: 313 oluşturulabilirler, 250 değiştiriciler, 150 durum ve etkiler.
 **Durum ve etkiler**
 
 - *draw*: `rememberGraphicsLayer`, `rememberVectorPainter`
+- *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *text*: `rememberTextMeasurer`
 - *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
@@ -481,6 +482,18 @@ Toplam: 313 oluşturulabilirler, 250 değiştiriciler, 150 durum ve etkiler.
 **Durum ve etkiler**
 
 - *(kök)*: `cell`, `rememberDataTableState`, `row`
+
+### kompoz-vico — karşılığı Vico
+
+**Oluşturulabilirler**
+
+- *cartesian*: `CartesianChartHost`, `HorizontalAxis.rememberBottom`, `HorizontalAxis.rememberTop`, `LineCartesianLayer.rememberLine`, `VerticalAxis.rememberEnd`, `VerticalAxis.rememberStart`
+- *common*: `ProvideVicoTheme`
+
+**Durum ve etkiler**
+
+- *cartesian*: `rememberAxisGuidelineComponent`, `rememberAxisLabelComponent`, `rememberAxisLineComponent`, `rememberAxisTickComponent`, `rememberCartesianChart`, `rememberColumnCartesianLayer`, `rememberLineCartesianLayer`
+- *common*: `rememberLineComponent`, `rememberM3VicoTheme`, `rememberShapeComponent`, `rememberTextComponent`, `vicoTheme`
 
 ### kompoz-zoomable — karşılığı telephoto (zoomable)
 
