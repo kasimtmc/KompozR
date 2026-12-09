@@ -62,6 +62,7 @@ struct Decoding {
     exif: ExifOrientationStrategy,
     max: CoilSize,
     jpeg_dct_scaling: bool,
+    hdr: bool,
 }
 
 fn to_platform_size(size: CoilSize, scale: Scale, decoding: Decoding) -> ImageRequestSize {
@@ -78,13 +79,14 @@ fn to_platform_size(size: CoilSize, scale: Scale, decoding: Decoding) -> ImageRe
         max_width: px(decoding.max.width),
         max_height: px(decoding.max.height),
         jpeg_dct_scaling: decoding.jpeg_dct_scaling,
+        allow_hdr: decoding.hdr,
     }
 }
 
 /// The memory cache's key of a data's image decoded as `size` says: with its EXIF orientation (the data's own key for
 /// the default strategy: one picture each way it is shown), at most its `max_width` x `max_height` (one of its own past
 /// Coil's default 4096 x 4096: a photo at its full size doesn't stand for the one shown, nor the other way), JPEGs
-/// scaled down as they are decoded or not (their pixels differ).
+/// scaled down as they are decoded or not (their pixels differ), with their gain map or without.
 fn cache_key(data: &ImageData, size: ImageRequestSize) -> String {
     let mut key = data.key();
     key += match size.exif_orientation {
@@ -97,6 +99,9 @@ fn cache_key(data: &ImageData, size: ImageRequestSize) -> String {
     }
     if size.jpeg_dct_scaling {
         key += "#jpeg-dct";
+    }
+    if size.allow_hdr {
+        key += "#hdr";
     }
     key
 }
@@ -127,7 +132,8 @@ impl MemoryCache {
 
     fn put(&mut self, key: &str, image: &ImageBitmap, whole: bool) {
         self.clock += 1;
-        let bytes = image.width() as usize * image.height() as usize * 4;
+        let pixels = |i: &ImageBitmap| i.width() as usize * i.height() as usize * 4;
+        let bytes = pixels(image) + image.gainmap().map_or(0, |g| pixels(&g.gainmap_contents));
         if bytes > MEMORY_CACHE_BYTES {
             return; // (bigger than all it keeps — a photo at its full size —: not kept, as Coil's LruCache does)
         }
@@ -323,6 +329,7 @@ struct RealImageLoader {
     exif_orientation_strategy: ExifOrientationStrategy,
     max_bitmap_size: CoilSize,
     allow_jpeg_dct_scaling: bool,
+    allow_hdr: bool,
 }
 
 /// What loads images (Coil's `ImageLoader`): through its platform context's image loader, a request's crossfade
@@ -356,6 +363,7 @@ impl ImageLoader {
             exif_orientation_strategy: ExifOrientationStrategy::default(),
             max_bitmap_size: DEFAULT_MAX_BITMAP_SIZE,
             allow_jpeg_dct_scaling: false,
+            allow_hdr: false,
         }
     }
 
@@ -385,9 +393,15 @@ impl ImageLoader {
             exif: request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy),
             max: request.max_bitmap_size.unwrap_or(self.0.max_bitmap_size),
             jpeg_dct_scaling: request.allow_jpeg_dct_scaling.unwrap_or(self.0.allow_jpeg_dct_scaling),
+            hdr: request.allow_hdr.unwrap_or(self.0.allow_hdr),
         };
         let key = cache_key(&request.data, to_platform_size(CoilSize::ORIGINAL, Scale::Fit, decoding));
-        let cached = MEMORY_CACHE.with(|c| c.borrow_mut().find(&key, None)).map(Image::new);
+        let cached = MEMORY_CACHE.with(|c| {
+            let mut c = c.borrow_mut();
+            // (Until an HDR one is here, the SDR one: a viewer's opened from a grid's.)
+            c.find(&key, None).or_else(|| c.find(key.strip_suffix("#hdr")?, None))
+        });
+        let cached = cached.map(Image::new);
         let is_placeholder_cached = cached.is_some();
         on_start(cached.or_else(|| request.placeholder.clone()), is_placeholder_cached);
         let size = request.size_resolver().size().await;
@@ -418,6 +432,7 @@ pub struct ImageLoaderBuilder {
     exif_orientation_strategy: ExifOrientationStrategy,
     max_bitmap_size: CoilSize,
     allow_jpeg_dct_scaling: bool,
+    allow_hdr: bool,
 }
 
 impl ImageLoaderBuilder {
@@ -449,6 +464,12 @@ impl ImageLoaderBuilder {
         self.allow_jpeg_dct_scaling = enable;
         self
     }
+    /// Whether its requests' Ultra HDR pictures are shown in HDR unless they say (no by default; see
+    /// [`ImageRequestBuilder::allow_hdr`](crate::ImageRequestBuilder::allow_hdr)).
+    pub fn allow_hdr(mut self, enable: bool) -> Self {
+        self.allow_hdr = enable;
+        self
+    }
     pub fn build(self) -> ImageLoader {
         ImageLoader(Rc::new(RealImageLoader {
             context: self.context,
@@ -456,6 +477,7 @@ impl ImageLoaderBuilder {
             exif_orientation_strategy: self.exif_orientation_strategy,
             max_bitmap_size: self.max_bitmap_size,
             allow_jpeg_dct_scaling: self.allow_jpeg_dct_scaling,
+            allow_hdr: self.allow_hdr,
         }))
     }
 }

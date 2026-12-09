@@ -12,7 +12,7 @@
 use super::app::VM;
 use super::jni::{Env, Global, MethodId, jvalue};
 use super::log_error;
-use kompoz_graphics::ImageBitmap;
+use kompoz_graphics::{ImageBitmap, ImageColors};
 use kompoz_ui::platform::ImageRequestSize;
 use std::sync::OnceLock;
 
@@ -125,15 +125,20 @@ fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
         let result = env.call_static_object(content.class.object(), content.decode_image, &args)?;
         Some(env.ints(result.object()))
     })?;
-    image_of_argb(&ints)
+    image_of_ints(&ints)
 }
 
-/// BitmapFactory's answer (`[width, height]` then ARGB pixels, straight) as a bitmap.
-fn image_of_argb(ints: &[i32]) -> Option<ImageBitmap> {
-    let (&width, &height) = (ints.first()?, ints.get(1)?);
-    let pixels = ints.get(2..)?;
+/// BitmapFactory's answer as a bitmap: `[width, height, colors]`, then its straight pixels, sRGB as ARGB (colors 0) or
+/// Display P3 as the bitmap has them in memory (1: R, G, B, A bytes).
+fn image_of_ints(ints: &[i32]) -> Option<ImageBitmap> {
+    let (&width, &height, &colors) = (ints.first()?, ints.get(1)?, ints.get(2)?);
+    let pixels = ints.get(3..)?;
     if width <= 0 || height <= 0 || pixels.len() < width as usize * height as usize {
         return None;
+    }
+    if colors == 1 {
+        let rgba = pixels.iter().flat_map(|p| p.to_ne_bytes()).collect();
+        return ImageBitmap::from_pixels_in(width, height, rgba, Some(ImageColors::display_p3()));
     }
     let rgba = pixels.iter().flat_map(|&p| {
         let [a, r, g, b] = (p as u32).to_be_bytes();

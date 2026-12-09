@@ -14,6 +14,9 @@ use super::bitmap::ImageBitmap;
 /// decoded (smaller inverse DCTs, as libjpeg's `scale_denom` and Android's `inSampleSize`), rather than decoded whole
 /// and averaged: several times as fast and with a fraction of the memory, to the same size, the pixels a little
 /// different.
+///
+/// `allow_hdr` (false by default): an Ultra HDR JPEG keeps its gain map ([`ImageBitmap::gainmap`]), and is drawn brighter
+/// than SDR white where the display shows that.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
@@ -22,6 +25,7 @@ pub struct ImageRequestSize {
     pub max_width: i32,
     pub max_height: i32,
     pub jpeg_dct_scaling: bool,
+    pub allow_hdr: bool,
 }
 
 /// Any size, at most [`MAX_IMAGE_DIMENSION`] each way.
@@ -41,6 +45,7 @@ impl ImageRequestSize {
             max_width: MAX_IMAGE_DIMENSION,
             max_height: MAX_IMAGE_DIMENSION,
             jpeg_dct_scaling: false,
+            allow_hdr: false,
         }
     }
 
@@ -59,6 +64,11 @@ impl ImageRequestSize {
     /// The same with a JPEG scaled down as it is decoded, or not.
     pub const fn with_jpeg_dct_scaling(self, enable: bool) -> ImageRequestSize {
         ImageRequestSize { jpeg_dct_scaling: enable, ..self }
+    }
+
+    /// The same with an Ultra HDR picture's gain map, or without.
+    pub const fn with_allow_hdr(self, enable: bool) -> ImageRequestSize {
+        ImageRequestSize { allow_hdr: enable, ..self }
     }
 
     /// No size: the whole image wanted.
@@ -132,8 +142,15 @@ pub fn scale_down(image: &ImageBitmap, sample: i32) -> ImageBitmap {
         return image.clone();
     }
     let (w, h) = (image.width() as usize, image.height() as usize);
-    scale_down_rgba(w, h, &image.pixels(), sample as usize)
-        .and_then(|(ow, oh, out)| ImageBitmap::from_pixels(ow as i32, oh as i32, out))
+    // (A picture in colors of its own stays in them.)
+    let (pixels, colors) = match image.cpu_copy() {
+        (_, rgba, _, Some(colors)) => (rgba, Some(colors)),
+        _ => (image.pixels(), None),
+    };
+    scale_down_rgba(w, h, &pixels, sample as usize)
+        .and_then(|(ow, oh, out)| ImageBitmap::from_pixels_in(ow as i32, oh as i32, out, colors))
+        // (its gain map as it is: stretched over it, whatever its size)
+        .inspect(|scaled| scaled.set_gainmap(image.gainmap()))
         .unwrap_or_else(|| image.clone())
 }
 

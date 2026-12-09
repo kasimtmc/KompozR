@@ -19,7 +19,7 @@
 use super::effect::{EffectImage, effect_reach, push_effect_layer, visible_before_transform};
 use super::layer::{Layer, push_layer};
 use super::{EffectDraw, Pass, Renderer};
-use crate::device::{Format, IRect, TextureId};
+use crate::device::{IRect, TextureId};
 use crate::shaders::StretchPassUniforms;
 use kompoz_graphics::{Offset, Rect, RenderEffect, StretchEffect};
 use kompoz_ui::graphics_context::{CornerRadii, LayerTransform};
@@ -87,7 +87,9 @@ impl Renderer {
         if out.width <= 0 || out.height <= 0 {
             return image;
         }
-        let Some(target) = self.acquire(out.width, out.height, Format::Rgba8) else { return image };
+        let Some(target) = self.acquire(out.width, out.height, super::effect::effect_format(image.texture)) else {
+            return image;
+        };
         // The layer's px p is its texel p res + its bounds' top left; that is the image's texel (it - its origin -
         // its offset) / its step.
         let t = image.texture;

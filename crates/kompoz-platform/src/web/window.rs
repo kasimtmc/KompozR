@@ -483,6 +483,11 @@ impl Platform for WebWindow {
         sys::alert(message);
     }
 
+    /// The display's gamut (CSS's `(color-gamut: p3)`).
+    fn wide_color_gamut(&self) -> bool {
+        super::sys::color_gamut_p3()
+    }
+
     /// (stage 17 V7) The display's dynamic range (CSS's `(dynamic-range: high)`): an HDR display's, SDR white taken
     /// as BT.2408's 203 cd/m² (the page isn't told the display's luminances).
     fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {

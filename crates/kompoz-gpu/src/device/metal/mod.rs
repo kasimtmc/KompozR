@@ -37,7 +37,8 @@ use crate::device::{
 };
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
-use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearSRGB};
+use objc2_core_foundation::CFRetained;
+use objc2_core_graphics::{CGColorSpace, kCGColorSpaceDisplayP3, kCGColorSpaceExtendedLinearSRGB, kCGColorSpaceSRGB};
 use objc2_foundation::NSError;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandQueue, MTLCreateSystemDefaultDevice, MTLDevice, MTLGPUFamily,
@@ -139,6 +140,7 @@ impl MetalDevice {
                 in_transaction(|| {
                     layer.setDevice(Some(&device));
                     layer.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
+                    layer.setColorspace(output_color_space(None).as_deref());
                     // (The renderer copies from it: blend modes read what is below.)
                     layer.setFramebufferOnly(false);
                     // A transparent window's: composited with its (premultiplied) alpha.
@@ -268,13 +270,17 @@ impl Device for MetalDevice {
     }
 
     fn swapchain_format(&self) -> Format {
-        if self.hdr.is_some() { Format::Rgba16f } else { Format::Bgra8 }
+        if self.hdr.is_some_and(|e| e.is_hdr()) { Format::Rgba16f } else { Format::Bgra8 }
     }
 
     fn hdr_encodings(&self) -> crate::device::HdrEncodings {
         // (EDR: a layer of half floats in extended linear sRGB — 1.0 SDR white, past it what the display's headroom
         // shows —, on every Mac since 10.15: the display's headroom is the platform's to tell.)
         if self.layer.is_some() { vec![crate::device::HdrEncoding::ExtendedLinear] } else { Vec::new() }
+    }
+
+    fn shows_display_p3(&self) -> bool {
+        self.layer.is_some()
     }
 
     fn set_hdr_output(
@@ -284,15 +290,14 @@ impl Device for MetalDevice {
     ) -> bool {
         use crate::device::HdrEncoding;
         let Some(layer) = &self.layer else { return encoding.is_none() };
-        if encoding.is_some_and(|e| e != HdrEncoding::ExtendedLinear) {
+        if encoding.is_some_and(|e| !matches!(e, HdrEncoding::ExtendedLinear | HdrEncoding::DisplayP3)) {
             return false;
         }
         if encoding == self.hdr {
             return true;
         }
-        let edr = encoding.is_some();
-        // SAFETY: a constant of CoreGraphics' (a CFString it owns).
-        let space = if edr { CGColorSpace::with_name(Some(unsafe { kCGColorSpaceExtendedLinearSRGB })) } else { None };
+        let edr = encoding == Some(HdrEncoding::ExtendedLinear);
+        let space = output_color_space(encoding);
         in_transaction(|| {
             layer.setPixelFormat(if edr { MTLPixelFormat::RGBA16Float } else { MTLPixelFormat::BGRA8Unorm });
             layer.setColorspace(space.as_deref());
@@ -461,6 +466,20 @@ impl Device for MetalDevice {
             }
         }
     }
+}
+
+/// The color space the layer's pixels are in with `encoding` (`None`: SDR's sRGB). Always told: without one the system
+/// doesn't match colors, and sRGB ones are too saturated on a Display P3 screen, changing as the output does.
+fn output_color_space(encoding: Option<crate::device::HdrEncoding>) -> Option<CFRetained<CGColorSpace>> {
+    // SAFETY: constants of CoreGraphics' (CFStrings it owns).
+    let name = unsafe {
+        match encoding {
+            None => kCGColorSpaceSRGB,
+            Some(crate::device::HdrEncoding::DisplayP3) => kCGColorSpaceDisplayP3,
+            Some(_) => kCGColorSpaceExtendedLinearSRGB,
+        }
+    };
+    CGColorSpace::with_name(Some(name))
 }
 
 /// The layer's properties changed in a transaction of this thread's own, committed at once: the device is on the

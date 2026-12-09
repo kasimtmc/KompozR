@@ -646,6 +646,59 @@ fn jpeg_dct_scaling_is_the_requests_and_its_loaders() {
     assert!(found("bytes, loader's").unwrap().pixels() == decoded(true));
 }
 
+/// HDR allowed where the request says so, else its loader (`allowHdr`): the platform told, each way its own picture in
+/// the memory cache, the SDR one standing in until the HDR one is loaded.
+fn hdr_is_the_requests_and_its_loaders() {
+    clear_image_cache();
+    let placeholders: Rc<RefCell<Vec<(&'static str, i32)>>> = Rc::new(RefCell::new(Vec::new()));
+    let step = mutable_state_of(0);
+    let (st, pl) = (step.clone(), placeholders.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let step = st.get();
+            if step == 0 {
+                return;
+            }
+            let context = PlatformContext::default();
+            let host = LocalPlatformContext.current();
+            let hdr = remember(move || ImageLoader::Builder(&host).allow_hdr(true).build());
+            let uri = || ImageRequest::Builder(&context).data("photo.jpg").size(20, 20);
+            let grid = remember_async_image_painter_with(uri().allow_hdr(false).build(), hdr);
+            Image(grid, None);
+            if step == 2 {
+                let viewer = remember_async_image_painter(uri().allow_hdr(true).build());
+                let shown = match viewer.state() {
+                    AsyncImagePainterState::Success { result, .. } => ("shown", result.image.bitmap.width()),
+                    AsyncImagePainterState::Loading { painter: Some(p) } => {
+                        ("meanwhile", p.intrinsic_size().width as i32)
+                    }
+                    _ => ("nothing", 0),
+                };
+                pl.borrow_mut().push(shown);
+                Image(viewer, None);
+            }
+        }),
+        IntSize::new(400, 800),
+    );
+    let loads = install(&rule);
+    step.set(1);
+    rule.wait_for_idle();
+    assert_eq!((loads.len(), loads.size(0).allow_hdr), (1, false));
+    (loads.done(0))(Some(photo(30, 20)));
+    rule.wait_for_idle();
+    step.set(2);
+    rule.wait_for_idle();
+    assert_eq!((loads.len(), loads.size(1).allow_hdr), (2, true));
+    assert_eq!(placeholders.borrow().last(), Some(&("meanwhile", 30)));
+    let before = image_cache_size();
+    let (image, map) = (photo(60, 40), photo(10, 10));
+    image.set_gainmap(Some(kompoz_graphics::Gainmap::new(map)));
+    (loads.done(1))(Some(image));
+    rule.wait_for_idle();
+    assert_eq!(placeholders.borrow().last(), Some(&("shown", 60)));
+    assert_eq!(image_cache_size() - before, (60 * 40 + 10 * 10) * 4, "its gain map counted");
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -656,6 +709,7 @@ fn main() {
         ("placeholders_errors_and_fallbacks_are_painters", placeholders_errors_and_fallbacks_are_painters),
         ("exif_orientation_is_the_requests_and_its_loaders", exif_orientation_is_the_requests_and_its_loaders),
         ("max_bitmap_size_is_the_requests_and_its_loaders", max_bitmap_size_is_the_requests_and_its_loaders),
+        ("hdr_is_the_requests_and_its_loaders", hdr_is_the_requests_and_its_loaders),
         ("jpeg_dct_scaling_is_the_requests_and_its_loaders", jpeg_dct_scaling_is_the_requests_and_its_loaders),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();

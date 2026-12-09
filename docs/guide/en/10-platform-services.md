@@ -543,7 +543,8 @@ HDR where the display is: `LocalHdrCapabilities.current` says what the window's 
 SDR white luminances, `is_hdr()`, `headroom()`), as Android's `Display.getHdrCapabilities()` does, and the window
 turns to an HDR color space on its own while an HDR video shows. A player's `VideoOutput::video_color()` (and
 `is_hdr()`) tells the video's colors, as media3's `Format.colorInfo`. `KOMPOZ_HDR=0` keeps windows SDR;
-`KOMPOZ_HDR=1` takes the display as HDR where the system doesn't say (a Wayland compositor managing HDR).
+`KOMPOZ_HDR=1` takes the display as HDR where the system doesn't say (a Wayland compositor managing HDR);
+`KOMPOZ_HDR=extended` tries extended-range output in place of HDR10 on Android 14+ (see the limits).
 On the web an HDR video's canvas becomes half floats with WebGPU's extended tone mapping (SDR where the browser has
 none).
 

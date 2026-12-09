@@ -172,7 +172,7 @@ fn draw_hdr(g: &mut Gpu, frame: GpuVideoFrame, w: i32, h: i32, target: VideoTarg
     halves.as_chunks::<2>().0.iter().map(|b| half(u16::from_ne_bytes(*b))).collect()
 }
 
-fn half(h: u16) -> f32 {
+pub fn half(h: u16) -> f32 {
     let (e, m) = ((h >> 10) & 0x1f, (h & 0x3ff) as f32);
     let v = match e {
         0 => m * 2f32.powi(-24),
@@ -186,8 +186,10 @@ fn off(p: [u8; 4], want: [u8; 3]) -> i32 {
     (0..3).map(|i| (p[i] as i32 - want[i] as i32).abs()).max().unwrap_or(0)
 }
 
-const SDR: VideoTarget = VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0 };
-const HDR: VideoTarget = VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 1000.0 };
+const SDR: VideoTarget =
+    VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0, wide_gamut: false };
+const HDR: VideoTarget =
+    VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 1000.0, headroom: 1000.0 / 203.0, wide_gamut: false };
 
 // ---- Tests ----------------------------------------------------------------------------------------------------------
 

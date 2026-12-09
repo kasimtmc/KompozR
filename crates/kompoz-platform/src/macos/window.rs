@@ -1215,6 +1215,14 @@ impl Platform for MacWindow {
         services::show_error(self.shared.mtm, &self.state.title.borrow(), message);
     }
 
+    /// Whether the window's screen shows Display P3.
+    fn wide_color_gamut(&self) -> bool {
+        const DISPLAY_GAMUT_P3: isize = 2; // (NSDisplayGamutP3)
+        let screen = self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(self.shared.mtm));
+        // SAFETY: NSScreen's canRepresentDisplayGamut: (macOS 10.12), an NSInteger in, a BOOL out.
+        screen.is_some_and(|s| unsafe { objc2::msg_send![&*s, canRepresentDisplayGamut: DISPLAY_GAMUT_P3] })
+    }
+
     /// (stage 17 V7) The window's screen's EDR: HDR where its potential headroom passes 1 (an XDR or HDR display;
     /// Apple's EDR maps SDR white to 1.0, the peak to the headroom), SDR white taken as BT.2408's 203 cd/m².
     fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
@@ -1222,10 +1230,17 @@ impl Platform for MacWindow {
         let screen = self.window().and_then(|w| w.screen()).or_else(|| NSScreen::mainScreen(mtm));
         // SAFETY: NSScreen's EDR getter (macOS 10.15), a plain CGFloat.
         let headroom: f64 = screen
-            .map_or(1.0, |s| unsafe { objc2::msg_send![&*s, maximumPotentialExtendedDynamicRangeColorComponentValue] });
+            .as_ref()
+            .map_or(1.0, |s| unsafe { objc2::msg_send![s, maximumPotentialExtendedDynamicRangeColorComponentValue] });
         if headroom > 1.0 || self.option("KOMPOZ_HDR").as_deref() == Some("1") {
             let peak = if headroom > 1.0 { 203.0 * headroom as f32 } else { 1000.0 };
-            kompoz_ui::platform::HdrCapabilities::hdr(peak, 203.0)
+            // SAFETY: the same for what it shows now (told by the screen parameters' notification as it changes).
+            let now: f64 = screen
+                .map_or(0.0, |s| unsafe { objc2::msg_send![&*s, maximumExtendedDynamicRangeColorComponentValue] });
+            kompoz_ui::platform::HdrCapabilities {
+                hdr_sdr_ratio: if headroom > 1.0 { now as f32 } else { 0.0 },
+                ..kompoz_ui::platform::HdrCapabilities::hdr(peak, 203.0)
+            }
         } else {
             kompoz_ui::platform::HdrCapabilities::default()
         }

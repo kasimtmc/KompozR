@@ -484,13 +484,18 @@ impl PictureInPictureModeChangedInfo {
 
 /// An activity's screen orientations (Android's `android.content.pm.ActivityInfo`'s `SCREEN_ORIENTATION_*`): what
 /// [`set_requested_orientation`](crate::ComponentActivity::set_requested_orientation) and kompoz-ui's
-/// `Modifier.screen_orientation` take.
+/// `Modifier.screen_orientation` take; and its window's color modes (`COLOR_MODE_*`): what `Modifier.window_color_mode`
+/// takes.
 ///
 /// Kotlin: `android.content.pm.ActivityInfo`
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ActivityInfo;
 
 impl ActivityInfo {
+    /// The window in sRGB.
+    pub const COLOR_MODE_DEFAULT: i32 = 0;
+    /// The window in a wide gamut (Display P3), where its display shows one.
+    pub const COLOR_MODE_WIDE_COLOR_GAMUT: i32 = 1;
     pub const SCREEN_ORIENTATION_UNSET: i32 = -2;
     pub const SCREEN_ORIENTATION_UNSPECIFIED: i32 = -1;
     pub const SCREEN_ORIENTATION_LANDSCAPE: i32 = 0;

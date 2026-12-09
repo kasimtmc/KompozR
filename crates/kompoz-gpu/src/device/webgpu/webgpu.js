@@ -401,7 +401,9 @@ export function gpuImports(glue) {
             }
         },
 
-        gpu_canvas_configure: (device, canvas, format, width, height, premultiplied) => {
+        gpu_canvas_configure: (device, canvas, format, width, height, flags) => {
+            const premultiplied = flags & 1;
+            const p3 = (flags & 2) !== 0;
             const c = get(canvas);
             if (c.width !== width) c.width = width;
             if (c.height !== height) c.height = height;
@@ -425,8 +427,14 @@ export function gpuImports(glue) {
                 usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
                 // (stage 17 V7: an HDR video shown — its values past SDR white shown as HDR, SDR white at 1)
                 ...(hdr ? { colorSpace: "srgb", toneMapping: { mode: "extended" } } : {}),
+                ...(p3 ? { colorSpace: "display-p3" } : {}),
             };
-            context.configure(configuration);
+            try {
+                context.configure(configuration);
+            } catch (e) {
+                if (p3) return 0; // (a browser without it: told as none)
+                throw e;
+            }
             c.kompozConfigured.configure = configuration;
             // (A browser without extended tone mapping clamps: told as no HDR.)
             if (hdr && context.getConfiguration?.().toneMapping?.mode !== "extended") return 0;

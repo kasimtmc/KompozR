@@ -77,6 +77,8 @@ pub fn Gauge(fraction: f32) {
 
 Images are decoded at the size they are shown at: `ImageRequestSize` (and Coil's request size) lets a big photo be decoded smaller, by a power of two, and at most 4096 px each way by default — Coil's `maxBitmapSize` — so that what goes to the screen fits a texture. To edit a photo at its full size, ask for it: `ImageRequestSize::original()` in Rust (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory's `inSampleSize = 1`), `maxBitmapSize(Size.ORIGINAL)` on a Coil request or loader. `decode_image_oriented` turns a camera's photo upright as its EXIF orientation says.
 
+A picture is shown in the colors its file says: the ICC profile of a JPEG, PNG or WebP (Display P3, Adobe RGB, ProPhoto RGB and the like), a PNG's cICP, sRGB, gAMA and cHRM chunks; there is nothing to set. `colorSpace` tells which (Rust: `color_space()`). Its pixels stay in those colors and the renderer converts them as it draws, so a Display P3 photo decodes as fast as an sRGB one, and its wide colors show where a window is in HDR output or in a wide gamut: `Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)` (Android's `Window.colorMode`) asks for Display P3 while its layout is there, on Android, macOS and the web, where the display shows it. A photo viewer wants it; it costs half-float frames, so a window without it stays as it is. `readPixels` and `compress` give sRGB. Raw pixels an app has itself are drawn the same way when it says what they are in: `ImageBitmap::from_pixels_with_color_space(width, height, rgba, &ColorSpaces::DisplayP3)`, or `from_pixels_with_icc_profile` with a photo's own profile (`ImageBitmap.fromPixelsWithColorSpace`, `fromPixelsWithIccProfile` in Kotlin's syntax); `from_pixels` takes them as sRGB.
+
 Where a JPEG is decoded smaller, it is decoded whole and its pixels averaged; with `allowJpegDctScaling(true)` on a Coil request or loader (the request's choice over its loader's; Rust: `allow_jpeg_dct_scaling`, `ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`) it is scaled down to 1/2, 1/4 or 1/8 as it is decoded, as libjpeg's `scale_denom` and BitmapFactory's `inSampleSize` do. An 8064 x 4536 photo of 37 MB then takes about half the time at 1/2 and a third at 1/4 (340, 184 and 130 ms on one desktop core), and the bitmap shown rather than 146 MB on the way. The image is as big either way and turned by its EXIF orientation the same; its pixels differ a little, so each way has its own in the memory cache. It is for JPEGs only; on the web it does nothing to http(s) URLs, which the browser decodes.
 
 <!-- example: kt/graphics_animation/photo.kt -->
@@ -115,6 +117,49 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
         "Photo".to_string(),
         modifier = modifier,
         content_scale = ContentScale::Crop,
+    );
+}
+```
+
+An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown as its SDR picture unless the request allows more: with `allowHdr(true)` on a Coil request or loader (Rust: `allow_hdr`, `ImageRequestSize::with_allow_hdr` for `decode_image`) it is as bright as the display shows now, its window in HDR output while the photo is there, as for an HDR video. A viewer of one photo wants that, a grid of them doesn't. Crop, zoom and the EXIF orientation are the same either way, and where the display or the platform has no HDR it is the SDR picture. An `ImageBitmap`'s gain map is `gainmap()` (`set_gainmap` gives it one), as Android's `Bitmap.getGainmap`; `decode_gainmap` reads a file's whole.
+
+<!-- example: kt/graphics_animation/viewed.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.graphics.ContentScale
+import plyg.kompozr.lifecycle.ActivityInfo
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.*
+
+// One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
+@Kompozable
+fun ViewedPhoto(uri: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowHdr(true)
+            .build(),
+        contentDescription = "Photo",
+        modifier = modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT),
+        contentScale = ContentScale.Fit,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/viewed.rs -->
+```rust
+use kompoz::prelude::*;
+
+// One photo, looked at: an Ultra HDR one as bright as the display shows it, a Display P3 one in all its colors.
+#[kompozable]
+pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current()).data(uri).allow_hdr(true).build(),
+        "Photo".to_string(),
+        modifier = modifier.window_color_mode(ActivityInfo::COLOR_MODE_WIDE_COLOR_GAMUT),
+        content_scale = ContentScale::Fit,
     );
 }
 ```
@@ -171,6 +216,62 @@ pub fn framed(photo_file: &[u8], border: i32) -> Option<Vec<u8>> {
     }
     let exif = read_exif(photo_file).and_then(|exif| exif_with_orientation(&exif, ExifOrientation::NORMAL));
     framed.encode_jpeg(&JpegOptions::new(92).with_exif(exif))
+}
+```
+
+A JPEG also takes the ICC profile its colors are in and a gain map: `JpegOptions.withIccProfile(readIccProfile(photoFile))` writes a bitmap's pixels in the photo's own colors (Display P3, say; without it, sRGB; `encodeJpegWith` takes raw pixels that are in them already), and `withGainmap(gainmap)` makes it an Ultra HDR photo, which what knows nothing of gain maps shows as the SDR picture. `decodeGainmap(photoFile)` gives a file's gain map as it is stored, `gainmap()` on a photo decoded with `withAllowHdr(true)` the one turned and scaled with it: its `gainmapContents` is a bitmap to crop, turn and warp as the photo.
+
+<!-- example: kt/graphics_animation/cropped.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.graphics.*
+import plyg.kompozr.ui.Canvas
+import plyg.kompozr.ui.Paint
+
+// A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
+// stretched over the photo) cropped the same.
+fun cropped(photoFile: ByteArray, left: Float, top: Float, width: Float, height: Float): ByteArray? {
+    val size = ImageRequestSize.original().withAllowHdr(true)
+    val photo = decodeImageOriented(photoFile, size, ExifOrientationPolicy.RespectAll) ?: return null
+    fun part(of: ImageBitmap): ImageBitmap {
+        val x = of.width.toFloat() / photo.width.toFloat()
+        val y = of.height.toFloat() / photo.height.toFloat()
+        val part = ImageBitmap((width * x).toInt(), (height * y).toInt())
+        Canvas(part).drawImage(of, Offset(-left * x, -top * y), Paint())
+        return part
+    }
+    val gainmap = photo.gainmap()?.let { it.withGainmapContents(part(it.gainmapContents)) }
+    val exif = readExif(photoFile)?.let { exifWithOrientation(it, ExifOrientation.NORMAL) }
+    return part(photo).encodeJpeg(JpegOptions(92).withExif(exif).withGainmap(gainmap))
+}
+```
+
+<!-- example: rs/graphics_animation/cropped.rs -->
+```rust
+use kompoz::graphics::colorspace::ColorSpaces;
+use kompoz::graphics::*;
+use kompoz::ui::draw::{Canvas, Paint};
+
+// A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
+// stretched over the photo) cropped the same.
+pub fn cropped(photo_file: &[u8], left: f32, top: f32, width: f32, height: f32) -> Option<Vec<u8>> {
+    let size = ImageRequestSize::original().with_allow_hdr(true);
+    let photo = decode_image_oriented(photo_file, size, ExifOrientationPolicy::RespectAll)?;
+    let part = |of: &ImageBitmap| {
+        let x = of.width() as f32 / photo.width() as f32;
+        let y = of.height() as f32 / photo.height() as f32;
+        let (w, h) = ((width * x) as i32, (height * y) as i32);
+        let part = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, true, &ColorSpaces::Srgb);
+        Canvas::from_image(&part).draw_image(of, Offset::new(-left * x, -top * y), &Paint::default());
+        part
+    };
+    let gainmap = photo.gainmap().map(|map| {
+        let contents = part(&map.gainmap_contents);
+        map.with_gainmap_contents(contents)
+    });
+    let exif = read_exif(photo_file).and_then(|exif| exif_with_orientation(&exif, ExifOrientation::NORMAL));
+    part(&photo).encode_jpeg(&JpegOptions::new(92).with_exif(exif).with_gainmap(gainmap))
 }
 ```
 

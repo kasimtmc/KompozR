@@ -213,6 +213,9 @@ pub struct ImageRequest {
     /// Whether a JPEG is scaled down as it is decoded (none: the loader's, false by default; see
     /// [`ImageRequestBuilder::allow_jpeg_dct_scaling`]).
     pub allow_jpeg_dct_scaling: Option<bool>,
+    /// Whether an Ultra HDR picture is shown in HDR (none: the loader's, false by default; see
+    /// [`ImageRequestBuilder::allow_hdr`]).
+    pub allow_hdr: Option<bool>,
 }
 
 /// Which image files' EXIF orientation is applied as they are decoded (Coil's `ExifOrientationStrategy`): the
@@ -349,6 +352,15 @@ impl ImageRequestBuilder {
     /// to other formats, nor on the web to http(s) URLs (the browser decodes those).
     pub fn allow_jpeg_dct_scaling(mut self, enable: bool) -> Self {
         self.request.allow_jpeg_dct_scaling = Some(enable);
+        self
+    }
+    /// Whether an Ultra HDR JPEG (one with a gain map) is shown in HDR: brighter than SDR white by as much as the
+    /// display shows now, its window in HDR while it is there. By default the loader's: no, the SDR picture, as a
+    /// grid of photos wants it; a viewer of one photo allows it. Where the display or the platform has no HDR it is
+    /// the SDR picture too. Each way has its own in the memory cache (an SDR one there stands in until the HDR one
+    /// is loaded).
+    pub fn allow_hdr(mut self, enable: bool) -> Self {
+        self.request.allow_hdr = Some(enable);
         self
     }
     pub fn build(self) -> ImageRequest {

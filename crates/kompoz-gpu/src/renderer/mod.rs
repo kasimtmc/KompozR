@@ -46,7 +46,7 @@ mod video;
 pub use image::RendererBitmaps;
 pub use video::{HdrEncoding, VideoTarget};
 
-use crate::device::{ClearColor, Device, IRect, Pipeline, Sampler, Texture, TextureId, TextureUsage};
+use crate::device::{ClearColor, Device, Format, IRect, Pipeline, Sampler, Texture, TextureId, TextureUsage};
 use crate::path::Edge;
 use crate::shaders::{EdgeInstance, GLYPH, IMAGE, LAYER, MESH, PATH, Prim};
 use kompoz_graphics::{BlendMode, Color, ColorFilter, Contour, Projective, Rect};
@@ -82,7 +82,7 @@ enum Mask {
 struct ShaderVariant {
     kinds: u16,
     paints: u8,
-    flags: u8,
+    flags: u16,
     clipped: bool,
     filtered: bool,
 }
@@ -280,6 +280,8 @@ struct Inputs {
     texture1: Option<TextureId>,
     mask: Mask,
     sampler: Sampler,
+    /// texture1's (an image paint's has its own).
+    sampler1: Sampler,
     opaque: bool,
     in_target_pixels: bool,
 }
@@ -373,6 +375,8 @@ pub struct Renderer {
     stop_brushes: Vec<kompoz_graphics::Brush>,
     /// Each one's row.
     stop_rows: Vec<i32>,
+    /// The colors of images in their own drawn this frame, as their rows of the table hold them, and the rows.
+    color_rows: Vec<(Vec<[f32; 4]>, i32)>,
     /// Rows.
     stops_uploaded: i32,
     stops_texture: Option<Texture>,
@@ -398,9 +402,9 @@ pub struct Renderer {
     dst_copy: Option<Texture>,
     /// The coverage pipeline (shaders/path.slang).
     coverage_pipeline: Option<Pipeline>,
-    effect_pipeline: Option<Pipeline>,
+    effect_pipelines: HashMap<Format, Pipeline>,
     /// The stretch pipeline (shaders/stretch.slang).
-    stretch_pipeline: Option<Pipeline>,
+    stretch_pipelines: HashMap<Format, Pipeline>,
     layers: layer::LayerState,
     shadows: shadow::ShadowState,
     images: image::ImageState,
@@ -461,6 +465,7 @@ impl Renderer {
             stops: Vec::new(),
             stop_brushes: Vec::new(),
             stop_rows: Vec::new(),
+            color_rows: Vec::new(),
             stops_uploaded: 0,
             stops_texture: None,
             paint_textures: Vec::new(),
@@ -478,8 +483,8 @@ impl Renderer {
             pipelines: submit::Pipelines::default(),
             dst_copy: None,
             coverage_pipeline: None,
-            effect_pipeline: None,
-            stretch_pipeline: None,
+            effect_pipelines: HashMap::new(),
+            stretch_pipelines: HashMap::new(),
             layers: layer::LayerState::default(),
             shadows: shadow::ShadowState::default(),
             images: image::ImageState::default(),
@@ -573,6 +578,24 @@ impl Renderer {
         self.pass_index().is_some_and(|p| self.passes[p].exact)
     }
 
+    /// Whether what is drawn now goes to an HDR display (its window's frame, or a layer in it: half floats, what is past
+    /// SDR white shown), not into a bitmap.
+    fn in_hdr_frame(&self) -> bool {
+        self.video.target.hdr && self.in_wide_frame()
+    }
+
+    /// The same for an HDR display or one of a wide gamut (colors past sRGB's shown).
+    fn in_wide_frame(&self) -> bool {
+        let halves = self.pass_index().is_some_and(|p| self.passes[p].target.format() == Format::Rgba16f);
+        halves && (self.video.target.hdr || self.video.target.wide_gamut) && !self.in_exact_target()
+    }
+
+    /// The format of a layer drawn now: 8 bits a channel; half floats for an HDR or wide-gamut display (what is past SDR
+    /// white or sRGB kept).
+    fn layer_format(&self) -> Format {
+        if self.in_wide_frame() { Format::Rgba16f } else { Format::Rgba8 }
+    }
+
     /// The pixels the current clip leaves of the current target (none outside a target).
     fn scissor(&self) -> IRect {
         let Some(t) = self.targets.last() else { return IRect::default() };
@@ -629,7 +652,7 @@ impl Renderer {
         if clip.is_empty() {
             return;
         }
-        let Inputs { texture, mut texture1, mask, sampler, opaque, in_target_pixels } = inputs;
+        let Inputs { texture, mut texture1, mask, sampler, mut sampler1, opaque, in_target_pixels } = inputs;
         let blend = if opaque { BlendMode::SrcOver } else { self.blends.last().copied().unwrap_or(BlendMode::SrcOver) };
         if blend == BlendMode::Dst {
             return; // (changes nothing)
@@ -734,7 +757,7 @@ impl Renderer {
             p.filter[0] = count as f32;
             p.filter[1] = row as f32;
         }
-        let (mut sampler1, mut sampler5, mut texture5) = (Sampler::default(), Sampler::default(), None);
+        let (mut sampler5, mut texture5) = (Sampler::default(), None);
         let paint_kind = (p.paint[0] + 0.5) as i32;
         // An image paint's texture.
         let image = |index: f32| {
@@ -773,7 +796,7 @@ impl Renderer {
         let variant = ShaderVariant {
             kinds: 1 << kind,
             paints: if paint_kind == crate::shaders::COMPOSITE_PAINT { 0x3f } else { 1u8 << paint_kind },
-            flags: if kind == MESH { 0xff } else { p.extra[3] as i32 as u8 },
+            flags: if kind == MESH { 0x1ff } else { p.extra[3] as i32 as u16 },
             clipped: p.filter[2] > 0.0,
             filtered: p.filter[0] > 0.0,
         };
@@ -856,6 +879,19 @@ impl Renderer {
         (count, row)
     }
 
+    /// `texels` at the start of a row of the table (once a frame for equal ones): the row.
+    fn color_row(&mut self, texels: &[[f32; 4]]) -> i32 {
+        if let Some((_, row)) = self.color_rows.iter().find(|(t, _)| *t == texels) {
+            return *row;
+        }
+        let row = self.table_rows();
+        let at = self.stops.len();
+        self.stops.resize(at + STOPS_WIDTH * 4, 0.0);
+        self.stops[at..at + 4 * texels.len()].copy_from_slice(texels.as_flattened());
+        self.color_rows.push((texels.to_vec(), row));
+        row
+    }
+
     /// The table's rows so far: the next one's index.
     fn table_rows(&self) -> i32 {
         (self.stops.len() / (STOPS_WIDTH * 4)) as i32
@@ -871,6 +907,7 @@ impl Renderer {
         self.stops.clear();
         self.stop_brushes.clear();
         self.stop_rows.clear();
+        self.color_rows.clear();
         self.paint_textures.clear();
         self.filter_chains.clear();
         self.filter_rows.clear();

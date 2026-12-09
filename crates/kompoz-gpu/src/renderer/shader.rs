@@ -23,7 +23,8 @@ impl Renderer {
     /// (flags 16 and 32: transparent past its left and right, top and bottom).
     pub(super) fn image_paint(&mut self, shader: &Shader, map: Projective, alpha: f32) -> Prim {
         let Some(image) = shader.image() else { return Prim::default() };
-        let Some(texture) = self.image_texture(image, false) else { return Prim::default() };
+        // (A picture in colors of its own: in sRGB, as a paint is.)
+        let Some(texture) = self.image_texture(&image.plain(), false) else { return Prim::default() };
         let map = Projective::scaling(1.0 / image.width() as f32, 1.0 / image.height() as f32) * map; // to its uv
         let sampler = Sampler {
             filter: Filter::Linear,

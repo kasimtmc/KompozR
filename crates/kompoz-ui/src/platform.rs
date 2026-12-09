@@ -233,6 +233,8 @@ pub struct ImageRequestSize {
     pub max_width: i32,
     pub max_height: i32,
     pub jpeg_dct_scaling: bool,
+    /// An Ultra HDR picture's gain map kept with it (shown in HDR).
+    pub allow_hdr: bool,
 }
 
 /// The whole image, at most 4096 x 4096, its EXIF orientation not applied.
@@ -246,6 +248,7 @@ impl Default for ImageRequestSize {
             max_width: kompoz_graphics::MAX_IMAGE_DIMENSION,
             max_height: kompoz_graphics::MAX_IMAGE_DIMENSION,
             jpeg_dct_scaling: false,
+            allow_hdr: false,
         }
     }
 }
@@ -263,6 +266,7 @@ impl ImageRequestSize {
         kompoz_graphics::ImageRequestSize::new(self.width, self.height, self.fill)
             .with_max_size(self.max_width, self.max_height)
             .with_jpeg_dct_scaling(self.jpeg_dct_scaling)
+            .with_allow_hdr(self.allow_hdr)
     }
 }
 
@@ -1654,6 +1658,9 @@ pub struct HdrCapabilities {
     /// The luminance SDR white is shown at (Windows' SDR content brightness, Apple's reference white; BT.2408's
     /// 203 cd/m² where the system doesn't say).
     pub sdr_white_luminance: f32,
+    /// How many times SDR white the display shows now (Android 14's `Display.getHdrSdrRatio`, Apple's current EDR
+    /// headroom): it follows the display's brightness, and whether HDR is on the screen. 0 where the system doesn't say.
+    pub hdr_sdr_ratio: f32,
 }
 
 impl Default for HdrCapabilities {
@@ -1665,6 +1672,7 @@ impl Default for HdrCapabilities {
             desired_max_average_luminance: 203.0,
             desired_min_luminance: 0.0,
             sdr_white_luminance: 203.0,
+            hdr_sdr_ratio: 0.0,
         }
     }
 }
@@ -1678,6 +1686,7 @@ impl HdrCapabilities {
             desired_max_average_luminance: max_luminance,
             desired_min_luminance: 0.0,
             sdr_white_luminance,
+            hdr_sdr_ratio: 0.0,
         }
     }
 
@@ -1686,7 +1695,14 @@ impl HdrCapabilities {
         !self.supported_hdr_types.is_empty()
     }
 
-    /// How much brighter than SDR white it shows (Android's HDR/SDR ratio, Apple's EDR headroom): 1 on SDR.
+    /// How much brighter than SDR white it shows now: `hdr_sdr_ratio` where the system says it, no more than
+    /// [`headroom`](HdrCapabilities::headroom); else that.
+    pub fn current_headroom(&self) -> f32 {
+        let most = self.headroom();
+        if self.hdr_sdr_ratio > 0.0 { self.hdr_sdr_ratio.clamp(1.0, most) } else { most }
+    }
+
+    /// How much brighter than SDR white it shows at most (Apple's potential EDR headroom): 1 on SDR.
     pub fn headroom(&self) -> f32 {
         if self.is_hdr() { (self.desired_max_luminance / self.sdr_white_luminance.max(1.0)).max(1.0) } else { 1.0 }
     }

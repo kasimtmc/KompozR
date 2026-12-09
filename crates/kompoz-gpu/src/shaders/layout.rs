@@ -86,6 +86,10 @@ pub const FLAG_PERSPECTIVE: i32 = 32;
 /// from one of its tiles as from one texture of all of it): uv in those texels, params.y the quality (0 bilinear, 1
 /// cubic, 2 nearest, 3 from the mipmaps), params.zw where the texture starts in them.
 pub const FLAG_IN_TEXELS: i32 = 64;
+/// An image in colors of its own, made sRGB by the matrix in row color.x of the table.
+pub const FLAG_COLORS: i32 = 128;
+/// An image brightened by its gain map (texture1), on a target of half floats for an HDR display.
+pub const FLAG_GAINMAP: i32 = 256;
 
 /// Vertices a primitive's quad is drawn with (two triangles; `vs`), and a mesh's triangle (`vsMesh`).
 pub const QUAD_VERTICES: u32 = 6;

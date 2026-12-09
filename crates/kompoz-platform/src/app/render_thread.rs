@@ -72,6 +72,8 @@ struct GpuState {
     shown_once: bool,
     /// (stage 17 V7) The HDR encoding the window is shown in (none: SDR), and when HDR content was last about.
     hdr: Option<HdrEncoding>,
+    /// The last frame's report's.
+    hdr_lingering: bool,
     hdr_seen: Option<Instant>,
 }
 
@@ -358,6 +360,7 @@ fn add_window(
         timed,
         shown_once: false,
         hdr: None,
+        hdr_lingering: false,
         hdr_seen: None,
     };
     world.windows.borrow_mut().insert(id, Rc::new(WindowGpu { renderer, bitmaps, state: RefCell::new(state) }));
@@ -590,6 +593,10 @@ pub(super) struct FrameJob {
     pub presents_pixels: bool,
     /// (stage 17 V7) What HDR the window's display shows (the host's, as the platform said).
     pub hdr: HdrCapabilities,
+    /// `KOMPOZ_HDR` as the platform reads it.
+    pub hdr_option: Option<String>,
+    /// The window asks for a wide gamut (`Modifier.window_color_mode`) and its display shows one.
+    pub wide_gamut: bool,
     /// The renderer's counts asked (KOMPOZ_PROFILE).
     pub counts: bool,
     /// What the UI thread measured and counted of it, handed back with its report.
@@ -626,8 +633,9 @@ pub(super) struct FrameReport {
     pub no_kept_frame: bool,
     /// The window went into or out of HDR: all of the next frame is to be drawn (its video for the other target).
     pub redraw_all: bool,
-    /// The window's HDR now, when it changed (the platform told: Android's window color mode).
-    pub hdr_output: Option<bool>,
+    /// Whether the window is in HDR now, else in a wide gamut, when it changed (the platform told: Android's window color
+    /// mode).
+    pub hdr_output: Option<(bool, bool)>,
     /// The window in HDR with no HDR content left: frames wanted until it is back in SDR (a while after).
     pub hdr_lingering: bool,
     pub wait_ns: u64,
@@ -719,38 +727,55 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
             report.gpu_times = r.device_mut().take_gpu_times();
         }
         // (The core acts on a report now only where something is left to do: else it reads it with its next frame.)
-        wake = report.show_frame_kept || report.no_kept_frame || (shown && !state.shown_once);
+        // (Into HDR or out of it, or waiting to go out: a still picture has no next frame by itself.)
+        let hdr_turned = report.redraw_all || report.hdr_lingering != state.hdr_lingering;
+        state.hdr_lingering = report.hdr_lingering;
+        wake = report.show_frame_kept || report.no_kept_frame || hdr_turned || (shown && !state.shown_once);
         state.shown_once |= shown;
     }
     mail.send_and(Mail::Frame(Box::new(report)), wake);
 }
 
-/// (stage 17 V7) The window shown in an HDR color space while HDR content (an HDR video) is about and the display
+/// (stage 17 V7) The window shown in an HDR color space while HDR content (an HDR video, an Ultra HDR picture) is about and the display
 /// shows HDR — its swapchain made again in the device's best HDR encoding, the kept frame half floats (the UI's
 /// values as they are in 8 bits, HDR video's above 1), what was kept copied over and all of the next frame drawn —,
 /// and back in SDR a while after it went; what video is drawn for set from the display's luminances.
-/// `KOMPOZ_HDR=0` keeps windows SDR (HDR video tone mapped).
+/// `KOMPOZ_HDR=0` keeps windows SDR (HDR video tone mapped, Ultra HDR pictures SDR); `KOMPOZ_HDR=extended` shows them in
+/// linear light relative to SDR white where the device offers it (Android: in place of HDR10's absolute luminances).
+///
+/// Without HDR content, a window asking for a wide gamut is shown in Display P3, by the same means: half floats, encoded
+/// for the display. Between it and HDR the kept frame holds the same values, so nothing is shown in between.
 fn choose_dynamic_range(r: &mut Renderer, state: &mut GpuState, job: &FrameJob, report: &mut FrameReport) {
     let content = r.hdr_content();
     let now = Instant::now();
-    if content.is_some() {
+    let about = content.is_some() || job.frame.has_gainmap();
+    if about {
         state.hdr_seen = Some(now);
     }
-    let allowed = kompoz_runtime::environment::var("KOMPOZ_HDR").as_deref() != Some("0");
+    let allowed = job.hdr_option.as_deref() != Some("0");
     let lingering = state.hdr_seen.is_some_and(|t| now.duration_since(t) < HDR_LINGER);
     let want = if allowed && job.hdr.is_hdr() && lingering {
         // (an encoding the device let go of as it showed a frame — a browser's canvas without HDR after all —: SDR)
-        state
-            .hdr
-            .filter(|&e| r.device().hdr_output() == Some(e))
-            .or_else(|| r.device().hdr_encodings().first().copied())
+        state.hdr.filter(|&e| r.device().hdr_output() == Some(e)).or_else(|| {
+            let offered = r.device().hdr_encodings();
+            let relative = Some(HdrEncoding::ExtendedLinear)
+                .filter(|e| job.hdr_option.as_deref() == Some("extended") && offered.contains(e));
+            relative.or(offered.first().copied())
+        })
     } else {
         None
     };
+    let want = want.or_else(|| {
+        // (What it is in already isn't asked of the surface again: Android's has none in the background.)
+        let p3 = HdrEncoding::DisplayP3;
+        let now = state.hdr == Some(p3) && r.device().hdr_output() == Some(p3);
+        (job.wide_gamut && (now || r.device().shows_display_p3())).then_some(p3)
+    });
+    let hdr = want.is_some_and(HdrEncoding::is_hdr);
     if want != state.hdr && r.device_mut().set_hdr_output(want, content.flatten()) {
         state.hdr = want;
         report.redraw_all = true;
-        report.hdr_output = Some(want.is_some());
+        report.hdr_output = Some((hdr, want.is_some() && !hdr));
         // The kept frame in the other format, what it held copied over (the UI's values are the same in both).
         let (pw, ph) = job.size;
         let format = if want.is_some() { Format::Rgba16f } else { Format::Rgba8 };
@@ -769,12 +794,19 @@ fn choose_dynamic_range(r: &mut Renderer, state: &mut GpuState, job: &FrameJob, 
         // (The content's metadata told the display as it changes.)
         r.device_mut().set_hdr_output(state.hdr, content.flatten());
     }
-    report.hdr_lingering = state.hdr.is_some() && content.is_none();
+    let hdr = state.hdr.is_some_and(HdrEncoding::is_hdr);
+    report.hdr_lingering = hdr && !about;
     let caps = &job.hdr;
+    let white = caps.sdr_white_luminance;
+    let headroom = if hdr { caps.current_headroom() } else { 1.0 };
+    // (Relative to SDR white on Android: video up to what the display shows now, past which it clips.)
+    let relative = cfg!(target_os = "android") && state.hdr == Some(HdrEncoding::ExtendedLinear);
     r.set_video_target(VideoTarget {
-        hdr: state.hdr.is_some(),
-        sdr_white_nits: caps.sdr_white_luminance,
-        peak_nits: caps.desired_max_luminance.max(caps.sdr_white_luminance),
+        hdr,
+        wide_gamut: state.hdr.is_some() && !hdr,
+        sdr_white_nits: white,
+        peak_nits: if relative { white * headroom } else { caps.desired_max_luminance.max(white) },
+        headroom,
     });
 }
 
@@ -851,7 +883,7 @@ fn draw_into_window(
     report.acquire_ns = since(acquiring);
     report.show_frame_kept = job.show_frame && swapchain.is_none() && !pixels_shown;
     let hdr = state.hdr.filter(|&e| r.device().hdr_output() == Some(e));
-    kompoz_graphics::video::report_hdr_output(swapchain.is_some() && hdr.is_some());
+    kompoz_graphics::video::report_hdr_output(swapchain.is_some() && hdr.is_some_and(HdrEncoding::is_hdr));
     if let Some(target) = swapchain
         && let Some(encoding) = hdr
     {

@@ -584,12 +584,16 @@ impl Device for VulkanDevice {
         self.surface_hdr_encodings()
     }
 
+    fn shows_display_p3(&self) -> bool {
+        !self.surface_offers(&[crate::device::HdrEncoding::DisplayP3]).is_empty()
+    }
+
     fn set_hdr_output(
         &mut self,
         encoding: Option<crate::device::HdrEncoding>,
         metadata: Option<kompoz_graphics::video::HdrMetadata>,
     ) -> bool {
-        if encoding.is_some_and(|e| !self.surface_hdr_encodings().contains(&e)) {
+        if self.swapchain.hdr_wanted != encoding && encoding.is_some_and(|e| self.surface_offers(&[e]).is_empty()) {
             return false;
         }
         let metadata_changed = self.swapchain.hdr_metadata != metadata;

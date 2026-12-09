@@ -354,10 +354,14 @@ impl Platform for AndroidPlatform {
         self.shared.services().map(|s| s.hdr_capabilities()).unwrap_or_default()
     }
 
-    fn set_window_hdr(&mut self, on: bool) {
+    fn set_window_hdr(&mut self, on: bool, wide: bool) {
         if let Some(s) = self.shared.services() {
-            s.set_hdr(on);
+            s.set_hdr(on, self.option("KOMPOZ_HDR").as_deref() == Some("extended"), wide);
         }
+    }
+
+    fn wide_color_gamut(&self) -> bool {
+        self.shared.services().is_some_and(|s| s.wide_color_gamut())
     }
 
     fn metrics(&self) -> Metrics {

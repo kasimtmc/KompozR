@@ -51,11 +51,17 @@ pub struct VideoTarget {
     pub sdr_white_nits: f32,
     /// The brightest the display shows, cd/m² (HDR targets).
     pub peak_nits: f32,
+    /// How many times SDR white the display shows now (HDR targets; Android's HDR/SDR ratio, macOS' current EDR
+    /// headroom): what a picture's gain map is applied by. 1: none.
+    pub headroom: f32,
+    /// The frame is shown in a wide gamut without HDR ([`HdrEncoding::DisplayP3`]; its kept frame half floats): pictures
+    /// keep their colors past sRGB's. Video is as on an SDR target (8-bit sRGB textures).
+    pub wide_gamut: bool,
 }
 
 impl Default for VideoTarget {
     fn default() -> VideoTarget {
-        VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0 }
+        VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0, wide_gamut: false }
     }
 }
 
@@ -86,6 +92,8 @@ pub(super) struct VideoState {
     /// (stage 17 V8) The LUT atlases, by the LUT's id, and the LUT each bitmap's texture was made with.
     luts: HashMap<u64, Texture>,
     bitmap_luts: HashMap<u64, u64>,
+    /// The target each bitmap's HDR texture was made for (a paused video's made again as the display's range changes).
+    bitmap_targets: HashMap<u64, VideoTarget>,
     /// (stage 17 V9) A page's video frames through a colour transform, by bitmap: the texture the LUT pass wrote
     /// from the browser's copy, the frame version and the LUT it was made of.
     web_graded: HashMap<u64, (Texture, u64, u64)>,
@@ -192,7 +200,11 @@ pub(super) fn convert_uniforms(
 impl Renderer {
     /// What the platform shows video on from now on (SDR, or an HDR display's color space and luminances).
     pub fn set_video_target(&mut self, target: VideoTarget) {
-        self.video.target = target;
+        let before = std::mem::replace(&mut self.video.target, target);
+        // (Layers kept hold their pictures as the display showed them.)
+        if (before.hdr, before.headroom, before.wide_gamut) != (target.hdr, target.headroom, target.wide_gamut) {
+            self.drop_kept_layers();
+        }
     }
 
     /// What video is drawn for.
@@ -250,6 +262,7 @@ impl Renderer {
         if let Some(t) = reused
             && t.version == version
             && self.video.bitmap_luts.get(&image.id()).copied().unwrap_or(0) == lut_id
+            && (!out_hdr || self.video.bitmap_targets.get(&image.id()) == Some(&self.video.target))
         {
             return Some(t.texture.id());
         }
@@ -259,6 +272,7 @@ impl Renderer {
             None => None,
         };
         self.video.bitmap_luts.insert(image.id(), lut_id);
+        self.video.bitmap_targets.insert(image.id(), self.video.target);
         let (planes, swapped) = self.video_planes(image.id(), &frame)?;
         let fresh = match reused {
             Some(_) => None,
@@ -282,6 +296,7 @@ impl Renderer {
                     mipmapped: false,
                     version,
                     kept: true,
+                    colors: None,
                 };
                 if let Some(before) = self.images.textures.insert(image.id(), entry) {
                     self.images.retired.push(before.texture);
@@ -430,6 +445,7 @@ impl Renderer {
         self.video.planes.retain(|id, _| textures.contains_key(id));
         self.video.hdr_bitmaps.retain(|id, _| textures.contains_key(id));
         self.video.bitmap_luts.retain(|id, _| textures.contains_key(id));
+        self.video.bitmap_targets.retain(|id, _| textures.contains_key(id));
         let gone: Vec<u64> = self.video.web_graded.keys().copied().filter(|id| !textures.contains_key(id)).collect();
         for id in gone {
             if let Some((t, _, _)) = self.video.web_graded.remove(&id) {
@@ -492,6 +508,7 @@ impl Renderer {
                     HdrEncoding::ExtendedLinear => 1.0,
                     HdrEncoding::Pq => 2.0,
                     HdrEncoding::ExtendedSrgb => 3.0,
+                    HdrEncoding::DisplayP3 => 4.0,
                 },
                 0.0,
                 0.0,

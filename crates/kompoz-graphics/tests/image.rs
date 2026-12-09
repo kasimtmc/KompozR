@@ -888,3 +888,543 @@ fn a_big_photo_is_decoded_whole_when_asked() {
     let within = decode_image(&bytes, ImageRequestSize::default().with_max_size(8192, 8192)).unwrap();
     assert_eq!((within.width(), within.height()), (4100, 320));
 }
+
+// ---- The colors a file says ---------------------------------------------------------------------------------------
+
+/// An ICC profile of Display P3's (or Adobe RGB's) colorants and one gamma (sRGB's curve for 0).
+fn icc(adobe: bool, gamma: f64) -> Vec<u8> {
+    let fixed = |v: f64| ((v * 65536.0).round() as i32).to_be_bytes();
+    let colorants = if adobe {
+        [[0.60974, 0.31111, 0.01947], [0.20528, 0.62567, 0.06087], [0.14919, 0.06322, 0.74457]]
+    } else {
+        [[0.51512, 0.2412, -0.00105], [0.29198, 0.69225, 0.04189], [0.1571, 0.06657, 0.78407]]
+    };
+    let curve: Vec<f64> =
+        if gamma > 0.0 { vec![gamma] } else { vec![2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045] };
+    let mut tags: Vec<(&[u8], Vec<u8>)> = Vec::new();
+    for (name, c) in [b"rXYZ", b"gXYZ", b"bXYZ"].into_iter().zip(colorants) {
+        tags.push((name, b"XYZ \0\0\0\0".iter().copied().chain(c.into_iter().flat_map(fixed)).collect()));
+    }
+    for name in [b"rTRC", b"gTRC", b"bTRC"] {
+        let head = [b"para\0\0\0\0\0", &[if gamma > 0.0 { 0 } else { 3u8 }, 0, 0][..]].concat();
+        tags.push((name, head.into_iter().chain(curve.iter().copied().flat_map(fixed)).collect()));
+    }
+    let mut p = vec![0u8; 128];
+    p[16..24].copy_from_slice(b"RGB XYZ ");
+    p[36..40].copy_from_slice(b"acsp");
+    p.extend((tags.len() as u32).to_be_bytes());
+    let mut at = 132 + tags.len() * 12;
+    for (name, data) in &tags {
+        p.extend(*name);
+        p.extend((at as u32).to_be_bytes());
+        p.extend((data.len() as u32).to_be_bytes());
+        at += data.len();
+    }
+    tags.iter().for_each(|(_, data)| p.extend(data));
+    p
+}
+
+fn iccp(profile: &[u8]) -> (&'static [u8; 4], Vec<u8>) {
+    (b"iCCP", [b"p\0\0", &zlib_stored(profile)[..]].concat())
+}
+
+fn chrm(values: [u32; 8]) -> (&'static [u8; 4], Vec<u8>) {
+    (b"cHRM", values.iter().flat_map(|v| v.to_be_bytes()).collect())
+}
+
+/// White, red, green and blue of Display P3.
+const P3_CHRM: [u32; 8] = [31270, 32900, 68000, 32000, 26500, 69000, 15000, 6000];
+
+/// A 1 x 1 PNG of this color, these chunks before it.
+fn one(rgb: [u8; 3], before: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
+    png_file(1, 1, 8, 2, false, before, &rows(&[rgb.to_vec()]), &[])
+}
+
+/// What its file has of the pixel, what is read of it, and the space it says.
+fn decoded(file: &[u8]) -> ([u8; 3], [u8; 3], String) {
+    let bitmap = decode_to_image_bitmap(file).expect("an image");
+    let (_, raw, _, _) = bitmap.cpu_copy();
+    let read = bitmap.pixels();
+    assert_eq!(argb_at(&bitmap, 0, 0) & 0xFF_FFFF, u32::from_be_bytes([0, read[0], read[1], read[2]]));
+    assert_eq!(bitmap.plain().cpu_copy().1, read);
+    ([raw[0], raw[1], raw[2]], [read[0], read[1], read[2]], bitmap.color_space().name().to_string())
+}
+
+#[test]
+fn a_png_is_in_the_colors_its_chunks_say_by_the_specifications_order() {
+    let color = [200, 100, 50];
+    // Display P3 (200, 100, 50) is sRGB (214.9, 92.6, 31.0) (CSS Color 4's conversion).
+    let p3 = (color, [215, 93, 31], "Display P3".to_string());
+    let srgb = (color, color, "sRGB IEC61966-2.1".to_string());
+    let cicp = |p: u8, t: u8| (b"cICP", vec![p, t, 0, 1]);
+    let srgb_chunk = || (b"sRGB", vec![0]);
+    for (before, want) in [
+        (vec![iccp(&icc(false, 0.0))], &p3),
+        (vec![cicp(12, 13)], &p3),
+        (vec![gama(45455), chrm(P3_CHRM)], &p3),
+        (vec![chrm(P3_CHRM)], &p3),
+        // The first that says something.
+        (vec![cicp(1, 13), iccp(&icc(false, 0.0))], &srgb),
+        (vec![cicp(2, 2), iccp(&icc(false, 0.0))], &p3),
+        (vec![gama(100000), srgb_chunk(), iccp(&icc(false, 0.0))], &p3),
+        (vec![gama(100000), chrm(P3_CHRM), srgb_chunk()], &srgb),
+        // Nothing to go by: as without them.
+        (vec![iccp(b"not a profile")], &srgb),
+        (vec![(b"iCCP", b"p\0\0broken".to_vec())], &srgb),
+        (vec![chrm([0; 8])], &srgb),
+        (vec![chrm([31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000])], &srgb),
+    ] {
+        assert_eq!(&decoded(&one(color, &before)), want, "{before:?}");
+    }
+    // The public decoder of PNGs gives sRGB.
+    assert_eq!(png_rgba(&one(color, &[cicp(12, 13)])), [[215, 93, 31, 255]]);
+    // 16 bits: the curve from all of them. Linear light 0x0101 / 65535 is 0.0039: sRGB's 12.6 of 255.
+    let linear = png_file(1, 1, 16, 2, false, &[cicp(1, 8)], &rows(&[be16(&[0x0101, 0x8000, 0xFFFF])]), &[]);
+    assert_eq!(decoded(&linear).1, [13, 188, 255]);
+    let wide = png_file(1, 1, 16, 2, false, &[cicp(12, 13)], &rows(&[be16(&[200 * 257, 100 * 257, 50 * 257])]), &[]);
+    assert_eq!(decoded(&wide), p3);
+    // PQ's 203 cd/m² (0.5807) is near white, tone mapped under it; gray stays gray.
+    let pq = decoded(&one([148; 3], &[cicp(9, 16)])).1;
+    assert!(pq[0] == pq[1] && pq[1] == pq[2] && (190..255).contains(&pq[0]), "{pq:?}");
+}
+
+#[test]
+fn raw_pixels_come_in_a_color_space_or_a_profile() {
+    let color = vec![200, 100, 50, 255];
+    let of = |space: &Rgb| ImageBitmap::from_pixels_with_color_space(1, 1, color.clone(), space).unwrap();
+    let p3 = of(&ColorSpaces::DisplayP3);
+    assert_eq!((rgba_at(&p3, 0, 0), &p3.cpu_copy().1[..]), ([215, 93, 31, 255], &color[..]));
+    assert!(same_space(p3.color_space(), &ColorSpaces::DisplayP3));
+    let by_profile = ImageBitmap::from_pixels_with_icc_profile(1, 1, color.clone(), &icc(false, 0.0)).unwrap();
+    assert_eq!(rgba_at(&by_profile, 0, 0), [215, 93, 31, 255]);
+    assert!(same_space(by_profile.color_space(), &ColorSpaces::DisplayP3));
+    // Another curve: the same as the same colors by a profile.
+    let adobe = ImageBitmap::from_pixels_with_icc_profile(1, 1, color.clone(), &icc(true, 2.2)).unwrap();
+    assert!(
+        rgba_at(&of(&ColorSpaces::AdobeRgb), 0, 0).iter().zip(rgba_at(&adobe, 0, 0)).all(|(a, b)| a.abs_diff(b) < 2)
+    );
+    assert_eq!(rgba_at(&of(&ColorSpaces::LinearSrgb), 0, 0), [229, 168, 122, 255]);
+    // sRGB, nothing that can be used, too few pixels: as from_pixels.
+    for plain in [
+        of(&ColorSpaces::Srgb),
+        ImageBitmap::from_pixels_with_icc_profile(1, 1, color.clone(), b"not a profile").unwrap(),
+    ] {
+        assert!(plain.colors().is_none() && plain.pixels()[..] == color[..]);
+        assert!(same_space(plain.color_space(), &ColorSpaces::Srgb));
+    }
+    assert!(ImageBitmap::from_pixels_with_color_space(2, 1, color.clone(), &ColorSpaces::DisplayP3).is_none());
+    assert!(of(&ColorSpaces::Bt2020Pq).colors().is_none());
+}
+
+#[test]
+fn a_profile_that_inflates_without_end_is_left_out() {
+    // 64 MB of zeros claimed to be a profile, deflated to KB by the encoder's own chunk.
+    let mut file = Vec::new();
+    let mut info = png::Info::with_size(1, 1);
+    info.color_type = png::ColorType::Rgb;
+    info.icc_profile = Some(vec![0u8; 64 << 20].into());
+    let mut writer = png::Encoder::with_info(&mut file, info).unwrap().write_header().unwrap();
+    writer.write_image_data(&[200, 100, 50]).unwrap();
+    writer.finish().unwrap();
+    assert!(file.len() < 1 << 20);
+    assert_eq!(decoded(&file).1, [200, 100, 50]);
+}
+
+/// `jpeg` with `profile` in APP2 segments of at most `part` bytes each.
+fn with_profile(jpeg: &[u8], profile: &[u8], part: usize) -> Vec<u8> {
+    let parts: Vec<&[u8]> = profile.chunks(part).collect();
+    let mut out = jpeg[..2].to_vec();
+    for (i, data) in parts.iter().enumerate() {
+        out.extend([0xFF, 0xE2]);
+        out.extend((data.len() as u16 + 16).to_be_bytes());
+        out.extend(b"ICC_PROFILE\0");
+        out.extend([i as u8 + 1, parts.len() as u8]);
+        out.extend(*data);
+    }
+    out.extend(&jpeg[2..]);
+    out
+}
+
+#[test]
+fn a_jpegs_profile_is_kept_through_scaling_and_turning() {
+    let rgba: Vec<u8> = (0..32 * 16).flat_map(|i| [200, (i % 32 * 4) as u8 + 60, 50, 255]).collect();
+    let options = JpegOptions::new(95);
+    let jpeg = encode_jpeg_with(32, 16, &rgba, &options).unwrap();
+    let plain = decode_to_image_bitmap(&jpeg).unwrap();
+    let p3 = with_profile(&jpeg, &icc(false, 0.0), 100);
+    for size in [
+        ImageRequestSize::default(),
+        ImageRequestSize::new(8, 4, true),
+        ImageRequestSize::new(8, 4, true).with_jpeg_dct_scaling(true),
+    ] {
+        let (a, b) = (decode_image(&jpeg, size).unwrap(), decode_image(&p3, size).unwrap());
+        // The same bytes, in other colors.
+        assert!(a.cpu_copy().1 == b.cpu_copy().1 && a.colors().is_none() && b.colors().is_some());
+        assert!(same_space(b.color_space(), &ColorSpaces::DisplayP3) && b.pixels()[0] > a.pixels()[0]);
+    }
+    let half = scale_down(&decode_to_image_bitmap(&p3).unwrap(), 2);
+    assert!(half.width() == 16 && half.colors().is_some());
+    // Adobe RGB's gamma made sRGB's curve as it is decoded.
+    let adobe = decode_to_image_bitmap(&with_profile(&jpeg, &icc(true, 2.19921875), 60000)).unwrap();
+    assert!(same_space(adobe.color_space(), &ColorSpaces::AdobeRgb));
+    assert!(adobe.cpu_copy().1 != plain.cpu_copy().1);
+    // Drawn into: sRGB from then on, what it held with it.
+    let drawn = decode_to_image_bitmap(&p3).unwrap();
+    let before = drawn.pixels();
+    drawn.drawn_on_renderer();
+    assert!(drawn.colors().is_none() && drawn.cpu_copy().1 == before);
+    let stored = decode_to_image_bitmap(&p3).unwrap();
+    stored.store(&rgba, true);
+    assert!(stored.colors().is_none() && stored.pixels()[..] == rgba[..]);
+}
+
+#[test]
+fn a_webps_profile_is_read() {
+    let mut vp8l = Vec::new();
+    image_webp::WebPEncoder::new(&mut vp8l).encode(&[200, 100, 50], 1, 1, image_webp::ColorType::Rgb8).unwrap();
+    assert_eq!(decoded(&vp8l).1, [200, 100, 50]);
+    let mut encoder_out = Vec::new();
+    let mut encoder = image_webp::WebPEncoder::new(&mut encoder_out);
+    encoder.set_icc_profile(icc(false, 0.0));
+    encoder.encode(&[200, 100, 50], 1, 1, image_webp::ColorType::Rgb8).unwrap();
+    assert_eq!(decoded(&encoder_out), ([200, 100, 50], [215, 93, 31], "Display P3".to_string()));
+}
+
+// ---- Gain maps ----------------------------------------------------------------------------------------------------
+
+/// A JPEG marker segment.
+fn segment(marker: u8, parts: &[&[u8]]) -> Vec<u8> {
+    let data = parts.concat();
+    let mut out = vec![0xFF, marker];
+    out.extend((data.len() as u16 + 2).to_be_bytes());
+    out.extend(data);
+    out
+}
+
+/// `jpeg` with `segments` after its start.
+fn with_segments(jpeg: &[u8], segments: &[Vec<u8>]) -> Vec<u8> {
+    [&jpeg[..2], &segments.concat(), &jpeg[2..]].concat()
+}
+
+const XMP: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Found {
+    Mpf,
+    Container,
+}
+
+/// An Ultra HDR JPEG: `picture` (with `more` segments), then `map`, found as `by` says, with a trailer after it.
+fn ultra_hdr(picture: &[u8], map: &[u8], by: Found, more: &[Vec<u8>]) -> Vec<u8> {
+    let trailer = b"a motion photo's video";
+    let mut segments = more.to_vec();
+    if by == Found::Container {
+        let xmp = format!(
+            r#"<rdf:li><Container:Item Item:Semantic="Primary" Item:Mime="image/jpeg"/></rdf:li>
+            <rdf:li><Container:Item Item:Semantic="GainMap" Item:Mime="image/jpeg" Item:Length="{}"/></rdf:li>
+            <rdf:li><Container:Item Item:Semantic="MotionPhoto" Item:Length="{}"/></rdf:li>"#,
+            map.len(),
+            trailer.len()
+        );
+        segments.push(segment(0xE1, &[XMP, xmp.as_bytes()]));
+    } else {
+        // (a big-endian TIFF structure: a directory of one entry, the pictures' 16 bytes each after it)
+        let mut tiff = b"MM\0\x2a\0\0\0\x08\0\x01\xb0\x02\0\x07\0\0\0\x20\0\0\0\x1a\0\0\0\0".to_vec();
+        tiff.resize(26 + 32, 0);
+        let before: usize = segments.iter().map(Vec::len).sum();
+        let start = 2 + before + 4 + 4; // (the structure's place in the file)
+        let at = (picture.len() + before + 4 + 4 + tiff.len() - start) as u32;
+        tiff[26 + 16 + 4..][..4].copy_from_slice(&(map.len() as u32).to_be_bytes());
+        tiff[26 + 16 + 8..][..4].copy_from_slice(&at.to_be_bytes());
+        segments.push(segment(0xE2, &[b"MPF\0", &tiff]));
+    }
+    [&with_segments(picture, &segments), map, trailer].concat()
+}
+
+/// A gain map's JPEG, brighter to the right, as Adobe's metadata says.
+fn gain_map(w: i32, h: i32) -> Vec<u8> {
+    let rgba: Vec<u8> = (0..w * h).flat_map(|i| [(i % w * 255 / (w - 1)) as u8; 3].into_iter().chain([255])).collect();
+    let xmp = br#"<rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"
+        hdrgm:GainMapMin="0" hdrgm:GainMapMax="2" hdrgm:HDRCapacityMin="0" hdrgm:HDRCapacityMax="3"/>"#;
+    with_segments(&encode_jpeg(w, h, &rgba, 100).unwrap(), &[segment(0xE1, &[XMP, xmp])])
+}
+
+#[test]
+fn an_ultra_hdr_jpegs_gain_map_comes_with_it_where_hdr_is_allowed() {
+    let picture = encode_jpeg(64, 32, &[128u8; 64 * 32 * 4], 95).unwrap();
+    let map = gain_map(32, 16);
+    let hdr = ImageRequestSize::default().with_allow_hdr(true);
+    for by in [Found::Mpf, Found::Container] {
+        let file = ultra_hdr(&picture, &map, by, &[]);
+        assert!(!decode_image(&file, ImageRequestSize::default()).unwrap().has_gainmap(), "not asked for");
+        let image = decode_image(&file, hdr).unwrap();
+        let g = image.gainmap().unwrap_or_else(|| panic!("{by:?}: no gain map"));
+        assert_eq!((g.gainmap_contents.width(), g.gainmap_contents.height()), (32, 16));
+        assert!(rgba_at(&g.gainmap_contents, 0, 8)[0] < 5 && rgba_at(&g.gainmap_contents, 31, 8)[0] > 250);
+        assert_eq!((g.ratio_min, g.ratio_max, g.gamma), ([1.0; 3], [4.0; 3], [1.0; 3]));
+        assert_eq!((g.epsilon_sdr, g.epsilon_hdr), ([1.0 / 64.0; 3], [1.0 / 64.0; 3]));
+        assert_eq!((g.min_display_ratio_for_hdr_transition, g.display_ratio_for_full_hdr), (1.0, 8.0));
+        assert!(g.alternative_image_primaries.is_none());
+        assert!(image.pixels() == decode_to_image_bitmap(&picture).unwrap().pixels(), "the SDR picture as it is");
+        assert_eq!(decode_gainmap(&file).map(|g| g.ratio_max), Some([4.0; 3]));
+        // Scaled down with its picture, either way.
+        for dct in [false, true] {
+            let size = ImageRequestSize::new(16, 8, true).with_allow_hdr(true).with_jpeg_dct_scaling(dct);
+            let small = decode_image(&file, size).unwrap();
+            let g = small.gainmap().unwrap().gainmap_contents;
+            assert_eq!((small.width(), g.width(), g.height()), (16, 8, 4));
+            assert!(scale_down(&small, 2).has_gainmap());
+        }
+        // And turned with it: a quarter clockwise, its bright side at the bottom.
+        let exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let turned = ultra_hdr(&picture, &map, by, &[segment(0xE1, &[exif])]);
+        let image = decode_image_oriented(&turned, hdr, ExifOrientationPolicy::RespectPerformant).unwrap();
+        let g = image.gainmap().unwrap().gainmap_contents;
+        assert_eq!((image.width(), image.height(), g.width(), g.height()), (32, 64, 16, 32));
+        assert!(rgba_at(&g, 8, 0)[0] < 5 && rgba_at(&g, 8, 31)[0] > 250);
+    }
+}
+
+#[test]
+fn a_broken_gain_map_leaves_the_sdr_picture() {
+    let picture = encode_jpeg(64, 32, &[128u8; 64 * 32 * 4], 95).unwrap();
+    let hdr = ImageRequestSize::default().with_allow_hdr(true);
+    // Bigger than its picture and than a picture to show: not decoded.
+    let big = ultra_hdr(&picture, &gain_map(4104, 16), Found::Mpf, &[]);
+    assert!(!decode_image(&big, hdr).unwrap().has_gainmap());
+    for by in [Found::Mpf, Found::Container] {
+        let file = ultra_hdr(&picture, &gain_map(32, 16), by, &[]);
+        let head = file.len() - picture.len();
+        // Any byte of the metadata another, and the file cut anywhere: never a panic, the picture there if it is whole.
+        for i in 2..head.min(700) {
+            let mut other = file.clone();
+            other[i] = !other[i];
+            let _ = decode_image(&other, hdr);
+        }
+        for n in (0..file.len()).step_by(7) {
+            let _ = (decode_image(&file[..n], hdr), decode_gainmap(&file[..n]));
+        }
+    }
+}
+
+/// A JPEG's segments up to its scan: their places (of the 0xFF), markers and contents.
+fn segments_of(b: &[u8]) -> Vec<(usize, u8, &[u8])> {
+    assert_eq!(b[..2], [0xFF, 0xD8]);
+    let (mut at, mut out) = (2, Vec::new());
+    loop {
+        assert_eq!(b[at], 0xFF, "a marker at {at}");
+        let length = u16::from_be_bytes([b[at + 2], b[at + 3]]) as usize;
+        out.push((at, b[at + 1], &b[at + 4..at + 2 + length]));
+        if b[at + 1] == 0xDA {
+            return out;
+        }
+        at += 2 + length;
+    }
+}
+
+fn be(b: &[u8], at: usize) -> usize {
+    u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as usize
+}
+
+/// A map of these pixels: 1.57 stops, as a phone's camera writes it.
+fn a_gainmap(w: i32, h: i32, pixel: impl Fn(i32) -> [u8; 3]) -> Gainmap {
+    let rgba = (0..w * h).flat_map(|i| pixel(i % w * 255 / (w - 1)).into_iter().chain([255])).collect();
+    let mut map = Gainmap::new(ImageBitmap::from_pixels(w, h, rgba).unwrap());
+    map.ratio_max = [2.967_75; 3];
+    map.display_ratio_for_full_hdr = 2.967_75;
+    map
+}
+
+/// The numbers alike to a millionth (a file holds their logarithms).
+fn same_numbers(a: &Gainmap, b: &Gainmap) {
+    let all = |g: &Gainmap| {
+        let mut v = [g.ratio_min, g.ratio_max, g.gamma, g.epsilon_sdr, g.epsilon_hdr].concat();
+        v.extend([g.min_display_ratio_for_hdr_transition, g.display_ratio_for_full_hdr]);
+        v
+    };
+    assert!(all(a).iter().zip(all(b)).all(|(a, b)| (a - b).abs() <= 1e-6 * a.abs().max(1.0)), "{a:?} {b:?}");
+    assert_eq!(a.alternative_image_primaries, b.alternative_image_primaries);
+}
+
+/// An Ultra HDR JPEG as Android's format and CIPA DC-007 say, byte by byte: what finds the map, and what describes it.
+#[test]
+fn a_gain_map_is_written_as_the_specifications_say() {
+    let (w, h) = (64, 48);
+    let rgba = photo(w, h);
+    let exif = b"MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x01\0\0\0\0\0\0".to_vec();
+    let plain = JpegOptions::new(90).with_exif(Some(exif.clone()));
+    let sdr = encode_jpeg_with(w, h, &rgba, &plain).unwrap();
+    let map = a_gainmap(32, 24, |v| [v as u8; 3]);
+    let profile = icc(false, 0.0);
+    let options = plain.clone().with_icc_profile(Some(profile.clone())).with_gainmap(Some(map.clone()));
+    let file = encode_jpeg_with(w, h, &rgba, &options).unwrap();
+
+    // The picture: EXIF first, JFIF, XMP, the profile, ISO's version, the directory; then as without them.
+    let segments = segments_of(&file);
+    let heads: Vec<(u8, &[u8])> = segments.iter().take(6).map(|(_, m, s)| (*m, &s[..4])).collect();
+    let want: [(u8, &[u8]); 6] =
+        [(0xE1, b"Exif"), (0xE0, b"JFIF"), (0xE1, b"http"), (0xE2, b"ICC_"), (0xE2, b"urn:"), (0xE2, b"MPF\0")];
+    assert_eq!(heads, want);
+    assert_eq!(segments[4].2, b"urn:iso:std:iso:ts:21496:-1\0\0\0\0\0");
+    let added: usize = segments[2..6].iter().map(|(_, _, s)| s.len() + 4).sum();
+    let start = segments[2].0;
+    let first = sdr.len() + added;
+    assert_eq!([&file[..start], &file[start + added..first]].concat(), sdr, "the SDR JPEG but for what was added");
+
+    // The directory: a big-endian TIFF structure, its places counted from its first byte.
+    let (at, _, mpf) = segments[5];
+    let (tiff, tiff_at) = (&mpf[4..], at + 8);
+    assert_eq!(tiff.len(), 82);
+    assert_eq!(tiff[..10], *b"MM\0\x2a\0\0\0\x08\0\x03");
+    assert_eq!(tiff[10..22], *b"\xb0\0\0\x07\0\0\0\x040100");
+    assert_eq!(tiff[22..34], *b"\xb0\x01\0\x04\0\0\0\x01\0\0\0\x02");
+    assert_eq!(tiff[34..46], *b"\xb0\x02\0\x07\0\0\0\x20\0\0\0\x32");
+    assert_eq!(tiff[46..50], [0; 4]);
+    assert_eq!([0, 4, 8, 12].map(|i| be(tiff, 50 + i)), [0x03_0000, first, 0, 0]);
+    assert_eq!([0, 4, 8, 12].map(|i| be(tiff, 66 + i)), [0, file.len() - first, first - tiff_at, 0]);
+    assert!(file[..first].ends_with(&[0xFF, 0xD9]));
+
+    // The container's directory: the map is the file's last bytes.
+    let xmp = std::str::from_utf8(segments[2].2).unwrap();
+    let length = format!("Item:Semantic=\"GainMap\" Item:Mime=\"image/jpeg\" Item:Length=\"{}\"", file.len() - first);
+    assert!(xmp.contains(&length) && xmp.contains("hdrgm:Version=\"1.0\""), "{xmp}");
+
+    // The map: a gray JPEG with both metadata.
+    let gains = &file[first..];
+    assert!(gains.ends_with(&[0xFF, 0xD9]));
+    let segments = segments_of(gains);
+    assert_eq!(segments.iter().map(|s| s.1).collect::<Vec<_>>(), [0xE0, 0xE1, 0xE2, 0xDB, 0xC0, 0xC4, 0xDA]);
+    let xmp = std::str::from_utf8(segments[1].2).unwrap();
+    for said in ["GainMapMin=\"0\"", "Gamma=\"1\"", "OffsetSDR=\"0\"", "HDRCapacityMin=\"0\"", "IsHDR=\"False\""] {
+        assert!(xmp.contains(said), "{said}: {xmp}");
+    }
+    let iso = segments[2].2;
+    assert_eq!(iso[..33], *b"urn:iso:std:iso:ts:21496:-1\0\0\0\0\0\x40");
+    let values: Vec<f64> = (33..iso.len()).step_by(8).map(|i| be(iso, i) as f64 / be(iso, i + 4) as f64).collect();
+    let stops = 2.967_75f64.log2();
+    let want = [0.0, stops, 0.0, stops, 1.0, 0.0, 0.0];
+    assert!(values.len() == 7 && values.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-6), "{values:?}");
+    assert_eq!(segments[4].2, [8, 0, 24, 0, 32, 1, 1, 0x11, 0], "one component");
+
+    // Read back: by the directory, by the container alone, by Adobe's metadata alone; the EXIF and the profile too.
+    let without = |name: &[u8]| {
+        let mut other = file.clone();
+        while let Some(i) = other.windows(name.len()).position(|b| b == name) {
+            other[i] ^= 0x20;
+        }
+        other
+    };
+    for (how, file) in [
+        ("both", file.clone()),
+        ("no MPF", without(b"MPF\0")),
+        ("no container", without(b"Container:Item ")),
+        ("no ISO", without(b"urn:iso")),
+        ("no Adobe", without(b"hdr-gain-map")),
+    ] {
+        let back = decode_gainmap(&file).unwrap_or_else(|| panic!("{how}: no map"));
+        same_numbers(&back, &map);
+        assert!(psnr(&back.gainmap_contents.pixels(), &map.gainmap_contents.pixels()) > 40.0, "{how}");
+    }
+    assert!(read_exif(&file) == Some(exif) && read_icc_profile(&file) == Some(profile));
+    // What knows nothing of it: the SDR picture.
+    let shown = decode_to_image_bitmap(&file).unwrap();
+    assert!(!shown.has_gainmap() && shown.cpu_copy().1 == decode_to_image_bitmap(&sdr).unwrap().cpu_copy().1);
+}
+
+/// JPEGs without a profile or a gain map: the very bytes the encoder wrote before it knew them (FNV-1a of them).
+#[test]
+fn jpegs_without_them_are_as_they_were() {
+    let fnv = |b: &[u8]| b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3));
+    let rgba: Vec<u8> = (0..61 * 45 * 4).map(|i: u32| (i.wrapping_mul(i / 7 + 13) >> 3) as u8).collect();
+    let plain = JpegOptions::new(83);
+    let full = plain.clone().with_subsampling(ChromaSubsampling::Yuv444).with_exif(Some(b"MM\0\x2a".to_vec()));
+    let got = [plain, full].map(|o| fnv(&encode_jpeg_with(61, 45, &rgba, &o).unwrap()));
+    assert_eq!(got, [0xbf854433aa336f83, 0x376442a368d93f4c]);
+}
+
+/// Gains a channel, in other primaries, for a photo scaled down under its map; and what no reader would take.
+#[test]
+fn gain_maps_of_colors_are_written_and_impossible_ones_are_not() {
+    let rgba = photo(16, 16);
+    let mut map = a_gainmap(40, 20, |v| [v as u8, 255 - v as u8, 128]);
+    map.ratio_min = [0.5, 1.0, 1.0];
+    map.ratio_max = [2.0, 4.0, 8.0];
+    map.gamma = [1.0, 0.5, 2.0];
+    map.epsilon_hdr = [1.0 / 64.0; 3];
+    let write = |map: &Gainmap| encode_jpeg_with(16, 16, &rgba, &JpegOptions::new(100).with_gainmap(Some(map.clone())));
+    for primaries in [None, Some(&ColorSpaces::Srgb), Some(&ColorSpaces::DisplayP3), Some(&ColorSpaces::Bt2020)] {
+        let primaries = primaries.map(|p| GainmapPrimaries(std::sync::Arc::new((*p).clone())));
+        let map = Gainmap { alternative_image_primaries: primaries, ..map.clone() };
+        let back = decode_gainmap(&write(&map).unwrap()).unwrap();
+        same_numbers(&back, &map);
+        assert!(psnr(&back.gainmap_contents.pixels(), &map.gainmap_contents.pixels()) > 38.0);
+        // Written again: no further off.
+        same_numbers(&decode_gainmap(&write(&back).unwrap()).unwrap(), &map);
+    }
+    let big = ImageBitmap::from_pixels(4104, 1, vec![9; 4104 * 4]).unwrap();
+    for broken in [
+        Gainmap { gamma: [0.0; 3], ..map.clone() },
+        Gainmap { ratio_max: [f32::NAN; 3], ..map.clone() },
+        Gainmap { ratio_min: [3.0; 3], ..map.clone() },
+        Gainmap { min_display_ratio_for_hdr_transition: 0.5, ..map.clone() },
+        map.clone().with_gainmap_contents(big),
+    ] {
+        assert!(write(&broken).is_none(), "{broken:?}");
+    }
+}
+
+/// A profile of any length is written in as many segments as it takes; a bitmap's pixels are made its colors.
+#[test]
+fn a_profile_is_written_and_a_bitmaps_pixels_are_made_its_colors() {
+    let rgba = photo(16, 16);
+    let with =
+        |profile: Vec<u8>| encode_jpeg_with(16, 16, &rgba, &JpegOptions::new(90).with_icc_profile(Some(profile)));
+    for (length, parts) in [(1, 1), (65519, 1), (65520, 2), (200_000, 4), (65519 * 255, 255)] {
+        let profile: Vec<u8> = (0..length).map(|i| (i % 251) as u8).collect();
+        let file = with(profile.clone()).unwrap();
+        let said: Vec<[u8; 2]> = segments_of(&file)
+            .iter()
+            .filter_map(|(_, _, s)| s.strip_prefix(b"ICC_PROFILE\0").map(|s| [s[0], s[1]]))
+            .collect();
+        assert_eq!(said, (1..=parts).map(|n| [n as u8, parts as u8]).collect::<Vec<_>>());
+        assert!(read_icc_profile(&file) == Some(profile));
+    }
+    assert!(with(Vec::new()).is_none() && with(vec![0; 65519 * 255 + 1]).is_none());
+
+    let flat = |p: [u8; 4]| p.repeat(16 * 16);
+    let options = |profile| JpegOptions::new(100).with_icc_profile(Some(profile));
+    let p3 = ImageBitmap::from_pixels_with_color_space(16, 16, flat([200, 100, 50, 255]), &ColorSpaces::DisplayP3);
+    let p3 = p3.unwrap();
+    let close = |a: &ImageBitmap, want: [u8; 3]| {
+        let got = &a.cpu_copy().1[..3];
+        assert!(got.iter().zip(want).all(|(a, b)| a.abs_diff(b) <= 2), "{got:?} {want:?}");
+    };
+    // Display P3 to Display P3: the bytes as they are. No profile: sRGB (as ever). sRGB's into P3, and back as it was.
+    let written = decode_to_image_bitmap(&p3.encode_jpeg(&options(icc(false, 0.0))).unwrap()).unwrap();
+    close(&written, [200, 100, 50]);
+    assert!(same_space(written.color_space(), &ColorSpaces::DisplayP3));
+    close(&decode_to_image_bitmap(&p3.encode_jpeg(&JpegOptions::new(100)).unwrap()).unwrap(), [215, 93, 31]);
+    let srgb = ImageBitmap::from_pixels(16, 16, flat([215, 93, 31, 255])).unwrap();
+    close(&decode_to_image_bitmap(&srgb.encode_jpeg(&options(icc(false, 0.0))).unwrap()).unwrap(), [200, 100, 50]);
+    // Into Adobe RGB, whose curve isn't sRGB's: the same color when read.
+    let adobe = decode_to_image_bitmap(&srgb.encode_jpeg(&options(icc(true, 2.19921875))).unwrap()).unwrap();
+    assert!(same_space(adobe.color_space(), &ColorSpaces::AdobeRgb));
+    assert!(
+        adobe.pixels()[..3].iter().zip([215, 93, 31]).all(|(a, b)| a.abs_diff(b) <= 3),
+        "{:?}",
+        &adobe.pixels()[..3]
+    );
+    // One that says nothing is taken as sRGB, as in a file that is decoded.
+    let unknown = srgb.encode_jpeg(&options(vec![0; 200])).unwrap();
+    assert!(read_icc_profile(&unknown) == Some(vec![0; 200]));
+    close(&decode_to_image_bitmap(&unknown).unwrap(), [215, 93, 31]);
+
+    // Gains a channel are for the bitmap's own primaries: said where others are written.
+    let map = a_gainmap(8, 8, |v| [v as u8, 0, 0]);
+    let alternative = |options: JpegOptions| {
+        let file = p3.encode_jpeg(&options.with_gainmap(Some(map.clone()))).unwrap();
+        decode_gainmap(&file).unwrap().alternative_image_primaries
+    };
+    assert!(alternative(options(icc(false, 0.0))).is_none());
+    assert_eq!(alternative(JpegOptions::new(100)).unwrap().0.primaries(), ColorSpaces::DisplayP3.primaries());
+}

@@ -49,6 +49,25 @@ float srgbDecode_0(float e_0)
     return v_0;
 }
 
+float srgbEncode_0(float v_1)
+{
+    float a_1 = abs(v_1);
+    float e_1;
+    if(a_1 <= 0.0031308000907301903f)
+    {
+        e_1 = a_1 * 12.920000076293945f;
+    }
+    else
+    {
+        e_1 = 1.0549999475479126f * pow(a_1, 0.4166666567325592f) - 0.054999999701976776f;
+    }
+    if(v_1 < 0.0f)
+    {
+        e_1 = - e_1;
+    }
+    return e_1;
+}
+
 float nitsToPq_0(float nits_0)
 {
     float y_0 = pow(clamp(nits_0 / 10000.0f, 0.0f, 1.0f), 0.1593017578125f);
@@ -97,23 +116,41 @@ struct KernelContext_0
         pixelOutput_0 _S3 = { _S2 };
         return _S3;
     }
+    if(encoding_0 == int(4))
+    {
+        float _S4 = _S2.w;
+        float a_2;
+        if(_S4 > 0.0f)
+        {
+            a_2 = _S4;
+        }
+        else
+        {
+            a_2 = 1.0f;
+        }
+        float3 c_0 = _S2.xyz / float3(a_2) ;
+        float3 l_0 = float3(srgbDecode_0(c_0.x), srgbDecode_0(c_0.y), srgbDecode_0(c_0.z));
+        float3 p3_0 = saturate(float3(dot(float3(0.82246202230453491f, 0.17753799259662628f, 0.0f), l_0), dot(float3(0.033194199204444885f, 0.96680581569671631f, 0.0f), l_0), dot(float3(0.017082599923014641f, 0.072397403419017792f, 0.91052001714706421f), l_0)));
+        pixelOutput_0 _S5 = { float4(float3(srgbEncode_0(p3_0.x), srgbEncode_0(p3_0.y), srgbEncode_0(p3_0.z)) * float3(a_2) , _S4) };
+        return _S5;
+    }
     float3 light_0 = float3(srgbDecode_0(_S2.x), srgbDecode_0(_S2.y), srgbDecode_0(_S2.z));
     float white_0 = (&kernelContext_0)->uniforms_0->extra_0.x;
     if(encoding_0 == int(0))
     {
-        pixelOutput_0 _S4 = { float4(light_0 * float3((white_0 / 80.0f)) , _S2.w) };
-        return _S4;
+        pixelOutput_0 _S6 = { float4(light_0 * float3((white_0 / 80.0f)) , _S2.w) };
+        return _S6;
     }
     else
     {
         if(encoding_0 == int(1))
         {
-            pixelOutput_0 _S5 = { float4(light_0, _S2.w) };
-            return _S5;
+            pixelOutput_0 _S7 = { float4(light_0, _S2.w) };
+            return _S7;
         }
     }
     float3 nits_1 = max(float3(dot(float3(0.62740391492843628f, 0.32928299903869629f, 0.043313100934028625f), light_0), dot(float3(0.069097302854061127f, 0.9195404052734375f, 0.011362300254404545f), light_0), dot(float3(0.016391400247812271f, 0.088013298809528351f, 0.89559531211853027f), light_0)), float3(0.0f) ) * float3(white_0) ;
-    pixelOutput_0 _S6 = { float4(nitsToPq_0(nits_1.x), nitsToPq_0(nits_1.y), nitsToPq_0(nits_1.z), _S2.w) };
-    return _S6;
+    pixelOutput_0 _S8 = { float4(nitsToPq_0(nits_1.x), nitsToPq_0(nits_1.y), nitsToPq_0(nits_1.z), _S2.w) };
+    return _S8;
 }
 

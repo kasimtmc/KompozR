@@ -609,6 +609,12 @@ impl DisplayFrame {
         self.commands.is_empty()
     }
 
+    /// Whether it draws a picture with a gain map (an Ultra HDR photo's): HDR content.
+    pub fn has_gainmap(&self) -> bool {
+        let hdr = |c: &Command| c.kind == Kind::Image && c.image.as_ref().is_some_and(ImageBitmap::has_gainmap);
+        self.commands.iter().any(hdr)
+    }
+
     /// Its last command that paints all of `area` (px) opaquely (see [`DisplayList::opaque_cover`]).
     pub fn opaque_cover(&self, area: Rect) -> Option<usize> {
         cover_before(&self.commands, self.commands.len(), area, self.viewport)

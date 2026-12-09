@@ -5,8 +5,11 @@
 mod bitmap;
 mod bmp_decoder;
 mod codec;
+mod colors;
 mod content_scale;
 mod exif;
+mod gainmap;
+mod icc;
 mod jpeg;
 mod jpeg_encoder;
 mod png_decoder;
@@ -17,10 +20,14 @@ pub use bmp_decoder::decode_bmp;
 pub use codec::{
     CompressFormat, RgbaImage, decode_image, decode_image_oriented, decode_to_image_bitmap, encode_png, save_png,
 };
+#[doc(hidden)]
+pub use colors::ImageColors;
 pub use content_scale::{ComputeScaleFactor, ContentScale, ScaleFactor, lerp_scale_factor};
 pub use exif::{
     ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation, read_exif,
 };
+pub use gainmap::{Gainmap, GainmapPrimaries, decode_gainmap};
+pub use icc::read_icc_profile;
 pub use jpeg_encoder::{ChromaSubsampling, JpegOptions, encode_jpeg, encode_jpeg_with, save_jpeg};
 pub use png_decoder::decode_png;
 pub use sample::{

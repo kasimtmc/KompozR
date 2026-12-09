@@ -26,7 +26,7 @@ use super::{Inputs, MAX_LAYER, Renderer};
 use crate::device::{ClearColor, Filter, Format, IRect, Sampler, Texture, TextureId, TextureUsage};
 use crate::shaders::{GLYPH, IMAGE, Prim};
 use kompoz_graphics::{
-    BlendMode, Brush, Color, FilterQuality, ImageBitmap, ImageBitmapConfig, Rect, WeakImageBitmap,
+    BlendMode, Brush, Color, FilterQuality, ImageBitmap, ImageBitmapConfig, ImageColors, Rect, WeakImageBitmap,
     colorspace::ColorSpaces,
 };
 use kompoz_ui::draw::{BitmapRenderer, Picture};
@@ -59,6 +59,8 @@ pub(super) struct TiledTexture {
     pub(super) version: u64,
     pub(super) kept: bool,
     pub(super) limit: i32,
+    /// As [`ImageTexture::colors`].
+    pub(super) colors: Option<ImageColors>,
 }
 
 /// A tile's texture, the bitmap's pixels it holds and those it stands for.
@@ -123,6 +125,8 @@ pub(super) struct ImageTexture {
     pub(super) version: u64,
     /// Drawn into here: the bitmap's pixels may be this texture's alone (read back when they are read).
     pub(super) kept: bool,
+    /// The colors its texels are in, where not sRGB (a decoded picture's, uploaded as they are).
+    pub(super) colors: Option<ImageColors>,
 }
 
 /// What was drawn into bitmaps while the renderer was busy drawing (a canvas over a bitmap gone in the middle of a
@@ -210,6 +214,7 @@ impl Renderer {
         }
         if let Some(t) = self.images.textures.get(&image.id())
             && t.version == version
+            && t.colors == image.colors()
             && (t.mipmapped || !mipmapped)
         {
             return Some(t.texture.id());
@@ -235,7 +240,7 @@ impl Renderer {
             }
         }
         // (The CPU copy as it is now, and the version it holds: the texture is that version's.)
-        let (version, rgba, floats) = image.cpu_copy();
+        let (version, rgba, floats, colors) = image.cpu_copy();
         let (w, h) = (image.width(), image.height());
         let f16 = image.config() == ImageBitmapConfig::F16;
         let usage = if mipmapped { TextureUsage::SAMPLED | TextureUsage::MIPMAPPED } else { TextureUsage::SAMPLED };
@@ -246,11 +251,70 @@ impl Renderer {
         }
         let id = texture.id();
         // (In place of one without mipmaps, or of what it held before.)
-        let entry = ImageTexture { texture, token: image.downgrade(), mipmapped, version, kept: false };
+        let entry = ImageTexture { texture, token: image.downgrade(), mipmapped, version, kept: false, colors };
         if let Some(before) = self.images.textures.insert(image.id(), entry) {
             self.images.retired.push(before.texture);
         }
         Some(id)
+    }
+
+    /// `p`, which draws `image`'s texels, made to turn them into sRGB where its texture holds them in colors of their
+    /// own (FLAG_COLORS): what is outside sRGB kept on a target of half floats (an HDR window's frame, an F16 bitmap),
+    /// clipped on one of 8 bits.
+    fn in_image_colors(&mut self, image: &ImageBitmap, p: &mut Prim) {
+        let Some(colors) = self.image_colors(image) else { return };
+        let wide = self.pass_index().is_some_and(|p| self.passes[p].target.format() == Format::Rgba16f);
+        let mut rows = colors.to_srgb.map(|[r, g, b]| [r, g, b, 0.0]);
+        rows[0][3] = if wide { 1.0 } else { 0.0 };
+        p.color[0] = self.color_row(&rows) as f32;
+        p.extra[3] = ((p.extra[3] + 0.5) as i32 | crate::shaders::FLAG_COLORS) as f32;
+    }
+
+    /// `p`, which draws `image`'s texels, made to brighten them by its gain map (FLAG_GAINMAP) by as much as the HDR
+    /// display they are drawn for shows now: the map's texture. None (nothing changed) without a map, or anywhere else:
+    /// an SDR window, a bitmap.
+    fn with_gainmap(&mut self, image: &ImageBitmap, p: &mut Prim) -> Option<TextureId> {
+        if !self.in_hdr_frame() {
+            return None;
+        }
+        let map = image.gainmap()?;
+        let headroom = self.video.target.headroom;
+        let weight = map.weight(headroom);
+        if weight <= 0.0 {
+            return None;
+        }
+        let texture = self.image_texture(&map.gainmap_contents, true)?;
+        // (The picture's primaries to sRGB's by way of those the gains are for.)
+        let own = self.image_colors(image);
+        let [to, from] = map.color_matrices(own);
+        let row = |r: [f32; 3], w: f32| [r[0], r[1], r[2], w];
+        let alpha8 = map.gainmap_contents.config() == ImageBitmapConfig::Alpha8;
+        let rows = [
+            row(from[0], 0.0),
+            row(from[1], 0.0),
+            row(from[2], 0.0),
+            row(to[0], 0.0),
+            row(to[1], 0.0),
+            row(to[2], 0.0),
+            row(map.ratio_min.map(f32::log2), headroom),
+            row(map.ratio_max.map(f32::log2), weight),
+            row(map.gamma.map(f32::recip), if alpha8 { 1.0 } else { 0.0 }),
+            row(map.epsilon_sdr, 0.0),
+            row(map.epsilon_hdr, 0.0),
+        ];
+        p.color[0] = self.color_row(&rows) as f32;
+        p.extra[3] = ((p.extra[3] + 0.5) as i32 | crate::shaders::FLAG_GAINMAP) as f32;
+        Some(texture)
+    }
+
+    /// The colors `image`'s texture (or tiles) is in, where not sRGB.
+    fn image_colors(&self, image: &ImageBitmap) -> Option<ImageColors> {
+        let id = image.id();
+        if self.is_tiled(image.width(), image.height()) {
+            self.images.tiled.get(&id).and_then(|t| t.colors)
+        } else {
+            self.images.textures.get(&id).and_then(|t| t.colors)
+        }
     }
 
     /// The most px a bitmap's texture is each way: the device's biggest texture, at most a layer's 4096 px (a layer
@@ -338,6 +402,7 @@ impl Renderer {
         if let Some(t) = self.images.tiled.get(&image.id())
             && t.limit == limit
             && (t.mipmapped || !mipmapped)
+            && t.colors == image.colors()
             && (t.version == version || (t.kept && t.version > cpu_version))
         {
             return Some(t.parts());
@@ -349,7 +414,7 @@ impl Renderer {
                 image.pixels();
             }
         }
-        let (version, rgba, floats) = image.cpu_copy();
+        let (version, rgba, floats, colors) = image.cpu_copy();
         let f16 = image.config() == ImageBitmapConfig::F16;
         let format = if f16 { Format::Rgba16f } else { Format::Rgba8 };
         let usage = if mipmapped { TextureUsage::SAMPLED | TextureUsage::MIPMAPPED } else { TextureUsage::SAMPLED };
@@ -362,7 +427,7 @@ impl Renderer {
             }
             tiles.push(ImageTile { area, core, texture });
         }
-        let entry = TiledTexture { tiles, token: image.downgrade(), mipmapped, version, kept: false, limit };
+        let entry = TiledTexture { tiles, token: image.downgrade(), mipmapped, version, kept: false, limit, colors };
         let parts = entry.parts();
         if let Some(before) = self.images.tiled.insert(image.id(), entry) {
             self.images.retired.extend(before.tiles.into_iter().map(|t| t.texture));
@@ -403,7 +468,8 @@ impl Renderer {
         self.end_target();
         self.scale = s0;
         let id = texture.id();
-        let entry = ImageTexture { texture, token: image.downgrade(), mipmapped: true, version, kept: false };
+        let entry =
+            ImageTexture { texture, token: image.downgrade(), mipmapped: true, version, kept: false, colors: None };
         if let Some(before) = self.images.textures.insert(image.id(), entry) {
             self.images.retired.push(before.texture);
         }
@@ -532,9 +598,12 @@ impl Renderer {
         let token = bitmap.downgrade();
         if tiled {
             let limit = self.max_tile;
-            self.images.tiled.insert(id, TiledTexture { tiles, token, mipmapped: false, version, kept: true, limit });
+            self.images
+                .tiled
+                .insert(id, TiledTexture { tiles, token, mipmapped: false, version, kept: true, limit, colors: None });
         } else if let Some(tile) = tiles.pop() {
-            let entry = ImageTexture { texture: tile.texture, token, mipmapped: false, version, kept: true };
+            let entry =
+                ImageTexture { texture: tile.texture, token, mipmapped: false, version, kept: true, colors: None };
             self.images.textures.insert(id, entry);
         }
     }
@@ -577,7 +646,14 @@ impl Renderer {
         }
         match fresh {
             Some(texture) => {
-                let entry = ImageTexture { texture, token: image.downgrade(), mipmapped: false, version, kept: true };
+                let entry = ImageTexture {
+                    texture,
+                    token: image.downgrade(),
+                    mipmapped: false,
+                    version,
+                    kept: true,
+                    colors: None,
+                };
                 if let Some(before) = self.images.textures.insert(image.id(), entry) {
                     self.images.retired.push(before.texture);
                 }
@@ -644,15 +720,28 @@ pub(super) fn draw_image(
         return;
     }
     let in_texels = r.in_exact_target();
+    let mut drawn = Prim::default();
+    let gainmap = r.with_gainmap(image, &mut drawn);
+    if gainmap.is_none() {
+        r.in_image_colors(image, &mut drawn);
+    }
     for piece in pieces {
-        let mut p = Prim { bounds: piece.quad, shape: bounds, uv: piece.uv, ..Prim::default() };
+        let mut p = Prim { bounds: piece.quad, shape: bounds, uv: piece.uv, ..drawn };
         if in_texels {
             texels_of(&mut p, &piece, src, quality);
             p.params[0] = alpha;
             r.add(IMAGE, &p, Inputs::texture(piece.texture, Sampler { filter: Filter::Nearest, ..Sampler::default() }));
         } else {
             p.params = [alpha, cubic, piece.half[0], piece.half[1]];
-            r.add(IMAGE, &p, Inputs::texture(piece.texture, sampler_for(quality)));
+            let mut inputs = Inputs::texture(piece.texture, sampler_for(quality));
+            if gainmap.is_some() {
+                // The map stretched over all of the image: where this texture's coordinates are in it.
+                let (iw, ih) = (image.width() as f32, image.height() as f32);
+                let size = [0.5 / piece.half[0], 0.5 / piece.half[1]];
+                p.gradient = [size[0] / iw, size[1] / ih, piece.corner[0] / iw, piece.corner[1] / ih];
+                (inputs.texture1, inputs.sampler1) = (gainmap, sampler_for(FilterQuality::Medium));
+            }
+            r.add(IMAGE, &p, inputs);
         }
     }
 }
@@ -840,13 +929,15 @@ impl Renderer {
             && !self.images.tiled.contains_key(&id);
         let clear =
             if blank && !bitmap.has_alpha() { ClearColor::new(0.0, 0.0, 0.0, 1.0) } else { ClearColor::TRANSPARENT };
+        // (A picture in colors of its own: in sRGB, as what is drawn over it. Drawn into already: it itself.)
+        let held = bitmap.plain();
         let before: Vec<TextureId> = if blank {
             Vec::new()
         } else if tiled {
-            let Some(parts) = self.tile_textures(bitmap, false) else { return };
+            let Some(parts) = self.tile_textures(&held, false) else { return };
             parts.iter().map(|p| p.texture).collect()
         } else {
-            let Some(texture) = self.image_texture(bitmap, false) else { return };
+            let Some(texture) = self.image_texture(&held, false) else { return };
             vec![texture]
         };
         let grid =

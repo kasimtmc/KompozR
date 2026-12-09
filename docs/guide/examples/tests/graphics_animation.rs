@@ -15,9 +15,13 @@ mod kotlin {
     kompoz_file!("kt/graphics_animation/gauge.kt");
     kompoz_file!("kt/graphics_animation/expand.kt");
     kompoz_file!("kt/graphics_animation/framed.kt");
+    kompoz_file!("kt/graphics_animation/cropped.kt");
     kompoz_file!("kt/graphics_animation/photo.kt");
+    kompoz_file!("kt/graphics_animation/viewed.kt");
 }
 
+#[path = "../rs/graphics_animation/cropped.rs"]
+mod cropped;
 #[path = "../rs/graphics_animation/expand.rs"]
 mod expand;
 #[path = "../rs/graphics_animation/framed.rs"]
@@ -26,6 +30,8 @@ mod framed;
 mod gauge;
 #[path = "../rs/graphics_animation/photo.rs"]
 mod photo;
+#[path = "../rs/graphics_animation/viewed.rs"]
+mod viewed;
 
 fn gauge_draws(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
@@ -88,9 +94,28 @@ fn framed_rust() {
     frames(|photo| framed::framed(&photo, 4));
 }
 
-/// What the platform's image loader is asked for.
+/// A quarter of an Ultra HDR photo, its gain map half its size: still one, the map a quarter too.
+fn crops(cropped: impl Fn(Vec<u8>) -> Option<Vec<u8>>) {
+    let picture = |w: i32, h: i32| ImageBitmap::from_pixels(w, h, vec![200; (w * h * 4) as usize]).unwrap();
+    let options = JpegOptions::new(90).with_gainmap(Some(Gainmap::new(picture(32, 16))));
+    let jpeg = cropped(picture(64, 32).encode_jpeg(&options).unwrap()).expect("a JPEG");
+    let back = decode_image(&jpeg, ImageRequestSize::original().with_allow_hdr(true)).expect("it decodes");
+    let map = back.gainmap().expect("its gain map");
+    let contents = &map.gainmap_contents;
+    assert_eq!((back.width(), back.height(), contents.width(), contents.height()), (32, 16, 16, 8));
+    assert_eq!((map.ratio_max, map.display_ratio_for_full_hdr), ([2.0; 3], 2.0));
+}
+
+fn cropped_kotlin() {
+    crops(|photo| kotlin::cropped(photo, 8.0, 8.0, 32.0, 16.0));
+}
+fn cropped_rust() {
+    crops(|photo| cropped::cropped(&photo, 8.0, 8.0, 32.0, 16.0));
+}
+
+/// What the platform's image loader is asked for: the model, scaled down as it is decoded, in HDR.
 #[derive(Default)]
-struct Loads(RefCell<Vec<(String, bool)>>);
+struct Loads(RefCell<Vec<(String, bool, bool)>>);
 
 impl PlatformCallbacks for Loads {
     fn load_image_async(
@@ -99,20 +124,22 @@ impl PlatformCallbacks for Loads {
         size: kompoz::ui::platform::ImageRequestSize,
         done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
     ) {
-        self.0.borrow_mut().push((model.to_string(), size.jpeg_dct_scaling));
+        self.0.borrow_mut().push((model.to_string(), size.jpeg_dct_scaling, size.allow_hdr));
         done(ImageBitmap::from_pixels(200, 200, vec![255; 200 * 200 * 4]));
     }
 }
 
-/// A gallery's photo (shown once the platform is there) is asked for scaled down as it is decoded.
-fn photo_loads(shown: MutableState<bool>, content: impl Content + 'static) {
+/// A photo (shown once the platform is there) is asked for as its request says.
+fn photo_loads(shown: MutableState<bool>, dct_scaling: bool, hdr: bool, content: impl Content + 'static) {
     kompoz::coil::clear_image_cache();
     let rule = KompozTestRule::new(content);
     let loads = Rc::new(Loads::default());
     rule.host().set_callbacks(loads.clone());
     shown.set(true);
     rule.wait_for_idle();
-    assert_eq!(*loads.0.borrow(), [("photo.jpg".to_string(), true)]);
+    assert_eq!(*loads.0.borrow(), [("photo.jpg".to_string(), dct_scaling, hdr)]);
+    // (the viewer's window in a wide gamut, a gallery's not)
+    assert_eq!(rule.host().wide_color_gamut(), hdr);
 }
 
 fn photo_kotlin() {
@@ -120,6 +147,8 @@ fn photo_kotlin() {
     let s = shown.clone();
     photo_loads(
         shown,
+        true,
+        false,
         kompozable_lambda!(move || {
             if s.get() {
                 kotlin::GalleryPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
@@ -132,9 +161,40 @@ fn photo_rust() {
     let s = shown.clone();
     photo_loads(
         shown,
+        true,
+        false,
         kompozable_lambda!(move || {
             if s.get() {
                 photo::GalleryPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
+            }
+        }),
+    );
+}
+
+fn viewed_kotlin() {
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    photo_loads(
+        shown,
+        false,
+        true,
+        kompozable_lambda!(move || {
+            if s.get() {
+                kotlin::ViewedPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
+            }
+        }),
+    );
+}
+fn viewed_rust() {
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    photo_loads(
+        shown,
+        false,
+        true,
+        kompozable_lambda!(move || {
+            if s.get() {
+                viewed::ViewedPhoto("photo.jpg".to_string(), modifier = Modifier.size(200.dp()));
             }
         }),
     );
@@ -148,5 +208,9 @@ guide_examples::checks!(
     framed_kotlin,
     framed_rust,
     photo_kotlin,
-    photo_rust
+    photo_rust,
+    viewed_kotlin,
+    viewed_rust,
+    cropped_kotlin,
+    cropped_rust
 );

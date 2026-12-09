@@ -2,9 +2,12 @@
 //! YCbCr with Cb and Cr at half the width and height (4:2:0, Android's) or whole (4:4:4), the standard quantization
 //! tables (ITU T.81 Annex K) scaled by the quality as libjpeg's `jpeg_set_quality` scales them, the standard Huffman
 //! tables, libjpeg's accurate integer DCT (`JDCT_ISLOW`), color conversion and downsampling; a JFIF header, and an
-//! EXIF block if one is given. Pure Rust, no crate (none in KompozR's dependencies writes JPEG).
+//! EXIF block, an ICC profile and a gain map (Ultra HDR) if they are given. Pure Rust, no crate (none in KompozR's dependencies writes JPEG).
 //!
 //! Its memory: the output and a strip of 16 rows (an MCU's) at a time, whatever the picture's size.
+
+use super::gainmap::{Gainmap, WrittenGainmap, is_gray, mpf_segment};
+use super::icc::profile_segments;
 
 /// How a JPEG's chroma (Cb and Cr) is sampled.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -20,18 +23,21 @@ pub enum ChromaSubsampling {
 /// kept to them), its chroma's sampling, and an EXIF block to put in (`exif`: the TIFF structure, as
 /// [`read_exif`](super::read_exif) reads it from another file — the camera's metadata copied into an edited photo;
 /// [`exif_with_orientation`](super::exif_with_orientation) sets its orientation, to normal once the pixels are
-/// upright).
-#[derive(Clone, PartialEq, Eq, Debug)]
+/// upright), the ICC profile its pixels are in (none: sRGB), and the gain map that makes it an Ultra HDR photo.
+#[derive(Clone, PartialEq, Debug)]
 pub struct JpegOptions {
     pub quality: i32,
     pub subsampling: ChromaSubsampling,
     pub exif: Option<Vec<u8>>,
+    pub icc_profile: Option<Vec<u8>>,
+    pub gainmap: Option<Gainmap>,
 }
 
 impl JpegOptions {
-    /// At `quality`, 4:2:0, no EXIF (Android's `Bitmap.compress(JPEG, quality, out)`).
+    /// At `quality`, 4:2:0, no EXIF, profile or gain map (Android's `Bitmap.compress(JPEG, quality, out)`).
     pub const fn new(quality: i32) -> JpegOptions {
-        JpegOptions { quality, subsampling: ChromaSubsampling::Yuv420, exif: None }
+        let subsampling = ChromaSubsampling::Yuv420;
+        JpegOptions { quality, subsampling, exif: None, icc_profile: None, gainmap: None }
     }
 
     /// The same with its chroma sampled so.
@@ -42,6 +48,21 @@ impl JpegOptions {
     /// The same with `exif` (the TIFF structure) put in.
     pub fn with_exif(self, exif: Option<Vec<u8>>) -> JpegOptions {
         JpegOptions { exif, ..self }
+    }
+
+    /// The same with `icc_profile` put in (as [`read_icc_profile`](super::read_icc_profile) reads it from another
+    /// file): the colors [`encode_jpeg_with`]'s pixels are in, written as they are, and the ones
+    /// [`ImageBitmap::encode_jpeg`](super::ImageBitmap::encode_jpeg) makes a bitmap's.
+    pub fn with_icc_profile(self, icc_profile: Option<Vec<u8>>) -> JpegOptions {
+        JpegOptions { icc_profile, ..self }
+    }
+
+    /// The same with `gainmap` put in after the picture: an Ultra HDR JPEG (Android's format 1.1: ISO 21496-1's
+    /// metadata and Adobe's, found by the XMP container and by the multi-picture directory), which what knows nothing
+    /// of it reads as the SDR picture alone. Its contents, of any size up to the picture's (or 4096 each way),
+    /// stretched over the picture as it is written, are written at the same quality, as Android's; gray where they are.
+    pub fn with_gainmap(self, gainmap: Option<Gainmap>) -> JpegOptions {
+        JpegOptions { gainmap, ..self }
     }
 }
 
@@ -62,7 +83,8 @@ pub fn encode_jpeg(width: i32, height: i32, rgba: &[u8], quality: i32) -> Option
     encode_jpeg_with(width, height, rgba, &JpegOptions::new(quality))
 }
 
-/// The same written as `options` say (none also for an EXIF block past the 64 KB a JPEG segment holds).
+/// The same written as `options` say (none also for an EXIF block past the 64 KB a JPEG segment holds, an ICC profile
+/// of nothing or past 255 of them, a gain map whose numbers or size no reader would take).
 pub fn encode_jpeg_with(width: i32, height: i32, rgba: &[u8], options: &JpegOptions) -> Option<Vec<u8>> {
     if width <= 0 || height <= 0 || width > 65535 || height > 65535 {
         return None;
@@ -71,12 +93,50 @@ pub fn encode_jpeg_with(width: i32, height: i32, rgba: &[u8], options: &JpegOpti
     if rgba.len() < w * h * 4 || options.exif.as_ref().is_some_and(|e| e.len() > MAX_EXIF) {
         return None;
     }
-    let mut e = Encoder::new(options);
+    let map = match &options.gainmap {
+        Some(map) => Some(WrittenGainmap::of(map, (width, height), options.quality)?),
+        None => None,
+    };
+    let mut segments = Vec::new();
+    segments.extend(map.as_ref().map(|m| (0xE1, m.xmp.clone())));
+    if let Some(profile) = &options.icc_profile {
+        segments.extend(profile_segments(profile)?.into_iter().map(|s| (0xE2, s)));
+    }
+    if let Some(m) = &map {
+        segments.extend([(0xE2, m.iso.clone()), (0xE2, mpf_segment(0, (0, 0)))]);
+    }
+    let mut e = Encoder::new(options, false);
     // (About 1-3 bits a pixel at ordinary qualities.)
-    e.out.reserve(w * h / 3 + 1024);
-    e.headers(width as u16, height as u16, options.exif.as_deref());
-    e.scan(w, h, rgba);
-    e.out.extend_from_slice(&[0xFF, 0xD9]);
+    e.out.reserve(w * h / 3 + 1024 + map.as_ref().map_or(0, |m| m.jpeg.len()));
+    let directory_end = e.picture(w, h, rgba, options.exif.as_deref(), &segments);
+    if let Some(m) = map {
+        // The directory's numbers, now that the picture's length is known; its places count from 4 bytes into it.
+        let first = e.out.len();
+        let directory = directory_end - mpf_segment(0, (0, 0)).len();
+        let second = (u32::try_from(first - directory - 4).ok()?, u32::try_from(m.jpeg.len()).ok()?);
+        let numbers = mpf_segment(u32::try_from(first).ok()?, second);
+        e.out[directory..directory_end].copy_from_slice(&numbers);
+        e.out.extend_from_slice(&m.jpeg);
+    }
+    Some(e.out)
+}
+
+/// A gain map's contents as a JPEG with these segments: one component where they are gray, else 4:4:4 (gains, not
+/// colors the eye sees less of). None for a size [`encode_jpeg_with`] refuses.
+pub(super) fn encode_gains(
+    width: i32,
+    height: i32,
+    rgba: &[u8],
+    quality: i32,
+    segments: Vec<(u8, Vec<u8>)>,
+) -> Option<Vec<u8>> {
+    let (w, h) = (u16::try_from(width).ok()? as usize, u16::try_from(height).ok()? as usize);
+    if w == 0 || h == 0 || rgba.len() < w * h * 4 {
+        return None;
+    }
+    let options = JpegOptions::new(quality).with_subsampling(ChromaSubsampling::Yuv444);
+    let mut e = Encoder::new(&options, is_gray(rgba));
+    e.picture(w, h, rgba, None, &segments);
     Some(e.out)
 }
 
@@ -191,6 +251,8 @@ struct Component {
 struct Encoder {
     out: Vec<u8>,
     subsampling: ChromaSubsampling,
+    /// Luminance alone (one component, 4:4:4's blocks).
+    gray: bool,
     luminance_table: [u16; 64],
     chrominance_table: [u16; 64],
     components: [Component; 3],
@@ -200,7 +262,7 @@ struct Encoder {
 }
 
 impl Encoder {
-    fn new(options: &JpegOptions) -> Encoder {
+    fn new(options: &JpegOptions, gray: bool) -> Encoder {
         let luminance_table = scaled_table(&LUMINANCE_QUANT, options.quality);
         let chrominance_table = scaled_table(&CHROMINANCE_QUANT, options.quality);
         let divisors = |t: &[u16; 64]| std::array::from_fn(|k| t[ZIGZAG[k]] as i32 * 8);
@@ -221,6 +283,7 @@ impl Encoder {
         Encoder {
             out: Vec::new(),
             subsampling: options.subsampling,
+            gray,
             luminance_table,
             chrominance_table,
             components: [
@@ -239,9 +302,18 @@ impl Encoder {
         self.out.extend_from_slice(payload);
     }
 
-    /// SOI, the EXIF block (first: where readers look for it, as Android's ExifInterface writes it), JFIF, the
-    /// quantization tables, the frame, the Huffman tables and the scan's header.
-    fn headers(&mut self, width: u16, height: u16, exif: Option<&[u8]>) {
+    /// The whole JPEG; where `segments` end in it.
+    fn picture(&mut self, w: usize, h: usize, rgba: &[u8], exif: Option<&[u8]>, segments: &[(u8, Vec<u8>)]) -> usize {
+        let segments_end = self.headers(w as u16, h as u16, exif, segments);
+        self.scan(w, h, rgba);
+        self.out.extend_from_slice(&[0xFF, 0xD9]);
+        segments_end
+    }
+
+    /// SOI, the EXIF block (first: where readers look for it, as Android's ExifInterface writes it), JFIF, `segments`
+    /// (their markers and contents), the quantization tables, the frame, the Huffman tables and the scan's header;
+    /// where `segments` end.
+    fn headers(&mut self, width: u16, height: u16, exif: Option<&[u8]>, segments: &[(u8, Vec<u8>)]) -> usize {
         self.out.extend_from_slice(&[0xFF, 0xD8]);
         if let Some(exif) = exif {
             let mut app1 = b"Exif\0\0".to_vec();
@@ -250,8 +322,14 @@ impl Encoder {
         }
         // JFIF 1.01, no units, a 1:1 aspect, no thumbnail (libjpeg's).
         self.marker(0xE0, &[b'J', b'F', b'I', b'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
+        for (marker, content) in segments {
+            self.marker(*marker, content);
+        }
+        let segments_end = self.out.len();
+        // (Gray: the luminance's tables alone.)
+        let kinds = if self.gray { 1 } else { 2 };
         let mut dqt = Vec::with_capacity(130);
-        for (id, table) in [(0u8, self.luminance_table), (1, self.chrominance_table)] {
+        for (id, table) in [(0u8, self.luminance_table), (1, self.chrominance_table)].into_iter().take(kinds) {
             dqt.push(id);
             dqt.extend(ZIGZAG.iter().map(|&i| table[i] as u8));
         }
@@ -263,7 +341,9 @@ impl Encoder {
         let mut sof = vec![8];
         sof.extend_from_slice(&height.to_be_bytes());
         sof.extend_from_slice(&width.to_be_bytes());
-        sof.extend_from_slice(&[3, 1, luma_sampling, 0, 2, 0x11, 1, 3, 0x11, 1]);
+        let components: &[u8] =
+            if self.gray { &[1, 1, 0x11, 0] } else { &[3, 1, luma_sampling, 0, 2, 0x11, 1, 3, 0x11, 1] };
+        sof.extend_from_slice(components);
         self.marker(0xC0, &sof);
         let mut dht = Vec::new();
         for (class_id, bits, values) in [
@@ -271,13 +351,18 @@ impl Encoder {
             (0x10, &AC_LUMINANCE_BITS, &AC_LUMINANCE_VALUES[..]),
             (0x01, &DC_CHROMINANCE_BITS, &DC_VALUES[..]),
             (0x11, &AC_CHROMINANCE_BITS, &AC_CHROMINANCE_VALUES[..]),
-        ] {
+        ]
+        .into_iter()
+        .take(kinds * 2)
+        {
             dht.push(class_id);
             dht.extend_from_slice(bits);
             dht.extend_from_slice(values);
         }
         self.marker(0xC4, &dht);
-        self.marker(0xDA, &[3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0]);
+        let scan: &[u8] = if self.gray { &[1, 1, 0x00, 0, 63, 0] } else { &[3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0] };
+        self.marker(0xDA, scan);
+        segments_end
     }
 
     /// The scan: MCU row by MCU row (16 rows of pixels at 4:2:0, 8 at 4:4:4), each made YCbCr in a strip of its own.
@@ -316,6 +401,9 @@ impl Encoder {
                 for &(bx, by) in luma_blocks {
                     load(&y, sw, left + bx, by, &mut block);
                     self.block(0, &mut block);
+                }
+                if self.gray {
+                    continue;
                 }
                 let cx = if half { left / 2 } else { left };
                 load(cb_plane, cw, cx, 0, &mut block);

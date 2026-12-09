@@ -21,7 +21,8 @@
 //   present: a frame drawn for an HDR display (half floats, extended sRGB-encoded, 1.0 SDR
 //            white) encoded for its swapchain: scRGB (linear, 1.0 = 80 cd/m²), linear with 1.0
 //            SDR white (Apple's EDR, Android's extended sRGB), HDR10 (BT.2020's primaries, PQ of
-//            cd/m²), or as it is (the web's extended sRGB canvas).
+//            cd/m²), or as it is (the web's extended sRGB canvas); or for an SDR display of a
+//            wide gamut (Display P3, sRGB's curve, what is past it clipped).
 //
 // Positions are texels of the destination, y down; `q` is where in the destination (0..1).
 
@@ -292,7 +293,7 @@ float4 fs(Varyings v) : SV_Target {
 [shader("fragment")]
 float4 present(Varyings v) : SV_Target {
     // (The same uniforms: map = the frame's part; chroma.w the quarter turns; tone.x the
-    // encoding: 0 scRGB, 1 linear (1.0 = SDR white), 2 HDR10 PQ, 3 as it is (extended sRGB);
+    // encoding: 0 scRGB, 1 linear (1.0 = SDR white), 2 HDR10 PQ, 3 as it is (extended sRGB), 4 Display P3;
     // extra.x SDR white.)
     int orientation = int(uniforms.chroma.w);
     float2 s = unturn(v.q, orientation & 3, false);
@@ -301,6 +302,16 @@ float4 present(Varyings v) : SV_Target {
     int encoding = int(uniforms.tone.x);
     if (encoding == 3) {
         return t;
+    }
+    if (encoding == 4) {
+        // (Its color without its alpha: a transparent window's translucent colors the same as in sRGB.)
+        float a = t.a > 0 ? t.a : 1.0;
+        float3 c = t.rgb / a;
+        float3 l = float3(srgbDecode(c.r), srgbDecode(c.g), srgbDecode(c.b));
+        float3 p3 = saturate(float3(dot(float3(0.822462, 0.177538, 0.0), l),
+                                    dot(float3(0.0331942, 0.9668058, 0.0), l),
+                                    dot(float3(0.0170826, 0.0723974, 0.91052), l)));
+        return float4(float3(srgbEncode(p3.r), srgbEncode(p3.g), srgbEncode(p3.b)) * a, t.a);
     }
     float3 light = float3(srgbDecode(t.r), srgbDecode(t.g), srgbDecode(t.b));
     float white = uniforms.extra.x;

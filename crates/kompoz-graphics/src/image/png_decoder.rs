@@ -1,8 +1,12 @@
 //! PNG decoded to 8-bit straight RGBA in sRGB, as libpng's simplified API (png_image, PNG_FORMAT_RGBA,
 //! PNG_IMAGE_FLAG_16BIT_sRGB) decodes it for the C++ Kompoz: the file's gamma (its gAMA chunk; an sRGB chunk, or
-//! none, sRGB's) corrected to sRGB's where they differ, as libpng's tables do it; 16 bits rounded to 8.
+//! none, sRGB's) corrected to sRGB's where they differ, as libpng's tables do it; 16 bits rounded to 8. What the C++
+//! one didn't read, by the PNG specification's order: a cICP chunk first, else an iCCP one's profile, else an sRGB
+//! chunk, else gAMA and cHRM.
 
 use super::codec::{RgbaImage, guarded, size_ok};
+use super::colors::{Conversion, FileColors, ImageColors};
+use super::icc;
 use std::io::Cursor;
 
 /// libpng's PNG_GAMMA_sRGB: the screen's gamma, 2.2 (times 100000).
@@ -12,14 +16,27 @@ const SRGB_FILE_GAMMA: u32 = 45_455;
 
 /// A PNG file's pixels (any color type and bit depth, interlaced or not; an animated one's default image) as
 /// straight RGBA, 8 bits a channel; none if they can't be read (or the image is beyond 32768 pixels each way or
-/// 2^26 in all).
+/// 2^26 in all). In sRGB, what is outside it clipped.
 pub fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
+    let (mut image, colors) = decode(bytes)?;
+    let (conversion, colors) = colors.map_or((Conversion::None, None), |c| c.conversion(256));
+    conversion.convert(&mut image.rgba);
+    if let Some(colors) = colors {
+        colors.convert(&mut image.rgba);
+    }
+    Some(image)
+}
+
+/// The same with its 8 bits as the file has them, and what it says they are (none: sRGB).
+pub(super) fn decode(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
     guarded(|| {
         let mut decoder = png::Decoder::new(Cursor::new(bytes));
         decoder.set_transformations(png::Transformations::EXPAND);
         // (The size is checked below; beyond the default 64 MB is fine within it.)
         decoder.set_limits(png::Limits { bytes: usize::MAX });
         decoder.set_ignore_text_chunk(true);
+        // (Its profile is read on its own, within a limit.)
+        decoder.set_ignore_iccp_chunk(true);
         let header = decoder.read_header_info().ok()?;
         if !size_ok(header.width as u64, header.height as u64) {
             return None;
@@ -29,10 +46,9 @@ pub fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
         let frame = reader.next_frame(&mut buffer).ok()?;
         let info = reader.info();
         let (w, h) = (frame.width as usize, frame.height as usize);
-        let gamma = Gamma::of(info);
         let channels = frame.color_type.samples();
         let sixteen = frame.bit_depth == png::BitDepth::Sixteen;
-        let (color, alpha) = match frame.color_type {
+        let (color, alpha): (u8, _) = match frame.color_type {
             png::ColorType::Grayscale => (1, None),
             png::ColorType::GrayscaleAlpha => (1, Some(1)),
             png::ColorType::Rgb => (3, None),
@@ -41,6 +57,15 @@ pub fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
             png::ColorType::Indexed => return None,
         };
         let bytes_per_sample = if sixteen { 2 } else { 1 };
+        // (16 bits are converted here, before they are cut to 8; 8 bits later, scaled down first.)
+        let (gamma, wide, left) = match file_colors(info, bytes, color) {
+            Some(colors) if sixteen => {
+                let (conversion, kept) = colors.conversion(1 << 16);
+                (Gamma::none(), conversion, kept.map(FileColors::of_colors))
+            }
+            Some(colors) => (Gamma::none(), Conversion::None, Some(colors)),
+            None => (Gamma::of(info), Conversion::None, chromaticities(info, color).map(FileColors::of_colors)),
+        };
         let mut rgba = vec![0u8; w * h * 4];
         let line = frame.line_size;
         for y in 0..h {
@@ -56,6 +81,15 @@ pub fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
                     }
                 };
                 let o = &mut rgba[(y * w + x) * 4..(y * w + x) * 4 + 4];
+                if !matches!(wide, Conversion::None) {
+                    let value = |c: usize| {
+                        let i = if color == 1 { 0 } else { c * 2 };
+                        u16::from_be_bytes([px[i], px[i + 1]]) as usize
+                    };
+                    o[..3].copy_from_slice(&wide.pixel([value(0), value(1), value(2)])?);
+                    o[3] = alpha.map_or(255, |a| sample(a).0);
+                    continue;
+                }
                 for (c, out) in o[..3].iter_mut().enumerate() {
                     let (byte, wide) = sample(if color == 1 { 0 } else { c });
                     *out = match wide {
@@ -69,8 +103,31 @@ pub fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
                 };
             }
         }
-        Some(RgbaImage { width: w as i32, height: h as i32, rgba })
+        Some((RgbaImage { width: w as i32, height: h as i32, rgba }, left))
     })
+}
+
+/// What a cICP chunk, or else an iCCP one, says the samples are (of `color` channels: 1 gray, 3 color).
+fn file_colors(info: &png::Info, bytes: &[u8], color: u8) -> Option<FileColors> {
+    let cicp = info.coding_independent_code_points.and_then(|c| {
+        // (in 0.0001 cd/m²; 0: not known)
+        let peak = info.content_light_level.map_or(0, |l| l.max_content_light_level) as f32 / 10000.0;
+        let peak = if peak > 0.0 { peak.clamp(203.0, 10000.0) } else { icc::HDR_PEAK };
+        // (PNG has RGB only: a matrix of 0)
+        let colors = FileColors::of_h273(c.color_primaries, c.transfer_function, c.is_video_full_range_image, peak);
+        colors.filter(|_| c.matrix_coefficients == 0)
+    });
+    match cicp {
+        Some(colors) if color == 1 => Some(colors.of_gray()),
+        Some(colors) => Some(colors),
+        None => icc::png_colors(bytes, color),
+    }
+}
+
+/// A cHRM chunk's primaries, where no sRGB chunk says otherwise (a gray picture has none).
+fn chromaticities(info: &png::Info, color: u8) -> Option<ImageColors> {
+    let c = info.chrm_chunk.filter(|_| info.srgb.is_none() && color == 3)?;
+    ImageColors::of([c.red, c.green, c.blue, c.white].map(|(x, y)| (x.into_value(), y.into_value())))
 }
 
 /// libpng's png_do_scale_16_to_8: a 16-bit sample rounded to 8 bits (as v * 255 / 65535).
@@ -88,6 +145,10 @@ struct Gamma {
 }
 
 impl Gamma {
+    fn none() -> Gamma {
+        Gamma { table_8: None, table_16: None }
+    }
+
     fn of(info: &png::Info) -> Gamma {
         // The file's gamma (libpng 1.6.59's png_resolve_file_gamma, PNGv3's precedence): sRGB's where an sRGB chunk
         // says so, else its gAMA chunk's, else sRGB's (as PNG_IMAGE_FLAG_16BIT_sRGB has it for 16 bits too).
@@ -100,7 +161,7 @@ impl Gamma {
         // fixed point holds).
         let product = (SCREEN_GAMMA * file_gamma / 1e5 + 0.5).floor();
         if product <= i32::MAX as f64 && !significant(product) {
-            return Gamma { table_8: None, table_16: None };
+            return Gamma::none();
         }
         // png_reciprocal2: the exponent from the file's encoding to the screen's (0 where it overflows).
         let correction = fixed(1e15 / SCREEN_GAMMA / file_gamma);

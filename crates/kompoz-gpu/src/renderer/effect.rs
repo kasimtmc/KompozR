@@ -130,6 +130,11 @@ fn left_along(blurs: Vec<(f32, i32)>) -> Vec<f32> {
     left
 }
 
+/// What an effect makes of `source`'s texels is in: half floats where they are, else 8 bits a channel.
+pub(super) fn effect_format(source: TextureId) -> Format {
+    if source.format() == Format::Rgba16f { Format::Rgba16f } else { Format::Rgba8 }
+}
+
 impl Renderer {
     /// A pass of an effect: `rect` of `target` made from `source` (filtered linearly, or not), with this frame's
     /// table if it reads stops, or `mask` in the table's place. It runs before the pass that composites what it makes.
@@ -185,7 +190,8 @@ impl Renderer {
         let ext = (widest.floor() * res) as i32 + 2;
         let crop = layer.rect;
         let region = IRect::new(crop.x - ext, crop.y - ext, crop.width + 2 * ext, crop.height + 2 * ext);
-        let Some(cut) = self.acquire(region.width, region.height, Format::Rgba8) else { return image };
+        let format = effect_format(texture);
+        let Some(cut) = self.acquire(region.width, region.height, format) else { return image };
         let mut c = [0.0f32; 32];
         c[4..12].copy_from_slice(&[
             1.0,
@@ -229,7 +235,7 @@ impl Renderer {
         }
         let mut from = cut;
         for axis in 0..2 {
-            let Some(to) = self.acquire(region.width, region.height, Format::Rgba8) else { return image };
+            let Some(to) = self.acquire(region.width, region.height, format) else { return image };
             let kind = if mask.is_some() {
                 3.0
             } else if p.radial {
@@ -365,7 +371,7 @@ impl Renderer {
                 at_y *= py;
                 let w = (shown.x + shown.width + mx - ox + at_x - 1) / at_x;
                 let h = (shown.y + shown.height + my - oy + at_y - 1) / at_y;
-                let Some(to) = self.acquire(w, h, Format::Rgba8) else { return image };
+                let Some(to) = self.acquire(w, h, effect_format(from)) else { return image };
                 let mut u = [0.0f32; 32];
                 u[4..16].copy_from_slice(&[
                     px as f32,
@@ -394,7 +400,7 @@ impl Renderer {
                 if g <= 0.0 {
                     continue;
                 }
-                let Some(to) = self.acquire(nx, ny, Format::Rgba8) else { return image };
+                let Some(to) = self.acquire(nx, ny, effect_format(from)) else { return image };
                 let mut u = [0.0f32; 32];
                 u[4..20].copy_from_slice(&[
                     1.0,

@@ -115,7 +115,30 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `ImageRequestSize::original()` or `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and
   2^28 pixels.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
-- JPEG is written baseline (no progressive scans, no optimized Huffman tables, no ICC profile); an EXIF block goes in
+- Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
+  one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A
+  BMP's profile isn't read. Colors outside sRGB are shown on a window while it is in HDR output or in a wide gamut
+  (`Modifier.windowColorMode`); other windows are sRGB, as Compose's are. As an image shader,
+  a mesh's texture or under a filter made on the CPU such a picture is sRGB too; so are its pixels when read and what
+  `compress` writes. On the web http(s) URLs' images come from the browser in sRGB. PNGs in PQ or HLG (cICP) are tone
+  mapped to sRGB as they are decoded.
+- Windows in a wide gamut (`Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)`): Display P3 in 8 bits on
+  Android 8+, macOS and the web, where the display shows it; HDR output comes first while there is HDR content. It is
+  never turned on by itself: most phones' photos are Display P3, and each change changes the display's mode. Frames and
+  offscreen layers are then half floats and the whole window is encoded each frame. SDR video stays in sRGB, and HDR
+  video on a display without HDR is tone mapped to it. On macOS every window
+  tells the system its color space (sRGB, Display P3 or HDR's), so the UI's colors are the same in each. Not on Windows (its SDR desktop is sRGB to apps) nor on Linux (whether a
+  compositor shows an sRGB color the same through a Display P3 surface isn't verified): sRGB there. Not checked on a
+  device yet.
+- Ultra HDR: gain maps are read from JPEGs (Adobe's XMP `hdrgm` 1.0, ISO 21496-1), not from HEIF or AVIF, and written
+  into JPEGs where asked (`JpegOptions.withGainmap`; `compress` doesn't write a bitmap's own, as Android's does); a file whose own picture is the HDR one is shown as it is. Shown in HDR where a request allows it
+  (`allowHdr`) and the window can go to HDR output (the platforms and the 2 s of HDR video, below); as a brush, an
+  image shader or a mask, and drawn into a bitmap, it is the SDR picture. On Android HDR output is HDR10, its SDR
+  white sent as 203 cd/m² whatever the screen's brightness: the rest of the window can look brighter or darker
+  meanwhile, as beside an HDR video. `KOMPOZ_HDR=extended` (Android 14+) sends it relative to SDR white instead; not
+  checked on a device yet. On the web an http(s) JPEG is decoded by KompozR rather than by the browser where its
+  request allows HDR, the display is HDR and the file has a gain map.
+- JPEG is written baseline (no progressive scans, no optimized Huffman tables); an EXIF block goes in
   whole up to the 64 KB a JPEG segment holds (a bigger one is refused, not cut).
 
 ## Text and text input

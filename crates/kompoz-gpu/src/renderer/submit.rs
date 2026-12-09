@@ -160,7 +160,7 @@ impl PipelineKey {
                 variant: ShaderVariant {
                     kinds: n[9] as u16,
                     paints: n[10] as u8,
-                    flags: n[11] as u8,
+                    flags: n[11] as u16,
                     clipped: n[12] != 0,
                     filtered: n[13] != 0,
                 },
@@ -431,9 +431,9 @@ impl Renderer {
         }
     }
 
-    /// The effects' pipeline (shaders/effects.slang).
+    /// The effects' pipeline (shaders/effects.slang) for targets of this format.
     fn effect_pipeline(&mut self, target: Format) -> Option<PipelineId> {
-        if self.effect_pipeline.is_none() {
+        if !self.effect_pipelines.contains_key(&target) {
             let mut desc = PipelineDesc::new(&EFFECT_VERTEX, &EFFECT_FRAGMENT);
             desc.instance_attributes = vec![VertexAttribute { location: 0, format: VertexFormat::Float4, offset: 0 }];
             desc.instance_stride = 16;
@@ -441,23 +441,24 @@ impl Renderer {
             desc.texel_textures = 1 << 1; // (the table: a progressive blur's stops, or its mask)
             desc.blend = BlendState::OFF;
             desc.target = target;
-            self.effect_pipeline = self.device.create_pipeline(&desc);
+            self.effect_pipelines.insert(target, self.device.create_pipeline(&desc)?);
         }
-        self.effect_pipeline.as_ref().map(Pipeline::id)
+        self.effect_pipelines.get(&target).map(Pipeline::id)
     }
 
-    /// The stretch pipeline (shaders/stretch.slang): an effect pass's instance, its one texture.
+    /// The stretch pipeline (shaders/stretch.slang) for targets of this format: an effect pass's instance, its one
+    /// texture.
     fn stretch_pipeline(&mut self, target: Format) -> Option<PipelineId> {
-        if self.stretch_pipeline.is_none() {
+        if !self.stretch_pipelines.contains_key(&target) {
             let mut desc = PipelineDesc::new(&STRETCH_VERTEX, &STRETCH_FRAGMENT);
             desc.instance_attributes = vec![VertexAttribute { location: 0, format: VertexFormat::Float4, offset: 0 }];
             desc.instance_stride = 16;
             desc.textures = 1;
             desc.blend = BlendState::OFF;
             desc.target = target;
-            self.stretch_pipeline = self.device.create_pipeline(&desc);
+            self.stretch_pipelines.insert(target, self.device.create_pipeline(&desc)?);
         }
-        self.stretch_pipeline.as_ref().map(Pipeline::id)
+        self.stretch_pipelines.get(&target).map(Pipeline::id)
     }
 
     /// A stretched layer's pass: `rect` of `target` made from its content (`source`, filtered linearly).

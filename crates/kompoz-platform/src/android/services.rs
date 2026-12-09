@@ -68,6 +68,7 @@ pub(super) struct Services {
     set_system_bars_hidden: MethodId,
     set_hdr: MethodId,
     hdr_capabilities: MethodId,
+    wide_color_gamut: MethodId,
 }
 
 impl Services {
@@ -113,7 +114,8 @@ impl Services {
             set_requested_orientation: m(&cw, c"setRequestedOrientation", c"(I)V")?,
             set_screen_brightness: m(&cw, c"setScreenBrightness", c"(F)V")?,
             set_system_bars_hidden: m(&cw, c"setSystemBarsHidden", c"(II)V")?,
-            set_hdr: m(&cw, c"setHdr", c"(Z)V")?,
+            set_hdr: m(&cw, c"setHdr", c"(ZZZ)V")?,
+            wide_color_gamut: m(&cw, c"wideColorGamut", c"()I")?,
             hdr_capabilities: m(&cw, c"hdrCapabilities", c"()[F")?,
             window: env.new_global(window)?,
             insets: env.new_global(insets)?,
@@ -266,9 +268,15 @@ impl Services {
         self.call(&self.window, self.set_screen_brightness, &[jvalue::from(brightness)]);
     }
 
-    /// (stage 17 V7) The window in HDR (its color mode HDR) or back.
-    pub fn set_hdr(&self, on: bool) {
-        self.call(&self.window, self.set_hdr, &[jvalue::from(on)]);
+    /// (stage 17 V7) The window in HDR (its color mode HDR) or back; `extended`: its surface in extended sRGB;
+    /// `wide`: in a wide gamut where not in HDR.
+    pub fn set_hdr(&self, on: bool, extended: bool, wide: bool) {
+        self.call(&self.window, self.set_hdr, &[jvalue::from(on), jvalue::from(extended), jvalue::from(wide)]);
+    }
+
+    /// Whether the window's screen shows a wide gamut (Configuration.isScreenWideColorGamut).
+    pub fn wide_color_gamut(&self) -> bool {
+        self.with(|env| env.call_int(self.window.object(), self.wide_color_gamut, &[])) == Some(1)
     }
 
     /// (stage 17 V7) What HDR the window's display shows (Display.getHdrCapabilities): SDR's where it shows none.
@@ -294,15 +302,16 @@ impl Services {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        // SDR white: the peak over the HDR/SDR ratio where the system says it (Android 14), else BT.2408's.
         let peak = if v[1] > 0.0 { v[1] } else { 1000.0 };
-        let white = if v[4] > 1.0 { (peak / v[4]).max(80.0) } else { 203.0 };
         HdrCapabilities {
             supported_hdr_types: if types.is_empty() { vec![HdrType::Hdr10, HdrType::Hlg] } else { types },
             desired_max_luminance: peak,
             desired_max_average_luminance: if v[2] > 0.0 { v[2] } else { peak },
             desired_min_luminance: v[3].max(0.0),
-            sdr_white_luminance: white,
+            // (BT.2408's, always: the ratio is to the display's brightness now, not to its peak, so it doesn't tell SDR
+            // white's luminance — and, told as it changes, would move the UI's white with it.)
+            sdr_white_luminance: 203.0,
+            hdr_sdr_ratio: v[4].max(0.0),
         }
     }
 
@@ -470,6 +479,7 @@ pub(super) fn class_natives() -> Vec<(&'static CStr, Vec<JNINativeMethod>)> {
                     c"(Ldev/kompozr/KompozView;J)V",
                     native_pip_action as *mut c_void,
                 ),
+                native(c"nativeHdrSdrRatio", c"(Ldev/kompozr/KompozView;)V", native_hdr_sdr_ratio as *mut c_void),
             ],
         ),
     ]
@@ -573,6 +583,15 @@ extern "system" fn native_pip_action(raw: *mut JNIEnv, _this: JObject, view: JOb
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         view_event(&env, view, Event::PictureInPictureAction { action: action as u64 });
+    })
+}
+
+/// `nativeHdrSdrRatio(view)`: the display's HDR/SDR ratio changed (read with the metrics).
+extern "system" fn native_hdr_sdr_ratio(raw: *mut JNIEnv, _this: JObject, view: JObject) {
+    guard("nativeHdrSdrRatio", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        view_event(&env, view, Event::MetricsChanged);
     })
 }
 

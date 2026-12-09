@@ -10,6 +10,8 @@
 //! - [`hide_system_bars`](Modifier::hide_system_bars): the system bars hidden, immersive (androidx's
 //!   `WindowInsetsControllerCompat.hide(systemBars())` with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`: a swipe shows
 //!   them for a while);
+//! - [`window_color_mode`](Modifier::window_color_mode): the colors the window shows (Android's `Window.colorMode`, an
+//!   `ActivityInfo.COLOR_MODE_*`): on macOS and the web too;
 //! - [`picture_in_picture_source_rect_hint`](Modifier::picture_in_picture_source_rect_hint): the layout whose bounds
 //!   are picture-in-picture's source rect hint, and its aspect ratio, where the activity's parameters set none
 //!   (Android's Compose guidance's `onGloballyPositioned { setSourceRectHint(…) }`), kept up to date as it moves.
@@ -73,6 +75,7 @@ pub(crate) enum WindowControl {
     HideSystemBars(SystemBarsType, SystemBarsBehavior),
     /// Picture-in-picture's source: the layout's bounds in the window (none until it is placed).
     PipSource(Option<IntRect>),
+    ColorMode(i32),
 }
 
 impl WindowControl {
@@ -82,6 +85,7 @@ impl WindowControl {
             WindowControl::Orientation(_) => 1,
             WindowControl::HideSystemBars(..) => 2,
             WindowControl::PipSource(_) => 3,
+            WindowControl::ColorMode(_) => 4,
         }
     }
 }
@@ -130,6 +134,13 @@ impl WindowControls {
         }
     }
 
+    pub(crate) fn color_mode(&self) -> Option<i32> {
+        match self.last(4) {
+            Some(WindowControl::ColorMode(m)) => Some(m),
+            _ => None,
+        }
+    }
+
     /// The last placed source's bounds.
     pub(crate) fn pip_source(&self) -> Option<IntRect> {
         self.controls.iter().rev().find_map(|(_, c)| match c {
@@ -168,6 +179,15 @@ impl Modifier {
         self.then_element(WindowControlElement { control: WindowControl::HideSystemBars(types, behavior) })
     }
 
+    /// The colors the window shows while the layout is in the tree (Android's `Window.colorMode`):
+    /// `ActivityInfo::COLOR_MODE_WIDE_COLOR_GAMUT` for Display P3, where the display and the platform show it (a photo
+    /// viewer's: a Display P3 photo's colors past sRGB's are clipped otherwise); sRGB content looks the same. sRGB
+    /// again after it. Its frames are drawn in half floats and encoded whole, so a screen that shows no photos
+    /// does without it.
+    pub fn window_color_mode(self, color_mode: i32) -> Modifier {
+        self.then_element(WindowControlElement { control: WindowControl::ColorMode(color_mode) })
+    }
+
     /// The layout's bounds in the window are picture-in-picture's source rect hint — what entering it animates
     /// from — and its aspect ratio, where the activity's parameters set none; followed as it moves.
     pub fn picture_in_picture_source_rect_hint(self) -> Modifier {
@@ -198,6 +218,7 @@ impl ModifierNodeElement for WindowControlElement {
             WindowControl::Orientation(_) => "screenOrientation",
             WindowControl::HideSystemBars(..) => "hideSystemBars",
             WindowControl::PipSource(_) => "pictureInPictureSourceRectHint",
+            WindowControl::ColorMode(_) => "windowColorMode",
         }
     }
 }
