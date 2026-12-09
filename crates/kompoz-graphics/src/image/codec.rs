@@ -1,12 +1,14 @@
-//! Image files decoded into bitmaps (JPEG, PNG, WebP, BMP), scaled down for the size they are wanted at (or whole),
-//! and PNG and JPEG written. Pure Rust everywhere: the `png` and `image-webp` crates, JPEG read and written and BMP
-//! read here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
+//! Image files decoded into bitmaps (JPEG, PNG, WebP, GIF, BMP), scaled down for the size they are wanted at (or
+//! whole), and PNG and JPEG written. Pure Rust everywhere: the `png` and `image-webp` crates, JPEG read and written,
+//! GIF, BMP and WebP's animations read here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
 //! libjpeg-turbo, libwebp).
 
+use super::animation::{ImageAnimation, decode_first_frame};
 use super::bitmap::ImageBitmap;
 use super::colors::{Conversion, FileColors, ImageColors};
 use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
 use super::gainmap::{FoundGainmap, GainmapPrimaries};
+use super::gif::is_gif;
 use super::icc::{jpeg_colors, profile_colors, webp_colors};
 use super::jpeg_encoder::{JpegOptions, encode_jpeg, encode_jpeg_with};
 use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
@@ -57,7 +59,7 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
     catch_unwind(AssertUnwindSafe(decode)).ok().flatten()
 }
 
-/// An image file's bytes decoded (JPEG, PNG, WebP, BMP, by what the bytes are), scaled down for `size` as
+/// An image file's bytes decoded (JPEG, PNG, WebP, GIF, BMP, by what the bytes are), scaled down for `size` as
 /// [`image_sample_size`] says (by averaging, as [`scale_down`](super::scale_down) does; a JPEG as it is decoded, if
 /// `size` says so); none if they can't be.
 /// In the colors its file says: a JPEG's, PNG's or WebP's ICC profile (a matrix and curves: Display P3, Adobe RGB,
@@ -66,7 +68,8 @@ pub(super) fn guarded<T>(decode: impl FnOnce() -> Option<T>) -> Option<T> {
 /// Colors outside sRGB are kept, and drawn where a window shows them; [`ImageBitmap::pixels`] and what reads through
 /// it gives sRGB, and [`ImageBitmap::color_space`] the file's. An Ultra HDR JPEG's gain map comes with it
 /// ([`ImageBitmap::gainmap`]) where `size` allows HDR. A PNG's HDR (PQ, HLG) is tone mapped to sRGB. No EXIF
-/// orientation applied (as BitmapFactory and libjpeg-turbo don't); an animated PNG's or WebP's first frame.
+/// orientation applied (as BitmapFactory and libjpeg-turbo don't). An animated picture's first frame; a GIF's and a WebP's
+/// others come with it ([`ImageBitmap::animation`]) where `size` allows animation.
 pub fn decode_image(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
     decode_image_oriented(bytes, size, ExifOrientationPolicy::Ignore)
 }
@@ -112,6 +115,9 @@ pub fn decode_image_oriented(
     {
         bitmap.set_gainmap(found.gainmap(contents));
     }
+    if size.allow_animation && !is_jpeg(bytes) {
+        bitmap.set_animation(ImageAnimation::of(bytes, sampled, orientation));
+    }
     Some(bitmap)
 }
 
@@ -127,7 +133,9 @@ fn decode_rgba(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
     if is_jpeg(bytes) {
         guarded(|| super::jpeg::decode_jpeg(bytes, |_, _| 1)).map(|image| (image, jpeg_colors(bytes)))
     } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        decode_webp(bytes).map(|image| (image, webp_colors(bytes)))
+        decode_first_frame(bytes).or_else(|| decode_webp(bytes, None)).map(|image| (image, webp_colors(bytes)))
+    } else if is_gif(bytes) {
+        decode_first_frame(bytes).map(|image| (image, None))
     } else if bytes.starts_with(PNG_SIGNATURE) {
         super::png_decoder::decode(bytes)
     } else if bytes.starts_with(b"BM") {
@@ -144,13 +152,13 @@ pub fn decode_to_image_bitmap(bytes: &[u8]) -> Option<ImageBitmap> {
 
 pub(super) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-/// A WebP (lossy, lossless, with alpha; an animated one's first frame, over transparent) as RGBA.
-fn decode_webp(bytes: &[u8]) -> Option<RgbaImage> {
+/// A WebP (lossy, lossless, with alpha) as RGBA; none if it isn't `expected` big, where that is said.
+pub(super) fn decode_webp(bytes: &[u8], expected: Option<(u32, u32)>) -> Option<RgbaImage> {
     use image_webp::WebPDecoder;
     guarded(|| {
         let mut decoder = WebPDecoder::new(Cursor::new(bytes)).ok()?;
         let (w, h) = decoder.dimensions();
-        if !size_ok(w as u64, h as u64) {
+        if !size_ok(w as u64, h as u64) || expected.is_some_and(|size| size != (w, h)) {
             return None;
         }
         let n = w as usize * h as usize;

@@ -1088,6 +1088,23 @@ fn a_webps_profile_is_read() {
     encoder.set_icc_profile(icc(false, 0.0));
     encoder.encode(&[200, 100, 50], 1, 1, image_webp::ColorType::Rgb8).unwrap();
     assert_eq!(decoded(&encoder_out), ([200, 100, 50], [215, 93, 31], "Display P3".to_string()));
+
+    // An animated one's frames: carried as the first one's where the curve is sRGB's, given that curve where not.
+    let file = data("animated.webp");
+    let frame = |gamma: f64| {
+        let mut profile = icc(false, gamma);
+        profile.resize(profile.len().next_multiple_of(2), 0);
+        let size = (profile.len() as u32).to_le_bytes();
+        let file = [&file[..30], b"ICCP", &size, &profile, &file[30..]].concat();
+        let image = decode_image(&file, ImageRequestSize::default().with_allow_animation(true)).unwrap();
+        let animation = image.animation().unwrap();
+        assert!(animation.colors().is_some() && animation.colors() == image.colors());
+        let first = animation.frames().next_frame().unwrap().rgba;
+        assert!(first == *image.cpu_copy().1);
+        first
+    };
+    let plain = decode_to_image_bitmap(&file).unwrap().pixels();
+    assert!(frame(0.0) == *plain && frame(1.8) == *plain); // (0 and 255 only: the same on any curve)
 }
 
 // ---- Gain maps ----------------------------------------------------------------------------------------------------

@@ -235,6 +235,9 @@ pub struct ImageRequestSize {
     pub jpeg_dct_scaling: bool,
     /// An Ultra HDR picture's gain map kept with it (shown in HDR).
     pub allow_hdr: bool,
+    /// An animated GIF's or WebP's other frames kept with its first
+    /// ([`ImageBitmap::animation`](kompoz_graphics::ImageBitmap::animation)).
+    pub allow_animation: bool,
 }
 
 /// The whole image, at most 4096 x 4096, its EXIF orientation not applied.
@@ -249,6 +252,7 @@ impl Default for ImageRequestSize {
             max_height: kompoz_graphics::MAX_IMAGE_DIMENSION,
             jpeg_dct_scaling: false,
             allow_hdr: false,
+            allow_animation: false,
         }
     }
 }
@@ -267,6 +271,7 @@ impl ImageRequestSize {
             .with_max_size(self.max_width, self.max_height)
             .with_jpeg_dct_scaling(self.jpeg_dct_scaling)
             .with_allow_hdr(self.allow_hdr)
+            .with_allow_animation(self.allow_animation)
     }
 }
 
