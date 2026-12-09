@@ -374,6 +374,189 @@ pub fn video_decoder(format: &TrackFormat, has_decoder: impl Fn(&str) -> bool) -
     }
 }
 
+/// What a device decoder must support to decode a video track, as MediaCodecList says it
+/// (MediaCodecInfo.CodecProfileLevel's profiles).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeviceProfiles {
+    /// Any decoder of the MIME type (the track's profile and depth unknown, or every decoder of the type plays them).
+    Any,
+    /// A decoder listing one of these profiles (or listing none: it says nothing of them).
+    OneOf(Vec<i32>),
+    /// None: no profile of Android's names it (AV1's High and Professional, 12-bit AV1).
+    Unnamed,
+}
+
+// MediaCodecInfo.CodecProfileLevel's AV1 and VP9 profiles.
+const AV1_MAIN8: i32 = 0x1;
+const AV1_MAIN10: i32 = 0x2;
+const AV1_MAIN10_HDR10: i32 = 0x1000;
+const AV1_MAIN10_HDR10_PLUS: i32 = 0x2000;
+const VP9_PROFILE1: i32 = 0x2;
+const VP9_PROFILE2: i32 = 0x4;
+const VP9_PROFILE3: i32 = 0x8;
+const VP9_PROFILE2_HDR: i32 = 0x1000;
+const VP9_PROFILE3_HDR: i32 = 0x2000;
+const VP9_PROFILE2_HDR10_PLUS: i32 = 0x4000;
+const VP9_PROFILE3_HDR10_PLUS: i32 = 0x8000;
+
+/// The profiles a device decoder of `format`'s MIME type must list to decode it: AV1's from its `av1C` (csd-0: the
+/// sequence's profile and depth), else the extractor's profile; VP9's from the extractor's profile, else its
+/// `vpcC` (MP4) or Matroska's CodecPrivate (its profile feature). A decoder of a higher profile decodes the lower
+/// ones (Main10 decodes 8 bits; VP9's profile 3 decodes 2's and 1's).
+pub fn device_profiles(format: &TrackFormat) -> DeviceProfiles {
+    const AV1_10_BIT: [i32; 3] = [AV1_MAIN10, AV1_MAIN10_HDR10, AV1_MAIN10_HDR10_PLUS];
+    match format.mime.as_str() {
+        "video/av01" => {
+            let av1c = format.configuration.as_deref().filter(|c| c.len() >= 4 && c[0] & 0x80 != 0);
+            if let Some(c) = av1c {
+                let (profile, high, twelve) = (c[1] >> 5, c[2] & 0x40 != 0, c[2] & 0x20 != 0);
+                return match (profile, high, twelve) {
+                    (0, false, _) => DeviceProfiles::OneOf([&[AV1_MAIN8][..], &AV1_10_BIT].concat()),
+                    (0, true, false) => DeviceProfiles::OneOf(AV1_10_BIT.to_vec()),
+                    _ => DeviceProfiles::Unnamed,
+                };
+            }
+            match format.profile {
+                Some(AV1_MAIN8) => DeviceProfiles::OneOf([&[AV1_MAIN8][..], &AV1_10_BIT].concat()),
+                Some(p) if AV1_10_BIT.contains(&p) => DeviceProfiles::OneOf(AV1_10_BIT.to_vec()),
+                _ => DeviceProfiles::Any,
+            }
+        }
+        "video/x-vnd.on2.vp9" => {
+            let profile = match format.profile {
+                Some(1) => Some(0),
+                Some(VP9_PROFILE1) => Some(1),
+                Some(VP9_PROFILE2 | VP9_PROFILE2_HDR | VP9_PROFILE2_HDR10_PLUS) => Some(2),
+                Some(VP9_PROFILE3 | VP9_PROFILE3_HDR | VP9_PROFILE3_HDR10_PLUS) => Some(3),
+                _ => format.configuration.as_deref().and_then(vp9_profile_in),
+            };
+            let three = [VP9_PROFILE3, VP9_PROFILE3_HDR, VP9_PROFILE3_HDR10_PLUS];
+            let two = [VP9_PROFILE2, VP9_PROFILE2_HDR, VP9_PROFILE2_HDR10_PLUS];
+            match profile {
+                Some(1) => DeviceProfiles::OneOf([&[VP9_PROFILE1][..], &three].concat()),
+                Some(2) => DeviceProfiles::OneOf([two, three].concat()),
+                Some(3) => DeviceProfiles::OneOf(three.to_vec()),
+                _ => DeviceProfiles::Any,
+            }
+        }
+        _ => DeviceProfiles::Any,
+    }
+}
+
+/// VP9's profile in its configuration: MP4's `vpcC` (version 1, no flags: then the profile), else Matroska's
+/// CodecPrivate (features of an id, a length and a value: the profile's id is 1).
+fn vp9_profile_in(c: &[u8]) -> Option<u8> {
+    if c.len() >= 8 && c[0] == 1 && c[1..4] == [0, 0, 0] {
+        return Some(c[4]).filter(|p| *p <= 3);
+    }
+    let mut at = 0;
+    let mut profile = None;
+    while at + 2 <= c.len() {
+        let (id, len) = (c[at], c[at + 1] as usize);
+        if !(1..=4).contains(&id) || len != 1 || at + 3 > c.len() {
+            return None;
+        }
+        if id == 1 {
+            profile = Some(c[at + 2]).filter(|p| *p <= 3);
+        }
+        at += 3;
+    }
+    profile
+}
+
+/// Whether the device decodes `format`'s video, `has_decoder(mime)` saying whether it has a decoder of a MIME type
+/// and `has_profile(mime, profiles)` whether one of them lists one of the profiles (or lists none).
+pub fn device_decodes(
+    format: &TrackFormat,
+    has_decoder: impl Fn(&str) -> bool,
+    has_profile: impl Fn(&str, &[i32]) -> bool,
+) -> bool {
+    has_decoder(&format.mime)
+        && match device_profiles(format) {
+            DeviceProfiles::Any => true,
+            DeviceProfiles::OneOf(profiles) => has_profile(&format.mime, &profiles),
+            DeviceProfiles::Unnamed => false,
+        }
+}
+
+/// How a video track plays: by a decoder of the device's (its MIME type, the colours its frames are taken as), by
+/// KompozR's own decoder (stage 18: AV1, VP9, VP8 and Theora, as the extension renderer mode says), or not at all.
+#[derive(Clone, Debug, PartialEq)]
+pub enum VideoPath {
+    Device(VideoDecoderChoice),
+    Ours(kompoz_media_engine::software_video::VideoCodec),
+    Unsupported(String),
+}
+
+/// The path of `format`'s video under `mode` (the session's [`ExtensionRendererMode`]): a video KompozR decodes
+/// goes to its decoder or the device's as `uses_ours` decides — with the device's decoder known to take its profile
+/// and depth —, else is refused (OFF, no device decoder); anything else as [`video_decoder`] says.
+///
+/// [`ExtensionRendererMode`]: kompoz_media_engine::ExtensionRendererMode
+pub fn video_path(
+    format: &TrackFormat,
+    mode: kompoz_media_engine::ExtensionRendererMode,
+    has_decoder: impl Fn(&str) -> bool,
+    has_profile: impl Fn(&str, &[i32]) -> bool,
+) -> VideoPath {
+    use kompoz_media_engine::software_video::{VideoCodec, uses_ours};
+    let Some(codec) = VideoCodec::of_mime(&format.mime) else {
+        return match video_decoder(format, has_decoder) {
+            VideoDecoderChoice::Unsupported(why) => VideoPath::Unsupported(why),
+            choice => VideoPath::Device(choice),
+        };
+    };
+    let device = device_decodes(format, &has_decoder, has_profile);
+    if uses_ours(mode, &format.mime, device) {
+        VideoPath::Ours(codec)
+    } else if device {
+        VideoPath::Device(VideoDecoderChoice::Mime { mime: format.mime.clone(), colors: None })
+    } else if codec.decodes() {
+        VideoPath::Unsupported(format!(
+            "no decoder for {} on this device (KompozR's own is off: ExtensionRendererMode.OFF)",
+            format.mime
+        ))
+    } else {
+        VideoPath::Unsupported(format!("no decoder for {} on this device", format.mime))
+    }
+}
+
+/// Whether a video track on `path` plays: KompozR's decoder decodes it, or the device has the decoder chosen.
+pub fn video_playable(path: &VideoPath, has_decoder: impl Fn(&str) -> bool) -> bool {
+    match path {
+        VideoPath::Ours(_) => true,
+        VideoPath::Device(VideoDecoderChoice::Mime { mime, .. }) => has_decoder(mime),
+        VideoPath::Device(VideoDecoderChoice::Unsupported(_)) | VideoPath::Unsupported(_) => false,
+    }
+}
+
+/// What the container says of the picture as KompozR's decoders take it: its colours (MediaFormat's constants,
+/// media3's: H.273's code points where they are said), HDR10's static metadata, the pixels' shape and the turn.
+pub fn stream_hints(format: &TrackFormat) -> kompoz_media_engine::software_video::StreamHints {
+    let (primaries, matrix) = match format.color_standard {
+        Some(1) => (1, 1),
+        Some(2) => (5, 5),
+        Some(4) => (6, 6),
+        Some(6) => (9, 9),
+        _ => (2, 2),
+    };
+    let transfer = match format.color_transfer {
+        Some(1) => 8,
+        Some(3) => 1,
+        Some(6) => 16,
+        Some(7) => 18,
+        _ => 2,
+    };
+    let rotation = format.rotation.rem_euclid(360);
+    kompoz_media_engine::software_video::StreamHints {
+        h273: Some((primaries, transfer, matrix)).filter(|c| *c != (2, 2, 2)),
+        hdr: format.video_description(10).color.hdr,
+        pixel_aspect: format.sar.filter(|(w, h)| *w > 0 && *h > 0 && w != h).map(|(w, h)| (w as u32, h as u32)),
+        quarter_turns: rotation / 90,
+        ..Default::default()
+    }
+}
+
 /// The media's description for the contract, from its tracks' formats (the selected video's and audio's).
 pub fn media_info(
     video: Option<&TrackFormat>,
@@ -728,5 +911,119 @@ mod tests {
         t.clear();
         t.hand(10, 5_000_000, per);
         assert_eq!(t.media_us(10_080), Some(5_000_000));
+    }
+
+    // (stage 18) Which decoder a video KompozR decodes gets, by the mode and what the device's decoders list.
+    fn av1(high_bitdepth: bool, profile: u8) -> TrackFormat {
+        let depth = if high_bitdepth { 0x40 } else { 0 };
+        TrackFormat {
+            mime: "video/av01".into(),
+            configuration: Some(vec![0x81, profile << 5 | 8, depth, 0, 0x0a, 0x0b]),
+            ..TrackFormat::default()
+        }
+    }
+
+    #[test]
+    fn device_profiles_come_from_av1c_and_vp9_configurations() {
+        assert_eq!(
+            device_profiles(&av1(false, 0)),
+            DeviceProfiles::OneOf(vec![AV1_MAIN8, AV1_MAIN10, AV1_MAIN10_HDR10, AV1_MAIN10_HDR10_PLUS])
+        );
+        assert_eq!(
+            device_profiles(&av1(true, 0)),
+            DeviceProfiles::OneOf(vec![AV1_MAIN10, AV1_MAIN10_HDR10, AV1_MAIN10_HDR10_PLUS])
+        );
+        // (High: 4:4:4; no Android profile names it)
+        assert_eq!(device_profiles(&av1(false, 1)), DeviceProfiles::Unnamed);
+        // (no av1C: the extractor's profile, else any decoder)
+        let said = TrackFormat { mime: "video/av01".into(), profile: Some(AV1_MAIN10), ..TrackFormat::default() };
+        assert_eq!(
+            device_profiles(&said),
+            DeviceProfiles::OneOf(vec![AV1_MAIN10, AV1_MAIN10_HDR10, AV1_MAIN10_HDR10_PLUS])
+        );
+        let unsaid = TrackFormat { mime: "video/av01".into(), ..TrackFormat::default() };
+        assert_eq!(device_profiles(&unsaid), DeviceProfiles::Any);
+        let vp9 = |profile: Option<i32>, config: Option<Vec<u8>>| TrackFormat {
+            mime: "video/x-vnd.on2.vp9".into(),
+            profile,
+            configuration: config,
+            ..TrackFormat::default()
+        };
+        let two = vec![
+            VP9_PROFILE2,
+            VP9_PROFILE2_HDR,
+            VP9_PROFILE2_HDR10_PLUS,
+            VP9_PROFILE3,
+            VP9_PROFILE3_HDR,
+            VP9_PROFILE3_HDR10_PLUS,
+        ];
+        assert_eq!(device_profiles(&vp9(Some(VP9_PROFILE2_HDR), None)), DeviceProfiles::OneOf(two.clone()));
+        assert_eq!(device_profiles(&vp9(Some(1), None)), DeviceProfiles::Any);
+        // (Matroska's CodecPrivate: profile 2, level 31, 10 bits; MP4's vpcC: profile 2)
+        assert_eq!(
+            device_profiles(&vp9(None, Some(vec![1, 1, 2, 2, 1, 31, 3, 1, 10]))),
+            DeviceProfiles::OneOf(two.clone())
+        );
+        assert_eq!(
+            device_profiles(&vp9(None, Some(vec![1, 0, 0, 0, 2, 31, 0xa2, 1, 16, 9]))),
+            DeviceProfiles::OneOf(two)
+        );
+        assert_eq!(device_profiles(&vp9(None, Some(vec![9, 9, 9]))), DeviceProfiles::Any);
+        let vp8 = TrackFormat { mime: "video/x-vnd.on2.vp8".into(), ..TrackFormat::default() };
+        assert_eq!(device_profiles(&vp8), DeviceProfiles::Any);
+    }
+
+    #[test]
+    fn the_mode_and_the_devices_decoders_choose_the_path() {
+        use kompoz_media_engine::ExtensionRendererMode::{OFF, ON, PREFER};
+        use kompoz_media_engine::software_video::VideoCodec;
+        let ten_bit = av1(true, 0);
+        // (a device whose AV1 decoder is Main 8 alone)
+        let has = |m: &str| m == "video/av01" || m == "video/avc";
+        let main8 = |_: &str, p: &[i32]| p.contains(&AV1_MAIN8);
+        let main10 = |_: &str, p: &[i32]| p.contains(&AV1_MAIN10);
+        assert!(!device_decodes(&ten_bit, has, main8));
+        assert!(device_decodes(&ten_bit, has, main10));
+        assert!(device_decodes(&av1(false, 0), has, main8));
+        assert_eq!(video_path(&ten_bit, ON, has, main8), VideoPath::Ours(VideoCodec::Av1));
+        assert_eq!(video_path(&ten_bit, PREFER, has, main10), VideoPath::Ours(VideoCodec::Av1));
+        let device = VideoPath::Device(VideoDecoderChoice::Mime { mime: "video/av01".into(), colors: None });
+        assert_eq!(video_path(&ten_bit, ON, has, main10), device);
+        assert_eq!(video_path(&ten_bit, OFF, has, main10), device);
+        let off = video_path(&ten_bit, OFF, has, main8);
+        assert!(matches!(&off, VideoPath::Unsupported(why) if why.contains("ExtensionRendererMode.OFF")), "{off:?}");
+        // (no decoder of the type at all)
+        let none = |_: &str| false;
+        let theora = TrackFormat { mime: "video/theora".into(), ..TrackFormat::default() };
+        assert_eq!(video_path(&theora, ON, none, main8), VideoPath::Ours(VideoCodec::Theora));
+        assert!(matches!(video_path(&theora, OFF, none, main8), VideoPath::Unsupported(_)));
+        // (anything else: the device's, as before)
+        let avc = TrackFormat { mime: "video/avc".into(), ..TrackFormat::default() };
+        let avc_device = VideoPath::Device(VideoDecoderChoice::Mime { mime: "video/avc".into(), colors: None });
+        assert_eq!(video_path(&avc, PREFER, has, main8), avc_device);
+        let hevc = TrackFormat { mime: "video/hevc".into(), ..TrackFormat::default() };
+        let hevc_path = video_path(&hevc, ON, has, main8);
+        assert!(!video_playable(&hevc_path, has));
+        assert!(video_playable(&avc_device, has));
+        assert!(video_playable(&video_path(&ten_bit, ON, has, main8), has));
+        assert!(!video_playable(&off, has));
+    }
+
+    #[test]
+    fn stream_hints_carry_the_containers_colours_shape_and_turn() {
+        let format = TrackFormat {
+            mime: "video/x-vnd.on2.vp9".into(),
+            color_standard: Some(6),
+            color_transfer: Some(6),
+            sar: Some((4, 3)),
+            rotation: 270,
+            ..TrackFormat::default()
+        };
+        let hints = stream_hints(&format);
+        assert_eq!(hints.h273, Some((9, 16, 9)));
+        assert_eq!(hints.pixel_aspect, Some((4, 3)));
+        assert_eq!(hints.quarter_turns, 3);
+        let plain = stream_hints(&TrackFormat { sar: Some((1, 1)), ..TrackFormat::default() });
+        assert_eq!((plain.h273, plain.pixel_aspect, plain.quarter_turns), (None, None, 0));
     }
 }

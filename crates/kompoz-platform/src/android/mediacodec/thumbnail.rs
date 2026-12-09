@@ -7,19 +7,51 @@ use super::ffi::*;
 use super::frames;
 use super::source::Source;
 use crate::android::ndk_media::{self, VideoDecoderChoice};
+use kompoz_graphics::video::container::Seekable;
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::VideoFrame;
+use kompoz_media_engine::software_video::{VideoCodec, decode_frame};
 
-/// The frame at `position_ms` of `uri`, none when it can't be decoded.
+/// The frame at `position_ms` of `uri`, none when it can't be decoded: by the device's decoder, else (stage 18) by
+/// KompozR's own (AV1, VP9, VP8 and Theora — a 10-bit AV1 the device's decoder doesn't take, a Theora MediaExtractor
+/// doesn't list —, read by KompozR's demuxer).
 pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFrame> {
     let source = Source::open(uri, headers).ok()?;
-    let extractor = source.extractor().ok()?;
-    let index = (0..extractor.track_count()).find(|&i| {
-        extractor
-            .track_format(i)
-            .and_then(|f| f.string(c"mime"))
-            .is_some_and(|m| ndk_media::track_kind(&m) == Some(TrackType::VIDEO))
-    })?;
+    let video = source.extractor().ok().and_then(|extractor| {
+        let index = (0..extractor.track_count()).find(|&i| {
+            extractor
+                .track_format(i)
+                .and_then(|f| f.string(c"mime"))
+                .is_some_and(|m| ndk_media::track_kind(&m) == Some(TrackType::VIDEO))
+        })?;
+        Some((extractor, index))
+    });
+    // (whether the video is one KompozR decodes, and whether the device's decoder takes it)
+    let (ours, device_takes) = match &video {
+        Some((extractor, index)) => {
+            let format = super::player::read_format_public(&extractor.track_format(*index)?);
+            let ours = VideoCodec::of_mime(&format.mime).is_some_and(VideoCodec::decodes);
+            (ours, !ours || super::device_decodes(&format))
+        }
+        None => (true, false),
+    };
+    let device = match video {
+        Some((extractor, index)) if device_takes => device_frame_at(extractor, index, position_ms),
+        _ => None,
+    };
+    device.or_else(|| {
+        if !ours {
+            return None;
+        }
+        // (KompozR's decoder: where the device has none for it, or its own failed on a picture KompozR decodes)
+        let reader = source.reader()?;
+        let len = reader.len().filter(|n| *n > 0)?;
+        decode_frame(Box::new(Seekable(reader, len)), position_ms.max(0) * 1000)
+    })
+}
+
+/// The frame at `position_ms` of the extractor's video track `index`, by the device's decoder.
+fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Option<VideoFrame> {
     let track_format = extractor.track_format(index)?;
     let format = super::player::read_format_public(&track_format);
     let (mime, forced) = match ndk_media::video_decoder(&format, super::has_decoder) {
