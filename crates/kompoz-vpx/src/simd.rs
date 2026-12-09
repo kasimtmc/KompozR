@@ -20,8 +20,8 @@ pub(crate) fn avx2() -> bool {
     }
 }
 
-/// Defines `$name` calling `$imp` (an `#[inline(always)]` function) with the same arguments, through a copy
-/// compiled for AVX2 where the CPU has it.
+/// Defines `$name` (generic over one type, or not generic) calling `$imp` (an `#[inline(always)]` function) with
+/// the same arguments, through a copy compiled for AVX2 where the CPU has it.
 macro_rules! multiversion {
     ($(#[$m:meta])* $vis:vis fn $name:ident<$T:ident: $B:path>($($a:ident: $t:ty),* $(,)?) => $imp:ident) => {
         $(#[$m])*
@@ -30,6 +30,23 @@ macro_rules! multiversion {
             {
                 #[target_feature(enable = "avx2")]
                 fn avx2<$T: $B>($($a: $t),*) {
+                    $imp($($a),*)
+                }
+                if crate::simd::avx2() {
+                    // SAFETY: the CPU has AVX2 (checked at run time), all `avx2` needs.
+                    return unsafe { avx2($($a),*) };
+                }
+            }
+            $imp($($a),*)
+        }
+    };
+    ($(#[$m:meta])* $vis:vis fn $name:ident($($a:ident: $t:ty),* $(,)?) => $imp:ident) => {
+        $(#[$m])*
+        $vis fn $name($($a: $t),*) {
+            #[cfg(target_arch = "x86_64")]
+            {
+                #[target_feature(enable = "avx2")]
+                fn avx2($($a: $t),*) {
                     $imp($($a),*)
                 }
                 if crate::simd::avx2() {

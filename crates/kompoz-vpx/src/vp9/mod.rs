@@ -377,7 +377,7 @@ impl Vp9Decoder {
             mi_rows,
             mi_cols,
             lvl: lf::level_lookup(lfp, seg),
-            sharpness: lfp.sharpness,
+            limits: lf::Limits::table(lfp.sharpness, bd),
             bd,
             ssx,
             ssy,
