@@ -505,6 +505,8 @@ Henüz hiçbir aygıtta elde denenmedi: desenlerin her platformun biçimine çev
 - Süren bir titreşimin keskinliğini yalnızca zarf etkileri olan Android 16 donanımı denetler; başka yerlerde keskinlik
   yalnız vuruşları değiştirir (hangi hazır vuruş, ne uzunlukta bir darbe). O donanımda da aralıksız titreşen bir
   yineleme ve oynatıcısı çalarken değiştirilen bir titreşim keskinliğe uymaz.
+- Android: `android.permission.VIBRATE` iznini uygulamanın kendi bildirim dosyası istemelidir; yoksa hiçbir şey çalmaz
+  (günlük ve `capabilities().isPermissionMissing` bunu söyler).
 - Android bunları dokunma geri bildirimi olarak çalar: ayar kapalıyken ya da pil tasarrufunda hiçbir şey hissedilmez,
   `start()` da bunu her zaman bilemez. Değişen güç, desenin kalanını baştan başlatır; en çok 50 ms'de bir.
 - Güç denetimi olmayan motorlar ve web yalnızca açıp kapar: güç, motorun açık kaldığı sürenin payıdır.

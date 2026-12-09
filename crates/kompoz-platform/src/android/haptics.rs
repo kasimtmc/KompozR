@@ -31,6 +31,8 @@ pub struct Vibrator {
     /// How long each primitive takes, in milliseconds, in [`HapticPrimitive::ALL`]'s order; none: it hasn't it.
     pub primitives: [Option<i32>; 8],
     pub envelope: Option<Envelope>,
+    /// The app's manifest doesn't declare `android.permission.VIBRATE`.
+    pub is_permission_missing: bool,
 }
 
 /// The limits of an envelope (`VibratorEnvelopeEffectInfo`).
@@ -44,7 +46,8 @@ pub struct Envelope {
 
 impl Vibrator {
     /// KompozHaptics's numbers: whether there is one, its amplitude control, the primitives' durations (0: Android 11
-    /// doesn't tell; -1: it hasn't it), the envelope's limits (0: none).
+    /// doesn't tell; -1: it hasn't it), the envelope's limits (0: none), whether
+    /// the permission is missing.
     pub fn decode(values: &[i32]) -> Vibrator {
         let at = |i: usize| values.get(i).copied().unwrap_or(0);
         let mut primitives = [None; 8];
@@ -67,6 +70,7 @@ impl Vibrator {
             has_amplitude_control: at(1) != 0,
             primitives,
             envelope: Some(envelope).filter(|e| e.max_size > 0 && e.max_point_millis > 0),
+            is_permission_missing: at(14) != 0,
         }
     }
 
@@ -77,6 +81,7 @@ impl Vibrator {
             has_sharpness_control: self.envelope.is_some(),
             has_effects: self.is_there,
             primitives: HapticPrimitive::ALL.into_iter().filter(|&p| self.duration(p).is_some()).collect(),
+            is_permission_missing: self.is_permission_missing,
         }
     }
 
@@ -479,6 +484,12 @@ mod java {
         fn cancel(&self) {
             cancel();
         }
+
+        fn not_played(&self) {
+            if self.vibrator.is_permission_missing {
+                log_error("kompoz: no haptics: the app's manifest doesn't declare android.permission.VIBRATE");
+            }
+        }
     }
 }
 
@@ -520,6 +531,9 @@ mod tests {
         assert_eq!((eleven.primitives[0], eleven.primitives[6], eleven.primitives[7]), (Some(12), Some(5), None));
         assert!(eleven.envelope.is_none());
         assert_eq!(Vibrator::decode(&[]), Vibrator::default());
+        // (the app's manifest without the permission)
+        let none = Vibrator::decode(&[0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 1]).capabilities();
+        assert_eq!(none, HapticCapabilities { is_permission_missing: true, ..HapticCapabilities::default() });
     }
 
     #[test]

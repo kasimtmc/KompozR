@@ -10,6 +10,9 @@
 //! ([`HapticStretch`]), plays that, and at the stretch's end (on the host's dispatcher) the next. Android: its
 //! vibrator. The web: the Vibration API. Linux: feedbackd (phones). macOS: the trackpad's feedback, the effects alone.
 //! Not available on Windows and headless. See docs/limits.md.
+//!
+//! On Android the app's own manifest declares `android.permission.VIBRATE` (a normal permission: the user isn't asked).
+//! Without it nothing plays, a line in the log says so, and [`HapticCapabilities::is_permission_missing`] is true.
 
 use crate::platform::PlatformHandle;
 use kompoz_coroutines::{CoroutineScope, Dispatcher, Job, delay};
@@ -336,6 +339,8 @@ pub struct HapticCapabilities {
     pub has_effects: bool,
     /// The primitives it has (Android 11 and later).
     pub primitives: Vec<HapticPrimitive>,
+    /// The app's Android manifest doesn't declare `android.permission.VIBRATE`: the rest says there is nothing.
+    pub is_permission_missing: bool,
 }
 
 impl HapticCapabilities {
@@ -386,6 +391,9 @@ pub trait PlatformHaptics {
     fn prepare(&self, stretch: &HapticStretch) -> PreparedHaptic;
     /// Stops what is felt.
     fn cancel(&self);
+    /// Something was to be played that [`capabilities`](Self::capabilities) say can't be: logs why, if the app can
+    /// do something about it.
+    fn not_played(&self) {}
 }
 
 fn unit(value: f32) -> f32 {
@@ -429,6 +437,7 @@ impl HapticEngine {
         let intensity = unit(intensity);
         let Some(haptics) = self.platform.get().haptics().filter(|_| intensity > 0.0) else { return false };
         if !haptics.capabilities().has_effects {
+            haptics.not_played();
             return false;
         }
         if let Some(p) = playing() {
@@ -559,7 +568,12 @@ impl PlayerState {
     }
 
     fn start(self: &Rc<Self>) -> bool {
-        let (Some(haptics), Some(_)) = (self.vibrator(), &self.engine.dispatcher) else { return false };
+        let (Some(haptics), Some(_)) = (self.vibrator(), &self.engine.dispatcher) else {
+            if let Some(h) = self.engine.platform.get().haptics() {
+                h.not_played();
+            }
+            return false;
+        };
         if let Some(p) = playing() {
             p.end();
             // (the system may keep what loops over what doesn't)
@@ -709,8 +723,8 @@ impl fmt::Debug for HapticPlayer {
 }
 
 impl HapticPlayer {
-    /// Plays the pattern from its start, now; what was playing stops. False where there is no vibrator, or the system
-    /// refused.
+    /// Plays the pattern from its start, now; what was playing stops. False where there is no vibrator (or, on Android,
+    /// no `VIBRATE` permission), or the system refused.
     pub fn start(&self) -> bool {
         self.state.start()
     }

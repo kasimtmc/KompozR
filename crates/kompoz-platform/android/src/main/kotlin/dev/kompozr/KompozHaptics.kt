@@ -1,7 +1,9 @@
 package dev.kompozr
 
+import android.Manifest
 import android.annotation.TargetApi
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.VibrationAttributes
@@ -16,8 +18,8 @@ import android.util.Log
  * decides what effect a pattern is): what it can do, effects made ahead, and played as touch feedback, so that the
  * user's setting for it decides whether and how strongly they are felt. Called by name, on the UI thread.
  *
- * The permission is this library's (android.permission.VIBRATE in its manifest); an app that takes it out of its own
- * has no vibrator.
+ * android.permission.VIBRATE is the app's own manifest's to declare; without it there is no vibrator here, and the
+ * native side says why.
  */
 @Suppress("unused") // (the app's)
 internal object KompozHaptics {
@@ -25,26 +27,28 @@ internal object KompozHaptics {
     private const val PRIMITIVES = 8
     private val SINCE_12 = setOf(2, 3, 8) // (THUD, SPIN, LOW_TICK)
 
+    private fun permitted(context: Context) =
+        context.checkSelfPermission(Manifest.permission.VIBRATE) == PackageManager.PERMISSION_GRANTED
+
     private val vibrator: Vibrator? by lazy {
-        val context = KompozFiles.context
-        if (context?.checkSelfPermission(android.Manifest.permission.VIBRATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            null
-        } else if (Build.VERSION.SDK_INT >= 31) {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        val context = KompozFiles.context?.takeIf { permitted(it) }
+        if (Build.VERSION.SDK_INT >= 31) {
+            context?.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            context?.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
     }
 
     /**
      * What the vibrator can do: whether there is one, its amplitude control, each primitive's duration (0: Android 11
      * doesn't tell, -1: it hasn't it), an envelope's most points, shortest and longest time between two, longest time
-     * (0: it takes none).
+     * (0: it takes none), whether the app lacks the permission.
      */
     @JvmStatic
     fun vibrator(): IntArray {
-        val out = IntArray(2 + PRIMITIVES + 4) { if (it in 2 until 2 + PRIMITIVES) -1 else 0 }
+        val out = IntArray(2 + PRIMITIVES + 5) { if (it in 2 until 2 + PRIMITIVES) -1 else 0 }
+        if (KompozFiles.context?.let { permitted(it) } == false) out[14] = 1
         val v = vibrator?.takeIf { it.hasVibrator() } ?: return out
         out[0] = 1
         out[1] = if (v.hasAmplitudeControl()) 1 else 0

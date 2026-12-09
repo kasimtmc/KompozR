@@ -481,6 +481,8 @@ Not felt on any device yet: the patterns' translation to each platform's form is
 - Only Android 16 hardware with envelope effects has a control for a vibration's sharpness; elsewhere sharpness
   changes taps alone (which primitive, how long a pulse). There too it isn't followed by a loop that vibrates without
   a rest, nor by a vibration after its player was changed while playing.
+- Android: the app's own manifest has to declare `android.permission.VIBRATE`; without it nothing plays (the log and
+  `capabilities().isPermissionMissing` say so).
 - Android plays it as touch feedback: nothing is felt with that setting off or in battery saver, and `start()` can't
   always tell. A changed intensity starts the rest of the pattern anew, at most every 50 ms.
 - A vibrator without amplitude control, and the web, only switch on and off: an intensity is the share of the time the

@@ -430,7 +430,13 @@ pub fn Heart() {
 }
 ```
 
-`capabilities()` says what the device can do: whether there is a vibrator, whether it vibrates stronger and weaker, which of Android's primitives it has. On Android the taps are the vibrator's own primitives where it has them, vibrations follow their sharpness on Android 16 hardware that can, and everything else is made of amplitudes, or of on and off; the user's touch feedback setting decides whether any of it is felt. KompozR's Android part declares the `VIBRATE` permission. On the web a phone's browser switches the motor on and off (Chrome on Android), on Linux phones feedbackd vibrates, a Mac's trackpad performs the ready-made effects; elsewhere the calls do nothing and give `false`.
+`capabilities()` says what the device can do: whether there is a vibrator, whether it vibrates stronger and weaker, which of Android's primitives it has. On Android the taps are the vibrator's own primitives where it has them, vibrations follow their sharpness on Android 16 hardware that can, and everything else is made of amplitudes, or of on and off; the user's touch feedback setting decides whether any of it is felt. On the web a phone's browser switches the motor on and off (Chrome on Android), on Linux phones feedbackd vibrates, a Mac's trackpad performs the ready-made effects; elsewhere the calls do nothing and give `false`.
+
+On Android the app's own manifest declares the permission (a normal one: the user isn't asked). Without it nothing plays, the log names the permission, and `capabilities().isPermissionMissing` is true:
+
+```xml
+<uses-permission android:name="android.permission.VIBRATE" />
+```
 
 ## WebView
 

@@ -2,8 +2,6 @@
 <!-- KompozR's Android side: an app's manifest declares its activity (KompozActivity or its own extending it); this
      one's components are merged into it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- HapticEngine's patterns and effects (KompozHaptics). A normal permission: nothing is asked of the user. -->
-    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application>
         <!-- FileKit's dialogs (kompoz-filekit): a transparent activity starting the system's document and photo

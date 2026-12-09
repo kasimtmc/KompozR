@@ -34,6 +34,7 @@ kompoz! {
         Column {
             Text("motor: ${can.hasVibrator} güç: ${can.hasAmplitudeControl} tık: ${can.supports(HapticPrimitive.Tick)}")
             Text("yanıt: $answer")
+            if (can.isPermissionMissing) Text("izin yok")
             Button(onClick = { answer = "${haptics.perform(HapticEffect.Success)}" }) { Text("Başarı") }
             Button(onClick = { haptics.perform(HapticEffect.ImpactRigid, intensity = 0.5f) }) { Text("Sert") }
             Button(onClick = { haptics.play(swell) }) { Text("Kabarma") }
@@ -73,16 +74,22 @@ struct FakeVibrator {
     loops: Cell<bool>,
     /// The most milliseconds it plays of a pattern at once.
     most: Cell<i32>,
+    /// The app hasn't Android's permission.
+    forbidden: Cell<bool>,
 }
 
 impl PlatformHaptics for FakeVibrator {
     fn capabilities(&self) -> HapticCapabilities {
+        if self.forbidden.get() {
+            return HapticCapabilities { is_permission_missing: true, ..HapticCapabilities::default() };
+        }
         HapticCapabilities {
             has_vibrator: true,
             has_amplitude_control: true,
             has_sharpness_control: false,
             has_effects: true,
             primitives: vec![HapticPrimitive::Tick],
+            is_permission_missing: false,
         }
     }
     fn perform(&self, effect: HapticEffect, intensity: f32) -> bool {
@@ -103,6 +110,9 @@ impl PlatformHaptics for FakeVibrator {
     fn cancel(&self) {
         self.log.borrow_mut().push("cancel".into());
     }
+    fn not_played(&self) {
+        self.log.borrow_mut().push("not played".into());
+    }
 }
 
 struct Device(Rc<FakeVibrator>);
@@ -115,7 +125,12 @@ impl PlatformCallbacks for Device {
 
 impl FakeVibrator {
     fn new() -> Rc<FakeVibrator> {
-        Rc::new(FakeVibrator { log: Rc::default(), loops: Cell::new(false), most: Cell::new(i32::MAX) })
+        Rc::new(FakeVibrator {
+            log: Rc::default(),
+            loops: Cell::new(false),
+            most: Cell::new(i32::MAX),
+            forbidden: Cell::new(false),
+        })
     }
     fn took(&self) -> Vec<String> {
         self.log.take()
@@ -239,6 +254,30 @@ fn a_pattern_goes_in_parts() {
     assert_eq!(played, ["play 0 x1 +0", "play 150 x1 +0", "play 300 x1 +0"]);
 }
 
+/// Without the permission the app is told, and the platform hears of each thing that wasn't played (it logs why).
+fn without_the_permission() {
+    let vibrator = FakeVibrator::new();
+    vibrator.forbidden.set(true);
+    let shown = mutable_state_of(false);
+    let s = shown.clone();
+    let rule = rule_with(
+        &vibrator,
+        kompozable_lambda!(move || if s.get() {
+            Feedback()
+        }),
+    );
+    rule.main_clock().set_auto_advance(true);
+    shown.set(true);
+    rule.wait_for_idle();
+    rule.on_node_with_text("izin yok").assert_exists();
+    for button in ["Başarı", "Kabarma"] {
+        rule.on_node_with_text(button).perform_click();
+        rule.wait_for_idle();
+    }
+    rule.on_node_with_text("yanıt: false").assert_exists();
+    assert_eq!(vibrator.took(), ["not played", "not played"]);
+}
+
 fn patterns_are_checked() {
     let tap = |time_millis: i32| HapticEvent { time_millis, duration_millis: 0, intensity: 1.0, sharpness: 0.5 };
     let curve = |time_millis: i32, points: &[(i32, f32)]| HapticParameterCurve {
@@ -276,5 +315,6 @@ tests!(
     a_player_loops_and_stops,
     a_player_is_changed_as_it_plays,
     a_pattern_goes_in_parts,
+    without_the_permission,
     patterns_are_checked
 );

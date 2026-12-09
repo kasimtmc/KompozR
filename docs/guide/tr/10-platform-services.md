@@ -430,7 +430,13 @@ pub fn Heart() {
 }
 ```
 
-`capabilities()` aygıtın neler yapabildiğini söyler: titreşim motoru var mı, gücü ayarlanabiliyor mu, Android'in hazır vuruşlarından hangileri var. Android'de vuruşlar, varsa motorun kendi hazır vuruşlarıdır; süren titreşimlerin keskinliğine Android 16'da bunu yapabilen donanım uyar; gerisi güç basamaklarından ya da açıp kapamadan oluşur. Hissedilip hissedilmeyeceğine kullanıcının dokunma geri bildirimi ayarı karar verir. `VIBRATE` iznini KompozR'nin Android parçası bildirir. Web'de telefonun tarayıcısı motoru açıp kapar (Android'de Chrome), Linux telefonlarda feedbackd titretir, Mac'in izleme dörtgeni hazır etkileri verir; başka yerlerde çağrılar bir şey yapmaz ve `false` döner.
+`capabilities()` aygıtın neler yapabildiğini söyler: titreşim motoru var mı, gücü ayarlanabiliyor mu, Android'in hazır vuruşlarından hangileri var. Android'de vuruşlar, varsa motorun kendi hazır vuruşlarıdır; süren titreşimlerin keskinliğine Android 16'da bunu yapabilen donanım uyar; gerisi güç basamaklarından ya da açıp kapamadan oluşur. Hissedilip hissedilmeyeceğine kullanıcının dokunma geri bildirimi ayarı karar verir. Web'de telefonun tarayıcısı motoru açıp kapar (Android'de Chrome), Linux telefonlarda feedbackd titretir, Mac'in izleme dörtgeni hazır etkileri verir; başka yerlerde çağrılar bir şey yapmaz ve `false` döner.
+
+Android'de izni uygulamanın kendi bildirim dosyası (`AndroidManifest.xml`) ister; sıradan bir izindir, kullanıcıya sorulmaz. İzin yoksa hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
+
+```xml
+<uses-permission android:name="android.permission.VIBRATE" />
+```
 
 ## WebView
 

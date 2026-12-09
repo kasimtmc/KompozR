@@ -596,7 +596,8 @@ fun HapticsSection() {
              color = cs.onSurfaceVariant, style = typography.bodyMedium)
         Text(if (can.hasVibrator) "Titreşim motoru var · güç denetimi: ${if (can.hasAmplitudeControl) "var" else "yok"} · " +
                  "keskinlik denetimi: ${if (can.hasSharpnessControl) "var" else "yok"} · hazır vuruşlar: ${can.primitives.joinToString().ifEmpty { "yok" }}"
-             else if (can.hasEffects) "Yalnız hazır etkiler" else "Bu aygıtta titreşim yok",
+             else if (can.hasEffects) "Yalnız hazır etkiler"
+             else if (can.isPermissionMissing) "Uygulamanın titreşim izni (VIBRATE) yok" else "Bu aygıtta titreşim yok",
              color = cs.primary, style = typography.bodyMedium)
         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((effect, label) in listOf(HapticEffect.ImpactLight to "Hafif", HapticEffect.ImpactMedium to "Orta", HapticEffect.ImpactHeavy to "Ağır",
