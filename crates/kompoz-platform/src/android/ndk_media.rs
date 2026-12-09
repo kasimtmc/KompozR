@@ -101,6 +101,7 @@ pub fn media_track(index: usize, format: &TrackFormat, selected: bool) -> Option
     }
     track.bitrate = format.bitrate.unwrap_or(0);
     track.selected = selected;
+    track.sample_mime_type = Some(format.mime.clone()).filter(|m| !m.is_empty());
     Some(track)
 }
 
@@ -496,6 +497,7 @@ mod tests {
             (t.id.as_str(), t.r#type, t.language.as_deref(), t.selected),
             ("a:2", TrackType::AUDIO, Some("tr"), true)
         );
+        assert_eq!(t.sample_mime_type.as_deref(), Some("audio/mp4a-latm"));
         assert_eq!(
             (bcp47("fre").as_deref(), bcp47("und"), bcp47("pt-br").as_deref()),
             (Some("fr"), None, Some("pt-BR"))

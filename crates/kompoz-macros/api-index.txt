@@ -294,6 +294,7 @@ kompoz-material3-adaptive-navigation-suite/navigation_suite kompozable ByValueIt
 * super CacheDrawModifierNode - ObserverModifierNode
 * super CacheDrawScope - Density
 * super CachedSharedContentConfig - SharedContentConfig
+kompoz-runtime/subcomposition kompozable Caller rrr crates/kompoz-runtime/tests/subcomposition.rs
 kompoz-animation/shared kompozable CallerManaged rrrr crates/kompoz-animation/tests/shared.rs
 * fn CandlestickCartesianLayerColors rrr crates/kompoz-vico/src/common/theme.rs
 * kompozable Canvas rdr crates/kompoz-foundation/src/canvas.rs
@@ -473,6 +474,7 @@ kompoz-runtime/runtime kompozable ContextUser - crates/kompoz-runtime/tests/runt
 * method CornerSizeTrack rrddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * super CountItemPlacer - VerticalAxisItemPlacer
 kompoz-ui/tree kompozable Counted rr crates/kompoz-ui/tests/tree.rs
+kompoz-runtime/subcomposition kompozable CountedItem rr crates/kompoz-runtime/tests/subcomposition.rs
 counter/counter kompozable Counter - examples/counter/src/counter.rs
 counter/macos kompozable Counter - examples/counter/src/counter.rs
 counter/windows kompozable Counter - examples/counter/src/counter.rs
@@ -1492,7 +1494,7 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * fn MediaPlaybackState rd crates/kompoz-media-control/src/model.rs
 * fn MediaSessionBinding rd crates/kompoz-media-session/src/binding.rs
 * kompozable MediaSessionEffect r crates/kompoz-media-session/src/binding.rs
-* fn MediaTrack rrddddddd crates/kompoz-media-engine/src/types.rs
+* fn MediaTrack rrdddddddd crates/kompoz-media-engine/src/types.rs
 * kompozable MediumExtendedFloatingActionButton rddddddr crates/kompoz-material3/src/floating_action_button.rs
 * kompozable MediumFlexibleTopAppBar rdddddddddd crates/kompoz-material3/src/app_bar.rs
 kompoz-material3/top_app_bars kompozable MediumFlexibleTopAppBarWithSubtitleAndCenterAligned - crates/kompoz-material3/tests/top_app_bars.rs
@@ -2339,6 +2341,7 @@ kompoz-navigation3/navigation3 kompozable SharedCats r crates/kompoz-navigation3
 * super SheetWindowInsets - CustomWindowInsets
 * super ShimmerElement - ModifierNodeElement
 * super ShimmerNode - DrawModifierNode
+* super ShimmerNode - GlobalPositionAwareModifierNode
 * super ShimmerNode - ModifierNode
 * kompozable ShortNavigationBar dddddr crates/kompoz-material3/src/short_navigation_bar.rs
 * kompozable ShortNavigationBarItem rrrrddddd crates/kompoz-material3/src/short_navigation_bar.rs

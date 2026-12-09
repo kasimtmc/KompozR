@@ -20,7 +20,7 @@ use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat
 use kompoz_graphics::video::container::Seekable;
 use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
-use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput};
+use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
 use kompoz_media_engine::time_stretch::TimeStretch;
@@ -400,11 +400,13 @@ impl Player {
         {
             player.container_text = found.streams;
         }
+        // (sound no decoder plays and no picture: the error ExoPlayer's engine gives too — the common rule)
+        if let Some(message) = unplayable_sound(&player.tracks(), !audio_only) {
+            fail(SessionErrorKind::Codec, message);
+            return None;
+        }
         if audio_index.is_none() && (video_index.is_none() || (audio_only && !player.sounds.is_empty())) {
-            match player.sounds.first() {
-                Some((_, f)) => fail(SessionErrorKind::Codec, format!("no decoder for {} on this device", f.mime)),
-                None => fail(SessionErrorKind::Source, "the media has no track this device plays".into()),
-            }
+            fail(SessionErrorKind::Source, "the media has no track this device plays".into());
             return None;
         }
         if audio_index.is_none()
@@ -475,6 +477,7 @@ impl Player {
             track.language = stream.language.clone();
             track.label = stream.label.clone();
             track.selected = selected(TrackType::TEXT, index);
+            track.sample_mime_type = Some(stream.codec.mime().to_string());
             tracks.push(track);
         }
         tracks

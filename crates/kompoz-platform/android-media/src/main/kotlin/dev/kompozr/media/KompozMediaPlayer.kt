@@ -288,8 +288,9 @@ internal class KompozMediaPlayer private constructor(
                     if (!ready) {
                         ready = true
                         player.videoSize.let { if (it.width > 0 && it.height > 0) resizeFrames(it) }
-                        nativeReady(session, info(), title(), mime())
-                        nativeTracks(session, tracks(player.currentTracks))
+                        // (with its tracks: sound no decoder plays and no picture is the native side's error, as
+                        // the MediaCodec engine's)
+                        nativeReady(session, info(), title(), mime(), tracks(player.currentTracks))
                     } else if (buffering) {
                         buffering = false
                         nativeBuffering(session, false)
@@ -337,7 +338,7 @@ internal class KompozMediaPlayer private constructor(
                     frameRate = 0f
                     lastPresentedUs = -1L
                     downstreamVideo = null
-                    nativeItemTransition(session, info(), title(), mime())
+                    nativeItemTransition(session, info(), title(), mime(), tracks(player.currentTracks))
                     player.videoSize.let { if (it.width > 0 && it.height > 0) resizeFrames(it) }
                     // (after the listeners: the player's list isn't changed while it reports)
                     main.post { if (!released && player.currentMediaItemIndex > 0) player.removeMediaItems(0, player.currentMediaItemIndex) }
@@ -530,8 +531,9 @@ internal class KompozMediaPlayer private constructor(
     }
 
     /**
-     * The tracks the common code knows (audio, video, text), nine texts each: id ("group:track"), type (0 audio,
-     * 1 video, 2 text), label, language, width, height, bitrate, selected (1/0), playable (1/0). Of the ones this
+     * The tracks the common code knows (audio, video, text), ten texts each: id ("group:track"), type (0 audio,
+     * 1 video, 2 text), label, language, width, height, bitrate, selected (1/0), playable (1/0), the codec's MIME
+     * type (sampleMimeType; empty: unknown). Of the ones this
      * device can't play only the sound is listed (DTS without a decoder: an app can tell why a film is silent), as
      * the MediaCodec engine lists it. An adaptive video group selects all its variants: the selected one is the variant on screen.
      */
@@ -574,6 +576,7 @@ internal class KompozMediaPlayer private constructor(
                     (f.bitrate.takeIf { it > 0 } ?: f.peakBitrate.coerceAtLeast(0)).toString(),
                     if (selected) "1" else "0",
                     if (playable) "1" else "0",
+                    f.sampleMimeType.orEmpty(),
                 )
             }
         }
@@ -950,8 +953,8 @@ internal class KompozMediaPlayer private constructor(
         internal fun frame(session: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int) =
             nativeFrame(session, pixels, width, height, rowStride)
 
-        @JvmStatic private external fun nativeReady(session: Long, info: LongArray, title: ByteArray?, mime: ByteArray?)
-        @JvmStatic private external fun nativeItemTransition(session: Long, info: LongArray, title: ByteArray?, mime: ByteArray?)
+        @JvmStatic private external fun nativeReady(session: Long, info: LongArray, title: ByteArray?, mime: ByteArray?, tracks: ByteArray)
+        @JvmStatic private external fun nativeItemTransition(session: Long, info: LongArray, title: ByteArray?, mime: ByteArray?, tracks: ByteArray)
         @JvmStatic private external fun nativeBuffering(session: Long, buffering: Boolean)
         @JvmStatic private external fun nativeSeekCompleted(session: Long, positionMs: Long)
         @JvmStatic private external fun nativeEnded(session: Long)

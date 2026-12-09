@@ -108,7 +108,7 @@ pub enum TrackType {
 /// One track of the media ([`tracks`](crate::MediaPlaybackState::tracks)): an audio language, a video variant, a
 /// subtitle track. Select it with [`select_track`](crate::MediaPlaybackState::select_track).
 ///
-/// Kotlin: `MediaTrack(id: String, type: TrackType, label: String? = null, language: String? = null, width: Int = 0, height: Int = 0, bitrate: Int = 0, selected: Boolean = false, playable: Boolean = true)`
+/// Kotlin: `MediaTrack(id: String, type: TrackType, label: String? = null, language: String? = null, width: Int = 0, height: Int = 0, bitrate: Int = 0, selected: Boolean = false, playable: Boolean = true, sampleMimeType: String? = null)`
 #[derive(Clone, Debug, PartialEq, Eq, Hash, KotlinProperties)]
 pub struct MediaTrack {
     /// The engine's identifier, stable while the media is open.
@@ -128,9 +128,16 @@ pub struct MediaTrack {
     /// Whether it is the one playing (video: the variant on screen, whether chosen or adaptive).
     pub selected: bool,
     /// Whether the device can play it: false for a sound track (DTS, say) Android has no decoder for, listed so that an
-    /// app can tell why a media is silent. Selecting one that can't be played does nothing. The other platforms list
-    /// what their engine gives them, always true.
+    /// app can tell why a media is silent. Selecting one that can't be played does nothing; a media whose only sound
+    /// is such a track and that shows no picture fails with a codec error instead
+    /// ([`unplayable_sound`](crate::engine::unplayable_sound)). Linux's GStreamer engine asks its decoders the same
+    /// way; the other platforms list what their engine gives them, always true.
     pub playable: bool,
+    /// Its codec's MIME type, as Android and Media3's `Format.sampleMimeType` name them (`video/avc`, `video/hevc`,
+    /// `video/av01`, `audio/mp4a-latm`, `audio/ac3`, `audio/eac3`, `audio/vnd.dts`, `audio/vnd.dts.hd`,
+    /// `application/x-subrip`, …; [`codec_mime`](crate::codec_mime) names them from what each platform says), when
+    /// the engine tells.
+    pub sample_mime_type: Option<String>,
 }
 
 impl MediaTrack {
@@ -146,6 +153,7 @@ impl MediaTrack {
             bitrate: 0,
             selected: false,
             playable: true,
+            sample_mime_type: None,
         }
     }
 }
@@ -163,8 +171,9 @@ pub fn MediaTrack(
     #[default(0)] bitrate: i32,
     #[default(false)] selected: bool,
     #[default(true)] playable: bool,
+    #[default(None)] sample_mime_type: Option<String>,
 ) -> MediaTrack {
-    MediaTrack { id: id.into(), r#type, label, language, width, height, bitrate, selected, playable }
+    MediaTrack { id: id.into(), r#type, label, language, width, height, bitrate, selected, playable, sample_mime_type }
 }
 
 /// Which engine plays media on Android (KompozR's; Nucleus has one, ExoPlayer): ignored on the other platforms.

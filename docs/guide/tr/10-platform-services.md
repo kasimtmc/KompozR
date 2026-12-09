@@ -774,9 +774,13 @@ altyazıları, perdesi korunan hız, döngüler, atlamalar, yerel katman ve kü�
 `set_default_android_engine` bunu bütün uygulama için, `create_media_playback_state(android_engine = …)` tek bir
 oynatıcı için söyler.
 
-İkisi de bir ortamın ses izlerini aynı biçimde listeler, AC-3, E-AC-3 ve DTS olanları da. Aygıtta çözücüsü olmayan bir
+İkisi de bir ortamın ses izlerini aynı biçimde listeler, AC-3, E-AC-3 ve DTS olanları da; her birini kodlamasının MIME
+türüyle (`sample_mime_type`, Kotlin'de `sampleMimeType`, Media3'ün adlarıyla: `audio/ac3`, `audio/eac3`,
+`audio/vnd.dts`, `video/hevc`, …; her platformun motoru söyleyebildiği yerde doldurur). Aygıtta çözücüsü olmayan bir
 izin (çoğu telefonda DTS) `tracks` içindeki `playable`'ı false'tur: onu seçmek bir şey yapmaz ve başka sesi olmayan bir
-video sessiz oynar; uygulama böylece nedenini söyleyebilir.
+video sessiz oynar; uygulama böylece nedenini söyleyebilir. Tek sesi böyle bir iz olan ve görüntü göstermeyen bir ortam
+iki motorda da aynı biçimde açılamaz: `VideoPlayerError.CodecError`, iletisi biçimleri adlandıran "format not
+supported: …" (çözücüsü olmadığında GStreamer motoru da böyle yapar).
 
 
 <!-- example: kt/platform/media_engine.kt -->
