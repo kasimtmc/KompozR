@@ -608,6 +608,23 @@ impl WindowRequest {
     pub fn set_menu_bar_keys(&self, keys: Option<(KeyHandler, KeyHandler)>) {
         *self.menu_bar.keys.borrow_mut() = keys;
     }
+
+    /// The window's key handlers around its focused path, as its host takes them
+    /// ([`KompozHost::set_window_key_handlers`](crate::host::KompozHost::set_window_key_handlers)): before it, an
+    /// open menu of the drawn menu bar (it has the keyboard), then the window's `onPreviewKeyEvent`; after it — a key
+    /// the focused path left, a text field's Ctrl+A being its own —, the window's `onKeyEvent`, then the menu bar's
+    /// shortcuts (while `accelerators` says they are KompozR's to run) and mnemonics.
+    pub fn key_handlers(this: &Rc<Self>, accelerators: impl Fn() -> bool + 'static) -> crate::host::WindowKeyHandlers {
+        let (preview, after) = (Rc::downgrade(this), Rc::downgrade(this));
+        (
+            Rc::new(move |e: &KeyEvent| {
+                preview.upgrade().is_some_and(|r| r.menu_bar_preview_key(e) || r.on_preview_key_event(e))
+            }),
+            Rc::new(move |e: &KeyEvent| {
+                after.upgrade().is_some_and(|r| r.on_key_event(e) || r.menu_bar_key(e, accelerators()))
+            }),
+        )
+    }
 }
 
 impl fmt::Debug for WindowRequest {
