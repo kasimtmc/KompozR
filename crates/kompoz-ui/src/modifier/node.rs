@@ -745,7 +745,9 @@ impl NodeCx {
     }
 
     fn traverse_key_is(&self, key: &dyn Any) -> bool {
-        let mut node = self.cell.node.borrow_mut();
+        // (one in the middle of its own work is passed over: a layout above that is measuring, when what its measure
+        // lets go of looks for its ancestors as it detaches)
+        let Ok(mut node) = self.cell.node.try_borrow_mut() else { return false };
         node.as_traversable().is_some_and(|t| t.traverse_key_eq(key))
     }
 }

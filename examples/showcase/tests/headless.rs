@@ -397,6 +397,42 @@ fn it_draws_as_its_references() {
     );
 }
 
+/// The components screen flung up and down at random, its list's next items composed a piece at a time in pauses of
+/// random lengths between the frames: nothing panics, and what is kept of a frame is what drawing it all gives (the
+/// rule's keep check). `SEED=<n>` runs eight long ones from that seed.
+fn random_flings_break_nothing() {
+    let seed: Option<u64> = std::env::var("SEED").ok().and_then(|s| s.parse().ok());
+    let (seeds, flings) = seed.map_or((2..3, 120), |s| (s..s + 8, 400));
+    for seed in seeds {
+        println!("seed {seed}");
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut random = move |below: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 8) % below
+        };
+        let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
+        rule.host().open_deep_link("kompoz://components");
+        rule.wait_for_idle();
+        rule.main_clock().set_auto_advance(false);
+        for i in 0..flings {
+            let mostly_down = (i / 60) % 2 == 0;
+            let down = (random(10) < 7) == mostly_down;
+            let length = 150.0 + random(450) as f32;
+            let (from, to) = if down { (690.0, 690.0 - length) } else { (110.0, 110.0 + length) };
+            let millis = 30 + random(120) as i64;
+            // (at the edge: beside the sections' own sliders and lists)
+            let (from, to) = (Offset::new(392.0, from), Offset::new(392.0, to));
+            rule.on_root().perform_touch_input(|s| s.swipe_with(from, to, millis));
+            for _ in 0..random(60) {
+                rule.main_clock().advance_time_by_frame();
+                rule.host().idle(random(6_000_000) as i64);
+            }
+        }
+    }
+}
+
 fn main() {
     kompoz::runtime::set_ui_thread();
     let mut tests: Vec<(&str, fn())> = vec![
@@ -407,6 +443,7 @@ fn main() {
         ("the_map_button_opens_the_places_screen", the_map_button_opens_the_places_screen),
         ("deep_links_open_their_screens", deep_links_open_their_screens),
         ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
+        ("random_flings_break_nothing", random_flings_break_nothing),
     ];
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
     match device::create(NATIVE_BACKEND, Surface::default()) {

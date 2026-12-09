@@ -24,6 +24,7 @@ use kompoz_graphics::{BlendMode, Brush, Color, Dp, Offset, Rect, TileMode};
 use kompoz_runtime::{KompozitionLocal, State, kompozable, named, named_args, remember};
 use kompoz_ui::draw::{ContentDrawScope, DrawModifierNode};
 use kompoz_ui::graphics_context::{CornerRadii, LayerTransform};
+use kompoz_ui::layout::{GlobalPositionAwareModifierNode, LayoutCoordinates};
 use kompoz_ui::platform::LocalWindowInfo;
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
 use std::cell::{Cell, RefCell};
@@ -183,7 +184,7 @@ struct ShimmerElement {
 impl ModifierNodeElement for ShimmerElement {
     type Node = ShimmerNode;
     fn create(&self) -> ShimmerNode {
-        ShimmerNode { shimmer: self.shimmer.clone(), own: Animatable(0.0f32), job: None, handle: None }
+        ShimmerNode { shimmer: self.shimmer.clone(), own: Animatable(0.0f32), job: None, handle: None, bounds: None }
     }
     fn update(&self, node: &mut ShimmerNode) {
         let had_own = node.shimmer.is_none();
@@ -206,6 +207,8 @@ pub struct ShimmerNode {
     own: Animatable<f32, AnimationVector1D>,
     job: Option<Job>,
     handle: Option<NodeHandle>,
+    /// Where it was in the window when last told.
+    bounds: Option<Rect>,
 }
 
 impl ShimmerNode {
@@ -228,7 +231,7 @@ impl ShimmerNode {
 }
 
 impl ModifierNode for ShimmerNode {
-    node_capabilities!(draw);
+    node_capabilities!(draw, global_position_aware);
 
     fn on_attach(&mut self, cx: &NodeCx) {
         self.handle = Some(cx.handle());
@@ -237,6 +240,18 @@ impl ModifierNode for ShimmerNode {
 
     fn on_detach(&mut self, _: &NodeCx) {
         self.job = None;
+    }
+}
+
+impl GlobalPositionAwareModifierNode for ShimmerNode {
+    /// Moved in the window: the sweep crosses it elsewhere, drawn again (compose-shimmer's `updateBounds`).
+    fn on_globally_positioned(&mut self, coordinates: &LayoutCoordinates) {
+        let bounds = coordinates.bounds_in_window();
+        if self.bounds.replace(bounds) != Some(bounds)
+            && let Some(h) = &self.handle
+        {
+            h.invalidate_draw();
+        }
     }
 }
 

@@ -202,6 +202,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (`ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`): a JPEG shown smaller than it is is scaled down to
   1/2, 1/4 or 1/8 as it is decoded, in less time and memory. Off by default.
 
+### Lists
+
+- Fixed: scrolling a lazy list could end the app ("on_reuse is for an attached layout node") when an item composed
+  ahead, a piece at a time, was recomposed before it was shown; and ("RefCell already borrowed") when such an item with
+  Material's merged semantics was let go while the list measured.
+- `Modifier.shimmer` follows its place in the window as it scrolls.
+
 ### Android
 
 - Apps no longer abort once they have used more than about a hundred thread-locals (KompozR's own and those of `.kt`

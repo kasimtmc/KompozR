@@ -508,6 +508,56 @@ fn a_paused_composition_reusing_a_deactivated_one_reuses_its_nodes() {
     assert_eq!(node.reuses.get(), 1);
 }
 
+/// A call paused in reuse, then run by its caller (recomposed before the next resume): in reuse that once; its next
+/// run on its own keeps what it remembered.
+fn a_paused_call_run_by_its_caller_is_reused_once() {
+    let k: Kept = Rc::new(RefCell::new(None));
+    let kk = k.clone();
+    let rule = Rule::new(kompozable_lambda!(move || *kk.borrow_mut() = Some(remember_kompozition_context())));
+    let root = TestNode::new("slot");
+    let child = Composition::with_parent(Some(root.clone()), &kept(&k));
+    let (made, outer, inner) = (Rc::new(Cell::new(0)), mutable_state_of(0), mutable_state_of(0));
+    let content = {
+        let (m, o, i) = (made.clone(), outer.clone(), inner.clone());
+        move || {
+            let (m, o, i) = (m.clone(), o.clone(), i.clone());
+            kompozable_block!({
+                Caller(m, o, i);
+            });
+        }
+    };
+    child.set_content(content.clone());
+    assert_eq!(root.names(), ["item 1 0"]);
+    let node = root.children.borrow()[0].clone();
+    child.deactivate();
+    let paused = child.set_pausable_content_with_reuse(content);
+    assert!(!paused.resume(|| true)); // (the caller waits)
+    assert!(!paused.resume(|| true)); // (it ran: the item waits)
+    outer.set(1);
+    Snapshot::send_apply_notifications();
+    while !paused.resume(|| false) {}
+    paused.apply();
+    assert_eq!((root.names(), node.reuses.get()), (vec!["item 2 0".to_string()], 1));
+    inner.set(1);
+    rule.wait_for_idle();
+    assert_eq!((root.names(), node.reuses.get()), (vec!["item 2 1".to_string()], 1));
+}
+
+#[kompozable]
+fn Caller(made: Rc<Cell<i32>>, outer: MutableState<i32>, inner: MutableState<i32>) {
+    outer.get();
+    CountedItem(made, inner);
+}
+
+#[kompozable]
+fn CountedItem(made: Rc<Cell<i32>>, inner: MutableState<i32>) {
+    let n = remember(move || {
+        made.set(made.get() + 1);
+        made.get()
+    });
+    Text(format!("item {n} {}", inner.get()));
+}
+
 #[kompozable]
 fn Label(text: MutableState<String>) {
     Text(text.get());
@@ -536,4 +586,5 @@ tests!(
     a_paused_composition_cannot_be_applied_before_it_is_complete,
     a_cancelled_paused_composition_abandons_what_it_remembered,
     a_paused_composition_reusing_a_deactivated_one_reuses_its_nodes,
+    a_paused_call_run_by_its_caller_is_reused_once,
 );
