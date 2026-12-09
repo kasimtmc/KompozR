@@ -4,6 +4,7 @@
 use super::header::{LoopFilterParams, SEG_LVL_ALT_L, Segmentation};
 use super::tile::{BLOCK_16X16, MiInfo, NUM_8X8_HIGH, NUM_8X8_WIDE};
 use crate::frame::Pixel;
+use crate::wavefront::{AbortOnUnwind, Halo};
 
 /// The filter level for each segment, reference frame and mode type (section 8.8.1).
 pub(crate) fn level_lookup(lf: &LoopFilterParams, seg: &Segmentation) -> [[[u8; 2]; 4]; 8] {
@@ -33,13 +34,37 @@ pub(crate) fn level_lookup(lf: &LoopFilterParams, seg: &Segmentation) -> [[[u8; 
 }
 
 /// What the filter needs of the frame.
-pub(crate) struct LfFrame<'a> {
-    pub mi: &'a [MiInfo],
+pub(crate) struct LfFrame {
     pub mi_rows: usize,
     pub mi_cols: usize,
     pub lvl: [[[u8; 2]; 4]; 8],
     pub sharpness: u8,
     pub bd: u8,
+    pub ssx: usize,
+    pub ssy: usize,
+    /// How many superblock columns a row's filter waits for at a time on the row above (libvpx's sync range).
+    pub nsync: usize,
+}
+
+impl LfFrame {
+    pub fn sb_cols(&self) -> usize {
+        self.mi_cols.div_ceil(8)
+    }
+
+    /// A superblock's width and height in plane `plane`'s samples.
+    fn sb_size(&self, plane: usize) -> (usize, usize) {
+        if plane == 0 { (64, 64) } else { (64 >> self.ssx, 64 >> self.ssy) }
+    }
+}
+
+/// libvpx's `get_sync_range`: how many superblocks a row's filter waits for at a time on the row above.
+pub(crate) fn sync_range(width: u32) -> usize {
+    match width {
+        0..640 => 1,
+        640..=1280 => 2,
+        1281..=4096 => 4,
+        _ => 8,
+    }
 }
 
 /// The uv transform size of a block (spec get_uv_tx_size).
@@ -78,31 +103,156 @@ impl Limits {
 
 const LANES: usize = 8;
 
+/// The samples one edge filter call reads and writes: `lanes` samples along the edge (at most eight, sharing an
+/// 8x8 block), and across it, sample `k` (0..2n: n before the edge, then n after it). The kinds below differ in
+/// where those samples are: a vertical or a horizontal edge, and whether the samples before it are in other rows
+/// (the superblock row above, kept in its [`Halo`]) or another tile column's rows.
+trait Edge<T: Pixel> {
+    fn load(&self, k: usize, lanes: usize, dst: &mut [i32; LANES]);
+    fn store(&mut self, k: usize, lanes: usize, src: &[i32; LANES], mask: &[bool; LANES]);
+}
+
+/// A vertical edge: lane `lane` is row `rows[lane]`, sample `k` across is at `col + k` in it.
+struct VEdge<'s, 'r, T> {
+    rows: &'s mut [&'r mut [T]],
+    col: usize,
+}
+
+impl<T: Pixel> Edge<T> for VEdge<'_, '_, T> {
+    #[inline(always)]
+    fn load(&self, k: usize, lanes: usize, dst: &mut [i32; LANES]) {
+        for (d, row) in dst.iter_mut().zip(&self.rows[..lanes]) {
+            *d = row[self.col + k].get();
+        }
+    }
+
+    #[inline(always)]
+    fn store(&mut self, k: usize, lanes: usize, src: &[i32; LANES], mask: &[bool; LANES]) {
+        for (lane, row) in self.rows[..lanes].iter_mut().enumerate() {
+            if mask[lane] {
+                row[self.col + k] = T::put(src[lane]);
+            }
+        }
+    }
+}
+
+/// A vertical edge at a tile column's left side: the samples before it end `left`'s rows (the tile column to the
+/// left), those after it start `own`'s.
+struct VSplit<'s, 'r, T> {
+    left: &'s mut [&'r mut [T]],
+    own: &'s mut [&'r mut [T]],
+    n: usize,
+}
+
+impl<T: Pixel> Edge<T> for VSplit<'_, '_, T> {
+    #[inline(always)]
+    fn load(&self, k: usize, lanes: usize, dst: &mut [i32; LANES]) {
+        for lane in 0..lanes {
+            let left = &self.left[lane];
+            dst[lane] = if k < self.n { left[left.len() - self.n + k] } else { self.own[lane][k - self.n] }.get();
+        }
+    }
+
+    #[inline(always)]
+    fn store(&mut self, k: usize, lanes: usize, src: &[i32; LANES], mask: &[bool; LANES]) {
+        for lane in 0..lanes {
+            if mask[lane] {
+                let s = if k < self.n {
+                    let left = &mut self.left[lane];
+                    let at = left.len() - self.n + k;
+                    &mut left[at]
+                } else {
+                    &mut self.own[lane][k - self.n]
+                };
+                *s = T::put(src[lane]);
+            }
+        }
+    }
+}
+
+/// A horizontal edge: sample `k` across is row `rows[k]`, lane `lane` at `col + lane` in it.
+struct HEdge<'s, 'r, T> {
+    rows: &'s mut [&'r mut [T]],
+    col: usize,
+}
+
+impl<T: Pixel> Edge<T> for HEdge<'_, '_, T> {
+    #[inline(always)]
+    fn load(&self, k: usize, lanes: usize, dst: &mut [i32; LANES]) {
+        for (d, s) in dst.iter_mut().zip(&self.rows[k][self.col..self.col + lanes]) {
+            *d = s.get();
+        }
+    }
+
+    #[inline(always)]
+    fn store(&mut self, k: usize, lanes: usize, src: &[i32; LANES], mask: &[bool; LANES]) {
+        for (lane, s) in self.rows[k][self.col..self.col + lanes].iter_mut().enumerate() {
+            if mask[lane] {
+                *s = T::put(src[lane]);
+            }
+        }
+    }
+}
+
+/// A horizontal edge at a superblock row's top: the rows before it are the row above's last ones (`above`, the
+/// halo's eight rows `stride` apart, `n` of them read: samples at `acol`), the rows after it this row's (`own`,
+/// samples at `ocol`).
+struct HSplit<'s, 'r, T> {
+    above: &'s mut [T],
+    stride: usize,
+    own: &'s mut [&'r mut [T]],
+    n: usize,
+    acol: usize,
+    ocol: usize,
+}
+
+impl<T: Pixel> HSplit<'_, '_, T> {
+    #[inline(always)]
+    fn row(&mut self, k: usize, lanes: usize) -> &mut [T] {
+        if k < self.n {
+            let at = (8 - self.n + k) * self.stride + self.acol;
+            &mut self.above[at..at + lanes]
+        } else {
+            &mut self.own[k - self.n][self.ocol..self.ocol + lanes]
+        }
+    }
+}
+
+impl<T: Pixel> Edge<T> for HSplit<'_, '_, T> {
+    #[inline(always)]
+    fn load(&self, k: usize, lanes: usize, dst: &mut [i32; LANES]) {
+        let row = if k < self.n {
+            let at = (8 - self.n + k) * self.stride + self.acol;
+            &self.above[at..at + lanes]
+        } else {
+            &self.own[k - self.n][self.ocol..self.ocol + lanes]
+        };
+        for (d, s) in dst.iter_mut().zip(row) {
+            *d = s.get();
+        }
+    }
+
+    #[inline(always)]
+    fn store(&mut self, k: usize, lanes: usize, src: &[i32; LANES], mask: &[bool; LANES]) {
+        for (lane, s) in self.row(k, lanes).iter_mut().enumerate() {
+            if mask[lane] {
+                *s = T::put(src[lane]);
+            }
+        }
+    }
+}
+
 /// Filters across one edge for up to eight samples along it that share an 8x8 block (so one filter size and
-/// strength): sample `lane` of the edge is at `pos + lane * lane_step`, and the samples across the edge are `step`
-/// apart. `size` 0 is the 4-tap filter, 1 up to the 8-tap one, 2 up to the 16-tap one (section 8.8.5 onwards).
-/// Lane-wise and branch-free within a group, so it compiles to vector code.
-#[allow(clippy::too_many_arguments)]
+/// strength). `size` 0 is the 4-tap filter, 1 up to the 8-tap one, 2 up to the 16-tap one (section 8.8.5
+/// onwards); it reads `n` samples on each side (8 for `size` 2, else 4). Lane-wise and branch-free within a group,
+/// so it compiles to vector code.
 #[inline(always)]
-fn filter_group<T: Pixel>(
-    d: &mut [T],
-    pos: usize,
-    step: usize,
-    lane_step: usize,
-    lanes: usize,
-    size: u8,
-    l: &Limits,
-    bd: u8,
-) {
+fn filter_group<T: Pixel>(e: &mut impl Edge<T>, lanes: usize, size: u8, l: &Limits, bd: u8) {
     // v[8 + k][lane]: sample k after the edge (k < 0: before it).
     let n = if size == 2 { 8 } else { 4 };
-    let first = pos - n * step;
     let mut v = [[0i32; LANES]; 16];
     for k in 0..2 * n {
-        let row = first + k * step;
-        for (lane, x) in v[8 - n + k].iter_mut().enumerate().take(lanes) {
-            *x = d[row + lane * lane_step].get();
-        }
+        e.load(k, lanes, &mut v[8 - n + k]);
     }
     let one = 1 << (bd - 8);
     let mut mask = [false; LANES];
@@ -137,8 +287,10 @@ fn filter_group<T: Pixel>(
             && (a(0) - p0).abs() <= one;
         hev[lane] = (p1 - p0).abs() > l.thresh || (q1 - q0).abs() > l.thresh;
     }
-    let live = &mask[..lanes];
-    if !live.iter().any(|&m| m) {
+    for m in &mut mask[lanes..] {
+        *m = false;
+    }
+    if !mask.iter().any(|&m| m) {
         return;
     }
     // The results, as the samples are unless a filter changes them.
@@ -161,7 +313,7 @@ fn filter_group<T: Pixel>(
         out[6][lane] = c(ps1 + f3) + off;
     }
     // The 8-tap flat filter.
-    if size >= 1 && flat[..lanes].iter().zip(live).any(|(&f, &m)| f && m) {
+    if size >= 1 && flat.iter().zip(&mask).any(|(&f, &m)| f && m) {
         for lane in 0..LANES {
             if !flat[lane] {
                 continue;
@@ -178,7 +330,7 @@ fn filter_group<T: Pixel>(
     }
     // The 16-tap flat filter: output i (-7..7) is (v[i] + the sum of v over i-7..=i+7, clamped to the taps) >> 4,
     // rounded; a running sum.
-    if size == 2 && flat2[..lanes].iter().zip(&flat[..lanes]).zip(live).any(|((&f2, &f), &m)| f2 && f && m) {
+    if size == 2 && flat2.iter().zip(&flat).zip(&mask).any(|((&f2, &f), &m)| f2 && f && m) {
         for lane in 0..LANES {
             if !(flat2[lane] && flat[lane]) {
                 continue;
@@ -200,52 +352,183 @@ fn filter_group<T: Pixel>(
         (6, 10)
     };
     for k in from..to {
-        let row = first + (k + n - 8) * step;
-        for lane in 0..lanes {
-            if mask[lane] {
-                d[row + lane * lane_step] = T::put(out[k][lane]);
+        e.store(k + n - 8, lanes, &out[k], &mask);
+    }
+}
+
+/// One tile column's share of a superblock row (all of its rows, in every plane, and its mode info), handed by
+/// the tile column's decoder to the loop filter once the decoder no longer reads it (it has decoded the next
+/// superblock row, whose intra prediction sees this row's last samples unfiltered).
+pub(crate) struct BandPiece<'a, T> {
+    /// Each plane's rows of the superblock row, from sample `x0[plane]` to the tile column's end.
+    pub planes: [Vec<&'a mut [T]>; 3],
+    pub x0: [usize; 3],
+    /// The superblock row's mode-info rows, from column `mi_x0` to the tile column's end.
+    pub mi: Vec<&'a [MiInfo]>,
+    pub mi_x0: usize,
+}
+
+/// A superblock row's halo ([`Halo`]): per superblock column, its last eight rows of luma, then eight of each
+/// chroma plane (eight: the most the next row's filter reads above its top edge).
+pub(crate) fn new_halo<T: Pixel>(f: &LfFrame) -> Halo<T> {
+    Halo::new(f.sb_cols(), halo_offset(f, 3), f.nsync)
+}
+
+/// Where plane `plane`'s rows are in a halo cell.
+fn halo_offset(f: &LfFrame, plane: usize) -> usize {
+    (0..plane).map(|p| 8 * f.sb_size(p).0).sum()
+}
+
+/// Copies column `c`'s last rows from the row's pieces into its halo cell.
+fn fill<T: Pixel>(halo: &Halo<T>, f: &LfFrame, c: usize, pieces: &[BandPiece<T>], tile_of: &[usize]) {
+    let piece = &pieces[tile_of[c]];
+    let mut cell = halo.cell(c);
+    for p in 0..3 {
+        let (w, h) = f.sb_size(p);
+        let x = c * w - piece.x0[p];
+        let off = halo_offset(f, p);
+        for (dst, src) in cell[off..off + 8 * w].chunks_exact_mut(w).zip(&piece.planes[p][h - 8..h]) {
+            dst.copy_from_slice(&src[x..x + w]);
+        }
+    }
+}
+
+/// Puts superblock row `k`'s halo back into the frame's planes.
+pub(crate) fn write_back<T: Pixel>(
+    halo: &Halo<T>,
+    f: &LfFrame,
+    k: usize,
+    planes: &mut [&mut [T]; 3],
+    strides: &[usize; 3],
+) {
+    for c in 0..halo.cols() {
+        let cell = halo.cell(c);
+        for p in 0..3 {
+            let (w, h) = f.sb_size(p);
+            let off = halo_offset(f, p);
+            for (r, src) in cell[off..off + 8 * w].chunks_exact(w).enumerate() {
+                let at = (k * h + h - 8 + r) * strides[p] + c * w;
+                planes[p][at..at + w].copy_from_slice(src);
             }
         }
     }
+}
+
+/// Filters superblock row `k` (every plane), its pieces `pieces` (in column order; `tile_of[c]`: the piece of
+/// superblock column `c`): superblock by superblock in raster order, each plane's vertical edges before its
+/// horizontal ones (section 8.8). `above`: the row above's halo (its last rows, which this row's top edges filter),
+/// waited for column by column; `below`: this row's halo, published for the next row. False if the row above's
+/// filter stopped (this row then is not finished).
+pub(crate) fn filter_band<T: Pixel>(
+    f: &LfFrame,
+    k: usize,
+    pieces: &mut [BandPiece<T>],
+    tile_of: &[usize],
+    above: Option<&Halo<T>>,
+    below: Option<&Halo<T>>,
+) -> bool {
+    let _guard = AbortOnUnwind(below);
+    let sb_cols = f.sb_cols();
+    for c in 0..sb_cols {
+        if let Some(a) = above
+            && !a.wait_for(c)
+        {
+            if let Some(b) = below {
+                b.abort();
+            }
+            return false;
+        }
+        let mut cell = above.map(|a| a.cell(c));
+        let (before, rest) = pieces.split_at_mut(tile_of[c]);
+        let piece = &mut rest[0];
+        let mut left_piece = before.last_mut();
+        for p in 0..3 {
+            let (w, h) = f.sb_size(p);
+            let off = halo_offset(f, p);
+            let mut sb = SbPlane {
+                rows: &mut piece.planes[p][..h],
+                base: c * w - piece.x0[p],
+                left: match left_piece.as_deref_mut() {
+                    Some(lp) => &mut lp.planes[p][..h],
+                    None => &mut [],
+                },
+                above: match cell.as_deref_mut() {
+                    Some(cell) => &mut cell[off..off + 8 * w],
+                    None => &mut [],
+                },
+                width: w,
+            };
+            filter_sb_plane(f, &mut sb, &piece.mi, piece.mi_x0, p, k * 8, c * 8);
+        }
+        drop(cell);
+        if let Some(b) = below {
+            if c >= 1 {
+                fill(b, f, c - 1, pieces, tile_of);
+            }
+            if c == sb_cols - 1 {
+                fill(b, f, c, pieces, tile_of);
+                b.publish(sb_cols);
+            } else {
+                b.publish(c);
+            }
+        }
+    }
+    true
+}
+
+/// One plane of one superblock as the filter reaches it: the rows of its tile column's share of the superblock row
+/// (the superblock starting at sample `base` of each), the rows of the tile column to the left (for a superblock
+/// at a tile column's start, whose left edge filter reaches into them), and the eight rows above (the halo, rows
+/// `width` apart; empty in the top superblock row).
+struct SbPlane<'s, 'r, T> {
+    rows: &'s mut [&'r mut [T]],
+    base: usize,
+    left: &'s mut [&'r mut [T]],
+    above: &'s mut [T],
+    width: usize,
 }
 
 crate::simd::multiversion! {
-    /// Filters plane `plane` (`data`, `stride`) of the frame, subsampled by (`ssx`, `ssy`).
-    pub(crate) fn filter_plane<T: Pixel>(
+    /// Filters plane `plane` of the superblock at mode-info row `row`, column `col`: its vertical edges, then its
+    /// horizontal ones.
+    fn filter_sb_plane<T: Pixel>(
         f: &LfFrame,
-        data: &mut [T],
-        stride: usize,
+        sb: &mut SbPlane<'_, '_, T>,
+        mi: &[&[MiInfo]],
+        mi_x0: usize,
         plane: usize,
-        ssx: usize,
-        ssy: usize,
-    ) => filter_plane_impl
+        row: usize,
+        col: usize,
+    ) => filter_sb_plane_impl
 }
 
 #[inline(always)]
-fn filter_plane_impl<T: Pixel>(f: &LfFrame, data: &mut [T], stride: usize, plane: usize, ssx: usize, ssy: usize) {
-    let (sx, sy) = if plane == 0 { (0, 0) } else { (ssx, ssy) };
-    for row in (0..f.mi_rows).step_by(8) {
-        for col in (0..f.mi_cols).step_by(8) {
-            for pass in 0..2 {
-                filter_superblock(f, data, stride, plane, pass, row, col, sx, sy);
-            }
-        }
+fn filter_sb_plane_impl<T: Pixel>(
+    f: &LfFrame,
+    sb: &mut SbPlane<'_, '_, T>,
+    mi: &[&[MiInfo]],
+    mi_x0: usize,
+    plane: usize,
+    row: usize,
+    col: usize,
+) {
+    for pass in 0..2 {
+        filter_superblock(f, sb, mi, mi_x0, plane, pass, row, col);
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn filter_superblock<T: Pixel>(
     f: &LfFrame,
-    data: &mut [T],
-    stride: usize,
+    sb: &mut SbPlane<'_, '_, T>,
+    mi: &[&[MiInfo]],
+    mi_x0: usize,
     plane: usize,
     pass: usize,
     row: usize,
     col: usize,
-    sx: usize,
-    sy: usize,
 ) {
+    let (sx, sy) = if plane == 0 { (0, 0) } else { (f.ssx, f.ssy) };
     let sub = if pass == 0 { sx } else { sy };
     let edge_len = if pass == 0 { 64 >> sy } else { 64 >> sx };
     // Samples along the edge that share one 8x8 block (in luma units, then in this plane's).
@@ -267,7 +550,7 @@ fn filter_superblock<T: Pixel>(
             }
             let loop_col = ((x >> 3) >> sx) << sx;
             let loop_row = ((y >> 3) >> sy) << sy;
-            let m = &f.mi[loop_row * mi_cols + loop_col];
+            let m = &mi[loop_row - row][loop_col - mi_x0];
             let mi_size = m.size;
             let tx = if plane > 0 { uv_tx_size(mi_size, m.tx_size, sx, sy) } else { m.tx_size };
             let sb_size = if sub == 0 { mi_size } else { mi_size.max(BLOCK_16X16) };
@@ -295,13 +578,35 @@ fn filter_superblock<T: Pixel>(
             let lvl = f.lvl[m.segment_id as usize][m.ref_frame[0].max(0) as usize][mode_type] as i32;
             if apply && lvl > 0 {
                 let l = Limits::new(lvl, f.sharpness, f.bd);
-                let px = x >> sx;
-                let py = y >> sy;
+                // The edge's position in the superblock, in this plane's samples.
+                let lx = (x >> sx) - ((col * 8) >> sx);
+                let ly = (y >> sy) - ((row * 8) >> sy);
                 let lanes = group.min(edge_len - i);
+                let n = if size == 2 { 8 } else { 4 };
                 if pass == 0 {
-                    filter_group(data, py * stride + px, 1, stride, lanes, size, &l, f.bd);
+                    let rows = &mut sb.rows[ly..ly + lanes];
+                    if sb.base + lx >= n {
+                        filter_group(&mut VEdge { rows, col: sb.base + lx - n }, lanes, size, &l, f.bd);
+                    } else {
+                        // The superblock's left edge, at a tile column's start.
+                        debug_assert!(lx == 0 && sb.base == 0 && !sb.left.is_empty());
+                        let left = &mut sb.left[ly..ly + lanes];
+                        filter_group(&mut VSplit { left, own: rows, n }, lanes, size, &l, f.bd);
+                    }
+                } else if ly >= n {
+                    let rows = &mut sb.rows[ly - n..ly + n];
+                    filter_group(&mut HEdge { rows, col: sb.base + lx }, lanes, size, &l, f.bd);
                 } else {
-                    filter_group(data, py * stride + px, stride, 1, lanes, size, &l, f.bd);
+                    // The superblock's top edge: the rows above are the halo's.
+                    let e = &mut HSplit {
+                        above: &mut *sb.above,
+                        stride: sb.width,
+                        own: &mut sb.rows[..n],
+                        n,
+                        acol: lx,
+                        ocol: sb.base + lx,
+                    };
+                    filter_group(e, lanes, size, &l, f.bd);
                 }
             }
             i += group;

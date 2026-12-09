@@ -170,13 +170,21 @@ pub fn reference_md5s(path: &Path, vp9: bool) -> Vec<String> {
     md5s
 }
 
+/// The thread counts every stream is decoded with (each must give the same frames).
+pub const THREADS: [usize; 5] = [1, 2, 3, 4, 8];
+
 /// Decodes a whole IVF file with ours: every shown frame.
 pub fn decode_all(data: &[u8]) -> Vec<Frame> {
+    decode_all_with(data, 8)
+}
+
+/// Decodes a whole IVF file with ours on (at most) `threads` threads: every shown frame.
+pub fn decode_all_with(data: &[u8], threads: usize) -> Vec<Frame> {
     let reader = IvfReader::new(data).unwrap();
     let vp9 = &reader.header.fourcc == b"VP90";
     let mut frames = Vec::new();
-    let mut vp8 = Vp8Decoder::new();
-    let mut vp9d = Vp9Decoder::new();
+    let mut vp8 = Vp8Decoder::with_threads(threads);
+    let mut vp9d = Vp9Decoder::with_threads(threads);
     for (i, packet) in reader.enumerate() {
         let packet = packet.unwrap();
         let out = if vp9 { vp9d.decode(packet.data) } else { vp8.decode(packet.data) };
@@ -197,22 +205,24 @@ pub fn check(path: &Path) {
     check_md5s(path, &data, &expected);
 }
 
-/// Checks ours against a list of expected frame MD5s.
+/// Checks ours against a list of expected frame MD5s, decoding with each of [`THREADS`].
 pub fn check_md5s(path: &Path, data: &[u8], expected: &[String]) {
-    let frames = decode_all(data);
-    for (i, (frame, want)) in frames.iter().zip(expected).enumerate() {
-        let got = md5_hex(&frame.to_packed_visible());
-        assert_eq!(
-            &got,
-            want,
-            "{}: frame {i} ({}x{}, {} bits) differs from libvpx's",
-            path.display(),
-            frame.width,
-            frame.height,
-            frame.bit_depth
-        );
+    for threads in THREADS {
+        let frames = decode_all_with(data, threads);
+        for (i, (frame, want)) in frames.iter().zip(expected).enumerate() {
+            let got = md5_hex(&frame.to_packed_visible());
+            assert_eq!(
+                &got,
+                want,
+                "{}: frame {i} ({}x{}, {} bits; {threads} threads) differs from libvpx's",
+                path.display(),
+                frame.width,
+                frame.height,
+                frame.bit_depth
+            );
+        }
+        assert_eq!(frames.len(), expected.len(), "{}: frame count ({threads} threads)", path.display());
     }
-    assert_eq!(frames.len(), expected.len(), "{}: frame count", path.display());
 }
 
 /// Generates (if needed) and checks one stream.

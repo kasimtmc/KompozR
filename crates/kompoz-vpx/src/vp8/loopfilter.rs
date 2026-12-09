@@ -151,9 +151,45 @@ fn filter_simple_edge(px: &mut [u8], mut i: usize, step: usize, along: usize, li
     }
 }
 
-/// Filters macroblock (`mb_x`, `mb_y`) of a plane (`size`: 16 for luma, 8 for chroma) with the normal filter.
-pub(crate) fn filter_mb_normal(px: &mut [u8], stride: usize, mb_x: usize, mb_y: usize, size: usize, f: &MbFilter) {
-    let origin = mb_y * size * stride + mb_x * size;
+/// Filters a macroblock's top edge, the rows above it in `above` (four rows, `size` samples each, a halo cell's),
+/// the rows below in `px` from `origin` (`stride` apart): on a copy of the eight rows, written back.
+#[inline]
+fn top_edge(px: &mut [u8], stride: usize, origin: usize, size: usize, above: &mut [u8], filter: impl Fn(&mut [u8])) {
+    let mut t = [0u8; 8 * 16];
+    let t = &mut t[..8 * size];
+    t[..4 * size].copy_from_slice(above);
+    for r in 0..4 {
+        t[(4 + r) * size..(5 + r) * size].copy_from_slice(&px[origin + r * stride..origin + r * stride + size]);
+    }
+    filter(t);
+    above.copy_from_slice(&t[..4 * size]);
+    for r in 0..4 {
+        px[origin + r * stride..origin + r * stride + size].copy_from_slice(&t[(4 + r) * size..(5 + r) * size]);
+    }
+}
+
+/// Where the rows above a macroblock row are, for its top edges.
+pub(crate) enum Above<'a> {
+    /// The frame's top row: no top edges.
+    None,
+    /// In the same samples, right above.
+    InPlace,
+    /// The last four rows of the macroblock above, apart (a halo cell's).
+    Apart(&'a mut [u8]),
+}
+
+/// Filters macroblock `mb_x` of a plane's macroblock row (its first row at row `row0` of `px`; `size`: 16 for
+/// luma, 8 for chroma) with the normal filter.
+pub(crate) fn filter_mb_normal(
+    px: &mut [u8],
+    stride: usize,
+    mb_x: usize,
+    row0: usize,
+    size: usize,
+    f: &MbFilter,
+    above: Above,
+) {
+    let origin = row0 * stride + mb_x * size;
     if mb_x > 0 {
         filter_mb_edge(px, origin, 1, stride, size, f);
     }
@@ -164,8 +200,12 @@ pub(crate) fn filter_mb_normal(px: &mut [u8], stride: usize, mb_x: usize, mb_y: 
             x += 4;
         }
     }
-    if mb_y > 0 {
-        filter_mb_edge(px, origin, stride, 1, size, f);
+    match above {
+        Above::None => {}
+        Above::InPlace => filter_mb_edge(px, origin, stride, 1, size, f),
+        Above::Apart(above) => {
+            top_edge(px, stride, origin, size, above, |t| filter_mb_edge(t, 4 * size, size, 1, size, f))
+        }
     }
     if f.inner {
         let mut y = 4;
@@ -176,9 +216,9 @@ pub(crate) fn filter_mb_normal(px: &mut [u8], stride: usize, mb_x: usize, mb_y: 
     }
 }
 
-/// Filters luma macroblock (`mb_x`, `mb_y`) with the simple filter.
-pub(crate) fn filter_mb_simple(px: &mut [u8], stride: usize, mb_x: usize, mb_y: usize, f: &MbFilter) {
-    let origin = mb_y * 16 * stride + mb_x * 16;
+/// Filters luma macroblock `mb_x` of a macroblock row (its first row at row `row0` of `px`) with the simple filter.
+pub(crate) fn filter_mb_simple(px: &mut [u8], stride: usize, mb_x: usize, row0: usize, f: &MbFilter, above: Above) {
+    let origin = row0 * stride + mb_x * 16;
     let mb_limit = (f.level as i32 + 2) * 2 + f.interior as i32;
     let b_limit = f.level as i32 * 2 + f.interior as i32;
     if mb_x > 0 {
@@ -189,8 +229,10 @@ pub(crate) fn filter_mb_simple(px: &mut [u8], stride: usize, mb_x: usize, mb_y: 
             filter_simple_edge(px, origin + x, 1, stride, b_limit);
         }
     }
-    if mb_y > 0 {
-        filter_simple_edge(px, origin, stride, 1, mb_limit);
+    match above {
+        Above::None => {}
+        Above::InPlace => filter_simple_edge(px, origin, stride, 1, mb_limit),
+        Above::Apart(above) => top_edge(px, stride, origin, 16, above, |t| filter_simple_edge(t, 64, 16, 1, mb_limit)),
     }
     if f.inner {
         for y in [4, 8, 12] {

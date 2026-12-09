@@ -25,7 +25,7 @@ fn main() {
                 shown += d.decode(p).expect("decodes").is_some() as usize;
             }
         } else {
-            let mut d = Vp8Decoder::new();
+            let mut d = threads.map_or_else(Vp8Decoder::new, Vp8Decoder::with_threads);
             for p in &packets {
                 shown += d.decode(p).expect("decodes").is_some() as usize;
             }
