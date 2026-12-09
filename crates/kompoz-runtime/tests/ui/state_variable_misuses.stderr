@@ -1,0 +1,29 @@
+error: kompoz: `count` is a state variable: it is its value (`count`), set with `count = …` or `count += …`; `state!(count).set(…)` calls the state's own `set`
+  --> tests/ui/state_variable_misuses.rs:15:11
+   |
+15 |     count.set(1);
+   |           ^^^
+
+error: kompoz: `items.push(…)` would change a copy of the state variable's value (no reader would be told): `state!(items).update(|v| { v.push(…); })` changes it in place, `items = …` gives it a new one
+  --> tests/ui/state_variable_misuses.rs:16:11
+   |
+16 |     items.push(2);
+   |           ^^^^
+
+error: kompoz: `&mut` of the state variable `items` would borrow a copy of its value: `state!(items).update(|v| …)` changes it in place
+  --> tests/ui/state_variable_misuses.rs:17:13
+   |
+17 |     let r = &mut items;
+   |             ^
+
+error: kompoz: this would change a part of a copy of the state variable `point`'s value: `point = …` gives it a new value, `state!(point).update(|v| …)` changes it in place
+  --> tests/ui/state_variable_misuses.rs:18:5
+   |
+18 |     point.x = 3;
+   |     ^^^^^
+
+error: kompoz: this would change a part of a copy of the state variable `point`'s value: `point = …` gives it a new value, `state!(point).update(|v| …)` changes it in place
+  --> tests/ui/state_variable_misuses.rs:19:5
+   |
+19 |     point.x += 1;
+   |     ^^^^^

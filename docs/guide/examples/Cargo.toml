@@ -81,3 +81,8 @@ harness = false
 [[test]]
 name = "charts"
 harness = false
+
+# (stage 18) Some of the Rust examples in Kotlin's lambda forms and with state variables (the macro's sugar).
+[[test]]
+name = "no_lambda"
+harness = false

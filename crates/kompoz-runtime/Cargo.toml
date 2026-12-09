@@ -40,6 +40,11 @@ harness = false
 name = "macros"
 harness = false
 
+# (stage 18) Kotlin's lambda forms in a composable's body, and state variables.
+[[test]]
+name = "no_lambda"
+harness = false
+
 [[test]]
 name = "subcomposition"
 harness = false

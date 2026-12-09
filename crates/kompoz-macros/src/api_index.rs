@@ -45,6 +45,14 @@
 //!   `#[named(dyn)]` function (one named as the trait it makes objects of: `BottomAppBarState(…)`) then
 //!   ` dyn <name>` (` dyn <name><_,_>` for a trait of two type parameters): the macros reach its builder through
 //!   the trait's object, `<dyn Name>::__kz_builder()` (`<dyn Name<_, _>>::…`).
+//! - `lambdas` and `method-lambdas` lines (`* lambdas Button 10/0:on_click:F0,9:content:F0 crates/…/button.rs`):
+//!   how many parameters a function (a method) has, `/`, and those that take a lambda as it is written — `impl Fn…`, a generic `F: Fn…`, a fun
+//!   interface's, `impl Future` —, each `<position>:<name>:<shape>`, the shape `f<n>` (a closure of `n` parameters
+//!   giving `()`), `v<n>` (giving a value), `s<n>` (giving a future), `a` (a future), in upper case where the lambda
+//!   must be `'static`; `owner` as its function's (its method's). Listed for every `#[named]` and `#[kompozable]`
+//!   function and `#[named]` impl's method, and the public functions and methods of the libraries of the API's
+//!   crates (`remember`, `derived_state_of`, `CoroutineScope::launch`): what lets a body give them a lambda in
+//!   Kotlin's form (`on_click = { … }`, `on_click = count += 1`, `remember(mutable_state_of(0))`; see `transform`).
 //! - `super` lines (`* super VectorPainter - Painter`): the API's supertypes of a type as Kotlin sees them (what it
 //!   derefs to, the traits of the API it implements, a trait's supertraits; the Kotlin index's `DEREFS`), `name` the
 //!   type, `-` for the parameters, `owner` the supertype.
@@ -72,6 +80,11 @@ pub enum Kind {
     /// What a type has the members of besides its own (Kotlin's supertypes: what it derefs to, the API's traits
     /// it implements, a trait's supertraits): `name` the type, `owner` the supertype.
     Super,
+    /// A function's parameters that take a lambda (`lambdas` its line's parameters field): what a body's call of
+    /// it may give in Kotlin's form (`on_click = { … }`, `remember(mutable_state_of(0))`).
+    Lambdas,
+    /// The same for a method.
+    MethodLambdas,
 }
 
 impl Kind {
@@ -81,6 +94,8 @@ impl Kind {
             Kind::Kompozable => "kompozable",
             Kind::Method => "method",
             Kind::Super => "super",
+            Kind::Lambdas => "lambdas",
+            Kind::MethodLambdas => "method-lambdas",
         }
     }
 
@@ -90,6 +105,8 @@ impl Kind {
             "kompozable" => Some(Kind::Kompozable),
             "method" => Some(Kind::Method),
             "super" => Some(Kind::Super),
+            "lambdas" => Some(Kind::Lambdas),
+            "method-lambdas" => Some(Kind::MethodLambdas),
             _ => None,
         }
     }
@@ -135,6 +152,72 @@ pub struct Entry {
     pub memoized: Vec<bool>,
     /// Where it is, for readers (see the format).
     pub owner: String,
+    /// A `lambdas`/`method-lambdas` line's parameters that take a lambda.
+    pub lambdas: Vec<LambdaParam>,
+    /// A `lambdas`/`method-lambdas` line's: how many parameters the function has (the receiver not counted).
+    pub params: usize,
+}
+
+/// What a parameter's type takes as a lambda: a closure (`impl Fn(A) -> R`, a generic `F: FnMut(…)`, a fun
+/// interface's closure) or a future (`impl Future<Output = ()>`, a suspending block), given as it is (not in an
+/// `Option`, `Rc` or `Box`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LambdaShape {
+    /// A closure giving `()` (an event, a composable content): its parameters.
+    Unit(usize),
+    /// A closure giving a value (`remember`'s calculation, a key): its parameters.
+    Value(usize),
+    /// A closure giving a future (a suspending lambda): its parameters.
+    Suspend(usize),
+    /// A future (`LaunchedEffect`'s block): an `async` block.
+    Future,
+}
+
+/// A parameter taking a lambda: its position (the receiver not counted), its name, its shape, and whether the
+/// lambda must be `'static` (it is kept: made `move`, capturing clones, as Kotlin's lambdas share what they
+/// capture), else it is run while the call runs (`remember`'s: it borrows, as the expression would in place).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LambdaParam {
+    pub position: usize,
+    pub name: String,
+    pub shape: LambdaShape,
+    pub kept: bool,
+}
+
+impl LambdaParam {
+    /// `<position>:<name>:<shape>`: `f<n>` a closure of `n` parameters giving `()`, `v<n>` one giving a value,
+    /// `s<n>` one giving a future, `a` a future; in upper case for a `'static` one.
+    fn render(&self) -> String {
+        let shape = match self.shape {
+            LambdaShape::Unit(n) => format!("f{n}"),
+            LambdaShape::Value(n) => format!("v{n}"),
+            LambdaShape::Suspend(n) => format!("s{n}"),
+            LambdaShape::Future => "a".to_string(),
+        };
+        let shape = if self.kept { shape.to_uppercase() } else { shape };
+        format!("{}:{}:{shape}", self.position, self.name)
+    }
+
+    fn parse(s: &str) -> Option<LambdaParam> {
+        let mut parts = s.splitn(3, ':');
+        let position = parts.next()?.parse().ok()?;
+        let name = parts.next()?.to_string();
+        if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return None;
+        }
+        let code = parts.next()?;
+        let kept = code.starts_with(|c: char| c.is_ascii_uppercase());
+        let code = code.to_lowercase();
+        let arity = || code[1..].parse::<usize>().ok();
+        let shape = match code.chars().next()? {
+            'f' => LambdaShape::Unit(arity()?),
+            'v' => LambdaShape::Value(arity()?),
+            's' => LambdaShape::Suspend(arity()?),
+            'a' if code.len() == 1 => LambdaShape::Future,
+            _ => return None,
+        };
+        Some(LambdaParam { position, name, shape, kept })
+    }
 }
 
 impl Entry {
@@ -175,6 +258,10 @@ impl Entry {
 
     /// The `parameters` field.
     pub fn pattern(&self) -> String {
+        if matches!(self.kind, Kind::Lambdas | Kind::MethodLambdas) {
+            let list = self.lambdas.iter().map(LambdaParam::render).collect::<Vec<_>>().join(",");
+            return format!("{}/{list}", self.params);
+        }
         if self.defaults.is_empty() {
             return "-".into();
         }
@@ -238,13 +325,41 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
         };
         let kind = next("kind")?;
         let kind = Kind::parse(kind).ok_or_else(|| {
-            format!("api index, line {n}: a kind is `fn`, `kompozable`, `method` or `super`, not `{kind}`")
+            format!(
+                "api index, line {n}: a kind is `fn`, `kompozable`, `method`, `super`, `lambdas` or `method-lambdas`, not `{kind}`"
+            )
         })?;
         let name = next("name")?.to_string();
         if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
             return Err(format!("api index, line {n}: `{name}` isn't a name"));
         }
-        let (defaults, memoized) = match next("parameters")? {
+        let parameters = next("parameters")?;
+        if matches!(kind, Kind::Lambdas | Kind::MethodLambdas) {
+            let bad = || format!("api index, line {n}: lambda parameters are `<count>/<lambda>,…`, not `{parameters}`");
+            let (count, list) = parameters.split_once('/').ok_or_else(bad)?;
+            let params: usize = count.parse().map_err(|_| bad())?;
+            let lambdas = list
+                .split(',')
+                .map(|p| {
+                    LambdaParam::parse(p).ok_or_else(|| {
+                        format!("api index, line {n}: a lambda parameter is `<position>:<name>:<shape>`, not `{p}`")
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let owner = next("owner")?.to_string();
+            entries.push(Entry {
+                scope,
+                kind,
+                name,
+                defaults: Vec::new(),
+                memoized: Vec::new(),
+                owner,
+                lambdas,
+                params,
+            });
+            continue;
+        }
+        let (defaults, memoized) = match parameters {
             "-" => (Vec::new(), Vec::new()),
             p => p
                 .chars()
@@ -260,7 +375,7 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
                 .unzip(),
         };
         let owner = next("owner")?.to_string();
-        entries.push(Entry { scope, kind, name, defaults, memoized, owner });
+        entries.push(Entry { scope, kind, name, defaults, memoized, owner, lambdas: Vec::new(), params: 0 });
     }
     Ok(entries)
 }
@@ -279,6 +394,8 @@ mod tests {
                 defaults: vec![false, true],
                 memoized: vec![false; 2],
                 owner: "crates/kompoz-runtime/tests/macros.rs".into(),
+                lambdas: Vec::new(),
+                params: 0,
             },
             Entry {
                 scope: Scope::All,
@@ -287,6 +404,8 @@ mod tests {
                 defaults: vec![true; 4],
                 memoized: vec![false; 4],
                 owner: "crates/kompoz-graphics/src/constraints.rs Constraints".into(),
+                lambdas: Vec::new(),
+                params: 0,
             },
             Entry {
                 scope: Scope::All,
@@ -295,6 +414,8 @@ mod tests {
                 defaults: Vec::new(),
                 memoized: Vec::new(),
                 owner: "examples/counter/src/main.rs".into(),
+                lambdas: Vec::new(),
+                params: 0,
             },
             Entry {
                 scope: Scope::All,
@@ -303,9 +424,27 @@ mod tests {
                 defaults: vec![true, true, false],
                 memoized: vec![false, true, false],
                 owner: "crates/kompoz-ui/src/layout/composables.rs".into(),
+                lambdas: Vec::new(),
+                params: 0,
+            },
+            Entry {
+                scope: Scope::All,
+                kind: Kind::Lambdas,
+                name: "Button".into(),
+                defaults: Vec::new(),
+                memoized: Vec::new(),
+                owner: "crates/kompoz-material3/src/button.rs".into(),
+                lambdas: vec![
+                    LambdaParam { position: 0, name: "on_click".into(), shape: LambdaShape::Unit(0), kept: true },
+                    LambdaParam { position: 9, name: "content".into(), shape: LambdaShape::Unit(1), kept: false },
+                ],
+                params: 10,
             },
         ];
         let text = render(&entries);
+        assert!(
+            text.contains("* lambdas Button 10/0:on_click:F0,9:content:f1 crates/kompoz-material3/src/button.rs\n")
+        );
         assert!(text.ends_with(
             "* kompozable Counter - examples/counter/src/main.rs\n\
              * kompozable Layout dDr crates/kompoz-ui/src/layout/composables.rs\n\
@@ -317,8 +456,10 @@ mod tests {
         let mut want = entries;
         want.sort();
         assert_eq!(back, want);
-        assert_eq!(want.iter().map(Entry::required).collect::<Vec<_>>(), [0, 1, 0, 1]);
-        assert_eq!(want.iter().map(Entry::has_memoized).collect::<Vec<_>>(), [false, true, false, false]);
+        assert_eq!(want.iter().map(Entry::required).collect::<Vec<_>>(), [0, 1, 0, 0, 1]);
+        assert_eq!(want.iter().map(Entry::has_memoized).collect::<Vec<_>>(), [false, true, false, false, false]);
+        assert!(parse("* lambdas x 1/0:a:q f").unwrap_err().contains("line 1"));
+        assert_eq!(parse("* method-lambdas launch 2/1:block:A f T").unwrap()[0].lambdas[0].shape, LambdaShape::Future);
         assert!(want.iter().all(|e| !e.of_trait_object()));
         assert!(parse("* fn x rx f").unwrap_err().contains("line 1"));
         assert!(parse("# c\n\nmine fn x r f").unwrap_err().contains("line 3"));

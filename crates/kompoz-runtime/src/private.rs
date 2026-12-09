@@ -430,3 +430,46 @@ pub fn same_id(a: Option<u64>, b: Option<u64>) -> bool {
 pub fn memoized<T>(value: T, id: Option<u64>) -> Memoized<T> {
     Memoized::new(value, id)
 }
+
+/// (stage 18) A call's value given to a parameter taking a lambda that gives `()` (`on_click = vm.save()`): as in
+/// Kotlin, a call is its value there (a function making the handler: `on_click = vm.on_save()`), and in braces the
+/// lambda's body (`on_click = { vm.save() }`). Its value `()` is the mistake of the braces left out: what it is is
+/// asked of `LambdaArg(&value)` (`()`: [`UnitGiven`], else [`ValueGiven`]), and [`lambda_arg_check`] says so.
+#[doc(hidden)]
+pub struct LambdaArg<'a, T>(pub &'a T);
+
+#[doc(hidden)]
+pub struct ValueGiven;
+#[doc(hidden)]
+pub struct UnitGiven;
+
+#[doc(hidden)]
+pub trait LambdaArgUnit {
+    fn __kz_lambda_arg(&self) -> UnitGiven;
+}
+impl LambdaArgUnit for LambdaArg<'_, ()> {
+    fn __kz_lambda_arg(&self) -> UnitGiven {
+        UnitGiven
+    }
+}
+#[doc(hidden)]
+pub trait LambdaArgValue {
+    fn __kz_lambda_arg(&self) -> ValueGiven;
+}
+impl<T> LambdaArgValue for &LambdaArg<'_, T> {
+    fn __kz_lambda_arg(&self) -> ValueGiven {
+        ValueGiven
+    }
+}
+
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "kompoz: this call's value, `()`, is given where a lambda goes: in braces it is the lambda's body",
+    label = "the call runs here, once, and its `()` is given as the lambda",
+    note = "a call given to a lambda parameter is its value (a function making the lambda); write `on_click = {{ vm.save() }}` (Kotlin's `onClick = {{ vm.save() }}`) for a lambda calling it"
+)]
+pub trait NotUnitForLambda {}
+impl NotUnitForLambda for ValueGiven {}
+
+#[doc(hidden)]
+pub fn lambda_arg_check<K: NotUnitForLambda>(_: K) {}
