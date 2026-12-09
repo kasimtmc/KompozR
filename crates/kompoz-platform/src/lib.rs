@@ -101,6 +101,7 @@ mod windows_tested_here {
     mod frame;
     mod ime;
     mod manipulation;
+    mod media_decoder_pack;
     mod menus;
     mod notification_area;
     mod pointer;
