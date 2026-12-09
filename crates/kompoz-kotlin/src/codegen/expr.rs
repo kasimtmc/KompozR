@@ -948,7 +948,7 @@ impl Gen<'_, '_> {
                 };
                 let better = match found {
                     None => true,
-                    Some((_, _, it)) => item.via.is_empty() < it.via.is_empty(),
+                    Some((_, _, it)) => !item.via.is_empty() && it.via.is_empty(),
                 };
                 if better {
                     found = Some((k, j, item));
