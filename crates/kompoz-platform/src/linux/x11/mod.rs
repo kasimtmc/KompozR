@@ -791,6 +791,11 @@ impl PlatformCallbacks for X11Callbacks {
         self.shared.set_clip_entry(entry);
     }
 
+    /// feedbackd's (phones).
+    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
+        crate::linux::haptics::haptics()
+    }
+
     fn open_uri(&self, uri: &str) {
         open_uri(uri);
     }

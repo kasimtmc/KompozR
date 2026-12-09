@@ -1045,6 +1045,11 @@ impl PlatformCallbacks for MacCallbacks {
         self.shared.clipboard.set(entry);
     }
 
+    /// A Force Touch trackpad's feedback.
+    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
+        super::haptics::haptics()
+    }
+
     /// Opened by the workspace (C++'s `NSWorkspace openURL`).
     fn open_uri(&self, uri: &str) {
         if !services::open_uri(uri) {

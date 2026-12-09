@@ -3254,6 +3254,11 @@ class WebPlatform {
             web_vibrate: (ms) => {
                 if (navigator.vibrate) navigator.vibrate(ms);
             },
+            web_can_vibrate: () => (navigator.vibrate && matchMedia("(pointer: coarse)").matches ? 1 : 0),
+            web_vibrate_pattern: (p, l) => {
+                const numbers = l ? s(p, l).split(",").map(Number) : [];
+                return navigator.vibrate && navigator.vibrate(numbers) ? 1 : 0;
+            },
             web_keep_awake: (on) => this.keepAwake(on),
             web_location_set: (p, l) => {
                 const h = `#${s(p, l)}`;

@@ -12,6 +12,7 @@ pub mod dbus;
 pub mod desktop;
 pub mod event_loop;
 pub mod file_chooser;
+pub mod haptics;
 pub mod media;
 pub mod media_control;
 pub mod media_player;

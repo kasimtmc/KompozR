@@ -82,6 +82,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         super::media_session::load(&env);
         // (FileKit's dialogs and content:// files: KompozFiles, found and set here too.)
         super::files::load(&env);
+        // (The vibrator: KompozHaptics.)
+        super::haptics::load(&env);
         // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)
         super::external_surface::load(&env);
         JNI_VERSION_1_6

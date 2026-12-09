@@ -40,6 +40,8 @@ mod imports {
         pub(super) fn web_drag_image(rgba: *const u8, length: usize, width: u32, height: u32, x: f64, y: f64);
         pub(super) fn web_open_uri(uri: *const u8, length: usize);
         pub(super) fn web_vibrate(ms: u32);
+        pub(super) fn web_can_vibrate() -> u32;
+        pub(super) fn web_vibrate_pattern(numbers: *const u8, length: usize) -> u32;
         pub(super) fn web_keep_awake(on: u32);
         pub(super) fn web_location_set(path: *const u8, length: usize);
         pub(super) fn web_storage_get(key: *const u8, length: usize) -> i32;
@@ -763,6 +765,21 @@ pub fn open_uri(uri: &str) {
 pub fn vibrate(ms: u32) {
     // SAFETY: a number.
     unsafe { imports::web_vibrate(ms) }
+}
+
+/// Whether the browser vibrates and the device is one held in the hand (its main pointer a finger: a computer's
+/// browser has the function too, and no motor).
+pub fn can_vibrate() -> bool {
+    // SAFETY: no arguments.
+    unsafe { imports::web_can_vibrate() != 0 }
+}
+
+/// Vibrates on, off, on, … for these milliseconds, in place of what vibrates (none: that stops); whether the browser
+/// took it (it doesn't before the user touched the page).
+pub fn vibrate_pattern(numbers: &[i32]) -> bool {
+    let text = numbers.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
+    // SAFETY: the import reads `text.len()` bytes at its pointer, which are the string's.
+    unsafe { imports::web_vibrate_pattern(text.as_ptr(), text.len()) != 0 }
 }
 
 /// The screen kept on (the Screen Wake Lock API, asked again as the page is shown), or not.

@@ -396,6 +396,9 @@ impl PlatformCallbacks for WebCallbacks {
             matches!(kind, HapticFeedbackType::LongPress | HapticFeedbackType::Confirm | HapticFeedbackType::Reject);
         sys::vibrate(if strong { 25 } else { 8 });
     }
+    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
+        super::haptics::haptics()
+    }
 
     /// The on-screen keyboard hidden, the field still taking the typing (`inputmode=none`).
     fn hide_software_keyboard(&self) {
