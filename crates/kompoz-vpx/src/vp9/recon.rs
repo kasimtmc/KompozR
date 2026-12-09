@@ -10,6 +10,14 @@ pub(crate) struct Stripe<'a, T> {
     pub x0: usize,
 }
 
+impl<'a, T> Stripe<'a, T> {
+    /// Hands rows `rows` over to the loop filter, their places left empty (any later use of them is a bug, and
+    /// panics as one).
+    pub fn take_rows(&mut self, rows: std::ops::Range<usize>) -> Vec<&'a mut [T]> {
+        self.rows[rows].iter_mut().map(std::mem::take).collect()
+    }
+}
+
 impl<T: Copy> Stripe<'_, T> {
     #[inline(always)]
     pub fn get(&self, x: usize, y: usize) -> T {

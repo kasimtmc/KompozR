@@ -3,7 +3,9 @@
 //! checked against. Only frames in memory ([`VideoBuffer::Planes`]): a hardware buffer is the GPU's to read.
 
 use super::grading::LutStage;
-use super::{ColorPrimaries, ColorTransfer, GpuVideoFrame, VideoBuffer, VideoPixelFormat};
+use super::{
+    ColorPrimaries, ColorTransfer, GpuVideoFrame, MatrixStep, StepCurve, VideoBuffer, VideoColor, VideoPixelFormat,
+};
 
 /// What the frame is made for: an SDR target whose white is `sdr_white_nits` (HDR content tone mapped to it).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -123,6 +125,67 @@ pub fn to_bt709(c: [f32; 3], primaries: ColorPrimaries) -> [f32; 3] {
     std::array::from_fn(|i| m[i][0] * c[0] + m[i][1] * c[1] + m[i][2] * c[2])
 }
 
+/// (stage 18) ICtCp's inverse matrices (BT.2100: PQ's, HLG's): I, Ct, Cp to L', M', S'.
+const ICTCP_TO_LMS_PQ: [[f32; 3]; 3] =
+    [[1.0, 0.008_609_037, 0.111_029_625], [1.0, -0.008_609_037, -0.111_029_625], [1.0, 0.560_031_35, -0.320_627_18]];
+const ICTCP_TO_LMS_HLG: [[f32; 3]; 3] =
+    [[1.0, 0.015_718_58, 0.209_581_06], [1.0, -0.015_718_58, -0.209_581_06], [1.0, 1.021_271_1, -0.605_274_5]];
+/// LMS to BT.2020's RGB (BT.2100's RGB-to-LMS matrix inverted).
+const LMS_TO_RGB: [[f32; 3]; 3] = [
+    [3.436_606_6, -2.506_452, 0.069_845_42],
+    [-0.791_329_56, 1.983_600_5, -0.192_270_89],
+    [-0.025_949_9, -0.098_913_715, 1.124_863_6],
+];
+
+fn mul3(m: &[[f32; 3]; 3], v: [f32; 3]) -> [f32; 3] {
+    std::array::from_fn(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
+}
+
+/// (stage 18) A sample (0..1 of each plane's container, Y Cb Cr) of a frame in `format` of `color` made R'G'B':
+/// the affine map, then the matrix's step (video.slang's `fs` up to its rows and `matrixStep`).
+pub fn ycbcr_to_rgb(color: &VideoColor, format: VideoPixelFormat, sample: [f32; 3]) -> [f32; 3] {
+    let rows = color.ycbcr_to_rgb(format);
+    matrix_step(color.matrix_step(format), &rows, sample)
+}
+
+/// (stage 18) The affine map `rows` of a sample, then `step` (video.slang's `matrixStep`; see [`MatrixStep`] for
+/// the rows of the non-affine steps).
+pub fn matrix_step(step: MatrixStep, rows: &[[f32; 4]; 3], sample: [f32; 3]) -> [f32; 3] {
+    if step == MatrixStep::Affine {
+        return std::array::from_fn(|i| {
+            rows[i][0] * sample[0] + rows[i][1] * sample[1] + rows[i][2] * sample[2] + rows[i][3]
+        });
+    }
+    let n: [f32; 3] = std::array::from_fn(|i| rows[i][i] * sample[i] + rows[i][3]);
+    match step {
+        MatrixStep::ConstantLuminance(curve) => {
+            let (kr, kb) = (rows[0][1], rows[0][2]);
+            let (nb, pb, nr, pr) = (rows[1][0], rows[1][2], rows[2][0], rows[2][1]);
+            let y = n[0];
+            let b = y + if n[1] < 0.0 { n[1] * 2.0 * nb } else { n[1] * 2.0 * pb };
+            let r = y + if n[2] < 0.0 { n[2] * 2.0 * nr } else { n[2] * 2.0 * pr };
+            let (yl, rl, bl) = (curve.to_linear(y), curve.to_linear(r), curve.to_linear(b));
+            let g = (yl - kr * rl - kb * bl) / (1.0 - kr - kb);
+            [r, curve.from_linear(g), b]
+        }
+        MatrixStep::ICtCp { hlg } => {
+            let (m, curve) = if hlg { (&ICTCP_TO_LMS_HLG, StepCurve::Hlg) } else { (&ICTCP_TO_LMS_PQ, StepCurve::Pq) };
+            let lms = mul3(m, n).map(|v| curve.to_linear(v));
+            mul3(&LMS_TO_RGB, lms).map(|v| curve.from_linear(v))
+        }
+        MatrixStep::YCgCoR => {
+            let max = rows[0][1];
+            let [y, cg, co] = n.map(|v| v.round());
+            let t = y - (cg * 0.5).floor();
+            let g = t + cg;
+            let b = t - (co * 0.5).floor();
+            let r = b + co;
+            [r, g, b].map(|v| v.clamp(0.0, max) / max)
+        }
+        MatrixStep::Affine => unreachable!(),
+    }
+}
+
 /// Where in the upright source (0..1) a point `q` of a destination turned clockwise by `turns` shows, mirrored left
 /// to right (before turning) if `mirrored`.
 fn unturn(q: (f32, f32), turns: i32, mirrored: bool) -> (f32, f32) {
@@ -236,6 +299,7 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
     let (tw, th) = (frame.width as f32, frame.height as f32);
     let (vx, vy, vw, vh) = frame.visible;
     let mut rows = frame.color.ycbcr_to_rgb(format);
+    let step = frame.color.matrix_step(format);
     if format == VideoPixelFormat::Bgra8 {
         rows = [rows[2], rows[1], rows[0]]; // (its bytes B, G, R: as the GPU's upload swaps them back)
     }
@@ -293,9 +357,7 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
                     ([planes[0].sample(u, v)[0], cb, cr], 1.0)
                 }
             };
-            let mut rgb: [f32; 3] = std::array::from_fn(|i| {
-                rows[i][0] * sample[0] + rows[i][1] * sample[1] + rows[i][2] * sample[2] + rows[i][3]
-            });
+            let mut rgb = matrix_step(step, &rows, sample);
             if let Some(l) = input_lut {
                 rgb = l.lut.sample(rgb.map(|v| v.clamp(0.0, 1.0)));
             }

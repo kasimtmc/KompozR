@@ -196,6 +196,30 @@ const _: () = {
                 Self::Bt709 => "Bt709",
                 Self::Bt2020 => "Bt2020",
                 Self::Identity => "Identity",
+                Self::Fcc => "Fcc",
+                Self::Smpte240 => "Smpte240",
+                Self::YCgCo => "YCgCo",
+                Self::YCgCoRe => "YCgCoRe",
+                Self::YCgCoRo => "YCgCoRo",
+                Self::Bt2020Constant => "Bt2020Constant",
+                Self::St2085 => "St2085",
+                Self::ChromaticityDerived => "ChromaticityDerived",
+                Self::ChromaticityDerivedConstant => "ChromaticityDerivedConstant",
+                Self::ICtCp => "ICtCp",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::StepCurve;
+    impl ::kompoz_runtime::kt::KtToString for StepCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Bt709 => "Bt709",
+                Self::Pq => "Pq",
+                Self::Hlg => "Hlg",
+                Self::Linear => "Linear",
             });
         }
     }

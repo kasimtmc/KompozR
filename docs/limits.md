@@ -282,9 +282,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   identity matrix); luma alone (AV1's monochrome, shown grey). Their frames are handed over without a copy
   (`video::software` in kompoz-graphics) and uploaded as planes; tests compare each layout with FFmpeg's own
   conversion. 8-bit chroma that is subsampled is interpolated by the GPU's texture filter at 8 bits: up to 3 codes of
-  255 off an exact conversion (lavapipe; 10- and 12-bit planes are exact). Matrices other than BT.601, BT.709,
-  BT.2020 (non-constant luminance) and the identity (SMPTE 240M, YCgCo, BT.2020's constant luminance, ICtCp) are
-  shown as BT.601 or BT.709, by the picture's height. Linux: a VA-API decoder's dmabufs imported where they
+  255 off an exact conversion (lavapipe; 10- and 12-bit planes are exact). Every matrix of H.273 is converted as it
+  says: BT.601, BT.709, BT.2020, the FCC's, SMPTE 240M, YCgCo, ST 2085's Y'D'zD'x, the chromaticity-derived ones,
+  the identity; BT.2020's constant luminance through the transfer (G from linear light), ICtCp (PQ's and HLG's,
+  BT.2100's scene light for HLG), YCgCo-R (lossless, exact); tests compare each with zimg's conversion (H.273's and
+  BT.2100's equations for HLG's ICtCp and YCgCo-R, which zimg takes otherwise or hasn't). ST 2085's XYZ primaries
+  (H.273 primaries 10) aren't among the renderer's: shown as BT.709's. Only a matrix left unspecified (2) is
+  guessed: BT.601 or BT.709 by the picture's height. Linux: a VA-API decoder's dmabufs imported where they
   are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in memory, uploaded:
   one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
   imported). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures

@@ -22,7 +22,7 @@ enum Codec {
 
 /// How the reference's R'G'B' is shown: as it is (SDR, BT.709's primaries), or PQ / HLG in BT.2020 tone mapped.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Light {
+pub(crate) enum Light {
     Sdr,
     Pq,
     Hlg,
@@ -153,7 +153,7 @@ fn first_frame(s: &Stream, hints: &StreamHints) -> Result<GpuVideoFrame, String>
 /// What an R'G'B' pixel of the reference (0..1) is shown as on an SDR target: as it is, or PQ / HLG in BT.2020 made
 /// light, BT.709's primaries, tone mapped under SDR white (BT.2390's EETF from 1000 cd/m²: neither stream says its
 /// peak; HLG's OOTF at its nominal 1000) and sRGB-encoded — video.slang's steps, as tests/gpu/video.rs models them.
-fn shown(rgb: [f64; 3], light: Light) -> [u8; 3] {
+pub(crate) fn shown(rgb: [f64; 3], light: Light) -> [u8; 3] {
     let white = SDR.sdr_white_nits as f64;
     let linear = match light {
         Light::Sdr => return rgb.map(byte),
@@ -261,13 +261,13 @@ fn streams_match_ffmpeg(g: &mut Gpu, codec: Codec) {
 }
 
 /// How far a picture is from what it should be.
-struct Difference {
-    worst: i32,
-    at: (i32, i32),
-    mean: f64,
+pub(crate) struct Difference {
+    pub worst: i32,
+    pub at: (i32, i32),
+    pub mean: f64,
 }
 
-fn compare(
+pub(crate) fn compare(
     got: &crate::harness::Pixels,
     pixels: impl Iterator<Item = (i32, i32)>,
     want: impl Fn(i32, i32) -> [u8; 3],
