@@ -139,6 +139,7 @@ pub trait SoftwareFrame {
 }
 
 /// The smallest ratio `a : b` is.
+#[cfg(any(feature = "av1", test))]
 fn reduced(a: u64, b: u64) -> (u32, u32) {
     fn gcd(a: u64, b: u64) -> u64 {
         if b == 0 { a } else { gcd(b, a % b) }
@@ -151,6 +152,7 @@ fn reduced(a: u64, b: u64) -> (u32, u32) {
 }
 
 /// Planes' layouts as [`VideoBuffer::Planes`] takes them, the first `count`.
+#[cfg(any(feature = "av1", feature = "vpx", feature = "theora"))]
 fn layouts(planes: impl IntoIterator<Item = (usize, usize)>, count: usize) -> Vec<PlaneLayout> {
     planes.into_iter().take(count).map(|(offset, stride)| PlaneLayout { offset, stride }).collect()
 }
