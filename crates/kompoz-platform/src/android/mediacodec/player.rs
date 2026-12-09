@@ -1429,7 +1429,19 @@ impl Player {
 /// The colours, turn and depth a decoder's output format says (the description follows it), Dolby Vision's base
 /// layer's colours and a log curve kept over what it says.
 fn refresh_description(v: &mut Video, f: &Format) {
-    let mut format = v.format.clone();
+    v.desc = followed_description(&v.format, f, v.desc.high_depth, v.forced, v.log);
+}
+
+/// (stage 18) `format` as a decoder's output format `f` says it is now, described (the export's decoders follow it
+/// as the engine's do).
+pub(super) fn followed_description(
+    format: &TrackFormat,
+    f: &Format,
+    high_depth: bool,
+    forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
+    log: Option<LogCurve>,
+) -> VideoDescription {
+    let mut format = format.clone();
     if let Some(s) = f.int(c"color-standard") {
         format.color_standard = Some(s);
     }
@@ -1442,10 +1454,10 @@ fn refresh_description(v: &mut Video, f: &Format) {
     if let Some(h) = f.buffer(c"hdr-static-info") {
         format.hdr_static_info = Some(h);
     }
-    let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || v.desc.high_depth;
+    let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || high_depth;
     let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
-    apply_forced(&mut desc, v.forced, v.log);
-    v.desc = desc;
+    apply_forced(&mut desc, forced, log);
+    desc
 }
 
 /// Dolby Vision's base layer's colours (`forced`) and a camera's log curve (`log`, on SDR-tagged footage) over a

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::pipeline::{FrameRenderer, RendererFactory};
-use kompoz_graphics::video::{GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
+use kompoz_graphics::video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
 use kompoz_media_effect::{Presentation, VideoEffects};
 use kompoz_media_engine::export::*;
 use std::cell::RefCell;
@@ -16,13 +16,19 @@ struct Fake {
     duration_us: i64,
     video: Option<(i32, i32)>,
     audio: Option<(u32, usize)>,
+    /// Its sound as some decoders give it: a seek landing 5 ms after where it was asked, every buffer 256 frames
+    /// shorter than the time to the next (the buffers' times right, the gaps' samples missing).
+    gappy: bool,
 }
 
 fn fakes() -> std::collections::HashMap<&'static str, Fake> {
     [
-        ("a.mp4", Fake { duration_us: 2_000_000, video: Some((64, 36)), audio: Some((48_000, 2)) }),
-        ("b.mp4", Fake { duration_us: 1_000_000, video: Some((32, 32)), audio: None }),
-        ("music.m4a", Fake { duration_us: 700_000, video: None, audio: Some((44_100, 1)) }),
+        ("a.mp4", Fake { duration_us: 2_000_000, video: Some((64, 36)), audio: Some((48_000, 2)), gappy: false }),
+        ("b.mp4", Fake { duration_us: 1_000_000, video: Some((32, 32)), audio: None, gappy: false }),
+        ("music.m4a", Fake { duration_us: 700_000, video: None, audio: Some((44_100, 1)), gappy: false }),
+        ("gappy.m4a", Fake { duration_us: 2_000_000, video: None, audio: Some((48_000, 1)), gappy: true }),
+        // (HDR10: its video PQ)
+        ("pq.mp4", Fake { duration_us: 1_000_000, video: Some((64, 36)), audio: None, gappy: false }),
     ]
     .into_iter()
     .collect()
@@ -62,10 +68,21 @@ impl VideoDecoder for FakeVideo {
     }
 }
 
+/// The test's tone at frame `n` of a media of `rate`.
+fn tone(n: i64, rate: i64) -> f32 {
+    (n as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.25
+}
+
 struct FakeAudio {
     format: PcmFormat,
+    /// The next buffer's first frame of sound, and the frame its time says.
     next: i64,
+    label: i64,
+    /// Whether the next buffer is the first since a seek.
+    fresh: bool,
+    jumped: bool,
     duration: i64,
+    gappy: bool,
 }
 
 impl AudioDecoder for FakeAudio {
@@ -76,24 +93,32 @@ impl AudioDecoder for FakeAudio {
         Some(self.duration)
     }
     fn seek(&mut self, time_us: i64) -> Result<(), String> {
-        self.next = time_us;
+        let late = if self.gappy { 5_000 } else { 0 };
+        self.next = (time_us + late) * self.format.sample_rate as i64 / 1_000_000;
+        self.label = self.next;
+        self.fresh = true;
         Ok(())
     }
     fn next_samples(&mut self) -> Result<Option<(i64, Vec<f32>)>, String> {
-        if self.next >= self.duration {
+        let rate = self.format.sample_rate as i64;
+        if self.gappy && !self.jumped && self.next >= rate {
+            // (from 1 s, 300 ms missing)
+            self.jumped = true;
+            self.next += rate * 3 / 10;
+            self.label += rate * 3 / 10;
+        }
+        let t = self.label * 1_000_000 / rate;
+        if t >= self.duration {
             return Ok(None);
         }
-        let t = self.next;
-        let frames = 1024usize;
-        let rate = self.format.sample_rate as i64;
-        self.next += frames as i64 * 1_000_000 / rate;
-        let first = t * rate / 1_000_000;
-        let samples = (0..frames)
-            .flat_map(|i| {
-                let v = ((first + i as i64) as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.25;
-                std::iter::repeat_n(v, self.format.channels)
-            })
-            .collect();
+        // (a phone's AAC decoder: its first buffer 256 frames short, every time after it 256 frames ahead)
+        let frames = if self.gappy && self.fresh { 768 } else { 1024 };
+        let first = self.next;
+        self.next += frames as i64;
+        self.label += 1024;
+        self.fresh = false;
+        let samples =
+            (0..frames).flat_map(|i| std::iter::repeat_n(tone(first + i as i64, rate), self.format.channels)).collect();
         Ok(Some((t, samples)))
     }
 }
@@ -104,6 +129,8 @@ struct Recorded {
     video_times: Vec<i64>,
     audio_frames: usize,
     audio_peak: f32,
+    /// The sound's first channel.
+    audio: Vec<f32>,
     finished: bool,
     abandoned: bool,
 }
@@ -132,6 +159,7 @@ impl MediaSink for FakeSink {
         let mut r = self.recorded.lock().unwrap();
         r.audio_frames += samples.len() / self.channels;
         r.audio_peak = samples.iter().fold(r.audio_peak, |m, v| m.max(v.abs()));
+        r.audio.extend(samples.iter().step_by(self.channels));
         Ok(())
     }
     fn finish(self: Box<Self>) -> Result<SinkResult, String> {
@@ -146,6 +174,8 @@ impl MediaSink for FakeSink {
 struct FakePlatform {
     recorded: Arc<Mutex<Recorded>>,
     slow: bool,
+    /// Whether it has an HEVC Main 10 encoder.
+    hdr_encoder: bool,
 }
 
 impl ExportPlatform for FakePlatform {
@@ -157,7 +187,11 @@ impl ExportPlatform for FakePlatform {
                     display_size: (w, h),
                     duration_us: Some(f.duration_us),
                     frame_rate: Some(30.0),
-                    color: VideoColor::default(),
+                    color: if uri.starts_with("pq") {
+                        VideoColor { transfer: ColorTransfer::Pq, ..VideoColor::default() }
+                    } else {
+                        VideoColor::default()
+                    },
                     mime: "video/avc".into(),
                 },
                 next: 0,
@@ -168,12 +202,19 @@ impl ExportPlatform for FakePlatform {
     fn open_audio(&self, uri: &str) -> Result<Option<Box<dyn AudioDecoder>>, String> {
         let f = *fakes().get(uri).ok_or_else(|| format!("no {uri}"))?;
         Ok(f.audio.map(|(rate, channels)| {
-            Box::new(FakeAudio { format: PcmFormat { sample_rate: rate, channels }, next: 0, duration: f.duration_us })
-                as Box<dyn AudioDecoder>
+            Box::new(FakeAudio {
+                format: PcmFormat { sample_rate: rate, channels },
+                next: 0,
+                duration: f.duration_us,
+                gappy: f.gappy,
+                label: 0,
+                fresh: false,
+                jumped: false,
+            }) as Box<dyn AudioDecoder>
         }))
     }
-    fn can_encode(&self, _mime: &str, hdr: bool) -> bool {
-        !hdr
+    fn can_encode(&self, mime: &str, hdr: bool) -> bool {
+        !hdr || (self.hdr_encoder && mime == "video/hevc")
     }
     fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String> {
         self.recorded.lock().unwrap().settings = Some(settings.clone());
@@ -212,6 +253,7 @@ fn no_gpu() -> RendererFactory {
 struct Heard {
     completed: Option<ExportResult>,
     error: Option<ExportException>,
+    fallbacks: Vec<String>,
 }
 
 struct Recording(Rc<RefCell<Heard>>);
@@ -223,14 +265,26 @@ impl Listener for Recording {
     fn on_error(&self, _c: &Composition, _r: &ExportResult, e: &ExportException) {
         self.0.borrow_mut().error = Some(e.clone());
     }
+    fn on_fallback_applied(&self, _c: &Composition, reason: &str) {
+        self.0.borrow_mut().fallbacks.push(reason.to_string());
+    }
 }
 
 fn export(composition: Composition, slow: bool) -> (Arc<Mutex<Recorded>>, Rc<RefCell<Heard>>) {
+    export_on(composition, slow, false, no_gpu())
+}
+
+fn export_on(
+    composition: Composition,
+    slow: bool,
+    hdr_encoder: bool,
+    renderer: RendererFactory,
+) -> (Arc<Mutex<Recorded>>, Rc<RefCell<Heard>>) {
     let recorded = Arc::new(Mutex::new(Recorded::default()));
     let heard = Rc::new(RefCell::new(Heard::default()));
     let t = Transformer::Builder()
-        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow }))
-        .set_frame_renderer(no_gpu())
+        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow, hdr_encoder }))
+        .set_frame_renderer(renderer)
         .add_listener(Rc::new(Recording(heard.clone())))
         .build();
     t.start(composition, "/tmp/never-written.mp4");
@@ -316,7 +370,7 @@ fn errors_and_cancels_are_told_or_not_as_media3_does() {
     let recorded = Arc::new(Mutex::new(Recorded::default()));
     let heard = Rc::new(RefCell::new(Heard::default()));
     let t = Transformer::Builder()
-        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow: true }))
+        .set_export_platform(Arc::new(FakePlatform { recorded: recorded.clone(), slow: true, hdr_encoder: false }))
         .set_frame_renderer(no_gpu())
         .add_listener(Rc::new(Recording(heard.clone())))
         .build();
@@ -340,4 +394,74 @@ fn errors_and_cancels_are_told_or_not_as_media3_does() {
     let r = recorded.lock().unwrap();
     assert!(r.abandoned && !r.finished);
     assert!(heard.borrow().completed.is_none() && heard.borrow().error.is_none());
+}
+
+#[test]
+fn hdr_is_kept_where_the_device_encodes_it_and_tone_mapped_where_it_does_not() {
+    // (the renderer's HDR transfer, as the export asked for it)
+    let asked: Arc<Mutex<Vec<Option<ColorTransfer>>>> = Arc::default();
+    let renderer = |asked: &Arc<Mutex<Vec<Option<ColorTransfer>>>>| -> RendererFactory {
+        let asked = asked.clone();
+        Arc::new(move |_, _, hdr| {
+            asked.lock().unwrap().push(hdr);
+            Ok(Box::new(NoGpu) as Box<dyn FrameRenderer>)
+        })
+    };
+    // An HEVC Main 10 encoder: PQ stays PQ, in HEVC, nothing falls back.
+    let (rec, heard) = export_on(Composition::of_item(item("pq.mp4").build()), false, true, renderer(&asked));
+    let heard = heard.borrow();
+    let result = heard.completed.as_ref().unwrap_or_else(|| panic!("{:?}", heard.error));
+    assert_eq!(result.hdr_transfer, Some(ColorTransfer::Pq));
+    assert!(heard.fallbacks.is_empty(), "{:?}", heard.fallbacks);
+    let video = rec.lock().unwrap().settings.as_ref().unwrap().video.clone().unwrap();
+    assert_eq!((video.mime.as_str(), video.hdr.map(|h| h.0)), ("video/hevc", Some(ColorTransfer::Pq)));
+    assert_eq!(asked.lock().unwrap().pop(), Some(Some(ColorTransfer::Pq)));
+    // None (Media3's fallback): SDR in the format asked for, drawn tone mapped, the listener told before the end.
+    let (rec, heard) = export_on(Composition::of_item(item("pq.mp4").build()), false, false, renderer(&asked));
+    let heard = heard.borrow();
+    let result = heard.completed.as_ref().unwrap_or_else(|| panic!("{:?}", heard.error));
+    assert_eq!(result.hdr_transfer, None);
+    assert_eq!(heard.fallbacks.len(), 1);
+    assert!(heard.fallbacks[0].contains("tone mapped to SDR"), "{:?}", heard.fallbacks);
+    let video = rec.lock().unwrap().settings.as_ref().unwrap().video.clone().unwrap();
+    assert_eq!((video.mime.as_str(), video.hdr), ("video/avc", None));
+    assert_eq!(asked.lock().unwrap().pop(), Some(None));
+    // Tone mapping asked for: SDR, and no fallback to tell of.
+    let tone_mapped = Composition::Builder(vec![EditedMediaItemSequence::new(vec![item("pq.mp4").build()], false)])
+        .set_hdr_mode(HdrMode::ToneMapHdrToSdrUsingOpenGl)
+        .build();
+    let (_, heard) = export_on(tone_mapped, false, true, renderer(&asked));
+    assert!(heard.borrow().fallbacks.is_empty());
+    assert_eq!(heard.borrow().completed.as_ref().map(|r| r.hdr_transfer), Some(None));
+}
+
+#[test]
+fn sound_follows_on_where_a_decoders_times_are_off_and_jumps_where_its_stream_does() {
+    // From 0.5 s: the seek lands 5 ms late (silent before it); a phone's AAC decoder's buffers labelled 5.3 ms
+    // ahead of their sound, followed one after another, not by their times (which left 5.3 ms of silence and put
+    // the sound that late); from 1 s a stretch of 300 ms missing (left silent, the sound following its times).
+    let clip = ClippingConfiguration::Builder().set_start_position_ms(500).set_end_position_ms(1_500).build();
+    let edited =
+        EditedMediaItem::Builder(MediaItem::Builder().set_uri("gappy.m4a").set_clipping_configuration(clip).build())
+            .build();
+    let (rec, heard) = export(Composition::of_item(edited), false);
+    assert!(heard.borrow().completed.is_some(), "{:?}", heard.borrow().error);
+    let r = rec.lock().unwrap();
+    assert_eq!(r.audio.len(), 48_000);
+    assert!(r.audio[..240].iter().all(|v| *v == 0.0));
+    // (0.505 s to past 1 s, the buffer it falls in: every sample where it belongs)
+    let gone = (240..48_000).find(|k| r.audio[*k] == 0.0).unwrap();
+    assert!((24_000..25_100).contains(&gone), "the sound gone at frame {gone}");
+    for k in 240..gone {
+        let want = tone(24_000 + k as i64, 48_000);
+        assert!((r.audio[k] - want).abs() < 1e-4, "frame {k}: {} where the source has {want}", r.audio[k]);
+    }
+    // (then 300 ms silent, give or take the times' 256 frames, the sound following its times)
+    let back = (gone..48_000).find(|k| r.audio[*k] != 0.0).unwrap();
+    assert!((gone + 14_400..=gone + 14_656).contains(&back), "silent from {gone} to {back}");
+    let late = back as i64 - gone as i64 - 14_400;
+    for k in back..48_000 {
+        let want = tone(24_000 + k as i64 - late, 48_000);
+        assert!((r.audio[k] - want).abs() < 1e-4, "frame {k}: {} where the source has {want}", r.audio[k]);
+    }
 }

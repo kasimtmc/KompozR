@@ -283,6 +283,28 @@ unsafe extern "C" {
     pub fn AAudioStream_getTimestamp(s: *mut AAudioStream, clock: c_int, frame: *mut i64, time_ns: *mut i64) -> i32;
 }
 
+/// The NDK's `AHardwareBuffer_Desc`.
+#[repr(C)]
+#[derive(Default, Clone, Copy, Debug)]
+pub struct AHardwareBufferDesc {
+    pub width: u32,
+    pub height: u32,
+    pub layers: u32,
+    pub format: u32,
+    pub usage: u64,
+    pub stride: u32,
+    pub rfu0: u32,
+    pub rfu1: u64,
+}
+
+/// A hardware buffer's size as allocated (an image's may be smaller: a decoder's buffers are aligned).
+pub fn hardware_buffer_size(b: *mut AHardwareBuffer) -> (i32, i32) {
+    let mut d = AHardwareBufferDesc::default();
+    // SAFETY: a live buffer (the caller holds a reference) and a description to fill.
+    unsafe { AHardwareBuffer_describe(b, &mut d) };
+    (d.width as i32, d.height as i32)
+}
+
 #[link(name = "android")]
 unsafe extern "C" {
     pub fn ANativeWindow_fromSurface(
@@ -293,6 +315,7 @@ unsafe extern "C" {
     pub fn ANativeWindow_release(w: *mut ANativeWindow);
     pub fn AHardwareBuffer_acquire(b: *mut AHardwareBuffer);
     pub fn AHardwareBuffer_release(b: *mut AHardwareBuffer);
+    pub fn AHardwareBuffer_describe(b: *const AHardwareBuffer, desc: *mut AHardwareBufferDesc);
     pub fn AAssetManager_fromJava(
         env: *mut super::super::jni::JNIEnv,
         manager: super::super::jni::jobject,
