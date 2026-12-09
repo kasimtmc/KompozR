@@ -1,7 +1,10 @@
 //! Conformance: streams made by libtheora (through FFmpeg), decoded here and compared, frame by frame, bit for bit
-//! with FFmpeg's own Theora decoder's output (bit-exact with libtheora's). Small streams and their reference
-//! decodes are checked in (tests/data); a wider set is made at test time when `ffmpeg` is installed (skipped
-//! otherwise).
+//! with the reference decoder's output: libtheora's for the checked-in streams (tests/data), FFmpeg's own Theora
+//! decoder for the wider set made at test time when `ffmpeg` is installed (skipped otherwise). FFmpeg's decoder is
+//! bit-exact with libtheora's on one thread only: with frame threads (its default) it now and then reads a
+//! reference frame's rows before they are decoded (FFmpeg 9.1; seen in 4:2:0 and 4:4:4 streams of large motion: a
+//! few blocks of garbage, different from run to run), so it is run with `-threads 1`. Every generated stream is
+//! the same from run to run (the random sources seeded, the encoder bit-exact).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -99,13 +102,15 @@ fn make_stream(
     let status = Command::new("ffmpeg")
         .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", source])
         .args(["-vf", &format!("scale={}:{}", size.0, size.1), "-pix_fmt", pix_fmt, "-c:v", "libtheora"])
+        .args(["-fflags", "+bitexact"])
         .args(args)
         .arg(&ogv)
         .status()
         .unwrap();
     assert!(status.success(), "{name}: encoding failed");
     let status = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        // (One thread: FFmpeg's frame threads aren't bit-exact; see the module's documentation.)
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-threads", "1", "-i"])
         .arg(&ogv)
         .args(["-f", "rawvideo", "-pix_fmt", pix_fmt])
         .arg(&yuv)
@@ -126,12 +131,17 @@ fn generated_streams_match_ffmpeg() {
     let moving = "testsrc2=size=320x240:rate=25";
     let noisy = "testsrc2=size=320x240:rate=25,noise=alls=40:allf=t";
     let mandel = "mandelbrot=size=320x240:rate=25";
-    let scrolling = "cellauto=s=320x240:rate=25:rule=110,scroll=h=0.037:v=-0.029";
-    let shaking =
-        "life=s=320x240:mold=10:rate=25:ratio=0.5:death_color=#C83232:life_color=#00ff00,scroll=h=0.043:v=0.051";
+    // (cellauto's and life's first rows/cells are random unless seeded.)
+    let scrolling = "cellauto=s=320x240:rate=25:rule=110:seed=1,scroll=h=0.037:v=-0.029";
+    let shaking = "life=s=320x240:mold=10:rate=25:ratio=0.5:seed=5:death_color=#C83232:life_color=#00ff00,\
+                   scroll=h=0.043:v=0.051";
+    let wobbling = "testsrc2=s=320x240:rate=25,crop=w=200:h=150:x='60+50*sin(n*1.3)':y='45+40*cos(n*0.9)'";
     let cases: &[(&str, &str, (u32, u32), &str, &[&str])] = &[
         ("scrolling", scrolling, (320, 240), "yuv420p", &["-frames:v", "30", "-q:v", "6", "-g", "100"]),
         ("shaking", shaking, (320, 240), "yuv444p", &["-frames:v", "30", "-q:v", "6", "-g", "100"]),
+        ("shaking-420", shaking, (320, 240), "yuv420p", &["-frames:v", "30", "-q:v", "2", "-g", "100"]),
+        ("shaking-odd-422", shaking, (93, 61), "yuv422p", &["-frames:v", "24", "-q:v", "6", "-g", "100"]),
+        ("wobbling-444", wobbling, (176, 144), "yuv444p", &["-frames:v", "24", "-q:v", "9", "-g", "50"]),
         ("420-q6", moving, (320, 240), "yuv420p", &["-frames:v", "30", "-q:v", "6", "-g", "12"]),
         ("422-q6", moving, (320, 240), "yuv422p", &["-frames:v", "30", "-q:v", "6", "-g", "12"]),
         ("444-q6", moving, (320, 240), "yuv444p", &["-frames:v", "30", "-q:v", "6", "-g", "12"]),
