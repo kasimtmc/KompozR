@@ -1,5 +1,5 @@
-//! Charts with the API of Vico (patrykandpatrick/vico 3.4, its Compose Multiplatform module): lines and columns, alone
-//! or together, between axes.
+//! Charts with the API of Vico (patrykandpatrick/vico 3.4, its Compose Multiplatform module): lines, columns and
+//! candlesticks, alone or together, between axes; and pies.
 //!
 //! ```text
 //! val modelProducer = remember { CartesianChartModelProducer() }
@@ -28,13 +28,17 @@
 //! Vico's interfaces are traits: what takes a formatter, a placer, a provider or a component takes an app's own too.
 //! Beyond Vico, a value may be missing (`None`, Kotlin's `null`): the line has a gap there.
 //!
-//! The chart's content is fitted to its width; it doesn't scroll or zoom yet.
+//! A chart scrolls and zooms ([`VicoScrollState`], [`VicoZoomState`]: drags, flings, pinches, the mouse wheel), shows
+//! a marker where it is pressed, hovered or tapped ([`DefaultCartesianMarker`], [`CartesianMarkerController`]) and
+//! where the app says (persistent markers), a legend, decorations and faded edges; its data's changes are animated.
+//! A pie ([`PieChartHost`], [`remember_pie_chart`]) has slices, labels in and out of them, a hole, and turns.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
 mod cartesian;
 mod common;
 mod kotlin_names;
+mod pie;
 
 pub use cartesian::axis::*;
 pub use cartesian::chart::{CartesianChart, remember_cartesian_chart};
@@ -43,10 +47,16 @@ pub use cartesian::context::{
     CartesianMeasuringContext,
 };
 pub use cartesian::data::*;
+pub use cartesian::decoration::*;
+pub use cartesian::fading_edges::*;
 pub use cartesian::host::{CartesianChartHost, CartesianChartHostOfModel};
 pub use cartesian::layer::*;
+pub use cartesian::marker::*;
+pub use cartesian::scroll::*;
+pub use cartesian::zoom::*;
 pub use common::*;
 pub use common::{VicoFill as Fill, VicoInsets as Insets};
+pub use pie::*;
 
 /// Everything an app uses, Vico's `Fill` and `Insets` by their own names here.
 pub mod prelude {
@@ -57,7 +67,13 @@ pub mod prelude {
         CartesianMeasuringContext,
     };
     pub use crate::cartesian::data::*;
+    pub use crate::cartesian::decoration::*;
+    pub use crate::cartesian::fading_edges::*;
     pub use crate::cartesian::host::{CartesianChartHost, CartesianChartHostOfModel};
     pub use crate::cartesian::layer::*;
+    pub use crate::cartesian::marker::*;
+    pub use crate::cartesian::scroll::*;
+    pub use crate::cartesian::zoom::*;
     pub use crate::common::*;
+    pub use crate::pie::*;
 }

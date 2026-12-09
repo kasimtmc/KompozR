@@ -127,7 +127,7 @@ pub(crate) fn gcd_of(a: f64, b: f64) -> f64 {
 
 /// The greatest common divisor of the differences between consecutive x-values; 1 where there is none.
 #[track_caller]
-fn x_delta_gcd(xs: impl Iterator<Item = f64>) -> f64 {
+pub(super) fn x_delta_gcd(xs: impl Iterator<Item = f64>) -> f64 {
     let mut previous = None;
     let mut found: Option<f64> = None;
     for x in xs {

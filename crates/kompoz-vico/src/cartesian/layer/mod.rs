@@ -1,10 +1,16 @@
 //! Layers (Vico's `cartesian.layer`): lines and columns.
 
+mod candlestick;
 mod column;
 mod fill;
 mod interpolator;
 mod line;
 
+pub use candlestick::{
+    Candle, CandleProvider, CandlestickCartesianLayer, absolute_candle_provider, absolute_relative_candle_provider,
+    as_wick, remember_absolute_candle_provider, remember_absolute_relative_candle_provider,
+    remember_candlestick_cartesian_layer, sharp_filled_candle, sharp_hollow_candle,
+};
 pub use column::{
     ColumnCartesianLayer, ColumnProvider, GroupedStackKeyProvider, StackKeyProvider, StackedStackKeyProvider,
     remember_column_cartesian_layer, series_column_provider,
@@ -24,7 +30,7 @@ use crate::cartesian::context::{
     CartesianDrawingContext, CartesianLayerDimensions, CartesianLayerMargins, CartesianMeasuringContext,
 };
 use crate::cartesian::data::{CartesianChartRanges, CartesianLayerModel};
-use crate::common::{SameValue, interface_eq};
+use crate::common::{ExtraStore, SameValue, interface_eq};
 use std::ops::Range;
 
 /// A layer of a chart (Vico's `CartesianLayer`): [`remember_line_cartesian_layer`],
@@ -54,6 +60,22 @@ pub trait CartesianLayer {
     ) {
         let _ = (context, margins, dimensions, model);
     }
+    /// Readies the animation from what it draws to `model`'s data (none: no data of its kind), the ranges
+    /// `ranges` (Vico's `prepareForTransformation`): its drawing model in `extra_store` and the new data's are given
+    /// to its interpolator. Nothing by default.
+    fn prepare_for_transformation(
+        &self,
+        model: Option<&dyn CartesianLayerModel>,
+        ranges: &CartesianChartRanges,
+        extra_store: &mut ExtraStore,
+    ) {
+        let _ = (model, ranges, extra_store);
+    }
+    /// Puts the drawing model `fraction` of the way to the new data's in `extra_store` (Vico's `transform`).
+    /// Nothing by default.
+    fn transform(&self, extra_store: &mut ExtraStore, fraction: f32) {
+        let _ = (extra_store, fraction);
+    }
     #[doc(hidden)]
     fn __same(&self) -> Option<&dyn SameValue> {
         None
@@ -61,6 +83,20 @@ pub trait CartesianLayer {
 }
 
 interface_eq!(CartesianLayer);
+
+/// What is drawn faded by `opacity` until the restore.
+pub(crate) fn save_opacity(context: &mut CartesianDrawingContext<'_, '_>, opacity: f32) -> bool {
+    if opacity >= 1.0 {
+        return false;
+    }
+    let size = context.canvas_size;
+    let paint = kompoz_ui::draw::Paint {
+        color: kompoz_runtime::named_args!(kompoz_graphics::Color::Black.copy(alpha = opacity.max(0.0))),
+        ..Default::default()
+    };
+    context.scope.canvas().save_layer(kompoz_graphics::Rect::new(0.0, 0.0, size.width, size.height), &paint);
+    true
+}
 
 /// The entries (sorted by `x`) in view, and one on each side.
 fn entries_in_view<E>(context: &CartesianDrawingContext<'_, '_>, entries: &[E], x: impl Fn(&E) -> f64) -> Range<usize> {

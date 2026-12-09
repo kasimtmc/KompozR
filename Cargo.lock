@@ -1363,6 +1363,8 @@ dependencies = [
 name = "kompoz-vico"
 version = "0.1.0"
 dependencies = [
+ "kompoz-animation",
+ "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-material3",

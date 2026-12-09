@@ -1,7 +1,10 @@
+use super::candlestick::{candles_model, numbers};
 use super::{
-    CartesianChartModel, CartesianLayerModel, ColumnCartesianLayerModel, LineCartesianLayerModel, SeriesModelScope,
+    CartesianChartModel, CartesianLayerModel, ColumnCartesianLayerModel, DefaultCandlestickKey,
+    LineCartesianLayerModel, SeriesKey, SeriesModelScope, SeriesValue,
 };
 use crate::common::ExtraStore;
+use kompoz_runtime::named;
 use kompoz_runtime::{MutableState, mutable_state_of};
 use std::fmt;
 use std::sync::Arc;
@@ -103,5 +106,120 @@ impl CartesianChartModelTransaction {
     /// Values kept beside the data (Vico's `extras { it[key] = value }`).
     pub fn extras(&mut self, block: impl FnOnce(&mut ExtraStore)) {
         block(&mut self.extra_store);
+    }
+}
+
+#[named]
+impl CartesianChartModelTransaction {
+    /// Adds a candlestick layer's data: the prices at `x` (Vico's `candlestickModel`).
+    ///
+    /// Kotlin: `candlestickModel(x: Collection<Number>, opening: Collection<Number>, closing: Collection<Number>, low: Collection<Number>, high: Collection<Number>, key: Any = 0)`
+    #[track_caller]
+    pub fn candlestick_model<
+        X: Into<SeriesValue>,
+        O: Into<SeriesValue>,
+        C: Into<SeriesValue>,
+        L: Into<SeriesValue>,
+        H: Into<SeriesValue>,
+    >(
+        &mut self,
+        x: impl IntoIterator<Item = X>,
+        opening: impl IntoIterator<Item = O>,
+        closing: impl IntoIterator<Item = C>,
+        low: impl IntoIterator<Item = L>,
+        high: impl IntoIterator<Item = H>,
+        #[default(DefaultCandlestickKey)] key: impl Into<SeriesKey>,
+    ) {
+        self.add(Arc::new(candles_model(
+            Some(numbers(x)),
+            numbers(opening),
+            numbers(closing),
+            numbers(low),
+            numbers(high),
+            key.into(),
+        )));
+    }
+
+    /// Adds a candlestick layer's data: the prices at x 0, 1, 2… (Vico's other `candlestickModel`).
+    ///
+    /// Kotlin: `candlestickModel(opening: Collection<Number>, closing: Collection<Number>, low: Collection<Number>, high: Collection<Number>, key: Any = 0)`
+    #[track_caller]
+    pub fn candlestick_model_indexed<
+        O: Into<SeriesValue>,
+        C: Into<SeriesValue>,
+        L: Into<SeriesValue>,
+        H: Into<SeriesValue>,
+    >(
+        &mut self,
+        opening: impl IntoIterator<Item = O>,
+        closing: impl IntoIterator<Item = C>,
+        low: impl IntoIterator<Item = L>,
+        high: impl IntoIterator<Item = H>,
+        #[default(DefaultCandlestickKey)] key: impl Into<SeriesKey>,
+    ) {
+        self.add(Arc::new(candles_model(
+            None,
+            numbers(opening),
+            numbers(closing),
+            numbers(low),
+            numbers(high),
+            key.into(),
+        )));
+    }
+
+    /// [`candlestick_model`](Self::candlestick_model) by its name before Vico 3.2.
+    ///
+    /// Kotlin: `candlestickSeries(x: Collection<Number>, opening: Collection<Number>, closing: Collection<Number>, low: Collection<Number>, high: Collection<Number>, key: Any = 0)`
+    #[track_caller]
+    pub fn candlestick_series<
+        X: Into<SeriesValue>,
+        O: Into<SeriesValue>,
+        C: Into<SeriesValue>,
+        L: Into<SeriesValue>,
+        H: Into<SeriesValue>,
+    >(
+        &mut self,
+        x: impl IntoIterator<Item = X>,
+        opening: impl IntoIterator<Item = O>,
+        closing: impl IntoIterator<Item = C>,
+        low: impl IntoIterator<Item = L>,
+        high: impl IntoIterator<Item = H>,
+        #[default(DefaultCandlestickKey)] key: impl Into<SeriesKey>,
+    ) {
+        self.add(Arc::new(candles_model(
+            Some(numbers(x)),
+            numbers(opening),
+            numbers(closing),
+            numbers(low),
+            numbers(high),
+            key.into(),
+        )));
+    }
+
+    /// [`candlestick_model_indexed`](Self::candlestick_model_indexed) by its name before Vico 3.2.
+    ///
+    /// Kotlin: `candlestickSeries(opening: Collection<Number>, closing: Collection<Number>, low: Collection<Number>, high: Collection<Number>, key: Any = 0)`
+    #[track_caller]
+    pub fn candlestick_series_indexed<
+        O: Into<SeriesValue>,
+        C: Into<SeriesValue>,
+        L: Into<SeriesValue>,
+        H: Into<SeriesValue>,
+    >(
+        &mut self,
+        opening: impl IntoIterator<Item = O>,
+        closing: impl IntoIterator<Item = C>,
+        low: impl IntoIterator<Item = L>,
+        high: impl IntoIterator<Item = H>,
+        #[default(DefaultCandlestickKey)] key: impl Into<SeriesKey>,
+    ) {
+        self.add(Arc::new(candles_model(
+            None,
+            numbers(opening),
+            numbers(closing),
+            numbers(low),
+            numbers(high),
+            key.into(),
+        )));
     }
 }

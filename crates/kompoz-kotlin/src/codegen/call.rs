@@ -3468,7 +3468,16 @@ impl Gen<'_, '_> {
                 return quote_spanned!(span=> ::std::sync::Arc::new(#v));
             }
             if t.starts_with("Rc<dyn") {
-                return quote_spanned!(span=> ::std::rc::Rc::new(#v));
+                // ((stage 18) made the trait object where its type is written: a call of positional arguments,
+                // `LegendItem(icon, labelComponent, "Sales")`, goes through a generic builder that wouldn't coerce it)
+                let made = quote_spanned!(span=> ::std::rc::Rc::new(#v));
+                return match self.written_type(p.ty.trim(), span) {
+                    Some(ty) => {
+                        let f = self.fresh("f", span);
+                        quote_spanned!(span=> { let #f: #ty = #made; #f })
+                    }
+                    None => made,
+                };
             }
         }
         // (lent whole: `&(0.3 + 0.27 * i)`, a vararg's `Any?` of `"%.1f".format(…)`, not `&0.3 + …`)

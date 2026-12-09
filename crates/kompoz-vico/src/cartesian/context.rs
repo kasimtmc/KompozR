@@ -1,12 +1,15 @@
 //! What measuring and drawing a cartesian chart have, and the room its layers and axes ask for.
 
 use crate::cartesian::data::{CartesianChartModel, CartesianChartRanges};
-use crate::common::{DrawingContext, MeasuringContext};
+use crate::cartesian::marker::CartesianMarkerTarget;
+use crate::common::{DrawingContext, ExtraStore, MeasuringContext, x_key};
 use kompoz_graphics::{Dp, Rect};
 use kompoz_runtime::{KotlinProperties, named};
 use kompoz_ui::draw::DrawScope;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::{Deref, RangeInclusive};
+use std::rc::Rc;
 
 // ---- Padding ---------------------------------------------------------------------------------------------------------
 
@@ -143,6 +146,8 @@ pub struct CartesianMeasuringContext {
     pub(crate) scroll_enabled: bool,
     pub(crate) zoom_enabled: bool,
     pub(crate) layer_padding: CartesianLayerPadding,
+    /// What the host keeps beside the data: the layers' drawing models as they are animated.
+    pub(crate) host_extra_store: ExtraStore,
 }
 
 impl CartesianMeasuringContext {
@@ -152,16 +157,59 @@ impl CartesianMeasuringContext {
     pub fn ranges(&self) -> CartesianChartRanges {
         self.ranges.clone()
     }
-    /// Whether the chart scrolls: not yet, its content fits its width.
+    /// Whether the chart scrolls (its [`VicoScrollState`](crate::VicoScrollState)'s).
     pub fn scroll_enabled(&self) -> bool {
         self.scroll_enabled
     }
-    /// Whether the user zooms the chart: not yet.
+    /// Whether the user zooms the chart: it scrolls, and its [`VicoZoomState`](crate::VicoZoomState) lets them.
     pub fn zoom_enabled(&self) -> bool {
         self.zoom_enabled
     }
     pub fn layer_padding(&self) -> CartesianLayerPadding {
         self.layer_padding
+    }
+
+    /// What the host keeps beside the data (Vico's `CartesianMeasuringContext.extraStore`): the layers' drawing
+    /// models (by their keys) as a change of the data is animated.
+    pub fn host_extra_store(&self) -> ExtraStore {
+        self.host_extra_store.clone()
+    }
+
+    /// How far the content scrolls in `chart_width` (Vico's `getMaxScrollDistance`): negative right to left.
+    pub(crate) fn get_max_scroll_distance(&self, chart_width: f32, layer_dimensions: &CartesianLayerDimensions) -> f32 {
+        let distance = self.sign() * (layer_dimensions.get_content_width(self) - chart_width);
+        (if self.is_ltr() { distance.max(0.0) } else { distance.min(0.0) }).ceil()
+    }
+
+    /// The x-value under `pointer_x` (px on the canvas; Vico's `pointerPositionToX`).
+    pub(crate) fn pointer_position_to_x(
+        &self,
+        pointer_x: f32,
+        layer_dimensions: &CartesianLayerDimensions,
+        layer_bounds: Rect,
+        scroll: f32,
+    ) -> f64 {
+        let start = if self.is_ltr() { layer_bounds.left } else { layer_bounds.right };
+        let drawing_start = start + self.sign() * layer_dimensions.start_padding();
+        let x = pointer_x - drawing_start + scroll;
+        self.ranges.min_x + f64::from(x) * self.ranges.x_step / f64::from(layer_dimensions.x_spacing)
+    }
+
+    /// The x-values in view, `scroll` px scrolled in `layer_bounds` (Vico's `getVisibleXRange`).
+    pub(crate) fn visible_x_range(
+        &self,
+        layer_dimensions: &CartesianLayerDimensions,
+        layer_bounds: Rect,
+        scroll: f32,
+    ) -> RangeInclusive<f64> {
+        let full = self.get_full_x_range(layer_dimensions);
+        if !self.scroll_enabled {
+            // (all of it, its very ends: not what rounding makes of them)
+            return full;
+        }
+        let of = |px: f32| f64::from(px / layer_dimensions.x_spacing) * self.ranges.x_step;
+        let start = full.start() + of(self.sign() * scroll);
+        start..=start + of(layer_bounds.width())
     }
 
     /// The x-values from one end of the content to the other, its paddings in (Vico's `getFullXRange`).
@@ -194,6 +242,8 @@ pub struct CartesianDrawingContext<'a, 'b> {
     pub(crate) layer_dimensions: CartesianLayerDimensions,
     pub(crate) scroll: f32,
     pub(crate) zoom: f32,
+    /// What the layers drew that a marker may point at, by x (in order).
+    pub(crate) marker_targets: BTreeMap<i64, (f64, Vec<Rc<dyn CartesianMarkerTarget>>)>,
 }
 
 impl<'b> CartesianDrawingContext<'_, 'b> {
@@ -221,14 +271,18 @@ impl<'b> CartesianDrawingContext<'_, 'b> {
 
     /// The x-values in view (Vico's `getVisibleXRange`).
     pub fn get_visible_x_range(&self) -> RangeInclusive<f64> {
-        let full = self.get_full_x_range(&self.layer_dimensions);
-        if !self.scroll_enabled {
-            // (all of it, its very ends: not what rounding makes of them)
-            return full;
-        }
-        let of = |px: f32| f64::from(px / self.layer_dimensions.x_spacing) * self.ranges.x_step;
-        let start = full.start() + of(self.sign() * self.scroll);
-        start..=start + of(self.layer_bounds.width())
+        self.measuring.visible_x_range(&self.layer_dimensions, self.layer_bounds, self.scroll)
+    }
+
+    /// How far the content scrolls (Vico's `getMaxScrollDistance`).
+    pub fn get_max_scroll_distance(&self) -> f32 {
+        self.measuring.get_max_scroll_distance(self.layer_bounds.width(), &self.layer_dimensions)
+    }
+
+    /// Adds what a layer drew at `x` that a marker may point at (Vico's layers' `markerTargets`).
+    pub fn add_marker_target(&mut self, target: Rc<dyn CartesianMarkerTarget>) {
+        let x = target.x();
+        self.marker_targets.entry(x_key(x)).or_insert_with(|| (x, Vec::new())).1.push(target);
     }
 
     /// Where the first x-value is on the canvas.
