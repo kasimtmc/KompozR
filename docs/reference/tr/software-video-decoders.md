@@ -30,7 +30,7 @@ Hız, bir masaüstü x86-64'te (16 iş parçacığı, AVX2), makine başka işle
 
 ## Karelerin gösterilmesi
 
-Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-graphics'in `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_graphics::video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da çevirir. Oynatıcının motorları çözücüleri henüz kullanmıyor.
+Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-graphics'in `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_graphics::video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de). Oynatıcının motorları çözücüleri henüz kullanmıyor.
 
 ```rust
 use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};

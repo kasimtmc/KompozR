@@ -30,7 +30,7 @@ Speed, measured on a desktop x86-64 (16 threads, AVX2) while the machine was bus
 
 ## Showing the frames
 
-A `Frame` becomes a frame for the video renderer without a copy. With kompoz-graphics' `vpx` feature, the `SoftwareFrame` trait (`kompoz_graphics::video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU. The player's engines don't use the decoders yet.
+A `Frame` becomes a frame for the video renderer without a copy. With kompoz-graphics' `vpx` feature, the `SoftwareFrame` trait (`kompoz_graphics::video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included). The player's engines don't use the decoders yet.
 
 ```rust
 use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};

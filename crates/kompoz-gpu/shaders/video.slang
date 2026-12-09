@@ -5,7 +5,10 @@
 //            alone, at 8..16 bits; or RGB) sampled
 //            where the destination texel shows them (the visible part, turned and mirrored as
 //            the stream says), chroma at its siting; the affine map `rowR/G/B` (matrix, range,
-//            bit depth folded in by the renderer; RGB: its channels in order) gives R'G'B'. SDR frames of BT.709's
+//            bit depth folded in by the renderer; RGB: its channels in order) gives R'G'B' — or, for
+//            the matrices that aren't a matrix of R'G'B' (stage 18: BT.2020's constant luminance,
+//            ICtCp, YCgCo-R), what `matrixStep` makes R'G'B' of (its rows diagonal, their other
+//            entries the step's constants: kompoz-graphics' `MatrixStep`). SDR frames of BT.709's
 //            primaries go out as they are (as a decoder's RGB would: nothing changes for them).
 //            Others are made light (BT.1886's 2.4 gamma for SDR, PQ, HLG with its OOTF, or
 //            linear), relative to SDR white (1.0), their primaries made BT.709's, tone mapped
@@ -39,7 +42,7 @@ struct Uniforms {
     float4 rowR;     // R' = dot(rowR.xyz, ycbcr) + rowR.w
     float4 rowG;
     float4 rowB;
-    float4 chroma;   // the chroma samples' offset from luma's (0..1 of plane 0); planes (1 RGB, 2, 3) + 4 * the LUT's stage (0 none, 1 input, 2 display); turns + 4 * mirrored + 8 * the LUT's size
+    float4 chroma;   // the chroma samples' offset from luma's (0..1 of plane 0); planes (1 RGB, 2, 3) + 4 * the LUT's stage (0 none, 1 input, 2 display) + 16 * the matrix step (`matrixStep`); turns + 4 * mirrored + 8 * the LUT's size
     float4 tone;     // transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear); primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625); content peak, target peak (cd/m²)
     float4 extra;    // SDR white (cd/m²); the target is HDR (1) or SDR (0); HLG's nominal peak (cd/m²); a linear frame's scale to 1.0 = SDR white
 };
@@ -129,6 +132,88 @@ float srgbDecode(float e) {
     return e < 0 ? -v : v;
 }
 
+// ARIB STD-B67's OETF: scene light (0..1) to an HLG value.
+float sceneToHlg(float l) {
+    const float a = 0.17883277;
+    const float b = 0.28466892;
+    const float c = 0.55991073;
+    l = max(l, 0.0);
+    return l <= 1.0 / 12.0 ? sqrt(3.0 * l) : min(a * log(12.0 * l - b) + c, 1.0);
+}
+
+// ---- Matrices that aren't a matrix of R'G'B' (stage 18) ---------------------------------------
+
+// A matrix step's transfer function (`curve`: 0 BT.709's OETF, 1 PQ normalised to 10000 cd/m²,
+// 2 HLG's OETF, 3 none): a value to linear light, and back.
+float stepToLinear(float v, int curve) {
+    if (curve == 0) {
+        return v < 0.081 ? v / 4.5 : pow((v + 0.099) / 1.099, 1.0 / 0.45);
+    } else if (curve == 1) {
+        return pqToNits(v) / 10000.0;
+    } else if (curve == 2) {
+        return hlgToScene(v);
+    }
+    return v;
+}
+
+float stepFromLinear(float l, int curve) {
+    if (curve == 0) {
+        return l < 0.018 ? l * 4.5 : 1.099 * pow(l, 0.45) - 0.099;
+    } else if (curve == 1) {
+        return nitsToPq(l * 10000.0);
+    } else if (curve == 2) {
+        return sceneToHlg(l);
+    }
+    return l;
+}
+
+// R'G'B' from a sample through the rows and `step` (1..4 constant luminance through the curve
+// step - 1; 5, 6 ICtCp's PQ and HLG forms; 7 YCgCo-R's lifting). The rows are diagonal: each
+// component scaled and offset; their other entries the step's constants (constant luminance:
+// rowR.yz Kr, Kb; rowG.xz Nb, Pb; rowB.xy Nr, Pr — the colour differences' scales below and above
+// zero; YCgCo-R: rowR.y RGB's largest code).
+float3 matrixStep(float3 ycbcr, int step) {
+    float3 n = float3(uniforms.rowR.x * ycbcr.x + uniforms.rowR.w,
+                      uniforms.rowG.y * ycbcr.y + uniforms.rowG.w,
+                      uniforms.rowB.z * ycbcr.z + uniforms.rowB.w);
+    if (step <= 4) {
+        // BT.2020's constant luminance (H.273's equations 59 to 68): R' and B' from Y' and their
+        // differences, G from the linear luminance, R and B.
+        int curve = step - 1;
+        float kr = uniforms.rowR.y;
+        float kb = uniforms.rowR.z;
+        float b = n.x + n.y * 2.0 * (n.y < 0 ? uniforms.rowG.x : uniforms.rowG.z);
+        float r = n.x + n.z * 2.0 * (n.z < 0 ? uniforms.rowB.x : uniforms.rowB.y);
+        float yl = stepToLinear(n.x, curve);
+        float g = (yl - kr * stepToLinear(r, curve) - kb * stepToLinear(b, curve)) / (1.0 - kr - kb);
+        return float3(r, stepFromLinear(g, curve), b);
+    } else if (step <= 6) {
+        // BT.2100's ICtCp: L'M'S', linear LMS, linear BT.2020 RGB, encoded again.
+        bool hlg = step == 6;
+        int curve = hlg ? 2 : 1;
+        float3 lmsE = hlg
+            ? float3(dot(float3(1.0, 0.01571858, 0.209581068), n),
+                     dot(float3(1.0, -0.01571858, -0.209581068), n),
+                     dot(float3(1.0, 1.02127108, -0.605274491), n))
+            : float3(dot(float3(1.0, 0.008609037, 0.111029625), n),
+                     dot(float3(1.0, -0.008609037, -0.111029625), n),
+                     dot(float3(1.0, 0.560031336, -0.320627175), n));
+        float3 lms = float3(stepToLinear(lmsE.x, curve), stepToLinear(lmsE.y, curve), stepToLinear(lmsE.z, curve));
+        float3 rgb = float3(dot(float3(3.436606694, -2.506452119, 0.069845424), lms),
+                            dot(float3(-0.791329556, 1.983600452, -0.192270896), lms),
+                            dot(float3(-0.0259499, -0.098913715, 1.124863614), lms));
+        return float3(stepFromLinear(rgb.r, curve), stepFromLinear(rgb.g, curve), stepFromLinear(rgb.b, curve));
+    }
+    // YCgCo-R (H.273's equations 62 to 65) on the rounded codes.
+    float maxCode = uniforms.rowR.y;
+    float3 c = round(n);
+    float t = c.x - floor(c.y * 0.5);
+    float g = t + c.y;
+    float b = t - floor(c.z * 0.5);
+    float r = b + c.z;
+    return clamp(float3(r, g, b), 0.0, maxCode) / maxCode;
+}
+
 float3 primariesTo709(float3 c, int primaries) {
     if (primaries == 1) {
         return float3(dot(float3(1.660491, -0.5876411, -0.0728499), c),
@@ -196,7 +281,8 @@ float3 displayLut(float3 encoded, float n, float headroom) {
 float4 fs(Varyings v) : SV_Target {
     int planesAndStage = int(uniforms.chroma.z + 0.5);
     int planes = planesAndStage & 3;
-    int lutStage = planesAndStage >> 2;
+    int lutStage = (planesAndStage >> 2) & 3;
+    int step = planesAndStage >> 4;
     int orientationAndSize = int(uniforms.chroma.w + 0.5);
     int orientation = orientationAndSize & 7;
     float lutSize = float(orientationAndSize >> 3);
@@ -228,9 +314,16 @@ float4 fs(Varyings v) : SV_Target {
             ycbcr.z = plane2.SampleLevel(cuv, 0).r;
         }
     }
-    float3 rgb = float3(dot(uniforms.rowR.xyz, ycbcr) + uniforms.rowR.w,
-                        dot(uniforms.rowG.xyz, ycbcr) + uniforms.rowG.w,
-                        dot(uniforms.rowB.xyz, ycbcr) + uniforms.rowB.w);
+    float3 rgb;
+    if (step == 0) {
+        rgb = float3(dot(uniforms.rowR.xyz, ycbcr) + uniforms.rowR.w,
+                     dot(uniforms.rowG.xyz, ycbcr) + uniforms.rowG.w,
+                     dot(uniforms.rowB.xyz, ycbcr) + uniforms.rowB.w);
+    } else {
+        // (A sampler YCbCr conversion's one texture gives (Cr, Y, Cb): in Y, Cb, Cr's order for the
+        // step's diagonal rows.)
+        rgb = matrixStep(planes == 1 ? ycbcr.gbr : ycbcr, step);
+    }
     if (lutStage == 1) {
         rgb = lutSample(rgb, lutSize);
     }

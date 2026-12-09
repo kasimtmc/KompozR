@@ -201,7 +201,13 @@ pub(super) fn convert_uniforms(
         to_clip: [0.0; 4],
         map,
         rows,
-        chroma: [chroma_x, chroma_y, planes + 4.0 * stage, orientation as f32 + 8.0 * size],
+        // (stage 18: the matrix's step, for those that aren't a matrix of R'G'B': the rows are then its own.)
+        chroma: [
+            chroma_x,
+            chroma_y,
+            planes + 4.0 * stage + 16.0 * frame.color.matrix_step(frame.format).code() as f32,
+            orientation as f32 + 8.0 * size,
+        ],
         tone: [transfer, primaries_code(c_primaries), content_peak, target_peak],
         // (A linear frame is scRGB: 1.0 = 80 cd/m².)
         extra: [white, if out_hdr { 1.0 } else { 0.0 }, hlg_peak, 80.0 / white],
