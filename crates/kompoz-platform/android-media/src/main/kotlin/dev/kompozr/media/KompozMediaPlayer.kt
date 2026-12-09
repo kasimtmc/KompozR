@@ -18,6 +18,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -576,12 +577,20 @@ internal class KompozMediaPlayer private constructor(
                     (f.bitrate.takeIf { it > 0 } ?: f.peakBitrate.coerceAtLeast(0)).toString(),
                     if (selected) "1" else "0",
                     if (playable) "1" else "0",
-                    f.sampleMimeType.orEmpty(),
+                    sampleMime(f),
                 )
             }
         }
         return texts(out)
     }
+
+    /**
+     * A track's sample MIME type as the media has it: subtitles Media3 parses while it extracts them come as its own
+     * cues ("application/x-media3-cues"), with the format they were in kept in `codecs`.
+     */
+    private fun sampleMime(f: Format): String =
+        if (f.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES) f.codecs ?: f.sampleMimeType.orEmpty()
+        else f.sampleMimeType.orEmpty()
 
     // ---- What the native session calls (on the main thread) --------------------------------------------------
 

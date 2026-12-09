@@ -50,6 +50,9 @@ pub struct TextStream {
     /// are two: "tur" is "tr").
     pub language: Option<String>,
     pub label: Option<String>,
+    /// The track shows unless another is chosen: Matroska's default flag (on when not written) or its forced one —
+    /// what Media3's track selector shows a subtitle track by.
+    pub default: bool,
 }
 
 /// A cue: its track (an index of the streams), when it shows and its text.
@@ -223,6 +226,7 @@ const LANGUAGE_BCP47: u64 = 0x22B59D;
 const DEFAULT_DURATION: u64 = 0x23E383;
 const FLAG_DEFAULT: u64 = 0x88;
 const FLAG_ENABLED: u64 = 0xB9;
+const FLAG_FORCED: u64 = 0x55AA;
 const CLUSTER: u64 = 0x1F43B675;
 const CLUSTER_TIMESTAMP: u64 = 0xE7;
 const SIMPLE_BLOCK: u64 = 0xA3;
@@ -272,6 +276,8 @@ struct MkvTrack {
     /// Matroska's flags (both on when not written).
     flag_default: Option<u64>,
     flag_enabled: Option<u64>,
+    /// (off when not written)
+    flag_forced: Option<u64>,
 }
 
 #[derive(Default)]
@@ -333,7 +339,7 @@ fn matroska<R: Read + Seek>(input: &mut Input<R>, with_cues: bool) -> io::Result
             (
                 Some(TRACK_ENTRY),
                 TRACK_NUMBER | TRACK_TYPE | CODEC_ID | NAME | LANGUAGE | LANGUAGE_BCP47 | DEFAULT_DURATION
-                | FLAG_DEFAULT | FLAG_ENABLED,
+                | FLAG_DEFAULT | FLAG_ENABLED | FLAG_FORCED,
             ) => true,
             (Some(CLUSTER), CLUSTER_TIMESTAMP) => true,
             (Some(CLUSTER), SIMPLE_BLOCK) | (Some(BLOCK_GROUP), BLOCK) => {
@@ -369,6 +375,7 @@ fn matroska<R: Read + Seek>(input: &mut Input<R>, with_cues: bool) -> io::Result
             (_, DEFAULT_DURATION) => track.default_duration_ns = uint(&bytes),
             (_, FLAG_DEFAULT) => track.flag_default = Some(uint(&bytes)),
             (_, FLAG_ENABLED) => track.flag_enabled = Some(uint(&bytes)),
+            (_, FLAG_FORCED) => track.flag_forced = Some(uint(&bytes)),
             (_, CLUSTER_TIMESTAMP) => cluster_time = uint(&bytes),
             (_, SIMPLE_BLOCK) => {
                 let block = MkvBlock { data: Some(bytes), duration: None };
@@ -423,7 +430,9 @@ fn close(
                 return;
             }
             subtitles.push((t.number, t.default_duration_ns));
-            found.streams.push(TextStream { id: t.number, codec, language: bcp47(language), label: t.name });
+            let default = t.flag_enabled.unwrap_or(1) != 0
+                && (t.flag_default.unwrap_or(1) != 0 || t.flag_forced.unwrap_or(0) != 0);
+            found.streams.push(TextStream { id: t.number, codec, language: bcp47(language), label: t.name, default });
         }
         BLOCK_GROUP => {
             let g = std::mem::take(group);
@@ -558,6 +567,8 @@ fn mp4<R: Read + Seek>(input: &mut Input<R>, with_cues: bool) -> io::Result<Text
             codec,
             language: bcp47(track.language.clone()),
             label: track.label.clone(),
+            // (MP4 has no flag a subtitle track is shown by: Media3's extractor leaves its selection flags off)
+            default: false,
         });
         if with_cues {
             mp4_cues(input, &track, stream, movie_timescale, &mut found)?;
@@ -1022,6 +1033,15 @@ mod tests {
         assert_eq!(found.streams[0].language.as_deref(), Some("tr"));
         let cues: Vec<_> = found.cues.iter().map(|c| (c.start_ms, c.end_ms, c.text.as_str())).collect();
         assert_eq!(cues, [(500, 1500, "Merhaba"), (2000, 2800, "Dünya")]);
+    }
+
+    /// Matroska's default and forced flags make a subtitle track the one shown by default (ffmpeg's file: one with
+    /// neither, one default, one forced; ffmpeg writes the default flag off where it's off).
+    #[test]
+    fn matroska_default_and_forced_subtitles_show_by_default() {
+        let tracks = read(fixture("subtitle-flags.mkv"), false).expect("read");
+        let shown: Vec<bool> = tracks.streams.iter().map(|s| s.default).collect();
+        assert_eq!(shown, [false, true, true]);
     }
 
     #[test]

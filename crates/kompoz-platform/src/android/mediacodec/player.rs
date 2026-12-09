@@ -433,6 +433,18 @@ impl Player {
                 }
             }
         }
+        // (the subtitles the media shows by default — its default or forced track —, as ExoPlayer's track selector
+        // shows them: the first such track MediaExtractor lists, else the first of the container's own)
+        let default_text = (0..player.formats.len())
+            .find(|&i| {
+                ndk_media::track_kind(&player.formats[i].mime) == Some(TrackType::TEXT) && player.formats[i].is_default
+            })
+            .or_else(|| player.container_text.iter().position(|t| t.default).map(|i| CONTAINER_TRACK + i));
+        if let Some(i) = default_text
+            && let Err((_, message)) = player.start_text(i)
+        {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: no subtitles: {message}"));
+        }
         let video = player.video.as_ref().map(|v| &v.format);
         let audio = audio_index.and_then(|i| player.sounds.iter().find(|s| s.0 == i)).map(|s| &s.1);
         let info =
