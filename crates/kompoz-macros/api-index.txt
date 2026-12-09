@@ -58,6 +58,7 @@ kompoz-material3/menus kompozable Anchored r crates/kompoz-material3/tests/menus
 * super AnimatedEnterExitMeasurePolicy - MeasurePolicy
 kompoz-material3/scaffold kompozable AnimatedExtendedFloatingActionButtonSampleOf r crates/kompoz-material3/tests/scaffold.rs
 kompoz-material3/scaffold kompozable AnimatedFloatingActionButtonSample - crates/kompoz-material3/tests/scaffold.rs
+* super AnimatedImagePainter - Painter
 * super AnimatedMeasurePolicy - MeasurePolicy
 * kompozable AnimatedNavigationItem rrrrrrrrrrrrrrrrrrrr crates/kompoz-material3/src/navigation_item.rs
 * kompozable AnimatedNavigationItemLayout rrrrrrrrrrrrr crates/kompoz-material3/src/navigation_item.rs
@@ -1712,6 +1713,7 @@ kompoz-material3/lists kompozable OneLineListItem - crates/kompoz-material3/test
 * kompozable OneRowChildren rrrrrrr crates/kompoz-material3/src/snackbar.rs
 * kompozable OneRowSnackbar rrrrrr crates/kompoz-material3/src/snackbar.rs
 guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/files.rs
+* super Option - MemoryCacheKey
 * super Option - RouteValue
 * super Option - Saveable
 guide-examples/state kompozable Order - docs/guide/examples/rs/state/hoisting.rs
@@ -2426,6 +2428,7 @@ kompoz-material3/text_field_halves kompozable Steady rr crates/kompoz-material3/
 kompoz-preview/previews kompozable StepPreview rd crates/kompoz-preview/tests/previews.rs
 * fn StepStyle dddddd crates/kompoz-kotstep/src/lib.rs
 guide-examples/state kompozable Stepper rr docs/guide/examples/rs/state/hoisting.rs
+guide-examples/graphics_animation kompozable Sticker rrrd docs/guide/examples/rs/graphics_animation/sticker.rs
 * super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
 guide-examples/state kompozable Stopwatch - docs/guide/examples/rs/state/effects.rs
 * super StoreOwner - HasDefaultViewModelProviderFactory
@@ -2435,6 +2438,7 @@ guide-examples/state kompozable Stopwatch - docs/guide/examples/rs/state/effects
 * super String - BuilderAppend
 * super String - IntoDestinationTarget
 * super String - IntoNavTarget
+* super String - MemoryCacheKey
 * super String - RouteValue
 * super String - Saveable
 * kompozable StringDockedSearchBar rrrrrddddddddddr crates/kompoz-material3/src/search_bar.rs

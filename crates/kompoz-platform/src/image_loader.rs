@@ -1,10 +1,10 @@
 //! Images for `AsyncImage` and image resources (C++'s common/image_loader): read from the app's files or fetched
-//! from an http(s) URL, decoded (kompoz-graphics' PNG, JPEG, WebP, BMP decoders, scaled down as they are asked for),
+//! from an http(s) URL, decoded (kompoz-graphics' PNG, JPEG, WebP, GIF, BMP decoders, scaled down as they are asked for),
 //! on a few worker threads; what was downloaded kept in a disk cache in the app's cache directory ([`DiskCache`],
 //! the least recently used going first) for the next time and the next run. Fetching is the platform's
 //! ([`set_http_client`]: libcurl on Linux); without a client, URLs that aren't in the cache don't load.
 
-use crate::system::{app_cache_directory, log, read_file};
+use crate::system::{app_cache_directory, file_stamp, log, read_file};
 use kompoz_graphics::{
     ImageBitmap, ImageRequestSize as DecodeSize, RgbaImage, apply_exif_orientation, decode_image_oriented,
     exif_orientation, save_png,
@@ -329,8 +329,8 @@ fn decode_size(size: ImageRequestSize) -> DecodeSize {
     size.decode_size()
 }
 
-/// What decodes a picture of a format KompozR's decoders don't have (Android's BitmapFactory: HEIF, AVIF, GIF's
-/// first frame), for `size` as [`decode`] is; none if it can't either. Called from the loader's threads.
+/// What decodes a picture of a format KompozR's decoders don't have (Android's BitmapFactory: HEIF, AVIF), for
+/// `size` as [`decode`] is; none if it can't either. Called from the loader's threads.
 pub type FallbackDecoder = fn(&[u8], ImageRequestSize) -> Option<ImageBitmap>;
 
 static FALLBACK: RwLock<Option<FallbackDecoder>> = RwLock::new(None);
@@ -361,6 +361,31 @@ pub fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
         let image = apply_exif_orientation(image, orientation);
         ImageBitmap::from_pixels_in(image.width, image.height, image.rgba, colors)
     })
+}
+
+/// A platform's decoder that answers later (the web's: the browser's `createImageBitmap`).
+pub type LaterDecoder = fn(&[u8], ImageRequestSize, Done);
+
+static LATER: RwLock<Option<LaterDecoder>> = RwLock::new(None);
+
+/// What decodes the formats neither [`decode`] nor its fallback can from now on, calling `done` when it has.
+pub fn set_later_decoder(decoder: Option<LaterDecoder>) {
+    *LATER.write().unwrap_or_else(|e| e.into_inner()) = decoder;
+}
+
+/// An image file's bytes decoded for `size` as [`decode`] does, else by the platform's later decoder, for `done`.
+fn decode_or_later(bytes: &[u8], size: ImageRequestSize, done: Done) {
+    let later = *LATER.read().unwrap_or_else(|e| e.into_inner());
+    match (decode(bytes, size), later) {
+        (None, Some(later)) => later(bytes, size, done),
+        (image, _) => done(image),
+    }
+}
+
+/// An image file's bytes decoded for `size` away from the UI thread (on the web between frames), as a file's are, for
+/// `done`, called from there.
+pub fn decode_image_async(bytes: Arc<[u8]>, size: ImageRequestSize, done: Done) {
+    kompoz_coroutines::run_in_background(move || decode_or_later(&bytes, size, done));
 }
 
 /// `KOMPOZ_IMAGE_LOG`: where each image came from, how big.
@@ -419,7 +444,25 @@ pub fn load_now(model: &str, size: ImageRequestSize) -> Option<ImageBitmap> {
     image
 }
 
-type Done = Box<dyn FnOnce(Option<ImageBitmap>) + Send>;
+/// The stamp of `model`'s file ([`file_stamp`]); a URL has none.
+fn model_stamp(model: &str) -> Option<String> {
+    if is_url(model) { None } else { file_stamp(&file_uri_path(model).unwrap_or_else(|| model.to_string())) }
+}
+
+/// The stamp of `model`'s file read away from the UI thread, for `done` (a URL's none, at once).
+pub fn image_stamp_async(model: &str, done: Box<dyn FnOnce(Option<String>) + Send>) {
+    // (The web has no files that change.)
+    if is_url(model) || cfg!(all(target_family = "wasm", target_os = "unknown")) {
+        return done(None);
+    }
+    let model = model.to_string();
+    kompoz_coroutines::run_in_background(move || done(model_stamp(&model)));
+}
+
+/// What gets an image decoded.
+pub type Done = Box<dyn FnOnce(Option<ImageBitmap>) + Send>;
+
+type StampedDone = Box<dyn FnOnce(Option<ImageBitmap>, Option<String>) + Send>;
 
 /// What gets an image a platform's own loader loaded.
 pub type UrlLoadDone = Done;
@@ -439,7 +482,7 @@ pub fn set_url_loader(loader: Option<UrlLoader>) {
 struct Job {
     model: String,
     size: ImageRequestSize,
-    done: Done,
+    done: StampedDone,
 }
 
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -478,9 +521,11 @@ fn work() {
                 q = l.wake.wait(q).unwrap_or_else(|e| e.into_inner());
             }
         };
+        // (The stamp first: changed as it is read, the file is found to be another next time.)
+        let stamp = model_stamp(&job.model);
         let image = load_now(&job.model, job.size);
         if !stopping() {
-            (job.done)(image);
+            (job.done)(image, stamp);
         }
     }
 }
@@ -491,21 +536,36 @@ fn work() {
 /// coroutines' background work, which runs on the UI thread between frames
 /// ([`run_in_background`](kompoz_coroutines::run_in_background)), `done` called there.
 pub fn load_image_async(model: &str, size: ImageRequestSize, done: Done) {
+    load_image_stamped_async(model, size, Box::new(move |image, _| done(image)));
+}
+
+/// [`load_image_async`], `done` given the file's stamp too (what [`image_stamp_async`] gives), as it was before it was
+/// read.
+pub fn load_image_stamped_async(model: &str, size: ImageRequestSize, done: StampedDone) {
     if stopping() {
         return;
     }
     if is_url(model)
         && let Some(loader) = *URL_LOADER.read().unwrap_or_else(|e| e.into_inner())
     {
-        return loader(model, size, done);
+        return loader(model, size, Box::new(move |image| done(image, None)));
     }
     #[cfg(all(target_family = "wasm", target_os = "unknown"))]
     {
         let model = model.to_string();
         kompoz_coroutines::run_in_background(move || {
-            let image = load_now(&model, size);
-            if !stopping() {
-                done(image);
+            let path = file_uri_path(&model).unwrap_or(model);
+            let done: Done = Box::new(move |image| {
+                if !stopping() {
+                    done(image, None);
+                }
+            });
+            match read_file(&path) {
+                Some(bytes) => decode_or_later(&bytes, size, done),
+                None => {
+                    log(&format!("kompoz: can't load {path}"));
+                    done(None);
+                }
             }
         });
     }
@@ -514,7 +574,7 @@ pub fn load_image_async(model: &str, size: ImageRequestSize, done: Done) {
 }
 
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-fn load_on_workers(model: &str, size: ImageRequestSize, done: Done) {
+fn load_on_workers(model: &str, size: ImageRequestSize, done: StampedDone) {
     let l = loader();
     let mut q = l.queue.lock().unwrap_or_else(|e| e.into_inner());
     if q.threads.is_empty() {
@@ -591,6 +651,61 @@ mod tests {
         let d = std::env::temp_dir().join(format!("kompoz-disk-cache-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
+    }
+
+    /// A format only the platform decodes loads from bytes as from a file; what nobody does, from neither.
+    #[test]
+    fn bytes_are_decoded_as_files_are() {
+        const MAGIC: &[u8] = b"a format of the platform's";
+        set_fallback_decoder(Some(|bytes, size| {
+            let width = if size.width > 0 { size.width } else { 8 };
+            ImageBitmap::from_pixels(width, 2, vec![9; width as usize * 8]).filter(|_| bytes == MAGIC)
+        }));
+        let dir = temp_dir("bytes");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.heic");
+        for (bytes, expected) in [(MAGIC, Some((4, 2))), (b"nothing at all", None)] {
+            fs::write(&path, bytes).unwrap();
+            let size = ImageRequestSize { width: 4, ..Default::default() };
+            let (sender, images) = std::sync::mpsc::channel();
+            let s = sender.clone();
+            decode_image_async(bytes.into(), size, Box::new(move |image| s.send(image).unwrap()));
+            load_image_async(path.to_str().unwrap(), size, Box::new(move |image| sender.send(image).unwrap()));
+            for _ in 0..2 {
+                let image = images.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+                assert_eq!(image.map(|i| (i.width(), i.height())), expected);
+            }
+        }
+        set_fallback_decoder(None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A file's stamp is another once it is changed (its time or its size), the same as a path and a `file://` URI; none
+    /// for no file, or a URL.
+    #[test]
+    fn a_changed_files_stamp_is_another() {
+        let dir = temp_dir("stamp");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.png");
+        let model = path.to_str().unwrap();
+        assert_eq!(model_stamp(model), None);
+        fs::write(&path, b"one").unwrap();
+        let first = model_stamp(model);
+        assert!(first.is_some() && model_stamp(model) == first);
+        if cfg!(unix) {
+            assert_eq!(model_stamp(&format!("file://{model}")), first);
+        }
+        fs::write(&path, b"three").unwrap();
+        let second = model_stamp(model);
+        assert!(second.is_some() && second != first);
+        let file = fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH - std::time::Duration::from_secs(5)).unwrap();
+        assert!(model_stamp(model).is_some_and(|s| Some(&s) != second.as_ref()));
+        assert_eq!(model_stamp("https://example.org/a.png"), None);
+        let (sender, stamps) = std::sync::mpsc::channel();
+        load_image_stamped_async(model, ImageRequestSize::default(), Box::new(move |_, s| sender.send(s).unwrap()));
+        assert_eq!(stamps.recv_timeout(std::time::Duration::from_secs(10)).unwrap(), model_stamp(model));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

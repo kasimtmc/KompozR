@@ -17,6 +17,9 @@ use super::bitmap::ImageBitmap;
 ///
 /// `allow_hdr` (false by default): an Ultra HDR JPEG keeps its gain map ([`ImageBitmap::gainmap`]), and is drawn brighter
 /// than SDR white where the display shows that.
+///
+/// `allow_animation` (false by default): an animated GIF or WebP keeps its other frames too
+/// ([`ImageBitmap::animation`]), as its file.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
@@ -26,6 +29,7 @@ pub struct ImageRequestSize {
     pub max_height: i32,
     pub jpeg_dct_scaling: bool,
     pub allow_hdr: bool,
+    pub allow_animation: bool,
 }
 
 /// Any size, at most [`MAX_IMAGE_DIMENSION`] each way.
@@ -46,6 +50,7 @@ impl ImageRequestSize {
             max_height: MAX_IMAGE_DIMENSION,
             jpeg_dct_scaling: false,
             allow_hdr: false,
+            allow_animation: false,
         }
     }
 
@@ -69,6 +74,11 @@ impl ImageRequestSize {
     /// The same with an Ultra HDR picture's gain map, or without.
     pub const fn with_allow_hdr(self, enable: bool) -> ImageRequestSize {
         ImageRequestSize { allow_hdr: enable, ..self }
+    }
+
+    /// The same with an animated picture's other frames, or without.
+    pub const fn with_allow_animation(self, enable: bool) -> ImageRequestSize {
+        ImageRequestSize { allow_animation: enable, ..self }
     }
 
     /// No size: the whole image wanted.

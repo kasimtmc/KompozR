@@ -80,6 +80,17 @@ mod imports {
             max_width: u32,
             max_height: u32,
         ) -> u32;
+        #[allow(clippy::too_many_arguments)]
+        pub(super) fn web_image_decode(
+            bytes: *const u8,
+            length: usize,
+            width: u32,
+            height: u32,
+            fill: u32,
+            exif: u32,
+            max_width: u32,
+            max_height: u32,
+        ) -> u32;
         pub(super) fn web_image_result(image: u32) -> i32;
         pub(super) fn web_aria(ops: *const u8, length: usize);
         pub(super) fn web_frame_new(id: u32) -> u32;
@@ -869,6 +880,12 @@ pub fn text_draw(text: &str, font: &str, width: u32, height: u32, x: f64, y: f64
 pub fn image_load(url: &str, width: u32, height: u32, fill: bool, exif: u32, max: (u32, u32)) -> u32 {
     // SAFETY: the import reads `url.len()` bytes at its pointer, which are the string's.
     unsafe { imports::web_image_load(url.as_ptr(), url.len(), width, height, fill as u32, exif, max.0, max.1) }
+}
+
+/// An image file's bytes decoded by the browser, as [`image_load`] does a URL's: its load's number.
+pub fn image_decode(bytes: &[u8], width: u32, height: u32, fill: bool, exif: u32, max: (u32, u32)) -> u32 {
+    // SAFETY: the import reads (copies) `bytes.len()` bytes at its pointer, which are the slice's.
+    unsafe { imports::web_image_decode(bytes.as_ptr(), bytes.len(), width, height, fill as u32, exif, max.0, max.1) }
 }
 
 /// What load `image` gave: none while it is under way; `Some(None)` if it failed; else its width, height and RGBA

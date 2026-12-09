@@ -378,9 +378,10 @@ impl Dispatcher {
         result
     }
 
-    /// Whether a coroutine was woken and waits to be polled.
+    /// Whether a coroutine was woken and waits to be polled; on the web, or background work to be run (given by a draw,
+    /// say, after the frame ran what was ready).
     pub fn has_ready(&self) -> bool {
-        !self.0.queue.ready.lock().is_empty()
+        !self.0.queue.ready.lock().is_empty() || crate::background::has_queued_work()
     }
 
     pub fn has_frame_waiters(&self) -> bool {

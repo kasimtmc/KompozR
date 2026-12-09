@@ -1,7 +1,8 @@
 //! Bitmaps (Compose's ImageBitmap) and the pixels read from them (PixelMap), how an image is scaled into a space
-//! (ContentScale, ScaleFactor), image files decoded (JPEG, PNG, WebP, BMP) at the size they are wanted at or whole,
+//! (ContentScale, ScaleFactor), image files decoded (JPEG, PNG, WebP, GIF, BMP) at the size they are wanted at or whole,
 //! PNG and JPEG written, and EXIF metadata read and carried over.
 
+mod animation;
 mod bitmap;
 mod bmp_decoder;
 mod codec;
@@ -9,12 +10,14 @@ mod colors;
 mod content_scale;
 mod exif;
 mod gainmap;
+mod gif;
 mod icc;
 mod jpeg;
 mod jpeg_encoder;
 mod png_decoder;
 mod sample;
 
+pub use animation::{ImageAnimation, ImageAnimationFrames};
 pub use bitmap::{ImageBitmap, ImageBitmapConfig, PixelMap, PixelWriter, WeakImageBitmap, set_bitmap_read_back};
 pub use bmp_decoder::decode_bmp;
 pub use codec::{

@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
 import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
 import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -15,7 +17,7 @@ import java.nio.IntBuffer
 /**
  * What a KompozR app reads from the network and other apps (C++'s KompozInput images): an http(s) URL's body
  * through HttpURLConnection, a `content://` URI's bytes through the ContentResolver, and the pictures our decoders
- * lack (HEIF, AVIF, GIF's first frame) decoded by BitmapFactory. Called from the app's worker threads (the image
+ * lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
  * loader's), attached to the VM; the app's context is the application's, kept as the first activity is created.
  */
 internal object KompozContent {
@@ -62,6 +64,40 @@ internal object KompozContent {
         }
     }
 
+    /**
+     * What tells a `content://` URI's content from what it was before it was changed: what its provider says of when it
+     * was modified (MediaStore's time and generation, a document's time) and its size; null if it says none. Asked for
+     * as columns, not of the opened file, which a cloud's provider would have to download.
+     */
+    @JvmStatic
+    fun contentStamp(uri: ByteArray): ByteArray? {
+        val c = context ?: return null
+        val address = Uri.parse(uri.toString(Charsets.UTF_8))
+        val columns = when {
+            address.authority == "media" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                arrayOf("date_modified", "_size", "generation_modified")
+            address.authority == "media" -> arrayOf("date_modified", "_size")
+            DocumentsContract.isDocumentUri(c, address) -> arrayOf("last_modified", "_size")
+            else -> null
+        }
+        // (A provider may refuse columns it doesn't have: then those it gives by itself.)
+        val stamp = (if (columns != null) columnsOf(c, address, columns) else null) ?: columnsOf(c, address, null)
+        return stamp?.toByteArray()
+    }
+
+    private fun columnsOf(context: Context, uri: Uri, columns: Array<String>?): String? = try {
+        context.contentResolver.query(uri, columns, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            val values = listOf("date_modified", "last_modified", "generation_modified", "_size").map { name ->
+                val i = cursor.getColumnIndex(name)
+                if (i < 0 || cursor.isNull(i)) "" else cursor.getString(i).orEmpty()
+            }
+            if (values.all { it.isEmpty() }) null else values.joinToString("-")
+        }
+    } catch (e: Exception) { // (gone, not allowed, or no such column)
+        null
+    }
+
     /** A URI's content as `mimeType` (its provider's own type, or one it can turn it into), or null. */
     fun readTyped(context: Context, uri: Uri, mimeType: String): ByteArray? = try {
         val resolver = context.contentResolver
@@ -77,8 +113,9 @@ internal object KompozContent {
 
     /**
      * A picture's bytes decoded by BitmapFactory, scaled down by a power of two as far as the size asked for
-     * allows (`width` by `height` px, 0 for the whole; `fill`: covering that box rather than fitting in it), and
-     * further while it is past `maxWidth` by `maxHeight` px (Coil's `maxBitmapSize`; 0: no limit that way):
+     * allows (`width` by `height` px, 0 for any that way; `fill`: covering that box rather than fitting in it), and
+     * further while it is past `maxWidth` by `maxHeight` px (Coil's `maxBitmapSize`; 0: no limit that way) or what a
+     * bitmap of KompozR's holds, as its own decoders do (kompoz-graphics' `image_sample_size`):
      * `[width, height, 0]` then its pixels as ARGB in sRGB; a picture in wider colors (a profile's: a phone's HEIF
      * photo) `[width, height, 1]` then its pixels in Display P3, straight, as they are in memory; or null.
      */
@@ -88,15 +125,25 @@ internal object KompozContent {
         BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        if (width > 0 && height > 0) {
-            // How much larger the picture is than it needs to be: to cover the box, the lesser; to fit, the greater.
-            val x = bounds.outWidth.toDouble() / width
-            val y = bounds.outHeight.toDouble() / height
-            val larger = if (fill) minOf(x, y) else maxOf(x, y)
-            while (sample * 2 <= larger) sample *= 2
+        // How much larger the picture is than it needs to be: to cover the box, the lesser; to fit, the greater.
+        val x = bounds.outWidth.toDouble() / width
+        val y = bounds.outHeight.toDouble() / height
+        val larger = when {
+            width <= 0 && height <= 0 -> 1.0
+            width <= 0 -> y
+            height <= 0 -> x
+            fill -> minOf(x, y)
+            else -> maxOf(x, y)
         }
-        fun over(n: Int, max: Int) = max > 0 && (n + sample - 1) / sample > max
-        while (sample < 65536 && (over(bounds.outWidth, maxWidth) || over(bounds.outHeight, maxHeight))) sample *= 2
+        while (sample < 65536 && sample * 2 <= larger) sample *= 2
+        fun sampled(n: Int) = (n.toLong() + sample - 1) / sample
+        fun over(n: Int, max: Int) = sampled(n) > if (max > 0) minOf(max, 32768) else 32768
+        while (
+            sample < 65536 && (
+                over(bounds.outWidth, maxWidth) || over(bounds.outHeight, maxHeight) ||
+                    sampled(bounds.outWidth) * sampled(bounds.outHeight) > 1L shl 28
+                )
+        ) sample *= 2
         val options = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888

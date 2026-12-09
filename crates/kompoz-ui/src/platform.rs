@@ -235,6 +235,9 @@ pub struct ImageRequestSize {
     pub jpeg_dct_scaling: bool,
     /// An Ultra HDR picture's gain map kept with it (shown in HDR).
     pub allow_hdr: bool,
+    /// An animated GIF's or WebP's other frames kept with its first
+    /// ([`ImageBitmap::animation`](kompoz_graphics::ImageBitmap::animation)).
+    pub allow_animation: bool,
 }
 
 /// The whole image, at most 4096 x 4096, its EXIF orientation not applied.
@@ -249,6 +252,7 @@ impl Default for ImageRequestSize {
             max_height: kompoz_graphics::MAX_IMAGE_DIMENSION,
             jpeg_dct_scaling: false,
             allow_hdr: false,
+            allow_animation: false,
         }
     }
 }
@@ -267,6 +271,7 @@ impl ImageRequestSize {
             .with_max_size(self.max_width, self.max_height)
             .with_jpeg_dct_scaling(self.jpeg_dct_scaling)
             .with_allow_hdr(self.allow_hdr)
+            .with_allow_animation(self.allow_animation)
     }
 }
 
@@ -371,6 +376,36 @@ pub trait PlatformCallbacks {
     fn load_image_async(&self, model: &str, size: ImageRequestSize, done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>) {
         let _ = (model, size);
         done(None);
+    }
+    /// The same, `done` given with the image the stamp its file had as it was read
+    /// ([`image_stamp_async`](PlatformCallbacks::image_stamp_async)): what tells a cache whether it is still that file's.
+    fn load_image_stamped_async(
+        &self,
+        model: &str,
+        size: ImageRequestSize,
+        done: Box<dyn FnOnce(Option<ImageBitmap>, Option<String>) + Send>,
+    ) {
+        self.load_image_async(model, size, Box::new(move |image| done(image, None)));
+    }
+    /// What tells `model`'s file from what it was before it was changed (its modified time and size, say), read away
+    /// from the UI thread, for `done` (called from any thread, at once where there is nothing to read): another text
+    /// once the file is another; none for what has none (an http(s) URL, the app's assets) or can't tell it.
+    fn image_stamp_async(&self, model: &str, done: Box<dyn FnOnce(Option<String>) + Send>) {
+        let _ = model;
+        done(None);
+    }
+    /// Decodes an image file's bytes away from the UI thread, as
+    /// [`load_image_async`](PlatformCallbacks::load_image_async) does a file's (in every format it does), and calls
+    /// `done` with it, from any thread. By default with KompozR's decoders alone.
+    fn decode_image_async(
+        &self,
+        bytes: Arc<[u8]>,
+        size: ImageRequestSize,
+        done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
+    ) {
+        kompoz_coroutines::run_in_background(move || {
+            done(kompoz_graphics::decode_image_oriented(&bytes, size.decode_size(), size.exif_orientation));
+        });
     }
     /// What the clipboard holds (Compose's `Clipboard.getClipEntry`): another app's read only as its items are asked
     /// for ([`ClipItem::from_reader`](crate::clipboard::ClipItem::from_reader)); the app's own as it put it there.

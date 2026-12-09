@@ -71,7 +71,7 @@ pub fn Gauge(fraction: f32) {
 }
 ```
 
-`graphicsLayer` (alpha, scale, rotation, clips, shadows, render effects), `Path` and its operations, `ImageVector` and Android's vector drawables, `ImageBitmap` (PNG, JPEG, WebP) and color spaces are there as in Compose.
+`graphicsLayer` (alpha, scale, rotation, clips, shadows, render effects), `Path` and its operations, `ImageVector` and Android's vector drawables, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) and color spaces are there as in Compose.
 
 ## Images: decoding, drawing offscreen, saving
 
@@ -163,6 +163,55 @@ pub fn ViewedPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
     );
 }
 ```
+
+Animated GIFs and WebPs are played by `AsyncImage` and the painters, from a URI or bytes, on every platform by KompozR's own decoders: each frame for as long as the file says (one of 10 ms or less for 100, as browsers do), as many times as it says. A new frame is only drawn (no recomposition, no layout), decoded on a worker thread just before; two or so are in memory however many there are. It stops where it isn't drawn — scrolled away, the window minimized, the app in the background — and goes on from there. As coil-gif has them on a request: `repeatCount` (`ImageRequest.REPEAT_INFINITE`, `ENCODED_LOOP_COUNT` by default), `onAnimationStart`, `onAnimationEnd`; `allowAnimation(false)` on a request or loader shows the first frame alone. `decode_image` gives the first frame; with `ImageRequestSize::with_allow_animation(true)` the bitmap's `animation()` gives the others.
+
+<!-- example: kt/graphics_animation/sticker.kt -->
+```kotlin
+package guide.graphics
+
+import plyg.kompozr.coil.*
+import plyg.kompozr.runtime.Kompozable
+import plyg.kompozr.ui.Modifier
+
+// An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
+@Kompozable
+fun Sticker(uri: String, still: Boolean, onPlayed: () -> Unit, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current)
+            .data(uri)
+            .allowAnimation(!still)
+            .repeatCount(1)
+            .onAnimationEnd { onPlayed() }
+            .build(),
+        contentDescription = "Sticker",
+        modifier = modifier,
+    )
+}
+```
+
+<!-- example: rs/graphics_animation/sticker.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// An animated sticker (a GIF or a WebP) played twice, then told of; where `still`, its first frame alone.
+#[kompozable]
+pub fn Sticker(uri: String, still: bool, on_played: Rc<dyn Fn()>, #[default(Modifier)] modifier: Modifier) {
+    AsyncImage(
+        ImageRequest::Builder(&LocalPlatformContext.current())
+            .data(uri)
+            .allow_animation(!still)
+            .repeat_count(1)
+            .on_animation_end(move || on_played())
+            .build(),
+        "Sticker".to_string(),
+        modifier = modifier,
+    );
+}
+```
+
+The memory cache keeps an image by its data. A local file's (a path, `file://`, `content://` where its provider tells) goes with the file's modified time and size: the cached image is shown at once, the file looked at on a worker thread, and loaded again if it changed. `memoryCacheKey("avatar-$version")` on a request (Rust: `memory_cache_key`) is the key in the data's place, and the file isn't looked at then.
 
 A bitmap can be any size up to 32768 px each way and 2^28 pixels in all (a 50 MP photo with a frame round it is 8192 x 7000): `ImageBitmap(width, height)` and `Canvas(imageBitmap)` (Rust: `ImageBitmap::new`, `Canvas::from_image`) draw into it with everything a `DrawScope` has, as Android's `Bitmap.createBitmap` and `Canvas(bitmap)` do. Where a bitmap is bigger than a GPU texture (KompozR's tiles are at most 4096 px, less where the device's textures are smaller), the renderer draws into it, keeps it and draws it in tiles, transparently: each tile gets the drawing moved by its corner, and `pixels()` reads all of it back. What comes back is what one texture of all of it makes, bit for bit: each pixel of a bitmap's drawing is worked out from where it is in the bitmap, and images' texels are fetched where they are in their source (meshes and shapes in perspective aside: see the limits). A bitmap too big for a texture is drawn on the screen from its tiles too (sampled as one texture would be), or scaled down to one for an image shader. Memory: the pixels (4 bytes each: 229 MB at 8192 x 7000), the GPU's copy while it keeps it, and one more copy while what was drawn is read back; uploads and readbacks go in bands of a few MB.
 

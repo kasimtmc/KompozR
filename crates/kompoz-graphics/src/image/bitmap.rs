@@ -1,5 +1,6 @@
 //! Bitmaps (Compose's ImageBitmap) and pixels read from them (Compose's PixelMap).
 
+use super::animation::ImageAnimation;
 use super::colors::{Conversion, FileColors, ImageColors};
 use super::gainmap::Gainmap;
 use super::icc::profile_colors;
@@ -57,6 +58,8 @@ struct Pixels {
     plain: Option<ImageBitmap>,
     /// What makes it HDR ([`ImageBitmap::set_gainmap`]).
     gainmap: Option<Box<Gainmap>>,
+    /// The picture's other frames ([`ImageBitmap::animation`]).
+    animation: Option<ImageAnimation>,
 }
 
 impl Pixels {
@@ -282,6 +285,7 @@ impl ImageBitmap {
             converted: Weak::new(),
             plain: None,
             gainmap: None,
+            animation: None,
         };
         ImageBitmap {
             data: Arc::new(BitmapData {
@@ -369,6 +373,19 @@ impl ImageBitmap {
     /// is next drawn. Its pixels stay the SDR picture's, which is what reads and encodes them.
     pub fn set_gainmap(&self, gainmap: Option<Gainmap>) {
         self.lock().gainmap = gainmap.map(Box::new);
+    }
+
+    /// The animated picture it is the first frame of, decoded where animation was allowed
+    /// ([`ImageRequestSize::allow_animation`](super::ImageRequestSize)); none for another. Drawn, the bitmap is that
+    /// frame: what plays the others is Coil's painters, or [`ImageAnimation::frames`].
+    pub fn animation(&self) -> Option<ImageAnimation> {
+        self.lock().animation.clone()
+    }
+
+    /// For decoders: the animation it is the first frame of.
+    #[doc(hidden)]
+    pub fn set_animation(&self, animation: Option<ImageAnimation>) {
+        self.lock().animation = animation;
     }
 
     /// For renderers, where they draw sRGB only (brushes, masks, meshes): it, or, a picture in other colors, a bitmap
@@ -478,6 +495,13 @@ impl ImageBitmap {
     /// (false otherwise, nothing changed).
     #[doc(hidden)]
     pub fn replace_pixels(&self, rgba: Vec<u8>) -> bool {
+        self.replace_pixels_in(rgba, None)
+    }
+
+    /// The same of pixels in `colors` (none: sRGB), as [`from_pixels_in`](ImageBitmap::from_pixels_in) keeps them (an
+    /// animated picture's frames).
+    #[doc(hidden)]
+    pub fn replace_pixels_in(&self, rgba: Vec<u8>, colors: Option<ImageColors>) -> bool {
         if self.config() != ImageBitmapConfig::Argb8888
             || rgba.len() != self.width() as usize * self.height() as usize * 4
         {
@@ -485,6 +509,7 @@ impl ImageBitmap {
         }
         let mut p = self.lock();
         p.drop_colors();
+        p.colors = colors;
         p.rgba = Arc::new(rgba);
         p.version += 1;
         p.cpu_version = p.version;

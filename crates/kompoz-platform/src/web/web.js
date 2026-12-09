@@ -1201,26 +1201,41 @@ class WebPlatform {
     // is), its EXIF orientation applied as `exif` says (0: none; 1: not a PNG's; 2: any), and further to fit `maxW`
     // by `maxH` (Coil's maxBitmapSize; 0: no limit that way): its pixels, after the width and height, kept for the
     // module (web_image_result). With `exif` + 4 a JPEG with a gain map (Ultra HDR) comes as its file's bytes, after a
-    // width and height of 0: KompozR decodes it (the browser's pixels have no gain map).
+    // width and height of 0: KompozR decodes it (the browser's pixels have no gain map). With `exif` + 8 so does a GIF or
+    // an animated WebP (the browser gives its first frame).
     loadImage(url, w, h, fill, exif, maxW, maxH) {
+        const load = async () => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.blob();
+        };
+        return this.decodeImage(url, load, w, h, fill, exif, maxW, maxH);
+    }
+
+    // What `load` gives (a Blob: a file's bytes) decoded as loadImage says; `name`: what it is called in the log.
+    decodeImage(name, load, w, h, fill, exif, maxW, maxH) {
         const hdr = (exif & 4) !== 0;
+        const animated = (exif & 8) !== 0;
         exif &= 3;
         const id = this.nextImage++;
         const entry = { done: false, bytes: null };
         this.images.set(id, entry);
         const work = (async () => {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const blob = await response.blob();
-            const magic = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+            const blob = await load();
+            const whole = async () => {
+                const bytes = new Uint8Array(8 + blob.size);
+                bytes.set(new Uint8Array(await blob.arrayBuffer()), 8);
+                entry.bytes = bytes;
+            };
+            const magic = new Uint8Array(await blob.slice(0, 21).arrayBuffer());
+            const text = String.fromCharCode(...magic);
+            const moves = text.startsWith("GIF8") || (text.startsWith("WEBPVP8X", 8) && (magic[20] & 2) !== 0);
+            if (animated && moves) return whole();
             if (hdr && magic[0] === 0xff && magic[1] === 0xd8) {
                 // (said in its metadata: the file's start)
                 const start = new TextDecoder("latin1").decode(await blob.slice(0, 1 << 18).arrayBuffer());
                 if (start.includes("hdr-gain-map/1.0/") || start.includes("urn:iso:std:iso:ts:21496:-1")) {
-                    const bytes = new Uint8Array(8 + blob.size);
-                    bytes.set(new Uint8Array(await blob.arrayBuffer()), 8);
-                    entry.bytes = bytes;
-                    return;
+                    return whole();
                 }
             }
             const png = magic[0] === 0x89 && magic[1] === 0x50 && magic[2] === 0x4e && magic[3] === 0x47;
@@ -1251,7 +1266,7 @@ class WebPlatform {
             bytes.set(pixels, 8);
             entry.bytes = bytes;
         })()
-            .catch((e) => this.glue.log(1, `kompoz: can't load ${url}: ${(e && e.message) || e}`))
+            .catch((e) => this.glue.log(1, `kompoz: can't load ${name}: ${(e && e.message) || e}`))
             .finally(() => {
                 entry.done = true;
             });
@@ -3323,6 +3338,10 @@ class WebPlatform {
             web_text_draw: (tp, tl, fp, fl, w, h, x, y) => glue.hold(this.draw(s(tp, tl), s(fp, fl), w, h, x, y)),
             web_image_load: (p, l, w, h, fill, exif, maxW, maxH) =>
                 this.loadImage(s(p, l), w, h, fill, exif, maxW, maxH),
+            web_image_decode: (p, l, w, h, fill, exif, maxW, maxH) => {
+                const blob = new Blob([glue.view(p, l).slice()]);
+                return this.decodeImage("an image's bytes", async () => blob, w, h, fill, exif, maxW, maxH);
+            },
             web_image_result: (id) => this.imageResult(id),
             web_aria: (p, l) => this.ariaApply(s(p, l)),
             web_frame_new: (id) => this.frameNew(id),

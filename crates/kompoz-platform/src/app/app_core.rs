@@ -25,7 +25,7 @@ use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{WindowActions, WindowFrame};
 use super::windows::menu_item;
 use super::{AppConfig, Event, MenuBarShown, MouseButton, Platform, TitleBar, TrayImage, WindowAction, WindowSpec};
-use crate::image_loader::{load_image_async, load_image_file, start_image_disk_cache, stop_image_loader};
+use crate::image_loader::{self, load_image_async, load_image_file, start_image_disk_cache, stop_image_loader};
 use crate::system::{app_cache_directory, log, read_file};
 use kompoz_coroutines::CoroutineContext;
 use kompoz_gpu::Renderer;
@@ -1605,11 +1605,18 @@ impl<P: Platform> AppCore<P> {
         }
         // (Drawn where there is a window to show it in: not the app's composition's, nor a hidden window's. While a
         // frame of ours still waits on the render thread — busy with the one before —, this one is composed but not
-        // drawn: the frame drawn as the render thread takes that one, woken for, has what is latest by then.)
+        // drawn: the frame drawn as the render thread takes that one, woken for, has what is latest by then. Nor is
+        // one drawn for what changed in a window minimized or out of sight: it is as it comes back.)
         let wanted = (redraw || shot.is_some() || self.show_frame || self.draw_pending)
             && self.window_open
             && self.gpu.is_some();
-        let drawn = wanted && (self.holds_script() || !self.render_behind());
+        let unseen = (self.minimized || self.hidden)
+            && shot.is_none()
+            && self.resize_frames == 0
+            && self.gpu.as_ref().is_some_and(|g| g.kept_size.is_some()) // (a window's first frame may be what maps it)
+            && !self.script.enabled()
+            && self.virtual_clock.is_none();
+        let drawn = wanted && !unseen && (self.holds_script() || !self.render_behind());
         let pending = std::mem::replace(&mut self.draw_pending, wanted && !drawn);
         if drawn {
             let redraw = redraw || pending;
@@ -2528,6 +2535,25 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn load_image_async(&self, model: &str, size: ImageRequestSize, done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>) {
         load_image_async(model, size, done);
+    }
+    fn load_image_stamped_async(
+        &self,
+        model: &str,
+        size: ImageRequestSize,
+        done: Box<dyn FnOnce(Option<ImageBitmap>, Option<String>) + Send>,
+    ) {
+        image_loader::load_image_stamped_async(model, size, done);
+    }
+    fn image_stamp_async(&self, model: &str, done: Box<dyn FnOnce(Option<String>) + Send>) {
+        image_loader::image_stamp_async(model, done);
+    }
+    fn decode_image_async(
+        &self,
+        bytes: Arc<[u8]>,
+        size: ImageRequestSize,
+        done: Box<dyn FnOnce(Option<ImageBitmap>) + Send>,
+    ) {
+        image_loader::decode_image_async(bytes, size, done);
     }
     fn get_clip_entry(&self) -> Option<ClipEntry> {
         self.platform.get_clip_entry()

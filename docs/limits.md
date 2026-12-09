@@ -110,10 +110,22 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Images are decoded whole before they are scaled down: a 100 MP photo decoded for a thumbnail takes 400 MB on the
   way. JPEGs are scaled down as they are decoded where a request or its loader says so (`allowJpegDctScaling(true)`; a
   progressive one still keeps the coefficients it needs: at 1/2, about 70 MB for 37 MP); on the web that does nothing
-  to http(s) URLs (the browser decodes them), nor on Android to what BitmapFactory decodes (HEIF, AVIF, GIF). Images
+  to http(s) URLs (the browser decodes them), nor on Android to what BitmapFactory decodes (HEIF, AVIF). Images
   to show are decoded at most 4096 px each way by default (Coil's `maxBitmapSize`), by powers of two;
   `ImageRequestSize::original()` or `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and
   2^28 pixels.
+- KompozR decodes PNG, JPEG, WebP, GIF and BMP on every platform, from files, URLs and bytes alike. HEIC and AVIF are
+  decoded by the system, where there is one that does: on Android by BitmapFactory (HEIC from Android 9, AVIF from
+  Android 12), on the web by the browser (AVIF; HEIC in Safari); on Linux, Windows and macOS they don't load. That is
+  for images a Coil request or the platform loads; `decode_image` (`decodeToImageBitmap`, resources) has KompozR's
+  decoders alone.
+- Animated pictures: GIF and WebP are played; an animated PNG, AVIF or HEIC shows its first picture. So does one whose
+  canvas is over 2^24 pixels (4096 x 4096). A GIF's color profile isn't read. On the web frames are decoded on the
+  page's thread, between its frames: a big animated WebP can make it drop some. A picture given to a shader, or drawn
+  from its bitmap, is its first frame.
+- The memory cache sees that a local file changed when an image of it is shown anew, not while it stays shown, and
+  only by its time and size; a `content://` one only where its provider has such a column; the app's assets and
+  http(s) URLs aren't looked at.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A

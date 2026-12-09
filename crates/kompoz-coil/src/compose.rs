@@ -500,20 +500,34 @@ impl AsyncImagePainter {
             let request = me.update_request(&input.request);
             let weak = Rc::downgrade(&me);
             drop(me);
-            let on_start = move |placeholder: Option<crate::request::Image>, _cached: bool| {
+            let shown = weak.clone();
+            let on_start = move |placeholder: Option<crate::request::Image>, cached: bool| {
                 if let Some(me) = weak.upgrade() {
-                    let filter_quality = me.filter_quality.get();
-                    let mut painter = placeholder.map(|p| p.as_painter(filter_quality));
+                    let q = me.filter_quality.get();
+                    // (the image to be itself stands still until it is here; a placeholder of the request's may move)
+                    let mut painter = placeholder.map(|p| if cached { p.still_painter(q) } else { p.as_painter(q) });
                     if painter.is_none() && request_uses_existing(&me) {
                         painter = me.painter.peek();
                     }
-                    me.update_state(AsyncImagePainterState::Loading { painter });
+                    me.update_state(AsyncImagePainterState::Loading { painter }, true);
                 }
             };
-            let result = input.image_loader.execute_with(request, &on_start).await;
-            if let Some(me) = this.upgrade() {
+            let has_shown = Cell::new(false);
+            let on_cached = |result: SuccessResult| {
+                if let Some(me) = shown.upgrade() {
+                    has_shown.set(true);
+                    let state = me.to_state(ImageResult::Success(result));
+                    me.update_state(state, true);
+                }
+            };
+            let result = input.image_loader.execute_with(request, &on_start, Some(&on_cached)).await;
+            // (None: what was shown from the cache is right. Its file can't be read now: it stays.)
+            if let (Some(result), Some(me)) = (result, this.upgrade())
+                && (!has_shown.get() || matches!(result, ImageResult::Success(_)))
+            {
                 let state = me.to_state(result);
-                me.update_state(state);
+                // (A changed file's picture in the old one's place: no fade from nothing.)
+                me.update_state(state, !has_shown.get());
             }
         }));
         self.set_job(Some(job));
@@ -538,20 +552,26 @@ impl AsyncImagePainter {
     fn to_state(&self, result: ImageResult) -> AsyncImagePainterState {
         let q = self.filter_quality.get();
         match result {
-            ImageResult::Success(s) => AsyncImagePainterState::Success { painter: s.image.as_painter(q), result: s },
+            ImageResult::Success(s) => {
+                AsyncImagePainterState::Success { painter: s.image.painter(q, Some(&s.request)), result: s }
+            }
             ImageResult::Error(e) => {
                 AsyncImagePainterState::Error { painter: e.image.as_ref().map(|i| i.as_painter(q)), result: e }
             }
         }
     }
 
-    fn update_state(&self, state: AsyncImagePainterState) {
+    fn update_state(&self, state: AsyncImagePainterState, crossfade: bool) {
         let previous = self.state.peek();
         let transform = self.transform.borrow().clone();
         let current = transform(state);
         self.state.set(current.clone());
-        let painter = maybe_new_crossfade_painter(&previous, &current, &self.content_scale.borrow())
-            .or_else(|| current.painter());
+        let fade = if crossfade {
+            maybe_new_crossfade_painter(&previous, &current, &self.content_scale.borrow())
+        } else {
+            None
+        };
+        let painter = fade.or_else(|| current.painter());
         self.painter.set(painter);
         let on_state = self.on_state.borrow().clone();
         if let Some(listener) = on_state {
