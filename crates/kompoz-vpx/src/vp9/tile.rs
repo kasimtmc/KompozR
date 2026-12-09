@@ -151,8 +151,10 @@ pub(crate) struct FrameInfo<'a, T> {
     pub sign_bias: [bool; 4],
     pub prev_seg_ids: &'a [u8],
     pub prev_mvs: Option<&'a [PrevMv]>,
-    /// LAST, GOLDEN, ALTREF (None in intra frames).
+    /// LAST, GOLDEN, ALTREF (None in intra frames, and while only parsing).
     pub refs: [Option<RefView<'a, T>>; 3],
+    /// Whether each reference is there to predict from (once reconstructed).
+    pub has_ref: [bool; 3],
     /// `dq[segment][plane > 0]`: the DC and AC dequantization factors.
     pub dq: [[[i32; 2]; 2]; 8],
 }
@@ -736,7 +738,7 @@ impl<T: Pixel> TileDecoder<'_, '_, '_, T> {
         let fc = f.fc;
         self.read_ref_frames(bd, b, nb);
         for j in 0..2 {
-            if b.ref_frame[j] > 0 && f.refs[b.ref_frame[j] as usize - 1].is_none() {
+            if b.ref_frame[j] > 0 && !f.has_ref[b.ref_frame[j] as usize - 1] {
                 return Err(Error::MissingReference);
             }
         }
