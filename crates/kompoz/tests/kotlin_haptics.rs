@@ -26,6 +26,10 @@ kompoz! {
         ),
     )
 
+    data class Sample(val name: String, val pattern: HapticPattern)
+
+    fun sampleText(): String = "${Sample("kabarma", swell)}"
+
     @Kompozable
     fun Feedback() {
         val haptics = LocalHapticEngine.current
@@ -279,6 +283,13 @@ fn without_the_permission() {
 }
 
 fn patterns_are_checked() {
+    assert_eq!(
+        sample_text(),
+        "Sample(name=kabarma, pattern=HapticPattern(events=[HapticEvent(timeMillis=0, durationMillis=400, \
+         intensity=0.8, sharpness=0.5)], curves=[HapticParameterCurve(parameter=Intensity, \
+         points=[HapticCurvePoint(timeMillis=0, value=0.0), HapticCurvePoint(timeMillis=400, value=1.0)], \
+         timeMillis=0)], durationMillis=400))"
+    );
     let tap = |time_millis: i32| HapticEvent { time_millis, duration_millis: 0, intensity: 1.0, sharpness: 0.5 };
     let curve = |time_millis: i32, points: &[(i32, f32)]| HapticParameterCurve {
         parameter: HapticParameter::Sharpness,

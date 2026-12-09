@@ -17,6 +17,7 @@
 use crate::platform::PlatformHandle;
 use kompoz_coroutines::{CoroutineScope, Dispatcher, Job, delay};
 use kompoz_lifecycle::LifecycleState;
+use kompoz_runtime::kt::KtToString;
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KotlinProperties, MutableState, kompozable, mutable_state_of, named,
     on_dispose, remember_keyed,
@@ -341,6 +342,28 @@ pub struct HapticCapabilities {
     pub primitives: Vec<HapticPrimitive>,
     /// The app's Android manifest doesn't declare `android.permission.VIBRATE`: the rest says there is nothing.
     pub is_permission_missing: bool,
+}
+
+/// `toString()` as a Kotlin data class writes it (an app's own data class can hold them).
+macro_rules! data_text {
+    ($($t:ident($($name:literal: $value:ident $(($($call:tt)*))?),*);)*) => {$(
+        impl KtToString for $t {
+            fn kt_write(&self, out: &mut String) {
+                let fields = [$(($name, self.$value $(($($call)*))?.kt_to_string())),*];
+                let fields = fields.map(|(name, value)| format!("{name}={value}"));
+                out.push_str(&format!("{}({})", stringify!($t), fields.join(", ")));
+            }
+        }
+    )*};
+}
+data_text! {
+    HapticEvent("timeMillis": time_millis, "durationMillis": duration_millis, "intensity": intensity, "sharpness": sharpness);
+    HapticCurvePoint("timeMillis": time_millis, "value": value);
+    HapticParameterCurve("parameter": parameter, "points": points, "timeMillis": time_millis);
+    HapticPattern("events": events(), "curves": curves(), "durationMillis": duration_millis());
+    HapticCapabilities("hasVibrator": has_vibrator, "hasAmplitudeControl": has_amplitude_control,
+        "hasSharpnessControl": has_sharpness_control, "hasEffects": has_effects, "primitives": primitives,
+        "isPermissionMissing": is_permission_missing);
 }
 
 impl HapticCapabilities {
