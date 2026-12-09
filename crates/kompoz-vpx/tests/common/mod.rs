@@ -178,12 +178,12 @@ pub fn decode_all(data: &[u8]) -> Vec<Frame> {
     decode_all_with(data, 8)
 }
 
-/// Decodes a whole IVF file with ours, VP9 on (at most) `threads` threads: every shown frame.
+/// Decodes a whole IVF file with ours on (at most) `threads` threads: every shown frame.
 pub fn decode_all_with(data: &[u8], threads: usize) -> Vec<Frame> {
     let reader = IvfReader::new(data).unwrap();
     let vp9 = &reader.header.fourcc == b"VP90";
     let mut frames = Vec::new();
-    let mut vp8 = Vp8Decoder::new();
+    let mut vp8 = Vp8Decoder::with_threads(threads);
     let mut vp9d = Vp9Decoder::with_threads(threads);
     for (i, packet) in reader.enumerate() {
         let packet = packet.unwrap();
@@ -205,10 +205,9 @@ pub fn check(path: &Path) {
     check_md5s(path, &data, &expected);
 }
 
-/// Checks ours against a list of expected frame MD5s, decoding VP9 with each of [`THREADS`].
+/// Checks ours against a list of expected frame MD5s, decoding with each of [`THREADS`].
 pub fn check_md5s(path: &Path, data: &[u8], expected: &[String]) {
-    let vp9 = &data[8..12] == b"VP90";
-    for &threads in if vp9 { &THREADS[..] } else { &THREADS[..1] } {
+    for threads in THREADS {
         let frames = decode_all_with(data, threads);
         for (i, (frame, want)) in frames.iter().zip(expected).enumerate() {
             let got = md5_hex(&frame.to_packed_visible());

@@ -1,7 +1,7 @@
-//! VP9 decoded on 1, 2, 3, 4 and 8 threads (tile columns decoded side by side, the loop filter a wavefront of
-//! superblock rows overlapping the decoding): every thread count gives libvpx's frames. These streams have many
-//! superblock rows and columns, one or several tile columns and tile rows, sizes that are not whole superblocks,
-//! and every subsampling.
+//! VP9 and VP8 decoded on 1, 2, 3, 4 and 8 threads (VP9's tile columns decoded side by side; both loop filters a
+//! wavefront of rows overlapping the decoding): every thread count gives libvpx's frames. These streams have many
+//! superblock (macroblock) rows and columns, one or several tile columns and tile rows, sizes that are not whole
+//! superblocks, every subsampling, and both VP8 filters.
 
 mod common;
 
@@ -90,6 +90,45 @@ fn tiny_frames() {
     }
 }
 
+const VP8: &[&str] = &["-c:v", "libvpx", "-cpu-used", "4", "-deadline", "good"];
+
+fn vp8<'a>(src: &'a [String], rest: &'a [&'a str]) -> Vec<&'a str> {
+    src.iter().map(String::as_str).chain(VP8.iter().copied()).chain(rest.iter().copied()).collect()
+}
+
+#[test]
+fn vp8_many_macroblocks() {
+    // 1288 wide: libvpx's filter threads wait 16 macroblocks at a time.
+    let src = moving("1288x724", 6);
+    conformance("vp8-mt-1288", &vp8(&src, &["-b:v", "2M"]));
+}
+
+#[test]
+fn vp8_odd_size_partitions() {
+    let src = moving("714x405", 8);
+    conformance("vp8-mt-714", &vp8(&src, &["-b:v", "500k", "-slices", "4"]));
+}
+
+#[test]
+fn vp8_low_rate() {
+    let src = moving("640x360", 8);
+    conformance("vp8-mt-low", &vp8(&src, &["-b:v", "50k", "-sharpness", "3"]));
+}
+
+#[test]
+fn vp8_simple_filter() {
+    let src = moving("520x300", 8);
+    conformance("vp8-mt-simple", &vp8(&src, &["-b:v", "150k", "-profile:v", "1"]));
+}
+
+#[test]
+fn vp8_tiny_frames() {
+    for size in ["8x8", "2x2", "18x34", "34x18"] {
+        let src = moving(size, 4);
+        conformance(&format!("vp8-mt-tiny-{size}"), &vp8(&src, &["-b:v", "20k"]));
+    }
+}
+
 /// Damaged frames end in an error (or in wrong pictures), never in a hang or a panic: a thread that fails stops
 /// the others waiting for its rows.
 #[test]
@@ -100,12 +139,20 @@ fn damaged_frames_end() {
     ) else {
         return;
     };
-    let data = std::fs::read(path).unwrap();
+    damage(&std::fs::read(path).unwrap(), true);
+    if let Some(path) = common::stream("vp8-mt-1288", &vp8(&moving("1288x724", 6), &["-b:v", "2M"])) {
+        damage(&std::fs::read(path).unwrap(), false);
+    }
+}
+
+/// Decodes `data` (VP9's or VP8's) with damaged packets: any result but a hang or a panic will do.
+fn damage(data: &[u8], vp9: bool) {
     let packets: Vec<Vec<u8>> =
-        kompoz_vpx::ivf::IvfReader::new(&data).unwrap().map(|p| p.unwrap().data.to_vec()).collect();
+        kompoz_vpx::ivf::IvfReader::new(data).unwrap().map(|p| p.unwrap().data.to_vec()).collect();
     for threads in common::THREADS {
         for (seed, cut) in [(1u32, false), (7, false), (3, true)] {
-            let mut d = kompoz_vpx::Vp9Decoder::with_threads(threads);
+            let mut d9 = kompoz_vpx::Vp9Decoder::with_threads(threads);
+            let mut d8 = kompoz_vpx::Vp8Decoder::with_threads(threads);
             let mut state = seed;
             for (i, p) in packets.iter().enumerate() {
                 let mut p = p.clone();
@@ -121,7 +168,7 @@ fn damaged_frames_end() {
                         }
                     }
                 }
-                let _ = d.decode(&p);
+                let _ = if vp9 { d9.decode(&p) } else { d8.decode(&p) };
             }
         }
     }

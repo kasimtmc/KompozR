@@ -10,8 +10,9 @@ use std::sync::Arc;
 
 use crate::bool_decoder::BoolDecoder;
 use crate::frame::{ColorSpace, Frame, FramePool, Pixel, Samples};
+use crate::wavefront::{AbortOnUnwind, FailOnUnwind, Halo, Pipe};
 use crate::{Error, Result};
-use loopfilter::MbFilter;
+use loopfilter::{Above, MbFilter};
 use modes::*;
 use predict::{Edges, RefPlane};
 use tables::*;
@@ -80,6 +81,7 @@ pub struct Vp8Decoder {
     last_shown: Option<Frame>,
     /// The macroblock records of the frame being decoded, with a border row above and column on the left.
     mbs: Vec<MbInfo>,
+    threads: usize,
 }
 
 impl Default for Vp8Decoder {
@@ -96,7 +98,16 @@ struct FrameHeader {
 }
 
 impl Vp8Decoder {
+    /// A decoder that runs its loop filter on as many threads as the machine has (at most 8), beside the
+    /// decoding.
     pub fn new() -> Vp8Decoder {
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        Vp8Decoder::with_threads(threads)
+    }
+
+    /// A decoder using at most `threads` threads (1: all on the caller's thread). The macroblock rows are decoded
+    /// in order on the caller's thread; the others filter the rows already decoded, several rows at once.
+    pub fn with_threads(threads: usize) -> Vp8Decoder {
         Vp8Decoder {
             pool: FramePool::default(),
             refs: [None, None, None, None],
@@ -113,6 +124,7 @@ impl Vp8Decoder {
             sign_bias: [false; 4],
             last_shown: None,
             mbs: Vec::new(),
+            threads: threads.max(1),
         }
     }
 
@@ -399,128 +411,188 @@ impl Vp8Decoder {
                 prob_golden,
                 sign_bias: self.sign_bias,
             };
-            let mut above_ctx: Vec<TokenCtx> = vec![[false; 9]; mb_cols];
-            let mut row_filters = vec![MbFilter::default(); mb_cols];
-            let mut prev_filters = vec![MbFilter::default(); mb_cols];
-            let mut coeffs: MbCoeffs = [[0; 16]; 25];
-            for mb_y in 0..mb_rows {
-                let tokens = &mut partitions[mb_y % num_partitions];
-                let mut left_ctx: TokenCtx = [false; 9];
-                for mb_x in 0..mb_cols {
-                    // Modes.
-                    let idx = (mb_y + 1) * mbs_stride + mb_x + 1;
-                    let mut mb = MbInfo::default();
-                    let map_idx = mb_y * mb_cols + mb_x;
-                    if self.segmentation.update_map {
-                        let p = &self.segmentation.tree_probs;
-                        let s = if bd.read(p[0]) { 2 + bd.read(p[2]) as u8 } else { bd.read(p[1]) as u8 };
-                        self.segment_map[map_idx] = s;
-                    } else if key {
-                        self.segment_map[map_idx] = 0;
+            let lf_on = filter_level != 0;
+            let halos: Vec<Halo<u8>> = if lf_on && self.threads > 1 {
+                (1..mb_rows).map(|_| Halo::new(mb_cols, HALO_CELL, sync_range(self.width))).collect()
+            } else {
+                Vec::new()
+            };
+            let pipe: Pipe<Band> = Pipe::new(mb_rows, 1);
+            let band_len = [16 * strides[0], 8 * strides[1], 8 * strides[2]];
+            let threads = self.threads;
+            let filter = |k: usize, mut bands: Vec<Band>| {
+                let band = bands.pop().expect("a row");
+                let above = k.checked_sub(1).map(|a| &halos[a]);
+                if !filter_band(band, &strides, simple_filter, above, halos.get(k)) {
+                    pipe.fail();
+                }
+            };
+            // Whether the rows are filtered on other threads (else here, in place, each row once the next one is
+            // decoded).
+            let apart = lf_on && threads > 1;
+            // The planes from the first row still decoded from on.
+            let mut tails: [&mut [u8]; 3] = [py, pu, pv];
+            // Decodes the macroblock rows in order, filtering or handing over each row once the next row is decoded
+            // (whose intra prediction reads the row's last samples unfiltered).
+            let mut decode_rows = || -> Result<()> {
+                let give = |k: usize, band| pipe.give(k, 0, band);
+                let mut row_filters: Vec<Vec<MbFilter>> = Vec::with_capacity(mb_rows);
+                let mut above_ctx: Vec<TokenCtx> = vec![[false; 9]; mb_cols];
+                let mut coeffs: MbCoeffs = [[0; 16]; 25];
+                for mb_y in 0..mb_rows {
+                    if apart && mb_y >= 2 {
+                        let planes = split_band(&mut tails, &band_len);
+                        give(mb_y - 2, Band { planes, filters: std::mem::take(&mut row_filters[mb_y - 2]) });
                     }
-                    mb.segment = if self.segmentation.enabled { self.segment_map[map_idx] } else { 0 };
-                    mb.skip = skip_enabled && bd.read(skip_prob);
-                    let (above, left, above_left) =
-                        (self.mbs[idx - mbs_stride], self.mbs[idx - 1], self.mbs[idx - mbs_stride - 1]);
-                    if key {
-                        read_kf_modes(&mut bd, &mut mb, &above, &left);
-                    } else {
-                        let bounds = Bounds::of(mb_x, mb_y, mb_cols, mb_rows);
-                        read_inter_modes(&mut bd, &mode_probs, &mut mb, &above, &left, &above_left, &bounds);
-                    }
-                    self.mbs[idx] = mb;
-
-                    // Coefficients.
-                    let has_y2 = mb.y_mode != B_PRED && mb.y_mode != SPLITMV;
-                    let nz = if mb.skip {
-                        tokens::skip_mb_tokens(has_y2, &mut above_ctx[mb_x], &mut left_ctx);
-                        tokens::Nonzero::default()
-                    } else {
-                        coeffs = [[0; 16]; 25];
-                        tokens::read_mb_tokens(
-                            tokens,
-                            &self.probs.coeff,
-                            &dequant[mb.segment as usize],
-                            has_y2,
-                            &mut above_ctx[mb_x],
-                            &mut left_ctx,
-                            &mut coeffs,
-                        )
-                    };
-                    if has_y2 && nz.any != 0 {
-                        // The Y2 block's inverse WHT gives the Y blocks' DC values.
-                        let dc = if nz.any & (1 << 24) != 0 { predict::inverse_wht(&coeffs[24]) } else { [0; 16] };
-                        for i in 0..16 {
-                            coeffs[i][0] = dc[i];
+                    // The first row in `tails`.
+                    let base = if apart { mb_y.saturating_sub(1) } else { 0 };
+                    let mut filters_row = vec![MbFilter::default(); mb_cols];
+                    let tokens = &mut partitions[mb_y % num_partitions];
+                    let mut left_ctx: TokenCtx = [false; 9];
+                    for mb_x in 0..mb_cols {
+                        // Modes.
+                        let idx = (mb_y + 1) * mbs_stride + mb_x + 1;
+                        let mut mb = MbInfo::default();
+                        let map_idx = mb_y * mb_cols + mb_x;
+                        if self.segmentation.update_map {
+                            let p = &self.segmentation.tree_probs;
+                            let s = if bd.read(p[0]) { 2 + bd.read(p[2]) as u8 } else { bd.read(p[1]) as u8 };
+                            self.segment_map[map_idx] = s;
+                        } else if key {
+                            self.segment_map[map_idx] = 0;
                         }
-                    }
-                    let mut nz = nz;
-                    if has_y2 && nz.any & (1 << 24) != 0 {
-                        // Every Y block may have a DC now.
-                        nz.any |= 0xffff;
-                    }
-
-                    // Prediction and reconstruction.
-                    if mb.ref_frame == INTRA_FRAME {
-                        reconstruct_intra(
-                            &mut [&mut *py, &mut *pu, &mut *pv],
-                            &strides,
-                            mb_x,
-                            mb_y,
-                            mb_cols,
-                            &mb,
-                            &coeffs,
-                            nz,
-                        );
-                    } else {
-                        let r = refs[mb.ref_frame as usize].as_ref().ok_or(Error::MissingReference)?;
-                        reconstruct_inter(
-                            &mut [&mut *py, &mut *pu, &mut *pv],
-                            &strides,
-                            r,
-                            mb_x,
-                            mb_y,
-                            &mb,
-                            &coeffs,
-                            nz,
-                            filters,
-                            full_pixel,
-                        );
-                    }
-
-                    // Loop filter parameters.
-                    let mut level = filter_level;
-                    if self.segmentation.enabled {
-                        let v = self.segmentation.filter_level[mb.segment as usize] as i32;
-                        level = if self.segmentation.absolute { v } else { level + v };
-                        level = level.clamp(0, 63);
-                    }
-                    if self.lf_delta_enabled {
-                        level += self.ref_lf_delta[mb.ref_frame as usize] as i32;
-                        if mb.ref_frame == INTRA_FRAME {
-                            if mb.y_mode == B_PRED {
-                                level += self.mode_lf_delta[0] as i32;
-                            }
-                        } else if mb.y_mode == ZEROMV {
-                            level += self.mode_lf_delta[1] as i32;
-                        } else if mb.y_mode == SPLITMV {
-                            level += self.mode_lf_delta[3] as i32;
+                        mb.segment = if self.segmentation.enabled { self.segment_map[map_idx] } else { 0 };
+                        mb.skip = skip_enabled && bd.read(skip_prob);
+                        let (above, left, above_left) =
+                            (self.mbs[idx - mbs_stride], self.mbs[idx - 1], self.mbs[idx - mbs_stride - 1]);
+                        if key {
+                            read_kf_modes(&mut bd, &mut mb, &above, &left);
                         } else {
-                            level += self.mode_lf_delta[2] as i32;
+                            let bounds = Bounds::of(mb_x, mb_y, mb_cols, mb_rows);
+                            read_inter_modes(&mut bd, &mode_probs, &mut mb, &above, &left, &above_left, &bounds);
+                        }
+                        self.mbs[idx] = mb;
+
+                        // Coefficients.
+                        let has_y2 = mb.y_mode != B_PRED && mb.y_mode != SPLITMV;
+                        let nz = if mb.skip {
+                            tokens::skip_mb_tokens(has_y2, &mut above_ctx[mb_x], &mut left_ctx);
+                            tokens::Nonzero::default()
+                        } else {
+                            coeffs = [[0; 16]; 25];
+                            tokens::read_mb_tokens(
+                                tokens,
+                                &self.probs.coeff,
+                                &dequant[mb.segment as usize],
+                                has_y2,
+                                &mut above_ctx[mb_x],
+                                &mut left_ctx,
+                                &mut coeffs,
+                            )
+                        };
+                        if has_y2 && nz.any != 0 {
+                            // The Y2 block's inverse WHT gives the Y blocks' DC values.
+                            let dc = if nz.any & (1 << 24) != 0 { predict::inverse_wht(&coeffs[24]) } else { [0; 16] };
+                            for i in 0..16 {
+                                coeffs[i][0] = dc[i];
+                            }
+                        }
+                        let mut nz = nz;
+                        if has_y2 && nz.any & (1 << 24) != 0 {
+                            // Every Y block may have a DC now.
+                            nz.any |= 0xffff;
+                        }
+
+                        // Prediction and reconstruction.
+                        let [a, b, c] = &mut tails;
+                        let mut cur3: [&mut [u8]; 3] = [&mut **a, &mut **b, &mut **c];
+                        if mb.ref_frame == INTRA_FRAME {
+                            reconstruct_intra(&mut cur3, &strides, mb_x, mb_y - base, mb_cols, &mb, &coeffs, nz);
+                        } else {
+                            let r = refs[mb.ref_frame as usize].as_ref().ok_or(Error::MissingReference)?;
+                            reconstruct_inter(
+                                &mut cur3, &strides, r, mb_x, mb_y, &mb, &coeffs, nz, filters, full_pixel, base,
+                            );
+                        }
+
+                        // Loop filter parameters.
+                        let mut level = filter_level;
+                        if self.segmentation.enabled {
+                            let v = self.segmentation.filter_level[mb.segment as usize] as i32;
+                            level = if self.segmentation.absolute { v } else { level + v };
+                            level = level.clamp(0, 63);
+                        }
+                        if self.lf_delta_enabled {
+                            level += self.ref_lf_delta[mb.ref_frame as usize] as i32;
+                            if mb.ref_frame == INTRA_FRAME {
+                                if mb.y_mode == B_PRED {
+                                    level += self.mode_lf_delta[0] as i32;
+                                }
+                            } else if mb.y_mode == ZEROMV {
+                                level += self.mode_lf_delta[1] as i32;
+                            } else if mb.y_mode == SPLITMV {
+                                level += self.mode_lf_delta[3] as i32;
+                            } else {
+                                level += self.mode_lf_delta[2] as i32;
+                            }
+                        }
+                        let mut f = filter_params(level, key);
+                        f.inner = nz.any != 0 || mb.y_mode == B_PRED || mb.y_mode == SPLITMV;
+                        filters_row[mb_x] = f;
+                    }
+                    row_filters.push(filters_row);
+                    if lf_on && !apart && mb_y > 0 {
+                        filter_row(&mut tails, &strides, mb_y - 1, &row_filters[mb_y - 1], simple_filter);
+                    }
+                }
+                if apart {
+                    for k in mb_rows.saturating_sub(2)..mb_rows {
+                        let planes = split_band(&mut tails, &band_len);
+                        give(k, Band { planes, filters: std::mem::take(&mut row_filters[k]) });
+                    }
+                } else if lf_on {
+                    filter_row(&mut tails, &strides, mb_rows - 1, &row_filters[mb_rows - 1], simple_filter);
+                }
+                Ok(())
+            };
+            let result = if !apart {
+                decode_rows()
+            } else {
+                // The decoding on this thread, the filtering on the others (a wavefront of rows), then here too.
+                std::thread::scope(|s| {
+                    let filter_rows = || {
+                        let _fail = FailOnUnwind(&pipe);
+                        while let Some((k, bands)) = pipe.take(true) {
+                            filter(k, bands);
+                        }
+                    };
+                    let workers: Vec<_> = (1..threads).map(|_| s.spawn(filter_rows)).collect();
+                    let r = {
+                        let _fail = FailOnUnwind(&pipe);
+                        decode_rows()
+                    };
+                    if r.is_err() {
+                        pipe.fail();
+                    } else {
+                        filter_rows();
+                    }
+                    for w in workers {
+                        if w.join().is_err() {
+                            pipe.fail();
                         }
                     }
-                    let mut f = filter_params(level, key);
-                    f.inner = nz.any != 0 || mb.y_mode == B_PRED || mb.y_mode == SPLITMV;
-                    row_filters[mb_x] = f;
-                }
-                // Filter the row above (this row's intra prediction has used it unfiltered).
-                if filter_level != 0 && mb_y > 0 {
-                    filter_row(&mut [&mut *py, &mut *pu, &mut *pv], &strides, mb_y - 1, &prev_filters, simple_filter);
-                }
-                std::mem::swap(&mut row_filters, &mut prev_filters);
+                    r
+                })
+            };
+            result?;
+            if pipe.failed() {
+                return Err(Error::Invalid("VP8 loop filter thread"));
             }
-            if filter_level != 0 && mb_rows > 0 {
-                filter_row(&mut [&mut *py, &mut *pu, &mut *pv], &strides, mb_rows - 1, &prev_filters, simple_filter);
+            drop(pipe);
+            // The rows each macroblock row's filter shared with the next one's, back into the frame.
+            let mut planes = planes.planes_mut();
+            for (k, halo) in halos.iter().enumerate() {
+                write_back(halo, k, &mut planes, &strides);
             }
         }
 
@@ -718,8 +790,11 @@ fn reconstruct_inter(
     nz: tokens::Nonzero,
     filters: &[[i32; 6]; 8],
     full_pixel: bool,
+    base: usize,
 ) {
     let (x0, y0) = (mb_x * 16, mb_y * 16);
+    // Where the planes' rows start: the samples are written at rows counted from there.
+    let (ly0, lcy0) = ((mb_y - base) * 16, (mb_y - base) * 8);
     // Luma.
     {
         let stride = strides[0];
@@ -729,22 +804,22 @@ fn reconstruct_inter(
                 for q in 0..4 {
                     let (bx, by) = ((q & 1) * 8, (q >> 1) * 8);
                     let mv = mb.mvs[(q >> 1) * 8 + (q & 1) * 2];
-                    let pos = (y0 + by) * stride + x0 + bx;
+                    let pos = (ly0 + by) * stride + x0 + bx;
                     predict::predict_inter(&r[0], x0 + bx, y0 + by, 8, 8, mv, filters, px, pos, stride);
                 }
             } else {
                 for b in 0..16 {
                     let (bx, by) = ((b & 3) * 4, (b >> 2) * 4);
-                    let pos = (y0 + by) * stride + x0 + bx;
+                    let pos = (ly0 + by) * stride + x0 + bx;
                     predict::predict_inter(&r[0], x0 + bx, y0 + by, 4, 4, mb.mvs[b], filters, px, pos, stride);
                 }
             }
         } else {
-            let pos = y0 * stride + x0;
+            let pos = ly0 * stride + x0;
             predict::predict_inter(&r[0], x0, y0, 16, 16, mb.mv, filters, px, pos, stride);
         }
         for b in 0..16 {
-            let p = (y0 + (b >> 2) * 4) * stride + x0 + (b & 3) * 4;
+            let p = (ly0 + (b >> 2) * 4) * stride + x0 + (b & 3) * 4;
             add_residual(&coeffs[b], nz, b, px, p, stride);
         }
     }
@@ -778,32 +853,150 @@ fn reconstruct_inter(
         if mb.y_mode == SPLITMV {
             for j in 0..4 {
                 let (bx, by) = ((j & 1) * 4, (j >> 1) * 4);
-                let pos = (cy0 + by) * stride + cx0 + bx;
+                let pos = (lcy0 + by) * stride + cx0 + bx;
                 predict::predict_inter(&r[plane], cx0 + bx, cy0 + by, 4, 4, cmv[j], filters, px, pos, stride);
             }
         } else {
-            let pos = cy0 * stride + cx0;
+            let pos = lcy0 * stride + cx0;
             predict::predict_inter(&r[plane], cx0, cy0, 8, 8, cmv[0], filters, px, pos, stride);
         }
         let first = if plane == 1 { 16 } else { 20 };
         for j in 0..4 {
-            let p = (cy0 + (j >> 1) * 4) * stride + cx0 + (j & 1) * 4;
+            let p = (lcy0 + (j >> 1) * 4) * stride + cx0 + (j & 1) * 4;
             add_residual(&coeffs[first + j], nz, first + j, px, p, stride);
         }
     }
 }
 
-fn filter_row(planes: &mut [&mut [u8]; 3], strides: &[usize; 3], mb_y: usize, filters: &[MbFilter], simple: bool) {
+/// Filters macroblock row `k` of the frame's planes in place (one thread decoding and filtering).
+fn filter_row(planes: &mut [&mut [u8]; 3], strides: &[usize; 3], k: usize, filters: &[MbFilter], simple: bool) {
+    let above = || if k > 0 { Above::InPlace } else { Above::None };
     for (mb_x, f) in filters.iter().enumerate() {
         if f.level == 0 {
             continue;
         }
         if simple {
-            loopfilter::filter_mb_simple(planes[0], strides[0], mb_x, mb_y, f);
+            loopfilter::filter_mb_simple(planes[0], strides[0], mb_x, k * 16, f, above());
         } else {
-            loopfilter::filter_mb_normal(planes[0], strides[0], mb_x, mb_y, 16, f);
-            loopfilter::filter_mb_normal(planes[1], strides[1], mb_x, mb_y, 8, f);
-            loopfilter::filter_mb_normal(planes[2], strides[2], mb_x, mb_y, 8, f);
+            loopfilter::filter_mb_normal(planes[0], strides[0], mb_x, k * 16, 16, f, above());
+            loopfilter::filter_mb_normal(planes[1], strides[1], mb_x, k * 8, 8, f, above());
+            loopfilter::filter_mb_normal(planes[2], strides[2], mb_x, k * 8, 8, f, above());
         }
     }
+}
+
+/// A macroblock row on its way to the loop filter: its samples in each plane, and its macroblocks' filters.
+struct Band<'a> {
+    planes: [&'a mut [u8]; 3],
+    filters: Vec<MbFilter>,
+}
+
+/// A halo cell ([`Halo`]): a macroblock's last four rows of luma, then of each chroma plane (four: the most the
+/// next row's filter reads above its top edge).
+const HALO_CELL: usize = 4 * 16 + 2 * 4 * 8;
+
+/// Where plane `plane`'s rows are in a halo cell, and the plane's macroblock size.
+fn halo_part(plane: usize) -> (usize, usize) {
+    match plane {
+        0 => (0, 16),
+        1 => (64, 8),
+        _ => (96, 8),
+    }
+}
+
+/// libvpx's VP8 sync range: how many macroblocks a row's filter waits for at a time on the row above.
+fn sync_range(width: u32) -> usize {
+    match width {
+        0..640 => 1,
+        640..=1280 => 8,
+        1281..=2560 => 16,
+        _ => 32,
+    }
+}
+
+/// Takes the next macroblock row off the front of `tails`.
+fn split_band<'a>(tails: &mut [&'a mut [u8]; 3], len: &[usize; 3]) -> [&'a mut [u8]; 3] {
+    std::array::from_fn(|p| {
+        let (band, rest) = std::mem::take(&mut tails[p]).split_at_mut(len[p]);
+        tails[p] = rest;
+        band
+    })
+}
+
+/// Copies macroblock column `c`'s last rows from a row into its halo cell.
+fn fill(halo: &Halo<u8>, band: &Band, strides: &[usize; 3], c: usize) {
+    let mut cell = halo.cell(c);
+    for p in 0..3 {
+        let (off, size) = halo_part(p);
+        for (r, dst) in cell[off..off + 4 * size].chunks_exact_mut(size).enumerate() {
+            let at = (size - 4 + r) * strides[p] + c * size;
+            dst.copy_from_slice(&band.planes[p][at..at + size]);
+        }
+    }
+}
+
+/// Puts macroblock row `k`'s halo back into the frame's planes.
+fn write_back(halo: &Halo<u8>, k: usize, planes: &mut [&mut [u8]; 3], strides: &[usize; 3]) {
+    for c in 0..halo.cols() {
+        let cell = halo.cell(c);
+        for p in 0..3 {
+            let (off, size) = halo_part(p);
+            for (r, src) in cell[off..off + 4 * size].chunks_exact(size).enumerate() {
+                let at = (k * size + size - 4 + r) * strides[p] + c * size;
+                planes[p][at..at + size].copy_from_slice(src);
+            }
+        }
+    }
+}
+
+/// Filters a macroblock row, macroblock by macroblock (section 15). `above`: the row above's halo, whose rows this
+/// row's top edges filter, waited for column by column; `below`: this row's halo, published for the next row.
+/// False if the row above's filter stopped (this row then is not finished).
+fn filter_band(
+    band: Band,
+    strides: &[usize; 3],
+    simple: bool,
+    above: Option<&Halo<u8>>,
+    below: Option<&Halo<u8>>,
+) -> bool {
+    let _guard = AbortOnUnwind(below);
+    let cols = band.filters.len();
+    for mb_x in 0..cols {
+        if let Some(a) = above
+            && !a.wait_for(mb_x)
+        {
+            if let Some(b) = below {
+                b.abort();
+            }
+            return false;
+        }
+        let f = band.filters[mb_x];
+        if f.level != 0 {
+            let mut cell = above.map(|a| a.cell(mb_x));
+            for p in 0..if simple { 1 } else { 3 } {
+                let (off, size) = halo_part(p);
+                let above = match cell.as_deref_mut() {
+                    Some(c) => Above::Apart(&mut c[off..off + 4 * size]),
+                    None => Above::None,
+                };
+                if simple {
+                    loopfilter::filter_mb_simple(band.planes[0], strides[0], mb_x, 0, &f, above);
+                } else {
+                    loopfilter::filter_mb_normal(band.planes[p], strides[p], mb_x, 0, size, &f, above);
+                }
+            }
+        }
+        if let Some(b) = below {
+            if mb_x >= 1 {
+                fill(b, &band, strides, mb_x - 1);
+            }
+            if mb_x == cols - 1 {
+                fill(b, &band, strides, mb_x);
+                b.publish(cols);
+            } else {
+                b.publish(mb_x);
+            }
+        }
+    }
+    true
 }
