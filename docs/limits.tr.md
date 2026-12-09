@@ -620,29 +620,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Çizelgeler
 
-`kompoz-vico`'da Vico 3.x'in çizgi ve sütun çizelgeleri vardır. Henüz olmayanlar, planlanan sırasıyla:
-
-- Mum katmanları (renkleri `VicoTheme`'de şimdiden vardır).
-- İşaretleyiciler, `persistentMarkers`, göstergeler ve süslemeler (yatay çizgiler ve kutular): çizelge henüz imlece
-  yanıt vermez.
-- Kaydırma, yakınlaştırma ve solan kenarlar: çizelge, Vico'nun `scrollEnabled = false` hâli gibidir, içeriği genişliğe
-  sığdırılır. Sütunlar ve aralarındaki boşluk da onunla küçülür, çok fazla değer varsa incecik kalırlar; sığmayacak
-  etiketler atlanır (`segmented` olanlar da). Genişliğin sınırsız olduğu yerde çizelge, Vico'nun kaydırılan içeriği
-  kadar geniştir.
-- Verinin canlandırılan değişimi: yeni veri hemen gösterilir. `runTransaction` modelleri çağrıldığı yerde kurar.
-- Pasta çizelgeleri.
-
-Bunlar bugünkü parametrelerin arasına yenilerini ekleyecek: `modifier`'dan ve çizelgenin eksenlerinden sonrakileri
-adlarıyla verin.
-
-Vico'dan ayrılanlar:
+`kompoz-vico`'da Vico 3.x'in çizgi, sütun ve mum çizelgeleri ile pastaları; kaydırma, yakınlaştırma, işaretleyiciler,
+göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi vardır. Vico'dan ayrılanlar:
 
 - Bir serideki `null` ya da NaN bir boşluktur; Vico'da bu yoktur.
 - Bir serinin anahtarı herhangi bir nesne değil, bir metin, bir tam sayı ya da Unit'tir.
 - Yatay eksenin çizgisi iki dikey eksenin çizgisinin de üstüne uzanır; `End` konumundaki başlığın yeri sağdan solayken
   de eksenin sonundadır.
 - `BaseAxis.Size` eksenin yanında etiketlerin genişliğini de sınırlar.
-- Çizelgenin kendi erişilebilirlik açıklaması yoktur: `Modifier.semantics` ile verin.
+- `runTransaction` modelleri çağrıldığı yerde kurar (Vico `Dispatchers.Default`'a geçer): içinde hiçbir şey beklemez.
+- Yerine kilitlenen bir işaretleyici (`CartesianMarkerController.Lock.Position`) çizelge çizilirken o yerden yeniden
+  bulunur; Vico ise etkileşimi yeniden oynatır: hedefler aynıdır, dinleyiciye bir sonraki karede söylenir.
+- Rust'ta Vico'nun `Interaction`'ı `CartesianMarkerInteraction`'dır (Compose'un `Interaction`'ı, bir etkileşim
+  kaynağının basılması, başkadır); `marker at x`, `scope.at(&marker, x)`'tir; Vico'nun bir eşlik nesnesinde
+  tuttuğu, kendi başına bir işlevdir (`Zoom.fixed()`, `fixed_zoom()`; `PieSize.Inner.fixed(…)`,
+  `fixed_inner_pie_size(…)`).
+- Çizelgenin ve pastanın kendi erişilebilirlik açıklaması yoktur: `Modifier.semantics` ile verin. İşaretleyiciye ve
+  pastanın dönüşüne klavyeden ulaşılmaz.
+- Sürükleme, fırlatma, iki parmakla ve fare tekerleğiyle yakınlaştırma, fareyle üzerinde durma ve pastanın dönüşü
+  yalnızca başsız testlerde, verilen imleç olaylarıyla denendi; bir pencerede ya da aygıtta elle denenmedi.
 
 ## Dosya pencereleri
 

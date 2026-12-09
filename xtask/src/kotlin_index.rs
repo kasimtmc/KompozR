@@ -2336,6 +2336,8 @@ fn receiver_of(first: &Type) -> String {
                 | "AndroidSurface"
                 // ((stage 18 E) Vico's `modelProducer.runTransaction { lineSeries { … } }`)
                 | "CartesianChartModelTransaction"
+                // ((stage 18) its pie's, `runTransaction { pieModel { … } }`)
+                | "PieChartModelTransaction"
         );
     if scope { name } else { String::new() }
 }

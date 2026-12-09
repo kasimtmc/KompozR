@@ -592,28 +592,24 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Charts
 
-`kompoz-vico` has Vico 3.x's line and column charts. Not there yet, in the order they are planned:
-
-- Candlestick layers (`VicoTheme` has their colors already).
-- Markers, `persistentMarkers`, legends and decorations (horizontal lines and boxes): a chart doesn't answer the
-  pointer yet.
-- Scrolling, zooming and fading edges: a chart is as Vico's with `scrollEnabled = false`, its content fitted to the
-  width. Columns and the space between them shrink with it, down to slivers where there are very many, and labels
-  that wouldn't fit are left out (`segmented` ones too). Where the width is unbounded the chart is as wide as Vico's
-  scrolled content.
-- Animated changes of the data: new data is shown at once. `runTransaction` builds the models where it is called.
-- Pie charts.
-
-These will add parameters between today's: give those after `modifier` and after a chart's axes by name.
-
-What differs from Vico:
+`kompoz-vico` has Vico 3.x's line, column and candlestick charts and its pies, with scrolling, zooming, markers,
+legends, decorations, fading edges and animated changes of the data. What differs from Vico:
 
 - A `null` or a NaN in a series is a gap, which Vico doesn't have.
 - A series' key is a text, an integer or Unit, not any object.
 - A horizontal axis's line reaches over both vertical axes' lines, and an `End` title has its room at the axis's end
   from right to left too.
 - `BaseAxis.Size` limits the labels' width as well as the axis's.
-- A chart has no accessibility description of its own: give it one with `Modifier.semantics`.
+- `runTransaction` builds the models where it is called (Vico moves to `Dispatchers.Default`): nothing in it waits.
+- A marker locked to its place (`CartesianMarkerController.Lock.Position`) is found again from that place when the
+  chart is drawn, where Vico replays the interaction: the same targets, the listener told at the next frame.
+- In Rust, Vico's `Interaction` is `CartesianMarkerInteraction` (Compose's `Interaction`, a press of an interaction
+  source, is another), `marker at x` is `scope.at(&marker, x)`, and what Vico nests in a companion is a function of
+  its own (`Zoom.fixed()` is `fixed_zoom()`, `PieSize.Inner.fixed(…)` is `fixed_inner_pie_size(…)`).
+- A chart and a pie have no accessibility description of their own: give one with `Modifier.semantics`. Neither the
+  marker nor a pie's rotation is reachable from the keyboard.
+- Drags, flings, pinches, the mouse wheel, hovering and a pie's turning were tried in headless tests only, with
+  injected pointer events, not by hand in a window or on a device.
 
 ## File dialogs
 

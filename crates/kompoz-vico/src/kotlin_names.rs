@@ -64,6 +64,18 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::cartesian::marker::CartesianMarkerControllerLock;
+    impl ::kompoz_runtime::kt::KtToString for CartesianMarkerControllerLock {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::X => "X",
+                Self::Position => "Position",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::common::PositionHorizontal;
     impl ::kompoz_runtime::kt::KtToString for PositionHorizontal {
         fn kt_write(&self, out: &mut String) {

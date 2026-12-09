@@ -1,20 +1,22 @@
 //! Columns, side by side or stacked.
 
 use super::line::update_ranges;
-use super::{CartesianLayer, entries_in_view};
+use super::{CartesianLayer, entries_in_view, save_opacity};
 use crate::cartesian::axis::AxisPositionVertical;
 use crate::cartesian::context::{CartesianDrawingContext, CartesianLayerDimensions, CartesianMeasuringContext};
 use crate::cartesian::data::{
-    CartesianChartRanges, CartesianLayerModel, CartesianLayerRangeProvider, CartesianValueFormatter,
-    ColumnCartesianLayerModel, ColumnCartesianLayerModelEntry, SeriesKey, aggregate_range, auto_range_provider,
-    decimal_value_formatter, range_of,
+    CartesianChartRanges, CartesianLayerDrawingModelInterpolator, CartesianLayerModel, CartesianLayerRangeProvider,
+    CartesianValueFormatter, ColumnCartesianLayerDrawingModel, ColumnCartesianLayerDrawingModelEntry,
+    ColumnCartesianLayerModel, ColumnCartesianLayerModelEntry, DrawingEntries, SeriesKey, aggregate_range,
+    auto_range_provider, column_drawing_model_interpolator, decimal_value_formatter, range_of,
 };
+use crate::cartesian::marker::{ColumnCartesianLayerMarkerTarget, ColumnCartesianLayerMarkerTargetColumn};
 use crate::common::{
-    DefaultTextLayoutSize, ExtraStore, LineComponent, PositionHorizontal, PositionVertical, SameValue, TextComponent,
-    VicoFill, interface_eq, parts_eq, remember_equal, vico_theme,
+    DefaultTextLayoutSize, ExtraStore, ExtraStoreKey, LineComponent, PositionHorizontal, PositionVertical, SameValue,
+    TextComponent, VicoFill, fill_color_at, interface_eq, parts_eq, remember_equal, vico_theme, x_key,
 };
-use kompoz_graphics::Dp;
-use kompoz_runtime::{kompozable, named};
+use kompoz_graphics::{Dp, Offset, Rect};
+use kompoz_runtime::{kompozable, named, remember};
 use kompoz_ui::graphics_context::ClipOp;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -131,11 +133,13 @@ pub struct ColumnCartesianLayer {
     data_label_rotation_degrees: f32,
     range_provider: Rc<dyn CartesianLayerRangeProvider>,
     vertical_axis_position: Option<AxisPositionVertical>,
+    drawing_model_interpolator: Rc<dyn CartesianLayerDrawingModelInterpolator<ColumnCartesianLayerDrawingModel>>,
+    drawing_model_key: ExtraStoreKey<ColumnCartesianLayerDrawingModel>,
 }
 
 parts_eq!(ColumnCartesianLayer {
     group_spacing, stack_spacing, data_label, data_label_position, data_label_rotation_degrees, vertical_axis_position;
-    column_provider, stack_key_provider, data_label_value_formatter, range_provider
+    column_provider, stack_key_provider, data_label_value_formatter, range_provider, drawing_model_interpolator
 });
 
 /// A column layer.
@@ -152,8 +156,14 @@ pub fn ColumnCartesianLayer(
     #[default(0.0)] data_label_rotation_degrees: f32,
     #[default(auto_range_provider())] range_provider: Rc<dyn CartesianLayerRangeProvider>,
     #[default(None)] vertical_axis_position: Option<AxisPositionVertical>,
+    #[default(column_drawing_model_interpolator())] drawing_model_interpolator: Rc<
+        dyn CartesianLayerDrawingModelInterpolator<ColumnCartesianLayerDrawingModel>,
+    >,
+    #[default(ExtraStoreKey::new())] drawing_model_key: ExtraStoreKey<ColumnCartesianLayerDrawingModel>,
 ) -> ColumnCartesianLayer {
     ColumnCartesianLayer {
+        drawing_model_interpolator,
+        drawing_model_key,
         column_provider,
         group_spacing,
         stack_key_provider,
@@ -186,13 +196,6 @@ struct StackAt {
     bottom_y: f64,
     top_height: f32,
     bottom_height: f32,
-}
-
-/// An x-value as a key in its order.
-fn x_key(x: f64) -> i64 {
-    // (0 and -0 are one x)
-    let bits = (x + 0.0).to_bits() as i64;
-    bits ^ ((bits >> 63) as u64 >> 1) as i64
 }
 
 impl ColumnCartesianLayer {
@@ -269,17 +272,28 @@ impl CartesianLayer for ColumnCartesianLayer {
         let (min_x, max_x) = (context.ranges.min_x, context.ranges.max_x);
         context.scope.canvas().save();
         context.scope.canvas().clip_rect_ltrb(layer.left, layer.top, layer.right, layer.bottom, ClipOp::Intersect);
+        let drawing = context.host_extra_store.get_or_null(self.drawing_model_key);
+        let faded = save_opacity(context, drawing.as_ref().map_or(1.0, |d| d.opacity));
+        let drawn_of = |key: &SeriesKey| -> Option<&DrawingEntries<ColumnCartesianLayerDrawingModelEntry>> {
+            let d = drawing.as_ref()?;
+            d.series_keys.iter().position(|k| k == key).map(|i| &d.entries[i])
+        };
+        let mut targets: BTreeMap<i64, ColumnCartesianLayerMarkerTarget> = BTreeMap::new();
         for (i, stack) in stacks.iter().enumerate() {
             let from_center = (stack.offset + (stack.thickness - group_width) / 2.0) * zoom;
             let start = context.content_start() + context.sign() * from_center;
             let mut drawn: BTreeMap<i64, StackAt> = BTreeMap::new();
             for &series in &stack.series {
                 let entries = &model.series()[series];
+                let series_drawn = drawn_of(&model.series_keys()[series]);
                 for entry in &entries[entries_in_view(context, entries, |e| e.x)] {
                     if entry.y.is_nan() {
                         continue;
                     }
-                    let height = range.share(entry.y.abs()) * layer.height();
+                    let height = match series_drawn.and_then(|d| d.get(entry.x)) {
+                        Some(d) => d.height * layer.height(),
+                        None => range.share(entry.y.abs()) * layer.height(),
+                    };
                     let at = drawn.entry(x_key(entry.x)).or_insert(StackAt { x: entry.x, ..StackAt::default() });
                     let top = if entry.y >= 0.0 {
                         at.top_y += entry.y;
@@ -294,6 +308,18 @@ impl CartesianLayer for ColumnCartesianLayer {
                     let column = self.column_provider.get_column(entry, &context.extra_store);
                     let x = start + context.x_offset(entry.x);
                     column.draw_vertical(&mut context.drawing(), x, top, top + height, zoom);
+                    let canvas_x = context.content_start() + context.x_offset(entry.x);
+                    if canvas_x >= layer.left - 0.5 && canvas_x <= layer.right + 0.5 {
+                        let canvas_y = if entry.y >= 0.0 { top } else { top + height };
+                        let half = context.px(column.thickness) * zoom / 2.0;
+                        let area = Rect { left: x - half, top, right: x + half, bottom: top + height };
+                        let color = fill_color_at(&column.fill, area, Offset::new(x, canvas_y));
+                        let target = targets.entry(x_key(entry.x)).or_insert_with(|| {
+                            ColumnCartesianLayerMarkerTarget { x: entry.x, canvas_x, columns: Vec::new() }
+                        });
+                        let column = ColumnCartesianLayerMarkerTargetColumn { entry: entry.clone(), canvas_y, color };
+                        target.columns.push(column);
+                    }
                 }
             }
             let Some(label) = &self.data_label else { continue };
@@ -319,7 +345,44 @@ impl CartesianLayer for ColumnCartesianLayer {
                 }
             }
         }
+        if faded {
+            context.scope.canvas().restore();
+        }
         context.scope.canvas().restore();
+        for (_, target) in targets {
+            context.add_marker_target(Rc::new(target));
+        }
+    }
+
+    fn prepare_for_transformation(
+        &self,
+        model: Option<&dyn CartesianLayerModel>,
+        ranges: &CartesianChartRanges,
+        extra_store: &mut ExtraStore,
+    ) {
+        let new = model.map(|model| {
+            let model = column_model(model);
+            let range = ranges.get_y_range(self.vertical_axis_position);
+            let entries = model.series().iter().map(|series| {
+                let entries = series.iter().filter(|e| !e.y.is_nan());
+                let entries =
+                    entries.map(|e| (e.x, ColumnCartesianLayerDrawingModelEntry { height: range.share(e.y.abs()) }));
+                DrawingEntries::new(entries.collect())
+            });
+            ColumnCartesianLayerDrawingModel {
+                entries: entries.collect(),
+                series_keys: model.series_keys().to_vec(),
+                opacity: 1.0,
+            }
+        });
+        self.drawing_model_interpolator.set_models(extra_store.get_or_null(self.drawing_model_key), new);
+    }
+
+    fn transform(&self, extra_store: &mut ExtraStore, fraction: f32) {
+        match self.drawing_model_interpolator.transform(fraction) {
+            Some(drawing) => extra_store.set(self.drawing_model_key, drawing),
+            None => extra_store.remove(self.drawing_model_key),
+        }
     }
 
     fn update_dimensions(
@@ -371,8 +434,14 @@ pub fn remember_column_cartesian_layer(
     #[default(0.0)] data_label_rotation_degrees: f32,
     #[default(auto_range_provider())] range_provider: Rc<dyn CartesianLayerRangeProvider>,
     #[default(None)] vertical_axis_position: Option<AxisPositionVertical>,
+    #[default(column_drawing_model_interpolator())] drawing_model_interpolator: Rc<
+        dyn CartesianLayerDrawingModelInterpolator<ColumnCartesianLayerDrawingModel>,
+    >,
 ) -> Rc<dyn CartesianLayer> {
+    let drawing_model_key = remember(ExtraStoreKey::new);
     remember_equal::<Rc<dyn CartesianLayer>>(Rc::new(ColumnCartesianLayer {
+        drawing_model_interpolator,
+        drawing_model_key,
         column_provider,
         group_spacing,
         stack_key_provider,

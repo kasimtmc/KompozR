@@ -801,6 +801,21 @@ impl Callee {
                 }
             }
         }
+        // ((stage 18) a named function's lambda without a default, `HorizontalLine(y = { 2.0 }, …)`'s
+        // `impl Fn(&ExtraStore) -> f64`: its parameters typed — the builder's setter is generic over the closure, so
+        // nothing tells Rust they are references of any lifetime. Vico's: its types are all in the prelude, which
+        // others' (`&RelativeLayoutBounds`) aren't)
+        if item.has(index::flags::NAMED) && !item.has(index::flags::KOMPOZABLE) && item.krate == "kompoz_vico" {
+            for p in params.iter_mut().filter(|p| matches!(p.default, PDefault::None)) {
+                let Some(l) = p.lambda.as_mut() else { continue };
+                if l.receiver.is_none()
+                    && l.inputs.iter().any(|t| t.trim_start().starts_with('&'))
+                    && !l.inputs.iter().any(|t| super::lambda::names_type_parameter(t))
+                {
+                    l.typed = true;
+                }
+            }
+        }
         Callee {
             rust: item.rust.to_string(),
             params,
