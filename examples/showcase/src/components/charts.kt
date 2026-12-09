@@ -54,6 +54,8 @@ fun LineChartSection() {
                 ),
                 modelProducer = producer,
                 modifier = Modifier.fillMaxWidth(),
+                // (all of it shown: unscrolled, Vico's host fits its content, Zoom.Content)
+                scrollState = rememberVicoScrollState(scrollEnabled = false),
             )
         }
     }
@@ -165,6 +167,7 @@ fun CombinedChartSection() {
                     ),
                     model,
                     Modifier.fillMaxWidth(),
+                    scrollState = rememberVicoScrollState(scrollEnabled = false),
                 )
             }
         }
