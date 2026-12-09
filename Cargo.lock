@@ -1332,6 +1332,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-theora"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-ui"
 version = "0.1.0"
 dependencies = [
