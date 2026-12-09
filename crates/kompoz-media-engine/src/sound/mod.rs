@@ -7,7 +7,7 @@
 //! bounded part of it, and no size a file says is allocated unchecked.
 
 mod frames;
-mod matroska;
+pub(crate) mod matroska;
 pub(crate) mod ts;
 
 pub use frames::{Coding, dts_core};

@@ -325,7 +325,7 @@ fn versioned(body: &[u8], v0: usize, v1: usize) -> Option<u64> {
 }
 
 /// A `tkhd`'s matrix as the quarter turns, clockwise, its picture is shown with (a mirrored one: mirrored first).
-fn rotation(matrix: &[u8]) -> i32 {
+pub(crate) fn rotation(matrix: &[u8]) -> i32 {
     let (Some(c), Some(d)) = (be32(matrix, 12), be32(matrix, 16)) else { return 0 };
     let degrees = f64::atan2(-f64::from(c as i32), f64::from(d as i32)).to_degrees();
     ((degrees / 90.0).round() as i32 * 90).rem_euclid(360)
@@ -550,7 +550,7 @@ fn video_of(t: &Track, runs: &[Run], log: Option<LogCurve>) -> FoundVideo {
 }
 
 /// The mastering display (`mdcv`, WebM's `SmDm`) and the content's light levels (`clli`, `CoLL`).
-fn hdr_metadata(children: &[u8]) -> Option<HdrMetadata> {
+pub(crate) fn hdr_metadata(children: &[u8]) -> Option<HdrMetadata> {
     let mut hdr = HdrMetadata::default();
     let mut found = false;
     let be16 = |b: &[u8], at: usize| b.get(at..at + 2).map(|v| f32::from(u16::from_be_bytes([v[0], v[1]])));

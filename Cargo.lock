@@ -1078,10 +1078,13 @@ dependencies = [
 name = "kompoz-media-engine"
 version = "0.1.0"
 dependencies = [
+ "kompoz-av1",
  "kompoz-coroutines",
  "kompoz-filekit",
  "kompoz-graphics",
  "kompoz-runtime",
+ "kompoz-theora",
+ "kompoz-vpx",
  "parking_lot",
 ]
 
