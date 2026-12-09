@@ -228,12 +228,14 @@ impl TextureOverlay {
     }
 }
 
+/// Kotlin: `TextOverlay : TextureOverlay`
 impl From<TextOverlay> for TextureOverlay {
     fn from(t: TextOverlay) -> TextureOverlay {
         TextureOverlay { kind: OverlayKind::Text(Box::new(t)), time_range_us: None }
     }
 }
 
+/// Kotlin: `BitmapOverlay : TextureOverlay`
 impl From<BitmapOverlay> for TextureOverlay {
     fn from(b: BitmapOverlay) -> TextureOverlay {
         TextureOverlay { kind: OverlayKind::Bitmap(b), time_range_us: None }

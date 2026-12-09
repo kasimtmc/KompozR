@@ -986,7 +986,11 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   `HslAdjustment`, `SingleColorLut` (bir `.cube` dosyası, 33³ ya da her boyut) ve `TextOverlay` ile `BitmapOverlay`
   taşıyan `OverlayEffect`; sabit ya da zamanla değişen, `StaticOverlaySettings` ile yerleştirilen ve bir zaman
   aralığında gösterilen (`TextureOverlay::with_time_range`). Renk efektleri işleyicinin uyguladığı tek bir tabloya
-  pişirilir; geometri ve bindirmeleri KompozR'ın GPU işleyicisi çizer.
+  pişirilir; geometri ve bindirmeleri KompozR'ın GPU işleyicisi çizer. Kotlin söz diziminde her efekt sınıfı, bir
+  `Effect` beklenen yerde bir `Effect`'tir; `TextOverlay` ile `BitmapOverlay` da Kotlin'deki gibi birer
+  `TextureOverlay`'dir
+  (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
+  Guava'nın `ImmutableList.of(…)`'u da); şemsiye crate'in prelude'unda efekt ve dönüştürücü sınıfları vardır.
 - **HDR.** `Composition::HDR_MODE_KEEP_HDR` (varsayılan) PQ ve HLG videoyu HDR tutar: çıktı, girdinin aktarım
   eğrisinde ve HDR10 üst verisiyle HEVC Main 10'dur; SDR için yapılmış bir `.cube` görünümü ışığa SDR'ın aralığında
   uygulanıp geri getirilir (SDR beyazının ötesindeki parlak yerler parlaklığını korur).

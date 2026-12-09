@@ -284,6 +284,12 @@ pub mod prelude {
     pub use kompoz_media_control::{MediaControlEvent, MediaControlService, MediaMetadata, MediaPlaybackStatus};
     pub use kompoz_media_engine::MediaPlaybackState;
     pub use kompoz_media_session::prelude::*;
+    // (stage 18: androidx.media3.effect and .transformer — Effect, HslAdjustment, Presentation, OverlayEffect…,
+    // Transformer, EditedMediaItem…; Media3's `MediaItem` and `Composition` are the transformer's, the prelude's the
+    // player's and the runtime's: named by their path, or the Kotlin syntax's import of
+    // `plyg.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
+    pub use kompoz_media_effect::prelude::*;
+    pub use kompoz_media_transformer::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

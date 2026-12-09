@@ -53,5 +53,17 @@ pub use transformer::{
     TransformerBuilder, VIDEO_H264, VIDEO_H265,
 };
 
+/// What an app names (Media3's `androidx.media3.transformer` classes), for the umbrella crate's prelude. Kotlin's
+/// nested names (`Transformer.Listener`) aren't, nor its `MediaItem` and `Composition` (the player's and the
+/// runtime's are the prelude's): named by their path (`kompoz::media_transformer::Composition`), or the Kotlin
+/// syntax's import of `plyg.kompozr.media.transformer.Composition`.
+pub mod prelude {
+    pub use crate::{
+        AudioProcessor, ChannelMixingAudioProcessor, ChannelMixingMatrix, ClippingConfiguration, ConstantSpeedProvider,
+        EditedMediaItem, EditedMediaItemSequence, Effects, ExportException, ExportResult, ProgressHolder,
+        SonicAudioProcessor, SpeedProvider, Transformer,
+    };
+}
+
 #[cfg(test)]
 mod tests;

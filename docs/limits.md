@@ -196,9 +196,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     one activity.
   - Android resource ids are a `Res`'s own.
   - A member property's `saved { }` key is the class's simple name and the property's.
-  - Media3's effect classes (`HslAdjustment`, `Presentation`, `OverlayEffect`, …) aren't converted into `Effect`
-    where a list of effects is expected (`listOf<Effect>(…)`, `setVideoEffects(listOf(…))`), nor `TextOverlay` into
-    `TextureOverlay`: such a list is made in Rust (`.into()` on each).
 
 ## WebView
 

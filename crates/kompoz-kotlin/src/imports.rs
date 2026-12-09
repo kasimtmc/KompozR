@@ -68,6 +68,42 @@ pub(crate) fn rename_imported_jvm_classes(tokens: &mut [Token], diags: &mut Diag
     }
 }
 
+/// (stage 18) Guava's `ImmutableList`, as Media3's code (and Kotlin written from its Java) makes its lists of
+/// effects, where the file imports it (`import com.google.common.collect.ImmutableList`) and doesn't declare one: a
+/// read-only list, Kotlin's `List` — `ImmutableList.of(a, b)` is `listOf(a, b)` (`ImmutableList.of<Effect>(…)`
+/// `listOf<Effect>(…)`), its type `ImmutableList<Effect>` `List<Effect>`.
+pub(crate) fn guava_lists(tokens: &mut Vec<Token>) {
+    const PATH: &[&str] = &["com", "google", "common", "collect", "ImmutableList"];
+    // (by its name, not renamed: `import …ImmutableList as L` leaves `L` as written)
+    let imported = (0..tokens.len()).any(|k| {
+        tokens[k].is_word("import")
+            && PATH.iter().enumerate().all(|(i, seg)| {
+                tokens.get(k + 1 + 2 * i).is_some_and(|t| t.is_ident() && t.text == *seg)
+                    && (i + 1 == PATH.len() || tokens.get(k + 2 + 2 * i).is_some_and(|t| t.is_op(".")))
+            })
+            && !tokens.get(k + PATH.len() * 2).is_some_and(|t| t.is_word("as") || t.is_op("."))
+    });
+    if !imported || declared(tokens, "ImmutableList") {
+        return;
+    }
+    let mut k = 0;
+    while k < tokens.len() {
+        let member = k > 0 && (tokens[k - 1].is_op(".") || tokens[k - 1].is_op("?."));
+        // (the import's own path, `….collect.ImmutableList`, is a member's: kept)
+        if !member && tokens[k].kind == (TokenKind::Ident { backticked: false }) && tokens[k].text == "ImmutableList" {
+            if tokens.get(k + 1).is_some_and(|t| t.is_op("."))
+                && tokens.get(k + 2).is_some_and(|t| t.is_ident() && t.text == "of")
+            {
+                tokens[k].text = "listOf".to_string();
+                tokens.drain(k + 1..k + 3);
+            } else {
+                tokens[k].text = "List".to_string();
+            }
+        }
+        k += 1;
+    }
+}
+
 /// Whether the file declares a class of that name.
 fn declared(tokens: &[Token], name: &str) -> bool {
     let words = ["class", "object", "interface", "typealias"];
@@ -175,6 +211,31 @@ mod tests {
         let mut tokens = crate::lexer::lex(text, Pos::start(1, 1), &mut Diagnostics::default());
         rename_imported_jvm_classes(&mut tokens, &mut Diagnostics::default());
         tokens.iter().filter(|t| t.is_ident()).map(|t| t.text.clone()).collect()
+    }
+
+    #[test]
+    fn guavas_immutable_list_is_a_list() {
+        let words = |text: &str| {
+            let mut tokens = crate::lexer::lex(text, Pos::start(1, 1), &mut Diagnostics::default());
+            guava_lists(&mut tokens);
+            tokens.iter().filter(|t| !t.text.is_empty()).map(|t| t.text.clone()).collect::<Vec<_>>().join(" ")
+        };
+        let import = "import com.google.common.collect.ImmutableList\n";
+        assert!(
+            words(&format!("{import}val l: ImmutableList<Effect> = ImmutableList.of(a, b)"))
+                .ends_with("val l : List < Effect > = listOf ( a , b )")
+        );
+        assert!(
+            words(&format!("{import}val l = ImmutableList.of<Effect>()")).ends_with("val l = listOf < Effect > ( )")
+        );
+        // (the import kept; another's member, the file's own class, no import: as written)
+        assert!(words(&format!("{import}val l = x")).contains("collect . ImmutableList"));
+        assert!(words(&format!("{import}val l = x.ImmutableList.of(a)")).ends_with("x . ImmutableList . of ( a )"));
+        assert!(
+            words(&format!("{import}class ImmutableList\nval l = ImmutableList.of(a)"))
+                .ends_with("ImmutableList . of ( a )")
+        );
+        assert!(words("val l = ImmutableList.of(a)").ends_with("ImmutableList . of ( a )"));
     }
 
     #[test]

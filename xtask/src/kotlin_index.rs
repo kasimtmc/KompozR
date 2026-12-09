@@ -982,6 +982,9 @@ struct Scan {
     generics: BTreeMap<String, Option<Vec<String>>>,
     /// `impl Deref for X { type Target = Y; }`'s: (X, Y), what X's values have of Y's members.
     derefs: BTreeSet<(String, String)>,
+    /// (stage 18) Kotlin's subtyping of an API class under an API interface Rust has as a conversion: `impl From<X>
+    /// for Y` doc-lined ``Kotlin: `X : Y` `` (Media3's `HslAdjustment : Effect`): (X, Y).
+    subtypes: BTreeSet<(String, String)>,
     /// The type aliases of closures (`type Callback = Rc<dyn Fn()>`), by name: a parameter of one takes a lambda
     /// (one name aliasing two types isn't).
     aliases: BTreeMap<String, Option<Type>>,
@@ -1151,6 +1154,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<(String, BTreeSet<(
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
     let mut text = render_kotlin(&items, &scan.derefs, &scan.types, &scan.generics, &scan.type_aliases, &scan.bases);
     text.push_str(&render_param_bounds(&scan.param_bounds));
+    text.push_str(&render_subtypes(&scan.subtypes));
     text.push_str(&render_thread_safe(&scan.thread_safe));
     text.push_str(&render_packages(&items, &scan.declared, &scan.types, root)?);
     let mut supers = scan.derefs;
@@ -1329,6 +1333,18 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                         })
                     {
                         scan.derefs.insert((type_name(&imp.self_ty), target));
+                    }
+                    if trait_name == "From"
+                        && let Some(sub) = from_source(path)
+                        && let Some(doc) = kotlin_doc(&imp.attrs)
+                    {
+                        let sup = type_name(&imp.self_ty);
+                        match doc.split_once(" : ") {
+                            Some((a, b)) if a.trim() == sub && b.trim() == sup => {
+                                scan.subtypes.insert((sub, sup));
+                            }
+                            _ => panic!("`impl From<{sub}> for {sup}`'s doc line must be ``Kotlin: `{sub} : {sup}` ``"),
+                        }
                     }
                     if trait_name.ends_with("Args") {
                         let assoc = imp
@@ -2478,6 +2494,29 @@ fn render_param_bounds(bounds: &BTreeMap<String, Vec<BTreeSet<String>>>) -> Stri
             .map(|b| format!("&[{}]", b.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>().join(", ")))
             .collect();
         let _ = writeln!(out, "    ({name:?}, &[{}]),", each.join(", "));
+    }
+    out.push_str("];\n");
+    out
+}
+
+/// (stage 18) A `From` trait path's source type, a plain name (`From<HslAdjustment>`'s `HslAdjustment`).
+fn from_source(path: &syn::Path) -> Option<String> {
+    let syn::PathArguments::AngleBracketed(a) = &path.segments.last()?.arguments else { return None };
+    match a.args.first()? {
+        syn::GenericArgument::Type(Type::Path(t)) if t.qself.is_none() => Some(t.path.get_ident()?.to_string()),
+        _ => None,
+    }
+}
+
+/// (stage 18) [`Scan::subtypes`] as the index's `SUBTYPES`.
+fn render_subtypes(subtypes: &BTreeSet<(String, String)>) -> String {
+    let mut out = String::from(
+        "\n/// Kotlin's subtypes of the API's interfaces Rust has as conversions (`impl From<X> for Y` doc-lined \
+         ``Kotlin: `X : Y` ``): (X, Y), a value of X converted where a Y is taken.\n",
+    );
+    out.push_str("pub static SUBTYPES: &[(&str, &str)] = &[\n");
+    for (sub, sup) in subtypes {
+        let _ = writeln!(out, "    ({sub:?}, {sup:?}),");
     }
     out.push_str("];\n");
     out

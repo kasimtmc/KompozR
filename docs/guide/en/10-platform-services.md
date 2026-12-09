@@ -983,7 +983,10 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   `HslAdjustment`, `SingleColorLut` (a `.cube` file, 33³ or any size) and `OverlayEffect` with `TextOverlay` and
   `BitmapOverlay`, static or changing with the time, placed by `StaticOverlaySettings` and shown in a time range
   (`TextureOverlay::with_time_range`). The colour effects are baked into one table the renderer applies; geometry
-  and overlays are drawn by KompozR's GPU renderer.
+  and overlays are drawn by KompozR's GPU renderer. In Kotlin's syntax each effect class is an `Effect` where one
+  is taken, and `TextOverlay` and `BitmapOverlay` are `TextureOverlay`s, as in Kotlin
+  (`setVideoEffects(listOf(HslAdjustment.Builder().adjustSaturation(-100f).build(), Presentation.createForHeight(720)))`,
+  Guava's `ImmutableList.of(…)` too); the umbrella crate's prelude has the effect and transformer classes.
 - **HDR.** `Composition::HDR_MODE_KEEP_HDR` (the default) keeps PQ and HLG video HDR: the output is HEVC Main 10 in
   the input's transfer with its HDR10 metadata, and a `.cube` look made for SDR is applied to the light in SDR's
   range and back (highlights past SDR white keep their brightness). `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`

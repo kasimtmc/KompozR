@@ -491,6 +491,11 @@ harness = false
 name = "kotlin_media"
 harness = false
 
+# (stage 18) Media3's effect classes where Kotlin takes their interface (`Effect`, `TextureOverlay`).
+[[test]]
+name = "kotlin_media_effects"
+harness = false
+
 # (stage 17 V6b) Nucleus's audio-player, media-session and media-control in Kotlin's syntax (an audio player's live
 # state, its controls, MediaSessionEffect's commands; MediaControlService configured, told and heard), over the media
 # engine's test engine, a session and a media-control backend of the test's.

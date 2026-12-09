@@ -37,12 +37,22 @@ pub use overlay::{
     TEXT_SIZE_PIXELS, TextOverlay, TextSource, TextureOverlay,
 };
 
+/// What an app names (Media3's `androidx.media3.effect` classes), for the umbrella crate's prelude.
+pub mod prelude {
+    pub use crate::{
+        BitmapOverlay, Brightness, Contrast, Crop, Effect, HslAdjustment, MatrixTransformation, OverlayEffect,
+        Presentation, RgbAdjustment, RgbFilter, RgbMatrix, ScaleAndRotateTransformation, SingleColorLut,
+        StaticOverlaySettings, TextOverlay, TextureOverlay, VideoEffects,
+    };
+}
+
 use kompoz_graphics::{Color, Density, FilterQuality, ImageBitmap, LayoutDirection, Offset, Rect, Size};
 use kompoz_text::TextMeasurer;
 use kompoz_ui::graphics_context::GraphicsContext;
 use std::sync::{Arc, Mutex};
 
-/// One video effect (Media3's `Effect`): `vec![Presentation::create_for_height(720).into(), …]`.
+/// One video effect (Media3's interface `Effect`): `vec![Presentation::create_for_height(720).into(), …]`. Kotlin's
+/// syntax converts each effect class to it where an `Effect` is taken (`listOf<Effect>(HslAdjustment…, …)`).
 #[derive(Clone)]
 pub enum Effect {
     ScaleAndRotate(ScaleAndRotateTransformation),
@@ -70,26 +80,63 @@ impl std::fmt::Debug for Effect {
     }
 }
 
-macro_rules! effect_from {
-    ($($t:ty => $v:ident),*) => {$(
-        impl From<$t> for Effect {
-            fn from(e: $t) -> Effect {
-                Effect::$v(e)
-            }
-        }
-    )*};
+// (Kotlin's subtypes of the interface `Effect`: each converts to it, so Kotlin's syntax gives one where an `Effect` is
+// taken — a list's element, an argument, a variable —, the Kotlin index's `SUBTYPES`)
+/// Kotlin: `ScaleAndRotateTransformation : Effect`
+impl From<ScaleAndRotateTransformation> for Effect {
+    fn from(e: ScaleAndRotateTransformation) -> Effect {
+        Effect::ScaleAndRotate(e)
+    }
 }
 
-effect_from!(
-    ScaleAndRotateTransformation => ScaleAndRotate,
-    Presentation => Presentation,
-    Crop => Crop,
-    MatrixTransformation => Matrix,
-    RgbMatrix => RgbMatrix,
-    HslAdjustment => Hsl,
-    SingleColorLut => Lut,
-    OverlayEffect => Overlay
-);
+/// Kotlin: `Presentation : Effect`
+impl From<Presentation> for Effect {
+    fn from(e: Presentation) -> Effect {
+        Effect::Presentation(e)
+    }
+}
+
+/// Kotlin: `Crop : Effect`
+impl From<Crop> for Effect {
+    fn from(e: Crop) -> Effect {
+        Effect::Crop(e)
+    }
+}
+
+/// Kotlin: `MatrixTransformation : Effect`
+impl From<MatrixTransformation> for Effect {
+    fn from(e: MatrixTransformation) -> Effect {
+        Effect::Matrix(e)
+    }
+}
+
+/// Kotlin: `RgbMatrix : Effect`
+impl From<RgbMatrix> for Effect {
+    fn from(e: RgbMatrix) -> Effect {
+        Effect::RgbMatrix(e)
+    }
+}
+
+/// Kotlin: `HslAdjustment : Effect`
+impl From<HslAdjustment> for Effect {
+    fn from(e: HslAdjustment) -> Effect {
+        Effect::Hsl(e)
+    }
+}
+
+/// Kotlin: `SingleColorLut : Effect`
+impl From<SingleColorLut> for Effect {
+    fn from(e: SingleColorLut) -> Effect {
+        Effect::Lut(e)
+    }
+}
+
+/// Kotlin: `OverlayEffect : Effect`
+impl From<OverlayEffect> for Effect {
+    fn from(e: OverlayEffect) -> Effect {
+        Effect::Overlay(e)
+    }
+}
 
 impl Effect {
     /// The geometry step it makes of a `w` × `h` frame at `t_us`, if it moves pixels.

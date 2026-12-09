@@ -209,9 +209,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     uygulama tek bir etkinliktir.
   - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
-  - Media3'ün efekt sınıfları (`HslAdjustment`, `Presentation`, `OverlayEffect`, …), bir efekt listesi beklenen yerde
-    (`listOf<Effect>(…)`, `setVideoEffects(listOf(…))`) `Effect`'e, `TextOverlay` da `TextureOverlay`'e
-    dönüştürülmez: böyle bir liste Rust'ta yapılır (her birinde `.into()`).
 
 ## WebView
 

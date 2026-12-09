@@ -19533,6 +19533,20 @@ pub static PARAM_BOUNDS: &[(&str, &[&[&str]])] = &[
     ("ViewModelLazy", &[&["ViewModel"]]),
 ];
 
+/// Kotlin's subtypes of the API's interfaces Rust has as conversions (`impl From<X> for Y` doc-lined ``Kotlin: `X : Y` ``): (X, Y), a value of X converted where a Y is taken.
+pub static SUBTYPES: &[(&str, &str)] = &[
+    ("BitmapOverlay", "TextureOverlay"),
+    ("Crop", "Effect"),
+    ("HslAdjustment", "Effect"),
+    ("MatrixTransformation", "Effect"),
+    ("OverlayEffect", "Effect"),
+    ("Presentation", "Effect"),
+    ("RgbMatrix", "Effect"),
+    ("ScaleAndRotateTransformation", "Effect"),
+    ("SingleColorLut", "Effect"),
+    ("TextOverlay", "TextureOverlay"),
+];
+
 /// (stage 16 K5) The API's traits that are `Send` or `Sync` themselves (a supertrait): what a class implementing one has a thread-safe object for.
 pub static THREAD_SAFE: &[&str] = &[
     "AnimationVector",
