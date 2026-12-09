@@ -191,8 +191,8 @@ fn class_names_are_nullable_strings() {
 
 fn api_types_have_classes() {
     assert_eq!(api_classes(), "Shape RoundedCornerShape LayoutDirection Node false true true");
-    let q = shape_qualified_name().expect("a name");
-    assert!(q.ends_with("::Shape") && !q.starts_with("dyn"), "{q}");
+    // ((stage 18) in its crate's package, as the Kotlin syntax imports it)
+    assert_eq!(shape_qualified_name().as_deref(), Some("plyg.kompozr.graphics.Shape"));
 }
 
 fn with_context_runs_the_block_on_its_dispatcher() {

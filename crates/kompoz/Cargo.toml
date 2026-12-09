@@ -555,3 +555,11 @@ harness = false
 [[test]]
 name = "kotlin_vico"
 harness = false
+
+# (stage 18) What the open-items audit couldn't decide, proved: a value's `::class` and Kotlin's class names, labelled
+# `super@Outer`, lambdas given by name to a builder call, custom style scopes and keys, the inherited text style flag,
+# `lookaheadScopeCoordinates`, custom SharedContentConfig and OverlayClip objects, smart casts in a safe call's own
+# arguments, a DrawScope's `density`.
+[[test]]
+name = "kotlin_proofs"
+harness = false

@@ -308,11 +308,13 @@ impl KClass {
     /// makes one ([`create_instance`](Self::create_instance) says so).
     pub fn of_type<T: Any + ?Sized>() -> KClass {
         let type_id = TypeId::of::<T>();
-        let names = kompoz_runtime::kt::kt_class_names(type_id);
         // ((stage 16 K5) an interface's, `dyn Shape`: the trait's name)
         let name = std::any::type_name::<T>();
         let name = name.strip_prefix("dyn ").unwrap_or(name);
-        KClass { type_id, qualified_name: name, names, new_instance: no_instance }
+        // ((stage 18) else Kotlin's names of the API's class or Kotlin's own: `Int::class` is `kotlin.Int`)
+        let names = kompoz_runtime::kt::kt_class_names(type_id)
+            .unwrap_or_else(|| kompoz_runtime::kt::kt_api_class_names(std::any::type_name::<T>()));
+        KClass { type_id, qualified_name: name, names: Some(names), new_instance: no_instance }
     }
 
     /// (stage 16 K5) The class with Kotlin's simple name where Rust names its type otherwise (`Modifier.Node::class`,
@@ -336,7 +338,7 @@ impl KClass {
         let class = value.kt_class_of();
         // ((stage 16 K3) a class the Kotlin syntax wrote: Kotlin's names; one of an object expression's own
         // (`__KzObject…`) has none)
-        let names = class.kotlin_names();
+        let names = Some(class.kotlin_names_of_any());
         KClass { type_id: class.type_id, qualified_name: class.rust_name, names, new_instance: no_instance }
     }
 
@@ -345,7 +347,7 @@ impl KClass {
     ///
     /// [`of_value`]: Self::of_value
     pub fn of_runtime_class(class: kompoz_runtime::kt::KtRuntimeClass) -> KClass {
-        let names = class.kotlin_names();
+        let names = Some(class.kotlin_names_of_any());
         KClass { type_id: class.type_id, qualified_name: class.rust_name, names, new_instance: no_instance }
     }
 
@@ -354,7 +356,10 @@ impl KClass {
         KClass {
             type_id: TypeId::of::<T>(),
             qualified_name: std::any::type_name::<T>(),
-            names: kompoz_runtime::kt::kt_class_names(TypeId::of::<T>()),
+            names: Some(
+                kompoz_runtime::kt::kt_class_names(TypeId::of::<T>())
+                    .unwrap_or_else(|| kompoz_runtime::kt::kt_api_class_names(std::any::type_name::<T>())),
+            ),
             new_instance: new_instance_of::<T>,
         }
     }

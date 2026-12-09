@@ -952,6 +952,30 @@ pub(crate) fn members_of(owner: &str, kotlin: &str) -> impl Iterator<Item = &'st
     found.into_iter()
 }
 
+/// (stage 18) Kotlin's `density` read on a scope that is itself a `Density` (a `DrawScope`, `MeasureScope`,
+/// `CacheDrawScope`…; Rust's scope holds one and derefs to it), `item` the member found for it: Kotlin's `density`
+/// there is the Density's `Float`, but the scope's own getter of its `Density` object, of the same Rust name, shadows
+/// the Density's. That getter, whose value's `density` field the read is; none where nothing shadows it.
+pub(crate) fn density_shadowing(owner: &str, item: &Item) -> Option<&'static Item> {
+    let of_density = |i: &Item| {
+        let ret = i.ret.trim();
+        i.params.is_empty()
+            && (ret == "Density" || ret.ends_with("::Density"))
+            && !i.owner.is_empty()
+            && i.owner != "Density"
+    };
+    if item.kotlin != "density" || owner.is_empty() || owner == "Density" {
+        return None;
+    }
+    if !(of_density(item) || (item.owner == "Density" && item.kind == Kind::Property)) {
+        return None;
+    }
+    if !index::deref_chain(owner).contains(&"Density") {
+        return None;
+    }
+    members_of(owner, "density").find(|i| of_density(i))
+}
+
 /// (stage 17 K11) [`members_of`] for a read, `x.label`: a property of the name before a function of it (Kotlin's class
 /// may have both, `val label` and `fun label()`: the function is then named as an overload is, `label_0`).
 pub(crate) fn members_read(owner: &str, kotlin: &str) -> impl Iterator<Item = &'static Item> + use<> {

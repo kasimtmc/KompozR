@@ -1572,7 +1572,7 @@ impl Gen<'_, '_> {
     }
 
     /// Whether a name is a local whose null check smart-casts it.
-    fn narrowable(&self, name: &str) -> bool {
+    pub(crate) fn narrowable(&self, name: &str) -> bool {
         self.scopes.iter().rev().find_map(|s| s.get(name)).is_some_and(|l| {
             matches!(l.kind, LocalKind::Val | LocalKind::Param | LocalKind::LambdaParam | LocalKind::Var)
                 && (l.ty.is_nullable() || l.ty == Ty::Unknown)

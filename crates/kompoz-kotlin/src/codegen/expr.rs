@@ -828,6 +828,11 @@ impl Gen<'_, '_> {
             let r = crate::codegen::names::ident(&recv.rust, span);
             let m = ident(item.rust, span);
             let ty = owner_arg_ret(&recv.value, item.ret);
+            // ((stage 18) `density` in a scope that is a Density, a DrawScope's: Kotlin's Float)
+            if let Some(own) = density_shadowing(&recv.ty, item) {
+                let g = ident(own.rust, span);
+                return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
+            }
             // (another of Rust's integer types read as Kotlin's `Int`: a buffer's `length` in `edit { … }`)
             if ty == Ty::OtherInt {
                 return Out::plain(quote_spanned!(span=> (#r.#m() as i32)), Ty::Int);
@@ -1322,6 +1327,11 @@ impl Gen<'_, '_> {
             recv.ts
         };
         let m = ident(&rust, mspan);
+        // ((stage 18) a scope's `density` where the scope is a Density, a DrawScope's: Kotlin's Float)
+        if let Some(own) = found.and_then(|i| density_shadowing(recv.ty.owner().unwrap_or_default(), i)) {
+            let g = ident(own.rust, mspan);
+            return Out::plain(quote_spanned!(span=> #r.#g().density), Ty::Float);
+        }
         // (another of Rust's integer types — a `TextRange`'s `start`, a buffer's `length`, `usize`s — read as Kotlin's
         // `Int`, which the property is there: its arithmetic and comparisons with Kotlin's numbers as Kotlin's)
         if ty == Ty::OtherInt {

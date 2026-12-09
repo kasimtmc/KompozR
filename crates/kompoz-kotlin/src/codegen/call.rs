@@ -1087,9 +1087,22 @@ impl Gen<'_, '_> {
                 let (ts, ty) = (o.ts, o.ty.nullable());
                 return Out::plain(quote_spanned!(span=> #kt::safe!(#value, |#it| #ts)), ty);
             }
-            let inner_recv = Out { ts: quote!(#it), ty: inner_ty, kind: OutKind::Plain };
+            let inner_recv = Out { ts: quote!(#it), ty: inner_ty.clone(), kind: OutKind::Plain };
             let awaits = self.awaits;
+            // ((stage 18) a local receiver is smart-cast in the call's own arguments, as Kotlin's is:
+            // `image?.encodeJpeg(f(image.gainmap()))` reads the image the call is made on)
+            let cast = match &receiver.kind {
+                ExprKind::Name(n) if self.narrowable(&n.name) && inner_ty != Ty::Unknown => Some(n.name.clone()),
+                _ => None,
+            };
+            if let Some(n) = &cast {
+                self.push_scope();
+                self.declare(n, it.to_string(), LocalKind::Val, inner_ty.clone());
+            }
             let inner = self.method_on(inner_recv, Some(receiver), name, args, loc);
+            if cast.is_some() {
+                self.pop_scope();
+            }
             let ts = inner.ts;
             // (a suspending call: Kotlin's safe call is no function, it suspends with the coroutine)
             if self.in_async && self.awaits > awaits {
