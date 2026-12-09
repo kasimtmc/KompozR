@@ -295,7 +295,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Windows Server'da Media Foundation özelliği gerekir), macOS'unki AVFoundation'ın `AVQueuePlayer`'ı, web'inki her
   oturum için bir HTML `<video>`.
 - Kareler GPU'ya çözücünün verdiği gibi gider (aşama 17 V7): YCbCr (4:2:0, 8-16 bit) çizici tarafından akışın
-  matrisi, aralığı, renk örneği konumu ve aktarımıyla RGB'ye çevrilir. Linux: çizicinin GPU'su çözücününkiyse VA-API
+  matrisi, aralığı, renk örneği konumu ve aktarımıyla RGB'ye çevrilir. (aşama 18) Çizici KompozR'ın kendi yazılım
+  çözücülerinin (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; oynatıcının motorları onları henüz kullanmıyor) verdiği
+  her düzeni de çizer: 4:2:0, 4:2:2, 4:4:0 ya da 4:4:4 üç düzlem, 8, 10 ya da 12 bit; düzlemlerde kodlanmış RGB
+  (VP9'un sRGB'si, AV1'in birim matrisi); yalnız parlaklık (AV1'in tek renklisi, gri gösterilir). Kareleri
+  kopyalanmadan verilir (kompoz-graphics'te `video::software`) ve düzlemler olarak yüklenir; sınamalar her düzeni
+  FFmpeg'in kendi çevirmesiyle karşılaştırır. Alt örneklenmiş 8 bitlik renk, GPU'nun doku süzgecinde 8 bit
+  duyarlıkla ara değerlenir: tam bir çevirmeden 255'te en çok 3 kod sapar (lavapipe; 10 ve 12 bitlik düzlemler tam
+  çıkar). BT.601, BT.709, BT.2020 (sabit olmayan parlaklık) ve birim dışındaki matrisler (SMPTE 240M, YCgCo,
+  BT.2020'nin sabit parlaklığı, ICtCp) resmin yüksekliğine göre BT.601 ya da BT.709 olarak gösterilir. Linux: çizicinin GPU'su çözücününkiyse VA-API
   çözücünün dmabuf'ları yerinde alınır (yoksa ve yazılım çözücülerde düzlemler bellekte, yüklenir: tek kopya, işlemcide
   çevirme yok); NVIDIA'nın kendi çözücüleri kareleri bellekte verir. macOS: piksel tamponlarının IOSurface'ları
   yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa

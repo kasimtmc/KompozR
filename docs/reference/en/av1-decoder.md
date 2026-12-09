@@ -8,7 +8,9 @@ for devices whose platform has no AV1 decoder of its own. (The player's engines 
   thread.
 - It gives frames as planar YUV in its own buffer: 8, 10 or 12 bits; 4:2:0, 4:2:2, 4:4:4 or monochrome. It also gives
   the colour description (with PQ and HLG), HDR10's metadata, and HDR10+'s, passed through. The frames are laid out
-  for the GPU to take as they are, with no conversion on the CPU.
+  for the GPU to take as they are, with no conversion on the CPU: with kompoz-graphics' `av1` feature,
+  `frame.into_video_frame(&StreamHints::default())` (`kompoz_graphics::video::software`) makes one a `GpuVideoFrame`
+  without a copy, its colours and HDR metadata with it, and the renderer draws every layout (monochrome as grey).
 - It is bit-exact with dav1d. Its tests check this on dav1d's 792 test streams and on streams from libaom, SVT-AV1
   and rav1e.
 

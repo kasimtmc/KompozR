@@ -28,6 +28,22 @@ VP9, bir karenin döşeme sütunlarını ayrı iş parçacıklarında çözer (k
 
 Hız, bir masaüstü x86-64'te (16 iş parçacığı, AVX2), makine başka işlerle meşgulken ölçüldü: 1080p VP9 (4 döşeme sütunu) tek iş parçacığında saniyede yaklaşık 43 kare, döşeme iş parçacıklarıyla 56 (10 bit: 45); 1080p VP8 tek iş parçacığında yaklaşık 53. Bir telefon daha yavaş çözer; bir platform çözücüsü, varsa, yine ilk seçenektir.
 
+## Karelerin gösterilmesi
+
+Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-graphics'in `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_graphics::video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da çevirir. Oynatıcının motorları çözücüleri henüz kullanmıyor.
+
+```rust
+use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
+
+if let Some(frame) = decoder.decode(&packet)? {
+    // Kabın söylediği gibi BT.709'un ana değerleri, aktarımı ve matrisi.
+    let hints = StreamHints { h273: Some((1, 1, 1)), ..StreamHints::default() };
+    if let Some(video) = frame.into_video_frame(&hints) {
+        bitmap.show_video_frame(std::sync::Arc::new(video));
+    }
+}
+```
+
 ## Lisanslar ve patentler
 
 Bu bir hukuki görüş değildir.

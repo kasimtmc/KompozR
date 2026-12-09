@@ -276,7 +276,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Pack, Windows Server its Media Foundation feature), macOS's AVFoundation's `AVQueuePlayer`, the web's an HTML
   `<video>` per session.
 - Frames go to the GPU as the decoder gave them (stage 17 V7): YCbCr (4:2:0, 8 to 16 bits) made RGB by the renderer
-  with the stream's matrix, range, chroma siting and transfer. Linux: a VA-API decoder's dmabufs imported where they
+  with the stream's matrix, range, chroma siting and transfer. (stage 18) The renderer also draws every layout
+  KompozR's own software decoders give (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; the player's engines don't use
+  them yet): three planes at 4:2:0, 4:2:2, 4:4:0 or 4:4:4, 8, 10 or 12 bits; RGB coded in planes (VP9's sRGB, AV1's
+  identity matrix); luma alone (AV1's monochrome, shown grey). Their frames are handed over without a copy
+  (`video::software` in kompoz-graphics) and uploaded as planes; tests compare each layout with FFmpeg's own
+  conversion. 8-bit chroma that is subsampled is interpolated by the GPU's texture filter at 8 bits: up to 3 codes of
+  255 off an exact conversion (lavapipe; 10- and 12-bit planes are exact). Matrices other than BT.601, BT.709,
+  BT.2020 (non-constant luminance) and the identity (SMPTE 240M, YCgCo, BT.2020's constant luminance, ICtCp) are
+  shown as BT.601 or BT.709, by the picture's height. Linux: a VA-API decoder's dmabufs imported where they
   are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in memory, uploaded:
   one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
   imported). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
