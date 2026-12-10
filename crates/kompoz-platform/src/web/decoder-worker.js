@@ -19,14 +19,22 @@
 //   threads made in the same call would wait forever), as many as the machine's cores (at most 8) and one more,
 //   more as decoders take them. Where it can't load, the app's module, on this one thread.
 //
+// - Sound (KompozR's sound decoders, the page playing what they decode): a sound track read by ranges as a picture is,
+//   its packets decoded here and their samples sent to the page (transferred Float32Arrays, with their time, rate
+//   and channels), a second or two ahead of what the page took ([SOUND_AHEAD_S]: `soundAck` tells how many frames it
+//   took). A seek's samples carry its number.
+//
 // Messages from the page: init {module, threads, cores}; open {id, source, force, threads}; feed {id, bytes, end}; seek {id, gen, us,
-// exact}; ack {id, gen, n, now, rate}; close {id}; thumb {req, source, us, max}. To the page: ready / broken; opened
-// {id, path}; frame {id, gen, ts, frame | header + data}; seeked {id, gen, key}; end {id, gen}; failed {id, message};
-// thumb {req, bytes}; log {text}.
+// exact}; ack {id, gen, n, now, rate}; close {id}; thumb {req, source, us, max}; soundOpen {id, source, track};
+// soundSeek {id, gen, us}; soundAck {id, gen, frames}. To the page: ready / broken; opened {id, path}; frame {id, gen,
+// ts, frame | header + data}; seeked {id, gen, key}; end {id, gen}; failed {id, message}; thumb {req, bytes}; log
+// {text}; pcm {id, gen, ts, rate, channels, samples}.
 
 import { Glue, coreImports } from "./kompoz.js";
 
 const AHEAD = 6;
+// How far a sound is decoded ahead of what the page took, seconds.
+const SOUND_AHEAD_S = 2;
 let glue = null;
 let x = null;
 const sources = new Map();
@@ -125,6 +133,13 @@ function imports(module, memory) {
         },
         web_dw_reply: (p, l) => {
             replied = glue.view(p, l).slice();
+        },
+        web_dw_pcm: (id, pts, rate, channels, p, l) => {
+            const st = streams.get(id);
+            if (!st || !st.sound) return;
+            const samples = new Float32Array(glue.view(p, 4 * l).slice().buffer);
+            st.outstanding += l / channels;
+            post({ pcm: true, id, gen: st.gen, ts: pts, rate, channels, samples }, [samples.buffer]);
         },
     });
     const all = {};
@@ -502,6 +517,29 @@ function pump(st) {
     }, 0);
 }
 
+// A sound decoded ahead of what the page took, a few milliseconds at a time.
+function pumpSound(st) {
+    if (st.scheduled || st.closed) return;
+    st.scheduled = true;
+    setTimeout(() => {
+        st.scheduled = false;
+        if (st.closed || st.ended) return;
+        const start = performance.now();
+        while (performance.now() - start < 8) {
+            if (st.outstanding >= st.most) return;
+            const r = x.kompoz_dw_sound_step(st.id);
+            if (r === 0) break;
+            if (r === 3) return;
+            if (r === 2) {
+                st.ended = true;
+                post({ end: true, id: st.id, gen: st.gen });
+                return;
+            }
+        }
+        pumpSound(st);
+    }, 0);
+}
+
 function newStream(id, force) {
     const st = {
         id,
@@ -575,6 +613,36 @@ const handlers = {
             return;
         }
         choose(st, replyText());
+    },
+    soundOpen(m) {
+        const st = newStream(m.id, "wasm");
+        st.sound = true;
+        // (frames sent ahead at most: SOUND_AHEAD_S at 48 kHz, whatever the rate)
+        st.most = SOUND_AHEAD_S * 48000;
+        if (m.source.url && !m.source.len) m.source.len = lengthOf(m.source);
+        const source = addSource(m.source);
+        st.source = source;
+        const ok = x.kompoz_dw_sound_open(m.id, source, sourceLength(m.source), m.track);
+        st.ready = !!ok;
+        post({ opened: true, id: m.id, path: ok ? "wasm" : "" });
+        if (ok) pumpSound(st);
+    },
+    soundSeek(m) {
+        const st = streams.get(m.id);
+        if (!st || !st.sound) return;
+        st.gen = m.gen;
+        st.outstanding = 0;
+        st.ended = false;
+        if (st.ready) {
+            x.kompoz_dw_sound_seek(m.id, m.us);
+            pumpSound(st);
+        }
+    },
+    soundAck(m) {
+        const st = streams.get(m.id);
+        if (!st || !st.sound) return;
+        if (m.gen === st.gen) st.outstanding = Math.max(0, st.outstanding - m.frames);
+        if (st.ready) pumpSound(st);
     },
     openFed(m) {
         const st = newStream(m.id, m.force);
@@ -704,7 +772,7 @@ self.onmessage = (e) => {
 
 function handle(m) {
     try {
-        for (const kind of ["open", "openFed", "feed", "seek", "ack", "close", "thumb"]) {
+        for (const kind of ["open", "openFed", "feed", "seek", "ack", "close", "thumb", "soundOpen", "soundSeek", "soundAck"]) {
             if (m[kind]) return handlers[kind](m);
         }
         if (m.bench)

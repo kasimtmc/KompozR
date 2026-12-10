@@ -391,8 +391,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   when that engine plays all of it — no picture, an audio-only player, or a picture KompozR decodes — and only from
   a local file; an H.264 or HEVC picture with such a sound (a Vorbis in an MP4) stays AVPlayer's, silent, its sound
   listed not playable (AVPlayer's picture can't follow another clock). The browser's `<video>` plays only the sounds
-  it decodes; a sound-only file it can't play (an Ogg on Safari) is played by KompozR's own engine, the file fetched
-  whole for it (KompozR's sound is read on the page's thread, not by ranges in the decoding worker). On the web the
+  it decodes; a sound-only file it can't play (an Ogg on Safari) is played by KompozR's own engine, decoded in the
+  decoding worker as it reads the file by ranges, as KompozR's pictures are (where the page can't start a worker,
+  only a file the app holds is). On the web the
   sound is scheduled ahead of what is heard — a third of a second while the tab is visible, a second and a half while
   it is hidden — and fed from a worker's timer that the browser doesn't slow as it does a hidden tab's loop (a
   browser that throttles workers too, or freezes the tab, may still let it run dry); the `AudioContext` waits for the

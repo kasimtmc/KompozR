@@ -9,6 +9,9 @@
 //! - **Decoding**: KompozR's decoders here (their planes sent to the page, transferred), or the browser's WebCodecs
 //!   decoder in the worker fed the coded frames read here (its `VideoFrame`s transferred; an HDR or a deep one's
 //!   planes copied out, its colours said, so that the renderer shows it as it shows KompozR's).
+//! - **Sound** (stage 18): the sound KompozR plays decoded here too, its track read by ranges as a picture's file is
+//!   (`kompoz_dw_sound_*`): each packet's samples sent to the page (a transferred `Float32Array`, with its time, rate
+//!   and channels), whose `SoftwareSound` takes them as decoded packets and plays them on its `AudioContext`.
 //! - **Adaptive streams**: their segments fetched by the page's stream player are sent here ([`kompoz_dw_feed`]),
 //!   each demuxed with its initialization segment, their frames decoded in order.
 //! - **The frames' description** ([`FrameHeader`]): what a frame of planes is, as the page's instance makes it a
@@ -276,6 +279,7 @@ mod worker {
     use super::FrameHeader;
     use kompoz_media_engine::VideoBuffer;
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
+    use kompoz_media_engine::software_video::sound::SoundDecoder;
     use kompoz_media_engine::software_video::{
         CodedFrame, CodedSource, DecodedFrame, SoftwareVideoDecoder, SourceNext, VideoCodec,
     };
@@ -296,6 +300,7 @@ mod worker {
             );
             pub(super) fn web_dw_chunk(id: u32, key: u32, pts: f64, data: *const u8, length: usize);
             pub(super) fn web_dw_reply(data: *const u8, length: usize);
+            pub(super) fn web_dw_pcm(id: u32, pts: f64, rate: u32, channels: u32, data: *const f32, length: usize);
         }
     }
 
@@ -388,8 +393,17 @@ mod worker {
         out: Vec<DecodedFrame>,
     }
 
+    /// (stage 18) A sound the worker decodes for the page (its samples sent, the page playing them).
+    struct Sound {
+        demuxer: Box<VideoDemuxer>,
+        decoder: SoundDecoder,
+        out: Vec<f32>,
+        ended: bool,
+    }
+
     kompoz_runtime::tls::thread_local! {
         static STREAMS: RefCell<HashMap<u32, Stream>> = RefCell::new(HashMap::new());
+        static SOUNDS: RefCell<HashMap<u32, Sound>> = RefCell::new(HashMap::new());
     }
 
     /// The worker's instance starts: the glue's runtime (clocks, the panic hook writing to the console).
@@ -681,6 +695,84 @@ mod worker {
     pub extern "C" fn kompoz_dw_close(id: u32) {
         let stream = STREAMS.with(|s| s.borrow_mut().remove(&id));
         drop(stream);
+        let sound = SOUNDS.with(|s| s.borrow_mut().remove(&id));
+        drop(sound);
+    }
+
+    /// (stage 18) Opens sound `id`: the track `track` ([`SoundStream::id`](kompoz_media_engine::software_video::demux::SoundStream))
+    /// of the file `source` (`length` bytes), read by ranges, decoded by KompozR's decoders. 1 if it can.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn kompoz_dw_sound_open(id: u32, source: u32, length: f64, track: f64) -> u32 {
+        let ranged = RangeSource::new(length.max(0.0) as u64, Box::new(move |at, n| read(source, at, n)));
+        let track = track as u64;
+        let Some(demuxer) = VideoDemuxer::open_sound(Box::new(ranged), track) else { return 0 };
+        let Some(stream) = demuxer.info().sound.iter().find(|s| s.id == track).cloned() else { return 0 };
+        let Some(codec) = stream.codec.filter(|c| c.decodes()) else { return 0 };
+        let decoder = match SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels) {
+            Ok(d) => d,
+            Err(e) => {
+                kompoz_web::log(kompoz_web::Level::Warning, &format!("kompoz: media: KompozR's sound decoder: {e}"));
+                return 0;
+            }
+        };
+        let sound = Sound { demuxer: Box::new(demuxer), decoder, out: Vec::new(), ended: false };
+        SOUNDS.with(|s| s.borrow_mut().insert(id, sound));
+        1
+    }
+
+    /// Sound `id` to `us` (the packet at or before it next; its decoder forgets the stream).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn kompoz_dw_sound_seek(id: u32, us: f64) {
+        SOUNDS.with(|s| {
+            if let Some(sound) = s.borrow_mut().get_mut(&id) {
+                sound.demuxer.seek(us.max(0.0) as i64);
+                sound.decoder.reset();
+                sound.ended = false;
+            }
+        })
+    }
+
+    /// A step of sound `id`'s decoding: a packet read and decoded, its samples (the padding at its end dropped)
+    /// sent to the script with its time, the rate and the channels. 0: nothing to do now, 1: a packet done, 2: the
+    /// stream's end, 3: no such sound.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn kompoz_dw_sound_step(id: u32) -> u32 {
+        SOUNDS.with(|s| {
+            let mut s = s.borrow_mut();
+            let Some(sound) = s.get_mut(&id) else { return 3 };
+            if sound.ended {
+                return 2;
+            }
+            let frame = match sound.demuxer.next() {
+                SourceNext::Frame(f) => f,
+                SourceNext::Pending => return 0,
+                SourceNext::End => {
+                    sound.ended = true;
+                    return 2;
+                }
+            };
+            sound.out.clear();
+            let frames = match sound.decoder.decode(&frame.data, &mut sound.out) {
+                Ok(n) => n,
+                Err(e) => {
+                    kompoz_web::log(kompoz_web::Level::Warning, &format!("kompoz: media: sound decoder: {e}"));
+                    return 1;
+                }
+            };
+            let (rate, channels) = (sound.decoder.sample_rate(), sound.decoder.channels().max(1));
+            let discard =
+                ((sound.demuxer.discard_us() * i64::from(rate) + 500_000) / 1_000_000).clamp(0, frames as i64);
+            let frames = frames - discard as usize;
+            if frames == 0 || rate == 0 {
+                return 1;
+            }
+            let samples = &sound.out[..frames * channels];
+            // SAFETY: the import copies the slice's samples.
+            unsafe {
+                imports::web_dw_pcm(id, frame.pts_us as f64, rate, channels as u32, samples.as_ptr(), samples.len())
+            };
+            1
+        })
     }
 
     /// The frame at `us` of the file `source` (`length` bytes) decoded by KompozR's decoders, fitted to `max`

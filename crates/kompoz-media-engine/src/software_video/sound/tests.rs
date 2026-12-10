@@ -518,3 +518,83 @@ fn configurations_from_what_platforms_keep() {
         assert_eq!((d.sample_rate(), d.channels()), (48_000, 2));
     }
 }
+
+/// (stage 18) Samples decoded elsewhere (the web's decoding worker) come through as they were, their rate and channels
+/// the decoder's, changing with them.
+#[test]
+fn samples_decoded_elsewhere_come_through() {
+    use super::{SoundCodec, decoded_packet};
+    let mut d = SoundDecoder::decoded(SoundCodec::Opus, 48_000, 2);
+    let mut out = Vec::new();
+    let n = d.decode(&decoded_packet(44_100, 2, &[0.5, -0.5, 0.25, -0.25]), &mut out).expect("decoded");
+    assert_eq!((n, out.as_slice()), (2, &[0.5, -0.5, 0.25, -0.25][..]));
+    assert_eq!((d.sample_rate(), d.channels(), d.codec()), (44_100, 2, SoundCodec::Opus));
+    out.clear();
+    assert_eq!(d.decode(&decoded_packet(22_050, 1, &[0.125]), &mut out), Ok(1));
+    assert_eq!((d.sample_rate(), d.channels(), out.as_slice()), (22_050, 1, &[0.125][..]));
+    assert!(d.decode(&[1, 2], &mut out).is_err());
+}
+
+/// (stage 18) A long Ogg sound (Vorbis, Opus) opened and sought near its end reads only its start, its end and a few
+/// places near the target (an interpolated bisection over its pages, no index of every page): what lets the web's
+/// decoding worker read it by ranges. The seek lands where the pitch says (200 Hz + 5 Hz a second).
+#[test]
+fn ogg_sound_is_sought_without_being_read_whole() {
+    use kompoz_graphics::video::container::ByteSource;
+    use std::collections::HashSet;
+    struct Counting(std::fs::File, Arc<Mutex<HashSet<u64>>>);
+    impl ByteSource for Counting {
+        fn len(&self) -> u64 {
+            self.0.len()
+        }
+        fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+            let n = self.0.read_at(at, buf);
+            let mut t = self.1.lock().unwrap();
+            for block in at / 4096..(at + n as u64).div_ceil(4096) {
+                t.insert(block);
+            }
+            n
+        }
+    }
+    // (noise on the right: a bitrate a real recording's, pages of a few hundred milliseconds)
+    let steps = "aevalsrc=0.5*sin(2*PI*t*(200+5*floor(t)))|0.3*(random(0)*2-1):s=48000:d=180";
+    for (name, args) in [
+        ("long-noise.ogg", &["-c:a", "libvorbis", "-q:a", "6"][..]),
+        ("long-noise.opus", &["-c:a", "libopus", "-b:a", "128k"][..]),
+    ] {
+        let Some(path) = made(name, &[steps], args) else { continue };
+        let size = std::fs::metadata(&path).unwrap().len();
+        let stream = VideoDemuxer::open_file(&path).unwrap().info().sound[0].clone();
+        if !stream.codec.is_some_and(|c| c.decodes()) {
+            continue;
+        }
+        let touched = Arc::new(Mutex::new(HashSet::new()));
+        let file = Counting(std::fs::File::open(&path).unwrap(), touched.clone());
+        let mut demuxer = VideoDemuxer::open_sound(Box::new(file), stream.id).expect("opened");
+        let duration = demuxer.info().duration_us;
+        assert!((duration - 180_000_000).abs() < 100_000, "{name}: {duration} µs");
+        use crate::software_video::{CodedSource, SourceNext};
+        let key = demuxer.seek(150_000_000).expect("a seek");
+        assert!((149_000_000..=150_000_000).contains(&key), "{name}: the seek went to {key} µs");
+        let mut decoder =
+            SoundDecoder::new(stream.codec.unwrap(), &stream.config, stream.rate, stream.channels).unwrap();
+        let (mut samples, mut first) = (Vec::new(), None);
+        while samples.len() < 2 * 48_000 * stream.channels {
+            let SourceNext::Frame(f) = demuxer.next() else { break };
+            if f.pts_us != crate::software_video::demux::UNKNOWN_US && first.is_none() {
+                first = Some(f.pts_us);
+            }
+            decoder.decode(&f.data, &mut samples).unwrap();
+        }
+        let first = first.expect("a time");
+        assert!((148_000_000..=150_000_000).contains(&first) && first <= key, "{name}: the first packet at {first} µs");
+        let read = touched.lock().unwrap().len() as u64 * 4096;
+        assert!(read * 10 < size, "{name}: {read} of its {size} bytes read");
+        // (from 150.2 s to 150.8 s: 200 + 5 × 150 Hz)
+        let skip = ((150_200_000 - first).max(0) / 1000) as usize * 48 * stream.channels;
+        let window = &samples[skip.min(samples.len())..(skip + 28_800 * stream.channels).min(samples.len())];
+        let f = frequency(window, stream.channels, 48_000.0);
+        assert!((f - 950.0).abs() < 30.0, "{name}: {f} Hz");
+        eprintln!("  {name}: {size} bytes, a seek to 150 s read {read} of them");
+    }
+}

@@ -21,13 +21,16 @@
 //!   without their decoders), or any file of an audio-only player, whose sound the browser can't play (`canPlayType`
 //!   of its container and codec, or the element's failure) — or every sound KompozR decodes under `PREFER` — is played
 //!   by KompozR alone on an `AudioContext`, the element let go.
-//! - **On the module's thread**: a module of the web has no threads (the app's is built without shared memory), so
-//!   KompozR's decoders run in the platform's loop at each animation frame for a few milliseconds
-//!   ([`SoftwareVideo::pump`](kompoz_media_engine::software_video::SoftwareVideo::pump)); WebCodecs decodes off the
-//!   page's thread by itself. A worker of their own would need a second module of the decoders (a build of its own,
-//!   frames sent back as transferred planes): not done.
-//! - **The file**: read whole (fetched with the session's headers) — the demuxer reads at will, the page's fetches
-//!   answer later —; an adaptive stream (HLS, DASH) and a stored download play as before, by the element.
+//! - **Off the page's thread**: the picture and KompozR's sound are decoded by the decoding worker
+//!   ([`decoder_worker`](super::decoder_worker)), which reads the file by ranges (HTTP `Range` requests, a blob's
+//!   slices, a stored download's): its frames sent to the page and shown at their times; the sound's samples sent as
+//!   they are decoded (a second or two ahead of what the page took), the page's `SoftwareSound` taking them as its
+//!   packets (`SoundDecoder::decoded`) — its effects, its speed, its silence skipping, its clock and the
+//!   `AudioContext`'s scheduling as before, its seeks the worker's. Where the page can have no worker, on the page's
+//!   thread, from the whole file, in the platform's loop at each animation frame for a few milliseconds
+//!   ([`SoftwareVideo::pump`](kompoz_media_engine::software_video::SoftwareVideo::pump)); a sound-only file then
+//!   only from bytes the app holds.
+//! - **An adaptive stream** (HLS, DASH): its segments fed to the worker by the stream player (media_stream).
 
 use kompoz_graphics::video::container::ByteSource;
 use kompoz_media_engine::ExtensionRendererMode;
@@ -265,7 +268,9 @@ pub(crate) fn shrink(rgba: &[u8], w: i32, h: i32, to_w: i32, to_h: i32) -> Vec<u
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(crate) use page::{RemoteOrigin, Soft, StreamPicture, decode_thumbnail, open_remote, start, start_sound};
+pub(crate) use page::{
+    RemoteOrigin, Soft, StreamPicture, decode_thumbnail, open_remote, open_remote_sound, start, start_sound,
+};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
@@ -279,14 +284,14 @@ mod page {
         MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundTiming,
     };
     use kompoz_media_engine::software_video::{
-        CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SoftwareVideoDecoder, SourceNext, WallClock,
+        CodedFrame, CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SoftwareVideoDecoder, SourceNext,
+        WallClock,
     };
     use kompoz_media_engine::{
         ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, PlaybackStats, SessionListener, TrackType, VideoBuffer,
         VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
     };
     use std::cell::{Cell, RefCell};
-    use std::rc::Rc;
     use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -543,6 +548,59 @@ mod page {
         None
     }
 
+    /// (stage 18) The sound track `track` of `origin` decoded by the decoding worker, once it opened it: its handle.
+    /// None where the page has no worker or it can't decode it.
+    pub(crate) async fn open_remote_sound(origin: &RemoteOrigin, track: u64) -> Option<u32> {
+        let handle = sys::remote_sound_new(origin.source(), track);
+        if handle == 0 {
+            return None;
+        }
+        for _ in 0..4000 {
+            match sys::remote_sound_state(handle) {
+                None => kompoz_coroutines::delay_ms(5).await,
+                Some(0) => break,
+                Some(_) => return Some(handle),
+            }
+        }
+        sys::remote_drop(handle);
+        None
+    }
+
+    /// (stage 18) The packets of a sound the decoding worker decodes (read there by ranges), as the sound KompozR
+    /// plays reads them: each its samples already decoded ([`SoundDecoder::decoded`]'s), none while the worker hasn't
+    /// sent the next (it decodes a second or two ahead of what was taken). A seek goes to the worker.
+    struct RemoteSound {
+        handle: u32,
+        failed: Arc<AtomicBool>,
+    }
+
+    impl CodedSource for RemoteSound {
+        fn next(&mut self) -> SourceNext {
+            if let Some((pts_us, data)) = sys::remote_sound_next(self.handle) {
+                return SourceNext::Frame(CodedFrame { pts_us, key: true, data, t35: None });
+            }
+            match sys::remote_sound_state(self.handle) {
+                None | Some(1) => SourceNext::Pending,
+                Some(2) => SourceNext::End,
+                _ => {
+                    self.failed.store(true, Ordering::Relaxed);
+                    SourceNext::End
+                }
+            }
+        }
+
+        fn seek(&mut self, us: i64) -> Option<i64> {
+            sys::remote_sound_seek(self.handle, us);
+            None
+        }
+    }
+
+    impl Drop for RemoteSound {
+        fn drop(&mut self) {
+            sys::remote_drop(self.handle);
+        }
+    }
+
     /// A picture decoded by the decoding worker (web/decoder_worker.rs), shown against a clock: the frames it sent
     /// (a WebCodecs `VideoFrame` copied as an element's, or planes the renderer converts) the one due at each turn.
     struct Remote {
@@ -700,10 +758,8 @@ mod page {
         sound_only: bool,
         /// The volume of the sound KompozR plays (kept for one started later).
         volume: Cell<f32>,
-        /// The whole file for the sound KompozR plays where the worker reads the picture by ranges (fetched once that
-        /// sound is wanted: the sound starts when it has come), and the fetch's scope.
-        sound_bytes: Rc<RefCell<Option<Arc<Vec<u8>>>>>,
-        sound_fetch: RefCell<Option<kompoz_coroutines::CoroutineScope>>,
+        /// A sound the decoding worker opened for the sound KompozR plays (a sound-only file's), not taken yet.
+        sound_remote: Cell<Option<u32>>,
     }
 
     /// The sound KompozR decodes and plays for a session, and what it told.
@@ -712,6 +768,8 @@ mod page {
         id: u64,
         sound: SoftwareSound,
         events: Arc<Mutex<Vec<SoundEvent>>>,
+        /// The decoding worker's sound failed (it decodes there; else on the page's thread, from the file's bytes).
+        failed: Option<Arc<AtomicBool>>,
     }
 
     /// The session's picture decoded by KompozR — by the decoding worker where `remote` is one it opened (from
@@ -769,8 +827,7 @@ mod page {
             picture_ended: Cell::new(false),
             sound_only: false,
             volume: Cell::new(1.0),
-            sound_bytes: Rc::default(),
-            sound_fetch: RefCell::new(None),
+            sound_remote: Cell::new(None),
         };
         let started = match (remote, decoder, codecs) {
             (Some((handle, path)), _, _) => {
@@ -793,7 +850,7 @@ mod page {
         let media = MediaInfo {
             mime_type: Some(soft.info.container.mime(soft.info.webm).into()),
             frame_rate: stream.frame_rate,
-            has_audio: has_sound || soft.own.borrow().is_some() || soft.sound_fetch.borrow().is_some(),
+            has_audio: has_sound || soft.own.borrow().is_some(),
             ..MediaInfo::new(soft.info.duration_us / 1000, w, h)
         };
         crate::system::log(&format!(
@@ -808,7 +865,7 @@ mod page {
             if matches!(*soft.picture.borrow(), Picture::Remote(_)) { " in the decoding worker" } else { "" },
             if has_sound {
                 "its sound the browser's"
-            } else if soft.own.borrow().is_some() || soft.sound_fetch.borrow().is_some() {
+            } else if soft.own.borrow().is_some() {
                 "its sound KompozR's"
             } else {
                 "no sound played"
@@ -819,11 +876,15 @@ mod page {
         Some(soft)
     }
 
-    /// (stage 18) The session's sound (the file `info` tells of, its `bytes`) decoded and played by KompozR alone, the
-    /// element `element` let go (its sound the browser can't play: [`super::sound_types`]). Told to `listener` as an
-    /// engine's media are: its tracks, then ready. None: KompozR decodes none of its sounds.
+    /// (stage 18) The session's sound (the file `info` tells of) decoded and played by KompozR alone — decoded by the
+    /// decoding worker where `remote` is the sound it opened ([`open_remote_sound`]), else on the page's thread from
+    /// the `bytes` the app holds —, the element `element` let go (its sound the browser can't play:
+    /// [`super::sound_types`]). Told to `listener` as an engine's media are: its tracks, then ready. None: KompozR
+    /// decodes none of its sounds.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn start_sound(
-        bytes: Arc<Vec<u8>>,
+        remote: Option<u32>,
+        bytes: Option<Arc<Vec<u8>>>,
         info: Demuxed,
         element: u32,
         state: (bool, f32, bool, bool),
@@ -843,7 +904,7 @@ mod page {
             listener,
             output,
             info,
-            bytes: Some(bytes),
+            bytes,
             origin: None,
             key_wait: Cell::new(None),
             playing: Cell::new(playing),
@@ -858,10 +919,12 @@ mod page {
             picture_ended: Cell::new(true),
             sound_only: true,
             volume: Cell::new(1.0),
-            sound_bytes: Rc::default(),
-            sound_fetch: RefCell::new(None),
+            sound_remote: Cell::new(remote),
         };
         if !soft.start_own_sound() {
+            if let Some(h) = soft.sound_remote.take() {
+                sys::remote_drop(h);
+            }
             return None;
         }
         sys::media_detach(element);
@@ -925,68 +988,39 @@ mod page {
         }
 
         /// (stage 18) The media's first sound KompozR decodes, played by KompozR from where the clock is (the element
-        /// playing none): whether it plays.
+        /// playing none): whether it plays. The decoding worker decodes it, reading the file by ranges (the sound it
+        /// opened, or one opened now from where it reads the picture); the page's thread only where the module holds
+        /// the file's bytes and the page has no worker.
         fn start_own_sound(&self) -> bool {
             if self.own.borrow().is_some() {
                 return true;
             }
-            if !self.info.sound.iter().any(|s| s.codec.is_some_and(|c| c.decodes())) {
-                return false;
-            }
-            let bytes = self.bytes.clone().or_else(|| self.sound_bytes.borrow().clone());
-            match bytes {
-                Some(bytes) => self.start_own_sound_from(bytes),
-                None => {
-                    self.fetch_for_sound();
-                    false
-                }
-            }
-        }
-
-        /// (the worker reading the picture by ranges) The whole file fetched for the sound KompozR plays: it starts
-        /// at a turn once it has come ([`Soft::tick_own_sound`]).
-        fn fetch_for_sound(&self) {
-            let Some(origin) = self.origin.clone() else { return };
-            if self.sound_fetch.borrow().is_some() {
-                return;
-            }
-            crate::system::log("kompoz: media: the file fetched whole for the sound KompozR plays");
-            let into = self.sound_bytes.clone();
-            let scope = kompoz_coroutines::CoroutineScope::new_supervisor(
-                &kompoz_coroutines::Dispatcher::main(),
-                kompoz_coroutines::CoroutineContext::new(),
-            );
-            scope.launch(async move {
-                use super::super::media_player::page::job;
-                let got = match &origin {
-                    RemoteOrigin::Bytes(b) => Some(b.clone()),
-                    RemoteOrigin::Url { url, headers, .. } => job(|id| {
-                        sys::media_fetch_with(id, url, headers);
-                        true
-                    })
-                    .await
-                    .map(Arc::new),
-                    RemoteOrigin::Cached(key) => job(|id| {
-                        sys::media_cached_read(id, key, true);
-                        true
-                    })
-                    .await
-                    .map(Arc::new),
-                };
-                *into.borrow_mut() = got;
-                sys::request_frame();
-            });
-            *self.sound_fetch.borrow_mut() = Some(scope);
-        }
-
-        fn start_own_sound_from(&self, bytes: Arc<Vec<u8>>) -> bool {
             let Some(stream) = self.info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())).cloned() else {
                 return false;
             };
             let codec = stream.codec.expect("a codec");
-            let source = VideoDemuxer::open_sound(Box::new(SharedBytes(bytes)), stream.id);
-            let decoder = SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels);
-            let (Some(source), Ok(decoder)) = (source, decoder) else { return false };
+            let remote = self.sound_remote.take().or_else(|| {
+                let handle = self.origin.as_ref().map_or(0, |o| sys::remote_sound_new(o.source(), stream.id));
+                (handle != 0).then_some(handle)
+            });
+            let (source, decoder, failed): (Box<dyn CodedSource>, _, _) = match (remote, self.bytes.clone()) {
+                (Some(handle), _) => {
+                    let failed = Arc::new(AtomicBool::new(false));
+                    let source = RemoteSound { handle, failed: failed.clone() };
+                    (Box::new(source), Ok(SoundDecoder::decoded(codec, stream.rate, stream.channels)), Some(failed))
+                }
+                (None, Some(bytes)) => {
+                    let Some(source) = VideoDemuxer::open_sound(Box::new(SharedBytes(bytes)), stream.id) else {
+                        return false;
+                    };
+                    (Box::new(source), SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels), None)
+                }
+                (None, None) => {
+                    crate::system::log("kompoz: media: no decoding worker for the sound KompozR would play");
+                    return false;
+                }
+            };
+            let Ok(decoder) = decoder else { return false };
             let at = self.clock.now_us().unwrap_or(0);
             let clock = Arc::new(MediaClock::new());
             clock.set_rate(f64::from_bits(self.clock.rate.load(Ordering::Acquire)));
@@ -995,7 +1029,7 @@ mod page {
             let events = Arc::new(Mutex::new(Vec::new()));
             let e = events.clone();
             let sound = SoftwareSound::start(
-                Box::new(source),
+                source,
                 decoder,
                 SoundTiming { preroll_us: codec.preroll_us(), end_us: stream.end_us },
                 clock.clone(),
@@ -1011,23 +1045,35 @@ mod page {
                 sound.play();
             }
             *self.clock.own.lock().unwrap_or_else(|e| e.into_inner()) = Some(clock);
-            *self.own.borrow_mut() = Some(OwnSound { id: stream.id, sound, events });
-            crate::system::log(&format!("kompoz: media: its sound ({}) KompozR's", codec.mime()));
+            let worker = failed.is_some();
+            *self.own.borrow_mut() = Some(OwnSound { id: stream.id, sound, events, failed });
+            crate::system::log(&format!(
+                "kompoz: media: its sound ({}) KompozR's, decoded {}",
+                codec.mime(),
+                if worker { "in the decoding worker" } else { "on the page's thread" }
+            ));
             true
         }
 
         /// The sound KompozR plays's turn: decoded, scheduled; what it told handled.
         fn tick_own_sound(&self) {
-            // (the whole file come for the sound KompozR plays: it starts now)
-            if self.own.borrow().is_none()
-                && self.sound_fetch.borrow().is_some()
-                && !self.sound.get()
-                && let Some(bytes) = self.sound_bytes.borrow_mut().take()
+            // (the decoding worker couldn't decode it: no sound then)
+            if self.own.borrow().as_ref().is_some_and(|o| o.failed.as_ref().is_some_and(|f| f.load(Ordering::Relaxed)))
             {
-                *self.sound_fetch.borrow_mut() = None;
-                if self.start_own_sound_from(bytes) {
-                    self.tell_tracks();
+                crate::system::log("kompoz: media: the decoding worker couldn't decode the sound KompozR plays");
+                if let Some(own) = self.own.borrow_mut().take() {
+                    own.sound.release();
                 }
+                self.tell_tracks();
+                if self.sound_only {
+                    self.listener.on_error(
+                        kompoz_media_engine::SessionErrorKind::Codec,
+                        "the decoding worker couldn't decode the sound".to_string(),
+                    );
+                } else if self.picture_ended.get() {
+                    self.media_ended();
+                }
+                return;
             }
             let events = {
                 let own = self.own.borrow();
@@ -1050,14 +1096,8 @@ mod page {
         }
 
         fn tell_tracks(&self) {
-            // (the one KompozR plays chosen — or will, its file coming for it —; the element's as it was)
-            let own = self.own.borrow().as_ref().map(|o| o.id).or_else(|| {
-                self.sound_fetch
-                    .borrow()
-                    .is_some()
-                    .then(|| self.info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())).map(|s| s.id))
-                    .flatten()
-            });
+            // (the one KompozR plays chosen; the element's as it was)
+            let own = self.own.borrow().as_ref().map(|o| o.id);
             let sound = self.sound.get() || own.is_some();
             let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, own)
                 .into_iter()

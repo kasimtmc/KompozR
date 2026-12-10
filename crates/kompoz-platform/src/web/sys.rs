@@ -231,6 +231,18 @@ mod imports {
         pub(super) fn web_remote_planes(remote: u32, what: u32) -> i32;
         pub(super) fn web_remote_feed(remote: u32, data: *const u8, length: usize, end: u32);
         pub(super) fn web_remote_drop(remote: u32);
+        pub(super) fn web_remote_sound_new(
+            kind: u32,
+            a: *const u8,
+            a_length: usize,
+            b: *const u8,
+            b_length: usize,
+            length: f64,
+            track: f64,
+        ) -> u32;
+        pub(super) fn web_remote_sound_state(remote: u32) -> i32;
+        pub(super) fn web_remote_sound_seek(remote: u32, us: f64);
+        pub(super) fn web_remote_sound_next(remote: u32) -> i32;
         pub(super) fn web_remote_thumbnail(
             id: u32,
             kind: u32,
@@ -735,6 +747,38 @@ pub fn remote_feed(remote: u32, data: &[u8], end: bool) {
 pub fn remote_drop(remote: u32) {
     // SAFETY: a number.
     unsafe { imports::web_remote_drop(remote) }
+}
+
+/// (stage 18) A sound decoded by the decoding worker: the track `track` of `source`, read there by ranges: its
+/// handle, 0 where the page has no worker.
+pub fn remote_sound_new(source: RemoteSource<'_>, track: u64) -> u32 {
+    let (kind, a, b, length) = source.parts();
+    // SAFETY: the import reads (or copies) both slices' bytes at their pointers; numbers.
+    unsafe { imports::web_remote_sound_new(kind, a.as_ptr(), a.len(), b.as_ptr(), b.len(), length, track as f64) }
+}
+
+/// Where a worker's sound stands: none while it opens, `Some(0)` it can't decode it (or failed), 1 it decodes, 2
+/// every sample of it has been taken.
+pub fn remote_sound_state(remote: u32) -> Option<u32> {
+    // SAFETY: a number.
+    u32::try_from(unsafe { imports::web_remote_sound_state(remote) }).ok()
+}
+
+/// A worker's sound to the packet at or before `us` (what it sent before let go of).
+pub fn remote_sound_seek(remote: u32, us: i64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_remote_sound_seek(remote, us as f64) }
+}
+
+/// A worker's sound's next decoded packet: its time (µs), then the rate and channels (u32 each, little-endian) and
+/// the samples (f32) — what [`SoundDecoder::decoded`](kompoz_media_engine::software_video::sound::SoundDecoder::decoded)
+/// takes; none for now.
+pub fn remote_sound_next(remote: u32) -> Option<(i64, Vec<u8>)> {
+    // SAFETY: the import holds the bytes as the result and returns their length.
+    let mut bytes = take_result(unsafe { imports::web_remote_sound_next(remote) })?;
+    let pts = f64::from_le_bytes(bytes.get(..8)?.try_into().ok()?);
+    bytes.drain(..8);
+    Some((pts as i64, bytes))
 }
 
 /// A thumbnail of `source` at `us` fitted to `max`, by KompozR's decoders in the worker: a `media` record `done` with

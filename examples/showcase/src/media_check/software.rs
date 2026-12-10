@@ -13,14 +13,17 @@
 //! planes); `KOMPOZ_MEDIA_ONCE`, a Theora clip the server sends once, downloaded (`MediaDownloads`) then played from
 //! its stored copy; `KOMPOZ_MEDIA_BIG`, a large 1080p VP9 clip read by ranges (its start, then a seek near its end:
 //! the xtask checks what the server sent) and played while the page's thread is measured (the time between turns of
-//! a coroutine's: the decoding is the worker's).
+//! a coroutine's: the decoding is the worker's); `KOMPOZ_MEDIA_BIG_SOUND`, a large sound-only file (ten minutes of
+//! Ogg Vorbis) KompozR plays alone, decoded in the worker as it reads the file by ranges: a seek near its end, the
+//! sound playing on from there while the page's thread is measured.
 //!
 //! Which of the two paths decodes is the page's `KOMPOZ_WEB_VIDEO_DECODER` (`wasm`: KompozR's decoders in the module,
 //! their planes drawn; `webcodecs`: the browser's WebCodecs decoder where it has one, its frames copied as an
 //! element's): `cargo xtask web media-check --software` runs the steps with each, the `wasm` pass with
 //! `KOMPOZ_WEB_SOUND_DECODER=wasm`: Theora's Vorbis then decoded by KompozR and played on an `AudioContext`, the
 //! picture following it. (stage 18) A sound-only file (an Ogg Vorbis) KompozR plays alone where the mode prefers its
-//! decoders, in a player and in an audio-only one: ready, its sound track KompozR's, the position moving, a seek.
+//! decoders, in a player and in an audio-only one: ready, its sound track KompozR's, the position moving, a seek (its
+//! sound decoded in the decoding worker: the xtask checks the log says so).
 
 use super::engine::{open, picture, seek, until};
 use super::say;
@@ -173,6 +176,63 @@ async fn worker_steps(platform: &Platform, decoder: &str) -> Result<(), String> 
         p.dispose();
         result.map_err(|e| format!("the large clip: {e}"))?;
     }
+    if let Some(big) = var("KOMPOZ_MEDIA_BIG_SOUND") {
+        let p = preferring();
+        let result = large_sound(&p, &big).await;
+        p.dispose();
+        result.map_err(|e| format!("the large sound: {e}"))?;
+    }
+    Ok(())
+}
+
+/// The longest time between turns of a coroutine's (every 10 ms) for `ms`, and the 95th percentile's, and the turns:
+/// how free the page's thread is.
+async fn page_thread(ms: i64) -> (i64, i64, u32) {
+    let now = kompoz::runtime::clock::current_time_millis;
+    let (start, mut last, mut longest, mut turns) = (now(), now(), 0i64, 0u32);
+    let mut gaps = Vec::new();
+    while now() - start < ms {
+        delay_ms(10).await;
+        let t = now();
+        longest = longest.max(t - last);
+        gaps.push(t - last);
+        last = t;
+        turns += 1;
+    }
+    gaps.sort();
+    (gaps.get(gaps.len() * 95 / 100).copied().unwrap_or(0), longest, turns)
+}
+
+/// (stage 18) The large sound-only file (ten minutes of Ogg Vorbis): KompozR's alone, a seek to 9:30 read by ranges
+/// (the xtask checks what was sent: less than half of it), playing on from there with the page's thread free (its decoding the worker's).
+async fn large_sound(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
+    open(p, url, Vec::new()).await?;
+    ensure!((599_000..=601_000).contains(&p.duration_ms()), "ready: {} ms", p.duration_ms());
+    let tracks = p.tracks();
+    let ours = tracks.iter().any(|t| {
+        t.r#type == TrackType::AUDIO
+            && t.playable
+            && t.selected
+            && t.sample_mime_type.as_deref() == Some("audio/vorbis")
+    });
+    ensure!(ours, "its sound track isn't KompozR's: {tracks:?}");
+    p.set_seek_mode(SeekMode::EXACT);
+    seek(p, 570_000).await;
+    ensure!(
+        until(10_000, || (569_900..=570_100).contains(&p.position_ms())).await,
+        "the seek to 9:30 is at {} ms",
+        p.position_ms()
+    );
+    p.play();
+    let (p95, longest, turns) = page_thread(4_000).await;
+    let at = p.position_ms();
+    p.pause();
+    ensure!(at > 572_000, "playing 4 s from 9:30: the position at {at} ms");
+    ensure!(p95 <= 100, "the page's thread: {turns} turns in 4 s, 95% within {p95} ms, the longest {longest} ms");
+    say(&format!(
+        "the large sound (10 min of Ogg Vorbis): KompozR's alone, read by ranges, a seek to 9:30; playing 4 s to \
+         {at} ms; the page's thread: {turns} turns, 95% within {p95} ms, the longest {longest} ms"
+    ));
     Ok(())
 }
 
@@ -266,20 +326,8 @@ async fn large(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
     p.set_seek_mode(SeekMode::EXACT);
     let before = p.stats();
     p.play();
-    let now = kompoz::runtime::clock::current_time_millis;
-    let (start, mut last, mut longest, mut turns) = (now(), now(), 0i64, 0u32);
-    let mut gaps = Vec::new();
-    while now() - start < 4_000 {
-        delay_ms(10).await;
-        let t = now();
-        longest = longest.max(t - last);
-        gaps.push(t - last);
-        last = t;
-        turns += 1;
-    }
+    let (p95, longest, turns) = page_thread(4_000).await;
     p.pause();
-    gaps.sort();
-    let p95 = gaps.get(gaps.len() * 95 / 100).copied().unwrap_or(0);
     let stats = p.stats();
     let shown = stats.rendered_frames - before.rendered_frames;
     ensure!(shown > 0, "playing: no frame shown ({stats:?})");

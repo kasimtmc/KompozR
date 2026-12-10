@@ -825,7 +825,8 @@ speed with the pitch kept or following it, the equalizer and loudness, silences 
   player, or a picture KompozR decodes.
 - **Windows**: IVF files and Ogg files where Windows can't read Ogg (no Web Media Extensions).
 - **Web**: a media whose picture KompozR decodes and whose sound the browser can't play (an Ogg on Safari), and a
-  sound-only file the browser can't play.
+  sound-only file the browser can't play; decoded in the decoding worker off the page's thread, the file read there
+  by HTTP range requests (a seek far into a long recording downloads only around it).
 - **Headless**: its sound files and videos, the sound decoded and not heard (no output), on a clock at real time.
 
 The platforms' own engines use KompozR's sound decoders inside them, the rest of the media theirs as ever:

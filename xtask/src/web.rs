@@ -828,7 +828,8 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
     // clip made here with the local FFmpeg where there is one (read by ranges: the other origin's log of what it sent
     // checked after the pass; the page's thread kept free while it plays).
     let big = big_fixture(workspace);
-    let _ = BIG_FIXTURES.set(big.as_ref().and_then(|b| b.parent().map(Path::to_path_buf)).unwrap_or_default());
+    let big_sound = big_sound_fixture(workspace);
+    let _ = BIG_FIXTURES.set(workspace.join("target/web-test/media-big"));
     let software_at = format!("KOMPOZ_MEDIA_SOFTWARE=http://127.0.0.1:{other_port}/media/cors/");
     let worker_steps = |d: &str| {
         let mut at = format!(
@@ -836,6 +837,11 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
         );
         if big.is_some() {
             at.push_str(&format!("&KOMPOZ_MEDIA_BIG=http://127.0.0.1:{other_port}/media/cors/sw-big.webm?pass={d}"));
+        }
+        if big_sound.is_some() {
+            at.push_str(&format!(
+                "&KOMPOZ_MEDIA_BIG_SOUND=http://127.0.0.1:{other_port}/media/cors/sw-big-sound.ogg?pass={d}"
+            ));
         }
         at
     };
@@ -880,27 +886,58 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
     }
     for url in passes {
         media_check_pass(&dir, &url, firefox, &messages)?;
-        // (stage 18) The large clip read by ranges: far less than all of it sent for its start and a seek near its end
-        if let Some(big) = &big
-            && let Some(pass) = url.split("KOMPOZ_MEDIA_BIG=").nth(1).and_then(|u| u.split("pass=").nth(1))
+        // (stage 18) The large clip and the large sound read by ranges: less than half of each sent for its start
+        // and a seek near its end (the page's probe of its first and last MiB included)
+        for (file, variable, name) in
+            [(&big, "KOMPOZ_MEDIA_BIG=", "sw-big.webm"), (&big_sound, "KOMPOZ_MEDIA_BIG_SOUND=", "sw-big-sound.ogg")]
         {
-            let size = std::fs::metadata(big).map_or(0, |m| m.len());
-            let (requests, sent) = served(&format!("/media/cors/sw-big.webm?pass={pass}"));
-            println!("web: the large clip ({pass}): {requests} requests, {sent} of its {size} bytes sent");
+            let Some(file) = file else { continue };
+            let Some(pass) = url.split(variable).nth(1).and_then(|u| u.split("pass=").nth(1)) else { continue };
+            let pass = pass.split('&').next().unwrap_or(pass);
+            let size = std::fs::metadata(file).map_or(0, |m| m.len());
+            let path = format!("/media/cors/{name}?pass={pass}");
+            let (requests, sent) = served(&path);
+            println!("web: {name} ({pass}): {requests} requests, {sent} of its {size} bytes sent");
             if requests == 0 || sent * 2 > size {
-                let path = format!("/media/cors/sw-big.webm?pass={pass}");
                 for (p, range, n) in RANGES.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                     if *p == path {
                         println!("web:   {range} → {n} bytes");
                     }
                 }
                 return Err(format!(
-                    "web: the large clip was read by {requests} requests, {sent} of its {size} bytes: not by ranges"
+                    "web: {name} was read by {requests} requests, {sent} of its {size} bytes: not by ranges"
                 ));
             }
         }
     }
     Ok(())
+}
+
+/// (stage 18) The large sound of the ranged reading's step: ten minutes of Ogg Vorbis, a tone on the left whose pitch
+/// steps each second and noise on the right (a recording's bitrate), some 13 MB — made once in
+/// target/web-test/media-big with the local FFmpeg; none without it.
+fn big_sound_fixture(workspace: &Path) -> Option<PathBuf> {
+    let dir = workspace.join("target/web-test/media-big");
+    let file = dir.join("sw-big-sound.ogg");
+    if file.exists() {
+        return Some(file);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let partial = dir.join("partial-sound.ogg");
+    println!("web: making the large sound with FFmpeg (once): {}", file.display());
+    let made = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi"])
+        .args(["-i", "aevalsrc=0.5*sin(2*PI*t*(200+floor(t)))|0.3*(random(0)*2-1):s=48000:d=600"])
+        .args(["-c:a", "libvorbis", "-q:a", "6"])
+        .arg(&partial)
+        .status();
+    match made {
+        Ok(s) if s.success() => std::fs::rename(&partial, &file).ok().map(|_| file),
+        _ => {
+            println!("web: no FFmpeg to make the large sound: its ranged reading's step not run");
+            None
+        }
+    }
 }
 
 /// (stage 18) Where the large clip is (served at `/media/cors/sw-big.webm`).
@@ -955,6 +992,8 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
     // (stage 18) KompozR's decoders' pictures decoded off the page's thread; on several threads (the isolated pass)
     let mut in_worker = false;
     let mut on_threads = false;
+    // (stage 18) KompozR's sound decoded off the page's thread too (the software passes' sound-only file's)
+    let mut sound_in_worker = false;
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -964,6 +1003,7 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
             Ok(Message::Line(line)) => {
                 passed |= line.contains("kompoz: media check: passed");
                 in_worker |= line.contains("in the decoding worker");
+                sound_in_worker |= line.contains("KompozR's, decoded in the decoding worker");
                 on_threads |= line.contains("the decoding worker decodes on up to") && !line.contains("up to 1 thread");
                 hdr_shown |= line.contains("the canvas HDR while it shows");
                 println!("  {line}");
@@ -973,6 +1013,8 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
                     Err("web: the media check didn't pass (above)".to_string())
                 } else if url.contains("KOMPOZ_MEDIA_CHECK=software") && !in_worker {
                     Err("web: no picture was decoded in the decoding worker (above)".to_string())
+                } else if url.contains("KOMPOZ_MEDIA_CHECK=software") && !sound_in_worker {
+                    Err("web: KompozR's sound wasn't decoded in the decoding worker (above)".to_string())
                 } else if url.contains("KOMPOZ_WEB_THREADS=1") && !on_threads {
                     Err("web: the isolated page's decoding worker didn't decode on threads (above)".to_string())
                 } else if !firefox

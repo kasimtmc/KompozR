@@ -518,6 +518,18 @@ pub(super) mod page {
         }
     }
 
+    /// Where the decoding worker reads a session's file (`length`: as its probe told).
+    fn remote_origin(origin: &Origin, length: Option<u64>) -> Option<RemoteOrigin> {
+        match origin {
+            Origin::Url(url, headers) => {
+                Some(RemoteOrigin::Url { url: url.clone(), headers: headers.clone(), length: length.unwrap_or(0) })
+            }
+            Origin::Bytes(b) => Some(RemoteOrigin::Bytes(b.clone())),
+            Origin::Cached(key) => Some(RemoteOrigin::Cached(key.clone())),
+            Origin::None => None,
+        }
+    }
+
     /// Whether KompozR decodes it now (see [`decide`]).
     async fn try_ours(
         handle: u32,
@@ -575,15 +587,25 @@ pub(super) mod page {
             if !ours.mode.uses_ours(browser_plays, true) {
                 return false;
             }
-            // (the whole file: KompozR's sound reads it on the page's thread)
-            if bytes.is_none() {
-                bytes = whole(&origin).await;
+            // (decoded in the decoding worker, the file read there by ranges; on the page's thread only from bytes the
+            // module holds, where the page has no worker)
+            let track = sound.id;
+            let remote = match remote_origin(&origin, length) {
+                Some(o) => media_software::open_remote_sound(&o, track).await,
+                None => None,
+            };
+            if remote.is_none() && bytes.is_none() {
+                return false;
             }
-            let Some(bytes) = bytes else { return false };
-            let Some((listener, output, playing, ours)) = live(handle) else { return false };
+            let Some((listener, output, playing, ours)) = live(handle) else {
+                if let Some(h) = remote {
+                    sys::remote_drop(h);
+                }
+                return false;
+            };
             let state = (playing.get(), ours.rate.get(), ours.looping.get(), ours.to_key.get());
             let output = output.unwrap_or_else(VideoOutput::new);
-            let Some(soft) = media_software::start_sound(bytes, info, handle, state, output, listener) else {
+            let Some(soft) = media_software::start_sound(remote, bytes, info, handle, state, output, listener) else {
                 return false;
             };
             crate::system::log(&format!("kompoz: media: its sound ({}) KompozR's alone", codec.mime()));
@@ -618,14 +640,7 @@ pub(super) mod page {
         let forced =
             media_software::forced_decoder(kompoz_runtime::environment::var("KOMPOZ_WEB_VIDEO_DECODER").as_deref());
         // (the decoding worker first: the file read there by ranges, decoded off the page's thread)
-        let remote_origin = match &origin {
-            Origin::Url(url, headers) => {
-                Some(RemoteOrigin::Url { url: url.clone(), headers: headers.clone(), length: length.unwrap_or(0) })
-            }
-            Origin::Bytes(b) => Some(RemoteOrigin::Bytes(b.clone())),
-            Origin::Cached(key) => Some(RemoteOrigin::Cached(key.clone())),
-            Origin::None => None,
-        };
+        let remote_origin = remote_origin(&origin, length);
         let remote = match &remote_origin {
             Some(o) => media_software::open_remote(o, forced).await,
             None => None,

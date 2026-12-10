@@ -1,8 +1,10 @@
 //! Ogg's sound streams (Vorbis I, Opus (RFC 7845), FLAC's Ogg mapping): their headers read where the file starts,
-//! their pages indexed (where each is and its granule position), their packets put together page by page. A page's
-//! granule position is the sample its last packet completes; each packet's own start is counted back from it by the
-//! packets' lengths (Vorbis: from the block sizes, `previous/4 + this/4`; Opus: from its TOC; FLAC: its frame
-//! header's block size). A seek starts at the last page that ends before its target.
+//! the duration from the stream's last page (found from the file's end), their packets put together page by page. A
+//! page's granule position is the sample its last packet completes; each packet's own start is counted back from it
+//! by the packets' lengths (Vorbis: from the block sizes, `previous/4 + this/4`; Opus: from its TOC; FLAC: its frame
+//! header's block size). A seek starts at the last page that ends before its target, found by an interpolated
+//! bisection over the pages' granule positions (as libvorbisfile seeks): only the file's start, its end and a few
+//! places around the target are read — a file read by ranges (the web's decoding worker) isn't read whole.
 
 use super::{Container, Demuxed, DemuxedTrack, Reader, SoundStream, Source, UNKNOWN_US};
 use crate::software_video::presenter::SourceNext;
@@ -13,8 +15,10 @@ use std::collections::VecDeque;
 
 /// How much of the file's start is read for the headers.
 const HEADERS: u64 = 4 << 20;
-/// The most pages indexed.
-const MAX_PAGES: usize = 8_000_000;
+/// Where a seek's bisection stops, reading the pages on one after another (a read of the web's ranges brings 1 MiB).
+const NEAR: u64 = 256 << 10;
+/// The most guesses of a seek's.
+const GUESSES: usize = 40;
 /// The largest packet put together.
 const MAX_PACKET: usize = 16 << 20;
 
@@ -273,11 +277,63 @@ fn opus_samples(packet: &[u8]) -> Option<i64> {
     Some(per_frame * frames)
 }
 
+/// The next page of stream `serial` with a granule position from `at` on (a page's start, else found), before
+/// `limit`: where it is, its granule position and its length.
+fn next_granule_page(source: &mut Source, mut at: u64, limit: u64, serial: u32) -> Option<(u64, i64, u64)> {
+    while at < limit {
+        match header(source, at) {
+            Some((s, granule, _, _, len)) => {
+                if s == serial && granule != -1 {
+                    return Some((at, granule, len));
+                }
+                at += len;
+            }
+            None => at = resync(source, at + 1)?,
+        }
+    }
+    None
+}
+
+/// Where the first page of stream `serial` that isn't its headers' is (its first with a granule position past 0;
+/// the file's start where none is found near it).
+fn data_start(source: &mut Source, serial: u32) -> u64 {
+    let limit = HEADERS.min(source.len);
+    let mut at = 0;
+    while let Some((p, granule, len)) = next_granule_page(source, at, limit, serial) {
+        if granule > 0 {
+            return p;
+        }
+        at = p + len;
+    }
+    0
+}
+
+/// The granule position of stream `serial`'s last page: the pages of the file's end read (more of it where none is
+/// there).
+fn last_granule(source: &mut Source, serial: u32) -> Option<i64> {
+    let mut window = 64u64 << 10;
+    loop {
+        let from = source.len.saturating_sub(window);
+        let mut last = None;
+        let mut at = if from == 0 { 0 } else { resync(source, from).unwrap_or(source.len) };
+        while let Some((p, granule, len)) = next_granule_page(source, at, source.len, serial) {
+            last = Some(granule);
+            at = p + len;
+        }
+        if last.is_some() || from == 0 {
+            return last;
+        }
+        window *= 4;
+    }
+}
+
 /// Reads one sound stream of an Ogg file.
 pub(super) struct OggSound {
     stream: OggStream,
-    /// The stream's pages that complete a packet: where each is, its granule position.
-    pages: Vec<(u64, i64)>,
+    /// Where the first page after the stream's headers is (a seek's bisection starts there).
+    data_at: u64,
+    /// The time of the stream's last page (its end).
+    end_us: Option<i64>,
     at: u64,
     assembler: Assembler,
     ready: VecDeque<CodedFrame>,
@@ -298,20 +354,8 @@ impl OggSound {
                 streams.iter().find(|s| s.stream.codec.is_some_and(SoundCodec::decodes)).or(streams.first())?.clone()
             }
         };
-        let mut pages = Vec::new();
-        let mut p = 0u64;
-        while pages.len() < MAX_PAGES {
-            let Some((serial, granule, _, _, len)) = header(source, p) else {
-                let Some(next) = resync(source, p + 1) else { break };
-                p = next;
-                continue;
-            };
-            if serial == chosen.serial && granule != -1 {
-                pages.push((p, granule));
-            }
-            p += len;
-        }
-        let end_us = pages.last().map(|&(_, g)| chosen.us(g));
+        let data_at = data_start(source, chosen.serial);
+        let end_us = last_granule(source, chosen.serial).map(|g| chosen.us(g));
         let mut sound: Vec<SoundStream> = streams.iter().map(|s| s.stream.clone()).collect();
         for s in &mut sound {
             if s.id == chosen.stream.id {
@@ -343,7 +387,8 @@ impl OggSound {
         };
         let reader = OggSound {
             stream,
-            pages,
+            data_at,
+            end_us,
             at: 0,
             assembler: Assembler::default(),
             ready: VecDeque::new(),
@@ -352,6 +397,59 @@ impl OggSound {
             previous: None,
         };
         Some((reader, info))
+    }
+
+    /// The last page of the stream ending before `us`: where it is and its granule position (none: the target is in
+    /// the stream's first page, or before). An interpolated bisection over the file (each guess where the target's
+    /// time would be between what is known on either side of it), then the pages read on from near it.
+    fn page_before(&self, source: &mut Source, us: i64) -> Option<(u64, i64)> {
+        let serial = self.stream.serial;
+        let (mut lo, mut lo_us) = (self.data_at, 0i64);
+        let (mut hi, mut hi_us) = (source.len, self.end_us.unwrap_or(i64::MAX).max(1));
+        let mut best: Option<(u64, i64)> = None;
+        // (after a guess past the target, the next halves what is left: an uneven bitrate's guesses don't stall)
+        let mut halve = false;
+        for _ in 0..GUESSES {
+            if hi <= lo + NEAR {
+                break;
+            }
+            let span = (hi - lo) as f64;
+            let fraction = if !halve && hi_us > lo_us && hi_us != i64::MAX {
+                ((us - lo_us) as f64 / (hi_us - lo_us) as f64).clamp(0.0, 1.0)
+            } else {
+                0.5
+            };
+            // (a little before where it would be: a page found after the guess still lies before the target; never
+            // so near either side that the search stalls)
+            let guess = lo + ((span * fraction) as u64).saturating_sub(NEAR / 4).clamp(NEAR / 8, hi - lo - NEAR / 8);
+            match next_granule_page(source, guess, hi, serial) {
+                Some((at, granule, len)) if self.stream.us(granule) < us => {
+                    best = Some((at, granule));
+                    lo = at + len;
+                    lo_us = self.stream.us(granule);
+                    halve = false;
+                }
+                Some((_, granule, _)) => {
+                    hi = guess;
+                    hi_us = self.stream.us(granule);
+                    halve = true;
+                }
+                None => {
+                    hi = guess;
+                    halve = true;
+                }
+            }
+        }
+        // (the pages on from `lo` up to the first at or past the target)
+        let mut at = lo;
+        while let Some((p, granule, len)) = next_granule_page(source, at, source.len, serial) {
+            if self.stream.us(granule) >= us {
+                break;
+            }
+            best = Some((p, granule));
+            at = p + len;
+        }
+        best
     }
 
     /// The length in samples of each of a page's packets, where known.
@@ -448,20 +546,18 @@ impl Reader for OggSound {
         SourceNext::Pending
     }
 
-    fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {
+    fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64> {
         self.ready.clear();
         self.assembler.clear();
         self.last_block = None;
         // (the last page ending before the target: reading starts after it, its granule position the time of the
         // packet that starts there)
-        let i = self.pages.partition_point(|&(_, g)| self.stream.us(g) < us);
         self.previous = None;
-        if i == 0 {
+        let Some((at, granule)) = self.page_before(source, us) else {
             self.at = 0;
             self.assembler = Assembler::default();
             return Some(0);
-        }
-        let (at, granule) = self.pages[i - 1];
+        };
         // (the page itself is read for its packets' lengths: what it completes is before the target)
         self.at = at;
         Some(self.stream.us(granule))

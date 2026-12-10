@@ -2775,6 +2775,8 @@ class WebPlatform {
         }
         if (m.opened) {
             r.path = m.path || "none";
+        } else if (m.pcm) {
+            if (m.gen === r.gen) r.pcm.push(m);
         } else if (m.frame || m.header) {
             if (m.gen !== r.gen) {
                 if (m.frame) m.frame.close();
@@ -2866,6 +2868,75 @@ class WebPlatform {
         }
         r.handle = this.glue.add(r);
         return r.handle;
+    }
+
+    // (stage 18) A session's sound decoded by the worker (KompozR's sound decoders: its track `track` of a source as
+    // remoteNew's), its samples taken by the module as they come (remoteSoundNext), the worker told how many were
+    // taken so that it decodes more: its handle (0: there is no worker).
+    remoteSoundNew(kind, a, b, len, track) {
+        const dw = this.decoderWorker();
+        if (!dw || dw.broken) return 0;
+        const id = dw.next++;
+        const r = { dw, id, gen: 0, sound: true, pcm: [], frames: [], path: "", failed: "", flushed: false, keys: new Map() };
+        dw.remotes.set(id, r);
+        const held = [];
+        r.post = (m) => (r.sent ? dw.w.postMessage(m) : held.push(m));
+        this.remoteSource(kind, a, b, len).then(
+            (source) => {
+                if (r.closed) return;
+                if (!source) {
+                    r.path = "none";
+                    r.failed = "the stored file isn't there";
+                    return this.schedule();
+                }
+                dw.w.postMessage({ soundOpen: true, id, source, track });
+                r.sent = true;
+                for (const m of held) dw.w.postMessage(m);
+                held.length = 0;
+            },
+            (e) => {
+                r.path = "none";
+                r.failed = String((e && e.message) || e);
+                this.schedule();
+            },
+        );
+        r.handle = this.glue.add(r);
+        return r.handle;
+    }
+
+    // Where a worker's sound stands: -1 opening, 0 it can't (or failed), 1 decoding, 2 every sample taken.
+    remoteSoundState(handle) {
+        const r = this.glue.get(handle);
+        if (!r || r.failed) return 0;
+        if (!r.path) return -1;
+        if (r.path !== "wasm") return 0;
+        return r.flushed && !r.pcm.length ? 2 : 1;
+    }
+
+    // A seek of a worker's sound (to the packet at or before `us`): what it sent before is let go of.
+    remoteSoundSeek(handle, us) {
+        const r = this.glue.get(handle);
+        if (!r) return;
+        r.gen++;
+        r.pcm = [];
+        r.flushed = false;
+        r.post({ soundSeek: true, id: r.id, gen: r.gen, us });
+    }
+
+    // A worker's sound's next decoded packet, held for the module: its time (f64), rate and channels (u32 each), then
+    // its samples (f32); none for now.
+    remoteSoundNext(handle) {
+        const r = this.glue.get(handle);
+        const m = r && r.pcm.shift();
+        if (!m) return this.glue.hold(null);
+        const out = new Uint8Array(16 + m.samples.byteLength);
+        const v = new DataView(out.buffer);
+        v.setFloat64(0, m.ts, true);
+        v.setUint32(8, m.rate, true);
+        v.setUint32(12, m.channels, true);
+        out.set(new Uint8Array(m.samples.buffer, m.samples.byteOffset, m.samples.byteLength), 16);
+        r.post({ soundAck: true, id: r.id, gen: r.gen, frames: m.samples.length / m.channels });
+        return this.glue.hold(out);
     }
 
     // Where it stands: -1 opening, 0 it can't (no decoder for it: KompozR decodes elsewhere), 1 KompozR's decoders
@@ -2970,7 +3041,8 @@ class WebPlatform {
         if (r.shown && r.shown.frame) r.shown.frame.close();
         r.frames = [];
         r.shown = null;
-        this.glue.release(r.picture);
+        r.pcm = [];
+        if (r.picture) this.glue.release(r.picture);
         this.glue.release(handle);
     }
 
@@ -4168,6 +4240,11 @@ class WebPlatform {
             web_remote_planes: (h, what) => this.remotePlanes(h, what),
             web_remote_feed: (h, p, l, end) => this.remoteFeed(h, glue.view(p, l).slice(), end),
             web_remote_drop: (h) => this.remoteDrop(h),
+            web_remote_sound_new: (kind, ap, al, bp, bl, len, track) =>
+                this.remoteSoundNew(kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, track),
+            web_remote_sound_state: (h) => this.remoteSoundState(h),
+            web_remote_sound_seek: (h, us) => this.remoteSoundSeek(h, us),
+            web_remote_sound_next: (h) => this.remoteSoundNext(h),
             web_remote_thumbnail: (id, kind, ap, al, bp, bl, len, us, max) =>
                 this.remoteThumbnail(id, kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, us, max),
             // (the decoding worker's imports: its instance's, never the page's — decoder-worker.js gives them)
@@ -4175,6 +4252,7 @@ class WebPlatform {
             web_dw_frame: () => {},
             web_dw_chunk: () => {},
             web_dw_reply: () => {},
+            web_dw_pcm: () => {},
             web_media_can_play: (p, l) => {
                 try {
                     return document.createElement("video").canPlayType(s(p, l)) !== "" ? 1 : 0;

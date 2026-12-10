@@ -153,6 +153,8 @@ enum Inner {
     #[cfg(feature = "mp3")]
     Mpeg(Box<kompoz_mp3::Mp3Decoder>),
     Pcm(PcmFormat),
+    /// (stage 18) Samples decoded elsewhere (the web's decoding worker): [`SoundDecoder::decoded`]'s packets.
+    Decoded,
 }
 
 /// `OpusHead` of mapping family 0 (one or two channels) for a stream of `rate` and `channels`.
@@ -266,6 +268,13 @@ impl SoundDecoder {
         Ok(decoder)
     }
 
+    /// (stage 18) A decoder of `codec`'s sound decoded elsewhere (the web's decoding worker decodes it off the page's
+    /// thread): each packet is [`decoded_packet`]'s — the rate and channels of its samples, then the samples —, its
+    /// samples given as they are, the rate and channels following them.
+    pub fn decoded(codec: SoundCodec, rate: u32, channels: usize) -> SoundDecoder {
+        SoundDecoder { inner: Inner::Decoded, codec, rate, channels: channels.max(1) }
+    }
+
     /// The rate and channels as the decoder knows them now (MPEG audio: its last frame's).
     fn refresh(&mut self) {
         let (rate, channels) = match &self.inner {
@@ -277,7 +286,7 @@ impl SoundDecoder {
             Inner::Flac(d) => (d.sample_rate(), d.channels()),
             #[cfg(feature = "mp3")]
             Inner::Mpeg(d) => (d.sample_rate(), d.channels()),
-            Inner::Pcm(_) => (self.rate, self.channels),
+            Inner::Pcm(_) | Inner::Decoded => (self.rate, self.channels),
         };
         if rate > 0 {
             self.rate = rate;
@@ -312,6 +321,16 @@ impl SoundDecoder {
             #[cfg(feature = "mp3")]
             Inner::Mpeg(d) => d.decode(packet, out).map_err(|e| e.to_string())?,
             Inner::Pcm(f) => pcm(*f, self.channels, packet, out),
+            Inner::Decoded => {
+                let Some((rate, channels, samples)) = of_decoded_packet(packet) else {
+                    return Err("a decoded packet without its format".into());
+                };
+                self.rate = rate;
+                self.channels = channels;
+                out.reserve(samples.len() / 4);
+                out.extend(samples.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)));
+                samples.len() / 4 / channels
+            }
         };
         self.refresh();
         Ok(n)
@@ -340,9 +359,32 @@ impl SoundDecoder {
             Inner::Flac(d) => d.reset(),
             #[cfg(feature = "mp3")]
             Inner::Mpeg(d) => d.reset(),
-            Inner::Pcm(_) => {}
+            Inner::Pcm(_) | Inner::Decoded => {}
         }
     }
+}
+
+/// (stage 18) A packet of samples decoded elsewhere, as [`SoundDecoder::decoded`] takes it: the rate and the channels
+/// (u32 each, little-endian), then the interleaved samples (f32, little-endian).
+pub fn decoded_packet(rate: u32, channels: usize, samples: &[f32]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(8 + 4 * samples.len());
+    out.extend(rate.to_le_bytes());
+    out.extend((channels as u32).to_le_bytes());
+    for s in samples {
+        out.extend(s.to_le_bytes());
+    }
+    out
+}
+
+/// A decoded packet's rate, channels (at least one) and samples' bytes (whole frames).
+fn of_decoded_packet(packet: &[u8]) -> Option<(u32, usize, &[u8])> {
+    let rate = u32::from_le_bytes(packet.get(..4)?.try_into().ok()?);
+    let channels = u32::from_le_bytes(packet.get(4..8)?.try_into().ok()?) as usize;
+    if rate == 0 || channels == 0 {
+        return None;
+    }
+    let samples = &packet[8..];
+    Some((rate, channels, &samples[..samples.len() / (4 * channels) * 4 * channels]))
 }
 
 /// PCM samples to floats.

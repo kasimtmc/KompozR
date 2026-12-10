@@ -413,8 +413,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ve yalnızca yerel bir dosyaysa KompozR'ın kendi motoru çalar; böyle bir sesle H.264 ya da HEVC resim (bir MP4
   içinde Vorbis) AVPlayer'da kalır, sessizdir, sesi oynatılamaz olarak listelenir (AVPlayer'ın resmi başka bir saati
   izleyemez). Tarayıcının `<video>` öğesi yalnızca kendi çözdüğü sesleri çalar; çalamadığı yalnızca sesli bir dosyayı
-  (Safari'de bir Ogg) KompozR'ın kendi motoru çalar; dosya bunun için bütünüyle indirilir (KompozR'ın sesi, çözme
-  işçisinde aralıklarla değil, sayfanın iş parçacığında okunur). Web'de ses, duyulandan önce sıraya konur — sekme görünürken
+  (Safari'de bir Ogg) KompozR'ın kendi motoru çalar; ses, KompozR'ın resimleri gibi, dosyayı aralıklarla okuyan çözme
+  işçisinde çözülür (sayfa bir işçi başlatamıyorsa yalnızca uygulamanın tuttuğu bir dosya çalınır). Web'de ses, duyulandan önce sıraya konur — sekme görünürken
   saniyenin üçte biri, gizliyken bir buçuk saniye — ve tarayıcının, gizli sekmenin döngüsü gibi yavaşlatmadığı bir
   işçinin zamanlayıcısıyla beslenir (işçileri de kısan ya da sekmeyi donduran bir tarayıcıda yine tükenebilir);
   `AudioContext`, kendiliğinden oynatmadaki gibi sayfadaki ilk kullanıcı hareketini bekler. macOS ve Windows

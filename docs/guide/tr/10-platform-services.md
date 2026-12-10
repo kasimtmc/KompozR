@@ -829,7 +829,8 @@ ya da hıza uyan hız, ekolayzır ve ses yüksekliği, atlanan sessizlikler, ses
   oynatıcı yalnızca sesliyse ya da görüntüyü KompozR çözüyorsa.
 - **Windows**: IVF dosyaları ve Windows'un Ogg okuyamadığı yerde (Web Media Extensions yoksa) Ogg dosyaları.
 - **Web**: görüntüsünü KompozR'ın çözdüğü ve sesini tarayıcının çalamadığı bir ortam (Safari'de bir Ogg) ve
-  tarayıcının çalamadığı yalnızca sesli bir dosya.
+  tarayıcının çalamadığı yalnızca sesli bir dosya; ses, sayfanın iş parçacığının dışında, dosyayı HTTP aralık
+  istekleriyle okuyan çözme işçisinde çözülür (uzun bir kaydın sonlarına atlamak yalnızca oranın çevresini indirir).
 - **Başsız (headless)**: ses dosyaları ve videolar; ses çözülür ama duyulmaz (çıkış yok), saat gerçek zamanda ilerler.
 
 Platformların kendi motorları KompozR'ın ses çözücülerini kendi içlerinde kullanır, ortamın geri kalanı yine onlarındır:
