@@ -5,9 +5,9 @@
 #![cfg_attr(not(any(feature = "av1", feature = "vpx", feature = "theora")), allow(unreachable_code))]
 
 use super::{StreamHints, VideoCodec};
-use kompoz_graphics::video::GpuVideoFrame;
 #[cfg(any(feature = "av1", feature = "vpx", feature = "theora"))]
 use kompoz_graphics::video::software::SoftwareFrame;
+use kompoz_graphics::video::{DynamicHdr, GpuVideoFrame};
 
 /// A decoded frame, ready for a [`VideoOutput`](crate::VideoOutput).
 #[derive(Debug)]
@@ -34,6 +34,9 @@ pub struct SoftwareVideoDecoder {
     #[allow(dead_code)]
     inner: Inner,
     hints: StreamHints,
+    /// (stage 18) The dynamic HDR metadata carried beside coded frames (their T.35 messages), by the time of the
+    /// frame they go with, until it is decoded (AV1 gives its frames a few later).
+    side: std::collections::VecDeque<(i64, DynamicHdr)>,
     /// Frames not shown since the decoder was made or reset (the first frames after a seek may be decoded from a
     /// stream whose key frame the decoder didn't see: those it refuses are told apart from a stream's damage).
     decoded: u64,
@@ -90,7 +93,13 @@ impl SoftwareVideoDecoder {
             #[allow(unreachable_patterns)]
             _ => return Err(format!("{} isn't decoded by this build of KompozR", codec.mime())),
         };
-        Ok(SoftwareVideoDecoder { codec, inner, hints, decoded: 0 })
+        // (stage 18) a Dolby Vision stream whose base layer no other decoder shows right (profile 10.0's IPT)
+        if let Some(kompoz_graphics::video::DolbyVisionPlayback::Unsupported(why)) =
+            hints.dolby_vision.map(|dv| dv.playback(false))
+        {
+            return Err(why.into());
+        }
+        Ok(SoftwareVideoDecoder { codec, inner, hints, side: Default::default(), decoded: 0 })
     }
 
     pub fn codec(&self) -> VideoCodec {
@@ -100,6 +109,39 @@ impl SoftwareVideoDecoder {
     /// What the container says of the picture.
     pub fn hints(&self) -> &StreamHints {
         &self.hints
+    }
+
+    /// (stage 18) Decodes a coded frame (as [`decode`](SoftwareVideoDecoder::decode)), the dynamic HDR metadata of
+    /// the T.35 message beside it (HDR10+'s, or a Dolby Vision RPU's level 1) given to its picture where the
+    /// bitstream gives none.
+    pub fn decode_coded(&mut self, coded: &super::CodedFrame, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
+        if let Some(d) = coded.t35.as_deref().and_then(dynamic_of_t35) {
+            if self.side.len() >= 64 {
+                self.side.pop_front();
+            }
+            self.side.push_back((coded.pts_us, d));
+        }
+        let from = out.len();
+        let result = self.decode(&coded.data, coded.pts_us, out);
+        self.attach_side(&mut out[from..]);
+        result
+    }
+
+    /// Gives frames the dynamic metadata carried beside their coded frames, and forgets what was given.
+    fn attach_side(&mut self, frames: &mut [DecodedFrame]) {
+        if self.side.is_empty() {
+            return;
+        }
+        for f in frames.iter_mut() {
+            if let Some(i) = self.side.iter().position(|(pts, _)| *pts == f.pts_us) {
+                let (_, d) = self.side.remove(i).unwrap_or_default();
+                f.frame.dynamic_hdr = f.frame.dynamic_hdr.or(Some(d));
+            }
+        }
+        // (a frame never output, AV1's hidden ones: no older than the newest given)
+        if let Some(last) = frames.iter().map(|f| f.pts_us).max() {
+            self.side.retain(|(pts, _)| *pts > last);
+        }
     }
 
     /// Decodes a coded frame shown at `pts_us`, the frames it gives (none, one; AV1 with threads gives them a few
@@ -168,7 +210,9 @@ impl SoftwareVideoDecoder {
             #[cfg(feature = "av1")]
             Inner::Av1(d) => {
                 d.drain();
+                let from = out.len();
                 let _ = self.take_av1(out);
+                self.attach_side(&mut out[from..]);
             }
             // (VP8, VP9 and Theora hold none back: one frame in, its picture out)
             #[allow(unreachable_patterns)]
@@ -179,6 +223,7 @@ impl SoftwareVideoDecoder {
     /// Forgets the stream so far (a seek): the next coded frame given must be a key frame.
     pub fn reset(&mut self) {
         self.decoded = 0;
+        self.side.clear();
         match &mut self.inner {
             #[cfg(feature = "av1")]
             Inner::Av1(d) => d.flush(),
@@ -197,4 +242,12 @@ impl SoftwareVideoDecoder {
     pub fn decoded(&self) -> u64 {
         self.decoded
     }
+}
+
+/// The dynamic HDR metadata a T.35 message (from its country code on) holds: HDR10+'s, or a Dolby Vision RPU's
+/// level 1 (AV1's form: Dolby's provider code, an EMDF container).
+fn dynamic_of_t35(t35: &[u8]) -> Option<DynamicHdr> {
+    kompoz_graphics::video::Hdr10Plus::parse_t35(t35)
+        .map(|h| h.dynamic())
+        .or_else(|| kompoz_graphics::video::dynamic::dolby_vision_t35(t35))
 }

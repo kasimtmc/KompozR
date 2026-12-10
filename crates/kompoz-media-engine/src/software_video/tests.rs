@@ -441,3 +441,152 @@ fn thumbnails_are_decoded_at_their_time() {
     assert_eq!((frame.width, frame.height), (64, 48));
     assert_eq!(frame.rgba.len(), 64 * 48 * 4);
 }
+
+// ---- (stage 18) dynamic HDR metadata and Dolby Vision on KompozR's decoders ----
+
+/// A Matroska element of `id` (an 8-byte size).
+fn ebml(id: u32, body: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = id.to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
+    out.extend((0x0100_0000_0000_0000u64 | body.len() as u64).to_be_bytes());
+    out.extend_from_slice(body);
+    out
+}
+
+/// A WebM/Matroska file of one video track (`codec_id`, its `private` data, a block addition mapping holding
+/// `dolby_vision`'s record) whose frames are BlockGroups at 30 fps, each with a T.35 BlockAdditional (BlockAddID 4)
+/// where it has one.
+fn matroska_of(
+    codec_id: &str,
+    private: &[u8],
+    dolby_vision: Option<&[u8]>,
+    frames: &[(bool, Vec<u8>, Option<Vec<u8>>)],
+) -> Vec<u8> {
+    let mut entry = [ebml(0xD7, &[1]), ebml(0x83, &[1]), ebml(0x86, codec_id.as_bytes())].concat();
+    if !private.is_empty() {
+        entry.extend(ebml(0x63A2, private));
+    }
+    entry.extend(ebml(0xE0, &[ebml(0xB0, &[64]), ebml(0xBA, &[48])].concat()));
+    if let Some(record) = dolby_vision {
+        let mapping = [ebml(0x41F0, &[5]), ebml(0x41E7, b"dvvC"), ebml(0x41ED, record)].concat();
+        entry.extend(ebml(0x41E4, &mapping));
+    }
+    let mut cluster = ebml(0xE7, &[0]);
+    for (i, (key, data, t35)) in frames.iter().enumerate() {
+        let ms = (i as i64 * FRAME_US / 1000) as i16;
+        let mut block = vec![0x81];
+        block.extend(ms.to_be_bytes());
+        block.push(0);
+        block.extend_from_slice(data);
+        let mut group = ebml(0xA1, &block);
+        if !key {
+            group.extend(ebml(0xFB, &[0xDF]));
+        }
+        if let Some(t35) = t35 {
+            group.extend(ebml(0x75A1, &ebml(0xA6, &[ebml(0xEE, &[4]), ebml(0xA5, t35)].concat())));
+        }
+        cluster.extend(ebml(0xA0, &group));
+    }
+    let info = ebml(0x1549_A966, &ebml(0x2A_D7B1, &1_000_000u32.to_be_bytes()));
+    let segment = [info, ebml(0x1654_AE6B, &ebml(0xAE, &entry)), ebml(0x1F43_B675, &cluster)].concat();
+    [ebml(0x1A45_DFA3, &ebml(0x4282, b"webm")), ebml(0x1853_8067, &segment)].concat()
+}
+
+/// Every coded frame of a file: key flag and data.
+fn coded(path: &std::path::Path) -> Vec<(bool, Vec<u8>)> {
+    let mut d = VideoDemuxer::open_file(path).unwrap();
+    let mut out = Vec::new();
+    loop {
+        match d.next() {
+            SourceNext::Frame(f) => out.push((f.key, f.data)),
+            SourceNext::Pending => continue,
+            SourceNext::End => return out,
+        }
+    }
+}
+
+/// Every frame a file decodes to, read by our demuxer and decoded as the presenter does (each coded frame with what
+/// is carried beside it).
+fn decoded(bytes: Vec<u8>) -> Result<Vec<super::DecodedFrame>, String> {
+    let mut d = VideoDemuxer::open_bytes(bytes).expect("opened");
+    let video = d.info().video.clone().expect("a video track");
+    let mut decoder = SoftwareVideoDecoder::new(video.codec.unwrap(), &video.config, video.hints, 2)?;
+    let mut out = Vec::new();
+    loop {
+        match d.next() {
+            SourceNext::Frame(f) => decoder.decode_coded(&f, &mut out)?,
+            SourceNext::Pending => continue,
+            SourceNext::End => break,
+        }
+    }
+    decoder.drain(&mut out);
+    Ok(out)
+}
+
+#[test]
+fn hdr10_plus_beside_vp9_frames_reaches_each_frame() {
+    use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+    let Some(vp9) = stream("vp9.ivf", VP9, false, &[]) else { return };
+    // (WebM's HDR10+: frames 0-14 maxscl 800 cd/m², 15-29 400; frame 7 carries none: it keeps none)
+    let frames: Vec<_> = coded(&vp9)
+        .into_iter()
+        .enumerate()
+        .map(|(i, (key, data))| {
+            let t35 = (i != 7).then(|| hdr10plus_payload(if i < 15 { [8000, 6000, 4000] } else { [4000, 3000, 2000] }));
+            (key, data, t35)
+        })
+        .collect();
+    let out = decoded(matroska_of("V_VP9", &[], None, &frames)).unwrap();
+    assert_eq!(out.len(), FRAMES);
+    for (i, f) in out.iter().enumerate() {
+        let peak = f.frame.dynamic_hdr.map(|d| d.scene_peak_nits);
+        let wanted = match i {
+            7 => None,
+            _ if i < 15 => Some(800.0),
+            _ => Some(400.0),
+        };
+        assert_eq!(peak, wanted, "frame {i}");
+    }
+}
+
+#[test]
+fn dolby_vision_profile_10_plays_its_base_with_its_level_1() {
+    use kompoz_graphics::video::dynamic::craft::{dolby_vision_obu, dolby_vision_rpu_bytes};
+    use kompoz_graphics::video::{ColorPrimaries, ColorTransfer, YCbCrMatrix};
+    let Some(av1) = stream("av1.ivf", AV1, false, &[]) else { return };
+    // (each temporal unit's RPU after its temporal delimiter: level 1 max 3079 (1000 cd/m²) then 2000 (82 cd/m²))
+    let frames: Vec<_> = coded(&av1)
+        .into_iter()
+        .enumerate()
+        .map(|(i, (key, data))| {
+            let rpu = dolby_vision_rpu_bytes((0, if i < 15 { 3079 } else { 2000 }, 1000), 1, false);
+            assert_eq!(&data[..2], &[0x12, 0x00], "a temporal delimiter first");
+            let tu = [&data[..2], &dolby_vision_obu(&rpu), &data[2..]].concat();
+            (key, tu, None)
+        })
+        .collect();
+    let record = |compatibility: u8| {
+        let bits: u16 = (10 << 9) | (4 << 3) | 4 | 1;
+        vec![1, 0, (bits >> 8) as u8, bits as u8, compatibility << 4]
+    };
+    let av1c = |path: &std::path::Path| VideoDemuxer::open_file(path).unwrap().info().video.clone().unwrap().config;
+    let config = av1c(&av1);
+    // 10.1: its base layer is HDR10 (PQ, BT.2020) whatever the AV1 stream says, each frame's peak its RPU's.
+    let out = decoded(matroska_of("V_AV1", &config, Some(&record(1)), &frames)).unwrap();
+    assert_eq!(out.len(), FRAMES);
+    for (i, f) in out.iter().enumerate() {
+        let c = f.frame.color;
+        assert_eq!(
+            (c.transfer, c.primaries, c.matrix),
+            (ColorTransfer::Pq, ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020)
+        );
+        let peak = f.frame.dynamic_hdr.map(|d| d.scene_peak_nits).unwrap_or_default();
+        let wanted = if i < 15 { 1000.6 } else { 82.1 };
+        assert!((peak - wanted).abs() < 0.5, "frame {i}: {peak}");
+    }
+    // 10.4: HLG's base.
+    let out = decoded(matroska_of("V_AV1", &config, Some(&record(4)), &frames)).unwrap();
+    assert_eq!(out[0].frame.color.transfer, ColorTransfer::Hlg);
+    // 10.0: IPT, refused (never shown in wrong colours).
+    let refused = decoded(matroska_of("V_AV1", &config, Some(&record(0)), &frames)).err().unwrap_or_default();
+    assert!(refused.contains("Dolby Vision"), "{refused}");
+}

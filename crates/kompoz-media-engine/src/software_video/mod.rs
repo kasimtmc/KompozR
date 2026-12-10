@@ -42,6 +42,10 @@ pub struct CodedFrame {
     /// Whether decoding may start with it (a key frame).
     pub key: bool,
     pub data: Vec<u8>,
+    /// (stage 18) An ITU-T T.35 message carried beside the frame (from its country code on): WebM's
+    /// BlockAdditional of type 4, VP9's HDR10+. The decoder gives its frame the dynamic metadata it holds (HDR10+'s,
+    /// or a Dolby Vision RPU's level 1) where the bitstream carries none.
+    pub t35: Option<Vec<u8>>,
 }
 
 /// A video codec KompozR decodes itself.
@@ -94,7 +98,8 @@ impl VideoCodec {
     /// The codec of an MP4 sample entry or an IVF / Media Foundation FourCC.
     pub fn of_fourcc(fourcc: &[u8; 4]) -> Option<VideoCodec> {
         Some(match fourcc {
-            b"av01" | b"AV01" => VideoCodec::Av1,
+            // (`dav1`: Dolby Vision profile 10, its AV1 base layer)
+            b"av01" | b"AV01" | b"dav1" => VideoCodec::Av1,
             b"vp09" | b"VP90" => VideoCodec::Vp9,
             b"vp08" | b"VP80" => VideoCodec::Vp8,
             _ => return None,

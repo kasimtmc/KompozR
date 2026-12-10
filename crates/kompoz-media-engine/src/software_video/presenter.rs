@@ -411,7 +411,7 @@ impl Pipeline {
             self.decoder.reset();
             self.to_key = false;
         }
-        if let Err(e) = self.decoder.decode(&frame.data, frame.pts_us, &mut self.out) {
+        if let Err(e) = self.decoder.decode_coded(&frame, &mut self.out) {
             (self.events)(PresenterEvent::Error(e));
             self.to_key = true;
         }

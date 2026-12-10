@@ -187,7 +187,13 @@ impl Matroska {
                             id: number_of,
                             codec: codec.filter(|_| !encoded),
                             config: find(entry, 0x63A2).unwrap_or(&[]).to_vec(),
-                            hints: hints(v, w, h),
+                            hints: StreamHints {
+                                // (stage 18) Dolby Vision's record, in a block addition mapping's extra data
+                                dolby_vision: find(entry, 0x41E4)
+                                    .and_then(|m| find(m, 0x41ED))
+                                    .and_then(kompoz_graphics::video::DolbyVisionConfig::parse),
+                                ..hints(v, w, h)
+                            },
                             width: i32::try_from(w).unwrap_or(0),
                             height: i32::try_from(h).unwrap_or(0),
                             frame_rate: frame_ns.map(|d| (1e9 / d as f64) as f32),
@@ -320,13 +326,13 @@ impl Matroska {
                         }
                         SIMPLE_BLOCK => {
                             let body = source.read(e.data, e.size.unwrap_or(0));
-                            self.block(&body, time, None);
+                            self.block(&body, time, None, None);
                         }
                         BLOCK_GROUP => {
                             let group = source.read(e.data, e.size.unwrap_or(0));
                             let referenced = elements(&group).any(|(id, _)| id == REFERENCE_BLOCK);
                             if let Some(body) = elements(&group).find(|(id, _)| *id == BLOCK).map(|(_, b)| b) {
-                                self.block(body, time, Some(!referenced));
+                                self.block(body, time, Some(!referenced), t35_of(&group));
                             }
                         }
                         _ => {}
@@ -339,7 +345,7 @@ impl Matroska {
     }
 
     /// A block's frames, if it is of the track (`key`: a BlockGroup's, else a SimpleBlock's flag says).
-    fn block(&mut self, body: &[u8], cluster_time: i64, key: Option<bool>) {
+    fn block(&mut self, body: &[u8], cluster_time: i64, key: Option<bool>, mut t35: Option<Vec<u8>>) {
         let Some((track, n)) = kompoz_graphics::video::container::vint(body, false) else { return };
         if track != self.track || body.len() < n + 3 {
             return;
@@ -361,7 +367,7 @@ impl Matroska {
                 }
                 self.await_key = None;
             }
-            self.pending.push_back(CodedFrame { pts_us, key, data: data.to_vec() });
+            self.pending.push_back(CodedFrame { pts_us, key, data: data.to_vec(), t35: t35.take() });
         }
     }
 
@@ -437,6 +443,17 @@ impl Matroska {
 }
 
 /// A block header's time and key flag, if it is of `track`.
+/// (stage 18) A BlockGroup's ITU-T T.35 message beside its frame: a BlockAdditional of BlockAddID 4 (WebM's
+/// HDR10+, VP9's).
+fn t35_of(group: &[u8]) -> Option<Vec<u8>> {
+    elements(group)
+        .filter(|(id, _)| *id == 0x75A1)
+        .flat_map(|(_, adds)| elements(adds).filter(|(id, _)| *id == 0xA6))
+        .find(|(_, more)| number(more, 0xEE).unwrap_or(1) == 4)
+        .and_then(|(_, more)| find(more, 0xA5))
+        .map(<[u8]>::to_vec)
+}
+
 fn block_key(head: &[u8], track: u64) -> Option<(i16, bool)> {
     let (t, n) = kompoz_graphics::video::container::vint(head, false)?;
     if t != track {

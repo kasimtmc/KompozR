@@ -17,8 +17,9 @@
 //!   the container's, else guessed by the picture's height as players do; the range as the stream says; chroma
 //!   sited as the stream says (AV1's chroma_sample_position, Theora's centred chroma), else as the container says,
 //!   else H.273's default (left, between rows: MPEG-2's, what VP8 and VP9 are taken as);
-//! - HDR10's static metadata (AV1's metadata OBUs, else the container's) and HDR10+'s dynamic metadata (AV1's ITU-T
-//!   T.35 messages) for the tone mapper;
+//! - HDR10's static metadata (AV1's metadata OBUs, else the container's) and dynamic metadata for the tone mapper:
+//!   HDR10+'s (AV1's ITU-T T.35 messages) or (stage 18) a Dolby Vision RPU's level 1 (AV1 profile 10's T.35
+//!   messages); a Dolby Vision stream's base layer shown in the colours its configuration says it is compatible with;
 //! - the part shown (Theora's picture region) and the size it is shown at: the pixel aspect ratio the container says,
 //!   else the stream's (Theora's header; AV1's render size, as dav1d's players take it; VP9's render size is not
 //!   applied, as libvpx's and FFmpeg's players don't), turned as the container says.
@@ -46,6 +47,11 @@ pub struct StreamHints {
     /// turning): the container's orientation.
     pub quarter_turns: i32,
     pub mirrored: bool,
+    /// (stage 18) The stream's Dolby Vision configuration (MP4's `dvcC`/`dvvC`/`dvwC`, Matroska's block addition
+    /// mapping): KompozR's decoders decode its base layer, shown in the colours the base is compatible with
+    /// ([`DolbyVisionConfig::playback`](super::DolbyVisionConfig::playback) without a Dolby Vision decoder) over
+    /// what the bitstream says; its RPUs' level 1 is each frame's dynamic metadata.
+    pub dolby_vision: Option<super::DolbyVisionConfig>,
 }
 
 /// A planar frame of a software decoder, described: its planes' bytes (`data`, laid out as `planes` say) and what
@@ -96,6 +102,11 @@ impl PlanarFrame {
             VideoColor::from_h273(pick(p, hp), pick(t, ht), pick(m, hm), self.full_range, self.visible.3 as i32);
         color.chroma_siting = self.chroma_siting.or(hints.chroma_siting).unwrap_or(ChromaSiting::LEFT);
         color.hdr = self.hdr.or(hints.hdr);
+        if let Some(super::DolbyVisionPlayback::BaseLayer { transfer, primaries, matrix, .. }) =
+            hints.dolby_vision.map(|dv| dv.playback(false))
+        {
+            super::container::apply_colors(&mut color, Some((transfer, primaries, matrix)), None);
+        }
         color
     }
 
@@ -183,12 +194,14 @@ impl SoftwareFrame for kompoz_av1::Frame {
                 Some(hdr)
             }
         };
-        let dynamic_hdr = self.itu_t35.iter().find(|t| t.is_hdr10_plus()).and_then(|t| {
-            let mut message = Vec::with_capacity(t.payload.len() + 1);
-            message.push(t.country_code);
-            message.extend_from_slice(&t.payload);
-            super::Hdr10Plus::parse_t35(&message).map(|h| h.dynamic())
-        });
+        // (HDR10+'s, else (stage 18) a Dolby Vision RPU's level 1: profile 10's T.35 messages)
+        let message = |t: &kompoz_av1::ItuTT35| [&[t.country_code][..], &t.payload].concat();
+        let dynamic_hdr = self
+            .itu_t35
+            .iter()
+            .find(|t| t.is_hdr10_plus())
+            .and_then(|t| super::Hdr10Plus::parse_t35(&message(t)).map(|h| h.dynamic()))
+            .or_else(|| self.itu_t35.iter().find_map(|t| super::dynamic::dolby_vision_t35(&message(t))));
         let v = self.visible;
         PlanarFrame {
             planes,

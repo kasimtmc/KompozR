@@ -285,6 +285,253 @@ fn av1_t35(sample: &[u8], out: &mut Vec<Vec<u8>>) {
     }
 }
 
+/// (stage 18) The dynamic metadata of a coded video sample that tone mapping uses: HDR10+'s (as
+/// [`hdr10plus_in_sample`]), else a Dolby Vision RPU's level 1 (its scene's brightest and average light): an HEVC
+/// RPU NAL unit (type 62, profiles 5, 7, 8) or AV1's (profile 10: an ITU-T T.35 metadata OBU of Dolby's).
+pub fn dynamic_in_sample(sample: &[u8], codec: SampleCodec, length_size: usize) -> Option<DynamicHdr> {
+    if let Some(h) = hdr10plus_in_sample(sample, codec, length_size) {
+        return Some(h.dynamic());
+    }
+    match codec {
+        SampleCodec::Hevc => nal_units(sample, length_size.clamp(1, 4))
+            .into_iter()
+            .filter(|nal| nal.len() > 2 && (nal[0] >> 1) & 0x3f == 62)
+            .find_map(|nal| dolby_vision_rpu(&unescape(&nal[2..]))),
+        SampleCodec::Av1 => {
+            let mut payloads = Vec::new();
+            av1_t35(sample, &mut payloads);
+            payloads.iter().find_map(|p| dolby_vision_t35(p))
+        }
+        SampleCodec::H264 => None,
+    }
+}
+
+impl Bits<'_> {
+    /// An unsigned Exp-Golomb code.
+    fn ue(&mut self) -> Option<u32> {
+        let mut zeros = 0;
+        while self.read(1)? == 0 {
+            zeros += 1;
+            if zeros > 31 {
+                return None;
+            }
+        }
+        Some(((1u64 << zeros) - 1 + self.read(zeros)? as u64) as u32)
+    }
+
+    /// A signed Exp-Golomb code (only its length matters here).
+    fn se(&mut self) -> Option<()> {
+        self.ue().map(|_| ())
+    }
+
+    /// EMDF's variable_bits(n) (ETSI TS 102 366 Annex H).
+    fn variable_bits(&mut self, n: u32) -> Option<u32> {
+        let mut value = 0u32;
+        loop {
+            value = value.checked_add(self.read(n)?)?;
+            if self.read(1)? == 0 {
+                return Some(value);
+            }
+            value = value.checked_shl(n)?.checked_add(1 << n)?;
+        }
+    }
+}
+
+/// (stage 18) A Dolby Vision RPU in an AV1 ITU-T T.35 message (from its country code on: 0xB5, Dolby's provider
+/// code 0x003B, provider-oriented code 0x00000800, then an EMDF container of payload id 256 holding the RPU): its
+/// level 1 metadata.
+pub fn dolby_vision_t35(payload: &[u8]) -> Option<DynamicHdr> {
+    if payload.len() < 8 || payload[0] != 0xB5 || payload[1..3] != [0x00, 0x3B] || payload[3..7] != [0, 0, 8, 0] {
+        return None;
+    }
+    let mut b = Bits { data: &payload[7..], at: 0 };
+    let _version = b.read(2)?;
+    let _key = b.read(3)?;
+    let mut id = b.read(5)?;
+    if id == 31 {
+        id += b.variable_bits(5)?;
+    }
+    if id != 256 {
+        return None;
+    }
+    // (emdf_payload_config)
+    let sample_offset = b.read(1)? == 1;
+    if sample_offset {
+        b.read(12)?;
+    }
+    if b.read(1)? == 1 {
+        b.variable_bits(11)?;
+    }
+    if b.read(1)? == 1 {
+        b.variable_bits(2)?;
+    }
+    if b.read(1)? == 1 {
+        b.read(8)?;
+    }
+    if b.read(1)? == 0 {
+        let aligned = !sample_offset && b.read(1)? == 1;
+        if aligned {
+            b.read(2)?;
+        }
+        if sample_offset || aligned {
+            b.read(7)?;
+        }
+    }
+    // (the payload's bytes follow at once, not aligned to a byte)
+    let size = b.variable_bits(8)? as usize;
+    let rpu = (0..size).map(|_| b.read(8).map(|v| v as u8)).collect::<Option<Vec<u8>>>()?;
+    dolby_vision_rpu(&rpu)
+}
+
+/// (stage 18) A Dolby Vision RPU's level 1 metadata (its scene's light: the brightest and the average, as PQ codes
+/// of 12 bits) as the tone mapper takes it. `rpu`: from its prefix byte 0x19 on (or without it), emulation
+/// prevention removed. None where it has no display management metadata or no level 1 block.
+pub fn dolby_vision_rpu(rpu: &[u8]) -> Option<DynamicHdr> {
+    let rpu = rpu.strip_prefix(&[0x19]).unwrap_or(rpu);
+    let mut b = Bits { data: rpu, at: 0 };
+    if b.read(6)? != 2 {
+        return None;
+    }
+    let format = b.read(11)?;
+    let _profile = b.read(4)?;
+    let _level = b.read(4)?;
+    if b.read(1)? == 0 {
+        // (no sequence information: nothing to read the mapping by)
+        return None;
+    }
+    let _explicit_filter = b.read(1)?;
+    let coefficient_type = b.read(2)?;
+    let denominator = if coefficient_type == 0 { b.ue()? } else { 0 };
+    if denominator > 32 {
+        return None;
+    }
+    let _normalized = b.read(2)?;
+    let _full_range = b.read(1)?;
+    let (mut bl_depth, mut residual) = (8, false);
+    if format & 0x700 == 0 {
+        bl_depth = b.ue()?.checked_add(8)?;
+        let _el_depth = b.ue()?;
+        let _vdr_depth = b.ue()?;
+        b.read(1 + 3 + 1)?;
+        residual = b.read(1)? == 0;
+    }
+    if bl_depth > 16 {
+        return None;
+    }
+    let dm_present = b.read(1)? == 1;
+    if !dm_present {
+        return None;
+    }
+    // (a coefficient: an integer part and a fraction of `denominator` bits, or a 32-bit float)
+    let coefficient = |b: &mut Bits| -> Option<()> {
+        if coefficient_type == 0 {
+            b.se()?;
+            b.read(denominator)?;
+        } else {
+            b.read(32)?;
+        }
+        Some(())
+    };
+    if b.read(1)? == 1 {
+        // (use_prev_vdr_rpu_flag: the mapping is a previous RPU's)
+        b.ue()?;
+    } else {
+        let _id = b.ue()?;
+        let _space = b.ue()?;
+        let _chroma = b.ue()?;
+        let mut pieces = [0u32; 3];
+        for p in &mut pieces {
+            let pivots = b.ue()?.checked_add(2)?;
+            if pivots > 9 {
+                return None;
+            }
+            for _ in 0..pivots {
+                b.read(bl_depth)?;
+            }
+            *p = pivots - 1;
+        }
+        if residual {
+            // (profile 7's enhancement layer: its NLQ syntax isn't read; its RPUs give no level 1 here)
+            return None;
+        }
+        let x = b.ue()?;
+        let y = b.ue()?;
+        if x > 0 || y > 0 {
+            // (partitions: no profile in use has them)
+            return None;
+        }
+        // rpu_data_mapping
+        for &n in &pieces {
+            for piece in 0..n {
+                match b.ue()? {
+                    0 => {
+                        let order = b.ue()?.checked_add(1)?;
+                        if order > 3 {
+                            return None;
+                        }
+                        let linear = order == 1 && b.read(1)? == 1;
+                        if linear {
+                            // (the value at the piece's start; the last piece's end too)
+                            coefficient(&mut b)?;
+                            if piece + 1 == n {
+                                coefficient(&mut b)?;
+                            }
+                        } else {
+                            for _ in 0..=order {
+                                coefficient(&mut b)?;
+                            }
+                        }
+                    }
+                    1 => {
+                        let order = b.read(2)?.checked_add(1)?;
+                        coefficient(&mut b)?;
+                        for _ in 0..order * 7 {
+                            coefficient(&mut b)?;
+                        }
+                    }
+                    _ => return None,
+                }
+            }
+        }
+    }
+    // vdr_dm_data_payload: ids, the matrices, the signal, the source display, then the extension blocks
+    b.ue()?;
+    b.ue()?;
+    b.ue()?;
+    b.read(16 * 9)?;
+    b.read(32 * 3)?;
+    b.read(16 * 9)?;
+    b.read(16 * 3)?;
+    b.read(32)?;
+    b.read(5 + 2 + 2 + 2)?;
+    b.read(12 + 12 + 10)?;
+    let blocks = b.ue()?;
+    if blocks == 0 {
+        return None;
+    }
+    while !b.at.is_multiple_of(8) {
+        b.read(1)?;
+    }
+    for _ in 0..blocks {
+        let length = b.ue()? as usize;
+        let level = b.read(8)?;
+        let start = b.at;
+        if level == 1 {
+            let _min = b.read(12)?;
+            let max = b.read(12)?;
+            let average = b.read(12)?;
+            let nits = |code: u32| super::cpu::pq_to_nits(code as f32 / 4095.0);
+            return Some(DynamicHdr {
+                scene_peak_nits: nits(max),
+                scene_average_nits: nits(average),
+                target_display_nits: 0.0,
+            });
+        }
+        b.at = start.checked_add(length.checked_mul(8)?)?;
+    }
+    None
+}
+
 /// The codec of a sample [`hdr10plus_in_sample`] looks into.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SampleCodec {
@@ -421,8 +668,8 @@ impl DolbyVisionConfig {
             2 => (ColorTransfer::Sdr, ColorPrimaries::Bt709, YCbCrMatrix::Bt709),
             _ => {
                 return DolbyVisionPlayback::Unsupported(
-                    "Dolby Vision profile 5 (IPT colour, no HDR10/SDR base) needs a Dolby Vision decoder, which this \
-                     device doesn't have",
+                    "Dolby Vision profile 5 (or 10.0: IPT colour, no HDR10/HLG/SDR-compatible base) needs a Dolby Vision \
+                     decoder, which this device doesn't have",
                 );
             }
         };
@@ -430,10 +677,10 @@ impl DolbyVisionConfig {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
+/// (stage 18) Dynamic metadata written the way encoders and muxers write it, for tests (this crate's and the
+/// engines'): HDR10+'s T.35 payloads, Dolby Vision RPUs and AV1 profile 10's T.35 OBUs.
+#[doc(hidden)]
+pub mod craft {
     struct Writer {
         bytes: Vec<u8>,
         bits: usize,
@@ -453,7 +700,7 @@ mod tests {
     }
 
     /// An HDR10+ T.35 payload of one window: maxscl (in 0.1 cd/m²), average, one percentile, a knee and 2 anchors.
-    pub(crate) fn hdr10plus_payload(maxscl: [u32; 3]) -> Vec<u8> {
+    pub fn hdr10plus_payload(maxscl: [u32; 3]) -> Vec<u8> {
         let mut w = Writer { bytes: vec![0xB5, 0x00, 0x3C, 0x00, 0x01], bits: 40 };
         w.put(8, 4);
         w.put(8, 1);
@@ -478,6 +725,168 @@ mod tests {
         w.put(1, 0);
         w.bytes
     }
+
+    impl Writer {
+        fn ue(&mut self, v: u32) {
+            let n = 32 - (v + 1).leading_zeros();
+            self.put(n - 1, 0);
+            self.put(n, v + 1);
+        }
+        fn se(&mut self, v: i32) {
+            self.ue(if v > 0 { 2 * v as u32 - 1 } else { (-2 * v) as u32 });
+        }
+        fn align(&mut self) {
+            while !self.bits.is_multiple_of(8) {
+                self.put(1, 0);
+            }
+        }
+    }
+
+    /// (stage 18) A Dolby Vision RPU as tests/media/make-advanced.sh writes them (profile 8's matrices, a 10-bit
+    /// base, an identity mapping of `pieces` polynomial pieces, the last `linear` an interpolation), its prefix byte
+    /// 0x19 first, a level 1 block of (min, max, average) PQ codes: what an HEVC RPU NAL unit (escaped) or an AV1
+    /// T.35 EMDF container holds.
+    pub fn dolby_vision_rpu_bytes(l1: (u32, u32, u32), pieces: u32, linear: bool) -> Vec<u8> {
+        let mut w = Writer { bytes: vec![0x19], bits: 8 };
+        w.put(6, 2);
+        w.put(11, 18);
+        w.put(4, 1);
+        w.put(4, 0);
+        w.put(1, 1);
+        w.put(1, 0);
+        w.put(2, 0);
+        w.ue(23);
+        w.put(2, 1);
+        w.put(1, 0);
+        w.ue(2);
+        w.ue(2);
+        w.ue(4);
+        w.put(1, 0);
+        w.put(3, 0);
+        w.put(1, 0);
+        w.put(1, 1);
+        w.put(1, 1);
+        w.put(1, 0);
+        w.ue(0);
+        w.ue(0);
+        w.ue(0);
+        for _ in 0..3 {
+            w.ue(pieces - 1);
+            for p in 0..=pieces {
+                w.put(10, 1023 * p / pieces);
+            }
+        }
+        w.ue(0);
+        w.ue(0);
+        for _ in 0..3 {
+            for piece in 0..pieces {
+                w.ue(0);
+                w.ue(0);
+                let interpolated = linear && piece + 1 == pieces;
+                w.put(1, u32::from(interpolated));
+                w.se(0);
+                w.put(23, 0);
+                w.se(1);
+                w.put(23, 0);
+            }
+        }
+        w.ue(0);
+        w.ue(0);
+        w.ue(1);
+        for v in [9574, 0, 13802, 9574, -1540, -5348, 9574, 17610, 0i32] {
+            w.put(16, v as u32 & 0xFFFF);
+        }
+        for v in [16777216u32, 134217728, 134217728] {
+            w.put(32, v);
+        }
+        for v in [7222u32, 8771, 390, 2654, 12430, 1300, 0, 422, 15962] {
+            w.put(16, v);
+        }
+        w.put(16, 65535);
+        w.put(16, 0);
+        w.put(16, 0);
+        w.put(32, 0);
+        w.put(5, 12);
+        w.put(2, 0);
+        w.put(2, 0);
+        w.put(2, 1);
+        w.put(12, 7);
+        w.put(12, 3079);
+        w.put(10, 42);
+        // (two blocks: a level 2 (skipped by its length) before the level 1)
+        w.ue(2);
+        w.align();
+        w.ue(11);
+        w.put(8, 2);
+        w.put(32, 0xDEAD_BEEF);
+        w.put(32, 0);
+        w.put(24, 0);
+        w.ue(5);
+        w.put(8, 1);
+        w.put(12, l1.0);
+        w.put(12, l1.1);
+        w.put(12, l1.2);
+        w.put(4, 0);
+        w.align();
+        w.bytes
+    }
+
+    /// An AV1 metadata OBU of Dolby's T.35 message holding `rpu` (without its prefix) in an EMDF container, as
+    /// dovi_tool and SVT-AV1 write it.
+    pub fn dolby_vision_obu(rpu: &[u8]) -> Vec<u8> {
+        let rpu = &rpu[1..];
+        let mut w = Writer { bytes: vec![0xB5, 0x00, 0x3B, 0x00, 0x00, 0x08, 0x00], bits: 56 };
+        w.put(2, 0);
+        w.put(3, 6);
+        w.put(5, 31);
+        // (variable_bits(5) of 225: 256 - 31)
+        w.put(5, 6);
+        w.put(1, 1);
+        w.put(5, 1);
+        w.put(1, 0);
+        w.put(4, 0);
+        w.put(1, 1);
+        // (payload size, variable_bits(8))
+        let n = rpu.len() as u32;
+        if n < 256 {
+            w.put(8, n);
+            w.put(1, 0);
+        } else {
+            w.put(8, (n - 256) >> 8);
+            w.put(1, 1);
+            w.put(8, (n - 256) & 0xFF);
+            w.put(1, 0);
+        }
+        for &byte in rpu {
+            w.put(8, byte as u32);
+        }
+        // (emdf_payload_id 0 ends the payloads; protection: primary length 1, secondary 0, its 8 bits)
+        w.put(5, 0);
+        w.put(2, 1);
+        w.put(2, 0);
+        w.put(8, 0);
+        w.align();
+        let t35 = w.bytes;
+        let mut obu = vec![(5 << 3) | 2];
+        // (metadata_type, the message, the OBU's trailing bits)
+        let size = t35.len() + 2;
+        assert!(size < 16384);
+        if size < 128 {
+            obu.push(size as u8);
+        } else {
+            obu.extend_from_slice(&[(size & 0x7F) as u8 | 0x80, (size >> 7) as u8]);
+        }
+        obu.push(4);
+        obu.extend_from_slice(&t35);
+        obu.push(0x80);
+        obu
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::craft::*;
+    use super::*;
 
     #[test]
     fn hdr10plus_is_read_from_t35_sei_and_obus() {
@@ -512,6 +921,40 @@ mod tests {
         assert_eq!(h.targeted_system_display_maximum_luminance, 400);
         assert_eq!(h.average_maxrgb, 100.0);
         assert_eq!(h.dynamic().scene_peak_nits, 800.0);
+    }
+
+    #[test]
+    fn dolby_vision_level_1_is_read_from_hevc_and_av1_rpus() {
+        for (pieces, linear) in [(1, false), (2, true), (4, false)] {
+            let rpu = dolby_vision_rpu_bytes((0, 3079, 1500), pieces, linear);
+            let d = dolby_vision_rpu(&rpu).expect("level 1");
+            assert!((d.scene_peak_nits - 1000.0).abs() < 15.0, "{d:?}");
+            assert!((d.scene_average_nits - 22.3).abs() < 0.5, "{d:?}");
+            // HEVC: a length-prefixed RPU NAL unit (type 62), emulation prevention added.
+            let mut nal = vec![0x7C, 0x01];
+            let mut zeros = 0;
+            for &b in &rpu {
+                if zeros >= 2 && b <= 3 {
+                    nal.push(3);
+                    zeros = 0;
+                }
+                nal.push(b);
+                zeros = if b == 0 { zeros + 1 } else { 0 };
+            }
+            let mut sample = vec![0, 0, 0, 3, 2, 1, 0xAA];
+            sample.extend_from_slice(&(nal.len() as u32).to_be_bytes());
+            sample.extend_from_slice(&nal);
+            assert_eq!(dynamic_in_sample(&sample, SampleCodec::Hevc, 4), Some(d));
+            // AV1: profile 10's T.35 OBU.
+            let obu = dolby_vision_obu(&rpu);
+            assert_eq!(dynamic_in_sample(&obu, SampleCodec::Av1, 0), Some(d));
+        }
+        // (HDR10+ comes first where a sample has both; damage reads as nothing)
+        let rpu = dolby_vision_rpu_bytes((0, 2000, 1000), 1, false);
+        assert!(dolby_vision_rpu(&rpu[..rpu.len() - 4]).is_none());
+        assert!(dolby_vision_rpu(&[0x19, 0x08]).is_none());
+        let real = dolby_vision_rpu(&rpu).unwrap().scene_peak_nits;
+        assert!((real - 82.1).abs() < 0.5, "{real}");
     }
 
     #[test]
