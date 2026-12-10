@@ -1451,8 +1451,16 @@ fn predict_inter<T: Pixel>(
             step_x = rv.x_step;
             step_y = rv.y_step;
         }
+        let rp = &rv.planes[plane];
+        // A reference still decoded (frame-parallel): its rows this reads published first.
+        if let Some(bands) = &rp.bands {
+            let (_, bottom) = mc::rows_read(start_y, step_y, h);
+            if !bands.wait(bottom.clamp(0, rp.last_y) as usize) {
+                return Err(Error::Invalid("VP9 reference frame not decoded"));
+            }
+        }
         mc::predict(
-            &rv.planes[plane],
+            rp,
             &mut rc.mc,
             start_x,
             start_y,

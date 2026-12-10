@@ -482,14 +482,21 @@ pub(crate) fn write_back<T: Pixel>(
     planes: &mut [&mut [T]; 3],
     strides: &[usize; 3],
 ) {
+    write_back_with(halo, f, |p, r, x, src| {
+        let at = (k * f.sb_size(p).1 + r) * strides[p] + x;
+        planes[p][at..at + src.len()].copy_from_slice(src);
+    });
+}
+
+/// Hands a superblock row's halo back, row by row: `put(plane, row in the superblock row, first column, samples)`.
+pub(crate) fn write_back_with<T: Pixel>(halo: &Halo<T>, f: &LfFrame, mut put: impl FnMut(usize, usize, usize, &[T])) {
     for c in 0..halo.cols() {
         let cell = halo.cell(c);
         for p in 0..3 {
             let (w, h) = f.sb_size(p);
             let off = halo_offset(f, p);
             for (r, src) in cell[off..off + 8 * w].chunks_exact(w).enumerate() {
-                let at = (k * h + h - 8 + r) * strides[p] + c * w;
-                planes[p][at..at + w].copy_from_slice(src);
+                put(p, h - 8 + r, c * w, src);
             }
         }
     }
