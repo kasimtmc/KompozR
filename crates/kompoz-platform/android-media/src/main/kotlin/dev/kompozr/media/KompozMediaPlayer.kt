@@ -75,6 +75,7 @@ internal class KompozMediaPlayer private constructor(
     private val audioOnly: Boolean,
     private val interruption: Int,
     cacheBytes: Long,
+    softwareVideo: Int,
 ) {
     private val player: ExoPlayer
     /**
@@ -131,7 +132,7 @@ internal class KompozMediaPlayer private constructor(
         }
         val p = ExoPlayer.Builder(context)
             // (the audio effects in the audio chain: KompozAudioEffects)
-            .setRenderersFactory(KompozRenderersFactory(context, KompozAudioEffects(session)).setEnableDecoderFallback(true))
+            .setRenderersFactory(KompozRenderersFactory(context, KompozAudioEffects(session), session, softwareVideo).setEnableDecoderFallback(true))
             .setHandleAudioBecomingNoisy(manageFocus)
             .setWakeMode(if (manageFocus) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NONE)
             .setAudioAttributes(
@@ -785,16 +786,25 @@ internal class KompozMediaPlayer private constructor(
 
         /**
          * A session for the native session `session` playing [uri]: `headers` as NUL-ended texts, name then value;
-         * `interruption` InterruptionMode's ordinal; `cacheBytes` the disk cache's size (0: none). Null without a
-         * context (the native side reports the error).
+         * `interruption` InterruptionMode's ordinal; `cacheBytes` the disk cache's size (0: none); `softwareVideo`
+         * (stage 18) where KompozR's own video decoders go among the renderers (Media3's EXTENSION_RENDERER_MODE_*:
+         * [KompozRenderersFactory]). Null without a context (the native side reports the error).
          */
         @JvmStatic
-        fun open(session: Long, uri: ByteArray, headers: ByteArray, audioOnly: Boolean, interruption: Int, cacheBytes: Long): KompozMediaPlayer? {
+        fun open(
+            session: Long,
+            uri: ByteArray,
+            headers: ByteArray,
+            audioOnly: Boolean,
+            interruption: Int,
+            cacheBytes: Long,
+            softwareVideo: Int,
+        ): KompozMediaPlayer? {
             val c = context ?: return null
             val fields = String(headers).split('\u0000').dropLast(1)
             val map = LinkedHashMap<String, String>()
             for (i in 0 until fields.size / 2) map[fields[2 * i]] = fields[2 * i + 1]
-            return KompozMediaPlayer(session, c, String(uri), map, audioOnly, interruption, cacheBytes)
+            return KompozMediaPlayer(session, c, String(uri), map, audioOnly, interruption, cacheBytes, softwareVideo)
         }
 
         /** The players' disk cache, shared by them all (made again with another size). */

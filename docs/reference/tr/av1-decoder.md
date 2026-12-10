@@ -1,7 +1,7 @@
 # AV1 çözücüsü
 
 `kompoz-av1`, KompozR'ın AV1 çözücüsüdür: dav1d'nin Rust'a aktarılmış hâli olan rav1d'den aktarılmıştır. AV1'i,
-platformunda kendi AV1 çözücüsü olmayan cihazlar için yazılımla çözer. (Oynatıcının motorları onu henüz kullanmıyor.)
+platformunda kendi AV1 çözücüsü olmayan cihazlar için yazılımla çözer. Video oynatıcı, platformun bir AV1 videoyu çözemediği yerde onu kullanır ([yazılım video çözücüleri](software-video-decoders.md#video-oynatıcıda)).
 
 - Her platformda kararlı Rust'tır. x86-64'te (nasm ile derlenen) ve Arm'da (C derleyicisiyle derlenen) dav1d'nin elle
   yazılmış assembly kodunu kullanır. Assembler yoksa ve wasm32'de Rust kodunu kullanır; wasm32'de tek iş parçacığında

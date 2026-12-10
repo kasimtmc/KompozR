@@ -54,8 +54,10 @@ mod ime;
 mod keys;
 mod media_downloads;
 mod media_player;
+// (stage 18: the picture of a media the browser doesn't decode, decoded by KompozR)
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub mod media_session;
+mod media_software;
 mod media_stream;
 mod page;
 pub mod text;

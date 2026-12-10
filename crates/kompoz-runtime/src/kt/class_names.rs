@@ -78,6 +78,7 @@ pub(crate) static RENAMED: &[(&str, &str, &str)] = &[
     ("kompoz_media_engine", "DownloadState", "DownloadState"),
     ("kompoz_media_engine", "DynamicRange", "DynamicRange"),
     ("kompoz_media_engine", "DynamicRangeDolbyVision", "DynamicRange.DolbyVision"),
+    ("kompoz_media_engine", "ExtensionRendererMode", "ExtensionRendererMode"),
     ("kompoz_media_engine", "InitialPlayerState", "InitialPlayerState"),
     ("kompoz_media_engine", "InterruptionMode", "InterruptionMode"),
     ("kompoz_media_engine", "MediaDownloads", "MediaDownloads"),

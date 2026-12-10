@@ -9,7 +9,18 @@ repository.workspace = true
 [lints]
 workspace = true
 
+# (stage 18) KompozR's own video decoders, played where the platform has none for a picture
+# (`software_video`; `ExtensionRendererMode`): each on by default, each its decoder crate and kompoz-graphics' adapter.
+[features]
+default = ["av1", "vpx", "theora"]
+av1 = ["dep:kompoz-av1", "kompoz-graphics/av1"]
+vpx = ["dep:kompoz-vpx", "kompoz-graphics/vpx"]
+theora = ["dep:kompoz-theora", "kompoz-graphics/theora"]
+
 [dependencies]
+kompoz-av1 = { path = "../kompoz-av1", optional = true }
+kompoz-vpx = { path = "../kompoz-vpx", optional = true }
+kompoz-theora = { path = "../kompoz-theora", optional = true }
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-filekit = { path = "../kompoz-filekit" }
 kompoz-graphics = { path = "../kompoz-graphics" }

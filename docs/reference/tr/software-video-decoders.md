@@ -34,7 +34,7 @@ Hız, 1, 2, 4 ve 8 iş parçacığında saniyedeki kare sayısı (VP9 iki iş pa
 
 ## Karelerin gösterilmesi
 
-Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-graphics'in `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_graphics::video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de) ve H.273'ün adını verdiği ana değerler ve aktarım hangisiyse onlarla gösterir (XYZ, DCI-P3, sRGB'ninki, logaritmik eğriler, xvYCC'ninki ve kalanı da). Oynatıcının motorları çözücüleri henüz kullanmıyor.
+Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-graphics'in `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_graphics::video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de) ve H.273'ün adını verdiği ana değerler ve aktarım hangisiyse onlarla gösterir (XYZ, DCI-P3, sRGB'ninki, logaritmik eğriler, xvYCC'ninki ve kalanı da). Video oynatıcı, platformun bir videoyu çözemediği yerde onları kullanır: aşağıda.
 
 ```rust
 use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
@@ -47,6 +47,42 @@ if let Some(frame) = decoder.decode(&packet)? {
     }
 }
 ```
+
+## Video oynatıcıda
+
+Her platformun oynatıcısı, kendi çözücülerinin bir videoyu çözemediği yerde `kompoz-av1`, `kompoz-vpx` ve
+`kompoz-theora`'yı `ExtensionRendererMode`'un dediği gibi kullanır
+(`create_media_playback_state(extension_renderer_mode = …)`, Kotlin'de `extensionRendererMode`; Media3'ün
+`EXTENSION_RENDERER_MODE_OFF`, `_ON`, `_PREFER` değerleri): `OFF` yalnızca platformun çözücüleri; `ON` (varsayılan)
+platformun videonun kodeği, profili ya da bit derinliği için çözücüsü olmadığı yerde KompozR'ınkiler; `PREFER`
+çözebildikleri her videoda KompozR'ınkiler. `MediaTrack.playable` (Kotlin'de `playable`), kipe göre iki çözücüden
+biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
+
+- **GStreamer (Linux)**: `kompozav1dec`, `kompozvp9dec`, `kompozvp8dec` ve `kompoztheoradec`; GStreamer yüklenirken
+  süreçte kaydedilen, her çözücünün üstünde sıralanan `GstVideoDecoder` alt sınıfları. Her biri yalnızca oturumu onu
+  kullanıyorsa açılır (`PREFER`; `ON`'da kodeği marjinal ya da üstü sıradaki başka hiçbir çözücü almıyorsa,
+  `GST_PLUGIN_FEATURE_RANK` uygulanmış olarak), yoksa decodebin3 sıradakini alır; bir oynatıcının olmayan bir boru
+  hattı (bir küçük resminki) `ON`'dur. Kareleri çözüldüğü gibi, düzlemleri bir video üst verisiyle sarılarak çıkar;
+  uygulama alıcısı 8, 10 ve 12 bitte 4:2:0, 4:2:2 ve 4:4:4'ü, düzlemli G'B'R'yi ve griyi oldukları gibi alır;
+  GStreamer'ın biçimi olmayan 4:4:0 ve 12 bit gri, 4:4:4 ve 4:2:0 olarak verilir. Renkler ve HDR10'un üst verisi
+  caps'lerindedir.
+- **ExoPlayer (Android)**: `KompozVideoRenderer`, `DefaultRenderersFactory`'nin eklenti oluşturucularını yerleştirdiği
+  gibi (`OFF` 0, `ON` 1, `PREFER` 2) `MediaCodecVideoRenderer`'ın arkasına ya da önüne konur.
+- **MediaCodec (Android)**: cihazın çözücüsü yalnızca MediaCodecList izin profilini listeliyorsa sayılır (10 bit için
+  AV1 Main10, VP9 profil 1-3); yoksa KompozR'ın çözücüsü, kareleri sesin saatine göre zamanlanır. MediaExtractor'ın
+  okumadığı Theora'yı KompozR ayıklar.
+- **Media Foundation (Windows)**: Windows'un çözücüsü olmayan kodekler için (`ON`) ya da üçü için (`PREFER`,
+  Windows'unkinin önünde) süreçte kaydedilen (`MFTRegisterLocal`) KompozR'ın bir çözücü dönüşümü; kayıt sürecindir.
+- **AVFoundation (macOS)**: VideoToolbox'ın çözemediği yerde (`VTIsHardwareDecodeSupported`, profil ve bit derinliği)
+  öğenin video izi kapatılır, görüntüyü KompozR öğenin zamanıyla adım adım çözer.
+- **Web**: tarayıcıda kodek varsa WebCodecs, yoksa uygulamanın modülündeki KompozR çözücüleri; `<video>` sesi
+  çalabildiği yerde çalar.
+- **Başsız (headless)**: KompozR'ın kendi motoru.
+
+Platform kabı okuyamıyorsa görüntüyü `kompoz_media_engine::software_video`'nun kendi motoru oynatır: ayıklayıcıları
+(Matroska ve WebM, MP4 ve parçalı MP4, Ogg, IVF), işçi iş parçacıklarında bir sunucu (dört kare önde; Media3 gibi,
+yarım saniyeden çok geride kalınca bir sonraki anahtar kareye atlar), tam atlamalar (önceki anahtar kare, sonra hedefe
+dek çözme) ve anahtar kare atlamaları. Bir dosyayı oynatıp oynatmadığını `SoftwareEngine::plays_file` söyler.
 
 ## Lisanslar ve patentler
 

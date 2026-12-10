@@ -37,6 +37,7 @@ pub mod mp4;
 pub mod offline;
 mod play_order;
 pub mod probe;
+pub mod software_video;
 #[doc(hidden)]
 pub mod sound;
 mod state;
@@ -56,7 +57,7 @@ pub use engine::{
 pub use kompoz_graphics::video::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,
     DolbyVisionPlayback, DynamicHdr, GpuVideoFrame, Hdr10Plus, HdrMetadata, LogCurve, LogView, Lut3d, LutStage,
-    NativeHandle, PlaneLayout, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,
+    NativeHandle, PlaneLayout, SdrCurve, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,
 };
 pub use metadata::VideoMetadata;
 pub use probe::{
@@ -68,10 +69,11 @@ pub use state::{
     PREVIOUS_RESTARTS_AFTER_MS, create_media_playback_state,
 };
 pub use types::{
-    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, ID3_SCHEME, InitialPlayerState, InterruptionMode,
-    MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode,
-    SeekMode, TimedMetadata, TrackType, VideoPlayerError, VideoPlayerErrorCodecError, VideoPlayerErrorNetworkError,
-    VideoPlayerErrorSourceError, VideoPlayerErrorUnknownError, default_android_engine, set_default_android_engine,
+    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, ExtensionRendererMode, ID3_SCHEME, InitialPlayerState,
+    InterruptionMode, MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace,
+    RepeatMode, SeekMode, TimedMetadata, TrackType, VideoPlayerError, VideoPlayerErrorCodecError,
+    VideoPlayerErrorNetworkError, VideoPlayerErrorSourceError, VideoPlayerErrorUnknownError, default_android_engine,
+    set_default_android_engine,
 };
 pub use util::{
     MediaPlayerLoggingLevel, PlatformFileUri, TaggedLogger, allow_media_player_logging, ass_plain_text, ass_time,
@@ -82,11 +84,11 @@ pub use util::{
 pub mod prelude {
     pub use crate::{
         AndroidEngine, AudioMode, CacheConfig, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform,
-        DownloadState, DynamicRange, DynamicRangeDolbyVision, EqualizerBand, InitialPlayerState, InterruptionMode,
-        LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload, MediaDownloads,
-        MediaItem, MediaPlaybackState, MediaProbe, MediaTrack, PlatformFileUri, PlaybackStats, ProbedAudioTrack,
-        ProbedSubtitleTrack, ProbedVideo, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoColor, VideoMetadata,
-        VideoPlayerError, YCbCrMatrix, create_media_playback_state, default_android_engine, probe_media,
+        DownloadState, DynamicRange, DynamicRangeDolbyVision, EqualizerBand, ExtensionRendererMode, InitialPlayerState,
+        InterruptionMode, LogCurve, LogView, Lut3d, LutStage, MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED, MediaDownload,
+        MediaDownloads, MediaItem, MediaPlaybackState, MediaProbe, MediaTrack, PlatformFileUri, PlaybackStats,
+        ProbedAudioTrack, ProbedSubtitleTrack, ProbedVideo, RepeatMode, SeekMode, TimedMetadata, TrackType, VideoColor,
+        VideoMetadata, VideoPlayerError, YCbCrMatrix, create_media_playback_state, default_android_engine, probe_media,
         set_default_android_engine,
     };
 }

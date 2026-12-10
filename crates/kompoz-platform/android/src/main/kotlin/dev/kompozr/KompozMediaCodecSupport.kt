@@ -65,6 +65,23 @@ internal object KompozMediaCodecSupport {
     }
 
     /**
+     * (stage 18) Whether one of the device's decoders of a MIME type lists one of [profiles]
+     * (MediaCodecInfo.CodecProfileLevel's), or lists no profile at all (it says nothing of them): a 10-bit AV1 or a
+     * VP9 of profile 2 needs a decoder that says it decodes them, else KompozR's own decodes it.
+     */
+    @JvmStatic
+    fun hasDecoderProfile(mime: ByteArray, profiles: IntArray): Boolean {
+        val type = mime.toString(Charsets.UTF_8)
+        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(type, ignoreCase = true) } &&
+                runCatching {
+                    val listed = info.getCapabilitiesForType(type).profileLevels
+                    listed.isEmpty() || listed.any { it.profile in profiles }
+                }.getOrDefault(false)
+        }
+    }
+
+    /**
      * Whether the device has a hardware-or-software encoder of `mime`; with `hdr`, one that encodes HEVC Main 10
      * HDR10 (the media transformer's HDR output).
      */

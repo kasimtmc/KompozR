@@ -54,6 +54,7 @@
 
 #![allow(unsafe_code)]
 
+use super::media_decoder::{self, Registration};
 use super::media_effect::AudioEffect;
 use super::media_proxy;
 use crate::media_text;
@@ -90,11 +91,12 @@ use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
     SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
 };
+use kompoz_media_engine::software_video::SoftwareEngine;
 use kompoz_media_engine::{
     ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, VideoBuffer, VideoColor,
     VideoPixelFormat,
 };
-use kompoz_media_engine::{EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TrackType};
+use kompoz_media_engine::{EqualizerBand, ExtensionRendererMode, MediaTrack, PlaybackStats, SeekMode, TrackType};
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
@@ -903,6 +905,8 @@ struct Shared {
     url: String,
     is_file: bool,
     audio_only: bool,
+    /// (stage 18) Whether KompozR's own video decoders play (its tracks' `playable`).
+    mode: ExtensionRendererMode,
     running: AtomicBool,
     ready: AtomicBool,
     errored: AtomicBool,
@@ -1355,6 +1359,7 @@ impl Shared {
                     (v.width, v.height, v.bitrate) = (vw, vh, t.bitrate.min(i32::MAX as u64) as i32);
                     v.selected = playing == Some(i);
                     v.sample_mime_type = t.sample_mime_type().or_else(|| video_mime.clone());
+                    v.playable = v.sample_mime_type.as_deref().is_none_or(|m| media_decoder::plays_video(self.mode, m));
                     tracks.push(v);
                 }
             } else if !self.audio_only
@@ -1366,6 +1371,7 @@ impl Shared {
                 v.width = w;
                 v.height = h;
                 v.selected = true;
+                v.playable = video_mime.as_deref().is_none_or(|m| media_decoder::plays_video(self.mode, m));
                 v.sample_mime_type = video_mime;
                 tracks.push(v);
             }
@@ -2333,6 +2339,7 @@ fn open_session(
     listener: SessionListener,
     headers: &BTreeMap<String, String>,
     audio_only: bool,
+    mode: ExtensionRendererMode,
 ) -> Result<MfSession, (SessionListener, SessionErrorKind, String)> {
     // (stage 17 V6a) A stored download plays from the device.
     let source = kompoz_media_engine::downloads::playable_uri(uri);
@@ -2386,6 +2393,7 @@ fn open_session(
         url: url.clone(),
         is_file,
         audio_only,
+        mode,
         running: AtomicBool::new(true),
         ready: AtomicBool::new(false),
         errored: AtomicBool::new(false),
@@ -2520,14 +2528,122 @@ fn open_session(
 
 /// Windows' engine: Media Foundation's media engine for each session (an audio player's without a picture).
 pub struct MfEngine {
-    audio_only: bool,
+    config: EngineConfig,
+    /// (stage 18) KompozR's own video decoders registered in the process for its mode, from its first open on (none
+    /// for an audio-only engine).
+    decoders: std::cell::OnceCell<Option<Registration>>,
 }
 
 impl MfEngine {
-    /// An engine whose sessions play without their picture when `audio_only`.
+    /// An engine whose sessions play without their picture when `audio_only`, KompozR's own video decoders where
+    /// Windows has none ([`ExtensionRendererMode::ON`]).
     pub fn new(audio_only: bool) -> MfEngine {
-        MfEngine { audio_only }
+        MfEngine::with_config(&EngineConfig { audio_only, ..EngineConfig::default() })
     }
+
+    /// An engine for `config` (its `audio_only` and `extension_renderer_mode`).
+    pub fn with_config(config: &EngineConfig) -> MfEngine {
+        MfEngine { config: *config, decoders: std::cell::OnceCell::new() }
+    }
+
+    /// KompozR's decoders registered as the engine's mode asks (Media Foundation started).
+    fn register_decoders(&self) {
+        self.decoders
+            .get_or_init(|| (!self.config.audio_only).then(|| Registration::new(self.config.extension_renderer_mode)));
+    }
+
+    /// (stage 18) KompozR's own engine for a file Media Foundation reads no picture of (IVF; Ogg where Windows has
+    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]); none: Media Foundation's.
+    fn own_engine_for(&self, uri: &str, headers: &BTreeMap<String, String>) -> Option<SoftwareEngine> {
+        if self.config.audio_only || self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
+            return None;
+        }
+        own_container_of(&kompoz_media_engine::downloads::playable_uri(uri), headers)
+            .map(|()| SoftwareEngine::new(&self.config))
+    }
+}
+
+/// (stage 18) Whether `uri` is a container Media Foundation reads no picture of and KompozR's engine plays: its
+/// first bytes IVF's (`DKIF`), or Ogg's (`OggS`) Media Foundation can't read (Windows has no Ogg source without the
+/// Web Media Extensions: a file's asked of the source resolver itself, an HTTP(S) Ogg of `MFGetSupportedMimeTypes`).
+/// Files are sniffed; HTTP(S) URLs only when their path ends in an Ogg or IVF extension (a range request of their
+/// first bytes), every other URL left to Media Foundation.
+fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()> {
+    let mut head = [0u8; 4];
+    let mut file = None;
+    if let Some(path) = kompoz_media_engine::http::local_path(uri) {
+        use std::io::Read;
+        std::fs::File::open(&path).ok()?.read_exact(&mut head).ok()?;
+        file = Some(path);
+    } else if uri.starts_with("http://") || uri.starts_with("https://") {
+        let path = uri.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
+        if ![".ivf", ".ogv", ".ogg", ".ogx"].iter().any(|e| path.ends_with(e)) {
+            return None;
+        }
+        let client = kompoz_media_engine::http::media_http()?;
+        let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let r = client.get(uri, &headers, Some((0, Some(3)))).ok().filter(|r| r.ok())?;
+        head.copy_from_slice(r.body.get(..4)?);
+    } else {
+        return None;
+    }
+    if !super::media_decoder_pack::own_container(&head) {
+        return None;
+    }
+    let ogg = head == *b"OggS";
+    let read_by_media_foundation = ogg
+        && match &file {
+            Some(path) => media_foundation_opens(path),
+            None => media_foundation_reads_ogg(),
+        };
+    (!read_by_media_foundation).then_some(())
+}
+
+/// Whether Media Foundation's source resolver makes a media source of a file (the source shut down at once).
+fn media_foundation_opens(path: &std::path::Path) -> bool {
+    if media_foundation().is_err() {
+        return false;
+    }
+    let url = ::windows_core::HSTRING::from(std::path::absolute(path).unwrap_or_else(|_| path.into()).as_os_str());
+    // SAFETY: a resolver of its own; the source it makes shut down and released here.
+    unsafe {
+        let Ok(resolver) = MFCreateSourceResolver() else { return false };
+        let mut kind = MF_OBJECT_INVALID;
+        let mut object = None;
+        let flags = (MF_RESOLUTION_MEDIASOURCE.0
+            | MF_RESOLUTION_READ.0
+            | MF_RESOLUTION_CONTENT_DOES_NOT_HAVE_TO_MATCH_EXTENSION_OR_MIME_TYPE.0) as u32;
+        if resolver.CreateObjectFromURL(&url, flags, None, &mut kind, &mut object).is_err() {
+            return false;
+        }
+        if let Some(source) = object.and_then(|o| o.cast::<IMFMediaSource>().ok()) {
+            let _ = source.Shutdown();
+        }
+        true
+    }
+}
+
+/// Whether Media Foundation's source resolver reads Ogg here (the Web Media Extensions installed), asked once.
+fn media_foundation_reads_ogg() -> bool {
+    static READS: OnceLock<bool> = OnceLock::new();
+    *READS.get_or_init(|| {
+        use ::windows::Win32::System::Com::StructuredStorage::PropVariantClear;
+        // SAFETY: the MIME types' PROPVARIANT (a vector of wide strings, VT_VECTOR | VT_LPWSTR) read, then cleared.
+        unsafe {
+            let Ok(mut v) = MFGetSupportedMimeTypes() else { return false };
+            let inner = &v.Anonymous.Anonymous;
+            let mut found = false;
+            if inner.vt.0 == (::windows::Win32::System::Variant::VT_VECTOR.0 | VT_LPWSTR.0) {
+                let list = inner.Anonymous.calpwstr;
+                for i in 0..list.cElems as usize {
+                    let mime = (*list.pElems.add(i)).to_string().unwrap_or_default().to_ascii_lowercase();
+                    found |= mime.contains("ogg");
+                }
+            }
+            let _ = PropVariantClear(&mut v);
+            found
+        }
+    })
 }
 
 impl PlaybackEngine for MfEngine {
@@ -2541,7 +2657,12 @@ impl PlaybackEngine for MfEngine {
             listener.on_error(SessionErrorKind::Unknown, format!("Media Foundation isn't available: {why}"));
             return Rc::new(FailedSession);
         }
-        match open_session(uri, listener, headers, self.audio_only) {
+        if let Some(own) = self.own_engine_for(uri, headers) {
+            media_log(|| format!("{uri}: played by KompozR's own engine (a container Media Foundation doesn't read)"));
+            return own.open(uri, listener, headers);
+        }
+        self.register_decoders();
+        match open_session(uri, listener, headers, self.config.audio_only, self.config.extension_renderer_mode) {
             Ok(session) => Rc::new(session),
             Err((listener, kind, why)) => {
                 listener.on_error(kind, why);
@@ -2552,7 +2673,20 @@ impl PlaybackEngine for MfEngine {
 
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         media_foundation().ok()?;
-        Some(Arc::new(decode_frame))
+        self.register_decoders();
+        let own = self.config.extension_renderer_mode != ExtensionRendererMode::OFF;
+        Some(Arc::new(move |uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
+            // (stage 18) IVF and Ogg Media Foundation doesn't read: KompozR's demuxer and decoder (files)
+            let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
+            if own
+                && let Some(path) = file
+                && own_container_of(&path.display().to_string(), headers).is_some()
+            {
+                let source = std::fs::File::open(path).ok()?;
+                return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
+            }
+            decode_frame(uri, position_ms, headers)
+        }))
     }
 }
 
@@ -2700,13 +2834,39 @@ pub fn install_media_engine() {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;
         }
-        Rc::new(MfEngine::new(config.audio_only)) as Rc<dyn PlaybackEngine>
+        Rc::new(MfEngine::with_config(config)) as Rc<dyn PlaybackEngine>
     })));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// (stage 18) IVF goes to KompozR's engine, Ogg too where Media Foundation reads no Ogg, everything else (and a
+    /// player whose mode is OFF) to Media Foundation.
+    #[test]
+    fn own_containers_are_sniffed() {
+        let dir = std::env::temp_dir().join(format!("kompoz-own-containers-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, head: &[u8]| {
+            let path = dir.join(name);
+            std::fs::write(&path, head).unwrap();
+            path.display().to_string()
+        };
+        let none = BTreeMap::new();
+        let ivf = file("a.ivf", b"DKIF\0\0 \0VP90");
+        let ogg = file("a.ogv", b"OggS\0\x02");
+        let webm = file("a.webm", b"\x1aE\xdf\xa3");
+        assert!(own_container_of(&ivf, &none).is_some());
+        assert_eq!(own_container_of(&ogg, &none).is_some(), !media_foundation_opens(std::path::Path::new(&ogg)));
+        assert!(own_container_of(&webm, &none).is_none());
+        assert!(own_container_of(&dir.join("missing.ivf").display().to_string(), &none).is_none());
+        let off = EngineConfig { extension_renderer_mode: ExtensionRendererMode::OFF, ..EngineConfig::default() };
+        assert!(MfEngine::with_config(&off).own_engine_for(&ivf, &none).is_none());
+        assert!(MfEngine::new(false).own_engine_for(&ivf, &none).is_some());
+        assert!(MfEngine::new(true).own_engine_for(&ivf, &none).is_none(), "audio only: no picture to decode");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn errors_fall_in_their_kinds() {

@@ -222,6 +222,43 @@ pub fn default_android_engine() -> AndroidEngine {
     }
 }
 
+/// (stage 18) Whether KompozR's own video decoders play a media's picture (`kompoz-av1`'s AV1, `kompoz-vpx`'s VP8 and
+/// VP9, `kompoz-theora`'s Theora), named as Media3's `DefaultRenderersFactory.EXTENSION_RENDERER_MODE_*` name its
+/// extension renderers' (the decoders an app brings beside the platform's):
+///
+/// - `OFF`: never; only the platform's decoders (a picture none of them decodes isn't shown).
+/// - `ON` (the default): where the platform has no decoder for the video's codec, profile or bit depth (VP9 on a
+///   device without one, AV1 10-bit on a phone whose decoder is 8-bit only, VP9 4:4:4, Theora nearly everywhere).
+/// - `PREFER`: first, the platform's decoder only for what they don't decode (H.264, HEVC…).
+///
+/// Media3's default is `OFF` (its extensions are separate libraries an app adds); KompozR's decoders are part of it,
+/// so its default is `ON`.
+///
+/// Kotlin: `ExtensionRendererMode`
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[allow(clippy::upper_case_acronyms)]
+pub enum ExtensionRendererMode {
+    /// Only the platform's decoders.
+    OFF,
+    /// KompozR's decoders where the platform has none for the video.
+    #[default]
+    ON,
+    /// KompozR's decoders first.
+    PREFER,
+}
+
+impl ExtensionRendererMode {
+    /// Whether KompozR's decoder decodes a video `ours` can decode, the platform's decoding it or not
+    /// (`platform`).
+    pub fn uses_ours(self, platform: bool, ours: bool) -> bool {
+        ours && match self {
+            ExtensionRendererMode::OFF => false,
+            ExtensionRendererMode::ON => !platform,
+            ExtensionRendererMode::PREFER => true,
+        }
+    }
+}
+
 /// How the player's audio mixes with other apps' (Nucleus's `InterruptionMode`).
 ///
 /// Kotlin: `InterruptionMode`

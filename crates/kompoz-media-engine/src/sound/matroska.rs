@@ -237,7 +237,7 @@ impl MatroskaSound {
 }
 
 /// The frames of a block's data.
-fn laces(lacing: u8, data: &[u8]) -> Option<Vec<&[u8]>> {
+pub(crate) fn laces(lacing: u8, data: &[u8]) -> Option<Vec<&[u8]>> {
     if lacing == 0 {
         return Some(vec![data]);
     }

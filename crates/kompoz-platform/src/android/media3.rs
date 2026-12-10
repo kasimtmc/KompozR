@@ -51,6 +51,24 @@ pub fn pitch(rate: f32, preserves: bool) -> f32 {
     if preserves { 1.0 } else { rate }
 }
 
+/// (stage 18) The extension renderer mode as Media3's DefaultRenderersFactory numbers it (EXTENSION_RENDERER_MODE_OFF 0,
+/// ON 1, PREFER 2): where KompozVideoRenderer goes among ExoPlayer's video renderers.
+pub fn extension_renderer_mode(mode: kompoz_media_engine::ExtensionRendererMode) -> i32 {
+    use kompoz_media_engine::ExtensionRendererMode::{OFF, ON, PREFER};
+    match mode {
+        OFF => 0,
+        ON => 1,
+        PREFER => 2,
+    }
+}
+
+/// (stage 18) Whether an http(s) media is named as an Ogg video (`.ogv`, its query and fragment aside): what the
+/// ExoPlayer engine hands to the MediaCodec engine without reading it first (Media3 reads no Theora).
+pub fn named_ogg_video(uri: &str) -> bool {
+    let path = uri.split(['?', '#']).next().unwrap_or(uri);
+    path.rsplit('.').next().is_some_and(|ext| ext.eq_ignore_ascii_case("ogv"))
+}
+
 /// KompozMediaPlayer's code of a track type (0 audio, 1 video, 2 text).
 pub fn track_type_code(r#type: TrackType) -> i32 {
     match r#type {
@@ -518,5 +536,14 @@ mod tests {
         let t = frame_of_argb(&[1, 1, 0x80ff0010u32 as i32]).unwrap();
         assert_eq!(t.rgba, [0xff, 0x00, 0x10, 0x80]);
         assert!(frame_of_argb(&[2, 2, 0]).is_none());
+    }
+
+    #[test]
+    fn the_extension_renderer_mode_is_media3s_number_and_ogg_video_is_told_by_its_name() {
+        use kompoz_media_engine::ExtensionRendererMode::{OFF, ON, PREFER};
+        assert_eq!([OFF, ON, PREFER].map(extension_renderer_mode), [0, 1, 2]);
+        assert!(named_ogg_video("https://example.org/media/clip.OGV?token=1#t=3"));
+        assert!(!named_ogg_video("https://example.org/media/song.ogg"));
+        assert!(!named_ogg_video("https://example.org/ogv/clip.mp4"));
     }
 }
