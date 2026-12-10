@@ -51,6 +51,8 @@ Her çözücü iç içe `f32` örnekler verir (FLAC `i32` olarak da: `decode_i32
 
 KompozR'ın kendi motoru (`kompoz-media-engine`'in `software_video` bölümü) Matroska ve WebM, Ogg, MP4 ve QuickTime, yerel FLAC, MP3 ve WAV (RIFF ve RF64) dosyalarının sesini okur, kendi iş parçacığında çözer (webde platformun döngüsünde), oturumun etkilerini uygular (ekolayzır, ses yüksekliği, perdesi korunan ya da hıza uyan hız, ses düzeyi, atlanan sessizlikler) ve platformun çıkışında çalar: macOS'ta Core Audio'nun varsayılan çıkış birimi, Windows'ta WASAPI'nin paylaşılan akışı, webde bir `AudioContext`. Saat sestir: görüntü, ExoPlayer'daki gibi duyulan çerçeveye uyar ve bir atlama, zamanının örneğine iner.
 
+Platformların kendi motorları aynı çözücüleri kendi içlerinde çalıştırır: GStreamer öğeleri (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`), bir Media Foundation ses çözücü dönüştürücüsü, ExoPlayer'ın `KompozAudioRenderer`'ı (bir Media3 eklenti oluşturucusu) olarak; çözücü almayan AVFoundation, sesini AudioToolbox'ın çözemediği bir dosyayı, o motor tamamını çalabildiğinde KompozR'ın kendi motoruna bırakır.
+
 Bir sesi hangi çözücünün çalacağı, videolardaki gibi oynatıcının `ExtensionRendererMode` değerine bağlıdır: önce platformunki (`ON`, varsayılan: platformda yoksa KompozR'ınki), önce KompozR'ınki (`PREFER`) ya da hiçbir zaman KompozR'ınki değil (`OFF`). Her platformun onları nerede kullandığı için [kılavuza](../../guide/tr/10-platform-services.md#kompozrın-kendisinin-çözdüğü-sesler), sınırlar için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
 ## Lisanslar ve patentler

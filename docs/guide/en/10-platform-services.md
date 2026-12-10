@@ -810,12 +810,24 @@ follows the sound heard, as ExoPlayer's does. Its sessions have what other engin
 speed with the pitch kept or following it, the equalizer and loudness, silences skipped, its sound tracks chosen
 (`select_track`), audio-only players. Where it plays:
 
-- **macOS**: WebM, Matroska, Ogg and IVF files (AVFoundation reads none), with or without a picture.
+- **macOS**: WebM, Matroska, Ogg and IVF files (AVFoundation reads none), with or without a picture; and a local
+  file AVFoundation opens whose sound AudioToolbox doesn't decode (a Vorbis in an MP4; Opus, FLAC or MPEG audio on a
+  Mac without their decoders; any of them with `PREFER`), when the engine plays all of it: no picture, an audio-only
+  player, or a picture KompozR decodes.
 - **Windows**: IVF files and Ogg files where Windows can't read Ogg (no Web Media Extensions).
-- **Web**: a media whose picture KompozR decodes and whose sound the browser can't play (an Ogg on Safari).
-- **Android**: the MediaCodec engine decodes a sound with KompozR's decoders as the mode says (`PREFER`; `ON` for a
-  codec the device has no decoder of); ExoPlayer keeps the device's.
+- **Web**: a media whose picture KompozR decodes and whose sound the browser can't play (an Ogg on Safari), and a
+  sound-only file the browser can't play.
 - **Headless**: its sound files and videos, the sound decoded and not heard (no output), on a clock at real time.
+
+The platforms' own engines use KompozR's sound decoders inside them, the rest of the media theirs as ever:
+
+- **Linux**: GStreamer elements (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`), ranked above
+  GStreamer's decoders with `PREFER`, below them with `ON`, not registered with `OFF`.
+- **Windows**: a Media Foundation audio decoder transform (Opus, Vorbis, FLAC, MP3, MPEG audio) registered in the
+  process: with `ON` for the codecs Windows has no decoder of, with `PREFER` for all; each player's mode decides for
+  its own media.
+- **Android**: ExoPlayer's `KompozAudioRenderer`, a Media3 extension renderer placed as the player's mode says (after
+  MediaCodec's with `ON`, before it with `PREFER`); the MediaCodec engine decodes with them directly.
 
 AAC, AC-3, E-AC-3, DTS, TrueHD and the other sounds KompozR has no decoder of are left to the platform: where it has
 none, their tracks are listed with `playable` false.

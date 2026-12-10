@@ -356,12 +356,20 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   E-AC-3, DTS and TrueHD never (left to the platform: not playable where it has no decoder). KompozR's own engine
   plays them on Core Audio's default output (macOS), WASAPI's shared stream on the default endpoint (Windows), an
   `AudioContext` (web), nothing headless (decoded, not heard); more than two channels are mixed into two. The
-  platforms' own engines don't use KompozR's sound decoders but in Android's MediaCodec engine: GStreamer, Media
-  Foundation, AVFoundation, ExoPlayer and the browser's `<video>` play only the sounds they decode (a Vorbis in an MP4
-  on a Mac, a Vorbis in a Matroska file Windows reads without the Web Media Extensions: silent, listed not
-  playable). On the web the sound is scheduled from the page's loop a third of a second ahead: a hidden tab, whose
-  loop the browser slows, goes silent once that has played, and the `AudioContext` waits for the page's first user
-  gesture as autoplay does; a sound-only file the browser can't play (an Ogg on Safari) isn't played by KompozR there.
+  platforms' own engines use them too: GStreamer as KompozR's decoder elements (`kompozopusdec`, `kompozvorbisdec`,
+  `kompozflacdec`, `kompozmpadec`, ranked as the mode says), Media Foundation as KompozR's audio decoder transform
+  (registered in the process, each player's mode deciding), ExoPlayer as a Media3 extension renderer
+  (`KompozAudioRenderer`, placed as the player's `ExtensionRendererMode` says), Android's MediaCodec engine directly.
+  AVFoundation can't be given a decoder: a file it opens whose sound AudioToolbox doesn't decode (Vorbis always; Opus,
+  FLAC, MPEG audio where the Mac has no decoder; all of them with `PREFER`) is played whole by KompozR's own engine
+  when that engine plays all of it — no picture, an audio-only player, or a picture KompozR decodes — and only from
+  a local file; an H.264 or HEVC picture with such a sound (a Vorbis in an MP4) stays AVPlayer's, silent, its sound
+  listed not playable (AVPlayer's picture can't follow another clock). The browser's `<video>` plays only the sounds
+  it decodes; a sound-only file it can't play (an Ogg on Safari) is played by KompozR's own engine. On the web the
+  sound is scheduled ahead of what is heard — a third of a second while the tab is visible, a second and a half while
+  it is hidden — and fed from a worker's timer that the browser doesn't slow as it does a hidden tab's loop (a
+  browser that throttles workers too, or freezes the tab, may still let it run dry); the `AudioContext` waits for the
+  page's first user gesture as autoplay does.
   macOS and Windows open the default output once per stream (a change of the default output is followed on macOS by
   Core Audio; on Windows the stream stays on its device until that goes, then the new default is opened, a moment of
   the sound lost); their latency is the device's as the

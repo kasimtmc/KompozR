@@ -813,12 +813,24 @@ sese uyar (ExoPlayer'daki gibi). Oturumlarında öbür motorlardakiler vardır: 
 ya da hıza uyan hız, ekolayzır ve ses yüksekliği, atlanan sessizlikler, ses izi seçimi (`select_track`), yalnızca ses
 çalan oynatıcılar. Çaldığı yerler:
 
-- **macOS**: WebM, Matroska, Ogg ve IVF dosyaları (AVFoundation hiçbirini okumaz), görüntülü ya da görüntüsüz.
+- **macOS**: WebM, Matroska, Ogg ve IVF dosyaları (AVFoundation hiçbirini okumaz), görüntülü ya da görüntüsüz; bir de
+  AVFoundation'ın açtığı ama sesini AudioToolbox'ın çözemediği yerel bir dosya (MP4 içinde Vorbis; çözücüsü olmayan
+  bir Mac'te Opus, FLAC ya da MPEG sesi; `PREFER` ile hepsi), motor dosyanın tamamını çalabildiğinde: görüntü yoksa,
+  oynatıcı yalnızca sesliyse ya da görüntüyü KompozR çözüyorsa.
 - **Windows**: IVF dosyaları ve Windows'un Ogg okuyamadığı yerde (Web Media Extensions yoksa) Ogg dosyaları.
-- **Web**: görüntüsünü KompozR'ın çözdüğü ve sesini tarayıcının çalamadığı bir ortam (Safari'de bir Ogg).
-- **Android**: MediaCodec motoru bir sesi kipin dediği gibi KompozR'ın çözücüleriyle çözer (`PREFER`; `ON` ise cihazda
-  çözücüsü olmayan bir kodek için); ExoPlayer cihazınkileri kullanır.
+- **Web**: görüntüsünü KompozR'ın çözdüğü ve sesini tarayıcının çalamadığı bir ortam (Safari'de bir Ogg) ve
+  tarayıcının çalamadığı yalnızca sesli bir dosya.
 - **Başsız (headless)**: ses dosyaları ve videolar; ses çözülür ama duyulmaz (çıkış yok), saat gerçek zamanda ilerler.
+
+Platformların kendi motorları KompozR'ın ses çözücülerini kendi içlerinde kullanır, ortamın geri kalanı yine onlarındır:
+
+- **Linux**: GStreamer öğeleri (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`); `PREFER` ile
+  GStreamer'ın çözücülerinin üstünde, `ON` ile altında sıralanır, `OFF` ile kaydedilmez.
+- **Windows**: süreçte kaydedilen bir Media Foundation ses çözücü dönüştürücüsü (Opus, Vorbis, FLAC, MP3, MPEG sesi):
+  `ON` ile Windows'un çözücüsü olmayan kodekler için, `PREFER` ile hepsi için; her oynatıcının kipi kendi ortamı için
+  karar verir.
+- **Android**: ExoPlayer'ın `KompozAudioRenderer`'ı, oynatıcının kipine göre yerleşen bir Media3 eklenti oluşturucusu
+  (`ON` ile MediaCodec'inkinden sonra, `PREFER` ile önce); MediaCodec motoru onlarla doğrudan çözer.
 
 AAC, AC-3, E-AC-3, DTS, TrueHD ve KompozR'ın çözücüsü olmayan öbür sesler platforma bırakılır: platformda da çözücü
 yoksa izleri `playable` değeri false olarak listelenir.

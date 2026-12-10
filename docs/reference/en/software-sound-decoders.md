@@ -51,6 +51,8 @@ Every decoder gives interleaved `f32` samples (FLAC also as `i32`: `decode_i32`)
 
 KompozR's own engine (`kompoz-media-engine`'s `software_video`) reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, native FLAC, MP3 and WAV (RIFF and RF64) files, decodes it on a thread of its own (on the web, in the platform's loop), applies the session's effects (the equalizer, the loudness, the speed with the pitch kept or following it, the volume, the silences skipped) and plays it on the platform's output: Core Audio's default output unit on macOS, WASAPI's shared stream on Windows, an `AudioContext` on the web. The sound is the clock: the picture follows the frame being heard, as ExoPlayer's does, and a seek lands on the sample of its time.
 
+The platforms' own engines run the same decoders inside them: as GStreamer elements (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`), as a Media Foundation audio decoder transform, as ExoPlayer's `KompozAudioRenderer` (a Media3 extension renderer); AVFoundation, which takes no decoder, leaves a file whose sound AudioToolbox doesn't decode to KompozR's own engine where that engine plays all of it.
+
 Which decoder plays a sound follows the player's `ExtensionRendererMode`, as for videos: the platform's first (`ON`, the default: KompozR's where the platform has none), KompozR's first (`PREFER`), or never KompozR's (`OFF`). See the [guide](../../guide/en/10-platform-services.md#sounds-kompozr-decodes-itself) for where each platform uses them, and the [limits](../../limits.md#video-player).
 
 ## Licences and patents

@@ -378,13 +378,20 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   aynıdır. AAC, AC-3, E-AC-3, DTS ve TrueHD hiçbir zaman (platforma bırakılır: platformda çözücü yoksa oynatılamaz).
   KompozR'ın kendi motoru onları Core Audio'nun varsayılan çıkışında (macOS), WASAPI'nin varsayılan uç noktadaki
   paylaşılan akışında (Windows), bir `AudioContext`'te (web) çalar; başsızda hiçbir yerde (çözülür, duyulmaz); ikiden
-  çok kanal ikiye karıştırılır. Platformların kendi motorları KompozR'ın ses çözücülerini kullanmaz, Android'in
-  MediaCodec motoru dışında: GStreamer, Media Foundation, AVFoundation, ExoPlayer ve tarayıcının `<video>` öğesi
-  yalnızca kendi çözdükleri sesleri çalar (Mac'te bir MP4 içindeki Vorbis, Web Media Extensions olmadan Windows'un
-  okuduğu bir Matroska dosyasındaki Vorbis: sessiz, oynatılamaz olarak listelenir). Web'de ses, sayfanın döngüsünden
-  saniyenin üçte biri kadar önceden sıraya konur: tarayıcının döngüsünü yavaşlattığı gizli bir sekme, bu kadarı
-  çalınınca susar; `AudioContext`, kendiliğinden oynatmadaki gibi sayfadaki ilk kullanıcı hareketini bekler;
-  tarayıcının çalamadığı yalnızca sesli bir dosyayı (Safari'de bir Ogg) orada KompozR da çalmaz. macOS ve Windows
+  çok kanal ikiye karıştırılır. Platformların kendi motorları da onları kullanır: GStreamer, KompozR'ın çözücü
+  öğeleri olarak (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`, `kompozmpadec`; sıraları kipe göre), Media
+  Foundation, KompozR'ın ses çözücü dönüştürücüsü olarak (süreçte kaydedilir, her oynatıcının kipi karar verir),
+  ExoPlayer, bir Media3 eklenti oluşturucusu olarak (`KompozAudioRenderer`, oynatıcının `ExtensionRendererMode`'una
+  göre yerleşir), Android'in MediaCodec motoru doğrudan. AVFoundation'a çözücü verilemez: açtığı bir dosyanın sesini
+  AudioToolbox çözemiyorsa (Vorbis her zaman; Mac'te çözücüsü yoksa Opus, FLAC, MPEG sesi; `PREFER` ile hepsi) dosyanın
+  tamamını, o motor hepsini çalabildiğinde — resim yoksa, oynatıcı yalnızca sesliyse ya da resmi KompozR çözüyorsa —
+  ve yalnızca yerel bir dosyaysa KompozR'ın kendi motoru çalar; böyle bir sesle H.264 ya da HEVC resim (bir MP4
+  içinde Vorbis) AVPlayer'da kalır, sessizdir, sesi oynatılamaz olarak listelenir (AVPlayer'ın resmi başka bir saati
+  izleyemez). Tarayıcının `<video>` öğesi yalnızca kendi çözdüğü sesleri çalar; çalamadığı yalnızca sesli bir dosyayı
+  (Safari'de bir Ogg) KompozR'ın kendi motoru çalar. Web'de ses, duyulandan önce sıraya konur — sekme görünürken
+  saniyenin üçte biri, gizliyken bir buçuk saniye — ve tarayıcının, gizli sekmenin döngüsü gibi yavaşlatmadığı bir
+  işçinin zamanlayıcısıyla beslenir (işçileri de kısan ya da sekmeyi donduran bir tarayıcıda yine tükenebilir);
+  `AudioContext`, kendiliğinden oynatmadaki gibi sayfadaki ilk kullanıcı hareketini bekler. macOS ve Windows
   varsayılan çıkışı her akış için bir kez açar (varsayılan çıkış değişirse macOS'ta Core Audio izler; Windows'ta akış,
   cihazı gidene dek onda kalır, sonra yeni varsayılan açılır, sesin bir anı yiter); gecikme, sistemin söylediği cihaz gecikmesidir (Bluetooth'unki kısa söylenebilir).
   Blokları zamansız olan bir Matroska dosyasındaki ses (`DefaultDuration` olmadan bağlanmış) ve içindekiler tablosu
