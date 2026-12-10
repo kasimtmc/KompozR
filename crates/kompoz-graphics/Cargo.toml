@@ -17,6 +17,7 @@ vpx = ["dep:kompoz-vpx"]
 theora = ["dep:kompoz-theora"]
 
 [dependencies]
+kompoz-cpus = { path = "../kompoz-cpus" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-av1 = { path = "../kompoz-av1", optional = true }
 kompoz-vpx = { path = "../kompoz-vpx", optional = true }

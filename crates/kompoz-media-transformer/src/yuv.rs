@@ -145,7 +145,8 @@ fn convert(
 ) {
     let h = layout.height as usize;
     let (luma, chroma) = out.split_at_mut(layout.stride * layout.slice_height);
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4);
+    // (one band a thread, so the conversion ends with the slowest one: fast cores only)
+    let threads = kompoz_cpus::fast_cores().clamp(1, 4);
     // (bands of even rows)
     let band = (h.div_ceil(threads) + 1) & !1;
     std::thread::scope(|scope| {

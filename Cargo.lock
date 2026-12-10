@@ -755,6 +755,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-cpus"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-datatable"
 version = "0.1.0"
 dependencies = [
@@ -837,6 +841,7 @@ version = "0.1.0"
 dependencies = [
  "image-webp",
  "kompoz-av1",
+ "kompoz-cpus",
  "kompoz-runtime",
  "kompoz-theora",
  "kompoz-vpx",
@@ -1136,6 +1141,7 @@ name = "kompoz-media-transformer"
 version = "0.1.0"
 dependencies = [
  "kompoz-coroutines",
+ "kompoz-cpus",
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-media-effect",
@@ -1460,6 +1466,9 @@ dependencies = [
 [[package]]
 name = "kompoz-vpx"
 version = "0.1.0"
+dependencies = [
+ "kompoz-cpus",
+]
 
 [[package]]
 name = "kompoz-web"

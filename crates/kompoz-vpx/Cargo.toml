@@ -10,5 +10,6 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+kompoz-cpus = { path = "../kompoz-cpus" }
 
 [dev-dependencies]

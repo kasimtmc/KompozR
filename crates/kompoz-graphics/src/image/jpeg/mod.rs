@@ -823,13 +823,14 @@ fn restarts(bytes: &[u8], mut pos: usize, count: usize) -> Option<Vec<usize>> {
     }
 }
 
-/// How many threads a picture's decode may use.
+/// How many threads a picture's decode may use: its bands are shared out evenly, so it ends with the slowest
+/// thread's, and only fast cores are counted ([`kompoz_cpus::fast_cores`]).
 fn threads(frame: &Frame) -> usize {
     let pixels = frame.units_x * frame.units_y * 64 * frame.components.iter().map(|c| c.h * c.v).max().unwrap_or(1);
     if pixels < THREADED_PIXELS || cfg!(target_family = "wasm") {
         return 1;
     }
-    std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_THREADS))
+    kompoz_cpus::fast_cores().min(MAX_THREADS)
 }
 
 /// Rows of units one thread makes the pixels of, decoding from the row `from` on (before them where their first
