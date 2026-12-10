@@ -447,7 +447,7 @@ pub(crate) mod pumped {
     use super::SoftwareVideo;
     use std::sync::{Arc, Weak};
 
-    thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static LIVE: std::cell::RefCell<Vec<Weak<SoftwareVideo>>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 

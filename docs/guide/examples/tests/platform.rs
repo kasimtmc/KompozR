@@ -428,8 +428,8 @@ fn media_engine_rust() {
 
 /// (stage 18) A player that asks for KompozR's own decoders: the engine is made with that mode.
 fn decoder_choice(library_player: fn() -> kompoz::media_engine::MediaPlaybackState) {
-    use kompoz::media_engine::engine::{EngineConfig, PlaybackEngine, UnavailableEngine, set_playback_engine_factory};
     use kompoz::media_engine::ExtensionRendererMode;
+    use kompoz::media_engine::engine::{EngineConfig, PlaybackEngine, UnavailableEngine, set_playback_engine_factory};
     let asked = Rc::new(Cell::new(None));
     let seen = asked.clone();
     set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
