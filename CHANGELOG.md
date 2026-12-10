@@ -78,7 +78,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   MediaExtractor, MediaCodec and AAudio, for apps without Google or AndroidX libraries (`Auto` picks it when the app
   leaves `:kompoz-media` out): files, `fd:`, `content://`, assets and http(s) with headers; hardware buffers on the
   GPU, the native layer, tracks and container subtitles, speed with the pitch kept (`TimeStretch`, WSOLA), loops,
-  exact and key-frame seeks, audio focus, thumbnails. CI runs the media check on both engines.
+  exact and key-frame seeks, audio focus, thumbnails. CI runs the media check on both engines. A video whose size isn't
+  a multiple of 16 is shown at its shape (its hardware buffer's own size is read), and the stretched sound stays on
+  time at every speed.
 - Colour beyond the stream's tags: `ColorTransform` (camera log footage — S-Log3, V-Log, Canon Log 3, LogC3, Apple
   Log, F-Log — shown as log, made viewable to SDR or HDR; `.cube` LUTs, `Lut3d`), applied by the renderer's LUT
   stage; HDR10+ scene peaks in the tone mapping; Dolby Vision played by its decoder or its compatible base layer
@@ -92,8 +94,171 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `probeMedia(uri, headers)` (stage 17 P1): what a media is without playing it, on every platform — duration, container,
   the video's size as shown, rotation, frame rate, codec (MIME type and RFC 6381 string), bitrate, bit depth, dynamic
   range (SDR, HLG, HDR10, HDR10+, Dolby Vision with its profile), colours and a camera's log, the audio and subtitle
-  tracks. One reader of KompozR's own for MP4/QuickTime and Matroska/WebM headers (files, `content://`, `fd:`, assets,
-  http(s) by ranges); other media from Android's MediaExtractor or a silent session of the platform's engine.
+  tracks. One reader of KompozR's own for MP4/QuickTime, Matroska/WebM and MPEG-TS (188- and 192-byte packets) headers
+  (files, `content://`, `fd:`, assets, http(s) by ranges); other media from Android's MediaExtractor or a silent session
+  of the platform's engine.
+- `MediaTrack.sampleMimeType` (Rust `sample_mime_type`): each track's codec in Media3's names (`video/hevc`,
+  `video/av01`, `audio/ac3`, `audio/eac3`, `audio/vnd.dts`, `audio/vnd.dts.hd`, …), filled by both Android engines,
+  GStreamer, Media Foundation, AVFoundation and adaptive streams on every platform; `probeMedia` gives it for what a
+  paused session probes too. `kompoz_media_engine::codec_mime` names codecs from each platform's terms.
+- `MediaTrack.playable`: a sound track no decoder on the device plays is listed with `playable` false (both Android
+  engines, GStreamer, Media Foundation and AVFoundation); selecting it does nothing. A media whose only sound has no
+  decoder and that shows no picture (a DTS-only file on most phones) fails alike with `VideoPlayerError.CodecError`
+  ("format not supported: …" naming the formats) in both Android engines and GStreamer; a film with such a sound plays
+  silent.
+- Android's MediaCodec engine plays the sound tracks MediaExtractor leaves out: AC-3, E-AC-3 and DTS in Matroska, DTS
+  and further sound tracks in MPEG-TS, read from the file by KompozR itself; DTS in MP4 is no longer taken for AAC. Its
+  surround sound keeps its centre on stereo devices (a channel mask from API 32, a mix to stereo before). ExoPlayer
+  plays MPEG-TS DTS of stream type 0x82 (as ffmpeg writes it) where the device has a decoder.
+- Subtitles a media shows by default (Matroska's default or forced flag) show in the MediaCodec engine too, as in
+  ExoPlayer's; ExoPlayer's engine reports a subtitle track's own MIME type, not `application/x-media3-cues`.
+
+### Video and sound decoders
+
+- `kompoz-av1`: KompozR's AV1 software decoder, ported from rav1d (commit 2e7216c2, itself a Rust port of dav1d) and
+  kept in KompozR: no C API, a Rust API (`Av1Decoder::new(Av1DecoderSettings)` with threads, film grain, operating point
+  and all layers; `send_data(&[u8], pts)`, `get_picture() -> Result<Option<Frame>>`, `drain`, `flush`;
+  `parse_sequence_header`). Its frames have the shape of the other decoders' (`data`, `planes` with each plane's offset,
+  stride and size, `visible`, `bit_depth`, `subsampling`, `color` with the H.273 codes and chroma siting, `keyframe`,
+  `repeated`): planar YCbCr in the decoder's pooled buffer (8/10/12 bits, 4:2:0, 4:2:2, 4:4:4, monochrome), `Send`
+  and `Sync`, for the renderer's planes path without a CPU conversion, with HDR10's mastering display and content
+  light levels and ITU-T T.35 (HDR10+) metadata passed through. Stable Rust everywhere; dav1d's assembly on x86-64
+  (nasm) and Arm (the C compiler; it links into Android apps' shared libraries), the Rust code where there is no
+  assembler and on wasm32. Bit-exact with dav1d on its 792 test streams and on libaom, SVT-AV1 and rav1e streams.
+  `docs/reference/en/av1-decoder.md` says what is known of AV1's patents.
+- `kompoz-vpx`: KompozR's own VP8 and VP9 decoders in Rust, written from RFC 6386 and the VP9 bitstream specification
+  (no libvpx code): VP8 complete; VP9 profiles 0-3 (8/10/12-bit; 4:2:0, 4:2:2, 4:4:0, 4:4:4, sRGB), every intra and
+  inter mode, compound and scaled-reference prediction, segmentation, loop filter, lossless, tiles, superframes,
+  show_existing_frame, intra-only frames, size and format changes. Frames are planar Y'CbCr in one shared, pooled buffer
+  (8-bit, or 16-bit samples for 10/12-bit), with no CPU colour conversion. Safe code (one run-time AVX2 choice aside),
+  bit-exact with libvpx on every frame of its test streams at every thread count; 1080p VP9 and VP8 decode faster than
+  real time on one core. Docs: [software video decoders](docs/reference/en/software-video-decoders.md), with the licence
+  and patent facts.
+- `kompoz-vpx` on threads: the loop filters run as a wavefront of rows beside the decoding and work a whole superblock
+  (macroblock) edge at once, lane-wise as libvpx's SIMD filters (AVX2 on x86-64, NEON, simd128); VP9 tile columns and,
+  with more threads than tile columns, superblock rows are decoded on several threads at once; VP8 decodes macroblock
+  rows on threads when the stream has several token partitions (`Vp8Decoder::with_threads`). VP9 frame-parallel decoding
+  overlaps frames as libvpx's frame workers do, each prediction waiting for the reference rows it reads; it is
+  `Vp9Decoder::new`'s and `Vp9Decoder::with_threads_auto`'s way from two threads (2–4× as fast as plain threads on an
+  8-core phone, as fast or faster on a desktop), `with_threads` keeps plain decoding and `with_frame_parallel` asks for
+  it. `decode_tagged`/`flush_tagged` pair frames with their packets (a frame-parallel decoder gives a frame a packet or
+  two late), `is_frame_parallel` says whether a decoder holds frames back. A decoder keeps its threads from frame to
+  frame, so Android's scheduler keeps them on the fast cores.
+- `kompoz-theora`: KompozR's own Theora decoder in safe Rust, written from the Theora I specification (no libtheora):
+  the three headers, key and inter frames, 4:2:0, 4:2:2 and 4:4:4, the loop filter, any frame size and picture region,
+  aspect ratio and colour space; frames as planar Y'CbCr in one pooled buffer for the video renderer's planes path; a
+  minimal Ogg reader (CRC-checked pages, packets across pages, resync). Bit-exact with libtheora's own decoder; 1080p
+  decodes faster than real time on one core.
+- KompozR decodes sound itself: Opus (`kompoz-opus`: SILK, CELT, hybrid, every bandwidth, stereo, multistream families
+  0, 1 and 255, FEC and loss concealment; RFC 6716 and RFC 8251), Vorbis (`kompoz-vorbis`: every floor, residue and
+  mapping), FLAC (`kompoz-flac`: every subframe, 4–32 bits, up to 8 channels; in FLAC, Ogg, Matroska and MP4), MPEG
+  audio (`kompoz-mp3`: Layers I, II and III; MPEG-1, 2 and 2.5; free format; its tables in the standard's own forms) and
+  PCM (WAV/RF64, Matroska `A_PCM`, MP4 and QuickTime `lpcm`/`ipcm`/`sowt`/`twos`/`in24`/`in32`/`fl32`/`fl64`, A-law,
+  μ-law) — pure Rust, no C. FLAC and PCM give the reference decoders' samples exactly; Opus matches libopus's final
+  range on every packet and passes RFC 8251's `opus_compare`; Vorbis is within 6e-7 of libvorbis; MPEG audio has ISO/IEC
+  11172-4's full accuracy against mpg123. Damaged, truncated and random input returns an error or decodes, never panics.
+  Docs: `docs/reference/en/software-sound-decoders.md`.
+- `kompoz_media_engine::software_video`: KompozR's decoders in the player (features `av1`, `vpx`, `theora`, `opus`, on
+  by default) — `SoftwareVideoDecoder` over the three video crates, demuxers of its own (Matroska/WebM with cues or
+  without, MP4 and fragmented MP4, QuickTime, Ogg, FLAC, MP3, WAV, IVF; Ogg opened and sought by ranges, never read
+  whole), a presenter on a clock (late frames dropped to the next key frame, as Media3 does), `SoftwareEngine` and
+  thumbnails (`decode_frame`). An exact seek between two frames shows the frame on screen at that time.
+
+### KompozR's decoders in the player
+
+- The video player plays AV1, VP9, VP8 and Theora on every platform, whatever decoders the device has: where the
+  platform has none for a video (its codec, profile or depth), KompozR decodes the picture with its own decoders on
+  worker threads, the sound in sync, seeks exact or to key frames, thumbnails and `playable` tracks as the platform's.
+  `ExtensionRendererMode` (Media3's `OFF`, `ON`, `PREFER`; `create_media_playback_state(extension_renderer_mode = …)`,
+  Kotlin `extensionRendererMode`) chooses per player: `ON`, the default, uses KompozR's decoders only where the
+  platform's can't; `PREFER` always; `OFF` never (such a track is then not playable).
+- KompozR's own engine plays sound: the sound tracks of Matroska/WebM, Ogg, MP4, QuickTime, FLAC, MP3 and WAV files,
+  decoded on a worker, with the session's equalizer, loudness, volume, speed (pitch kept or not) and silence skipping,
+  on the platform's output (Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web, none headless); the
+  sound is the clock and the picture follows it, as ExoPlayer's does. Exact seeks land on the sample of their time;
+  gapless trimming (Ogg pre-skip and end granule, Matroska `CodecDelay`/`DiscardPadding`, MP4 edit lists, LAME/Xing) is
+  applied. Sound tracks of these codecs are `playable` and can be chosen; audio-only players use it.
+- The platforms' own engines decode Opus, Vorbis, FLAC and MPEG audio with KompozR's decoders as the player's
+  `ExtensionRendererMode` says (AAC, AC-3, E-AC-3, DTS and TrueHD stay the platform's): GStreamer elements, a Media
+  Foundation audio decoder transform, ExoPlayer's `KompozAudioRenderer` (a Media3 extension renderer) and the MediaCodec
+  engine.
+- Android: both media engines play AV1, VP9, VP8 and Theora with KompozR's decoders as `extensionRendererMode` says
+  (`ON`: where the device has no decoder of the video's codec, profile or depth — a 10-bit AV1 on a phone whose AV1
+  decoder is 8-bit, a VP9 profile 2). ExoPlayer gets them as a Media3 extension renderer; the MediaCodec engine shows
+  them on its own clock. Theora (Ogg, Matroska), which Android's extractors don't read, plays with its sound; thumbnails
+  decode them too.
+- Windows: AV1, VP9 and VP8 play where Windows has no decoder (no Store extension, no GPU decoder) through a Media
+  Foundation decoder of KompozR's, each player in its own mode. IVF files, and Ogg files where Windows reads no Ogg,
+  play on KompozR's own engine with their sound; Ogg Vorbis, Opus and FLAC sound files play too.
+- macOS: videos whose picture VideoToolbox doesn't decode (VP8; VP9 and AV1 without the Mac's hardware decoder or beyond
+  its profiles) in MP4/QuickTime show their picture through KompozR's decoders, AVPlayer still playing the sound;
+  `PREFER` uses them for every AV1, VP9 and VP8 picture. WebM, Matroska, Ogg (`.ogg`, `.oga`, `.opus`) and IVF files
+  play on KompozR's own engine with their sound, and so does a local file whose sound AudioToolbox can't decode (Vorbis
+  in MP4…) where that engine plays all of it. Audio tracks' `playable` says whether their sound is decoded.
+- Linux: GStreamer gets `kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`, `kompozopusdec`,
+  `kompozvorbisdec`, `kompozflacdec` and `kompozmpadec` elements in the process, each session's mode deciding whether
+  they open; their frames go to the GPU as decoded. The app sink takes 4:2:2, 4:4:4, 10 and 12 bits, planar G'B'R' and
+  grey without conversion (any software decoder's).
+- The web: the video player shows AV1, VP9, VP8 and Theora pictures the browser doesn't decode (Theora on Chrome, an Ogg
+  or AV1 on Safari, IVF anywhere) — through WebCodecs where the browser has the decoder, else KompozR's decoders —, the
+  browser still playing the sound where it can (the picture follows it); where it can't, KompozR decodes the sound too
+  and plays it on an `AudioContext`, a sound-only file included. Exact and key-frame seeks, statistics, thumbnails,
+  tracks' `playable` (see Web).
+- Headless: plays AV1, VP9, VP8 and Theora files, and sound files, by KompozR's own engine (the same on every machine;
+  the sound decoded, not heard).
+
+### Video renderer
+
+- Every frame layout of KompozR's decoders is drawn on the GPU, with no CPU colour conversion: three-plane Y'CbCr 4:2:0,
+  4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits (new `VideoPixelFormat`s I012, I422, I210, I212, I444, I410, I412, I440,
+  I440_10, I440_12), RGB coded in planes (VP9's sRGB, AV1's identity matrix: a 4:4:4 format with
+  `YCbCrMatrix::Identity`) and luma alone (`Gray8`, `Gray10`, `Gray12`, `Gray16`). Chroma is placed from the planes'
+  sizes, so odd-sized frames put chroma sample k at luma 2k as H.273 says. `kompoz_graphics::video::software` (features
+  `av1`, `vpx`, `theora`) turns the decoders' frames into `GpuVideoFrame`s without copying their planes
+  (`SoftwareFrame::into_video_frame`, `StreamHints` for what the container says).
+- Every H.273 matrix is converted as it says: new `YCbCrMatrix` variants for the FCC's, SMPTE 240M, YCgCo (limited range
+  as H.273 says), BT.2020's constant luminance (through the transfer, G from linear light), ST 2085's Y'D'zD'x, the
+  chromaticity-derived ones, ICtCp in its PQ and HLG forms (feeding the HDR tone mapping) and YCgCo-R (lossless and
+  exact); `VideoColor::matrix_step` (`MatrixStep`, `StepCurve`), `VideoColor::kr_kb`, `cpu::ycbcr_to_rgb`,
+  `cpu::matrix_step`.
+- Every H.273 primaries and transfer is shown as it says; only "unspecified" and reserved codes are guessed. Primaries:
+  BT.470 M, film, XYZ (SMPTE ST 428 / ST 2085), DCI-P3 with its own white and EBU 3213, whites adapted to D65 with
+  Bradford. Transfers: gamma 2.2 and 2.8, SMPTE 240M, the two log curves, xvYCC and BT.1361 (with their extended gamut),
+  sRGB and SMPTE ST 428. `ColorTransfer::Curve(SdrCurve)`, `ColorPrimaries::from_h273`. Pictures (PNG's cICP, an ICC
+  profile's `cicp`) take them too. GPU tests compare each with zimg's conversion (or BT.2100's and H.273's equations
+  where zimg differs).
+- KompozR's decoders' frames keep everything their decoder knows on every native engine: GStreamer gets them with a
+  buffer meta of KompozR's (any H.273 colour, every layout — 4:4:0, 12- and 16-bit grey — and the frame's dynamic HDR
+  metadata); Media Foundation sessions show them as decoded instead of the media engine's RGB conversion (no more 10-bit
+  cap on 12-bit RGB, no averaged chroma); Android shows them in a native SurfaceView with their data space and HDR10
+  metadata.
+- Native video layers show KompozR's frames as decoded on Windows (DirectComposition, drawn by KompozR's renderer; scRGB
+  on HDR monitors; thumbnails too) and Android (a pool of hardware buffers, RGB drawn on the GPU, colour transforms and
+  looks applied); `Device::import_target` and `kompoz_gpu::video_layer` draw into another API's buffer.
+- Dynamic HDR metadata on KompozR's decoding path on every engine: AV1 HDR10+ and Dolby Vision profile 10's RPU level 1
+  (T.35 metadata OBUs, given to the frame their temporal unit shows), VP9 HDR10+ from WebM's BlockAdditional (beside
+  GStreamer's, Media Foundation's and Media3's demuxers too); Dolby Vision profile 8 RPUs' level 1 from the container's
+  samples for the platforms' decoders. Dolby Vision profile 10.1 and 10.4 play their AV1 base; 10.0 is refused with a
+  codec error. In Android's native layer KompozR tone maps each scene itself on SDR displays and uses extended range
+  (Android 14) and the desired headroom (Android 15) on HDR ones.
+- `cpu::to_scrgb`; `VideoOutput::set_sink` and `VideoSink`, `VideoOutput::has_transform`/`apply_transform` (a sink's
+  frames get the output's colour transform and look).
+
+### Video editing and export
+
+- `kompoz::media_transformer` (`kompoz-media-transformer`) is Media3's Transformer with its names: a `Composition` of
+  `EditedMediaItemSequence`s of `EditedMediaItem`s (clipping, speed 0.25× to 4× with the pitch kept, removed audio or
+  video, looping background sequences, mixed sound), exported to MP4 — H.264 or HEVC by the device's encoders, AAC, the
+  sound in sync (the encoder's priming in the file's edit list) — on a thread of its own, with progress, cancel and
+  listeners on the UI thread. HDR stays HDR (HEVC Main 10, PQ or HLG, with its metadata) or is tone mapped to SDR,
+  falling back to SDR where the device has no HEVC Main 10 encoder. Android only for now; other platforms report that it
+  isn't supported.
+- `kompoz::media_effect` (`kompoz-media-effect`) has Media3's effects: `ScaleAndRotateTransformation`, `Presentation`,
+  `Crop`, `MatrixTransformation`, `RgbMatrix` (`RgbAdjustment`, `RgbFilter`, `Contrast`, `Brightness`), `HslAdjustment`,
+  `SingleColorLut` (`.cube` looks, applied to HDR video without losing its highlights) and `OverlayEffect` with timed
+  `TextOverlay` and `BitmapOverlay`. `VideoPlayerState::set_video_effects` (ExoPlayer's `setVideoEffects`) draws them on
+  a playing video on every platform, on the GPU. The showcase's video section has an effect chip row; the guide has
+  "Editing and exporting video".
 
 ### Media session, media controls, audio player
 
@@ -174,6 +339,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (crates/kompoz-platform/tests/media/streams/, made by its `make.sh` with ffmpeg) played and downloaded by each
   engine's test (GStreamer's here, Media Foundation's and AVFoundation's on CI), `cargo xtask android media-check`
   and `cargo xtask web media-check [--firefox]`.
+- The web: HLS and DASH renditions the browser's Media Source Extensions can't decode (AV1, VP9) play through KompozR's
+  pipeline, and stored downloads of files play offline through it.
 
 ### A video's window on Android
 
@@ -196,11 +363,109 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 ### Images
 
 - JPEGs are decoded by KompozR's own decoder (`zune-jpeg` is gone): the same pixels, faster, with SSE2 and NEON, big
-  files with restart markers on up to four threads. It also decodes non-interleaved scans of subsampled files
-  right, chroma sampled 3 to 1 and files without Huffman tables; what a damaged file lacks is gray.
+  files with restart markers on up to four threads (fast cores only: see Threads). It also decodes non-interleaved
+  scans of subsampled files right, chroma sampled 3 to 1 and files without Huffman tables; what a damaged file lacks is
+  gray.
 - `allowJpegDctScaling(true)` on Coil's `ImageRequest.Builder` and `ImageLoader.Builder`
   (`ImageRequestSize::with_jpeg_dct_scaling` for `decode_image`): a JPEG shown smaller than it is is scaled down to
   1/2, 1/4 or 1/8 as it is decoded, in less time and memory. Off by default.
+- Animated GIFs and WebPs are played by `AsyncImage` and the painters on every platform, by KompozR's own decoders, from
+  URIs and bytes: `repeatCount`, `onAnimationStart`, `onAnimationEnd`, `allowAnimation(false)` for the first frame
+  alone; `ImageBitmap.animation()` gives the frames. They stop while not drawn and cost no recomposition.
+- GIFs are decoded everywhere (they were on Android and the web only), `decode_image` included.
+- `ImageData::Bytes` is decoded by every decoder a file is: HEIC and AVIF on Android, what the browser has on the web.
+- A local file changed since its picture was cached is loaded again (its time and size checked after the cached picture
+  is shown); `ImageRequest.Builder.memoryCacheKey`.
+- Changed: `ImageRequestSize` has two more fields, `allow_hdr` and `allow_animation` (`with_allow_hdr`,
+  `with_allow_animation`): a struct literal needs them.
+- Fixed: a picture whose load was cancelled (scrolled away before its end) never loaded again in that run.
+
+### Photos' colours
+
+- Pictures are shown in their own colours: ICC profiles of matrices and curves (Display P3, Adobe RGB, ProPhoto RGB,
+  gray) in JPEG, PNG and WebP, a PNG's cICP, sRGB, gAMA and cHRM by the specification's priority, and what Android's
+  BitmapFactory says of the pictures it decodes. Pixels stay in their colour space and are converted on the GPU as they
+  are drawn (wide colours show while a window is in HDR output); sRGB pictures are as they were.
+  `ImageBitmap.colorSpace` tells which.
+- `ImageBitmap.fromPixelsWithColorSpace` and `fromPixelsWithIccProfile` (`from_pixels_with_color_space`,
+  `from_pixels_with_icc_profile`): raw pixels in another colour space, drawn in their right colours.
+- Windows in a wide gamut: `Modifier.windowColorMode(ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT)` shows Display P3
+  pictures in all their colours on Android 8+, macOS and the web while the layout is in the tree; sRGB content and
+  windows without it are as before.
+- Ultra HDR photos in HDR: `allowHdr(true)` on an `ImageRequest` or `ImageLoader` (`ImageRequestSize::with_allow_hdr`)
+  applies a JPEG's gain map (XMP hdrgm 1.0, ISO 21496-1) by the display's current HDR/SDR ratio, the window in HDR
+  output meanwhile. `Gainmap`, `ImageBitmap::gainmap`, `set_gainmap`, `decode_gainmap`. Layers and effects are in half
+  floats on an HDR frame. `HdrCapabilities.hdrSdrRatio`; `KOMPOZ_HDR=extended` (Android 14+, a trial of extended-range
+  output).
+- Ultra HDR JPEGs written: `JpegOptions.withGainmap` (XMP hdrgm 1.0 with the container's directory, ISO 21496-1, MPF;
+  other readers see the SDR JPEG), `withIccProfile`, `readIccProfile`, `decodeGainmap`, `Gainmap.withGainmapContents`.
+  JPEGs without them are byte for byte as before.
+- Changed: macOS windows tell the system they are sRGB, so the UI has its right colours on Display P3 screens (it was
+  too saturated there), the same in SDR, wide gamut and HDR.
+- Changed: `JpegOptions` is no longer `Eq` (it holds a gain map's floats; still `PartialEq`), and has two more fields,
+  `icc_profile` and `gainmap` (`JpegOptions::new` sets them to none).
+
+### Charts (kompoz-vico)
+
+- `kompoz-vico`, line and column charts with the API of Vico 3.x's Compose Multiplatform module: `CartesianChartHost`,
+  `rememberCartesianChart`, `CartesianChartModelProducer` (`runTransaction`, `lineSeries`, `columnSeries`, `extras`),
+  range providers.
+- Lines with a fill, a stroke, an area, points, data labels and interpolators (`cubic`, `catmullRom`), broken at a
+  missing value; columns side by side or stacked, negative ones too; both in one chart, on one scale or two.
+- Start, end, top and bottom axes with item placers, value formatters, ticks, guidelines, titles, sizes and turned
+  labels; line, shape and text components; `VicoTheme` and `rememberM3VicoTheme`; right-to-left layout.
+- Charts scroll and zoom: `rememberVicoScrollState` (`initialScroll`, `autoScroll`, `autoScrollCondition`, `xSnapStep`;
+  `scroll`/`animateScroll` to a `Scroll.Absolute` place or by a `Scroll.Relative` distance) and `rememberVicoZoomState`
+  (`Zoom.Content`, `fixed`, `x`, `min`, `max`); drags, flings, the mouse, pinches and the mouse wheel. Scroll, zoom and
+  a pie's rotation are saved state.
+- Markers: `rememberDefaultCartesianMarker` with its label (`MarkerCornerBasedShape`), value formatter, label position,
+  indicator and guideline; `CartesianMarkerController.rememberShowOnPress`, `rememberShowOnHover`,
+  `rememberToggleOnTap`; `persistentMarkers = { marker at x }`; `markerVisibilityListener`; an app's own markers.
+- Legends (`rememberHorizontalLegend`, `rememberVerticalLegend`, `LegendItem`), decorations (`HorizontalLine`,
+  `HorizontalBox`) and `rememberFadingEdges`.
+- A change of the data is animated (`animationSpec`, 500 ms; `animateIn`; `CartesianLayerDrawingModelInterpolator` with
+  `line(sweep = true)`).
+- Candlestick charts: `rememberCandlestickCartesianLayer`, `Candle` (`sharpFilledCandle`, `sharpHollowCandle`),
+  `CandleProvider.absolute` and `absoluteRelative`, `CandlestickCartesianLayerModel`, `candlestickSeries`.
+- Pie charts: `PieChartHost`, `rememberPieChart` (slices, inside and outside labels, spacing, `PieSize` outer and inner:
+  donuts, value formatter, legend), `PieChartModelProducer` (`pieModel`), `rememberPieRotationState`; the values'
+  changes animated.
+- The host is 192 dp high between its axes by default, as Vico's.
+- Kotlin: Vico's `Fill`, `Insets` and `Interaction` are the ones a file imports (`import plyg.kompozr.vico.Fill`, or the
+  package whole); Compose's otherwise.
+- The showcase's charts group ("Çizelgeler") has line, column, scrolled and zoomed charts with markers, candles and a
+  donut; the guide's part 15 their sections and examples.
+
+### Haptics
+
+- Haptics like Core Haptics: `LocalHapticEngine.current.perform(HapticEffect.Success)` for UIKit's ready-made feedback
+  (impact light, medium, heavy, soft, rigid; selection; success, warning, error), and the app's own `HapticPattern`s:
+  taps and vibrations with an intensity, a sharpness and a time, and curves moving both. `rememberHapticPlayer` prepares
+  a pattern ahead, loops it, and its intensity and sharpness can be changed as it plays. `capabilities()` tells the
+  vibrator, its amplitude control and Android's primitives.
+- Android (primitives, Android 16's envelopes, amplitudes, on/off; the touch feedback setting followed), the web's
+  Vibration API, feedbackd on Linux phones, the ready-made effects on a Mac's trackpad. On Android the app's own
+  manifest declares `android.permission.VIBRATE`; without it nothing plays, the log names it and
+  `capabilities().isPermissionMissing` is true. The showcase has a haptics section ("Titreşim").
+
+### Authentication and secure windows
+
+- The system's authentication prompt: `LocalAuthenticator.current.authenticate(AuthenticationRequest(title = …))`
+  suspends and gives `Succeeded`, `Cancelled` or `Failed` with a reason; `availability` says whether it is there and
+  whether anything is enrolled. Android's BiometricPrompt, Windows Hello, macOS's LocalAuthentication, Linux's polkit
+  (the app's action, packaged from `[package.metadata.kompoz] authentication`). On Android the app's manifest declares
+  `USE_BIOMETRIC`; without it both answer `MissingPermission`.
+- `Modifier.secureWindow()`: the window kept out of screenshots, recordings and Android's recents screen while the
+  layout is in the tree (Android, Windows, macOS), with the windows it opened.
+- Android: `rememberIsTopResumedActivity()`, the activity's `isTopResumedActivity`, `isInMultiWindowMode`,
+  `addOnTopResumedActivityChangedListener` and `setRecentsScreenshotEnabled`.
+- The showcase has a security section ("Güvenlik").
+
+### Text
+
+- Characters without a variation selector follow the system's own fallback order on Android, as in Compose (↕ and ↔ are
+  text, ☀ and ❤ in colour); on Windows and macOS the system's symbol fonts come before its emoji font. U+FE0F and U+FE0E
+  are honoured (on the web given to the browser).
 
 ### Lists
 
@@ -211,11 +476,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ### Drawing
 
-- What the automatic hinter derives from a font (its glyphs' styles, its reverse character maps) is made once for
-  all its weights and all the windows, in about half the time: a new weight's first glyph is far quicker.
+- What the automatic hinter derives from a font (its glyphs' styles, its reverse character maps) is made once for all
+  its weights and all the windows, in about half the time, and on a thread of its own as the font is registered
+  (`FontRegistry::observe`), ahead of its first glyph: the first frame drawing a large CJK font no longer takes some
+  20 ms longer.
 - Fixed: a clip without an end to the left and right cut everything, so `PullToRefreshBox`'s indicator was never seen.
 - Fixed: a border whose shape reads a state (a carousel item's `maskBorder`) stayed as it was first drawn.
 - `PaneScaffoldDirective`'s properties are read from Kotlin's syntax.
+- A minimized window, or one out of sight, isn't drawn until it is back.
+- Fixed: on the web, background work started by a draw waited for the next event.
 
 ### Android
 
@@ -224,6 +493,102 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Apps no longer abort once they have used more than about a hundred thread-locals (KompozR's own and those of `.kt`
   files' top-level values together): Android has 128 keys a process and std's `thread_local!` takes one each.
   `kompoz::runtime::tls::thread_local!` shares one key between all, for an app's own too.
+- An ExoPlayer player opening or going no longer holds the UI thread: it is built on a thread of its own and handed over
+  when the UI thread is next idle, and a released one is let go on its playback thread first. A video scrolled in and
+  out of view keeps the scroll smooth.
+
+### Threads
+
+- `kompoz-cpus` (new): the number of cores a process may run on (`all_cores`) and of the fast ones among them
+  (`fast_cores`): Linux and Android from the cores' capacities (at least half the fastest's; a hybrid Intel CPU's
+  performance cores from the kernel's `cpu_core` list), macOS and iOS their performance cores, Windows the efficiency
+  classes above the lowest; all of them on uniform machines.
+- Decoders' default threads follow measurements on phones: AV1, VP9 (`Vp9Decoder::new`, frame-parallel) and the player's
+  decoders take the fast cores (VP9 at most 8), VP8 (`Vp8Decoder::new`) at most four of them (past four its rows'
+  hand-offs cost more than they bring); JPEG decoding and the transformer's RGB to YUV bands go to fast cores only.
+- `kompoz-thread` (new): std's thread `Builder`, `JoinHandle` and `available_parallelism` natively; in a WebAssembly
+  module built with atomics, a pool of Web Workers over the shared memory. KompozR's decoders start their threads
+  through it.
+
+### Web
+
+- Video decoding runs in a decoding worker (a second instance of the app's module), off the page's thread: KompozR's
+  decoders and WebCodecs alike, the sound KompozR decodes too. Files are read there by HTTP range requests (stored
+  downloads from Cache Storage, blobs by slices), so seeking far into a large file downloads only around it; a media's
+  picture and sound share the blocks read.
+- On a cross-origin isolated page (COOP `same-origin` and COEP `require-corp`; `cargo xtask web build --threads` adds
+  `decoder-threads.wasm`, from the new `kompoz-web-decoder`) KompozR's AV1, VP9 and VP8 decoders run on up to 8 threads
+  in the decoding worker (1080p VP9 about 3.7× the single-threaded worker in Chrome); elsewhere on one.
+- WebCodecs' HDR, wide-gamut and 10/12-bit frames keep their colours (PQ, HLG, BT.2020, HDR10 metadata).
+- A sound-only file the browser can't play is played by KompozR; KompozR's sound keeps playing in a hidden tab. In
+  `PREFER` mode with sound the element is an `<audio>` (the browser decodes no video it doesn't show).
+- `KOMPOZ_WEB_VIDEO_DECODER=wasm|webcodecs` and `KOMPOZ_WEB_SOUND_DECODER=wasm` pick the path.
+
+### Rust syntax
+
+- The Rust syntax takes Kotlin's lambda forms in a `#[kompozable]` body: a parameter taking a lambda is given its body
+  in braces (`content = { Text("a") }`), an assignment (`on_click = count += 1`), or for a calculation the expression
+  (`remember(mutable_state_of(0))`, `derived_state_of(seconds / 60)`); braces where a future goes are an `async` block
+  (`LaunchedEffect(key, { … })`, `scope.launch({ … })`); `it` names a lambda's one parameter (`on_value_change = { name
+  = it }`); `move` and copies of the captures are added. Closures, names and calls keep their meaning (a call is its
+  value, as in Kotlin; a named argument's `()` call says to write braces). The closure forms written before still
+  compile.
+- State variables: `let mut count = remember(mutable_state_of(0))` is Kotlin's `var count by remember {
+  mutableStateOf(0) }`: `count` reads it (in lambdas and `"{count}"` too), `count = v` / `count += 1` write it,
+  `state!(count)` is the handle; `let` without `mut` stays the handle. Misuses (`count.set`, `items.push`, `&mut`, a
+  field's assignment) are errors saying what to write. A Kotlin `var` of a state stays the state object.
+- The guide's Rust examples, the showcase's and the examples' Rust composables are written in these forms; part 2
+  explains the rules, the limits what Rust's grammar leaves out (`{ v -> … }`, `Row { … }`).
+- Fixed: a closure reading `x` in `if let Some(x) = x` (or `while let`, a let chain) didn't capture the outer `x`.
+
+### Kotlin syntax
+
+- `::class` names of the API's classes and Kotlin's own are Kotlin's (`kotlin.Int`,
+  `plyg.kompozr.graphics.RoundedCornerShape`; a renamed type by its Kotlin name).
+- A safe call's receiver is smart-cast in its own arguments (`image?.encode(image.gainmap())`); `density` in a DrawScope
+  is the Float, as Kotlin's.
+- An object's flag written as a property (`KompozFoundationFlags.isInheritedTextStyleEnabled = true`);
+  `lookaheadScopeCoordinates` read as a placement scope's property in a LookaheadScope.
+- Objects overriding member extensions of the API's interfaces (`object : SharedContentConfig { override val
+  SharedContentState.isEnabled … }`); a local class capturing a composable's lambda parameter or a list of pairs.
+- Style state keys of classes of their own: `object K : StyleStateKey<Boolean>(false)`, `class K : StyleStateKey<Int>(0)
+  { override suspend fun processInteraction(…) }` (Rust: `StyleStateKeyCallbacks`, `StyleStateKey::with_callbacks`). A
+  Kotlin class deriving from a base of the second kind (NavType, KSerializer, StyleStateKey…) is made that base's value
+  by its constructor.
+- Custom style scopes as Compose's StyleStateKeySample writes them: `fun interface MediaPlayerStyle :
+  CustomStyle<MediaPlayerStyleScope>`, `object : StyleScope by this, MediaPlayerStyleScope {}`, extension functions on
+  such a scope. The API's traits of supertraits only (`StyleScope`) are interfaces a Kotlin interface can extend.
+- An API class is converted to the API interface it is where Kotlin takes the interface (Media3's effect classes to
+  `Effect`, `TextOverlay` and `BitmapOverlay` to `TextureOverlay`, in lists and `if`/`when` too); `import
+  com.google.common.collect.ImmutableList` makes `ImmutableList.of(…)` a `listOf(…)`.
+- Tests prove `super@Outer`, lambdas passed by name, `OverlayClip` objects and the menu bar's shortcuts with a focused
+  text field (`WindowRequest::key_handlers`: a window's key handlers as the app core installs them).
+
+### Tools
+
+- `cargo xtask web build|serve <app> --threads` and `cargo xtask dev web --threads` build the threaded decoders and
+  serve the page cross-origin isolated; `cargo xtask web media-check --software` checks KompozR's decoding on the web
+  (the decoding worker, streams, HDR, a stored download offline, large files read by ranges, an isolated pass on
+  threads).
+- The Android checks: the Android Auto library check ends on a stalled step (not a 30 s total), and xtask's adb commands
+  end when stuck (no more hung FileKit checks).
+
+### Documentation
+
+- The known limits (`docs/limits.md`) are KompozR's, not one release's, with new sections for Linux, the runtime,
+  navigation (Navigation 2's Android-only API left out on purpose) and the Rust syntax.
+- The guide checked against the code; new reference pages for the AV1 decoder, the software video decoders and the
+  software sound decoders (what they decode, how they are checked, their licences and patents); CONTRIBUTING names the
+  media test variables, the Android and web checks and the generators CI checks.
+
+### Licences
+
+- NOTICE names what the new crates follow: rav1d and dav1d (BSD 2-Clause, with their assembly's holders and x264's
+  `x86inc.asm` under ISC) for `kompoz-av1`, with the Alliance for Open Media Patent License 1.0 (also
+  `crates/kompoz-av1/PATENTS`; an app shipping the decoder carries it in its legal notices) and libaom's test vectors;
+  libopus's (BSD 3-Clause) for `kompoz-opus` and libvorbis's (BSD 3-Clause) for `kompoz-vorbis`; Vico 3.4 (Apache 2.0)
+  for `kompoz-vico`; AndroidX Media3's API (Apache 2.0) for `kompoz-media-transformer` and `kompoz-media-effect`.
+  `kompoz-vpx`, `kompoz-theora`, `kompoz-flac` and `kompoz-mp3` are written from the specifications.
 
 ## [0.1.0] - 2026-12-02
 
