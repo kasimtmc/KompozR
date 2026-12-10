@@ -10,6 +10,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+kompoz-cpus = { path = "../kompoz-cpus" }
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-gpu = { path = "../kompoz-gpu" }
 kompoz-graphics = { path = "../kompoz-graphics" }

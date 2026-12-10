@@ -152,6 +152,22 @@ pub(crate) fn metadata_of(e: &kompoz_media_engine::mp4::Emsg, segment_start_us: 
     }]
 }
 
+/// (stage 18) The video codec an RFC 6381 codec string names (`vp09.…`, `av01.…`, `vp8`), where KompozR has a decoder of
+/// it: what its player decodes itself of a stream the browser's buffers don't take.
+pub(crate) fn our_codec(codecs: &str) -> Option<kompoz_media_engine::software_video::VideoCodec> {
+    use kompoz_media_engine::software_video::VideoCodec;
+    codecs.split(',').map(|c| c.trim().to_ascii_lowercase()).find_map(|c| {
+        let codec = match c.split('.').next().unwrap_or("") {
+            "av01" => VideoCodec::Av1,
+            "vp09" | "vp9" => VideoCodec::Vp9,
+            "vp08" | "vp8" => VideoCodec::Vp8,
+            "theora" => VideoCodec::Theora,
+            _ => return None,
+        };
+        codec.decodes().then_some(codec)
+    })
+}
+
 /// The MIME type a buffer of `track`'s segments is made for, with `codecs` (fragmented MP4 whatever the container
 /// fetched: transport streams and Smooth Streaming's fragments are made so).
 pub(crate) fn buffer_mime(track: &StreamTrack, codecs: &str) -> String {
@@ -171,10 +187,11 @@ pub(crate) use page::Stream;
 mod page {
     use super::*;
     use crate::web::media_player::page::job;
+    use crate::web::media_software::StreamPicture;
     use crate::web::sys;
     use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, delay_ms};
     use kompoz_media_engine::streaming::{Presentation, Segment, StreamingFormat, apply_segment_index};
-    use kompoz_media_engine::{SessionErrorKind, SessionListener};
+    use kompoz_media_engine::{ExtensionRendererMode, SessionErrorKind, SessionListener, VideoOutput};
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
     use std::rc::Rc;
@@ -206,11 +223,21 @@ mod page {
         ended: bool,
         /// Failures in a row of its next segment (the network's).
         tries: u32,
+        /// (stage 18, the video lane) Its segments fed to KompozR's decoding worker, not a buffer of the element's.
+        ours: bool,
     }
 
     impl Lane {
         fn new() -> Lane {
-            Lane { buffer: None, codecs: String::new(), init: None, appended: Vec::new(), ended: false, tries: 0 }
+            Lane {
+                buffer: None,
+                codecs: String::new(),
+                init: None,
+                appended: Vec::new(),
+                ended: false,
+                tries: 0,
+                ours: false,
+            }
         }
 
         /// Where what was appended ends, µs.
@@ -250,6 +277,16 @@ mod page {
         reported_tracks: RefCell<Vec<kompoz_media_engine::MediaTrack>>,
         released: Cell<bool>,
         ended_told: Cell<bool>,
+        /// (stage 18) Whether KompozR decodes the stream's video (a codec the browser's buffers don't take, or any it
+        /// decodes): the mode, the surface it shows on.
+        mode: ExtensionRendererMode,
+        output: Option<VideoOutput>,
+        /// The picture KompozR decodes, once it does (the session's slot: its loop shows it).
+        picture: Rc<RefCell<Option<Rc<StreamPicture>>>>,
+        /// The initialization segments fed with each segment of the picture's (the worker reads each alone), by key.
+        inits: RefCell<HashMap<String, Vec<u8>>>,
+        /// The element's time at the last turn (a jump back — a loop — has the picture seek too), µs.
+        last_at: Cell<i64>,
     }
 
     /// One stream played in an element.
@@ -268,6 +305,9 @@ mod page {
             cached: bool,
             audio_only: bool,
             listener: SessionListener,
+            mode: ExtensionRendererMode,
+            output: Option<VideoOutput>,
+            picture: Rc<RefCell<Option<Rc<StreamPicture>>>>,
         ) -> Stream {
             let inner = Rc::new(Inner {
                 handle,
@@ -291,6 +331,11 @@ mod page {
                 reported_tracks: RefCell::new(Vec::new()),
                 released: Cell::new(false),
                 ended_told: Cell::new(false),
+                mode: if audio_only { ExtensionRendererMode::OFF } else { mode },
+                output,
+                picture,
+                inits: RefCell::new(HashMap::new()),
+                last_at: Cell::new(0),
             });
             let scope = CoroutineScope::new_supervisor(&Dispatcher::main(), CoroutineContext::new());
             let run = inner.clone();
@@ -360,6 +405,13 @@ mod page {
         pub(crate) fn release(&self) {
             self.inner.released.set(true);
             self.scope.cancel();
+            self.inner.picture.borrow_mut().take();
+        }
+
+        /// (stage 18) The app's seek to `ms` (the element seeks itself): the picture KompozR decodes there too, its
+        /// segments fed again from there.
+        pub(crate) fn seeked(&self, ms: i64, exact: bool) {
+            self.inner.picture_seek(ms * 1000, exact);
         }
     }
 
@@ -495,6 +547,18 @@ mod page {
         /// What is buffered of `lane` from the position on: its end (the position when it isn't in a buffered
         /// range: a seek), in µs.
         fn buffered_end(&self, lane: &Lane, at_us: i64) -> i64 {
+            if lane.ours {
+                // (what was fed from the position on, its segments one after another)
+                let mut end = at_us;
+                let mut spans: Vec<(i64, i64)> = lane.appended.iter().map(|a| (a.0, a.1)).collect();
+                spans.sort();
+                for (a, b) in spans {
+                    if a <= end + 50_000 && b > end {
+                        end = b;
+                    }
+                }
+                return end;
+            }
             let Some(buffer) = lane.buffer else { return at_us };
             let at_ms = at_us as f64 / 1000.0;
             sys::mse_buffered(self.handle, buffer)
@@ -529,8 +593,12 @@ mod page {
             let init = segment.init.as_deref().or(track.init.as_ref());
             let init_key = init.map_or_else(|| format!("made:{}", track.id), |i| format!("{}@{:?}", i.url, i.range));
             let mut data: Vec<u8> = Vec::new();
-            let needs_init = lane_cell.borrow().init.as_deref() != Some(&init_key);
-            if needs_init {
+            let ours = video && lane_cell.borrow().ours;
+            let needs_init = ours || lane_cell.borrow().init.as_deref() != Some(&init_key);
+            let known = if ours { self.inits.borrow().get(&init_key).cloned() } else { None };
+            if let Some(known) = known {
+                data.extend(known);
+            } else if needs_init {
                 match init {
                     Some(i) => {
                         let range = i.range.map(|r| (r.offset, r.offset + r.length.max(1) - 1));
@@ -567,6 +635,10 @@ mod page {
                     }
                 }
             }
+            // (a video lane's initialization segment kept: KompozR's decoding worker reads each segment with it)
+            if video && !data.is_empty() && !self.inits.borrow().contains_key(&init_key) {
+                self.inits.borrow_mut().insert(init_key.clone(), data.clone());
+            }
             data.extend(finished);
             Ok(Some(Fetched { track, init_key, start_us: segment.start_us, end_us: segment.end_us(), data }))
         }
@@ -575,6 +647,17 @@ mod page {
         async fn push(&self, video: bool, fetched: Fetched) -> Result<(), Failure> {
             let Fetched { track, init_key, start_us, end_us, data } = fetched;
             let lane_cell = if video { &self.video } else { &self.audio };
+            if video && lane_cell.borrow().ours {
+                let Some(picture) = self.picture.borrow().clone() else { return Ok(()) };
+                sys::remote_feed(picture.handle(), &data, false);
+                let mut lane = lane_cell.borrow_mut();
+                lane.init = Some(init_key);
+                lane.appended.push((start_us, end_us, track.id.clone()));
+                if lane.appended.len() > 400 {
+                    lane.appended.drain(..100);
+                }
+                return Ok(());
+            }
             let buffer = self.buffer_for(video, &track, &data)?;
             match self.append(buffer, &data).await {
                 0 => {}
@@ -609,6 +692,102 @@ mod page {
                 lane.appended.drain(..100);
             }
             Ok(())
+        }
+
+        /// (stage 18) Whether KompozR decodes the video lane (its first segment `data`, the initialization segment
+        /// ahead): a codec it decodes the browser's buffers don't take (or any it decodes, as the mode prefers), with
+        /// the decoding worker there. Its picture made then, the lane fed to it; a failure where neither can.
+        async fn choose_video(&self, track: &StreamTrack, data: &[u8]) -> Result<(), Failure> {
+            let found = kompoz_media_engine::mp4::codecs_of_init(data).join(",");
+            let codecs = if found.is_empty() { track.codecs.clone().unwrap_or_default() } else { found };
+            let mime = buffer_mime(track, &codecs);
+            let browser = sys::mse_supported(&mime);
+            // (a variant carrying its sound — a transport stream's — stays the element's where the browser takes it:
+            // KompozR's player would lose its sound)
+            let ours = our_codec(&codecs)
+                .is_some_and(|c| self.mode.uses_ours(browser || track.muxed_audio, c.decodes()))
+                && (!track.muxed_audio || !browser);
+            let Some(output) = self.output.clone().filter(|_| ours) else { return Ok(()) };
+            let forced = super::super::media_software::forced_decoder(
+                kompoz_runtime::environment::var("KOMPOZ_WEB_VIDEO_DECODER").as_deref(),
+            );
+            let force = match forced {
+                Some(super::super::media_software::Decoder::Wasm) => 1,
+                Some(super::super::media_software::Decoder::WebCodecs) => 2,
+                None => 0,
+            };
+            let handle = sys::remote_new(sys::RemoteSource::Fed, force, 0);
+            if handle == 0 {
+                return if browser {
+                    Ok(())
+                } else {
+                    Err((
+                        SessionErrorKind::Codec,
+                        format!("the browser plays no {mime}, and has no worker to decode it"),
+                    ))
+                };
+            }
+            // (the first segment fed: the worker reads its codec, and asks WebCodecs)
+            sys::remote_feed(handle, data, false);
+            let mut path = None;
+            for _ in 0..4000 {
+                match sys::remote_state(handle) {
+                    None => delay_ms(5).await,
+                    Some(1) => {
+                        path = Some(super::super::media_software::Decoder::Wasm);
+                        break;
+                    }
+                    Some(2) => {
+                        path = Some(super::super::media_software::Decoder::WebCodecs);
+                        break;
+                    }
+                    Some(_) => break,
+                }
+            }
+            let Some(path) = path else {
+                sys::remote_drop(handle);
+                return if browser {
+                    Ok(())
+                } else {
+                    Err((SessionErrorKind::Codec, format!("neither the browser nor KompozR decodes {codecs}")))
+                };
+            };
+            let duration_us = self.p.borrow().duration_us.unwrap_or(0);
+            let sound = !self.audio_only && self.audio_choice(Some(&track.id)).is_some();
+            let picture = Rc::new(StreamPicture::new(
+                handle,
+                path,
+                self.handle,
+                sound,
+                output,
+                self.listener.clone(),
+                duration_us,
+            ));
+            crate::system::log(&format!(
+                "kompoz: media: {}'s {codecs} decoded by {} in the decoding worker (the browser's buffers {})",
+                self.format.name(),
+                match path {
+                    super::super::media_software::Decoder::Wasm => "KompozR's decoders",
+                    super::super::media_software::Decoder::WebCodecs => "WebCodecs",
+                },
+                if browser { "take it too" } else { "don't take it" },
+            ));
+            *self.picture.borrow_mut() = Some(picture);
+            let mut lane = self.video.borrow_mut();
+            lane.ours = true;
+            lane.codecs = codecs;
+            Ok(())
+        }
+
+        /// (stage 18) The picture KompozR decodes to `us`: the worker forgets what it was fed, the lane is fed again
+        /// from there.
+        fn picture_seek(&self, us: i64, exact: bool) {
+            let Some(picture) = self.picture.borrow().clone() else { return };
+            picture.seek_to(us, exact);
+            let mut lane = self.video.borrow_mut();
+            lane.appended.clear();
+            lane.ended = false;
+            self.last_at.set(us);
         }
 
         /// The key at `url` (16 bytes), fetched once.
@@ -800,11 +979,23 @@ mod page {
                 if let Some(id) = id
                     && let Some(f) = self.fetch_segment(video, &id, start_us).await?
                 {
-                    self.buffer_for(video, &f.track, &f.data)?;
+                    if video {
+                        self.choose_video(&f.track, &f.data).await?;
+                    }
+                    if !(video && self.video.borrow().ours) {
+                        self.buffer_for(video, &f.track, &f.data)?;
+                    }
                     first.push((video, f));
                 }
             }
             for (video, f) in first {
+                if video && self.video.borrow().ours {
+                    // (fed already, to know the codec)
+                    let mut lane = self.video.borrow_mut();
+                    lane.init = Some(f.init_key.clone());
+                    lane.appended.push((f.start_us, f.end_us, f.track.id.clone()));
+                    continue;
+                }
                 self.push(video, f).await?;
             }
             self.report_tracks();
@@ -814,7 +1005,17 @@ mod page {
                 if self.released.get() {
                     return Ok(());
                 }
-                let at_us = (sys::media_time(handle) * 1000.0) as i64;
+                // (stage 18: a picture KompozR decodes without the element's sound has its own clock)
+                let own_clock = self.picture.borrow().as_ref().filter(|p| !p.sound()).map(|p| p.position_us());
+                let at_us = own_clock.unwrap_or_else(|| (sys::media_time(handle) * 1000.0) as i64);
+                // (stage 18) The element's time back (its loop: no seek of the app's): the picture KompozR decodes too.
+                if self.video.borrow().ours
+                    && self.picture.borrow().as_ref().is_some_and(|p| p.sound())
+                    && at_us + 500_000 < self.last_at.get()
+                {
+                    self.picture_seek(at_us, false);
+                }
+                self.last_at.set(at_us);
                 let live = self.p.borrow().live;
                 // A live stream read again as often as it says.
                 if live {
@@ -875,6 +1076,13 @@ mod page {
                             // (nothing more to fetch for now: a wait, not a turn of the loop at once)
                             let lane = if is_video { &self.video } else { &self.audio };
                             lane.borrow_mut().ended = true;
+                            if is_video
+                                && !live
+                                && self.video.borrow().ours
+                                && let Some(p) = self.picture.borrow().as_ref()
+                            {
+                                sys::remote_feed(p.handle(), &[], true);
+                            }
                             delay_ms(100).await;
                         }
                         Err((SessionErrorKind::Network, why)) => {
@@ -951,6 +1159,15 @@ mod tests {
         bytes.extend_from_slice(b"u/xBODY");
         assert_eq!(parse_fetch(&bytes), Some((206, 40, "u/x".to_string(), &b"BODY"[..])));
         assert_eq!(parse_fetch(&[1, 2]), None);
+    }
+
+    #[test]
+    fn the_codecs_kompozr_decodes_of_a_stream() {
+        use kompoz_media_engine::software_video::VideoCodec;
+        assert_eq!(our_codec("vp09.00.10.08"), Some(VideoCodec::Vp9));
+        assert_eq!(our_codec("mp4a.40.2, av01.0.00M.08"), Some(VideoCodec::Av1));
+        assert_eq!(our_codec("avc1.42c00d,mp4a.40.2"), None);
+        assert_eq!(our_codec("hvc1.2.4.L120.B0"), None);
     }
 
     #[test]

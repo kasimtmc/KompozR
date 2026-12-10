@@ -10,5 +10,10 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+kompoz-thread = { path = "../kompoz-thread" }
+
+# (the web counts the worker pool's threads instead: kompoz-thread)
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kompoz-cpus = { path = "../kompoz-cpus" }
 
 [dev-dependencies]

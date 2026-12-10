@@ -25,6 +25,11 @@ export class Glue {
         this.result = null;
         this.page = new Map();
         this.instance = null;
+        // The compiled module (a worker may instantiate it again).
+        this.module = null;
+        // The memory where the module imports it (a shared one: the web platform's threaded decoding module); else
+        // the instance's own.
+        this.memory = null;
         this.decoder = new TextDecoder();
         this.encoder = new TextEncoder();
         // Where messages go besides the console (the test runner listens): (level, text) => {}.
@@ -56,7 +61,7 @@ export class Glue {
 
     // The memory as bytes, viewed now.
     bytes() {
-        return new Uint8Array(this.instance.exports.memory.buffer);
+        return new Uint8Array((this.memory || this.instance.exports.memory).buffer);
     }
 
     // `length` bytes at `pointer`, viewed now (valid until the memory grows: copy them to keep them).
@@ -65,7 +70,9 @@ export class Glue {
     }
 
     string(pointer, length) {
-        return this.decoder.decode(this.view(pointer, length));
+        const view = this.view(pointer, length);
+        // (TextDecoder refuses a shared memory's view: a copy of it)
+        return this.decoder.decode(view.buffer instanceof ArrayBuffer ? view : view.slice());
     }
 
     // Holds `value` (a string, UTF-8, or bytes) as the result; its length (none: -1).
@@ -160,10 +167,11 @@ export async function instantiate(source, { parts = [], before = [], page = {} }
     for (const part of parts) Object.assign(kompoz, part(glue));
     const imports = { kompoz };
     const response = await source;
-    const { instance } =
-        response instanceof Response
-            ? await WebAssembly.instantiateStreaming(response, imports)
-            : await WebAssembly.instantiate(response, imports);
+    // (the compiled module kept: the web platform's decoding worker instantiates it again — stage 18)
+    const module =
+        response instanceof Response ? await WebAssembly.compileStreaming(response) : await WebAssembly.compile(response);
+    const instance = await WebAssembly.instantiate(module, imports);
+    glue.module = module;
     glue.instance = instance;
     return { glue, instance };
 }

@@ -101,10 +101,15 @@ struct FrameHeader {
 }
 
 impl Vp8Decoder {
-    /// A decoder that runs its loop filter on as many threads as the machine has (at most 8), beside the
-    /// decoding.
+    /// A decoder using as many threads as the machine has fast cores (at most 8; [`kompoz_cpus::fast_cores`]): a
+    /// frame's threads wait for each other, so one on a phone's slow core holds the others back (1080p with one
+    /// token partition on an 8-core phone with 6 fast cores: 133 frames a second on 4 threads, 54 on 8).
     pub fn new() -> Vp8Decoder {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        // (the web: the worker pool's threads where the page is cross-origin isolated, else one)
+        #[cfg(not(target_family = "wasm"))]
+        let threads = kompoz_cpus::fast_cores().min(8);
+        #[cfg(target_family = "wasm")]
+        let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(8);
         Vp8Decoder::with_threads(threads)
     }
 

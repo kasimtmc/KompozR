@@ -265,12 +265,14 @@ pub(crate) fn shrink(rgba: &[u8], w: i32, h: i32, to_w: i32, to_h: i32) -> Vec<u
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(crate) use page::{Soft, decode_thumbnail, start, start_sound};
+pub(crate) use page::{RemoteOrigin, Soft, StreamPicture, decode_thumbnail, open_remote, start, start_sound};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
     use super::{Decoder, SharedBytes, Shown};
+    use crate::web::decoder_worker::FrameHeader;
     use crate::web::sys;
+    use kompoz_graphics::video::software::StreamHints;
     use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
     use kompoz_media_engine::software_video::demux::{Demuxed, VideoDemuxer};
     use kompoz_media_engine::software_video::sound::{
@@ -284,6 +286,7 @@ mod page {
         VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
     };
     use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
     use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -491,9 +494,174 @@ mod page {
         ))
     }
 
+    /// Where the decoding worker reads a session's file (web/decoder_worker.rs), kept to open it again (WebCodecs
+    /// failing there: KompozR's decoders).
+    #[derive(Clone)]
+    pub(crate) enum RemoteOrigin {
+        Url { url: String, headers: String, length: u64 },
+        Bytes(Arc<Vec<u8>>),
+        Cached(String),
+    }
+
+    impl RemoteOrigin {
+        pub(crate) fn source(&self) -> sys::RemoteSource<'_> {
+            match self {
+                RemoteOrigin::Url { url, headers, length } => sys::RemoteSource::Url { url, headers, length: *length },
+                RemoteOrigin::Bytes(b) => sys::RemoteSource::Bytes(b),
+                RemoteOrigin::Cached(key) => sys::RemoteSource::Cached(key),
+            }
+        }
+    }
+
+    /// What `force` asks of the worker (`KOMPOZ_WEB_VIDEO_DECODER`).
+    fn force_code(force: Option<Decoder>) -> u32 {
+        match force {
+            Some(Decoder::Wasm) => 1,
+            Some(Decoder::WebCodecs) => 2,
+            None => 0,
+        }
+    }
+
+    /// The picture of `origin` decoded by the decoding worker, once it opened it: its handle and the decoder it
+    /// decodes with. None where the page has no worker or it can't decode it (KompozR then decodes on the page's
+    /// thread).
+    pub(crate) async fn open_remote(origin: &RemoteOrigin, force: Option<Decoder>) -> Option<(u32, Decoder)> {
+        let handle = sys::remote_new(origin.source(), force_code(force), 0);
+        if handle == 0 {
+            return None;
+        }
+        // (the worker reads the file's start and asks WebCodecs: a few turns)
+        for _ in 0..4000 {
+            match sys::remote_state(handle) {
+                None => kompoz_coroutines::delay_ms(5).await,
+                Some(1) => return Some((handle, Decoder::Wasm)),
+                Some(2) => return Some((handle, Decoder::WebCodecs)),
+                Some(_) => break,
+            }
+        }
+        sys::remote_drop(handle);
+        None
+    }
+
+    /// A picture decoded by the decoding worker (web/decoder_worker.rs), shown against a clock: the frames it sent
+    /// (a WebCodecs `VideoFrame` copied as an element's, or planes the renderer converts) the one due at each turn.
+    struct Remote {
+        handle: u32,
+        /// Which decoder decodes it there.
+        path: Decoder,
+        hints: StreamHints,
+        /// The seek waiting for its first frame (0: the start).
+        seeking: Option<u64>,
+        ended_told: bool,
+        size: Option<(i32, i32)>,
+        shown: u64,
+        shown_us: Option<i64>,
+        /// The worker can't decode a new one opened (a fallback's) after all.
+        failed: bool,
+        /// Planes that didn't fit their description were told (once).
+        failed_planes: bool,
+    }
+
+    impl Remote {
+        fn new(handle: u32, path: Decoder, hints: StreamHints) -> Remote {
+            Remote {
+                handle,
+                path,
+                hints,
+                seeking: Some(0),
+                ended_told: false,
+                size: None,
+                shown: 0,
+                shown_us: None,
+                failed: false,
+                failed_planes: false,
+            }
+        }
+
+        fn seek(&mut self, us: i64, exact: bool) -> u64 {
+            let n = u64::from(sys::remote_seek(self.handle, us, exact));
+            self.seeking = Some(n);
+            self.ended_told = false;
+            n
+        }
+
+        /// A turn: the frame due shown. Whether the decoder failed.
+        fn pump(
+            &mut self,
+            clock: &dyn PresentationClock,
+            output: &VideoOutput,
+            events: &mut Vec<PresenterEvent>,
+        ) -> bool {
+            match sys::remote_state(self.handle) {
+                None => return false,
+                Some(0) => return true,
+                Some(_) => {}
+            }
+            let now = clock.now_us().unwrap_or(0);
+            match sys::remote_show(self.handle, now, clock.rate(), self.seeking.is_some()) {
+                Shown::Frame(us) => {
+                    let [picture, w, h, _, _, planes] = sys::remote_info(self.handle);
+                    let frame = if planes == 1 {
+                        let got = sys::remote_planes(self.handle).and_then(|(header, data)| {
+                            let len = data.len();
+                            let head = FrameHeader::decode(&header);
+                            let described = format!("{head:?}, {len} bytes");
+                            let frame = head?.into_frame(data, &self.hints).map(Arc::new);
+                            if frame.is_none() && !self.failed_planes {
+                                self.failed_planes = true;
+                                crate::system::log(&format!("kompoz: media: planes that don't fit: {described}"));
+                            }
+                            frame
+                        });
+                        got
+                    } else if w > 0 && h > 0 {
+                        Some(web_frame(w as i32, h as i32, picture as u32))
+                    } else {
+                        None
+                    };
+                    if let Some(frame) = frame {
+                        let size = frame.display_size;
+                        if self.size != Some(size) {
+                            self.size = Some(size);
+                            events.push(PresenterEvent::Size(size.0, size.1));
+                        }
+                        output.publish_video(frame);
+                    }
+                    self.shown += 1;
+                    self.shown_us = Some(us);
+                    if let Some(n) = self.seeking.take() {
+                        events.push(PresenterEvent::Shown { pts_us: us, seek: n });
+                    }
+                }
+                Shown::End => {
+                    self.seeking = None;
+                    if !self.ended_told {
+                        self.ended_told = true;
+                        events.push(PresenterEvent::Ended);
+                    }
+                }
+                Shown::Nothing => {}
+                Shown::Failed => return true,
+            }
+            false
+        }
+
+        fn stats(&self) -> (u64, u64) {
+            let [_, _, _, _, dropped, _] = sys::remote_info(self.handle);
+            (self.shown, dropped as u64)
+        }
+    }
+
+    impl Drop for Remote {
+        fn drop(&mut self) {
+            sys::remote_drop(self.handle);
+        }
+    }
+
     enum Picture {
         Wasm(Arc<SoftwareVideo>),
         Codecs(Box<Codecs>),
+        Remote(Box<Remote>),
         None,
     }
 
@@ -508,7 +676,12 @@ mod page {
         listener: SessionListener,
         output: VideoOutput,
         info: Demuxed,
-        bytes: Arc<Vec<u8>>,
+        /// The file's bytes, where the module holds them (KompozR's decoding on the page's thread needs them).
+        bytes: Option<Arc<Vec<u8>>>,
+        /// Where the decoding worker reads it (a fallback's worker opened from it).
+        origin: Option<RemoteOrigin>,
+        /// A key-frame seek of the worker's waiting for the key frame's time (its number): the sound goes there.
+        key_wait: Cell<Option<u64>>,
         playing: Cell<bool>,
         looping: Cell<bool>,
         to_key: Cell<bool>,
@@ -527,6 +700,10 @@ mod page {
         sound_only: bool,
         /// The volume of the sound KompozR plays (kept for one started later).
         volume: Cell<f32>,
+        /// The whole file for the sound KompozR plays where the worker reads the picture by ranges (fetched once that
+        /// sound is wanted: the sound starts when it has come), and the fetch's scope.
+        sound_bytes: Rc<RefCell<Option<Arc<Vec<u8>>>>>,
+        sound_fetch: RefCell<Option<kompoz_coroutines::CoroutineScope>>,
     }
 
     /// The sound KompozR decodes and plays for a session, and what it told.
@@ -537,12 +714,15 @@ mod page {
         events: Arc<Mutex<Vec<SoundEvent>>>,
     }
 
-    /// The session's picture decoded by KompozR from `bytes` (the file `info` tells of), on `output`, the element
+    /// The session's picture decoded by KompozR — by the decoding worker where `remote` is one it opened (from
+    /// `origin`), else on the page's thread from `bytes` — (the file `info` tells of), on `output`, the element
     /// `element` playing its sound where it has some (else stopped); `decoder` the path. Told to `listener` as an
     /// engine's media are: its tracks, then ready.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn start(
-        bytes: Arc<Vec<u8>>,
+        bytes: Option<Arc<Vec<u8>>>,
+        origin: Option<RemoteOrigin>,
+        remote: Option<(u32, Decoder)>,
         info: Demuxed,
         decoder: Decoder,
         codecs: Option<String>,
@@ -556,7 +736,10 @@ mod page {
         let ours_forced = kompoz_runtime::environment::var("KOMPOZ_WEB_SOUND_DECODER").is_some_and(|v| v == "wasm")
             && info.sound.iter().any(|s| s.codec.is_some_and(|c| c.decodes()));
         let has_sound = !ours_forced && info.tracks.iter().any(|t| t.kind == TrackType::AUDIO);
-        if !has_sound {
+        if has_sound {
+            // (the element's own picture unused: its sound alone, an audio element's)
+            sys::media_audio_only(element);
+        } else {
             sys::media_detach(element);
         }
         let clock = Arc::new(SoundClock::new(if has_sound { element } else { 0 }, info.duration_us));
@@ -572,6 +755,8 @@ mod page {
             output,
             info,
             bytes,
+            origin,
+            key_wait: Cell::new(None),
             playing: Cell::new(playing),
             looping: Cell::new(looping),
             to_key: Cell::new(to_key),
@@ -584,9 +769,17 @@ mod page {
             picture_ended: Cell::new(false),
             sound_only: false,
             volume: Cell::new(1.0),
+            sound_bytes: Rc::default(),
+            sound_fetch: RefCell::new(None),
         };
-        let started = match (decoder, codecs) {
-            (Decoder::WebCodecs, Some(codec)) => soft.start_codecs(&codec),
+        let started = match (remote, decoder, codecs) {
+            (Some((handle, path)), _, _) => {
+                let hints = soft.info.video.as_ref().map(|v| v.hints).unwrap_or_default();
+                *soft.picture.borrow_mut() = Picture::Remote(Box::new(Remote::new(handle, path, hints)));
+                soft.which.set(path);
+                true
+            }
+            (None, Decoder::WebCodecs, Some(codec)) => soft.start_codecs(&codec),
             _ => false,
         };
         if !started && !soft.start_wasm() {
@@ -600,11 +793,11 @@ mod page {
         let media = MediaInfo {
             mime_type: Some(soft.info.container.mime(soft.info.webm).into()),
             frame_rate: stream.frame_rate,
-            has_audio: has_sound || soft.own.borrow().is_some(),
+            has_audio: has_sound || soft.own.borrow().is_some() || soft.sound_fetch.borrow().is_some(),
             ..MediaInfo::new(soft.info.duration_us / 1000, w, h)
         };
         crate::system::log(&format!(
-            "kompoz: media: {}x{} {:?} decoded by {}, {}",
+            "kompoz: media: {}x{} {:?} decoded by {}{}, {}",
             w,
             h,
             stream.codec,
@@ -612,9 +805,10 @@ mod page {
                 Decoder::WebCodecs => "WebCodecs",
                 Decoder::Wasm => "KompozR's decoder",
             },
+            if matches!(*soft.picture.borrow(), Picture::Remote(_)) { " in the decoding worker" } else { "" },
             if has_sound {
                 "its sound the browser's"
-            } else if soft.own.borrow().is_some() {
+            } else if soft.own.borrow().is_some() || soft.sound_fetch.borrow().is_some() {
                 "its sound KompozR's"
             } else {
                 "no sound played"
@@ -649,7 +843,9 @@ mod page {
             listener,
             output,
             info,
-            bytes,
+            bytes: Some(bytes),
+            origin: None,
+            key_wait: Cell::new(None),
             playing: Cell::new(playing),
             looping: Cell::new(looping),
             to_key: Cell::new(to_key),
@@ -662,6 +858,8 @@ mod page {
             picture_ended: Cell::new(true),
             sound_only: true,
             volume: Cell::new(1.0),
+            sound_bytes: Rc::default(),
+            sound_fetch: RefCell::new(None),
         };
         if !soft.start_own_sound() {
             return None;
@@ -678,7 +876,8 @@ mod page {
     impl Soft {
         fn start_codecs(&self, codec: &str) -> bool {
             let Some(stream) = self.info.video.as_ref() else { return false };
-            let Some(source) = VideoDemuxer::open(Box::new(SharedBytes(self.bytes.clone()))) else { return false };
+            let Some(bytes) = self.bytes.clone() else { return false };
+            let Some(source) = VideoDemuxer::open(Box::new(SharedBytes(bytes))) else { return false };
             let decoder = sys::codecs_new(codec, stream.width.max(1) as u32, stream.height.max(1) as u32);
             if decoder == 0 {
                 return false;
@@ -701,7 +900,8 @@ mod page {
         }
 
         fn start_wasm(&self) -> bool {
-            let Some(demuxer) = VideoDemuxer::open(Box::new(SharedBytes(self.bytes.clone()))) else { return false };
+            let Some(bytes) = self.bytes.clone() else { return false };
+            let Some(demuxer) = VideoDemuxer::open(Box::new(SharedBytes(bytes))) else { return false };
             let Some(stream) = demuxer.info().video.clone() else { return false };
             let Some(codec) = stream.codec.filter(|c| c.decodes()) else { return false };
             let decoder = match SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0) {
@@ -727,11 +927,64 @@ mod page {
         /// (stage 18) The media's first sound KompozR decodes, played by KompozR from where the clock is (the element
         /// playing none): whether it plays.
         fn start_own_sound(&self) -> bool {
+            if self.own.borrow().is_some() {
+                return true;
+            }
+            if !self.info.sound.iter().any(|s| s.codec.is_some_and(|c| c.decodes())) {
+                return false;
+            }
+            let bytes = self.bytes.clone().or_else(|| self.sound_bytes.borrow().clone());
+            match bytes {
+                Some(bytes) => self.start_own_sound_from(bytes),
+                None => {
+                    self.fetch_for_sound();
+                    false
+                }
+            }
+        }
+
+        /// (the worker reading the picture by ranges) The whole file fetched for the sound KompozR plays: it starts
+        /// at a turn once it has come ([`Soft::tick_own_sound`]).
+        fn fetch_for_sound(&self) {
+            let Some(origin) = self.origin.clone() else { return };
+            if self.sound_fetch.borrow().is_some() {
+                return;
+            }
+            crate::system::log("kompoz: media: the file fetched whole for the sound KompozR plays");
+            let into = self.sound_bytes.clone();
+            let scope = kompoz_coroutines::CoroutineScope::new_supervisor(
+                &kompoz_coroutines::Dispatcher::main(),
+                kompoz_coroutines::CoroutineContext::new(),
+            );
+            scope.launch(async move {
+                use super::super::media_player::page::job;
+                let got = match &origin {
+                    RemoteOrigin::Bytes(b) => Some(b.clone()),
+                    RemoteOrigin::Url { url, headers, .. } => job(|id| {
+                        sys::media_fetch_with(id, url, headers);
+                        true
+                    })
+                    .await
+                    .map(Arc::new),
+                    RemoteOrigin::Cached(key) => job(|id| {
+                        sys::media_cached_read(id, key, true);
+                        true
+                    })
+                    .await
+                    .map(Arc::new),
+                };
+                *into.borrow_mut() = got;
+                sys::request_frame();
+            });
+            *self.sound_fetch.borrow_mut() = Some(scope);
+        }
+
+        fn start_own_sound_from(&self, bytes: Arc<Vec<u8>>) -> bool {
             let Some(stream) = self.info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())).cloned() else {
                 return false;
             };
             let codec = stream.codec.expect("a codec");
-            let source = VideoDemuxer::open_sound(Box::new(SharedBytes(self.bytes.clone())), stream.id);
+            let source = VideoDemuxer::open_sound(Box::new(SharedBytes(bytes)), stream.id);
             let decoder = SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels);
             let (Some(source), Ok(decoder)) = (source, decoder) else { return false };
             let at = self.clock.now_us().unwrap_or(0);
@@ -765,6 +1018,17 @@ mod page {
 
         /// The sound KompozR plays's turn: decoded, scheduled; what it told handled.
         fn tick_own_sound(&self) {
+            // (the whole file come for the sound KompozR plays: it starts now)
+            if self.own.borrow().is_none()
+                && self.sound_fetch.borrow().is_some()
+                && !self.sound.get()
+                && let Some(bytes) = self.sound_bytes.borrow_mut().take()
+            {
+                *self.sound_fetch.borrow_mut() = None;
+                if self.start_own_sound_from(bytes) {
+                    self.tell_tracks();
+                }
+            }
             let events = {
                 let own = self.own.borrow();
                 let Some(own) = own.as_ref() else { return };
@@ -786,9 +1050,15 @@ mod page {
         }
 
         fn tell_tracks(&self) {
-            let sound = self.sound.get() || self.own.borrow().is_some();
-            // (the one KompozR plays chosen; the element's as it was)
-            let own = self.own.borrow().as_ref().map(|o| o.id);
+            // (the one KompozR plays chosen — or will, its file coming for it —; the element's as it was)
+            let own = self.own.borrow().as_ref().map(|o| o.id).or_else(|| {
+                self.sound_fetch
+                    .borrow()
+                    .is_some()
+                    .then(|| self.info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())).map(|s| s.id))
+                    .flatten()
+            });
+            let sound = self.sound.get() || own.is_some();
             let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, own)
                 .into_iter()
                 .map(|mut t| {
@@ -821,6 +1091,19 @@ mod page {
                         self.events.lock().unwrap_or_else(|e| e.into_inner()).extend(got);
                         failed
                     }
+                    Picture::Remote(r) => {
+                        // (a key-frame seek: the sound to the key frame once the worker found it)
+                        if let Some(n) = self.key_wait.get()
+                            && let Some(key) = sys::remote_key(r.handle, n as u32)
+                        {
+                            self.key_wait.set(None);
+                            self.move_sound(key);
+                        }
+                        let mut got = Vec::new();
+                        let failed = !r.failed && r.pump(&*self.clock, &self.output, &mut got);
+                        self.events.lock().unwrap_or_else(|e| e.into_inner()).extend(got);
+                        failed
+                    }
                     Picture::None => false,
                 }
             };
@@ -836,22 +1119,46 @@ mod page {
             self.playing.get() || self.seek.get().is_some() || !self.first_shown.get()
         }
 
-        /// WebCodecs failed: KompozR's decoder from where the picture was.
+        /// WebCodecs failed (or the worker): KompozR's decoder from where the picture was — the worker's where
+        /// WebCodecs failed there, else the page's thread's.
         fn fall_back(&self) {
             let at = self.displayed_us().or_else(|| self.clock.now_us()).unwrap_or(0);
-            crate::system::log("kompoz: media: WebCodecs' decoder failed: KompozR's decoder goes on");
-            *self.picture.borrow_mut() = Picture::None;
-            if self.start_wasm() {
-                if let Picture::Wasm(v) = &*self.picture.borrow() {
-                    match self.seek.get() {
-                        // (a seek of the app's waiting goes on as this one)
-                        Some((_, target, key)) => {
-                            let n = v.seek(target, !key);
-                            self.seek.set(Some((n, target, key)));
-                        }
-                        None => {
-                            v.seek(at, true);
-                        }
+            let was = std::mem::replace(&mut *self.picture.borrow_mut(), Picture::None);
+            let worker = match &was {
+                Picture::Remote(r) => Some(r.path),
+                _ => None,
+            };
+            drop(was);
+            let started = match (worker, &self.origin) {
+                (Some(Decoder::WebCodecs), Some(origin)) => {
+                    crate::system::log(
+                        "kompoz: media: WebCodecs' decoder failed: KompozR's decoder goes on in the worker",
+                    );
+                    let handle = sys::remote_new(origin.source(), force_code(Some(Decoder::Wasm)), 0);
+                    let hints = self.info.video.as_ref().map(|v| v.hints).unwrap_or_default();
+                    if handle != 0 {
+                        *self.picture.borrow_mut() =
+                            Picture::Remote(Box::new(Remote::new(handle, Decoder::Wasm, hints)));
+                        self.which.set(Decoder::Wasm);
+                    }
+                    handle != 0
+                }
+                _ => {
+                    crate::system::log(
+                        "kompoz: media: the decoder failed: KompozR's decoder goes on on the page's thread",
+                    );
+                    self.start_wasm()
+                }
+            };
+            if started {
+                // (a seek of the app's waiting goes on as this one)
+                match self.seek.get() {
+                    Some((_, target, key)) => {
+                        let n = self.seek_picture(target, !key);
+                        self.seek.set(Some((n, target, key)));
+                    }
+                    None => {
+                        self.seek_picture(at, true);
                     }
                 }
             } else {
@@ -872,7 +1179,11 @@ mod page {
                     {
                         self.seek.set(None);
                         let at = if to_key { pts_us } else { target };
-                        if !self.sound.get() {
+                        if self.key_wait.get() == Some(seek) {
+                            // (the worker's key frame shown before its time was told: the sound goes there now)
+                            self.key_wait.set(None);
+                            self.move_sound(at);
+                        } else if !self.sound.get() {
                             self.clock.set_position_us(at);
                         }
                         self.listener.on_seek_completed(at / 1000);
@@ -923,7 +1234,21 @@ mod page {
             match &mut *self.picture.borrow_mut() {
                 Picture::Wasm(v) => v.seek(us, exact),
                 Picture::Codecs(c) => c.seek(us, exact),
+                Picture::Remote(r) => r.seek(us, exact),
                 Picture::None => 0,
+            }
+        }
+
+        /// The sound (or the clock) to `us`: where a seek of the picture went.
+        fn move_sound(&self, us: i64) {
+            if self.sound.get() {
+                sys::media_seek(self.element, (us / 1000) as f64, false);
+            } else {
+                self.clock.set_position_us(us);
+            }
+            // (KompozR's own sound, where it plays it)
+            if let Some(own) = self.own.borrow().as_ref() {
+                own.sound.seek(us);
             }
         }
 
@@ -1002,24 +1327,27 @@ mod page {
         pub(crate) fn seek_to(&self, ms: i64) {
             let us = ms.max(0).saturating_mul(1000);
             let us = if self.info.duration_us > 0 { us.min(self.info.duration_us) } else { us };
-            // (to the key frame: its time found first, the sound and the picture both going there)
             let to_key = self.to_key.get();
-            let us = if to_key && !self.sound_only { self.key_frame_before(us) } else { us };
-            if self.sound.get() {
-                sys::media_seek(self.element, (us / 1000) as f64, false);
-            } else {
-                self.clock.set_position_us(us);
-            }
             self.picture_ended.set(self.sound_only);
-            if let Some(own) = self.own.borrow().as_ref() {
-                own.sound.seek(us);
-            }
             if self.sound_only {
-                // (no picture to wait for: the sound goes on from there)
+                // (no picture: the sound goes on from there, nothing to wait for)
+                self.move_sound(us);
                 self.listener.on_seek_completed(us / 1000);
                 self.wake();
                 return;
             }
+            // (the worker's: the picture to the key frame, the sound following once its time is known)
+            if to_key && matches!(*self.picture.borrow(), Picture::Remote(_)) {
+                let n = self.seek_picture(us, false);
+                self.seek.set(Some((n, us, true)));
+                self.key_wait.set(Some(n));
+                self.wake();
+                return;
+            }
+            self.key_wait.set(None);
+            // (to the key frame: its time found first, the sound and the picture both going there)
+            let us = if to_key { self.key_frame_before(us) } else { us };
+            self.move_sound(us);
             let n = self.seek_picture(us, true);
             self.seek.set(Some((n, us, false)));
             self.wake();
@@ -1028,8 +1356,10 @@ mod page {
         /// The time of the key frame at or before `us` (`us` where none is known).
         fn key_frame_before(&self, us: i64) -> i64 {
             let mut keys = self.keys.borrow_mut();
-            if keys.is_none() {
-                *keys = VideoDemuxer::open(Box::new(SharedBytes(self.bytes.clone())));
+            if keys.is_none()
+                && let Some(bytes) = self.bytes.clone()
+            {
+                *keys = VideoDemuxer::open(Box::new(SharedBytes(bytes)));
             }
             keys.as_mut().and_then(|d| d.seek(us)).map_or(us, |k| k.clamp(0, us))
         }
@@ -1072,6 +1402,7 @@ mod page {
             match &*self.picture.borrow() {
                 Picture::Wasm(v) => v.displayed_us(),
                 Picture::Codecs(c) => c.shown_us,
+                Picture::Remote(r) => r.shown_us,
                 Picture::None => None,
             }
         }
@@ -1087,6 +1418,7 @@ mod page {
                     (s.shown, s.dropped)
                 }
                 Picture::Codecs(c) => c.stats(),
+                Picture::Remote(r) => r.stats(),
                 Picture::None => (0, 0),
             };
             PlaybackStats { rendered_frames: shown as i64, dropped_frames: dropped as i64, buffered_ahead_ms: 0 }
@@ -1106,6 +1438,169 @@ mod page {
             if let Some(own) = self.own.borrow_mut().take() {
                 own.sound.release();
             }
+        }
+    }
+
+    /// (stage 18) The picture of an adaptive stream's video decoded by KompozR (media_stream's player feeding the
+    /// decoding worker its segments: a codec the browser's Media Source Extensions take no buffer of, or the mode
+    /// preferring KompozR's), shown against the element's time where it plays the stream's sound (its audio
+    /// rendition's buffer), else a clock of its own — the session's play, pause, seeks and rate then this one's.
+    pub(crate) struct StreamPicture {
+        remote: RefCell<Remote>,
+        clock: Arc<SoundClock>,
+        /// Whether the element plays the sound (its time the picture's).
+        sound: bool,
+        output: VideoOutput,
+        listener: SessionListener,
+        duration_us: Cell<i64>,
+        playing: Cell<bool>,
+        looping: Cell<bool>,
+        /// A seek of the app's waiting for its first frame: its number and where it went.
+        seek: Cell<Option<(u64, i64)>>,
+        first_shown: Cell<bool>,
+        ready_told: Cell<bool>,
+    }
+
+    impl StreamPicture {
+        /// A stream's picture decoded by the worker's fed stream `handle`; `element` the session's (its sound's
+        /// where `sound`).
+        pub(crate) fn new(
+            handle: u32,
+            path: Decoder,
+            element: u32,
+            sound: bool,
+            output: VideoOutput,
+            listener: SessionListener,
+            duration_us: i64,
+        ) -> StreamPicture {
+            let clock = Arc::new(SoundClock::new(if sound { element } else { 0 }, duration_us));
+            StreamPicture {
+                remote: RefCell::new(Remote::new(handle, path, StreamHints::default())),
+                clock,
+                sound,
+                output,
+                listener,
+                duration_us: Cell::new(duration_us),
+                playing: Cell::new(false),
+                looping: Cell::new(false),
+                seek: Cell::new(None),
+                first_shown: Cell::new(false),
+                ready_told: Cell::new(false),
+            }
+        }
+
+        /// The picture's size, once a frame told it.
+        pub(crate) fn size(&self) -> Option<(i32, i32)> {
+            self.remote.borrow().size
+        }
+
+        /// The worker's stream's handle (the stream player feeds it).
+        pub(crate) fn handle(&self) -> u32 {
+            self.remote.borrow().handle
+        }
+
+        /// Whether the element plays the sound (else this picture's clock is the session's).
+        pub(crate) fn sound(&self) -> bool {
+            self.sound
+        }
+
+        /// A turn: the frame due shown, what happened told. Whether it wants the next animation frame.
+        pub(crate) fn tick(&self) -> bool {
+            let mut events = Vec::new();
+            let failed = self.remote.borrow_mut().pump(&*self.clock, &self.output, &mut events);
+            if failed {
+                self.listener.on_error(
+                    kompoz_media_engine::SessionErrorKind::Codec,
+                    "KompozR's decoder of the stream's video failed".to_string(),
+                );
+                self.playing.set(false);
+                self.clock.set_playing(false);
+                return false;
+            }
+            for e in events {
+                match e {
+                    PresenterEvent::Size(w, h) => {
+                        // (no sound: the element never gets ready — the picture tells it)
+                        if !self.sound && !self.ready_told.replace(true) {
+                            let media =
+                                MediaInfo { has_audio: false, ..MediaInfo::new(self.duration_us.get() / 1000, w, h) };
+                            self.listener.on_ready(media);
+                        }
+                        self.listener.on_video_size(w, h);
+                    }
+                    PresenterEvent::Shown { pts_us, seek } => {
+                        self.first_shown.set(true);
+                        if let Some((n, at)) = self.seek.get()
+                            && n == seek
+                        {
+                            self.seek.set(None);
+                            if !self.sound {
+                                self.clock.set_position_us(at);
+                                self.listener.on_seek_completed(at / 1000);
+                            }
+                        }
+                        let _ = pts_us;
+                    }
+                    PresenterEvent::Ended => {
+                        if self.sound || self.seek.get().is_some() {
+                            continue;
+                        }
+                        if self.looping.get() {
+                            self.seek_to(0, true);
+                            self.listener.on_looped();
+                            continue;
+                        }
+                        self.playing.set(false);
+                        self.clock.set_playing(false);
+                        self.listener.on_ended();
+                    }
+                    PresenterEvent::Error(e) => crate::system::log(&format!("kompoz: media: decoder: {e}")),
+                }
+            }
+            self.playing.get() || self.sound || self.seek.get().is_some() || !self.first_shown.get()
+        }
+
+        /// The picture to `us` (exactly, or the key frame before): the stream player feeds it from there.
+        pub(crate) fn seek_to(&self, us: i64, exact: bool) {
+            let n = self.remote.borrow_mut().seek(us, exact);
+            self.seek.set(Some((n, us)));
+            if !self.sound {
+                self.clock.set_position_us(us);
+            }
+            sys::request_frame();
+        }
+
+        pub(crate) fn play(&self) {
+            self.playing.set(true);
+            self.clock.set_playing(true);
+            sys::request_frame();
+        }
+
+        pub(crate) fn pause(&self) {
+            self.playing.set(false);
+            self.clock.set_playing(false);
+        }
+
+        pub(crate) fn set_rate(&self, rate: f32) {
+            self.clock.set_rate(rate as f64);
+        }
+
+        pub(crate) fn set_looping(&self, looping: bool) {
+            self.looping.set(looping);
+        }
+
+        /// The time the picture follows, µs.
+        pub(crate) fn position_us(&self) -> i64 {
+            self.clock.now_us().unwrap_or(0)
+        }
+
+        pub(crate) fn displayed_frame_ms(&self) -> Option<i64> {
+            self.remote.borrow().shown_us.map(|us| us / 1000)
+        }
+
+        pub(crate) fn stats(&self) -> PlaybackStats {
+            let (shown, dropped) = self.remote.borrow().stats();
+            PlaybackStats { rendered_frames: shown as i64, dropped_frames: dropped as i64, buffered_ahead_ms: 0 }
         }
     }
 

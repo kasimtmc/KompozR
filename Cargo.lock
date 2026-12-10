@@ -697,9 +697,11 @@ dependencies = [
  "bitflags",
  "cc",
  "cfg-if",
+ "kompoz-thread",
  "libc",
  "nasm-rs",
  "parking_lot",
+ "parking_lot_core",
  "paste",
  "static_assertions",
  "strum",
@@ -753,6 +755,10 @@ dependencies = [
  "kompoz-runtime",
  "parking_lot",
 ]
+
+[[package]]
+name = "kompoz-cpus"
+version = "0.1.0"
 
 [[package]]
 name = "kompoz-datatable"
@@ -841,6 +847,7 @@ version = "0.1.0"
 dependencies = [
  "image-webp",
  "kompoz-av1",
+ "kompoz-cpus",
  "kompoz-runtime",
  "kompoz-theora",
  "kompoz-vpx",
@@ -1091,6 +1098,7 @@ dependencies = [
  "kompoz-opus",
  "kompoz-runtime",
  "kompoz-theora",
+ "kompoz-thread",
  "kompoz-vorbis",
  "kompoz-vpx",
  "parking_lot",
@@ -1144,6 +1152,7 @@ name = "kompoz-media-transformer"
 version = "0.1.0"
 dependencies = [
  "kompoz-coroutines",
+ "kompoz-cpus",
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-media-effect",
@@ -1431,6 +1440,10 @@ name = "kompoz-theora"
 version = "0.1.0"
 
 [[package]]
+name = "kompoz-thread"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-ui"
 version = "0.1.0"
 dependencies = [
@@ -1480,12 +1493,24 @@ version = "0.1.0"
 [[package]]
 name = "kompoz-vpx"
 version = "0.1.0"
+dependencies = [
+ "kompoz-cpus",
+ "kompoz-thread",
+]
 
 [[package]]
 name = "kompoz-web"
 version = "0.1.0"
 dependencies = [
  "kompoz-runtime",
+]
+
+[[package]]
+name = "kompoz-web-decoder"
+version = "0.1.0"
+dependencies = [
+ "kompoz-platform",
+ "kompoz-thread",
 ]
 
 [[package]]
