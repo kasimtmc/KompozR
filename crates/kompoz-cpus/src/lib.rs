@@ -93,9 +93,7 @@ mod sysfs {
     pub(crate) fn fast_cores(root: &Path) -> Option<usize> {
         let cpus = cpus(root)?;
         let measure = |file: &str| -> Option<Vec<u64>> {
-            cpus.iter()
-                .map(|c| read_number(&root.join(format!("sys/devices/system/cpu/cpu{c}/{file}"))))
-                .collect()
+            cpus.iter().map(|c| read_number(&root.join(format!("sys/devices/system/cpu/cpu{c}/{file}")))).collect()
         };
         if let Some(capacities) = measure("cpu_capacity") {
             return Some(super::count_fast(&capacities, 1, 2));
@@ -325,7 +323,10 @@ mod tests {
         assert_eq!(parse_cpu_list("3-1"), None);
         assert_eq!(parse_cpu_list("0-x"), None);
         assert_eq!(parse_cpu_list("0-99999999999"), None);
-        assert_eq!(allowed_list("Name:\tx\nCpus_allowed:\tf3\nCpus_allowed_list:\t0-1,4-7\n"), Some(vec![0, 1, 4, 5, 6, 7]));
+        assert_eq!(
+            allowed_list("Name:\tx\nCpus_allowed:\tf3\nCpus_allowed_list:\t0-1,4-7\n"),
+            Some(vec![0, 1, 4, 5, 6, 7])
+        );
         assert_eq!(allowed_list("Name:\tx\n"), None);
     }
 
