@@ -25,7 +25,7 @@ fun Counter() {
 }
 ```
 
-Rust'ta `mutable_state_of` değere küçük bir tanıtıcı verir: `get()` okur (ve okuyan kapsamı ona abone eder), `set()` yazar.
+Rust'ta `let mut count = remember(mutable_state_of(0))` bir *durum değişkeni* tanımlar, Kotlin'in `var count by remember { mutableStateOf(0) }` yazımı gibi: `count`'u okumak durumu okur (ve okuyan kapsamı ona abone eder), `count = v` ve `count += 1` onu yazar. Süslü ayraçlar ve atama, Kotlin'deki gibi birer lambdadır (aşağıda).
 
 <!-- example: rs/state/counter.rs -->
 ```rust
@@ -42,9 +42,38 @@ pub fn Counter() {
 }
 ```
 
+### `||` yazmadan lambdalar ve durum değişkenleri
+
+Bir `#[kompozable]` gövdesinde lambda alan bir parametreye (bir kapanış, `impl Fn…`, ya da bir gelecek değer) lambda Kotlin'in biçimleriyle verilir; kapanışı makro yazar:
+
+| Yazılan | Anlamı |
+| --- | --- |
+| `content = { Text("a") }` | süslü ayraçlar: lambdanın gövdesi (`move \|\| { Text("a") }`) |
+| `on_click = count += 1`, `on_click = open = false` | bir atama: gövde |
+| `on_value_change = { name = it }` | `it`: lambdanın tek parametresi (`move \|it\| …`) |
+| `remember(mutable_state_of(0))`, `derived_state_of(seconds / 60)` | bir işlevin hesabı (`FnOnce() -> T`): ifadenin kendisi gövdedir, `remember { … }` gibi |
+| `LaunchedEffect(key, { … })`, `scope.launch({ … })` | gelecek değer beklenen yerde süslü ayraçlar bir `async` bloğudur |
+| `on_click = handler`, `on_click = \|\| …`, `async { … }` | bir ad, bir kapanış, bir `async` bloğu: yazıldığı gibi verilir |
+| `on_click = make_handler()` | bir çağrı, Kotlin'deki gibi, değeridir; adıyla verilen ve `()` döndüren bir çağrı, süslü ayraç yazmayı söyleyen bir hatadır: `on_click = { vm.save() }` |
+
+Bir oluşturulabilir çağrısının sıradaki son bağımsız değişkeni son parametresine gider, Kotlin'in sondaki lambdası gibi: `AppTheme({ … })`. Bu lambdalar aşağıdaki kapanışlar gibi yakalar: `move` ile ve kullandıklarının kopyalarıyla. Önceden yazılan kapanışlar (`move || …`, `|v| …`) derlenmeye ve aynı anlama gelmeye devam eder; birden çok parametre alan bir lambda için (`|a, b| …`) ya da parametrenin adı daha açık olduğunda (`|padding| …`) kapanış yazın.
+
+Durum değişkeni, hatırlanan bir durumun `let mut` ile bağlanmasıdır: `mutable_state_of`, `mutable_int_state_of` ve benzerleri, `remember_saveable`, `derived_state_of`, `collect_as_state` ve öteki `…_as_state` işlevleri, `produce_state`. Bundan sonra:
+
+- `count` onu okur (`count.get()`), lambdaların içinde ve `format!("{count}")` içinde de;
+- `count = v` onu yazar (`count.set(v)`); `count += 1`, `-=` ve benzerleri onu bir kez okuyarak günceller;
+- `mut` olmadan `let` tanıtıcıyı tutar: önceki gibi `count.get()`, `count.set(v)`;
+- `state!(count)` tanıtıcının kendisidir; durumun kendisinin gittiği yerde kullanılır (onu tutan bir yapı, `MutableState` alan bir işlev);
+- aynı adlı bir bağlama, her bağlama gibi, onu gizler;
+- yalnızca tanıtıcıda olanlar (`count.set(…)`, `count.update(…)`) ve yerinde değiştirmeler (`items.push(…)`, `&mut items`, `point.x = 1`) ne yazılacağını söyleyen hatalardır: `items = …`, ya da `state!(items).update(|v| v.push(x))`.
+
+Bu yalnızca bir yazım kolaylığıdır: türler aynıdır (bir düzenleyicide `count`'un üzerine gelince `MutableState` görünür), başka hiçbir şey değişmez.
+
+Rust'ın izin vermedikleri: `{ v -> … }` (rustc oradaki `->`'yu makro görmeden reddeder: `|v| …` yazın ya da `it` kullanın) ve bir çağrının ardından `Row { … }` (Rust onu bir yapı değişmezi olarak okur: `Row(content = { … })`). Biçimler işlevlerin adlarından tanınır (KompozR'ınkiler ve paketinizin `#[kompozable]` ve `#[named]` işlevleri); bkz. [sınırlar](../../limits.tr.md#rust-yazımı).
+
 ### Rust kapanışları neyi nasıl yakalar
 
-Kotlin'in lambdaları kullandıkları değişkenleri paylaşır. KompozR, bir `#[kompozable]` gövdesinde Rust kapanışlarına aynı davranışı verir: bir oluşturulabilire ya da adlı bağımsız değişkenli bir çağrıya verilen kapanış ve bir `async` bloğu, kullandığı yerel değişkenlerin *kopyasını* alır (durumlar ve `Rc`'ler gösterdikleri şeyi paylaşır, yani kopya aynı durumdur). Yukarıda `count`'un hem `Text` hem düğmenin `on_click`'i tarafından `clone()` yazmadan kullanılabilmesi bundandır. Gövdenin en üstünde açıkça `move` yazılmış bir kapanış, düz Rust'taki gibi taşır.
+Kotlin'in lambdaları kullandıkları değişkenleri paylaşır. KompozR, bir `#[kompozable]` gövdesinde Rust kapanışlarına aynı davranışı verir: süslü ayraçlı bir lambda, bir oluşturulabilire ya da adlı bağımsız değişkenli bir çağrıya verilen kapanış ve bir `async` bloğu, kullandığı yerel değişkenlerin *kopyasını* alır (durumlar ve `Rc`'ler gösterdikleri şeyi paylaşır, yani kopya aynı durumdur). Yukarıda `count`'un hem `Text` hem düğmenin `on_click`'i tarafından `clone()` yazmadan kullanılabilmesi bundandır. Gövdenin en üstünde açıkça `move` yazılmış bir kapanış, düz Rust'taki gibi taşır.
 
 Bir `#[kompozable]` gövdesinin dışında (düz bir işlevde, bir özelliğin (trait) yönteminde) Rust düz Rust'tır: oluşturulabilir çağıran bir kapanış için `kompozable_lambda!(|| …)`, adlı bağımsız değişkenli çağrılar için `named_args!(…)` ya da her bağımsız değişkeni alan `_with` biçimi kullanılır.
 

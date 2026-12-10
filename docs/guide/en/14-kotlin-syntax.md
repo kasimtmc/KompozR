@@ -43,15 +43,15 @@ This is how the parts of a Kotlin program map to Rust:
 | Kotlin | Rust |
 | --- | --- |
 | `@Kompozable fun Name()` | `#[kompozable] fn Name()` |
-| `var x by remember { mutableStateOf(0) }` | `let x = remember(\|\| mutable_state_of(0));` and `x.get()`, `x.set(…)` |
+| `var x by remember { mutableStateOf(0) }` | `let mut x = remember(mutable_state_of(0));`, a state variable: `x`, `x = 1`, `x += 1` (part 2) |
 | `fun f(a: Int = 1)`, `f(a = 2)` | a `#[default(1)]` parameter, `f(a = 2)` in a `#[kompozable]` body |
 | `Modifier.fillMaxSize()`, `16.dp` | `Modifier.fill_max_size()`, `16.dp()` |
-| a lambda `{ … }` | a closure that copies what it uses (part 2) |
+| a lambda `{ … }`, `{ x = it }`, `onClick = { n++ }` | the same where a parameter takes a lambda: `{ … }`, `{ x = it }`, `on_click = n += 1`; a closure elsewhere (part 2) |
 | `data class` | a struct with `Clone`, `PartialEq`, `Debug`, `copy` |
 | `sealed interface` with objects and data classes | a trait and a struct per case (or, by hand, an enum) |
 | `fun List<T>.f()` (extension) | a trait implemented for the type |
 | `class VM : ViewModel()` | a struct implementing `ViewModel` |
-| `suspend fun`, `launch { }` | `async fn`, `scope.launch(async { … })` |
+| `suspend fun`, `launch { }` | `async fn`, `scope.launch({ … })` |
 | `throw`, `try`/`catch` | an unwinding panic caught where `catch` is (keep `panic = "unwind"`) |
 
 Rust code using the translated Kotlin calls it by these names: a property `label` is the method `label()` (and `set_label(v)` for a `var`), a function its name in snake_case. Kotlin lets one name have several functions (overloads), and a property beside a function (`val label` and `fun label()`, in a class, its supertypes, an object or at the top level, extensions too); Rust has one method per name, so those functions are named by their parameters' types: `describe(n: Int)` is `describe_int`, `label()` is `label_0`, while the property keeps `label()`. The Kotlin reaches each as Kotlin does (`x.label` reads the property, `x.label()` calls the function), and a name declared once keeps its plain name. Where an open class's property has the Rust name of a function of its base class, both are trait methods: Rust names the trait, `MidOpen::tag(&*m)` and `RootOpen::tag(&*m)`. A generic function beside a property is named so too (`fun <T> size(x: T)` is `size_t`). A reference to one of the two (`Badge::label`) names the one its expected type says, as in Kotlin: `KProperty1<Badge, String>` the property, `KFunction1<Badge, String>` the function, a function type the one with its parameter count; where both fit, or nothing says which, it is Kotlin's overload resolution ambiguity, an error. `KPropertyN` and `KFunctionN` values are the functions they read or call: call them (`p(badge)`) or pass them where a function type is taken.

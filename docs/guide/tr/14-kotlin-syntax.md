@@ -43,15 +43,15 @@ Bir Kotlin programının parçalarının Rust'taki karşılıkları:
 | Kotlin | Rust |
 | --- | --- |
 | `@Kompozable fun Name()` | `#[kompozable] fn Name()` |
-| `var x by remember { mutableStateOf(0) }` | `let x = remember(\|\| mutable_state_of(0));` ile `x.get()`, `x.set(…)` |
+| `var x by remember { mutableStateOf(0) }` | `let mut x = remember(mutable_state_of(0));`, bir durum değişkeni: `x`, `x = 1`, `x += 1` (2. bölüm) |
 | `fun f(a: Int = 1)`, `f(a = 2)` | `#[default(1)]` parametre, `#[kompozable]` gövdesinde `f(a = 2)` |
 | `Modifier.fillMaxSize()`, `16.dp` | `Modifier.fill_max_size()`, `16.dp()` |
-| bir lambda `{ … }` | kullandığının kopyasını alan bir kapanış (2. bölüm) |
+| bir lambda `{ … }`, `{ x = it }`, `onClick = { n++ }` | lambda alan bir parametrede aynısı: `{ … }`, `{ x = it }`, `on_click = n += 1`; başka yerde bir kapanış (2. bölüm) |
 | `data class` | `Clone`, `PartialEq`, `Debug` ve `copy` ile bir yapı |
 | nesneler ve data class'lardan bir `sealed interface` | bir özellik (trait) ve her durum için bir yapı (elle yazarken bir enum) |
 | `fun List<T>.f()` (uzantı) | tür için uygulanmış bir özellik (trait) |
 | `class VM : ViewModel()` | `ViewModel`'i uygulayan bir yapı |
-| `suspend fun`, `launch { }` | `async fn`, `scope.launch(async { … })` |
+| `suspend fun`, `launch { }` | `async fn`, `scope.launch({ … })` |
 | `throw`, `try`/`catch` | `catch`'in olduğu yerde yakalanan, yığını çözen bir panik (`panic = "unwind"` kalmalı) |
 
 Çevrilen Kotlin'i kullanan Rust kodu onu şu adlarla çağırır: bir `label` özelliği `label()` yöntemidir (`var` ise bir de `set_label(v)`), bir işlev ise snake_case yazılmış adıdır. Kotlin bir ada birden çok işlev (aşırı yüklemeler) ve bir işlevin yanında bir özellik (`val label` ile `fun label()`; bir sınıfta, üst türlerinde, bir nesnede ya da en üst düzeyde, uzantılarda da) verebilir; Rust'ta her ada tek yöntem düşer, bu yüzden o işlevler parametrelerinin türleriyle adlandırılır: `describe(n: Int)` `describe_int`, `label()` `label_0` olur, özellik ise `label()` olarak kalır. Kotlin kodu her birine Kotlin'in eriştiği gibi erişir (`x.label` özelliği okur, `x.label()` işlevi çağırır); bir kez bildirilen ad yalın adını korur. Açık bir sınıfın özelliği taban sınıfının bir işleviyle aynı Rust adını taşıdığında ikisi de özellik (trait) yöntemidir: Rust özelliği adıyla anar, `MidOpen::tag(&*m)` ve `RootOpen::tag(&*m)`. Bir özelliğin yanındaki türe bağlı (generic) bir işlev de böyle adlandırılır (`fun <T> size(x: T)` `size_t` olur). İkisinden birine başvuru (`Badge::label`), Kotlin'deki gibi beklenen türün söylediğini seçer: `KProperty1<Badge, String>` özelliği, `KFunction1<Badge, String>` işlevi, bir işlev türü de parametre sayısı uyanı; ikisi de uyduğunda ya da hangisi olduğunu hiçbir şey söylemediğinde bu Kotlin'in aşırı yükleme belirsizliği hatasıdır. `KPropertyN` ve `KFunctionN` değerleri okudukları ya da çağırdıkları işlevlerdir: çağrılırlar (`p(badge)`) ya da bir işlev türü bekleyen yere verilirler.

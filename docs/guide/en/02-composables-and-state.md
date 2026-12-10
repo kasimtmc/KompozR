@@ -25,7 +25,7 @@ fun Counter() {
 }
 ```
 
-In Rust, `mutable_state_of` gives a small handle to the value: `get()` reads it (and subscribes the scope reading it), `set()` writes it.
+In Rust, `let mut count = remember(mutable_state_of(0))` declares a *state variable*, Kotlin's `var count by remember { mutableStateOf(0) }`: reading `count` reads the state (and subscribes the scope reading it), `count = v` and `count += 1` write it. The braces and the assignment are lambdas, as in Kotlin (below).
 
 <!-- example: rs/state/counter.rs -->
 ```rust
@@ -42,9 +42,38 @@ pub fn Counter() {
 }
 ```
 
+### Lambdas without `||`, and state variables
+
+In a `#[kompozable]` body, a parameter that takes a lambda (a closure, `impl Fn…`, or a future) is given it in Kotlin's forms, and the macro writes the closure:
+
+| Written | Is |
+| --- | --- |
+| `content = { Text("a") }` | braces: the lambda's body (`move \|\| { Text("a") }`) |
+| `on_click = count += 1`, `on_click = open = false` | an assignment: the body |
+| `on_value_change = { name = it }` | `it`: the lambda's one parameter (`move \|it\| …`) |
+| `remember(mutable_state_of(0))`, `derived_state_of(seconds / 60)` | a function's calculation (`FnOnce() -> T`): the expression is the body, as `remember { … }` is |
+| `LaunchedEffect(key, { … })`, `scope.launch({ … })` | where a future goes, braces are an `async` block |
+| `on_click = handler`, `on_click = \|\| …`, `async { … }` | a name, a closure, an `async` block: given as written |
+| `on_click = make_handler()` | a call is its value, as in Kotlin; a call of `()` given by name is an error saying to write braces, `on_click = { vm.save() }` |
+
+The last positional argument of a composable's call goes to its last parameter, Kotlin's trailing lambda: `AppTheme({ … })`. These lambdas capture as the closures below do: `move`, and copies of what they use. The closures written before (`move || …`, `|v| …`) still compile and mean what they meant; write a closure where a lambda takes several parameters (`|a, b| …`) or where a parameter is better named (`|padding| …`).
+
+A state variable is `let mut` of a remembered state: `mutable_state_of`, `mutable_int_state_of` and the others, `remember_saveable`, `derived_state_of`, `collect_as_state` and the other `…_as_state`, `produce_state`. Then:
+
+- `count` reads it (`count.get()`), in lambdas too and in `format!("{count}")`;
+- `count = v` writes it (`count.set(v)`); `count += 1`, `-=` and the others update it, reading it once;
+- `let` without `mut` keeps the handle: `count.get()`, `count.set(v)`, as before;
+- `state!(count)` is the handle, where the state itself goes (a struct keeping it, a function taking a `MutableState`);
+- a binding of the same name hides it, as any binding does;
+- what only a handle has (`count.set(…)`, `count.update(…)`) and changes in place (`items.push(…)`, `&mut items`, `point.x = 1`) are errors that say what to write: `items = …`, or `state!(items).update(|v| v.push(x))`.
+
+It is syntax only: the types are the same (an editor's hover on `count` shows the `MutableState`), nothing else changes.
+
+What Rust doesn't allow: `{ v -> … }` (rustc rejects `->` there before the macro sees it: write `|v| …`, or use `it`), and `Row { … }` after a call (Rust reads it as a struct literal: `Row(content = { … })`). The forms are known by the functions' names (KompozR's and your crate's `#[kompozable]` and `#[named]` ones); see the [limits](../../limits.md#rust-syntax).
+
 ### How Rust's closures capture
 
-Kotlin's lambdas share the variables they use. In a `#[kompozable]` body, KompozR gives Rust's closures the same behaviour: a closure passed to a composable or to a call with named arguments, and an `async` block, take *copies* of the locals they use (states and `Rc`s share what they point to, so the copy is the same state). That is why `count` can be used both by the `Text` and by the button's `on_click` above without `clone()`. A `move` closure written at the top of the body moves as in plain Rust.
+Kotlin's lambdas share the variables they use. In a `#[kompozable]` body, KompozR gives Rust's closures the same behaviour: a lambda in braces, a closure passed to a composable or to a call with named arguments, and an `async` block, take *copies* of the locals they use (states and `Rc`s share what they point to, so the copy is the same state). That is why `count` can be used both by the `Text` and by the button's `on_click` above without `clone()`. A `move` closure written at the top of the body moves as in plain Rust.
 
 Outside a `#[kompozable]` body (a plain function, a trait's method), Rust is plain Rust: use `kompozable_lambda!(|| …)` for a closure that calls composables, and `named_args!(…)` for calls with named arguments, or the `_with` form of a function, which takes every argument.
 
