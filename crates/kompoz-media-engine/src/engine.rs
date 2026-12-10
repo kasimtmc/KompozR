@@ -387,15 +387,25 @@ impl VideoOutput {
     /// Shows a decoder's frame next (any thread), converted by the renderer on the GPU as it draws it; its buffer
     /// goes back to the decoder once no renderer needs it (a frame not taken yet is replaced: dropped at once).
     pub fn publish_video(&self, frame: Arc<GpuVideoFrame>) {
-        let sink = {
+        {
             let mut s = self.0.lock();
             s.color = Some(frame.color);
             s.last_video = Arc::downgrade(&frame);
-            s.sink.clone()
-        };
+        }
+        self.show(frame, false);
+    }
+
+    /// `frame` to the sink, if one is set (with its LUT: the layer converts it as the renderer would), else handed
+    /// to the output (`again`: the frame showing now, handed again only if nothing newer waits).
+    fn show(&self, frame: Arc<GpuVideoFrame>, again: bool) {
+        let sink = self.0.lock().sink.clone();
+        if sink.is_some() {
+            self.apply_transform(&frame);
+        }
         match sink {
             // (stage 18) to the native layer alone (the frame kept while the layer holds it)
             Some(sink) => sink(&frame),
+            None if again && self.0.lock().change.is_some() => {}
             None => self.hand(OutputChange::Video(frame)),
         }
     }
@@ -405,14 +415,11 @@ impl VideoOutput {
     pub fn set_sink(&self, sink: Option<VideoSink>) {
         let last = {
             let mut s = self.0.lock();
-            s.sink = sink.clone();
+            s.sink = sink;
             s.last_video.upgrade()
         };
         if let Some(frame) = last {
-            match sink {
-                Some(sink) => sink(&frame),
-                None => self.hand(OutputChange::Video(frame)),
-            }
+            self.show(frame, false);
         }
     }
 
@@ -433,10 +440,8 @@ impl VideoOutput {
             s.resolved = None;
             s.last_video.upgrade()
         };
-        if let Some(frame) = again
-            && self.0.lock().change.is_none()
-        {
-            self.hand(OutputChange::Video(frame));
+        if let Some(frame) = again {
+            self.show(frame, true);
         }
     }
 
@@ -458,11 +463,24 @@ impl VideoOutput {
     /// The frame showing now handed again (drawn again: what it is drawn through changed).
     pub fn show_again(&self) {
         let again = self.0.lock().last_video.upgrade();
-        if let Some(frame) = again
-            && self.0.lock().change.is_none()
-        {
-            self.hand(OutputChange::Video(frame));
+        if let Some(frame) = again {
+            self.show(frame, true);
         }
+    }
+
+    /// (stage 18) Whether its frames go through a colour transform or a look (what a native layer showing them
+    /// itself has to apply: [`apply_transform`](VideoOutput::apply_transform)).
+    pub fn has_transform(&self) -> bool {
+        let s = self.0.lock();
+        s.transform != kompoz_graphics::video::ColorTransform::None || s.look.is_some()
+    }
+
+    /// (stage 18) `frame` given the LUT of its colour transform and look, as a frame taken from it has (a native
+    /// layer showing the session's frames itself).
+    pub fn apply_transform(&self, frame: &GpuVideoFrame) {
+        let mut s = self.0.lock();
+        let lut = VideoOutput::lut_for(&mut s, frame.color.transfer, frame.content_peak(1000.0));
+        frame.set_lut(lut);
     }
 
     /// The colour transform applied to its frames.
@@ -871,6 +889,16 @@ mod tests {
         let seen: Vec<_> = got.lock().iter().map(|f| f.width).collect();
         assert_eq!(seen.len(), 2, "the frame showing, then the new one");
         assert!(Arc::ptr_eq(&got.lock()[0], &first));
+        // (a colour transform reaches the layer too: the frame shown again with its LUT)
+        use kompoz_graphics::video::{ColorTransform, Lut3d, LutStage};
+        let invert = Arc::new(Lut3d::from_fn(2, |c| [1.0 - c[0], 1.0 - c[1], 1.0 - c[2]]));
+        output.set_color_transform(ColorTransform::Lut { lut: invert, stage: LutStage::Display });
+        {
+            let got = got.lock();
+            assert_eq!(got.len(), 3, "shown again through the transform");
+            assert!(got[2].lut().is_some() && Arc::ptr_eq(&got[2], &got[1]));
+        }
+        assert!(output.take_change().is_none());
         output.set_sink(None);
         match output.take_change() {
             Some(OutputChange::Video(f)) => assert!(Arc::ptr_eq(&f, &got.lock()[1])),

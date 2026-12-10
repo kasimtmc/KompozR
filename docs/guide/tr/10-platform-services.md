@@ -772,10 +772,12 @@ izi o zaman oynatılamaz diye bildirilir).
 - **Android**: ExoPlayer onları bir Media3 eklenti oluşturucusu olarak alır; MediaCodec motoru onları sesin saatine göre
   gösterir. Android'in ayıklayıcılarının okumadığı Theora (Ogg ya da Matroska içinde) sesiyle oynar. Yerel bir
   SurfaceView'da (`VideoSurfaceType::NativeLayer`) kareleri, görünümün penceresinde KompozR'a ait bir katmanda, HDR de
-  içinde, gösterilir.
+  içinde, gösterilir: bileştirici alabiliyorsa çözüldüğü gibi, yoksa KompozR'ın çizicisi onları GPU'da katmana çizer
+  (renk dönüşümü ve görünüşle, her HDR sahnesi kendi tepesine göre ton eşlenerek).
 - **Windows**: süreçte kayıtlı, KompozR'ın bir Media Foundation çözücüsü; kodekler Mağaza'nın video eklentileri olmadan
   da oynar. Farklı kiplerde oynatıcılar aynı anda açık olsa da her oynatıcının kipi kendinedir; kareleri Media
-  Foundation'ın dönüştürdüğü gibi değil, KompozR'ın çözdüğü gibi gösterilir.
+  Foundation'ın dönüştürdüğü gibi değil, KompozR'ın çözdüğü gibi gösterilir — yerel bir katmanda da (orada KompozR'ın
+  çizicisi çizer) ve küçük resimlerde de.
 - **macOS**: MP4 ve QuickTime dosyalarında ses AVFoundation'da çalmayı sürdürürken KompozR, VideoToolbox'ın
   çözemediği görüntüyü (VP8; Mac'in donanım çözücüsü yoksa VP9 ve AV1) çözer.
 - **Web**: tarayıcının o kodek için WebCodecs çözücüsü varsa o, yoksa uygulamanın modülüne derlenmiş KompozR
@@ -1103,8 +1105,9 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   ile söylenir). Dinleyicilere arayüz iş parçacığında söylenir; arayüz iş parçacığı yoksa (bir araç, bir sınama)
   `wait_for_completion()` bekler ve onlara çağıran iş parçacığında söyler.
 - **Önizleme.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer'ın `setVideoEffects`'i) oynayan bir videoyu
-  aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan), yerel katmanında
-  değil.
+  aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan) ve KompozR'ın içine
+  çizdiği yerel katmanında (Windows; Android'de KompozR'ın çözücülerinin kareleri); platformun çözücüsünün karelerini
+  kendisinin gösterdiği yerde değil.
 
 Dışa aktarma Android'de çalışır (MediaCodec ve MediaMuxer); öteki platformlar dinleyicinin `on_error`'ına orada henüz
 desteklenmediğini söyler (sınırlara bakın).

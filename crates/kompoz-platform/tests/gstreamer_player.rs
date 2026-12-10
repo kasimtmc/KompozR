@@ -896,6 +896,69 @@ mod linux {
         assert!(later.is_some(), "the second scene's peak after a seek");
     }
 
+    /// (stage 18) VP9's HDR10+ in WebM's BlockAdditional (frames 0-4 maxscl 800 cd/m², 5-9 400, frame 3 none), which
+    /// matroskademux drops, reaches each frame of KompozR's decoder from KompozR's container index of the file: SDR
+    /// frames too, and frame 3 without (not the one before's).
+    pub fn webm_hdr10_plus_reaches_each_frame_beside_matroskademux(dir: &Path) {
+        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        let ivf = dir.join("vp9-plain.ivf");
+        if !ffmpeg_made(&ivf, "testsrc2=s=64x48:r=10:d=1", &["-c:v", "libvpx-vp9", "-g", "5", "-deadline", "realtime"])
+        {
+            println!("  (FFmpeg couldn't make a VP9 stream: left out)");
+            return;
+        }
+        let (_, frames) = ivf_frames(&ivf);
+        let ebml = |id: u32, body: &[u8]| {
+            let mut out: Vec<u8> = id.to_be_bytes().into_iter().skip_while(|&b| b == 0).collect();
+            out.push(0x01);
+            out.extend(&(body.len() as u64).to_be_bytes()[1..]);
+            out.extend_from_slice(body);
+            out
+        };
+        let mut cluster = ebml(0xE7, &[0]);
+        for (i, frame) in frames.iter().enumerate() {
+            let mut block = vec![0x81];
+            block.extend((i as i16 * 100).to_be_bytes());
+            block.push(0);
+            block.extend_from_slice(frame);
+            let mut group = ebml(0xA1, &block);
+            if i % 5 != 0 {
+                group.extend(ebml(0xFB, &[0x9C]));
+            }
+            if i != 3 {
+                let t35 = hdr10plus_payload(if i < 5 { [8000, 6000, 4000] } else { [4000, 3000, 2000] });
+                group.extend(ebml(0x75A1, &ebml(0xA6, &[ebml(0xEE, &[4]), ebml(0xA5, &t35)].concat())));
+            }
+            cluster.extend(ebml(0xA0, &group));
+        }
+        let video = ebml(0xE0, &[ebml(0xB0, &[64]), ebml(0xBA, &[48])].concat());
+        let entry = [ebml(0xD7, &[1]), ebml(0x73C5, &[1]), ebml(0x83, &[1]), ebml(0x86, b"V_VP9"), video].concat();
+        let info = [ebml(0x2A_D7B1, &1_000_000u32.to_be_bytes()), ebml(0x4489, &1000f64.to_be_bytes())].concat();
+        let segment =
+            [ebml(0x1549_A966, &info), ebml(0x1654_AE6B, &ebml(0xAE, &entry)), ebml(0x1F43_B675, &cluster)].concat();
+        let header =
+            [ebml(0x4286, &[1]), ebml(0x42F7, &[1]), ebml(0x4282, b"webm"), ebml(0x4287, &[4]), ebml(0x4285, &[2])]
+                .concat();
+        let file = dir.join("vp9-hdr10plus.webm");
+        std::fs::write(&file, [ebml(0x1A45_DFA3, &header), ebml(0x1853_8067, &segment)].concat()).unwrap();
+        let t = common::Player::new(engine(ExtensionRendererMode::PREFER));
+        let p = &t.player;
+        t.open(&file.display().to_string(), PAUSE);
+        assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+        assert_eq!(p.error(), None);
+        let output = p.video_output().expect("a video output");
+        let peak = |f: &GpuVideoFrame| f.dynamic_hdr.map(|d| d.scene_peak_nits);
+        let first = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
+        assert_eq!(peak(&first), Some(800.0), "the first frame's: {:?}", first.dynamic_hdr);
+        assert_eq!(first.color.transfer, ColorTransfer::Sdr);
+        p.seek_to_millis(300);
+        let none = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |f| peak(f).is_none());
+        assert!(none.is_some(), "frame 3 has none");
+        p.seek_to_millis(700);
+        let later = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |f| peak(f) == Some(400.0));
+        assert!(later.is_some(), "the second scene's peak after a seek");
+    }
+
     /// The GPU for pictures read back (none: frames in memory are read on the CPU anyway).
     fn start_gpu_quietly() {
         let _ = common::start_gpu();
@@ -986,6 +1049,13 @@ fn main() {
                 Box::new({
                     let dir = dir.clone();
                     move || linux::kompoz_decoders_frames_keep_their_own_colours(&dir)
+                }),
+            ),
+            (
+                "webm_hdr10_plus_reaches_each_frame_beside_matroskademux",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::webm_hdr10_plus_reaches_each_frame_beside_matroskademux(&dir)
                 }),
             ),
             (

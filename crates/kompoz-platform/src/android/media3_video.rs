@@ -65,7 +65,7 @@ pub(super) fn natives() -> Vec<super::jni::JNINativeMethod> {
     vec![
         native(c"nativeDecodes", c"([B)Z", native_decodes as *mut c_void),
         native(c"nativeOpen", c"([B[B[I[B)J", native_open as *mut c_void),
-        native(c"nativeDecode", c"(JLjava/nio/ByteBuffer;IIJ)V", native_decode as *mut c_void),
+        native(c"nativeDecode", c"(JLjava/nio/ByteBuffer;IIJ[B)V", native_decode as *mut c_void),
         native(c"nativeDrain", c"(J)V", native_drain as *mut c_void),
         native(c"nativeReset", c"(J)V", native_reset as *mut c_void),
         native(c"nativePending", c"(J)I", native_pending as *mut c_void),
@@ -143,6 +143,7 @@ extern "system" fn native_decode(
     offset: jint,
     size: jint,
     time_us: jlong,
+    supplemental: JObject,
 ) {
     guard("KompozVideoDecoder.nativeDecode", (), || {
         // SAFETY: the env of this native call.
@@ -160,7 +161,10 @@ extern "system" fn native_decode(
             }
             d.to_key = false;
         }
-        if let Err(why) = d.decoder.decode(sample, time_us, &mut d.out) {
+        // (stage 18) the frame's supplemental data: Matroska's BlockAdditional ID 4 beside a VP9 frame (WebM's
+        // HDR10+), which Media3's extractor hands over with the sample
+        let beside = env.bytes(supplemental).and_then(|t35| kompoz_media_engine::software_video::dynamic_of_t35(&t35));
+        if let Err(why) = d.decoder.decode_with(sample, time_us, beside, &mut d.out) {
             log_error(&format!("kompoz: KompozR's video decoder (ExoPlayer): {why}: on from the next key frame"));
             d.to_key = true;
         }

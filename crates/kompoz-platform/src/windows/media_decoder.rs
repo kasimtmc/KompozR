@@ -145,6 +145,9 @@ pub(super) struct SessionLink {
     pub(super) token: u64,
     pub(super) mode: ExtensionRendererMode,
     frames: Mutex<VecDeque<(i64, Arc<GpuVideoFrame>)>>,
+    /// (stage 18) What the session's file's container says: the HDR10+ beside each coded frame (Matroska's
+    /// BlockAdditional, VP9's in WebM), which Media Foundation's sources drop — given to the decoder with its frame.
+    color: Mutex<Option<crate::media_color::MediaColor>>,
     /// How many input types of its a transform of ours took (tests).
     #[allow(dead_code)]
     pub(super) taken: AtomicU64,
@@ -157,11 +160,28 @@ impl SessionLink {
     pub(super) fn new(mode: ExtensionRendererMode) -> Arc<SessionLink> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let token = NEXT.fetch_add(1, Ordering::Relaxed);
-        let link = Arc::new(SessionLink { token, mode, frames: Mutex::new(VecDeque::new()), taken: AtomicU64::new(0) });
+        let link = Arc::new(SessionLink {
+            token,
+            mode,
+            frames: Mutex::new(VecDeque::new()),
+            color: Mutex::new(None),
+            taken: AtomicU64::new(0),
+        });
         let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
         links.retain(|(_, l)| l.strong_count() > 0);
         links.push((token, Arc::downgrade(&link)));
         link
+    }
+
+    /// (stage 18) What the session's file's container says, for its frames' decoder.
+    pub(super) fn set_color(&self, color: crate::media_color::MediaColor) {
+        *self.color.lock().unwrap_or_else(|e| e.into_inner()) = Some(color);
+    }
+
+    /// The HDR10+ carried beside the coded frame at `time` (100 ns units) in the session's file.
+    fn beside(&self, time: i64) -> Option<kompoz_graphics::video::DynamicHdr> {
+        let color = self.color.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        color.and_then(|c| c.beside(time / 10))
     }
 
     fn of_token(token: u64) -> Option<Arc<SessionLink>> {
@@ -996,10 +1016,12 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
             buffer.Lock(&mut p, None, Some(&mut length))?;
             let data = if p.is_null() { &[][..] } else { std::slice::from_raw_parts(p, length as usize) };
             let mut out = Vec::new();
+            // (stage 18) the HDR10+ beside the frame in its file, which the source dropped
+            let beside = s.link.as_ref().and_then(|l| l.beside(time));
             let State { decoder, frames, .. } = &mut *s;
             let Some(decoder) = decoder else { return Err(MF_E_TRANSFORM_TYPE_NOT_SET.into()) };
             // (the time, in 100 ns units, carried through the decoder as it is)
-            let decoded = decoder.decode(data, time, &mut out);
+            let decoded = decoder.decode_with(data, time, beside, &mut out);
             let _ = buffer.Unlock();
             frames.extend(out);
             if let Err(why) = decoded {
@@ -1315,9 +1337,25 @@ mod tests {
     /// # Safety
     /// Media Foundation started, ours registered for AV1.
     unsafe fn session_frames(codec: GUID, units: &[Vec<u8>]) -> Vec<Arc<GpuVideoFrame>> {
+        // SAFETY: as session_frames_of's.
+        unsafe { session_frames_of(codec, units, None) }
+    }
+
+    /// [`session_frames`] for a session whose file's container says `color`.
+    ///
+    /// # Safety
+    /// As session_frames'.
+    unsafe fn session_frames_of(
+        codec: GUID,
+        units: &[Vec<u8>],
+        color: Option<crate::media_color::MediaColor>,
+    ) -> Vec<Arc<GpuVideoFrame>> {
         // SAFETY: the transform called as a topology calls it.
         unsafe {
             let link = SessionLink::new(ExtensionRendererMode::PREFER);
+            if let Some(color) = color {
+                link.set_color(color);
+            }
             let t = our_transform(codec);
             let in_type = MFCreateMediaType().unwrap();
             in_type.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
@@ -1350,6 +1388,60 @@ mod tests {
             take(&t);
             shown
         }
+    }
+
+    /// (stage 18) VP9's HDR10+ in WebM's BlockAdditional, which Media Foundation's sources drop, reaches each frame
+    /// from KompozR's container index of the session's file — every frame its own (frame 3 none), SDR frames too.
+    #[test]
+    fn webm_hdr10_plus_reaches_each_frame_beside_media_foundation_s_source() {
+        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        let Some(dir) = std::env::var_os("KOMPOZ_TEST_MF_DIR") else { return };
+        let units = ivf_frames(&std::fs::read(std::path::Path::new(&dir).join("yuv440.ivf")).unwrap());
+        let ebml = |id: u32, body: &[u8]| {
+            let mut out: Vec<u8> = id.to_be_bytes().into_iter().skip_while(|&b| b == 0).collect();
+            out.push(0x01);
+            out.extend(&(body.len() as u64).to_be_bytes()[1..]);
+            out.extend_from_slice(body);
+            out
+        };
+        let peak = |i: usize| match i {
+            3 => None,
+            _ if i < 3 => Some(800.0),
+            _ => Some(400.0),
+        };
+        let mut cluster = ebml(0xE7, &[0]);
+        for (i, unit) in units.iter().enumerate() {
+            let mut block = vec![0x81];
+            block.extend((i as i16 * 100).to_be_bytes());
+            block.push(0);
+            block.extend_from_slice(unit);
+            let mut group = ebml(0xA1, &block);
+            if let Some(p) = peak(i) {
+                let t35 = hdr10plus_payload(if p > 500.0 { [8000, 6000, 4000] } else { [4000, 3000, 2000] });
+                group.extend(ebml(0x75A1, &ebml(0xA6, &[ebml(0xEE, &[4]), ebml(0xA5, &t35)].concat())));
+            }
+            cluster.extend(ebml(0xA0, &group));
+        }
+        let entry = [ebml(0xD7, &[1]), ebml(0x83, &[1]), ebml(0x86, b"V_VP9")].concat();
+        let info = ebml(0x1549_A966, &ebml(0x2A_D7B1, &1_000_000u32.to_be_bytes()));
+        let segment = [info, ebml(0x1654_AE6B, &ebml(0xAE, &entry)), ebml(0x1F43_B675, &cluster)].concat();
+        let file = [ebml(0x1A45_DFA3, &ebml(0x4282, b"webm")), ebml(0x1853_8067, &segment)].concat();
+        let path = std::env::temp_dir().join(format!("kompoz-mf-additions-{}.webm", std::process::id()));
+        std::fs::write(&path, file).unwrap();
+        let color = crate::media_color::MediaColor::of_uri(&path.display().to_string(), false, |_| true);
+        assert!(color.container.hdr10plus, "the probe finds it");
+        // SAFETY: Media Foundation started for the test.
+        unsafe {
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).unwrap();
+            let registration = Registration::new(ExtensionRendererMode::PREFER);
+            let frames = session_frames_of(MFVideoFormat_VP90, &units, Some(color));
+            assert_eq!(frames.len(), units.len(), "every frame");
+            for (i, f) in frames.iter().enumerate() {
+                assert_eq!(f.dynamic_hdr.map(|d| d.scene_peak_nits), peak(i), "frame {i}");
+            }
+            drop(registration);
+        }
+        let _ = std::fs::remove_file(&path);
     }
 
     /// (stage 18) A session's frames from KompozR's decoders keep their own colours where Media Foundation has no

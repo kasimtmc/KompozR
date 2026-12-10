@@ -75,18 +75,23 @@ use ::windows::Win32::Graphics::Direct3D11::{
 };
 use ::windows::Win32::Graphics::DirectComposition::{IDCompositionDesktopDevice, IDCompositionVisual2};
 use ::windows::Win32::Graphics::Dxgi::Common::{
-    DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_SAMPLE_DESC,
+    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_SAMPLE_DESC,
 };
 use ::windows::Win32::Graphics::Dxgi::{
     DXGI_PRESENT, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
     DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIFactory2, IDXGISwapChain1,
 };
-use ::windows::Win32::Graphics::Dxgi::{DXGI_SHARED_RESOURCE_READ, IDXGIDevice, IDXGIResource1};
+use ::windows::Win32::Graphics::Dxgi::{
+    DXGI_SHARED_RESOURCE_READ, DXGI_SHARED_RESOURCE_WRITE, IDXGIDevice, IDXGIResource1, IDXGISwapChain3,
+};
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
 use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage};
 use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
+use kompoz_gpu::device::{ExternalTarget, Format as GpuFormat};
+use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer, fitted};
+use kompoz_gpu::{HdrEncoding, VideoTarget};
 use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
@@ -797,6 +802,75 @@ struct NativeTarget {
     device: IDCompositionDesktopDevice,
     /// Presented again with the current frame (made, resized) even without a new one.
     dirty: bool,
+    /// (stage 18) Its buffers are scRGB half floats (an HDR frame of KompozR's on an HDR display), else BGRA.
+    hdr: bool,
+    /// (stage 18) The texture the layers' renderer draws a frame into (shared with it), copied into the back buffer.
+    own: Option<OwnTarget>,
+    /// (stage 18) The frame the renderer drew last (drawn again when the window resizes).
+    last_own: Option<Arc<GpuVideoFrame>>,
+}
+
+/// (stage 18) A shared texture of the engine's device the layers' renderer draws frames into.
+struct OwnTarget {
+    texture: ID3D11Texture2D,
+    handle: ::windows::Win32::Foundation::HANDLE,
+    shape: (u32, u32, bool),
+}
+
+impl Drop for OwnTarget {
+    fn drop(&mut self) {
+        if let Some(r) = layer_renderer() {
+            r.forget(ExternalTarget::D3D11(self.handle.0 as usize));
+        }
+        // SAFETY: the texture's shared handle, ours, closed once (after the renderer let go of its import).
+        let _ = unsafe { ::windows::Win32::Foundation::CloseHandle(self.handle) };
+    }
+}
+
+impl OwnTarget {
+    /// A texture `w` × `h` (half floats where `hdr`, else BGRA) the renderer can draw into.
+    fn new(device: &Device, (w, h, hdr): (u32, u32, bool)) -> Option<OwnTarget> {
+        let desc = D3D11_TEXTURE2D_DESC {
+            Width: w,
+            Height: h,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM },
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+            CPUAccessFlags: 0,
+            MiscFlags: (D3D11_RESOURCE_MISC_SHARED.0 | D3D11_RESOURCE_MISC_SHARED_NTHANDLE.0) as u32,
+        };
+        let mut texture = None;
+        // SAFETY: a shared texture made on the engine's device, its NT handle ours (closed when it goes).
+        unsafe {
+            device.device.CreateTexture2D(&desc, None, Some(&mut texture)).ok()?;
+            let texture = texture?;
+            let handle = texture
+                .cast::<IDXGIResource1>()
+                .ok()?
+                .CreateSharedHandle(None, DXGI_SHARED_RESOURCE_READ.0 | DXGI_SHARED_RESOURCE_WRITE.0, None)
+                .ok()?;
+            Some(OwnTarget { texture, handle, shape: (w, h, hdr) })
+        }
+    }
+}
+
+/// (stage 18) The renderer the native layers' frames are drawn with (KompozR's, on the GPU: its colours, LUTs and
+/// tone mapping), made at the first frame one shows; none without a Vulkan device.
+fn layer_renderer() -> Option<&'static VideoLayerRenderer> {
+    static RENDERER: OnceLock<Option<VideoLayerRenderer>> = OnceLock::new();
+    RENDERER.get_or_init(VideoLayerRenderer::spawn).as_ref()
+}
+
+/// (stage 18) The peak of the display the windows are on, cd/m², while Windows shows it in HDR (0: SDR), as the
+/// window last read it.
+static DISPLAY_PEAK: AtomicU32 = AtomicU32::new(0);
+
+/// (stage 18) What the window's monitor shows (its HDR peak; none: SDR): the native layers' frames follow it.
+pub(crate) fn set_display_peak(peak: Option<f32>) {
+    DISPLAY_PEAK.store(peak.map_or(0, f32::to_bits), Ordering::Relaxed);
 }
 
 impl Drop for NativeTarget {
@@ -838,7 +912,17 @@ impl NativeTarget {
             let layer = IDCompositionVisual2::from_raw_borrowed(&raw_visual)?.clone();
             layer.SetContent(&swapchain).ok()?;
             composition.Commit().ok()?;
-            Some(NativeTarget { visual, size, swapchain, layer, device: composition, dirty: true })
+            Some(NativeTarget {
+                visual,
+                size,
+                swapchain,
+                layer,
+                device: composition,
+                dirty: true,
+                hdr: false,
+                own: None,
+                last_own: None,
+            })
         }
     }
 
@@ -874,19 +958,86 @@ impl NativeTarget {
     /// The window resized: the buffers too (the frame presented again).
     fn resize(&mut self, size: (u32, u32)) {
         if size != self.size {
-            // SAFETY: no reference to the old buffers is held (each is taken only for a transfer).
-            let _ = unsafe {
-                self.swapchain.ResizeBuffers(
-                    0,
-                    size.0.max(1),
-                    size.1.max(1),
-                    ::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_UNKNOWN,
-                    DXGI_SWAP_CHAIN_FLAG(0),
-                )
-            };
             self.size = size;
+            self.remake(self.hdr);
         }
         self.dirty = true;
+    }
+
+    /// The buffers made again at the size, scRGB half floats where `hdr`, else BGRA (SDR).
+    fn remake(&mut self, hdr: bool) {
+        use ::windows::Win32::Graphics::Dxgi::Common::{
+            DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+        };
+        let format = if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM };
+        // SAFETY: no reference to the old buffers is held (each is taken only for a transfer or a copy); the colour
+        // space set on the swapchain's newer interface.
+        unsafe {
+            let _ = self.swapchain.ResizeBuffers(
+                0,
+                self.size.0.max(1),
+                self.size.1.max(1),
+                format,
+                DXGI_SWAP_CHAIN_FLAG(0),
+            );
+            if let Ok(three) = self.swapchain.cast::<IDXGISwapChain3>() {
+                let _ = three.SetColorSpace1(if hdr {
+                    DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
+                } else {
+                    DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+                });
+            }
+        }
+        self.hdr = hdr;
+    }
+
+    /// (stage 18) `frame` (KompozR's: a decoder's of its own, or one the colour transform applies to) drawn by the
+    /// layers' renderer — its own colours, its LUT, HDR tone mapped each scene to its own peak for an SDR display or
+    /// kept as scRGB light for an HDR one — fitted, black around, then presented. False where it can't be (no GPU,
+    /// the texture not shared with it): the engine's frame is presented instead.
+    fn present_own(&mut self, device: &Device, frame: &Arc<GpuVideoFrame>) -> bool {
+        let Some(renderer) = layer_renderer() else { return false };
+        let peak = f32::from_bits(DISPLAY_PEAK.load(Ordering::Relaxed));
+        let hdr = peak > 0.0 && frame.is_hdr();
+        if hdr != self.hdr {
+            self.own = None;
+            self.remake(hdr);
+        }
+        let (w, h) = (self.size.0.max(1), self.size.1.max(1));
+        if self.own.as_ref().is_none_or(|o| o.shape != (w, h, hdr)) {
+            self.own = OwnTarget::new(device, (w, h, hdr));
+        }
+        let Some(own) = self.own.as_ref() else { return false };
+        let (video, encoding, format) = if hdr {
+            let video = VideoTarget {
+                hdr: true,
+                sdr_white_nits: 203.0,
+                peak_nits: peak.max(203.0),
+                headroom: peak.max(203.0) / 203.0,
+                wide_gamut: false,
+            };
+            (video, Some(HdrEncoding::ScRgb), GpuFormat::Rgba16f)
+        } else {
+            (VideoTarget::default(), None, GpuFormat::Bgra8)
+        };
+        let size = (w as i32, h as i32);
+        let how = LayerDraw { rect: fitted(frame.display_size, size), video, encoding };
+        if !renderer.draw(frame, ExternalTarget::D3D11(own.handle.0 as usize), size, format, how) {
+            return false;
+        }
+        // SAFETY: the renderer is done with the texture (it waited for its GPU); copied into the back buffer (held
+        // only for the copy) on the engine's device, then presented.
+        unsafe {
+            let Ok(buffer) = self.swapchain.GetBuffer::<ID3D11Texture2D>(0) else { return false };
+            device.context.CopyResource(&buffer, &own.texture);
+            drop(buffer);
+            if self.swapchain.Present(1, DXGI_PRESENT(0)).is_err() {
+                return false;
+            }
+        }
+        self.dirty = false;
+        self.last_own = Some(frame.clone());
+        true
     }
 }
 
@@ -1654,10 +1805,38 @@ impl Shared {
         let mut pts = 0i64;
         // SAFETY: the raw call (S_FALSE, no new frame, is a success the binding wouldn't tell apart).
         let hr = unsafe { (Interface::vtable(engine).OnVideoStreamTick)(Interface::as_raw(engine), &mut pts) };
-        // (stage 17 V7) A native layer's window: the frame presented there, nothing handed to the output.
-        if let Some(native) = inner.native.as_mut()
-            && (hr == HRESULT(0) || native.dirty)
-        {
+        // (stage 17 V7) A native layer's window: the frame presented there, nothing handed to the output. (stage 18)
+        // KompozR's decoders' frames, and every frame while a colour transform or a look applies, drawn by its
+        // renderer; the engine's own presented by the engine otherwise.
+        if inner.native.as_ref().is_some_and(|n| hr == HRESULT(0) || n.dirty) {
+            let fresh = hr == HRESULT(0);
+            let mut frame = None;
+            if fresh && pts >= 0 {
+                frame = self.link.as_ref().and_then(|l| l.frame_at(pts)).map(|own| self.own_frame(own, pts));
+                if frame.is_none() && self.output.as_ref().is_some_and(|o| o.has_transform()) {
+                    // SAFETY: as this function's.
+                    frame = unsafe { self.server_frame(inner, engine, pts) };
+                }
+            }
+            if let (Some(f), Some(output)) = (frame.as_ref(), self.output.as_ref()) {
+                output.apply_transform(f);
+            }
+            let device = inner.device.clone();
+            let native = inner.native.as_mut()?;
+            let again = if fresh { None } else { native.last_own.clone() };
+            if let (Some(f), Some(device)) = (frame.or(again), device)
+                && native.present_own(&device, &f)
+            {
+                if fresh && pts >= 0 {
+                    self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+                }
+                return None;
+            }
+            native.last_own = None;
+            if native.hdr {
+                native.own = None;
+                native.remake(false);
+            }
             let (mut w, mut h) = (0u32, 0u32);
             // SAFETY: a getter, the sizes written; the engine's frame presented under the lock.
             unsafe {
@@ -1682,6 +1861,20 @@ impl Shared {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
             return Some(self.own_frame(own, pts));
         }
+        // SAFETY: as this function's.
+        let frame = unsafe { self.server_frame(inner, engine, pts) };
+        if frame.is_some() && pts >= 0 {
+            self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+        }
+        frame
+    }
+
+    /// The engine's frame at `pts` transferred into a texture of ours (shared with the renderer where it can be, else
+    /// read back), as a frame the renderer converts.
+    ///
+    /// # Safety
+    /// As [`transfer`](Shared::transfer)'s.
+    unsafe fn server_frame(&self, inner: &mut Inner, engine: &IMFMediaEngine, pts: i64) -> Option<Arc<GpuVideoFrame>> {
         let (mut w, mut h) = (0u32, 0u32);
         // SAFETY: a getter, the sizes written.
         unsafe { engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)) }.ok()?;
@@ -1728,10 +1921,6 @@ impl Shared {
         let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
         // SAFETY: the engine writes its frame into our texture (a render target of its device's).
         unsafe { engine.TransferVideoFrame(&target.texture, Some(&src), &dst, Some(&black)) }.ok()?;
-        // pts is in 100 ns units; rounded up so the frame containing it is this one.
-        if pts >= 0 {
-            self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
-        }
         let format = if hdr.is_some() { VideoPixelFormat::Rgba16f } else { VideoPixelFormat::Rgba8 };
         let color = match hdr {
             // (scRGB: linear BT.709, 1.0 = 80 cd/m², past 1 the HDR range.)
@@ -2425,13 +2614,18 @@ fn open_session(
         }),
         engine_ref: Mutex::new(None),
         output: (!audio_only).then(VideoOutput::new),
-        color,
+        color: color.clone(),
         uri: uri.to_string(),
         url: url.clone(),
         is_file,
         audio_only,
         mode,
-        link: Some(SessionLink::new(mode)),
+        // (an audio-only session's too: KompozR's sound decoders follow its mode)
+        link: Some({
+            let link = SessionLink::new(mode);
+            link.set_color(color.clone());
+            link
+        }),
         stream_turn: AtomicU32::new(0),
         running: AtomicBool::new(true),
         ready: AtomicBool::new(false),
@@ -2723,20 +2917,40 @@ impl PlaybackEngine for MfEngine {
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         media_foundation().ok()?;
         self.register_decoders();
-        let own = self.config.extension_renderer_mode != ExtensionRendererMode::OFF;
+        let mode = self.config.extension_renderer_mode;
+        let own = mode != ExtensionRendererMode::OFF;
         Some(Arc::new(move |uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
             // (stage 18) IVF and Ogg Media Foundation doesn't read: KompozR's demuxer and decoder (files)
             let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
             if own
-                && let Some(path) = file
+                && let Some(path) = file.as_ref()
                 && own_container_of(&path.display().to_string(), headers).is_some()
             {
                 let source = std::fs::File::open(path).ok()?;
                 return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
             }
+            // (stage 18) A video KompozR's decoder decodes in this mode: its frame as the player shows it (its own
+            // colours and layout, its dynamic HDR), not the source reader's RGB32 conversion.
+            if own
+                && let Some(path) = file.as_ref()
+                && let Some(codec) = own_codec_of(path)
+                && mode.uses_ours(media_decoder::system_decoder(codec), codec.decodes())
+                && let Some(frame) = std::fs::File::open(path).ok().and_then(|source| {
+                    kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000)
+                })
+            {
+                return Some(frame);
+            }
             decode_frame(uri, position_ms, headers)
         }))
     }
+}
+
+/// (stage 18) The codec of a file's video, where KompozR's demuxer reads the file (MP4, Matroska/WebM, IVF, Ogg).
+fn own_codec_of(path: &std::path::Path) -> Option<kompoz_media_engine::software_video::VideoCodec> {
+    let source = std::fs::File::open(path).ok()?;
+    let demuxer = kompoz_media_engine::software_video::demux::VideoDemuxer::open(Box::new(source))?;
+    demuxer.info().video.as_ref()?.codec
 }
 
 /// The frame of `uri` containing `position_ms`, decoded by a source reader of its own (no engine, no texture),
