@@ -147,7 +147,8 @@ impl Flac {
         }
         let info = info?;
         seek_table.sort_unstable();
-        let duration_us = if info.rate > 0 { (u128::from(info.total) * 1_000_000 / u128::from(info.rate)) as i64 } else { 0 };
+        let duration_us =
+            if info.rate > 0 { (u128::from(info.total) * 1_000_000 / u128::from(info.rate)) as i64 } else { 0 };
         let track = DemuxedTrack {
             id: 1,
             kind: TrackType::AUDIO,

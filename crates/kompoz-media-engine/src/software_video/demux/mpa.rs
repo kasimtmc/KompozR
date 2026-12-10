@@ -60,11 +60,12 @@ fn parse(b: &[u8]) -> Option<Header> {
         _ => [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
     };
     let kbps = u32::from(table[bitrate]);
-    let rate = [44100, 48000, 32000][rate_index] / match version {
-        1 => 1,
-        2 => 2,
-        _ => 4,
-    };
+    let rate = [44100, 48000, 32000][rate_index]
+        / match version {
+            1 => 1,
+            2 => 2,
+            _ => 4,
+        };
     let padding = usize::from((b[2] >> 1) & 1);
     let channels = if b[3] >> 6 == 3 { 1 } else { 2 };
     let samples = match (layer, version) {

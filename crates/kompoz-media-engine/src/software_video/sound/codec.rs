@@ -46,7 +46,9 @@ pub enum SoundCodec {
     Vorbis,
     Flac,
     /// MPEG-1, -2 and -2.5 audio, Layers I, II and III (the layer is read from each frame).
-    Mpeg { layer: u8 },
+    Mpeg {
+        layer: u8,
+    },
     Pcm(PcmFormat),
 }
 
