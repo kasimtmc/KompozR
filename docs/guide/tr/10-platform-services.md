@@ -789,8 +789,12 @@ izi o zaman oynatılamaz diye bildirilir).
 - **macOS**: MP4 ve QuickTime dosyalarında ses AVFoundation'da çalmayı sürdürürken KompozR, VideoToolbox'ın
   çözemediği görüntüyü (VP8; Mac'in donanım çözücüsü yoksa VP9 ve AV1) çözer.
 - **Web**: tarayıcının o kodek için WebCodecs çözücüsü varsa o, yoksa uygulamanın modülüne derlenmiş KompozR
-  çözücüleri (Chrome'da Theora, Safari'de AV1 ya da Ogg, her yerde IVF); tarayıcı sesi çalabiliyorsa `<video>` sesi
-  yine çalar, görüntü ona uyar.
+  çözücüleri (Chrome'da Theora, Safari'de AV1 ya da Ogg, her yerde IVF), sayfanın iş parçacığı dışında bir çözme
+  işçisinde (dosya orada HTTP aralık istekleriyle okunur; büyük bir dosyada uzağa atlamak yalnızca o çevreyi indirir);
+  tarayıcı sesi çalabiliyorsa `<video>` (KompozR görüntüyü gösterdiğinde bir `<audio>`) sesi yine çalar, görüntü ona
+  uyar. HDR kareler renklerini korur (PQ, HLG, BT.2020 ve HDR10'un üst verisi), WebCodecs'inkiler de. Tarayıcının
+  çözemediği HLS ve DASH sürümleri (Media Source Extensions'ının almadığı AV1 ya da VP9) aynı çözücülerle oynar,
+  kaydedilmiş indirmeler de Cache Storage'dan çevrimdışı oynar.
 - **Başsız (headless)**: bu kodekleri KompozR'ın kendi motoru oynatır, her makinede aynı.
 
 Platform dosyanın kabını okuyamıyorsa (macOS'ta WebM, Matroska, Ogg ve IVF; Windows'ta IVF; Windows'un okumadığı bir

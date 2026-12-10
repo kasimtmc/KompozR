@@ -320,10 +320,18 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   own: its sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: a video KompozR decodes
   isn't shown in a native SurfaceView (it goes to the video output); ExoPlayer hands Theora over HTTP to the MediaCodec
   engine by an `.ogv` name only; the MediaCodec engine's key-frame seeks land on the key frame at or before (the
-  device's: the closest). The web: the file is fetched whole for KompozR's decoders (no ranges yet); adaptive streams
-  and stored downloads stay the browser's; WebCodecs frames are shown as SDR; in `PREFER` mode with sound the browser
-  also decodes the video it doesn't show; the module's decoders run on the page's thread (no worker: the module has no
-  shared memory), a few milliseconds a turn, so videos above about 480p drop frames there. Adaptive streams with AV1
+  device's: the closest). The web: KompozR's decoders (and WebCodecs for them) run in one decoding worker, a second
+  instance of the app's module without shared memory: each decoder there is single-threaded (multithreaded AV1/VP9
+  decoding in workers on a cross-origin isolated page needs a build of the module with atomics and shared memory and
+  a thread pool for the decoders, not made yet), so the module's decoders drop frames above about 720p in a release
+  build (the page stays smooth: frames late by half a second are passed over to the next key frame); without a
+  worker (a browser that can't instantiate the module in one) they run on the page's thread from the whole file, as
+  before. The worker reads by synchronous range requests (a server without ranges is read once whole; one that
+  refuses CORS can't be read there). A stream's rendition goes to KompozR's pipeline only if the stream's first
+  segment's codec says so (variants of another codec than the first aren't switched to); a transport stream with its
+  sound muxed in stays the browser's where it plays it (else its picture plays without sound); a stream without a
+  separate audio rendition and with only KompozR's picture plays on a clock of its own. `PREFER` with sound swaps the
+  `<video>` for an `<audio>` (not for a stream: its sound buffer is the element's MediaSource's). Adaptive streams with AV1
   or VP9 on macOS stay AVFoundation's. HDR10+'s dynamic metadata and Dolby Vision aren't carried on KompozR's path on
   any platform (HDR10's static metadata is).
 - HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;

@@ -70,8 +70,15 @@ takes the track under the mode. How each engine places them:
   process's.
 - **AVFoundation (macOS)**: the item's video track disabled where VideoToolbox can't decode it
   (`VTIsHardwareDecodeSupported`, the profile and depth), the picture decoded by KompozR in step with the item's time.
-- **The web**: WebCodecs where the browser has the codec, else KompozR's decoders in the app's module; the
-  `<video>` plays the sound where it can.
+- **The web**: WebCodecs where the browser has the codec, else KompozR's decoders, both in a decoding worker (a
+  second instance of the app's module in a Web Worker): it reads the file by HTTP range requests (a stored
+  download's from Cache Storage, a blob's by slices), demuxes and decodes it off the page's thread, and posts the
+  frames back (WebCodecs' `VideoFrame`s transferred; KompozR's planes, and WebCodecs' HDR, wide-gamut or 10/12-bit
+  frames copied as planes with their H.273 colours and HDR metadata, in transferred buffers). The `<video>` plays
+  the sound where it can (an `<audio>` element in its place once KompozR shows the picture, so the browser decodes
+  no video it doesn't show). HLS and DASH renditions the browser's Media Source Extensions don't take (or any KompozR
+  decodes, in `PREFER`) go through the same pipeline: KompozR's stream player feeds their segments to the worker, the
+  sound staying the element's buffer's.
 - **Headless**: KompozR's own engine.
 
 Where the platform can't read the container, `kompoz_media_engine::software_video`'s own engine plays the picture:

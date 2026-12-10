@@ -71,8 +71,15 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
   Windows'unkinin önünde) süreçte kaydedilen (`MFTRegisterLocal`) KompozR'ın bir çözücü dönüşümü; kayıt sürecindir.
 - **AVFoundation (macOS)**: VideoToolbox'ın çözemediği yerde (`VTIsHardwareDecodeSupported`, profil ve bit derinliği)
   öğenin video izi kapatılır, görüntüyü KompozR öğenin zamanıyla adım adım çözer.
-- **Web**: tarayıcıda kodek varsa WebCodecs, yoksa uygulamanın modülündeki KompozR çözücüleri; `<video>` sesi
-  çalabildiği yerde çalar.
+- **Web**: tarayıcıda kodek varsa WebCodecs, yoksa KompozR çözücüleri; ikisi de bir çözme işçisinde (uygulamanın
+  modülünün bir Web Worker'daki ikinci örneği): dosyayı HTTP aralık istekleriyle okur (kaydedilmiş bir indirmeyi
+  Cache Storage'dan, bir blob'u dilim dilim), sayfanın iş parçacığı dışında ayrıştırıp çözer, kareleri geri gönderir
+  (WebCodecs'in `VideoFrame`'leri aktarılarak; KompozR'ın düzlemleri ve WebCodecs'in HDR, geniş gamlı ya da 10/12
+  bitlik kareleri H.273 renkleri ve HDR üst verisiyle düzlem olarak, aktarılan arabelleklerde). `<video>` sesi
+  çalabildiği yerde çalar (KompozR görüntüyü gösterdiğinde yerini bir `<audio>` öğesi alır; tarayıcı göstermediği
+  videoyu çözmez). Tarayıcının Media Source Extensions'ının almadığı HLS ve DASH sürümleri (`PREFER` kipinde
+  KompozR'ın çözdüğü her biri) aynı yoldan geçer: KompozR'ın yayın oynatıcısı parçalarını işçiye verir, ses öğenin
+  arabelleğinde kalır.
 - **Başsız (headless)**: KompozR'ın kendi motoru.
 
 Platform kabı okuyamıyorsa görüntüyü `kompoz_media_engine::software_video`'nun kendi motoru oynatır: ayıklayıcıları

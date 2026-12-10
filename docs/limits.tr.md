@@ -340,11 +340,18 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (KompozR'ın henüz ses çözücüleri yok). Android: KompozR'ın çözdüğü bir video yerel bir SurfaceView'da gösterilmez
   (video çıkışına gider); ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp
   verir; MediaCodec motorunun anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en
-  yakınına). Web: KompozR'ın çözücüleri için dosya bütün olarak indirilir (henüz parça parça değil); uyarlanabilir
-  yayınlar ve kaydedilmiş indirmeler tarayıcıda kalır; WebCodecs kareleri SDR gösterilir; sesli bir ortamda `PREFER`
-  kipinde tarayıcı göstermediği videoyu da çözer; modülün çözücüleri sayfanın iş parçacığında, her turda birkaç
-  milisaniye çalışır (işçi yok: modülde paylaşılan bellek yok), bu yüzden orada yaklaşık 480p'nin üstündeki videolar
-  kare atlar. macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. HDR10+'nın dinamik üst
+  yakınına). Web: KompozR'ın çözücüleri (ve onlar için WebCodecs) tek bir çözme işçisinde, uygulamanın
+  modülünün paylaşılan belleği olmayan ikinci bir örneğinde çalışır: oradaki her çözücü tek iş parçacıklıdır (çapraz
+  köken yalıtımlı bir sayfada işçilerde çok iş parçacıklı AV1/VP9 çözümü, modülün atomik işlemler ve paylaşılan
+  bellekle bir derlemesini ve çözücüler için bir iş parçacığı havuzunu gerektirir; henüz yapılmadı), bu yüzden
+  modülün çözücüleri sürüm derlemesinde yaklaşık 720p'nin üstünde kare atlar (sayfa akıcı kalır: yarım saniye geciken
+  kareler sonraki anahtar kareye dek atlanır); işçi yoksa (modülü bir işçide örnekleyemeyen bir tarayıcı) eskisi gibi
+  sayfanın iş parçacığında, bütün dosyadan çalışırlar. İşçi eşzamanlı aralık istekleriyle okur (aralık desteklemeyen
+  bir sunucu bir kez bütün okunur; CORS'u reddeden okunamaz). Bir yayının sürümü KompozR'ın yoluna yalnızca ilk
+  parçasının kodeki öyle diyorsa gider (ilkinden başka kodekteki sürümlere geçilmez); sesi içine katılmış bir taşıma
+  akışı, tarayıcı onu oynatıyorsa tarayıcıda kalır (yoksa görüntüsü sessiz oynar); ayrı ses sürümü olmayan ve yalnızca
+  KompozR'ın görüntüsü olan bir yayın kendi saatiyle oynar. Sesli `PREFER`, `<video>`'yu bir `<audio>` ile değiştirir
+  (bir yayında değil: ses arabelleği öğenin MediaSource'unundur). macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. HDR10+'nın dinamik üst
   verisi ve Dolby Vision hiçbir platformda KompozR'ın yolunda taşınmaz (HDR10'un durağan üst verisi taşınır).
 - HDR (PQ, HLG; Windows'ta scRGB): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
   ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta
