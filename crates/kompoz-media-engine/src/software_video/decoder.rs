@@ -54,6 +54,12 @@ fn thread_count(threads: usize) -> usize {
     if threads > 0 {
         return threads;
     }
+    // (the fast cores: on a phone with 6 fast cores of 8, AV1 1080p decoded at 290-296 frames a second on 6 threads
+    // against 279-281 on 8, SVT-AV1's at 228-236 against 151-153, and VP9 frame-parallel as fast on 6 as on 8; the
+    // web counts its worker pool's threads)
+    #[cfg(not(target_family = "wasm"))]
+    return kompoz_cpus::fast_cores().clamp(1, 8);
+    #[cfg(target_family = "wasm")]
     kompoz_thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8)
 }
 

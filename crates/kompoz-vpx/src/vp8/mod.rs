@@ -101,15 +101,16 @@ struct FrameHeader {
 }
 
 impl Vp8Decoder {
-    /// A decoder using as many threads as the machine has fast cores (at most 8; [`kompoz_cpus::fast_cores`]): a
-    /// frame's threads wait for each other, so one on a phone's slow core holds the others back (1080p with one
-    /// token partition on an 8-core phone with 6 fast cores: 133 frames a second on 4 threads, 54 on 8).
+    /// A decoder using as many threads as the machine has fast cores, at most 4 ([`kompoz_cpus::fast_cores`]): a
+    /// frame's threads wait for each other, so one on a phone's slow core holds the others back, and past four the
+    /// rows' hand-offs cost more than the threads bring (1080p on an 8-core phone with 6 fast cores, one token
+    /// partition: 135 frames a second on 4 threads, 47-60 on 6, 32-37 on 8; eight partitions: 94-98, 96-115, 88-93).
     pub fn new() -> Vp8Decoder {
         // (the web: the worker pool's threads where the page is cross-origin isolated, else one)
         #[cfg(not(target_family = "wasm"))]
-        let threads = kompoz_cpus::fast_cores().min(8);
+        let threads = kompoz_cpus::fast_cores().min(4);
         #[cfg(target_family = "wasm")]
-        let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(4);
         Vp8Decoder::with_threads(threads)
     }
 

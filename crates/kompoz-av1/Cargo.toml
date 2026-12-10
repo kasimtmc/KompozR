@@ -35,6 +35,10 @@ zerocopy = { version = "0.8", features = ["derive"] }
 # (Arm 32-bit Linux and Android: the CPU's features from the kernel, `getauxval`.)
 # (stage 18) The web's threaded module (wasm32 with shared memory): parking_lot's threads park as the module's do,
 # with wasm's atomic wait (its "nightly" parker; the module is built on a nightly); without it they can't park.
+# (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kompoz-cpus = { path = "../kompoz-cpus" }
+
 [target.'cfg(all(target_family = "wasm", target_feature = "atomics"))'.dependencies]
 parking_lot_core = { version = "0.10", features = ["nightly"] }
 

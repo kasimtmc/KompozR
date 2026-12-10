@@ -117,16 +117,14 @@ impl Default for Vp9Decoder {
 }
 
 impl Vp9Decoder {
-    /// A decoder using as many threads as the machine has cores (at most 8; [`kompoz_cpus::all_cores`], slow ones
-    /// included), decoding frame-parallel if that is two or more ([`Vp9Decoder::with_threads_auto`]). Frame-parallel
-    /// threads take the oldest frame's work as it comes rather than waiting for each other, so a slow core still
-    /// helps: on an 8-core phone with 6 fast cores it decoded 1080p at 112 frames a second on 4 threads and 127 on 8.
-    /// (VP8's [`Vp8Decoder::new`](crate::Vp8Decoder::new), whose threads wait for each other, counts fast cores
-    /// only.)
+    /// A decoder using as many threads as the machine has fast cores (at most 8; [`kompoz_cpus::fast_cores`]),
+    /// decoding frame-parallel if that is two or more ([`Vp9Decoder::with_threads_auto`]). On an 8-core phone with 6
+    /// fast cores, 1080p with four tile columns decoded frame-parallel at 116 frames a second on 4 threads, 156-158
+    /// on 6 and 146-155 on 8 (the slow cores' threads add nothing), plain at 88-109, 103-107 and 87.
     pub fn new() -> Vp9Decoder {
         // (the web: the worker pool's threads where the page is cross-origin isolated, else one)
         #[cfg(not(target_family = "wasm"))]
-        let threads = kompoz_cpus::all_cores().min(8);
+        let threads = kompoz_cpus::fast_cores().min(8);
         #[cfg(target_family = "wasm")]
         let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(8);
         Vp9Decoder::with_threads_auto(threads)
