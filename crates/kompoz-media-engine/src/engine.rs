@@ -713,6 +713,9 @@ pub struct EngineConfig {
     pub audio_only: bool,
     /// (stage 17 V8) Which engine plays on Android (ignored elsewhere).
     pub android_engine: crate::types::AndroidEngine,
+    /// (stage 18) Whether KompozR's own video decoders play a picture: where the platform has none (the default),
+    /// never, or first.
+    pub extension_renderer_mode: crate::types::ExtensionRendererMode,
 }
 
 /// The platform's engine maker.

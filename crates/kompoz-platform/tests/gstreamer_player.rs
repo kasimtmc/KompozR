@@ -14,8 +14,9 @@ mod common;
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use super::common;
     use kompoz_coroutines::Dispatcher;
-    use kompoz_media_engine::engine::PlaybackEngine;
+    use kompoz_media_engine::engine::{PlaybackEngine, VideoOutput};
     use kompoz_media_engine::*;
     use kompoz_platform::linux::media_player::GstEngine;
     use std::cell::{Cell, RefCell};
@@ -421,6 +422,239 @@ mod linux {
         assert!(decoder("/no/such/file.mkv", 0, &BTreeMap::new()).is_none());
     }
 
+    // ---- (stage 18) KompozR's decoders as GStreamer elements ----
+
+    use kompoz_platform::linux::media_player::kompoz_decoders_opened;
+
+    pub fn engine(mode: ExtensionRendererMode) -> Rc<dyn PlaybackEngine> {
+        Rc::new(GstEngine::new(false, Some("fakeaudiosink")).with_mode(mode))
+    }
+
+    /// The frame a picture of tests/media/make-software.sh's fixtures is (a white bar 8 × (n + 1) wide on frame n,
+    /// rows 64 to 87).
+    fn frame_number(w: usize, rgba: &[u8]) -> i64 {
+        let white = (0..w).take_while(|&x| rgba[(76 * w + x) * 4] > 160).count() as i64;
+        (white + 4) / 8 - 1
+    }
+
+    /// The number of the next frame handed to the output (within `timeout`) that is `want`.
+    fn shown_frame(t: &common::Player, output: &VideoOutput, timeout: Duration, want: i64) -> Option<i64> {
+        let last = Cell::new(None);
+        t.until(timeout, |_| {
+            if let Some((w, _, rgba)) = common::take_picture(output) {
+                last.set(Some(frame_number(w as usize, &rgba)));
+            }
+            last.get() == Some(want)
+        });
+        last.get()
+    }
+
+    /// AV1, VP9, VP8 and Theora played by KompozR's decoders inside GStreamer's pipeline (PREFER): the picture's
+    /// size, the video track playable, the frames shown, exact seeks to the frame there (forwards and back), the end
+    /// reached as the pipeline's clock says.
+    pub fn kompoz_decoders_play_and_seek() {
+        for clip in ["sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv", "sw-theora.ogv"] {
+            let before = kompoz_decoders_opened();
+            let t = common::Player::new(engine(ExtensionRendererMode::PREFER));
+            let p = &t.player;
+            t.open(&common::fixtures().join(clip).display().to_string(), PAUSE);
+            assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{clip}: opens");
+            assert_eq!(p.error(), None, "{clip}");
+            assert!(kompoz_decoders_opened() > before, "{clip}: KompozR's decoder decodes it");
+            assert_eq!((p.video_width(), p.video_height()), (160, 96), "{clip}");
+            let video: Vec<MediaTrack> = p.tracks().into_iter().filter(|t| t.r#type == TrackType::VIDEO).collect();
+            assert!(video.len() == 1 && video[0].playable, "{clip}: {video:?}");
+            let output = p.video_output().expect("a video output");
+            assert_eq!(shown_frame(&t, &output, Duration::from_secs(5), 0), Some(0), "{clip}: the first frame");
+            for (ms, frame) in [(1_250, 12), (450, 4), (1_900, 19)] {
+                p.seek_to_millis(ms);
+                assert_eq!(
+                    shown_frame(&t, &output, Duration::from_secs(5), frame),
+                    Some(frame),
+                    "{clip}: an exact seek to {ms} ms shows frame {frame}"
+                );
+            }
+            p.seek_to_millis(0);
+            let ended = Rc::new(Cell::new(0));
+            let e = ended.clone();
+            p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+            let started = Instant::now();
+            p.play();
+            assert!(t.until(Duration::from_secs(10), |_| ended.get() == 1), "{clip}: ends");
+            let took = started.elapsed();
+            assert!(
+                took > Duration::from_millis(1_500),
+                "{clip}: played on the clock, not as fast as it decodes: {took:?}"
+            );
+            assert!(p.stats().rendered_frames >= 15, "{clip}: {:?}", p.stats());
+        }
+    }
+
+    /// The session's mode picks the decoder: with GStreamer's Theora decoders ranked out (`main`), ON plays
+    /// sw-theora.ogv by KompozR's (its track playable), OFF doesn't (a codec error, as for any stream no decoder
+    /// takes; no picture); ON leaves VP9 to GStreamer's own, which has one.
+    pub fn the_mode_chooses_the_decoder() {
+        let theora = common::fixtures().join("sw-theora.ogv").display().to_string();
+        let open = |mode, clip: &str| {
+            let before = kompoz_decoders_opened();
+            let t = common::Player::new(engine(mode));
+            t.open(clip, PAUSE);
+            let done = t.until(Duration::from_secs(20), |p| {
+                p.error().is_some() || (p.has_media() && p.tracks().iter().any(|t| t.r#type == TrackType::VIDEO))
+            });
+            let video = t.player.tracks().into_iter().find(|t| t.r#type == TrackType::VIDEO);
+            // (a stream no decoder takes fails the media as a codec error: GStreamer's way, whatever the mode)
+            let codec_error = matches!(t.player.error(), Some(VideoPlayerError::CodecError { .. }));
+            let playable = if codec_error { Some(false) } else { video.map(|v| v.playable) };
+            (done, playable, kompoz_decoders_opened() > before, t)
+        };
+        let (done, playable, ours, _t) = open(ExtensionRendererMode::ON, &theora);
+        assert!(done && playable == Some(true) && ours, "ON, no other Theora decoder: ours ({playable:?}, {ours})");
+        let (done, playable, ours, t) = open(ExtensionRendererMode::OFF, &theora);
+        assert!(done && playable == Some(false) && !ours, "OFF: none ({playable:?}, {ours})");
+        t.wait(Duration::from_millis(500));
+        assert!(t.player.video_output().is_none_or(|o| common::take_picture(&o).is_none()), "OFF: no picture");
+        let vp9 = common::fixtures().join("sw-vp9.webm").display().to_string();
+        let (done, playable, ours, _t) = open(ExtensionRendererMode::ON, &vp9);
+        assert!(done && playable == Some(true) && !ours, "ON with GStreamer's VP9 decoder: its own ({ours})");
+    }
+
+    /// The planar formats (4:2:0, 4:2:2, 4:4:4 at 8, 10, 12 bits; G'B'R'; grey) reach the GPU as their decoder gave
+    /// them (no conversion): GStreamer's own (ON; frames in memory: VA-API's are left out) and KompozR's (PREFER), the
+    /// picture's colour as made. Fixtures made with the local FFmpeg (libvpx-vp9, libaom), skipped without it.
+    pub fn planar_formats_come_to_the_gpu_as_decoded(dir: &Path) {
+        use kompoz_media_engine::VideoPixelFormat as F;
+        let dir = dir.join("formats");
+        let _ = std::fs::create_dir_all(&dir);
+        let cases: [(&str, &str, &str, F); 16] = [
+            ("libvpx-vp9", "yuv420p", "webm", F::I420),
+            ("libvpx-vp9", "yuv422p", "webm", F::I422),
+            ("libvpx-vp9", "yuv444p", "webm", F::I444),
+            ("libvpx-vp9", "yuv440p", "webm", F::I444),
+            ("libvpx-vp9", "yuv420p10le", "webm", F::I010),
+            ("libvpx-vp9", "yuv422p10le", "webm", F::I210),
+            ("libvpx-vp9", "yuv444p10le", "webm", F::I410),
+            ("libvpx-vp9", "yuv420p12le", "webm", F::I012),
+            ("libvpx-vp9", "yuv422p12le", "webm", F::I212),
+            ("libvpx-vp9", "yuv444p12le", "webm", F::I412),
+            ("libvpx-vp9", "gbrp", "webm", F::I444),
+            ("libvpx-vp9", "gbrp10le", "webm", F::I410),
+            ("libvpx-vp9", "gbrp12le", "webm", F::I412),
+            ("libaom-av1", "gray", "mkv", F::Gray8),
+            ("libaom-av1", "gray10le", "mkv", F::Gray10),
+            ("libaom-av1", "gray12le", "mkv", F::I012),
+        ];
+        start_gpu_quietly();
+        for (encoder, pix, ext, want) in cases {
+            let file = dir.join(format!("{pix}.{ext}"));
+            if !file.is_file() {
+                let (colour, extra): (&str, &[&str]) = if pix.starts_with("gray") {
+                    ("gray", &["-cpu-used", "8"])
+                } else {
+                    ("red", &["-deadline", "realtime"])
+                };
+                let made = std::process::Command::new("ffmpeg")
+                    .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+                    .arg(format!("color=c={colour}:s=64x48:r=10:d=0.5"))
+                    .args(["-pix_fmt", pix, "-c:v", encoder, "-b:v", "200k"])
+                    .args(extra)
+                    .arg(&file)
+                    .status()
+                    .is_ok_and(|s| s.success());
+                if !made {
+                    println!("  (FFmpeg couldn't make {pix} with {encoder}: left out)");
+                    continue;
+                }
+            }
+            for mode in [ExtensionRendererMode::PREFER, ExtensionRendererMode::ON] {
+                let t = common::Player::new(engine(mode));
+                let p = &t.player;
+                t.open(&file.display().to_string(), PAUSE);
+                assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{pix}: opens");
+                if mode == ExtensionRendererMode::ON && p.error().is_some() {
+                    println!("  ({pix}: GStreamer's decoder refuses it: {:?})", p.error());
+                    continue;
+                }
+                assert_eq!(p.error(), None, "{pix} {mode:?}");
+                let output = p.video_output().expect("a video output");
+                let frame = RefCell::new(None);
+                t.until(Duration::from_secs(5), |_| {
+                    let mut f = frame.borrow_mut();
+                    *f = f.take().or_else(|| common::take_gpu_frame(&output));
+                    f.is_some()
+                });
+                let frame = frame.into_inner().unwrap_or_else(|| panic!("{pix} {mode:?}: a frame"));
+                if !matches!(frame.buffer, kompoz_media_engine::VideoBuffer::Planes { .. }) {
+                    println!("  ({pix} {mode:?}: decoded by the GPU: {:?})", frame.format);
+                    continue;
+                }
+                println!("  {pix} {mode:?}: {:?} {:?}", frame.format, frame.color.matrix);
+                // (GStreamer's AV1 decoder gives grey above 8 bits as 4:2:0: its choice, also taken as it is)
+                if mode == ExtensionRendererMode::PREFER || encoder == "libvpx-vp9" || pix == "gray" {
+                    assert_eq!(frame.format, want, "{pix} {mode:?}: as decoded");
+                }
+                if pix.starts_with("gbr") {
+                    assert_eq!(frame.color.matrix, kompoz_media_engine::YCbCrMatrix::Identity, "{pix}: G'B'R'");
+                }
+                let (w, h, rgba) = common::picture_of(&frame).expect("the picture");
+                assert_eq!((w, h), (64, 48), "{pix}");
+                let px = &rgba[(24 * 64 + 32) * 4..][..3];
+                let (r, g, b) = (px[0] as i32, px[1] as i32, px[2] as i32);
+                if pix.starts_with("gray") {
+                    assert!(
+                        (r - g).abs() < 8 && (g - b).abs() < 8 && (100..160).contains(&g),
+                        "{pix} {mode:?}: grey {px:?}"
+                    );
+                } else {
+                    assert!(r > 200 && g < 50 && b < 50, "{pix} {mode:?}: red {px:?}");
+                }
+            }
+        }
+    }
+
+    /// HDR10's static metadata the container has (FFmpeg keeps hdr10.mp4's in Matroska) reaches the frames of
+    /// KompozR's decoders, through the caps they give.
+    pub fn hdr10_metadata_reaches_kompoz_decoders_frames(dir: &Path) {
+        for (encoder, file) in [("libaom-av1", "av1-mastering.mkv"), ("libvpx-vp9", "vp9-mastering.webm")] {
+            let file = dir.join(file);
+            if !file.is_file() {
+                let made = std::process::Command::new("ffmpeg")
+                    .args(["-v", "error", "-y", "-i"])
+                    .arg(common::fixtures().join("hdr10.mp4"))
+                    .args(["-frames:v", "3", "-pix_fmt", "yuv420p10le", "-c:v", encoder, "-cpu-used", "8"])
+                    .arg(&file)
+                    .status()
+                    .is_ok_and(|s| s.success());
+                if !made {
+                    println!("  (FFmpeg couldn't make {}: left out)", file.display());
+                    continue;
+                }
+            }
+            let t = common::Player::new(engine(ExtensionRendererMode::PREFER));
+            let p = &t.player;
+            t.open(&file.display().to_string(), PAUSE);
+            assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{file:?}: opens");
+            assert_eq!(p.error(), None);
+            let output = p.video_output().expect("a video output");
+            let frame = RefCell::new(None);
+            t.until(Duration::from_secs(5), |_| {
+                let mut f = frame.borrow_mut();
+                *f = f.take().or_else(|| common::take_gpu_frame(&output));
+                f.is_some()
+            });
+            let frame = frame.into_inner().expect("a frame");
+            let hdr = frame.color.hdr.unwrap_or_else(|| panic!("{file:?}: HDR10's metadata: {:?}", frame.color));
+            assert_eq!((hdr.max_content_light_level, hdr.max_frame_average_light_level), (1000.0, 400.0), "{hdr:?}");
+            assert!((hdr.max_mastering_luminance - 1000.0).abs() < 1.0, "{hdr:?}");
+            assert!((hdr.green.0 - 0.265).abs() < 0.001 && (hdr.white.1 - 0.329).abs() < 0.001, "{hdr:?}");
+        }
+    }
+
+    /// The GPU for pictures read back (none: frames in memory are read on the CPU anyway).
+    fn start_gpu_quietly() {
+        let _ = common::start_gpu();
+    }
+
     pub fn released_sessions_stop_at_once(clip: &Path) {
         // (many opens in a row: each previous session released as the next opens, and the last disposed of)
         let t = Player::new();
@@ -442,7 +676,10 @@ fn main() {
         kompoz_runtime::set_ui_thread();
         // (stage 18) No DTS decoder, as on most phones: GStreamer reads this as it starts, before anything else runs
         let ranks = std::env::var("GST_PLUGIN_FEATURE_RANK").unwrap_or_default();
-        let ranks = [ranks.as_str(), "dtsdec:NONE,avdec_dca:NONE"].into_iter().filter(|r| !r.is_empty());
+        // (stage 18) Nor a Theora one (the_mode_chooses_the_decoder: KompozR's in its place)
+        let ranks = [ranks.as_str(), "dtsdec:NONE,avdec_dca:NONE,theoradec:NONE,avdec_theora:NONE"]
+            .into_iter()
+            .filter(|r| !r.is_empty());
         // SAFETY: the process's only thread yet.
         unsafe { std::env::set_var("GST_PLUGIN_FEATURE_RANK", ranks.collect::<Vec<_>>().join(",")) };
         let required = std::env::var("KOMPOZ_GSTREAMER_REQUIRED").is_ok_and(|v| v == "1");
@@ -478,7 +715,35 @@ fn main() {
                 as std::rc::Rc<dyn kompoz_media_engine::engine::PlaybackEngine>
         };
         let dts = linux::dts_fixtures(&dir);
+        let formats_dir = dir.clone();
         let tests: Vec<(&str, Box<dyn Fn()>)> = vec![
+            // (stage 18) KompozR's decoders inside GStreamer's pipeline.
+            ("kompoz_decoders_play_and_seek", Box::new(linux::kompoz_decoders_play_and_seek)),
+            ("the_mode_chooses_the_decoder", Box::new(linux::the_mode_chooses_the_decoder)),
+            (
+                "planar_formats_come_to_the_gpu_as_decoded",
+                Box::new(move || linux::planar_formats_come_to_the_gpu_as_decoded(&formats_dir)),
+            ),
+            (
+                "hdr10_metadata_reaches_kompoz_decoders_frames",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::hdr10_metadata_reaches_kompoz_decoders_frames(&dir)
+                }),
+            ),
+            (
+                "hdr_media_comes_to_the_gpu_from_kompoz_decoders",
+                Box::new(move || {
+                    common::hdr_media_comes_to_the_gpu_as_decoded(
+                        linux::engine(kompoz_media_engine::ExtensionRendererMode::PREFER),
+                        &common::HdrExpect {
+                            clips: vec!["vp9-hdr10.webm", "av1-hdr10.mkv"],
+                            buffer: |frame| matches!(frame.buffer, kompoz_media_engine::VideoBuffer::Planes { .. }),
+                            engine: "GStreamer with KompozR's decoders",
+                        },
+                    )
+                }),
+            ),
             (
                 "sound_no_decoder_takes",
                 Box::new(move || match &dts {

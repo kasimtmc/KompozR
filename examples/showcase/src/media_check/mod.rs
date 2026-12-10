@@ -12,6 +12,7 @@ pub mod engine;
 pub mod native;
 pub mod picture;
 pub mod session;
+pub mod software;
 pub mod streams;
 pub mod transformer;
 
@@ -19,7 +20,8 @@ use kompoz::prelude::*;
 
 /// Whether the check was asked for.
 pub fn asked() -> bool {
-    kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK").is_some_and(|v| v == "1" || v == "native")
+    kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK")
+        .is_some_and(|v| v == "1" || v == "native" || v == "software")
         || std::path::Path::new("kompoz-media-check").exists()
         || transformer::asked()
 }

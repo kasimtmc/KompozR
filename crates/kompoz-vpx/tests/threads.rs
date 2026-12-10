@@ -194,6 +194,7 @@ fn damage(data: &[u8], vp9: bool) {
     for threads in common::THREADS {
         for (seed, cut) in [(1u32, false), (7, false), (3, true)] {
             let mut d9 = kompoz_vpx::Vp9Decoder::with_threads(threads);
+            let mut f9 = kompoz_vpx::Vp9Decoder::with_frame_parallel(threads);
             let mut d8 = kompoz_vpx::Vp8Decoder::with_threads(threads);
             let mut state = seed;
             for (i, p) in packets.iter().enumerate() {
@@ -210,8 +211,58 @@ fn damage(data: &[u8], vp9: bool) {
                         }
                     }
                 }
-                let _ = if vp9 { d9.decode(&p) } else { d8.decode(&p) };
+                if vp9 {
+                    let _ = d9.decode(&p);
+                    let _ = f9.decode(&p);
+                } else {
+                    let _ = d8.decode(&p);
+                }
             }
+            while f9.flush().is_some() {}
         }
+    }
+}
+
+/// Frame-parallel VP9 holds one frame back: flushing gives it, and a reset (a seek) then decodes from a key frame
+/// as a new decoder does, the same frames as decoding without frame parallelism.
+#[test]
+fn frame_parallel_flush_and_seek() {
+    let Some(path) =
+        common::stream("vp9-mt-intra", &args(&moving("1288x724", 6), &["-b:v", "3M", "-tile-columns", "0", "-g", "2"]))
+    else {
+        return;
+    };
+    let data = std::fs::read(path).unwrap();
+    let packets: Vec<Vec<u8>> =
+        kompoz_vpx::ivf::IvfReader::new(&data).unwrap().map(|p| p.unwrap().data.to_vec()).collect();
+    let md5 = |f: &kompoz_vpx::Frame| common::md5_hex(&f.to_packed_visible());
+    // Each packet's frame, decoded plainly.
+    let mut plain = kompoz_vpx::Vp9Decoder::with_threads(4);
+    let want: Vec<Option<(String, bool)>> =
+        packets.iter().map(|p| plain.decode(p).unwrap().map(|f| (md5(&f), f.keyframe))).collect();
+    let key = (2..packets.len()).find(|&i| want[i].as_ref().is_some_and(|w| w.1)).expect("a later key frame");
+    for threads in [2, 3, 4, 8] {
+        let mut d = kompoz_vpx::Vp9Decoder::with_frame_parallel(threads);
+        let mut got = Vec::new();
+        // The first packets, then the end of the stream: every frame comes out.
+        for p in &packets[..key - 1] {
+            got.extend(d.decode(p).unwrap().map(|f| md5(&f)));
+        }
+        while let Some(f) = d.flush() {
+            got.push(md5(&f));
+        }
+        let expect: Vec<String> = want[..key - 1].iter().flatten().map(|w| w.0.clone()).collect();
+        assert_eq!(got, expect, "{threads} threads: before the seek");
+        // A seek to the key frame.
+        d.reset();
+        got.clear();
+        for p in &packets[key..] {
+            got.extend(d.decode(p).unwrap().map(|f| md5(&f)));
+        }
+        while let Some(f) = d.flush() {
+            got.push(md5(&f));
+        }
+        let expect: Vec<String> = want[key..].iter().flatten().map(|w| w.0.clone()).collect();
+        assert_eq!(got, expect, "{threads} threads: after the seek");
     }
 }

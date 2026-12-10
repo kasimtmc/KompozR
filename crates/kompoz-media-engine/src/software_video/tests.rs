@@ -1,0 +1,443 @@
+//! KompozR's own video decoding in the player, on streams FFmpeg makes here (skipped where there is no `ffmpeg`
+//! with the encoders): every container read with its times and key frames, seeks, the frames shown against a
+//! clock, frames dropped when late, the engine of our own, the tracks' `playable`, the decoders' mode.
+
+use super::demux::{Container, VideoDemuxer};
+use super::presenter::{CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SourceNext};
+use super::{SoftwareVideoDecoder, VideoCodec, xiph_lace, xiph_unlace};
+use crate::engine::{SerialQueue, SessionEvent, SessionListener, VideoOutput};
+use crate::types::{ExtensionRendererMode, TrackType};
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// 30 frames a second, a key frame every 10.
+const FRAMES: usize = 30;
+const FRAME_US: i64 = 33_333;
+
+fn dir() -> PathBuf {
+    let d = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tmp/kompoz-software-video"));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// A stream FFmpeg makes (`name`, made once), or none without FFmpeg or the encoder.
+fn stream(name: &str, video: &[&str], audio: bool, format: &[&str]) -> Option<PathBuf> {
+    let path = dir().join(name);
+    if path.exists() {
+        return Some(path);
+    }
+    let tmp = dir().join(format!("tmp-{}-{name}", std::process::id()));
+    let mut c = Command::new("ffmpeg");
+    c.args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=64x48:rate=30"]);
+    if audio {
+        c.args(["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]);
+    }
+    c.args(["-frames:v", &FRAMES.to_string(), "-g", "10", "-keyint_min", "10"]);
+    c.args(video);
+    if audio {
+        c.args(["-t", "1"]);
+    }
+    c.args(format);
+    c.arg(&tmp);
+    match c.status() {
+        Ok(s) if s.success() => {
+            std::fs::rename(&tmp, &path).ok()?;
+            Some(path)
+        }
+        _ => {
+            let _ = std::fs::remove_file(&tmp);
+            eprintln!("  ({name}: no ffmpeg or encoder here; skipped)");
+            None
+        }
+    }
+}
+
+const VP9: &[&str] = &["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-b:v", "200k"];
+const VP8: &[&str] = &["-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-b:v", "200k"];
+const AV1: &[&str] = &["-c:v", "libaom-av1", "-cpu-used", "8", "-usage", "realtime", "-b:v", "200k"];
+const THEORA: &[&str] = &["-c:v", "libtheora", "-q:v", "5"];
+
+/// Every stream the tests read: (file, container, codec).
+fn streams() -> Vec<(PathBuf, Container, VideoCodec)> {
+    let made = [
+        ("vp9.webm", VP9, true, &["-c:a", "libopus"][..], Container::Matroska, VideoCodec::Vp9),
+        // (a live WebM: clusters of unknown size, no cues: seeks walk the clusters)
+        ("vp9-live.webm", VP9, false, &["-live", "1", "-f", "webm"][..], Container::Matroska, VideoCodec::Vp9),
+        ("vp8.webm", VP8, true, &["-c:a", "libvorbis"][..], Container::Matroska, VideoCodec::Vp8),
+        ("av1.webm", AV1, false, &[][..], Container::Matroska, VideoCodec::Av1),
+        ("theora.mkv", THEORA, false, &[][..], Container::Matroska, VideoCodec::Theora),
+        ("av1.mp4", AV1, true, &["-c:a", "aac"][..], Container::Mp4, VideoCodec::Av1),
+        ("vp9.mp4", VP9, false, &[][..], Container::Mp4, VideoCodec::Vp9),
+        ("vp9-frag.mp4", VP9, false, &["-movflags", "frag_keyframe+empty_moov"][..], Container::Mp4, VideoCodec::Vp9),
+        ("theora.ogv", THEORA, true, &["-c:a", "libvorbis"][..], Container::Ogg, VideoCodec::Theora),
+        ("vp9.ivf", VP9, false, &[][..], Container::Ivf, VideoCodec::Vp9),
+        ("vp8.ivf", VP8, false, &[][..], Container::Ivf, VideoCodec::Vp8),
+        ("av1.ivf", AV1, false, &[][..], Container::Ivf, VideoCodec::Av1),
+    ];
+    made.into_iter()
+        .filter_map(|(name, v, a, f, container, codec)| Some((stream(name, v, a, f)?, container, codec)))
+        .collect()
+}
+
+fn frames(d: &mut VideoDemuxer) -> Vec<(i64, bool, usize)> {
+    let mut out = Vec::new();
+    loop {
+        match d.next() {
+            SourceNext::Frame(f) => out.push((f.pts_us, f.key, f.data.len())),
+            SourceNext::Pending => continue,
+            SourceNext::End => return out,
+        }
+    }
+}
+
+fn near(a: i64, b: i64) -> bool {
+    (a - b).abs() <= 1_000
+}
+
+#[test]
+fn containers_give_every_frame_with_its_time_and_key_frames() {
+    for (path, container, codec) in streams() {
+        let mut d = VideoDemuxer::open_file(&path).unwrap_or_else(|| panic!("{}: not opened", path.display()));
+        let info = d.info().clone();
+        assert_eq!(info.container, container, "{}", path.display());
+        let video = info.video.clone().unwrap();
+        assert_eq!(video.codec, Some(codec), "{}", path.display());
+        assert_eq!((video.width, video.height), (64, 48), "{}", path.display());
+        // (a live file says no duration)
+        let live = path.to_string_lossy().contains("live");
+        assert!(
+            (live && info.duration_us == 0) || (990_000..=1_100_000).contains(&info.duration_us),
+            "{}: {}",
+            path.display(),
+            info.duration_us
+        );
+        let all = frames(&mut d);
+        assert_eq!(all.len(), FRAMES, "{}", path.display());
+        for (i, (pts, key, size)) in all.iter().enumerate() {
+            assert!(near(*pts, i as i64 * FRAME_US), "{} frame {i}: {pts}", path.display());
+            assert_eq!(*key, i % 10 == 0, "{} frame {i}", path.display());
+            assert!(*size > 0 || codec == VideoCodec::Theora, "{} frame {i}", path.display());
+        }
+        // (each decodes, every frame given)
+        let mut decoder = SoftwareVideoDecoder::new(codec, &video.config, video.hints, 2).unwrap();
+        d.seek(0);
+        let mut out = Vec::new();
+        loop {
+            match d.next() {
+                SourceNext::Frame(f) => decoder.decode(&f.data, f.pts_us, &mut out).unwrap(),
+                SourceNext::Pending => continue,
+                SourceNext::End => break,
+            }
+        }
+        decoder.drain(&mut out);
+        assert_eq!(out.len(), FRAMES, "{}", path.display());
+        assert!(out.windows(2).all(|w| w[0].pts_us < w[1].pts_us), "{}", path.display());
+        assert_eq!(out[0].frame.display_size, (64, 48), "{}", path.display());
+    }
+}
+
+#[test]
+fn seeks_land_on_the_key_frame_before() {
+    for (path, _, _) in streams() {
+        let mut d = VideoDemuxer::open_file(&path).unwrap();
+        for (target, key) in [(500_000, 10), (0, 0), (900_000, 20), (340_000, 10), (100_000, 0)] {
+            let landed = d.seek(target);
+            assert!(landed.is_some_and(|l| near(l, key * FRAME_US)), "{} to {target}: {landed:?}", path.display());
+            let SourceNext::Frame(f) = d.next() else { panic!("{}: nothing after a seek", path.display()) };
+            assert!(f.key && near(f.pts_us, key * FRAME_US), "{} to {target}: {} {}", path.display(), f.pts_us, f.key);
+        }
+    }
+}
+
+#[test]
+fn tracks_say_which_are_playable() {
+    let Some(path) = stream("vp9.webm", VP9, true, &["-c:a", "libopus"]) else { return };
+    let d = VideoDemuxer::open_file(&path).unwrap();
+    assert!(d.info().webm);
+    let tracks = super::tracks_of(d.info());
+    let video = tracks.iter().find(|t| t.r#type == TrackType::VIDEO).unwrap();
+    assert!(video.playable && video.selected);
+    assert_eq!(video.sample_mime_type.as_deref(), Some("video/x-vnd.on2.vp9"));
+    let audio = tracks.iter().find(|t| t.r#type == TrackType::AUDIO).unwrap();
+    assert!(!audio.playable);
+    assert_eq!(audio.sample_mime_type.as_deref(), Some("audio/opus"));
+    // (a film whose picture plays isn't refused for its sound)
+    assert_eq!(crate::engine::unplayable_sound(&tracks, true), None);
+}
+
+#[test]
+fn the_mode_chooses_whose_decoder() {
+    use ExtensionRendererMode::*;
+    assert!(!super::uses_ours(OFF, "video/x-vnd.on2.vp9", false));
+    assert!(super::uses_ours(ON, "video/x-vnd.on2.vp9", false));
+    assert!(!super::uses_ours(ON, "video/x-vnd.on2.vp9", true));
+    assert!(super::uses_ours(PREFER, "video/av01", true));
+    assert!(!super::uses_ours(PREFER, "video/avc", false));
+    assert_eq!(ExtensionRendererMode::default(), ON);
+}
+
+#[test]
+fn key_frames_are_told_from_the_bitstream() {
+    assert!(VideoCodec::Vp8.is_key_frame(&[0x50, 0x02, 0]));
+    assert!(!VideoCodec::Vp8.is_key_frame(&[0x51, 0x02, 0]));
+    // (VP9 profile 0: frame marker 10, profile 00, show_existing 0, frame_type 0 / 1)
+    assert!(VideoCodec::Vp9.is_key_frame(&[0b1000_0010]));
+    assert!(!VideoCodec::Vp9.is_key_frame(&[0b1000_0110]));
+    assert!(!VideoCodec::Vp9.is_key_frame(&[0b1000_1000]));
+    // (AV1: a temporal delimiter, then a sequence header)
+    assert!(VideoCodec::Av1.is_key_frame(&[0x12, 0x00, 0x0A, 0x01, 0x00]));
+    assert!(!VideoCodec::Av1.is_key_frame(&[0x12, 0x00, 0x32, 0x01, 0x00]));
+    assert!(VideoCodec::Theora.is_key_frame(&[0x00]));
+    assert!(!VideoCodec::Theora.is_key_frame(&[0x40]));
+    assert!(!VideoCodec::Theora.is_key_frame(&[0x80]));
+    let laced = xiph_lace(&[&[1; 300], &[2; 3], &[3; 5]]);
+    let back = xiph_unlace(&laced).unwrap();
+    assert_eq!(back.iter().map(|p| p.len()).collect::<Vec<_>>(), vec![300, 3, 5]);
+    assert_eq!(VideoCodec::of_mime("video/x-vp9, profile=(string)2"), Some(VideoCodec::Vp9));
+    assert_eq!(VideoCodec::of_fourcc(b"AV01"), Some(VideoCodec::Av1));
+}
+
+#[test]
+fn damaged_files_end_without_panicking() {
+    for (path, _, _) in streams() {
+        let bytes = std::fs::read(&path).unwrap();
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        for round in 0..40 {
+            let mut b = bytes.clone();
+            if round % 2 == 0 {
+                b.truncate((seed % b.len() as u64) as usize);
+            }
+            for _ in 0..8 {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let at = (seed % b.len().max(1) as u64) as usize;
+                if let Some(x) = b.get_mut(at) {
+                    *x ^= (seed >> 32) as u8;
+                }
+            }
+            let Some(mut d) = VideoDemuxer::open_bytes(b) else { continue };
+            let video = d.info().video.clone();
+            let mut decoder =
+                video.as_ref().and_then(|v| SoftwareVideoDecoder::new(v.codec?, &v.config, v.hints, 1).ok());
+            let mut out = Vec::new();
+            for _ in 0..1000 {
+                match d.next() {
+                    SourceNext::Frame(f) => {
+                        if let Some(dec) = decoder.as_mut() {
+                            let _ = dec.decode(&f.data, f.pts_us, &mut out);
+                            out.clear();
+                        }
+                    }
+                    SourceNext::Pending => {}
+                    SourceNext::End => break,
+                }
+            }
+            d.seek(400_000);
+            let _ = d.next();
+        }
+    }
+}
+
+/// A clock a test sets.
+#[derive(Default)]
+struct TestClock {
+    now: AtomicI64,
+    running: std::sync::atomic::AtomicBool,
+}
+
+impl PresentationClock for TestClock {
+    fn now_us(&self) -> Option<i64> {
+        self.running.load(Ordering::SeqCst).then(|| self.now.load(Ordering::SeqCst))
+    }
+    fn rate(&self) -> f64 {
+        if self.running.load(Ordering::SeqCst) { 1.0 } else { 0.0 }
+    }
+}
+
+fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !f() {
+        assert!(start.elapsed() < Duration::from_secs(20), "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn presenter(path: &std::path::Path) -> (SoftwareVideo, Arc<TestClock>, Arc<Mutex<Vec<PresenterEvent>>>, VideoOutput) {
+    let d = VideoDemuxer::open_file(path).unwrap();
+    let v = d.info().video.clone().unwrap();
+    let decoder = SoftwareVideoDecoder::new(v.codec.unwrap(), &v.config, v.hints, 2).unwrap();
+    let clock = Arc::new(TestClock::default());
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let output = VideoOutput::new();
+    let e = Arc::clone(&events);
+    let video = SoftwareVideo::start(
+        Box::new(d),
+        decoder,
+        output.clone(),
+        clock.clone(),
+        Box::new(move |event| e.lock().unwrap().push(event)),
+    );
+    (video, clock, events, output)
+}
+
+#[test]
+fn frames_show_when_the_clock_reaches_them() {
+    for (path, _, _) in streams() {
+        let (video, clock, events, _) = presenter(&path);
+        // (the first frame at once, before the clock runs: a paused player's picture)
+        wait_for("the first frame", || video.displayed_us() == Some(0));
+        assert!(events.lock().unwrap().contains(&PresenterEvent::Shown { pts_us: 0, seek: 0 }));
+        assert!(events.lock().unwrap().contains(&PresenterEvent::Size(64, 48)));
+        clock.running.store(true, Ordering::SeqCst);
+        for frame in [3i64, 4, 12, 13, 29] {
+            let t = frame * FRAME_US + 5_000;
+            clock.now.store(t, Ordering::SeqCst);
+            video.wake();
+            wait_for("the frame due", || video.displayed_us().is_some_and(|d| near(d, frame * FRAME_US)));
+            // (never a frame ahead of the clock)
+            std::thread::sleep(Duration::from_millis(15));
+            assert!(near(video.displayed_us().unwrap(), frame * FRAME_US), "{} at {t}", path.display());
+        }
+        wait_for("the end", || events.lock().unwrap().contains(&PresenterEvent::Ended));
+        let stats = video.stats();
+        // (frames passed by the clock's jumps were dropped, not shown)
+        assert!(stats.dropped > 0 && stats.shown >= 6, "{}: {stats:?}", path.display());
+        video.release();
+    }
+}
+
+#[test]
+fn exact_seeks_show_the_target_frame_and_key_seeks_the_key_frame() {
+    for (path, _, _) in streams() {
+        let (video, clock, events, _) = presenter(&path);
+        wait_for("the first frame", || video.displayed_us().is_some());
+        let n = video.seek(500_000, true);
+        wait_for("the seek", || {
+            events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n))
+        });
+        let shown = video.displayed_us().unwrap();
+        assert!(near(shown, 15 * FRAME_US), "{}: exact seek showed {shown}", path.display());
+        // (a time between two frames: the frame on screen then, the one before it)
+        let n = video.seek(15 * FRAME_US + FRAME_US / 2, true);
+        wait_for("the seek between frames", || {
+            events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n))
+        });
+        let shown = video.displayed_us().unwrap();
+        assert!(near(shown, 15 * FRAME_US), "{}: a seek between frames showed {shown}", path.display());
+        let n = video.seek(500_000, false);
+        wait_for("the key seek", || {
+            events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n))
+        });
+        assert!(near(video.displayed_us().unwrap(), 10 * FRAME_US), "{}", path.display());
+        // (then playing from there)
+        clock.now.store(20 * FRAME_US + 1000, Ordering::SeqCst);
+        clock.running.store(true, Ordering::SeqCst);
+        video.wake();
+        wait_for("frame 20", || video.displayed_us().is_some_and(|d| near(d, 20 * FRAME_US)));
+        // (a seek past the end shows the last frame)
+        let n = video.seek(5_000_000, true);
+        wait_for("the seek past the end", || {
+            events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n))
+        });
+        assert!(near(video.displayed_us().unwrap(), 29 * FRAME_US), "{}", path.display());
+        video.release();
+    }
+}
+
+#[test]
+fn far_behind_the_clock_decoding_skips_to_the_next_key_frame() {
+    let Some(path) = stream("vp9.ivf", VP9, false, &[]) else { return };
+    let (video, clock, _, _) = presenter(&path);
+    wait_for("the first frame", || video.displayed_us().is_some());
+    // (the clock a second ahead of what is decoded: the frames up to the next key frame aren't decoded)
+    clock.now.store(25 * FRAME_US, Ordering::SeqCst);
+    clock.running.store(true, Ordering::SeqCst);
+    video.wake();
+    wait_for("frame 25", || video.displayed_us().is_some_and(|d| d >= 20 * FRAME_US));
+    let stats = video.stats();
+    assert!(stats.decoded < FRAMES as u64 - 5, "{stats:?}");
+    assert!(stats.dropped >= 5, "{stats:?}");
+    video.release();
+}
+
+#[test]
+fn the_engine_of_our_own_plays_seeks_and_ends() {
+    use crate::engine::PlaybackEngine;
+    let Some(path) = stream("vp9.webm", VP9, true, &["-c:a", "libopus"]) else { return };
+    let queue = Arc::new(SerialQueue::default());
+    let listener = SessionListener::new(1, Arc::clone(&queue));
+    let engine = super::SoftwareEngine::new(&crate::engine::EngineConfig::default());
+    let session = engine.open(path.to_str().unwrap(), listener, &Default::default());
+    let events = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
+    let poll = |events: &Arc<Mutex<Vec<SessionEvent>>>| {
+        let waker = std::task::Waker::noop();
+        while let std::task::Poll::Ready(job) = queue.poll_next(waker) {
+            if let crate::engine::Job::Event { event, .. } = job {
+                events.lock().unwrap().push(event);
+            }
+        }
+    };
+    let has = |events: &Arc<Mutex<Vec<SessionEvent>>>, f: &dyn Fn(&SessionEvent) -> bool| {
+        poll(events);
+        events.lock().unwrap().iter().any(f)
+    };
+    wait_for("ready", || has(&events, &|e| matches!(e, SessionEvent::Ready(_))));
+    let ready = events.lock().unwrap().iter().find_map(|e| match e {
+        SessionEvent::Ready(i) => Some(i.clone()),
+        _ => None,
+    });
+    let ready = ready.unwrap();
+    assert_eq!((ready.width, ready.height), (64, 48));
+    assert_eq!(ready.mime_type.as_deref(), Some("video/webm"));
+    assert!(ready.duration_ms >= 990 && ready.duration_ms <= 1100, "{}", ready.duration_ms);
+    let tracks = events.lock().unwrap().iter().find_map(|e| match e {
+        SessionEvent::Tracks(t) => Some(t.clone()),
+        _ => None,
+    });
+    assert!(tracks.unwrap().iter().any(|t| t.r#type == TrackType::AUDIO && !t.playable));
+    let output = session.video_output().unwrap();
+    wait_for("a frame", || session.displayed_frame_ms() == Some(0));
+    assert!(output.generation() > 0);
+    session.seek_to(600);
+    wait_for("the seek", || has(&events, &|e| *e == SessionEvent::SeekCompleted(600)));
+    assert_eq!(session.displayed_frame_ms(), Some(600));
+    assert_eq!(session.position_ms(), 600);
+    session.play();
+    wait_for("the end", || has(&events, &|e| *e == SessionEvent::Ended));
+    // (in real time: 0.4 s of picture left)
+    assert!(session.stats().rendered_frames >= 5, "{:?}", session.stats());
+    session.release();
+    // (opening a media whose video this mode doesn't decode fails with a codec error)
+    let config = crate::engine::EngineConfig {
+        extension_renderer_mode: ExtensionRendererMode::OFF,
+        ..crate::engine::EngineConfig::default()
+    };
+    let queue2 = Arc::new(SerialQueue::default());
+    let off = super::SoftwareEngine::new(&config).open(
+        path.to_str().unwrap(),
+        SessionListener::new(1, Arc::clone(&queue2)),
+        &Default::default(),
+    );
+    wait_for("the error", || {
+        matches!(
+            queue2.poll_next(std::task::Waker::noop()),
+            std::task::Poll::Ready(crate::engine::Job::Event {
+                event: SessionEvent::Error(crate::engine::SessionErrorKind::Codec, _),
+                ..
+            })
+        )
+    });
+    off.release();
+}
+
+#[test]
+fn thumbnails_are_decoded_at_their_time() {
+    let Some(path) = stream("av1.mp4", AV1, true, &["-c:a", "aac"]) else { return };
+    let frame = super::decode_frame(Box::new(std::fs::File::open(&path).unwrap()), 500_000).unwrap();
+    assert_eq!((frame.width, frame.height), (64, 48));
+    assert_eq!(frame.rgba.len(), 64 * 48 * 4);
+}

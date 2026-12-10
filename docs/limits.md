@@ -291,8 +291,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `<video>` per session.
 - Frames go to the GPU as the decoder gave them (stage 17 V7): YCbCr (4:2:0, 8 to 16 bits) made RGB by the renderer
   with the stream's matrix, range, chroma siting and transfer. (stage 18) The renderer also draws every layout
-  KompozR's own software decoders give (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; the player's engines don't use
-  them yet): three planes at 4:2:0, 4:2:2, 4:4:0 or 4:4:4, 8, 10 or 12 bits; RGB coded in planes (VP9's sRGB, AV1's
+  KompozR's own software decoders give (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; every engine's where the
+  platform can't decode a video: below): three planes at 4:2:0, 4:2:2, 4:4:0 or 4:4:4, 8, 10 or 12 bits; RGB coded in planes (VP9's sRGB, AV1's
   identity matrix); luma alone (AV1's monochrome, shown grey). Their frames are handed over without a copy
   (`video::software` in kompoz-graphics) and uploaded as planes; tests compare each layout with FFmpeg's own
   conversion. 8-bit chroma that is subsampled is interpolated by the GPU's texture filter at 8 bits: up to 3 codes of
@@ -315,6 +315,31 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture and dmabuf paths are tested where there is a
   GPU (the dmabuf one on this machine's Intel GPU; the Direct3D 11 one has no GPU on CI: its import isn't run
   there).
+- (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`)
+  where the platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default),
+  for every such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; one on
+  the web): 1080p AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where the platform reads the
+  container they run inside its engine, the sound and the clock its own: GStreamer elements of the process
+  (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`, ranked above every decoder, each refusing to
+  open unless its session's mode uses it; their frames handed over as decoded, copied only where the element after
+  them reads no video metas; colours GStreamer has no name for — YCgCo, ICtCp, ST 2085, the derived matrices — reach
+  the renderer as unspecified, so guessed; HDR10+'s dynamic metadata isn't carried), a Media3 extension renderer, the
+  MediaCodec engine's own path, a Media Foundation decoder registered in the process (the mode is the process's, not
+  each player's: the most permissive of the open ones applies; its frames given to Media Foundation as NV12, P010,
+  P016, YUY2, Y210, Y216, AYUV, Y416 or RGB, 12-bit RGB kept at 10 bits; YCgCo, ICtCp and the other matrices Media
+  Foundation has no name for given as unknown), AVFoundation with its video disabled (the sound AVPlayer's), the
+  web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the platform can't read
+  the container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media Extensions) on Windows,
+  IVF and an Ogg the browser can't play on the web — KompozR's own engine plays the picture alone on a clock of its
+  own: its sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: a video KompozR decodes
+  isn't shown in a native SurfaceView (it goes to the video output); ExoPlayer hands Theora over HTTP to the MediaCodec
+  engine by an `.ogv` name only; the MediaCodec engine's key-frame seeks land on the key frame at or before (the
+  device's: the closest). The web: the file is fetched whole for KompozR's decoders (no ranges yet); adaptive streams
+  and stored downloads stay the browser's; WebCodecs frames are shown as SDR; in `PREFER` mode with sound the browser
+  also decodes the video it doesn't show; the module's decoders run on the page's thread (no worker: the module has no
+  shared memory), a few milliseconds a turn, so videos above about 480p drop frames there. Adaptive streams with AV1
+  or VP9 on macOS stay AVFoundation's. HDR10+'s dynamic metadata and Dolby Vision aren't carried on KompozR's path on
+  any platform (HDR10's static metadata is).
 - HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
   shown as HDR where the display is (`LocalHdrCapabilities`: macOS's EDR headroom, Windows' HDR on its monitor;
   Linux with `KOMPOZ_HDR=1`, where the compositor manages HDR and says nothing to apps): the window then turns to an
@@ -322,8 +347,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   EDR) and back 2 s after; `KOMPOZ_HDR=0` keeps it SDR. SDR white is taken as BT.2408's 203 cd/m² (Windows' "SDR
   content brightness" isn't read). No HDR display was at hand: the HDR swapchains are untested on a real one; the
   encodings and tone mapping are pixel-checked on lavapipe. Windows: HDR media come as the engine's scRGB (its own
-  conversion), and its HEVC, VP9 and AV1 need the system's extensions (absent on CI's server: the HDR test skips
-  them there). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan
+  conversion), and its HEVC needs the system's extension (absent on CI's server: the HDR test skips it there; VP9 and
+  AV1 play through KompozR's decoders without theirs, stage 18). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan
   imports where they are, sampled through a YCbCr conversion of the decoder's external format (checked on a Xiaomi 14
   Ultra, HDR10+ and Dolby Vision's own decoder too; the emulator's driver reads its decoders' chroma in the wrong
   layout, so frames go through memory there); a device that can't import falls back to GLES copies into RGBA for good;

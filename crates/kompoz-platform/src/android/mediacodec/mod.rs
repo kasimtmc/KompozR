@@ -28,6 +28,7 @@ mod ffi;
 mod frames;
 mod player;
 mod probe;
+mod software;
 mod source;
 mod thumbnail;
 
@@ -59,6 +60,8 @@ struct Java {
     request_focus: MethodId,
     abandon_focus: MethodId,
     has_decoder: MethodId,
+    /// (stage 18) `hasDecoderProfile(mime, profiles)`: a decoder of the type listing one of the profiles.
+    has_decoder_profile: MethodId,
     has_encoder: MethodId,
 }
 
@@ -93,6 +96,60 @@ fn has_decoder(mime: &str) -> bool {
     let Some(found) = found else { return false };
     KNOWN.lock().unwrap_or_else(|e| e.into_inner()).insert(mime.to_string(), found);
     found
+}
+
+/// (stage 18) Whether one of the device's decoders of `mime` lists one of `profiles` (MediaCodecInfo.CodecProfileLevel's)
+/// or lists none (it says nothing of them), asked once per type and profiles.
+fn has_decoder_profile(mime: &str, profiles: &[i32]) -> bool {
+    static KNOWN: Mutex<BTreeMap<(String, Vec<i32>), bool>> = Mutex::new(BTreeMap::new());
+    let key = (mime.to_string(), profiles.to_vec());
+    if let Some(&known) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return known;
+    }
+    let found = (|| {
+        let java = JAVA.get()?;
+        let env = super::network::thread_env()?;
+        let m = env.new_bytes(mime.as_bytes())?;
+        let p = env.new_ints(profiles)?;
+        Some(env.call_static_boolean(
+            java.class.object(),
+            java.has_decoder_profile,
+            &[jvalue::from(m.object()), jvalue::from(p.object())],
+        ))
+    })();
+    let Some(found) = found else { return false };
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner()).insert(key, found);
+    found
+}
+
+/// Whether the device decodes the video track `format` (its codec, and the profile and depth its configuration
+/// says).
+fn device_decodes(format: &super::ndk_media::TrackFormat) -> bool {
+    super::ndk_media::device_decodes(format, has_decoder, has_decoder_profile)
+}
+
+/// How the video track `format` plays under `mode`.
+fn video_path(
+    format: &super::ndk_media::TrackFormat,
+    mode: kompoz_media_engine::ExtensionRendererMode,
+) -> super::ndk_media::VideoPath {
+    super::ndk_media::video_path(format, mode, has_decoder, has_decoder_profile)
+}
+
+/// (stage 18) The frame at `position_ms` of `uri` as this engine's thumbnails decode it (the device's decoder, else
+/// KompozR's own): the ExoPlayer engine's too, where MediaMetadataRetriever can't decode it.
+pub(super) fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<kompoz_media_engine::engine::VideoFrame> {
+    thumbnail::frame_at(uri, position_ms, headers)
+}
+
+/// (stage 18) Whether `uri` has a video only KompozR's own reader lists (Theora's): local media by its first bytes,
+/// HTTP by its name (`.ogv`: nothing read on the calling thread, the UI thread).
+pub(super) fn has_own_video(uri: &str, headers: &[u8]) -> bool {
+    let lower = uri.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return super::media3::named_ogg_video(uri);
+    }
+    source::Source::open(uri, headers).is_ok_and(|s| player::own_video_format(&s).is_some())
 }
 
 /// Whether the device has an encoder of `mime` (`hdr`: HEVC Main 10's), asked once per type.
@@ -145,6 +202,7 @@ pub(super) fn load(env: &Env<'_>) {
             request_focus: s(c"requestFocus", c"(JI)Z")?,
             abandon_focus: s(c"abandonFocus", c"(J)V")?,
             has_decoder: s(c"hasDecoder", c"([B)Z")?,
+            has_decoder_profile: s(c"hasDecoderProfile", c"([B[I)Z")?,
             has_encoder: s(c"hasEncoder", c"([BZ)Z")?,
             class: env.new_global(class.object())?,
         };
@@ -267,7 +325,13 @@ impl PlaybackEngine for MediaCodecEngine {
             InterruptionMode::DuckOthers => 2,
         };
         let (uri, out, st, audio_only) = (uri.to_string(), output.clone(), status.clone(), self.config.audio_only);
-        let open = player::Opening { headers, audio_only, session: id, interruption_mode: mode };
+        let open = player::Opening {
+            headers,
+            audio_only,
+            session: id,
+            interruption_mode: mode,
+            extension_renderer_mode: self.config.extension_renderer_mode,
+        };
         let spawned = std::thread::Builder::new().name("kompoz-mediacodec".into()).spawn(move || {
             // (attached to the VM for the thread's life: MediaExtractor's HTTP and the Java calls need it)
             let _ = super::network::thread_env();
@@ -386,6 +450,10 @@ impl PlaybackSession for MediaCodecSession {
     }
 
     fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
+        // (stage 18: a picture KompozR's own decoder decodes goes to the output alone)
+        if surface.is_some() && self.status.software.load(Ordering::Relaxed) {
+            return false;
+        }
         let window = match surface {
             Some(NativeVideoSurface::Android { surface }) => {
                 let Some(env) = VM.get().and_then(|vm| vm.env()) else { return false };

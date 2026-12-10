@@ -2284,6 +2284,204 @@ class WebPlatform {
         this.glue.release(handle);
     }
 
+    // (stage 18) The element stops reading its source (KompozR's decoders show the picture and the media has no
+    // sound to play): the browser drops the connection and its decoder; the element stays the session's (its handle
+    // the records' key) and tells nothing more.
+    mediaDetach(handle) {
+        const m = this.media.get(handle);
+        if (!m) return;
+        m.ready = false;
+        m.detached = true;
+        m.v.pause();
+        m.v.removeAttribute("src");
+        m.v.load();
+    }
+
+    // (stage 18) `url`'s body fetched whole with `headers` (`name\tvalue` lines): the file KompozR's decoders read
+    // where the browser doesn't decode its video. A `media` record `done` with `id` once it is there.
+    mediaFetchWith(id, url, headers) {
+        const h = {};
+        for (const line of headers ? headers.split("\n") : []) {
+            const tab = line.indexOf("\t");
+            if (tab > 0) h[line.substring(0, tab)] = line.substring(tab + 1);
+        }
+        fetch(url, headers ? { headers: h } : {})
+            .then((r) => (r.ok ? r.arrayBuffer() : null))
+            .catch(() => null)
+            .then((b) => {
+                this.mediaJobs.set(id, b ? new Uint8Array(b) : null);
+                this.record("media", id, "done");
+            });
+    }
+
+    // (stage 18) Whether WebCodecs' VideoDecoder decodes `codec` (`vp09.00.10.08`, `av01.0.04M.08`, `vp8`) at
+    // `w` × `h`: a `done` record of `id`, its bytes [1] or none.
+    codecsSupported(id, codec, w, h) {
+        const done = (yes) => {
+            this.mediaJobs.set(id, yes ? new Uint8Array([1]) : null);
+            this.record("media", id, "done");
+        };
+        if (typeof VideoDecoder !== "function" || typeof EncodedVideoChunk !== "function") return done(false);
+        VideoDecoder.isConfigSupported({ codec, codedWidth: w, codedHeight: h })
+            .then((s) => done(!!(s && s.supported)), () => done(false));
+    }
+
+    // (stage 18) A WebCodecs decoder of `codec` for a session whose picture KompozR shows: its handle (0 if none
+    // could be made). Rust feeds it the demuxer's coded frames (codecsDecode), and asks at each turn for the frame
+    // due at the clock's time (codecsShow); the frame shown is the object of its own handle (`picture`, the
+    // VideoBuffer::Web source the renderer copies with copyExternalImageToTexture, as an element's).
+    codecsNew(codec, w, h) {
+        if (typeof VideoDecoder !== "function") return 0;
+        const r = {
+            config: { codec, codedWidth: w, codedHeight: h, optimizeForLatency: true },
+            frames: [],
+            before: null,
+            shown: null,
+            target: null,
+            flushed: false,
+            failed: "",
+            decoded: 0,
+            dropped: 0,
+            picture: 0,
+            closed: false,
+        };
+        r.decoder = new VideoDecoder({
+            output: (frame) => {
+                if (r.closed) return frame.close();
+                r.decoded++;
+                // (after a seek: those before its target kept back, the last of them shown if none comes after)
+                if (r.target !== null && frame.timestamp < r.target) {
+                    if (r.before) r.before.close();
+                    r.before = frame;
+                    return;
+                }
+                let i = r.frames.length;
+                while (i > 0 && r.frames[i - 1].timestamp > frame.timestamp) i--;
+                r.frames.splice(i, 0, frame);
+                this.schedule();
+            },
+            error: (e) => {
+                r.failed = String((e && e.message) || e) || "error";
+                this.glue.log(1, `kompoz: WebCodecs' decoder of ${codec} failed: ${r.failed}`);
+                this.schedule();
+            },
+        });
+        r.decoder.configure(r.config);
+        // (a placeholder until a frame is shown: the renderer copies nothing of it)
+        r.picture = this.glue.add({ kompozNoFrame: true });
+        const handle = this.glue.add(r);
+        return handle;
+    }
+
+    codecsDecode(handle, key, us, bytes) {
+        const r = this.glue.get(handle);
+        if (!r || r.closed || r.failed || r.decoder.state !== "configured") return;
+        r.decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: us, data: bytes }));
+    }
+
+    // The stream's end: what the decoder holds handed out.
+    codecsFlush(handle) {
+        const r = this.glue.get(handle);
+        if (!r || r.closed || r.failed || r.decoder.state !== "configured") return;
+        const decoder = r.decoder;
+        decoder.flush().then(
+            () => {
+                if (r.decoder === decoder) r.flushed = true;
+                this.schedule();
+            },
+            () => {},
+        );
+    }
+
+    // A seek: what the decoder holds and the frames waiting forgotten; frames before `target` µs kept back (NaN:
+    // a seek to the key frame, its first frame shown).
+    codecsReset(handle, target) {
+        const r = this.glue.get(handle);
+        if (!r || r.closed) return;
+        for (const f of r.frames) f.close();
+        r.frames = [];
+        if (r.before) r.before.close();
+        r.before = null;
+        r.flushed = false;
+        r.target = Number.isFinite(target) ? target : null;
+        if (r.failed) return;
+        // (a decoder's flush under way is aborted by its reset: a new decoder's promise is the one waited for)
+        r.decoder.reset();
+        r.decoder.configure(r.config);
+    }
+
+    // How many frames are on their way or wait (the decoder's queue and the frames decoded, not shown yet).
+    codecsQueued(handle) {
+        const r = this.glue.get(handle);
+        if (!r || r.closed) return 0;
+        return (r.decoder.state === "configured" ? r.decoder.decodeQueueSize : 0) + r.frames.length;
+    }
+
+    // The frame due at `now` µs shown (`seeking`: the first one after the seek's target at once, whatever the time):
+    // its time; -1 none now; -2 the stream's every frame shown; -3 the decoder failed.
+    codecsShow(handle, now, seeking) {
+        const r = this.glue.get(handle);
+        if (!r || r.closed) return -1;
+        if (r.failed) return -3;
+        let due = null;
+        if (seeking) {
+            due = r.frames.shift() || null;
+            // (a target between two frames: the frame on screen then, the one before it)
+            if (due && r.before && r.target !== null && due.timestamp > r.target) {
+                r.frames.unshift(due);
+                due = r.before;
+                r.before = null;
+            }
+            if (!due && r.flushed) {
+                due = r.before;
+                r.before = null;
+                if (!due) return -2;
+            }
+            if (!due) return -1;
+            if (r.before) r.before.close();
+            r.before = null;
+            r.target = null;
+        } else {
+            while (r.frames.length && r.frames[0].timestamp <= now) {
+                if (due) {
+                    due.close();
+                    r.dropped++;
+                }
+                due = r.frames.shift();
+            }
+            if (!due) return r.flushed && !r.frames.length && r.decoder.decodeQueueSize === 0 ? -2 : -1;
+        }
+        const before = r.shown;
+        r.shown = due;
+        this.glue.objects[r.picture] = due;
+        if (before) before.close();
+        return due.timestamp;
+    }
+
+    // What a decoder knows: its shown frame's handle, width and height as shown, frames decoded and dropped.
+    codecsInfo(handle) {
+        const r = this.glue.get(handle);
+        if (!r) return "";
+        const f = r.shown;
+        return `${r.picture} ${f ? f.displayWidth : 0} ${f ? f.displayHeight : 0} ${r.decoded} ${r.dropped}`;
+    }
+
+    codecsDrop(handle) {
+        const r = this.glue.get(handle);
+        if (!r) return;
+        r.closed = true;
+        for (const f of r.frames) f.close();
+        r.frames = [];
+        if (r.before) r.before.close();
+        if (r.shown) r.shown.close();
+        r.before = r.shown = null;
+        try {
+            if (r.decoder.state !== "closed") r.decoder.close();
+        } catch {}
+        this.glue.release(r.picture);
+        this.glue.release(handle);
+    }
+
     // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds`, the frame
     // drawn into a canvas fitted to `max`; its bytes (width, height, RGBA) kept for the module, a `thumbnail`
     // record told. `headers` fetch the file first; `blob` (a file the app holds) is played as it is.
@@ -2307,30 +2505,42 @@ class WebPlatform {
         v.addEventListener(
             "loadeddata",
             () => {
+                // (stage 18) Drawn once the sought frame is the element's: Chrome's `seeked` can come while it
+                // still holds the frame before (the first), so a frame callback is waited for, or a little time.
+                const draw = () => {
+                    const [vw, vh] = [v.videoWidth, v.videoHeight];
+                    if (!vw || !vh) return finish(null);
+                    const k = Math.min(1, max / Math.max(vw, vh));
+                    const [w, h] = [Math.max(1, Math.round(vw * k)), Math.max(1, Math.round(vh * k))];
+                    const c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
+                    c.width = w;
+                    c.height = h;
+                    const g = c.getContext("2d", { willReadFrequently: true });
+                    try {
+                        g.drawImage(v, 0, 0, w, h);
+                        const pixels = g.getImageData(0, 0, w, h).data;
+                        const bytes = new Uint8Array(8 + pixels.length);
+                        const head = new DataView(bytes.buffer);
+                        head.setUint32(0, w, true);
+                        head.setUint32(4, h, true);
+                        bytes.set(pixels, 8);
+                        finish(bytes);
+                    } catch (e) {
+                        this.glue.log(1, `kompoz: a thumbnail of ${url} can't be read: ${(e && e.message) || e}`);
+                        finish(null);
+                    }
+                };
                 v.addEventListener(
                     "seeked",
                     () => {
-                        const [vw, vh] = [v.videoWidth, v.videoHeight];
-                        if (!vw || !vh) return finish(null);
-                        const k = Math.min(1, max / Math.max(vw, vh));
-                        const [w, h] = [Math.max(1, Math.round(vw * k)), Math.max(1, Math.round(vh * k))];
-                        const c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
-                        c.width = w;
-                        c.height = h;
-                        const g = c.getContext("2d", { willReadFrequently: true });
-                        try {
-                            g.drawImage(v, 0, 0, w, h);
-                            const pixels = g.getImageData(0, 0, w, h).data;
-                            const bytes = new Uint8Array(8 + pixels.length);
-                            const head = new DataView(bytes.buffer);
-                            head.setUint32(0, w, true);
-                            head.setUint32(4, h, true);
-                            bytes.set(pixels, 8);
-                            finish(bytes);
-                        } catch (e) {
-                            this.glue.log(1, `kompoz: a thumbnail of ${url} can't be read: ${(e && e.message) || e}`);
-                            finish(null);
-                        }
+                        let drawn = false;
+                        const once = () => {
+                            if (drawn) return;
+                            drawn = true;
+                            draw();
+                        };
+                        if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(once);
+                        setTimeout(once, 250);
                     },
                     { once: true },
                 );
@@ -3406,6 +3616,17 @@ class WebPlatform {
                     });
             },
             web_media_probe: (id, up, ul, hp, hl) => this.mediaProbe(id, s(up, ul), s(hp, hl)),
+            web_media_fetch_with: (id, up, ul, hp, hl) => this.mediaFetchWith(id, s(up, ul), s(hp, hl)),
+            web_media_detach: (h) => this.mediaDetach(h),
+            web_codecs_supported: (id, p, l, w, h) => this.codecsSupported(id, s(p, l), w, h),
+            web_codecs_new: (p, l, w, h) => this.codecsNew(s(p, l), w, h),
+            web_codecs_decode: (h, key, us, dp, dl) => this.codecsDecode(h, key, us, glue.view(dp, dl).slice()),
+            web_codecs_flush: (h) => this.codecsFlush(h),
+            web_codecs_reset: (h, target) => this.codecsReset(h, target),
+            web_codecs_queued: (h) => this.codecsQueued(h),
+            web_codecs_show: (h, now, seeking) => this.codecsShow(h, now, !!seeking),
+            web_codecs_info: (h) => glue.hold(this.codecsInfo(h)),
+            web_codecs_drop: (h) => this.codecsDrop(h),
             web_media_can_play: (p, l) => {
                 try {
                     return document.createElement("video").canPlayType(s(p, l)) !== "" ? 1 : 0;

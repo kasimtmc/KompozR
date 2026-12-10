@@ -753,6 +753,62 @@ AV1 için (`kompoz-av1`): [AV1 çözücüsü](../../reference/tr/av1-decoder.md)
 (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, düzlemlerde RGB, tek renkli) çizer; düzlemleri çözücünün yazdığı
 gibi verilir.
 
+## KompozR'ın kendisinin çözdüğü videolar
+
+AV1, VP9, VP8 ve Theora, cihazda hangi çözücüler olursa olsun her platformda oynar: platformun bir video için çözücüsü
+yoksa — kodeğinin ya da profilinin veya bit derinliğinin çözücüsü yoksa (AV1 çözücüsü 8 bit olan bir telefonda 10
+bitlik bir AV1, bir VP9 profil 2) — KompozR görüntüyü kendi çözücüleriyle (`kompoz-av1`, `kompoz-vpx`,
+`kompoz-theora`) işlemcide, arayüz iş parçacığının dışında çözer ve karelerini çizicinin önüne çözücünün yazdığı gibi
+koyar. Oynatıcı platformun çözücüsündeki gibi davranır: ses eş zamanlı, tam ve anahtar kare atlamaları, çözme geride
+kalınca atlanan kareler, istatistikler, küçük resimler ve video izinin `playable` değeri.
+`create_media_playback_state(extension_renderer_mode = …)` (Media3'ün `EXTENSION_RENDERER_MODE_*` değerleri) her
+oynatıcı için seçer: varsayılan `ON`, KompozR'ın çözücülerini yalnızca platformun videoyu çözemediği yerde kullanır;
+`PREFER` onları çözebildikleri her videoda kullanır, her cihazda aynı görüntü; `OFF` hiç kullanmaz (böyle bir videonun
+izi o zaman oynatılamaz diye bildirilir).
+
+- **Linux**: KompozR'ın çözücüleri uygulamanın sürecinde GStreamer öğeleridir (`kompozav1dec`, `kompozvp9dec`,
+  `kompozvp8dec`, `kompoztheoradec`); ortamın geri kalanını — sesi, altyazıları, uyarlanabilir yayınları — GStreamer
+  her zamanki gibi oynatır.
+- **Android**: ExoPlayer onları bir Media3 eklenti oluşturucusu olarak alır; MediaCodec motoru onları sesin saatine
+  göre gösterir. Android'in ayıklayıcılarının okumadığı Theora (Ogg ya da Matroska içinde) sesiyle oynar.
+- **Windows**: süreçte kayıtlı, KompozR'ın bir Media Foundation çözücüsü; kodekler Mağaza'nın video eklentileri olmadan
+  da oynar. Kayıt sürecin tamamına aittir: farklı kiplerde oynatıcılar aynı anda açıksa en geniş olanı geçerlidir.
+- **macOS**: MP4 ve QuickTime dosyalarında ses AVFoundation'da çalmayı sürdürürken KompozR, VideoToolbox'ın
+  çözemediği görüntüyü (VP8; Mac'in donanım çözücüsü yoksa VP9 ve AV1) çözer.
+- **Web**: tarayıcının o kodek için WebCodecs çözücüsü varsa o, yoksa uygulamanın modülüne derlenmiş KompozR
+  çözücüleri (Chrome'da Theora, Safari'de AV1 ya da Ogg, her yerde IVF); tarayıcı sesi çalabiliyorsa `<video>` sesi
+  yine çalar, görüntü ona uyar.
+- **Başsız (headless)**: bu kodekleri KompozR'ın kendi motoru oynatır, her makinede aynı.
+
+Platform dosyanın kabını okuyamıyorsa (macOS'ta WebM, Matroska, Ogg ve IVF; Windows'ta IVF; Windows'un okumadığı bir
+Ogg; tarayıcının oynatamadığı IVF ya da Ogg), görüntüsünü KompozR'ın kendi motoru kendi saatiyle oynatır, ses izleri
+oynatılamaz olarak listelenir. Bkz. [sınırlar](../../limits.tr.md#video-oynatıcı).
+
+<!-- example: kt/platform/software_decoders.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.media.engine.*
+
+// A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
+// same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
+// `ON`, the default, uses them only where the platform has no decoder for the video; `OFF` never.
+fun libraryPlayer(): MediaPlaybackState =
+    createMediaPlaybackState(extensionRendererMode = ExtensionRendererMode.PREFER)
+```
+
+<!-- example: rs/platform/software_decoders.rs -->
+```rust
+use kompoz::media_engine::{ExtensionRendererMode, MediaPlaybackState, create_media_playback_state};
+
+// A player of a video library made of AV1 and VP9 files: KompozR's own decoders decode them on every device, the
+// same pictures everywhere, rather than the platform's where it has one (Media3's EXTENSION_RENDERER_MODE_PREFER).
+// `ON`, the default, uses them only where the platform has no decoder for the video; `OFF` never.
+pub fn library_player() -> MediaPlaybackState {
+    kompoz::named_args!(create_media_playback_state(extension_renderer_mode = ExtensionRendererMode::PREFER))
+}
+```
+
 ## Android'in medya motorları
 
 Android'de aynı oynatıcının arkasında iki motor vardır. ExoPlayer (Media3, KompozR'ın `:kompoz-media` Gradle modülü ve

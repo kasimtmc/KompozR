@@ -455,18 +455,22 @@ export function gpuImports(glue) {
             return context ? glue.add({ texture: context.getCurrentTexture(), views: new Map() }) : 0;
         },
 
-        // A frame of the page's (a <video> playing: the web platform's media engine) copied into a texture on the
-        // queue: the decoder's picture never leaves the GPU where the browser copies from the element itself;
+        // A frame of the page's (a <video> playing: the web platform's media engine; a WebCodecs VideoFrame) copied
+        // into a texture on the queue: the decoder's picture never leaves the GPU where the browser copies from the
+        // element itself;
         // where it takes no <video> (Firefox), it is drawn into a 2D canvas of the element's first and copied from
         // that. A video of another origin without CORS can't be read by the page at all (the browser's rule): 0.
         gpu_copy_external: (device, source, texture, width, height) => {
             const from = get(source);
             const record = get(texture);
             if (!from || !record) return 0;
-            const video = typeof HTMLVideoElement === "function" && from instanceof HTMLVideoElement;
-            if (video && (from.readyState < 2 || !from.videoWidth || !from.videoHeight)) return 0;
-            const w = Math.min(width, video ? from.videoWidth : from.width);
-            const h = Math.min(height, video ? from.videoHeight : from.height);
+            const element = typeof HTMLVideoElement === "function" && from instanceof HTMLVideoElement;
+            if (element && (from.readyState < 2 || !from.videoWidth || !from.videoHeight)) return 0;
+            // (stage 18: a WebCodecs VideoFrame, a frame of KompozR's media engine's decoder of the browser's)
+            const frame = typeof VideoFrame === "function" && from instanceof VideoFrame;
+            const video = element || frame;
+            const w = Math.min(width, element ? from.videoWidth : frame ? from.displayWidth : from.width);
+            const h = Math.min(height, element ? from.videoHeight : frame ? from.displayHeight : from.height);
             if (!(w > 0 && h > 0)) return 0;
             const queue = get(device).queue;
             const copy = (image) =>
