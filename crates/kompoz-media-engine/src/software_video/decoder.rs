@@ -80,7 +80,9 @@ impl SoftwareVideoDecoder {
             #[cfg(feature = "vpx")]
             VideoCodec::Vp8 => Inner::Vp8(Box::new(kompoz_vpx::Vp8Decoder::new())),
             #[cfg(feature = "vpx")]
-            VideoCodec::Vp9 => Inner::Vp9(Box::new(kompoz_vpx::Vp9Decoder::with_threads(thread_count(threads)))),
+            // (frame-parallel from two threads, the faster way: frames come out a packet or two later, each with
+            // its packet's time)
+            VideoCodec::Vp9 => Inner::Vp9(Box::new(kompoz_vpx::Vp9Decoder::with_threads_auto(thread_count(threads)))),
             #[cfg(feature = "theora")]
             VideoCodec::Theora => {
                 let headers = super::xiph_unlace(config).filter(|h| h.len() == 3).ok_or("no Theora headers")?;
@@ -102,8 +104,8 @@ impl SoftwareVideoDecoder {
         &self.hints
     }
 
-    /// Decodes a coded frame shown at `pts_us`, the frames it gives (none, one; AV1 with threads gives them a few
-    /// frames later) added to `out`.
+    /// Decodes a coded frame shown at `pts_us`, the frames it gives (none, one; AV1 and VP9 with threads give them
+    /// a few frames later) added to `out`.
     pub fn decode(&mut self, data: &[u8], pts_us: i64, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
         let _ = (data, pts_us, &out);
         match &mut self.inner {
@@ -120,8 +122,10 @@ impl SoftwareVideoDecoder {
             }
             #[cfg(feature = "vpx")]
             Inner::Vp9(d) => {
-                let frame = d.decode(data).map_err(|e| format!("VP9: {e:?}"))?;
-                self.push(frame, pts_us, out);
+                let frame = d.decode_tagged(data, pts_us).map_err(|e| format!("VP9: {e:?}"))?;
+                if let Some((frame, pts_us)) = frame {
+                    self.push(Some(frame), pts_us, out);
+                }
                 Ok(())
             }
             #[cfg(feature = "theora")]
@@ -170,7 +174,14 @@ impl SoftwareVideoDecoder {
                 d.drain();
                 let _ = self.take_av1(out);
             }
-            // (VP8, VP9 and Theora hold none back: one frame in, its picture out)
+            #[cfg(feature = "vpx")]
+            Inner::Vp9(d) => {
+                let frames: Vec<_> = std::iter::from_fn(|| d.flush_tagged()).collect();
+                for (frame, pts_us) in frames {
+                    self.push(Some(frame), pts_us, out);
+                }
+            }
+            // (VP8 and Theora hold none back: one frame in, its picture out)
             #[allow(unreachable_patterns)]
             _ => {}
         }
