@@ -21,11 +21,11 @@ pub(crate) enum ChannelMode {
 pub struct FrameHeader {
     /// Samples per channel in the frame.
     pub block_size: u32,
-    /// Samples per second; `None` when the header refers to STREAMINFO's and none was given.
+    /// Samples per second; `None` when the header refers to STREAMINFO's and none was given (or it says 0).
     pub sample_rate: Option<u32>,
     /// 1 to 8.
     pub channels: u8,
-    /// Bits per sample; `None` when the header refers to STREAMINFO's and none was given.
+    /// Bits per sample; `None` when the header refers to STREAMINFO's and none was given (or it says 0).
     pub bits: Option<u8>,
     /// Whether the stream has a variable block size (then [`number`](Self::number) is a sample number).
     pub variable: bool,
@@ -100,7 +100,7 @@ impl FrameHeader {
             _ => 256 << (bs_code - 8),
         };
         let sample_rate = match sr_code {
-            0 => info.map(|i| i.sample_rate),
+            0 => info.map(|i| i.sample_rate).filter(|&r| r != 0),
             1 => Some(88200),
             2 => Some(176400),
             3 => Some(192000),
@@ -131,7 +131,7 @@ impl FrameHeader {
             _ => return Err(Error::Invalid("reserved channel assignment")),
         };
         let bits = match bits_code {
-            0 => info.map(|i| i.bits_per_sample),
+            0 => info.map(|i| i.bits_per_sample).filter(|&b| b != 0),
             1 => Some(8),
             2 => Some(12),
             3 => return Err(Error::Invalid("reserved bits per sample")),

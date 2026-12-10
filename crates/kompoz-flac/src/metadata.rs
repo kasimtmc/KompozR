@@ -30,7 +30,8 @@ impl StreamInfo {
     /// The length of STREAMINFO's body.
     pub const LEN: usize = 34;
 
-    /// Reads a STREAMINFO block's 34-byte body (without the block header).
+    /// Reads a STREAMINFO block's 34-byte body (without the block header): [`Error::Truncated`] if shorter,
+    /// [`Error::Invalid`] if it says fewer than 4 bits per sample.
     pub fn parse(block: &[u8]) -> Result<StreamInfo, Error> {
         let b = block.get(..Self::LEN).ok_or(Error::Truncated)?;
         let be = |r: std::ops::Range<usize>| b[r].iter().fold(0u64, |v, &x| v << 8 | x as u64);
@@ -48,9 +49,6 @@ impl StreamInfo {
         };
         if info.bits_per_sample < 4 {
             return Err(Error::Invalid("fewer than 4 bits per sample"));
-        }
-        if info.min_block > info.max_block {
-            return Err(Error::Invalid("STREAMINFO's smallest block is larger than its largest"));
         }
         Ok(info)
     }

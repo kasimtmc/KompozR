@@ -14,11 +14,25 @@
 //!   [`FlacDecoder::frame_len`] for a frame's length).
 //! - [`Md5`]: the signature STREAMINFO holds, to check a whole decode with.
 //!
-//! The output is bit-exact with libFLAC's: the tests encode signals with the installed `flac` (presets -0 to -8,
-//! 32nd-order LPC at the highest precision, block sizes from 16 to 65535, 1 to 8 channels, 4 to 32 bits, sample
-//! rates from 1 Hz to 655350 Hz, silence, noise, wasted bits, Ogg FLAC) and ffmpeg's FLAC encoder (every
-//! compression level, LPC type and stereo mode), and compare every sample with `flac -d`'s decode, the source and
-//! STREAMINFO's MD5. Damaged frames (random bytes, truncations, flipped bits) are errors, never panics.
+//! The output is bit-exact with libFLAC's. The tests (which make their streams at test time with the installed
+//! tools, and pass with a note without them) compare every sample with `flac -d`'s decode, with the source and
+//! with STREAMINFO's MD5, for streams made by
+//! - libFLAC's `flac`: presets -0 to -8, 32nd-order LPC at the highest precision, block sizes from 16 to 65535
+//!   (odd ones too), 1 to 8 channels, 4, 8, 12, 16, 20, 24 and 32 bits, sample rates from 1 Hz to 705600 Hz (those
+//!   the header codes, those in its 8- and 16-bit fields, those only STREAMINFO says), silence, white noise,
+//!   VERBATIM and FIXED forced, wasted bits, every stereo mode, Ogg FLAC;
+//! - ffmpeg's FLAC encoder: compression levels 0 to 12, every LPC type, every stereo mode, 32 bits;
+//! - the tests' own small encoder, for what neither encoder writes: escaped Rice partitions (raw widths 0 to 31),
+//!   LPC of every order with coefficient precisions 1 to 15 and every shift, 33-bit side channels at the 32-bit
+//!   extremes, wasted bits (up to 31) in every subframe type, every header coding of block size and sample rate,
+//!   coded numbers up to 36 bits, variable block sizes (libFLAC's own frames re-framed too);
+//! - and FLAC copied by ffmpeg into Matroska (CodecPrivate) and MP4 (`dfLa`, the frames found with
+//!   [`FlacDecoder::frame_len`]).
+//!
+//! Damaged frames (every truncation, every single flipped bit, random bytes, and random subframes behind valid
+//! headers with the CRC-16 made right) are errors, never panics or wrong samples passed off as good. Decoding runs
+//! several hundred to a couple of thousand times faster than real time on one core of a desktop CPU (a release
+//! build; `tests/speed.rs` prints the factor), allocating nothing once its buffers have grown to the largest block.
 
 // Codec code follows the specification's indexed notation (loops over sample indices into several arrays at once).
 #![allow(clippy::needless_range_loop)]

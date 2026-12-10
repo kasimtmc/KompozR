@@ -103,32 +103,31 @@ impl<'a> BitReader<'a> {
     /// `out.len()` Rice-coded residuals with parameter `k` (at most 30), zigzag-decoded.
     #[inline]
     pub(crate) fn read_rice(&mut self, k: u32, out: &mut [i64]) -> Result<(), Error> {
+        // A residual is at most 32 bits: the quotient's limit.
+        let max_q = u32::MAX as u64 >> k;
         for o in out {
             if self.bits < 32 {
                 self.refill();
             }
             let lz = self.cache.leading_zeros();
-            let q = if lz < self.bits {
-                self.cache = (self.cache << lz) << 1;
-                self.bits -= lz + 1;
-                lz as u64
-            } else {
-                self.read_unary()?
-            };
-            if self.bits < k {
-                self.refill();
-                if self.bits < k {
-                    return Err(Error::Truncated);
+            let v = if lz + 1 + k <= self.bits {
+                // The whole code is in the cache (nearly always).
+                let rest = (self.cache << lz) << 1;
+                let r = (rest >> 1) >> (63 - k);
+                self.cache = rest << k;
+                self.bits -= lz + 1 + k;
+                if lz as u64 > max_q {
+                    return Err(Error::Invalid("residual out of range"));
                 }
-            }
-            let r = (self.cache >> 1) >> (63 - k);
-            self.cache <<= k;
-            self.bits -= k;
-            // A residual is at most 32 bits.
-            if q > u32::MAX as u64 >> k {
-                return Err(Error::Invalid("residual out of range"));
-            }
-            let v = q << k | r;
+                (lz as u64) << k | r
+            } else {
+                let q = self.read_unary()?;
+                let r = self.read(k)? as u64;
+                if q > max_q {
+                    return Err(Error::Invalid("residual out of range"));
+                }
+                q << k | r
+            };
             *o = (v >> 1) as i64 ^ -((v & 1) as i64);
         }
         Ok(())

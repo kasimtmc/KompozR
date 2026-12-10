@@ -63,6 +63,31 @@ fn escaped_partitions() {
 }
 
 #[test]
+fn escape_widths_0_to_31() {
+    // 32-bit samples, FIXED order 0 (the residual is the sample): partition p of 32 holds values of p bits.
+    let block = 2048;
+    let mut rng = Rng::new(9);
+    let s: Vec<i64> = (0..block)
+        .map(|i| {
+            let w = (i / 64) as u32;
+            match w {
+                0 => 0,
+                // The extremes of w bits now and then, otherwise anything in them.
+                _ if i % 7 == 0 => -(1i64 << (w - 1)),
+                _ if i % 7 == 1 => (1i64 << (w - 1)) - 1,
+                _ => (rng.next() as i64) >> (64 - w),
+            }
+        })
+        .collect();
+    let mut frames = Vec::new();
+    for wide in [false, true] {
+        let res = Residual { wide, partition_order: 5, escape_every: 1 };
+        frames.push(frame(header(block, 44100, 32, 0, wide as u64), &[(s.clone(), 0, Sub::Fixed(0, res))]));
+    }
+    check("escape-widths", &frames, &[block; 2], &[[s.clone(), s].concat()], 44100, 32);
+}
+
+#[test]
 fn lpc_every_order_precision_and_shift() {
     let block = 1152;
     let mut rng = Rng::new(3);
