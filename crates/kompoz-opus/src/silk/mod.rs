@@ -10,8 +10,8 @@ mod tables;
 #[rustfmt::skip]
 mod tables_gen;
 
-use channel::{Channel, CondCoding, MAX_FRAME_LENGTH, TYPE_NO_VOICE_ACTIVITY};
 pub(crate) use channel::LostFlag;
+use channel::{Channel, CondCoding, MAX_FRAME_LENGTH, TYPE_NO_VOICE_ACTIVITY};
 use fixed::*;
 use tables::*;
 use tables_gen::*;
@@ -86,9 +86,8 @@ impl SilkDecoder {
         if nci > self.n_channels_internal {
             self.ch[1] = Channel::new();
         }
-        let stereo_to_mono = nci == 1
-            && self.n_channels_internal == 2
-            && ctl.internal_sample_rate == 1000 * self.ch[0].fs_khz;
+        let stereo_to_mono =
+            nci == 1 && self.n_channels_internal == 2 && ctl.internal_sample_rate == 1000 * self.ch[0].fs_khz;
         if self.ch[0].n_frames_decoded == 0 {
             for c in self.ch[..nci].iter_mut() {
                 let (frames, subfr) = match ctl.payload_size_ms {
@@ -199,9 +198,7 @@ impl SilkDecoder {
             !decode_only_middle
         } else {
             !self.prev_decode_only_middle
-                || (nci == 2
-                    && lost == LostFlag::Lbrr
-                    && self.ch[1].lbrr_flags[self.ch[1].n_frames_decoded.min(2)])
+                || (nci == 2 && lost == LostFlag::Lbrr && self.ch[1].lbrr_flags[self.ch[1].n_frames_decoded.min(2)])
         };
         let mut n_samples_out_dec = 0;
         for n in 0..nci {

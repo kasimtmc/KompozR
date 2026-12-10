@@ -1,7 +1,7 @@
 //! One SILK channel's decoder (RFC 6716 4.2.7 to 4.2.8): side information, excitation, the LTP and LPC synthesis.
 
 use super::fixed::*;
-use super::lpc::{lpc_analysis_filter, nlsf2a, nlsf_decode, nlsf_unpack, MAX_LPC_ORDER};
+use super::lpc::{MAX_LPC_ORDER, lpc_analysis_filter, nlsf_decode, nlsf_unpack, nlsf2a};
 use super::plc::{Cng, Plc};
 use super::resampler::Resampler;
 use super::tables::*;
@@ -237,8 +237,7 @@ impl Channel {
             for k in 0..self.nb_subfr {
                 ind.ltp_index[k] = dec.icdf(icdf, 8) as i8;
             }
-            ind.ltp_scale_index =
-                if cond == CondCoding::Independently { dec.icdf(&LTPSCALE_ICDF, 8) as i8 } else { 0 };
+            ind.ltp_scale_index = if cond == CondCoding::Independently { dec.icdf(&LTPSCALE_ICDF, 8) as i8 } else { 0 };
         }
         self.ec_prev_signal_type = ind.signal_type as i32;
         ind.seed = dec.icdf(&UNIFORM4_ICDF, 8) as i8;

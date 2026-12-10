@@ -5,7 +5,7 @@
 use super::rate::{bits2pulses, get_pulses, pulses2bits};
 use super::tables::*;
 use super::vq::{alg_unquant, renormalise_vector};
-use crate::range::{ilog, RangeDecoder, BITRES};
+use crate::range::{BITRES, RangeDecoder, ilog};
 
 const SPREAD_AGGRESSIVE: usize = 3;
 
@@ -99,11 +99,7 @@ fn compute_qn(n: i32, b: i32, offset: i32, pulse_cap: i32, stereo: bool) -> i32 
 
 #[inline]
 fn sdiv(a: i32, b: i32) -> i32 {
-    if b == 0 {
-        0
-    } else {
-        a / b
-    }
+    if b == 0 { 0 } else { a / b }
 }
 
 #[inline]
@@ -166,14 +162,14 @@ impl BandCtx<'_, '_> {
                 let ft = ((qn >> 1) + 1) * ((qn >> 1) + 1);
                 let fm = self.dec.decode(ft as u32) as i32;
                 let (fl, fs);
-                if fm < ((qn >> 1) * ((qn >> 1) + 1) >> 1) {
+                if fm < (((qn >> 1) * ((qn >> 1) + 1)) >> 1) {
                     itheta = ((isqrt32(8 * fm as u32 + 1) as i32) - 1) >> 1;
                     fs = itheta + 1;
-                    fl = itheta * (itheta + 1) >> 1;
+                    fl = (itheta * (itheta + 1)) >> 1;
                 } else {
                     itheta = (2 * (qn + 1) - isqrt32(8 * (ft - fm - 1) as u32 + 1) as i32) >> 1;
                     fs = qn + 1 - itheta;
-                    fl = ft - ((qn + 1 - itheta) * (qn + 2 - itheta) >> 1);
+                    fl = ft - (((qn + 1 - itheta) * (qn + 2 - itheta)) >> 1);
                 }
                 self.dec.update(fl as u32, (fl + fs) as u32, ft as u32);
             }
@@ -363,7 +359,8 @@ impl BandCtx<'_, '_> {
             if have_lb {
                 haar1(&mut lb_buf[..n], n >> k, 1 << k);
             }
-            fill = BIT_INTERLEAVE_TABLE[(fill & 0xF) as usize] | (BIT_INTERLEAVE_TABLE[(fill >> 4) as usize & 0xF] << 2);
+            fill =
+                BIT_INTERLEAVE_TABLE[(fill & 0xF) as usize] | (BIT_INTERLEAVE_TABLE[(fill >> 4) as usize & 0xF] << 2);
         }
         bb >>= recombine;
         n_b <<= recombine;
@@ -602,7 +599,7 @@ pub(crate) fn quant_all_bands(
         }
         let remaining_bits = p.total_bits - tell - 1;
         ctx.remaining_bits = remaining_bits;
-        let b = if i + 1 <= p.coded_bands {
+        let b = if i < p.coded_bands {
             let curr_balance = sdiv(balance, (p.coded_bands - i).min(3) as i32);
             0.max(16383.min((remaining_bits + 1).min(p.pulses[i] + curr_balance)))
         } else {

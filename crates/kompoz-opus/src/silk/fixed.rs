@@ -35,19 +35,11 @@ pub(crate) fn smmul(a: i32, b: i32) -> i32 {
 }
 #[inline]
 pub(crate) fn rshift_round(a: i32, shift: i32) -> i32 {
-    if shift == 1 {
-        (a >> 1) + (a & 1)
-    } else {
-        ((a >> (shift - 1)) + 1) >> 1
-    }
+    if shift == 1 { (a >> 1) + (a & 1) } else { ((a >> (shift - 1)) + 1) >> 1 }
 }
 #[inline]
 pub(crate) fn rshift_round64(a: i64, shift: i32) -> i64 {
-    if shift == 1 {
-        (a >> 1) + (a & 1)
-    } else {
-        ((a >> (shift - 1)) + 1) >> 1
-    }
+    if shift == 1 { (a >> 1) + (a & 1) } else { ((a >> (shift - 1)) + 1) >> 1 }
 }
 #[inline]
 pub(crate) fn sat16(a: i32) -> i32 {

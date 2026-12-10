@@ -1,8 +1,10 @@
 //! SILK's packet-loss concealment and comfort noise (the reference decoder's `PLC.c` and `CNG.c`).
 
-use super::channel::{Channel, Control, LTP_ORDER, MAX_FRAME_LENGTH, MAX_NB_SUBFR, TYPE_NO_VOICE_ACTIVITY, TYPE_VOICED};
+use super::channel::{
+    Channel, Control, LTP_ORDER, MAX_FRAME_LENGTH, MAX_NB_SUBFR, TYPE_NO_VOICE_ACTIVITY, TYPE_VOICED,
+};
 use super::fixed::*;
-use super::lpc::{lpc_analysis_filter, lpc_inverse_pred_gain, nlsf2a, MAX_LPC_ORDER};
+use super::lpc::{MAX_LPC_ORDER, lpc_analysis_filter, lpc_inverse_pred_gain, nlsf2a};
 
 const HARM_ATT_Q15: [i32; 2] = [32440, 31130];
 const PLC_RAND_ATTENUATE_V_Q15: [i32; 2] = [31130, 26214];

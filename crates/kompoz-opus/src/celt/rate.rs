@@ -3,7 +3,7 @@
 
 use super::energy::MAX_FINE_BITS;
 use super::tables::*;
-use crate::range::{RangeDecoder, BITRES};
+use crate::range::{BITRES, RangeDecoder};
 
 const ALLOC_STEPS: i32 = 6;
 const FINE_OFFSET: i32 = 21;
@@ -22,11 +22,7 @@ pub(crate) struct Allocation {
 
 #[inline]
 pub(crate) fn get_pulses(i: i32) -> i32 {
-    if i < 8 {
-        i
-    } else {
-        (8 + (i & 7)) << ((i >> 3) - 1)
-    }
+    if i < 8 { i } else { (8 + (i & 7)) << ((i >> 3) - 1) }
 }
 
 /// `bits2pulses`: the pseudo-pulse count whose cost is nearest `bits` (1/8 bits).
@@ -44,20 +40,12 @@ pub(crate) fn bits2pulses(band: usize, lm: i32, bits: i32) -> i32 {
         }
     }
     let lo_bits = if lo == 0 { -1 } else { cache[lo as usize] as i32 };
-    if bits - lo_bits <= cache[hi as usize] as i32 - bits {
-        lo
-    } else {
-        hi
-    }
+    if bits - lo_bits <= cache[hi as usize] as i32 - bits { lo } else { hi }
 }
 
 /// `pulses2bits`.
 pub(crate) fn pulses2bits(band: usize, lm: i32, pulses: i32) -> i32 {
-    if pulses == 0 {
-        0
-    } else {
-        pulse_cache(lm, band)[pulses as usize] as i32 + 1
-    }
+    if pulses == 0 { 0 } else { pulse_cache(lm, band)[pulses as usize] as i32 + 1 }
 }
 
 /// `init_caps`.
@@ -69,11 +57,7 @@ pub(crate) fn init_caps(cap: &mut [i32; NB_EBANDS], lm: usize, c: usize) {
 }
 
 fn udiv(a: i32, b: i32) -> i32 {
-    if b <= 0 {
-        0
-    } else {
-        ((a as u32) / (b as u32)) as i32
-    }
+    if b <= 0 { 0 } else { ((a as u32) / (b as u32)) as i32 }
 }
 
 /// `clt_compute_allocation` (decoder side).
@@ -112,8 +96,9 @@ pub(crate) fn compute_allocation(
     let mut trim_offset = [0i32; NB_EBANDS];
     for j in start..end {
         let w = eband(j + 1) - eband(j);
-        thresh[j] = (ci << BITRES).max((3 * w << lmi << BITRES) >> 4);
-        trim_offset[j] = (ci * w * (alloc_trim - 5 - lmi) * (end as i32 - j as i32 - 1) * (1 << (lmi + BITRES as i32))) >> 6;
+        thresh[j] = (ci << BITRES).max((((3 * w) << lmi) << BITRES) >> 4);
+        trim_offset[j] =
+            (ci * w * (alloc_trim - 5 - lmi) * (end as i32 - j as i32 - 1) * (1 << (lmi + BITRES as i32))) >> 6;
         if w << lmi == 1 {
             trim_offset[j] -= ci << BITRES;
         }
@@ -322,9 +307,9 @@ fn interp_bits2pulses(
             if n == 2 {
                 offset += den << BITRES >> 2;
             }
-            if bits[j] + offset < den * 2 << BITRES {
+            if bits[j] + offset < (den * 2) << BITRES {
                 offset += nclogn >> 2;
-            } else if bits[j] + offset < den * 3 << BITRES {
+            } else if bits[j] + offset < (den * 3) << BITRES {
                 offset += nclogn >> 3;
             }
             ebits[j] = (bits[j] + offset + (den << (BITRES - 1))).max(0);
@@ -334,7 +319,7 @@ fn interp_bits2pulses(
             }
             ebits[j] = ebits[j].min(MAX_FINE_BITS);
             fine_priority[j] = (ebits[j] * (den << BITRES) >= bits[j] + offset) as i32;
-            bits[j] -= ci * ebits[j] << BITRES;
+            bits[j] -= (ci * ebits[j]) << BITRES;
         } else {
             excess = (bit - (ci << BITRES)).max(0);
             bits[j] = bit - excess;
@@ -344,7 +329,7 @@ fn interp_bits2pulses(
         if excess > 0 {
             let extra_fine = (excess >> (stereo + BITRES as i32)).min(MAX_FINE_BITS - ebits[j]);
             ebits[j] += extra_fine;
-            let extra_bits = extra_fine * ci << BITRES;
+            let extra_bits = (extra_fine * ci) << BITRES;
             fine_priority[j] = (extra_bits >= excess - balance) as i32;
             excess -= extra_bits;
         }

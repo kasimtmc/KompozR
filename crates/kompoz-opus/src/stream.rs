@@ -2,10 +2,10 @@
 //! CELT frames and transitions between modes, FEC and concealment — libopus's `opus_decode_frame` and
 //! `opus_decode_native`.
 
+use crate::Error;
 use crate::celt::{CeltDecoder, WINDOW120};
 use crate::range::RangeDecoder;
 use crate::silk::{DecControl, LostFlag, SilkDecoder};
-use crate::Error;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Mode {
@@ -34,17 +34,9 @@ pub(crate) fn toc_mode(toc: u8) -> Mode {
 pub(crate) fn toc_bandwidth(toc: u8) -> u8 {
     if toc & 0x80 != 0 {
         let bw = BW_MB + ((toc >> 5) & 3);
-        if bw == BW_MB {
-            BW_NB
-        } else {
-            bw
-        }
+        if bw == BW_MB { BW_NB } else { bw }
     } else if toc & 0x60 == 0x60 {
-        if toc & 0x10 != 0 {
-            BW_FB
-        } else {
-            BW_SWB
-        }
+        if toc & 0x10 != 0 { BW_FB } else { BW_SWB }
     } else {
         BW_NB + ((toc >> 5) & 3)
     }
@@ -55,18 +47,10 @@ pub(crate) fn toc_frame_size(toc: u8) -> usize {
     if toc & 0x80 != 0 {
         (48000usize << ((toc >> 3) & 3)) / 400
     } else if toc & 0x60 == 0x60 {
-        if toc & 0x08 != 0 {
-            960
-        } else {
-            480
-        }
+        if toc & 0x08 != 0 { 960 } else { 480 }
     } else {
         let s = (toc >> 3) & 3;
-        if s == 3 {
-            2880
-        } else {
-            (48000usize << s) / 100
-        }
+        if s == 3 { 2880 } else { (48000usize << s) / 100 }
     }
 }
 
@@ -243,12 +227,14 @@ const F10: usize = 480;
 const F5: usize = 240;
 const F2_5: usize = 120;
 
-fn smooth_fade(in1: &[f32], in2: &[f32], out: &mut [f32], overlap: usize, channels: usize) {
+/// `smooth_fade` into `out` in place: from `from` to `out`'s samples (`out_is_target`), or from `out`'s samples
+/// to `to`, over 2.5 ms with the squared CELT window.
+fn smooth_fade(out: &mut [f32], other: &[f32], out_is_target: bool, overlap: usize, channels: usize) {
     for c in 0..channels {
         for i in 0..overlap {
             let w = WINDOW120[i] * WINDOW120[i];
             let k = i * channels + c;
-            out[k] = w * in2[k] + (1.0 - w) * in1[k];
+            out[k] = if out_is_target { w * out[k] + (1.0 - w) * other[k] } else { w * other[k] + (1.0 - w) * out[k] };
         }
     }
 }
@@ -473,22 +459,18 @@ impl StreamDecoder {
             self.celt.decode(red_data, &mut redundant, F5, None)?;
             redundant_rng = self.celt.rng;
             let o = ch * (frame_size - F2_5);
-            let a: Vec<f32> = pcm[o..o + F2_5 * ch].to_vec();
-            smooth_fade(&a, &redundant[ch * F2_5..], &mut pcm[o..], F2_5, ch);
+            smooth_fade(&mut pcm[o..], &redundant[ch * F2_5..], false, F2_5, ch);
         }
         if redundancy && celt_to_silk && (self.prev_mode != Some(Mode::SilkOnly) || self.prev_redundancy) {
             pcm[..F2_5 * ch].copy_from_slice(&redundant[..F2_5 * ch]);
-            let b: Vec<f32> = pcm[ch * F2_5..ch * 2 * F2_5].to_vec();
-            smooth_fade(&redundant[ch * F2_5..], &b, &mut pcm[ch * F2_5..], F2_5, ch);
+            smooth_fade(&mut pcm[ch * F2_5..], &redundant[ch * F2_5..], true, F2_5, ch);
         }
         if transition {
             if audiosize >= F5 {
                 pcm[..F2_5 * ch].copy_from_slice(&trans[..F2_5 * ch]);
-                let b: Vec<f32> = pcm[ch * F2_5..ch * 2 * F2_5].to_vec();
-                smooth_fade(&trans[ch * F2_5..], &b, &mut pcm[ch * F2_5..], F2_5, ch);
+                smooth_fade(&mut pcm[ch * F2_5..], &trans[ch * F2_5..], true, F2_5, ch);
             } else {
-                let b: Vec<f32> = pcm[..ch * F2_5].to_vec();
-                smooth_fade(&trans, &b, pcm, F2_5, ch);
+                smooth_fade(pcm, &trans, true, F2_5, ch);
             }
         }
         self.range_final = if data.is_some() && len > 1 { dec.rng ^ redundant_rng } else { 0 };
@@ -512,7 +494,7 @@ impl StreamDecoder {
     ) -> Result<(usize, usize), Error> {
         let ch = self.channels;
         let Some(packet) = packet.filter(|p| !p.is_empty()) else {
-            if frame_size % 120 != 0 {
+            if !frame_size.is_multiple_of(120) {
                 return Err(Error::Invalid("concealment length"));
             }
             let mut count = 0;

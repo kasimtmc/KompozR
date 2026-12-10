@@ -290,7 +290,7 @@ impl OpusDecoder {
     /// Conceals a lost packet of `frames` samples per channel (a multiple of 120, i.e. 2.5 ms, at most 120 ms):
     /// appends that many sample frames extrapolated from the previous packets.
     pub fn conceal(&mut self, frames: usize, out: &mut Vec<f32>) -> Result<usize, Error> {
-        if frames == 0 || frames % 120 != 0 || frames > MAX_FRAME {
+        if frames == 0 || !frames.is_multiple_of(120) || frames > MAX_FRAME {
             return Err(Error::Invalid("concealment length"));
         }
         self.run(None, frames, false, out)
@@ -299,7 +299,7 @@ impl OpusDecoder {
     /// Recovers the lost packet (of `frames` samples per channel) before `next` from `next`'s in-band FEC data
     /// (SILK's LBRR); where there is none, conceals it. `next` is then decoded normally by [`decode`](Self::decode).
     pub fn decode_fec(&mut self, next: &[u8], frames: usize, out: &mut Vec<f32>) -> Result<usize, Error> {
-        if frames == 0 || frames % 120 != 0 || frames > MAX_FRAME {
+        if frames == 0 || !frames.is_multiple_of(120) || frames > MAX_FRAME {
             return Err(Error::Invalid("concealment length"));
         }
         if next.is_empty() {
@@ -318,10 +318,8 @@ impl OpusDecoder {
 
     fn run(&mut self, packet: Option<&[u8]>, frame_size: usize, fec: bool, out: &mut Vec<f32>) -> Result<usize, Error> {
         let ns = self.streams.len();
-        if let Some(p) = packet {
-            if p.len() < 2 * ns - 1 {
-                return Err(Error::Truncated);
-            }
+        if packet.is_some_and(|p| p.len() < 2 * ns - 1) {
+            return Err(Error::Truncated);
         }
         let mut data = packet;
         let mut frames = frame_size;

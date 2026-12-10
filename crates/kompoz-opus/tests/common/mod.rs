@@ -10,7 +10,11 @@ use kompoz_opus::{OpusDecoder, OpusHead};
 
 /// A scratch directory for one test's files, under the target directory.
 pub fn tmp(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("kompoz-opus").join(name);
+    // Integration tests get Cargo's temporary directory; the bench example uses the workspace's target/tmp.
+    let base = option_env!("CARGO_TARGET_TMPDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp"));
+    let dir = base.join("kompoz-opus").join(name);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -74,11 +78,7 @@ pub fn signal(rate: u32, channels: usize, secs: f32) -> Vec<f32> {
                 2 => 0.2 * lcg(&mut seed) * (0.5 + 0.5 * (t * 7.0).sin()),
                 3 => {
                     let p = (t * 8.0).fract();
-                    if p < 0.01 {
-                        0.7 * lcg(&mut seed)
-                    } else {
-                        0.02 * (2.0 * std::f32::consts::PI * 3000.0 * t).sin()
-                    }
+                    if p < 0.01 { 0.7 * lcg(&mut seed) } else { 0.02 * (2.0 * std::f32::consts::PI * 3000.0 * t).sin() }
                 }
                 _ => 0.0,
             };
@@ -154,7 +154,7 @@ pub fn opusdec(ogg: &Path) -> (Vec<f32>, Vec<u32>) {
         }
         pos += 8 + len + (len & 1);
     }
-    let pcm = data.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    let pcm = data.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
     let text = std::fs::read_to_string(&ranges).unwrap();
     // Each line: the packet's duration and size, then per stream `[[toc, bytes], mode, bandwidth, channels,
     // duration, range]`.
@@ -270,7 +270,8 @@ pub fn decode_ogg(ogg: &Ogg) -> (OpusHead, Vec<f32>, Vec<u32>) {
     let ch = head.channels as usize;
     let skip = head.pre_skip as usize * ch;
     let end = ogg.granules.iter().rev().find(|&&g| g >= 0).copied().unwrap_or(0);
-    let total = ((end.max(0) as usize).saturating_sub(head.pre_skip as usize) * ch).min(pcm.len() - skip.min(pcm.len()));
+    let total =
+        ((end.max(0) as usize).saturating_sub(head.pre_skip as usize) * ch).min(pcm.len() - skip.min(pcm.len()));
     let pcm = pcm[skip.min(pcm.len())..][..total].to_vec();
     (head, pcm, ranges)
 }
@@ -289,8 +290,9 @@ pub fn opus_compare(reference: &[f32], test: &[f32], channels: usize) -> f64 {
         return 100.0;
     }
     let nframes = (len - WIN + STEP) / STEP;
-    let window: Vec<f32> =
-        (0..WIN).map(|j| 0.5 - 0.5 * ((2.0 * std::f64::consts::PI / (WIN - 1) as f64) * j as f64).cos() as f32).collect();
+    let window: Vec<f32> = (0..WIN)
+        .map(|j| 0.5 - 0.5 * ((2.0 * std::f64::consts::PI / (WIN - 1) as f64) * j as f64).cos() as f32)
+        .collect();
     let cs: Vec<f32> = (0..WIN).map(|j| ((2.0 * std::f64::consts::PI / WIN as f64) * j as f64).cos() as f32).collect();
     let sn: Vec<f32> = (0..WIN).map(|j| ((2.0 * std::f64::consts::PI / WIN as f64) * j as f64).sin() as f32).collect();
     let band_energy = |input: &[f32], out: Option<&mut Vec<f32>>, ps: &mut Vec<f32>| {
@@ -439,10 +441,12 @@ pub enum Enc<'a> {
 
 /// Encodes the test signal (`rate`, `channels`), decodes it both ways and checks the result; returns the quality.
 pub fn case(name: &str, rate: u32, channels: usize, enc: Enc) -> Option<f64> {
-    if !have("opusdec") || !have(match enc {
-        Enc::Ffmpeg(_) => "ffmpeg",
-        Enc::Opusenc(_) => "opusenc",
-    }) {
+    if !have("opusdec")
+        || !have(match enc {
+            Enc::Ffmpeg(_) => "ffmpeg",
+            Enc::Opusenc(_) => "opusenc",
+        })
+    {
         return None;
     }
     let dir = tmp("conformance");
@@ -465,7 +469,15 @@ pub fn check(name: &str, ogg: &std::path::Path) -> Option<f64> {
     let matched = ranges.iter().zip(&ref_ranges).filter(|(a, b)| a == b).count();
     let first_bad = ranges.iter().zip(&ref_ranges).position(|(a, b)| a != b);
     // Mode changes between packets (SILK-only, hybrid, CELT-only from the first stream's TOC).
-    let mode = |p: &Vec<u8>| if p[0] & 0x80 != 0 { 2 } else if p[0] & 0x60 == 0x60 { 1 } else { 0 };
+    let mode = |p: &Vec<u8>| {
+        if p[0] & 0x80 != 0 {
+            2
+        } else if p[0] & 0x60 == 0x60 {
+            1
+        } else {
+            0
+        }
+    };
     let switches = file.packets[2..].windows(2).filter(|w| mode(&w[0]) != mode(&w[1])).count();
     let mut q = f64::MAX;
     if ch <= 2 {
@@ -494,7 +506,11 @@ pub fn check(name: &str, ogg: &std::path::Path) -> Option<f64> {
             let n = kompoz_opus::OpusDecoder::packet_frames(p).unwrap_or(0);
             if t + n > s {
                 let prev = if k > 0 { file.packets[k + 1][0] } else { 0 };
-                println!("  first difference in packet {k} at sample {} of it (TOC {:#04x} after {prev:#04x})", s - t, p[0]);
+                println!(
+                    "  first difference in packet {k} at sample {} of it (TOC {:#04x} after {prev:#04x})",
+                    s - t,
+                    p[0]
+                );
                 break;
             }
             t += n;
@@ -506,7 +522,6 @@ pub fn check(name: &str, ogg: &std::path::Path) -> Option<f64> {
     assert!(q >= 0.0, "{name}: quality {q}");
     Some(q)
 }
-
 
 /// What to do with a packet: decode it, conceal it (`frames` samples), or recover it from the next packet's FEC.
 #[derive(Clone)]
@@ -576,7 +591,7 @@ pub fn libopus(exe: &Path, name: &str, head: &OpusHead, actions: &[Action]) -> V
         let rng = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap());
         let n = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize * channels;
         pos += 8;
-        let pcm = bytes[pos..pos + 4 * n].chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+        let pcm = bytes[pos..pos + 4 * n].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
         pos += 4 * n;
         out.push((rng, pcm));
     }

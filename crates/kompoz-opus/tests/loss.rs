@@ -23,7 +23,7 @@ fn encode(name: &str, channels: usize, args: &[&str]) -> Option<(Vec<f32>, Ogg)>
 
 /// Whether packet `i` is lost: about one in six, in single losses and bursts of up to four.
 fn lost(i: usize) -> bool {
-    i >= 8 && (((i * 2654435761) >> 7) % 6 == 0 || (i % 50 >= 30 && i % 50 < 34))
+    i >= 8 && (((i * 2654435761) >> 7).is_multiple_of(6) || (i % 50 >= 30 && i % 50 < 34))
 }
 
 #[test]
@@ -35,7 +35,11 @@ fn concealment_matches_libopus() {
         ("plc-celt-5ms-stereo", 2, &["-application", "lowdelay", "-b:a", "96k", "-frame_duration", "5"]),
         ("plc-celt-2.5ms", 1, &["-application", "lowdelay", "-b:a", "64k", "-frame_duration", "2.5"]),
         ("plc-silk-nb", 1, &["-application", "voip", "-b:a", "8k", "-cutoff", "4000"]),
-        ("plc-silk-mb-stereo-40ms", 2, &["-application", "voip", "-b:a", "16k", "-cutoff", "6000", "-frame_duration", "40"]),
+        (
+            "plc-silk-mb-stereo-40ms",
+            2,
+            &["-application", "voip", "-b:a", "16k", "-cutoff", "6000", "-frame_duration", "40"],
+        ),
         ("plc-silk-wb-60ms", 1, &["-application", "voip", "-b:a", "16k", "-cutoff", "8000", "-frame_duration", "60"]),
         ("plc-hybrid-stereo", 2, &["-application", "voip", "-b:a", "40k"]),
         ("plc-audio-switching", 2, &["-b:a", "20k"]),
@@ -81,7 +85,11 @@ fn fec_matches_libopus_and_beats_concealment() {
         ("fec-silk-wb-24k", 1, &["-application", "voip", "-b:a", "24k", "-cutoff", "8000"][..]),
         ("fec-silk-nb-stereo", 2, &["-application", "voip", "-b:a", "32k", "-cutoff", "4000"]),
         ("fec-silk-mb-40ms", 1, &["-application", "voip", "-b:a", "24k", "-cutoff", "6000", "-frame_duration", "40"]),
-        ("fec-silk-wb-60ms-stereo", 2, &["-application", "voip", "-b:a", "28k", "-cutoff", "8000", "-frame_duration", "60"]),
+        (
+            "fec-silk-wb-60ms-stereo",
+            2,
+            &["-application", "voip", "-b:a", "28k", "-cutoff", "8000", "-frame_duration", "60"],
+        ),
         ("fec-hybrid-32k", 1, &["-application", "voip", "-b:a", "32k"]),
         ("fec-hybrid-stereo-10ms", 2, &["-application", "voip", "-b:a", "48k", "-frame_duration", "10"]),
     ] {

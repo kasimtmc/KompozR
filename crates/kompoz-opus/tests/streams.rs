@@ -213,7 +213,8 @@ fn put_size(out: &mut Vec<u8>, s: usize) {
 /// `frames` packed as code 3 (VBR unless all sizes match, with `pad` bytes of padding).
 fn code3(toc: u8, frames: &[Vec<u8>], pad: usize) -> Vec<u8> {
     let cbr = frames.iter().all(|f| f.len() == frames[0].len());
-    let mut out = vec![(toc & !3) | 3, frames.len() as u8 | if cbr { 0 } else { 0x80 } | if pad > 0 { 0x40 } else { 0 }];
+    let mut out =
+        vec![(toc & !3) | 3, frames.len() as u8 | if cbr { 0 } else { 0x80 } | if pad > 0 { 0x40 } else { 0 }];
     if pad > 0 {
         let mut left = pad;
         // Each padding byte value v adds v bytes (255 adds 254 and continues).

@@ -122,12 +122,9 @@ fn nlsf2a_find_poly(out: &mut [i32], c_lsf: &[i32], dd: usize) {
     out[1] = -c_lsf[0];
     for k in 1..dd {
         let ftmp = c_lsf[2 * k] as i64;
-        out[k + 1] =
-            (out[k - 1].wrapping_shl(1)).wrapping_sub(rshift_round64(ftmp * out[k] as i64, QA) as i32);
+        out[k + 1] = (out[k - 1].wrapping_shl(1)).wrapping_sub(rshift_round64(ftmp * out[k] as i64, QA) as i32);
         for n in (2..=k).rev() {
-            out[n] = out[n]
-                .wrapping_add(out[n - 2])
-                .wrapping_sub(rshift_round64(ftmp * out[n - 1] as i64, QA) as i32);
+            out[n] = out[n].wrapping_add(out[n - 2]).wrapping_sub(rshift_round64(ftmp * out[n - 1] as i64, QA) as i32);
         }
         out[1] = out[1].wrapping_sub(ftmp as i32);
     }

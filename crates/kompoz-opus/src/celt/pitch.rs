@@ -74,15 +74,7 @@ pub(crate) fn comb_filter_inplace(
 }
 
 /// `comb_filter` from `x` (with history before `xoff`) into `y` (not in place), as the concealment's pre-filter.
-pub(crate) fn comb_filter_to(
-    y: &mut [f32],
-    x: &[f32],
-    xoff: usize,
-    t: usize,
-    n: usize,
-    g: f32,
-    tapset: usize,
-) {
+pub(crate) fn comb_filter_to(y: &mut [f32], x: &[f32], xoff: usize, t: usize, n: usize, g: f32, tapset: usize) {
     let t = t.max(COMBFILTER_MINPERIOD);
     if g == 0.0 || xoff < t + 2 {
         y[..n].copy_from_slice(&x[xoff..xoff + n]);

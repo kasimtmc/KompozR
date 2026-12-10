@@ -11,15 +11,15 @@ mod tables;
 mod tables_gen;
 mod vq;
 
-use bands::{anti_collapse, quant_all_bands, AllBands, BandsScratch};
+use bands::{AllBands, BandsScratch, anti_collapse, quant_all_bands};
 use energy::{unquant_coarse_energy, unquant_energy_finalise, unquant_fine_energy};
-use mdct::{imdct, MdctScratch};
+use mdct::{MdctScratch, imdct};
 use pitch::{autocorr, celt_lpc, comb_filter_inplace, comb_filter_to, pitch_downsample, pitch_search};
 use rate::{compute_allocation, init_caps};
 pub(crate) use tables::WINDOW120;
 use tables::*;
 
-use crate::range::{RangeDecoder, BITRES};
+use crate::range::{BITRES, RangeDecoder};
 
 const DECODE_BUFFER_SIZE: usize = 2048;
 const MAX_PERIOD: usize = 1024;
@@ -85,7 +85,7 @@ impl CeltDecoder {
             old_log_e2: [-28.0; 2 * NB_EBANDS],
             background_log_e: [0.0; 2 * NB_EBANDS],
             x: vec![0.0; 2 * 960],
-            freq: vec![0.0; 960],
+            freq: vec![0.0; 2 * 960],
             mdct: MdctScratch::new(),
             bands: BandsScratch::new(),
         };
@@ -265,7 +265,8 @@ impl CeltDecoder {
         }
         let alloc_trim = if tellf + (6 << BITRES) <= total_bits8 { dec.icdf(&TRIM_ICDF, 7) as i32 } else { 5 };
         let mut bits = ((len as i32 * 8) << BITRES) - dec.tell_frac() as i32 - 1;
-        let anti_collapse_rsv = if is_transient && lm >= 2 && bits >= (lm as i32 + 2) << BITRES { 1 << BITRES } else { 0 };
+        let anti_collapse_rsv =
+            if is_transient && lm >= 2 && bits >= (lm as i32 + 2) << BITRES { 1 << BITRES } else { 0 };
         bits -= anti_collapse_rsv;
         let alloc = compute_allocation(start, end, &offsets, &cap, alloc_trim, bits, c_count, lm, dec);
         unquant_fine_energy(start, end, &mut self.old_band_e, &alloc.fine_quant, dec, c_count);
@@ -415,7 +416,6 @@ impl CeltDecoder {
         let (b, nb, shift) = if is_transient { (m, SHORT_MDCT_SIZE, MAX_LM) } else { (1, n, MAX_LM - lm) };
         let off = DECODE_BUFFER_SIZE - n;
         let mut freq = std::mem::take(&mut self.freq);
-        let mut freq2 = vec![0f32; 0];
         if cc == 2 && c_count == 1 {
             denormalise_bands(&self.x[..n], &mut freq[..n], &self.old_band_e[..NB_EBANDS], start, eff_end, m, silence);
             for c in 0..2 {
@@ -432,14 +432,30 @@ impl CeltDecoder {
                 }
             }
         } else if cc == 1 && c_count == 2 {
-            freq2.resize(n, 0.0);
-            denormalise_bands(&self.x[..n], &mut freq[..n], &self.old_band_e[..NB_EBANDS], start, eff_end, m, silence);
-            denormalise_bands(&self.x[n..2 * n], &mut freq2, &self.old_band_e[NB_EBANDS..], start, eff_end, m, silence);
+            let (freq, freq2) = freq.split_at_mut(n);
+            denormalise_bands(&self.x[..n], freq, &self.old_band_e[..NB_EBANDS], start, eff_end, m, silence);
+            denormalise_bands(
+                &self.x[n..2 * n],
+                &mut freq2[..n],
+                &self.old_band_e[NB_EBANDS..],
+                start,
+                eff_end,
+                m,
+                silence,
+            );
             for i in 0..n {
                 freq[i] = 0.5 * freq[i] + 0.5 * freq2[i];
             }
             for bi in 0..b {
-                imdct(&mut self.mdct, &freq[bi..n], &mut self.decode_mem[0][off + nb * bi..], &WINDOW120, OVERLAP, shift, b);
+                imdct(
+                    &mut self.mdct,
+                    &freq[bi..n],
+                    &mut self.decode_mem[0][off + nb * bi..],
+                    &WINDOW120,
+                    OVERLAP,
+                    shift,
+                    b,
+                );
             }
         } else {
             for c in 0..cc {
@@ -659,7 +675,8 @@ impl CeltDecoder {
                     let t = buf[DECODE_BUFFER_SIZE - n + i];
                     s2 += t * t;
                 }
-                if !(s1 > 0.2 * s2) {
+                // (Written to catch a NaN from the filter too.)
+                if s1.partial_cmp(&(0.2 * s2)) != Some(std::cmp::Ordering::Greater) {
                     buf[DECODE_BUFFER_SIZE - n..DECODE_BUFFER_SIZE - n + extrapolation_len].fill(0.0);
                 } else if s1 < s2 {
                     let ratio = ((s1 + 1.0) / (s2 + 1.0)).sqrt();
@@ -692,11 +709,18 @@ impl CeltDecoder {
 }
 
 /// `tf_decode`.
-fn tf_decode(start: usize, end: usize, is_transient: bool, tf_res: &mut [i32; NB_EBANDS], lm: usize, dec: &mut RangeDecoder) {
+fn tf_decode(
+    start: usize,
+    end: usize,
+    is_transient: bool,
+    tf_res: &mut [i32; NB_EBANDS],
+    lm: usize,
+    dec: &mut RangeDecoder,
+) {
     let mut budget = dec.storage * 8;
     let mut tell = dec.tell() as u32;
     let mut logp = if is_transient { 2 } else { 4 };
-    let tf_select_rsv = lm > 0 && tell + logp + 1 <= budget;
+    let tf_select_rsv = lm > 0 && tell + logp < budget;
     budget -= tf_select_rsv as u32;
     let mut tf_changed = 0;
     let mut curr = 0;
@@ -722,7 +746,15 @@ fn tf_decode(start: usize, end: usize, is_transient: bool, tf_res: &mut [i32; NB
 }
 
 /// `denormalise_bands`: band shapes times their energies (log2 domain, relative to the band means).
-fn denormalise_bands(x: &[f32], freq: &mut [f32], band_log_e: &[f32], start: usize, end: usize, m: usize, silence: bool) {
+fn denormalise_bands(
+    x: &[f32],
+    freq: &mut [f32],
+    band_log_e: &[f32],
+    start: usize,
+    end: usize,
+    m: usize,
+    silence: bool,
+) {
     let n = freq.len();
     let (start, end, bound) = if silence { (0, 0, 0) } else { (start, end, m * eband(end) as usize) };
     let s0 = m * eband(start) as usize;

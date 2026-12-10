@@ -1,7 +1,7 @@
 //! CELT's inverse MDCT (RFC 6716 4.3.7): a pre-rotation, a complex FFT of N/4 points (mixed radix 5, 3, 4, 2 as
 //! libopus factors it, sharing one twiddle table), a post-rotation and the windowed TDAC mirroring.
 
-use super::tables_gen::{FFT_BITREV120, FFT_BITREV240, FFT_BITREV480, FFT_BITREV60, FFT_TWIDDLES480, MDCT_TWIDDLES960};
+use super::tables_gen::{FFT_BITREV60, FFT_BITREV120, FFT_BITREV240, FFT_BITREV480, FFT_TWIDDLES480, MDCT_TWIDDLES960};
 use crate::simd::multiversion;
 
 #[derive(Clone, Copy, Default)]
@@ -49,7 +49,7 @@ fn tw(i: usize) -> Cpx {
 fn bfly2(f: &mut [Cpx], m: usize, n: usize) {
     debug_assert_eq!(m, 4);
     let twv = std::f32::consts::FRAC_1_SQRT_2;
-    for blk in f.chunks_exact_mut(8).take(n) {
+    for blk in f.as_chunks_mut::<8>().0.iter_mut().take(n) {
         let (a, b) = blk.split_at_mut(4);
         let t = b[0];
         b[0] = csub(a[0], t);
@@ -68,7 +68,7 @@ fn bfly2(f: &mut [Cpx], m: usize, n: usize) {
 
 fn bfly4(f: &mut [Cpx], fstride: usize, m: usize, n: usize, mm: usize) {
     if m == 1 {
-        for q in f.chunks_exact_mut(4).take(n) {
+        for q in f.as_chunks_mut::<4>().0.iter_mut().take(n) {
             let s0 = csub(q[0], q[2]);
             q[0] = cadd(q[0], q[2]);
             let s1 = cadd(q[1], q[3]);
