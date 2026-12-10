@@ -359,6 +359,9 @@ pub(super) mod page {
         picture: Rc<RefCell<Option<Rc<StreamPicture>>>>,
         /// Reading what the file is (its colours, its video), and deciding.
         scope: RefCell<Option<kompoz_coroutines::CoroutineScope>>,
+        /// (stage 18) The URL and headers' lines the element is given once it is decided (the mode preferring
+        /// KompozR's decoders: none read before).
+        deferred: RefCell<Option<(String, String)>>,
         /// What the app asked of the session (for a decoding started later).
         rate: Cell<f32>,
         looping: Cell<bool>,
@@ -382,6 +385,7 @@ pub(super) mod page {
                 tried: Cell::new(false),
                 soft: RefCell::new(None),
                 picture: Rc::new(RefCell::new(None)),
+                deferred: RefCell::new(None),
                 scope: RefCell::new(None),
                 rate: Cell::new(1.0),
                 looping: Cell::new(false),
@@ -451,7 +455,14 @@ pub(super) mod page {
         length: Option<u64>,
         failed: bool,
     ) {
-        try_ours(handle, ends, length, failed).await;
+        if !try_ours(handle, ends, length, failed).await {
+            // (the element's: it reads ahead as it does — its source given now where it waited)
+            sys::media_preload(handle, true);
+            let deferred = LIVE.with(|l| l.borrow().get(&handle).and_then(|l| l.ours.deferred.borrow_mut().take()));
+            if let Some((url, headers)) = deferred {
+                sys::media_source(handle, &url, &headers);
+            }
+        }
         let Some(ours) = LIVE.with(|l| l.borrow().get(&handle).map(|l| l.ours.clone())) else { return };
         let held = ours.held.borrow_mut().take().unwrap_or_default();
         for (what, fields) in held {
@@ -620,6 +631,12 @@ pub(super) mod page {
             return false;
         };
         let state = (playing.get(), ours.rate.get(), ours.looping.get(), ours.to_key.get());
+        // (an element waiting for its source: given it for the sound, where there is one)
+        if let Some((url, headers)) = ours.deferred.borrow_mut().take()
+            && info.tracks.iter().any(|t| t.kind == TrackType::AUDIO)
+        {
+            sys::media_source(handle, &url, &headers);
+        }
         let Some(soft) = media_software::start(
             bytes,
             remote_origin,
@@ -988,7 +1005,17 @@ pub(super) mod page {
                     *session.stream.borrow_mut() = Some(stream);
                 }
                 Source::Url(url) => {
-                    sys::media_source(handle, &url, &header_lines(headers));
+                    // (stage 18) While it is decided whether KompozR decodes the picture (its decoding worker then
+                    // reads the file by ranges), the element reads no more than its metadata; where the mode prefers
+                    // KompozR's decoders, nothing (its source given once it is decided: the sound's, or all of it)
+                    if decides && !self.audio_only {
+                        sys::media_preload(handle, false);
+                    }
+                    if decides && !self.audio_only && ours.mode == ExtensionRendererMode::PREFER {
+                        *ours.deferred.borrow_mut() = Some((url.clone(), header_lines(headers)));
+                    } else {
+                        sys::media_source(handle, &url, &header_lines(headers));
+                    }
                     if !self.audio_only {
                         // (stage 17 V9) What its container says of its colours, read from its fetched head and tail;
                         // (stage 18) and whether KompozR decodes its picture.

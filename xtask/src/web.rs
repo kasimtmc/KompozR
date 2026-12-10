@@ -3,7 +3,8 @@
 //! - `build <app> [--release]`: the app (`counter`, `showcase`, or `<package>[:<binary>]`) built for the web
 //!   (wasm32-unknown-unknown on the web's pinned nightly, std rebuilt with unwinding, as `cargo check-web`) and put
 //!   with its page into target/web/<app>/: index.html and app.js (kompoz-platform's web/page), the glue's
-//!   JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js), app.wasm.
+//!   JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js and its
+//!   decoding worker's decoder-worker.js), app.wasm.
 //! - `serve <app> [--release] [--port <n>]`: built, then served from 127.0.0.1 (8765 unless told) until stopped:
 //!   open the address it prints (the page's query is the app's environment: `?KOMPOZ_SCRIPT=…&LANG=tr_TR`).
 //! - `test [--firefox] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by scripts
@@ -174,6 +175,8 @@ pub(crate) fn put_page(workspace: &Path, wasm: &Path, dist: &Path) -> Result<(),
         (workspace.join("crates/kompoz-web/js/kompoz.js"), "kompoz.js"),
         (workspace.join("crates/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
         (workspace.join("crates/kompoz-platform/src/web/web.js"), "platform.js"),
+        // (stage 18) KompozR's decoding worker: the app's module instantiated again off the page's thread
+        (workspace.join("crates/kompoz-platform/src/web/decoder-worker.js"), "decoder-worker.js"),
         (wasm.to_path_buf(), "app.wasm"),
     ] {
         std::fs::copy(&from, dist.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
@@ -726,12 +729,31 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
     )?;
     // (stage 18) The pictures KompozR decodes: with WebCodecs where the browser has it (the full check's), then with
-    // KompozR's decoders in the module.
+    // KompozR's decoders in the module. The decoding worker's steps: the streams of tests/media/streams/sw-*, the
+    // HDR10 VP9 clip (WebCodecs' frames' colours), a stored download served once (played offline), and a large 1080p
+    // clip made here with the local FFmpeg where there is one (read by ranges: the other origin's log of what it sent
+    // checked after the pass; the page's thread kept free while it plays).
+    let big = big_fixture(workspace);
+    let _ = BIG_FIXTURES.set(big.as_ref().and_then(|b| b.parent().map(Path::to_path_buf)).unwrap_or_default());
     let software_at = format!("KOMPOZ_MEDIA_SOFTWARE=http://127.0.0.1:{other_port}/media/cors/");
+    let worker_steps = |d: &str| {
+        let mut at = format!(
+            "&KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm&KOMPOZ_MEDIA_ONCE=http://127.0.0.1:{other_port}/media/once/sw-theora.ogv?pass={d}"
+        );
+        if big.is_some() {
+            at.push_str(&format!("&KOMPOZ_MEDIA_BIG=http://127.0.0.1:{other_port}/media/cors/sw-big.webm?pass={d}"));
+        }
+        at
+    };
     let passes: Vec<String> = if software {
         ["webcodecs", "wasm"]
             .iter()
-            .map(|d| format!("http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}"))
+            .map(|d| {
+                format!(
+                    "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}{}",
+                    worker_steps(d)
+                )
+            })
             .collect()
     } else {
         vec![
@@ -742,14 +764,77 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
                  &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}"
             ),
             format!(
-                "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER=wasm"
+                "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}\
+                 &KOMPOZ_WEB_VIDEO_DECODER=wasm{}",
+                worker_steps("wasm")
             ),
         ]
     };
     for url in passes {
         media_check_pass(&dir, &url, firefox, &messages)?;
+        // (stage 18) The large clip read by ranges: far less than all of it sent for its start and a seek near its end
+        if let Some(big) = &big
+            && let Some(pass) = url.split("KOMPOZ_MEDIA_BIG=").nth(1).and_then(|u| u.split("pass=").nth(1))
+        {
+            let size = std::fs::metadata(big).map_or(0, |m| m.len());
+            let (requests, sent) = served(&format!("/media/cors/sw-big.webm?pass={pass}"));
+            println!("web: the large clip ({pass}): {requests} requests, {sent} of its {size} bytes sent");
+            if requests == 0 || sent * 2 > size {
+                let path = format!("/media/cors/sw-big.webm?pass={pass}");
+                for (p, range, n) in RANGES.lock().unwrap_or_else(|e| e.into_inner()).iter() {
+                    if *p == path {
+                        println!("web:   {range} → {n} bytes");
+                    }
+                }
+                return Err(format!(
+                    "web: the large clip was read by {requests} requests, {sent} of its {size} bytes: not by ranges"
+                ));
+            }
+        }
     }
     Ok(())
+}
+
+/// (stage 18) Where the large clip is (served at `/media/cors/sw-big.webm`).
+static BIG_FIXTURES: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// (stage 18) The large clip of the ranged reading's step: 1920 × 1080, 30 fps, 40 s of FFmpeg's `testsrc2`, VP9 (a
+/// key frame a second), some 20 MB — made once in target/web-test/media-big with the local FFmpeg; none without it.
+fn big_fixture(workspace: &Path) -> Option<PathBuf> {
+    let dir = workspace.join("target/web-test/media-big");
+    let file = dir.join("sw-big.webm");
+    if file.exists() {
+        return Some(file);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let partial = dir.join("partial.webm");
+    println!("web: making the large clip with FFmpeg (once): {}", file.display());
+    let made = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=40"])
+        .args(["-c:v", "libvpx-vp9", "-b:v", "4M", "-g", "30", "-deadline", "realtime", "-cpu-used", "8"])
+        .args(["-row-mt", "1", "-threads", "4"])
+        .arg(&partial)
+        .status();
+    match made {
+        Ok(s) if s.success() => std::fs::rename(&partial, &file).ok().map(|_| file),
+        _ => {
+            println!("web: no FFmpeg to make the large clip: the ranged reading's step not run");
+            None
+        }
+    }
+}
+
+/// (stage 18) The other origin's log: requests and bytes sent, by path (with its query).
+static SERVED: std::sync::Mutex<Vec<(String, u64)>> = std::sync::Mutex::new(Vec::new());
+
+/// (stage 18) The ranges asked of the other origin, by path, and the bytes sent each (what a failed check shows).
+static RANGES: std::sync::Mutex<Vec<(String, String, u64)>> = std::sync::Mutex::new(Vec::new());
+
+/// How many requests of `path` the other origin answered, and how many bytes of the file it sent them.
+fn served(path: &str) -> (usize, u64) {
+    let log = SERVED.lock().unwrap_or_else(|e| e.into_inner());
+    let of: Vec<u64> = log.iter().filter(|(p, _)| p == path).map(|(_, n)| *n).collect();
+    (of.len(), of.iter().sum())
 }
 
 /// A run of the media check's page at `url`, followed to its verdict and its end.
@@ -759,6 +844,8 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
     let deadline = Instant::now() + Duration::from_secs(300);
     let mut passed = false;
     let mut hdr_shown = false;
+    // (stage 18) KompozR's decoders' pictures decoded off the page's thread
+    let mut in_worker = false;
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -767,12 +854,15 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
                 passed |= line.contains("kompoz: media check: passed");
+                in_worker |= line.contains("in the decoding worker");
                 hdr_shown |= line.contains("the canvas HDR while it shows");
                 println!("  {line}");
             }
             Ok(Message::Done(_)) => {
                 break if !passed {
                     Err("web: the media check didn't pass (above)".to_string())
+                } else if url.contains("KOMPOZ_MEDIA_CHECK=software") && !in_worker {
+                    Err("web: no picture was decoded in the decoding worker (above)".to_string())
                 } else if !firefox && !hdr_shown && !url.contains("KOMPOZ_MEDIA_CHECK=software") {
                     // (Chrome has HDR canvases and tells an element's transfer: its HDR step must have shown it)
                     Err("web: Chrome didn't show the HDR clip in HDR (above)".to_string())
@@ -803,7 +893,10 @@ fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
     }
     // (the showcase's clips, else the media tests' — the HDR clips —)
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/kompoz-platform/tests/media");
-    let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name)).or_else(|_| std::fs::read(tests.join(name))).ok()?;
+    let bytes = std::fs::read(MEDIA_FIXTURES.get()?.join(name))
+        .or_else(|_| std::fs::read(tests.join(name)))
+        .or_else(|e| BIG_FIXTURES.get().map_or(Err(e), |big| std::fs::read(big.join(name))))
+        .ok()?;
     let kind = match name.rsplit('.').next() {
         Some("mkv") => "video/x-matroska",
         Some("webm") => "video/webm",
@@ -828,15 +921,25 @@ fn respond_with(stream: &mut TcpStream, status: &str, kind: &str, extra: &str, c
 }
 
 /// The media check's other origin: the clips at `/media/cors/<name>` with CORS (any origin), at `/media/plain/<name>`
-/// without; a byte range asked for answered as one (stage 18: a media element seeks with them).
+/// without; a byte range asked for answered as one (stage 18: a media element seeks with them). (stage 18) What it
+/// sent logged (`SERVED`); `/media/once/<name>` serves a clip with CORS once (a download of it), then never again (its
+/// stored copy played offline).
 fn serve_other_origin(listener: TcpListener) {
+    // (each request on a thread of its own: a media element's long answer, read as it buffers, holds up no other)
     for stream in listener.incoming() {
-        let Ok(mut stream) = stream else { continue };
-        let Ok(read) = stream.try_clone() else { continue };
+        let Ok(stream) = stream else { continue };
+        std::thread::spawn(move || answer_other_origin(stream));
+    }
+}
+
+/// A request of the other origin's answered (see [`serve_other_origin`]).
+fn answer_other_origin(mut stream: TcpStream) {
+    {
+        let Ok(read) = stream.try_clone() else { return };
         let mut reader = BufReader::new(read);
         let mut request = String::new();
         if reader.read_line(&mut request).is_err() {
-            continue;
+            return;
         }
         // (stage 18) A range asked for (`Range: bytes=a-b`): what a media element seeks with before it has the whole
         // file
@@ -855,26 +958,63 @@ fn serve_other_origin(listener: TcpListener) {
             }
         }
         let mut parts = request.split_whitespace();
-        let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
-        let path = path.split('?').next().unwrap_or(path);
+        let (method, full) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
+        let path = full.split('?').next().unwrap_or(full);
+        // (a clip served once: then gone)
+        let once = path.strip_prefix("/media/once/").and_then(|name| {
+            let mut log = SERVED.lock().unwrap_or_else(|e| e.into_inner());
+            if method == "GET" && !log.iter().any(|(p, _)| p == full) {
+                log.push((full.to_string(), 0));
+                media_fixture(name)
+            } else {
+                None
+            }
+        });
         let found = |prefix: &str| path.strip_prefix(prefix).and_then(media_fixture);
         let cors = "Access-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length\r\n\
                     Accept-Ranges: bytes\r\n";
         let body = |bytes: Vec<u8>| if method == "HEAD" { Vec::new() } else { bytes };
         let answer = |stream: &mut TcpStream, kind: &str, extra: &str, bytes: Vec<u8>| {
             let len = bytes.len() as u64;
+            // (what reached the client logged: an answer it stopped reading counts what it read)
+            let counted = |stream: &mut TcpStream, status: &str, extra: &str, content: &[u8]| {
+                let mut written = 0;
+                let result = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
+                     {extra}Connection: close\r\n\r\n",
+                    content.len()
+                )
+                .and_then(|_| {
+                    for chunk in content.chunks(64 * 1024) {
+                        stream.write_all(chunk)?;
+                        written += chunk.len();
+                    }
+                    Ok(())
+                });
+                SERVED.lock().unwrap_or_else(|e| e.into_inner()).push((full.to_string(), written as u64));
+                RANGES.lock().unwrap_or_else(|e| e.into_inner()).push((
+                    full.to_string(),
+                    format!("{range:?}"),
+                    written as u64,
+                ));
+                result
+            };
             match range {
                 Some((a, b)) if a < len => {
                     let b = b.unwrap_or(len - 1).min(len - 1).max(a);
                     let extra = format!("{extra}Content-Range: bytes {a}-{b}/{len}\r\n");
-                    let part = bytes[a as usize..=b as usize].to_vec();
-                    respond_with(stream, "206 Partial Content", kind, &extra, &body(part))
+                    let part = body(bytes[a as usize..=b as usize].to_vec());
+                    counted(stream, "206 Partial Content", &extra, &part)
                 }
                 Some(_) => respond_with(stream, "416 Range Not Satisfiable", kind, extra, b""),
-                None => respond_with(stream, "200 OK", kind, extra, &body(bytes)),
+                None => {
+                    let all = body(bytes);
+                    counted(stream, "200 OK", extra, &all)
+                }
             }
         };
-        let _ = match (found("/media/cors/"), found("/media/plain/")) {
+        let _ = match (found("/media/cors/").or(once), found("/media/plain/")) {
             (Some((bytes, kind)), _) => answer(&mut stream, kind, cors, bytes),
             (_, Some((bytes, kind))) => answer(&mut stream, kind, "Accept-Ranges: bytes\r\n", bytes),
             _ => respond_with(&mut stream, "404 Not Found", "text/plain", cors, b"not here"),

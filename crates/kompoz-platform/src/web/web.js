@@ -1638,6 +1638,11 @@ class WebPlatform {
         else m.v.removeAttribute("crossorigin");
         m.v.src = src;
         m.v.load();
+        if (m.wantAudio) {
+            const handle = m.wantAudio;
+            m.wantAudio = 0;
+            this.mediaAudioOnly(handle);
+        }
     }
 
     mediaSource(handle, uri, headers) {
@@ -2346,7 +2351,12 @@ class WebPlatform {
     // video. The handle stays the session's (its records' key). Not for a stream (its MediaSource is the element's).
     mediaAudioOnly(handle) {
         const m = this.media.get(handle);
-        if (!m || m.audioOnly || m.detached || m.released || m.streamed || !m.src) return;
+        if (!m || m.audioOnly || m.detached || m.released || m.streamed) return;
+        // (a source still on its way — fetched with the app's headers —: swapped once it is there)
+        if (!m.src) {
+            m.wantAudio = handle;
+            return;
+        }
         const old = m.v;
         const a = document.createElement("audio");
         for (const [target, type, f] of m.listeners) target.removeEventListener(type, f);
@@ -3948,6 +3958,10 @@ class WebPlatform {
                 return (m.swapTime !== undefined ? m.swapTime : m.v.currentTime) * 1000;
             },
             web_media_audio_only: (h) => this.mediaAudioOnly(h),
+            web_media_preload: (h, all) => {
+                const m = this.media.get(h);
+                if (m && !m.released) m.v.preload = all ? "auto" : "metadata";
+            },
             web_media_displayed: (h) => {
                 const m = this.media.get(h);
                 return m && m.mediaTime >= 0 ? m.mediaTime * 1000 : -1;
