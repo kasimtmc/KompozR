@@ -315,31 +315,43 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture and dmabuf paths are tested where there is a
   GPU (the dmabuf one on this machine's Intel GPU; the Direct3D 11 one has no GPU on CI: its import isn't run
   there).
-- (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`)
-  where the platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default),
-  for every such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; one on
-  the web): 1080p AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where the platform reads the
-  container they run inside its engine, the sound and the clock its own: GStreamer elements of the process
-  (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`, ranked above every decoder, each refusing to
-  open unless its session's mode uses it; their frames handed over as decoded, copied only where the element after
-  them reads no video metas; colours GStreamer has no name for — YCgCo, ICtCp, ST 2085, the derived matrices — reach
-  the renderer as unspecified, so guessed; HDR10+'s dynamic metadata isn't carried), a Media3 extension renderer, the
-  MediaCodec engine's own path, a Media Foundation decoder registered in the process (the mode is the process's, not
-  each player's: the most permissive of the open ones applies; its frames given to Media Foundation as NV12, P010,
-  P016, YUY2, Y210, Y216, AYUV, Y416 or RGB, 12-bit RGB kept at 10 bits; YCgCo, ICtCp and the other matrices Media
-  Foundation has no name for given as unknown), AVFoundation with its video disabled (the sound AVPlayer's), the
-  web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the platform can't read
-  the container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media Extensions) on Windows,
-  IVF and an Ogg the browser can't play on the web — KompozR's own engine plays the picture alone on a clock of its
-  own: its sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: a video KompozR decodes
-  isn't shown in a native SurfaceView (it goes to the video output); ExoPlayer hands Theora over HTTP to the MediaCodec
-  engine by an `.ogv` name only; the MediaCodec engine's key-frame seeks land on the key frame at or before (the
-  device's: the closest). The web: the file is fetched whole for KompozR's decoders (no ranges yet); adaptive streams
-  and stored downloads stay the browser's; WebCodecs frames are shown as SDR; in `PREFER` mode with sound the browser
-  also decodes the video it doesn't show; the module's decoders run on the page's thread (no worker: the module has no
-  shared memory), a few milliseconds a turn, so videos above about 480p drop frames there. Adaptive streams with AV1
-  or VP9 on macOS stay AVFoundation's. HDR10+'s dynamic metadata and Dolby Vision aren't carried on KompozR's path on
-  any platform (HDR10's static metadata is).
+- (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`) where the
+  platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default), for every such
+  video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; one on the web): 1080p
+  AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where the platform reads the container they run
+  inside its engine, the sound and the clock its own: GStreamer elements of the process (`kompozav1dec`, `kompozvp9dec`,
+  `kompozvp8dec`, `kompoztheoradec`, ranked above every decoder, each refusing to open unless its session's mode uses
+  it; their frames handed over as decoded, each with a buffer meta of KompozR's the renderer reads — the frame's own
+  colours, layout and dynamic HDR metadata: YCgCo, ICtCp, ST 2085, the derived matrices, film primaries, BT.1361's curve
+  and the rest of H.273 GStreamer has no name for, 4:4:0, 12-bit grey —; converted to a format GStreamer names only
+  where the element after them reads neither that meta nor video metas), a Media3 extension renderer, the MediaCodec
+  engine's own path, a Media Foundation decoder registered in the process (registered while any engine wants it, but
+  each player's mode decides: a session's media sources are made by its media engine extension, which tags their media
+  types with it, and the decoder refuses a type whose session's mode doesn't use it — the topology then takes the next
+  decoder; each frame is handed to its session as decoded and shown as it is, every colour, layout and depth with its
+  dynamic HDR metadata; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 or RGB — is
+  shown only in a native DirectComposition layer, where the media engine's conversion has 12-bit RGB at 10 bits and
+  colours Media Foundation has no name for as unknown), AVFoundation with its video disabled (the sound AVPlayer's), the
+  web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the platform can't read the
+  container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media Extensions) on Windows, IVF
+  and an Ogg the browser can't play on the web — KompozR's own engine plays the picture alone on a clock of its own: its
+  sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: in a native SurfaceView a video
+  KompozR decodes is shown in a layer of KompozR's in the view's window (`ASurfaceControl`, both engines): 8-bit and
+  10-bit 4:2:0 as decoded where Android's data spaces name its colours (BT.709, BT.601, BT.2020, BT.470 M, film;
+  BT.709's, sRGB's, gamma, linear, PQ and HLG curves), HDR10's static metadata beside it; other colours and layouts made
+  RGB on the CPU (SDR as sRGB, HDR as scRGB for the compositor to tone map), which costs milliseconds a frame per
+  million pixels; each frame's dynamic HDR metadata isn't handed to the compositor (the NDK has no way to: KompozR's own
+  surface tone maps with it); ExoPlayer hands Theora over HTTP to the MediaCodec engine by an `.ogv` name only; the
+  MediaCodec engine's key-frame seeks land on the key frame at or before (the device's: the closest). The web: the file
+  is fetched whole for KompozR's decoders (no ranges yet); adaptive streams and stored downloads stay the browser's;
+  WebCodecs frames are shown as SDR; in `PREFER` mode with sound the browser also decodes the video it doesn't show; the
+  module's decoders run on the page's thread (no worker: the module has no shared memory), a few milliseconds a turn, so
+  videos above about 480p drop frames there. Adaptive streams with AV1 or VP9 on macOS stay AVFoundation's. On KompozR's
+  path each frame carries its dynamic HDR metadata on every engine: AV1's T.35 metadata OBUs (HDR10+, and Dolby Vision
+  profile 10's RPU — its level 1) given to the frame its temporal unit shows, VP9's HDR10+ from WebM/Matroska
+  BlockAdditional ID 4 where KompozR's demuxer reads the file (GStreamer's, Media Foundation's and Media3's demuxers
+  drop it: there the container's index gives it to PQ frames, as for the platforms' decoders); Dolby Vision profile 10
+  plays its AV1 base (10.1 as HDR10, 10.4 as HLG), 10.0 refused with a codec error.
 - HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
   shown as HDR where the display is (`LocalHdrCapabilities`: macOS's EDR headroom, Windows' HDR on its monitor;
   Linux with `KOMPOZ_HDR=1`, where the compositor manages HDR and says nothing to apps): the window then turns to an
@@ -442,39 +454,40 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   element's tracks on the web don't say theirs (an adaptive stream's do).
   ExoPlayer opens MPEG-TS of 188-byte packets only (no `.m2ts`), and is told to take a transport stream's type 0x82 as
   DTS, which is what ffmpeg writes: an old US cable recording that has SCTE-27 subtitles there may not start in it.
-- Colour beyond the stream's tags (stage 17 V8, every engine since V9), on every platform's frames (the renderer's
-  LUT stage and the CPU model alike; the web's frames, which the browser copies as RGB, go through the same LUT pass
-  after its copy, SDR ones only — an HDR element's copy isn't transformed): camera log footage (Sony S-Log3, Panasonic
-  V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log) is shown as log by default (its code values as they are:
-  flat, never tone mapped as HDR) and made viewable by `MediaPlaybackState::set_color_transform`
-  (`ColorTransform::ToDisplay`: the curve's published inverse → linear → its gamut made BT.709's with a film-like
-  curve, or BT.2020 PQ with diffuse white at 203 cd/m² for an HDR view), a `.cube` LUT (`Lut3d::parse_cube`, 3D or
-  1D, any size and domain; at the input or the display stage), or both composed into one 33³ table. What the
-  container says is read the same way by every engine (kompoz-graphics' `video::container`): a log curve from the
-  camera's metadata strings in an MP4/MOV's `udta`/`meta`/`uuid`/`XMP_` boxes or a Matroska file's tags and info
-  (Sony's XAVC XML, Apple's, phones'), only where the camera names it — DJI, Nikon, Xiaomi, Samsung and other
-  unpublished curves are reported as an unknown log (shown as it is; viewable with the maker's LUT); macOS also takes
-  Apple Log as AVFoundation tags its pixel buffers. The container is read from local files (paths, `file:` URIs) on
-  the desktop engines; on Android through the NDK engine's sources (files, `content://`, `fd:`, assets, http(s)) for
-  both engines; on the web from the file's first and last MiB fetched with range requests (or its bytes, for a picked
-  or kept file) — a desktop player's http(s) media isn't read (its log not detected, its Dolby Vision left to the
-  platform). HDR10+ (ST 2094-40) reaches each frame (`GpuVideoFrame.dynamic_hdr`), its scene's peak replacing MaxCLL
-  in the tone mapping (the Bézier curve and the percentiles aren't used): Android's MediaCodec engine reads it from
-  the samples it feeds its decoder (HEVC/H.264 SEI, AV1 metadata OBUs); ExoPlayer, GStreamer, Media Foundation and
-  AVFoundation, whose decoders don't hand it over with their pictures, have it read from the file's own samples at
-  each frame's media time (MP4/MOV sample tables, Matroska blocks and VP9's BlockAdditional; ExoPlayer's frames
-  matched to their media time by its frame metadata listener; Windows' scRGB frames aim their tone mapping at the
-  scene's peak too) — local files on the desktop, every source the NDK engine reads on Android. The web has no
-  HDR10+: browsers give neither a frame's dynamic metadata (WebCodecs' `VideoFrame.colorSpace` holds primaries,
-  transfer, matrix and range only) nor the samples of an element's media, and tone map HDR themselves. Dolby Vision
-  is decided the same way on every engine (`DolbyVisionConfig::decide`): the platform's Dolby Vision decoder where it
-  has one (Android's `video/dolby-vision`, Windows with Dolby's extension, AVFoundation — which decodes every profile
-  —, the browser's `dvh1`/`dvav`/`dav1` per `canPlayType`; its output's colours as it says them), else its base layer
-  where that is a picture of its own (profile 8.1 and 7 as HDR10, 8.4 as HLG, 8.2 and 9 as SDR, 10 by its AV1 base;
-  in those colours on Android's engines and GStreamer, which has no Dolby Vision decoder; Media Foundation and the
-  browser convert the base layer's colours themselves), its enhancement layer and RPU metadata ignored; profile 5
-  (IPT, no compatible base) without a Dolby Vision decoder is refused with a codec error saying so, never shown in
-  wrong colours (ExoPlayer before it starts; the web's element once its head is fetched).
+- Colour beyond the stream's tags (stage 17 V8, every engine since V9), on every platform's frames (the renderer's LUT
+  stage and the CPU model alike; the web's frames, which the browser copies as RGB, go through the same LUT pass after
+  its copy, SDR ones only — an HDR element's copy isn't transformed): camera log footage (Sony S-Log3, Panasonic V-Log,
+  Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log) is shown as log by default (its code values as they are: flat,
+  never tone mapped as HDR) and made viewable by `MediaPlaybackState::set_color_transform` (`ColorTransform::ToDisplay`:
+  the curve's published inverse → linear → its gamut made BT.709's with a film-like curve, or BT.2020 PQ with diffuse
+  white at 203 cd/m² for an HDR view), a `.cube` LUT (`Lut3d::parse_cube`, 3D or 1D, any size and domain; at the input
+  or the display stage), or both composed into one 33³ table. What the container says is read the same way by every
+  engine (kompoz-graphics' `video::container`): a log curve from the camera's metadata strings in an MP4/MOV's
+  `udta`/`meta`/`uuid`/`XMP_` boxes or a Matroska file's tags and info (Sony's XAVC XML, Apple's, phones'), only where
+  the camera names it — DJI, Nikon, Xiaomi, Samsung and other unpublished curves are reported as an unknown log (shown
+  as it is; viewable with the maker's LUT); macOS also takes Apple Log as AVFoundation tags its pixel buffers. The
+  container is read from local files (paths, `file:` URIs) on the desktop engines; on Android through the NDK engine's
+  sources (files, `content://`, `fd:`, assets, http(s)) for both engines; on the web from the file's first and last MiB
+  fetched with range requests (or its bytes, for a picked or kept file) — a desktop player's http(s) media isn't read
+  (its log not detected, its Dolby Vision left to the platform). HDR10+ (ST 2094-40) reaches each frame
+  (`GpuVideoFrame.dynamic_hdr`), its scene's peak replacing MaxCLL in the tone mapping (the Bézier curve and the
+  percentiles aren't used), and so does a Dolby Vision RPU's level 1 (its scene's brightest light: profile 8's in HEVC
+  NAL units of type 62, profile 10's in AV1 T.35 messages; read from the samples as HDR10+ is): Android's MediaCodec
+  engine reads it from the samples it feeds its decoder (HEVC/H.264 SEI, AV1 metadata OBUs); ExoPlayer, GStreamer, Media
+  Foundation and AVFoundation, whose decoders don't hand it over with their pictures, have it read from the file's own
+  samples at each frame's media time (MP4/MOV sample tables, Matroska blocks and VP9's BlockAdditional; ExoPlayer's
+  frames matched to their media time by its frame metadata listener; Windows' scRGB frames aim their tone mapping at the
+  scene's peak too) — local files on the desktop, every source the NDK engine reads on Android. The web has no HDR10+:
+  browsers give neither a frame's dynamic metadata (WebCodecs' `VideoFrame.colorSpace` holds primaries, transfer, matrix
+  and range only) nor the samples of an element's media, and tone map HDR themselves. Dolby Vision is decided the same
+  way on every engine (`DolbyVisionConfig::decide`): the platform's Dolby Vision decoder where it has one (Android's
+  `video/dolby-vision`, Windows with Dolby's extension, AVFoundation — which decodes every profile —, the browser's
+  `dvh1`/`dvav`/`dav1` per `canPlayType`; its output's colours as it says them), else its base layer where that is a
+  picture of its own (profile 8.1 and 7 as HDR10, 8.4 as HLG, 8.2 and 9 as SDR, 10 by its AV1 base; in those colours on
+  Android's engines and GStreamer, which has no Dolby Vision decoder; Media Foundation and the browser convert the base
+  layer's colours themselves), its enhancement layer and the RPU's reshaping and other levels ignored; profile 5 (IPT,
+  no compatible base) without a Dolby Vision decoder is refused with a codec error saying so, never shown in wrong
+  colours (ExoPlayer before it starts; the web's element once its head is fetched).
 - Audio effects (`loudnessGainDb`, `equalizer`, `outputLevelDb`) are KompozR's own processing on every native
   engine (Nucleus's: peaking filters of Q 1.41, a gain, the RMS level after them), run where each engine hands out
   its decoded audio: GStreamer's audio filter, a Media Foundation transform inserted in the engine, an
