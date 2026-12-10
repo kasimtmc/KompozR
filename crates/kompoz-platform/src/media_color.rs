@@ -7,6 +7,7 @@
 
 use kompoz_graphics::video::container::{self, ByteSource, ContainerColor};
 use kompoz_graphics::video::{ColorPrimaries, ColorTransfer, GpuVideoFrame, Hdr10PlusIndex, YCbCrMatrix};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 type Colors = (ColorTransfer, ColorPrimaries, YCbCrMatrix);
@@ -21,6 +22,8 @@ pub(crate) struct MediaColor {
     pub refused: Option<String>,
     /// The file's HDR10+ index, once made (on a thread of its own: a long Matroska file's clusters are walked).
     index: Arc<Mutex<Option<Hdr10PlusIndex>>>,
+    /// (stage 18) The index's thread is done (made or not).
+    indexed: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for MediaColor {
@@ -41,11 +44,12 @@ impl MediaColor {
         let probe = container::probe(&mut file);
         let color = MediaColor::of_probe(probe, has_dv_decoder, has_decoder);
         if probe.hdr10plus {
-            let index = color.index.clone();
+            let (index, indexed) = (color.index.clone(), color.indexed.clone());
             let _ = std::thread::Builder::new().name("kompoz-hdr10plus".into()).spawn(move || {
                 if let Some(made) = Hdr10PlusIndex::open_file(&path) {
                     *index.lock().unwrap_or_else(|e| e.into_inner()) = Some(made);
                 }
+                indexed.store(true, Ordering::Release);
             });
         }
         color
@@ -62,11 +66,12 @@ impl MediaColor {
         let probe = container::probe(source.as_mut());
         let color = MediaColor::of_probe(probe, has_dv_decoder, has_decoder);
         if probe.hdr10plus {
-            let index = color.index.clone();
+            let (index, indexed) = (color.index.clone(), color.indexed.clone());
             let _ = std::thread::Builder::new().name("kompoz-hdr10plus".into()).spawn(move || {
                 if let Some(made) = Hdr10PlusIndex::open(source) {
                     *index.lock().unwrap_or_else(|e| e.into_inner()) = Some(made);
                 }
+                indexed.store(true, Ordering::Release);
             });
         }
         color
@@ -78,7 +83,7 @@ impl MediaColor {
             Some(Err(why)) => (None, Some(why)),
             None => (None, None),
         };
-        MediaColor { container: probe, forced, refused, index: Arc::default() }
+        MediaColor { container: probe, forced, refused, index: Arc::default(), indexed: Arc::default() }
     }
 
     /// Whether frames need anything of it.
@@ -100,6 +105,22 @@ impl MediaColor {
         {
             frame.dynamic_hdr = index.at(pts);
         }
+    }
+
+    /// (stage 18) The HDR10+ metadata carried beside the coded frame at `pts_us` itself (Matroska's BlockAdditional:
+    /// VP9's in WebM), what KompozR's decoder is given with that frame where the platform's demuxer drops it — every
+    /// frame its own, whatever its transfer; none for a frame without. Waits (a second at most) for the index's
+    /// thread the first time (it lists the clusters, then walks their blocks as the times asked for come).
+    #[allow(dead_code)]
+    pub fn beside(&self, pts_us: i64) -> Option<kompoz_graphics::video::DynamicHdr> {
+        if !self.container.hdr10plus {
+            return None;
+        }
+        let start = std::time::Instant::now();
+        while !self.indexed.load(Ordering::Acquire) && start.elapsed() < std::time::Duration::from_secs(1) {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        self.index.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|i| i.exact(pts_us))
     }
 
     /// The HDR10+ metadata of the frame at `pts_us`, if the file has it (and its index is made).

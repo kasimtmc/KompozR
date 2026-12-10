@@ -155,10 +155,10 @@ pub fn apply_colors(
 /// What `source` (an MP4/MOV or Matroska/WebM file) says of its video's colours; nothing for other files.
 pub fn probe(source: &mut dyn ByteSource) -> ContainerColor {
     match Container::read(source, 2) {
-        Some(c) => ContainerColor {
+        Some(mut c) => ContainerColor {
             log: c.log,
             dolby_vision: c.dolby_vision,
-            hdr10plus: c.video.as_ref().is_some_and(|v| v.first_has_hdr10plus(source)),
+            hdr10plus: c.video.as_mut().is_some_and(|v| v.first_has_hdr10plus(source)),
         },
         None => ContainerColor::default(),
     }
@@ -285,10 +285,41 @@ struct VideoSamples {
     samples: Vec<(i64, u64, u32)>,
     /// HDR10+ carried beside the samples (Matroska's BlockAdditional, ITU-T T.35): time and payload's dynamic.
     additions: Vec<(i64, DynamicHdr)>,
+    /// (stage 18) Matroska's clusters not walked yet (an index walks them as the times asked for come).
+    walk: Option<MatroskaWalk>,
+}
+
+/// (stage 18) A Matroska file's clusters (body start and end), walked in order up to `next`.
+#[derive(Clone, Debug, Default)]
+struct MatroskaWalk {
+    clusters: Vec<(u64, u64)>,
+    next: usize,
+    number: u64,
+    scale_ns: u64,
 }
 
 impl VideoSamples {
-    fn first_has_hdr10plus(&self, source: &mut dyn ByteSource) -> bool {
+    /// Matroska's clusters walked (their blocks and BlockAdditions read) until one has a frame after `pts_us`.
+    fn walk_to(&mut self, source: &mut dyn ByteSource, pts_us: i64) {
+        let Some(mut walk) = self.walk.take() else { return };
+        while walk.next < walk.clusters.len() && self.samples.last().is_none_or(|s| s.0 <= pts_us + 1000) {
+            let (from, to) = walk.clusters[walk.next];
+            walk.next += 1;
+            let (samples, additions) = (self.samples.len(), self.additions.len());
+            matroska_cluster(source, from, to, walk.number, walk.scale_ns, self);
+            // (a cluster's frames come after the ones before; within it, in decoding order)
+            self.samples[samples..].sort_by_key(|s| s.0);
+            self.additions[additions..].sort_by_key(|s| s.0);
+            if samples > 0 && self.samples[samples - 1].0 > self.samples.get(samples).map_or(i64::MAX, |s| s.0) {
+                self.samples.sort_by_key(|s| s.0);
+                self.additions.sort_by_key(|s| s.0);
+            }
+        }
+        self.walk = Some(walk);
+    }
+
+    fn first_has_hdr10plus(&mut self, source: &mut dyn ByteSource) -> bool {
+        self.walk_to(source, 0);
         if !self.additions.is_empty() {
             return true;
         }
@@ -326,12 +357,17 @@ const MAX_HEADER: u64 = 64 << 20;
 
 impl Container {
     fn read(source: &mut dyn ByteSource, clusters: usize) -> Option<Container> {
+        Container::read_with(source, clusters, false)
+    }
+
+    /// (stage 18) As [`read`](Container::read), Matroska's clusters listed but their blocks left to walk (`lazy`).
+    fn read_with(source: &mut dyn ByteSource, clusters: usize, lazy: bool) -> Option<Container> {
         let mut magic = [0u8; 12];
         if source.read_at(0, &mut magic) < 8 {
             return None;
         }
         if magic[..4] == [0x1A, 0x45, 0xDF, 0xA3] {
-            return Some(matroska(source, clusters));
+            return Some(matroska(source, clusters, lazy));
         }
         if matches!(&magic[4..8], b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip" | b"pnot") {
             return Some(mp4(source));
@@ -492,7 +528,7 @@ fn mp4_video_track(trak: &[u8]) -> Option<(VideoSamples, Option<DolbyVisionConfi
         }
     }
     samples.sort_by_key(|s| s.0);
-    Some((VideoSamples { codec, length_size, samples, additions: Vec::new() }, dv))
+    Some((VideoSamples { codec, length_size, samples, additions: Vec::new(), walk: None }, dv))
 }
 
 // ---- Matroska ----
@@ -552,7 +588,7 @@ const INFO: u32 = 0x1549_A966;
 const TAGS: u32 = 0x1254_C367;
 const SEEK_HEAD: u32 = 0x114D_9B74;
 
-fn matroska(source: &mut dyn ByteSource, max_clusters: usize) -> Container {
+fn matroska(source: &mut dyn ByteSource, max_clusters: usize, lazy: bool) -> Container {
     let mut c = Container::default();
     let len = source.len();
     let mut at = 0u64;
@@ -642,6 +678,11 @@ fn matroska(source: &mut dyn ByteSource, max_clusters: usize) -> Container {
     }
     c.log = LogCurve::detect(&metadata);
     if let Some((number, mut samples)) = track {
+        if lazy {
+            samples.walk = Some(MatroskaWalk { clusters, next: 0, number, scale_ns });
+            c.video = Some(samples);
+            return c;
+        }
         for (from, to) in clusters.into_iter().take(max_clusters) {
             matroska_cluster(source, from, to, number, scale_ns, &mut samples);
         }
@@ -689,7 +730,7 @@ fn matroska_video_track(entry: &[u8]) -> Option<(u64, VideoSamples, Option<Dolby
         Some(SampleCodec::H264) => usize::from(private.get(4).map_or(3, |b| b & 3)) + 1,
         _ => 4,
     };
-    Some((number?, VideoSamples { codec, length_size, samples: Vec::new(), additions: Vec::new() }, dv))
+    Some((number?, VideoSamples { codec, length_size, ..VideoSamples::default() }, dv))
 }
 
 /// A cluster's blocks of track `number` into `samples` (their data's offset and size, at their time).
@@ -723,34 +764,41 @@ fn matroska_cluster(
                     ));
                 }
             }
-            // BlockGroup: its Block and the HDR10+ its BlockAdditions carry
+            // BlockGroup: its Block and the HDR10+ its BlockAdditions carry (its children's headers read, the
+            // frame's data skipped: only the additions are read whole)
             0xA0 => {
-                let mut b = vec![0; size.min(1 << 20) as usize];
-                let n = source.read_at(body, &mut b);
-                b.truncate(n);
-                let mut time = None;
-                let mut inner = 0usize;
-                for (id, data) in elements(&b) {
-                    let data_offset = data.as_ptr() as usize - b.as_ptr() as usize;
-                    inner = inner.max(data_offset);
-                    if id == 0xA1
-                        && let Some((t, data_at)) = block(source, body + data_offset as u64, number)
-                    {
-                        time = Some(us((cluster_time as i64).saturating_add(t)));
-                        let end = body + (data_offset + data.len()) as u64;
-                        samples.samples.push((time.unwrap_or(0), data_at, end.saturating_sub(data_at) as u32));
+                let end = body.saturating_add(size);
+                let (mut child, mut time, mut adds) = (body, None, Vec::new());
+                while child < end {
+                    let Some((id, Some(child_size), header)) = ebml_header(source, child) else { break };
+                    let child_body = child + header;
+                    match id {
+                        0xA1 => {
+                            if let Some((t, data_at)) = block(source, child_body, number) {
+                                let t = us((cluster_time as i64).saturating_add(t));
+                                time = Some(t);
+                                let data_end = child_body.saturating_add(child_size);
+                                samples.samples.push((t, data_at, data_end.saturating_sub(data_at) as u32));
+                            }
+                        }
+                        0x75A1 => {
+                            let mut b = vec![0; child_size.min(1 << 20) as usize];
+                            let n = source.read_at(child_body, &mut b);
+                            b.truncate(n);
+                            adds = b;
+                        }
+                        _ => {}
                     }
+                    child = child_body.saturating_add(child_size);
                 }
                 if let Some(time) = time {
-                    for (_, adds) in elements(&b).filter(|e| e.0 == 0x75A1) {
-                        for (_, more) in elements(adds).filter(|e| e.0 == 0xA6) {
-                            let id = elements(more).find(|e| e.0 == 0xEE).map_or(1, |e| uint(e.1));
-                            if id == 4
-                                && let Some((_, payload)) = elements(more).find(|e| e.0 == 0xA5)
-                                && let Some(h) = super::dynamic::Hdr10Plus::parse_t35(payload)
-                            {
-                                samples.additions.push((time, h.dynamic()));
-                            }
+                    for (_, more) in elements(&adds).filter(|e| e.0 == 0xA6) {
+                        let id = elements(more).find(|e| e.0 == 0xEE).map_or(1, |e| uint(e.1));
+                        if id == 4
+                            && let Some((_, payload)) = elements(more).find(|e| e.0 == 0xA5)
+                            && let Some(h) = super::dynamic::Hdr10Plus::parse_t35(payload)
+                        {
+                            samples.additions.push((time, h.dynamic()));
                         }
                     }
                 }
@@ -796,8 +844,8 @@ impl std::fmt::Debug for Hdr10PlusIndex {
 impl Hdr10PlusIndex {
     /// The index of a file whose video carries HDR10+ (none for other files: nothing to look up).
     pub fn open(mut source: Box<dyn ByteSource + Send>) -> Option<Hdr10PlusIndex> {
-        let container = Container::read(source.as_mut(), usize::MAX)?;
-        let video = container.video?;
+        let container = Container::read_with(source.as_mut(), usize::MAX, true)?;
+        let mut video = container.video?;
         if !video.first_has_hdr10plus(source.as_mut()) {
             return None;
         }
@@ -812,6 +860,7 @@ impl Hdr10PlusIndex {
 
     /// The metadata of the frame shown at `pts_us` (the latest frame at or before it, within a millisecond).
     pub fn at(&mut self, pts_us: i64) -> Option<DynamicHdr> {
+        self.video.walk_to(self.source.as_mut(), pts_us);
         let target = pts_us + 1000;
         if !self.video.additions.is_empty() {
             let i = self.video.additions.partition_point(|a| a.0 <= target);
@@ -827,6 +876,15 @@ impl Hdr10PlusIndex {
         let d = read_hdr10plus(self.source.as_mut(), self.video.codec?, self.video.length_size, offset, size);
         self.last = Some((i, d));
         d
+    }
+
+    /// (stage 18) The metadata carried beside the frame at `pts_us` itself (within a millisecond): Matroska's
+    /// BlockAdditional of that block (VP9's HDR10+), what a demuxer that reads it gives the frame's decoder; none for
+    /// a frame without (not the one before's).
+    pub fn exact(&mut self, pts_us: i64) -> Option<DynamicHdr> {
+        self.video.walk_to(self.source.as_mut(), pts_us);
+        let i = self.video.additions.partition_point(|a| a.0 < pts_us - 1000);
+        self.video.additions.get(i).filter(|a| a.0 <= pts_us + 1000).map(|a| a.1)
     }
 }
 

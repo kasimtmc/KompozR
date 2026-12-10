@@ -117,13 +117,28 @@ impl SoftwareVideoDecoder {
     /// the T.35 message beside it (HDR10+'s, or a Dolby Vision RPU's level 1) given to its picture where the
     /// bitstream gives none.
     pub fn decode_coded(&mut self, coded: &super::CodedFrame, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
-        if let Some(d) = coded.t35.as_deref().and_then(dynamic_of_t35) {
+        let beside = coded.t35.as_deref().and_then(dynamic_of_t35);
+        self.decode_with(&coded.data, coded.pts_us, beside, out)
+    }
+
+    /// (stage 18) [`decode`](SoftwareVideoDecoder::decode) of a coded frame whose dynamic HDR metadata came beside
+    /// it some other way (`beside`: a platform's demuxer drops Matroska's BlockAdditional, KompozR's container index
+    /// reads it), given to the frame decoded of it as [`decode_coded`](SoftwareVideoDecoder::decode_coded) gives its
+    /// T.35's.
+    pub fn decode_with(
+        &mut self,
+        data: &[u8],
+        pts_us: i64,
+        beside: Option<DynamicHdr>,
+        out: &mut Vec<DecodedFrame>,
+    ) -> Result<(), String> {
+        if let Some(d) = beside {
             if self.side.len() >= 64 {
                 self.side.pop_front();
             }
-            self.side.push_back((coded.pts_us, d, false));
+            self.side.push_back((pts_us, d, false));
         }
-        self.decode(&coded.data, coded.pts_us, out)
+        self.decode(data, pts_us, out)
     }
 
     /// Gives frames the dynamic metadata carried beside their coded frames (or in their AV1 temporal units: what
@@ -279,7 +294,9 @@ impl SoftwareVideoDecoder {
 
 /// The dynamic HDR metadata a T.35 message (from its country code on) holds: HDR10+'s, or a Dolby Vision RPU's
 /// level 1 (AV1's form: Dolby's provider code, an EMDF container).
-fn dynamic_of_t35(t35: &[u8]) -> Option<DynamicHdr> {
+/// (stage 18) The dynamic HDR metadata an ITU-T T.35 message carries (HDR10+, a Dolby Vision RPU): what Matroska's
+/// BlockAdditional of ID 4 holds beside a frame (Media3's `DecoderInputBuffer.supplementalData` for VP9).
+pub fn dynamic_of_t35(t35: &[u8]) -> Option<DynamicHdr> {
     kompoz_graphics::video::Hdr10Plus::parse_t35(t35)
         .map(|h| h.dynamic())
         .or_else(|| kompoz_graphics::video::dynamic::dolby_vision_t35(t35))

@@ -3559,6 +3559,14 @@ fn open_session(
         (f.gst_object_ref_sink)(pipeline);
         // (stage 18) whether KompozR's decoders open in it
         software_decoder::set_mode(pipeline, mode);
+        // (GStreamer has no Dolby Vision decoder: its base layer, or refused)
+        let color = if audio_only {
+            crate::media_color::MediaColor::default()
+        } else {
+            crate::media_color::MediaColor::of_uri(uri, false, |_| true)
+        };
+        // (stage 18: KompozR's decoders read the HDR10+ matroskademux drops from it)
+        software_decoder::set_color(pipeline, color.clone());
         let mut flags = PLAY_AUDIO | PLAY_SOFT_VOLUME | PLAY_BUFFERING;
         let mut video_sink: Ptr = std::ptr::null_mut();
         let mut video_bin: Ptr = std::ptr::null_mut();
@@ -3681,12 +3689,7 @@ fn open_session(
             skip_format: Mutex::new((0, 0)),
             listener,
             output: (!audio_only).then(VideoOutput::new),
-            // (GStreamer has no Dolby Vision decoder: its base layer, or refused)
-            color: if audio_only {
-                crate::media_color::MediaColor::default()
-            } else {
-                crate::media_color::MediaColor::of_uri(uri, false, |_| true)
-            },
+            color,
             uri: gst_uri,
             is_file,
             audio_only,

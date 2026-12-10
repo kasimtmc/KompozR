@@ -20,6 +20,7 @@
 //! goes as Y444 caps and 12-bit grey as GRAY16_LE caps holding the planes as decoded, the meta saying their layout:
 
 use super::*;
+use crate::media_color::MediaColor;
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::software_video::{DecodedFrame, SoftwareVideoDecoder, StreamHints, VideoCodec};
 use kompoz_media_engine::{DynamicHdr, VideoPixelFormat};
@@ -171,6 +172,7 @@ const CLASS_DECIDE_ALLOCATION: usize = 584;
 const CLASS_FLUSH: usize = 600;
 const CLASS_DRAIN: usize = 632;
 const FRAME_NUMBER: usize = 8;
+const FRAME_PTS: usize = 32;
 const FRAME_INPUT: usize = 56;
 const FRAME_OUTPUT: usize = 64;
 const STATE_INFO: usize = 8;
@@ -199,9 +201,19 @@ pub(super) fn set_mode(pipeline: Ptr, mode: ExtensionRendererMode) {
     MODES.lock().unwrap_or_else(|e| e.into_inner()).push((pipeline as usize, mode));
 }
 
+/// (stage 18) The sessions' pipelines and what their files' containers say (the HDR10+ beside VP9's frames in
+/// WebM, which matroskademux drops: KompozR's decoders get each frame's from it).
+static COLORS: Mutex<Vec<(usize, MediaColor)>> = Mutex::new(Vec::new());
+
+/// What a session's file's container says, for its pipeline's decoders (until [`forget`]).
+pub(super) fn set_color(pipeline: Ptr, color: MediaColor) {
+    COLORS.lock().unwrap_or_else(|e| e.into_inner()).push((pipeline as usize, color));
+}
+
 /// A session's pipeline is gone.
 pub(super) fn forget(pipeline: Ptr) {
     MODES.lock().unwrap_or_else(|e| e.into_inner()).retain(|(p, _)| *p != pipeline as usize);
+    COLORS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(p, _)| *p != pipeline as usize);
 }
 
 /// Whether KompozR's element of a stream's codec is a decoder decodebin3 would plug.
@@ -341,6 +353,10 @@ struct Decoder {
     /// VP9's coded frames not shown yet (its frame-parallel decoder gives their pictures a few frames later; one
     /// never shown — a hidden frame on its own — is let go once a later one comes out).
     pending: std::collections::VecDeque<u32>,
+    /// (stage 18) What the session's file's container says (looked up at the first frame): each coded frame's
+    /// HDR10+ carried beside it.
+    color: Option<MediaColor>,
+    looked_up: bool,
 }
 
 /// The element's decoder.
@@ -476,6 +492,8 @@ unsafe extern "C" fn start(element: Ptr) -> Gboolean {
             errors: 0,
             out: Vec::new(),
             pending: std::collections::VecDeque::new(),
+            color: None,
+            looked_up: false,
         }));
     }
     1
@@ -674,11 +692,22 @@ unsafe extern "C" fn handle_frame(element: Ptr, frame: Ptr) -> c_int {
             (f.gst_video_decoder_release_frame)(element, frame);
             return FLOW_OK;
         }
+        // (stage 18) the HDR10+ beside the frame in its file (matroskademux drops BlockAdditional), by its time
+        if !d.looked_up {
+            d.looked_up = true;
+            let (pipeline, _) = session_of(f, element);
+            d.color = pipeline.and_then(|p| {
+                let colors = COLORS.lock().unwrap_or_else(|e| e.into_inner());
+                colors.iter().find(|c| c.0 == p as usize).map(|c| c.1.clone())
+            });
+        }
+        let pts = *(frame.byte_add(FRAME_PTS) as *const u64);
+        let beside = d.color.as_ref().filter(|_| pts != u64::MAX).and_then(|c| c.beside((pts / 1000) as i64));
         let Some(decoder) = d.decoder.as_mut() else {
             (f.gst_video_decoder_drop_frame)(element, frame);
             return error(f, element, "the stream's configuration is missing");
         };
-        match decoder.decode(&data, number as i64, &mut d.out) {
+        match decoder.decode_with(&data, number as i64, beside, &mut d.out) {
             Ok(()) => d.errors = 0,
             Err(why) => {
                 d.errors += 1;

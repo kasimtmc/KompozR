@@ -610,6 +610,37 @@ fn hdr10_plus_beside_vp9_frames_reaches_each_frame() {
     }
 }
 
+/// (stage 18) KompozR's container index reads the BlockAdditional beside each frame itself — what GStreamer's,
+/// Media Foundation's and Media3's demuxers drop, given to KompozR's decoder with the frame there: each frame its own
+/// (frame 7 none, whatever its transfer), not the one before's (what the platforms' decoders' frames get).
+#[test]
+fn the_container_index_reads_each_frame_s_block_additional() {
+    use kompoz_graphics::video::Hdr10PlusIndex;
+    use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+    let Some(vp9) = stream("vp9.ivf", VP9, false, &[]) else { return };
+    let frames: Vec<_> = coded(&vp9)
+        .into_iter()
+        .enumerate()
+        .map(|(i, (key, data))| {
+            let t35 = (i != 7).then(|| hdr10plus_payload(if i < 15 { [8000, 6000, 4000] } else { [4000, 3000, 2000] }));
+            (key, data, t35)
+        })
+        .collect();
+    let path = std::env::temp_dir().join(format!("kompoz-additions-{}.webm", std::process::id()));
+    std::fs::write(&path, matroska_of("V_VP9", &[], None, &frames)).unwrap();
+    let mut index = Hdr10PlusIndex::open_file(&path).expect("an index");
+    let _ = std::fs::remove_file(&path);
+    for i in 0..FRAMES {
+        let wanted = match i {
+            7 => None,
+            _ if i < 15 => Some(800.0),
+            _ => Some(400.0),
+        };
+        assert_eq!(index.exact(i as i64 * FRAME_US).map(|d| d.scene_peak_nits), wanted, "frame {i}");
+    }
+    assert_eq!(index.at(7 * FRAME_US).map(|d| d.scene_peak_nits), Some(800.0), "the one before's");
+}
+
 #[test]
 fn dolby_vision_profile_10_plays_its_base_with_its_level_1() {
     use kompoz_graphics::video::dynamic::craft::{dolby_vision_obu, dolby_vision_rpu_bytes};
