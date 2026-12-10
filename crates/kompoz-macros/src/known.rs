@@ -1,7 +1,7 @@
 //! What a body's calls are known to call: the API index's items that count in the crate being compiled (see
 //! `api_index`), and the `#[named]`/`#[kompozable]` items defined in the body itself.
 
-use crate::api_index::{self, Entry, Kind};
+use crate::api_index::{self, Entry, Kind, LambdaParam, LambdaShape, Scope};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use syn::visit::{self, Visit};
@@ -27,6 +27,7 @@ pub(crate) fn indexed_method(name: &str) -> Result<bool> {
 }
 
 /// A function's or method's parameters: what it is, whether each has a default, and whether one is `#[memoized]`.
+#[derive(Clone)]
 struct Shape {
     kind: Kind,
     defaults: Vec<bool>,
@@ -63,7 +64,7 @@ impl Shape {
 }
 
 /// The functions and methods with named, defaulted parameters a body's calls may call.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Known {
     functions: HashMap<String, Vec<Shape>>,
     methods: HashMap<String, Vec<Shape>>,
@@ -72,6 +73,24 @@ pub(crate) struct Known {
     /// The `#[named(dyn)]` functions: named as the trait they make objects of, their builders the trait object's
     /// (`<dyn BottomAppBarState>::__kz_builder()`), and how many type arguments the trait takes.
     of_trait_objects: HashMap<String, usize>,
+    /// The functions' parameters that take lambdas (the index's `lambdas` lines, the body's own items): each
+    /// overload's count of parameters and lambda parameters.
+    fn_lambdas: HashMap<String, Vec<(usize, Vec<LambdaParam>)>>,
+    /// The same for methods.
+    /// Each with its owner (as [`Shape`]'s; `None`: a body's impl, any receiver), so a receiver of a known type picks
+    /// its own type's overload.
+    method_lambdas: HashMap<String, Vec<(usize, Vec<LambdaParam>, Option<(Option<String>, Option<String>)>)>>,
+}
+
+/// Which parameter of a call an argument goes to.
+#[derive(Clone, Copy)]
+pub(crate) enum ArgOf<'a> {
+    /// `name = value`.
+    Named(&'a str),
+    /// The `n`th positional one (counted from 0).
+    Position(usize),
+    /// The last parameter (a builder's trailing lambda).
+    Last,
 }
 
 impl Known {
@@ -79,10 +98,58 @@ impl Known {
     pub(crate) fn for_crate() -> Result<Known> {
         let package = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
         let krate = std::env::var("CARGO_CRATE_NAME").unwrap_or_default();
+        // (made once a process for each crate — a crate's every expansion reads the same — and cloned)
+        type Cache = std::sync::Mutex<HashMap<(String, String), Known>>;
+        static CACHE: OnceLock<Cache> = OnceLock::new();
+        let cache = CACHE.get_or_init(Default::default);
+        let key = (package, krate);
+        if let Some(k) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+            return Ok(k.clone());
+        }
+        let known = Known::build(&key.0, &key.1)?;
+        cache.lock().unwrap_or_else(|e| e.into_inner()).insert(key, known.clone());
+        Ok(known)
+    }
+
+    fn build(package: &str, krate: &str) -> Result<Known> {
         let mut known = Known::default();
-        for e in index()?.iter().filter(|e| e.scope.includes(&package, &krate)) {
+        let entries: Vec<&Entry> = index()?.iter().filter(|e| e.scope.includes(package, krate)).collect();
+        // (a function of this crate's own target hides a library's of its name, for what its parameters take:
+        // `Label` of a test beside material3's)
+        let own: std::collections::HashSet<&str> = entries
+            .iter()
+            .filter(|e| e.scope != Scope::All && matches!(e.kind, Kind::Fn | Kind::Kompozable | Kind::Lambdas))
+            .map(|e| e.name.as_str())
+            .collect();
+        let hidden = |e: &Entry| e.scope == Scope::All && own.contains(e.name.as_str());
+        // (a function of a name another of which takes no lambdas where it does: none of them takes Kotlin's
+        // forms — which one a call calls isn't known)
+        let mut disagreeing = std::collections::HashSet::new();
+        let lambda_lines: std::collections::HashSet<(&str, &str, &Scope)> = entries
+            .iter()
+            .filter(|l| l.kind == Kind::Lambdas)
+            .map(|l| (l.name.as_str(), l.owner.as_str(), &l.scope))
+            .collect();
+        for e in entries.iter().filter(|e| matches!(e.kind, Kind::Fn | Kind::Kompozable) && !hidden(e)) {
+            if !lambda_lines.contains(&(e.name.as_str(), e.owner.as_str(), &e.scope)) {
+                disagreeing.insert(e.name.clone());
+            }
+        }
+        for e in entries {
             if e.kind == Kind::Super {
                 known.supers.entry(e.name.clone()).or_default().push(e.owner.clone());
+                continue;
+            }
+            if matches!(e.kind, Kind::Lambdas | Kind::MethodLambdas) {
+                if e.kind == Kind::Lambdas && (hidden(e) || disagreeing.contains(&e.name)) {
+                    continue;
+                }
+                if e.kind == Kind::Lambdas {
+                    known.fn_lambdas.entry(e.name.clone()).or_default().push((e.params, e.lambdas.clone()));
+                } else {
+                    let owner = Some(owner_of(&e.owner));
+                    known.method_lambdas.entry(e.name.clone()).or_default().push((e.params, e.lambdas.clone(), owner));
+                }
                 continue;
             }
             let owner = (e.kind == Kind::Method).then(|| owner_of(&e.owner));
@@ -120,10 +187,82 @@ impl Known {
         }
     }
 
+    /// The lambda the parameter an argument goes to takes (its shape, and whether it is kept: `'static`), when
+    /// every overload of the function (`method`: the method) of that name that has that parameter agrees it takes
+    /// one, and one does.
+    ///
+    /// `heads`: a method's receiver's type names when known (a binding's written type): only overloads its type (or
+    /// a supertype) owns count.
+    pub(crate) fn lambda_param(
+        &self,
+        method: bool,
+        name: &str,
+        arg: ArgOf<'_>,
+        heads: Option<&[String]>,
+    ) -> Option<(LambdaShape, bool)> {
+        let overloads: Vec<(usize, &Vec<LambdaParam>)> = if method {
+            let all = heads.map(|h| self.with_supers(h));
+            self.method_lambdas
+                .get(name)?
+                .iter()
+                .filter(|(_, _, owner)| match (&all, owner) {
+                    (Some(all), Some((Some(ty), tr))) => {
+                        all.contains(ty) || tr.as_ref().is_some_and(|t| all.contains(t))
+                    }
+                    _ => true,
+                })
+                .map(|(count, params, _)| (*count, params))
+                .collect()
+        } else {
+            self.fn_lambdas.get(name)?.iter().map(|(count, params)| (*count, params)).collect()
+        };
+        let mut found: Option<(LambdaShape, bool)> = None;
+        for (count, params) in overloads {
+            let p = params.iter().find(|p| match arg {
+                ArgOf::Named(n) => p.name == n.trim_start_matches("r#"),
+                ArgOf::Position(i) => p.position == i,
+                ArgOf::Last => p.position + 1 == count,
+            });
+            let Some(p) = p else { continue };
+            match &mut found {
+                None => found = Some((p.shape, p.kept)),
+                Some((shape, kept)) => {
+                    if *shape != p.shape {
+                        return None;
+                    }
+                    *kept |= p.kept;
+                }
+            }
+        }
+        found
+    }
+
+    /// Where the `k`th of `n` positional arguments of a plain call (not through the builder) goes: a `#[named]`
+    /// function's (method's) plain form takes its parameters without a default, in order; else the `k`th.
+    pub(crate) fn plain_position(&self, method: bool, name: &str, k: usize, n: usize) -> usize {
+        let map = if method { &self.methods } else { &self.functions };
+        let shape = map.get(name).and_then(|s| s.iter().find(|s| s.defaults.iter().filter(|d| !**d).count() == n));
+        match shape {
+            Some(s) => s.defaults.iter().enumerate().filter(|(_, d)| !**d).nth(k).map_or(k, |(i, _)| i),
+            None => k,
+        }
+    }
+
     /// Whether a receiver of a type whose names are `heads` (its type and what it holds as a pointer: see
     /// `Transformer::receiver_heads`) may have the `#[named]` method `name`: one of them, or a supertype of one, is
     /// its owner's type or trait, or the method is a blanket impl's.
     pub(crate) fn may_own(&self, name: &str, heads: &[String]) -> bool {
+        let all = self.with_supers(heads);
+        self.methods.get(name).is_none_or(|shapes| {
+            shapes.iter().any(|s| match &s.owner {
+                None | Some((None, _)) => true,
+                Some((Some(ty), tr)) => all.contains(ty) || tr.as_ref().is_some_and(|t| all.contains(t)),
+            })
+        })
+    }
+
+    /// `heads` and their supertypes, transitively.
+    fn with_supers(&self, heads: &[String]) -> Vec<String> {
         let mut all: Vec<String> = heads.to_vec();
         let mut k = 0;
         while k < all.len() {
@@ -136,12 +275,7 @@ impl Known {
             }
             k += 1;
         }
-        self.methods.get(name).is_none_or(|shapes| {
-            shapes.iter().any(|s| match &s.owner {
-                None | Some((None, _)) => true,
-                Some((Some(ty), tr)) => all.contains(ty) || tr.as_ref().is_some_and(|t| all.contains(t)),
-            })
-        })
+        all
     }
 
     /// Adds the `#[named]` and `#[kompozable]` functions and `#[named]` impls' methods defined in a body, at any
@@ -196,6 +330,9 @@ impl<'ast> Visit<'ast> for Items<'_> {
         if let Some(kind) = kind {
             let name = f.sig.ident.to_string();
             self.0.add(kind, &name, defaults(&f.sig), has_memoized(&f.sig), None);
+            // (the body's own function: it is the one its calls call)
+            let lambdas = lambda_params(&f.sig, None);
+            self.0.fn_lambdas.insert(name.trim_start_matches("r#").to_string(), vec![(f.sig.inputs.len(), lambdas)]);
             if kind == Kind::Fn && named_dyn(&f.attrs) {
                 self.0.of_trait_objects.insert(name, crate::trait_object_args(&f.sig));
             }
@@ -206,6 +343,12 @@ impl<'ast> Visit<'ast> for Items<'_> {
         if has_attr(&i.attrs, "named") {
             for item in &i.items {
                 if let ImplItem::Fn(m) = item {
+                    let lambdas = lambda_params(&m.sig, Some(&i.generics));
+                    if !lambdas.is_empty() {
+                        let count = m.sig.inputs.iter().filter(|a| matches!(a, FnArg::Typed(_))).count();
+                        let name = m.sig.ident.to_string().trim_start_matches("r#").to_string();
+                        self.0.method_lambdas.entry(name).or_default().push((count, lambdas, None));
+                    }
                     let (defaults, memoized) = (defaults(&m.sig), has_memoized(&m.sig));
                     if defaults.contains(&true) || memoized {
                         let generic = i
@@ -221,6 +364,77 @@ impl<'ast> Visit<'ast> for Items<'_> {
         }
         visit::visit_item_impl(self, i);
     }
+}
+
+/// The parameters of `sig` that take a lambda as written: `impl Fn…`/`FnMut`/`FnOnce`, `impl Future`, or a type
+/// parameter bound by one (`outer`: an impl's generics) — what the index's writer lists of a function, but a fun
+/// interface's closure (which needs the crate's traits).
+pub(crate) fn lambda_params(sig: &Signature, outer: Option<&Generics>) -> Vec<LambdaParam> {
+    let mut generic: HashMap<String, Vec<TypeParamBound>> = HashMap::new();
+    for g in [Some(&sig.generics), outer].into_iter().flatten() {
+        for p in g.type_params() {
+            generic.entry(p.ident.to_string()).or_default().extend(p.bounds.iter().cloned());
+        }
+        for pred in g.where_clause.iter().flat_map(|w| &w.predicates) {
+            if let WherePredicate::Type(pt) = pred
+                && let Type::Path(tp) = &pt.bounded_ty
+                && let Some(i) = tp.path.get_ident()
+            {
+                generic.entry(i.to_string()).or_default().extend(pt.bounds.iter().cloned());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let typed = sig.inputs.iter().filter_map(|a| match a {
+        FnArg::Typed(pt) => Some(pt),
+        FnArg::Receiver(_) => None,
+    });
+    for (position, pt) in typed.enumerate() {
+        let Pat::Ident(name) = &*pt.pat else { continue };
+        let bounds: Vec<TypeParamBound> = match &*pt.ty {
+            Type::ImplTrait(it) => it.bounds.iter().cloned().collect(),
+            Type::Path(tp) if tp.qself.is_none() => match tp.path.get_ident().and_then(|i| generic.get(&i.to_string()))
+            {
+                Some(b) => b.clone(),
+                None => continue,
+            },
+            _ => continue,
+        };
+        let kept = bounds.iter().any(|b| matches!(b, TypeParamBound::Lifetime(l) if l.ident == "static"));
+        let shape = bounds.iter().find_map(|b| {
+            let TypeParamBound::Trait(t) = b else { return None };
+            let seg = t.path.segments.last()?;
+            match seg.ident.to_string().as_str() {
+                "Future" => Some(LambdaShape::Future),
+                "Fn" | "FnMut" | "FnOnce" => {
+                    let PathArguments::Parenthesized(args) = &seg.arguments else { return None };
+                    let n = args.inputs.len();
+                    Some(match &args.output {
+                        ReturnType::Default => LambdaShape::Unit(n),
+                        ReturnType::Type(_, t) if matches!(&**t, Type::Tuple(u) if u.elems.is_empty()) => {
+                            LambdaShape::Unit(n)
+                        }
+                        ReturnType::Type(_, t) => {
+                            let future = match &**t {
+                                Type::ImplTrait(it) => it.bounds.iter().any(|b| {
+                                    matches!(b, TypeParamBound::Trait(t)
+                                        if t.path.segments.last().is_some_and(|s| s.ident == "Future"))
+                                }),
+                                _ => false,
+                            };
+                            if future { LambdaShape::Suspend(n) } else { LambdaShape::Value(n) }
+                        }
+                    })
+                }
+                _ => None,
+            }
+        });
+        if let Some(shape) = shape {
+            let name = name.ident.to_string().trim_start_matches("r#").to_string();
+            out.push(LambdaParam { position, name, shape, kept });
+        }
+    }
+    out
 }
 
 /// A method's owner from its index line's owner field (`<file> <Type>[ as <Trait>]`, `{T}` a blanket impl's type,

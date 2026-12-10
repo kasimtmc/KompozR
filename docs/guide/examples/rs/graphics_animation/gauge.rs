@@ -6,7 +6,7 @@ use kompoz::ui::draw::DrawScope;
 pub fn Gauge(fraction: f32) {
     Canvas(
         Modifier.size(96.dp()),
-        on_draw = move |scope: &mut DrawScope| {
+        on_draw = |scope: &mut DrawScope| {
             let width = scope.to_px(8.dp());
             let size = scope.size();
             named_args!(scope.draw_circle(

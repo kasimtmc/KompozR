@@ -40,8 +40,44 @@
 //!   through a function of it alone (`measure_policy(move |…| …)`) counts as that closure; a restartable
 //!   composable's closure parameter passed on (`Child(on_click)`) or captured keeps its own identity. A closure that
 //!   uses `self`, or (in `kompozable_lambda!`) a macro whose names can't be told, is never equal.
+//!
+//! (stage 18) Kotlin's lambda forms and state variables, before the rest (no type is known: the API index says
+//! which parameters take a lambda — `lambdas` lines —, the rest is the syntax):
+//!
+//! - to a parameter taking a lambda (`impl Fn…`, a generic `F: Fn…`, `impl Future`), a block is the lambda's body
+//!   (`content = { Text("a"); }`, Kotlin's `{ … }`), and so is an assignment (`on_click = count += 1`); for a
+//!   lambda giving `()` a statement's macro or a loop too (`on_click = println!("…")`), and the body gives `()`
+//!   whatever its last expression is (Kotlin's `Unit` lambdas); for a free function's closure of no parameters
+//!   giving a value (a calculation: `remember`, `derived_state_of`, `key`), any expression but a closure, an async
+//!   block, a path or a block giving a closure (`remember(mutable_state_of(0))`);
+//! - a closure, an async block, a path (`on_click = handler`) and a block giving a closure (`{ let c = …; move || …
+//!   }`, what was written before) are given as they are; a call is its value (Kotlin's rule: a call is the lambda's
+//!   body only in braces); given to a lambda giving `()` by name, its value is checked not to be `()` (the braces
+//!   left out: `on_click = vm.save()` says to write `on_click = { vm.save() }`);
+//! - the lambda made: `|| { … }`, `|it| { … }` for one of one parameter (Kotlin's `it`; more are named, `|a, b| …`,
+//!   an error says so), `async { … }` for a future, `|it| { <clones>; async move { … } }` for a closure giving one;
+//!   then it is what a closure written there is: through a builder made `move`, capturing clones, memoized; given
+//!   to a plain call, made `move` capturing clones where the lambda is kept (`'static`: `derived_state_of`,
+//!   `scope.launch`), else left borrowing (`remember`'s calculation runs in the call, as the expression would);
+//! - a positional block given last to a builder's call goes to the last parameter when that takes a lambda
+//!   (Kotlin's trailing lambda, as a closure there does); the plain call of a `#[named]` function takes its
+//!   parameters without a default, in order;
+//! - which function a call calls is known by its name: the index's lines of this crate's own target hide a
+//!   library's of the name, a function of a name another of which takes no lambdas gets none of the forms, a
+//!   body's own `#[kompozable]` and `#[named]` items are theirs; `r#name(…)` and `plain(name)` keep a call as
+//!   written;
+//! - `let mut count = <a state>` (no type written; a state: `mutable_state_of(…)` and its kinds,
+//!   `derived_state_of(…)`, `remember…(…)` of one, `…_as_state(…)`, `produce_state(…)`) is a state variable,
+//!   Kotlin's `var count by remember { mutableStateOf(0) }`: the handle is bound (without `mut`), a read of `count`
+//!   is `count.get()` (in a lambda too, and a format string's `{count}`), `count = v` is `count.set(v)`, `count += v`
+//!   (any compound assignment) `count.update(|c| *c += v)` (reading it once), `state!(count)` the handle (a clone
+//!   of it: what a function taking the state is given); the handle's methods (`count.set(…)`), std's methods
+//!   changing a value in place (`items.push(…)`), `&mut count` and an assignment to a part (`point.x = 1`) are
+//!   errors saying what to write. `let count = …` without `mut` is the handle, as before. A `let`, a closure's
+//!   parameter, a pattern of the name hides it in its scope.
 
-use crate::known::Known;
+use crate::api_index::LambdaShape;
+use crate::known::{ArgOf, Known};
 use proc_macro2::{TokenStream as Ts, TokenTree};
 use quote::{format_ident, quote, quote_spanned};
 use std::collections::HashSet;
@@ -170,6 +206,23 @@ impl FreeNames {
         self.scopes.last_mut().unwrap().extend(names);
     }
 
+    /// An `if`'s or `while`'s condition, in the scope its `let`s bind into: each `let`'s value read before its
+    /// pattern binds, left to right through `&&`.
+    fn condition(&mut self, e: &Expr) {
+        match e {
+            Expr::Let(l) => {
+                self.visit_expr(&l.expr);
+                self.bind_pattern(&l.pat);
+            }
+            Expr::Binary(b) if matches!(b.op, BinOp::And(_)) => {
+                self.condition(&b.left);
+                self.condition(&b.right);
+            }
+            Expr::Paren(p) => self.condition(&p.expr),
+            _ => self.visit_expr(e),
+        }
+    }
+
     /// Walks `f` in a scope of its own, `names` bound in it.
     fn scoped(&mut self, names: Vec<String>, f: impl FnOnce(&mut Self)) {
         self.scopes.push(names.into_iter().collect());
@@ -230,11 +283,10 @@ impl<'ast> Visit<'ast> for FreeNames {
         self.scoped(names, |me| me.visit_block(&f.body));
     }
     fn visit_expr_if(&mut self, i: &'ast ExprIf) {
-        let mut names = Vec::new();
-        condition_names(&i.cond, &mut names);
-        // (the condition's `let`s bind for what follows them in it and for the then branch)
-        self.scoped(names, |me| {
-            me.visit_expr(&i.cond);
+        // (the condition's `let`s bind for what follows them in it and for the then branch — not for their own
+        // values: `if let Some(a) = a` uses the outer `a`)
+        self.scoped(Vec::new(), |me| {
+            me.condition(&i.cond);
             me.visit_block(&i.then_branch);
         });
         if let Some((_, e)) = &i.else_branch {
@@ -242,10 +294,8 @@ impl<'ast> Visit<'ast> for FreeNames {
         }
     }
     fn visit_expr_while(&mut self, w: &'ast ExprWhile) {
-        let mut names = Vec::new();
-        condition_names(&w.cond, &mut names);
-        self.scoped(names, |me| {
-            me.visit_expr(&w.cond);
+        self.scoped(Vec::new(), |me| {
+            me.condition(&w.cond);
             me.visit_block(&w.body);
         });
     }
@@ -470,6 +520,9 @@ pub(crate) struct Transformer {
     /// The types the macro sees of the bindings in scope, innermost last (`None`: a binding without a written type),
     /// as the names a method call on one reaches ([`receiver_heads`]).
     types: Vec<std::collections::HashMap<String, Option<Vec<String>>>>,
+    /// The state variables each scope binds (`let mut count = remember(mutable_state_of(0))`: Kotlin's `var count
+    /// by remember { mutableStateOf(0) }`), as `scopes`: a name bound later in a scope hides one.
+    states: Vec<HashSet<String>>,
 }
 
 const KEYWORDS: &[&str] = &[
@@ -498,6 +551,7 @@ impl Transformer {
             left,
             kept_closures,
             types: vec![Default::default()],
+            states: vec![HashSet::new()],
         }
     }
 
@@ -513,6 +567,7 @@ impl Transformer {
             left: HashSet::new(),
             kept_closures: HashSet::new(),
             types: vec![Default::default()],
+            states: vec![HashSet::new()],
         }
     }
 
@@ -550,6 +605,10 @@ impl Transformer {
     }
 
     fn bind(&mut self, names: Vec<String>) {
+        let states = self.states.last_mut().unwrap();
+        for n in &names {
+            states.remove(n);
+        }
         let types = self.types.last_mut().unwrap();
         for n in &names {
             types.insert(n.clone(), None);
@@ -563,6 +622,7 @@ impl Transformer {
             && let Pat::Ident(i) = &*pt.pat
         {
             let name = i.ident.to_string();
+            self.states.last_mut().unwrap().remove(&name);
             self.scopes.last_mut().unwrap().insert(name.clone());
             self.types.last_mut().unwrap().insert(name, Some(receiver_heads(&pt.ty)));
             return;
@@ -602,11 +662,43 @@ impl Transformer {
         let names: HashSet<String> = names.into_iter().collect();
         self.types.push(names.iter().map(|n| (n.clone(), None)).collect());
         self.scopes.push(names);
+        self.states.push(HashSet::new());
     }
 
     fn pop_scope(&mut self) {
         self.scopes.pop();
         self.types.pop();
+        self.states.pop();
+    }
+
+    /// Whether `name` here is a state variable (not a binding hiding one).
+    fn is_state(&self, name: &str) -> bool {
+        for (scope, states) in self.scopes.iter().zip(&self.states).rev() {
+            if states.contains(name) {
+                return true;
+            }
+            if scope.contains(name) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// A path that is a state variable here: its name.
+    fn state_path(&self, e: &Expr) -> Option<Ident> {
+        let Expr::Path(p) = e else { return None };
+        let i = p.path.get_ident()?;
+        (p.qself.is_none() && p.attrs.is_empty() && self.is_state(&i.to_string())).then(|| i.clone())
+    }
+
+    /// The state variable a place's chain starts at (`count.x`, `count[0].y`), with the place's span.
+    fn state_base(&self, e: &Expr) -> Option<Ident> {
+        match e {
+            Expr::Field(f) => self.state_path(&f.base).or_else(|| self.state_base(&f.base)),
+            Expr::Index(i) => self.state_path(&i.expr).or_else(|| self.state_base(&i.expr)),
+            Expr::Paren(p) => self.state_base(&p.expr),
+            _ => None,
+        }
     }
 
     /// The locals a closure or async block captures, with where each is used; and whether it uses what its keys
@@ -886,15 +978,515 @@ impl Transformer {
         let kt = segments.len() >= 2
             && segments[segments.len() - 2] == "kt"
             && matches!(name.as_str(), "safe" | "flatten" | "template");
-        if !exprs.contains(&name.as_str()) && !kt {
+        if !exprs.contains(&name.as_str()) && !kt && !FORMAT_MACROS.contains(&name.as_str()) {
             return;
         }
         if let Ok(mut items) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            // (a format string's `{count}` of a state variable: its value, as a named argument)
+            if !self.plain && FORMAT_MACROS.contains(&name.as_str()) {
+                let given: HashSet<String> =
+                    items.iter().filter_map(|a| named_arg(a).map(|(n, _)| n.to_string())).collect();
+                let format = items.iter().find_map(|a| match a {
+                    Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some(s.clone()),
+                    _ => None,
+                });
+                if let Some(f) = format {
+                    let mut names = HashSet::new();
+                    format_names(&format!("{:?}", f.value()), &mut names);
+                    let mut names: Vec<String> =
+                        names.into_iter().filter(|n| self.is_state(n) && !given.contains(n)).collect();
+                    names.sort();
+                    for n in names {
+                        let i = name_ident(&n, f.span());
+                        items.push(parse_quote_spanned!(f.span()=> #i = #i));
+                    }
+                }
+            }
             for i in items.iter_mut() {
-                self.visit_expr_mut(i);
+                // (`name = value`: the name is the format's, not a local)
+                match named_arg_mut(i) {
+                    Some(v) => self.visit_expr_mut(v),
+                    None => self.visit_expr_mut(i),
+                }
             }
             mac.tokens = quote!(#items);
         }
+    }
+}
+
+/// The methods of a state's handle: on a state variable (its value), a mistake of the handle's habits.
+const HANDLE_METHODS: &[&str] =
+    &["get", "set", "update", "with", "value", "set_value", "peek", "peek_with", "component1", "component2"];
+
+/// Methods changing a value in place (std's collections and strings): on a state variable they would change a copy.
+const MUTATORS: &[&str] = &[
+    "push",
+    "push_str",
+    "push_back",
+    "push_front",
+    "pop",
+    "pop_back",
+    "pop_front",
+    "insert",
+    "remove",
+    "swap_remove",
+    "clear",
+    "extend",
+    "extend_from_slice",
+    "truncate",
+    "retain",
+    "retain_mut",
+    "sort",
+    "sort_by",
+    "sort_by_key",
+    "sort_unstable",
+    "sort_unstable_by",
+    "sort_unstable_by_key",
+    "append",
+    "drain",
+    "swap",
+    "reverse",
+    "dedup",
+    "dedup_by",
+    "dedup_by_key",
+    "resize",
+    "resize_with",
+    "fill",
+    "iter_mut",
+    "get_mut",
+    "as_mut",
+    "split_off",
+    "entry",
+    "or_insert",
+    "take",
+    "replace",
+    "get_or_insert",
+    "get_or_insert_with",
+];
+
+/// Macros of a format string (its `{name}`s name locals).
+const FORMAT_MACROS: &[&str] = &[
+    "format",
+    "print",
+    "println",
+    "eprint",
+    "eprintln",
+    "write",
+    "writeln",
+    "panic",
+    "format_args",
+    "todo",
+    "unimplemented",
+    "unreachable",
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne",
+];
+
+/// Macros of statements (giving `()`): a lambda giving `()` takes one as its body (`on_click = println!("…")`).
+const STATEMENT_MACROS: &[&str] = &[
+    "print",
+    "println",
+    "eprint",
+    "eprintln",
+    "panic",
+    "todo",
+    "unimplemented",
+    "unreachable",
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne",
+];
+
+/// `compile_error!(msg)` at `span`, as an expression.
+fn error_at(span: proc_macro2::Span, msg: &str) -> Expr {
+    parse_quote_spanned!(span=> ::core::compile_error!(#msg))
+}
+
+/// A compound assignment's operator (`+=`, …).
+fn compound(op: &BinOp) -> bool {
+    matches!(
+        op,
+        BinOp::AddAssign(_)
+            | BinOp::SubAssign(_)
+            | BinOp::MulAssign(_)
+            | BinOp::DivAssign(_)
+            | BinOp::RemAssign(_)
+            | BinOp::BitXorAssign(_)
+            | BinOp::BitAndAssign(_)
+            | BinOp::BitOrAssign(_)
+            | BinOp::ShlAssign(_)
+            | BinOp::ShrAssign(_)
+    )
+}
+
+/// A block whose value is a closure or an async block (`{ let c = c.clone(); move || c.go() }`): a lambda as it is
+/// (what was written before the braces were a lambda's body; a lambda can't usefully give one).
+fn block_of_lambda(b: &Block) -> bool {
+    matches!(b.stmts.last(), Some(Stmt::Expr(e, None)) if capturing(e))
+}
+
+/// The last name of a macro's path.
+fn macro_name(m: &Macro) -> String {
+    m.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default()
+}
+
+/// What an argument given to a parameter taking a lambda is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Form {
+    /// The value it is: a closure, an async block, a path (`on_click = handler`), a block giving a closure, or (for
+    /// a lambda giving `()`) a call — Kotlin's rule: a call is its value unless in braces.
+    Value,
+    /// A call's value given to a lambda giving `()`: its value, checked not to be `()` (the braces left out).
+    Checked,
+    /// The lambda's body: a block (Kotlin's `{ … }`), an assignment (`count += 1`), a statement's macro or loop
+    /// for a lambda giving `()`, and anything but a value of the forms above for a calculation (a free function's
+    /// closure of no parameters giving a value: `remember(mutable_state_of(0))`).
+    Body,
+}
+
+/// What `e` is given to a lambda of `shape`; `calculation`: a free function's (not a method's), where a closure of
+/// no parameters giving a value takes any expression as its body.
+fn form(e: &Expr, shape: LambdaShape, calculation: bool) -> Form {
+    match e {
+        Expr::Closure(_) | Expr::Async(_) | Expr::Path(_) => Form::Value,
+        Expr::Block(b) if block_of_lambda(&b.block) => Form::Value,
+        // (a block giving a name or a clone of one, `{ let c = on_click.clone(); c }`: a lambda giving `()` can't
+        // usefully end so — it is the value it was before)
+        Expr::Block(b)
+            if matches!(shape, LambdaShape::Unit(_))
+                && matches!(b.block.stmts.last(), Some(Stmt::Expr(t, None)) if matches!(t, Expr::Path(_)) || lambda_like(t)) =>
+        {
+            Form::Value
+        }
+        Expr::Block(_) | Expr::Assign(_) => Form::Body,
+        Expr::Binary(b) if compound(&b.op) => Form::Body,
+        Expr::Paren(p) => form(&p.expr, shape, calculation),
+        _ => match shape {
+            LambdaShape::Value(0) if calculation && !lambda_like(e) => Form::Body,
+            LambdaShape::Unit(_) => match e {
+                Expr::Macro(m) if STATEMENT_MACROS.contains(&macro_name(&m.mac).as_str()) => Form::Body,
+                Expr::ForLoop(_) | Expr::While(_) | Expr::Loop(_) => Form::Body,
+                // (a call given a closure makes one: `on_click = remember_lambda(|| …)`, a value as it is)
+                Expr::Call(c) if !c.args.iter().any(capturing) => Form::Checked,
+                Expr::MethodCall(m) if !m.args.iter().any(capturing) => Form::Checked,
+                _ => Form::Value,
+            },
+            _ => Form::Value,
+        },
+    }
+}
+
+/// What is likely a lambda already, given to a calculation (whose value may be anything: `KompozitionLocalProvider`'s
+/// content, `key`'s): a reference (`&*content`, a `&F` is a closure), a field (`self.content`), a clone or a
+/// borrow of one (`content.clone()`, `Rc::clone(&c)`, `c.as_ref()`) — given as it is, not made a lambda giving it.
+fn lambda_like(e: &Expr) -> bool {
+    match e {
+        Expr::Reference(_) | Expr::Field(_) | Expr::Unary(ExprUnary { op: UnOp::Deref(_), .. }) => true,
+        Expr::MethodCall(m) => {
+            matches!(m.method.to_string().as_str(), "clone" | "as_ref" | "borrow" | "to_owned" | "as_deref")
+        }
+        Expr::Call(c) => matches!(&*c.func, Expr::Path(p)
+            if p.path.segments.last().is_some_and(|s| s.ident == "clone")),
+        Expr::Paren(p) => lambda_like(&p.expr),
+        _ => false,
+    }
+}
+
+/// Whether `e` makes a state (`mutable_state_of(0)`, `mutable_int_state_of(0)`, `derived_state_of(…)`,
+/// `remember(…)` of one, `flow.collect_as_state()`, `animate_float_as_state(…)`, `produce_state(…)`): what a
+/// `let mut` binds as a state variable.
+fn makes_state(e: &Expr) -> bool {
+    fn maker(name: &str) -> bool {
+        (name.starts_with("mutable_") && name.contains("state_of") && !name.contains("list") && !name.contains("map"))
+            || name.starts_with("derived_state_of")
+            || name.ends_with("_as_state")
+            || name.starts_with("produce_state")
+    }
+    /// A lazily made state: `|| mutable_state_of(0)`, `{ …; mutable_state_of(0) }`, or the call itself.
+    fn lazily(e: &Expr) -> bool {
+        match e {
+            Expr::Closure(c) => lazily(&c.body),
+            Expr::Block(b) => matches!(b.block.stmts.last(), Some(Stmt::Expr(t, None)) if lazily(t)),
+            Expr::Paren(p) => lazily(&p.expr),
+            e => makes_state(e),
+        }
+    }
+    match e {
+        Expr::Call(c) => {
+            let Expr::Path(p) = &*c.func else { return false };
+            let Some(last) = p.path.segments.last() else { return false };
+            let name = last.ident.to_string();
+            maker(&name) || (name.starts_with("remember") && c.args.last().is_some_and(lazily))
+        }
+        Expr::MethodCall(m) => {
+            let name = m.method.to_string();
+            name.ends_with("_as_state") || (name.starts_with("remember") && m.args.last().is_some_and(lazily))
+        }
+        Expr::Macro(m) => macro_name(&m.mac) == "mutable_state_of",
+        Expr::Paren(p) => makes_state(&p.expr),
+        _ => false,
+    }
+}
+
+/// `let mut name = <a state>` (no type written, no `else`): a state variable's name.
+///
+/// The `mut` written so in the source: code generated with spans of another text — the Kotlin syntax's, whose `var s
+/// = remember { mutableStateOf(0) }` is the state object, `s.value` — makes no state variable. (Where the source's
+/// text isn't known, as in an IDE's expansion, a `let mut` is taken as written.)
+fn state_let(l: &Local) -> Option<String> {
+    let Pat::Ident(pi) = &l.pat else { return None };
+    let init = l.init.as_ref()?;
+    let written = pi.mutability.is_some_and(|m| m.span.source_text().is_none_or(|t| t == "mut"));
+    (written && pi.by_ref.is_none() && pi.subpat.is_none() && init.diverge.is_none() && makes_state(&init.expr))
+        .then(|| pi.ident.to_string())
+}
+
+impl Transformer {
+    /// A call's function as the index names it (and whether it is PascalCase): a name, or one on a path of
+    /// modules; not a raw one, nor one `plain(…)` lists.
+    fn call_name(&self, func: &Expr) -> Option<(String, bool)> {
+        let Expr::Path(p) = func else { return None };
+        if p.qself.is_some() || !module_path(&p.path) {
+            return None;
+        }
+        let seg = p.path.segments.last()?;
+        let name = seg.ident.to_string();
+        if is_raw(&seg.ident) || self.left.contains(&name) {
+            return None;
+        }
+        let pascal = is_pascal(&name) && !name.ends_with("_async");
+        Some((name, pascal))
+    }
+
+    /// Kotlin's lambda forms in a call's arguments made closures (`on_click = { … }`, `on_click = count += 1`,
+    /// `remember(mutable_state_of(0))`), by what the index says the parameters take; `trailing`: a builder's call,
+    /// whose last positional lambda goes to the last parameter. Which arguments were made a lambda that is kept
+    /// (`'static`: made `move`, its captures cloned, where the call isn't rewritten).
+    fn sugar(
+        &self,
+        method: bool,
+        name: &str,
+        trailing: bool,
+        heads: Option<&[String]>,
+        args: &mut Punctuated<Expr, Token![,]>,
+    ) -> Vec<bool> {
+        let n = args.len();
+        let args_positional = args.iter().filter(|a| named_arg(a).is_none()).count();
+        let mut kept = vec![false; n];
+        let mut position = 0;
+        for (k, a) in args.iter_mut().enumerate() {
+            let named = named_arg(a).map(|(n, _)| n.to_string());
+            let found = match &named {
+                Some(pname) => self.known.lambda_param(method, name, ArgOf::Named(pname), heads),
+                None => {
+                    // (a plain call of a `#[named]` function takes its parameters without a default)
+                    let positional = args_positional;
+                    let own = if trailing {
+                        ArgOf::Position(position)
+                    } else {
+                        ArgOf::Position(self.known.plain_position(method, name, position, positional))
+                    };
+                    position += 1;
+                    // (a builder's last positional lambda: the last parameter's, Kotlin's trailing lambda)
+                    let last = (trailing && k + 1 == n)
+                        .then(|| self.known.lambda_param(method, name, ArgOf::Last, heads))
+                        .flatten()
+                        .filter(|(shape, _)| form(a, *shape, !method) == Form::Body);
+                    last.or_else(|| self.known.lambda_param(method, name, own, heads))
+                }
+            };
+            let v = match named_arg_mut(a) {
+                Some(v) => v,
+                None => a,
+            };
+            let Some((shape, keep)) = found else { continue };
+            match form(v, shape, !method) {
+                Form::Value => {}
+                // (only a named argument's: a positional call's value is too often what another function of the
+                // name takes, `Label("hi".into())`, and its check would take the type it is inferred from)
+                Form::Checked if named.is_none() => {}
+                Form::Checked => {
+                    let rt = &self.rt;
+                    let span = v.span();
+                    let call = std::mem::replace(v, parse_quote!(()));
+                    *v = parse_quote_spanned!(span=> {
+                        let __kz_lambda_arg = #call;
+                        {
+                            #[allow(unused_imports)]
+                            use #rt::__private::{LambdaArgUnit as _, LambdaArgValue as _};
+                            #rt::__private::lambda_arg_check((&#rt::__private::LambdaArg(&__kz_lambda_arg)).__kz_lambda_arg());
+                        }
+                        __kz_lambda_arg
+                    });
+                }
+                Form::Body => {
+                    let body = std::mem::replace(v, parse_quote!(()));
+                    *v = self.lambda_of(body, shape);
+                    kept[k] = keep;
+                }
+            }
+        }
+        kept
+    }
+
+    /// `body` (a block's statements, or an expression) made a lambda of `shape`.
+    fn lambda_of(&self, body: Expr, shape: LambdaShape) -> Expr {
+        let span = body.span();
+        let mut block: Block = match body {
+            Expr::Block(b) if b.label.is_none() && b.attrs.is_empty() => b.block,
+            Expr::Paren(p) if matches!(&*p.expr, Expr::Block(_)) => return self.lambda_of(*p.expr, shape),
+            e => Block { brace_token: Default::default(), stmts: vec![Stmt::Expr(e, None)] },
+        };
+        // (a lambda giving `()` gives it whatever its last expression is, as Kotlin's `Unit` lambdas do)
+        if let LambdaShape::Unit(_) = shape {
+            match block.stmts.last_mut() {
+                Some(Stmt::Expr(_, semi @ None)) => *semi = Some(Default::default()),
+                Some(Stmt::Macro(m)) if m.semi_token.is_none() => m.semi_token = Some(Default::default()),
+                _ => {}
+            }
+        }
+        let params = |n: usize| -> Option<Ts> {
+            match n {
+                0 => Some(quote_spanned!(span=> ||)),
+                1 => Some(quote_spanned!(span=> |#[allow(unused_variables)] it|)),
+                _ => None,
+            }
+        };
+        let many = |n: usize| {
+            error_at(
+                span,
+                &format!(
+                    "kompoz: this lambda takes {n} parameters: name them, `|a, b| …` (braces alone are a lambda of none, or of one named `it`)"
+                ),
+            )
+        };
+        match shape {
+            LambdaShape::Future => parse_quote_spanned!(span=> async #block),
+            LambdaShape::Unit(n) | LambdaShape::Value(n) => match params(n) {
+                Some(p) => parse_quote_spanned!(span=> #p #block),
+                None => many(n),
+            },
+            // (a suspending lambda: a future made at each call, with clones of what it captures, as Kotlin's
+            // coroutines share them)
+            LambdaShape::Suspend(n) => match params(n) {
+                Some(p) => {
+                    let future: Expr = parse_quote_spanned!(span=> async move #block);
+                    let (mut names, _) = self.captures(&future);
+                    names.retain(|(n, _)| n != "it");
+                    let made = self.wrap(future, &names);
+                    parse_quote_spanned!(span=> #p #made)
+                }
+                None => many(n),
+            },
+        }
+    }
+
+    /// In a call that isn't rewritten, the lambdas made of Kotlin's forms that are kept: `move`, capturing clones
+    /// (`derived_state_of(seconds.get() / 60)`, `scope.launch({ … })`), as a rewritten call's are.
+    fn wrap_kept(&self, args: &Punctuated<Expr, Token![,]>, kept: &[bool], rewritten: bool, plan: &mut [Plan]) {
+        if rewritten {
+            return;
+        }
+        for ((a, k), p) in args.iter().zip(kept).zip(plan.iter_mut()) {
+            if *k && matches!(p, Plan::Keep) {
+                let v = named_arg(a).map_or(a, |(_, v)| v);
+                *p = Plan::Wrap(self.captures(v).0);
+            }
+        }
+    }
+
+    /// A call's arguments: a named one's value (its name is the parameter's, not a local).
+    fn visit_args(&mut self, args: &mut Punctuated<Expr, Token![,]>) {
+        for a in args.iter_mut() {
+            match named_arg_mut(a) {
+                Some(v) => self.visit_expr_mut(v),
+                None => self.visit_expr_mut(a),
+            }
+        }
+    }
+
+    /// `state!(name)` of a state variable: its handle's name.
+    fn state_handle(&self, m: &Macro) -> Option<Ident> {
+        if m.path.segments.len() != 1 || m.path.segments[0].ident != "state" {
+            return None;
+        }
+        let i: Ident = syn::parse2(m.tokens.clone()).ok()?;
+        self.is_state(&i.to_string()).then_some(i)
+    }
+
+    /// A state variable's reads and writes: `count` → `count.get()`, `count = v` → `count.set(v)`, `count += v` →
+    /// `count.update(…)`, `state!(count)` → the handle; what can't be (`&mut count`, `count.x = v`) an error. Whether
+    /// `e` was one (and is done).
+    fn state_expr(&mut self, e: &mut Expr) -> bool {
+        let span = e.span();
+        match e {
+            Expr::Path(_) => {
+                let Some(i) = self.state_path(e) else { return false };
+                *e = parse_quote_spanned!(span=> #i.get());
+            }
+            Expr::Macro(m) => {
+                let Some(i) = self.state_handle(&m.mac) else { return false };
+                *e = parse_quote_spanned!(span=> ::core::clone::Clone::clone(&#i));
+            }
+            Expr::Assign(a) => {
+                if let Some(i) = self.state_path(&a.left) {
+                    self.visit_expr_mut(&mut a.right);
+                    let v = &a.right;
+                    *e = parse_quote_spanned!(span=> #i.set(#v));
+                } else if let Some(i) = self.state_base(&a.left) {
+                    let msg = format!(
+                        "kompoz: this would change a part of a copy of the state variable `{i}`'s value: `{i} = …` gives it a new value, `state!({i}).update(|v| …)` changes it in place"
+                    );
+                    *e = error_at(a.left.span(), &msg);
+                } else {
+                    return false;
+                }
+            }
+            Expr::Binary(b) if compound(&b.op) => {
+                if let Some(i) = self.state_path(&b.left) {
+                    self.visit_expr_mut(&mut b.right);
+                    let (op, v) = (&b.op, &b.right);
+                    *e = parse_quote_spanned!(span=> {
+                        let __kz_by = #v;
+                        #i.update(move |__kz_value| *__kz_value #op __kz_by)
+                    });
+                } else if let Some(i) = self.state_base(&b.left) {
+                    let msg = format!(
+                        "kompoz: this would change a part of a copy of the state variable `{i}`'s value: `{i} = …` gives it a new value, `state!({i}).update(|v| …)` changes it in place"
+                    );
+                    *e = error_at(b.left.span(), &msg);
+                } else {
+                    return false;
+                }
+            }
+            Expr::Reference(r) if r.mutability.is_some() => {
+                let Some(i) = self.state_path(&r.expr).or_else(|| self.state_base(&r.expr)) else { return false };
+                let msg = format!(
+                    "kompoz: `&mut` of the state variable `{i}` would borrow a copy of its value: `state!({i}).update(|v| …)` changes it in place"
+                );
+                *e = error_at(span, &msg);
+            }
+            Expr::Struct(st) => {
+                // (`Point { count }`: the field's value is the state variable's)
+                for f in st.fields.iter_mut() {
+                    if let (Member::Named(n), None) = (&f.member, &f.colon_token)
+                        && self.is_state(&n.to_string())
+                    {
+                        f.colon_token = Some(Default::default());
+                    }
+                }
+                return false;
+            }
+            _ => return false,
+        }
+        true
     }
 }
 
@@ -973,13 +1565,24 @@ impl VisitMut for Transformer {
         for stmt in &mut b.stmts {
             match stmt {
                 Stmt::Local(l) => {
+                    let state = if self.plain { None } else { state_let(l) };
                     if let Some(init) = &mut l.init {
                         self.visit_expr_mut(&mut init.expr);
                         if let Some((_, diverge)) = &mut init.diverge {
                             self.visit_expr_mut(diverge);
                         }
                     }
-                    self.bind_typed(&l.pat);
+                    match state {
+                        // (the handle bound as it is, without `mut`: a state variable is set through it)
+                        Some(name) => {
+                            if let Pat::Ident(pi) = &mut l.pat {
+                                pi.mutability = None;
+                            }
+                            self.bind(vec![name.clone()]);
+                            self.states.last_mut().unwrap().insert(name);
+                        }
+                        None => self.bind_typed(&l.pat),
+                    }
                 }
                 Stmt::Item(_) => {}
                 _ => self.visit_stmt_mut(stmt),
@@ -1038,6 +1641,19 @@ impl VisitMut for Transformer {
         self.pop_scope();
     }
 
+    fn visit_stmt_mut(&mut self, stmt: &mut Stmt) {
+        // (`state!(count)` as a statement, a block's value: the handle)
+        if !self.plain
+            && let Stmt::Macro(m) = stmt
+            && let Some(handle) = self.state_handle(&m.mac)
+        {
+            let semi = m.semi_token;
+            *stmt = Stmt::Expr(parse_quote!(::core::clone::Clone::clone(&#handle)), semi);
+            return;
+        }
+        visit_mut::visit_stmt_mut(self, stmt);
+    }
+
     fn visit_stmt_macro_mut(&mut self, m: &mut StmtMacro) {
         self.transform_macro(&mut m.mac);
     }
@@ -1048,6 +1664,9 @@ impl VisitMut for Transformer {
 
     fn visit_expr_mut(&mut self, e: &mut Expr) {
         let rt = self.rt.clone();
+        if !self.plain && self.state_expr(e) {
+            return;
+        }
         match e {
             // In a restartable composable's body, `Rc::new(p)` of a kept closure parameter `p` (`Rc::new(on_click) as
             // Rc<dyn Fn()>`, what a `remember_updated_state!` or a node is given) is the one `Rc` the composable keeps
@@ -1063,9 +1682,21 @@ impl VisitMut for Transformer {
                 *e = parse_quote_spanned!(c.span()=> ::core::clone::Clone::clone(&#rc));
             }
             Expr::Call(c) => {
+                let kept = match self.call_name(&c.func) {
+                    Some((name, pascal)) if !self.plain => {
+                        let n = c.args.len();
+                        let trailing = pascal
+                            || c.args.iter().any(|a| named_arg(a).is_some())
+                            || self.known.function_rewritten(&name, n, true);
+                        self.sugar(false, &name, trailing, None, &mut c.args)
+                    }
+                    _ => vec![false; c.args.len()],
+                };
                 let route = self.route(&c.func, &c.args);
-                let plan = self.plan(&c.args, route != Route::Keep);
-                visit_mut::visit_expr_call_mut(self, c);
+                let mut plan = self.plan(&c.args, route != Route::Keep);
+                self.wrap_kept(&c.args, &kept, route != Route::Keep, &mut plan);
+                self.visit_expr_mut(&mut c.func);
+                self.visit_args(&mut c.args);
                 let keys = self.apply(&mut c.args, plan);
                 if matches!(route, Route::Keep | Route::Variant) {
                     return;
@@ -1107,10 +1738,45 @@ impl VisitMut for Transformer {
                     _ => parse_quote_spanned!(span=> #path::__kz_builder() #(#links)* .__call()),
                 };
             }
+            Expr::MethodCall(m)
+                if !self.plain && self.state_path(&m.receiver).is_some() && {
+                    let name = m.method.to_string();
+                    HANDLE_METHODS.contains(&name.as_str()) || MUTATORS.contains(&name.as_str())
+                } =>
+            {
+                let state = self.state_path(&m.receiver).unwrap();
+                let name = m.method.to_string();
+                let msg = if HANDLE_METHODS.contains(&name.as_str()) {
+                    format!(
+                        "kompoz: `{state}` is a state variable: it is its value (`{state}`), set with `{state} = …` or `{state} += …`; `state!({state}).{name}(…)` calls the state's own `{name}`"
+                    )
+                } else {
+                    format!(
+                        "kompoz: `{state}.{name}(…)` would change a copy of the state variable's value (no reader would be told): `state!({state}).update(|v| {{ v.{name}(…); }})` changes it in place, `{state} = …` gives it a new one"
+                    )
+                };
+                *e = error_at(m.method.span(), &msg);
+            }
             Expr::MethodCall(m) => {
+                let kept = if self.plain || is_raw(&m.method) || self.left.contains(&m.method.to_string()) {
+                    vec![false; m.args.len()]
+                } else {
+                    let name = m.method.to_string();
+                    let n = m.args.len();
+                    let trailing =
+                        m.args.iter().any(|a| named_arg(a).is_some()) || self.known.method_rewritten(&name, n, true);
+                    // (a receiver bound with a written type: its own type's overloads)
+                    let heads = match &*m.receiver {
+                        Expr::Path(p) => p.path.get_ident().and_then(|i| self.binding_heads(&i.to_string())).cloned(),
+                        _ => None,
+                    };
+                    self.sugar(true, &name, trailing, heads.as_deref(), &mut m.args)
+                };
                 let rewritten = self.method_rewritten(m);
-                let plan = self.plan(&m.args, rewritten);
-                visit_mut::visit_expr_method_call_mut(self, m);
+                let mut plan = self.plan(&m.args, rewritten);
+                self.wrap_kept(&m.args, &kept, rewritten, &mut plan);
+                self.visit_expr_mut(&mut m.receiver);
+                self.visit_args(&mut m.args);
                 let keys = self.apply(&mut m.args, plan);
                 if !rewritten {
                     return;

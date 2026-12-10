@@ -29,7 +29,9 @@ fn stream(name: &str, video: &[&str], audio: bool, format: &[&str]) -> Option<Pa
     if path.exists() {
         return Some(path);
     }
-    let tmp = dir().join(format!("tmp-{}-{name}", std::process::id()));
+    // (tests make the same stream at once: a file each)
+    let tmp = dir()
+        .join(format!("tmp-{}-{:?}-{name}", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
     let mut c = Command::new("ffmpeg");
     c.args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=64x48:rate=30"]);
     if audio {
@@ -136,6 +138,66 @@ fn containers_give_every_frame_with_its_time_and_key_frames() {
         assert_eq!(out.len(), FRAMES, "{}", path.display());
         assert!(out.windows(2).all(|w| w[0].pts_us < w[1].pts_us), "{}", path.display());
         assert_eq!(out[0].frame.display_size, (64, 48), "{}", path.display());
+    }
+}
+
+/// VP9 on threads (frame-parallel: frames given a packet or two late, at the end by the drain) gives the frames one
+/// thread does, each with its own packet's time, a reset with frames inside the decoder included.
+#[test]
+fn threaded_vp9_gives_late_frames_with_their_times() {
+    use kompoz_graphics::video::VideoBuffer;
+    let Some(path) = stream("vp9.ivf", VP9, false, &[]) else { return };
+    let run = |threads: usize| {
+        let mut d = VideoDemuxer::open_file(&path).unwrap();
+        let v = d.info().video.clone().unwrap();
+        let mut decoder = SoftwareVideoDecoder::new(VideoCodec::Vp9, &v.config, v.hints, threads).unwrap();
+        let mut out = Vec::new();
+        // (the first frames, a reset with some still inside the decoder, then the stream from its second key frame)
+        for _ in 0..5 {
+            let SourceNext::Frame(f) = d.next() else { panic!("no frame") };
+            decoder.decode(&f.data, f.pts_us, &mut out).unwrap();
+        }
+        decoder.reset();
+        out.clear();
+        let mut started = false;
+        loop {
+            match d.next() {
+                SourceNext::Frame(f) if started || f.key => {
+                    started = true;
+                    decoder.decode(&f.data, f.pts_us, &mut out).unwrap()
+                }
+                SourceNext::Frame(_) => {}
+                SourceNext::Pending => continue,
+                SourceNext::End => break,
+            }
+        }
+        decoder.drain(&mut out);
+        out.into_iter()
+            .map(|f| match &f.frame.buffer {
+                // (the visible samples: the rows' padding is whatever the decoder's pooled planes held)
+                VideoBuffer::Planes { data, planes } => {
+                    let bytes = (**data).as_ref();
+                    let (w, h) = (f.frame.width as usize, f.frame.height as usize);
+                    let mut visible = Vec::new();
+                    for (i, p) in planes.iter().enumerate() {
+                        let (pw, ph) = if i == 0 { (w, h) } else { (w.div_ceil(2), h.div_ceil(2)) };
+                        for y in 0..ph {
+                            visible.extend_from_slice(&bytes[p.offset + y * p.stride..][..pw]);
+                        }
+                    }
+                    (f.pts_us, visible)
+                }
+                b => panic!("{b:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let one = run(1);
+    assert_eq!(one.len(), FRAMES - 10);
+    for (i, (pts, _)) in one.iter().enumerate() {
+        assert!(near(*pts, (i as i64 + 10) * FRAME_US), "frame {i}: {pts}");
+    }
+    for threads in [2, 4] {
+        assert!(run(threads) == one, "{threads} threads");
     }
 }
 

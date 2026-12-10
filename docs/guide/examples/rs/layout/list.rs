@@ -13,19 +13,18 @@ pub fn ContactList(contacts: Vec<Contact>, on_open: impl Fn(&Contact) + 'static)
     LazyColumn(
         modifier = Modifier.fill_max_size(),
         content_padding = PaddingValues::hv(0.dp(), 8.dp()),
-        content = move |this: &mut LazyListScope| {
+        content = |list: &mut LazyListScope| {
             let count = contacts.len();
-            this.item(content = move || Text(format!("{count} contacts"), modifier = Modifier.padding(16.dp())));
-            let on_open = on_open.clone();
-            this.items_list(
+            list.item(content = { Text(format!("{count} contacts"), modifier = Modifier.padding(16.dp())) });
+            list.items_list(
                 contacts.clone(),
                 key = item_key(|c: &Contact| c.id),
-                item_content = move |contact: &Contact| {
-                    let (open, contact) = (on_open.clone(), contact.clone());
+                item_content = |contact: &Contact| {
+                    let contact = contact.clone();
                     Text(
                         contact.name.clone(),
                         modifier =
-                            Modifier.fill_max_width().clickable(on_click = move || open(&contact)).padding(16.dp()),
+                            Modifier.fill_max_width().clickable(on_click = { on_open(&contact) }).padding(16.dp()),
                     );
                 },
             );

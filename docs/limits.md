@@ -208,6 +208,20 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   nullable lambdas). Give the closure by name to a parameter that takes it instead.
 - Arguments of a positional call to a function that isn't a builder aren't coerced to its parameters' types; `None`
   given for an `Option<Option<T>>` parameter is ambiguous.
+- Kotlin's lambda forms (`content = { … }`, `on_click = n += 1`, `it`, `remember(mutable_state_of(0))`) aren't
+  Rust's grammar where they would need another: `{ v -> … }` (rustc rejects `->` there before any macro runs: `|v| …`
+  or `it`), a block after a call, `Row { … }` (a struct literal: `Row(content = { … })`), braces for a lambda of two
+  or more parameters (`|a, b| …`).
+- The macro knows a parameter takes a lambda by the function's name, from KompozR's API and the crate's own
+  `#[kompozable]` and `#[named]` functions (a crate of its own outside this repository: KompozR's only). Where
+  functions or methods of one name take different lambdas, none gets the forms, unless a method's receiver's type is
+  written where it is bound (`|list: &mut LazyListScope|`); a closure works everywhere. `r#name(…)` and
+  `#[kompozable(plain(name))]` leave a call as written.
+- State variables (`let mut x = remember(mutable_state_of(0))`) are read and written through the state in the body's
+  code and in `format!`-like macros (`format!`, `println!`, `write!`, `panic!`, `assert!`…); another macro's
+  arguments see the name as it is, the `MutableState`. Changing the value in place through a method is an error for
+  std's mutating methods (`push`, `insert`, `clear`…); another `&mut self` method of the value would change a copy:
+  write `state!(x).update(|v| v.change())`.
 
 ## Kotlin syntax
 

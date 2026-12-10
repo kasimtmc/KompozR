@@ -19191,6 +19191,7 @@ pub static GENERICS: &[(&str, &[&str])] = &[
     ("KtVal", &["T"]),
     ("KtValue", &["T"]),
     ("KtVar", &["T"]),
+    ("LambdaArg", &["T"]),
     ("LazyListItems", &["T"]),
     ("Leave", &["R"]),
     ("ListView", &["T"]),

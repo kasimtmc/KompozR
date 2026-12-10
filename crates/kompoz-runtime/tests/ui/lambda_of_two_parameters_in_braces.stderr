@@ -1,0 +1,5 @@
+error: kompoz: this lambda takes 2 parameters: name them, `|a, b| …` (braces alone are a lambda of none, or of one named `it`)
+  --> tests/ui/lambda_of_two_parameters_in_braces.rs:10:20
+   |
+10 |     Pair(on_pair = { println!("a pair") });
+   |                    ^^^^^^^^^^^^^^^^^^^^^^
