@@ -274,11 +274,11 @@ mod worker {
     use super::super::media_software::{codec_string, fit, shrink};
     use super::super::ranges::{Got, RangeSource};
     use super::FrameHeader;
+    use kompoz_media_engine::VideoBuffer;
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
     use kompoz_media_engine::software_video::{
         CodedFrame, CodedSource, DecodedFrame, SoftwareVideoDecoder, SourceNext, VideoCodec,
     };
-    use kompoz_media_engine::VideoBuffer;
     use std::cell::RefCell;
     use std::collections::{HashMap, VecDeque};
 
@@ -417,11 +417,19 @@ mod worker {
         codec_string(codec, &stream.config, &first)
     }
 
-    fn decoder_of(codec: VideoCodec, config: &[u8], hints: kompoz_graphics::video::software::StreamHints, threads: usize) -> Option<SoftwareVideoDecoder> {
+    fn decoder_of(
+        codec: VideoCodec,
+        config: &[u8],
+        hints: kompoz_graphics::video::software::StreamHints,
+        threads: usize,
+    ) -> Option<SoftwareVideoDecoder> {
         match SoftwareVideoDecoder::new(codec, config, hints, threads) {
             Ok(d) => Some(d),
             Err(e) => {
-                kompoz_web::log(kompoz_web::Level::Warning, &format!("kompoz: media: KompozR's decoder of {codec:?}: {e}"));
+                kompoz_web::log(
+                    kompoz_web::Level::Warning,
+                    &format!("kompoz: media: KompozR's decoder of {codec:?}: {e}"),
+                );
                 None
             }
         }
@@ -625,7 +633,13 @@ mod worker {
             if st.webcodecs {
                 // SAFETY: the import copies the slice's bytes.
                 unsafe {
-                    imports::web_dw_chunk(id, frame.key as u32, frame.pts_us as f64, frame.data.as_ptr(), frame.data.len())
+                    imports::web_dw_chunk(
+                        id,
+                        frame.key as u32,
+                        frame.pts_us as f64,
+                        frame.data.as_ptr(),
+                        frame.data.len(),
+                    )
                 };
                 return 1;
             }

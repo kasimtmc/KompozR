@@ -184,7 +184,10 @@ async fn stream(p: &MediaPlaybackState, platform: &Platform, url: &str) -> Resul
     ensure!(until(5_000, || p.position_ms() > 800).await, "playing: the position at {} ms", p.position_ms());
     ensure!(until(3_000, || p.stats().rendered_frames > 5).await, "playing: {:?}", p.stats());
     p.pause();
-    say(&format!("{url}: through KompozR's pipeline (frame 0 {kind}, an exact seek frame 14, playing: {:?})", p.stats()));
+    say(&format!(
+        "{url}: through KompozR's pipeline (frame 0 {kind}, an exact seek frame 14, playing: {:?})",
+        p.stats()
+    ));
     Ok(())
 }
 

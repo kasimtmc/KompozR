@@ -637,18 +637,9 @@ pub(super) mod page {
         {
             sys::media_source(handle, &url, &headers);
         }
-        let Some(soft) = media_software::start(
-            bytes,
-            remote_origin,
-            remote,
-            info,
-            decoder,
-            codecs,
-            handle,
-            state,
-            output,
-            listener,
-        ) else {
+        let Some(soft) =
+            media_software::start(bytes, remote_origin, remote, info, decoder, codecs, handle, state, output, listener)
+        else {
             return false;
         };
         *ours.soft.borrow_mut() = Some(Rc::new(soft));

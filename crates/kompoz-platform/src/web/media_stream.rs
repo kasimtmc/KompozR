@@ -187,10 +187,10 @@ pub(crate) use page::Stream;
 mod page {
     use super::*;
     use crate::web::media_player::page::job;
+    use crate::web::media_software::StreamPicture;
     use crate::web::sys;
     use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, delay_ms};
     use kompoz_media_engine::streaming::{Presentation, Segment, StreamingFormat, apply_segment_index};
-    use crate::web::media_software::StreamPicture;
     use kompoz_media_engine::{ExtensionRendererMode, SessionErrorKind, SessionListener, VideoOutput};
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
@@ -704,7 +704,8 @@ mod page {
             let browser = sys::mse_supported(&mime);
             // (a variant carrying its sound — a transport stream's — stays the element's where the browser takes it:
             // KompozR's player would lose its sound)
-            let ours = our_codec(&codecs).is_some_and(|c| self.mode.uses_ours(browser || track.muxed_audio, c.decodes()))
+            let ours = our_codec(&codecs)
+                .is_some_and(|c| self.mode.uses_ours(browser || track.muxed_audio, c.decodes()))
                 && (!track.muxed_audio || !browser);
             let Some(output) = self.output.clone().filter(|_| ours) else { return Ok(()) };
             let forced = super::super::media_software::forced_decoder(
@@ -720,7 +721,10 @@ mod page {
                 return if browser {
                     Ok(())
                 } else {
-                    Err((SessionErrorKind::Codec, format!("the browser plays no {mime}, and has no worker to decode it")))
+                    Err((
+                        SessionErrorKind::Codec,
+                        format!("the browser plays no {mime}, and has no worker to decode it"),
+                    ))
                 };
             }
             // (the first segment fed: the worker reads its codec, and asks WebCodecs)

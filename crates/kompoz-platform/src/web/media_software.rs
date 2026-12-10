@@ -520,7 +520,12 @@ mod page {
         }
 
         /// A turn: the frame due shown. Whether the decoder failed.
-        fn pump(&mut self, clock: &dyn PresentationClock, output: &VideoOutput, events: &mut Vec<PresenterEvent>) -> bool {
+        fn pump(
+            &mut self,
+            clock: &dyn PresentationClock,
+            output: &VideoOutput,
+            events: &mut Vec<PresenterEvent>,
+        ) -> bool {
             match sys::remote_state(self.handle) {
                 None => return false,
                 Some(0) => return true,
@@ -834,17 +839,22 @@ mod page {
             drop(was);
             let started = match (worker, &self.origin) {
                 (Some(Decoder::WebCodecs), Some(origin)) => {
-                    crate::system::log("kompoz: media: WebCodecs' decoder failed: KompozR's decoder goes on in the worker");
+                    crate::system::log(
+                        "kompoz: media: WebCodecs' decoder failed: KompozR's decoder goes on in the worker",
+                    );
                     let handle = sys::remote_new(origin.source(), force_code(Some(Decoder::Wasm)), 0);
                     let hints = self.info.video.as_ref().map(|v| v.hints).unwrap_or_default();
                     if handle != 0 {
-                        *self.picture.borrow_mut() = Picture::Remote(Box::new(Remote::new(handle, Decoder::Wasm, hints)));
+                        *self.picture.borrow_mut() =
+                            Picture::Remote(Box::new(Remote::new(handle, Decoder::Wasm, hints)));
                         self.which.set(Decoder::Wasm);
                     }
                     handle != 0
                 }
                 _ => {
-                    crate::system::log("kompoz: media: the decoder failed: KompozR's decoder goes on on the page's thread");
+                    crate::system::log(
+                        "kompoz: media: the decoder failed: KompozR's decoder goes on on the page's thread",
+                    );
                     self.start_wasm()
                 }
             };
@@ -1170,10 +1180,8 @@ mod page {
                     PresenterEvent::Size(w, h) => {
                         // (no sound: the element never gets ready — the picture tells it)
                         if !self.sound && !self.ready_told.replace(true) {
-                            let media = MediaInfo {
-                                has_audio: false,
-                                ..MediaInfo::new(self.duration_us.get() / 1000, w, h)
-                            };
+                            let media =
+                                MediaInfo { has_audio: false, ..MediaInfo::new(self.duration_us.get() / 1000, w, h) };
                             self.listener.on_ready(media);
                         }
                         self.listener.on_video_size(w, h);
