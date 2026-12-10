@@ -255,7 +255,7 @@ impl Capture {
         }
         // SAFETY: as above.
         unsafe { g.context.Unmap(staging, 0) };
-        Some(WebFrame { width: w, height: h, rgba })
+        Some(WebFrame::premultiplied(w, h, rgba))
     }
 }
 

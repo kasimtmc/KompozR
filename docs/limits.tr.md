@@ -695,7 +695,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Sistemin ortam denetimleri (kompoz-media-session, kompoz-media-control) Nucleus'unkiler gibi uygulama başına
   birdir: en son `MediaSessionBinding` (ya da `MediaSessionEffect`) kendi oynatıcısını gösterir. Masaüstünde ve webde
   herhangi bir bağın bırakılması uygulamanın denetimlerinin kaydını siler (aynı anda gösterilen iki oynatıcı sırayla
-  görünür); Android'de ondan önceki bağ yeniden gösterilir.
+  görünür); Android'de ondan önceki bağ yeniden gösterilir, sonuncusundan sonra da oturum 3 sn daha uygulamanın
+  kalır (bir listeden kaydırılıp çıkan ve geri gelen bir oynatıcı onu yeniden kurmaz, olanı kullanır).
 - Linux: oturum veri yolunda bir MPRIS oynatıcısı (KompozR'ın kendi D-Bus istemcisi); testlerin kendi veri yolunda
   ve vitrinin ortam denetiminde sanal bir kwin üstünde denendi, KDE'nin ve GNOME'un ortam uygulamacıklarının kendisine
   bakılmadı. `DesktopEntry` değeri uygulamanın kimliğidir (KompozR paketlerinin kurduğu masaüstü dosyası), hızı

@@ -246,7 +246,11 @@ impl Holder {
                     *slot = Some(ImageBitmap::new(frame.width, frame.height, ImageBitmapConfig::Argb8888, true, space));
                 }
                 if let Some(bitmap) = slot.as_ref() {
-                    bitmap.store(&frame.rgba, true);
+                    if frame.kept {
+                        bitmap.replace_pixels(frame.rgba);
+                    } else {
+                        bitmap.store(&frame.rgba, true);
+                    }
                 }
                 drop(slot);
                 self.frame_tick.set(self.frame_tick.peek() + 1);

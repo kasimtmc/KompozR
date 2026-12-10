@@ -81,6 +81,14 @@ kompoz_runtime::tls::thread_local! {
     static NEXT: Cell<jlong> = const { Cell::new(1) };
 }
 
+/// The engines' reports again, for their frames: those come on KompozWebView's frames thread (made ready there, the
+/// UI thread only takes them).
+static FRAME_SINKS: Mutex<Option<HashMap<jlong, EngineEvents>>> = Mutex::new(None);
+
+fn frame_sinks() -> std::sync::MutexGuard<'static, Option<HashMap<jlong, EngineEvents>>> {
+    FRAME_SINKS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn next_id() -> jlong {
     NEXT.with(|n| {
         let id = n.get();
@@ -169,6 +177,7 @@ impl AndroidWebEngine {
         let id = next_id();
         let page = env.call_static_object(java.class.object(), java.make, &[id.into()])?;
         let page = env.new_global(page.object())?;
+        frame_sinks().get_or_insert_with(HashMap::new).insert(id, events.clone());
         ENGINES.with(|e| e.borrow_mut().insert(id, events));
         Some(AndroidWebEngine { id, page, pressed: false, hovering: false })
     }
@@ -184,6 +193,9 @@ impl AndroidWebEngine {
 impl Drop for AndroidWebEngine {
     fn drop(&mut self) {
         ENGINES.with(|e| e.borrow_mut().remove(&self.id));
+        if let Some(sinks) = frame_sinks().as_mut() {
+            sinks.remove(&self.id);
+        }
         self.call(|j| j.destroy, &[]);
     }
 }
@@ -457,7 +469,10 @@ extern "system" fn native_frame(
     h: jint,
     stride: jint,
 ) {
+    // (on KompozWebView's frames thread: the frame made as the WebView's image keeps it here, the UI thread only
+    // takes it)
     guard("KompozWebView.nativeFrame", (), || {
+        let Some(events) = frame_sinks().as_ref().and_then(|s| s.get(&id).cloned()) else { return };
         // SAFETY: the env of this native call.
         let env = unsafe { env(raw) };
         let Some(data) = env.direct_buffer(pixels) else { return };
@@ -470,7 +485,7 @@ extern "system" fn native_frame(
         for y in 0..h {
             rgba[y * w * 4..(y + 1) * w * 4].copy_from_slice(&data[y * stride..y * stride + w * 4]);
         }
-        with_events(id, |e| e.frame(WebFrame { width: w as i32, height: h as i32, rgba }));
+        events.frame(WebFrame::premultiplied(w as i32, h as i32, rgba).kept());
     });
 }
 

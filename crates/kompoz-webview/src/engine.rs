@@ -40,12 +40,34 @@ pub fn log(severity: KLogSeverity, what: impl FnOnce() -> String) {
     }
 }
 
-/// A frame of the page: premultiplied RGBA rows of `width * 4` bytes, top row first.
+/// A frame of the page: RGBA rows of `width * 4` bytes, top row first — premultiplied, or, `kept`, already as the
+/// WebView's image keeps them ([`WebFrame::kept`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WebFrame {
     pub width: i32,
     pub height: i32,
     pub rgba: Vec<u8>,
+    /// The pixels are as the WebView's image keeps them (straight, as an Argb8888 bitmap with alpha keeps what is
+    /// drawn into it): the UI thread takes them as they are.
+    pub kept: bool,
+}
+
+impl WebFrame {
+    /// A frame of premultiplied pixels.
+    pub fn premultiplied(width: i32, height: i32, rgba: Vec<u8>) -> WebFrame {
+        WebFrame { width, height, rgba, kept: false }
+    }
+
+    /// Its pixels made as the WebView's image keeps them, where it is (an engine whose frames come on a thread of
+    /// its own calls it there: the per-pixel work off the UI thread, which only takes them then). The same pixels
+    /// the WebView would keep of it.
+    pub fn kept(self) -> WebFrame {
+        if self.kept {
+            return self;
+        }
+        let rgba = kompoz_graphics::ImageBitmap::kept_argb8888(&self.rgba, true);
+        WebFrame { rgba, kept: true, ..self }
+    }
 }
 
 /// A pointer event's kind, as an engine is told it.
