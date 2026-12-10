@@ -1150,6 +1150,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-mp3"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-navigation"
 version = "0.1.0"
 dependencies = [
