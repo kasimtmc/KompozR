@@ -84,9 +84,8 @@ impl Slot {
 /// The check: its lines one after another, then the verdict and the app's end.
 #[kompozable]
 pub fn TransformerCheck() {
-    let player: Slot = remember(|| Slot { state: Rc::default(), tick: mutable_state_of(0) });
-    let p = player.clone();
-    LaunchedEffect((), async move {
+    let player: Slot = remember(Slot { state: Rc::default(), tick: mutable_state_of(0) });
+    LaunchedEffect((), {
         let text = lines().unwrap_or_default();
         let mut failed = Vec::new();
         for (n, line) in text.lines().enumerate() {
@@ -102,7 +101,8 @@ pub fn TransformerCheck() {
                 })
                 .collect();
             log(&format!("line {}: {line}", n + 1));
-            let outcome = if words.contains_key("preview") { preview(&p, &words).await } else { export(&words).await };
+            let outcome =
+                if words.contains_key("preview") { preview(&player, &words).await } else { export(&words).await };
             if let Err(why) = outcome {
                 log(&format!("line {} FAILED: {why}", n + 1));
                 failed.push(n + 1);

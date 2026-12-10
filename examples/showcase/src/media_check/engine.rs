@@ -72,27 +72,25 @@ macro_rules! ensure {
 #[kompozable]
 pub fn MediaCheck() {
     // (stage 17 V8) The engine asked for, for every state made from now on.
-    let player = remember(|| {
+    let player = remember({
         if let Some(engine) = option("KOMPOZ_MEDIA_ENGINE", "kompoz-media-engine", true) {
             let engine = if engine == "mediacodec" { AndroidEngine::MediaCodec } else { AndroidEngine::ExoPlayer };
             set_default_android_engine(engine);
         }
         Rc::new(create_media_playback_state())
     });
-    let p = player.clone();
     // (what reads a decoder's frame back: the app's own renderer, which imports it as it would draw it)
     let platform = LocalPlatform.current().get();
     // (stage 17 V7) A frame shown in the window (the HDR step's), drawn again as `tick` changes.
     let shown =
-        remember(|| Shown { bitmap: Default::default(), tick: mutable_state_of(0u64), native: Rc::new(Cell::new(0)) });
+        remember(Shown { bitmap: Default::default(), tick: mutable_state_of(0u64), native: Rc::new(Cell::new(0)) });
     let display_hdr = kompoz::ui::platform::LocalHdrCapabilities.current().is_hdr();
-    let s = shown.clone();
-    LaunchedEffect((), async move {
-        match steps(&p, platform, &s, display_hdr).await {
+    LaunchedEffect((), {
+        match steps(&player, platform, &shown, display_hdr).await {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),
         }
-        p.dispose();
+        player.dispose();
         exit_application();
     });
     Text("KompozR media check");
@@ -116,7 +114,7 @@ pub fn MediaCheck() {
         let native = shown.native.clone();
         AndroidExternalSurface(
             modifier = Modifier.size_wh(160.dp(), 90.dp()),
-            on_init = move |scope| {
+            on_init = |scope| {
                 let native = native.clone();
                 scope.on_surface(move |_, surface, _, _| {
                     let native = native.clone();

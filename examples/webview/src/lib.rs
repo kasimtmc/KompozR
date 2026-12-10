@@ -326,17 +326,16 @@ fn Check() {
     saveable.web_settings().wasm_JS_web_settings.custom_container_style =
         Some("outline: 2px solid rgb(1, 2, 3)".into());
     saveable.web_settings().wasm_JS_web_settings.enable_console_logging = true;
-    let which = remember(|| mutable_state_of(0u8));
-    let interceptor: Rc<dyn RequestInterceptor> = remember(|| Rc::new(Interceptor(asked.clone())));
+    // (a handle: the web's steps change it)
+    let which = remember(mutable_state_of(0u8));
+    let interceptor: Rc<dyn RequestInterceptor> = remember(Rc::new(Interceptor(asked.clone())));
     let navigator = kompoz::named_args!(remember_web_view_navigator(request_interceptor = Some(interceptor)));
     let bridge = kompoz::named_args!(remember_web_view_js_bridge(navigator = Some(navigator.clone())));
-    let (s, n, b, a, w, s2) =
-        (state.clone(), navigator.clone(), bridge.clone(), asked.clone(), which.clone(), saveable.clone());
-    LaunchedEffect((), async move {
-        b.register(Greet);
-        let mut result = steps(s, n.clone(), a).await;
+    LaunchedEffect((), {
+        bridge.register(Greet);
+        let mut result = steps(state, navigator.clone(), asked).await;
         if result.is_ok() && cfg!(target_family = "wasm") {
-            result = web_steps(s2, n, w).await;
+            result = web_steps(saveable, navigator, which).await;
         }
         match result {
             Ok(()) => say("passed"),
