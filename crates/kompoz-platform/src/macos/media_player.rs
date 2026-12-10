@@ -66,7 +66,7 @@ use kompoz_media_engine::engine::{
 use kompoz_media_engine::software_video::CodedSource as _;
 use kompoz_media_engine::software_video::{
     PresentationClock, PresenterEvent, SoftwareEngine, SoftwareVideo, SoftwareVideoDecoder, VideoCodec,
-    demux::VideoDemuxer,
+    demux::VideoDemuxer, sound::SoundCodec,
 };
 use kompoz_media_engine::{
     ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor, VideoPixelFormat,
@@ -279,6 +279,37 @@ unsafe extern "C" {
 #[link(name = "VideoToolbox", kind = "framework")]
 unsafe extern "C" {
     fn VTIsHardwareDecodeSupported(codec_type: u32) -> u8;
+}
+
+#[link(name = "AudioToolbox", kind = "framework")]
+unsafe extern "C" {
+    fn AudioFormatGetPropertyInfo(property: u32, specifier_size: u32, specifier: *const c_void, size: *mut u32) -> i32;
+}
+
+/// (stage 18) Whether AudioToolbox has a decoder of `codec` (`kAudioFormatProperty_Decoders` of its format ID; no
+/// Vorbis decoder is Apple's), asked once per codec.
+fn system_sound(codec: SoundCodec) -> bool {
+    static FOUND: std::sync::OnceLock<[bool; 5]> = std::sync::OnceLock::new();
+    let index = match codec {
+        SoundCodec::Opus => 0,
+        SoundCodec::Vorbis => 1,
+        SoundCodec::Flac => 2,
+        SoundCodec::Mpeg { layer: 3 } => 3,
+        SoundCodec::Mpeg { .. } => 4,
+        SoundCodec::Pcm(_) => return true,
+    };
+    let found = FOUND.get_or_init(|| {
+        [*b"opus", *b"vorb", *b"flac", *b".mp3", *b".mp2"].map(|id| {
+            let format = u32::from_be_bytes(id);
+            let mut size = 0u32;
+            // SAFETY: a query of the system's decoders of a format ID (a u32 specifier), the answer's size written.
+            let status = unsafe {
+                AudioFormatGetPropertyInfo(u32::from_be_bytes(*b"avdc"), 4, (&format as *const u32).cast(), &mut size)
+            };
+            status == 0 && size > 0
+        })
+    });
+    found[index]
 }
 
 /// (stage 18) Whether VideoToolbox decodes `codec` in the Mac's hardware (its only VP9 and AV1 decoders).
@@ -2044,7 +2075,9 @@ impl Shared {
                     height: 0,
                     bitrate: rate as i32,
                     selected: true,
-                    playable: true,
+                    // (stage 18) what AudioToolbox decodes (a file of a sound it doesn't is KompozR's engine's when
+                    // that engine plays it all)
+                    playable: software_choice::sound_playable(track_mime(audio).as_deref(), system_sound),
                     sample_mime_type: track_mime(audio),
                 });
             }
@@ -2987,6 +3020,17 @@ fn foreign_file(uri: &str) -> bool {
     software_choice::foreign_container(&head, extension)
 }
 
+/// (stage 18) Whether a local file AVFoundation opens has a sound KompozR's own engine plays instead
+/// ([`software_choice::own_engine_for_sound`]), as KompozR's demuxer reads it (a URL: AVPlayer's; an Ogg or WebM
+/// URL is told by [`foreign_file`]).
+fn own_sound_file(uri: &str, mode: ExtensionRendererMode, audio_only: bool) -> bool {
+    let Some(path) = kompoz_media_engine::http::local_path(uri) else { return false };
+    let Some(demuxer) = std::fs::File::open(path).ok().and_then(|f| VideoDemuxer::open(Box::new(f))) else {
+        return false;
+    };
+    software_choice::own_engine_for_sound(demuxer.info(), mode, audio_only, system_sound)
+}
+
 impl PlaybackEngine for AvEngine {
     fn open(
         &self,
@@ -3013,8 +3057,12 @@ impl PlaybackEngine for AvEngine {
         let uri = uri.as_str();
         let headers = &headers;
         // (stage 18) Matroska / WebM, Ogg, IVF: KompozR's own engine, its picture and its sound (AVFoundation reads
-        // none of them), the sound on Core Audio's output
-        if self.mode != ExtensionRendererMode::OFF && bridge.is_none() && foreign_file(uri) {
+        // none of them), the sound on Core Audio's output; a file AVFoundation opens of a sound AudioToolbox doesn't
+        // decode (Vorbis in MP4…) too, when that engine plays all of it (software_choice's docs)
+        if self.mode != ExtensionRendererMode::OFF
+            && bridge.is_none()
+            && (foreign_file(uri) || own_sound_file(uri, self.mode, self.audio_only))
+        {
             media_log(|| format!("open {uri}: KompozR's own engine"));
             return SoftwareEngine::new(&self.config)
                 .with_sound_output(super::sound_output::opener())

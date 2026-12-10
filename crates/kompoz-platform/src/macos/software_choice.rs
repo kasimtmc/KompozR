@@ -11,6 +11,17 @@
 //!   profiles and 12 bits). AVPlayer still plays the sound and keeps the clock; KompozR's decoder shows the
 //!   picture against it.
 //!
+//! - **Sounds AudioToolbox doesn't decode** in what AVFoundation opens (MP4, QuickTime, MP3, FLAC, WAV files):
+//!   Vorbis always (Apple has no Vorbis decoder), Opus, FLAC and MPEG audio where the Mac's AudioToolbox lists no
+//!   decoder of them (`kAudioFormatProperty_Decoders`), all of them with `PREFER`. The whole file is played by
+//!   KompozR's own engine, its sound on Core Audio's output, when that engine plays all of it: a file without a
+//!   picture (or an audio-only player's), or one whose picture KompozR decodes too (VP9, AV1, VP8 in MP4). A file
+//!   whose picture is AVFoundation's alone (H.264, HEVC) stays AVPlayer's, its sound track listed not playable:
+//!   AVPlayer's picture can't follow a clock of KompozR's sound (it keeps its own, from its audio renderer; an
+//!   `AVSampleBufferRenderSynchronizer` driving our sound and its picture would be a second player built of
+//!   AVFoundation's parts, which AVPlayer's streaming, HLS and picture-in-picture don't run on), and an
+//!   `MTAudioProcessingTap` only sees what AVFoundation already decoded.
+//!
 //! Why the hardware query rather than trying a decompression session: VideoToolbox's VP9 and AV1 decoders are the
 //! hardware's (no software fallback is registered for AVFoundation), and `VTIsHardwareDecodeSupported` answers from
 //! the system's registry without making a session or needing a sample; what a session refuses beyond that (a
@@ -18,7 +29,10 @@
 
 use kompoz_graphics::video::container::ByteSource;
 use kompoz_media_engine::ExtensionRendererMode;
+use kompoz_media_engine::TrackType;
 use kompoz_media_engine::software_video::VideoCodec;
+use kompoz_media_engine::software_video::demux::Demuxed;
+use kompoz_media_engine::software_video::sound::SoundCodec;
 
 /// Whether a file of these first bytes (a local file's; empty when unknown) and extension is one AVFoundation
 /// doesn't open and KompozR's own engine does: Matroska / WebM (EBML), Ogg, IVF.
@@ -93,6 +107,42 @@ pub(crate) fn playable(
     match codec {
         None => true,
         Some(c) => system_decodes(c, needs, hardware) || ours(mode, codec, needs, hardware),
+    }
+}
+
+/// The sound track a file plays unless another is chosen: the one its container marks as the default, else its
+/// first, and its codec where KompozR knows it.
+fn played_sound(info: &Demuxed) -> Option<Option<SoundCodec>> {
+    let listed = || info.tracks.iter().filter(|t| t.kind == TrackType::AUDIO);
+    let track = listed().find(|t| t.default).or_else(|| listed().next())?;
+    Some(info.sound.iter().find(|s| s.id == track.id).and_then(|s| s.codec))
+}
+
+/// Whether a file AVFoundation opens is played by KompozR's own engine for its sound (module docs): its sound's
+/// codec is ours to decode under `mode` (`system`: whether AudioToolbox decodes a codec), and that engine plays its
+/// picture too (none, or an `audio_only` player's, or one KompozR decodes).
+pub(crate) fn own_engine_for_sound(
+    info: &Demuxed,
+    mode: ExtensionRendererMode,
+    audio_only: bool,
+    system: impl Fn(SoundCodec) -> bool,
+) -> bool {
+    let Some(Some(codec)) = played_sound(info) else { return false };
+    if matches!(codec, SoundCodec::Pcm(_)) || !mode.uses_ours(system(codec), codec.decodes()) {
+        return false;
+    }
+    let pictures = info.tracks.iter().filter(|t| t.kind == TrackType::VIDEO).count();
+    audio_only
+        || pictures == 0
+        || (pictures == 1 && info.video.as_ref().and_then(|v| v.codec).is_some_and(VideoCodec::decodes))
+}
+
+/// Whether an audio track of `mime` (none: unknown) that AVPlayer plays is listed playable: AudioToolbox decodes it
+/// (a codec KompozR doesn't know is AVFoundation's to say: playable, as before).
+pub(crate) fn sound_playable(mime: Option<&str>, system: impl Fn(SoundCodec) -> bool) -> bool {
+    match mime.and_then(SoundCodec::of_mime) {
+        None | Some(SoundCodec::Pcm(_)) => true,
+        Some(c) => system(c),
     }
 }
 
@@ -217,5 +267,68 @@ mod tests {
         assert!(!playable(OFF, Some(VideoCodec::Av1), main, none));
         assert!(playable(OFF, Some(VideoCodec::Av1), main, all));
         assert!(playable(OFF, None, main, none));
+    }
+
+    fn file(video: Option<VideoCodec>, sound: Option<SoundCodec>) -> Demuxed {
+        use kompoz_media_engine::software_video::demux::{Container, DemuxedTrack, SoundStream, VideoStream};
+        let track = |id, kind| DemuxedTrack {
+            id,
+            kind,
+            mime: None,
+            language: None,
+            label: None,
+            width: 0,
+            height: 0,
+            default: false,
+        };
+        let mut tracks = vec![track(2, TrackType::AUDIO)];
+        let mut stream = None;
+        if let Some(codec) = video {
+            tracks.insert(0, track(1, TrackType::VIDEO));
+            stream = Some(VideoStream { id: 1, codec: Some(codec), ..VideoStream::default() });
+        }
+        Demuxed {
+            container: Container::Mp4,
+            webm: false,
+            tracks,
+            video: stream,
+            sound: vec![SoundStream {
+                id: 2,
+                codec: sound,
+                config: Vec::new(),
+                rate: 48_000,
+                channels: 2,
+                end_us: None,
+            }],
+            duration_us: 0,
+        }
+    }
+
+    #[test]
+    fn sounds_avfoundation_doesnt_decode_go_to_kompozr() {
+        let apple = |c: SoundCodec| !matches!(c, SoundCodec::Vorbis);
+        let vorbis = Some(SoundCodec::Vorbis);
+        // (Vorbis in MP4 without a picture, or with one KompozR decodes: ours; never with OFF)
+        assert!(own_engine_for_sound(&file(None, vorbis), ON, false, apple));
+        assert!(own_engine_for_sound(&file(Some(VideoCodec::Vp9), vorbis), ON, false, apple));
+        assert!(!own_engine_for_sound(&file(None, vorbis), OFF, false, apple));
+        // (H.264's picture is AVFoundation's: AVPlayer's, unless the player is audio-only)
+        let h264 = |mut f: Demuxed| {
+            f.video.as_mut().unwrap().codec = None;
+            f
+        };
+        assert!(!own_engine_for_sound(&h264(file(Some(VideoCodec::Vp9), vorbis)), ON, false, apple));
+        assert!(own_engine_for_sound(&h264(file(Some(VideoCodec::Vp9), vorbis)), ON, true, apple));
+        // (Opus AudioToolbox decodes: AVPlayer's, unless PREFER; AAC and PCM: AVPlayer's)
+        assert!(!own_engine_for_sound(&file(None, Some(SoundCodec::Opus)), ON, false, apple));
+        assert!(own_engine_for_sound(&file(None, Some(SoundCodec::Opus)), PREFER, false, apple));
+        assert!(!own_engine_for_sound(&file(None, None), PREFER, false, apple));
+        let pcm = SoundCodec::of_mime("audio/raw");
+        assert!(!own_engine_for_sound(&file(None, pcm), PREFER, false, apple));
+        // (the track AVPlayer plays: playable where AudioToolbox decodes it)
+        assert!(!sound_playable(Some("audio/vorbis"), apple));
+        assert!(sound_playable(Some("audio/opus"), apple));
+        assert!(sound_playable(Some("audio/mp4a-latm"), apple));
+        assert!(sound_playable(None, apple));
     }
 }
