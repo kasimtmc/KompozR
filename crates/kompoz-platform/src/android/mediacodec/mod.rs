@@ -26,6 +26,7 @@ mod audio;
 mod export;
 mod ffi;
 mod frames;
+mod own_sound;
 mod player;
 mod probe;
 mod software;

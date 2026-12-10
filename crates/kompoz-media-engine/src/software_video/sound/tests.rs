@@ -1,0 +1,492 @@
+//! KompozR's own sound in the player, on files FFmpeg makes here (skipped where there is no `ffmpeg` with the
+//! encoder): every container and codec read and decoded, compared with FFmpeg's decode of the same file (the same
+//! samples where the codec is lossless; the same length and the same sound where it isn't); seeks landing on the
+//! sample of their time; the volume, the speed (the pitch kept, or following it), silences skipped; the engine of our
+//! own playing a file without a picture; and the picture in sync with the sound (a flash and a beep at the same
+//! times, the frame shown when its beep is heard).
+
+use super::super::demux::VideoDemuxer;
+use super::output::{SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat};
+use super::{MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundTiming};
+use crate::audio::{AudioEffects, SilenceSkipper};
+use crate::engine::{PlaybackEngine, PlaybackSession, SerialQueue, SessionEvent, SessionListener};
+use crate::types::TrackType;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+fn dir() -> PathBuf {
+    let d = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tmp/kompoz-software-sound"));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// Two channels: 440 Hz left, 660 Hz right, a second at 48 kHz.
+const TONE: &str = "aevalsrc=0.4*sin(2*PI*440*t)|0.3*sin(2*PI*660*t):s=48000:d=1";
+
+/// A file FFmpeg makes from `inputs` (made once), or none without FFmpeg or the encoder.
+fn made(name: &str, inputs: &[&str], args: &[&str]) -> Option<PathBuf> {
+    let path = dir().join(name);
+    if path.exists() {
+        return Some(path);
+    }
+    let tmp = dir().join(format!("tmp-{}-{name}", std::process::id()));
+    let mut c = Command::new("ffmpeg");
+    c.args(["-hide_banner", "-loglevel", "error", "-y"]);
+    for i in inputs {
+        c.args(["-f", "lavfi", "-i", i]);
+    }
+    c.args(args).arg(&tmp);
+    match c.status() {
+        Ok(s) if s.success() => {
+            std::fs::rename(&tmp, &path).ok()?;
+            Some(path)
+        }
+        _ => {
+            let _ = std::fs::remove_file(&tmp);
+            eprintln!("  ({name}: no ffmpeg or encoder here; skipped)");
+            None
+        }
+    }
+}
+
+/// FFmpeg's decode of a file's first sound track, interleaved floats.
+fn reference(path: &std::path::Path) -> Option<Vec<f32>> {
+    let out = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-i"])
+        .arg(path)
+        .args(["-map", "0:a:0", "-f", "f32le", "-"])
+        .output()
+        .ok()?;
+    out.status.success().then(|| out.stdout.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())
+}
+
+/// What a test device heard: each pull's time and samples.
+#[derive(Default)]
+struct Heard {
+    pulls: Mutex<Vec<(Instant, Vec<f32>)>>,
+    format: Mutex<Option<SoundFormat>>,
+}
+
+impl Heard {
+    fn samples(&self) -> Vec<f32> {
+        self.pulls.lock().unwrap().iter().flat_map(|p| p.1.iter().copied()).collect()
+    }
+}
+
+/// A device taking 5 ms at a time, at real time or as fast as the feed fills.
+struct TestDevice {
+    format: SoundFormat,
+    running: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl SoundDevice for TestDevice {
+    fn set_running(&mut self, running: bool) {
+        self.running.store(running, Ordering::Relaxed);
+    }
+
+    fn latency_us(&self) -> i64 {
+        0
+    }
+
+    fn format(&self) -> SoundFormat {
+        self.format
+    }
+}
+
+impl Drop for TestDevice {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            t.join().unwrap();
+        }
+    }
+}
+
+fn test_output(heard: &Arc<Heard>, realtime: bool) -> SoundDeviceOpener {
+    let heard = Arc::clone(heard);
+    Arc::new(move |format: SoundFormat, feed: Arc<SoundFeed>| {
+        *heard.format.lock().unwrap() = Some(format);
+        let (running, stop) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        let (r, s, h) = (Arc::clone(&running), Arc::clone(&stop), Arc::clone(&heard));
+        let thread = std::thread::spawn(move || {
+            let frames = (format.rate / 200) as usize;
+            let mut buf = vec![0f32; frames * format.channels];
+            let mut next = Instant::now();
+            while !s.load(Ordering::Relaxed) {
+                if !r.load(Ordering::Relaxed) {
+                    feed.set_running(false);
+                    std::thread::sleep(Duration::from_millis(1));
+                    next = Instant::now();
+                    continue;
+                }
+                feed.set_running(true);
+                let n = feed.pull(&mut buf);
+                if n > 0 {
+                    h.pulls.lock().unwrap().push((Instant::now(), buf[..n * format.channels].to_vec()));
+                }
+                if realtime {
+                    next += Duration::from_millis(5);
+                    if let Some(wait) = next.checked_duration_since(Instant::now()) {
+                        std::thread::sleep(wait);
+                    }
+                } else if n == 0 {
+                    std::thread::sleep(Duration::from_micros(200));
+                }
+            }
+        });
+        Ok(Box::new(TestDevice { format, running, stop, thread: Some(thread) }) as Box<dyn SoundDevice>)
+    })
+}
+
+fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !f() {
+        assert!(start.elapsed() < Duration::from_secs(30), "waited too long for {what}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// A file's first sound track played on a test device from `from_us`; what was heard.
+fn play(path: &std::path::Path, realtime: bool, from_us: i64, setup: impl FnOnce(&SoftwareSound)) -> Arc<Heard> {
+    let info = VideoDemuxer::open_file(path).unwrap_or_else(|| panic!("{}: not read", path.display())).info().clone();
+    let stream = info.sound.first().unwrap_or_else(|| panic!("{}: no sound", path.display())).clone();
+    let codec = stream.codec.unwrap_or_else(|| panic!("{}: a codec KompozR doesn't know", path.display()));
+    let demuxer = VideoDemuxer::open_sound(Box::new(std::fs::File::open(path).unwrap()), stream.id).unwrap();
+    let decoder = SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels).unwrap();
+    let heard = Arc::new(Heard::default());
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let e = Arc::clone(&events);
+    let sound = SoftwareSound::start(
+        Box::new(demuxer),
+        decoder,
+        SoundTiming { preroll_us: codec.preroll_us(), end_us: stream.end_us },
+        Arc::new(MediaClock::new()),
+        AudioEffects::new(),
+        SilenceSkipper::new(),
+        SoundOutput(Some(test_output(&heard, realtime))),
+        Box::new(move |ev| e.lock().unwrap().push(ev)),
+    );
+    if from_us > 0 {
+        sound.seek(from_us);
+    }
+    setup(&sound);
+    sound.play();
+    wait_for("the end", || sound.ended());
+    sound.release();
+    assert!(!events.lock().unwrap().iter().any(|e| matches!(e, SoundEvent::Error(_))), "{:?}", events);
+    heard
+}
+
+/// Every file of a codec and container KompozR reads: (name, FFmpeg's arguments, lossless).
+fn files() -> Vec<(PathBuf, bool)> {
+    let list: &[(&str, &[&str], bool)] = &[
+        ("vorbis.ogg", &["-c:a", "libvorbis"], false),
+        ("vorbis.webm", &["-c:a", "libvorbis"], false),
+        ("flac.flac", &["-c:a", "flac"], true),
+        ("flac.oga", &["-c:a", "flac", "-f", "ogg"], true),
+        ("flac.mka", &["-c:a", "flac"], true),
+        ("flac.mp4", &["-c:a", "flac"], true),
+        ("mp3.mp3", &["-c:a", "libmp3lame", "-b:a", "128k"], false),
+        ("mp3.mka", &["-c:a", "libmp3lame", "-b:a", "128k"], false),
+        ("mp3.mp4", &["-c:a", "libmp3lame", "-b:a", "128k"], false),
+        ("mp2.mp2", &["-c:a", "mp2", "-b:a", "192k"], false),
+        ("s16.wav", &["-c:a", "pcm_s16le"], true),
+        ("s24.wav", &["-c:a", "pcm_s24le"], true),
+        ("f32.wav", &["-c:a", "pcm_f32le"], true),
+        ("u8.wav", &["-c:a", "pcm_u8"], true),
+        ("alaw.wav", &["-c:a", "pcm_alaw"], true),
+        ("mulaw.wav", &["-c:a", "pcm_mulaw"], true),
+        ("s16.mka", &["-c:a", "pcm_s16le"], true),
+        ("s24be.mov", &["-c:a", "pcm_s24be"], true),
+        ("s16.mov", &["-c:a", "pcm_s16le"], true),
+        ("f32.mov", &["-c:a", "pcm_f32be"], true),
+        ("opus.opus", &["-c:a", "libopus", "-b:a", "96k"], false),
+        ("opus.webm", &["-c:a", "libopus", "-b:a", "96k"], false),
+        ("opus.mp4", &["-c:a", "libopus", "-b:a", "96k"], false),
+    ];
+    list.iter().filter_map(|(name, args, lossless)| Some((made(name, &[TONE], args)?, *lossless))).collect()
+}
+
+/// Correlation of two signals (1: the same sound).
+fn correlation(a: &[f32], b: &[f32]) -> f64 {
+    let n = a.len().min(b.len());
+    let (mut ab, mut aa, mut bb) = (0f64, 0f64, 0f64);
+    for i in 0..n {
+        ab += f64::from(a[i]) * f64::from(b[i]);
+        aa += f64::from(a[i]).powi(2);
+        bb += f64::from(b[i]).powi(2);
+    }
+    ab / (aa * bb).sqrt().max(1e-30)
+}
+
+#[test]
+fn every_container_and_codec_decodes_as_ffmpeg_does() {
+    let mut failures = Vec::new();
+    let Some(source) = made("tone.wav", &[TONE], &["-c:a", "pcm_f32le"]).and_then(|p| reference(&p)) else { return };
+    for (path, lossless) in files() {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let info = VideoDemuxer::open_file(&path).map(|d| d.info().clone());
+        let Some(codec) = info.as_ref().and_then(|i| i.sound.first()).and_then(|s| s.codec) else {
+            failures.push(format!("{name}: no sound KompozR knows ({info:?})"));
+            continue;
+        };
+        if !codec.decodes() {
+            eprintln!("  ({name}: {} isn't in this build; skipped)", codec.mime());
+            continue;
+        }
+        let ours = play(&path, false, 0, |_| {}).samples();
+        let Some(theirs) = reference(&path) else { continue };
+        let (n, m) = (ours.len() / 2, theirs.len() / 2);
+        let diff = ours.iter().zip(&theirs).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+        let corr = correlation(&ours, &theirs);
+        let source_corr = correlation(&ours, &source);
+        eprintln!(
+            "  {name}: {n} frames (FFmpeg {m}, source {}), max difference from FFmpeg {diff:.2e}, correlation with \
+             FFmpeg {corr:.6}, with the source {source_corr:.6}",
+            source.len() / 2
+        );
+        // (lossless: FFmpeg's samples; lossy: the source's length and sound (its encoder's delay and padding left
+        // out, as gapless players do), or FFmpeg's where the file doesn't say them (MPEG audio Layer II))
+        let ok = if lossless {
+            n == m && diff == 0.0
+        } else {
+            (n == source.len() / 2 && source_corr > 0.99) || (n == m && corr > 0.9999)
+        };
+        if !ok {
+            failures.push(format!("{name}: {n} frames against {m}, max difference {diff}, correlation {corr}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// A ramp (lossless files): each sample says its time, `t / 4`.
+const RAMP: &str = "aevalsrc=t/4|-t/4:s=48000:d=3";
+
+#[test]
+fn seeks_land_on_the_sample_of_their_time() {
+    for (name, args) in [
+        ("ramp.flac", &["-c:a", "flac", "-sample_fmt", "s32"][..]),
+        ("ramp.wav", &["-c:a", "pcm_s24le"][..]),
+        ("ramp.oga", &["-c:a", "flac", "-sample_fmt", "s32", "-f", "ogg"][..]),
+        ("ramp.mka", &["-c:a", "flac", "-sample_fmt", "s32"][..]),
+        ("ramp-s16.mov", &["-c:a", "pcm_s16be"][..]),
+    ] {
+        let Some(path) = made(name, &[RAMP], args) else { continue };
+        for at_ms in [0i64, 750, 1333, 2500] {
+            let heard = play(&path, false, at_ms * 1000, |_| {}).samples();
+            let first = heard.first().copied().unwrap_or(f32::NAN);
+            let want = at_ms as f32 / 4000.0;
+            // (one sample at 48 kHz is 1/192000 of the ramp (5.2e-6); 16 bits' step is 3e-5)
+            let tolerance = if name.contains("s16") { 4e-5 } else { 3e-6 };
+            assert!((first - want).abs() < tolerance, "{name} from {at_ms} ms: {first}, not {want}");
+            let left = heard.len() / 2;
+            let expected = (3000 - at_ms) as usize * 48;
+            assert_eq!(left, expected, "{name} from {at_ms} ms");
+        }
+    }
+}
+
+/// The main frequency of a stretch of one channel (from its zero crossings).
+fn frequency(samples: &[f32], channels: usize, rate: f64) -> f64 {
+    let s: Vec<f32> = samples.iter().step_by(channels).copied().collect();
+    let crossings = s.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+    crossings as f64 * rate / s.len().max(1) as f64
+}
+
+#[test]
+fn lossy_seeks_land_near_their_time() {
+    // (a tone whose pitch says the time: 300 Hz + 100 Hz each 200 ms)
+    let steps = "aevalsrc=0.5*sin(2*PI*t*(300+100*floor(t*5))):s=48000:d=2";
+    for (name, args) in [
+        ("steps.ogg", &["-c:a", "libvorbis"][..]),
+        ("steps.mp3", &["-c:a", "libmp3lame", "-b:a", "192k"][..]),
+        ("steps.opus", &["-c:a", "libopus", "-b:a", "128k"][..]),
+        ("steps.webm", &["-c:a", "libvorbis"][..]),
+    ] {
+        let Some(path) = made(name, &[steps], args) else { continue };
+        let codec = VideoDemuxer::open_file(&path).and_then(|d| d.info().sound.first().and_then(|s| s.codec));
+        if !codec.is_some_and(|c| c.decodes()) {
+            continue;
+        }
+        let channels = VideoDemuxer::open_file(&path).unwrap().info().sound[0].channels;
+        for at_ms in [300i64, 1100] {
+            let heard = play(&path, false, at_ms * 1000, |_| {}).samples();
+            let first = &heard[..(4800 * channels).min(heard.len())];
+            let f = frequency(first, channels, 48000.0);
+            let want = 300.0 + 100.0 * (at_ms / 200) as f64;
+            assert!((f - want).abs() < 40.0, "{name} from {at_ms} ms: {f} Hz, not {want}");
+            let left = heard.len() / channels;
+            let expected = (2000 - at_ms) as usize * 48;
+            assert!(left.abs_diff(expected) <= 48 * 30, "{name} from {at_ms} ms: {left} frames, not {expected}");
+        }
+    }
+}
+
+#[test]
+fn volume_and_speed_apply() {
+    let Some(path) = made("tone.flac", &["aevalsrc=0.5*sin(2*PI*500*t):s=48000:d=2"], &["-c:a", "flac"]) else {
+        return;
+    };
+    let full = play(&path, false, 0, |_| {}).samples();
+    let half = play(&path, false, 0, |s| s.set_volume(0.5)).samples();
+    let peak = |s: &[f32]| s.iter().fold(0f32, |m, x| m.max(x.abs()));
+    assert!((peak(&half) * 2.0 - peak(&full)).abs() < 1e-3);
+    // (twice as fast, the pitch kept: half as long, 500 Hz still; the pitch following: 1000 Hz)
+    let kept = play(&path, false, 0, |s| s.set_speed(2.0, true)).samples();
+    assert!(kept.len().abs_diff(full.len() / 2) < 4800, "{} against {}", kept.len(), full.len());
+    let f = frequency(&kept[..48000], 1, 48000.0);
+    assert!((f - 500.0).abs() < 25.0, "{f}");
+    let tape = play(&path, false, 0, |s| s.set_speed(2.0, false)).samples();
+    assert!(tape.len().abs_diff(full.len() / 2) < 4800);
+    let f = frequency(&tape[..24000], 1, 48000.0);
+    assert!((f - 1000.0).abs() < 25.0, "{f}");
+}
+
+/// A session of the engine of our own on `path`, its events gathered.
+struct Session {
+    session: std::rc::Rc<dyn PlaybackSession>,
+    queue: Arc<SerialQueue>,
+    events: Vec<SessionEvent>,
+}
+
+impl Session {
+    fn open(path: &std::path::Path, heard: &Arc<Heard>) -> Session {
+        let queue = Arc::new(SerialQueue::default());
+        let listener = SessionListener::new(1, Arc::clone(&queue));
+        let engine = super::super::SoftwareEngine::new(&crate::engine::EngineConfig::default())
+            .with_sound_output(test_output(heard, true));
+        let session = engine.open(path.to_str().unwrap(), listener, &Default::default());
+        Session { session, queue, events: Vec::new() }
+    }
+
+    fn poll(&mut self) {
+        while let std::task::Poll::Ready(job) = self.queue.poll_next(std::task::Waker::noop()) {
+            if let crate::engine::Job::Event { event, .. } = job {
+                self.events.push(event);
+            }
+        }
+    }
+
+    fn wait(&mut self, what: &str, f: impl Fn(&SessionEvent) -> bool) {
+        let start = Instant::now();
+        loop {
+            self.poll();
+            if self.events.iter().any(&f) {
+                return;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "waited too long for {what}: {:?}", self.events);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+}
+
+#[test]
+fn the_engine_of_our_own_plays_a_sound_file() {
+    let Some(path) = made("song.ogg", &["aevalsrc=0.3*sin(2*PI*330*t):s=44100:d=1.5"], &["-c:a", "libvorbis"]) else {
+        return;
+    };
+    let heard = Arc::new(Heard::default());
+    let mut s = Session::open(&path, &heard);
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    let ready = s.events.iter().find_map(|e| if let SessionEvent::Ready(i) = e { Some(i.clone()) } else { None });
+    let ready = ready.unwrap();
+    assert!(ready.has_audio);
+    assert_eq!(ready.mime_type.as_deref(), Some("audio/ogg"));
+    assert!((1490..=1510).contains(&ready.duration_ms), "{}", ready.duration_ms);
+    let tracks = s.events.iter().find_map(|e| if let SessionEvent::Tracks(t) = e { Some(t.clone()) } else { None });
+    let tracks = tracks.unwrap();
+    assert!(tracks.iter().any(|t| t.r#type == TrackType::AUDIO && t.playable && t.selected), "{tracks:?}");
+    s.session.seek_to(1000);
+    s.wait("the seek", |e| *e == SessionEvent::SeekCompleted(1000));
+    assert_eq!(s.session.position_ms(), 1000);
+    let started = Instant::now();
+    s.session.play();
+    s.wait("the end", |e| *e == SessionEvent::Ended);
+    // (half a second heard at real time)
+    let took = started.elapsed();
+    assert!(took >= Duration::from_millis(450) && took < Duration::from_millis(1500), "{took:?}");
+    assert!(s.session.position_ms() >= 1490, "{}", s.session.position_ms());
+    assert_eq!(*heard.format.lock().unwrap(), Some(SoundFormat { rate: 44100, channels: 1 }));
+    // (the effects' level is measured once asked for)
+    s.session.release();
+}
+
+#[test]
+fn the_picture_follows_the_sound() {
+    // (a white flash and a beep at 0.5 s and 1.5 s; black and silence otherwise)
+    let Some(path) = made(
+        "flash.webm",
+        &[
+            "color=c=black:s=64x48:r=25:d=2,drawbox=c=white:t=fill:enable='between(mod(t,1),0.5,0.54)'",
+            "aevalsrc=0.5*sin(2*PI*1000*t)*between(mod(t\\,1)\\,0.5\\,0.54):s=48000:d=2",
+        ],
+        &["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-g", "5", "-c:a", "libvorbis"],
+    ) else {
+        return;
+    };
+    let heard = Arc::new(Heard::default());
+    let mut s = Session::open(&path, &heard);
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    s.session.play();
+    // (when each frame is shown, as the engine says, polled)
+    let mut shown: Vec<(Instant, i64)> = Vec::new();
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(5) {
+        s.poll();
+        if let Some(ms) = s.session.displayed_frame_ms()
+            && shown.last().is_none_or(|l| l.1 != ms)
+        {
+            shown.push((Instant::now(), ms));
+        }
+        if s.events.contains(&SessionEvent::Ended) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    s.session.release();
+    assert!(s.events.contains(&SessionEvent::Ended), "{:?}", s.events);
+    // (when each beep was heard: the first loud pull after silence)
+    let pulls = heard.pulls.lock().unwrap();
+    let mut beeps = Vec::new();
+    let mut loud = false;
+    for (t, p) in pulls.iter() {
+        let now = p.iter().any(|x| x.abs() > 0.1);
+        if now && !loud {
+            beeps.push(*t);
+        }
+        loud = now;
+    }
+    assert_eq!(beeps.len(), 2, "beeps heard: {}", beeps.len());
+    for (beep, ms) in beeps.iter().zip([500i64, 1500]) {
+        let flash = shown.iter().find(|f| f.1 >= ms).unwrap_or_else(|| panic!("no frame at {ms}: {shown:?}")).0;
+        let offset = flash.duration_since(*beep).as_millis() as i64 - beep.duration_since(flash).as_millis() as i64;
+        eprintln!("  flash at {ms} ms shown {offset} ms after its beep was heard");
+        // (within a frame (40 ms) and a pull)
+        assert!(offset.abs() <= 50, "the flash at {ms} ms is {offset} ms off its beep");
+    }
+}
+
+#[test]
+fn long_silences_are_skipped() {
+    let Some(path) =
+        made("gap.flac", &["aevalsrc=0.5*sin(2*PI*400*t)*(1-between(t\\,0.5\\,2.5)):s=48000:d=3"], &["-c:a", "flac"])
+    else {
+        return;
+    };
+    let heard = Arc::new(Heard::default());
+    let mut s = Session::open(&path, &heard);
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    s.session.set_skip_silence(true);
+    let started = Instant::now();
+    s.session.play();
+    s.wait("the end", |e| *e == SessionEvent::Ended);
+    let took = started.elapsed();
+    s.session.release();
+    // (3 s of media, 2 s of it silent: the silence left out but for what is kept on each side)
+    assert!(took < Duration::from_millis(2200), "{took:?}");
+}

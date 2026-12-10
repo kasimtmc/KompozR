@@ -24,6 +24,7 @@ mod decoder;
 pub mod demux;
 mod presenter;
 mod session;
+pub mod sound;
 
 pub use decoder::{DecodedFrame, SoftwareVideoDecoder, dynamic_of_t35};
 pub use presenter::{

@@ -159,7 +159,14 @@ impl Ogg {
         }
         ogg.reader = reader;
         ogg.at = at;
-        let demuxed = Demuxed { container: Container::Ogg, webm: false, tracks, video: Some(video), duration_us };
+        let demuxed = Demuxed {
+            container: Container::Ogg,
+            webm: false,
+            tracks,
+            video: Some(video),
+            sound: Vec::new(),
+            duration_us,
+        };
         Some((ogg, demuxed))
     }
 

@@ -2786,13 +2786,15 @@ impl MfEngine {
     }
 
     /// (stage 18) KompozR's own engine for a file Media Foundation reads no picture of (IVF; Ogg where Windows has
-    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]); none: Media Foundation's.
+    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]), its picture and its sound (an Ogg
+    /// Vorbis, Opus or FLAC file without a picture too); none: Media Foundation's.
     fn own_engine_for(&self, uri: &str, headers: &BTreeMap<String, String>) -> Option<SoftwareEngine> {
-        if self.config.audio_only || self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
+        if self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
             return None;
         }
+        // (its sound too, on WASAPI's output)
         own_container_of(&kompoz_media_engine::downloads::playable_uri(uri), headers)
-            .map(|()| SoftwareEngine::new(&self.config))
+            .map(|()| SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener()))
     }
 }
 
@@ -2810,7 +2812,7 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()>
         file = Some(path);
     } else if uri.starts_with("http://") || uri.starts_with("https://") {
         let path = uri.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
-        if ![".ivf", ".ogv", ".ogg", ".ogx"].iter().any(|e| path.ends_with(e)) {
+        if ![".ivf", ".ogv", ".ogg", ".oga", ".ogx", ".opus"].iter().any(|e| path.ends_with(e)) {
             return None;
         }
         let client = kompoz_media_engine::http::media_http()?;
@@ -3117,7 +3119,7 @@ mod tests {
         let off = EngineConfig { extension_renderer_mode: ExtensionRendererMode::OFF, ..EngineConfig::default() };
         assert!(MfEngine::with_config(&off).own_engine_for(&ivf, &none).is_none());
         assert!(MfEngine::new(false).own_engine_for(&ivf, &none).is_some());
-        assert!(MfEngine::new(true).own_engine_for(&ivf, &none).is_none(), "audio only: no picture to decode");
+        assert!(MfEngine::new(true).own_engine_for(&ivf, &none).is_some(), "audio only: its sound");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

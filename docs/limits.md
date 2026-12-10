@@ -337,8 +337,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   the topology see), AVFoundation with its video disabled (the sound AVPlayer's), the
   web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the platform can't read the
   container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media Extensions) on Windows, IVF
-  and an Ogg the browser can't play on the web — KompozR's own engine plays the picture alone on a clock of its own: its
-  sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: in a native SurfaceView a video
+  and an Ogg the browser can't play on the web — KompozR's own engine plays it, its sound decoded by KompozR too (next point). Android: in a native SurfaceView a video
   KompozR decodes is shown in a layer of KompozR's in the view's window (`ASurfaceControl`, both engines): 8-bit and
   10-bit 4:2:0 as decoded where Android's data spaces name its colours (BT.709, BT.601, BT.2020, BT.470 M, film;
   BT.709's, sRGB's, gamma, linear, PQ and HLG curves), HDR10's static metadata beside it; other colours and layouts,
@@ -365,6 +364,25 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   GStreamer's and Media Foundation's demuxers drop it — by KompozR's container index of the file beside them (local
   files; its clusters walked as playback reaches them; over HTTP those two engines' frames have none); Dolby Vision profile 10
   plays its AV1 base (10.1 as HDR10, 10.4 as HLG), 10.0 refused with a codec error.
+- (stage 18) Opus, Vorbis, FLAC, MPEG audio and PCM decoded by KompozR itself (`kompoz-opus`, `kompoz-vorbis`,
+  `kompoz-flac`, `kompoz-mp3`) where the platform can't, under the same extension renderer mode as videos; AAC, AC-3,
+  E-AC-3, DTS and TrueHD never (left to the platform: not playable where it has no decoder). KompozR's own engine
+  plays them on Core Audio's default output (macOS), WASAPI's shared stream on the default endpoint (Windows), an
+  `AudioContext` (web), nothing headless (decoded, not heard); more than two channels are mixed into two. The
+  platforms' own engines don't use KompozR's sound decoders but in Android's MediaCodec engine: GStreamer, Media
+  Foundation, AVFoundation, ExoPlayer and the browser's `<video>` play only the sounds they decode (a Vorbis in an MP4
+  on a Mac, a Vorbis in a Matroska file Windows reads without the Web Media Extensions: silent, listed not
+  playable). On the web the sound is scheduled from the page's loop a third of a second ahead: a hidden tab, whose
+  loop the browser slows, goes silent once that has played, and the `AudioContext` waits for the page's first user
+  gesture as autoplay does; a sound-only file the browser can't play (an Ogg on Safari) isn't played by KompozR there.
+  macOS and Windows open the default output once per stream (a change of the default output is followed on macOS by
+  Core Audio; on Windows the stream stays on its device until that goes, then the new default is opened, a moment of
+  the sound lost); their latency is the device's as the
+  system tells it (Bluetooth's may be told short). Sound in a Matroska file whose blocks have no times (laced
+  without a `DefaultDuration`) and an MP3 seek in a VBR file without a table of contents land near their time, not on
+  its sample. Opus's decoder is checked against libopus 1.6 (final range, RFC 8251's `opus_compare`), Vorbis's against
+  libvorbis, MP3's (Layers I, II, III; MPEG-1, 2 and 2.5) against mpg123: streams made by
+  other encoders than those on the machine that ran the tests are tested only as far as they share the formats.
 - HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
   shown as HDR where the display is (`LocalHdrCapabilities`: macOS's EDR headroom, Windows' HDR on its monitor;
   Linux with `KOMPOZ_HDR=1`, where the compositor manages HDR and says nothing to apps): the window then turns to an

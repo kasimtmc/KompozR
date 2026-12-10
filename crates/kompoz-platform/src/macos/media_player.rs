@@ -3012,11 +3012,13 @@ impl PlaybackEngine for AvEngine {
         };
         let uri = uri.as_str();
         let headers = &headers;
-        // (stage 18) Matroska / WebM, Ogg, IVF: KompozR's own engine, the picture alone (AVFoundation reads none
-        // of them, their sound neither)
-        if !self.audio_only && self.mode != ExtensionRendererMode::OFF && bridge.is_none() && foreign_file(uri) {
+        // (stage 18) Matroska / WebM, Ogg, IVF: KompozR's own engine, its picture and its sound (AVFoundation reads
+        // none of them), the sound on Core Audio's output
+        if self.mode != ExtensionRendererMode::OFF && bridge.is_none() && foreign_file(uri) {
             media_log(|| format!("open {uri}: KompozR's own engine"));
-            return SoftwareEngine::new(&self.config).open(uri, listener, headers);
+            return SoftwareEngine::new(&self.config)
+                .with_sound_output(super::sound_output::opener())
+                .open(uri, listener, headers);
         }
         let shared = Arc::new(Shared {
             queue,

@@ -8,7 +8,9 @@
 //!
 //! Which of the two paths decodes is the page's `KOMPOZ_WEB_VIDEO_DECODER` (`wasm`: KompozR's decoders in the module,
 //! their planes drawn; `webcodecs`: the browser's WebCodecs decoder where it has one, its frames copied as an
-//! element's): `cargo xtask web media-check --software` runs the steps with each.
+//! element's): `cargo xtask web media-check --software` runs the steps with each, the `wasm` pass with
+//! `KOMPOZ_WEB_SOUND_DECODER=wasm`: Theora's Vorbis then decoded by KompozR and played on an `AudioContext`, the
+//! picture following it.
 
 use super::engine::{open, picture, seek, until};
 use super::say;
@@ -136,6 +138,12 @@ async fn fixture(
         "its video track: {video:?}"
     );
     let sound: Vec<_> = tracks.iter().filter(|t| t.r#type == TrackType::AUDIO).map(|t| t.playable).collect();
+    // (KompozR's sound asked for: the Ogg's Vorbis, its track playable and chosen)
+    let own_sound = kompoz::runtime::environment::var("KOMPOZ_WEB_SOUND_DECODER").as_deref() == Some("wasm");
+    if own_sound && mime == "video/theora" {
+        let chosen = tracks.iter().any(|t| t.r#type == TrackType::AUDIO && t.playable && t.selected);
+        ensure!(chosen, "KompozR's sound asked for: its sound tracks {sound:?}");
+    }
     // (the first frame shown paused)
     ensure!(until(5_000, || p.stats().rendered_frames > 0).await, "no frame shown: {:?}", p.stats());
     let kind = shows(p, platform, 0.0, "the first frame").await?;

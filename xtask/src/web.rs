@@ -731,7 +731,8 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
     let passes: Vec<String> = if software {
         ["webcodecs", "wasm"]
             .iter()
-            .map(|d| format!("http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}"))
+            // (with KompozR's decoders, the sound KompozR's too)
+            .map(|d| format!("http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}{}", if *d == "wasm" { "&KOMPOZ_WEB_SOUND_DECODER=wasm" } else { "" }))
             .collect()
     } else {
         vec![
@@ -742,7 +743,8 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
                  &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}"
             ),
             format!(
-                "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER=wasm"
+                "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER=wasm\
+                 &KOMPOZ_WEB_SOUND_DECODER=wasm"
             ),
         ]
     };

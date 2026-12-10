@@ -1802,6 +1802,7 @@ guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/
 * kompozable MediaCheck - examples/showcase/src/media_check/mod.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/native.rs
 * kompozable MediaCheck - examples/showcase/src/media_check/picture.rs
+* super MediaClock - PresentationClock
 * fn MediaDownload rrddd crates/kompoz-media-engine/src/downloads.rs
 * fn MediaItem rdddd crates/kompoz-media-engine/src/types.rs
 * fn MediaLibraryBinding rrd crates/kompoz-media-session/src/library.rs
@@ -2058,6 +2059,7 @@ guide-examples/modifiers kompozable Note rr docs/guide/examples/rs/modifiers/cus
 guide-examples/material3 kompozable NotesScreen - docs/guide/examples/rs/material3/scaffold.rs
 * super NothingNode - ModifierNode
 * fn Notification rrd crates/kompoz-ui/src/window/tray.rs
+* super NullDevice - SoundDevice
 * kompozable NumberField rrdddddddddddddddddd crates/kompoz-material3/src/number_field.rs
 * lambdas NumberField 20/1:on_value_change:F1 crates/kompoz-material3/src/number_field.rs
 * kompozable NumberFieldImpl rrrrrrrrr crates/kompoz-material3/src/number_field.rs
@@ -3142,6 +3144,7 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TargetedFlingBehavior - FlingBehavior
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
 * super TestClock - PresentationClock
+* super TestDevice - SoundDevice
 * super TestEngine - PlaybackEngine
 * super TestSession - PlaybackSession
 * super TestTagElement - ModifierNodeElement

@@ -356,9 +356,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   KompozR'ın çözücüsü çözer (yoksa kaynak okuyucunun RGB32 dönüşümü; Media Foundation'ın aldığı kopya — NV12, P010,
   P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — topolojinin öteki tüketicilerinin gördüğüdür), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
   (görüntü için WebCodecs ya da modülün çözücüleri). Platform kabı okuyamıyorsa — macOS'ta WebM, Matroska, Ogg ve IVF,
-  Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı bir Ogg — görüntüyü
-  KompozR'ın kendi motoru kendi saatiyle tek başına oynatır: ses izleri listelenir, oynatılamaz (KompozR'ın henüz ses
-  çözücüleri yok). Android: yerel bir SurfaceView'da KompozR'ın çözdüğü bir video, görünümün penceresinde KompozR'a ait
+  Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı bir Ogg — onu
+  KompozR'ın kendi motoru oynatır, sesini de KompozR çözer (sonraki madde). Android: yerel bir SurfaceView'da KompozR'ın çözdüğü bir video, görünümün penceresinde KompozR'a ait
   bir katmanda gösterilir (`ASurfaceControl`, iki motorda da): Android'in veri uzaylarının renklerini adlandırabildiği
   yerde (BT.709, BT.601, BT.2020, BT.470 M, film; BT.709, sRGB, gama, doğrusal, PQ ve HLG eğrileri) 8 ve 10 bit 4:2:0
   çözüldüğü gibi, yanında HDR10'un durağan üst verisiyle; öteki renkler ve düzenler ile renk dönüşümünün ya da video
@@ -386,6 +385,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Media Foundation'ın ayırıcılarının onu düşürdüğü yerde — yanlarında KompozR'ın dosyanın kabı dizini okur (yerel
   dosyalar; kümeleri oynatma oraya vardıkça yürünür; HTTP üzerinden bu iki motorun karelerinde yoktur); Dolby Vision profil 10
   AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
+- (aşama 18) Opus, Vorbis, FLAC, MPEG sesi ve PCM, platformun çözemediği yerde KompozR'ın kendi çözücüleriyle
+  (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`) çözülür; kural videolardaki eklenti oluşturucu kipiyle
+  aynıdır. AAC, AC-3, E-AC-3, DTS ve TrueHD hiçbir zaman (platforma bırakılır: platformda çözücü yoksa oynatılamaz).
+  KompozR'ın kendi motoru onları Core Audio'nun varsayılan çıkışında (macOS), WASAPI'nin varsayılan uç noktadaki
+  paylaşılan akışında (Windows), bir `AudioContext`'te (web) çalar; başsızda hiçbir yerde (çözülür, duyulmaz); ikiden
+  çok kanal ikiye karıştırılır. Platformların kendi motorları KompozR'ın ses çözücülerini kullanmaz, Android'in
+  MediaCodec motoru dışında: GStreamer, Media Foundation, AVFoundation, ExoPlayer ve tarayıcının `<video>` öğesi
+  yalnızca kendi çözdükleri sesleri çalar (Mac'te bir MP4 içindeki Vorbis, Web Media Extensions olmadan Windows'un
+  okuduğu bir Matroska dosyasındaki Vorbis: sessiz, oynatılamaz olarak listelenir). Web'de ses, sayfanın döngüsünden
+  saniyenin üçte biri kadar önceden sıraya konur: tarayıcının döngüsünü yavaşlattığı gizli bir sekme, bu kadarı
+  çalınınca susar; `AudioContext`, kendiliğinden oynatmadaki gibi sayfadaki ilk kullanıcı hareketini bekler;
+  tarayıcının çalamadığı yalnızca sesli bir dosyayı (Safari'de bir Ogg) orada KompozR da çalmaz. macOS ve Windows
+  varsayılan çıkışı her akış için bir kez açar (varsayılan çıkış değişirse macOS'ta Core Audio izler; Windows'ta akış,
+  cihazı gidene dek onda kalır, sonra yeni varsayılan açılır, sesin bir anı yiter); gecikme, sistemin söylediği cihaz gecikmesidir (Bluetooth'unki kısa söylenebilir).
+  Blokları zamansız olan bir Matroska dosyasındaki ses (`DefaultDuration` olmadan bağlanmış) ve içindekiler tablosu
+  olmayan değişken bit hızlı bir MP3'te atlama, zamanının örneğine değil yakınına iner. Opus çözücüsü libopus 1.6'ya
+  (son aralık, RFC 8251'in `opus_compare` ölçüsü), Vorbis'inki libvorbis'e, MP3'ünkü (Katman I, II, III; MPEG-1, 2 ve
+  2.5) mpg123'e karşı denetlenir: sınamaları çalıştıran makinedekilerden başka
+  kodlayıcıların yaptığı akışlar, yalnızca aynı biçimleri paylaştıkları kadarıyla sınanmıştır.
 - HDR (PQ, HLG; Windows'ta scRGB): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
   ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta
   `KOMPOZ_HDR=1` ile): HDR video gösterilirken pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri

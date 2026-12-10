@@ -44,6 +44,10 @@ pub trait CodedSource: Send {
     /// Goes to the key frame at or before `us` (the first frame if none): the next frame is it. Its time, when
     /// known.
     fn seek(&mut self, us: i64) -> Option<i64>;
+    /// (sound) How much of the end of the frame just given is padding to drop, in µs (Matroska's DiscardPadding).
+    fn discard_us(&self) -> i64 {
+        0
+    }
 }
 
 /// The time a session's picture follows: its sound's, where the platform plays the sound; a [`WallClock`] where it
