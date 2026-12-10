@@ -880,6 +880,12 @@ loops, seeks, the native layer and thumbnails. `AndroidEngine::Auto` (the defaul
 includes `:kompoz-media`, else MediaCodec; `set_default_android_engine` says it for the whole app and
 `create_media_playback_state(android_engine = …)` for one player.
 
+Neither engine holds the UI thread while a player opens or goes: a video section scrolled into view and out of it
+again keeps the scroll smooth. ExoPlayer's player is built on a thread of its own and handed over to the UI thread
+when it is next idle (what the app asks of it meanwhile is done to it then, in order); a player released is stopped
+at once, its decoders let go on its playback thread, and released once that thread is done. The MediaCodec engine's
+player is a thread of its own from the start.
+
 Both list a media's sound tracks alike, AC-3, E-AC-3 and DTS ones too, each with its codec's MIME type
 (`sample_mime_type`, Kotlin's `sampleMimeType`, in Media3's names: `audio/ac3`, `audio/eac3`, `audio/vnd.dts`,
 `video/hevc`, …; every platform's engine fills it where it can tell). One the device has no decoder for (DTS on most

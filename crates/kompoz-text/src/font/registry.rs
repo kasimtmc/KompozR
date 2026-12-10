@@ -49,6 +49,9 @@ struct Registry {
 static REGISTRY: LazyLock<RwLock<Registry>> =
     LazyLock::new(|| RwLock::new(Registry { fonts: Vec::new(), by_data: HashMap::new() }));
 
+/// (stage 18) Who is told of each font as it is registered ([`FontRegistry::observe`]).
+static OBSERVER: RwLock<Option<fn(FontId)>> = RwLock::new(None);
+
 impl FontRegistry {
     /// The id of face `index` of `blob` (registered now if it wasn't).
     pub fn register(blob: Arc<[u8]>, index: u32) -> FontId {
@@ -71,7 +74,25 @@ impl FontRegistry {
         let id = FontId(r.fonts.len() as u64);
         r.fonts.push(FontData { blob, index });
         r.by_data.insert(key, id);
+        drop(r);
+        if let Some(observer) = *OBSERVER.read().expect("font registry's observer") {
+            observer(id);
+        }
         id
+    }
+
+    /// (stage 18) `observer` told of each font registered from now on (with its id, on the thread that registered
+    /// it: text being laid out, ahead of its drawing), and of each one registered so far, now; none: nobody. A
+    /// renderer prepares what it derives from a font this way (the glyph cache: its automatic hinter's data, on a
+    /// thread of its own). It must return at once.
+    pub fn observe(observer: Option<fn(FontId)>) {
+        *OBSERVER.write().expect("font registry's observer") = observer;
+        if let Some(observer) = observer {
+            let count = REGISTRY.read().expect("font registry").fonts.len();
+            for id in 0..count {
+                observer(FontId(id as u64));
+            }
+        }
     }
 
     /// The data of a registered font (None for an id no font was registered as).

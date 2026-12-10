@@ -282,6 +282,15 @@ impl GlyphStyleMap {
         self.metrics_count as usize
     }
 
+    /// (stage 18) The styles in use: each one's compacted metrics index and its class.
+    pub fn used_styles(&self) -> impl Iterator<Item = (usize, &'static StyleClass)> + '_ {
+        self.metrics_map
+            .iter()
+            .enumerate()
+            .filter(|&(_, &m)| m != UNMAPPED_STYLE)
+            .filter_map(|(style, &m)| Some((m as usize, STYLE_CLASSES.get(style)?)))
+    }
+
     fn use_style(&mut self, style_ix: usize) {
         let mapped = &mut self.metrics_map[style_ix];
         if *mapped == UNMAPPED_STYLE {

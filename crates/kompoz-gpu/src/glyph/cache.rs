@@ -102,6 +102,66 @@ pub struct Face {
 /// shared by its locations (a variable font's weights) and by the windows' glyph caches.
 static FONT_STYLES: LazyLock<Mutex<HashMap<FontId, Arc<OnceLock<Arc<FontStyles>>>>>> = LazyLock::new(Default::default);
 
+/// (stage 18) The automatic hinter's data of each font made ahead of its drawing, on a thread of its own, as the
+/// font is registered — as text is laid out in it, before a frame draws it: its glyphs' styles and its styles'
+/// reverse character maps ([`FontStyles::prepare`]). A large CJK font's took a phone's renderer some 20 ms the first
+/// time it drew one of its glyphs. What a renderer asks for while it is being made, it waits for (made once either
+/// way: the same data). Not on the web (its page has no threads to spare for it).
+fn prepare_hinting_ahead() {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        static STARTED: std::sync::Once = std::sync::Once::new();
+        STARTED.call_once(|| kompoz_text::font::FontRegistry::observe(Some(queue_for_hinting)));
+    }
+}
+
+/// The thread that prepares fonts for the hinter, and what it is sent.
+#[cfg(not(target_family = "wasm"))]
+static HINTING: LazyLock<Option<Mutex<std::sync::mpsc::Sender<FontId>>>> = LazyLock::new(|| {
+    let (tx, rx) = std::sync::mpsc::channel::<FontId>();
+    std::thread::Builder::new()
+        .name("kompoz-hinting".into())
+        .spawn(move || {
+            for font in rx {
+                prepare_hinting(font);
+            }
+        })
+        .ok()?;
+    Some(Mutex::new(tx))
+});
+
+/// Whether the automatic hinter's styles of `font` are made (for the tests).
+#[cfg(test)]
+pub(crate) fn hinting_prepared(font: FontId) -> bool {
+    FONT_STYLES.lock().expect("font styles").get(&font).is_some_and(|styles| styles.get().is_some())
+}
+
+/// `font`, just registered, queued for [`prepare_hinting`].
+#[cfg(not(target_family = "wasm"))]
+fn queue_for_hinting(font: FontId) {
+    if let Some(tx) = &*HINTING {
+        let _ = tx.lock().unwrap_or_else(|e| e.into_inner()).send(font);
+    }
+}
+
+/// The automatic hinter's data of `font` made (where the hinter draws it: a TrueType font without instructions,
+/// a font drawn light hinted), into [`FONT_STYLES`] where the glyph caches find it.
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
+pub(crate) fn prepare_hinting(font: FontId) {
+    let Some(data) = FontRegistry::get(font) else {
+        return;
+    };
+    let Some(f) = Font::new(data.blob, data.index) else {
+        return;
+    };
+    let auto = |hinting| hint_engine(&f, hinting) == Some(HintEngine::Auto);
+    if !auto(Hinting::Light) && !auto(Hinting::Normal) {
+        return;
+    }
+    let styles = FONT_STYLES.lock().expect("font styles").entry(font).or_default().clone();
+    styles.get_or_init(|| Arc::new(FontStyles::new(&f))).prepare(&f);
+}
+
 impl Face {
     /// Face `index` of `blob` at variation coordinates `coords` (normalized, F2Dot14 bits); None if it isn't a font.
     pub fn new(blob: FontBytes, index: u32, coords: &[i16]) -> Option<Face> {
@@ -338,6 +398,7 @@ impl Default for GlyphCache {
 
 impl GlyphCache {
     pub fn new() -> GlyphCache {
+        prepare_hinting_ahead();
         GlyphCache {
             atlas: GlyphAtlas::new(),
             faces: Vec::new(),
