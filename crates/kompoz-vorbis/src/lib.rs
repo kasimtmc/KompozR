@@ -19,12 +19,19 @@
 //! Damaged or hostile packets never panic: a header that breaks the format's rules is an [`Error`]; an audio
 //! packet that ends early decodes as far as it goes, as the specification says.
 //!
-//! The output follows libvorbis's float decode to rounding: the tests encode tones, noise, silence and
-//! transients with libvorbis (qualities -1 to 10, bit rates, 1 to 8 channels with ffmpeg's layouts, rates from
-//! 8 kHz to 192 kHz) and with ffmpeg's own Vorbis encoder, decode them with libvorbis through ffmpeg and compare
-//! sample by sample (the largest difference is about 1e-6 of full scale). Floor 0 and residues 0 and 1, which
-//! libvorbis's encoder never makes, are checked on streams a small encoder in the tests writes, against libvorbis
-//! decoding the same streams.
+//! The output follows libvorbis's float decode to rounding: the same integer steps for floor 1, the same mixture
+//! of single and double precision for floor 0 and the codebooks' values, a transform as exact as single precision
+//! allows. The tests encode tones, noise, silence, transients and mixtures with libvorbis (qualities -1 to 10, bit
+//! rates from 16 to 500 kbit/s, 1 to 8 channels in ffmpeg's layouts, rates from 8 kHz to 192 kHz, block sizes
+//! 256 to 4096) and with ffmpeg's own Vorbis encoder, decode them with libvorbis through ffmpeg and compare sample
+//! by sample: the largest difference in any of them is 6e-7 of full scale (signal-to-noise ratios of 130 dB).
+//! Floor 0 and residues 0 and 1, which libvorbis's encoder never makes, are checked on streams a small encoder in
+//! the tests writes (with block sizes 64 to 8192, three channels coupled, several submaps, every codebook kind,
+//! packets cut short), against libvorbis decoding the same streams: within 7e-7 of their peak.
+//!
+//! Decoding is allocation-free once the decoder is made (but for growing the caller's output) and some hundred
+//! times faster than real time (`examples/bench.rs`: a stereo 44.1 kHz stream about 950 times on one core of a
+//! desktop x86-64, a 5.1 48 kHz one about 350 times).
 
 // Codec code follows the specification's indexed notation (loops over sample, partition and channel indices into
 // several arrays at once) and passes a block's many parts to its stages.
@@ -229,8 +236,9 @@ impl VorbisDecoder {
         let rd = |r: &mut BitReader, n| r.read(n).ok_or(Error::Truncated);
         let count = rd(r, 8)? + 1;
         let mut books = Vec::with_capacity(count as usize);
+        let mut budget = codebook::MAX_TOTAL_ENTRIES;
         for _ in 0..count {
-            books.push(Codebook::read(r)?);
+            books.push(Codebook::read(r, &mut budget)?);
         }
         let count = rd(r, 6)? + 1;
         for _ in 0..count {

@@ -8,6 +8,9 @@ use crate::{Error, Result};
 const TABLE_BITS: u32 = 10;
 /// Value vectors of books with more values than this are computed when used instead of kept in a table.
 const MAX_TABLE_VALUES: usize = 1 << 20;
+/// The most entries all of a stream's codebooks may have together (encoders use a few thousand): a short hostile
+/// header must not make the decoder allocate gigabytes.
+pub(crate) const MAX_TOTAL_ENTRIES: usize = 1 << 22;
 
 /// A codebook of the setup header.
 pub(crate) struct Codebook {
@@ -78,8 +81,9 @@ fn lookup1_values(entries: u32, dim: usize) -> u32 {
 }
 
 impl Codebook {
-    /// Reads a codebook from the setup header.
-    pub fn read(r: &mut BitReader) -> Result<Codebook> {
+    /// Reads a codebook from the setup header; `budget` is the number of entries the stream's books may still
+    /// have.
+    pub fn read(r: &mut BitReader, budget: &mut usize) -> Result<Codebook> {
         let rd = |r: &mut BitReader, n| r.read(n).ok_or(Error::Truncated);
         if rd(r, 24)? != 0x56_4342 {
             return Err(Error::Invalid("codebook sync pattern"));
@@ -90,6 +94,7 @@ impl Codebook {
         if ilog(dim as u32) + ilog(entries) > 24 {
             return Err(Error::Invalid("codebook too large"));
         }
+        *budget = budget.checked_sub(entries as usize).ok_or(Error::Unsupported("codebooks too large"))?;
         let ordered = rd(r, 1)? != 0;
         let mut lengths: Vec<u8>;
         if !ordered {
@@ -332,6 +337,45 @@ mod tests {
         assert_eq!(lookup1_values(0, 3), 0);
         assert_eq!(lookup1_values(1000, 1), 1000);
         assert_eq!(lookup1_values(3, 60000), 1);
+    }
+
+    #[test]
+    fn computed_vectors_match_the_definition() {
+        // Lookup type 1, 3 values per dimension, sequence: entry 5 = digits (2, 1) from the lowest.
+        let book = Codebook {
+            dim: 2,
+            entries: 9,
+            has_values: true,
+            table_bits: 0,
+            table: Vec::new(),
+            long: Vec::new(),
+            single: None,
+            any: false,
+            lookup: Lookup::Computed {
+                kind: 1,
+                min: -1.0,
+                delta: 0.5,
+                sequence: true,
+                lookup_values: 3,
+                multiplicands: vec![0, 1, 4],
+            },
+        };
+        let mut scratch = Vec::new();
+        // Value 0: 4 * 0.5 - 1 = 1; value 1: 1 * 0.5 - 1 + 1 = 0.5.
+        assert_eq!(book.vector(5, &mut scratch), &[1.0, 0.5]);
+        // Lookup type 2 without sequence: entry 1's values are multiplicands 2 and 3.
+        let book = Codebook {
+            lookup: Lookup::Computed {
+                kind: 2,
+                min: 0.25,
+                delta: 2.0,
+                sequence: false,
+                lookup_values: 4,
+                multiplicands: vec![0, 1, 2, 3],
+            },
+            ..book
+        };
+        assert_eq!(book.vector(1, &mut scratch), &[4.25, 6.25]);
     }
 
     #[test]

@@ -140,10 +140,8 @@ impl Floor {
                 }
                 let multiplier = rd(r, 2)? as i32 + 1;
                 let range_bits = rd(r, 4)?;
+                // Four bits: at most 2^15, which fits.
                 let mut xs = vec![0u16, (1u32 << range_bits) as u16];
-                if range_bits > 15 {
-                    return Err(Error::Invalid("floor 1 range"));
-                }
                 for &c in &partition_class {
                     for _ in 0..class_dim[c as usize] {
                         if xs.len() >= MAX_POSTS {
@@ -283,9 +281,10 @@ impl Floor0 {
                 j += 2;
             }
             if j == m {
-                // An odd order.
+                // An odd order. `4 - w^2` (which cancels near the ends of the spectrum) with one rounding, as
+                // libvorbis built with fused multiply-adds computes it.
                 q *= w - lsp[j - 1];
-                let pp = p * (4.0 - w * w);
+                let pp = p * (-w).mul_add(w, 4.0);
                 p *= pp;
                 let qq = q;
                 q *= qq;

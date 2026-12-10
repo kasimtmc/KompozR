@@ -61,20 +61,36 @@ pub fn stream(name: &str, args: &[&str]) -> Option<PathBuf> {
     Some(path)
 }
 
-/// libvorbis's decode of an Ogg Vorbis file (through ffmpeg, interleaved f32 in ffmpeg's channel order, which
-/// for 1 to 8 channels is WAVE's).
-pub fn reference(path: &Path) -> Vec<f32> {
-    let raw = path.with_extension("ref.f32");
+/// libvorbis's decode of an Ogg Vorbis file (through ffmpeg's libvorbis wrapper), interleaved f32 in WAVE channel
+/// order. The wrapper gives libvorbis's channels as coded (Vorbis's order: L C R for 3 channels, L C R BL BR LFE
+/// for 5.1, ...) under ffmpeg's layout; they are put in WAVE order here, as ffmpeg's own decoder gives them.
+pub fn reference(path: &Path, channels: usize) -> Vec<f32> {
+    let coded = decode_with(path, "libvorbis");
+    let order: &[usize] = match channels {
+        3 => &[0, 2, 1],
+        5 => &[0, 2, 1, 3, 4],
+        6 => &[0, 2, 1, 5, 3, 4],
+        7 => &[0, 2, 1, 6, 5, 3, 4],
+        8 => &[0, 2, 1, 7, 5, 6, 3, 4],
+        _ => return coded,
+    };
+    coded.chunks_exact(channels).flat_map(|frame| order.iter().map(|&c| frame[c])).collect()
+}
+
+/// An Ogg Vorbis file decoded by ffmpeg with `decoder` (`libvorbis`, or `vorbis`: ffmpeg's own), interleaved f32
+/// in the channel order that decoder gives.
+pub fn decode_with(path: &Path, decoder: &str) -> Vec<f32> {
+    let raw = path.with_extension(format!("{decoder}.f32"));
     if !raw.exists() {
         let tmp = dir().join(part_name(&path.file_stem().unwrap().to_string_lossy(), "f32"));
         let status = Command::new("ffmpeg")
-            .args(["-hide_banner", "-loglevel", "error", "-y", "-c:a", "libvorbis", "-i"])
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-c:a", decoder, "-i"])
             .arg(path)
             .args(["-f", "f32le"])
             .arg(&tmp)
             .status()
             .unwrap();
-        assert!(status.success(), "libvorbis failed to decode {}", path.display());
+        assert!(status.success(), "{decoder} failed to decode {}", path.display());
         std::fs::rename(&tmp, &raw).unwrap();
     }
     std::fs::read(&raw).unwrap().as_chunks::<4>().0.iter().map(|&b| f32::from_le_bytes(b)).collect()
