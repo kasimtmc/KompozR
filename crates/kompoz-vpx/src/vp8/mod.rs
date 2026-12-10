@@ -6,7 +6,7 @@ mod predict;
 mod tables;
 mod tokens;
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use crate::bool_decoder::BoolDecoder;
 use crate::frame::{ColorSpace, Frame, FramePool, Pixel, Samples};
@@ -107,8 +107,8 @@ impl Vp8Decoder {
 
     /// A decoder using at most `threads` threads (1: all on the caller's thread). With one token partition, the
     /// macroblock rows are decoded in order on the caller's thread and the others filter the rows already decoded,
-    /// several rows at once; with several (and four threads or more), half the threads decode rows at once (one a
-    /// partition at most), the others filter.
+    /// several rows at once; with several (and four threads or more), the caller's thread parses the rows' modes
+    /// ahead of half the threads decoding rows at once (one a partition at most), and the others filter.
     pub fn with_threads(threads: usize) -> Vp8Decoder {
         Vp8Decoder {
             pool: FramePool::default(),
@@ -494,7 +494,8 @@ impl Vp8Decoder {
                 mb
             };
             // With several token partitions, macroblock rows are decoded on threads at once, as libvpx does: the
-            // modes first (the first partition, every row), then each row from its partition, a wavefront of rows
+            // modes parsed row by row on this thread (the first partition) while the decoding threads decode
+            // each row from its partition once its modes are there, a wavefront of rows
             // (a macroblock after the row above's next one), each row's last samples and token contexts passed
             // down macroblock by macroblock; a partition's rows in order (row r + partitions starts once row r is
             // done).
@@ -552,20 +553,13 @@ impl Vp8Decoder {
                 }
             };
             let result = if rows_mt {
-                // Modes.
-                for mb_y in 0..mb_rows {
-                    for mb_x in 0..mb_cols {
-                        read_modes(&mut bd, mb_x, mb_y);
-                    }
-                }
-                drop(read_modes);
-                let mbs = &*mbs;
+                let modes = ModeRows::new(mb_rows);
                 let bands: Vec<Mutex<Option<[&mut [u8]; 3]>>> =
                     (0..mb_rows).map(|_| Mutex::new(Some(split_band(&mut tails, &band_len)))).collect();
                 let parts: Vec<Mutex<BoolDecoder>> = partitions.into_iter().map(Mutex::new).collect();
                 let lines: Vec<Halo<u8>> = (1..mb_rows).map(|_| Halo::new(mb_cols, LINE_CELL, 1)).collect();
                 let decoders = row_decoders(threads, num_partitions);
-                let rows = MtRows { mbd: &mbd, mbs, mb_cols, bands: &bands, parts: &parts, lines: &lines };
+                let rows = MtRows { mbd: &mbd, modes: &modes, mb_cols, bands: &bands, parts: &parts, lines: &lines };
                 let decode = |i: usize| -> Result<()> {
                     let _fail = FailOnUnwind(&pipe);
                     for mb_y in (i..mb_rows).step_by(decoders) {
@@ -590,10 +584,23 @@ impl Vp8Decoder {
                     Ok(())
                 };
                 std::thread::scope(|s| {
-                    let decoding: Vec<_> = (1..decoders).map(|i| s.spawn(move || decode(i))).collect();
-                    let filtering: Vec<_> =
-                        if lf_on { (decoders..threads).map(|_| s.spawn(filter_rows)).collect() } else { Vec::new() };
-                    let mut r = decode(0);
+                    let decoding: Vec<_> = (0..decoders).map(|i| s.spawn(move || decode(i))).collect();
+                    let filtering: Vec<_> = if lf_on {
+                        (decoders + 1..threads).map(|_| s.spawn(filter_rows)).collect()
+                    } else {
+                        Vec::new()
+                    };
+                    // The modes, row by row, as the decoding threads take them; then the filtering.
+                    {
+                        let _fail = modes.fail_on_unwind();
+                        for mb_y in 0..mb_rows {
+                            modes.put(mb_y, (0..mb_cols).map(|mb_x| read_modes(&mut bd, mb_x, mb_y)).collect());
+                        }
+                    }
+                    if lf_on {
+                        filter_rows();
+                    }
+                    let mut r = Ok(());
                     for d in decoding {
                         let d = d.join().unwrap_or(Err(Error::Invalid("VP8 row thread")));
                         r = r.and(d);
@@ -779,10 +786,60 @@ fn row_decoders(threads: usize, partitions: usize) -> usize {
 /// below (what the next row's intra prediction and tokens read of it).
 const LINE_CELL: usize = 16 + 8 + 8 + 9;
 
+/// Each macroblock row's modes, handed from the thread parsing them (the first partition, in order) to the
+/// threads decoding the rows.
+struct ModeRows {
+    /// The rows not taken yet, and whether the parsing stopped (it panicked).
+    rows: Mutex<(Vec<Option<Vec<MbInfo>>>, bool)>,
+    cv: Condvar,
+}
+
+impl ModeRows {
+    fn new(rows: usize) -> ModeRows {
+        ModeRows { rows: Mutex::new(((0..rows).map(|_| None).collect(), false)), cv: Condvar::new() }
+    }
+
+    fn put(&self, k: usize, row: Vec<MbInfo>) {
+        lock(&self.rows).0[k] = Some(row);
+        self.cv.notify_all();
+    }
+
+    /// Row `k`'s modes, waiting for them (`None` if they never come).
+    fn take(&self, k: usize) -> Option<Vec<MbInfo>> {
+        let mut s = lock(&self.rows);
+        loop {
+            if let Some(row) = s.0[k].take() {
+                return Some(row);
+            }
+            if s.1 {
+                return None;
+            }
+            s = self.cv.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    fn fail_on_unwind(&self) -> ModesFailOnUnwind<'_> {
+        ModesFailOnUnwind(self)
+    }
+}
+
+/// Stops the threads waiting for modes if the parsing thread unwinds.
+struct ModesFailOnUnwind<'m>(&'m ModeRows);
+
+impl Drop for ModesFailOnUnwind<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            lock(&self.0.rows).1 = true;
+            self.0.cv.notify_all();
+        }
+    }
+}
+
 /// The macroblock rows of a frame decoded on threads at once (with several token partitions).
 struct MtRows<'r, 'a> {
     mbd: &'r MbDecode<'a>,
-    mbs: &'r [MbInfo],
+    /// Each row's modes, as they get parsed.
+    modes: &'r ModeRows,
     mb_cols: usize,
     /// Each row's samples, until its decoding takes them.
     bands: &'r [Mutex<Option<[&'a mut [u8]; 3]>>],
@@ -800,6 +857,7 @@ impl<'a> MtRows<'_, 'a> {
         let _abort = AbortOnDrop(line);
         let above = mb_y.checked_sub(1).map(|a| &self.lines[a]);
         let mut planes = lock(&self.bands[mb_y]).take().expect("a row's samples");
+        let mbs = self.modes.take(mb_y).ok_or(Error::Invalid("VP8 modes"))?;
         let mut tokens = lock(&self.parts[mb_y % self.parts.len()]);
         let mut top: [Vec<u8>; 3] = [vec![0; cols * 16], vec![0; cols * 8], vec![0; cols * 8]];
         let mut above_ctx: Vec<TokenCtx> = vec![[false; 9]; cols];
@@ -828,7 +886,7 @@ impl<'a> MtRows<'_, 'a> {
                     }
                 }
             }
-            let mb = self.mbs[(mb_y + 1) * (cols + 1) + mb_x + 1];
+            let mb = mbs[mb_x];
             let at = MbAt { x: mb_x, y: mb_y, base: mb_y, top: above.map(|_| [&top[0][..], &top[1][..], &top[2][..]]) };
             let nz = self.mbd.decode(
                 &mut tokens,

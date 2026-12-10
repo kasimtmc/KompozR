@@ -180,11 +180,18 @@ pub fn decode_all(data: &[u8]) -> Vec<Frame> {
 
 /// Decodes a whole IVF file with ours on (at most) `threads` threads: every shown frame.
 pub fn decode_all_with(data: &[u8], threads: usize) -> Vec<Frame> {
+    decode_all_mode(data, threads, false)
+}
+
+/// Decodes a whole IVF file with ours on (at most) `threads` threads, VP9 frame-parallel if `frame_parallel`:
+/// every shown frame (the ones held back at the end too).
+pub fn decode_all_mode(data: &[u8], threads: usize, frame_parallel: bool) -> Vec<Frame> {
     let reader = IvfReader::new(data).unwrap();
     let vp9 = &reader.header.fourcc == b"VP90";
     let mut frames = Vec::new();
     let mut vp8 = Vp8Decoder::with_threads(threads);
-    let mut vp9d = Vp9Decoder::with_threads(threads);
+    let mut vp9d =
+        if frame_parallel { Vp9Decoder::with_frame_parallel(threads) } else { Vp9Decoder::with_threads(threads) };
     for (i, packet) in reader.enumerate() {
         let packet = packet.unwrap();
         let out = if vp9 { vp9d.decode(packet.data) } else { vp8.decode(packet.data) };
@@ -193,6 +200,9 @@ pub fn decode_all_with(data: &[u8], threads: usize) -> Vec<Frame> {
             Ok(None) => {}
             Err(e) => panic!("packet {i}: {e}"),
         }
+    }
+    while let Some(frame) = vp9d.flush() {
+        frames.push(frame);
     }
     frames
 }
@@ -207,21 +217,30 @@ pub fn check(path: &Path) {
 
 /// Checks ours against a list of expected frame MD5s, decoding with each of [`THREADS`].
 pub fn check_md5s(path: &Path, data: &[u8], expected: &[String]) {
-    for threads in THREADS {
-        let frames = decode_all_with(data, threads);
+    let vp9 = &data[8..12] == b"VP90";
+    // Every thread count, and for VP9 frame-parallel too (on more than one thread).
+    let modes =
+        THREADS.iter().map(|&t| (t, false)).chain(THREADS.iter().filter(|&&t| vp9 && t > 1).map(|&t| (t, true)));
+    for (threads, frame_parallel) in modes {
+        let frames = decode_all_mode(data, threads, frame_parallel);
         for (i, (frame, want)) in frames.iter().zip(expected).enumerate() {
             let got = md5_hex(&frame.to_packed_visible());
             assert_eq!(
                 &got,
                 want,
-                "{}: frame {i} ({}x{}, {} bits; {threads} threads) differs from libvpx's",
+                "{}: frame {i} ({}x{}, {} bits; {threads} threads, frame-parallel {frame_parallel}) differs from libvpx's",
                 path.display(),
                 frame.width,
                 frame.height,
                 frame.bit_depth
             );
         }
-        assert_eq!(frames.len(), expected.len(), "{}: frame count ({threads} threads)", path.display());
+        assert_eq!(
+            frames.len(),
+            expected.len(),
+            "{}: frame count ({threads} threads, frame-parallel {frame_parallel})",
+            path.display()
+        );
     }
 }
 
