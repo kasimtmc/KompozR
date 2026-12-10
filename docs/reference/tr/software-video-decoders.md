@@ -67,22 +67,31 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
   (`GstKompozColorMetaAPI` olarak kaydedilir); uygulama alıcısı onu okur: her düzen (4:4:0 ve 12 bit gri, GStreamer'ın
   adını bildiği en yakın biçimin altında, oldukları gibi) ve GStreamer'ın renk tanımı olsun olmasın H.273'ün her rengi.
   Ardındaki öğe ayırma sorgusunda bu üst veriyi (ya da video üst verisini) bildirmiyorsa kareler GStreamer'ın adını
-  bildiği bir biçime dönüştürülür. Renkler ve HDR10'un üst verisi caps'lerinde de vardır.
+  bildiği bir biçime dönüştürülür. Renkler ve HDR10'un üst verisi caps'lerinde de vardır. matroskademux WebM'in
+  BlockAdditional'ını düşürür: her VP9 karesinin HDR10+'sı, KompozR'ın kap dizini tarafından dosyadan karenin yanından
+  okunur (yerel dosyalar).
 - **ExoPlayer (Android)**: `KompozVideoRenderer`, `DefaultRenderersFactory`'nin eklenti oluşturucularını yerleştirdiği
   gibi (`OFF` 0, `ON` 1, `PREFER` 2) `MediaCodecVideoRenderer`'ın arkasına ya da önüne konur. Kareleri oturumun
   çıkışına, yerel bir SurfaceView varsa (MediaCodec motorundaki gibi) görünümün penceresinde KompozR'a ait bir katmana
-  gider.
+  gider. VP9'un HDR10+'sı her örnekle birlikte Media3'ün Matroska çıkarıcısından gelir (ek verisi: WebM'in
+  BlockAdditional'ı).
 - **MediaCodec (Android)**: cihazın çözücüsü yalnızca MediaCodecList izin profilini listeliyorsa sayılır (10 bit için
   AV1 Main10, VP9 profil 1-3); yoksa KompozR'ın çözücüsü, kareleri sesin saatine göre zamanlanır. MediaExtractor'ın
   okumadığı Theora'yı KompozR ayıklar. Yerel bir SurfaceView varsa kareler onun penceresinin bir alt yüzeyine gider
   (`ASurfaceControl`): Android'in veri uzayları renkleri adlandırabiliyorsa 4:2:0 çözüldüğü gibi (yanında HDR10'un
-  durağan üst verisi), yoksa işlemcide sRGB ya da scRGB'ye çevrilir.
+  durağan üst verisi), yoksa — ve bir renk dönüşümü, bir görünüş ya da bir sahnenin dinamik HDR'ı gerektirdiğinde —
+  KompozR'ın çizicisi onu GPU'da katmanın arabelleğine çizer (sRGB; scRGB ya da Android 14'ten itibaren ekranın payına
+  ton eşlenmiş genişletilmiş aralık), arabellekleri havuzdan gelir.
 - **Media Foundation (Windows)**: Windows'un çözücüsü olmayan kodekler için (`ON`) ya da üçü için (`PREFER`,
   Windows'unkinin önünde) bir motor istediği sürece süreçte kaydedilen (`MFTRegisterLocal`) KompozR'ın bir çözücü
   dönüşümü. Kip her oynatıcınındır: oturumun ortam motoru uzantısı ortam kaynaklarını yapar ve ortam türlerini oturumla
   etiketler; dönüşüm, oturumunun kipi onu kullanmayan bir türü reddeder (topoloji sıradaki çözücüyü alır). Çözülen her
   kare zamanıyla oturumuna verilir ve çözüldüğü gibi gösterilir: ortam motorunun çıkardığı örnekleri RGB'ye dönüştürmesi
-  değil, KompozR'ın renkleri, düzenleri ve dinamik HDR üst verisi.
+  değil, KompozR'ın renkleri, düzenleri ve dinamik HDR üst verisi — yerel bir DirectComposition katmanında da; orada
+  KompozR'ın çizicisi onu motorun aygıtıyla paylaşılan, katmanın takas zincirine kopyalanan bir dokuya çizer (HDR
+  monitörde scRGB). Media Foundation'ın kaynaklarının düşürdüğü VP9 HDR10+'sını KompozR'ın kap dizini her karenin
+  yanından okur (yerel dosyalar). KompozR'ın ayırıcısının okuduğu dosyaların küçük resimlerini, kip onu kullanıyorsa
+  KompozR'ın çözücüsü çözer.
 - **AVFoundation (macOS)**: VideoToolbox'ın çözemediği yerde (`VTIsHardwareDecodeSupported`, profil ve bit derinliği)
   öğenin video izi kapatılır, görüntüyü KompozR öğenin zamanıyla adım adım çözer.
 - **Web**: tarayıcıda kodek varsa WebCodecs, yoksa uygulamanın modülündeki KompozR çözücüleri; `<video>` sesi

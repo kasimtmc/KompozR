@@ -349,20 +349,30 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   bir Media Foundation çözücüsü (bir motor istediği sürece kayıtlıdır, ama her oynatıcının kipi karar verir: bir
   oturumun ortam kaynaklarını onun ortam motoru uzantısı yapar ve ortam türlerini oturumla etiketler; çözücü, oturumunun
   kipi onu kullanmayan bir türü reddeder — topoloji o zaman sıradaki çözücüyü alır; her kare oturumuna çözüldüğü gibi
-  verilir ve olduğu gibi gösterilir, her renk, düzen ve derinlik dinamik HDR üst verisiyle birlikte; Media Foundation'ın
-  aldığı kopya — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — yalnızca yerel bir DirectComposition
-  katmanında gösterilir; orada ortam motorunun dönüşümünde 12 bit RGB 10 bitte kalır, Media Foundation'ın adını
-  bilmediği renkler bilinmiyor sayılır), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
+  verilir ve olduğu gibi gösterilir, her renk, düzen ve derinlik dinamik HDR üst verisiyle birlikte; yerel bir
+  DirectComposition katmanında da öyle (orada KompozR'ın çizicisi onu GPU'da motorun aygıtıyla paylaşılan bir dokuya
+  çizer, sonra katmanın takas zincirine kopyalanır: HDR monitörde scRGB; motorun kendi dönüşümü yalnızca motorun
+  bağdaştırıcısında Vulkan aygıtı olmadığında), KompozR'ın ayırıcısının okuduğu bir dosyanın küçük resmini de
+  KompozR'ın çözücüsü çözer (yoksa kaynak okuyucunun RGB32 dönüşümü; Media Foundation'ın aldığı kopya — NV12, P010,
+  P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — topolojinin öteki tüketicilerinin gördüğüdür), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
   (görüntü için WebCodecs ya da modülün çözücüleri). Platform kabı okuyamıyorsa — macOS'ta WebM, Matroska, Ogg ve IVF,
   Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı bir Ogg — görüntüyü
   KompozR'ın kendi motoru kendi saatiyle tek başına oynatır: ses izleri listelenir, oynatılamaz (KompozR'ın henüz ses
   çözücüleri yok). Android: yerel bir SurfaceView'da KompozR'ın çözdüğü bir video, görünümün penceresinde KompozR'a ait
   bir katmanda gösterilir (`ASurfaceControl`, iki motorda da): Android'in veri uzaylarının renklerini adlandırabildiği
   yerde (BT.709, BT.601, BT.2020, BT.470 M, film; BT.709, sRGB, gama, doğrusal, PQ ve HLG eğrileri) 8 ve 10 bit 4:2:0
-  çözüldüğü gibi, yanında HDR10'un durağan üst verisiyle; öteki renkler ve düzenler işlemcide RGB'ye çevrilir (SDR sRGB
-  olarak, HDR bileştiricinin ton eşlemesi için scRGB olarak), bu da milyon piksel başına kare başına milisaniyeler
-  tutar; her karenin dinamik HDR üst verisi bileştiriciye verilmez (NDK'da bunun yolu yok: KompozR'ın kendi yüzeyi
-  onunla ton eşler); ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp verir;
+  çözüldüğü gibi, yanında HDR10'un durağan üst verisiyle; öteki renkler ve düzenler ile renk dönüşümünün ya da video
+  efektlerinin görünüşünün uygulandığı her kare, KompozR'ın çizicisi tarafından GPU'da arabelleğe RGB olarak çizilir
+  (katmanların donanım arabelleklerini içe alan bir Vulkan aygıtı; yalnızca o yoksa işlemcinin modeli, milyon piksel
+  başına kare başına milisaniyeler); arabellekler, bileştiricinin kuyruğunun gerektirdiği kadar büyüyen bir havuzdan
+  gelir (en çok altı), her biri bırakma çiti sinyal verince yeniden kullanılır. Her karenin dinamik HDR üst verisinin
+  (HDR10+, Dolby Vision'ın 1. düzeyi) NDK'da bileştiriciye kendi yolu yoktur, bu yüzden: SDR ekranda KompozR bu
+  kareleri kendisi ton eşler, her sahneyi kendi tepesine göre; Android 14'ten itibaren HDR ekranda onları genişletilmiş
+  aralıkta ekranın o anki payına ton eşler (`setExtendedRangeBrightness`, içeriğinkini isteyerek; sonraki kareler
+  sistemin verdiğine uyar); Android 14'ten önce sahnenin tepesi ve ortalaması her karenin MaxCLL ve MaxFALL değeri
+  olarak, çözüldüğü gibi gider (bileştiricinin ya da ekranın bunları her karede yeniden okuması cihaza kalmıştır);
+  Android 15'e HDR içeriğin istediği pay söylenir (`setDesiredHdrHeadroom`). Ekranın payı pencerenin son okuduğu
+  `Display.getHdrSdrRatio`'dur; ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp verir;
   MediaCodec motorunun anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en yakınına).
   Web: KompozR'ın çözücüleri için dosya bütün olarak indirilir (henüz parça parça değil); uyarlanabilir yayınlar ve
   kaydedilmiş indirmeler tarayıcıda kalır; WebCodecs kareleri SDR gösterilir; sesli bir ortamda `PREFER` kipinde
@@ -370,9 +380,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   çalışır (işçi yok: modülde paylaşılan bellek yok), bu yüzden orada yaklaşık 480p'nin üstündeki videolar kare atlar.
   macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. KompozR'ın yolunda her kare dinamik HDR
   üst verisini her motorda taşır: AV1'in T.35 üst veri OBU'ları (HDR10+ ve Dolby Vision profil 10'un RPU'su — onun 1.
-  düzeyi) zaman biriminin gösterdiği kareye verilir; VP9'un HDR10+'sı, dosyayı KompozR'ın ayırıcısı okuduğunda
-  WebM/Matroska BlockAdditional kimlik 4'ten alınır (GStreamer'ın, Media Foundation'ın ve Media3'ün ayırıcıları onu
-  düşürür: orada, platformların çözücülerinde olduğu gibi, kabın dizini onu PQ karelere verir); Dolby Vision profil 10
+  düzeyi) zaman biriminin gösterdiği kareye verilir; VP9'un HDR10+'sı her karenin yanındaki WebM/Matroska
+  BlockAdditional kimlik 4'ten alınır, aktarımı ne olursa olsun her kare kendisininkini alır: KompozR'ın ayırıcısı,
+  Media3'ün Matroska çıkarıcısı (ek verisi, örnekle birlikte KompozR'ın çözücüsüne verilir) ve — GStreamer'ın ile
+  Media Foundation'ın ayırıcılarının onu düşürdüğü yerde — yanlarında KompozR'ın dosyanın kabı dizini okur (yerel
+  dosyalar; kümeleri oynatma oraya vardıkça yürünür; HTTP üzerinden bu iki motorun karelerinde yoktur); Dolby Vision profil 10
   AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
 - HDR (PQ, HLG; Windows'ta scRGB): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
   ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta

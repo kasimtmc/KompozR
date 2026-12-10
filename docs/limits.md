@@ -329,19 +329,30 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   each player's mode decides: a session's media sources are made by its media engine extension, which tags their media
   types with it, and the decoder refuses a type whose session's mode doesn't use it — the topology then takes the next
   decoder; each frame is handed to its session as decoded and shown as it is, every colour, layout and depth with its
-  dynamic HDR metadata; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 or RGB — is
-  shown only in a native DirectComposition layer, where the media engine's conversion has 12-bit RGB at 10 bits and
-  colours Media Foundation has no name for as unknown), AVFoundation with its video disabled (the sound AVPlayer's), the
+  dynamic HDR metadata, in a native DirectComposition layer too (drawn there by KompozR's renderer on the GPU into a
+  texture shared with the engine's device, then copied into the layer's swapchain: scRGB on an HDR monitor; the
+  engine's own conversion only where there is no Vulkan device on the engine's adapter), and a thumbnail of a file
+  KompozR's demuxer reads is decoded by KompozR's decoder too (the source reader's RGB32 conversion otherwise; the
+  copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 or RGB — is what other consumers of
+  the topology see), AVFoundation with its video disabled (the sound AVPlayer's), the
   web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the platform can't read the
   container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media Extensions) on Windows, IVF
   and an Ogg the browser can't play on the web — KompozR's own engine plays the picture alone on a clock of its own: its
   sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: in a native SurfaceView a video
   KompozR decodes is shown in a layer of KompozR's in the view's window (`ASurfaceControl`, both engines): 8-bit and
   10-bit 4:2:0 as decoded where Android's data spaces name its colours (BT.709, BT.601, BT.2020, BT.470 M, film;
-  BT.709's, sRGB's, gamma, linear, PQ and HLG curves), HDR10's static metadata beside it; other colours and layouts made
-  RGB on the CPU (SDR as sRGB, HDR as scRGB for the compositor to tone map), which costs milliseconds a frame per
-  million pixels; each frame's dynamic HDR metadata isn't handed to the compositor (the NDK has no way to: KompozR's own
-  surface tone maps with it); ExoPlayer hands Theora over HTTP to the MediaCodec engine by an `.ogv` name only; the
+  BT.709's, sRGB's, gamma, linear, PQ and HLG curves), HDR10's static metadata beside it; other colours and layouts,
+  and every frame a colour transform or the video effects' look applies to, drawn RGB into the buffer by KompozR's
+  renderer on the GPU (a Vulkan device of the layers' importing the hardware buffers; the CPU's model only without
+  one, milliseconds a frame per million pixels); the buffers come from a pool that grows to what the compositor's
+  queue needs (six at most), each reused once its release fence signals. Each frame's dynamic HDR metadata (HDR10+,
+  Dolby Vision's level 1) has no way of its own to the compositor in the NDK, so: on an SDR display KompozR tone maps
+  such frames itself, each scene to its own peak; on an HDR display from Android 14 it tone maps them to the display's
+  headroom now in extended range (`setExtendedRangeBrightness`, asking for the content's; the next frames follow
+  what the system gives); before Android 14 they go as decoded with the scene's peak and average as each frame's
+  MaxCLL and MaxFALL (whether the compositor or display re-reads them per frame is the device's); Android 15 is told
+  the headroom HDR content wants (`setDesiredHdrHeadroom`). The display's headroom is the window's
+  `Display.getHdrSdrRatio` as last read; ExoPlayer hands Theora over HTTP to the MediaCodec engine by an `.ogv` name only; the
   MediaCodec engine's key-frame seeks land on the key frame at or before (the device's: the closest). The web: the file
   is fetched whole for KompozR's decoders (no ranges yet); adaptive streams and stored downloads stay the browser's;
   WebCodecs frames are shown as SDR; in `PREFER` mode with sound the browser also decodes the video it doesn't show; the
@@ -349,8 +360,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   videos above about 480p drop frames there. Adaptive streams with AV1 or VP9 on macOS stay AVFoundation's. On KompozR's
   path each frame carries its dynamic HDR metadata on every engine: AV1's T.35 metadata OBUs (HDR10+, and Dolby Vision
   profile 10's RPU — its level 1) given to the frame its temporal unit shows, VP9's HDR10+ from WebM/Matroska
-  BlockAdditional ID 4 where KompozR's demuxer reads the file (GStreamer's, Media Foundation's and Media3's demuxers
-  drop it: there the container's index gives it to PQ frames, as for the platforms' decoders); Dolby Vision profile 10
+  BlockAdditional ID 4 beside each frame, every frame its own whatever its transfer: read by KompozR's demuxer, by
+  Media3's Matroska extractor (its supplemental data, handed to KompozR's decoder with the sample), and — where
+  GStreamer's and Media Foundation's demuxers drop it — by KompozR's container index of the file beside them (local
+  files; its clusters walked as playback reaches them; over HTTP those two engines' frames have none); Dolby Vision profile 10
   plays its AV1 base (10.1 as HDR10, 10.4 as HLG), 10.0 refused with a codec error.
 - HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
   shown as HDR where the display is (`LocalHdrCapabilities`: macOS's EDR headroom, Windows' HDR on its monitor;
