@@ -6,8 +6,6 @@
 //! (its age always 0).
 
 use super::VulkanDevice;
-#[cfg(windows)]
-use super::texture::VkTexture;
 use super::texture::color_range;
 use crate::device::{Format, IRect, TextureId, TextureUsage, log};
 use ash::vk;
@@ -137,7 +135,6 @@ impl VulkanDevice {
     }
 
     /// A shared Direct3D 11 texture (its NT handle) imported as a render target.
-    #[cfg(windows)]
     fn import_sink_target(
         &mut self,
         handle: usize,
@@ -145,90 +142,7 @@ impl VulkanDevice {
         h: i32,
         format: Format,
     ) -> Option<(TextureId, vk::Image, vk::DeviceMemory)> {
-        let win32 = self.external_memory_win32.as_ref()?;
-        let handle_type = vk::ExternalMemoryHandleTypeFlags::D3D11_TEXTURE;
-        let vk_format = if format == Format::Bgra8 { vk::Format::B8G8R8A8_UNORM } else { vk::Format::R8G8B8A8_UNORM };
-        let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(handle_type);
-        let info = vk::ImageCreateInfo::default()
-            .image_type(vk::ImageType::TYPE_2D)
-            .format(vk_format)
-            .extent(vk::Extent3D { width: w as u32, height: h as u32, depth: 1 })
-            .mip_levels(1)
-            .array_layers(1)
-            .samples(vk::SampleCountFlags::TYPE_1)
-            .tiling(vk::ImageTiling::OPTIMAL)
-            .usage(
-                vk::ImageUsageFlags::COLOR_ATTACHMENT
-                    | vk::ImageUsageFlags::SAMPLED
-                    | vk::ImageUsageFlags::TRANSFER_SRC
-                    | vk::ImageUsageFlags::TRANSFER_DST,
-            )
-            .sharing_mode(vk::SharingMode::EXCLUSIVE)
-            .initial_layout(vk::ImageLayout::UNDEFINED)
-            .push_next(&mut external);
-        // SAFETY: a valid info for the device (VK_KHR_external_memory_win32 enabled).
-        let image = unsafe { self.device.create_image(&info, None) }.ok()?;
-        let mut handle_props = vk::MemoryWin32HandlePropertiesKHR::default();
-        // SAFETY: the handle is the sink's shared texture's, open while the sink keeps its textures.
-        let got =
-            unsafe { win32.get_memory_win32_handle_properties(handle_type, handle as vk::HANDLE, &mut handle_props) };
-        // SAFETY: the image is the device's.
-        let requirements = unsafe { self.device.get_image_memory_requirements(image) };
-        let bits = if got.is_ok() {
-            handle_props.memory_type_bits & requirements.memory_type_bits
-        } else {
-            requirements.memory_type_bits
-        };
-        let memory = self.memory_type(bits).and_then(|type_index| {
-            let mut import =
-                vk::ImportMemoryWin32HandleInfoKHR::default().handle_type(handle_type).handle(handle as vk::HANDLE);
-            let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(image);
-            let alloc = vk::MemoryAllocateInfo::default()
-                .allocation_size(requirements.size)
-                .memory_type_index(type_index)
-                .push_next(&mut import)
-                .push_next(&mut dedicated);
-            // SAFETY: a valid allocation importing the texture's memory (an NT handle: not taken, the sink's).
-            let memory = unsafe { self.device.allocate_memory(&alloc, None) }.ok()?;
-            // SAFETY: the memory was imported for this image, bound once.
-            if unsafe { self.device.bind_image_memory(image, memory, 0) }.is_err() {
-                // SAFETY: nothing uses it.
-                unsafe { self.device.free_memory(memory, None) };
-                return None;
-            }
-            Some(memory)
-        });
-        let Some(memory) = memory else {
-            // SAFETY: nothing uses it.
-            unsafe { self.device.destroy_image(image, None) };
-            return None;
-        };
-        let view = self.make_view(image, vk_format, 1);
-        let id = self.textures.reserve(w, h, format);
-        self.textures.fill(VkTexture {
-            id,
-            image,
-            view,
-            allocation: None,
-            layout: vk::ImageLayout::UNDEFINED,
-            mip_levels: 1,
-            usage: TextureUsage::RENDER_TARGET | TextureUsage::SAMPLED,
-            framebuffers: Vec::new(),
-            discarded: false,
-            external: true,
-        });
-        Some((id, image, memory))
-    }
-
-    #[cfg(not(windows))]
-    fn import_sink_target(
-        &mut self,
-        _handle: usize,
-        _w: i32,
-        _h: i32,
-        _format: Format,
-    ) -> Option<(TextureId, vk::Image, vk::DeviceMemory)> {
-        None
+        self.import_d3d11_target(handle, w, h, format)
     }
 
     /// The frame drawn into the sink's target: submitted (signaling `fence`), the GPU waited for, and handed to the

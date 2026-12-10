@@ -22,6 +22,7 @@ mod pass;
 mod pipeline;
 mod sink;
 mod swapchain;
+mod target;
 mod texture;
 mod timing;
 
@@ -34,9 +35,9 @@ use self::pipeline::PipelineMaker;
 use self::swapchain::Swapchain;
 use self::texture::Textures;
 use crate::device::{
-    Backend, BufferRef, ClearColor, Device, Format, FrameSink, GpuFrameTime, IRect, MAX_TEXTURES, MAX_UNIFORMS,
-    Pipeline, PipelineDesc, PipelineFactory, PipelineId, RetiredQueue, Sampler, Surface, Texture, TextureId,
-    TextureUsage, log,
+    Backend, BufferRef, ClearColor, Device, ExternalTarget, Format, FrameSink, GpuFrameTime, IRect, MAX_TEXTURES,
+    MAX_UNIFORMS, Pipeline, PipelineDesc, PipelineFactory, PipelineId, RetiredQueue, Sampler, Surface, Texture,
+    TextureId, TextureUsage, log,
 };
 use ash::vk;
 use std::ffi::CStr;
@@ -165,6 +166,8 @@ pub struct VulkanDevice {
     /// (stage 17 V7) What shows the frames instead of the swapchain while it says so, and its targets.
     sink: Option<Box<dyn FrameSink>>,
     sink_targets: sink::SinkTargets,
+    /// (stage 18) Buffers of other APIs' drawn into (native video layers').
+    external_targets: target::ExternalTargets,
 
     /// (Last: let go of after everything made on it.)
     instance: Instance,
@@ -369,6 +372,7 @@ impl VulkanDevice {
             current_layouts: (set_layout, pipeline_layout),
             sink,
             sink_targets: sink::SinkTargets::default(),
+            external_targets: target::ExternalTargets::default(),
             instance,
         };
         // (What the driver took of the file.)
@@ -412,6 +416,7 @@ impl Drop for VulkanDevice {
         }
         self.destroy_swapchain();
         self.destroy_sink_targets();
+        self.forget_external_targets();
         for texture in self.textures.drain() {
             self.destroy_texture(texture);
         }
@@ -714,6 +719,18 @@ impl Device for VulkanDevice {
 
     fn take_gpu_times(&mut self) -> Vec<GpuFrameTime> {
         std::mem::take(&mut self.timed)
+    }
+
+    fn import_target(&mut self, target: ExternalTarget, width: i32, height: i32, format: Format) -> Option<TextureId> {
+        self.import_external_target(target, width, height, format)
+    }
+
+    fn forget_target(&mut self, texture: TextureId) {
+        self.forget_external_target(texture);
+    }
+
+    fn release_target(&mut self, texture: TextureId) {
+        self.release_external_target(texture);
     }
 
     fn wait_idle(&mut self) {
