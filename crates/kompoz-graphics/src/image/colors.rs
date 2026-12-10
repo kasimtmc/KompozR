@@ -7,7 +7,7 @@
 use crate::colorspace::{ColorSpace, ColorSpaces, Rgb, same_space};
 use crate::video::cpu::{eetf, hlg_to_scene, pq_to_nits, srgb_encode};
 use crate::video::grading::{Matrix3, apply, invert, mul, rgb_to_xyz};
-use crate::video::{ColorPrimaries, ColorTransfer};
+use crate::video::{ColorPrimaries, ColorTransfer, SdrCurve};
 use std::sync::{Mutex, OnceLock};
 
 /// Cones' response to XYZ (Bradford's), which white points are adapted by.
@@ -244,21 +244,35 @@ impl FileColors {
     pub(super) fn of_h273(primaries: u8, transfer: u8, full_range: bool, peak: f32) -> Option<FileColors> {
         let colors = match primaries {
             1 => None,
-            4 => ImageColors::of([(0.67, 0.33), (0.21, 0.71), (0.14, 0.08), (0.310, 0.316)]),
-            5 => ImageColors::of(ColorPrimaries::Bt601_625.chromaticities()),
-            6 | 7 => ImageColors::of(ColorPrimaries::Bt601_525.chromaticities()),
-            9 => ImageColors::of(ColorPrimaries::Bt2020.chromaticities()),
-            11 => ImageColors::of([(0.680, 0.320), (0.265, 0.690), (0.150, 0.060), (0.314, 0.351)]),
-            12 => ImageColors::of(ColorPrimaries::DisplayP3.chromaticities()),
-            22 => ImageColors::of([(0.630, 0.340), (0.295, 0.605), (0.155, 0.077), (0.3127, 0.3290)]),
-            _ => return None,
+            // (stage 18: every one H.273 has, as a video's)
+            p => ImageColors::of(ColorPrimaries::from_h273(p)?.chromaticities()),
         };
         let curve = match transfer {
-            // (The television curves are a camera's; what is shown of them is taken as sRGB's, as a video's frame is.)
-            1 | 6 | 13 | 14 | 15 => Curve::Srgb,
+            // (The television curves are a camera's; what is shown of them is taken as sRGB's, as a video's frame is
+            // — SMPTE 240M's, xvYCC's and BT.1361's too, BT.709's within 0..1.)
+            1 | 6 | 7 | 11 | 12 | 13 | 14 | 15 => Curve::Srgb,
             4 => Curve::gamma(2.2),
             5 => Curve::gamma(2.8),
             8 => Curve::gamma(1.0),
+            // (stage 18) The log curves, by their values at each of 8 bits; SMPTE ST 428's gamma 2.6 (its 52.37
+            // cd/m² at code 1 against 48 for white: clipped there).
+            9 | 10 => {
+                let curve = if transfer == 9 { SdrCurve::Log100 } else { SdrCurve::Log316 };
+                Curve::Table(
+                    (0..256)
+                        .map(|i| (curve.to_linear(i as f32 / 255.0).clamp(0.0, 1.0) * 65535.0).round() as u16)
+                        .collect(),
+                )
+            }
+            17 => Curve::Parametric {
+                g: 2.6,
+                a: (52.37f32 / 48.0).powf(1.0 / 2.6),
+                b: 0.0,
+                c: 0.0,
+                d: 0.0,
+                e: 0.0,
+                f: 0.0,
+            },
             16 | 18 => {
                 let transfer = if transfer == 16 { ColorTransfer::Pq } else { ColorTransfer::Hlg };
                 return Some(FileColors::Hdr { transfer, colors, peak, limited: !full_range });

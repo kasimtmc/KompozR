@@ -306,9 +306,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   2085'in Y'D'zD'x'i, ana değerlerden türetilenler, birim; BT.2020'nin sabit parlaklığı aktarımdan geçerek (G doğrusal
   ışıktan), ICtCp (PQ'nunki ve HLG'ninki, HLG'de BT.2100'ün sahne ışığı), YCgCo-R (kayıpsız, tam). Sınamalar her birini
   zimg'in çevirmesiyle karşılaştırır (zimg'in başka türlü aldığı ya da hiç bilmediği HLG ICtCp'si ve YCgCo-R için
-  H.273'ün ve BT.2100'ün denklemleriyle). ST 2085'in XYZ ana değerleri (H.273 ana değerleri 10) çizicide yok:
-  BT.709'unkiler olarak gösterilir. Yalnız belirtilmemiş (2) bir matris tahmin edilir: resmin yüksekliğine göre
-  BT.601 ya da BT.709. Linux: çizicinin GPU'su çözücününkiyse VA-API
+  H.273'ün ve BT.2100'ün denklemleriyle), 4:4:4, 4:2:2 ve 4:2:0'da.
+  H.273'ün her ana değerler kümesi ve aktarımı da dediği gibi gösterilir: BT.470 M'nin, filmin, XYZ'nin (ST 428'in ve
+  ST 2085'in X'Y'Z'si), DCI-P3'ün ve EBU 3213'ün ana değerleri, beyaz noktaları Bradford'unkiyle D65'e getirilerek
+  (zimg gibi); 2,2 ve 2,8 gamaları, SMPTE 240M'ninki, iki logaritmik eğri, xvYCC'ninki ve BT.1361'inki (0..1'in
+  ötesindeki genişletilmiş gamlarıyla), sRGB'nin ve ST 428'in aktarımları, her biri SDR bir ekranda anlattığı ışıkla,
+  sRGB'nin eğrisinde (pencereninki: sRGB'ninki olduğu gibi gösterilir; ekranda BT.1886'nınki olan SMPTE 240M'ninki,
+  xvYCC'ninki ve BT.1361'inki BT.709'un R'G'B''si gibi, olduğu gibi), sabit parlaklık kendi OETF'inden geçerek; sınamalar her
+  birini zimg'in doğrusal ışığıyla karşılaştırır. Yalnız belirtilmemiş (2) ya da ayrılmış olan tahmin edilir:
+  resmin yüksekliğine göre BT.601 ya da BT.709. Linux: çizicinin GPU'su çözücününkiyse VA-API
   çözücünün dmabuf'ları yerinde alınır (yoksa ve yazılım çözücülerde düzlemler bellekte, yüklenir: tek kopya, işlemcide
   çevirme yok); NVIDIA'nın kendi çözücüleri kareleri bellekte verir. macOS: piksel tamponlarının IOSurface'ları
   yerinde örneklenir. Windows: motorun Direct3D 11 dokuları ikisi aynı bağdaştırıcıdaysa Vulkan'la paylaşılır (yoksa

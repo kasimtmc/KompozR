@@ -212,26 +212,31 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::video::StepCurve;
-    impl ::kompoz_runtime::kt::KtToString for StepCurve {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Bt709 => "Bt709",
-                Self::Pq => "Pq",
-                Self::Hlg => "Hlg",
-                Self::Linear => "Linear",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::video::ColorRange;
     impl ::kompoz_runtime::kt::KtToString for ColorRange {
         fn kt_write(&self, out: &mut String) {
             out.push_str(match self {
                 Self::Limited => "Limited",
                 Self::Full => "Full",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::video::SdrCurve;
+    impl ::kompoz_runtime::kt::KtToString for SdrCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Gamma22 => "Gamma22",
+                Self::Gamma28 => "Gamma28",
+                Self::Smpte240 => "Smpte240",
+                Self::Log100 => "Log100",
+                Self::Log316 => "Log316",
+                Self::Xvycc => "Xvycc",
+                Self::Bt1361 => "Bt1361",
+                Self::Srgb => "Srgb",
+                Self::St428 => "St428",
             });
         }
     }
@@ -247,6 +252,11 @@ const _: () = {
                 Self::Bt601_625 => "Bt601_625",
                 Self::Bt2020 => "Bt2020",
                 Self::DisplayP3 => "DisplayP3",
+                Self::Bt470M => "Bt470M",
+                Self::Film => "Film",
+                Self::Xyz => "Xyz",
+                Self::DciP3 => "DciP3",
+                Self::Ebu3213 => "Ebu3213",
             });
         }
     }

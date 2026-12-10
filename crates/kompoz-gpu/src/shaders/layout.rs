@@ -344,8 +344,9 @@ pub struct VideoPassUniforms {
     /// The chroma samples' offset from luma's (plane 0's texture coordinates), the planes (1, 2, 3), the quarter
     /// turns + 4 if mirrored.
     pub chroma: [f32; 4],
-    /// The transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear), the primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601
-    /// 525, 4 625), the content's peak and the target's (cd/m²). `present`: x the encoding (0 scRGB, 1 linear, 2
+    /// The transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear, 5 and on the other SDR curves), the primaries (0
+    /// BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625, 5 BT.470 M, 6 film, 7 XYZ, 8 DCI-P3, 9 EBU 3213), the content's
+    /// peak and the target's (cd/m²). `present`: x the encoding (0 scRGB, 1 linear, 2
     /// HDR10).
     pub tone: [f32; 4],
     /// SDR white (cd/m²), the target is HDR (1) or not (0), HLG's nominal peak (cd/m²), a linear frame's scale.
