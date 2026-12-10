@@ -338,6 +338,9 @@ struct Decoder {
     allocated: bool,
     errors: u32,
     out: Vec<DecodedFrame>,
+    /// VP9's coded frames not shown yet (its frame-parallel decoder gives their pictures a few frames later; one
+    /// never shown — a hidden frame on its own — is let go once a later one comes out).
+    pending: std::collections::VecDeque<u32>,
 }
 
 /// The element's decoder.
@@ -472,6 +475,7 @@ unsafe extern "C" fn start(element: Ptr) -> Gboolean {
             allocated: false,
             errors: 0,
             out: Vec::new(),
+            pending: std::collections::VecDeque::new(),
         }));
     }
     1
@@ -622,6 +626,7 @@ unsafe extern "C" fn flush(element: Ptr) -> Gboolean {
         && let Some(decoder) = d.decoder.as_mut()
     {
         decoder.reset();
+        d.pending.clear();
     }
     1
 }
@@ -632,7 +637,16 @@ unsafe extern "C" fn finish(element: Ptr) -> c_int {
         let Some(d) = state(element).as_mut() else { return FLOW_OK };
         let Some(decoder) = d.decoder.as_mut() else { return FLOW_OK };
         decoder.drain(&mut d.out);
-        push_out(element, d)
+        let flow = push_out(element, d);
+        // (the frames never shown let go)
+        let f = functions();
+        for number in std::mem::take(&mut d.pending) {
+            let frame = (f.gst_video_decoder_get_frame)(element, number as c_int);
+            if !frame.is_null() {
+                (f.gst_video_decoder_release_frame)(element, frame);
+            }
+        }
+        flow
     }
 }
 
@@ -676,9 +690,12 @@ unsafe extern "C" fn handle_frame(element: Ptr, frame: Ptr) -> c_int {
             }
         }
         let shown = d.out.iter().any(|o| o.pts_us == number as i64);
+        if !shown && d.codec == VideoCodec::Vp9 {
+            d.pending.push_back(number);
+        }
         let flow = push_out(element, d);
-        if shown || d.codec == VideoCodec::Av1 {
-            // (finished above, or AV1's, given out a few frames later)
+        if shown || matches!(d.codec, VideoCodec::Av1 | VideoCodec::Vp9) {
+            // (finished above, or AV1's and VP9's, given out a few frames later)
             (f.gst_video_codec_frame_unref)(frame);
         } else {
             // (decoded but not shown: VP8's and VP9's hidden frames)
@@ -728,8 +745,20 @@ unsafe fn post_error(f: &Functions, element: Ptr, domain: u32, code: c_int, text
 unsafe fn push_out(element: Ptr, d: &mut Decoder) -> c_int {
     let f = functions();
     for decoded in std::mem::take(&mut d.out) {
-        // SAFETY: the coded frame (a new reference, finished or released here), its output buffer set.
+        // SAFETY: the coded frame (a new reference, finished or released here), its output buffer set; VP9's frames
+        // before it never shown let go.
         unsafe {
+            let number = decoded.pts_us as u32;
+            d.pending.retain(|&p| p != number);
+            while let Some(&p) = d.pending.front()
+                && p < number
+            {
+                d.pending.pop_front();
+                let old = (f.gst_video_decoder_get_frame)(element, p as c_int);
+                if !old.is_null() {
+                    (f.gst_video_decoder_release_frame)(element, old);
+                }
+            }
             let frame = (f.gst_video_decoder_get_frame)(element, decoded.pts_us as c_int);
             if frame.is_null() {
                 continue;
