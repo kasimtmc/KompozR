@@ -530,7 +530,7 @@ mod linux {
             ("libvpx-vp9", "yuv420p", "webm", F::I420),
             ("libvpx-vp9", "yuv422p", "webm", F::I422),
             ("libvpx-vp9", "yuv444p", "webm", F::I444),
-            ("libvpx-vp9", "yuv440p", "webm", F::I444),
+            ("libvpx-vp9", "yuv440p", "webm", F::I440),
             ("libvpx-vp9", "yuv420p10le", "webm", F::I010),
             ("libvpx-vp9", "yuv422p10le", "webm", F::I210),
             ("libvpx-vp9", "yuv444p10le", "webm", F::I410),
@@ -542,7 +542,7 @@ mod linux {
             ("libvpx-vp9", "gbrp12le", "webm", F::I412),
             ("libaom-av1", "gray", "mkv", F::Gray8),
             ("libaom-av1", "gray10le", "mkv", F::Gray10),
-            ("libaom-av1", "gray12le", "mkv", F::I012),
+            ("libaom-av1", "gray12le", "mkv", F::Gray12),
         ];
         start_gpu_quietly();
         for (encoder, pix, ext, want) in cases {
@@ -590,6 +590,12 @@ mod linux {
                 }
                 println!("  {pix} {mode:?}: {:?} {:?}", frame.format, frame.color.matrix);
                 // (GStreamer's AV1 decoder gives grey above 8 bits as 4:2:0: its choice, also taken as it is)
+                // (stage 18: KompozR's 4:4:0 and 12-bit grey reach the GPU as decoded, through its meta; GStreamer's
+                // VP9 decoder gives 4:4:0 as 4:4:4)
+                let want = match (mode, want) {
+                    (ExtensionRendererMode::ON, F::I440) => F::I444,
+                    _ => want,
+                };
                 if mode == ExtensionRendererMode::PREFER || encoder == "libvpx-vp9" || pix == "gray" {
                     assert_eq!(frame.format, want, "{pix} {mode:?}: as decoded");
                 }
@@ -648,6 +654,179 @@ mod linux {
             assert!((hdr.max_mastering_luminance - 1000.0).abs() < 1.0, "{hdr:?}");
             assert!((hdr.green.0 - 0.265).abs() < 0.001 && (hdr.white.1 - 0.329).abs() < 0.001, "{hdr:?}");
         }
+    }
+
+    /// The first frame a file shows paused under `mode` (none where it can't be made or opened).
+    fn first_frame(file: &Path, mode: ExtensionRendererMode) -> Arc<GpuVideoFrame> {
+        let t = common::Player::new(engine(mode));
+        let p = &t.player;
+        t.open(&file.display().to_string(), PAUSE);
+        assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "{file:?}: opens");
+        assert_eq!(p.error(), None, "{file:?}");
+        let output = p.video_output().expect("a video output");
+        let frame = RefCell::new(None);
+        t.until(Duration::from_secs(5), |_| {
+            let mut f = frame.borrow_mut();
+            *f = f.take().or_else(|| common::take_gpu_frame(&output));
+            f.is_some()
+        });
+        frame.into_inner().unwrap_or_else(|| panic!("{file:?}: a frame"))
+    }
+
+    /// FFmpeg makes `file` (once) from a lavfi source and these arguments; false where it can't.
+    fn ffmpeg_made(file: &Path, source: &str, args: &[&str]) -> bool {
+        file.is_file()
+            || std::process::Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-f", "lavfi", "-i", source])
+                .args(args)
+                .arg(file)
+                .status()
+                .is_ok_and(|s| s.success())
+    }
+
+    /// (stage 18) KompozR's decoders' frames are shown in their own colours where GStreamer has no name for them
+    /// (its colorimetry: unknown): YCgCo, ICtCp, SMPTE ST 2085, the chromaticity-derived matrices, SMPTE 240M with
+    /// film primaries and BT.1361's curve — their colours carried beside the buffers in KompozR's meta. A lossless
+    /// YCgCo picture's codes come back as H.273's equations make them R'G'B'.
+    pub fn kompoz_decoders_frames_keep_their_own_colours(dir: &Path) {
+        use kompoz_media_engine::{ColorPrimaries as P, ColorTransfer as T, SdrCurve, YCbCrMatrix as M};
+        let dir = dir.join("colours");
+        let _ = std::fs::create_dir_all(&dir);
+        start_gpu_quietly();
+        let cases: [(&str, &str, &str, M, P, T); 6] = [
+            ("ycgco", "yuv444p", "colorspace=ycgco:color_primaries=bt709:color_trc=bt709", M::YCgCo, P::Bt709, T::Sdr),
+            (
+                "ictcp",
+                "yuv420p10le",
+                "colorspace=ictcp:color_primaries=bt2020:color_trc=smpte2084",
+                M::ICtCp,
+                P::Bt2020,
+                T::Pq,
+            ),
+            (
+                "st2085",
+                "yuv420p10le",
+                "colorspace=smpte2085:color_primaries=bt2020:color_trc=smpte2084",
+                M::St2085,
+                P::Bt2020,
+                T::Pq,
+            ),
+            (
+                "derived",
+                "yuv420p",
+                "colorspace=chroma-derived-nc:color_primaries=film:color_trc=bt709",
+                M::ChromaticityDerived,
+                P::Film,
+                T::Sdr,
+            ),
+            (
+                "derived-cl",
+                "yuv420p",
+                "colorspace=chroma-derived-c:color_primaries=film:color_trc=bt709",
+                M::ChromaticityDerivedConstant,
+                P::Film,
+                T::Sdr,
+            ),
+            (
+                "240m-film-1361",
+                "yuv420p",
+                "colorspace=smpte240m:color_primaries=film:color_trc=bt1361e",
+                M::Smpte240,
+                P::Film,
+                T::Curve(SdrCurve::Bt1361),
+            ),
+        ];
+        for (name, pix, tags, matrix, primaries, transfer) in cases {
+            let file = dir.join(format!("{name}.mkv"));
+            let source = format!(
+                "nullsrc=s=64x48:r=10:d=0.5,format={pix},geq=lum='126*{s}':cb='150*{s}':cr='100*{s}',setparams={tags}:range=tv",
+                s = if pix.contains("10le") { 4 } else { 1 }
+            );
+            let made = ffmpeg_made(
+                &file,
+                &source,
+                &["-c:v", "libaom-av1", "-cpu-used", "8", "-aom-params", "lossless=1", "-pix_fmt", pix],
+            );
+            if !made {
+                println!("  (FFmpeg couldn't make {name}: left out)");
+                continue;
+            }
+            let frame = first_frame(&file, ExtensionRendererMode::PREFER);
+            let c = frame.color;
+            println!("  {name}: {:?} {:?} {:?}", c.matrix, c.primaries, c.transfer);
+            assert_eq!((c.matrix, c.primaries, c.transfer), (matrix, primaries, transfer), "{name}: {c:?}");
+            if name == "ycgco" {
+                // (H.273, limited range: Y' 126, Cg 150, Co 100 → R'G'B' (0.274, 0.603, 0.530))
+                let (_, _, rgba) = common::picture_of(&frame).expect("the picture");
+                let px = &rgba[(24 * 64 + 32) * 4..][..3];
+                let want = [0.27397f32, 0.60274, 0.52968].map(|v| (v * 255.0).round() as i32);
+                for i in 0..3 {
+                    assert!((px[i] as i32 - want[i]).abs() <= 2, "ycgco: {px:?}, want {want:?}");
+                }
+            }
+        }
+    }
+
+    /// An IVF file's frames: its header and each frame's data.
+    fn ivf_frames(file: &Path) -> (Vec<u8>, Vec<Vec<u8>>) {
+        let bytes = std::fs::read(file).expect("the IVF file");
+        let mut frames = Vec::new();
+        let mut at = 32;
+        while at + 12 <= bytes.len() {
+            let size = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+            frames.push(bytes[at + 12..at + 12 + size].to_vec());
+            at += 12 + size;
+        }
+        (bytes[..32].to_vec(), frames)
+    }
+
+    /// (stage 18) The dynamic HDR metadata of KompozR's decoders' frames reaches the renderer through GStreamer: an
+    /// AV1 stream whose temporal units carry HDR10+ T.35 messages (frames 0-4 maxscl 800 cd/m², 5-9 400), tagged
+    /// SDR (so the container's own HDR10+ index, which only PQ frames take, can't be what gives it).
+    pub fn dynamic_metadata_reaches_kompoz_decoders_frames(dir: &Path) {
+        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        let ivf = dir.join("av1-plain.ivf");
+        if !ffmpeg_made(&ivf, "testsrc2=s=64x48:r=10:d=1", &["-c:v", "libaom-av1", "-cpu-used", "8", "-g", "5"]) {
+            println!("  (FFmpeg couldn't make an AV1 stream: left out)");
+            return;
+        }
+        let (header, frames) = ivf_frames(&ivf);
+        let mut crafted = header;
+        for (i, tu) in frames.iter().enumerate() {
+            let t35 = hdr10plus_payload(if i < 5 { [8000, 6000, 4000] } else { [4000, 3000, 2000] });
+            // (a metadata OBU of type 4 after the temporal delimiter, its trailing bits)
+            let mut obu = vec![(5 << 3) | 2, (t35.len() + 2) as u8, 4];
+            obu.extend_from_slice(&t35);
+            obu.push(0x80);
+            let unit = [&tu[..2], &obu[..], &tu[2..]].concat();
+            crafted.extend((unit.len() as u32).to_le_bytes());
+            crafted.extend((i as u64).to_le_bytes());
+            crafted.extend(unit);
+        }
+        let crafted_ivf = dir.join("av1-hdr10plus.ivf");
+        std::fs::write(&crafted_ivf, crafted).unwrap();
+        let file = dir.join("av1-hdr10plus.mkv");
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-y", "-i"])
+            .arg(&crafted_ivf)
+            .args(["-c", "copy"])
+            .arg(&file)
+            .status()
+            .is_ok_and(|s| s.success());
+        assert!(made, "FFmpeg remuxes the crafted stream");
+        let t = common::Player::new(engine(ExtensionRendererMode::PREFER));
+        let p = &t.player;
+        t.open(&file.display().to_string(), PAUSE);
+        assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+        assert_eq!(p.error(), None);
+        let output = p.video_output().expect("a video output");
+        let peak = |f: &GpuVideoFrame| f.dynamic_hdr.map(|d| d.scene_peak_nits);
+        let first = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true).expect("a frame");
+        assert_eq!(peak(&first), Some(800.0), "the first scene's peak: {:?}", first.dynamic_hdr);
+        assert_eq!(first.color.transfer, ColorTransfer::Sdr);
+        p.seek_to_millis(700);
+        let later = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |f| peak(f) == Some(400.0));
+        assert!(later.is_some(), "the second scene's peak after a seek");
     }
 
     /// The GPU for pictures read back (none: frames in memory are read on the CPU anyway).
@@ -723,6 +902,20 @@ fn main() {
             (
                 "planar_formats_come_to_the_gpu_as_decoded",
                 Box::new(move || linux::planar_formats_come_to_the_gpu_as_decoded(&formats_dir)),
+            ),
+            (
+                "kompoz_decoders_frames_keep_their_own_colours",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::kompoz_decoders_frames_keep_their_own_colours(&dir)
+                }),
+            ),
+            (
+                "dynamic_metadata_reaches_kompoz_decoders_frames",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::dynamic_metadata_reaches_kompoz_decoders_frames(&dir)
+                }),
             ),
             (
                 "hdr10_metadata_reaches_kompoz_decoders_frames",

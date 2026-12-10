@@ -953,7 +953,7 @@ pub struct AdvancedExpect {
 }
 
 /// The next frame for the GPU the output is handed within `timeout` that is as `want` says.
-fn next_gpu_frame(
+pub fn next_gpu_frame(
     t: &Player,
     output: &VideoOutput,
     timeout: Duration,
