@@ -286,11 +286,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   says: BT.601, BT.709, BT.2020, the FCC's, SMPTE 240M, YCgCo, ST 2085's Y'D'zD'x, the chromaticity-derived ones,
   the identity; BT.2020's constant luminance through the transfer (G from linear light), ICtCp (PQ's and HLG's,
   BT.2100's scene light for HLG), YCgCo-R (lossless, exact); tests compare each with zimg's conversion (H.273's and
-  BT.2100's equations for HLG's ICtCp and YCgCo-R, which zimg takes otherwise or hasn't). ST 2085's XYZ primaries
-  (H.273 primaries 10) aren't among the renderer's: shown as BT.709's. Only a matrix left unspecified (2) is
-  guessed: BT.601 or BT.709 by the picture's height. Linux: a VA-API decoder's dmabufs imported where they
-  are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in memory, uploaded:
-  one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
+  BT.2100's equations for HLG's ICtCp and YCgCo-R, which zimg takes otherwise or hasn't), at 4:4:4, 4:2:2 and 4:2:0.
+  Every primaries and transfer of H.273 is shown as it says too: BT.470 M's, film's, XYZ's (ST 428's and ST 2085's
+  X'Y'Z'), DCI-P3's and EBU 3213's primaries, their white points brought to D65 by Bradford's (as zimg); gamma 2.2
+  and 2.8, SMPTE 240M's, the two log curves, xvYCC's and BT.1361's (their extended gamut past 0..1), sRGB's and ST
+  428's transfers, each with the light it means on an SDR display, in sRGB's curve (the window's: sRGB's own shown
+  as it is; SMPTE 240M's, xvYCC's and BT.1361's, BT.1886's on a display, shown as BT.709's R'G'B' are, as they are),
+  constant luminance through its OETF; tests compare each with zimg's linear light. Only what is left unspecified
+  (2) or reserved is guessed: BT.601 or BT.709 by the picture's height. Linux: a VA-API decoder's dmabufs
+  imported where they are when the renderer's GPU is the decoder's (else, and for software decoders, the planes in
+  memory, uploaded: one copy, no conversion on the CPU); NVIDIA's own decoders give frames in memory (NVDEC's CUDA memory isn't
   imported). macOS: the pixel buffers' IOSurfaces, sampled where they are. Windows: the engine's Direct3D 11 textures
   shared with Vulkan where both are on the same adapter (else read back into memory: a software Vulkan such as
   lavapipe, CI's). Thumbnails are RGBA in memory. The shared-texture and dmabuf paths are tested where there is a

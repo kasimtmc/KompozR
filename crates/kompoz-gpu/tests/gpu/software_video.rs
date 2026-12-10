@@ -167,7 +167,14 @@ pub(crate) fn shown(rgb: [f64; 3], light: Light) -> [u8; 3] {
     };
     let to709 =
         [[1.660491, -0.5876411, -0.0728499], [-0.1245505, 1.1328999, -0.0083494], [-0.0181508, -0.1005789, 1.1187297]];
-    let mut c: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| to709[i][j] * linear[j]).sum::<f64>().max(0.0));
+    shown_light(std::array::from_fn(|i| (0..3).map(|j| to709[i][j] * linear[j]).sum::<f64>()))
+}
+
+/// (stage 18) What HDR light in BT.709's primaries (relative: 1.0 SDR white) is shown as on an SDR target: tone
+/// mapped under SDR white (BT.2390's EETF from 1000 cd/m²) and sRGB-encoded.
+pub(crate) fn shown_light(light: [f64; 3]) -> [u8; 3] {
+    let white = SDR.sdr_white_nits as f64;
+    let mut c = light.map(|v| v.max(0.0));
     let m = c.iter().cloned().fold(0.0, f64::max) * white;
     if m > 0.0 {
         let k = eetf(m, 1000.0, white) / m;

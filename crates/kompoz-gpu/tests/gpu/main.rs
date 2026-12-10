@@ -166,6 +166,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("vp9_frames_match_ffmpeg", software_video::vp9_frames_match_ffmpeg),
     ("theora_frames_match_ffmpeg", software_video::theora_frames_match_ffmpeg),
     ("every_h273_matrix_matches_zimg", video_matrices::every_h273_matrix_matches_zimg),
+    ("every_h273_primaries_and_transfer_matches_zimg", video_matrices::every_h273_primaries_and_transfer_matches_zimg),
     (
         "colour_transforms_and_dynamic_metadata_match_the_model",
         video::colour_transforms_and_dynamic_metadata_match_the_model,

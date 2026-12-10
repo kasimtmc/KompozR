@@ -43,7 +43,7 @@ struct Uniforms {
     float4 rowG;
     float4 rowB;
     float4 chroma;   // the chroma samples' offset from luma's (0..1 of plane 0); planes (1 RGB, 2, 3) + 4 * the LUT's stage (0 none, 1 input, 2 display) + 16 * the matrix step (`matrixStep`); turns + 4 * mirrored + 8 * the LUT's size
-    float4 tone;     // transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear); primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625); content peak, target peak (cd/m²)
+    float4 tone;     // transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear, 5..13 the other SDR curves: stepToLinear's 4..12); primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625, 5 BT.470 M, 6 film, 7 XYZ, 8 DCI-P3, 9 EBU 3213); content peak, target peak (cd/m²)
     float4 extra;    // SDR white (cd/m²); the target is HDR (1) or SDR (0); HLG's nominal peak (cd/m²); a linear frame's scale to 1.0 = SDR white
 };
 [[vk::push_constant]] ConstantBuffer<Uniforms> uniforms;
@@ -143,32 +143,93 @@ float sceneToHlg(float l) {
 
 // ---- Matrices that aren't a matrix of R'G'B' (stage 18) ---------------------------------------
 
-// A matrix step's transfer function (`curve`: 0 BT.709's OETF, 1 PQ normalised to 10000 cd/m²,
-// 2 HLG's OETF, 3 none): a value to linear light, and back.
+// A transfer function (`curve`: 0 BT.709's OETF, 1 PQ normalised to 10000 cd/m², 2 HLG's OETF,
+// 3 none; stage 18's other SDR curves, H.273's 4 gamma 2.2, 5 gamma 2.8, 6 SMPTE 240M's OETF,
+// 7 and 8 the log curves of 100:1 and 316:1, 9 xvYCC's (BT.709's, sign-symmetric), 10 BT.1361's
+// (BT.709's, a quarter of it at four times the value below zero), 11 sRGB's, 12 SMPTE ST 428's):
+// a value to linear light, and back (BT.709's from zero: constant luminance's R and B below it, out
+// of the gamut, clipped there).
+float bt709ToLinear(float v) {
+    v = max(v, 0.0);
+    return v < 0.081 ? v / 4.5 : pow((v + 0.099) / 1.099, 1.0 / 0.45);
+}
+
+float bt709FromLinear(float l) {
+    l = max(l, 0.0);
+    return l < 0.018 ? l * 4.5 : 1.099 * pow(l, 0.45) - 0.099;
+}
+
 float stepToLinear(float v, int curve) {
     if (curve == 0) {
-        return v < 0.081 ? v / 4.5 : pow((v + 0.099) / 1.099, 1.0 / 0.45);
+        return bt709ToLinear(v);
     } else if (curve == 1) {
         return pqToNits(v) / 10000.0;
     } else if (curve == 2) {
         return hlgToScene(v);
+    } else if (curve == 4) {
+        return pow(max(v, 0.0), 2.2);
+    } else if (curve == 5) {
+        return pow(max(v, 0.0), 2.8);
+    } else if (curve == 6) {
+        return v < 0.0913 ? v / 4.0 : pow((v + 0.1115) / 1.1115, 1.0 / 0.45);
+    } else if (curve == 7) {
+        return pow(10.0, 2.0 * (max(v, 0.0) - 1.0));
+    } else if (curve == 8) {
+        return pow(10.0, 2.5 * (max(v, 0.0) - 1.0));
+    } else if (curve == 9) {
+        return v < 0.0 ? -bt709ToLinear(-v) : bt709ToLinear(v);
+    } else if (curve == 10) {
+        return v < 0.0 ? -bt709ToLinear(-4.0 * v) / 4.0 : bt709ToLinear(v);
+    } else if (curve == 11) {
+        return srgbDecode(v);
+    } else if (curve == 12) {
+        return 52.37 / 48.0 * pow(max(v, 0.0), 2.6);
     }
     return v;
 }
 
 float stepFromLinear(float l, int curve) {
     if (curve == 0) {
-        return l < 0.018 ? l * 4.5 : 1.099 * pow(l, 0.45) - 0.099;
+        return bt709FromLinear(l);
     } else if (curve == 1) {
         return nitsToPq(l * 10000.0);
     } else if (curve == 2) {
         return sceneToHlg(l);
+    } else if (curve == 4) {
+        return pow(max(l, 0.0), 1.0 / 2.2);
+    } else if (curve == 5) {
+        return pow(max(l, 0.0), 1.0 / 2.8);
+    } else if (curve == 6) {
+        return l < 0.0228 ? l * 4.0 : 1.1115 * pow(l, 0.45) - 0.1115;
+    } else if (curve == 7) {
+        return max(1.0 + log10(max(l, 0.01)) / 2.0, 0.0);
+    } else if (curve == 8) {
+        return max(1.0 + log10(max(l, 0.0031622777)) / 2.5, 0.0);
+    } else if (curve == 9) {
+        return l < 0.0 ? -bt709FromLinear(-l) : bt709FromLinear(l);
+    } else if (curve == 10) {
+        return l < 0.0 ? -bt709FromLinear(-4.0 * l) / 4.0 : bt709FromLinear(l);
+    } else if (curve == 11) {
+        return srgbEncode(l);
+    } else if (curve == 12) {
+        return pow(max(l, 0.0) * 48.0 / 52.37, 1.0 / 2.6);
     }
     return l;
 }
 
-// R'G'B' from a sample through the rows and `step` (1..4 constant luminance through the curve
-// step - 1; 5, 6 ICtCp's PQ and HLG forms; 7 YCgCo-R's lifting). The rows are diagonal: each
+// (stage 18) The light an SDR value is shown as (1.0 SDR white), by `curve` (stepToLinear's
+// numbers): BT.1886's display for BT.709's and SMPTE 240M's, and for xvYCC's and BT.1361's within
+// 0..1 (outside it, their extended gamut: the OETF's inverse); the others' own (clipped to 0..1).
+float sdrLight(float v, int curve) {
+    bool extended = curve == 9 || curve == 10;
+    if (curve == 0 || curve == 6 || (extended && v >= 0.0 && v <= 1.0)) {
+        return pow(clamp(v, 0.0, 1.0), 2.4);
+    }
+    return stepToLinear(extended ? v : clamp(v, 0.0, 1.0), curve);
+}
+
+// R'G'B' from a sample through the rows and `step` (1..13 constant luminance through the curve
+// step - 1; 14, 15 ICtCp's PQ and HLG forms; 16 YCgCo-R's lifting). The rows are diagonal: each
 // component scaled and offset; their other entries the step's constants (constant luminance:
 // rowR.yz Kr, Kb; rowG.xz Nb, Pb; rowB.xy Nr, Pr — the colour differences' scales below and above
 // zero; YCgCo-R: rowR.y RGB's largest code).
@@ -176,7 +237,7 @@ float3 matrixStep(float3 ycbcr, int step) {
     float3 n = float3(uniforms.rowR.x * ycbcr.x + uniforms.rowR.w,
                       uniforms.rowG.y * ycbcr.y + uniforms.rowG.w,
                       uniforms.rowB.z * ycbcr.z + uniforms.rowB.w);
-    if (step <= 4) {
+    if (step <= 13) {
         // BT.2020's constant luminance (H.273's equations 59 to 68): R' and B' from Y' and their
         // differences, G from the linear luminance, R and B.
         int curve = step - 1;
@@ -187,9 +248,9 @@ float3 matrixStep(float3 ycbcr, int step) {
         float yl = stepToLinear(n.x, curve);
         float g = (yl - kr * stepToLinear(r, curve) - kb * stepToLinear(b, curve)) / (1.0 - kr - kb);
         return float3(r, stepFromLinear(g, curve), b);
-    } else if (step <= 6) {
+    } else if (step <= 15) {
         // BT.2100's ICtCp: L'M'S', linear LMS, linear BT.2020 RGB, encoded again.
-        bool hlg = step == 6;
+        bool hlg = step == 15;
         int curve = hlg ? 2 : 1;
         float3 lmsE = hlg
             ? float3(dot(float3(1.0, 0.01571858, 0.209581068), n),
@@ -231,6 +292,28 @@ float3 primariesTo709(float3 c, int primaries) {
         return float3(dot(float3(1.0440432, -0.0440432, 0.0), c),
                       c.y,
                       dot(float3(0.0, 0.0117934, 0.9882066), c));
+    } else if (primaries == 5) {
+        // (stage 18) BT.470 System M's, film's, XYZ's, DCI-P3's, EBU 3213's: their whites adapted to
+        // D65 by Bradford's.
+        return float3(dot(float3(1.4861568, -0.4035549, -0.08260194), c),
+                      dot(float3(-0.025101109, 0.9540247, 0.071076423), c),
+                      dot(float3(-0.027224002, -0.044095233, 1.0713192), c));
+    } else if (primaries == 6) {
+        return float3(dot(float3(1.3461759, -0.33919507, -0.0069808445), c),
+                      dot(float3(-0.04735102, 1.0660515, -0.018700511), c),
+                      dot(float3(-0.021664982, -0.061313102, 1.0829781), c));
+    } else if (primaries == 7) {
+        return float3(dot(float3(3.1466577, -1.6664638, -0.4801939), c),
+                      dot(float3(-0.9955216, 1.9557567, 0.039764872), c),
+                      dot(float3(0.063594803, -0.21456322, 1.1509684), c));
+    } else if (primaries == 8) {
+        return float3(dot(float3(1.1575164, -0.15496238, -0.0025540281), c),
+                      dot(float3(-0.041500072, 1.0455679, -0.0040678515), c),
+                      dot(float3(-0.018050039, -0.078578273, 1.0966283), c));
+    } else if (primaries == 9) {
+        return float3(dot(float3(1.0252525, -0.026547534, 0.0012950751), c),
+                      dot(float3(0.019393507, 0.948028, 0.032578484), c),
+                      dot(float3(-0.0017695316, -0.0014423226, 1.0032119), c));
     }
     return c;
 }
@@ -342,9 +425,11 @@ float4 fs(Varyings v) : SV_Target {
     }
     // Light, relative to SDR white.
     float3 light;
-    if (transfer == 1) {
-        float3 c = clamp(rgb, 0.0, 1.0);
-        light = pow(c, 2.4);
+    // (transfer 1 SDR — BT.1886's —, 5 and on stage 18's other SDR curves: stepToLinear's 4 and on)
+    bool sdr = transfer == 1 || transfer >= 5;
+    if (sdr) {
+        int curve = transfer == 1 ? 0 : transfer - 1;
+        light = float3(sdrLight(rgb.r, curve), sdrLight(rgb.g, curve), sdrLight(rgb.b, curve));
     } else if (transfer == 2) {
         float3 c = clamp(rgb, 0.0, 1.0);
         light = float3(pqToNits(c.r), pqToNits(c.g), pqToNits(c.b)) / white;
@@ -362,9 +447,17 @@ float4 fs(Varyings v) : SV_Target {
     }
     light = primariesTo709(light, int(uniforms.tone.y));
 
-    if (transfer == 1) {
-        // (SDR in other primaries: back with its own gamma, clipped to the gamut.)
-        float3 c = pow(clamp(light, 0.0, 1.0), 1.0 / 2.4);
+    if (sdr) {
+        // (SDR in other primaries, or of another curve, clipped to the gamut: BT.1886's family back
+        // with its own gamma — its R'G'B' shown as they are, as every player shows them —, the
+        // others with sRGB's curve, the window's.)
+        float3 c = clamp(light, 0.0, 1.0);
+        int curve = transfer == 1 ? 0 : transfer - 1;
+        if (curve == 0 || curve == 6 || curve == 9 || curve == 10) {
+            c = pow(c, 1.0 / 2.4);
+        } else {
+            c = float3(srgbEncode(c.r), srgbEncode(c.g), srgbEncode(c.b));
+        }
         if (lutStage == 2) {
             c = lutSample(c, lutSize);
         }

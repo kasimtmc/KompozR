@@ -184,8 +184,11 @@ pub(crate) fn invert(m: &Matrix3) -> Matrix3 {
 
 /// The matrix from linear RGB in the gamut of `primaries` (R, G, B, white xy) to CIE XYZ.
 pub fn rgb_to_xyz(primaries: [(f32, f32); 4]) -> Matrix3 {
-    let xyz = |(x, y): (f32, f32)| [x / y, 1.0, (1.0 - x - y) / y];
-    let (r, g, b, w) = (xyz(primaries[0]), xyz(primaries[1]), xyz(primaries[2]), xyz(primaries[3]));
+    // (The primaries' xyz, scaled to the white's XYZ: one of no luminance — XYZ's X and Z — as well.)
+    let xyz = |(x, y): (f32, f32)| [x, y, 1.0 - x - y];
+    let (r, g, b) = (xyz(primaries[0]), xyz(primaries[1]), xyz(primaries[2]));
+    let (wx, wy) = primaries[3];
+    let w = [wx / wy, 1.0, (1.0 - wx - wy) / wy];
     let m = [[r[0], g[0], b[0]], [r[1], g[1], b[1]], [r[2], g[2], b[2]]];
     let s = apply(&invert(&m), w);
     std::array::from_fn(|i| std::array::from_fn(|j| m[i][j] * s[j]))
@@ -557,7 +560,7 @@ impl VideoLook {
                 })
             }
             ColorTransfer::Linear => None,
-            ColorTransfer::Sdr | ColorTransfer::Log(_) => {
+            ColorTransfer::Sdr | ColorTransfer::Curve(_) | ColorTransfer::Log(_) => {
                 self.lut.as_ref().map(|l| ((**l).clone(), (ColorTransfer::Sdr, ColorPrimaries::Bt709)))
             }
         }

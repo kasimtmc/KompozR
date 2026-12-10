@@ -26,7 +26,7 @@ use crate::shaders::{QUAD_VERTICES, ShaderSource, VIDEO_FS, VIDEO_PRESENT, VIDEO
 use kompoz_graphics::ImageBitmap;
 use kompoz_graphics::video::{
     ColorPrimaries, ColorTransfer, GpuVideoFrame, HdrMetadata, LutStage, PlaneLayout, VideoBuffer, VideoLut,
-    VideoPixelFormat,
+    VideoPixelFormat, cpu,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -128,6 +128,11 @@ fn primaries_code(p: ColorPrimaries) -> f32 {
         ColorPrimaries::DisplayP3 => 2.0,
         ColorPrimaries::Bt601_525 => 3.0,
         ColorPrimaries::Bt601_625 => 4.0,
+        ColorPrimaries::Bt470M => 5.0,
+        ColorPrimaries::Film => 6.0,
+        ColorPrimaries::Xyz => 7.0,
+        ColorPrimaries::DciP3 => 8.0,
+        ColorPrimaries::Ebu3213 => 9.0,
     }
 }
 
@@ -166,13 +171,15 @@ pub(super) fn convert_uniforms(
     let input_lut = lut.as_ref().filter(|l| l.stage == LutStage::Input);
     let (c_transfer, c_primaries) = input_lut.map_or((frame.color.transfer, frame.color.primaries), |l| l.output);
     let transfer = match c_transfer {
-        ColorTransfer::Sdr if c_primaries == ColorPrimaries::Bt709 => 0.0,
-        // (log footage: its code values as they are, unless a transform says otherwise)
+        // (SDR in BT.709's primaries, and log footage — its code values as they are, unless a transform says
+        // otherwise)
+        t if cpu::shown_as_it_is(t, c_primaries) => 0.0,
         ColorTransfer::Log(_) => 0.0,
         ColorTransfer::Sdr => 1.0,
         ColorTransfer::Pq => 2.0,
         ColorTransfer::Hlg => 3.0,
         ColorTransfer::Linear => 4.0,
+        ColorTransfer::Curve(curve) => 5.0 + curve.code() as f32,
     };
     let white = target.sdr_white_nits.max(1.0);
     let target_peak = if out_hdr { target.peak_nits.max(white) } else { white };

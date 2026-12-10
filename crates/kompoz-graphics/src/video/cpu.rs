@@ -4,7 +4,8 @@
 
 use super::grading::LutStage;
 use super::{
-    ColorPrimaries, ColorTransfer, GpuVideoFrame, MatrixStep, StepCurve, VideoBuffer, VideoColor, VideoPixelFormat,
+    ColorPrimaries, ColorTransfer, GpuVideoFrame, MatrixStep, SdrCurve, StepCurve, VideoBuffer, VideoColor,
+    VideoPixelFormat,
 };
 
 /// What the frame is made for: an SDR target whose white is `sdr_white_nits` (HDR content tone mapped to it).
@@ -101,6 +102,21 @@ pub fn eetf(nits: f32, peak: f32, target: f32) -> f32 {
     pq_to_nits(e2.min(1.0) * pq_peak)
 }
 
+/// (stage 18) Whether a frame of `transfer` in `primaries` is shown as its R'G'B' are (video.slang's transfer 0):
+/// SDR in BT.709's primaries of BT.1886's family (BT.709's curve, SMPTE 240M's and xvYCC's and BT.1361's — the same
+/// within 0..1, their values outside it clipped as BT.709's gamut is) or of sRGB's (the window's own), and log
+/// footage.
+pub fn shown_as_it_is(transfer: ColorTransfer, primaries: ColorPrimaries) -> bool {
+    match transfer {
+        ColorTransfer::Log(_) => true,
+        ColorTransfer::Sdr | ColorTransfer::Curve(SdrCurve::Smpte240 | SdrCurve::Xvycc | SdrCurve::Bt1361) => {
+            primaries == ColorPrimaries::Bt709
+        }
+        ColorTransfer::Curve(SdrCurve::Srgb) => primaries == ColorPrimaries::Bt709,
+        _ => false,
+    }
+}
+
 /// Linear light in `primaries` made BT.709's (the matrices video.slang has).
 pub fn to_bt709(c: [f32; 3], primaries: ColorPrimaries) -> [f32; 3] {
     let m: [[f32; 3]; 3] = match primaries {
@@ -121,6 +137,32 @@ pub fn to_bt709(c: [f32; 3], primaries: ColorPrimaries) -> [f32; 3] {
         ColorPrimaries::Bt601_625 => {
             [[1.044_043_2, -0.044_043_2, 0.0], [0.0, 1.0, 0.0], [0.0, 0.011_793_4, 0.988_206_6]]
         }
+        // (stage 18) The others, their whites adapted to D65 by Bradford's.
+        ColorPrimaries::Bt470M => [
+            [1.486_156_8, -0.403_554_9, -0.082_601_94],
+            [-0.025_101_109, 0.954_024_7, 0.071_076_42],
+            [-0.027_224_002, -0.044_095_233, 1.071_319_2],
+        ],
+        ColorPrimaries::Film => [
+            [1.346_175_9, -0.339_195_07, -0.006_980_844_5],
+            [-0.047_351_02, 1.066_051_5, -0.018_700_51],
+            [-0.021_664_982, -0.061_313_1, 1.082_978_1],
+        ],
+        ColorPrimaries::Xyz => [
+            [3.146_657_7, -1.666_463_8, -0.480_193_9],
+            [-0.995_521_6, 1.955_756_7, 0.039_764_872],
+            [0.063_594_8, -0.214_563_22, 1.150_968_4],
+        ],
+        ColorPrimaries::DciP3 => [
+            [1.157_516_4, -0.154_962_38, -0.002_554_028],
+            [-0.041_500_072, 1.045_567_9, -0.004_067_851_5],
+            [-0.018_050_04, -0.078_578_27, 1.096_628_3],
+        ],
+        ColorPrimaries::Ebu3213 => [
+            [1.025_252_5, -0.026_547_534, 0.001_295_075],
+            [0.019_393_507, 0.948_028, 0.032_578_484],
+            [-0.001_769_531_6, -0.001_442_322_6, 1.003_211_9],
+        ],
     };
     std::array::from_fn(|i| m[i][0] * c[0] + m[i][1] * c[1] + m[i][2] * c[2])
 }
@@ -363,11 +405,17 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
             }
             let mut pixel: [f32; 3] = match transfer {
                 // (SDR in BT.709's primaries, and log footage: its values as they are)
-                ColorTransfer::Sdr if primaries == ColorPrimaries::Bt709 => rgb,
-                ColorTransfer::Log(_) => rgb,
-                ColorTransfer::Sdr => {
-                    let light = to_bt709(rgb.map(|v| v.clamp(0.0, 1.0).powf(2.4)), primaries);
-                    light.map(|v| v.clamp(0.0, 1.0).powf(1.0 / 2.4))
+                transfer if shown_as_it_is(transfer, primaries) => rgb,
+                ColorTransfer::Sdr | ColorTransfer::Curve(_) => {
+                    let light = match transfer {
+                        ColorTransfer::Curve(curve) => rgb.map(|v| curve.to_light(v)),
+                        _ => rgb.map(|v| v.clamp(0.0, 1.0).powf(2.4)),
+                    };
+                    let light = to_bt709(light, primaries).map(|v| v.clamp(0.0, 1.0));
+                    match transfer {
+                        ColorTransfer::Curve(curve) if !curve.bt1886() => light.map(srgb_encode),
+                        _ => light.map(|v| v.powf(1.0 / 2.4)),
+                    }
                 }
                 transfer => {
                     let light = match transfer {
@@ -482,5 +530,74 @@ mod tests {
         // 1000 cd/m² content: its peak comes to SDR white, what is under the knee stays.
         assert!((eetf(1000.0, 1000.0, 203.0) - 203.0).abs() < 0.5);
         assert!((eetf(20.0, 1000.0, 203.0) - 20.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn every_primaries_matrix_is_its_chromaticities_adapted_to_d65() {
+        use crate::video::grading::{apply, invert, mul, rgb_to_xyz};
+        // (Bradford's, as zimg adapts white points: computed here from the chromaticities in f32, against the
+        // constants video.slang has too.)
+        const BRADFORD: [[f32; 3]; 3] =
+            [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]];
+        let bt709 = ColorPrimaries::Bt709.chromaticities();
+        let white = |(x, y): (f32, f32)| apply(&BRADFORD, [x / y, 1.0, (1.0 - x - y) / y]);
+        for p in [
+            ColorPrimaries::Bt709,
+            ColorPrimaries::Bt601_525,
+            ColorPrimaries::Bt601_625,
+            ColorPrimaries::Bt2020,
+            ColorPrimaries::DisplayP3,
+            ColorPrimaries::Bt470M,
+            ColorPrimaries::Film,
+            ColorPrimaries::Xyz,
+            ColorPrimaries::DciP3,
+            ColorPrimaries::Ebu3213,
+        ] {
+            let c = p.chromaticities();
+            let (from, to) = (white(c[3]), white(bt709[3]));
+            let scale = std::array::from_fn(|i| std::array::from_fn(|j| if i == j { to[i] / from[i] } else { 0.0 }));
+            let adapt = mul(&invert(&BRADFORD), &mul(&scale, &BRADFORD));
+            let want = mul(&invert(&rgb_to_xyz(bt709)), &mul(&adapt, &rgb_to_xyz(c)));
+            for k in 0..3 {
+                let unit: [f32; 3] = std::array::from_fn(|i| if i == k { 1.0 } else { 0.0 });
+                let got = to_bt709(unit, p);
+                for (i, (g, row)) in got.iter().zip(&want).enumerate() {
+                    assert!((g - row[k]).abs() < 2e-4, "{p:?}: [{i}][{k}] {g} against {}", row[k]);
+                }
+            }
+            // White stays white.
+            assert!(to_bt709([1.0; 3], p).iter().all(|v| (v - 1.0).abs() < 1e-5), "{p:?}");
+        }
+    }
+
+    #[test]
+    fn sdr_curves_are_shown_as_h273_says() {
+        for curve in SdrCurve::ALL {
+            // Their OETFs' inverses are their inverses.
+            for i in 1..=40 {
+                let v = i as f32 / 40.0;
+                let back = curve.from_linear(curve.to_linear(v));
+                assert!((back - v).abs() < 1e-4, "{curve:?}: {v} came back {back}");
+            }
+        }
+        let c = |curve: SdrCurve, v: f32| curve.to_light(v);
+        assert!((c(SdrCurve::Gamma22, 0.5) - 0.5f32.powf(2.2)).abs() < 1e-6);
+        assert!((c(SdrCurve::Gamma28, 0.5) - 0.5f32.powf(2.8)).abs() < 1e-6);
+        // (SMPTE 240M's on a display: BT.1886's, as BT.709's.)
+        assert!((c(SdrCurve::Smpte240, 0.5) - 0.5f32.powf(2.4)).abs() < 1e-6);
+        assert!((c(SdrCurve::Log100, 0.5) - 0.1).abs() < 1e-6 && (c(SdrCurve::Log100, 1.0) - 1.0).abs() < 1e-6);
+        assert!((c(SdrCurve::Log316, 0.5) - 10f32.powf(-1.25)).abs() < 1e-6);
+        assert!((c(SdrCurve::Srgb, 0.5) - 0.214_041_1).abs() < 1e-6);
+        assert!((c(SdrCurve::St428, 0.5) - 52.37 / 48.0 * 0.5f32.powf(2.6)).abs() < 1e-6);
+        // xvYCC and BT.1361: BT.1886's within 0..1, their extended gamut outside it (BT.709's OETF inverted).
+        for curve in [SdrCurve::Xvycc, SdrCurve::Bt1361] {
+            assert!((c(curve, 0.5) - 0.5f32.powf(2.4)).abs() < 1e-6);
+            assert!((c(curve, 1.05) - ((1.05f32 + 0.099) / 1.099).powf(1.0 / 0.45)).abs() < 1e-5);
+        }
+        assert!((c(SdrCurve::Xvycc, -0.2) + ((0.2f32 + 0.099) / 1.099).powf(1.0 / 0.45)).abs() < 1e-5);
+        assert!((c(SdrCurve::Bt1361, -0.01) + 0.04f32 / 4.5 / 4.0).abs() < 1e-6);
+        // The others clipped to 0..1.
+        assert_eq!(c(SdrCurve::Gamma22, -0.3), 0.0);
+        assert_eq!(c(SdrCurve::Srgb, 1.3), 1.0);
     }
 }

@@ -309,7 +309,7 @@ impl DynamicRange {
         match color.transfer {
             ColorTransfer::Hlg => DynamicRange::Hlg,
             ColorTransfer::Pq | ColorTransfer::Linear => DynamicRange::Hdr10,
-            ColorTransfer::Sdr | ColorTransfer::Log(_) => DynamicRange::Sdr,
+            ColorTransfer::Sdr | ColorTransfer::Curve(_) | ColorTransfer::Log(_) => DynamicRange::Sdr,
         }
     }
 }

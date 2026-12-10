@@ -267,6 +267,8 @@ pub enum StepCurve {
     Hlg,
     /// None (linear values).
     Linear,
+    /// (A frame's other SDR curve: its OETF.)
+    Sdr(SdrCurve),
 }
 
 /// (stage 18) What follows the affine map of [`VideoColor::ycbcr_to_rgb`] to give R'G'B' (shaders/video.slang's
@@ -292,52 +294,57 @@ pub enum MatrixStep {
 }
 
 impl MatrixStep {
-    /// Its number in video.slang (in the uniforms' `chroma.z`, times 16).
+    /// Its number in video.slang (in the uniforms' `chroma.z`, times 16): constant luminance 1 + its curve's
+    /// number, ICtCp's PQ and HLG forms 14 and 15, YCgCo-R 16.
     pub const fn code(self) -> u32 {
         match self {
             MatrixStep::Affine => 0,
-            MatrixStep::ConstantLuminance(StepCurve::Bt709) => 1,
-            MatrixStep::ConstantLuminance(StepCurve::Pq) => 2,
-            MatrixStep::ConstantLuminance(StepCurve::Hlg) => 3,
-            MatrixStep::ConstantLuminance(StepCurve::Linear) => 4,
-            MatrixStep::ICtCp { hlg: false } => 5,
-            MatrixStep::ICtCp { hlg: true } => 6,
-            MatrixStep::YCgCoR => 7,
+            MatrixStep::ConstantLuminance(curve) => 1 + curve.code(),
+            MatrixStep::ICtCp { hlg: false } => 14,
+            MatrixStep::ICtCp { hlg: true } => 15,
+            MatrixStep::YCgCoR => 16,
         }
     }
 }
 
 impl StepCurve {
+    /// Its number in video.slang: BT.709's 0, PQ 1, HLG 2, linear 3, the other SDR curves 4 and on.
+    pub const fn code(self) -> u32 {
+        match self {
+            StepCurve::Bt709 => 0,
+            StepCurve::Pq => 1,
+            StepCurve::Hlg => 2,
+            StepCurve::Linear => 3,
+            StepCurve::Sdr(curve) => 4 + curve.code(),
+        }
+    }
+
     /// Linear light from a value.
     pub fn to_linear(self, v: f32) -> f32 {
         match self {
             StepCurve::Bt709 => {
-                if v < 0.081 {
-                    v / 4.5
-                } else {
-                    ((v + 0.099) / 1.099).powf(1.0 / 0.45)
-                }
+                let v = v.max(0.0);
+                if v < 0.081 { v / 4.5 } else { ((v + 0.099) / 1.099).powf(1.0 / 0.45) }
             }
             StepCurve::Pq => cpu::pq_to_nits(v) / 10000.0,
             StepCurve::Hlg => cpu::hlg_to_scene(v),
             StepCurve::Linear => v,
+            StepCurve::Sdr(curve) => curve.to_linear(v),
         }
     }
 
-    /// A value from linear light ([`to_linear`](StepCurve::to_linear)'s inverse; BT.709's line extended below
-    /// zero, PQ and HLG from zero).
+    /// A value from linear light ([`to_linear`](StepCurve::to_linear)'s inverse; BT.709's, PQ and HLG from zero —
+    /// constant luminance's R and B below it, out of the gamut, clipped there, as zimg has them).
     pub fn from_linear(self, l: f32) -> f32 {
         match self {
             StepCurve::Bt709 => {
-                if l < 0.018 {
-                    l * 4.5
-                } else {
-                    1.099 * l.powf(0.45) - 0.099
-                }
+                let l = l.max(0.0);
+                if l < 0.018 { l * 4.5 } else { 1.099 * l.powf(0.45) - 0.099 }
             }
             StepCurve::Pq => cpu::nits_to_pq(l * 10000.0),
             StepCurve::Hlg => cpu::scene_to_hlg(l),
             StepCurve::Linear => l,
+            StepCurve::Sdr(curve) => curve.from_linear(l),
         }
     }
 }
@@ -351,9 +358,10 @@ pub enum ColorRange {
     Full,
 }
 
-/// How a frame's R'G'B' values are light (H.273's TransferCharacteristics): SDR (BT.709/BT.601/sRGB: shown as they
-/// are on an SDR display — BT.1886), PQ (SMPTE ST 2084: absolute, up to 10000 cd/m²: HDR10, HDR10+, Dolby Vision's
-/// base), HLG (ARIB STD-B67: relative, scene light), or linear (scRGB: 1.0 is 80 cd/m², SDR white).
+/// How a frame's R'G'B' values are light (H.273's TransferCharacteristics): SDR (BT.709/BT.601/BT.2020: shown as
+/// they are on an SDR display — BT.1886), PQ (SMPTE ST 2084: absolute, up to 10000 cd/m²: HDR10, HDR10+, Dolby
+/// Vision's base), HLG (ARIB STD-B67: relative, scene light), linear (scRGB: 1.0 is 80 cd/m², SDR white), or (stage
+/// 18) another SDR curve.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum ColorTransfer {
     #[default]
@@ -361,6 +369,8 @@ pub enum ColorTransfer {
     Pq,
     Hlg,
     Linear,
+    /// (stage 18) An SDR curve that isn't BT.709's: shown with the light it means ([`SdrCurve`]).
+    Curve(SdrCurve),
     /// (stage 17 V8) A camera's log encoding (detected from its metadata: the stream's own tags say SDR or nothing):
     /// shown as its code values are (flat, as a camera's monitor without a LUT), made viewable by a
     /// [`ColorTransform`].
@@ -374,8 +384,127 @@ impl ColorTransfer {
     }
 }
 
+/// (stage 18) H.273's SDR transfers other than BT.709's (1, 6, 14, 15: BT.1886 on a display), each shown with the
+/// light it means on an SDR display as zimg has them: the display's light (relative, 1.0 SDR white) where H.273 has
+/// an EOTF or a display gamma, the scene's where it has only an OETF (the log curves). That light is shown in sRGB's
+/// curve, the window's — sRGB's own then as it is —, but for BT.1886's family (SMPTE 240M's, xvYCC's, BT.1361's:
+/// [`bt1886`](SdrCurve::bt1886)), shown as BT.709's R'G'B' are: as they are, as every player shows them. Constant
+/// luminance ([`StepCurve`]) goes through its OETF.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SdrCurve {
+    /// 4: BT.470 System M's assumed display gamma, 2.2.
+    Gamma22,
+    /// 5: BT.470 System B, G's, 2.8.
+    Gamma28,
+    /// 7: SMPTE 240M's (shown as BT.1886's: its camera curve is BT.709's but for its constants).
+    Smpte240,
+    /// 9: logarithmic, 100:1.
+    Log100,
+    /// 10: logarithmic, 100·√10:1.
+    Log316,
+    /// 11: IEC 61966-2-4 (xvYCC): BT.709's, extended below 0 and past 1 (sign-symmetric) for colours outside
+    /// BT.709's gamut.
+    Xvycc,
+    /// 12: BT.1361's extended colour gamut system: BT.709's, extended below 0 (a quarter of the curve at four times
+    /// the value) and past 1.
+    Bt1361,
+    /// 13: IEC 61966-2-1, sRGB's (and sYCC's).
+    Srgb,
+    /// 17: SMPTE ST 428-1's (D-Cinema's X'Y'Z': gamma 2.6, 52.37 cd/m² at code 1 against 48 for white).
+    St428,
+}
+
+impl SdrCurve {
+    /// Every one.
+    pub const ALL: [SdrCurve; 9] = [
+        SdrCurve::Gamma22,
+        SdrCurve::Gamma28,
+        SdrCurve::Smpte240,
+        SdrCurve::Log100,
+        SdrCurve::Log316,
+        SdrCurve::Xvycc,
+        SdrCurve::Bt1361,
+        SdrCurve::Srgb,
+        SdrCurve::St428,
+    ];
+
+    /// Its number among [`ALL`](SdrCurve::ALL) (video.slang's curves 4 and on, its transfers 5 and on).
+    pub const fn code(self) -> u32 {
+        self as u32
+    }
+
+    /// Whether a display shows it as BT.1886's (SMPTE 240M's, xvYCC's and BT.1361's: BT.709's on a display).
+    pub const fn bt1886(self) -> bool {
+        matches!(self, SdrCurve::Smpte240 | SdrCurve::Xvycc | SdrCurve::Bt1361)
+    }
+
+    /// Whether values past 0..1 are colours (xvYCC's and BT.1361's extended gamut) rather than clipped.
+    pub const fn extended(self) -> bool {
+        matches!(self, SdrCurve::Xvycc | SdrCurve::Bt1361)
+    }
+
+    /// The light a value is shown as (relative: 1.0 is SDR white): BT.1886's display for SMPTE 240M's, and for
+    /// xvYCC's and BT.1361's within 0..1; outside it theirs is the OETF's inverse.
+    pub fn to_light(self, v: f32) -> f32 {
+        match self {
+            SdrCurve::Smpte240 => v.clamp(0.0, 1.0).powf(2.4),
+            SdrCurve::Xvycc | SdrCurve::Bt1361 if (0.0..=1.0).contains(&v) => v.powf(2.4),
+            SdrCurve::Xvycc | SdrCurve::Bt1361 => self.to_linear(v),
+            _ => self.to_linear(v.clamp(0.0, 1.0)),
+        }
+    }
+
+    /// Linear light from a value by the inverse of its OETF (for its display gamma: that gamma).
+    pub fn to_linear(self, v: f32) -> f32 {
+        let bt709 = |v: f32| StepCurve::Bt709.to_linear(v);
+        match self {
+            SdrCurve::Gamma22 => v.max(0.0).powf(2.2),
+            SdrCurve::Gamma28 => v.max(0.0).powf(2.8),
+            SdrCurve::Smpte240 => {
+                if v < 0.0913 {
+                    v / 4.0
+                } else {
+                    ((v + 0.1115) / 1.1115).powf(1.0 / 0.45)
+                }
+            }
+            SdrCurve::Log100 => 10f32.powf(2.0 * (v.max(0.0) - 1.0)),
+            SdrCurve::Log316 => 10f32.powf(2.5 * (v.max(0.0) - 1.0)),
+            SdrCurve::Xvycc => bt709(v.abs()).copysign(v),
+            SdrCurve::Bt1361 if v < 0.0 => -bt709(-4.0 * v) / 4.0,
+            SdrCurve::Bt1361 => bt709(v),
+            SdrCurve::Srgb => cpu::srgb_decode(v),
+            SdrCurve::St428 => 52.37 / 48.0 * v.max(0.0).powf(2.6),
+        }
+    }
+
+    /// A value from linear light ([`to_linear`](SdrCurve::to_linear)'s inverse; the log curves' 0 below their
+    /// range).
+    pub fn from_linear(self, l: f32) -> f32 {
+        let bt709 = |l: f32| StepCurve::Bt709.from_linear(l);
+        match self {
+            SdrCurve::Gamma22 => l.max(0.0).powf(1.0 / 2.2),
+            SdrCurve::Gamma28 => l.max(0.0).powf(1.0 / 2.8),
+            SdrCurve::Smpte240 => {
+                if l < 0.0228 {
+                    l * 4.0
+                } else {
+                    1.1115 * l.powf(0.45) - 0.1115
+                }
+            }
+            SdrCurve::Log100 => (1.0 + l.max(0.01).log10() / 2.0).max(0.0),
+            SdrCurve::Log316 => (1.0 + l.max(0.003_162_277_7).log10() / 2.5).max(0.0),
+            SdrCurve::Xvycc => bt709(l.abs()).copysign(l),
+            SdrCurve::Bt1361 if l < 0.0 => -bt709(-4.0 * l) / 4.0,
+            SdrCurve::Bt1361 => bt709(l),
+            SdrCurve::Srgb => cpu::srgb_encode(l),
+            SdrCurve::St428 => (l.max(0.0) * 48.0 / 52.37).powf(1.0 / 2.6),
+        }
+    }
+}
+
 /// A frame's color primaries (H.273's ColourPrimaries): BT.709's (sRGB's), BT.601's 525 and 625 line ones (SMPTE
-/// 170M, BT.470BG), BT.2020's (UHD, HDR), Display P3's (Apple's cameras).
+/// 170M, BT.470BG), BT.2020's (UHD, HDR), Display P3's (Apple's cameras); (stage 18) and the rest of H.273's, their
+/// white points brought to D65 as they are shown (Bradford's adaptation, as zimg's).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum ColorPrimaries {
     #[default]
@@ -384,18 +513,54 @@ pub enum ColorPrimaries {
     Bt601_625,
     Bt2020,
     DisplayP3,
+    /// (stage 18) H.273's 4: BT.470 System M's (NTSC's of 1953), illuminant C's white.
+    Bt470M,
+    /// (stage 18) 8: generic film's (colour filters of illuminant C).
+    Film,
+    /// (stage 18) 10: CIE 1931 XYZ itself (SMPTE ST 428-1, D-Cinema's X'Y'Z'; ST 2085's): X, Y, Z as R, G, B,
+    /// equal energy's white.
+    Xyz,
+    /// (stage 18) 11: SMPTE RP 431-2's (DCI-P3: Display P3's primaries, D-Cinema's greenish white).
+    DciP3,
+    /// (stage 18) 22: EBU Tech. 3213-E's (JEDEC P22's phosphors).
+    Ebu3213,
 }
 
 impl ColorPrimaries {
+    /// (stage 18) H.273's ColourPrimaries code point's; none for 2 (unspecified) and the reserved ones.
+    pub const fn from_h273(code: u8) -> Option<ColorPrimaries> {
+        Some(match code {
+            1 => ColorPrimaries::Bt709,
+            4 => ColorPrimaries::Bt470M,
+            5 => ColorPrimaries::Bt601_625,
+            // (SMPTE 240M's are SMPTE 170M's)
+            6 | 7 => ColorPrimaries::Bt601_525,
+            8 => ColorPrimaries::Film,
+            9 => ColorPrimaries::Bt2020,
+            10 => ColorPrimaries::Xyz,
+            11 => ColorPrimaries::DciP3,
+            12 => ColorPrimaries::DisplayP3,
+            22 => ColorPrimaries::Ebu3213,
+            _ => return None,
+        })
+    }
+
     /// Red, green and blue's chromaticities and the white point's (CIE 1931 xy).
     pub const fn chromaticities(self) -> [(f32, f32); 4] {
         const D65: (f32, f32) = (0.3127, 0.3290);
+        // (illuminant C)
+        const C: (f32, f32) = (0.310, 0.316);
         match self {
             ColorPrimaries::Bt709 => [(0.640, 0.330), (0.300, 0.600), (0.150, 0.060), D65],
             ColorPrimaries::Bt601_525 => [(0.630, 0.340), (0.310, 0.595), (0.155, 0.070), D65],
             ColorPrimaries::Bt601_625 => [(0.640, 0.330), (0.290, 0.600), (0.150, 0.060), D65],
             ColorPrimaries::Bt2020 => [(0.708, 0.292), (0.170, 0.797), (0.131, 0.046), D65],
             ColorPrimaries::DisplayP3 => [(0.680, 0.320), (0.265, 0.690), (0.150, 0.060), D65],
+            ColorPrimaries::Bt470M => [(0.670, 0.330), (0.210, 0.710), (0.140, 0.080), C],
+            ColorPrimaries::Film => [(0.681, 0.319), (0.243, 0.692), (0.145, 0.049), C],
+            ColorPrimaries::Xyz => [(1.0, 0.0), (0.0, 1.0), (0.0, 0.0), (1.0 / 3.0, 1.0 / 3.0)],
+            ColorPrimaries::DciP3 => [(0.680, 0.320), (0.265, 0.690), (0.150, 0.060), (0.314, 0.351)],
+            ColorPrimaries::Ebu3213 => [(0.630, 0.340), (0.295, 0.605), (0.155, 0.077), D65],
         }
     }
 }
@@ -477,19 +642,25 @@ impl VideoColor {
     /// BT.709), BT.2020's matrix for BT.2020's primaries.
     pub fn from_h273(primaries: u8, transfer: u8, matrix: u8, full_range: bool, height: i32) -> VideoColor {
         let sd = height > 0 && height < 720;
-        let primaries = match primaries {
-            1 => ColorPrimaries::Bt709,
-            5 => ColorPrimaries::Bt601_625,
-            6 | 7 => ColorPrimaries::Bt601_525,
-            9 => ColorPrimaries::Bt2020,
-            11 | 12 => ColorPrimaries::DisplayP3,
-            _ if sd => ColorPrimaries::Bt601_525,
-            _ => ColorPrimaries::Bt709,
+        let primaries = match ColorPrimaries::from_h273(primaries) {
+            Some(p) => p,
+            None if sd => ColorPrimaries::Bt601_525,
+            None => ColorPrimaries::Bt709,
         };
         let transfer = match transfer {
-            16 => ColorTransfer::Pq,
-            18 => ColorTransfer::Hlg,
+            4 => ColorTransfer::Curve(SdrCurve::Gamma22),
+            5 => ColorTransfer::Curve(SdrCurve::Gamma28),
+            7 => ColorTransfer::Curve(SdrCurve::Smpte240),
             8 => ColorTransfer::Linear,
+            9 => ColorTransfer::Curve(SdrCurve::Log100),
+            10 => ColorTransfer::Curve(SdrCurve::Log316),
+            11 => ColorTransfer::Curve(SdrCurve::Xvycc),
+            12 => ColorTransfer::Curve(SdrCurve::Bt1361),
+            13 => ColorTransfer::Curve(SdrCurve::Srgb),
+            16 => ColorTransfer::Pq,
+            17 => ColorTransfer::Curve(SdrCurve::St428),
+            18 => ColorTransfer::Hlg,
+            // (1, 6, 14, 15: BT.709's; 2 unspecified and the reserved: SDR's)
             _ => ColorTransfer::Sdr,
         };
         let matrix = match matrix {
@@ -560,6 +731,7 @@ impl VideoColor {
                     ColorTransfer::Pq => StepCurve::Pq,
                     ColorTransfer::Hlg => StepCurve::Hlg,
                     ColorTransfer::Linear => StepCurve::Linear,
+                    ColorTransfer::Curve(curve) => StepCurve::Sdr(curve),
                     ColorTransfer::Sdr | ColorTransfer::Log(_) => StepCurve::Bt709,
                 })
             }
@@ -578,11 +750,10 @@ impl VideoColor {
             return self.matrix.kr_kb();
         }
         let [r, g, b, w] = self.primaries.chromaticities().map(|(x, y)| (x as f64, y as f64));
-        // (Each primary's XYZ at luminance 1, scaled so they add up to the white's: their luminances then are
-        // the scales.)
-        let xyz = |(x, y): (f64, f64)| [x / y, 1.0, (1.0 - x - y) / y];
-        let m = [xyz(r), xyz(g), xyz(b)];
-        let white = xyz(w);
+        // (Each primary's xyz, scaled so they add up to the white's XYZ (luminance 1): their luminances then are
+        // the scales times their y — none for one of no luminance, as XYZ's X and Z.)
+        let m = [r, g, b].map(|(x, y)| [x, y, 1.0 - x - y]);
+        let white = [w.0 / w.1, 1.0, (1.0 - w.0 - w.1) / w.1];
         let det = |a: [[f64; 3]; 3]| {
             a[0][0] * (a[1][1] * a[2][2] - a[2][1] * a[1][2]) - a[1][0] * (a[0][1] * a[2][2] - a[2][1] * a[0][2])
                 + a[2][0] * (a[0][1] * a[1][2] - a[1][1] * a[0][2])
@@ -594,7 +765,7 @@ impl VideoColor {
             a[k] = white;
             det(a) / d
         };
-        (solve(0) as f32, solve(2) as f32)
+        ((solve(0) * r.1) as f32, (solve(2) * b.1) as f32)
     }
 
     /// YCgCo-R's RGB largest code at a coded depth of `bits`.
@@ -1111,6 +1282,42 @@ mod tests {
         ] {
             assert_eq!(VideoColor::from_h273(9, 16, code, false, 2160).matrix, matrix);
         }
+        // (stage 18) And every primaries and transfer: none a stand-in.
+        for (code, primaries) in [
+            (1, ColorPrimaries::Bt709),
+            (4, ColorPrimaries::Bt470M),
+            (5, ColorPrimaries::Bt601_625),
+            (6, ColorPrimaries::Bt601_525),
+            (7, ColorPrimaries::Bt601_525),
+            (8, ColorPrimaries::Film),
+            (9, ColorPrimaries::Bt2020),
+            (10, ColorPrimaries::Xyz),
+            (11, ColorPrimaries::DciP3),
+            (12, ColorPrimaries::DisplayP3),
+            (22, ColorPrimaries::Ebu3213),
+        ] {
+            assert_eq!(VideoColor::from_h273(code, 1, 1, false, 480).primaries, primaries);
+        }
+        for (code, transfer) in [
+            (1, ColorTransfer::Sdr),
+            (4, ColorTransfer::Curve(SdrCurve::Gamma22)),
+            (5, ColorTransfer::Curve(SdrCurve::Gamma28)),
+            (6, ColorTransfer::Sdr),
+            (7, ColorTransfer::Curve(SdrCurve::Smpte240)),
+            (8, ColorTransfer::Linear),
+            (9, ColorTransfer::Curve(SdrCurve::Log100)),
+            (10, ColorTransfer::Curve(SdrCurve::Log316)),
+            (11, ColorTransfer::Curve(SdrCurve::Xvycc)),
+            (12, ColorTransfer::Curve(SdrCurve::Bt1361)),
+            (13, ColorTransfer::Curve(SdrCurve::Srgb)),
+            (14, ColorTransfer::Sdr),
+            (15, ColorTransfer::Sdr),
+            (16, ColorTransfer::Pq),
+            (17, ColorTransfer::Curve(SdrCurve::St428)),
+            (18, ColorTransfer::Hlg),
+        ] {
+            assert_eq!(VideoColor::from_h273(1, code, 1, false, 1080).transfer, transfer);
+        }
         // Unspecified: SD is BT.601, HD BT.709.
         assert_eq!(VideoColor::from_h273(2, 2, 2, false, 480).matrix, YCbCrMatrix::Bt601);
         assert_eq!(VideoColor::from_h273(2, 2, 2, false, 1080), VideoColor::BT709);
@@ -1264,6 +1471,9 @@ mod tests {
             let (wr, wb) = matrix.kr_kb();
             assert!((kr - wr).abs() < 2e-4 && (kb - wb).abs() < 2e-4, "{primaries:?}: {kr}, {kb}");
         }
+        // (stage 18) XYZ's: Y alone is luminance (X's and Z's chromaticities have none).
+        let (kr, kb) = derived(ColorPrimaries::Xyz).kr_kb();
+        assert!(kr.abs() < 1e-6 && kb.abs() < 1e-6, "{kr}, {kb}");
     }
 
     #[test]
