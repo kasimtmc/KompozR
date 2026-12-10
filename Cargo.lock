@@ -697,6 +697,7 @@ dependencies = [
  "bitflags",
  "cc",
  "cfg-if",
+ "kompoz-cpus",
  "kompoz-thread",
  "libc",
  "nasm-rs",
@@ -1091,6 +1092,7 @@ version = "0.1.0"
 dependencies = [
  "kompoz-av1",
  "kompoz-coroutines",
+ "kompoz-cpus",
  "kompoz-filekit",
  "kompoz-flac",
  "kompoz-graphics",

@@ -44,3 +44,7 @@ parking_lot = { workspace = true }
 [[test]]
 name = "media_engine"
 harness = false
+
+# (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kompoz-cpus = { path = "../kompoz-cpus" }

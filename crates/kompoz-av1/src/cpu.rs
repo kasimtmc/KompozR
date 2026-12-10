@@ -4,6 +4,7 @@
 // Copyright © 2023-2024, VideoLAN, dav1d authors, and Internet Security Research Group
 // SPDX-License-Identifier: BSD-2-Clause (see LICENSE)
 
+#[cfg(target_family = "wasm")]
 use kompoz_thread::available_parallelism;
 use std::ffi::c_uint;
 use std::num::NonZero;
@@ -243,5 +244,10 @@ pub(crate) fn rav1d_init_cpu() {
 
 #[cold]
 pub(crate) fn rav1d_num_logical_processors() -> NonZero<usize> {
+    // (KompozR: the fast cores outside the web — a slow core's thread held the others back on a phone: 1080p at 151
+    // frames a second on all 8 cores against 228 on its 6 fast ones)
+    #[cfg(not(target_family = "wasm"))]
+    return NonZero::new(kompoz_cpus::fast_cores()).unwrap_or(NonZero::new(1).unwrap());
+    #[cfg(target_family = "wasm")]
     available_parallelism().unwrap_or(NonZero::new(1).unwrap())
 }
