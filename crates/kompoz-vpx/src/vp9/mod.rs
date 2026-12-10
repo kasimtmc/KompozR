@@ -27,6 +27,7 @@ use tile::{FrameInfo, MiInfo, PrevMv, RefView, TileCtx};
 
 use crate::frame::{FramePool, Pixel, Samples};
 use crate::wavefront::{AbortOnDrop, FailOnUnwind, Halo, Pipe};
+use crate::workers::Workers;
 use crate::{ColorSpace, Error, Frame, Result};
 
 /// A decoded frame kept in one of the eight reference slots.
@@ -80,6 +81,8 @@ pub struct Vp9Decoder {
     /// Frame-parallel decoding's threads (started with its first frame), the frames they decode (oldest first),
     /// the last frame's place in decoding order, and frames done and not handed out yet.
     engine: Option<fp::Engine>,
+    /// Plain decoding's threads, kept from frame to frame.
+    workers: Workers,
     flying: VecDeque<Flying>,
     seq: u64,
     /// The frames done and not handed out yet, each with its packet's tag.
@@ -158,6 +161,7 @@ impl Vp9Decoder {
             ref_meta: [None; 8],
             frame_parallel: false,
             engine: None,
+            workers: Workers::default(),
             flying: VecDeque::new(),
             seq: 0,
             ready: VecDeque::new(),
@@ -187,7 +191,8 @@ impl Vp9Decoder {
         if let Some(e) = &engine {
             e.cancel_all();
         }
-        *self = Vp9Decoder { frame_parallel, engine, ..Vp9Decoder::with_threads(threads) };
+        let workers = std::mem::take(&mut self.workers);
+        *self = Vp9Decoder { frame_parallel, engine, workers, ..Vp9Decoder::with_threads(threads) };
     }
 
     /// The frames held back, one a call (`None` once there are none): only frame-parallel decoding holds any
@@ -574,7 +579,7 @@ impl Vp9Decoder {
             };
             let threads = self.threads.min(tile_cols);
             let results: Vec<Result<()>> = if row_mt {
-                std::thread::scope(|s| {
+                self.workers.scope(|s| {
                     let parsing: Vec<_> = ctxs
                         .iter_mut()
                         .zip(&tile_data)
@@ -602,7 +607,7 @@ impl Vp9Decoder {
                 let per = tile_cols.div_ceil(threads);
                 let decoders = tile_cols.div_ceil(per);
                 let filterers = if lff.is_some() { self.threads - decoders } else { 0 };
-                std::thread::scope(|s| {
+                self.workers.scope(|s| {
                     let filtering: Vec<_> = (0..filterers).map(|_| s.spawn(move || job.filter_rows(true))).collect();
                     let decoding: Vec<_> = ctxs
                         .chunks_mut(per)
