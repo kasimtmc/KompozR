@@ -59,11 +59,18 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 mod software_decoder;
+mod software_sound;
 
 /// (stage 18) How many times KompozR's decoder elements (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`,
 /// `kompoztheoradec`) opened to decode a stream in this process: which decoder played, for tests and diagnostics.
 pub fn kompoz_decoders_opened() -> u64 {
     software_decoder::OPENED.load(Ordering::Relaxed)
+}
+
+/// (stage 18) How many times KompozR's sound decoder elements (`kompozopusdec`, `kompozvorbisdec`, `kompozflacdec`,
+/// `kompozmpadec`) opened to decode a stream in this process.
+pub fn kompoz_sound_decoders_opened() -> u64 {
+    software_sound::OPENED.load(Ordering::Relaxed)
 }
 
 type Ptr = *mut c_void;
@@ -417,6 +424,16 @@ functions! {
     gst_buffer_add_video_meta_full: fn(*mut Buffer, c_uint, c_int, c_uint, c_uint, c_uint, *const usize, *const c_int) -> Ptr = c"gst_buffer_add_video_meta_full";
     gst_video_format_from_string: fn(*const c_char) -> c_int = c"gst_video_format_from_string";
     gst_video_decoder_get_type: fn() -> GType = c"gst_video_decoder_get_type";
+    // (stage 18) The audio library: KompozR's sound decoder elements
+    gst_audio_decoder_get_type: fn() -> GType = c"gst_audio_decoder_get_type";
+    gst_audio_decoder_finish_frame: fn(Ptr, Ptr, c_int) -> c_int = c"gst_audio_decoder_finish_frame";
+    gst_audio_decoder_set_output_format: fn(Ptr, Ptr) -> Gboolean = c"gst_audio_decoder_set_output_format";
+    gst_audio_info_new: fn() -> Ptr = c"gst_audio_info_new";
+    gst_audio_info_set_format: fn(Ptr, c_int, c_int, c_int, *const c_int) = c"gst_audio_info_set_format";
+    gst_audio_info_free: fn(Ptr) = c"gst_audio_info_free";
+    gst_audio_format_from_string: fn(*const c_char) -> c_int = c"gst_audio_format_from_string";
+    gst_buffer_new_memdup: fn(Ptr, usize) -> *mut Buffer = c"gst_buffer_new_memdup";
+    g_value_get_int: fn(Ptr) -> c_int = c"g_value_get_int";
     gst_video_info_to_caps: fn(Ptr) -> Ptr = c"gst_video_info_to_caps";
     // (the layouts' test: GStreamer's own)
     #[cfg_attr(not(test), allow(dead_code))]
@@ -467,7 +484,8 @@ impl Lib {
         let gobject = Library::open(&["libgobject-2.0.so.0"])?;
         let video = Library::open(&["libgstvideo-1.0.so.0", "libgstvideo-1.0.so"])?;
         let allocators = Library::open(&["libgstallocators-1.0.so.0", "libgstallocators-1.0.so"])?;
-        let f = Functions::load(&[&gst, &app, &pbutils, &glib, &gobject, &video, &allocators])?;
+        let audio = Library::open(&["libgstaudio-1.0.so.0", "libgstaudio-1.0.so"])?;
+        let f = Functions::load(&[&gst, &app, &pbutils, &glib, &gobject, &video, &allocators, &audio])?;
         let mut error: *mut GError = std::ptr::null_mut();
         // SAFETY: GStreamer's initialization, without arguments; idempotent if the process initialized it already.
         let ok = unsafe { (f.gst_init_check)(std::ptr::null_mut(), std::ptr::null_mut(), &mut error) };
@@ -483,7 +501,7 @@ impl Lib {
         }
         // SAFETY: the reference the lookup gave.
         unsafe { (f.gst_object_unref)(playbin) };
-        Ok(Lib { f, _libraries: vec![gst, app, pbutils, glib, gobject, video, allocators] })
+        Ok(Lib { f, _libraries: vec![gst, app, pbutils, glib, gobject, video, allocators, audio] })
     }
 }
 
@@ -494,6 +512,7 @@ fn lib() -> Result<&'static Lib, &'static str> {
         Ok(lib) => {
             // (stage 18) KompozR's decoders, as elements of this process
             software_decoder::register(&lib.f);
+            software_sound::register(&lib.f);
             Ok(lib)
         }
         Err(why) => {

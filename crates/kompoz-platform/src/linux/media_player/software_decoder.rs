@@ -150,13 +150,43 @@ pub(super) struct TypeInfo {
     value_table: Ptr,
 }
 
+impl TypeInfo {
+    /// (stage 18) A class of `class_size` bytes made by `class_init` (given `class_data`), its instances
+    /// `instance_size` bytes.
+    pub(super) fn new(
+        class_size: u16,
+        class_init: unsafe extern "C" fn(Ptr, Ptr),
+        class_data: Ptr,
+        instance_size: u16,
+    ) -> TypeInfo {
+        TypeInfo {
+            class_size,
+            base_init: std::ptr::null_mut(),
+            base_finalize: std::ptr::null_mut(),
+            class_init: Some(class_init),
+            class_finalize: std::ptr::null_mut(),
+            class_data,
+            instance_size,
+            n_preallocs: 0,
+            instance_init: None,
+            value_table: std::ptr::null_mut(),
+        }
+    }
+}
+
 /// `GTypeQuery`.
 #[repr(C)]
 pub(super) struct TypeQuery {
     r#type: GType,
     type_name: *const c_char,
-    class_size: c_uint,
-    instance_size: c_uint,
+    pub class_size: c_uint,
+    pub instance_size: c_uint,
+}
+
+impl Default for TypeQuery {
+    fn default() -> TypeQuery {
+        TypeQuery { r#type: 0, type_name: std::ptr::null(), class_size: 0, instance_size: 0 }
+    }
 }
 
 // The parts of `GstVideoDecoderClass`, `GstVideoCodecFrame`, `GstVideoCodecState` and `GstVideoInfo` used, as byte
@@ -207,6 +237,7 @@ pub(super) fn forget(pipeline: Ptr) {
 /// Whether KompozR's element of a stream's codec is a decoder decodebin3 would plug.
 pub(super) fn is_ours(name: &str) -> bool {
     ELEMENTS.iter().any(|(codec, n, _)| codec.decodes() && n.to_bytes() == name.as_bytes())
+        || super::software_sound::is_ours(name)
 }
 
 /// Registers the elements (once, after GStreamer started).
@@ -359,7 +390,7 @@ unsafe fn state<'a>(element: Ptr) -> &'a mut Option<Box<Decoder>> {
 ///
 /// # Safety
 /// `element` is a live GstObject.
-unsafe fn session_of(f: &Functions, element: Ptr) -> (Option<Ptr>, ExtensionRendererMode) {
+pub(super) unsafe fn session_of(f: &Functions, element: Ptr) -> (Option<Ptr>, ExtensionRendererMode) {
     let modes = MODES.lock().unwrap_or_else(|e| e.into_inner()).clone();
     // SAFETY: the parents, each a new reference released here.
     unsafe {
@@ -498,7 +529,7 @@ unsafe extern "C" fn stop(element: Ptr) -> Gboolean {
 ///
 /// # Safety
 /// `buffer` is null or a live GstBuffer.
-unsafe fn bytes_of(f: &Functions, buffer: Ptr) -> Vec<u8> {
+pub(super) unsafe fn bytes_of(f: &Functions, buffer: Ptr) -> Vec<u8> {
     if buffer.is_null() {
         return Vec::new();
     }
@@ -587,7 +618,7 @@ unsafe extern "C" fn set_format(element: Ptr, input: Ptr) -> Gboolean {
 ///
 /// # Safety
 /// `caps` are live caps.
-unsafe fn stream_headers(f: &Functions, caps: Ptr) -> Vec<Vec<u8>> {
+pub(super) unsafe fn stream_headers(f: &Functions, caps: Ptr) -> Vec<Vec<u8>> {
     // SAFETY: the structure's array value and its buffers, borrowed.
     unsafe {
         let st = (f.gst_caps_get_structure)(caps, 0);
@@ -720,7 +751,7 @@ unsafe fn error(f: &Functions, element: Ptr, why: &str) -> c_int {
 ///
 /// # Safety
 /// `element` is a live element.
-unsafe fn post_error(f: &Functions, element: Ptr, domain: u32, code: c_int, text: &str) {
+pub(super) unsafe fn post_error(f: &Functions, element: Ptr, domain: u32, code: c_int, text: &str) {
     let text = CString::new(text).unwrap_or_default();
     // SAFETY: the message's strings are GLib's copies (the message takes them).
     unsafe {

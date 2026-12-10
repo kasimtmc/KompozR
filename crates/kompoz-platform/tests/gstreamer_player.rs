@@ -424,7 +424,7 @@ mod linux {
 
     // ---- (stage 18) KompozR's decoders as GStreamer elements ----
 
-    use kompoz_platform::linux::media_player::kompoz_decoders_opened;
+    use kompoz_platform::linux::media_player::{kompoz_decoders_opened, kompoz_sound_decoders_opened};
 
     pub fn engine(mode: ExtensionRendererMode) -> Rc<dyn PlaybackEngine> {
         Rc::new(GstEngine::new(false, Some("fakeaudiosink")).with_mode(mode))
@@ -673,6 +673,73 @@ mod linux {
         frame.into_inner().unwrap_or_else(|| panic!("{file:?}: a frame"))
     }
 
+    /// (stage 18) Opus, Vorbis, FLAC and MPEG audio (Layers II and III) decoded by KompozR's sound decoders inside
+    /// GStreamer's pipeline (PREFER) from every container that carries them: ready at the file's length, the sound
+    /// track playable, heard (the output's level of the tone), a seek, the end reached on the clock. Then the mode:
+    /// ON takes KompozR's for Opus (GStreamer's ranked out in `main`) and leaves Vorbis to GStreamer's own; OFF leaves
+    /// Opus undecoded (its track not playable). Files made with the local FFmpeg (each skipped without its encoder).
+    pub fn kompoz_sound_decoders_play_and_seek(dir: &Path) {
+        let dir = dir.join("sound");
+        let _ = std::fs::create_dir_all(&dir);
+        let tone = "sine=f=440:d=2:r=48000";
+        let cases: [(&str, &[&str]); 12] = [
+            ("opus.opus", &["-c:a", "libopus"]),
+            ("opus.webm", &["-c:a", "libopus"]),
+            ("opus.mp4", &["-c:a", "libopus"]),
+            ("vorbis.ogg", &["-c:a", "libvorbis"]),
+            ("vorbis.webm", &["-c:a", "libvorbis"]),
+            ("flac.flac", &["-c:a", "flac"]),
+            ("flac.oga", &["-c:a", "flac"]),
+            ("flac.mka", &["-c:a", "flac"]),
+            ("flac.mp4", &["-c:a", "flac"]),
+            ("mp3.mp3", &["-c:a", "libmp3lame"]),
+            ("mp3.mka", &["-c:a", "libmp3lame"]),
+            ("mp2.mp2", &["-c:a", "mp2"]),
+        ];
+        let play = |mode, file: &Path| {
+            let before = kompoz_sound_decoders_opened();
+            let t = common::Player::new(engine(mode));
+            t.open(&file.display().to_string(), PAUSE);
+            let done = t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some());
+            let sound = t.player.tracks().into_iter().find(|t| t.r#type == TrackType::AUDIO);
+            (done, sound.is_some_and(|s| s.playable), kompoz_sound_decoders_opened() > before, t)
+        };
+        for (name, args) in cases {
+            let file = dir.join(name);
+            if !ffmpeg_made(&file, tone, args) {
+                println!("{name}: not made (no encoder): left out");
+                continue;
+            }
+            let (done, playable, ours, t) = play(ExtensionRendererMode::PREFER, &file);
+            let p = &t.player;
+            assert!(done, "{name}: opens");
+            assert_eq!(p.error(), None, "{name}");
+            assert!(ours && playable, "{name}: KompozR's decoder decodes it ({ours}), its track playable ({playable})");
+            assert!((1_900..=2_150).contains(&p.duration_ms()), "{name}: {} ms", p.duration_ms());
+            p.play();
+            let heard = t.until(Duration::from_secs(3), |p| p.output_level_db().is_some_and(|l| l > -40.0));
+            assert!(heard, "{name}: the tone heard ({:?})", p.output_level_db());
+            p.seek_to_millis(1_500);
+            let ended = Rc::new(Cell::new(false));
+            let e = ended.clone();
+            p.set_on_playback_ended(Some(Rc::new(move || e.set(true))));
+            assert!(t.until(Duration::from_secs(5), |_| ended.get()), "{name}: ends after a seek to 1.5 s");
+            assert_eq!(p.error(), None, "{name}");
+        }
+        let opus = dir.join("opus.opus");
+        if opus.is_file() {
+            let (done, playable, ours, _t) = play(ExtensionRendererMode::ON, &opus);
+            assert!(done && playable && ours, "ON, no other Opus decoder: ours ({playable}, {ours})");
+            let (_, playable, ours, _t) = play(ExtensionRendererMode::OFF, &opus);
+            assert!(!playable && !ours, "OFF: none ({playable}, {ours})");
+        }
+        let vorbis = dir.join("vorbis.ogg");
+        if vorbis.is_file() {
+            let (done, playable, ours, _t) = play(ExtensionRendererMode::ON, &vorbis);
+            assert!(done && playable && !ours, "ON with GStreamer's Vorbis decoder: its own ({ours})");
+        }
+    }
+
     /// FFmpeg makes `file` (once) from a lavfi source and these arguments; false where it can't.
     fn ffmpeg_made(file: &Path, source: &str, args: &[&str]) -> bool {
         file.is_file()
@@ -856,9 +923,13 @@ fn main() {
         // (stage 18) No DTS decoder, as on most phones: GStreamer reads this as it starts, before anything else runs
         let ranks = std::env::var("GST_PLUGIN_FEATURE_RANK").unwrap_or_default();
         // (stage 18) Nor a Theora one (the_mode_chooses_the_decoder: KompozR's in its place)
-        let ranks = [ranks.as_str(), "dtsdec:NONE,avdec_dca:NONE,theoradec:NONE,avdec_theora:NONE"]
-            .into_iter()
-            .filter(|r| !r.is_empty());
+        // (stage 18) Nor an Opus one (kompoz_sound_decoders_play_and_seek: KompozR's in its place)
+        let ranks = [
+            ranks.as_str(),
+            "dtsdec:NONE,avdec_dca:NONE,theoradec:NONE,avdec_theora:NONE,opusdec:NONE,avdec_opus:NONE",
+        ]
+        .into_iter()
+        .filter(|r| !r.is_empty());
         // SAFETY: the process's only thread yet.
         unsafe { std::env::set_var("GST_PLUGIN_FEATURE_RANK", ranks.collect::<Vec<_>>().join(",")) };
         let required = std::env::var("KOMPOZ_GSTREAMER_REQUIRED").is_ok_and(|v| v == "1");
@@ -899,6 +970,13 @@ fn main() {
             // (stage 18) KompozR's decoders inside GStreamer's pipeline.
             ("kompoz_decoders_play_and_seek", Box::new(linux::kompoz_decoders_play_and_seek)),
             ("the_mode_chooses_the_decoder", Box::new(linux::the_mode_chooses_the_decoder)),
+            (
+                "kompoz_sound_decoders_play_and_seek",
+                Box::new({
+                    let dir = dir.clone();
+                    move || linux::kompoz_sound_decoders_play_and_seek(&dir)
+                }),
+            ),
             (
                 "planar_formats_come_to_the_gpu_as_decoded",
                 Box::new(move || linux::planar_formats_come_to_the_gpu_as_decoded(&formats_dir)),
