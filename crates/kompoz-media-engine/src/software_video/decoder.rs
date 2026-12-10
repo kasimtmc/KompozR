@@ -36,7 +36,7 @@ pub struct SoftwareVideoDecoder {
     hints: StreamHints,
     /// (stage 18) The dynamic HDR metadata carried beside coded frames (their T.35 messages), by the time of the
     /// frame they go with, until it is decoded (AV1 gives its frames a few later).
-    side: std::collections::VecDeque<(i64, DynamicHdr)>,
+    side: std::collections::VecDeque<(i64, DynamicHdr, bool)>,
     /// Frames not shown since the decoder was made or reset (the first frames after a seek may be decoded from a
     /// stream whose key frame the decoder didn't see: those it refuses are told apart from a stream's damage).
     decoded: u64,
@@ -119,34 +119,57 @@ impl SoftwareVideoDecoder {
             if self.side.len() >= 64 {
                 self.side.pop_front();
             }
-            self.side.push_back((coded.pts_us, d));
+            self.side.push_back((coded.pts_us, d, false));
         }
-        let from = out.len();
-        let result = self.decode(&coded.data, coded.pts_us, out);
-        self.attach_side(&mut out[from..]);
-        result
+        self.decode(&coded.data, coded.pts_us, out)
     }
 
-    /// Gives frames the dynamic metadata carried beside their coded frames, and forgets what was given.
+    /// Gives frames the dynamic metadata carried beside their coded frames (or in their AV1 temporal units: what
+    /// the frame shown there has, whatever its picture got), and forgets what was given.
     fn attach_side(&mut self, frames: &mut [DecodedFrame]) {
         if self.side.is_empty() {
             return;
         }
         for f in frames.iter_mut() {
-            if let Some(i) = self.side.iter().position(|(pts, _)| *pts == f.pts_us) {
-                let (_, d) = self.side.remove(i).unwrap_or_default();
-                f.frame.dynamic_hdr = f.frame.dynamic_hdr.or(Some(d));
+            if let Some(i) = self.side.iter().position(|(pts, _, _)| *pts == f.pts_us) {
+                let (_, d, unit) = self.side.remove(i).unwrap_or_default();
+                f.frame.dynamic_hdr = if unit { Some(d) } else { f.frame.dynamic_hdr.or(Some(d)) };
             }
         }
-        // (a frame never output, AV1's hidden ones: no older than the newest given)
+        // (a frame never output: no older than the newest given)
         if let Some(last) = frames.iter().map(|f| f.pts_us).max() {
-            self.side.retain(|(pts, _)| *pts > last);
+            self.side.retain(|(pts, _, _)| *pts > last);
         }
     }
 
     /// Decodes a coded frame shown at `pts_us`, the frames it gives (none, one; AV1 with threads gives them a few
     /// frames later) added to `out`.
+    ///
+    /// (stage 18) An AV1 temporal unit's dynamic HDR metadata (HDR10+'s, or a Dolby Vision RPU's level 1, in ITU-T
+    /// T.35 metadata OBUs) is the frame it shows': the AV1 decoder gives a unit's metadata to the next frame it
+    /// decodes, which is a hidden one (an alternate reference, shown later) where the unit has one before the frame
+    /// it shows.
     pub fn decode(&mut self, data: &[u8], pts_us: i64, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
+        if self.codec == VideoCodec::Av1
+            && let Some(d) = kompoz_graphics::video::dynamic::dynamic_in_sample(
+                data,
+                kompoz_graphics::video::dynamic::SampleCodec::Av1,
+                0,
+            )
+        {
+            self.side.retain(|(pts, _, _)| *pts != pts_us);
+            if self.side.len() >= 64 {
+                self.side.pop_front();
+            }
+            self.side.push_back((pts_us, d, true));
+        }
+        let from = out.len();
+        let result = self.decode_frames(data, pts_us, out);
+        self.attach_side(&mut out[from..]);
+        result
+    }
+
+    fn decode_frames(&mut self, data: &[u8], pts_us: i64, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
         let _ = (data, pts_us, &out);
         match &mut self.inner {
             #[cfg(feature = "av1")]
