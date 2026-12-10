@@ -156,6 +156,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
         colors::pictures_in_their_own_colors_tile_paint_and_are_drawn_into,
     ),
     ("ycbcr_frames_are_made_rgb", video::ycbcr_frames_are_made_rgb),
+    ("grey_frames_of_every_depth_are_alike", video::grey_frames_of_every_depth_are_alike),
     ("chroma_is_sampled_at_its_siting", video::chroma_is_sampled_at_its_siting),
     ("frames_are_turned_and_in_their_channels_order", video::frames_are_turned_and_in_their_channels_order),
     ("hdr_frames_are_tone_mapped_for_sdr", video::hdr_frames_are_tone_mapped_for_sdr),
@@ -171,6 +172,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
         "colour_transforms_and_dynamic_metadata_match_the_model",
         video::colour_transforms_and_dynamic_metadata_match_the_model,
     ),
+    ("layer_buffers_get_the_frame_as_the_window_draws_it", video::layer_buffers_get_the_frame_as_the_window_draws_it),
     #[cfg(all(target_os = "linux", not(target_os = "android")))]
     ("dmabuf_frames_are_imported", video::dmabuf_frames_are_imported),
 ];

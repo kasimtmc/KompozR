@@ -41,7 +41,8 @@ use std::sync::{Arc, Mutex};
 ///
 /// RGB coded in planes (VP9's sRGB, AV1's and H.273's identity matrix: G, B and R in the luma, Cb and Cr planes; FFmpeg's
 /// gbrp) is a 4:4:4 format whose colour says [`YCbCrMatrix::Identity`]. Luma alone (AV1's monochrome; FFmpeg's gray):
-/// `Gray8`, `Gray10`, `Gray12` in one plane, its chroma neutral (grey).
+/// `Gray8`, `Gray10`, `Gray12` in one plane, its chroma neutral (grey); (stage 18) `Gray16`: 16 bits (GStreamer's
+/// GRAY16_LE, a 16-bit greyscale picture's).
 ///
 /// RGB in one plane: `Bgra8`, `Rgba8`, `Rgb10a2` (10 bits a color, Vulkan's A2B10G10R10, Metal's RGB10A2), `Rgba16f`
 /// (half floats, linear: what an HDR decoder may give, Windows' scRGB).
@@ -66,6 +67,7 @@ pub enum VideoPixelFormat {
     Gray8,
     Gray10,
     Gray12,
+    Gray16,
     Bgra8,
     Rgba8,
     Rgb10a2,
@@ -74,11 +76,11 @@ pub enum VideoPixelFormat {
 
 impl VideoPixelFormat {
     /// Every format.
-    pub const ALL: [VideoPixelFormat; 23] = {
+    pub const ALL: [VideoPixelFormat; 24] = {
         use VideoPixelFormat::*;
         [
             Nv12, P010, P012, P016, I420, I010, I012, I422, I210, I212, I444, I410, I412, I440, I440_10, I440_12,
-            Gray8, Gray10, Gray12, Bgra8, Rgba8, Rgb10a2, Rgba16f,
+            Gray8, Gray10, Gray12, Gray16, Bgra8, Rgba8, Rgb10a2, Rgba16f,
         ]
     };
 
@@ -87,7 +89,7 @@ impl VideoPixelFormat {
         use VideoPixelFormat::*;
         match self {
             Nv12 | P010 | P012 | P016 => 2,
-            Gray8 | Gray10 | Gray12 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => 1,
+            Gray8 | Gray10 | Gray12 | Gray16 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => 1,
             I420 | I010 | I012 | I422 | I210 | I212 | I444 | I410 | I412 | I440 | I440_10 | I440_12 => 3,
         }
     }
@@ -102,7 +104,10 @@ impl VideoPixelFormat {
 
     /// Whether it is luma alone (its chroma neutral: grey).
     pub const fn is_monochrome(self) -> bool {
-        matches!(self, VideoPixelFormat::Gray8 | VideoPixelFormat::Gray10 | VideoPixelFormat::Gray12)
+        matches!(
+            self,
+            VideoPixelFormat::Gray8 | VideoPixelFormat::Gray10 | VideoPixelFormat::Gray12 | VideoPixelFormat::Gray16
+        )
     }
 
     /// How its chroma is subsampled: log2 of the factor across and down ((1, 1) 4:2:0, (1, 0) 4:2:2, (0, 0) 4:4:4,
@@ -113,7 +118,7 @@ impl VideoPixelFormat {
             Nv12 | P010 | P012 | P016 | I420 | I010 | I012 => (1, 1),
             I422 | I210 | I212 => (1, 0),
             I440 | I440_10 | I440_12 => (0, 1),
-            I444 | I410 | I412 | Gray8 | Gray10 | Gray12 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => (0, 0),
+            I444 | I410 | I412 | Gray8 | Gray10 | Gray12 | Gray16 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => (0, 0),
         }
     }
 
@@ -122,7 +127,8 @@ impl VideoPixelFormat {
         use VideoPixelFormat::*;
         match self {
             Nv12 | I420 | I422 | I444 | I440 | Gray8 => 1,
-            P010 | P012 | P016 | I010 | I012 | I210 | I212 | I410 | I412 | I440_10 | I440_12 | Gray10 | Gray12 => 2,
+            P010 | P012 | P016 | I010 | I012 | I210 | I212 | I410 | I412 | I440_10 | I440_12 | Gray10 | Gray12
+            | Gray16 => 2,
             Rgba16f => 8,
             Bgra8 | Rgba8 | Rgb10a2 => 4,
         }
@@ -137,7 +143,7 @@ impl VideoPixelFormat {
             // (High bits: a 10-bit code c is stored as c << 6, read as c * 64 / 65535.)
             P010 => (10, 65535.0 / 64.0),
             P012 => (12, 65535.0 / 16.0),
-            P016 => (16, 65535.0),
+            P016 | Gray16 => (16, 65535.0),
             // (Low bits: read as c / 65535; a 12-bit code's 4095 as 4095 / 65535.)
             I010 | I210 | I410 | I440_10 | Gray10 => (10, 65535.0),
             I012 | I212 | I412 | I440_12 | Gray12 => (12, 65535.0),
@@ -182,6 +188,7 @@ impl VideoPixelFormat {
             (true, 8, _) => Gray8,
             (true, 10, _) => Gray10,
             (true, 12, _) => Gray12,
+            (true, 16, _) => Gray16,
             (false, 8, (1, 1)) => I420,
             (false, 10, (1, 1)) => I010,
             (false, 12, (1, 1)) => I012,

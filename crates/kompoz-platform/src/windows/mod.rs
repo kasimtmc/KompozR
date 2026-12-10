@@ -90,6 +90,7 @@ mod notification_area;
 mod ole;
 mod pointer;
 mod settings;
+mod sound_output;
 pub mod sys;
 mod tray;
 mod tsf;

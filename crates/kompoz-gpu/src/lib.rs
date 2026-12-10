@@ -18,5 +18,6 @@ pub mod golden;
 pub mod path;
 pub mod renderer;
 pub mod shaders;
+pub mod video_layer;
 
 pub use renderer::{HdrEncoding, Renderer, VideoTarget};

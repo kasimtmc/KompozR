@@ -783,6 +783,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-flac"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-fluent"
 version = "0.1.0"
 dependencies = [
@@ -1086,9 +1090,13 @@ dependencies = [
  "kompoz-av1",
  "kompoz-coroutines",
  "kompoz-filekit",
+ "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-mp3",
+ "kompoz-opus",
  "kompoz-runtime",
  "kompoz-theora",
+ "kompoz-vorbis",
  "kompoz-vpx",
  "parking_lot",
 ]
@@ -1152,6 +1160,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-mp3"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-navigation"
 version = "0.1.0"
 dependencies = [
@@ -1192,6 +1204,10 @@ dependencies = [
  "kompoz-test",
  "kompoz-ui",
 ]
+
+[[package]]
+name = "kompoz-opus"
+version = "0.1.0"
 
 [[package]]
 name = "kompoz-placeholder"
@@ -1462,6 +1478,10 @@ dependencies = [
  "kompoz-text",
  "kompoz-ui",
 ]
+
+[[package]]
+name = "kompoz-vorbis"
+version = "0.1.0"
 
 [[package]]
 name = "kompoz-vpx"

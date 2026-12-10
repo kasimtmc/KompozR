@@ -112,7 +112,7 @@ fn plane_formats(format: VideoPixelFormat) -> (&'static [Format], bool) {
             (&[Format::R16, Format::R16, Format::R16], false)
         }
         P::Gray8 => (&[Format::R8], false),
-        P::Gray10 | P::Gray12 => (&[Format::R16], false),
+        P::Gray10 | P::Gray12 | P::Gray16 => (&[Format::R16], false),
         P::Bgra8 => (&[Format::Rgba8], true),
         P::Rgba8 => (&[Format::Rgba8], false),
         P::Rgb10a2 => (&[Format::Rgb10a2], false),

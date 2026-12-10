@@ -7,9 +7,21 @@
 //! Windows has no decoder of (`MFTEnumEx` finds none: no AV1 Video Extension, no VP9 Video Extensions from the
 //! Store, no GPU decoding them), `PREFER` all three (ours first: `MFTEnumEx` lists the MFTs registered in the process
 //! before every other — hardware, Store and system ones — and the media engine's topology tries them in that order),
-//! `OFF` none. A registration is the process's, not a player's (Media Foundation has nothing narrower): each engine
-//! holds one ([`Registration`]) and a codec is registered while any engine alive wants ours for it — two players
-//! with different modes at once get what the more permissive one asks for.
+//! `OFF` none. A registration is the process's (Media Foundation has nothing narrower): each engine holds one
+//! ([`Registration`]) and a codec is registered while any engine alive wants ours for it.
+//!
+//! (stage 18) The choice is each player's all the same: a session's media source is made by the media engine's
+//! extension of ours ([`SessionExtension`], `MF_MEDIA_ENGINE_EXTENSION`), which tags its streams' media types with
+//! the session ([`KOMPOZ_SESSION`]: a [`SessionLink`]'s token). The transform refuses an input type
+//! (`SetInputType`: the topology then tries the next decoder) unless that session's mode uses ours for the codec —
+//! two players with different modes at once each get their own. Types no session tagged (a thumbnail's source
+//! reader) are taken whenever the codec is registered.
+//!
+//! A session's frames also go to it as decoded ([`SessionLink::frame_at`], by their time): the session shows those
+//! instead of the media engine's conversion of the samples (its video processor knows only the colours Media
+//! Foundation has names for, and gets 12-bit RGB as 10 bits, 4:4:0 and the 4:2:0 fallbacks' chroma averaged) — the
+//! exact colours (YCgCo, ICtCp, ST 2085, chromaticity-derived matrices, film primaries, BT.1361's curve...), every
+//! layout as it is, and each frame's dynamic HDR metadata (AV1's HDR10+ or Dolby Vision level 1).
 //!
 //! What it gives (see [`media_decoder_pack`](super::media_decoder_pack)): NV12, P010 or P016 for 4:2:0 at 8, 10 or
 //! 12 bits (and luma alone), YUY2 / Y210 / Y216 for 4:2:2 and AYUV / Y416 for 4:4:4 and 4:4:0 (each with the 4:2:0
@@ -33,9 +45,12 @@ use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl};
 use ::windows_core::{BOOL, Error, GUID, IUnknown, Interface, Ref, Result, implement, w};
 use kompoz_media_engine::software_video::{DecodedFrame, SoftwareVideoDecoder, StreamHints, VideoCodec};
-use kompoz_media_engine::{ColorRange, ExtensionRendererMode, VideoBuffer, VideoColor, VideoPixelFormat, YCbCrMatrix};
+use kompoz_media_engine::{
+    ColorRange, ExtensionRendererMode, GpuVideoFrame, VideoBuffer, VideoColor, VideoPixelFormat, YCbCrMatrix,
+};
 use std::collections::VecDeque;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 
 /// The codecs the transform decodes, in the order of [`codec_index`].
 const CODECS: [VideoCodec; 3] = [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8];
@@ -113,6 +128,248 @@ fn enumerate_system_decoders(codec: VideoCodec) -> bool {
         }
     }
     count > 0
+}
+
+// ---- Sessions (stage 18) ----
+
+/// The media type attribute (UINT64) naming the session whose media source made the type: a [`SessionLink`]'s
+/// token.
+pub(super) const KOMPOZ_SESSION: GUID = GUID::from_u128(0x6b6f6d70_6f7a_5200_8000_73657373696f);
+
+/// How many frames a session keeps of what its decoder gave (the media engine holds a few decoded samples ahead).
+const KEPT_FRAMES: usize = 8;
+
+/// A session as KompozR's transforms see it: its mode, and the frames they decoded for it by their time (100 ns
+/// units, the samples'), until the session shows them.
+pub(super) struct SessionLink {
+    pub(super) token: u64,
+    pub(super) mode: ExtensionRendererMode,
+    frames: Mutex<VecDeque<(i64, Arc<GpuVideoFrame>)>>,
+    /// (stage 18) What the session's file's container says: the HDR10+ beside each coded frame (Matroska's
+    /// BlockAdditional, VP9's in WebM), which Media Foundation's sources drop — given to the decoder with its frame.
+    color: Mutex<Option<crate::media_color::MediaColor>>,
+    /// How many input types of its a transform of ours took (tests).
+    #[allow(dead_code)]
+    pub(super) taken: AtomicU64,
+}
+
+static LINKS: Mutex<Vec<(u64, Weak<SessionLink>)>> = Mutex::new(Vec::new());
+
+impl SessionLink {
+    /// A session's link, findable by its token while it lives.
+    pub(super) fn new(mode: ExtensionRendererMode) -> Arc<SessionLink> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let token = NEXT.fetch_add(1, Ordering::Relaxed);
+        let link = Arc::new(SessionLink {
+            token,
+            mode,
+            frames: Mutex::new(VecDeque::new()),
+            color: Mutex::new(None),
+            taken: AtomicU64::new(0),
+        });
+        let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
+        links.retain(|(_, l)| l.strong_count() > 0);
+        links.push((token, Arc::downgrade(&link)));
+        link
+    }
+
+    /// (stage 18) What the session's file's container says, for its frames' decoder.
+    pub(super) fn set_color(&self, color: crate::media_color::MediaColor) {
+        *self.color.lock().unwrap_or_else(|e| e.into_inner()) = Some(color);
+    }
+
+    /// The HDR10+ carried beside the coded frame at `time` (100 ns units) in the session's file.
+    fn beside(&self, time: i64) -> Option<kompoz_graphics::video::DynamicHdr> {
+        let color = self.color.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        color.and_then(|c| c.beside(time / 10))
+    }
+
+    fn of_token(token: u64) -> Option<Arc<SessionLink>> {
+        let links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
+        links.iter().find(|(t, _)| *t == token).and_then(|(_, l)| l.upgrade())
+    }
+
+    /// The link a media type names, if its session is alive.
+    fn of_type(t: &IMFMediaType) -> Option<Arc<SessionLink>> {
+        // SAFETY: a getter of a live media type.
+        unsafe { t.GetUINT64(&KOMPOZ_SESSION) }.ok().and_then(SessionLink::of_token)
+    }
+
+    fn push(&self, time: i64, frame: Arc<GpuVideoFrame>) {
+        let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
+        if frames.len() >= KEPT_FRAMES {
+            frames.pop_front();
+        }
+        frames.push_back((time, frame));
+    }
+
+    fn clear(&self) {
+        self.frames.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    /// The frame shown at `time` (100 ns units: what the media engine's `OnVideoStreamTick` says), taken with those
+    /// before it: the latest at or before it (within a millisecond), if its decoder gave one.
+    pub(super) fn frame_at(&self, time: i64) -> Option<Arc<GpuVideoFrame>> {
+        let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
+        let n = frames.iter().take_while(|(t, _)| *t <= time + 10_000).count();
+        frames.drain(..n).next_back().map(|(_, f)| f)
+    }
+}
+
+/// The media engine's extension of a session: it makes the engine's byte streams and media sources (as Media
+/// Foundation's source resolver does), each media source's streams' types tagged with the session's token.
+#[implement(IMFMediaEngineExtension)]
+pub(super) struct SessionExtension {
+    token: u64,
+}
+
+impl SessionExtension {
+    pub(super) fn of(link: &SessionLink) -> IMFMediaEngineExtension {
+        SessionExtension { token: link.token }.into()
+    }
+}
+
+/// Every media type of a source's streams tagged with `token` (the presentation descriptors a source makes share
+/// its stream descriptors, and their types: the media engine's topology reads these).
+pub(super) fn tag_source(source: &IMFMediaSource, token: u64) -> Result<()> {
+    // SAFETY: the source's descriptors and their media types, live COM objects, read and set.
+    unsafe {
+        let pd = source.CreatePresentationDescriptor()?;
+        for i in 0..pd.GetStreamDescriptorCount()? {
+            let mut selected = BOOL(0);
+            let mut sd = None;
+            pd.GetStreamDescriptorByIndex(i, &mut selected, &mut sd)?;
+            let Some(handler) = sd.and_then(|sd| sd.GetMediaTypeHandler().ok()) else { continue };
+            for k in 0..handler.GetMediaTypeCount().unwrap_or(0) {
+                if let Ok(t) = handler.GetMediaTypeByIndex(k) {
+                    t.SetUINT64(&KOMPOZ_SESSION, token)?;
+                }
+            }
+            if let Ok(t) = handler.GetCurrentMediaType() {
+                t.SetUINT64(&KOMPOZ_SESSION, token)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What the media engine asks the extension for, made as its own resolver makes it.
+///
+/// # Safety
+/// The arguments are the media engine's live objects.
+unsafe fn create_object(
+    url: &::windows_core::BSTR,
+    stream: Option<&IMFByteStream>,
+    kind: MF_OBJECT_TYPE,
+    token: u64,
+) -> Result<IUnknown> {
+    // SAFETY: a resolver of our own, called as the media engine's would be; the source tagged.
+    unsafe {
+        let resolver = MFCreateSourceResolver()?;
+        // (a file's URL as its path: what every resolver reads, wine's too)
+        let url = url.to_string();
+        let url = match url.strip_prefix("file:").and(kompoz_media_engine::http::local_path(&url)) {
+            Some(path) => ::windows_core::HSTRING::from(path.display().to_string().replace('/', "\\")),
+            None => ::windows_core::HSTRING::from(url),
+        };
+        let (mut made, mut object) = (MF_OBJECT_INVALID, None);
+        let read = MF_RESOLUTION_READ.0 | MF_RESOLUTION_CONTENT_DOES_NOT_HAVE_TO_MATCH_EXTENSION_OR_MIME_TYPE.0;
+        if kind == MF_OBJECT_BYTESTREAM {
+            resolver.CreateObjectFromURL(
+                &url,
+                (MF_RESOLUTION_BYTESTREAM.0 | read) as u32,
+                None,
+                &mut made,
+                &mut object,
+            )?;
+        } else if let Some(stream) = stream {
+            let flags = (MF_RESOLUTION_MEDIASOURCE.0 | read) as u32;
+            resolver.CreateObjectFromByteStream(stream, &url, flags, None, &mut made, &mut object)?;
+        } else {
+            resolver.CreateObjectFromURL(
+                &url,
+                (MF_RESOLUTION_MEDIASOURCE.0 | read) as u32,
+                None,
+                &mut made,
+                &mut object,
+            )?;
+        }
+        let object = object.ok_or_else(|| Error::from(MF_E_UNSUPPORTED_BYTESTREAM_TYPE))?;
+        if let Ok(source) = object.cast::<IMFMediaSource>() {
+            tag_source(&source, token)?;
+        }
+        Ok(object)
+    }
+}
+
+/// A raw COM pointer carried to the thread that answers (the objects are Media Foundation's free-threaded ones).
+struct Carried<T>(T);
+// SAFETY: Media Foundation's callbacks, states and byte streams are free-threaded.
+unsafe impl<T> Send for Carried<T> {}
+
+impl<T> Carried<T> {
+    fn into_inner(self) -> T {
+        self.0
+    }
+}
+
+impl IMFMediaEngineExtension_Impl for SessionExtension_Impl {
+    fn CanPlayType(&self, _: BOOL, _: &::windows_core::BSTR) -> Result<MF_MEDIA_ENGINE_CANPLAY> {
+        // (what the engine itself answers counts)
+        Ok(MF_MEDIA_ENGINE_CANPLAY_NOT_SUPPORTED)
+    }
+
+    fn BeginCreateObject(
+        &self,
+        url: &::windows_core::BSTR,
+        stream: Ref<IMFByteStream>,
+        kind: MF_OBJECT_TYPE,
+        cookie: ::windows_core::OutRef<IUnknown>,
+        callback: Ref<IMFAsyncCallback>,
+        state: Ref<IUnknown>,
+    ) -> Result<()> {
+        let _ = cookie.write(None);
+        let callback = callback.ok()?.clone();
+        let carried = Carried((url.clone(), stream.cloned(), kind, self.token, callback, state.cloned()));
+        // (made on a thread of its own, as Media Foundation's resolver does asynchronously: opening a network
+        // source takes a while)
+        std::thread::Builder::new()
+            .name("kompoz-media-source".into())
+            .spawn(move || {
+                let (url, stream, kind, token, callback, state) = carried.into_inner();
+                // SAFETY: the engine's objects (held), Media Foundation's async result made and invoked once; the
+                // thread in COM's multithreaded apartment.
+                unsafe {
+                    let _ = ::windows::Win32::System::Com::CoInitializeEx(
+                        None,
+                        ::windows::Win32::System::Com::COINIT_MULTITHREADED,
+                    );
+                    let made = create_object(&url, stream.as_ref(), kind, token);
+                    let object = made.as_ref().ok();
+                    if let Ok(result) = MFCreateAsyncResult(object, &callback, state.as_ref()) {
+                        if let Err(e) = &made {
+                            let _ = result.SetStatus(e.code());
+                        }
+                        let _ = MFInvokeCallback(&result);
+                    }
+                }
+            })
+            .map_err(|_| Error::from(E_POINTER))?;
+        Ok(())
+    }
+
+    fn CancelObjectCreation(&self, _: Ref<IUnknown>) -> Result<()> {
+        Ok(())
+    }
+
+    fn EndCreateObject(&self, result: Ref<IMFAsyncResult>) -> Result<IUnknown> {
+        let result = result.ok()?;
+        // SAFETY: the async result made above: its status, then its object.
+        unsafe {
+            result.GetStatus()?;
+            result.GetObject()
+        }
+    }
 }
 
 // ---- Registration ----
@@ -277,6 +534,8 @@ struct State {
     /// The next sample handed out follows a flush or a discontinuity.
     discontinuity: bool,
     attributes: Option<IMFAttributes>,
+    /// (stage 18) The session the input type is of (its frames go to it as decoded too).
+    link: Option<Arc<SessionLink>>,
 }
 
 /// The transform (made by its factory).
@@ -306,6 +565,7 @@ impl SoftwareDecoder {
                 durations: VecDeque::new(),
                 discontinuity: false,
                 attributes: None,
+                link: None,
             }),
         }
         .into()
@@ -427,10 +687,14 @@ fn output_type(shape: &Shape, format: OutFormat, input: Option<&IMFMediaType>) -
     }
 }
 
-/// `frame` packed as `format` in a new sample of Media Foundation's (the frame then dropped: its pooled buffer given
-/// back to the decoder).
-fn sample_of(frame: DecodedFrame, format: OutFormat, duration: Option<i64>, discontinuity: bool) -> Result<IMFSample> {
-    let f = &frame.frame;
+/// `f` (shown at `pts`) packed as `format` in a new sample of Media Foundation's.
+fn sample_of(
+    f: &GpuVideoFrame,
+    pts: i64,
+    format: OutFormat,
+    duration: Option<i64>,
+    discontinuity: bool,
+) -> Result<IMFSample> {
     let VideoBuffer::Planes { data, planes } = &f.buffer else { return Err(MF_E_INVALID_STREAM_DATA.into()) };
     let layout = |i: usize| planes.get(i).map_or((0, 0), |p| (p.offset, p.stride));
     let (x, y, w, h) = f.visible;
@@ -456,8 +720,6 @@ fn sample_of(frame: DecodedFrame, format: OutFormat, duration: Option<i64>, disc
         pack::pack(&src, format, std::slice::from_raw_parts_mut(p, bytes));
         buffer.Unlock()?;
         buffer.SetCurrentLength(bytes as u32)?;
-        let pts = frame.pts_us;
-        drop(frame);
         let sample = MFCreateSample()?;
         sample.AddBuffer(&buffer)?;
         sample.SetSampleTime(pts)?;
@@ -613,6 +875,14 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
         if !ours {
             return Err(MF_E_INVALIDMEDIATYPE.into());
         }
+        // (stage 18) the session's own mode decides; a type of no session's (a thumbnail's reader) is taken, as
+        // the registration (what the engines alive want) says
+        let link = SessionLink::of_type(t);
+        if let Some(l) = &link
+            && !l.mode.uses_ours(system_decoder(self.codec), self.codec.decodes())
+        {
+            return Err(MF_E_INVALIDMEDIATYPE.into());
+        }
         if flags & MFT_SET_TYPE_TEST_ONLY.0 as u32 != 0 {
             return Ok(());
         }
@@ -630,6 +900,10 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
         s.input = Some(t.clone());
         s.decoder = Some(decoder);
         s.durations.clear();
+        if let Some(link) = &link {
+            link.taken.fetch_add(1, Ordering::Relaxed);
+        }
+        s.link = link;
         Ok(())
     }
 
@@ -690,6 +964,9 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
             MFT_MESSAGE_COMMAND_FLUSH => {
                 s.frames.clear();
                 s.durations.clear();
+                if let Some(link) = &s.link {
+                    link.clear();
+                }
                 if let Some(d) = &mut s.decoder {
                     d.reset();
                 }
@@ -739,10 +1016,12 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
             buffer.Lock(&mut p, None, Some(&mut length))?;
             let data = if p.is_null() { &[][..] } else { std::slice::from_raw_parts(p, length as usize) };
             let mut out = Vec::new();
+            // (stage 18) the HDR10+ beside the frame in its file, which the source dropped
+            let beside = s.link.as_ref().and_then(|l| l.beside(time));
             let State { decoder, frames, .. } = &mut *s;
             let Some(decoder) = decoder else { return Err(MF_E_TRANSFORM_TYPE_NOT_SET.into()) };
             // (the time, in 100 ns units, carried through the decoder as it is)
-            let decoded = decoder.decode(data, time, &mut out);
+            let decoded = decoder.decode_with(data, time, beside, &mut out);
             let _ = buffer.Unlock();
             frames.extend(out);
             if let Err(why) = decoded {
@@ -781,7 +1060,11 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
         let Some(frame) = s.frames.pop_front() else { return Err(MF_E_TRANSFORM_NEED_MORE_INPUT.into()) };
         let duration = s.durations.iter().find(|d| d.0 == frame.pts_us).map(|d| d.1);
         let discontinuity = std::mem::take(&mut s.discontinuity);
-        let sample = sample_of(frame, format, duration, discontinuity)?;
+        let sample = sample_of(&frame.frame, frame.pts_us, format, duration, discontinuity)?;
+        // (stage 18) the session shows the frame as decoded; else it is dropped here (its buffer back in the pool)
+        if let Some(link) = &s.link {
+            link.push(frame.pts_us, Arc::new(frame.frame));
+        }
         out.pSample = std::mem::ManuallyDrop::new(Some(sample));
         if !s.frames.is_empty() {
             out.dwStatus = MFT_OUTPUT_DATA_BUFFER_INCOMPLETE.0 as u32;
@@ -857,8 +1140,12 @@ mod tests {
             t.SetOutputType(0, &guess, 0).unwrap();
             let Some(frames) = vp9_frames() else { return };
             let mut times = Vec::new();
-            for (data, time) in &frames {
-                t.ProcessInput(0, &sample(data, *time), 0).unwrap();
+            // (each frame, then the end: VP9's frame-parallel decoder gives the last ones as it is drained)
+            for input in frames.iter().map(Some).chain([None]) {
+                match input {
+                    Some((data, time)) => t.ProcessInput(0, &sample(data, *time), 0).unwrap(),
+                    None => t.ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0).unwrap(),
+                }
                 loop {
                     let mut out = [MFT_OUTPUT_DATA_BUFFER::default()];
                     let mut status = 0;
@@ -885,6 +1172,343 @@ mod tests {
             assert_eq!(times, frames.iter().map(|f| f.1).collect::<Vec<_>>(), "every frame at its time");
             t.ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0).unwrap();
             assert_eq!(t.GetOutputStatus().unwrap(), 0);
+            drop(registration);
+        }
+    }
+
+    /// Media Foundation's async callback, the result handed over.
+    #[implement(IMFAsyncCallback)]
+    struct Done(std::sync::mpsc::Sender<Carried<IMFAsyncResult>>);
+
+    impl IMFAsyncCallback_Impl for Done_Impl {
+        fn GetParameters(&self, _: *mut u32, _: *mut u32) -> Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+
+        fn Invoke(&self, result: Ref<IMFAsyncResult>) -> Result<()> {
+            let _ = self.0.send(Carried(result.ok()?.clone()));
+            Ok(())
+        }
+    }
+
+    /// The video stream's type of a media source the session's extension made of `path` (as the media engine asks
+    /// for it: the extension's begin and end).
+    ///
+    /// # Safety
+    /// Media Foundation started.
+    unsafe fn source_type(link: &SessionLink, path: &std::ffi::OsStr) -> (IMFMediaSource, IMFMediaType) {
+        // (every type of every stream tagged: the current one checked)
+        // SAFETY: the extension called as the media engine calls it; the source's descriptors read.
+        unsafe {
+            let extension = SessionExtension::of(link);
+            let (tx, rx) = std::sync::mpsc::channel();
+            let callback: IMFAsyncCallback = Done(tx).into();
+            let url = ::windows_core::BSTR::from(std::path::Path::new(path).display().to_string());
+            let mut cookie = None;
+            extension.BeginCreateObject(&url, None, MF_OBJECT_MEDIASOURCE, &mut cookie, &callback, None).unwrap();
+            let result =
+                rx.recv_timeout(std::time::Duration::from_secs(20)).expect("the extension answers").into_inner();
+            let source: IMFMediaSource = extension.EndCreateObject(&result).expect("a media source").cast().unwrap();
+            let pd = source.CreatePresentationDescriptor().unwrap();
+            let (mut selected, mut sd) = (BOOL(0), None);
+            pd.GetStreamDescriptorByIndex(0, &mut selected, &mut sd).unwrap();
+            let t = sd.unwrap().GetMediaTypeHandler().unwrap().GetCurrentMediaType().unwrap();
+            (source, t)
+        }
+    }
+
+    /// Our transform, as the topology finds it first for `codec`.
+    ///
+    /// # Safety
+    /// Media Foundation started, ours registered for VP9.
+    unsafe fn our_transform(codec: GUID) -> IMFTransform {
+        // SAFETY: the enumeration's array read, each released, the array freed.
+        unsafe {
+            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: codec };
+            let flags = MFT_ENUM_FLAG(MFT_ENUM_FLAG_ALL.0 | MFT_ENUM_FLAG_SORTANDFILTER.0);
+            let (mut list, mut n): (*mut Option<IMFActivate>, u32) = (std::ptr::null_mut(), 0);
+            MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, flags, Some(&input), None, &mut list, &mut n).unwrap();
+            assert!(n >= 1, "ours is listed");
+            let first = std::ptr::read(list).unwrap();
+            for i in 1..n as usize {
+                drop(std::ptr::read(list.add(i)));
+            }
+            CoTaskMemFree(Some(list as *const _));
+            first.ActivateObject().unwrap()
+        }
+    }
+
+    /// (stage 18) Two players at once, one preferring KompozR's decoders and one never using them (each engine's
+    /// registration alive): each session's source is made by its extension, its types naming it, and our transform
+    /// takes the preferring session's VP9 and refuses the other's (the topology then takes the next decoder); the
+    /// preferring session gets each frame as decoded, by its time.
+    #[test]
+    fn two_players_in_different_modes_each_get_their_own() {
+        let Some(path) = std::env::var_os("KOMPOZ_TEST_VP9_WEBM") else { return };
+        // SAFETY: Media Foundation started for the test; the transforms called as a topology calls them.
+        unsafe {
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).unwrap();
+            let (prefer_engine, off_engine) =
+                (Registration::new(ExtensionRendererMode::PREFER), Registration::new(ExtensionRendererMode::OFF));
+            let prefer = SessionLink::new(ExtensionRendererMode::PREFER);
+            let off = SessionLink::new(ExtensionRendererMode::OFF);
+            let on = SessionLink::new(ExtensionRendererMode::ON);
+            // (Windows' WebM source hands VP9 as it is; wine's decodes it itself, its types raw: the type the
+            // topology would give a decoder is made as Windows' source makes it, the source's tag copied)
+            let vp9_of = |link: &SessionLink| {
+                let (source, t) = source_type(link, &path);
+                let token = t.GetUINT64(&KOMPOZ_SESSION).expect("the source's type names its session");
+                assert_eq!(token, link.token);
+                let vp9 = MFCreateMediaType().unwrap();
+                vp9.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
+                vp9.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_VP90).unwrap();
+                vp9.SetUINT64(&MF_MT_FRAME_SIZE, (64 << 32) | 48).unwrap();
+                vp9.SetUINT64(&MF_MT_FRAME_RATE, (30 << 32) | 1).unwrap();
+                vp9.SetUINT64(&KOMPOZ_SESSION, token).unwrap();
+                let _ = source.Shutdown();
+                vp9
+            };
+            let (prefer_type, off_type, on_type) = (vp9_of(&prefer), vp9_of(&off), vp9_of(&on));
+            let t = our_transform(MFVideoFormat_VP90);
+            let refused = t.SetInputType(0, &off_type, 0).expect_err("OFF's session: never ours");
+            assert_eq!(refused.code(), MF_E_INVALIDMEDIATYPE);
+            assert_eq!(
+                t.SetInputType(0, &on_type, MFT_SET_TYPE_TEST_ONLY.0 as u32).is_ok(),
+                !system_decoder(VideoCodec::Vp9),
+                "ON's session: ours only without Windows' own"
+            );
+            t.SetInputType(0, &prefer_type, 0).expect("PREFER's session: ours");
+            assert_eq!((prefer.taken.load(Ordering::Relaxed), off.taken.load(Ordering::Relaxed)), (1, 0));
+            // (an untagged type, a thumbnail's reader: taken while registered)
+            let plain = MFCreateMediaType().unwrap();
+            prefer_type.CopyAllItems(&plain).unwrap();
+            plain.DeleteItem(&KOMPOZ_SESSION).unwrap();
+            our_transform(MFVideoFormat_VP90).SetInputType(0, &plain, MFT_SET_TYPE_TEST_ONLY.0 as u32).unwrap();
+            // The preferring session's frames, decoded: handed to it by their time, its colours as the decoder says.
+            let guess = t.GetOutputAvailableType(0, 0).unwrap();
+            t.SetOutputType(0, &guess, 0).unwrap();
+            let frames = vp9_frames().unwrap();
+            let mut times = Vec::new();
+            for (data, time) in &frames {
+                t.ProcessInput(0, &sample(data, *time), 0).unwrap();
+                loop {
+                    let mut out = [MFT_OUTPUT_DATA_BUFFER::default()];
+                    let mut status = 0;
+                    match t.ProcessOutput(0, &mut out, &mut status) {
+                        Ok(()) => {
+                            let s = std::mem::ManuallyDrop::take(&mut out[0].pSample).unwrap();
+                            times.push(s.GetSampleTime().unwrap());
+                        }
+                        Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
+                            t.SetOutputType(0, &t.GetOutputAvailableType(0, 0).unwrap(), 0).unwrap();
+                        }
+                        Err(_) => break,
+                    }
+                }
+            }
+            assert!(times.len() >= 3, "{times:?}");
+            let last = *times.last().unwrap();
+            let shown =
+                prefer.frame_at(times[times.len() - 3]).expect("a recent frame, as decoded (the last few kept)");
+            assert_eq!((shown.width, shown.height, shown.format), (64, 48, VideoPixelFormat::I420));
+            assert!(matches!(shown.buffer, VideoBuffer::Planes { .. }));
+            let latest = prefer.frame_at(last).expect("the last frame");
+            assert!(prefer.frame_at(last).is_none(), "each frame handed over once");
+            assert_eq!(latest.width, 64);
+            assert!(off.frame_at(last).is_none());
+            drop((prefer_engine, off_engine));
+        }
+    }
+
+    /// An IVF file's frames.
+    fn ivf_frames(bytes: &[u8]) -> Vec<Vec<u8>> {
+        let (mut frames, mut at) = (Vec::new(), 32);
+        while at + 12 <= bytes.len() {
+            let size = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+            frames.push(bytes[at + 12..at + 12 + size].to_vec());
+            at += 12 + size;
+        }
+        frames
+    }
+
+    /// `units` (`codec`'s frames — AV1 temporal units —, 100 ms apart) through our transform for a session preferring ours: the frames
+    /// the session gets, as decoded.
+    ///
+    /// # Safety
+    /// Media Foundation started, ours registered for AV1.
+    unsafe fn session_frames(codec: GUID, units: &[Vec<u8>]) -> Vec<Arc<GpuVideoFrame>> {
+        // SAFETY: as session_frames_of's.
+        unsafe { session_frames_of(codec, units, None) }
+    }
+
+    /// [`session_frames`] for a session whose file's container says `color`.
+    ///
+    /// # Safety
+    /// As session_frames'.
+    unsafe fn session_frames_of(
+        codec: GUID,
+        units: &[Vec<u8>],
+        color: Option<crate::media_color::MediaColor>,
+    ) -> Vec<Arc<GpuVideoFrame>> {
+        // SAFETY: the transform called as a topology calls it.
+        unsafe {
+            let link = SessionLink::new(ExtensionRendererMode::PREFER);
+            if let Some(color) = color {
+                link.set_color(color);
+            }
+            let t = our_transform(codec);
+            let in_type = MFCreateMediaType().unwrap();
+            in_type.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
+            in_type.SetGUID(&MF_MT_SUBTYPE, &codec).unwrap();
+            in_type.SetUINT64(&MF_MT_FRAME_SIZE, (64 << 32) | 48).unwrap();
+            in_type.SetUINT64(&KOMPOZ_SESSION, link.token).unwrap();
+            t.SetInputType(0, &in_type, 0).unwrap();
+            t.SetOutputType(0, &t.GetOutputAvailableType(0, 0).unwrap(), 0).unwrap();
+            let mut shown = Vec::new();
+            let mut take = |t: &IMFTransform| loop {
+                let mut out = [MFT_OUTPUT_DATA_BUFFER::default()];
+                let mut status = 0;
+                match t.ProcessOutput(0, &mut out, &mut status) {
+                    Ok(()) => {
+                        let s = std::mem::ManuallyDrop::take(&mut out[0].pSample).unwrap();
+                        let time = s.GetSampleTime().unwrap();
+                        shown.push(link.frame_at(time).expect("the session gets the frame"));
+                    }
+                    Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
+                        t.SetOutputType(0, &t.GetOutputAvailableType(0, 0).unwrap(), 0).unwrap();
+                    }
+                    Err(_) => break,
+                }
+            };
+            for (i, unit) in units.iter().enumerate() {
+                t.ProcessInput(0, &sample(unit, i as i64 * 1_000_000), 0).unwrap();
+                take(&t);
+            }
+            t.ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0).unwrap();
+            take(&t);
+            shown
+        }
+    }
+
+    /// (stage 18) VP9's HDR10+ in WebM's BlockAdditional, which Media Foundation's sources drop, reaches each frame
+    /// from KompozR's container index of the session's file — every frame its own (frame 3 none), SDR frames too.
+    #[test]
+    fn webm_hdr10_plus_reaches_each_frame_beside_media_foundation_s_source() {
+        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        let Some(dir) = std::env::var_os("KOMPOZ_TEST_MF_DIR") else { return };
+        let units = ivf_frames(&std::fs::read(std::path::Path::new(&dir).join("yuv440.ivf")).unwrap());
+        let ebml = |id: u32, body: &[u8]| {
+            let mut out: Vec<u8> = id.to_be_bytes().into_iter().skip_while(|&b| b == 0).collect();
+            out.push(0x01);
+            out.extend(&(body.len() as u64).to_be_bytes()[1..]);
+            out.extend_from_slice(body);
+            out
+        };
+        let peak = |i: usize| match i {
+            3 => None,
+            _ if i < 3 => Some(800.0),
+            _ => Some(400.0),
+        };
+        let mut cluster = ebml(0xE7, &[0]);
+        for (i, unit) in units.iter().enumerate() {
+            let mut block = vec![0x81];
+            block.extend((i as i16 * 100).to_be_bytes());
+            block.push(0);
+            block.extend_from_slice(unit);
+            let mut group = ebml(0xA1, &block);
+            if let Some(p) = peak(i) {
+                let t35 = hdr10plus_payload(if p > 500.0 { [8000, 6000, 4000] } else { [4000, 3000, 2000] });
+                group.extend(ebml(0x75A1, &ebml(0xA6, &[ebml(0xEE, &[4]), ebml(0xA5, &t35)].concat())));
+            }
+            cluster.extend(ebml(0xA0, &group));
+        }
+        let entry = [ebml(0xD7, &[1]), ebml(0x83, &[1]), ebml(0x86, b"V_VP9")].concat();
+        let info = ebml(0x1549_A966, &ebml(0x2A_D7B1, &1_000_000u32.to_be_bytes()));
+        let segment = [info, ebml(0x1654_AE6B, &ebml(0xAE, &entry)), ebml(0x1F43_B675, &cluster)].concat();
+        let file = [ebml(0x1A45_DFA3, &ebml(0x4282, b"webm")), ebml(0x1853_8067, &segment)].concat();
+        let path = std::env::temp_dir().join(format!("kompoz-mf-additions-{}.webm", std::process::id()));
+        std::fs::write(&path, file).unwrap();
+        let color = crate::media_color::MediaColor::of_uri(&path.display().to_string(), false, |_| true);
+        assert!(color.container.hdr10plus, "the probe finds it");
+        // SAFETY: Media Foundation started for the test.
+        unsafe {
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).unwrap();
+            let registration = Registration::new(ExtensionRendererMode::PREFER);
+            let frames = session_frames_of(MFVideoFormat_VP90, &units, Some(color));
+            assert_eq!(frames.len(), units.len(), "every frame");
+            for (i, f) in frames.iter().enumerate() {
+                assert_eq!(f.dynamic_hdr.map(|d| d.scene_peak_nits), peak(i), "frame {i}");
+            }
+            drop(registration);
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// (stage 18) A session's frames from KompozR's decoders keep their own colours where Media Foundation has no
+    /// name for them (its video processor's conversion would have only BT.601/709/2020 and its known curves), their
+    /// layout as decoded (4:4:4, 10 bits: no conversion to what Media Foundation's formats hold), and each frame's
+    /// dynamic HDR metadata (AV1 HDR10+ T.35 messages: frames 0-4 800 cd/m², 5-9 400). The streams are FFmpeg's
+    /// (`KOMPOZ_TEST_MF_DIR`: ycgco.ivf, ictcp.ivf, 240m-film-1361.ivf, av1-plain.ivf — see engfix's notes for the
+    /// commands).
+    #[test]
+    fn a_session_gets_its_frames_with_their_own_colours_and_dynamic_metadata() {
+        use kompoz_media_engine::{ColorPrimaries as P, ColorTransfer as T, SdrCurve, YCbCrMatrix as M};
+        let Some(dir) = std::env::var_os("KOMPOZ_TEST_MF_DIR") else { return };
+        let dir = std::path::PathBuf::from(dir);
+        // SAFETY: Media Foundation started for the test.
+        unsafe {
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).unwrap();
+            let registration = Registration::new(ExtensionRendererMode::PREFER);
+            let (av1, vp9) = (MFVideoFormat_AV1, MFVideoFormat_VP90);
+            let cases = [
+                ("ycgco", av1, M::YCgCo, P::Bt709, T::Sdr, VideoPixelFormat::I444),
+                ("ictcp", av1, M::ICtCp, P::Bt2020, T::Pq, VideoPixelFormat::I010),
+                ("240m-film-1361", av1, M::Smpte240, P::Film, T::Curve(SdrCurve::Bt1361), VideoPixelFormat::I420),
+                // (12-bit RGB: Media Foundation's RGB formats hold 10 bits; 4:4:0: none of its formats)
+                ("gbr12", av1, M::Identity, P::Bt709, T::Curve(SdrCurve::Srgb), VideoPixelFormat::I412),
+                ("yuv440", vp9, M::Bt601, P::Bt709, T::Sdr, VideoPixelFormat::I440),
+            ];
+            for (name, codec, matrix, primaries, transfer, format) in cases {
+                let units = ivf_frames(&std::fs::read(dir.join(format!("{name}.ivf"))).unwrap());
+                let frames = session_frames(codec, &units);
+                assert_eq!(frames.len(), units.len(), "{name}: every frame");
+                let f = &frames[0];
+                let c = f.color;
+                println!("{name}: {c:?} {:?}", f.format);
+                assert_eq!(f.format, format, "{name}");
+                if name != "yuv440" {
+                    assert_eq!((c.matrix, c.primaries, c.transfer), (matrix, primaries, transfer), "{name}");
+                }
+                if name == "gbr12" {
+                    // (every 12-bit code as coded: G 1000, B 2050, R 3000 in the planes' order)
+                    let VideoBuffer::Planes { data, planes } = &f.buffer else { panic!("planes") };
+                    let code = |i: usize| {
+                        let at = planes[i].offset + 24 * planes[i].stride + 32 * 2;
+                        let data = (**data).as_ref();
+                        u16::from_le_bytes([data[at], data[at + 1]])
+                    };
+                    assert_eq!([code(0), code(1), code(2)], [1000, 2050, 3000]);
+                }
+            }
+            // HDR10+ in the temporal units (a metadata OBU after the temporal delimiter), the stream tagged SDR.
+            use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+            let plain = ivf_frames(&std::fs::read(dir.join("av1-plain.ivf")).unwrap());
+            let crafted: Vec<Vec<u8>> = plain
+                .iter()
+                .enumerate()
+                .map(|(i, tu)| {
+                    let t35 = hdr10plus_payload(if i < 5 { [8000, 6000, 4000] } else { [4000, 3000, 2000] });
+                    let mut obu = vec![(5 << 3) | 2, (t35.len() + 2) as u8, 4];
+                    obu.extend_from_slice(&t35);
+                    obu.push(0x80);
+                    [&tu[..2], &obu[..], &tu[2..]].concat()
+                })
+                .collect();
+            let frames = session_frames(av1, &crafted);
+            let peaks: Vec<_> = frames.iter().map(|f| f.dynamic_hdr.map(|d| d.scene_peak_nits)).collect();
+            assert_eq!(peaks.len(), 10);
+            assert!(peaks[..5].iter().all(|p| *p == Some(800.0)), "{peaks:?}");
+            assert!(peaks[5..].iter().all(|p| *p == Some(400.0)), "{peaks:?}");
             drop(registration);
         }
     }

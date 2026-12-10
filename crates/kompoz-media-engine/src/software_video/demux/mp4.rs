@@ -3,9 +3,10 @@
 //! so that a seek goes straight to the sync sample before its target. AV1 (`av01`, its `av1C`), VP9 (`vp09`) and
 //! VP8 (`vp08`) are KompozR's; the others are listed.
 
-use super::{Container, Demuxed, DemuxedTrack, KeyIndex, Reader, Source, VideoStream, h273, reduced};
+use super::{Container, Demuxed, DemuxedTrack, KeyIndex, Reader, SoundStream, Source, VideoStream, h273, reduced};
 use crate::probe::mp4::{hdr_metadata, rotation};
 use crate::software_video::presenter::SourceNext;
+use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec};
 use crate::types::TrackType;
 use kompoz_graphics::video::container::{be32, be64, boxes, child};
@@ -66,7 +67,8 @@ pub(super) struct Mp4 {
 }
 
 impl Mp4 {
-    pub(super) fn open(source: &mut Source) -> Option<(Mp4, Demuxed)> {
+    /// The file's video track's reader, or its sound track `sound`'s.
+    pub(super) fn open(source: &mut Source, sound: Option<u64>) -> Option<(Mp4, Demuxed)> {
         let mut at = 0u64;
         let mut moov = None;
         let mut moofs = Vec::new();
@@ -102,10 +104,13 @@ impl Mp4 {
 
         let mut tracks: Vec<Track> =
             boxes(&moov).filter(|(k, _)| k == b"trak").map(|(_, t)| track(t, movie_scale)).collect();
-        let chosen = tracks
-            .iter()
-            .position(|t| &t.handler == b"vide" && entry_codec(t).is_some_and(VideoCodec::decodes))
-            .or_else(|| tracks.iter().position(|t| &t.handler == b"vide"));
+        let chosen = match sound {
+            Some(id) => tracks.iter().position(|t| &t.handler == b"soun" && u64::from(t.id) == id),
+            None => tracks
+                .iter()
+                .position(|t| &t.handler == b"vide" && entry_codec(t).is_some_and(VideoCodec::decodes))
+                .or_else(|| tracks.iter().position(|t| &t.handler == b"vide")),
+        };
         if let Some(i) = chosen
             && !moofs.is_empty()
         {
@@ -121,6 +126,7 @@ impl Mp4 {
 
         let mut listed = Vec::new();
         let mut video = None;
+        let mut sounds = Vec::new();
         for (i, t) in tracks.iter().enumerate() {
             let fourcc = t.entry.as_ref().map(|e| String::from_utf8_lossy(&e.0).into_owned()).unwrap_or_default();
             let (kind, mime) = match &t.handler {
@@ -128,7 +134,12 @@ impl Mp4 {
                     TrackType::VIDEO,
                     entry_codec(t).map(|c| c.mime()).or_else(|| crate::codec_mime::of_codec(&fourcc)),
                 ),
-                b"soun" => (TrackType::AUDIO, crate::codec_mime::of_codec(&fourcc)),
+                b"soun" => {
+                    let stream = sound_stream(t);
+                    let mime = stream.codec.map(SoundCodec::mime).or_else(|| crate::codec_mime::of_codec(&fourcc));
+                    sounds.push(stream);
+                    (TrackType::AUDIO, mime)
+                }
                 b"text" | b"sbtl" | b"subt" => (TrackType::TEXT, crate::codec_mime::of_codec(&fourcc)),
                 _ => continue,
             };
@@ -146,7 +157,7 @@ impl Mp4 {
                 height: h,
                 default: true,
             });
-            if Some(i) == chosen {
+            if Some(i) == chosen && kind == TrackType::VIDEO {
                 let (_, entry) = t.entry.clone().unwrap_or_default();
                 let children = entry.get(78..).unwrap_or(&[]);
                 let codec = entry_codec(t);
@@ -182,7 +193,14 @@ impl Mp4 {
             (Some(d), Some(s)) if d > 0 && s > 0 && d != u64::from(u32::MAX) => (d as f64 * 1e6 / f64::from(s)) as i64,
             _ => last + step,
         };
-        let info = Demuxed { container: Container::Mp4, webm: false, tracks: listed, video, duration_us };
+        // (a sound's end: the movie's duration (the edit list leaves an encoder's padding out))
+        if movie_duration.is_some_and(|d| d > 0 && d != u64::from(u32::MAX)) {
+            for s in &mut sounds {
+                s.end_us = Some(duration_us);
+            }
+        }
+        let info =
+            Demuxed { container: Container::Mp4, webm: false, tracks: listed, video, sound: sounds, duration_us };
         Some((Mp4 { samples, keys, next: 0 }, info))
     }
 }
@@ -247,6 +265,11 @@ fn track(trak: &[u8], movie_scale: Option<u32>) -> Track {
     }
     if &t.handler == b"vide" && t.timescale > 0 {
         t.samples = samples(stbl, &t);
+    } else if &t.handler == b"soun" && t.timescale > 0 {
+        t.samples = match sound_stream(&t).codec {
+            Some(SoundCodec::Pcm(f)) => pcm_chunks(stbl, &t, f.bytes() * sound_stream(&t).channels.max(1)),
+            _ => samples(stbl, &t),
+        };
     }
     t
 }
@@ -411,6 +434,8 @@ fn entry_hints(children: &[u8], codec: Option<VideoCodec>) -> StreamHints {
                     hints.h273 = h273(u64::from(*p), u64::from(*t), u64::from(*m));
                 }
             }
+            // (stage 18) Dolby Vision's record: its base layer's colours, its RPUs' level 1
+            b"dvcC" | b"dvvC" | b"dvwC" => hints.dolby_vision = kompoz_graphics::video::DolbyVisionConfig::parse(body),
             b"pasp" => {
                 if let (Some(h), Some(v)) = (be32(body, 0), be32(body, 4)) {
                     hints.pixel_aspect = reduced(u64::from(h), u64::from(v)).filter(|r| *r != (1, 1));
@@ -427,7 +452,12 @@ impl Reader for Mp4 {
     fn next(&mut self, source: &mut Source) -> SourceNext {
         let Some(&s) = self.samples.get(self.next) else { return SourceNext::End };
         self.next += 1;
-        SourceNext::Frame(CodedFrame { pts_us: s.pts_us, key: s.key, data: source.read(s.at, u64::from(s.size)) })
+        SourceNext::Frame(CodedFrame {
+            pts_us: s.pts_us,
+            key: s.key,
+            data: source.read(s.at, u64::from(s.size)),
+            t35: None,
+        })
     }
 
     fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {
@@ -435,4 +465,182 @@ impl Reader for Mp4 {
         self.next = index as usize;
         Some(time)
     }
+}
+
+/// A sound sample entry's fields: (version, channels, sample size, rate) and where its child boxes start.
+fn sound_entry(entry: &[u8]) -> (u16, usize, u32, u32, usize) {
+    let u16at = |o: usize| entry.get(o..o + 2).map_or(0, |b| u16::from_be_bytes([b[0], b[1]]));
+    let version = u16at(8);
+    let mut channels = usize::from(u16at(16));
+    let mut bits = u32::from(u16at(18));
+    let mut rate = be32(entry, 24).unwrap_or(0) >> 16;
+    let children = match version {
+        1 => 44,
+        2 => {
+            rate = entry.get(32..40).map_or(0, |b| f64::from_be_bytes(b.try_into().unwrap_or([0; 8])) as u32);
+            channels = be32(entry, 40).unwrap_or(0) as usize;
+            bits = be32(entry, 48).unwrap_or(0);
+            64
+        }
+        _ => 28,
+    };
+    (version, channels, bits, rate, children)
+}
+
+/// A sound track's codec as KompozR decodes it, with its decoder's configuration.
+fn sound_stream(t: &Track) -> SoundStream {
+    let mut stream = SoundStream { id: u64::from(t.id), ..SoundStream::default() };
+    let Some((fourcc, entry)) = &t.entry else { return stream };
+    let (version, channels, bits, rate, at) = sound_entry(entry);
+    stream.rate = if rate > 0 { rate } else { t.timescale };
+    stream.channels = channels;
+    let children = entry.get(at..).unwrap_or(&[]);
+    // (QuickTime keeps some boxes inside a `wave` box)
+    let find = |kind: &[u8; 4]| child(children, kind).or_else(|| child(children, b"wave").and_then(|w| child(w, kind)));
+    let little = find(b"enda").is_some_and(|b| b.get(1).is_some_and(|v| *v != 0) || b.first() == Some(&1));
+    let bits8 = u8::try_from(bits).unwrap_or(16);
+    let int = |bits: u8, big_endian: bool| {
+        SoundCodec::Pcm(PcmFormat::Int { bits, bytes: bits.div_ceil(8), big_endian, signed: bits > 8 })
+    };
+    stream.codec = match fourcc {
+        b"Opus" => find(b"dOps").and_then(opus_head_of_dops).map(|head| {
+            stream.config = head;
+            stream.rate = 48_000;
+            SoundCodec::Opus
+        }),
+        b"fLaC" => find(b"dfLa").and_then(|b| b.get(4..)).map(|blocks| {
+            stream.config = [b"fLaC".as_slice(), blocks].concat();
+            SoundCodec::Flac
+        }),
+        b".mp3" => Some(SoundCodec::Mpeg { layer: 3 }),
+        b"mp4a" => match find(b"esds").and_then(object_type) {
+            Some(0x69 | 0x6B) => Some(SoundCodec::Mpeg { layer: 3 }),
+            _ => None,
+        },
+        b"sowt" => Some(int(16, false)),
+        b"twos" => Some(if bits8 == 8 { int(8, true) } else { int(16, true) }),
+        b"raw " => Some(SoundCodec::Pcm(PcmFormat::Int { bits: 8, bytes: 1, big_endian: false, signed: false })),
+        b"in24" => Some(int(24, !little)),
+        b"in32" => Some(int(32, !little)),
+        b"fl32" => Some(SoundCodec::Pcm(PcmFormat::Float { bits: 32, big_endian: !little })),
+        b"fl64" => Some(SoundCodec::Pcm(PcmFormat::Float { bits: 64, big_endian: !little })),
+        b"ulaw" => Some(SoundCodec::Pcm(PcmFormat::MuLaw)),
+        b"alaw" => Some(SoundCodec::Pcm(PcmFormat::ALaw)),
+        b"lpcm" if version == 2 => {
+            let flags = be32(entry, 52).unwrap_or(0);
+            let big_endian = flags & 2 != 0;
+            if flags & 1 != 0 {
+                Some(SoundCodec::Pcm(PcmFormat::Float { bits: bits8, big_endian }))
+            } else {
+                Some(SoundCodec::Pcm(PcmFormat::Int {
+                    bits: bits8,
+                    bytes: bits8.div_ceil(8),
+                    big_endian,
+                    signed: flags & 4 != 0,
+                }))
+            }
+        }
+        b"ipcm" | b"fpcm" => find(b"pcmC").and_then(|b| {
+            let (_, b) = full(b);
+            let (flags, size) = (*b.first()?, *b.get(1)?);
+            let big_endian = flags & 1 == 0;
+            Some(if fourcc == b"fpcm" {
+                SoundCodec::Pcm(PcmFormat::Float { bits: size, big_endian })
+            } else {
+                int(size, big_endian)
+            })
+        }),
+        _ => None,
+    };
+    stream
+}
+
+/// An `OpusHead` packet made of MP4's `dOps` (big-endian fields, RFC 7845's otherwise).
+fn opus_head_of_dops(dops: &[u8]) -> Option<Vec<u8>> {
+    let channels = *dops.get(1)?;
+    let pre_skip = u16::from_be_bytes(dops.get(2..4)?.try_into().ok()?);
+    let rate = u32::from_be_bytes(dops.get(4..8)?.try_into().ok()?);
+    let gain = i16::from_be_bytes(dops.get(8..10)?.try_into().ok()?);
+    let family = *dops.get(10)?;
+    let mut head = b"OpusHead".to_vec();
+    head.push(1);
+    head.push(channels);
+    head.extend(pre_skip.to_le_bytes());
+    head.extend(rate.to_le_bytes());
+    head.extend(gain.to_le_bytes());
+    head.push(family);
+    if family != 0 {
+        // (stream count, coupled count, the channel mapping)
+        head.extend_from_slice(dops.get(11..13 + usize::from(channels))?);
+    }
+    Some(head)
+}
+
+/// The object type of an `esds`'s DecoderConfigDescriptor.
+fn object_type(esds: &[u8]) -> Option<u8> {
+    let (_, mut b) = full(esds);
+    // (descriptors: a tag, a size of up to four 7-bit bytes, the body)
+    let header = |b: &[u8]| -> Option<(u8, usize, usize)> {
+        let tag = *b.first()?;
+        let (mut size, mut at) = (0usize, 1);
+        for _ in 0..4 {
+            let x = *b.get(at)?;
+            at += 1;
+            size = (size << 7) | usize::from(x & 0x7F);
+            if x & 0x80 == 0 {
+                break;
+            }
+        }
+        Some((tag, at, size))
+    };
+    let (tag, at, _) = header(b)?;
+    if tag != 3 {
+        return None;
+    }
+    b = b.get(at..)?;
+    // (ES_ID, flags, and what the flags say comes after them)
+    let flags = *b.get(2)?;
+    let mut skip = 3;
+    if flags & 0x80 != 0 {
+        skip += 2;
+    }
+    if flags & 0x40 != 0 {
+        skip += 1 + usize::from(*b.get(skip)?);
+    }
+    if flags & 0x20 != 0 {
+        skip += 2;
+    }
+    let b = b.get(skip..)?;
+    let (tag, at, _) = header(b)?;
+    (tag == 4).then(|| b.get(at).copied())?
+}
+
+/// A PCM track's chunks as its samples (a sample is one frame of `frame_bytes`: one per chunk is read).
+fn pcm_chunks(stbl: &[u8], t: &Track, frame_bytes: usize) -> Vec<Sample> {
+    let table = |kind: &[u8; 4]| child(stbl, kind).map(|b| full(b).1).unwrap_or(&[]);
+    let (stsc, stts) = (table(b"stsc"), table(b"stts"));
+    let chunks: Vec<u64> = if let Some(co) = child(stbl, b"co64") {
+        let b = full(co).1;
+        (0..be32(b, 0).unwrap_or(0) as usize).map_while(|i| be64(b, 4 + i * 8)).collect()
+    } else {
+        let b = table(b"stco");
+        (0..be32(b, 0).unwrap_or(0) as usize).map_while(|i| be32(b, 4 + i * 4).map(u64::from)).collect()
+    };
+    let runs: Vec<(u32, u32)> = (0..be32(stsc, 0).unwrap_or(0) as usize)
+        .map_while(|i| Some((be32(stsc, 4 + i * 12)?, be32(stsc, 8 + i * 12)?)))
+        .collect();
+    // (a frame's ticks: PCM's stts is one entry)
+    let delta = i64::from(be32(stts, 8).unwrap_or(1).max(1));
+    let mut out = Vec::with_capacity(chunks.len().min(MAX_SAMPLES));
+    let mut dts = 0i64;
+    for (c, &at) in chunks.iter().enumerate().take(MAX_SAMPLES) {
+        let number = c as u32 + 1;
+        let per = runs.iter().rev().find(|r| r.0 <= number).map_or(0, |r| r.1);
+        let size = u64::from(per) * frame_bytes as u64;
+        let Ok(size) = u32::try_from(size) else { break };
+        let pts = dts - t.media_start;
+        out.push(Sample { at, size, pts_us: to_us(pts, t.timescale) + t.empty_us, key: true });
+        dts += i64::from(per) * delta;
+    }
+    out
 }

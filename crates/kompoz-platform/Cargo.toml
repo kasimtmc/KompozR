@@ -252,6 +252,8 @@ cc = "1.11"
 
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
+# (stage 18: dynamic HDR metadata written as encoders write it, for the engines' checks)
+kompoz-graphics = { path = "../kompoz-graphics" }
 # (video_surface: the video player's surface drawn by the app core)
 kompoz-media-player = { path = "../kompoz-media-player" }
 

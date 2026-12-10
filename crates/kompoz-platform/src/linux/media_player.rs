@@ -408,6 +408,11 @@ functions! {
     gst_value_array_get_size: fn(Ptr) -> c_uint = c"gst_value_array_get_size";
     gst_value_array_get_value: fn(Ptr, c_uint) -> Ptr = c"gst_value_array_get_value";
     gst_query_find_allocation_meta: fn(Ptr, GType, *mut c_uint) -> Gboolean = c"gst_query_find_allocation_meta";
+    gst_meta_api_type_register: fn(*const c_char, *const *const c_char) -> GType = c"gst_meta_api_type_register";
+    gst_meta_register: fn(GType, *const c_char, usize, Option<unsafe extern "C" fn(Ptr, Ptr, Ptr) -> Gboolean>, Option<unsafe extern "C" fn(Ptr, Ptr)>, Option<unsafe extern "C" fn(*mut Buffer, Ptr, *mut Buffer, u32, Ptr) -> Gboolean>) -> Ptr = c"gst_meta_register";
+    gst_buffer_add_meta: fn(*mut Buffer, Ptr, Ptr) -> Ptr = c"gst_buffer_add_meta";
+    gst_buffer_get_meta: fn(*mut Buffer, GType) -> Ptr = c"gst_buffer_get_meta";
+    g_quark_from_static_string: fn(*const c_char) -> u32 = c"g_quark_from_static_string";
     gst_buffer_new_wrapped_full: fn(c_uint, Ptr, usize, usize, usize, Ptr, Option<unsafe extern "C" fn(Ptr)>) -> *mut Buffer = c"gst_buffer_new_wrapped_full";
     gst_buffer_add_video_meta_full: fn(*mut Buffer, c_uint, c_int, c_uint, c_uint, c_uint, *const usize, *const c_int) -> Ptr = c"gst_buffer_add_video_meta_full";
     gst_video_format_from_string: fn(*const c_char) -> c_int = c"gst_video_format_from_string";
@@ -2008,9 +2013,9 @@ struct ContentLightLevel {
 
 /// GStreamer's raw video formats the GPU takes as they are (the app sink's caps after the dmabufs'): YCbCr 4:2:0
 /// in two or three planes at 8 to 16 bits, (stage 18) 4:2:2 and 4:4:4 in three at 8, 10 and 12 bits, planar G'B'R'
-/// (as 4:4:4 of the identity matrix, full range) and grey at 8 and 10 bits, and RGB. Others are converted by
-/// `videoconvert` into one of these (on the CPU: the decoders that give them are software ones; 16-bit grey among
-/// them: the GPU has no 16-bit grey).
+/// (as 4:4:4 of the identity matrix, full range), grey at 8, 10 and 16 bits, and RGB. Others are converted by
+/// `videoconvert` into one of these (on the CPU: the decoders that give them are software ones). KompozR's own
+/// decoders' 4:4:0 and 12-bit grey come as Y444 and GRAY16_LE, their meta saying their layout.
 const GPU_FORMATS: &[(&str, VideoPixelFormat)] = &[
     ("NV12", VideoPixelFormat::Nv12),
     ("P010_10LE", VideoPixelFormat::P010),
@@ -2031,6 +2036,7 @@ const GPU_FORMATS: &[(&str, VideoPixelFormat)] = &[
     ("GBR_12LE", VideoPixelFormat::I412),
     ("GRAY8", VideoPixelFormat::Gray8),
     ("GRAY10_LE16", VideoPixelFormat::Gray10),
+    ("GRAY16_LE", VideoPixelFormat::Gray16),
     ("BGRA", VideoPixelFormat::Bgra8),
     ("RGBA", VideoPixelFormat::Rgba8),
 ];
@@ -2342,8 +2348,18 @@ impl Shared {
                 )
             } else {
                 let &(name, pixel) = GPU_FORMATS.iter().find(|(n, _)| *n == format)?;
+                // (stage 18) KompozR's decoders' frames: their own colours, dynamic metadata and layout (where the
+                // caps are still the ones the meta was written for)
+                let ours = software_decoder::color_meta(f, buffer).filter(|m| {
+                    let name = CString::new(name).unwrap_or_default();
+                    m.caps_format == (f.gst_video_format_from_string)(name.as_ptr())
+                });
+                let pixel = ours.and_then(|m| m.layout).unwrap_or(pixel);
+                let dynamic = ours.and_then(|m| m.dynamic);
                 // (stage 18) planar G'B'R': 4:4:4 whose planes are G, B and R, full range
-                let color = if name.starts_with("GBR") {
+                let color = if let Some(m) = ours {
+                    m.color
+                } else if name.starts_with("GBR") {
                     VideoColor {
                         matrix: kompoz_media_engine::YCbCrMatrix::Identity,
                         range: kompoz_media_engine::ColorRange::Full,
@@ -2364,11 +2380,12 @@ impl Shared {
                     planes.swap(1, 2); // (Cr before Cb)
                 }
                 let held = HeldBuffer::hold(f, buffer, true)?;
-                let frame =
+                let mut frame =
                     GpuVideoFrame::new(w, h, pixel, color, VideoBuffer::Planes { data: Box::new(held), planes }, None);
                 if !frame.planes_fit() {
                     return None;
                 }
+                frame.dynamic_hdr = dynamic;
                 frame
             };
             frame.quarter_turns = orientation;
@@ -2486,6 +2503,10 @@ unsafe extern "C" fn on_video_allocation(_: Ptr, query: Ptr, data: Ptr) -> Gbool
     unsafe {
         let f = shared(data).f();
         (f.gst_query_add_allocation_meta)(query, (f.gst_video_meta_api_get_type)(), std::ptr::null_mut());
+        // (stage 18) and KompozR's decoders' meta (their frames' own colours and layouts)
+        if let Some(api) = software_decoder::meta_api() {
+            (f.gst_query_add_allocation_meta)(query, api, std::ptr::null_mut());
+        }
     }
     1
 }
@@ -3538,6 +3559,14 @@ fn open_session(
         (f.gst_object_ref_sink)(pipeline);
         // (stage 18) whether KompozR's decoders open in it
         software_decoder::set_mode(pipeline, mode);
+        // (GStreamer has no Dolby Vision decoder: its base layer, or refused)
+        let color = if audio_only {
+            crate::media_color::MediaColor::default()
+        } else {
+            crate::media_color::MediaColor::of_uri(uri, false, |_| true)
+        };
+        // (stage 18: KompozR's decoders read the HDR10+ matroskademux drops from it)
+        software_decoder::set_color(pipeline, color.clone());
         let mut flags = PLAY_AUDIO | PLAY_SOFT_VOLUME | PLAY_BUFFERING;
         let mut video_sink: Ptr = std::ptr::null_mut();
         let mut video_bin: Ptr = std::ptr::null_mut();
@@ -3660,12 +3689,7 @@ fn open_session(
             skip_format: Mutex::new((0, 0)),
             listener,
             output: (!audio_only).then(VideoOutput::new),
-            // (GStreamer has no Dolby Vision decoder: its base layer, or refused)
-            color: if audio_only {
-                crate::media_color::MediaColor::default()
-            } else {
-                crate::media_color::MediaColor::of_uri(uri, false, |_| true)
-            },
+            color,
             uri: gst_uri,
             is_file,
             audio_only,

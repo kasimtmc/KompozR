@@ -55,7 +55,7 @@ impl CodedSource for ExtractorSource {
         let data = self.buffer[..n.min(self.buffer.len())].to_vec();
         // (an extractor that marks no key frame — some Matroska files' —: the bitstream says)
         let key = flags & AMEDIAEXTRACTOR_SAMPLE_FLAG_SYNC != 0 || self.codec.is_key_frame(&data);
-        SourceNext::Frame(CodedFrame { pts_us: time, key, data })
+        SourceNext::Frame(CodedFrame { pts_us: time, key, data, t35: None })
     }
 
     fn seek(&mut self, us: i64) -> Option<i64> {

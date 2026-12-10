@@ -58,6 +58,7 @@ pub mod ndk_media;
 mod saved_state;
 pub mod semantics;
 pub mod system;
+pub mod video_layer_plan;
 pub mod window;
 
 #[cfg(target_os = "android")]

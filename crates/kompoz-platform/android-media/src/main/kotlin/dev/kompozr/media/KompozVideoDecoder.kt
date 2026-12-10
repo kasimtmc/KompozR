@@ -186,7 +186,13 @@ internal class KompozVideoDecoder(format: Format) :
                 nativeDrain(handle)
             } else {
                 val data = input.data
-                if (data != null && data.isDirect) nativeDecode(handle, data, data.position(), data.remaining(), input.timeUs)
+                // (Matroska's BlockAdditional beside a VP9 frame — WebM's HDR10+ — as Media3's extractor hands it over)
+                val extra = input.supplementalData?.takeIf { input.hasSupplementalData() }?.let { s ->
+                    ByteArray(s.remaining()).also { s.duplicate().get(it) }
+                }
+                if (data != null && data.isDirect) {
+                    nativeDecode(handle, data, data.position(), data.remaining(), input.timeUs, extra)
+                }
             }
             val told: Decoder.Callback?
             val executor: Executor?
@@ -220,7 +226,14 @@ internal class KompozVideoDecoder(format: Format) :
 
         @JvmStatic private external fun nativeDecodes(mime: ByteArray): Boolean
         @JvmStatic private external fun nativeOpen(mime: ByteArray, config: ByteArray, numbers: IntArray, hdr: ByteArray?): Long
-        @JvmStatic private external fun nativeDecode(handle: Long, data: ByteBuffer, offset: Int, size: Int, timeUs: Long)
+        @JvmStatic private external fun nativeDecode(
+            handle: Long,
+            data: ByteBuffer,
+            offset: Int,
+            size: Int,
+            timeUs: Long,
+            supplemental: ByteArray?,
+        )
         @JvmStatic private external fun nativeDrain(handle: Long)
         @JvmStatic private external fun nativeReset(handle: Long)
         @JvmStatic private external fun nativePending(handle: Long): Int
@@ -230,5 +243,10 @@ internal class KompozVideoDecoder(format: Format) :
         @JvmStatic private external fun nativeDropFrame(handle: Long, id: Long)
         @JvmStatic private external fun nativePublish(session: Long, handle: Long, id: Long)
         @JvmStatic private external fun nativeRelease(handle: Long)
+
+        /** (stage 18) Session [session]'s renderer off: KompozR's layer in a native SurfaceView taken away. */
+        fun rendererOff(session: Long) = runCatching { nativeRendererOff(session) }.getOrDefault(Unit)
+
+        @JvmStatic private external fun nativeRendererOff(session: Long)
     }
 }

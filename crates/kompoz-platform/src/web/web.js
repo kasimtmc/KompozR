@@ -1845,6 +1845,96 @@ class WebPlatform {
         }
     }
 
+    // ---- KompozR's own sound (stage 18) ----
+    //
+    // The sound KompozR's own engine decodes (a media whose sound the browser doesn't play): an AudioContext per
+    // stream, at the stream's rate where the browser allows it, the module's samples (interleaved floats) scheduled on
+    // it as buffers one after another, a few hundred milliseconds ahead, at each turn of the platform's loop. Pausing
+    // suspends the context (its time stands still, what is scheduled stays); a seek stops what is scheduled.
+
+    soundOpen(rate, channels) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return 0;
+        let ctx;
+        try {
+            ctx = new Ctx({ sampleRate: rate });
+        } catch (e) {
+            try {
+                ctx = new Ctx();
+            } catch (e2) {
+                this.glue.log(1, `kompoz: no AudioContext (${e2 && e2.message}): no sound`);
+                return 0;
+            }
+        }
+        const id = (this.nextSound = (this.nextSound || 0) + 1);
+        (this.sounds || (this.sounds = new Map())).set(id, { ctx, rate, channels, next: 0, sources: new Set() });
+        return id;
+    }
+
+    // `frames` frames of interleaved floats at `pointer`, played after what is scheduled.
+    soundQueue(id, pointer, frames) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s || frames <= 0) return;
+        const view = this.glue.view(pointer, frames * s.channels * 4);
+        const samples = new Float32Array(view.buffer, view.byteOffset, frames * s.channels);
+        const buffer = s.ctx.createBuffer(s.channels, frames, s.rate);
+        for (let c = 0; c < s.channels; c++) {
+            const out = buffer.getChannelData(c);
+            for (let i = 0, j = c; i < frames; i++, j += s.channels) out[i] = samples[j];
+        }
+        const source = s.ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(s.ctx.destination);
+        // (after what is scheduled; after a gap (an underrun, the start), a little ahead of now)
+        const at = Math.max(s.next, s.ctx.currentTime + 0.01);
+        source.start(at);
+        s.next = at + frames / s.rate;
+        s.sources.add(source);
+        source.onended = () => s.sources.delete(source);
+    }
+
+    // The seconds scheduled and not yet played; -1 while the context doesn't run (not yet allowed to by the page's
+    // user, or suspended).
+    soundAhead(id) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s) return -1;
+        if (s.ctx.state !== "running") return -1;
+        return Math.max(0, s.next - s.ctx.currentTime);
+    }
+
+    soundRun(id, running) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s) return;
+        if (running) s.ctx.resume().catch(() => {});
+        else s.ctx.suspend().catch(() => {});
+    }
+
+    soundFlush(id) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s) return;
+        for (const source of s.sources) {
+            try {
+                source.stop();
+            } catch (e) {}
+        }
+        s.sources.clear();
+        s.next = 0;
+    }
+
+    // The context's own latency and the output's (seconds).
+    soundLatency(id) {
+        const s = this.sounds && this.sounds.get(id);
+        return s ? (s.ctx.baseLatency || 0) + (s.ctx.outputLatency || 0) : 0;
+    }
+
+    soundClose(id) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s) return;
+        this.soundFlush(id);
+        s.ctx.close().catch(() => {});
+        this.sounds.delete(id);
+    }
+
     // ---- The audio effects and silences (Nucleus's WebAudioGraph) ----
     //
     // The element's sound through a WebAudio graph: its source, the equalizer's peaking filters, the loudness gain,
@@ -3598,6 +3688,13 @@ class WebPlatform {
             web_media_drop: (h) => this.mediaDrop(h),
             web_media_effects: (h, gain, bp, bl) => this.mediaEffects(h, gain, s(bp, bl)),
             web_media_level: (h) => this.mediaLevel(h),
+            web_sound_open: (rate, channels) => this.soundOpen(rate, channels),
+            web_sound_queue: (id, p, frames) => this.soundQueue(id, p, frames),
+            web_sound_ahead: (id) => this.soundAhead(id),
+            web_sound_run: (id, running) => this.soundRun(id, running),
+            web_sound_flush: (id) => this.soundFlush(id),
+            web_sound_latency: (id) => this.soundLatency(id),
+            web_sound_close: (id) => this.soundClose(id),
             web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
                 this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
             web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {

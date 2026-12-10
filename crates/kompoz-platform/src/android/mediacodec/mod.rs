@@ -26,11 +26,13 @@ mod audio;
 mod export;
 mod ffi;
 mod frames;
+mod own_sound;
 mod player;
 mod probe;
 mod software;
 mod source;
 mod thumbnail;
+pub(super) mod video_layer;
 
 use super::app::VM;
 use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jlong, jvalue, native};
@@ -450,10 +452,7 @@ impl PlaybackSession for MediaCodecSession {
     }
 
     fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
-        // (stage 18: a picture KompozR's own decoder decodes goes to the output alone)
-        if surface.is_some() && self.status.software.load(Ordering::Relaxed) {
-            return false;
-        }
+        // (stage 18: a picture KompozR's own decoder decodes goes to the window's layer of KompozR's)
         let window = match surface {
             Some(NativeVideoSurface::Android { surface }) => {
                 let Some(env) = VM.get().and_then(|vm| vm.env()) else { return false };
