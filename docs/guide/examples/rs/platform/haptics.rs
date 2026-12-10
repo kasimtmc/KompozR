@@ -12,32 +12,27 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let strength = remember(|| mutable_state_of(1.0f32));
+    let mut strength = remember(mutable_state_of(1.0f32));
     Column(
-        content = || {
+        content = {
             Button(
-                on_click = || {
+                on_click = {
                     if beat.is_playing() {
                         beat.stop();
                     } else {
                         beat.start();
                     }
                 },
-                content = || Text(if beat.is_playing() { "Stop" } else { "Beat" }),
+                content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
             Slider(
-                value = strength.get(),
-                on_value_change = |value: f32| {
-                    strength.set(value);
-                    beat.set_intensity(value);
+                value = strength,
+                on_value_change = {
+                    strength = it;
+                    beat.set_intensity(it);
                 },
             );
-            Button(
-                on_click = || {
-                    haptics.perform(HapticEffect::Success);
-                },
-                content = || Text("Save"),
-            );
+            Button(on_click = { haptics.perform(HapticEffect::Success) }, content = { Text("Save") });
             if !haptics.capabilities().has_vibrator {
                 Text("No vibrator here");
             }

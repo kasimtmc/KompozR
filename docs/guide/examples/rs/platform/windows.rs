@@ -5,30 +5,30 @@ use std::rc::Rc;
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
 #[kompozable]
 pub fn Messenger(app: ApplicationScope) {
-    let open = remember(|| mutable_state_of(true));
+    let mut open = remember(mutable_state_of(true));
     let tray = remember_tray_state();
     Tray(
         icon = Rc::new(ColorPainter(Color(0xFF6750A4_i64))),
         state = tray.clone(),
         tooltip = Some("Messenger".to_string()),
-        on_action = || open.set(true),
+        on_action = open = true,
         menu = |menu: &MenuScope| {
-            menu.Item(text = "Open".to_string(), on_click = || open.set(true));
-            menu.Item(text = "Quit".to_string(), on_click = || app.exit_application());
+            menu.Item(text = "Open".to_string(), on_click = open = true);
+            menu.Item(text = "Quit".to_string(), on_click = { app.exit_application() });
         },
     );
-    if open.get() {
+    if open {
         Window(
-            on_close_request = || open.set(false),
+            on_close_request = open = false,
             title = "Messenger".to_string(),
             state = remember_window_state(size = DpSize(400.dp(), 300.dp())),
-            content = |_: &FrameWindowScope| {
+            content = {
                 // A notification, through the tray icon's state.
                 Button(
-                    on_click = || {
+                    on_click = {
                         tray.send_notification(Notification::new("Messenger", "A new message", NotificationType::Info))
                     },
-                    content = || Text("Notify"),
+                    content = { Text("Notify") },
                 );
             },
         );

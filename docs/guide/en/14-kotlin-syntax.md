@@ -140,7 +140,7 @@ impl Visible for [Task] {
 pub fn TaskList(tasks: Vec<Task>, filter: Filter) {
     let shown = tasks.visible(&filter);
     Column(
-        content = || {
+        content = {
             Text(format!("{} of {}", shown.len(), tasks.len()));
             for task in &shown {
                 Text(if task.done { format!("✓ {}", task.title) } else { task.title.clone() });

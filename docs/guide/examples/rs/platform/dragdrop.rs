@@ -18,14 +18,15 @@ impl DragAndDropTarget for Basket {
 // Fruits dragged into a basket: each fruit a source carrying its name as text.
 #[kompozable]
 pub fn FruitBasket() {
-    let basket = remember(|| mutable_state_of(Vec::<String>::new()));
-    let target: Rc<dyn DragAndDropTarget> = remember(|| Rc::new(Basket(basket.clone())));
+    let mut basket = remember(mutable_state_of(Vec::<String>::new()));
+    // (the target keeps the state itself: `state!(basket)`, the handle)
+    let target: Rc<dyn DragAndDropTarget> = remember(Rc::new(Basket(state!(basket))));
     Column(
         vertical_arrangement = Arrangement::spaced_by(16.dp()),
-        content = || {
+        content = {
             Row(
                 horizontal_arrangement = Arrangement::spaced_by(8.dp()),
-                content = || {
+                content = {
                     for fruit in ["Apple", "Pear"] {
                         let carried = move |_| {
                             Some(DragAndDropTransferData {
@@ -42,7 +43,7 @@ pub fn FruitBasket() {
                     .fill_max_width()
                     .height(120.dp())
                     .drag_and_drop_target(|event| event.has_mime_type("text/plain"), target.clone()),
-                content = || Text(format!("Basket: {}", basket.get().join(", "))),
+                content = { Text(format!("Basket: {}", basket.join(", "))) },
             );
         },
     );

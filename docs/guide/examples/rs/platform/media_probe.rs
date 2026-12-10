@@ -19,10 +19,9 @@ pub async fn describe_video(uri: String) -> String {
 
 #[kompozable]
 pub fn VideoCaption(uri: String) {
-    let caption = remember_keyed(uri.clone(), || mutable_state_of("…".to_string()));
-    let (c, u) = (caption.clone(), uri.clone());
-    LaunchedEffect(uri, async move { c.set(describe_video(u).await) });
-    Text(caption.get());
+    let mut caption = remember_keyed(uri.clone(), mutable_state_of("…".to_string()));
+    LaunchedEffect(uri.clone(), { caption = describe_video(uri).await });
+    Text(caption);
 }
 
 // The same of a URL that wants a header.

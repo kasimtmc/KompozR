@@ -206,6 +206,23 @@ impl FreeNames {
         self.scopes.last_mut().unwrap().extend(names);
     }
 
+    /// An `if`'s or `while`'s condition, in the scope its `let`s bind into: each `let`'s value read before its
+    /// pattern binds, left to right through `&&`.
+    fn condition(&mut self, e: &Expr) {
+        match e {
+            Expr::Let(l) => {
+                self.visit_expr(&l.expr);
+                self.bind_pattern(&l.pat);
+            }
+            Expr::Binary(b) if matches!(b.op, BinOp::And(_)) => {
+                self.condition(&b.left);
+                self.condition(&b.right);
+            }
+            Expr::Paren(p) => self.condition(&p.expr),
+            _ => self.visit_expr(e),
+        }
+    }
+
     /// Walks `f` in a scope of its own, `names` bound in it.
     fn scoped(&mut self, names: Vec<String>, f: impl FnOnce(&mut Self)) {
         self.scopes.push(names.into_iter().collect());
@@ -266,11 +283,10 @@ impl<'ast> Visit<'ast> for FreeNames {
         self.scoped(names, |me| me.visit_block(&f.body));
     }
     fn visit_expr_if(&mut self, i: &'ast ExprIf) {
-        let mut names = Vec::new();
-        condition_names(&i.cond, &mut names);
-        // (the condition's `let`s bind for what follows them in it and for the then branch)
-        self.scoped(names, |me| {
-            me.visit_expr(&i.cond);
+        // (the condition's `let`s bind for what follows them in it and for the then branch — not for their own
+        // values: `if let Some(a) = a` uses the outer `a`)
+        self.scoped(Vec::new(), |me| {
+            me.condition(&i.cond);
             me.visit_block(&i.then_branch);
         });
         if let Some((_, e)) = &i.else_branch {
@@ -278,10 +294,8 @@ impl<'ast> Visit<'ast> for FreeNames {
         }
     }
     fn visit_expr_while(&mut self, w: &'ast ExprWhile) {
-        let mut names = Vec::new();
-        condition_names(&w.cond, &mut names);
-        self.scoped(names, |me| {
-            me.visit_expr(&w.cond);
+        self.scoped(Vec::new(), |me| {
+            me.condition(&w.cond);
             me.visit_block(&w.body);
         });
     }
@@ -1255,7 +1269,14 @@ impl Transformer {
     /// `remember(mutable_state_of(0))`), by what the index says the parameters take; `trailing`: a builder's call,
     /// whose last positional lambda goes to the last parameter. Which arguments were made a lambda that is kept
     /// (`'static`: made `move`, its captures cloned, where the call isn't rewritten).
-    fn sugar(&self, method: bool, name: &str, trailing: bool, args: &mut Punctuated<Expr, Token![,]>) -> Vec<bool> {
+    fn sugar(
+        &self,
+        method: bool,
+        name: &str,
+        trailing: bool,
+        heads: Option<&[String]>,
+        args: &mut Punctuated<Expr, Token![,]>,
+    ) -> Vec<bool> {
         let n = args.len();
         let args_positional = args.iter().filter(|a| named_arg(a).is_none()).count();
         let mut kept = vec![false; n];
@@ -1263,7 +1284,7 @@ impl Transformer {
         for (k, a) in args.iter_mut().enumerate() {
             let named = named_arg(a).map(|(n, _)| n.to_string());
             let found = match &named {
-                Some(pname) => self.known.lambda_param(method, name, ArgOf::Named(pname)),
+                Some(pname) => self.known.lambda_param(method, name, ArgOf::Named(pname), heads),
                 None => {
                     // (a plain call of a `#[named]` function takes its parameters without a default)
                     let positional = args_positional;
@@ -1275,10 +1296,10 @@ impl Transformer {
                     position += 1;
                     // (a builder's last positional lambda: the last parameter's, Kotlin's trailing lambda)
                     let last = (trailing && k + 1 == n)
-                        .then(|| self.known.lambda_param(method, name, ArgOf::Last))
+                        .then(|| self.known.lambda_param(method, name, ArgOf::Last, heads))
                         .flatten()
                         .filter(|(shape, _)| form(a, *shape, !method) == Form::Body);
-                    last.or_else(|| self.known.lambda_param(method, name, own))
+                    last.or_else(|| self.known.lambda_param(method, name, own, heads))
                 }
             };
             let v = match named_arg_mut(a) {
@@ -1667,7 +1688,7 @@ impl VisitMut for Transformer {
                         let trailing = pascal
                             || c.args.iter().any(|a| named_arg(a).is_some())
                             || self.known.function_rewritten(&name, n, true);
-                        self.sugar(false, &name, trailing, &mut c.args)
+                        self.sugar(false, &name, trailing, None, &mut c.args)
                     }
                     _ => vec![false; c.args.len()],
                 };
@@ -1744,7 +1765,12 @@ impl VisitMut for Transformer {
                     let n = m.args.len();
                     let trailing =
                         m.args.iter().any(|a| named_arg(a).is_some()) || self.known.method_rewritten(&name, n, true);
-                    self.sugar(true, &name, trailing, &mut m.args)
+                    // (a receiver bound with a written type: its own type's overloads)
+                    let heads = match &*m.receiver {
+                        Expr::Path(p) => p.path.get_ident().and_then(|i| self.binding_heads(&i.to_string())).cloned(),
+                        _ => None,
+                    };
+                    self.sugar(true, &name, trailing, heads.as_deref(), &mut m.args)
                 };
                 let rewritten = self.method_rewritten(m);
                 let mut plan = self.plan(&m.args, rewritten);

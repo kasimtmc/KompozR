@@ -101,7 +101,6 @@ kompoz-material3/scaffold kompozable AnimatedFloatingActionButtonSample - crates
 * super AnyTypeSpec - AnimationSpec
 guide-examples/getting_started kompozable App - docs/guide/examples/rs/getting_started/app.rs
 guide-examples/hello_rust kompozable App - docs/guide/examples/rs/getting_started/app.rs
-guide-examples/no_lambda kompozable App - docs/guide/examples/tests/no_lambda.rs
 * kompozable AppBarColumn dddr crates/kompoz-material3/src/app_bar_column.rs
 * lambdas AppBarColumn 4/1:overflow_indicator:F1,3:content:F1 crates/kompoz-material3/src/app_bar_column.rs
 * super AppBarColumnScope - AppBarScope
@@ -596,13 +595,11 @@ counter/macos kompozable Counter - examples/counter/src/counter.rs
 counter/windows kompozable Counter - examples/counter/src/counter.rs
 counter-kotlin/headless kompozable Counter - examples/counter/src/counter.rs
 counter-kotlin/windows kompozable Counter - examples/counter/src/counter.rs
-guide-examples/no_lambda kompozable Counter - docs/guide/examples/tests/no_lambda.rs
 guide-examples/state kompozable Counter - docs/guide/examples/rs/state/counter.rs
 kompoz-platform/app_core kompozable Counter r crates/kompoz-platform/tests/app_core.rs
 kompoz-platform/macos_display kompozable Counter - crates/kompoz-platform/tests/macos_display.rs
 kompoz-platform/wayland_display kompozable Counter - crates/kompoz-platform/tests/wayland_display.rs
 kompoz-runtime/macros kompozable Counter - crates/kompoz-runtime/tests/macros.rs
-guide-examples/no_lambda kompozable CounterHandle - docs/guide/examples/tests/no_lambda.rs
 kompoz-navigation/nav_host kompozable CounterView r crates/kompoz-navigation/tests/nav_host.rs
 kompoz-runtime/runtime kompozable CounterView r crates/kompoz-runtime/tests/runtime.rs
 guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/preview.rs
@@ -1925,7 +1922,6 @@ kompoz-material3/lists kompozable MultiSelectionSegmentedListItemSample - crates
 * fn MutableTransform ddd crates/kompoz-animation/src/deferred_enter_exit.rs
 * super MutableTransformScopeRef - MutableTransformScope
 * super MyActivity - ComponentActivity
-guide-examples/no_lambda kompozable NameField - docs/guide/examples/tests/no_lambda.rs
 guide-examples/text_input kompozable NameField - docs/guide/examples/rs/text_input/field.rs
 * super Named - LazyLayoutInterval
 * kompozable NativeVideoLayer rr crates/kompoz-media-player/src/surface.rs
@@ -2122,7 +2118,6 @@ guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/fi
 * super Option - MemoryCacheKey
 * super Option - RouteValue
 * super Option - Saveable
-guide-examples/no_lambda kompozable Order - docs/guide/examples/tests/no_lambda.rs
 guide-examples/state kompozable Order - docs/guide/examples/rs/state/hoisting.rs
 * method OrientedThumb rrdddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * kompozable OtpField rrddddddddd crates/kompoz-material3/src/otp_field.rs
@@ -2413,6 +2408,7 @@ kompoz-runtime/runtime lambdas ReadsItsImplCallback 4/0:callback:v0 crates/kompo
 * super ReceiveContentNode - ModifierLocalModifierNode
 * super ReceiveContentNode - ModifierNode
 * super ReceiveContentTarget - DragAndDropTarget
+kompoz-runtime/no_lambda kompozable Receivers - crates/kompoz-runtime/tests/no_lambda.rs
 * super RecomposeHighlighterElement - ModifierNodeElement
 * super RecomposeHighlighterNode - DrawModifierNode
 * super RecomposeHighlighterNode - ModifierNode
@@ -2997,13 +2993,10 @@ kompoz-material3/text_field_halves lambdas Steady 2/1:content:F0 crates/kompoz-m
 * super StepItemPlacer - VerticalAxisItemPlacer
 kompoz-preview/previews kompozable StepPreview rd crates/kompoz-preview/tests/previews.rs
 * fn StepStyle dddddd crates/kompoz-kotstep/src/lib.rs
-guide-examples/no_lambda kompozable Stepper rr docs/guide/examples/tests/no_lambda.rs
-guide-examples/no_lambda lambdas Stepper 2/1:on_value_change:F1 docs/guide/examples/tests/no_lambda.rs
 guide-examples/state kompozable Stepper rr docs/guide/examples/rs/state/hoisting.rs
 guide-examples/state lambdas Stepper 2/1:on_value_change:F1 docs/guide/examples/rs/state/hoisting.rs
 guide-examples/graphics_animation kompozable Sticker rrrd docs/guide/examples/rs/graphics_animation/sticker.rs
 * super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
-guide-examples/no_lambda kompozable Stopwatch - docs/guide/examples/tests/no_lambda.rs
 guide-examples/state kompozable Stopwatch - docs/guide/examples/rs/state/effects.rs
 * super StoreOwner - HasDefaultViewModelProviderFactory
 * super StoreOwner - ViewModelStoreOwner
@@ -5306,6 +5299,10 @@ kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modif
 * method-lambdas state_key 2/1:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
 * method-lambdas state_of 3/1:block:f0,2:active:v2 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
 * method step dddddddd crates/kompoz-kotstep/src/lib.rs KotStepScope
+kompoz-runtime/no_lambda method step dr crates/kompoz-runtime/tests/no_lambda.rs Ones
+kompoz-runtime/no_lambda method step dr crates/kompoz-runtime/tests/no_lambda.rs Twos
+kompoz-runtime/no_lambda method-lambdas step 2/1:f:f0 crates/kompoz-runtime/tests/no_lambda.rs Ones
+kompoz-runtime/no_lambda method-lambdas step 2/1:f:f1 crates/kompoz-runtime/tests/no_lambda.rs Twos
 * fn step_item_placer dd crates/kompoz-vico/src/cartesian/axis/vertical_placer.rs
 * lambdas step_item_placer 2/0:step:V1 crates/kompoz-vico/src/cartesian/axis/vertical_placer.rs
 * method sticky_header ddr crates/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope

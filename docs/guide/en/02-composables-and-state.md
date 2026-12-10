@@ -33,11 +33,11 @@ use kompoz::prelude::*;
 
 #[kompozable]
 pub fn Counter() {
-    // A small handle to the state, remembered across recompositions; `get` subscribes this scope to it.
-    let count = remember(|| mutable_state_of(0));
-    Row(content = move || {
-        Text(format!("Count: {}", count.get()));
-        Button(on_click = move || count.set(count.get() + 1), content = || Text("Add"));
+    // A state variable, remembered across recompositions: reading it (in `Text`) subscribes this scope to it.
+    let mut count = remember(mutable_state_of(0));
+    Row(content = {
+        Text(format!("Count: {count}"));
+        Button(on_click = count += 1, content = { Text("Add") });
     });
 }
 ```
@@ -88,23 +88,21 @@ use kompoz::prelude::*;
 // Stateless: shows a value and says when the user wants it changed.
 #[kompozable]
 pub fn Stepper(value: i32, on_value_change: impl Fn(i32) + Clone + 'static) {
-    Row(content = move || {
-        let change = on_value_change.clone();
-        Button(on_click = move || change(value - 1), content = || Text("-"));
+    Row(content = {
+        Button(on_click = { on_value_change(value - 1) }, content = { Text("-") });
         Text(format!("{value}"));
-        let change = on_value_change.clone();
-        Button(on_click = move || change(value + 1), content = || Text("+"));
+        Button(on_click = { on_value_change(value + 1) }, content = { Text("+") });
     });
 }
 
 // The state lives in the caller, which can share it; remember_saveable keeps it across a restart.
 #[kompozable]
 pub fn Order() {
-    let cups = remember_saveable(|| mutable_state_of(1));
+    let mut cups = remember_saveable(mutable_state_of(1));
     Column(
-        content = move || {
-            Stepper(value = cups.get(), on_value_change = move |v: i32| cups.set(v.max(0)));
-            Text(if cups.get() == 0 { "No coffee".to_string() } else { format!("{} cups", cups.get()) });
+        content = {
+            Stepper(value = cups, on_value_change = { cups = it.max(0) });
+            Text(if cups == 0 { "No coffee".to_string() } else { format!("{cups} cups") });
         },
     );
 }
@@ -151,24 +149,21 @@ use kompoz::prelude::*;
 
 #[kompozable]
 pub fn Stopwatch() {
-    let running = remember(|| mutable_state_of(false));
-    let seconds = remember(|| mutable_state_of(0));
+    let mut running = remember(mutable_state_of(false));
+    let mut seconds = remember(mutable_state_of(0));
     // Started when `running` becomes true, cancelled when it changes again or the composable leaves.
-    LaunchedEffect(running.get(), async {
-        while running.get() {
+    LaunchedEffect(running, {
+        while running {
             delay(1000).await;
-            seconds.set(seconds.get() + 1);
+            seconds += 1;
         }
     });
     // Recomputed only when `seconds` changes, and only tells its readers when the result changes.
-    let minutes = remember(|| derived_state_of(move || seconds.get() / 60));
+    let mut minutes = remember(derived_state_of(seconds / 60));
     Column(
-        content = move || {
-            Text(format!("{} min {} s", minutes.get(), seconds.get() % 60));
-            Button(
-                on_click = move || running.set(!running.get()),
-                content = move || Text(if running.get() { "Stop" } else { "Start" }),
-            );
+        content = {
+            Text(format!("{minutes} min {} s", seconds % 60));
+            Button(on_click = { running = !running }, content = { Text(if running { "Stop" } else { "Start" }) });
         },
     );
 }

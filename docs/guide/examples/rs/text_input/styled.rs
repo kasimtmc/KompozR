@@ -4,10 +4,9 @@ use kompoz::prelude::*;
 pub fn Headline(author: String, title: String) {
     Column(
         modifier = Modifier.width(200.dp()),
-        content = move || {
+        content = {
             // One text, several styles: the spans of an AnnotatedString.
-            let author = author.clone();
-            Text(build_annotated_string(move |b| {
+            Text(build_annotated_string(|b| {
                 let bold = SpanStyle { font_weight: Some(FontWeight::Bold), ..SpanStyle::Default };
                 b.with_style(bold, |b| b.append(&author));
                 b.append(" wrote");

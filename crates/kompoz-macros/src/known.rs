@@ -77,7 +77,9 @@ pub(crate) struct Known {
     /// overload's count of parameters and lambda parameters.
     fn_lambdas: HashMap<String, Vec<(usize, Vec<LambdaParam>)>>,
     /// The same for methods.
-    method_lambdas: HashMap<String, Vec<(usize, Vec<LambdaParam>)>>,
+    /// Each with its owner (as [`Shape`]'s; `None`: a body's impl, any receiver), so a receiver of a known type picks
+    /// its own type's overload.
+    method_lambdas: HashMap<String, Vec<(usize, Vec<LambdaParam>, Option<(Option<String>, Option<String>)>)>>,
 }
 
 /// Which parameter of a call an argument goes to.
@@ -142,8 +144,12 @@ impl Known {
                 if e.kind == Kind::Lambdas && (hidden(e) || disagreeing.contains(&e.name)) {
                     continue;
                 }
-                let map = if e.kind == Kind::Lambdas { &mut known.fn_lambdas } else { &mut known.method_lambdas };
-                map.entry(e.name.clone()).or_default().push((e.params, e.lambdas.clone()));
+                if e.kind == Kind::Lambdas {
+                    known.fn_lambdas.entry(e.name.clone()).or_default().push((e.params, e.lambdas.clone()));
+                } else {
+                    let owner = Some(owner_of(&e.owner));
+                    known.method_lambdas.entry(e.name.clone()).or_default().push((e.params, e.lambdas.clone(), owner));
+                }
                 continue;
             }
             let owner = (e.kind == Kind::Method).then(|| owner_of(&e.owner));
@@ -184,15 +190,38 @@ impl Known {
     /// The lambda the parameter an argument goes to takes (its shape, and whether it is kept: `'static`), when
     /// every overload of the function (`method`: the method) of that name that has that parameter agrees it takes
     /// one, and one does.
-    pub(crate) fn lambda_param(&self, method: bool, name: &str, arg: ArgOf<'_>) -> Option<(LambdaShape, bool)> {
-        let map = if method { &self.method_lambdas } else { &self.fn_lambdas };
-        let overloads = map.get(name)?;
+    ///
+    /// `heads`: a method's receiver's type names when known (a binding's written type): only overloads its type (or
+    /// a supertype) owns count.
+    pub(crate) fn lambda_param(
+        &self,
+        method: bool,
+        name: &str,
+        arg: ArgOf<'_>,
+        heads: Option<&[String]>,
+    ) -> Option<(LambdaShape, bool)> {
+        let overloads: Vec<(usize, &Vec<LambdaParam>)> = if method {
+            let all = heads.map(|h| self.with_supers(h));
+            self.method_lambdas
+                .get(name)?
+                .iter()
+                .filter(|(_, _, owner)| match (&all, owner) {
+                    (Some(all), Some((Some(ty), tr))) => {
+                        all.contains(ty) || tr.as_ref().is_some_and(|t| all.contains(t))
+                    }
+                    _ => true,
+                })
+                .map(|(count, params, _)| (*count, params))
+                .collect()
+        } else {
+            self.fn_lambdas.get(name)?.iter().map(|(count, params)| (*count, params)).collect()
+        };
         let mut found: Option<(LambdaShape, bool)> = None;
         for (count, params) in overloads {
             let p = params.iter().find(|p| match arg {
                 ArgOf::Named(n) => p.name == n.trim_start_matches("r#"),
                 ArgOf::Position(i) => p.position == i,
-                ArgOf::Last => p.position + 1 == *count,
+                ArgOf::Last => p.position + 1 == count,
             });
             let Some(p) = p else { continue };
             match &mut found {
@@ -223,6 +252,17 @@ impl Known {
     /// `Transformer::receiver_heads`) may have the `#[named]` method `name`: one of them, or a supertype of one, is
     /// its owner's type or trait, or the method is a blanket impl's.
     pub(crate) fn may_own(&self, name: &str, heads: &[String]) -> bool {
+        let all = self.with_supers(heads);
+        self.methods.get(name).is_none_or(|shapes| {
+            shapes.iter().any(|s| match &s.owner {
+                None | Some((None, _)) => true,
+                Some((Some(ty), tr)) => all.contains(ty) || tr.as_ref().is_some_and(|t| all.contains(t)),
+            })
+        })
+    }
+
+    /// `heads` and their supertypes, transitively.
+    fn with_supers(&self, heads: &[String]) -> Vec<String> {
         let mut all: Vec<String> = heads.to_vec();
         let mut k = 0;
         while k < all.len() {
@@ -235,12 +275,7 @@ impl Known {
             }
             k += 1;
         }
-        self.methods.get(name).is_none_or(|shapes| {
-            shapes.iter().any(|s| match &s.owner {
-                None | Some((None, _)) => true,
-                Some((Some(ty), tr)) => all.contains(ty) || tr.as_ref().is_some_and(|t| all.contains(t)),
-            })
-        })
+        all
     }
 
     /// Adds the `#[named]` and `#[kompozable]` functions and `#[named]` impls' methods defined in a body, at any
@@ -312,7 +347,7 @@ impl<'ast> Visit<'ast> for Items<'_> {
                     if !lambdas.is_empty() {
                         let count = m.sig.inputs.iter().filter(|a| matches!(a, FnArg::Typed(_))).count();
                         let name = m.sig.ident.to_string().trim_start_matches("r#").to_string();
-                        self.0.method_lambdas.entry(name).or_default().push((count, lambdas));
+                        self.0.method_lambdas.entry(name).or_default().push((count, lambdas, None));
                     }
                     let (defaults, memoized) = (defaults(&m.sig), has_memoized(&m.sig));
                     if defaults.contains(&true) || memoized {

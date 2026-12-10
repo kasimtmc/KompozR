@@ -53,7 +53,7 @@ pub fn ProfileRow(name: String, role: String) {
         modifier = Modifier.fill_max_width().padding(16.dp()),
         vertical_alignment = Alignment::CenterVertically,
         horizontal_arrangement = Arrangement::spaced_by(12.dp()),
-        content = move || {
+        content = {
             // The avatar: a fixed size, its letter in the middle.
             let initial: String = name.chars().take(1).collect();
             Box(
@@ -61,13 +61,12 @@ pub fn ProfileRow(name: String, role: String) {
                     .size(48.dp())
                     .background(MaterialTheme::color_scheme().primary_container, Arc::new(CircleShape)),
                 content_alignment = Alignment::Center,
-                content = move || Text(initial.clone()),
+                content = { Text(initial.clone()) },
             );
             // weight(1.0): the column takes what the others leave.
-            let (name, role) = (name.clone(), role.clone());
             Column(
                 modifier = Modifier.weight(1.0),
-                content = move || {
+                content = {
                     Text(name.clone(), style = MaterialTheme::typography().title_medium);
                     Text(role.clone(), style = MaterialTheme::typography().body_small);
                 },
@@ -130,19 +129,18 @@ pub fn ContactList(contacts: Vec<Contact>, on_open: impl Fn(&Contact) + 'static)
     LazyColumn(
         modifier = Modifier.fill_max_size(),
         content_padding = PaddingValues::hv(0.dp(), 8.dp()),
-        content = move |this: &mut LazyListScope| {
+        content = |list: &mut LazyListScope| {
             let count = contacts.len();
-            this.item(content = move || Text(format!("{count} contacts"), modifier = Modifier.padding(16.dp())));
-            let on_open = on_open.clone();
-            this.items_list(
+            list.item(content = { Text(format!("{count} contacts"), modifier = Modifier.padding(16.dp())) });
+            list.items_list(
                 contacts.clone(),
                 key = item_key(|c: &Contact| c.id),
-                item_content = move |contact: &Contact| {
-                    let (open, contact) = (on_open.clone(), contact.clone());
+                item_content = |contact: &Contact| {
+                    let contact = contact.clone();
                     Text(
                         contact.name.clone(),
                         modifier =
-                            Modifier.fill_max_width().clickable(on_click = move || open(&contact)).padding(16.dp()),
+                            Modifier.fill_max_width().clickable(on_click = { on_open(&contact) }).padding(16.dp()),
                     );
                 },
             );

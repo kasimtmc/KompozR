@@ -284,10 +284,68 @@ fn calculations_and_it() {
     assert_eq!(rule.names(), ["21 42 60 kept 3 8 [(1, 2)]", "[1, 4, 9]"]);
 }
 
+// ---- A method's overloads by its receiver's type; captures of `if let Some(x) = x` ---------------------------------
+
+struct Ones;
+struct Twos;
+
+#[named]
+impl Ones {
+    /// `step` of a lambda of no parameter here…
+    fn step(&self, #[default(1)] times: i32, f: impl Fn()) {
+        for _ in 0..times {
+            f();
+        }
+    }
+}
+
+#[named]
+impl Twos {
+    /// …and of one there: a call of `step` on a receiver of an unknown type gets no braces' sugar.
+    fn step(&self, #[default(1)] times: i32, f: impl Fn(i32)) {
+        for _ in 0..times {
+            f(2);
+        }
+    }
+}
+
+#[kompozable]
+fn Receivers() {
+    let total = Rc::new(Cell::new(0));
+    // (a binding's written type, a closure's parameter's: that type's overload)
+    let twos: Twos = Twos;
+    twos.step(times = 2, f = { total.set(total.get() + it) });
+    let on_ones = |ones: &Ones| ones.step(f = { total.set(total.get() + 10) });
+    on_ones(&Ones);
+    // (`if let Some(label) = label` reads the outer `label`: the lambda captures a clone of it, so it is still here
+    // after)
+    let label = Some("hi".to_string());
+    let mut shown = remember(mutable_state_of(String::new()));
+    Button(
+        on_click = {
+            if let Some(label) = &label {
+                shown = label.clone();
+            }
+        },
+        content = { Text(format!("shown {shown}")) },
+    );
+    Text(format!("{} {label:?}", total.get()));
+}
+
+fn receivers_pick_their_overloads_and_if_let_captures() {
+    reset();
+    let rule = Rule::new(Receivers);
+    assert_eq!(rule.names(), ["button", "shown ", "14 Some(\"hi\")"]);
+    click(0);
+    rule.wait_for_idle();
+    assert_eq!(rule.names(), ["button", "shown hi", "14 Some(\"hi\")"]);
+}
+
 tests!(
     braces_are_a_lambdas_body,
     state_variables_read_and_write_their_values,
     a_binding_of_the_same_name_hides_a_state_variable,
     a_handle_without_mut_stays_a_handle,
     calculations_and_it,
+    receivers_pick_their_overloads_and_if_let_captures,
 );
