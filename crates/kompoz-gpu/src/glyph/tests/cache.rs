@@ -2,7 +2,9 @@
 
 use super::font_path;
 use crate::glyph::atlas::{AtlasPage, PageFormat};
-use crate::glyph::cache::{GlyphCache, GlyphKey, GlyphQuad, GlyphRequest, GlyphSpec};
+use crate::glyph::cache::{
+    GlyphCache, GlyphKey, GlyphQuad, GlyphRequest, GlyphSpec, hinting_prepared, prepare_hinting,
+};
 use crate::glyph::outline::{GlyphStroke, GlyphStyle, Hinting};
 use kompoz_graphics::{DrawStyle, Offset, PathEffect, Rect, Size, Stroke, StrokeCap, StrokeJoin};
 use kompoz_text::draw::{Glyph, GlyphColorKind, GlyphRun, GlyphSynthesis, TextDraw, TextRunStyle};
@@ -317,4 +319,43 @@ fn a_fonts_locations_share_its_hinter_styles() {
     let first = styles(&mut one, &[]);
     assert!(Arc::ptr_eq(&first, &styles(&mut one, &[4000])));
     assert!(Arc::ptr_eq(&first, &styles(&mut other, &[])));
+}
+
+/// (stage 18) A font's hinter data made ahead (as the font is registered, on a thread of its own) is what drawing it
+/// would have made: its glyphs come out the same.
+#[test]
+#[cfg_attr(miri, ignore)]
+fn a_font_prepared_ahead_draws_as_one_made_as_it_is_drawn() {
+    let path = font_path("tests/fonts/Medium.ttf");
+    let bytes = std::fs::read(&path).unwrap();
+    let font = skrifa::Font::new(bytes.clone(), 0).unwrap();
+    let glyphs: Vec<u32> =
+        "Hamburgefonstiv àéîõü 019".chars().filter_map(|c| font.charmap().map_unicode(c)).map(|g| g.to_u32()).collect();
+    // One made as it is drawn (its own hinter), one prepared ahead.
+    let alone = crate::glyph::autohint::Autohinter::new(&font);
+    let id = FontRegistry::register(Arc::from(bytes), 0);
+    prepare_hinting(id);
+    assert!(hinting_prepared(id));
+    let mut cache = GlyphCache::new();
+    let i = cache.face(id, &[]).unwrap();
+    for &g in &glyphs {
+        for px in [11, 16, 23] {
+            let want = alone.hint(&font, g, px, crate::glyph::autohint::Target::Light).map(|h| h.outline);
+            assert_eq!(cache.face_mut(i).unwrap().outline(px, Hinting::Light, g), want, "glyph {g} at {px} px");
+        }
+    }
+}
+
+/// (stage 18) With a glyph cache made, a font registered afterwards is prepared on the hinting thread.
+#[test]
+#[cfg_attr(miri, ignore)]
+fn fonts_registered_once_a_cache_is_made_are_prepared_ahead() {
+    let _cache = GlyphCache::new();
+    let bytes: Arc<[u8]> = std::fs::read(font_path("tests/fonts/Bold.ttf")).unwrap().into();
+    let id = FontRegistry::register(bytes, 0);
+    let start = std::time::Instant::now();
+    while !hinting_prepared(id) {
+        assert!(start.elapsed() < std::time::Duration::from_secs(20), "not prepared");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }

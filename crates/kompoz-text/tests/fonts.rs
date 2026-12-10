@@ -217,6 +217,26 @@ fn fonts_are_registered_once() {
 }
 
 #[test]
+fn an_observer_is_told_of_the_fonts_registered_before_and_after() {
+    static TOLD: std::sync::Mutex<Vec<FontId>> = std::sync::Mutex::new(Vec::new());
+    fn told(id: FontId) {
+        TOLD.lock().unwrap().push(id);
+    }
+    let before = FontRegistry::register(Arc::from(vec![1u8; 16]), 0);
+    FontRegistry::observe(Some(told));
+    assert!(TOLD.lock().unwrap().contains(&before));
+    let blob: Arc<[u8]> = Arc::from(vec![2u8; 16]);
+    let after = FontRegistry::register(blob.clone(), 0);
+    // (once: registering it again tells nobody)
+    assert_eq!(FontRegistry::register(blob, 0), after);
+    assert_eq!(TOLD.lock().unwrap().iter().filter(|&&id| id == after).count(), 1);
+    FontRegistry::observe(None);
+    let blob: Arc<[u8]> = Arc::from(vec![3u8; 16]);
+    let unseen = FontRegistry::register(blob, 0);
+    assert!(!TOLD.lock().unwrap().contains(&unseen));
+}
+
+#[test]
 fn the_fake_resolver_matches_and_fakes_what_a_family_lacks() {
     let resolver = FakeFontFamilyResolver::new();
     let regular = FontFamily::new([Font::file("regular.ttf")]);

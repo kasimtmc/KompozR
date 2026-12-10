@@ -71,6 +71,19 @@ impl FontStyles {
         let reverse_charmaps = (0..styles.metrics_count()).map(|_| OnceLock::new()).collect();
         FontStyles { styles, reverse_charmaps }
     }
+
+    /// (stage 18) What `font`'s glyphs would otherwise make as each style is first drawn, made now: each style's
+    /// reverse character map (a large CJK font's has tens of thousands of substitutions to go through: a phone's
+    /// 12 ms). For a thread that prepares the font ahead of its drawing; a hinter asking for a map meanwhile waits
+    /// for it rather than making it again.
+    pub fn prepare(&self, font: &Font) {
+        let context = FontContext::new(font);
+        for (index, style_class) in self.styles.used_styles() {
+            if let Some(map) = self.reverse_charmaps.get(index) {
+                map.get_or_init(|| ReverseCharmap::new(&context, style_class));
+            }
+        }
+    }
 }
 
 /// The data the automatic hinter derives from a font at one location (FreeType's face globals and their style
