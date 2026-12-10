@@ -25,6 +25,8 @@ export class Glue {
         this.result = null;
         this.page = new Map();
         this.instance = null;
+        // The compiled module (a worker may instantiate it again).
+        this.module = null;
         this.decoder = new TextDecoder();
         this.encoder = new TextEncoder();
         // Where messages go besides the console (the test runner listens): (level, text) => {}.
@@ -160,10 +162,11 @@ export async function instantiate(source, { parts = [], before = [], page = {} }
     for (const part of parts) Object.assign(kompoz, part(glue));
     const imports = { kompoz };
     const response = await source;
-    const { instance } =
-        response instanceof Response
-            ? await WebAssembly.instantiateStreaming(response, imports)
-            : await WebAssembly.instantiate(response, imports);
+    // (the compiled module kept: the web platform's decoding worker instantiates it again — stage 18)
+    const module =
+        response instanceof Response ? await WebAssembly.compileStreaming(response) : await WebAssembly.compile(response);
+    const instance = await WebAssembly.instantiate(module, imports);
+    glue.module = module;
     glue.instance = instance;
     return { glue, instance };
 }

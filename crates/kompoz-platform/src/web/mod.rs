@@ -45,6 +45,8 @@
 
 mod aria;
 mod clipboard;
+// (stage 18: KompozR's decoding of a picture in a worker of its own, the file read by ranges)
+mod decoder_worker;
 mod events;
 pub mod files;
 // (FileKit's picked files and their dialogs: the store everywhere, the page's calls on the web.)
@@ -60,6 +62,7 @@ pub mod media_session;
 mod media_software;
 mod media_stream;
 mod page;
+mod ranges;
 pub mod text;
 
 // (What talks to the page: on the web only.)
