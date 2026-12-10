@@ -213,7 +213,11 @@ dinleyicisi); zengin bildirimler (eylemler, ilerleme, yerinde güncelleme, kald�
 Android'de Activity olmadan çalışma (süreç düzeyinde döngü ve dağıtıcı, servisten giriş); Windows'ta yedek olarak
 Direct3D 11 arka ucu ve gerçek GPU'lu Windows test planı; Android'de açılır pencere başına odak
 (`isWindowFocused` bir iletişim kutusunun altında yanlış, Compose'daki gibi); tek kopya çalışma
-(`on_second_instance`, Wayland'de etkinleştirme belirtecinin iletilmesi). *Doğrulama:* her platformda testler,
+(`on_second_instance`, Wayland'de etkinleştirme belirtecinin iletilmesi). Dosya yöneticisi Raf'ın istekleri: uzun işler
+için Android ön plan servisi (iptal düğmeli ilerleme bildirimi, bildirim izni isteği), çalışma anında izin isteme
+(sonucu Rust'a) ve "Tüm dosyalara erişim" (denetim, ayar ekranı, dönüşte sonuç), depolama birimleri (Android'in
+`StorageManager`'ı: yol, ad, çıkarılabilir mi, toplam ve boş yer; masaüstünde bağlama noktaları), PNG, WebP ve HEIF'in
+çözülürken küçültülmesi. *Doğrulama:* her platformda testler,
 telefonda ve Windows bilgisayarda deneme.
 
 **Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
