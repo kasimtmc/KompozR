@@ -77,8 +77,8 @@ pub struct Status {
     pub buffered_us: AtomicI64,
     /// The session was released: no frame goes to its output any more.
     pub released: AtomicBool,
-    /// (stage 18) The picture is decoded by KompozR's own decoder: it goes to the output, never into a native
-    /// layer's window.
+    /// (stage 18) The picture is decoded by KompozR's own decoder: it goes to the output, or to a layer of
+    /// KompozR's in a native layer's window (`video_layer`).
     pub software: AtomicBool,
 }
 
@@ -234,6 +234,8 @@ pub struct Player {
     video: Option<Video>,
     /// (stage 18) The picture decoded by KompozR's own decoder instead (`video` none then).
     soft: Option<SoftVideo>,
+    /// (stage 18) The native layer's window, where KompozR's decoder's frames go while it decodes the picture.
+    layer: Option<Arc<Mutex<super::video_layer::LayerHolder>>>,
     /// Which decoders a picture KompozR decodes gets (EngineConfig's extension renderer mode).
     mode: ExtensionRendererMode,
     /// (stage 18) A video track MediaExtractor doesn't list (Theora's, in Ogg or Matroska), read by KompozR's own
@@ -381,6 +383,7 @@ impl Player {
             container_mime,
             video: None,
             soft: None,
+            layer: None,
             mode: extension_renderer_mode,
             own_video: None,
             audio: None,
@@ -596,7 +599,9 @@ impl Player {
         };
         let (w, h) = (format.width.max(16), format.height.max(16));
         let reader = ImageReader::new(w, h, reader_format, usage, 8).map(Arc::new);
-        let native = self.video.as_mut().and_then(|v| v.native.take());
+        // (the native layer's window: the decoder's, KompozR's layer gone from it)
+        let native = self.video.as_mut().and_then(|v| v.native.take()).or_else(|| self.layer_window());
+        self.update_layer(false);
         let window = native.as_ref().map(|n| n.0).or(reader.as_ref().map(|r| r.window)).unwrap_or(std::ptr::null_mut());
         if !codec.start(&track_format, window) {
             return Err((SessionErrorKind::Codec, format!("the {mime} decoder ({}) refused the stream", codec.name())));
@@ -661,14 +666,11 @@ impl Player {
             (Box::new(ExtractorSource { extractor, codec, buffer: Vec::new() }), config, hints)
         };
         let decoder = SoftwareVideoDecoder::new(codec, &config, hints, 0).map_err(|e| (SessionErrorKind::Codec, e))?;
-        if self.video.as_ref().is_some_and(|v| v.native.is_some()) {
-            super::super::log_error(
-                "kompoz: MediaCodec engine: a picture KompozR decodes goes to the video output, not the native surface",
-            );
-        }
         self.video = None;
         self.status.software.store(true, Ordering::Relaxed);
         self.soft = Some(SoftVideo::start(index, format, source, decoder, output, self.status.clone(), at_us));
+        // (a native layer's window: the frames shown there)
+        self.update_layer(true);
         Ok(())
     }
 
@@ -848,6 +850,8 @@ impl Player {
         }
         // (the decoders first: they stop writing into the reader before it goes)
         self.video = None;
+        self.layer = None;
+        self.update_layer(false);
         // (KompozR's decoder's thread stopped: a frame it handed over as the session was released goes too)
         if self.soft.take().is_some()
             && self.status.released.load(Ordering::Relaxed)
@@ -1069,11 +1073,38 @@ impl Player {
         self.listener.on_tracks(self.tracks());
     }
 
+    /// (stage 18) KompozR's decoder's frames to the native layer's window while it decodes the picture
+    /// (`ours`) and there is one, to the output otherwise.
+    fn update_layer(&mut self, ours: bool) {
+        let Some(output) = &self.output else { return };
+        match &self.layer {
+            Some(holder) if ours => output.set_sink(Some(super::video_layer::sink(holder.clone()))),
+            _ => {
+                if output.has_sink() {
+                    output.set_sink(None);
+                }
+                if let Some(holder) = &self.layer {
+                    holder.lock().unwrap_or_else(|e| e.into_inner()).hide();
+                }
+            }
+        }
+    }
+
+    /// Another reference to the native layer's window, for a decoder of the device's.
+    fn layer_window(&self) -> Option<Window> {
+        self.layer.as_ref().map(|h| h.lock().unwrap_or_else(|e| e.into_inner()).window())
+    }
+
     fn set_surface(&mut self, window: Option<Window>) {
-        if self.soft.is_some() && window.is_some() {
-            super::super::log_error(
-                "kompoz: MediaCodec engine: a picture KompozR decodes goes to the video output, not the native surface",
-            );
+        // (stage 18) KompozR's decoder's frames: to the window's layer of KompozR's
+        let previous = self.layer.take();
+        if let Some(holder) = previous {
+            holder.lock().unwrap_or_else(|e| e.into_inner()).hide();
+        }
+        self.layer = window.as_ref().map(|w| Arc::new(Mutex::new(super::video_layer::LayerHolder::new(w.0))));
+        if self.soft.is_some() {
+            self.update_layer(true);
+            return;
         }
         let Some(v) = &mut self.video else { return };
         let target = window.as_ref().map(|w| w.0).or(v.reader.as_ref().map(|r| r.window));

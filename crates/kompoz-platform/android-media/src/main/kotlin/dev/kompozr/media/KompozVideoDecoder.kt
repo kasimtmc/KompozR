@@ -230,5 +230,10 @@ internal class KompozVideoDecoder(format: Format) :
         @JvmStatic private external fun nativeDropFrame(handle: Long, id: Long)
         @JvmStatic private external fun nativePublish(session: Long, handle: Long, id: Long)
         @JvmStatic private external fun nativeRelease(handle: Long)
+
+        /** (stage 18) Session [session]'s renderer off: KompozR's layer in a native SurfaceView taken away. */
+        fun rendererOff(session: Long) = runCatching { nativeRendererOff(session) }.getOrDefault(Unit)
+
+        @JvmStatic private external fun nativeRendererOff(session: Long)
     }
 }
