@@ -1118,8 +1118,12 @@ mod tests {
             t.SetOutputType(0, &guess, 0).unwrap();
             let Some(frames) = vp9_frames() else { return };
             let mut times = Vec::new();
-            for (data, time) in &frames {
-                t.ProcessInput(0, &sample(data, *time), 0).unwrap();
+            // (each frame, then the end: VP9's frame-parallel decoder gives the last ones as it is drained)
+            for input in frames.iter().map(Some).chain([None]) {
+                match input {
+                    Some((data, time)) => t.ProcessInput(0, &sample(data, *time), 0).unwrap(),
+                    None => t.ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0).unwrap(),
+                }
                 loop {
                     let mut out = [MFT_OUTPUT_DATA_BUFFER::default()];
                     let mut status = 0;
