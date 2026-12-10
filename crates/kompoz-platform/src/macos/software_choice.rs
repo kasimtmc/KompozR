@@ -26,7 +26,10 @@ pub(crate) fn foreign_container(head: &[u8], extension: &str) -> bool {
     if head.len() >= 4 {
         return head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) || head.starts_with(b"OggS") || head.starts_with(b"DKIF");
     }
-    matches!(extension.to_ascii_lowercase().as_str(), "webm" | "mkv" | "mk3d" | "ogv" | "ogg" | "ogx" | "ivf")
+    matches!(
+        extension.to_ascii_lowercase().as_str(),
+        "webm" | "mkv" | "mk3d" | "mka" | "ogv" | "ogg" | "oga" | "ogx" | "opus" | "ivf"
+    )
 }
 
 /// What a video stream needs of a decoder.

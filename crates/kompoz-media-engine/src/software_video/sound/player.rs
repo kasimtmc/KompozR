@@ -130,6 +130,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 impl SoftwareSound {
     /// Starts playing `source`'s packets through `decoder` (paused until [`play`](Self::play)) on `clock` (it
     /// follows this sound from now on), with the session's effects and silence skipper.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         source: Box<dyn CodedSource>,
         decoder: SoundDecoder,
@@ -319,8 +320,12 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
     if let Some((us, n)) = seek {
         p.seek(us, n);
         shared.skipper.discontinuity();
-        // (again: what was written while the seek waited for this turn is the media left behind)
+        // (again: what was written while the seek waited for this turn is the media left behind; and what the
+        // device holds, where it holds much (the web's))
         lock(&shared.feed).flush(us);
+        if let Some(d) = lock(&shared.device).as_mut() {
+            d.flush();
+        }
     }
     // (the device: lost ones opened again, the web's fed)
     {

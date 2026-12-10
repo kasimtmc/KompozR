@@ -51,6 +51,7 @@ mod native_layer;
 mod notifications;
 mod services;
 mod software_choice;
+mod sound_output;
 mod sys;
 mod text_input;
 mod tray;

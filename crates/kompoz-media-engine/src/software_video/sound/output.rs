@@ -33,6 +33,8 @@ pub trait SoundDevice: Send {
     /// Called by the decoding side now and then (the web's device schedules what the feed holds then; devices with
     /// a thread of their own do nothing).
     fn service(&mut self) {}
+    /// Drops what the device holds and hasn't played (a seek), where that is much (the web's scheduled buffers).
+    fn flush(&mut self) {}
     /// The device went (unplugged, route changed): it is opened again.
     fn lost(&self) -> bool {
         false
@@ -64,7 +66,11 @@ pub fn open_sound_device(
 ) -> Box<dyn SoundDevice> {
     if let Some(open) = opener.cloned().or_else(sound_device_opener) {
         match open(format, Arc::clone(feed)) {
-            Ok(d) => return d,
+            Ok(d) => {
+                // (a device of fewer channels: the feed holds what it takes, mixed down by the decoding side)
+                feed.set_channels(d.format().channels);
+                return d;
+            }
             Err(e) => crate::util::TaggedLogger::new("SoftwareSound").w(|| format!("no sound output: {e}")),
         }
     }
@@ -170,6 +176,15 @@ impl SoundFeed {
         SoundFormat { rate: r.rate, channels: r.channels }
     }
 
+    /// The channels of each frame (the device's, as it opens): what the ring held is dropped.
+    pub fn set_channels(&self, channels: usize) {
+        let mut r = self.lock();
+        if r.channels != channels.max(1) {
+            r.channels = channels.max(1);
+            r.samples.clear();
+        }
+    }
+
     /// The device's side: fills `out` (interleaved, the feed's channels) with what the ring holds, silence for the
     /// rest; the frames of the stream it took. Never waits.
     pub fn pull(&self, out: &mut [f32]) -> usize {
@@ -192,6 +207,18 @@ impl SoundFeed {
             self.space.notify_all();
         }
         frames
+    }
+
+    /// [`pull`](Self::pull) for a device that schedules ahead (the web's): `ahead` frames still to play before
+    /// what is taken now, so the clock moves on from now through them and these.
+    pub fn pull_scheduled(&self, out: &mut [f32], ahead: i64) -> usize {
+        let n = self.pull(out);
+        if n > 0
+            && let Some(last) = self.lock().last_pull.as_mut()
+        {
+            last.1 += ahead.max(0);
+        }
+        n
     }
 
     /// The device's latency now (it says so as it learns it).
@@ -275,9 +302,11 @@ impl SoundFeed {
         if !r.finished || !r.samples.is_empty() {
             return false;
         }
+        // (the last frames taken played, and the device's latency gone by)
         let latency = self.latency_us.load(Ordering::Relaxed);
-        let since = r.last_pull.map_or(i64::MAX, |(t, _)| t.elapsed().as_micros() as i64);
-        since >= latency
+        r.last_pull.is_none_or(|(t, frames)| {
+            t.elapsed().as_micros() as i64 >= latency + frames * 1_000_000 / i64::from(r.rate.max(1))
+        })
     }
 
     /// The media time being heard now (none before anything was written since the start).
@@ -493,6 +522,9 @@ mod tests {
         feed.set_latency_us(0);
         assert_eq!(feed.now_us(), Some(5_200_000));
         feed.finish();
+        // (ended once the last frames taken have played: 60 ms)
+        assert!(!feed.ended());
+        std::thread::sleep(std::time::Duration::from_millis(70));
         assert!(feed.ended());
         feed.flush(1000);
         assert_eq!(feed.now_us(), Some(1000));

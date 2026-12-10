@@ -60,9 +60,7 @@ fn reference(path: &std::path::Path) -> Option<Vec<f32>> {
         .args(["-map", "0:a:0", "-f", "f32le", "-"])
         .output()
         .ok()?;
-    out.status
-        .success()
-        .then(|| out.stdout.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect())
+    out.status.success().then(|| out.stdout.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())
 }
 
 /// What a test device heard: each pull's time and samples.

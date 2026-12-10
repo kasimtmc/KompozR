@@ -131,7 +131,7 @@ impl Flac {
                 }
                 3 => {
                     let body = source.read(at + 4, len.min(1 << 20));
-                    for p in body.chunks_exact(18) {
+                    for p in body.as_chunks::<18>().0 {
                         let sample = u64::from_be_bytes(p[..8].try_into().ok()?);
                         if sample != u64::MAX {
                             seek_table.push((sample, u64::from_be_bytes(p[8..16].try_into().ok()?)));

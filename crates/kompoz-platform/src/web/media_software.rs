@@ -178,7 +178,8 @@ pub(crate) fn element_types(container: Container, webm: bool, codec: VideoCodec,
         Container::Matroska => vec![with("video/x-matroska"), with("video/webm")],
         Container::Mp4 => vec![with("video/mp4")],
         Container::Ogg => vec![with("video/ogg")],
-        Container::Ivf => Vec::new(),
+        // (sound-only containers: no video to ask about)
+        Container::Ivf | Container::Flac | Container::Mpa | Container::Wav => Vec::new(),
     }
 }
 
