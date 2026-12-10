@@ -1818,7 +1818,7 @@ impl Shared {
                 output.apply_transform(f);
             }
             let device = inner.device.clone();
-            let Some(native) = inner.native.as_mut() else { return None };
+            let native = inner.native.as_mut()?;
             let again = if fresh { None } else { native.last_own.clone() };
             if let (Some(f), Some(device)) = (frame.or(again), device)
                 && native.present_own(&device, &f)

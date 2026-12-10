@@ -261,8 +261,10 @@ impl Pool {
                 }
                 !stale
             });
-            match all.iter_mut().find(|p| p.key == key && !p.out) {
-                Some(p) => {
+            let free = all.iter().position(|p| p.key == key && !p.out);
+            match free {
+                Some(i) => {
+                    let p = &mut all[i];
                     p.out = true;
                     Some((p.buffer, std::mem::replace(&mut p.fence, -1)))
                 }
