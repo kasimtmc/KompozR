@@ -1462,6 +1462,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-vorbis"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-vpx"
 version = "0.1.0"
 
