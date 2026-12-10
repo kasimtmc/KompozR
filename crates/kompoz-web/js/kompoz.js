@@ -27,6 +27,9 @@ export class Glue {
         this.instance = null;
         // The compiled module (a worker may instantiate it again).
         this.module = null;
+        // The memory where the module imports it (a shared one: the web platform's threaded decoding module); else
+        // the instance's own.
+        this.memory = null;
         this.decoder = new TextDecoder();
         this.encoder = new TextEncoder();
         // Where messages go besides the console (the test runner listens): (level, text) => {}.
@@ -58,7 +61,7 @@ export class Glue {
 
     // The memory as bytes, viewed now.
     bytes() {
-        return new Uint8Array(this.instance.exports.memory.buffer);
+        return new Uint8Array((this.memory || this.instance.exports.memory).buffer);
     }
 
     // `length` bytes at `pointer`, viewed now (valid until the memory grows: copy them to keep them).
@@ -67,7 +70,9 @@ export class Glue {
     }
 
     string(pointer, length) {
-        return this.decoder.decode(this.view(pointer, length));
+        const view = this.view(pointer, length);
+        // (TextDecoder refuses a shared memory's view: a copy of it)
+        return this.decoder.decode(view.buffer instanceof ArrayBuffer ? view : view.slice());
     }
 
     // Holds `value` (a string, UTF-8, or bytes) as the result; its length (none: -1).

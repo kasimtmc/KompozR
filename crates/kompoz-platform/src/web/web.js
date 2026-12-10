@@ -2587,7 +2587,8 @@ class WebPlatform {
     // ---- (stage 18) KompozR's decoding worker (decoder-worker.js, web/decoder_worker.rs) --------------------------
     //
     // A picture KompozR shows is decoded off the page's thread where the page can start a worker: the app's module,
-    // compiled once, instantiated again in it. A session's `remote` here holds the frames it sent (a VideoFrame, or a
+    // compiled once, instantiated again in it — or, where the page is cross-origin isolated, the threaded decoding
+    // module (kompoz-web-decoder's, shared memory), whose decoders run on several threads (Workers it starts). A session's `remote` here holds the frames it sent (a VideoFrame, or a
     // frame's planes and their description), shown as the module asks at each turn (remoteShow), the worker told what
     // was shown (`ack`) so that it decodes a few more. Each seek has a number; frames of an older one are let go of.
 
@@ -2601,7 +2602,10 @@ class WebPlatform {
             const dw = { w, remotes: new Map(), thumbs: new Map(), next: 1, broken: "" };
             w.onmessage = (e) => this.remoteMessage(dw, e.data);
             w.onerror = (e) => this.remoteBroken(dw, (e && e.message) || "the worker failed");
-            w.postMessage({ init: true, module: this.glue.module });
+            // (a cross-origin isolated page's worker decodes on threads: the threaded module beside this script —
+            // `cargo xtask web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
+            const threads = self.crossOriginIsolated ? new URL("decoder-threads.wasm", import.meta.url).href : null;
+            w.postMessage({ init: true, module: this.glue.module, threads, cores: navigator.hardwareConcurrency || 1 });
             this.dw = dw;
         } catch (e) {
             this.glue.log(1, `kompoz: media: no decoding worker: ${(e && e.message) || e}`);
@@ -2623,7 +2627,7 @@ class WebPlatform {
     }
 
     remoteMessage(dw, m) {
-        if (m.log) return this.glue.log(1, m.log);
+        if (m.log) return this.glue.log(m.level ?? 1, m.log);
         if (m.broken) return this.remoteBroken(dw, m.broken);
         if (m.ready) return;
         if (m.thumb) return this.remoteThumbDone(dw, m.req, m.bytes);

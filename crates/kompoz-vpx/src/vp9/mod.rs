@@ -120,7 +120,7 @@ impl Vp9Decoder {
     /// A decoder using as many threads as the machine has (at most 8), decoding frame-parallel if that is two or
     /// more ([`Vp9Decoder::with_threads_auto`]).
     pub fn new() -> Vp9Decoder {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(8);
         Vp9Decoder::with_threads_auto(threads)
     }
 

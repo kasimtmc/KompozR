@@ -149,7 +149,7 @@ mod wedge;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Once};
-use std::{cmp, mem, thread};
+use std::{cmp, mem};
 
 use parking_lot::Mutex;
 
@@ -333,12 +333,13 @@ pub(crate) fn rav1d_open(s: &Rav1dSettings) -> Rav1dResult<Arc<Rav1dContext>> {
             let thread_data = Arc::new(Rav1dTaskContextTaskThread::new(task_thread));
             let thread_data_copy = Arc::clone(&thread_data);
             let task = if n_tc > 1 {
-                let handle = thread::Builder::new()
+                // (kompoz-thread: std's threads, and the web's threaded module's workers)
+                let handle = kompoz_thread::Builder::new()
                     // Don't set stack size like `dav1d` does.
                     // See <https://github.com/memorysafety/rav1d/issues/889>.
                     .name(format!("kompoz-av1-{n}"))
                     .spawn(|| rav1d_worker_task(thread_data_copy))
-                    .unwrap();
+                    .expect("a decoder thread");
                 Rav1dContextTaskType::Worker(handle)
             } else {
                 Rav1dContextTaskType::Single(Mutex::new(boxed_task_context(thread_data_copy)))

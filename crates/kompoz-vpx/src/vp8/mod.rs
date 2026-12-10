@@ -104,7 +104,7 @@ impl Vp8Decoder {
     /// A decoder that runs its loop filter on as many threads as the machine has (at most 8), beside the
     /// decoding.
     pub fn new() -> Vp8Decoder {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(8);
         Vp8Decoder::with_threads(threads)
     }
 

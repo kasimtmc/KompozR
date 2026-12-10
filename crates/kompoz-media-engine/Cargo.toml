@@ -18,6 +18,7 @@ vpx = ["dep:kompoz-vpx", "kompoz-graphics/vpx"]
 theora = ["dep:kompoz-theora", "kompoz-graphics/theora"]
 
 [dependencies]
+kompoz-thread = { path = "../kompoz-thread" }
 kompoz-av1 = { path = "../kompoz-av1", optional = true }
 kompoz-vpx = { path = "../kompoz-vpx", optional = true }
 kompoz-theora = { path = "../kompoz-theora", optional = true }

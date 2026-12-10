@@ -354,12 +354,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (KompozR'ın henüz ses çözücüleri yok). Android: KompozR'ın çözdüğü bir video yerel bir SurfaceView'da gösterilmez
   (video çıkışına gider); ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp
   verir; MediaCodec motorunun anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en
-  yakınına). Web: KompozR'ın çözücüleri (ve onlar için WebCodecs) tek bir çözme işçisinde, uygulamanın
-  modülünün paylaşılan belleği olmayan ikinci bir örneğinde çalışır: oradaki her çözücü tek iş parçacıklıdır (çapraz
-  köken yalıtımlı bir sayfada işçilerde çok iş parçacıklı AV1/VP9 çözümü, modülün atomik işlemler ve paylaşılan
-  bellekle bir derlemesini ve çözücüler için bir iş parçacığı havuzunu gerektirir; henüz yapılmadı), bu yüzden
-  modülün çözücüleri sürüm derlemesinde yaklaşık 720p'nin üstünde kare atlar (sayfa akıcı kalır: yarım saniye geciken
-  kareler sonraki anahtar kareye dek atlanır); işçi yoksa (modülü bir işçide örnekleyemeyen bir tarayıcı) eskisi gibi
+  yakınına). Web: KompozR'ın çözücüleri (ve onlar için WebCodecs) tek bir çözme işçisinde çalışır. Çapraz köken
+  yalıtımlı bir sayfada (`Cross-Origin-Opener-Policy: same-origin` ve `Cross-Origin-Embedder-Policy: require-corp`
+  başlıklarıyla sunulan, uygulaması `decoder-threads.wasm`'ı ekleyen `--threads` ile derlenmiş) işçi iş parçacıklı
+  çözme modülünü (paylaşılan bellek) yükler; AV1 ile VP9 en çok 8 iş parçacığında çözülür: çözücülerden önce
+  başlatılan Worker'lar, makinenin çekirdekleri kadar artı bir, çözücüler aldıkça daha fazlası, en çok 48. Böyle bir
+  sayfada başka kökenden gelen her kaynağın buna izin vermesi gerekir (CORS ya da `Cross-Origin-Resource-Policy`);
+  uygulamanın kendi modülü paylaşılan belleksiz kalır (sayfanın iş parçacığında bir bekleme modülü durdururdu).
+  Başka yerlerde işçi, uygulamanın modülünün ikinci bir örneğidir, her çözücü tek iş parçacıklıdır; bu yüzden modülün
+  çözücüleri sürüm derlemesinde yaklaşık 720p'nin üstünde kare atlar (sayfa akıcı kalır: yarım saniye geciken kareler
+  sonraki anahtar kareye dek atlanır); işçi yoksa (modülü bir işçide örnekleyemeyen bir tarayıcı) eskisi gibi
   sayfanın iş parçacığında, bütün dosyadan çalışırlar. İşçi eşzamanlı aralık istekleriyle okur (aralık desteklemeyen
   bir sunucu bir kez bütün okunur; CORS'u reddeden okunamaz). Bir yayının sürümü KompozR'ın yoluna yalnızca ilk
   parçasının kodeki öyle diyorsa gider (ilkinden başka kodekteki sürümlere geçilmez); sesi içine katılmış bir taşıma

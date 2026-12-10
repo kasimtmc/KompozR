@@ -12,7 +12,14 @@
 //   number (`gen`); those before an exact seek's target are decoded and not sent, but for the last of them, sent
 //   first where the target lies between two frames (the frame on screen then).
 //
-// Messages from the page: init {module}; open {id, source, force, threads}; feed {id, bytes, end}; seek {id, gen, us,
+// - Threads (where the page is cross-origin isolated: `threads`, the threaded module's URL, in `init`): the module
+//   is then kompoz-web-decoder's, built with shared memory, and its decoders' threads (kompoz-thread's) are Workers
+//   of this same script over that memory, each in `kompoz_thread_main` waiting for a job. They are started ahead of
+//   the decoders that use them (a Worker starts only once this one is back in its event loop: a decoder waiting for
+//   threads made in the same call would wait forever), as many as the machine's cores (at most 8) and one more,
+//   more as decoders take them. Where it can't load, the app's module, on this one thread.
+//
+// Messages from the page: init {module, threads, cores}; open {id, source, force, threads}; feed {id, bytes, end}; seek {id, gen, us,
 // exact}; ack {id, gen, n, now, rate}; close {id}; thumb {req, source, us, max}. To the page: ready / broken; opened
 // {id, path}; frame {id, gen, ts, frame | header + data}; seeked {id, gen, key}; end {id, gen}; failed {id, message};
 // thumb {req, bytes}; log {text}.
@@ -88,7 +95,7 @@ function addSource(source) {
 
 const sourceLength = (source) => (source.blob ? source.blob.size : source.len || 0);
 
-function imports(module) {
+function imports(module, memory) {
     const real = coreImports(glue);
     Object.assign(real, {
         web_dw_read: (source, at, length) => {
@@ -103,6 +110,10 @@ function imports(module) {
         web_dw_frame: (id, pts, hp, hl, dp, dl) => {
             const st = streams.get(id);
             if (!st) return;
+            if (st.bench) {
+                st.bench.frames++;
+                return;
+            }
             const header = glue.view(hp, hl).slice();
             const data = glue.view(dp, dl).slice();
             output(st, pts, { header: header.buffer, data: data.buffer });
@@ -118,10 +129,148 @@ function imports(module) {
     });
     const all = {};
     for (const i of WebAssembly.Module.imports(module)) {
-        if (i.kind !== "function") continue;
-        all[i.name] = real[i.name] || (() => 0);
+        all[i.module] = all[i.module] || {};
+        if (i.kind === "memory") all[i.module][i.name] = memory;
+        else if (i.kind === "function") all[i.module][i.name] = real[i.name] || (() => 0);
     }
-    return { [WebAssembly.Module.imports(module)[0]?.module || "kompoz"]: all };
+    return all;
+}
+
+// ---- Threads (the threaded module) ----
+
+// A thread's stack (as large as kompoz-vpx's threads ask for).
+const STACK = 8 << 20;
+// The most threads made.
+const MOST_THREADS = 48;
+// The threads: their Workers, how many are starting, how many a decoder uses (the cores, at most 8).
+let pool = null;
+
+// The memory a module imports (its limits, in pages), from its bytes' import section; null where it imports none.
+function importedMemory(bytes) {
+    let i = 8;
+    const leb = () => {
+        let r = 0;
+        let s = 0;
+        for (;;) {
+            const b = bytes[i++];
+            r += (b & 0x7f) * 2 ** s;
+            s += 7;
+            if (b < 0x80) return r;
+        }
+    };
+    const skipName = () => {
+        const n = leb();
+        i += n;
+    };
+    while (i < bytes.length) {
+        const id = bytes[i++];
+        const size = leb();
+        const end = i + size;
+        if (id === 2) {
+            const n = leb();
+            for (let k = 0; k < n; k++) {
+                skipName();
+                skipName();
+                const kind = bytes[i++];
+                if (kind === 0) leb();
+                else if (kind === 1) {
+                    i++;
+                    const flags = bytes[i++];
+                    leb();
+                    if (flags & 1) leb();
+                } else if (kind === 2) {
+                    const flags = bytes[i++];
+                    const initial = leb();
+                    const maximum = flags & 1 ? leb() : 65536;
+                    return { initial, maximum, shared: (flags & 2) !== 0 };
+                } else if (kind === 3) i += 2;
+                else return null;
+            }
+            return null;
+        }
+        i = end;
+    }
+    return null;
+}
+
+// The threaded module, compiled, and its shared memory; null where it can't be had.
+async function threadedModule(url) {
+    try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        const bytes = await response.arrayBuffer();
+        const limits = importedMemory(new Uint8Array(bytes));
+        if (!limits || !limits.shared) return null;
+        const module = await WebAssembly.compile(bytes);
+        return { module, memory: new WebAssembly.Memory(limits) };
+    } catch (e) {
+        log(`kompoz: media: no threaded decoding module: ${(e && e.message) || e}`);
+        return null;
+    }
+}
+
+// `n` more threads, made and waited for (each in kompoz_thread_main: free).
+function addThreads(n) {
+    const started = [];
+    for (let k = 0; k < n && pool.workers.length < MOST_THREADS; k++) {
+        const slot = x.kompoz_thread_slot(STACK, x.__tls_size.value, x.__tls_align.value);
+        if (!slot) break;
+        const w = new Worker(new URL(import.meta.url), { type: "module", name: "kompoz-decoder-thread" });
+        pool.workers.push(w);
+        pool.starting++;
+        started.push(
+            new Promise((resolve) => {
+                w.onmessage = (e) => {
+                    if (e.data.threadReady || e.data.threadBroken) {
+                        if (e.data.threadBroken) log(`kompoz: media: a decoding thread: ${e.data.threadBroken}`);
+                        pool.starting--;
+                        resolve();
+                    } else if (e.data.log) post(e.data);
+                };
+                w.onerror = (e) => {
+                    log(`kompoz: media: a decoding thread: ${(e && e.message) || "failed"}`);
+                    pool.starting--;
+                    resolve();
+                };
+            }),
+        );
+        w.postMessage({ thread: true, module: pool.module, memory: pool.memory, slot });
+    }
+    return Promise.all(started).then(async () => {
+        // (each counted free once its thread is in kompoz_thread_main: a moment after it said it is ready)
+        for (let k = 0; k < 50 && x.kompoz_thread_free() < pool.workers.length - x.kompoz_thread_busy(); k++) {
+            await new Promise((r) => setTimeout(r, 2));
+        }
+    });
+}
+
+// Threads enough for one more decoder made (a decoder made after this gets as many as it asks for, the cores).
+function topUp() {
+    if (!pool) return Promise.resolve();
+    if (pool.topping) return pool.topping;
+    const want = pool.threads + 1 - x.kompoz_thread_free();
+    if (want <= 0) return Promise.resolve();
+    pool.topping = addThreads(want).then(() => (pool.topping = null));
+    return pool.topping;
+}
+
+// A thread's Worker: its instance over the shared memory, its stack and thread-locals set, then its jobs, for good.
+function runThread(m) {
+    glue = new Glue();
+    glue.memory = m.memory;
+    glue.log = (level, text) => post({ log: text, level });
+    WebAssembly.instantiate(m.module, imports(m.module, m.memory)).then(
+        (instance) => {
+            glue.instance = instance;
+            x = instance.exports;
+            const place = new Uint32Array(m.memory.buffer, m.slot, 2);
+            x.__stack_pointer.value = place[0];
+            x.__wasm_init_tls(place[1]);
+            post({ threadReady: true });
+            x.kompoz_thread_main(m.slot);
+        },
+        (e) => post({ threadBroken: String((e && e.message) || e) }),
+    );
 }
 
 // An export's reply as text.
@@ -305,6 +454,8 @@ async function choose(st, said) {
             webcodecs = !!(s && s.supported);
         } catch {}
     }
+    // (KompozR's decoder made next: threads enough for it)
+    if (!webcodecs) await topUp();
     if (st.closed) return;
     if (!x.kompoz_dw_use(st.id, webcodecs ? 1 : 0)) {
         if (!webcodecs) {
@@ -375,23 +526,44 @@ function newStream(id, force) {
 }
 
 const handlers = {
-    init(m) {
+    async init(m) {
         glue = new Glue();
-        WebAssembly.instantiate(m.module, imports(m.module)).then(
-            (instance) => {
-                glue.instance = instance;
-                x = instance.exports;
-                x.kompoz_dw_init();
-                post({ ready: true });
-                const held = waiting;
-                waiting = null;
-                for (const m of held) handle(m);
-            },
-            (e) => {
-                waiting = null;
-                post({ broken: String((e && e.message) || e) });
-            },
-        );
+        glue.log = (level, text) => post({ log: text, level });
+        const cores = Math.min(m.cores || 1, 8);
+        const threaded = m.threads && cores > 1 && typeof SharedArrayBuffer === "function" ? await threadedModule(m.threads) : null;
+        const start = async (module, memory) => {
+            glue.memory = memory || null;
+            const instance = await WebAssembly.instantiate(module, imports(module, memory));
+            glue.instance = instance;
+            x = instance.exports;
+            x.kompoz_dw_init();
+        };
+        try {
+            if (threaded) {
+                try {
+                    await start(threaded.module, threaded.memory);
+                    pool = { ...threaded, workers: [], starting: 0, threads: cores, topping: null };
+                    x.kompoz_thread_cores(cores);
+                    await topUp();
+                    log(`kompoz: media: the decoding worker decodes on up to ${cores} threads (the threaded module: ${x.kompoz_thread_free()} threads started)`);
+                } catch (e) {
+                    log(`kompoz: media: the threaded decoding module failed (${(e && e.message) || e}): the app's module, on one thread`);
+                    pool = null;
+                    x = null;
+                    await start(m.module, null);
+                }
+            } else {
+                await start(m.module, null);
+            }
+        } catch (e) {
+            waiting = null;
+            post({ broken: String((e && e.message) || e) });
+            return;
+        }
+        post({ ready: true });
+        const held = waiting;
+        waiting = null;
+        for (const m of held) handle(m);
     },
     open(m) {
         const st = newStream(m.id, m.force);
@@ -412,6 +584,20 @@ const handlers = {
     feed(m) {
         const st = streams.get(m.id);
         if (!st || st.closed) return;
+        // (a fed stream's decoder is made by its first segment's feed: threads enough for it first, the segments
+        // fed in their order)
+        if (pool && (st.feeding || !st.ready)) {
+            st.feeding = (st.feeding || Promise.resolve())
+                .then(() => topUp())
+                .then(() => {
+                    if (!st.closed) handlers.fed(st, m);
+                })
+                .catch((err) => log(`kompoz: media: the decoding worker: ${(err && err.message) || err}`));
+            return;
+        }
+        handlers.fed(st, m);
+    },
+    fed(st, m) {
         const bytes = new Uint8Array(m.bytes);
         const n = x.kompoz_dw_feed(m.id, glue.hold(bytes), m.end ? 1 : 0);
         const codec = replyText();
@@ -461,6 +647,37 @@ const handlers = {
         x.kompoz_dw_close(m.id);
         if (st.source) sources.delete(st.source);
     },
+    // (xtask's decoding benchmark: decode-bench.js) The first `frames` frames of a file decoded by KompozR's decoder
+    // as fast as it can (none sent): the frames a second after the first, and the threads it took.
+    async bench(m) {
+        const id = 0x40000000 + m.req;
+        const st = newStream(id, "wasm");
+        st.bench = { frames: 0 };
+        if (m.source.url && !m.source.len) m.source.len = lengthOf(m.source);
+        const source = addSource(m.source);
+        const done = (result) => {
+            streams.delete(id);
+            sources.delete(source);
+            x.kompoz_dw_close(id);
+            post({ bench: true, req: m.req, ...result });
+        };
+        if (!x.kompoz_dw_open(id, source, sourceLength(m.source), 0)) return done({ error: "not opened" });
+        replyText();
+        await topUp();
+        if (!x.kompoz_dw_use(id, 0)) return done({ error: "no decoder" });
+        let first = null;
+        let busy = 0;
+        const start = performance.now();
+        while (st.bench.frames < m.frames && performance.now() - start < 120_000) {
+            const r = x.kompoz_dw_step(id, 0);
+            if (pool) busy = Math.max(busy, x.kompoz_thread_busy());
+            if (r === 2 || r === 3) break;
+            if (first === null && st.bench.frames > 0) first = [performance.now(), st.bench.frames];
+        }
+        if (!first || st.bench.frames <= first[1]) return done({ error: `${st.bench.frames} frames decoded` });
+        const seconds = (performance.now() - first[0]) / 1000;
+        done({ frames: st.bench.frames, fps: (st.bench.frames - first[1]) / seconds, threads: pool ? busy + 1 : 1 });
+    },
     thumb(m) {
         if (m.source.url && !m.source.len) m.source.len = lengthOf(m.source);
         const source = addSource(m.source);
@@ -476,6 +693,7 @@ const handlers = {
 let waiting = [];
 
 self.onmessage = (e) => {
+    if (e.data.thread) return runThread(e.data);
     if (e.data.init) return handlers.init(e.data);
     if (!x) {
         if (waiting) waiting.push(e.data);
@@ -489,6 +707,8 @@ function handle(m) {
         for (const kind of ["open", "openFed", "feed", "seek", "ack", "close", "thumb"]) {
             if (m[kind]) return handlers[kind](m);
         }
+        if (m.bench)
+            handlers.bench(m).catch((err) => post({ bench: true, req: m.req, error: String((err && err.message) || err) }));
     } catch (err) {
         log(`kompoz: media: the decoding worker: ${(err && err.message) || err}`);
         if (m.id !== undefined) post({ failed: String((err && err.message) || err), id: m.id });

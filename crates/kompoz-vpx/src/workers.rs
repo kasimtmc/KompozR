@@ -6,11 +6,11 @@
 //! slow core, and a frame's threads, each new, were slower together than one thread (measured on an 8-core
 //! phone). Threads kept from frame to frame keep their load history and run on the fast cores.
 
+use kompoz_thread::JoinHandle;
 use std::collections::VecDeque;
 use std::marker::PhantomData;
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::thread::JoinHandle;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -85,7 +85,7 @@ impl Workers {
         s.queue.push_back(job);
         if s.queue.len() > s.idle {
             let shared = self.shared.clone();
-            let t = std::thread::Builder::new()
+            let t = kompoz_thread::Builder::new()
                 .name("kompoz-vpx".into())
                 .stack_size(8 << 20)
                 .spawn(move || shared.work())

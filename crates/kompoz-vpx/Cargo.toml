@@ -10,5 +10,6 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+kompoz-thread = { path = "../kompoz-thread" }
 
 [dev-dependencies]

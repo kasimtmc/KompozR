@@ -781,7 +781,10 @@ device; `OFF` never (such a video's track is then reported not playable).
   `<video>` (an `<audio>` once KompozR shows the picture) still plays the sound where the browser can, the picture
   following it. HDR frames keep their colours (PQ, HLG, BT.2020 and HDR10's metadata), from WebCodecs too. HLS and
   DASH renditions the browser can't decode (AV1 or VP9 its Media Source Extensions don't take) play through the same
-  decoders, and stored downloads play offline from Cache Storage.
+  decoders, and stored downloads play offline from Cache Storage. On a cross-origin isolated page (served with
+  `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, the app built with
+  `cargo xtask web build --threads`) AV1 and VP9 decode on several threads, so 1080p keeps up; elsewhere on the
+  worker's one thread. See [the reference](../../reference/en/software-video-decoders.md) for hosting it.
 - **Headless**: KompozR's own engine plays these codecs, the same on every machine.
 
 Where a platform can't read the file's container (WebM, Matroska, Ogg and IVF on macOS; IVF on Windows; an Ogg

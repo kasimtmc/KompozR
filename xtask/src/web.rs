@@ -5,8 +5,13 @@
 //!   with its page into target/web/<app>/: index.html and app.js (kompoz-platform's web/page), the glue's
 //!   JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js and its
 //!   decoding worker's decoder-worker.js), app.wasm.
-//! - `serve <app> [--release] [--port <n>]`: built, then served from 127.0.0.1 (8765 unless told) until stopped:
-//!   open the address it prints (the page's query is the app's environment: `?KOMPOZ_SCRIPT=…&LANG=tr_TR`).
+//!   With `--threads` (stage 18) also the threaded decoding module, decoder-threads.wasm (kompoz-web-decoder built
+//!   with shared memory, in target/wasm-threads): where the page is cross-origin isolated KompozR's decoding worker
+//!   loads it and decodes AV1 and VP9 on several threads.
+//! - `serve <app> [--release] [--port <n>] [--threads]`: built, then served from 127.0.0.1 (8765 unless told) until
+//!   stopped: open the address it prints (the page's query is the app's environment: `?KOMPOZ_SCRIPT=…&LANG=tr_TR`).
+//!   With `--threads` the page is cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`,
+//!   `Cross-Origin-Embedder-Policy: require-corp` on every answer), as an app's own hosting makes it.
 //! - `test [--firefox] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by scripts
 //!   in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
 //!   `--firefox` — and headless natively (lavapipe), with the same scripts, fonts and environment: each shot the
@@ -23,7 +28,8 @@
 //!   its bundled clips, with a header and another origin's CORS served for it; (stage 18) pictures the browser doesn't
 //!   decode shown by KompozR's decoders (kompoz-platform's tests/media/make-software.sh's fixtures), once with
 //!   WebCodecs where the browser has it and once with KompozR's decoders in the module — `--software` those steps
-//!   alone.
+//!   alone —, and (both ways) once more cross-origin isolated, the threaded module decoding, with the decoding
+//!   benchmark (xtask/web-bench: the 1080p clip decoded flat out on one thread and on several).
 //!
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as `web-gpu-test` reads
 //! them. Nothing is downloaded: the browsers are the machine's.
@@ -56,11 +62,13 @@ pub(crate) fn app_of(name: &str) -> WebApp {
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let release = args.contains(&"--release");
+    let threads = args.contains(&"--threads");
     let plain: Vec<&str> = args.iter().copied().filter(|a| !a.starts_with("--")).collect();
     match plain.first().copied() {
         Some("build") => {
             let app = app_of(plain.get(1).ok_or("web build: which app (counter, showcase)?")?);
             let dist = build_dist(workspace, &app, release)?;
+            put_threads(workspace, &dist, release, threads)?;
             println!("web: {}", dist.display());
             Ok(())
         }
@@ -73,11 +81,15 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
                 .and_then(|p| p.parse::<u16>().ok())
                 .unwrap_or(8765);
             let dist = build_dist(workspace, &app, release)?;
+            put_threads(workspace, &dist, release, threads)?;
             let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("port {port}: {e}"))?;
-            println!("web: http://127.0.0.1:{port}/ (stop with Ctrl+C)");
+            println!(
+                "web: http://127.0.0.1:{port}/ (stop with Ctrl+C){}",
+                if threads { " — cross-origin isolated, the decoders on threads" } else { "" }
+            );
             let (sender, messages) = mpsc::channel();
             let out = dist.clone();
-            std::thread::spawn(move || serve(listener, dist, out, sender));
+            std::thread::spawn(move || serve_isolated(listener, dist, out, sender, None, threads));
             for message in messages {
                 if let Message::Line(line) = message {
                     println!("{line}");
@@ -90,7 +102,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         Some("media-check") => {
             media_check(workspace, args.contains(&"--firefox"), release, args.contains(&"--software"))
         }
-        _ => Err("web: build <app> | serve <app> [--port <n>] | test [--firefox] [--gpu] [--release] [apps…] | \
+        _ => Err("web: build <app> [--threads] | serve <app> [--port <n>] [--threads] | test [--firefox] [--gpu] [--release] [apps…] | \
                   webview-check [--firefox] [--release] | media-check [--firefox] [--release] [--software]"
             .into()),
     }
@@ -165,6 +177,54 @@ pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Resul
     Ok(dist)
 }
 
+/// (stage 18) How the threaded decoding module is built: wasm32 with shared memory (`atomics`, `bulk-memory`; the
+/// memory imported, shared, at most 2 GiB) — std rebuilt with it —, and what each thread's Worker sets exported (its
+/// stack pointer, its thread-locals' initialization and their size and alignment).
+const THREADS_RUSTFLAGS: &str = "target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', \
+    '-Cllvm-args=-wasm-use-legacy-eh=false', '-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals', \
+    '-Clink-arg=--shared-memory', '-Clink-arg=--import-memory', '-Clink-arg=--max-memory=2147483648', \
+    '-Clink-arg=--export=__stack_pointer', '-Clink-arg=--export=__wasm_init_tls', '-Clink-arg=--export=__tls_size', \
+    '-Clink-arg=--export=__tls_align']";
+
+/// (stage 18) With `threads`, the threaded decoding module (kompoz-web-decoder, built with shared memory in
+/// target/wasm-threads: its own std) put into `dist` as decoder-threads.wasm, which a cross-origin isolated page's
+/// decoding worker loads; without, one an earlier build put there taken away.
+pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads: bool) -> Result<(), String> {
+    let to = dist.join("decoder-threads.wasm");
+    if !threads {
+        let _ = std::fs::remove_file(&to);
+        return Ok(());
+    }
+    let toolchain = web_toolchain();
+    let target_dir = workspace.join("target/wasm-threads");
+    let mut cargo = Command::new("cargo");
+    cargo
+        .current_dir(workspace)
+        .env_remove("RUSTUP_TOOLCHAIN")
+        .env_remove("CARGO")
+        .env("CARGO_PROFILE_DEV_DEBUG", "false")
+        .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
+        .arg(format!("+{toolchain}"))
+        .args(["build", "-p", "kompoz-web-decoder", "--lib", "--target", "wasm32-unknown-unknown"])
+        .args(["-Zbuild-std=std,panic_unwind", "--target-dir"])
+        .arg(&target_dir)
+        .args(["--config", THREADS_RUSTFLAGS]);
+    if release {
+        cargo.arg("--release");
+    }
+    println!("web: building the threaded decoding module ({toolchain})");
+    let status = cargo.status().map_err(|e| format!("cargo: {e}"))?;
+    if !status.success() {
+        return Err("web: the threaded decoding module's build failed".into());
+    }
+    let built = target_dir
+        .join("wasm32-unknown-unknown")
+        .join(if release { "release" } else { "debug" })
+        .join("kompoz_web_decoder.wasm");
+    std::fs::copy(&built, &to).map_err(|e| format!("{}: {e}", built.display()))?;
+    Ok(())
+}
+
 /// The page's files and the module `wasm` put into `dist`: everything the page is, served from one folder.
 pub(crate) fn put_page(workspace: &Path, wasm: &Path, dist: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
@@ -204,13 +264,26 @@ pub(crate) fn serve_with(
     messages: mpsc::Sender<Message>,
     dev: Option<std::sync::Arc<DevBuilds>>,
 ) {
+    serve_isolated(listener, dist, out, messages, dev, false)
+}
+
+/// [`serve_with`], the page cross-origin isolated where `isolated` (stage 18: COOP and COEP on every answer, as
+/// `crossOriginIsolated` needs: the decoding worker's threaded module then loads).
+pub(crate) fn serve_isolated(
+    listener: TcpListener,
+    dist: PathBuf,
+    out: PathBuf,
+    messages: mpsc::Sender<Message>,
+    dev: Option<std::sync::Arc<DevBuilds>>,
+    isolated: bool,
+) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         // (with `dev`, a request each on its own thread: the page's ask waits for the next build)
         let (dist, out, messages, dev) = (dist.clone(), out.clone(), messages.clone(), dev.clone());
-        let threaded = dev.is_some();
+        let threaded = dev.is_some() || isolated;
         let run = move || {
-            if let Err(why) = answer(stream, &dist, &out, &messages, dev.as_deref())
+            if let Err(why) = answer(stream, &dist, &out, &messages, dev.as_deref(), isolated)
                 && !matches!(why.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset)
             {
                 let _ = messages.send(Message::Line(format!("web: a request failed: {why}")));
@@ -272,6 +345,7 @@ fn answer(
     out: &Path,
     messages: &mpsc::Sender<Message>,
     dev: Option<&DevBuilds>,
+    isolated: bool,
 ) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request = String::new();
@@ -299,11 +373,17 @@ fn answer(
     let mut parts = request.split_whitespace();
     let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/"));
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    // (stage 18) A cross-origin isolated page's: its own answers and its workers' scripts, every one
+    let isolation = if isolated {
+        "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n"
+    } else {
+        ""
+    };
     let respond = |stream: &mut TcpStream, status: &str, kind: &str, content: &[u8]| -> std::io::Result<()> {
         write!(
             stream,
             "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\
-             Connection: close\r\n\r\n",
+             {isolation}Connection: close\r\n\r\n",
             content.len()
         )?;
         stream.write_all(content)
@@ -706,6 +786,15 @@ fn watch_page(
 fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -> Result<(), String> {
     let app = app_of("showcase");
     let dist = build_dist(workspace, &app, release)?;
+    // (stage 18) The threaded decoding module and the decoding benchmark's page (xtask/web-bench), for the pass on a
+    // cross-origin isolated page
+    put_threads(workspace, &dist, release, true)?;
+    for (name, text) in [
+        ("decode-bench.html", include_str!("../web-bench/decode-bench.html")),
+        ("decode-bench.js", include_str!("../web-bench/decode-bench.js")),
+    ] {
+        std::fs::write(dist.join(name), text).map_err(|e| format!("{name}: {e}"))?;
+    }
     let dir = workspace.join("target/web-test/media-check");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -715,9 +804,14 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let other = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the other origin's server: {e}"))?;
     let other_port = other.local_addr().map_err(|e| e.to_string())?.port();
+    let isolated = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the isolated page's server: {e}"))?;
+    let isolated_port = isolated.local_addr().map_err(|e| e.to_string())?.port();
     let (sender, messages) = mpsc::channel();
     let (d, out) = (dist.clone(), dir.clone());
+    let to_isolated = sender.clone();
     std::thread::spawn(move || serve(listener, d, out, sender));
+    let (d, out) = (dist.clone(), dir.clone());
+    std::thread::spawn(move || serve_isolated(isolated, d, out, to_isolated, None, true));
     std::thread::spawn(move || serve_other_origin(other));
     // (stage 17 V6a) The adaptive stream fixtures, by the Android check's server (the header asked for on every
     // request, each answer a little late, `/__stop`), from another origin: KompozR's stream player's requests with CORS.
@@ -745,7 +839,7 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
         }
         at
     };
-    let passes: Vec<String> = if software {
+    let mut passes: Vec<String> = if software {
         ["webcodecs", "wasm"]
             .iter()
             .map(|d| {
@@ -770,6 +864,18 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
             ),
         ]
     };
+    // (stage 18) The page cross-origin isolated: KompozR's decoders in the threaded module, on several threads; then
+    // the decoding benchmark there (the large clip decoded flat out on one thread and on several)
+    passes.push(format!(
+        "http://127.0.0.1:{isolated_port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}\
+         &KOMPOZ_WEB_VIDEO_DECODER=wasm&KOMPOZ_WEB_THREADS=1{}",
+        worker_steps("isolated")
+    ));
+    if big.is_some() {
+        passes.push(format!(
+            "http://127.0.0.1:{isolated_port}/decode-bench.html?clip=http://127.0.0.1:{other_port}/media/cors/sw-big.webm"
+        ));
+    }
     for url in passes {
         media_check_pass(&dir, &url, firefox, &messages)?;
         // (stage 18) The large clip read by ranges: far less than all of it sent for its start and a seek near its end
@@ -844,8 +950,9 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
     let deadline = Instant::now() + Duration::from_secs(300);
     let mut passed = false;
     let mut hdr_shown = false;
-    // (stage 18) KompozR's decoders' pictures decoded off the page's thread
+    // (stage 18) KompozR's decoders' pictures decoded off the page's thread; on several threads (the isolated pass)
     let mut in_worker = false;
+    let mut on_threads = false;
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -855,6 +962,7 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
             Ok(Message::Line(line)) => {
                 passed |= line.contains("kompoz: media check: passed");
                 in_worker |= line.contains("in the decoding worker");
+                on_threads |= line.contains("the decoding worker decodes on up to") && !line.contains("up to 1 thread");
                 hdr_shown |= line.contains("the canvas HDR while it shows");
                 println!("  {line}");
             }
@@ -863,7 +971,13 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
                     Err("web: the media check didn't pass (above)".to_string())
                 } else if url.contains("KOMPOZ_MEDIA_CHECK=software") && !in_worker {
                     Err("web: no picture was decoded in the decoding worker (above)".to_string())
-                } else if !firefox && !hdr_shown && !url.contains("KOMPOZ_MEDIA_CHECK=software") {
+                } else if url.contains("KOMPOZ_WEB_THREADS=1") && !on_threads {
+                    Err("web: the isolated page's decoding worker didn't decode on threads (above)".to_string())
+                } else if !firefox
+                    && !hdr_shown
+                    && !url.contains("KOMPOZ_MEDIA_CHECK=software")
+                    && !url.contains("decode-bench")
+                {
                     // (Chrome has HDR canvases and tells an element's transfer: its HDR step must have shown it)
                     Err("web: Chrome didn't show the HDR clip in HDR (above)".to_string())
                 } else {
@@ -971,8 +1085,9 @@ fn answer_other_origin(mut stream: TcpStream) {
             }
         });
         let found = |prefix: &str| path.strip_prefix(prefix).and_then(media_fixture);
+        // (and CORP: a cross-origin isolated page's element, which asks without CORS, may have it)
         let cors = "Access-Control-Allow-Origin: *\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length\r\n\
-                    Accept-Ranges: bytes\r\n";
+                    Accept-Ranges: bytes\r\nCross-Origin-Resource-Policy: cross-origin\r\n";
         let body = |bytes: Vec<u8>| if method == "HEAD" { Vec::new() } else { bytes };
         let answer = |stream: &mut TcpStream, kind: &str, extra: &str, bytes: Vec<u8>| {
             let len = bytes.len() as u64;

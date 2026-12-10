@@ -334,11 +334,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   own: its sound tracks are listed, not playable (no sound decoders of KompozR's yet). Android: a video KompozR decodes
   isn't shown in a native SurfaceView (it goes to the video output); ExoPlayer hands Theora over HTTP to the MediaCodec
   engine by an `.ogv` name only; the MediaCodec engine's key-frame seeks land on the key frame at or before (the
-  device's: the closest). The web: KompozR's decoders (and WebCodecs for them) run in one decoding worker, a second
-  instance of the app's module without shared memory: each decoder there is single-threaded (multithreaded AV1/VP9
-  decoding in workers on a cross-origin isolated page needs a build of the module with atomics and shared memory and
-  a thread pool for the decoders, not made yet), so the module's decoders drop frames above about 720p in a release
-  build (the page stays smooth: frames late by half a second are passed over to the next key frame); without a
+  device's: the closest). The web: KompozR's decoders (and WebCodecs for them) run in one decoding worker. On a
+  cross-origin isolated page (served with `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp`, and the app built with `--threads`, which adds `decoder-threads.wasm`)
+  the worker loads the threaded decoding module (shared memory), and AV1 and VP9 decode on up to 8 threads, Workers
+  started ahead of the decoders: as many as the machine's cores plus one, more as decoders take them, at most 48.
+  Such a page needs every resource from another origin to allow it (CORS, or `Cross-Origin-Resource-Policy`), and
+  the app's module itself stays without shared memory (a wait on the page's thread would trap). Elsewhere the worker
+  is a second instance of the app's module, each decoder single-threaded, so the module's decoders drop frames above
+  about 720p in a release build (the page stays smooth: frames late by half a second are passed over to the next key
+  frame); without a
   worker (a browser that can't instantiate the module in one) they run on the page's thread from the whole file, as
   before. The worker reads by synchronous range requests (a server without ranges is read once whole; one that
   refuses CORS can't be read there). A stream's rendition goes to KompozR's pipeline only if the stream's first

@@ -85,6 +85,28 @@ takes the track under the mode. How each engine places them:
   sound staying the element's buffer's.
 - **Headless**: KompozR's own engine.
 
+On the web the decoders run on threads where the page is cross-origin isolated (`crossOriginIsolated`). The worker
+then loads the threaded decoding module, `decoder-threads.wasm`: kompoz-web-decoder (the worker's side of the web
+platform and the decoders) built for wasm32 with shared memory (`+atomics,+bulk-memory`, its own std).
+`cargo xtask web build <app> --threads` puts it beside the app's module, and `web serve --threads` or
+`dev web --threads` serve the page isolated. The decoders' threads (`kompoz-thread`, std's threads natively) are
+Workers running the same module over the same memory, each with its own stack and thread-locals. They are started
+before the decoders that use them, because a Worker starts only once its maker is back in its event loop. A decoder
+takes as many threads as the machine's cores and the free threads allow, at most 8. The app's own module is not
+built this way: on the page's thread a wait for a lock would trap. Elsewhere, and where the module can't be loaded,
+the worker decodes with the app's module on its one thread.
+
+To host an app this way, serve every file of the page (the page, its scripts, the modules, the worker's script) with:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Every resource the page loads from another origin must then allow it: with CORS (KompozR's own reads ask with CORS)
+or with `Cross-Origin-Resource-Policy: cross-origin` (needed for what an element loads without CORS, such as a
+`<video>`'s sound from another server). A page opened in a popup from another origin loses its `window.opener`.
+
 Where the platform can't read the container, `kompoz_media_engine::software_video`'s own engine plays the picture:
 its demuxers (Matroska and WebM, MP4 and fragmented MP4, Ogg, IVF), a presenter on worker threads (four frames ahead,
 dropping to the next key frame when more than half a second late, as Media3 does), exact seeks (the key frame

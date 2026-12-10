@@ -86,6 +86,31 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
   arabelleğinde kalır.
 - **Başsız (headless)**: KompozR'ın kendi motoru.
 
+Webde çözücüler, sayfa çapraz köken yalıtımlıysa (`crossOriginIsolated`) birden çok iş parçacığında çalışır. İşçi o
+zaman iş parçacıklı çözme modülünü, `decoder-threads.wasm`'ı yükler: paylaşılan bellekle (`+atomics,+bulk-memory`,
+kendi std'siyle) wasm32 için derlenmiş kompoz-web-decoder (web platformunun işçi tarafı ve çözücüler).
+`cargo xtask web build <uygulama> --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
+`dev web --threads` sayfayı yalıtımlı sunar. Çözücülerin iş parçacıkları (`kompoz-thread`; yerelde std'nin iş
+parçacıkları), aynı belleğin üzerinde aynı modülü çalıştıran Worker'lardır; her birinin kendi yığını ve iş
+parçacığına özgü değişkenleri vardır. Onları kullanan çözücülerden önce başlatılırlar, çünkü bir Worker ancak onu
+yapan iş parçacığı olay döngüsüne dönünce başlar. Bir çözücü, makinenin çekirdeklerinin ve boştaki iş parçacıklarının
+izin verdiği kadar iş parçacığı alır, en çok 8. Uygulamanın kendi modülü böyle derlenmez: sayfanın iş parçacığında bir
+kilidi beklemek modülü durdururdu. Başka yerlerde ve modül yüklenemediğinde işçi, uygulamanın modülüyle tek iş
+parçacığında çözer.
+
+Bir uygulamayı böyle barındırmak için sayfanın her dosyasını (sayfa, betikleri, modüller, işçinin betiği) şu
+başlıklarla sunun:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Sayfanın başka bir kökenden yüklediği her kaynağın da buna izin vermesi gerekir: CORS ile (KompozR'ın kendi okumaları
+CORS ile ister) ya da `Cross-Origin-Resource-Policy: cross-origin` ile (bir öğenin CORS'suz yüklediği şey için
+gerekir, örneğin başka bir sunucudan bir `<video>`'nun sesi). Başka bir kökenden açılır pencerede açılan sayfa
+`window.opener`'ını yitirir.
+
 Platform kabı okuyamıyorsa görüntüyü `kompoz_media_engine::software_video`'nun kendi motoru oynatır: ayıklayıcıları
 (Matroska ve WebM, MP4 ve parçalı MP4, Ogg, IVF), işçi iş parçacıklarında bir sunucu (dört kare önde; Media3 gibi,
 yarım saniyeden çok geride kalınca bir sonraki anahtar kareye atlar), tam atlamalar (önceki anahtar kare, sonra hedefe
