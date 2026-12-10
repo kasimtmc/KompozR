@@ -83,7 +83,9 @@ impl SoftwareVideoDecoder {
             #[cfg(feature = "vpx")]
             VideoCodec::Vp8 => Inner::Vp8(Box::new(kompoz_vpx::Vp8Decoder::new())),
             #[cfg(feature = "vpx")]
-            VideoCodec::Vp9 => Inner::Vp9(Box::new(kompoz_vpx::Vp9Decoder::with_threads(thread_count(threads)))),
+            // (frame-parallel from two threads, the faster way: frames come out a packet or two later, each with
+            // its packet's time)
+            VideoCodec::Vp9 => Inner::Vp9(Box::new(kompoz_vpx::Vp9Decoder::with_threads_auto(thread_count(threads)))),
             #[cfg(feature = "theora")]
             VideoCodec::Theora => {
                 let headers = super::xiph_unlace(config).filter(|h| h.len() == 3).ok_or("no Theora headers")?;
@@ -142,8 +144,8 @@ impl SoftwareVideoDecoder {
         }
     }
 
-    /// Decodes a coded frame shown at `pts_us`, the frames it gives (none, one; AV1 with threads gives them a few
-    /// frames later) added to `out`.
+    /// Decodes a coded frame shown at `pts_us`, the frames it gives (none, one; AV1 and VP9 with threads give them
+    /// a few frames later) added to `out`.
     ///
     /// (stage 18) An AV1 temporal unit's dynamic HDR metadata (HDR10+'s, or a Dolby Vision RPU's level 1, in ITU-T
     /// T.35 metadata OBUs) is the frame it shows': the AV1 decoder gives a unit's metadata to the next frame it
@@ -185,8 +187,10 @@ impl SoftwareVideoDecoder {
             }
             #[cfg(feature = "vpx")]
             Inner::Vp9(d) => {
-                let frame = d.decode(data).map_err(|e| format!("VP9: {e:?}"))?;
-                self.push(frame, pts_us, out);
+                let frame = d.decode_tagged(data, pts_us).map_err(|e| format!("VP9: {e:?}"))?;
+                if let Some((frame, pts_us)) = frame {
+                    self.push(Some(frame), pts_us, out);
+                }
                 Ok(())
             }
             #[cfg(feature = "theora")]
@@ -228,19 +232,25 @@ impl SoftwareVideoDecoder {
 
     /// The frames still inside the decoder, at the stream's end.
     pub fn drain(&mut self, out: &mut Vec<DecodedFrame>) {
-        let _ = &out;
+        let from = out.len();
         match &mut self.inner {
             #[cfg(feature = "av1")]
             Inner::Av1(d) => {
                 d.drain();
-                let from = out.len();
                 let _ = self.take_av1(out);
-                self.attach_side(&mut out[from..]);
             }
-            // (VP8, VP9 and Theora hold none back: one frame in, its picture out)
+            #[cfg(feature = "vpx")]
+            Inner::Vp9(d) => {
+                let frames: Vec<_> = std::iter::from_fn(|| d.flush_tagged()).collect();
+                for (frame, pts_us) in frames {
+                    self.push(Some(frame), pts_us, out);
+                }
+            }
+            // (VP8 and Theora hold none back: one frame in, its picture out)
             #[allow(unreachable_patterns)]
             _ => {}
         }
+        self.attach_side(&mut out[from..]);
     }
 
     /// Forgets the stream so far (a seek): the next coded frame given must be a key frame.

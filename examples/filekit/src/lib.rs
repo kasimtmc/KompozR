@@ -84,7 +84,7 @@ async fn steps() -> Result<(), String> {
 /// The dialogs' check.
 #[kompozable]
 fn Check() {
-    LaunchedEffect((), async move {
+    LaunchedEffect((), {
         match kompoz::runtime::kt::catching_async(steps()).await {
             Ok(Ok(())) => say("passed"),
             Ok(Err(why)) => say(&format!("FAILED: {why}")),

@@ -28,6 +28,7 @@ mod simd;
 mod vp8;
 mod vp9;
 mod wavefront;
+mod workers;
 
 pub use frame::{ChromaSiting, ColorInfo, ColorSpace, Frame, FrameData, Plane, Rect, Subsampling};
 pub use vp8::Vp8Decoder;

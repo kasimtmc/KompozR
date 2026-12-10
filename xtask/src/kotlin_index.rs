@@ -23,7 +23,7 @@
 //!
 //! `--check` builds both and fails if what is committed differs (CI).
 
-use crate::api_index::{self, Entry, Kind as EntryKind, Scope};
+use crate::api_index::{self, Entry, Kind as EntryKind, LambdaParam, LambdaShape, Scope};
 use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
 use quote::ToTokens;
 use std::collections::{BTreeMap, BTreeSet};
@@ -132,6 +132,8 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
                 defaults: Vec::new(),
                 memoized: Vec::new(),
                 owner: sup.clone(),
+                lambdas: Vec::new(),
+                params: 0,
             });
         }
     }
@@ -558,8 +560,14 @@ fn api_entries(root: &Path, packages: &[Package]) -> Result<Vec<Entry>, String> 
         for t in &p.targets {
             let scope =
                 if t.lib { Scope::All } else { Scope::Target { package: p.name.clone(), krate: t.krate.clone() } };
+            // (the public functions and methods of the API's libraries: their lambda parameters, for the macros)
+            let api = t.lib && API_CRATES.contains(&p.name.as_str());
             for s in sources(t)? {
-                let mut v = ApiVisitor { scope: &scope, file: shown(root, &s.path), out: &mut entries };
+                // (not the Kotlin syntax's shims, `kt`: what its generated code calls, with closures as written —
+                // their names, Kotlin's `run`, `lazy`, would be taken for a body's own functions of those names)
+                let api = api && !s.module.first().is_some_and(|m| m == "kt");
+                let mut v =
+                    ApiVisitor { scope: &scope, file: shown(root, &s.path), out: &mut entries, api, impls: Vec::new() };
                 v.visit_file(&s.file);
             }
         }
@@ -571,6 +579,65 @@ struct ApiVisitor<'a> {
     scope: &'a Scope,
     file: String,
     out: &'a mut Vec<Entry>,
+    /// A public module of an API crate's library: its public functions' and methods' lambda parameters are listed.
+    api: bool,
+    /// The impl blocks and traits around (innermost last): the owner of a method's line, its generics' bounds,
+    /// whether its methods are listed (a `#[named]` impl's, or an API crate's inherent impl's or public trait's).
+    impls: Vec<ImplCx>,
+}
+
+struct ImplCx {
+    owner: String,
+    generics: Generics,
+    named: bool,
+    listed: bool,
+    /// A trait's: its methods are public.
+    in_trait: bool,
+}
+
+/// The parameters of `sig` that take a lambda as it is written (`impl Fn…`, a generic `F: Fn…`, a fun interface's
+/// closure, `impl Future`; not in an `Option`, `Rc` or `Box`, which a closure isn't), `outer` the generics of the
+/// impl or trait around.
+fn lambda_params(sig: &Signature, outer: Option<&Generics>) -> Vec<LambdaParam> {
+    let mut bounds = bounds_of(&sig.generics);
+    if let Some(g) = outer {
+        for (k, v) in bounds_of(g) {
+            bounds.entry(k).or_default().extend(v);
+        }
+    }
+    let boxed = BoxedFutures::new();
+    let mut out = Vec::new();
+    let params = sig.inputs.iter().filter_map(|a| match a {
+        FnArg::Typed(pt) => Some(pt),
+        FnArg::Receiver(_) => None,
+    });
+    for (position, pt) in params.enumerate() {
+        let syn::Pat::Ident(name) = &*pt.pat else { continue };
+        let own: Vec<TypeParamBound> = match &*pt.ty {
+            Type::ImplTrait(it) => it.bounds.iter().cloned().collect(),
+            Type::Path(tp) if tp.qself.is_none() && tp.path.segments.len() == 1 => {
+                match bounds.get(&tp.path.segments[0].ident.to_string()) {
+                    Some(b) => b.clone(),
+                    None => continue,
+                }
+            }
+            _ => continue,
+        };
+        let Some(l) = lambda(&pt.ty, &bounds, &boxed) else { continue };
+        let kept = own.iter().any(|b| matches!(b, TypeParamBound::Lifetime(lt) if lt.ident == "static"));
+        let n = l.inputs.len();
+        let shape = if l.kind == "Future" {
+            LambdaShape::Future
+        } else if l.suspend {
+            LambdaShape::Suspend(n)
+        } else if l.output == "()" {
+            LambdaShape::Unit(n)
+        } else {
+            LambdaShape::Value(n)
+        };
+        out.push(LambdaParam { position, name: unraw(&name.ident), shape, kept });
+    }
+    out
 }
 
 fn defaults_of(sig: &Signature) -> Vec<bool> {
@@ -597,7 +664,14 @@ fn memoized_of(sig: &Signature) -> Vec<bool> {
 impl<'ast> Visit<'ast> for ApiVisitor<'_> {
     fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
         self.function(&f.attrs, &f.sig);
+        // (a public function of an API crate: its lambda parameters, whatever it is)
+        if self.api && is_pub(&f.vis) && !has_attr(&f.attrs, "kompozable") && !has_attr(&f.attrs, "named") {
+            self.lambdas(EntryKind::Lambdas, &f.sig, None, self.file.clone());
+        }
+        // (items inside a function's body are its own, not the impl's around it)
+        let around = std::mem::take(&mut self.impls);
         syn::visit::visit_item_fn(self, f);
+        self.impls = around;
     }
 
     fn visit_item_impl(&mut self, imp: &'ast ItemImpl) {
@@ -617,9 +691,23 @@ impl<'ast> Visit<'ast> for ApiVisitor<'_> {
                 defaults: Vec::new(),
                 memoized: Vec::new(),
                 owner: target,
+                lambdas: Vec::new(),
+                params: 0,
             });
         }
-        if let Some(ext) = named_trait(&imp.attrs) {
+        let named = named_trait(&imp.attrs);
+        let owner = match (&named, &imp.trait_) {
+            (Some(Some(t)), _) => format!("{} {} as {t}", self.file, type_name(&imp.self_ty)),
+            _ => format!("{} {}", self.file, type_name(&imp.self_ty)),
+        };
+        self.impls.push(ImplCx {
+            owner,
+            generics: imp.generics.clone(),
+            named: named.is_some(),
+            listed: named.is_some() || (self.api && imp.trait_.is_none()),
+            in_trait: false,
+        });
+        if let Some(ext) = named {
             // (a blanket impl's type, every type of its type parameter: `{S}`)
             let blanket = imp
                 .generics
@@ -644,15 +732,36 @@ impl<'ast> Visit<'ast> for ApiVisitor<'_> {
                         defaults,
                         memoized,
                         owner: owner.clone(),
+                        lambdas: Vec::new(),
+                        params: 0,
                     });
                 }
             }
         }
         syn::visit::visit_item_impl(self, imp);
+        self.impls.pop();
+    }
+
+    fn visit_item_trait(&mut self, t: &'ast syn::ItemTrait) {
+        self.impls.push(ImplCx {
+            owner: format!("{} {}", self.file, unraw(&t.ident)),
+            generics: t.generics.clone(),
+            named: false,
+            listed: self.api && is_pub(&t.vis),
+            in_trait: true,
+        });
+        syn::visit::visit_item_trait(self, t);
+        self.impls.pop();
+    }
+
+    fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
+        self.method_lambdas(true, &f.sig);
+        syn::visit::visit_trait_item_fn(self, f);
     }
 
     fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
         self.function(&f.attrs, &f.sig);
+        self.method_lambdas(is_pub(&f.vis), &f.sig);
         syn::visit::visit_impl_item_fn(self, f);
     }
 
@@ -661,6 +770,35 @@ impl<'ast> Visit<'ast> for ApiVisitor<'_> {
 }
 
 impl ApiVisitor<'_> {
+    /// A `lambdas`/`method-lambdas` line for `sig`'s lambda parameters, if it has any.
+    fn lambdas(&mut self, kind: EntryKind, sig: &Signature, outer: Option<&Generics>, owner: String) {
+        let lambdas = lambda_params(sig, outer);
+        if lambdas.is_empty() {
+            return;
+        }
+        self.out.push(Entry {
+            scope: self.scope.clone(),
+            kind,
+            name: unraw(&sig.ident),
+            defaults: Vec::new(),
+            memoized: Vec::new(),
+            owner,
+            lambdas,
+            params: sig.inputs.iter().filter(|a| matches!(a, FnArg::Typed(_))).count(),
+        });
+    }
+
+    /// A method's lambda parameters, if the impl or trait around lists its methods (a `#[named]` impl's every
+    /// method; an API crate's public ones).
+    fn method_lambdas(&mut self, public: bool, sig: &Signature) {
+        let Some(cx) = self.impls.last() else { return };
+        if !cx.listed || !(cx.named || cx.in_trait || public) {
+            return;
+        }
+        let (generics, owner) = (cx.generics.clone(), cx.owner.clone());
+        self.lambdas(EntryKind::MethodLambdas, sig, Some(&generics), owner);
+    }
+
     fn function(&mut self, attrs: &[Attribute], sig: &Signature) {
         let kind = if has_attr(attrs, "kompozable") {
             EntryKind::Kompozable
@@ -685,11 +823,17 @@ impl ApiVisitor<'_> {
         self.out.push(Entry {
             scope: self.scope.clone(),
             kind,
-            name,
+            name: name.clone(),
             defaults: defaults_of(sig),
             memoized: memoized_of(sig),
-            owner,
+            owner: owner.clone(),
+            lambdas: Vec::new(),
+            params: 0,
         });
+        // (a method of an impl is listed by `method_lambdas`)
+        if self.impls.is_empty() {
+            self.lambdas(EntryKind::Lambdas, sig, None, owner);
+        }
     }
 }
 
@@ -3205,7 +3349,13 @@ mod tests {
         )
         .unwrap();
         let mut entries = Vec::new();
-        let mut v = ApiVisitor { scope: &Scope::All, file: "crates/m3/src/tooltip.rs".into(), out: &mut entries };
+        let mut v = ApiVisitor {
+            scope: &Scope::All,
+            file: "crates/m3/src/tooltip.rs".into(),
+            out: &mut entries,
+            api: false,
+            impls: Vec::new(),
+        };
         syn::visit::Visit::visit_file(&mut v, &file);
         let owners: Vec<(&str, &str, bool)> =
             entries.iter().map(|e| (e.name.as_str(), e.owner.as_str(), e.of_trait_object())).collect();

@@ -28,6 +28,19 @@ fn many_superblocks_four_tile_columns() {
     conformance("vp9-mt-1288", &args(&src, &["-b:v", "2M", "-tile-columns", "2", "-threads", "4"]));
 }
 
+/// Fast scrolling: motion vectors reaching far across superblock rows, so frame-parallel decoding's predictions
+/// wait for rows of the frame before far below the row they reconstruct (and read across its rows and tile
+/// columns at once).
+#[test]
+fn fast_motion_across_rows() {
+    let src: Vec<String> = ["-f", "lavfi", "-i", "testsrc2=s=704x480:r=30,scroll=v=0.03:h=0.02", "-frames:v", "12"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    conformance("vp9-mt-scroll", &args(&src, &["-b:v", "1M", "-tile-columns", "0"]));
+    conformance("vp9-mt-scroll-tiles", &args(&src, &["-b:v", "1M", "-tile-columns", "1"]));
+}
+
 #[test]
 fn one_tile_column() {
     // One tile column: one thread decodes, the others filter behind it.
@@ -223,8 +236,9 @@ fn damage(data: &[u8], vp9: bool) {
     }
 }
 
-/// Frame-parallel VP9 holds one frame back: flushing gives it, and a reset (a seek) then decodes from a key frame
-/// as a new decoder does, the same frames as decoding without frame parallelism.
+/// Frame-parallel VP9 holds frames back: flushing gives them (each with its packet's tag), and a reset (a seek,
+/// with frames still being decoded or not) then decodes from a key frame as a new decoder does, the same frames
+/// as decoding without frame parallelism. A decoder dropped with frames being decoded stops its threads.
 #[test]
 fn frame_parallel_flush_and_seek() {
     let Some(path) =
@@ -243,26 +257,56 @@ fn frame_parallel_flush_and_seek() {
     let key = (2..packets.len()).find(|&i| want[i].as_ref().is_some_and(|w| w.1)).expect("a later key frame");
     for threads in [2, 3, 4, 8] {
         let mut d = kompoz_vpx::Vp9Decoder::with_frame_parallel(threads);
+        assert!(d.is_frame_parallel());
         let mut got = Vec::new();
-        // The first packets, then the end of the stream: every frame comes out.
-        for p in &packets[..key - 1] {
-            got.extend(d.decode(p).unwrap().map(|f| md5(&f)));
+        // The first packets, then the end of the stream: every frame comes out, with its packet's tag.
+        for (i, p) in packets[..key - 1].iter().enumerate() {
+            got.extend(d.decode_tagged(p, i as i64).unwrap().map(|(f, t)| (md5(&f), t)));
         }
-        while let Some(f) = d.flush() {
-            got.push(md5(&f));
+        while let Some((f, t)) = d.flush_tagged() {
+            got.push((md5(&f), t));
         }
-        let expect: Vec<String> = want[..key - 1].iter().flatten().map(|w| w.0.clone()).collect();
+        let expect: Vec<(String, i64)> =
+            want[..key - 1].iter().enumerate().filter_map(|(i, w)| Some((w.as_ref()?.0.clone(), i as i64))).collect();
         assert_eq!(got, expect, "{threads} threads: before the seek");
-        // A seek to the key frame.
-        d.reset();
-        got.clear();
-        for p in &packets[key..] {
-            got.extend(d.decode(p).unwrap().map(|f| md5(&f)));
+        // A seek to the key frame, once with frames still being decoded.
+        for in_flight in [false, true] {
+            if in_flight {
+                for p in &packets[..key - 1] {
+                    d.decode(p).unwrap();
+                }
+            }
+            d.reset();
+            got.clear();
+            for (i, p) in packets.iter().enumerate().skip(key) {
+                got.extend(d.decode_tagged(p, i as i64).unwrap().map(|(f, t)| (md5(&f), t)));
+            }
+            while let Some((f, t)) = d.flush_tagged() {
+                got.push((md5(&f), t));
+            }
+            let expect: Vec<(String, i64)> = want
+                .iter()
+                .enumerate()
+                .skip(key)
+                .filter_map(|(i, w)| Some((w.as_ref()?.0.clone(), i as i64)))
+                .collect();
+            assert_eq!(got, expect, "{threads} threads: after the seek (frames being decoded: {in_flight})");
         }
-        while let Some(f) = d.flush() {
-            got.push(md5(&f));
+        // Dropped while decoding.
+        for p in &packets[..key - 1] {
+            d.decode(p).unwrap();
         }
-        let expect: Vec<String> = want[key..].iter().flatten().map(|w| w.0.clone()).collect();
-        assert_eq!(got, expect, "{threads} threads: after the seek");
+        drop(d);
     }
+    // The default decoder decodes frame-parallel with two threads or more, the same frames.
+    let mut d = kompoz_vpx::Vp9Decoder::with_threads_auto(4);
+    assert!(d.is_frame_parallel() && !kompoz_vpx::Vp9Decoder::with_threads_auto(1).is_frame_parallel());
+    let mut got = Vec::new();
+    for p in &packets {
+        got.extend(d.decode(p).unwrap().map(|f| md5(&f)));
+    }
+    while let Some(f) = d.flush() {
+        got.push(md5(&f));
+    }
+    assert_eq!(got, want.iter().flatten().map(|w| w.0.clone()).collect::<Vec<_>>(), "the default decoder");
 }

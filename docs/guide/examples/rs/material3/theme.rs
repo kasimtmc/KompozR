@@ -22,17 +22,19 @@ pub fn AppTheme(content: impl Fn() + 'static) {
 
 #[kompozable]
 pub fn ThemedButton() {
-    AppTheme(|| {
-        // Components take their colors from the theme; read it with MaterialTheme::color_scheme().
-        Column(
-            content = || {
-                Text(
-                    "Welcome",
-                    style = MaterialTheme::typography().title_large,
-                    color = MaterialTheme::color_scheme().primary,
-                );
-                Button(on_click = || {}, content = || Text("Continue"));
-            },
-        );
-    });
+    AppTheme(
+        content = {
+            // Components take their colors from the theme; read it with MaterialTheme::color_scheme().
+            Column(
+                content = {
+                    Text(
+                        "Welcome",
+                        style = MaterialTheme::typography().title_large,
+                        color = MaterialTheme::color_scheme().primary,
+                    );
+                    Button(on_click = {}, content = { Text("Continue") });
+                },
+            );
+        },
+    );
 }

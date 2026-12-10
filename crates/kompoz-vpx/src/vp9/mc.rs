@@ -1,16 +1,28 @@
 //! VP9's block inter prediction (spec section 8.5.2.4): eight-tap sub-sample interpolation from a reference plane,
 //! at the reference's own scale, positions past its edges taking the nearest edge sample.
 
+use super::fp::BandSrc;
 use super::tables::SUBPEL_FILTERS;
 use crate::frame::Pixel;
 
-/// One plane of a reference frame.
+/// One plane of a reference frame: in one piece (`data`, rows `stride` apart), or, while frame-parallel decoding
+/// still reconstructs the reference, in superblock rows as they get finished (`bands`; `data` is then empty).
 pub(crate) struct RefPlane<'a, T> {
     pub data: &'a [T],
     pub stride: usize,
     /// The last column and row of the reference's visible samples.
     pub last_x: i32,
     pub last_y: i32,
+    pub bands: Option<BandSrc<'a, T>>,
+}
+
+/// The first and last rows (of the reference's plane, before clamping to it) that predicting `h` rows from row
+/// `y` (in 1/16 sample units), `step_y` sixteenths apart, reads.
+#[inline(always)]
+pub(crate) fn rows_read(y: i32, step_y: i32, h: usize) -> (i32, i32) {
+    let top = (y >> 4) - 3;
+    let rows = (((h as i32 - 1) * step_y + 15) >> 4) + 8;
+    (top, top + rows.max((((y & 15) + (h as i32 - 1) * step_y) >> 4) + 8) - 1)
 }
 
 /// Scratch space for one prediction: the source window when it has to be built, and the horizontal pass.
@@ -63,14 +75,14 @@ fn predict_impl<T: Pixel>(
     let kernels = &SUBPEL_FILTERS[filter];
     // The window of source samples the filters read.
     let left = (x >> 4) - 3;
-    let top = (y >> 4) - 3;
     let right = ((x + (w as i32 - 1) * step_x) >> 4) + 4;
+    let (top, bottom) = rows_read(y, step_y, h);
     let rows = (((h as i32 - 1) * step_y + 15) >> 4) + 8;
-    let bottom = top + rows.max((((y & 15) + (h as i32 - 1) * step_y) >> 4) + 8) - 1;
     let ww = (right - left + 1) as usize;
     let wh = (bottom - top + 1) as usize;
-    let (src, stride, base): (&[T], usize, usize) = if left >= 0 && top >= 0 && right <= r.last_x && bottom <= r.last_y
-    {
+    let (src, stride, base): (&[T], usize, usize) = if let Some(b) = &r.bands {
+        b.window(left, top, right, bottom, r.last_x, r.last_y, &mut s.window)
+    } else if left >= 0 && top >= 0 && right <= r.last_x && bottom <= r.last_y {
         (r.data, r.stride, top as usize * r.stride + left as usize)
     } else {
         for j in 0..wh {

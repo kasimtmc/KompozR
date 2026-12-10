@@ -133,6 +133,11 @@ harness = false
 name = "kotlin_functions"
 harness = false
 
+# (stage 18) a Kotlin `var` of a state stays the state (not the Rust syntax's state variable)
+[[test]]
+name = "kotlin_var_of_a_state"
+harness = false
+
 # (stage 16) Kotlin's declarations translated since stage 16: tailrec, nullable/function-type extensions, protected,
 # composable members of generic/open/interface classes, member extensions, super constructors, nested types.
 [[test]]

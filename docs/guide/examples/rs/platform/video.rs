@@ -15,13 +15,12 @@ pub trait VideoRenderer {
 pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
     let activity = LocalActivity.current();
     let in_pip = remember_is_in_pip_mode();
-    let a = activity.clone();
-    LaunchedEffect((), async move {
+    LaunchedEffect((), {
         let params = PictureInPictureParamsBuilder()
             .set_aspect_ratio(Some(Rational(16, 9)))
             .set_auto_enter_enabled(true)
             .build();
-        if let Some(activity) = a {
+        if let Some(activity) = activity {
             activity.set_picture_in_picture_params(&params);
         }
     });
@@ -31,11 +30,10 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
             .screen_brightness(0.8)
             .screen_orientation(ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
             .hide_system_bars(),
-        content = move || {
-            let player = player.clone();
+        content = {
             AndroidExternalSurface(
                 modifier = Modifier.fill_max_size().picture_in_picture_source_rect_hint(),
-                on_init = move |scope| {
+                on_init = |scope| {
                     let player = player.clone();
                     scope.on_surface(move |_, surface, width, height| {
                         let player = player.clone();
@@ -49,15 +47,14 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
                 },
             );
             if !in_pip {
-                let a = activity.clone();
                 Button(
-                    on_click = move || {
-                        if let Some(activity) = &a {
+                    on_click = {
+                        if let Some(activity) = &activity {
                             activity.enter_picture_in_picture_mode(&PictureInPictureParamsBuilder().build());
                         }
                     },
                     modifier = Modifier.align(Alignment::BottomCenter),
-                    content = || Text("Picture in picture"),
+                    content = { Text("Picture in picture") },
                 );
             }
         },

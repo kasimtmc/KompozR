@@ -3,8 +3,10 @@
 //! segmentation, the loop filter, tiles, superframes, show_existing_frame and frame size changes. Tile columns
 //! are decoded on separate threads (with threads to spare, their superblock rows reconstructed on several threads
 //! at once, libvpx's row multithreading), and the loop filter runs on threads as a wavefront of superblock rows
-//! behind the decoding.
+//! behind the decoding. Frame-parallel decoding (the default from two threads, [`fp`]) also overlaps frames, as
+//! libvpx's frame workers do.
 
+mod fp;
 mod header;
 mod idct;
 mod lf;
@@ -25,12 +27,13 @@ use tile::{FrameInfo, MiInfo, PrevMv, RefView, TileCtx};
 
 use crate::frame::{FramePool, Pixel, Samples};
 use crate::wavefront::{AbortOnDrop, FailOnUnwind, Halo, Pipe};
+use crate::workers::Workers;
 use crate::{ColorSpace, Error, Frame, Result};
 
 /// A decoded frame kept in one of the eight reference slots.
 #[derive(Clone)]
 struct RefSlot {
-    data: Arc<Samples>,
+    data: SlotData,
     width: u32,
     height: u32,
     render: (u32, u32),
@@ -40,6 +43,14 @@ struct RefSlot {
     space: ColorSpace,
     full_range: bool,
     keyframe: bool,
+}
+
+/// A reference slot's samples: the frame's buffer, or (frame-parallel decoding) the bands of a frame still
+/// decoded (its place in decoding order, and its bands).
+#[derive(Clone)]
+enum SlotData {
+    Done(Arc<Samples>),
+    Flying(u64, fp::AnyBands),
 }
 
 /// A VP9 decoder: one compressed frame (a container's packet, possibly a superframe) in, at most one shown frame
@@ -65,11 +76,35 @@ pub struct Vp9Decoder {
     last_shown: Option<Frame>,
     /// The size, bit depth and subsampling of each reference slot's frame (known once its header is read).
     ref_meta: [Option<RefMeta>; 8],
-    /// Frame-parallel decoding: a frame is reconstructed while the next one is parsed.
+    /// Frame-parallel decoding: a frame is reconstructed while the next one is parsed and reconstructed.
     frame_parallel: bool,
-    /// The frame parsed and not reconstructed yet, and frames done and not handed out yet.
-    pending: Option<Pending>,
-    ready: VecDeque<Frame>,
+    /// Frame-parallel decoding's threads (started with its first frame), the frames they decode (oldest first),
+    /// the last frame's place in decoding order, and frames done and not handed out yet.
+    engine: Option<fp::Engine>,
+    /// Plain decoding's threads, kept from frame to frame.
+    workers: Workers,
+    flying: VecDeque<Flying>,
+    seq: u64,
+    /// The frames done and not handed out yet, each with its packet's tag.
+    ready: VecDeque<(Frame, i64)>,
+}
+
+/// A frame frame-parallel decoding decodes: the work, its reference slot (once done), whether it is shown, and
+/// what the slots it refreshes held before (put back if it fails).
+struct Flying {
+    job: Arc<dyn fp::Job>,
+    slot: RefSlot,
+    show: bool,
+    /// The tag of the packet it came in.
+    tag: i64,
+    replaced: [Option<Option<RefSlot>>; 8],
+}
+
+/// How many frames frame-parallel decoding on `threads` threads decodes at once, and so how many it holds back,
+/// one fewer: two (a frame reconstructed while the one before still is), three from six threads (where two leave
+/// threads waiting: 5 to 10% faster at eight, measured on a phone and a PC, and no faster below).
+fn flying(threads: usize) -> usize {
+    if threads >= 6 { 3 } else { 2 }
 }
 
 /// A reference frame's width, height, bit depth and subsampling.
@@ -82,10 +117,23 @@ impl Default for Vp9Decoder {
 }
 
 impl Vp9Decoder {
-    /// A decoder using as many threads as the machine has (at most 8).
+    /// A decoder using as many threads as the machine has (at most 8), decoding frame-parallel if that is two or
+    /// more ([`Vp9Decoder::with_threads_auto`]).
     pub fn new() -> Vp9Decoder {
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
-        Vp9Decoder::with_threads(threads)
+        Vp9Decoder::with_threads_auto(threads)
+    }
+
+    /// A decoder using at most `threads` threads the way that decodes fastest: frame-parallel
+    /// ([`Vp9Decoder::with_frame_parallel`]) with two threads or more, else on the caller's thread. On an 8-core
+    /// phone frame-parallel decoding was two to four times as fast as [`Vp9Decoder::with_threads`] at every
+    /// thread count from two, 1080p and 4K (threads started for each frame, as plain decoding starts them, run
+    /// on slow cores there); on a 16-thread PC it was as fast or faster, but for 4K in one tile column on two to
+    /// four threads (a few percent slower). It holds frames back, so a player using it pairs frames with packets by
+    /// their tags ([`Vp9Decoder::decode_tagged`]) and flushes at the end of the stream
+    /// ([`Vp9Decoder::flush_tagged`]); [`Vp9Decoder::is_frame_parallel`] says whether it does.
+    pub fn with_threads_auto(threads: usize) -> Vp9Decoder {
+        Vp9Decoder::with_frame_parallel(threads)
     }
 
     /// A decoder using at most `threads` threads (1: all on the caller's thread). A frame's tile columns are
@@ -112,33 +160,53 @@ impl Vp9Decoder {
             last_shown: None,
             ref_meta: [None; 8],
             frame_parallel: false,
-            pending: None,
+            engine: None,
+            workers: Workers::default(),
+            flying: VecDeque::new(),
+            seq: 0,
             ready: VecDeque::new(),
         }
     }
 
     /// A decoder using at most `threads` threads that decodes frames in parallel, as libvpx's frame-parallel
-    /// mode does: a frame's reconstruction and loop filter run while the next frame is parsed, so a stream
-    /// whose parsing is serial (one tile column) keeps more threads busy. This holds one frame back:
-    /// [`Vp9Decoder::decode`] returns the frame the previous packet showed, and [`Vp9Decoder::flush`] the
-    /// ones still held at the end. The frames are the same, bit for bit, in the same order. One thread (or
-    /// fewer than two) decodes as [`Vp9Decoder::with_threads`] does, without the delay.
+    /// mode does: a frame's superblock rows are reconstructed and filtered while the frames before it still are
+    /// (each prediction waiting for the rows of its reference it reads) and the next frame is parsed, on threads
+    /// the decoder keeps. This holds frames back: [`Vp9Decoder::decode`] returns a frame an earlier packet showed,
+    /// and [`Vp9Decoder::flush`] the ones still held at the end ([`Vp9Decoder::decode_tagged`] says which packet
+    /// showed each). The frames are the same, bit for bit, in the same order. One thread (or fewer than two)
+    /// decodes as [`Vp9Decoder::with_threads`] does, without the delay.
     pub fn with_frame_parallel(threads: usize) -> Vp9Decoder {
         Vp9Decoder { frame_parallel: threads > 1, ..Vp9Decoder::with_threads(threads) }
+    }
+
+    /// Whether it decodes frame-parallel (and so holds frames back).
+    pub fn is_frame_parallel(&self) -> bool {
+        self.frame_parallel
     }
 
     /// Forgets every reference: the next frame must be a key frame (after a seek).
     pub fn reset(&mut self) {
         let (threads, frame_parallel) = (self.threads, self.frame_parallel);
-        *self = Vp9Decoder { frame_parallel, ..Vp9Decoder::with_threads(threads) };
+        let engine = self.engine.take();
+        if let Some(e) = &engine {
+            e.cancel_all();
+        }
+        let workers = std::mem::take(&mut self.workers);
+        *self = Vp9Decoder { frame_parallel, engine, workers, ..Vp9Decoder::with_threads(threads) };
     }
 
     /// The frames held back, one a call (`None` once there are none): only frame-parallel decoding holds any
     /// ([`Vp9Decoder::with_frame_parallel`]); call it until `None` at the end of the stream.
     pub fn flush(&mut self) -> Option<Frame> {
-        if self.pending.is_some() {
+        self.flush_tagged().map(|f| f.0)
+    }
+
+    /// [`Vp9Decoder::flush`], each frame with the tag of the packet that showed it
+    /// ([`Vp9Decoder::decode_tagged`]).
+    pub fn flush_tagged(&mut self) -> Option<(Frame, i64)> {
+        while self.ready.is_empty() && !self.flying.is_empty() {
             // An error here leaves the frame undecoded, as decoding it would have.
-            let _ = self.step(None, false);
+            let _ = self.complete();
         }
         self.ready.pop_front()
     }
@@ -149,11 +217,17 @@ impl Vp9Decoder {
     /// Decoding frame-parallel ([`Vp9Decoder::with_frame_parallel`]), it returns the frame the previous packet
     /// showed (an error is this packet's).
     pub fn decode(&mut self, data: &[u8]) -> Result<Option<Frame>> {
+        Ok(self.decode_tagged(data, 0)?.map(|f| f.0))
+    }
+
+    /// [`Vp9Decoder::decode`] of a packet tagged `tag` (its presentation time, say): the frame it returns comes
+    /// with the tag of the packet that showed it (frame-parallel decoding returns frames earlier packets showed).
+    pub fn decode_tagged(&mut self, data: &[u8], tag: i64) -> Result<Option<(Frame, i64)>> {
         if self.frame_parallel {
-            return self.decode_parallel(data);
+            return self.decode_parallel(data, tag);
         }
         if data.is_empty() {
-            return Ok(self.last_shown.clone().map(|f| Frame { repeated: true, keyframe: false, ..f }));
+            return Ok(self.last_shown.clone().map(|f| (Frame { repeated: true, keyframe: false, ..f }, tag)));
         }
         let mut shown = None;
         for frame in superframe(data)? {
@@ -162,16 +236,16 @@ impl Vp9Decoder {
         if shown.is_some() {
             self.last_shown.clone_from(&shown);
         }
-        Ok(shown)
+        Ok(shown.map(|f| (f, tag)))
     }
 
-    /// Frame-parallel decoding's [`Vp9Decoder::decode`]: the packet's frames each parsed while the frame before
-    /// it is reconstructed; returns the oldest frame done.
-    fn decode_parallel(&mut self, data: &[u8]) -> Result<Option<Frame>> {
+    /// Frame-parallel decoding's [`Vp9Decoder::decode`]: the packet's frames each parsed and handed to the
+    /// engine's threads, which reconstruct it while the frame before it still is; returns the oldest frame done.
+    fn decode_parallel(&mut self, data: &[u8], tag: i64) -> Result<Option<(Frame, i64)>> {
         if data.is_empty() {
-            self.step(None, false)?;
+            self.drain()?;
             if let Some(f) = &self.last_shown {
-                self.ready.push_back(Frame { repeated: true, keyframe: false, ..f.clone() });
+                self.ready.push_back((Frame { repeated: true, keyframe: false, ..f.clone() }, tag));
             }
             return Ok(self.ready.pop_front());
         }
@@ -180,22 +254,124 @@ impl Vp9Decoder {
         for (i, frame) in frames.into_iter().enumerate() {
             match self.begin(frame)? {
                 Begin::Existing(slot) => {
-                    // The slot may be the pending frame's.
-                    self.step(None, false)?;
-                    let f = slot_frame(self.refs[slot].as_ref().ok_or(Error::MissingReference)?);
+                    // The slot may be a frame still decoded; the frames before come out first.
+                    self.drain()?;
+                    let f = slot_frame(self.refs[slot].as_ref().ok_or(Error::MissingReference)?)?;
                     if i == n - 1 {
                         self.last_shown = Some(f.clone());
-                        self.ready.push_back(f);
+                        self.ready.push_back((f, tag));
                     }
                 }
                 Begin::Frame(st) => {
+                    while self.flying.len() >= flying(self.threads) {
+                        self.complete()?;
+                    }
                     let show = st.h.show_frame && i == n - 1;
                     let at = st.tiles_start;
-                    self.step(Some((st, &frame[at..])), show)?;
+                    self.submit(st, &frame[at..], show, tag)?;
                 }
             }
         }
+        while self.flying.len() >= flying(self.threads) {
+            self.complete()?;
+        }
         Ok(self.ready.pop_front())
+    }
+
+    /// Frame-parallel decoding: parses frame `st` (its tiles `tiles`) and hands it to the engine; the reference
+    /// slots it refreshes hold it from now on (its bands, until it is done).
+    fn submit(&mut self, mut st: Box<FrameStart>, tiles: &[u8], show: bool, tag: i64) -> Result<()> {
+        let (rows, counts, mi) = parse_frame(&st, tiles, &self.prev_seg_ids, &self.prev_mvs)?;
+        self.end_parse(&mut st, &counts, &mi);
+        let threads = self.threads;
+        let engine = self.engine.get_or_insert_with(|| fp::Engine::new(threads));
+        self.seq += 1;
+        let seq = self.seq;
+        let h = &st.h;
+        let refs: [Option<(SlotData, u32, u32)>; 3] = std::array::from_fn(|i| {
+            if h.frame_is_intra() {
+                return None;
+            }
+            let r = self.refs[h.ref_frame_idx[i]].as_ref()?;
+            Some((r.data.clone(), r.width, r.height))
+        });
+        let refresh = h.refresh_frame_flags;
+        let spare = engine.shared.spare.clone();
+        let (job, slot): (Arc<dyn fp::Job>, RefSlot) = if st.h.bit_depth == 8 {
+            let f = Arc::new(fp::Flight::<u8>::new(seq, st, mi, rows, fp_refs(refs), &mut self.pool, &spare));
+            let slot = slot_of(f.header(), SlotData::Flying(seq, fp::FpPixel::any(f.bands.clone())));
+            (f, slot)
+        } else {
+            let f = Arc::new(fp::Flight::<u16>::new(seq, st, mi, rows, fp_refs(refs), &mut self.pool, &spare));
+            let slot = slot_of(f.header(), SlotData::Flying(seq, fp::FpPixel::any(f.bands.clone())));
+            (f, slot)
+        };
+        engine.push(job.clone());
+        let mut replaced: [Option<Option<RefSlot>>; 8] = Default::default();
+        for (i, r) in replaced.iter_mut().enumerate() {
+            if refresh & (1 << i) != 0 {
+                *r = Some(self.refs[i].replace(slot.clone()));
+            }
+        }
+        self.flying.push_back(Flying { job, slot, show, tag, replaced });
+        Ok(())
+    }
+
+    /// Frame-parallel decoding: waits for the oldest frame being decoded (helping), and puts it in the reference
+    /// slots it refreshes (or, if it failed, what they held before) and out if shown.
+    fn complete(&mut self) -> Result<()> {
+        let Some(f) = self.flying.pop_front() else { return Ok(()) };
+        let engine = self.engine.as_ref().expect("frame-parallel decoding's threads");
+        engine.finish(&f.job);
+        let seq = f.job.seq();
+        match f.job.output() {
+            Some(samples) => {
+                self.pool.give(&samples);
+                let done = RefSlot { data: SlotData::Done(samples), ..f.slot };
+                self.resolve(seq, |_| Some(done.clone()));
+                if f.show {
+                    let frame = slot_frame(&done)?;
+                    self.last_shown = Some(frame.clone());
+                    self.ready.push_back((frame, f.tag));
+                }
+                Ok(())
+            }
+            None => {
+                let replaced = f.replaced;
+                self.resolve(seq, |i| replaced[i].clone().flatten());
+                Err(Error::Invalid("VP9 reconstruction"))
+            }
+        }
+    }
+
+    /// Frame `seq` is done (or failed): the slots holding it (and those the frames after it put back if they
+    /// fail) hold `value(slot)` instead.
+    fn resolve(&mut self, seq: u64, value: impl Fn(usize) -> Option<RefSlot>) {
+        let is = |s: &Option<RefSlot>| matches!(s, Some(RefSlot { data: SlotData::Flying(q, _), .. }) if *q == seq);
+        for i in 0..8 {
+            if is(&self.refs[i]) {
+                self.refs[i] = value(i);
+            }
+            for f in &mut self.flying {
+                if let Some(r) = &mut f.replaced[i]
+                    && is(r)
+                {
+                    *r = value(i);
+                }
+            }
+        }
+    }
+
+    /// Frame-parallel decoding: waits for every frame being decoded (the first error, if any, once all are done).
+    fn drain(&mut self) -> Result<()> {
+        let mut r = Ok(());
+        while !self.flying.is_empty() {
+            let c = self.complete();
+            if r.is_ok() {
+                r = c;
+            }
+        }
+        r
     }
 
     /// Reads a frame's headers and sets up what its decoding reads (section 6.1 to 6.3): the frame to decode, or
@@ -319,30 +495,19 @@ impl Vp9Decoder {
 
     /// After a frame's reconstruction: the reference slots it refreshes; the frame, if it is shown.
     fn end_recon(&mut self, h: &FrameHeader, data: Arc<Samples>) -> Option<Frame> {
-        let slot = RefSlot {
-            data,
-            width: h.width,
-            height: h.height,
-            render: (h.render_width, h.render_height),
-            bit_depth: h.bit_depth,
-            ssx: h.subsampling_x,
-            ssy: h.subsampling_y,
-            space: color_space(h.color_space),
-            full_range: h.color_range,
-            keyframe: h.frame_type == KEY_FRAME,
-        };
-        self.pool.give(&slot.data);
+        self.pool.give(&data);
+        let slot = slot_of(h, SlotData::Done(data));
         for i in 0..8 {
             if h.refresh_frame_flags & (1 << i) != 0 {
                 self.refs[i] = Some(slot.clone());
             }
         }
-        h.show_frame.then(|| slot_frame(&slot))
+        h.show_frame.then(|| slot_frame(&slot).expect("a frame decoded"))
     }
 
     fn decode_frame(&mut self, data: &[u8]) -> Result<Option<Frame>> {
         let mut st = match self.begin(data)? {
-            Begin::Existing(i) => return Ok(Some(slot_frame(self.refs[i].as_ref().ok_or(Error::MissingReference)?))),
+            Begin::Existing(i) => return Ok(Some(slot_frame(self.refs[i].as_ref().ok_or(Error::MissingReference)?)?)),
             Begin::Frame(st) => st,
         };
         let tiles = &data[st.tiles_start..];
@@ -414,7 +579,7 @@ impl Vp9Decoder {
             };
             let threads = self.threads.min(tile_cols);
             let results: Vec<Result<()>> = if row_mt {
-                std::thread::scope(|s| {
+                self.workers.scope(|s| {
                     let parsing: Vec<_> = ctxs
                         .iter_mut()
                         .zip(&tile_data)
@@ -442,7 +607,7 @@ impl Vp9Decoder {
                 let per = tile_cols.div_ceil(threads);
                 let decoders = tile_cols.div_ceil(per);
                 let filterers = if lff.is_some() { self.threads - decoders } else { 0 };
-                std::thread::scope(|s| {
+                self.workers.scope(|s| {
                     let filtering: Vec<_> = (0..filterers).map(|_| s.spawn(move || job.filter_rows(true))).collect();
                     let decoding: Vec<_> = ctxs
                         .chunks_mut(per)
@@ -490,89 +655,21 @@ impl Vp9Decoder {
         }
         Ok((buf, counts))
     }
-
-    /// Frame-parallel decoding's step: reconstructs the pending frame (if any) on threads while the next frame
-    /// (`next`: its start and tiles, if any) is parsed beside it, as libvpx's frame-parallel mode overlaps
-    /// frames; the parsed frame becomes the pending one (`show_next`: whether it is shown once reconstructed).
-    fn step(&mut self, next: Option<(Box<FrameStart>, &[u8])>, show_next: bool) -> Result<()> {
-        let mut pending = self.pending.take();
-        let threads = self.threads;
-        let (prev_seg_ids, prev_mvs) = (&self.prev_seg_ids, &self.prev_mvs);
-        let next_ref = next.as_ref().map(|(st, d)| (&**st, *d));
-        let run = |job: Option<&(dyn Fn() -> Result<()> + Sync)>| {
-            parse_beside(next_ref, prev_seg_ids, prev_mvs, threads, job)
-        };
-        let ((parsed, recon_r), samples) = match &mut pending {
-            None => (run(None), None),
-            Some(p) if p.st.h.bit_depth == 8 => {
-                let (r, s) = recon_beside::<u8, _>(p, &self.refs, &mut self.pool, run);
-                (r, Some(s))
-            }
-            Some(p) => {
-                let (r, s) = recon_beside::<u16, _>(p, &self.refs, &mut self.pool, run);
-                (r, Some(s))
-            }
-        };
-        // The reconstructed frame first (the parsed one comes after it in the stream).
-        if let (Some(p), Some(samples)) = (pending, samples) {
-            let data = recon_r.and(samples)?;
-            if let Some(f) = self.end_recon(&p.st.h, data)
-                && p.show
-            {
-                self.last_shown = Some(f.clone());
-                self.ready.push_back(f);
-            }
-        }
-        if let (Some((mut st, _)), Some(parsed)) = (next, parsed) {
-            let (rows, counts, mi) = parsed?;
-            self.end_parse(&mut st, &counts, &mi);
-            self.pending = Some(Pending { st, mi, rows, show: show_next });
-        }
-        Ok(())
-    }
 }
 
-/// A frame parsed but not reconstructed yet (frame-parallel decoding).
-struct Pending {
-    st: Box<FrameStart>,
-    mi: Vec<MiInfo>,
-    /// Superblock row `k` of tile column `t`: `rows[k * tile_cols + t]`.
-    rows: Vec<tile::Parsed>,
-    /// Whether the frame is shown (the last of its packet, with show_frame).
-    show: bool,
-}
-
-/// What [`parse_beside`] gives: the parsed frame (its rows, symbol counts and mode info) if there was one to
-/// parse, and how the reconstruction it helped with went.
-type ParseOut = (Option<Result<(Vec<tile::Parsed>, Box<Counts>, Vec<MiInfo>)>>, Result<()>);
-
-/// Parses frame `next` (if any), one thread a few tile columns, on `threads` threads in all, where `job`
-/// (another frame's reconstruction, if any) takes the threads the parsing does not and the parsing threads once
-/// done.
-fn parse_beside(
-    next: Option<(&FrameStart, &[u8])>,
+/// Parses frame `st` (its tiles `data`) on the caller's thread (frame-parallel decoding's threads meanwhile
+/// reconstruct the frames before it; parsing threads started for each frame would cost more than they give, and
+/// far more where a new thread starts on a slow core, as Android's scheduler starts them): its rows (row `k` of
+/// tile column `t` at `k * tile_cols + t`), symbol counts and mode info.
+fn parse_frame(
+    st: &FrameStart,
+    data: &[u8],
     prev_seg_ids: &[u8],
     prev_mvs: &[PrevMv],
-    threads: usize,
-    job: Option<&(dyn Fn() -> Result<()> + Sync)>,
-) -> ParseOut {
-    let work = |n: usize| -> Result<()> {
-        let Some(job) = job else { return Ok(()) };
-        std::thread::scope(|s| {
-            let hs: Vec<_> = (0..n).map(|_| s.spawn(job)).collect();
-            // Every thread joined (a panic is an error here, not at the scope's end).
-            let rs: Vec<Result<()>> =
-                hs.into_iter().map(|h| h.join().unwrap_or(Err(Error::Invalid("VP9 reconstruction thread")))).collect();
-            rs.into_iter().collect()
-        })
-    };
-    let Some((st, data)) = next else { return (None, work(threads)) };
+) -> Result<(Vec<tile::Parsed>, Box<Counts>, Vec<MiInfo>)> {
     let h = &st.h;
     let l = Layout::of(h);
-    let tiles = match tile_data(h, &l, data) {
-        Ok(t) => t,
-        Err(e) => return (Some(Err(e)), work(threads)),
-    };
+    let tiles = tile_data(h, &l, data)?;
     let info = FrameInfo::<u8> {
         h,
         fc: &st.fc,
@@ -592,169 +689,37 @@ fn parse_beside(
     let mut mi = vec![MiInfo::default(); l.mi_rows * l.mi_cols];
     let tile_cols = l.col_starts.len() - 1;
     let mut counts = Box::<Counts>::default();
-    let (cols, results): (Vec<Vec<tile::Parsed>>, Vec<Result<()>>) = {
+    let mut rows: Vec<tile::Parsed> = Vec::with_capacity(l.sb_rows * tile_cols);
+    {
         let mut above = AboveCtx::new(&l);
         let empty = (0..tile_cols).map(|_| std::array::from_fn(|_| Stripe { rows: Vec::new(), x0: 0 })).collect();
         let mut ctxs: Vec<TileCtx<u8>> = tile_ctxs(&l, &mut above, empty, &mut mi);
+        let mut readers: Vec<tile::TileRows> = tiles.iter().map(|d| tile::TileRows::new(d)).collect();
         for c in &mut ctxs {
             c.rc = None;
         }
-        let parse_threads = tile_cols.min(threads);
-        let per = tile_cols.div_ceil(parse_threads);
-        let workers = if job.is_some() { threads - parse_threads } else { 0 };
-        let info = &info;
-        let sb_rows = l.sb_rows;
-        let out = std::thread::scope(|s| {
-            let parsing: Vec<_> = ctxs
-                .chunks_mut(per)
-                .zip(tiles.chunks(per))
-                .map(|(cs, ds)| {
-                    s.spawn(move || {
-                        let mut out = Vec::with_capacity(cs.len());
-                        let mut r = Ok(());
-                        for (c, d) in cs.iter_mut().zip(ds) {
-                            let mut rows = tile::TileRows::new(d);
-                            let mut v = Vec::with_capacity(sb_rows);
-                            if r.is_ok() {
-                                for k in 0..sb_rows {
-                                    if let Err(e) = tile::decode_sb_row(info, c, &mut rows, k * 8) {
-                                        r = Err(e);
-                                        break;
-                                    }
-                                    v.push(std::mem::take(&mut c.parsed));
-                                }
-                            }
-                            out.push(v);
-                        }
-                        // Then the other frame's reconstruction.
-                        let w = job.map_or(Ok(()), |j| j());
-                        (out, r, w)
-                    })
-                })
-                .collect();
-            let w = work(workers);
-            let mut cols = Vec::with_capacity(tile_cols);
-            let mut results = vec![w];
-            let mut parse_r = Ok(());
-            for h in parsing {
-                match h.join() {
-                    Ok((out, r, w)) => {
-                        cols.extend(out);
-                        results.push(w);
-                        if parse_r.is_ok() {
-                            parse_r = r;
-                        }
-                    }
-                    Err(_) => {
-                        results.push(Err(Error::Invalid("VP9 tile thread")));
-                        parse_r = Err(Error::Invalid("VP9 tile thread"));
-                    }
-                }
+        for k in 0..l.sb_rows {
+            for (c, r) in ctxs.iter_mut().zip(&mut readers) {
+                tile::decode_sb_row(&info, c, r, k * 8)?;
+                rows.push(std::mem::take(&mut c.parsed));
             }
-            results.insert(0, parse_r);
-            (cols, results)
-        });
+        }
         for c in &ctxs {
             counts.merge(&c.counts);
         }
-        out
-    };
-    let mut results = results.into_iter();
-    let parse_r = results.next().expect("the parsing's result");
-    let recon_r = results.collect::<Result<()>>();
-    let parsed = parse_r.map(|()| {
-        let mut rows: Vec<tile::Parsed> = Vec::with_capacity(l.sb_rows * tile_cols);
-        let mut cols: Vec<std::vec::IntoIter<tile::Parsed>> = cols.into_iter().map(Vec::into_iter).collect();
-        for _ in 0..l.sb_rows {
-            for c in &mut cols {
-                rows.push(c.next().expect("a parsed row"));
-            }
-        }
-        (rows, counts, mi)
-    });
-    (Some(parsed), recon_r)
+    }
+    Ok((rows, counts, mi))
 }
 
-/// Reconstructs and filters frame `p` (its samples of type `T`) on the threads `with` runs its job on (it gets
-/// the job, and its result is returned with the frame's samples).
-fn recon_beside<T: Pixel, R>(
-    p: &mut Pending,
-    refs: &[Option<RefSlot>; 8],
-    pool: &mut FramePool,
-    with: impl FnOnce(Option<&(dyn Fn() -> Result<()> + Sync)>) -> R,
-) -> (R, Result<Arc<Samples>>) {
-    let st = &p.st;
-    let h = &st.h;
-    let l = Layout::of(h);
-    let (mi_rows, mi_cols, sb_rows, ssx, ssy) = (l.mi_rows, l.mi_cols, l.sb_rows, l.ssx, l.ssy);
-    let tile_cols = l.col_starts.len() - 1;
-    let mut buf = pool.take::<T>(l.sb_cols * 64, sb_rows * 64, (ssx as u32, ssy as u32));
-    let info = FrameInfo {
-        h,
-        fc: &st.fc,
-        seg: &st.seg,
-        mi_rows,
-        mi_cols,
-        ssx,
-        ssy,
-        bd: h.bit_depth,
-        sign_bias: st.sign_bias,
-        prev_seg_ids: &[],
-        prev_mvs: None,
-        refs: ref_views(h, refs),
-        has_ref: st.has_ref,
-        dq: dequant(h, &st.seg),
-    };
-    let frame = Arc::get_mut(&mut buf).expect("a pool buffer is unique");
-    let planes = T::planes_mut(frame).expect("a buffer of the frame's sample type");
-    let strides = planes.stride;
-    let lff = lf_frame(h, &st.lf, &st.seg);
-    let halos: Vec<Halo<T>> =
-        lff.as_ref().map_or_else(Vec::new, |f| (0..sb_rows - 1).map(|_| lf::new_halo(f)).collect());
-    let tile_of = l.tile_of();
-    let parsed = std::mem::take(&mut p.rows);
-    let (r, failed) = {
-        let (heights, widths) = (planes.height, planes.width);
-        let stripes = plane_stripes(&l, planes.planes_mut(), &strides, &heights, &widths);
-        let mi_x0: Vec<usize> = l.col_starts[..tile_cols].to_vec();
-        let mt = RowMt::from_stripes(stripes, mi_x0, sb_rows, ssx, ssy);
-        {
-            let mut s = mt.lock();
-            for (j, parsed) in parsed.into_iter().enumerate() {
-                let (k, t) = (j / tile_cols, j % tile_cols);
-                let (c0, c1) = (l.col_starts[t], l.col_starts[t + 1]);
-                let rows =
-                    (k * 8..(k * 8 + 8).min(mi_rows)).map(|r| &p.mi[r * mi_cols + c0..r * mi_cols + c1]).collect();
-                let slot = s.slot(k, t);
-                slot.parsed = Some(parsed);
-                slot.mi = Some(rows);
-            }
-        }
-        let pipe = Pipe::new(sb_rows, tile_cols);
-        let job = Rows {
-            mt: Some(&mt),
-            info: &info,
-            pipe: &pipe,
-            lff: lff.as_ref(),
-            halos: &halos,
-            tile_of: &tile_of,
-            sb_rows,
-            mi_rows,
-            ssy,
-        };
-        let r = with(Some(&|| job.work()));
-        (r, pipe.failed() || mt.failed())
-    };
-    if failed {
-        return (r, Err(Error::Invalid("VP9 reconstruction")));
-    }
-    if let Some(f) = &lff {
-        let mut planes = planes.planes_mut();
-        for (k, halo) in halos.iter().enumerate() {
-            lf::write_back(halo, f, k, &mut planes, &strides);
-        }
-    }
-    (r, Ok(buf))
+/// A frame's references as frame-parallel decoding reads them.
+fn fp_refs<T: fp::FpPixel>(refs: [Option<(SlotData, u32, u32)>; 3]) -> [Option<fp::RefSrc<T>>; 3] {
+    refs.map(|r| {
+        let (data, width, height) = r?;
+        Some(match data {
+            SlotData::Done(s) => fp::RefSrc { samples: Some(s), bands: None, width, height },
+            SlotData::Flying(_, b) => fp::RefSrc { samples: None, bands: Some(T::of(&b)?.clone()), width, height },
+        })
+    })
 }
 
 /// What a frame's header gave, for its decoding.
@@ -844,33 +809,40 @@ fn tile_data<'d>(h: &FrameHeader, l: &Layout, data: &'d [u8]) -> Result<Vec<Vec<
 
 /// The references, as frame `h`'s prediction sees them.
 fn ref_views<'r, T: Pixel>(h: &FrameHeader, refs: &'r [Option<RefSlot>; 8]) -> [Option<RefView<'r, T>>; 3] {
-    let (ssx, ssy) = (h.subsampling_x as usize, h.subsampling_y as usize);
     std::array::from_fn(|i| {
         if h.frame_is_intra() {
             return None;
         }
         let slot = refs[h.ref_frame_idx[i]].as_ref()?;
-        let planes = T::planes(&slot.data)?;
-        let ok = scalable(h.width, h.height, slot.width, slot.height);
-        let x_scale = if ok { ((slot.width << 14) / h.width) as i32 } else { -1 };
-        let y_scale = if ok { ((slot.height << 14) / h.height) as i32 } else { -1 };
-        let plane = |p: usize| {
-            let (sx, sy) = if p > 0 { (ssx, ssy) } else { (0, 0) };
-            mc::RefPlane {
-                data: planes.plane(p),
-                stride: planes.stride[p],
-                last_x: ((slot.width as i32 + sx as i32) >> sx) - 1,
-                last_y: ((slot.height as i32 + sy as i32) >> sy) - 1,
-            }
-        };
-        Some(RefView {
-            planes: [plane(0), plane(1), plane(2)],
-            x_scale,
-            y_scale,
-            x_step: (16 * x_scale) >> 14,
-            y_step: (16 * y_scale) >> 14,
-        })
+        let SlotData::Done(data) = &slot.data else { return None };
+        let planes = T::planes(data)?;
+        Some(ref_view(h, slot.width, slot.height, |p, last_x, last_y| mc::RefPlane {
+            data: planes.plane(p),
+            stride: planes.stride[p],
+            last_x,
+            last_y,
+            bands: None,
+        }))
     })
+}
+
+/// A reference of `width` x `height` as frame `h`'s prediction sees it, its planes from `plane(plane, last
+/// column, last row)`.
+fn ref_view<'r, T>(
+    h: &FrameHeader,
+    width: u32,
+    height: u32,
+    plane: impl Fn(usize, i32, i32) -> mc::RefPlane<'r, T>,
+) -> RefView<'r, T> {
+    let (ssx, ssy) = (h.subsampling_x as i32, h.subsampling_y as i32);
+    let ok = scalable(h.width, h.height, width, height);
+    let x_scale = if ok { ((width << 14) / h.width) as i32 } else { -1 };
+    let y_scale = if ok { ((height << 14) / h.height) as i32 } else { -1 };
+    let planes = std::array::from_fn(|p| {
+        let (sx, sy) = if p > 0 { (ssx, ssy) } else { (0, 0) };
+        plane(p, ((width as i32 + sx) >> sx) - 1, ((height as i32 + sy) >> sy) - 1)
+    });
+    RefView { planes, x_scale, y_scale, x_step: (16 * x_scale) >> 14, y_step: (16 * y_scale) >> 14 }
 }
 
 /// Dequantization factors per segment.
@@ -1114,7 +1086,8 @@ impl<'a, T: Pixel> Rows<'_, 'a, '_, T> {
                 s = mt.wait(seen);
             };
             drop(s);
-            if let Err(e) = self.recon_row(mt, k, t, &parsed, &mut rows) {
+            let rl = RowLines { lines: &mt.lines, x0: &mt.x0, ssx: mt.ssx, ssy: self.ssy };
+            if let Err(e) = recon_row(self.info, &rl, k, t, &parsed, &mut rows) {
                 mt.fail(self.pipe);
                 return Err(e);
             }
@@ -1127,76 +1100,6 @@ impl<'a, T: Pixel> Rows<'_, 'a, '_, T> {
         }
         if self.lff.is_some() {
             self.filter_rows(true);
-        }
-        Ok(())
-    }
-
-    /// Reconstructs superblock row `k` of tile column `t` (its samples `rows`), superblock by superblock, each
-    /// once the row above has its superblock and the next one's last samples (which its intra prediction reads)
-    /// published.
-    fn recon_row(
-        &self,
-        mt: &RowMt<'a, T>,
-        k: usize,
-        t: usize,
-        parsed: &tile::Parsed,
-        rows: &mut [Vec<&'a mut [T]>; 3],
-    ) -> Result<()> {
-        let h = |p: usize| if p > 0 { 64 >> self.ssy } else { 64 };
-        let w = |p: usize| if p > 0 { 64 >> mt.ssx } else { 64 };
-        // The row above's last samples, filled superblock by superblock.
-        let mut above: [Vec<T>; 3] = std::array::from_fn(|p| vec![T::default(); rows[p][0].len()]);
-        let planes = {
-            let mut above = above.iter_mut();
-            let mut rows = rows.iter_mut();
-            std::array::from_fn(|p| {
-                let (a, r) = (above.next().unwrap(), rows.next().unwrap());
-                let mut v: Vec<&mut [T]> = std::iter::repeat_with(Default::default).take(k * h(p)).collect();
-                if k > 0 {
-                    v[k * h(p) - 1] = &mut a[..];
-                }
-                v.extend(r.iter_mut().map(|r| &mut **r));
-                Stripe { rows: v, x0: mt.x0[t][p] }
-            })
-        };
-        let mut rc = tile::Recon::new(planes);
-        let line_above = k.checked_sub(1).map(|a| &mt.lines[a][t]);
-        let line = mt.lines.get(k).map(|l| &l[t]);
-        let cols = parsed.sb_count();
-        let mut cur = tile::Cursor::default();
-        let segment = |p: usize, c: usize, len: usize| {
-            let off = [0, 64, 64 + w(1)][p];
-            let start = (c * w(p)).min(len);
-            (off, start, (start + w(p)).min(len) - start)
-        };
-        for c in 0..cols {
-            if let Some(a) = line_above {
-                if !a.wait_for(c + 1) {
-                    return Err(Error::Invalid("VP9 superblock row above"));
-                }
-                for cc in if c == 0 { 0..2 } else { c + 1..c + 2 } {
-                    if cc >= cols {
-                        break;
-                    }
-                    let cell = a.cell(cc);
-                    for p in 0..3 {
-                        let dst = &mut *rc.planes[p].rows[k * h(p) - 1];
-                        let (off, start, n) = segment(p, cc, dst.len());
-                        dst[start..start + n].copy_from_slice(&cell[off..off + n]);
-                    }
-                }
-            }
-            tile::recon_sb(self.info, &mut rc, parsed, c, &mut cur)?;
-            if let Some(l) = line {
-                let mut cell = l.cell(c);
-                for p in 0..3 {
-                    let src = &*rc.planes[p].rows[(k + 1) * h(p) - 1];
-                    let (off, start, n) = segment(p, c, src.len());
-                    cell[off..off + n].copy_from_slice(&src[start..start + n]);
-                }
-                drop(cell);
-                l.publish(c + 1);
-            }
         }
         Ok(())
     }
@@ -1230,6 +1133,86 @@ impl<'a, T: Pixel> Rows<'_, 'a, '_, T> {
             self.filter(k, pieces);
         }
     }
+}
+
+/// What reconstructing a superblock row reads besides its blocks: `lines[k][t]`, superblock row `k` of tile
+/// column `t`'s last samples (for row `k + 1`'s intra prediction), each tile column's first sample column per
+/// plane, and the chroma subsampling.
+pub(super) struct RowLines<'r, T> {
+    pub lines: &'r [Vec<Halo<T>>],
+    pub x0: &'r [[usize; 3]],
+    pub ssx: usize,
+    pub ssy: usize,
+}
+
+/// Reconstructs superblock row `k` of tile column `t` (its samples `rows`), superblock by superblock, each
+/// once the row above has its superblock and the next one's last samples (which its intra prediction reads)
+/// published.
+fn recon_row<T: Pixel>(
+    info: &FrameInfo<T>,
+    rl: &RowLines<T>,
+    k: usize,
+    t: usize,
+    parsed: &tile::Parsed,
+    rows: &mut [Vec<&mut [T]>; 3],
+) -> Result<()> {
+    let h = |p: usize| if p > 0 { 64 >> rl.ssy } else { 64 };
+    let w = |p: usize| if p > 0 { 64 >> rl.ssx } else { 64 };
+    // The row above's last samples, filled superblock by superblock.
+    let mut above: [Vec<T>; 3] = std::array::from_fn(|p| vec![T::default(); rows[p][0].len()]);
+    let planes = {
+        let mut above = above.iter_mut();
+        let mut rows = rows.iter_mut();
+        std::array::from_fn(|p| {
+            let (a, r) = (above.next().unwrap(), rows.next().unwrap());
+            let mut v: Vec<&mut [T]> = std::iter::repeat_with(Default::default).take(k * h(p)).collect();
+            if k > 0 {
+                v[k * h(p) - 1] = &mut a[..];
+            }
+            v.extend(r.iter_mut().map(|r| &mut **r));
+            Stripe { rows: v, x0: rl.x0[t][p] }
+        })
+    };
+    let mut rc = tile::Recon::new(planes);
+    let line_above = k.checked_sub(1).map(|a| &rl.lines[a][t]);
+    let line = rl.lines.get(k).map(|l| &l[t]);
+    let cols = parsed.sb_count();
+    let mut cur = tile::Cursor::default();
+    let segment = |p: usize, c: usize, len: usize| {
+        let off = [0, 64, 64 + w(1)][p];
+        let start = (c * w(p)).min(len);
+        (off, start, (start + w(p)).min(len) - start)
+    };
+    for c in 0..cols {
+        if let Some(a) = line_above {
+            if !a.wait_for(c + 1) {
+                return Err(Error::Invalid("VP9 superblock row above"));
+            }
+            for cc in if c == 0 { 0..2 } else { c + 1..c + 2 } {
+                if cc >= cols {
+                    break;
+                }
+                let cell = a.cell(cc);
+                for p in 0..3 {
+                    let dst = &mut *rc.planes[p].rows[k * h(p) - 1];
+                    let (off, start, n) = segment(p, cc, dst.len());
+                    dst[start..start + n].copy_from_slice(&cell[off..off + n]);
+                }
+            }
+        }
+        tile::recon_sb(info, &mut rc, parsed, c, &mut cur)?;
+        if let Some(l) = line {
+            let mut cell = l.cell(c);
+            for p in 0..3 {
+                let src = &*rc.planes[p].rows[(k + 1) * h(p) - 1];
+                let (off, start, n) = segment(p, c, src.len());
+                cell[off..off + n].copy_from_slice(&src[start..start + n]);
+            }
+            drop(cell);
+            l.publish(c + 1);
+        }
+    }
+    Ok(())
 }
 
 /// Row multithreading's shared state (libvpx's row-MT): each tile column's superblock rows, parsed by the tile
@@ -1422,9 +1405,26 @@ fn color_space(cs: u8) -> ColorSpace {
     }
 }
 
-fn slot_frame(s: &RefSlot) -> Frame {
-    Frame::new(
-        s.data.clone(),
+/// Frame `h`'s reference slot, its samples `data`.
+fn slot_of(h: &FrameHeader, data: SlotData) -> RefSlot {
+    RefSlot {
+        data,
+        width: h.width,
+        height: h.height,
+        render: (h.render_width, h.render_height),
+        bit_depth: h.bit_depth,
+        ssx: h.subsampling_x,
+        ssy: h.subsampling_y,
+        space: color_space(h.color_space),
+        full_range: h.color_range,
+        keyframe: h.frame_type == KEY_FRAME,
+    }
+}
+
+fn slot_frame(s: &RefSlot) -> Result<Frame> {
+    let SlotData::Done(data) = &s.data else { return Err(Error::MissingReference) };
+    Ok(Frame::new(
+        data.clone(),
         s.width,
         s.height,
         s.bit_depth,
@@ -1433,7 +1433,7 @@ fn slot_frame(s: &RefSlot) -> Frame {
         s.full_range,
         s.render,
         s.keyframe,
-    )
+    ))
 }
 
 /// The frames of a packet: a superframe's (Annex B), or the packet as one frame.

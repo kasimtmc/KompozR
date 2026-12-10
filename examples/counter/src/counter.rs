@@ -15,19 +15,19 @@ const INK: Color = Color::from_argb(0xff1c1b1f);
 
 #[kompozable]
 pub fn Counter() {
-    let count = remember_saveable(|| mutable_state_of(0));
+    let mut count = remember_saveable(mutable_state_of(0));
     Column(
         modifier = Modifier.fill_max_size().background(Color::White).padding(24.dp()),
         vertical_arrangement = Arrangement::spaced_by(16.dp()),
-        content = move || {
+        content = {
             // (The button first, at the top left: the scripts' `click 70 70` presses it.)
             Box(
                 modifier = Modifier
                     .size_wh(120.dp(), 80.dp())
                     .background(ACCENT, shape = Arc::new(RoundedCornerShape(16.dp())))
-                    .clickable(role = Some(Role::Button), on_click = move || count.set(count.get() + 1)),
+                    .clickable(role = Some(Role::Button), on_click = count += 1),
                 content_alignment = Alignment::Center,
-                content = || {
+                content = {
                     BasicText(
                         "+1",
                         style = TextStyle { font_size: 28.sp(), color: Color::White, ..TextStyle::Default },
@@ -35,7 +35,7 @@ pub fn Counter() {
                 },
             );
             BasicText(
-                format!("Sayaç: {}", count.get()),
+                format!("Sayaç: {count}"),
                 style = TextStyle { font_size: 32.sp(), color: INK, ..TextStyle::Default },
             );
         },

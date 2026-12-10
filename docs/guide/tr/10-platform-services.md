@@ -52,30 +52,30 @@ use std::rc::Rc;
 // An app of a window and a tray icon; the window can be closed and opened again from the tray.
 #[kompozable]
 pub fn Messenger(app: ApplicationScope) {
-    let open = remember(|| mutable_state_of(true));
+    let mut open = remember(mutable_state_of(true));
     let tray = remember_tray_state();
     Tray(
         icon = Rc::new(ColorPainter(Color(0xFF6750A4_i64))),
         state = tray.clone(),
         tooltip = Some("Messenger".to_string()),
-        on_action = || open.set(true),
+        on_action = open = true,
         menu = |menu: &MenuScope| {
-            menu.Item(text = "Open".to_string(), on_click = || open.set(true));
-            menu.Item(text = "Quit".to_string(), on_click = || app.exit_application());
+            menu.Item(text = "Open".to_string(), on_click = open = true);
+            menu.Item(text = "Quit".to_string(), on_click = { app.exit_application() });
         },
     );
-    if open.get() {
+    if open {
         Window(
-            on_close_request = || open.set(false),
+            on_close_request = open = false,
             title = "Messenger".to_string(),
             state = remember_window_state(size = DpSize(400.dp(), 300.dp())),
-            content = |_: &FrameWindowScope| {
+            content = {
                 // A notification, through the tray icon's state.
                 Button(
-                    on_click = || {
+                    on_click = {
                         tray.send_notification(Notification::new("Messenger", "A new message", NotificationType::Info))
                     },
-                    content = || Text("Notify"),
+                    content = { Text("Notify") },
                 );
             },
         );
@@ -140,27 +140,23 @@ use kompoz::prelude::*;
 pub fn ShareCode(code: String) {
     let clipboard = LocalClipboard.current();
     let scope = remember_coroutine_scope();
-    let pasted = remember(|| mutable_state_of(String::new()));
+    let mut pasted = remember(mutable_state_of(String::new()));
     Column(
-        content = || {
+        content = {
             Button(
-                on_click = || {
-                    let (clipboard, code) = (clipboard.clone(), code.clone());
-                    scope.launch(async move { clipboard.set_clip_entry(Some(ClipEntry::with_plain_text(code))).await });
-                },
-                content = || Text(format!("Copy {code}")),
+                on_click = { scope.launch({ clipboard.set_clip_entry(Some(ClipEntry::with_plain_text(code))).await }) },
+                content = { Text(format!("Copy {code}")) },
             );
             Button(
-                on_click = || {
-                    let (clipboard, pasted) = (clipboard.clone(), pasted.clone());
-                    scope.launch(async move {
+                on_click = {
+                    scope.launch({
                         let entry = clipboard.get_clip_entry().await;
-                        pasted.set(entry.and_then(|e| e.read_plain_text()).unwrap_or_default());
+                        pasted = entry.and_then(|e| e.read_plain_text()).unwrap_or_default();
                     });
                 },
-                content = || Text("Paste"),
+                content = { Text("Paste") },
             );
-            Text(format!("Pasted: {}", pasted.get()));
+            Text(format!("Pasted: {pasted}"));
         },
     );
 }
@@ -237,14 +233,15 @@ impl DragAndDropTarget for Basket {
 // Fruits dragged into a basket: each fruit a source carrying its name as text.
 #[kompozable]
 pub fn FruitBasket() {
-    let basket = remember(|| mutable_state_of(Vec::<String>::new()));
-    let target: Rc<dyn DragAndDropTarget> = remember(|| Rc::new(Basket(basket.clone())));
+    let mut basket = remember(mutable_state_of(Vec::<String>::new()));
+    // (the target keeps the state itself: `state!(basket)`, the handle)
+    let target: Rc<dyn DragAndDropTarget> = remember(Rc::new(Basket(state!(basket))));
     Column(
         vertical_arrangement = Arrangement::spaced_by(16.dp()),
-        content = || {
+        content = {
             Row(
                 horizontal_arrangement = Arrangement::spaced_by(8.dp()),
-                content = || {
+                content = {
                     for fruit in ["Apple", "Pear"] {
                         let carried = move |_| {
                             Some(DragAndDropTransferData {
@@ -261,7 +258,7 @@ pub fn FruitBasket() {
                     .fill_max_width()
                     .height(120.dp())
                     .drag_and_drop_target(|event| event.has_mime_type("text/plain"), target.clone()),
-                content = || Text(format!("Basket: {}", basket.get().join(", "))),
+                content = { Text(format!("Basket: {}", basket.join(", "))) },
             );
         },
     );
@@ -313,25 +310,24 @@ use kompoz::prelude::*;
 #[kompozable]
 pub fn OpenNote() {
     let scope = remember_coroutine_scope();
-    let name = remember(|| mutable_state_of("none".to_string()));
-    let text = remember(|| mutable_state_of(String::new()));
+    let mut name = remember(mutable_state_of("none".to_string()));
+    let mut text = remember(mutable_state_of(String::new()));
     let picker = remember_file_picker_launcher(
         r#type = FileKitType::File(["txt", "md"]),
         on_result = |file: Option<PlatformFile>| {
             if let Some(file) = file {
-                let (name, text) = (name.clone(), text.clone());
-                scope.launch(async move {
-                    name.set(file.name());
-                    text.set(file.read_string().await);
+                scope.launch({
+                    name = file.name();
+                    text = file.read_string().await;
                 });
             }
         },
     );
     Column(
-        content = || {
-            Button(on_click = || picker.launch(), content = || Text("Open a note"));
-            Text(format!("File: {}", name.get()));
-            Text(text.get());
+        content = {
+            Button(on_click = { picker.launch() }, content = { Text("Open a note") });
+            Text(format!("File: {name}"));
+            Text(text);
         },
     );
 }
@@ -397,28 +393,27 @@ pub fn LockedNote(note: String) {
     let authenticator = LocalAuthenticator.current();
     let scope = remember_coroutine_scope();
     let in_front = remember_is_top_resumed_activity();
-    let open = remember(|| mutable_state_of(false));
-    let status = remember(|| mutable_state_of("Locked".to_string()));
+    let mut open = remember(mutable_state_of(false));
+    let mut status = remember(mutable_state_of("Locked".to_string()));
     Column(
-        content = || {
-            if open.get() {
+        content = {
+            if open {
                 Text(if in_front { note.clone() } else { "•••".to_string() }, modifier = Modifier.secure_window());
-                Button(on_click = || open.set(false), content = || Text("Lock"));
+                Button(on_click = open = false, content = { Text("Lock") });
             } else {
-                Text(status.get());
+                Text(status);
                 Button(
-                    on_click = || {
-                        let (authenticator, open, status) = (authenticator.clone(), open.clone(), status.clone());
-                        scope.launch(async move {
+                    on_click = {
+                        scope.launch({
                             let result = authenticator.authenticate(AuthenticationRequest("Show the note")).await;
-                            open.set(result.is_succeeded());
-                            status.set(match result {
+                            open = result.is_succeeded();
+                            status = match result {
                                 AuthenticationResult::Failed { reason, .. } => format!("Not unlocked: {reason:?}"),
                                 _ => "Locked".to_string(),
-                            });
+                            };
                         });
                     },
-                    content = || Text("Unlock"),
+                    content = { Text("Unlock") },
                 );
             }
         },
@@ -498,32 +493,27 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let strength = remember(|| mutable_state_of(1.0f32));
+    let mut strength = remember(mutable_state_of(1.0f32));
     Column(
-        content = || {
+        content = {
             Button(
-                on_click = || {
+                on_click = {
                     if beat.is_playing() {
                         beat.stop();
                     } else {
                         beat.start();
                     }
                 },
-                content = || Text(if beat.is_playing() { "Stop" } else { "Beat" }),
+                content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
             Slider(
-                value = strength.get(),
-                on_value_change = |value: f32| {
-                    strength.set(value);
-                    beat.set_intensity(value);
+                value = strength,
+                on_value_change = {
+                    strength = it;
+                    beat.set_intensity(it);
                 },
             );
-            Button(
-                on_click = || {
-                    haptics.perform(HapticEffect::Success);
-                },
-                content = || Text("Save"),
-            );
+            Button(on_click = { haptics.perform(HapticEffect::Success) }, content = { Text("Save") });
             if !haptics.capabilities().has_vibrator {
                 Text("No vibrator here");
             }
@@ -581,12 +571,12 @@ pub fn Browser() {
     let state = remember_web_view_state("https://example.org");
     let navigator = remember_web_view_navigator();
     Column(
-        content = || {
-            Row(content = || {
+        content = {
+            Row(content = {
                 Button(
-                    on_click = || navigator.navigate_back(),
+                    on_click = { navigator.navigate_back() },
                     enabled = navigator.can_go_back(),
-                    content = || Text("Back"),
+                    content = { Text("Back") },
                 );
                 Text(state.page_title().unwrap_or_else(|| "Loading…".to_string()));
             });
@@ -683,13 +673,12 @@ pub trait VideoRenderer {
 pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
     let activity = LocalActivity.current();
     let in_pip = remember_is_in_pip_mode();
-    let a = activity.clone();
-    LaunchedEffect((), async move {
+    LaunchedEffect((), {
         let params = PictureInPictureParamsBuilder()
             .set_aspect_ratio(Some(Rational(16, 9)))
             .set_auto_enter_enabled(true)
             .build();
-        if let Some(activity) = a {
+        if let Some(activity) = activity {
             activity.set_picture_in_picture_params(&params);
         }
     });
@@ -699,11 +688,10 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
             .screen_brightness(0.8)
             .screen_orientation(ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
             .hide_system_bars(),
-        content = move || {
-            let player = player.clone();
+        content = {
             AndroidExternalSurface(
                 modifier = Modifier.fill_max_size().picture_in_picture_source_rect_hint(),
-                on_init = move |scope| {
+                on_init = |scope| {
                     let player = player.clone();
                     scope.on_surface(move |_, surface, width, height| {
                         let player = player.clone();
@@ -717,15 +705,14 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
                 },
             );
             if !in_pip {
-                let a = activity.clone();
                 Button(
-                    on_click = move || {
-                        if let Some(activity) = &a {
+                    on_click = {
+                        if let Some(activity) = &activity {
                             activity.enter_picture_in_picture_mode(&PictureInPictureParamsBuilder().build());
                         }
                     },
                     modifier = Modifier.align(Alignment::BottomCenter),
-                    content = || Text("Picture in picture"),
+                    content = { Text("Picture in picture") },
                 );
             }
         },
@@ -953,10 +940,9 @@ pub async fn describe_video(uri: String) -> String {
 
 #[kompozable]
 pub fn VideoCaption(uri: String) {
-    let caption = remember_keyed(uri.clone(), || mutable_state_of("…".to_string()));
-    let (c, u) = (caption.clone(), uri.clone());
-    LaunchedEffect(uri, async move { c.set(describe_video(u).await) });
-    Text(caption.get());
+    let mut caption = remember_keyed(uri.clone(), mutable_state_of("…".to_string()));
+    LaunchedEffect(uri.clone(), { caption = describe_video(uri).await });
+    Text(caption);
 }
 
 // The same of a URL that wants a header.

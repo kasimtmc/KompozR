@@ -61,13 +61,13 @@ pub fn Badge(count: i32) {
 #[preview(name = "Few", show_background = true)]
 #[kompozable]
 pub fn BadgePreview() {
-    MaterialTheme(content = || Badge(3));
+    MaterialTheme(content = { Badge(3) });
 }
 
 #[preview(name = "Many", width_dp = 120, locale = "tr")]
 #[kompozable]
 pub fn ManyBadgePreview() {
-    MaterialTheme(content = || Badge(120));
+    MaterialTheme(content = { Badge(120) });
 }
 
 // One preview for each value a provider gives: "CountsPreview (count 0)", "CountsPreview (count 1)", …
@@ -83,7 +83,7 @@ impl PreviewParameterProvider<i32> for CountProvider {
 #[preview]
 #[kompozable]
 pub fn CountsPreview(#[preview_parameter(CountProvider)] count: i32) {
-    MaterialTheme(content = move || Badge(count));
+    MaterialTheme(content = { Badge(count) });
 }
 ```
 
