@@ -57,6 +57,7 @@
 use super::media_decoder::{self, Registration, SessionExtension, SessionLink};
 use super::media_effect::AudioEffect;
 use super::media_proxy;
+use super::media_sound_decoder::{self, SoundRegistration};
 use crate::media_text;
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
@@ -1390,6 +1391,9 @@ impl Shared {
                 for (n, &i) in audio.iter().enumerate() {
                     let mut a = MediaTrack::new(format!("a:{i}"), TrackType::AUDIO);
                     a.sample_mime_type = stream_mime(ex, i);
+                    // (stage 18) Windows' decoder or KompozR's, as the mode says
+                    a.playable =
+                        a.sample_mime_type.as_deref().is_none_or(|m| media_sound_decoder::plays_sound(self.mode, m));
                     a.label = stream_string(ex, i, &MF_SD_STREAM_NAME);
                     a.language = stream_string(ex, i, &MF_SD_LANGUAGE);
                     if described {
@@ -2427,7 +2431,7 @@ fn open_session(
         is_file,
         audio_only,
         mode,
-        link: (!audio_only).then(|| SessionLink::new(mode)),
+        link: Some(SessionLink::new(mode)),
         stream_turn: AtomicU32::new(0),
         running: AtomicBool::new(true),
         ready: AtomicBool::new(false),
@@ -2572,6 +2576,8 @@ pub struct MfEngine {
     /// (stage 18) KompozR's own video decoders registered in the process for its mode, from its first open on (none
     /// for an audio-only engine).
     decoders: std::cell::OnceCell<Option<Registration>>,
+    /// (stage 18) KompozR's own sound decoders registered in the process for its mode, from its first open on.
+    sound_decoders: std::cell::OnceCell<SoundRegistration>,
 }
 
 impl MfEngine {
@@ -2583,13 +2589,14 @@ impl MfEngine {
 
     /// An engine for `config` (its `audio_only` and `extension_renderer_mode`).
     pub fn with_config(config: &EngineConfig) -> MfEngine {
-        MfEngine { config: *config, decoders: std::cell::OnceCell::new() }
+        MfEngine { config: *config, decoders: std::cell::OnceCell::new(), sound_decoders: std::cell::OnceCell::new() }
     }
 
     /// KompozR's decoders registered as the engine's mode asks (Media Foundation started).
     fn register_decoders(&self) {
         self.decoders
             .get_or_init(|| (!self.config.audio_only).then(|| Registration::new(self.config.extension_renderer_mode)));
+        self.sound_decoders.get_or_init(|| SoundRegistration::new(self.config.extension_renderer_mode));
     }
 
     /// (stage 18) KompozR's own engine for a file Media Foundation reads no picture of (IVF; Ogg where Windows has

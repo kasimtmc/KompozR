@@ -12,7 +12,9 @@ mod codec;
 pub mod output;
 mod player;
 
-pub use codec::{PcmFormat, SoundCodec, SoundDecoder, SoundError, decodes_sound_mime, uses_ours_for_sound};
+pub use codec::{
+    PcmFormat, SoundCodec, SoundDecoder, SoundError, decoder_config, decodes_sound_mime, uses_ours_for_sound,
+};
 pub use output::{
     MediaClock, NullDevice, SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat, mix_to_stereo, open_sound_device,
     set_sound_device_opener, sound_device_opener,

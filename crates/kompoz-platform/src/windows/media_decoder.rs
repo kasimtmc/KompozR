@@ -170,7 +170,7 @@ impl SessionLink {
     }
 
     /// The link a media type names, if its session is alive.
-    fn of_type(t: &IMFMediaType) -> Option<Arc<SessionLink>> {
+    pub(super) fn of_type(t: &IMFMediaType) -> Option<Arc<SessionLink>> {
         // SAFETY: a getter of a live media type.
         unsafe { t.GetUINT64(&KOMPOZ_SESSION) }.ok().and_then(SessionLink::of_token)
     }

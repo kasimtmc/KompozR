@@ -84,6 +84,7 @@ mod media_decoder_pack;
 mod media_effect;
 pub mod media_player;
 mod media_proxy;
+mod media_sound_decoder;
 mod menus;
 mod native_layer;
 mod notification_area;

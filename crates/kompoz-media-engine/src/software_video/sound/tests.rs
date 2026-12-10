@@ -490,3 +490,31 @@ fn long_silences_are_skipped() {
     // (3 s of media, 2 s of it silent: the silence left out but for what is kept on each side)
     assert!(took < Duration::from_millis(2200), "{took:?}");
 }
+
+/// What platforms keep of a stream's configuration makes its decoder: Media3's two Vorbis headers (the comment
+/// header left out), Media Foundation's user data, made-up Opus and FLAC headers.
+#[test]
+fn configurations_from_what_platforms_keep() {
+    use super::{SoundCodec, decoder_config};
+    let head = decoder_config(SoundCodec::Opus, &[], 48_000, 2).expect("a header");
+    assert!(head.starts_with(b"OpusHead") && head[9] == 2 && head.len() == 19);
+    assert!(SoundDecoder::new(SoundCodec::Opus, &head, 48_000, 2).is_ok());
+    assert!(decoder_config(SoundCodec::Opus, &[], 48_000, 6).is_none());
+    let flac = decoder_config(SoundCodec::Flac, &[&[0; 34]], 0, 0).expect("FLAC");
+    assert!(flac.starts_with(b"fLaC\x80\x00\x00\x22") && flac.len() == 42);
+    let Some(path) = made("config.ogg", &[TONE], &["-c:a", "libvorbis"]) else { return };
+    let demuxer = crate::software_video::demux::VideoDemuxer::open_file(&path).expect("the Ogg file");
+    let stream = demuxer.info().sound[0].clone();
+    let headers = crate::software_video::xiph_unlace(&stream.config).expect("three headers");
+    // (one after another, as Media Foundation's user data may keep them; Media3's two)
+    let joined: Vec<u8> = headers.concat();
+    for config in [
+        decoder_config(SoundCodec::Vorbis, &[&joined], 0, 0),
+        decoder_config(SoundCodec::Vorbis, &[headers[0], headers[2]], 0, 0),
+        decoder_config(SoundCodec::Vorbis, &[&stream.config], 0, 0),
+    ] {
+        let config = config.expect("a Vorbis configuration");
+        let d = SoundDecoder::new(SoundCodec::Vorbis, &config, 0, 0).expect("a Vorbis decoder");
+        assert_eq!((d.sample_rate(), d.channels()), (48_000, 2));
+    }
+}

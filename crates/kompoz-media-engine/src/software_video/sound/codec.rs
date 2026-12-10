@@ -155,6 +155,65 @@ enum Inner {
     Pcm(PcmFormat),
 }
 
+/// `OpusHead` of mapping family 0 (one or two channels) for a stream of `rate` and `channels`.
+fn opus_head(rate: u32, channels: usize) -> Vec<u8> {
+    let mut head = b"OpusHead".to_vec();
+    head.extend([1, channels.clamp(1, 2) as u8]);
+    head.extend(0u16.to_le_bytes());
+    head.extend(rate.max(1).to_le_bytes());
+    head.extend(0i16.to_le_bytes());
+    head.push(0);
+    head
+}
+
+/// A Vorbis comment header without comments (what a stream's two other headers are completed with).
+const EMPTY_VORBIS_COMMENT: &[u8] = b"\x03vorbis\0\0\0\0\0\0\0\0\x01";
+
+/// [`SoundDecoder::new`]'s configuration of `codec` from what a platform's description of a stream keeps of it —
+/// `blobs`: Media Foundation's `MF_MT_USER_DATA` alone, Media3's `Format.initializationData` (Vorbis's
+/// identification and setup headers apart, its comment header left out), a container's codec private data — and its
+/// rate and channels; none: it can't be made. Opus: its `OpusHead` (else one made of the rate and channels, one or two
+/// of them); Vorbis: its headers Xiph-laced, one after another or two of three; FLAC: `fLaC` and its metadata blocks,
+/// or STREAMINFO alone (its block header added); MPEG audio and PCM: nothing.
+pub fn decoder_config(codec: SoundCodec, blobs: &[&[u8]], rate: u32, channels: usize) -> Option<Vec<u8>> {
+    let first = blobs.first().copied().unwrap_or(&[]);
+    let find = |data: &[u8], needle: &[u8]| data.windows(needle.len()).position(|w| w == needle);
+    match codec {
+        SoundCodec::Opus => match find(first, b"OpusHead") {
+            Some(at) => Some(first[at..].to_vec()),
+            None => (1..=2).contains(&channels).then(|| opus_head(rate, channels)),
+        },
+        SoundCodec::Vorbis => {
+            if let [id, setup] = blobs
+                && id.starts_with(b"\x01vorbis")
+                && setup.starts_with(b"\x05vorbis")
+            {
+                return Some(crate::software_video::xiph_lace(&[id, EMPTY_VORBIS_COMMENT, setup]));
+            }
+            if first.first() == Some(&2) && crate::software_video::xiph_unlace(first).is_some_and(|p| p.len() == 3) {
+                return Some(first.to_vec());
+            }
+            let (a, b, c) = (find(first, b"\x01vorbis")?, find(first, b"\x03vorbis")?, find(first, b"\x05vorbis")?);
+            (a < b && b < c).then(|| crate::software_video::xiph_lace(&[&first[a..b], &first[b..c], &first[c..]]))
+        }
+        SoundCodec::Flac => {
+            if let Some(at) = find(first, b"fLaC") {
+                return Some(first[at..].to_vec());
+            }
+            let mut config = b"fLaC".to_vec();
+            match first.len() {
+                // (STREAMINFO's 34 bytes alone: its block header added, the last block)
+                34 => config.extend([0x80, 0, 0, 34]),
+                n if n >= 38 && first[0] & 0x7F == 0 => {}
+                _ => return None,
+            }
+            config.extend_from_slice(first);
+            Some(config)
+        }
+        SoundCodec::Mpeg { .. } | SoundCodec::Pcm(_) => Some(Vec::new()),
+    }
+}
+
 /// One decoder over KompozR's sound decoders: packets in, interleaved `f32` samples out (WAVE channel order).
 pub struct SoundDecoder {
     inner: Inner,
