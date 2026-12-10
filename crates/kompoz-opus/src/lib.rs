@@ -1,28 +1,33 @@
 //! KompozR's own Opus decoder, written in Rust from the format's specifications (RFC 6716 with the updates of
 //! RFC 8251 for the codec, RFC 7845 for the stream header and channel mappings), with no C code and no other
-//! decoder's source in it. It is what KompozR's media engine decodes Opus audio with (Ogg, Matroska/WebM, MP4).
+//! decoder's source in it. It is the decoder KompozR's media engine has for Opus audio (from Ogg, Matroska/WebM and
+//! MP4) on every platform.
 //!
 //! - Every mode and configuration of RFC 6716: SILK-only (narrow, medium and wide band; 10 to 60 ms), hybrid
 //!   (super-wide and full band), CELT-only (narrow to full band; 2.5 to 20 ms), mono and stereo (SILK's mid/side
-//!   prediction, CELT's intensity and dual stereo), all four frame packings (code 0 to 3, CBR and VBR, padding).
+//!   prediction, CELT's intensity and dual stereo), all four frame packings (code 0 to 3, CBR and VBR, padding),
+//!   packets of up to 120 ms.
 //! - Mode switches between packets: the redundant CELT frames and the cross-fades of RFC 6716 4.5.
 //! - Packet loss: SILK's and CELT's concealment as libopus does it ([`OpusDecoder::conceal`]), and SILK's in-band
 //!   FEC (LBRR) from the next packet ([`OpusDecoder::decode_fec`]).
 //! - The multistream layer (RFC 6716 appendix B's self-delimited framing) with channel mapping families 0, 1
-//!   (Vorbis order, 1 to 8 channels, output reordered to the WAVE order) and 255 (any layout, no reordering, a
+//!   (Vorbis order, 1 to 8 channels, output reordered to the WAVE order) and 255 (any layout, no reordering; a
 //!   mapping index of 255 is a silent channel).
 //!
-//! The output is always 48 kHz, interleaved `f32` (nominal range -1..1, not clipped). SILK decodes at its internal
-//! rate in fixed point exactly as the reference decoder does, and is brought to 48 kHz by the reference decoder's
-//! resampler; CELT decodes in floating point as libopus's float build does (with its MDCT twiddles and window).
-//! The range decoder's final state is exposed as [`OpusDecoder::final_range`], the value RFC 6716's test vectors
-//! check.
+//! [`OpusHead`] reads the stream header (Ogg's and Matroska's `OpusHead`, MP4's `dOps`); [`OpusDecoder`] turns
+//! each packet into interleaved `f32` samples, always at 48 kHz (nominal range -1..1, not clipped), with the
+//! header's output gain applied and its pre-skip left for the caller to drop.
+//!
+//! SILK decodes at its internal rate in fixed point exactly as the reference decoder does, and is brought to
+//! 48 kHz by the reference decoder's resampler; CELT decodes in floating point as libopus's float build does. The
+//! range decoder's final state is exposed as [`OpusDecoder::final_range`], the value RFC 6716's test vectors check.
 //!
 //! The tests encode streams with the installed libopus tools (opusenc, ffmpeg's libopus) over every mode,
-//! bandwidth, frame duration, bit rate, channel layout and mode switch, decode them with libopus itself (opusdec)
-//! and with this decoder, and compare the two with RFC 6716's `opus_compare` quality measure (it must be at least
-//! 0, as the RFC requires of a conforming decoder); concealment and FEC are checked to fade and to sound closer to
-//! the original than concealment alone; damaged and random packets must never panic.
+//! bandwidth, frame duration, bit rate, channel layout and mode switch, decode them with libopus (opusdec, and a
+//! small C program linked to the installed libopus for what opusdec can't do: concealment, FEC, mapping family
+//! 255) and with this decoder: every packet's final range matches libopus's, SILK's output is bit-exact, CELT's
+//! differs by float rounding (about 1e-7), and RFC 6716's `opus_compare` passes on every stream, concealment and
+//! FEC included. Damaged and random packets never panic.
 
 // Codec code follows the specifications' indexed notation (loops over sample, band and coefficient indices into
 // several arrays at once) and passes a frame's many parameters to its stages.
