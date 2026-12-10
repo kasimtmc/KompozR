@@ -1,0 +1,14 @@
+[package]
+name = "kompoz-opus"
+description = "KompozR's own pure-Rust Opus decoder (RFC 6716 with RFC 8251): SILK, CELT and hybrid frames, mode transitions, in-band FEC, packet-loss concealment and the multistream layer of Ogg/Matroska/MP4 Opus streams, at 48 kHz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
