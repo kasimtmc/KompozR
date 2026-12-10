@@ -33,6 +33,13 @@
 //! within 1e-7 RMS and 3e-6 at most). Intensity stereo and mixed blocks, which LAME doesn't make, are tested with
 //! frames the tests build. Random, truncated and bit-flipped frames must return an error or decode, never panic.
 //!
+//! Where it comes from: the standards only. The tables are written in the standards' own form (the Huffman codes as
+//! Table 3-B.7's `hcod` and `hlen`, the synthesis window as Table 3-B.3's decimals, the bands as Table 3-B.8's and
+//! Table B.2's line numbers) and everything else (powers, IMDCT and DCT matrices, windows, the alias butterflies)
+//! is computed at first use. MPEG-2.5, which no ISO standard defines, takes the bands its encoders lay (see
+//! `layer3.rs`). mpg123 is only run by the tests, to compare its output; no code or table of it, of FFmpeg or of
+//! another decoder is in this crate.
+//!
 //! Where mpg123 departs from the standards, this decoder follows the standards: free-format Layer II at 44.1 and
 //! 32 kHz takes allocation table B (mpg123 takes table A, and its output is noise; those streams are checked
 //! against their source signal instead), and MPEG-2's intensity stereo takes `2^slen - 1` as a band's illegal

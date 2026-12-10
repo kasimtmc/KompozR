@@ -1,5 +1,5 @@
 //! KompozR's own Vorbis decoder, written in Rust from the Vorbis I specification (Xiph.Org, "Vorbis I
-//! specification"), with no C code and no other decoder's source in it. It is what KompozR's media engine plays
+//! specification"), with no C code. It is what KompozR's media engine plays
 //! Vorbis sound with (in Ogg, Matroska and WebM) where the platform has no decoder of its own.
 //!
 //! [`VorbisDecoder`] takes the stream's three header packets (identification, comment, setup) and then decodes
@@ -32,6 +32,12 @@
 //! Decoding is allocation-free once the decoder is made (but for growing the caller's output) and some hundred
 //! times faster than real time (`examples/bench.rs`: a stereo 44.1 kHz stream about 950 times on one core of a
 //! desktop x86-64, a 5.1 48 kHz one about 350 times).
+//!
+//! Where it comes from: the specification, and libvorbis 1.3.7 where the output is to match libvorbis's to
+//! rounding (floor 0's `toBARK` and `vorbis_lsp_to_curve`, floor 1's `render_point` and `render_line`, the block
+//! overlap, the residue class book check), which follow libvorbis's code. libvorbis is under the BSD 3-Clause
+//! License of the Xiph.Org Foundation; its text and the copyright notice are in KompozR's NOTICE file, which must go
+//! with any copy of this crate, as source or built.
 
 // Codec code follows the specification's indexed notation (loops over sample, partition and channel indices into
 // several arrays at once) and passes a block's many parts to its stages.

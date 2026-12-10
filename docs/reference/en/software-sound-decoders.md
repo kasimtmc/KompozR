@@ -55,7 +55,13 @@ Which decoder plays a sound follows the player's `ExtensionRendererMode`, as for
 
 ## Licences and patents
 
-The crates are KompozR's, under its licence. Opus, Vorbis and FLAC are royalty-free formats; the MPEG audio Layer III patents have expired everywhere (2017).
+The crates are KompozR's, under its licence, with what they took from others named in KompozR's `NOTICE` file, which goes with any copy of them (an app's legal notices included):
+
+- `kompoz-opus` follows RFC 6716's reference decoder and libopus 1.6 (the same code), and its tables are libopus's: BSD 3-Clause License (Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon). Opus's royalty-free patent licences are those its licence file names.
+- `kompoz-vorbis` follows the Vorbis I specification, and libvorbis 1.3.7 where its output is to match libvorbis's to rounding (floor curves, block overlap): BSD 3-Clause License (Xiph.Org Foundation).
+- `kompoz-flac` (RFC 9639, RFC 1321) and `kompoz-mp3` (ISO/IEC 11172-3, ISO/IEC 13818-3) are written from the standards alone, their tables in the standards' own form or computed; libFLAC, FFmpeg and mpg123 are only run by the tests to compare outputs.
+
+Opus, Vorbis and FLAC are royalty-free formats; the MPEG audio Layer III patents have expired everywhere (2017).
 
 ## See also
 

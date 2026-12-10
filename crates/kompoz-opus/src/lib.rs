@@ -1,6 +1,5 @@
 //! KompozR's own Opus decoder, written in Rust from the format's specifications (RFC 6716 with the updates of
-//! RFC 8251 for the codec, RFC 7845 for the stream header and channel mappings), with no C code and no other
-//! decoder's source in it. It is the decoder KompozR's media engine has for Opus audio (from Ogg, Matroska/WebM and
+//! RFC 8251 for the codec, RFC 7845 for the stream header and channel mappings), with no C code. It is the decoder KompozR's media engine has for Opus audio (from Ogg, Matroska/WebM and
 //! MP4) on every platform.
 //!
 //! - Every mode and configuration of RFC 6716: SILK-only (narrow, medium and wide band; 10 to 60 ms), hybrid
@@ -28,6 +27,13 @@
 //! 255) and with this decoder: every packet's final range matches libopus's, SILK's output is bit-exact, CELT's
 //! differs by float rounding (about 1e-7), and RFC 6716's `opus_compare` passes on every stream, concealment and
 //! FEC included. Damaged and random packets never panic.
+//!
+//! Where it comes from: the algorithms follow RFC 6716's reference decoder and libopus 1.6 (the same code: SILK's
+//! fixed-point steps, CELT's float build, concealment and transitions), and its tables (`celt/tables_gen.rs`,
+//! `silk/tables_gen.rs` and the small ones beside them) are libopus 1.6's values. Both are under the BSD 3-Clause
+//! License of Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark
+//! Borgerding, Erik de Castro Lopo, Mozilla and Amazon; its text and the copyright notice are in KompozR's NOTICE
+//! file, which must go with any copy of this crate, as source or built.
 
 // Codec code follows the specifications' indexed notation (loops over sample, band and coefficient indices into
 // several arrays at once) and passes a frame's many parameters to its stages.

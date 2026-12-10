@@ -65,7 +65,9 @@ struct Bands {
 }
 
 /// The bands by sampling rate: 44.1, 48, 32, 22.05, 24, 16, 11.025, 12 and 8 kHz (ISO/IEC 11172-3 Table 3-B.8,
-/// ISO/IEC 13818-3 Table B.2, and MPEG-2.5's).
+/// ISO/IEC 13818-3 Table B.2, and MPEG-2.5's). MPEG-2.5 is Fraunhofer's extension, in no ISO standard: its 11.025
+/// and 12 kHz use 16 kHz's bands, and 8 kHz's are 16 kHz's at twice the width up to line 476 (long) and 160
+/// (short), the rest filled out to the 576 lines as the encoders that write MPEG-2.5 lay them.
 #[rustfmt::skip]
 const BANDS: [Bands; 9] = [
     Bands {

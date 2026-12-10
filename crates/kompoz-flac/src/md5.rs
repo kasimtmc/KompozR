@@ -147,6 +147,13 @@ mod tests {
     }
 
     #[test]
+    fn constants_are_the_sines() {
+        for (i, &k) in super::K.iter().enumerate() {
+            assert_eq!(k, (((i + 1) as f64).sin().abs() * 4294967296.0) as u32, "K[{i}]");
+        }
+    }
+
+    #[test]
     fn piecewise_updates() {
         let data: Vec<u8> = (0..1000u32).map(|i| (i * 7 + 3) as u8).collect();
         let mut whole = Md5::new();

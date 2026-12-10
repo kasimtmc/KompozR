@@ -1,5 +1,6 @@
 //! KompozR's own FLAC decoder, written in Rust from the format's specification (RFC 9639), with no C code and no
-//! other decoder's source in it. It is what KompozR's media engine decodes FLAC with on every platform.
+//! other decoder's source in it (its MD5 from RFC 1321's description, the constants checked by a test against the
+//! RFC's formula; its CRC tables computed from the polynomials). It is what KompozR's media engine decodes FLAC with on every platform.
 //!
 //! - [`FlacDecoder`]: one frame (header to CRC-16) in, its samples out, as `f32` or as the exact integers. Every
 //!   subframe type (CONSTANT, VERBATIM, FIXED of orders 0 to 4, LPC of orders 1 to 32 at any coefficient
