@@ -691,12 +691,12 @@ fn kept_argb8888(premultiplied: &[u8], has_alpha: bool) -> Vec<u8> {
     static TABLE: std::sync::OnceLock<Box<[[u8; 256]; 256]>> = std::sync::OnceLock::new();
     let table = TABLE.get_or_init(|| {
         let mut t = Box::new([[0u8; 256]; 256]);
-        for a in 0..256usize {
-            for c in 0..256usize {
+        for (a, row) in t.iter_mut().enumerate() {
+            for (c, kept) in row.iter_mut().enumerate() {
                 let (v, k) = (c as f32 / 255.0, a as f32 / 255.0);
                 let mut q = [0u8; 4];
                 kept_pixel(ImageBitmapConfig::Argb8888, true, [v, v, v, k], &mut q, None);
-                t[a][c] = q[0];
+                *kept = q[0];
             }
         }
         t
