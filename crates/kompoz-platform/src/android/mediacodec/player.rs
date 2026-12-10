@@ -14,6 +14,7 @@
 use super::audio::AudioOut;
 use super::ffi::*;
 use super::frames;
+use super::own_sound::{AudioCodec, OwnSound};
 use super::software::{ExtractorSource, SoftVideo};
 use super::source::{Source, SourceReader};
 use crate::android::media3::VideoDescription;
@@ -184,7 +185,7 @@ struct Audio {
     input: SoundInput,
     /// The decoder plays DTS-HD's core alone: it is given nothing else.
     core_only: bool,
-    codec: Codec,
+    codec: AudioCodec,
     out: Option<AudioOut>,
     stretch: TimeStretch,
     channels: usize,
@@ -522,7 +523,27 @@ impl Player {
 
     /// How the sound track `index` is decoded, if this device can.
     fn sound_decoder(&self, index: usize, format: &TrackFormat) -> Option<SoundDecoder> {
+        // (stage 18) KompozR's decoders for a track MediaExtractor reads, as the mode says (as for the picture)
+        let ours = index < CONTAINER_TRACK
+            && kompoz_media_engine::software_video::sound::uses_ours_for_sound(
+                self.mode,
+                &format.mime,
+                super::has_decoder(&format.mime),
+            );
+        if ours {
+            return Some(SoundDecoder { mime: format.mime.clone(), core_only: false });
+        }
         ndk_media::sound_decoder(index, format, self.sound.as_ref(), super::has_decoder)
+    }
+
+    /// Whether KompozR decodes the sound track `index` (else the device's MediaCodec).
+    fn sound_is_ours(&self, index: usize, mime: &str) -> bool {
+        index < CONTAINER_TRACK
+            && kompoz_media_engine::software_video::sound::uses_ours_for_sound(
+                self.mode,
+                mime,
+                super::has_decoder(mime),
+            )
     }
 
     /// The sound track played unless another is chosen.
@@ -686,6 +707,13 @@ impl Player {
             (SoundInput::Extractor(extractor), listed)
         };
         input.seek(at_us);
+        let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
+        let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
+        let ours = self.sound_is_ours(index, &mime);
+        if ours {
+            let own = OwnSound::new(&mime, listed.as_ref(), rate, channels).ok_or_else(no_decoder)?;
+            return self.start_audio_with(index, input, core_only, AudioCodec::Ours(Box::new(own)), at_us, format);
+        }
         let codec = Codec::decoder(&mime).ok_or_else(no_decoder)?;
         // (the extractor's format where it names the codec rightly; what else is in one that doesn't is wrong too)
         let track_format = match listed.filter(|f| f.string(c"mime").as_deref() == Some(&mime)) {
@@ -707,6 +735,19 @@ impl Player {
         if !codec.start(&track_format, std::ptr::null_mut()) {
             return Err((SessionErrorKind::Codec, format!("the {mime} decoder refused the stream")));
         }
+        self.start_audio_with(index, input, core_only, AudioCodec::Platform(codec), at_us, format)
+    }
+
+    /// The sound track `index` played from `input` through `codec` from `at_us`.
+    fn start_audio_with(
+        &mut self,
+        index: usize,
+        input: SoundInput,
+        core_only: bool,
+        codec: AudioCodec,
+        at_us: i64,
+        format: TrackFormat,
+    ) -> Result<(), (SessionErrorKind, String)> {
         let channels = format.channels.unwrap_or(2).clamp(1, 8) as usize;
         let rate = format.sample_rate.unwrap_or(48_000).max(8000) as u32;
         let out = AudioOut::open(rate, channels);
@@ -717,7 +758,7 @@ impl Player {
         stretch.set(self.rate, self.keep_pitch);
         // (the samples as the decoder gives them: 16 bits unless it says floats — none is asked for floats: WAV's raw
         // decoder echoes such a request and still gives 16 bits)
-        let float = codec.output_format().and_then(|f| f.int(c"pcm-encoding")) == Some(4);
+        let float = codec.output_shape().is_some_and(|s| s.2);
         let mut audio = Audio {
             index,
             input,
@@ -1196,10 +1237,10 @@ impl Player {
             }
             let (index, info) = a.codec.output(0);
             if index == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED {
-                if let Some(f) = a.codec.output_format() {
-                    let channels = f.int(c"channel-count").unwrap_or(a.channels as i32).clamp(1, 8) as usize;
-                    let rate = f.int(c"sample-rate").unwrap_or(a.rate as i32).max(8000) as u32;
-                    a.float = f.int(c"pcm-encoding") == Some(4);
+                if let Some((channels, rate, float)) = a.codec.output_shape() {
+                    let channels = channels.clamp(1, 8) as usize;
+                    let rate = rate.max(8000) as u32;
+                    a.float = float;
                     if channels != a.channels || rate != a.rate {
                         a.channels = channels;
                         a.rate = rate;
@@ -1234,7 +1275,7 @@ impl Player {
             } else {
                 a.scratch.extend(bytes.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b) as f32 / 32768.0));
             }
-            a.codec.release(index, false);
+            a.codec.release(index);
             let eos = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
             let mut pts = info.presentation_time_us;
             a.last_pts = pts;
