@@ -26,7 +26,8 @@
 
 use kompoz_media_engine::software_video::VideoCodec;
 use kompoz_media_engine::{
-    ColorPrimaries, ColorRange, ColorTransfer, ExtensionRendererMode, VideoColor, VideoPixelFormat, YCbCrMatrix,
+    ColorPrimaries, ColorRange, ColorTransfer, ExtensionRendererMode, SdrCurve, VideoColor, VideoPixelFormat,
+    YCbCrMatrix,
 };
 
 /// An uncompressed format the transform gives.
@@ -339,8 +340,15 @@ pub(crate) fn mf_color(color: &VideoColor, format: OutFormat, bits: u32) -> MfCo
         ColorPrimaries::Bt2020 => 9,
         // (no Display P3 in the enum: DCI-P3's primaries are the same, its white point told by the custom primaries)
         ColorPrimaries::DisplayP3 => 11,
+        // (MFVideoPrimaries' BT470_2_SysM, XYZ, DCI_P3 and EBU3213)
+        ColorPrimaries::Bt470M => 3,
+        ColorPrimaries::Xyz => 10,
+        ColorPrimaries::DciP3 => 11,
+        ColorPrimaries::Ebu3213 => 7,
+        // (no generic film in the enum: unknown, its chromaticities told by the custom primaries)
+        ColorPrimaries::Film => 0,
     };
-    let custom_primaries = (color.primaries == ColorPrimaries::DisplayP3).then(|| {
+    let custom_primaries = matches!(color.primaries, ColorPrimaries::DisplayP3 | ColorPrimaries::Film).then(|| {
         let c = color.primaries.chromaticities();
         [c[0].0, c[0].1, c[1].0, c[1].1, c[2].0, c[2].1, c[3].0, c[3].1]
     });
@@ -355,6 +363,21 @@ pub(crate) fn mf_color(color: &VideoColor, format: OutFormat, bits: u32) -> MfCo
                 5
             }
         }
+        // (MFVideoTransferFunction's names of the other SDR curves)
+        ColorTransfer::Curve(curve) => match curve {
+            SdrCurve::Gamma22 => 4,
+            SdrCurve::Gamma28 => 8,
+            SdrCurve::Smpte240 => 6,
+            SdrCurve::Log100 => 9,
+            SdrCurve::Log316 => 10,
+            // (BT.709's, sign-symmetric past 0 and 1)
+            SdrCurve::Xvycc => 11,
+            // (BT.709's within 0..1, its extension below 0 not named)
+            SdrCurve::Bt1361 => 5,
+            SdrCurve::Srgb => 7,
+            // (a 2.6 gamma, ST 428-1's own scale not named)
+            SdrCurve::St428 => 14,
+        },
     };
     let matrix = (!format.is_rgb()).then_some(match color.matrix {
         YCbCrMatrix::Bt601 => 2,

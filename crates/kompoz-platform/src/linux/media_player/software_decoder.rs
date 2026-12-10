@@ -716,7 +716,7 @@ unsafe fn negotiate(f: &Functions, element: Ptr, d: &mut Decoder, picture: &Pict
 
 /// GStreamer's colorimetry (range, matrix, transfer, primaries) of a frame's colours.
 fn colorimetry_of(f: &Functions, color: &VideoColor, rgb: bool) -> (c_int, c_int, c_int, c_int) {
-    use kompoz_media_engine::{ColorPrimaries, ColorRange, ColorTransfer, YCbCrMatrix};
+    use kompoz_media_engine::{ColorPrimaries, ColorRange, ColorTransfer, SdrCurve, YCbCrMatrix};
     let matrix = match color.matrix {
         _ if rgb => 0,
         YCbCrMatrix::Bt601 => 6,
@@ -733,6 +733,18 @@ fn colorimetry_of(f: &Functions, color: &VideoColor, rgb: bool) -> (c_int, c_int
         ColorTransfer::Hlg => 18,
         ColorTransfer::Linear => 8,
         ColorTransfer::Sdr | ColorTransfer::Log(_) => 1,
+        // (H.273's code points of the other SDR curves; GStreamer says unknown for those it has no name for)
+        ColorTransfer::Curve(curve) => match curve {
+            SdrCurve::Gamma22 => 4,
+            SdrCurve::Gamma28 => 5,
+            SdrCurve::Smpte240 => 7,
+            SdrCurve::Log100 => 9,
+            SdrCurve::Log316 => 10,
+            SdrCurve::Xvycc => 11,
+            SdrCurve::Bt1361 => 12,
+            SdrCurve::Srgb => 13,
+            SdrCurve::St428 => 17,
+        },
     };
     let primaries = match color.primaries {
         ColorPrimaries::Bt709 => 1,
@@ -740,6 +752,11 @@ fn colorimetry_of(f: &Functions, color: &VideoColor, rgb: bool) -> (c_int, c_int
         ColorPrimaries::Bt601_625 => 5,
         ColorPrimaries::Bt2020 => 9,
         ColorPrimaries::DisplayP3 => 12,
+        ColorPrimaries::Bt470M => 4,
+        ColorPrimaries::Film => 8,
+        ColorPrimaries::Xyz => 10,
+        ColorPrimaries::DciP3 => 11,
+        ColorPrimaries::Ebu3213 => 22,
     };
     // (GST_VIDEO_COLOR_RANGE_0_255 1, _16_235 2)
     let range = if rgb || color.range == ColorRange::Full { 1 } else { 2 };

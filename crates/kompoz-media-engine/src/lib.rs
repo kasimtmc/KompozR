@@ -57,7 +57,7 @@ pub use engine::{
 pub use kompoz_graphics::video::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,
     DolbyVisionPlayback, DynamicHdr, GpuVideoFrame, Hdr10Plus, HdrMetadata, LogCurve, LogView, Lut3d, LutStage,
-    NativeHandle, PlaneLayout, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,
+    NativeHandle, PlaneLayout, SdrCurve, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,
 };
 pub use metadata::VideoMetadata;
 pub use probe::{
