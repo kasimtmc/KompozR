@@ -781,8 +781,36 @@ device; `OFF` never (such a video's track is then reported not playable).
 - **Headless**: KompozR's own engine plays these codecs, the same on every machine.
 
 Where a platform can't read the file's container (WebM, Matroska, Ogg and IVF on macOS; IVF on Windows; an Ogg
-Windows doesn't read; IVF or Ogg the browser can't play), KompozR's own engine plays its picture, on a clock of its
-own, and its sound tracks are listed as not playable. See [the limits](../../limits.md#video-player).
+Windows doesn't read; IVF or Ogg the browser can't play), KompozR's own engine plays it — its picture and its sound,
+the sound decoded by KompozR too (below). See [the limits](../../limits.md#video-player).
+
+## Sounds KompozR decodes itself
+
+Opus, Vorbis, FLAC, MPEG audio (MP3, and Layers I and II) and PCM (WAV's, Matroska's, QuickTime's and MP4's, A-law and
+μ-law too) are decoded by KompozR's own decoders (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`), in
+Rust, where the platform can't: the platform's decoder plays first, KompozR's otherwise, under the same
+`extension_renderer_mode` as videos (`ON` where the platform has none, `PREFER` always, `OFF` never). They give the
+samples the reference decoders give (FLAC and PCM the same samples; Opus checked against libopus with RFC 8251's
+`opus_compare`, Vorbis to within a float's rounding of libvorbis, MPEG audio with ISO/IEC 11172-4's full accuracy against mpg123), with each
+container's start and end trimming (Ogg's pre-skip and last granule position, Matroska's `CodecDelay` and
+`DiscardPadding`, MP4's edit list, LAME's and Xing's gapless headers). What they decode, how they are checked and
+their licences: [software sound decoders](../../reference/en/software-sound-decoders.md).
+
+KompozR's own engine reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, FLAC, MP3 and WAV files, and plays
+it on the platform's sound output — Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web —; the picture
+follows the sound heard, as ExoPlayer's does. Its sessions have what other engines' have: exact seeks, the volume, the
+speed with the pitch kept or following it, the equalizer and loudness, silences skipped, its sound tracks chosen
+(`select_track`), audio-only players. Where it plays:
+
+- **macOS**: WebM, Matroska, Ogg and IVF files (AVFoundation reads none), with or without a picture.
+- **Windows**: IVF files and Ogg files where Windows can't read Ogg (no Web Media Extensions).
+- **Web**: a media whose picture KompozR decodes and whose sound the browser can't play (an Ogg on Safari).
+- **Android**: the MediaCodec engine decodes a sound with KompozR's decoders as the mode says (`PREFER`; `ON` for a
+  codec the device has no decoder of); ExoPlayer keeps the device's.
+- **Headless**: its sound files and videos, the sound decoded and not heard (no output), on a clock at real time.
+
+AAC, AC-3, E-AC-3, DTS, TrueHD and the other sounds KompozR has no decoder of are left to the platform: where it has
+none, their tracks are listed with `playable` false.
 
 <!-- example: kt/platform/software_decoders.kt -->
 ```kotlin
