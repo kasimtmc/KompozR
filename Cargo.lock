@@ -779,6 +779,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-flac"
+version = "0.1.0"
+
+[[package]]
 name = "kompoz-fluent"
 version = "0.1.0"
 dependencies = [
