@@ -357,5 +357,17 @@ EXTERN\name:
 
 #define X(x) CONCAT(EXTERN, x)
 
+// (KompozR) The tables the assembly reads that are Rust statics (src/tables.rs): hidden, so that a shared library's
+// (Android's app library) references to them bind within it. Exported by a cdylib, they would be preemptible, and
+// the linker refuses the assembly's PC-relative and absolute relocations against them.
+#ifdef __ELF__
+        .hidden X(filter_intra_taps)
+        .hidden X(gaussian_sequence)
+        .hidden X(mc_subpel_filters)
+        .hidden X(mc_warp_filter)
+        .hidden X(obmc_masks)
+        .hidden X(sm_weights)
+#endif
+
 
 #endif /* DAV1D_SRC_ARM_ASM_S */
