@@ -579,7 +579,7 @@ mod page {
 
         fn tell_tracks(&self) {
             let sound = self.sound.get();
-            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info)
+            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, None)
                 .into_iter()
                 .map(|mut t| {
                     if t.r#type == TrackType::AUDIO {

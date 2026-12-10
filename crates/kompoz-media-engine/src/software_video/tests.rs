@@ -157,7 +157,7 @@ fn tracks_say_which_are_playable() {
     let Some(path) = stream("vp9.webm", VP9, true, &["-c:a", "libopus"]) else { return };
     let d = VideoDemuxer::open_file(&path).unwrap();
     assert!(d.info().webm);
-    let tracks = super::tracks_of(d.info());
+    let tracks = super::tracks_of(d.info(), None);
     let video = tracks.iter().find(|t| t.r#type == TrackType::VIDEO).unwrap();
     assert!(video.playable && video.selected);
     assert_eq!(video.sample_mime_type.as_deref(), Some("video/x-vnd.on2.vp9"));

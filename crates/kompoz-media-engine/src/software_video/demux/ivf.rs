@@ -69,7 +69,7 @@ impl Ivf {
             default: true,
         };
         let info =
-            Demuxed { container: Container::Ivf, webm: false, tracks: vec![track], video: Some(video), duration_us };
+            Demuxed { container: Container::Ivf, webm: false, tracks: vec![track], video: Some(video), sound: Vec::new(), duration_us };
         Some((Ivf { codec: codec.unwrap_or(VideoCodec::Vp8), frames, keys, next: 0 }, info))
     }
 }

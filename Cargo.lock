@@ -1085,9 +1085,12 @@ dependencies = [
  "kompoz-av1",
  "kompoz-coroutines",
  "kompoz-filekit",
+ "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-mp3",
  "kompoz-runtime",
  "kompoz-theora",
+ "kompoz-vorbis",
  "kompoz-vpx",
  "parking_lot",
 ]

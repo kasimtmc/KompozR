@@ -1,18 +1,26 @@
-//! A media file's coded video frames for KompozR's own decoders, where the platform hands none over: Matroska and
-//! WebM, MP4 and QuickTime (fragmented too), Ogg (Theora) and IVF. Plain Rust over a [`ByteSource`] (a file, a
-//! fetched file's bytes): the tracks it lists (the sound's and subtitles' too, for the track list), the video track
-//! KompozR decodes, its frames one by one with their times and key frames, seeks to the key frame before a time.
+//! A media file's coded video frames and sound packets for KompozR's own decoders, where the platform hands none
+//! over: Matroska and WebM, MP4 and QuickTime (fragmented too), Ogg (Theora, Vorbis, Opus, FLAC), IVF, and the sound
+//! files FLAC, MP3 (MPEG audio) and WAV. Plain Rust over a [`ByteSource`] (a file, a fetched file's bytes): the
+//! tracks it lists (subtitles' too, for the track list), the video track KompozR decodes and its frames one by one
+//! with their times and key frames, seeks to the key frame before a time; a sound track's packets the same way
+//! ([`VideoDemuxer::open_sound`]: a second reader of the same file, as Android's players read a file's sound and
+//! picture through two extractors).
 //!
 //! Files may be damaged or hostile: nothing here panics, every read is bounded, a size a file says is checked
 //! before anything is allocated for it, and a reader that finds nothing it can read ends.
 
+mod flac;
 mod ivf;
 mod matroska;
 mod mp4;
+mod mpa;
 #[cfg(feature = "theora")]
 mod ogg;
+mod ogg_sound;
+mod wav;
 
 use super::presenter::{CodedSource, SourceNext};
+use super::sound::SoundCodec;
 use super::{StreamHints, VideoCodec};
 use crate::types::TrackType;
 use kompoz_graphics::video::container::ByteSource;
@@ -27,6 +35,10 @@ pub enum Container {
     Mp4,
     Ogg,
     Ivf,
+    Flac,
+    /// MPEG audio frames one after another (an `.mp3`, `.mp2` file).
+    Mpa,
+    Wav,
 }
 
 impl Container {
@@ -38,6 +50,20 @@ impl Container {
             Container::Mp4 => "video/mp4",
             Container::Ogg => "video/ogg",
             Container::Ivf => "video/x-ivf",
+            Container::Flac => "audio/flac",
+            Container::Mpa => "audio/mpeg",
+            Container::Wav => "audio/wav",
+        }
+    }
+
+    /// The MIME type of a file of this kind with no picture.
+    pub fn sound_mime(self, webm: bool) -> &'static str {
+        match self {
+            Container::Matroska if webm => "audio/webm",
+            Container::Matroska => "audio/x-matroska",
+            Container::Mp4 => "audio/mp4",
+            Container::Ogg => "audio/ogg",
+            other => other.mime(webm),
         }
     }
 }
@@ -90,6 +116,27 @@ impl VideoStream {
     }
 }
 
+/// A sound track KompozR may decode, as the container describes it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SoundStream {
+    /// Its [`DemuxedTrack::id`].
+    pub id: u64,
+    pub codec: Option<SoundCodec>,
+    /// What its decoder is made with ([`SoundDecoder::new`](super::sound::SoundDecoder::new)'s `config`: Opus's
+    /// `OpusHead`, Vorbis's headers Xiph-laced, FLAC's `fLaC` and metadata blocks).
+    pub config: Vec<u8>,
+    /// Its samples a second and channels as the container says (0: unknown).
+    pub rate: u32,
+    pub channels: usize,
+    /// Where its sound ends (its last sample's end, where the container says: Ogg's last granule position, MP3's
+    /// encoder padding): what is decoded past it is dropped.
+    pub end_us: Option<i64>,
+}
+
+/// Times of sound packets the container doesn't give (a laced block's later frames, an Ogg page's packets after
+/// the first): they follow the packet before.
+pub const UNKNOWN_US: i64 = i64::MIN;
+
 /// What a file is, as a [`VideoDemuxer`] read it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Demuxed {
@@ -99,6 +146,8 @@ pub struct Demuxed {
     pub tracks: Vec<DemuxedTrack>,
     /// The video track read (the first of a codec this build decodes, else the first one), if any.
     pub video: Option<VideoStream>,
+    /// The sound tracks, in the file's order (those KompozR doesn't decode too, `codec` none).
+    pub sound: Vec<SoundStream>,
     /// How long it lasts in microseconds, 0 when the file doesn't say.
     pub duration_us: i64,
 }
@@ -146,31 +195,66 @@ impl std::fmt::Debug for VideoDemuxer {
 
 impl VideoDemuxer {
     /// The file read through `source`, if it is a container this reads (whether its video is decodable or not:
-    /// [`Demuxed::video`]'s codec says).
+    /// [`Demuxed::video`]'s codec says): its video track's frames (a file without a picture: its first sound
+    /// track's packets).
     pub fn open(source: Box<dyn ByteSource + Send>) -> Option<VideoDemuxer> {
+        VideoDemuxer::open_for(source, None)
+    }
+
+    /// The file read through `source` for its sound track `track` ([`SoundStream::id`]): its packets, every one
+    /// a key frame, their times where the container says ([`UNKNOWN_US`] where not).
+    pub fn open_sound(source: Box<dyn ByteSource + Send>, track: u64) -> Option<VideoDemuxer> {
+        VideoDemuxer::open_for(source, Some(track))
+    }
+
+    fn open_for(source: Box<dyn ByteSource + Send>, sound: Option<u64>) -> Option<VideoDemuxer> {
         let mut source = Source::new(source);
         let head = source.read(0, 16);
         let (reader, info): (Box<dyn Reader>, Demuxed) = if head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
-            let (r, i) = matroska::Matroska::open(&mut source)?;
+            let (r, i) = matroska::Matroska::open(&mut source, sound)?;
             (Box::new(r), i)
         } else if head.starts_with(b"DKIF") {
+            if sound.is_some() {
+                return None;
+            }
             let (r, i) = ivf::Ivf::open(&mut source)?;
             (Box::new(r), i)
         } else if head.starts_with(b"OggS") {
+            let streams = ogg_sound::streams(&mut source);
             #[cfg(feature = "theora")]
-            {
-                let (r, i) = ogg::Ogg::open(&mut source)?;
-                (Box::new(r), i)
-            }
+            let video = if sound.is_none() { ogg::Ogg::open(&mut source) } else { None };
             #[cfg(not(feature = "theora"))]
-            return None;
+            let video: Option<(ogg_sound::OggSound, Demuxed)> = None;
+            match video {
+                Some((r, mut i)) => {
+                    i.sound = streams.into_iter().map(|s| s.stream).collect();
+                    (Box::new(r) as Box<dyn Reader>, i)
+                }
+                None => {
+                    let (r, i) = ogg_sound::OggSound::open(&mut source, streams, sound)?;
+                    (Box::new(r), i)
+                }
+            }
         } else if head.get(4..8).is_some_and(|k| matches!(k, b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip"))
         {
-            let (r, i) = mp4::Mp4::open(&mut source)?;
+            let (r, i) = mp4::Mp4::open(&mut source, sound)?;
+            (Box::new(r), i)
+        } else if head.starts_with(b"fLaC") {
+            let (r, i) = flac::Flac::open(&mut source)?;
+            (Box::new(r), i)
+        } else if (head.starts_with(b"RIFF") || head.starts_with(b"RF64")) && head.get(8..12) == Some(b"WAVE") {
+            let (r, i) = wav::Wav::open(&mut source)?;
+            (Box::new(r), i)
+        } else if let Some((r, i)) = mpa::Mpa::open(&mut source) {
             (Box::new(r), i)
         } else {
             return None;
         };
+        if let Some(track) = sound
+            && !info.sound.iter().any(|s| s.id == track)
+        {
+            return None;
+        }
         Some(VideoDemuxer { source, reader, info })
     }
 

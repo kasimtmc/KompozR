@@ -1,0 +1,462 @@
+//! Ogg's sound streams (Vorbis I, Opus (RFC 7845), FLAC's Ogg mapping): their headers read where the file starts,
+//! their pages indexed (where each is and its granule position), their packets put together page by page. A page's
+//! granule position is the sample its last packet completes; each packet's own start is counted back from it by the
+//! packets' lengths (Vorbis: from the block sizes, `previous/4 + this/4`; Opus: from its TOC; FLAC: its frame
+//! header's block size). A seek starts at the last page that ends before its target.
+
+use super::{Container, Demuxed, DemuxedTrack, Reader, SoundStream, Source, UNKNOWN_US};
+use crate::software_video::presenter::SourceNext;
+use crate::software_video::sound::SoundCodec;
+use crate::software_video::{CodedFrame, xiph_lace};
+use crate::types::TrackType;
+use std::collections::VecDeque;
+
+/// How much of the file's start is read for the headers.
+const HEADERS: u64 = 4 << 20;
+/// The most pages indexed.
+const MAX_PAGES: usize = 8_000_000;
+/// The largest packet put together.
+const MAX_PACKET: usize = 16 << 20;
+
+/// A page: its stream, granule position, flags (continued 1, first 2, last 4), lacing values and body.
+struct Page {
+    serial: u32,
+    granule: i64,
+    flags: u8,
+    lacing: Vec<u8>,
+    body: Vec<u8>,
+    len: u64,
+}
+
+fn header(source: &mut Source, at: u64) -> Option<(u32, i64, u8, Vec<u8>, u64)> {
+    let h = source.read(at, 27 + 255);
+    if h.len() < 27 || &h[..4] != b"OggS" {
+        return None;
+    }
+    let granule = i64::from_le_bytes(h[6..14].try_into().ok()?);
+    let serial = u32::from_le_bytes(h[14..18].try_into().ok()?);
+    let segments = usize::from(h[26]);
+    let lacing = h.get(27..27 + segments)?.to_vec();
+    let body: u64 = lacing.iter().map(|&b| u64::from(b)).sum();
+    Some((serial, granule, h[5], lacing, 27 + segments as u64 + body))
+}
+
+fn page(source: &mut Source, at: u64) -> Option<Page> {
+    let (serial, granule, flags, lacing, len) = header(source, at)?;
+    let body_at = at + 27 + lacing.len() as u64;
+    let body = source.read(body_at, len - 27 - lacing.len() as u64);
+    (body.len() as u64 == len - 27 - lacing.len() as u64).then_some(Page { serial, granule, flags, lacing, body, len })
+}
+
+/// The next page's place from `at` on (a damaged file's).
+fn resync(source: &mut Source, mut at: u64) -> Option<u64> {
+    while at < source.len {
+        let chunk = source.read(at, 64 << 10);
+        if chunk.len() < 4 {
+            return None;
+        }
+        if let Some(i) = chunk.windows(4).position(|w| w == b"OggS") {
+            return Some(at + i as u64);
+        }
+        at += chunk.len() as u64 - 3;
+    }
+    None
+}
+
+/// Packets of one stream put together from its pages' segments.
+#[derive(Default)]
+struct Assembler {
+    partial: Vec<u8>,
+    /// The partial packet is whole from its start (not a continuation of a packet begun before reading did).
+    whole: bool,
+}
+
+impl Assembler {
+    /// The packets a page completes.
+    fn page(&mut self, p: &Page) -> Vec<Vec<u8>> {
+        if p.flags & 1 == 0 {
+            self.partial.clear();
+            self.whole = true;
+        }
+        let mut out = Vec::new();
+        let mut at = 0usize;
+        for &l in &p.lacing {
+            let end = (at + usize::from(l)).min(p.body.len());
+            if self.partial.len() < MAX_PACKET {
+                self.partial.extend_from_slice(&p.body[at..end]);
+            }
+            at = end;
+            if l < 255 {
+                let packet = std::mem::take(&mut self.partial);
+                if self.whole {
+                    out.push(packet);
+                }
+                self.whole = true;
+            }
+        }
+        out
+    }
+
+    fn clear(&mut self) {
+        self.partial.clear();
+        self.whole = false;
+    }
+}
+
+/// What each codec's packets say of their lengths.
+#[derive(Clone)]
+enum Lengths {
+    #[cfg(feature = "vorbis")]
+    Vorbis(std::sync::Arc<kompoz_vorbis::VorbisDecoder>),
+    Opus,
+    #[cfg(feature = "flac")]
+    Flac(kompoz_flac::StreamInfo),
+    None,
+}
+
+/// A sound stream of an Ogg file.
+#[derive(Clone)]
+pub(super) struct OggStream {
+    pub(super) stream: SoundStream,
+    serial: u32,
+    /// Opus's pre-skip (taken off its granule positions).
+    pre_skip: i64,
+    /// The granule positions' rate.
+    granule_rate: u32,
+    lengths: Lengths,
+    mime: &'static str,
+}
+
+impl OggStream {
+    fn us(&self, granule: i64) -> i64 {
+        (i128::from(granule - self.pre_skip) * 1_000_000 / i128::from(self.granule_rate.max(1))) as i64
+    }
+
+    /// A header packet (not sound): Vorbis's three, Opus's two, Ogg FLAC's first and its metadata blocks.
+    fn is_header(&self, packet: &[u8]) -> bool {
+        match self.mime {
+            "audio/vorbis" => packet.first().is_some_and(|b| b & 1 == 1),
+            "audio/opus" => packet.starts_with(b"OpusHead") || packet.starts_with(b"OpusTags"),
+            "audio/flac" => packet.first().is_some_and(|b| *b != 0xFF),
+            _ => false,
+        }
+    }
+}
+
+/// The sound streams of an Ogg file, their headers read.
+pub(super) fn streams(source: &mut Source) -> Vec<OggStream> {
+    let mut found: Vec<(u32, Vec<Vec<u8>>, Assembler)> = Vec::new();
+    let mut at = 0u64;
+    let limit = HEADERS.min(source.len);
+    while at < limit {
+        let Some(p) = page(source, at) else { break };
+        at += p.len;
+        if p.flags & 2 != 0 {
+            found.push((p.serial, Vec::new(), Assembler::default()));
+        }
+        let Some(f) = found.iter_mut().find(|f| f.0 == p.serial) else { continue };
+        if f.1.len() < 3 {
+            let packets = f.2.page(&p);
+            f.1.extend(packets.into_iter().take(3));
+        }
+        // (every stream's headers read: the first page of sound of each comes after them)
+        if found.iter().all(|f| f.1.len() >= 3 || f.1.first().is_some_and(|h| h.starts_with(b"OpusHead")) && f.1.len() >= 2)
+            && p.flags & 2 == 0
+        {
+            break;
+        }
+    }
+    found.iter().filter_map(|(serial, headers, _)| stream_of(*serial, headers)).collect()
+}
+
+/// A stream from its first packets.
+fn stream_of(serial: u32, headers: &[Vec<u8>]) -> Option<OggStream> {
+    let first = headers.first()?;
+    let id = u64::from(serial);
+    let le32 = |b: &[u8], o: usize| b.get(o..o + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap_or([0; 4])));
+    if first.starts_with(b"\x01vorbis") {
+        let rate = le32(first, 12)?;
+        let channels = usize::from(*first.get(11)?);
+        let config = (headers.len() >= 3).then(|| xiph_lace(&[&headers[0], &headers[1], &headers[2]]));
+        #[cfg(feature = "vorbis")]
+        let lengths = config
+            .as_deref()
+            .and_then(|c| kompoz_vorbis::VorbisDecoder::from_xiph_laced(c).ok())
+            .map_or(Lengths::None, |d| Lengths::Vorbis(std::sync::Arc::new(d)));
+        #[cfg(not(feature = "vorbis"))]
+        let lengths = Lengths::None;
+        return Some(OggStream {
+            stream: SoundStream {
+                id,
+                codec: config.is_some().then_some(SoundCodec::Vorbis),
+                config: config.unwrap_or_default(),
+                rate,
+                channels,
+                end_us: None,
+            },
+            serial,
+            pre_skip: 0,
+            granule_rate: rate,
+            lengths,
+            mime: "audio/vorbis",
+        });
+    }
+    if first.starts_with(b"OpusHead") {
+        let channels = usize::from(*first.get(9)?);
+        let pre_skip = i64::from(u16::from_le_bytes(first.get(10..12)?.try_into().ok()?));
+        return Some(OggStream {
+            stream: SoundStream {
+                id,
+                codec: Some(SoundCodec::Opus),
+                config: first.clone(),
+                rate: 48_000,
+                channels,
+                end_us: None,
+            },
+            serial,
+            pre_skip,
+            granule_rate: 48_000,
+            lengths: Lengths::Opus,
+            mime: "audio/opus",
+        });
+    }
+    if first.starts_with(b"\x7fFLAC") {
+        // ("\x7FFLAC", version (2), header packets (2), "fLaC", STREAMINFO's block: the one block the decoder needs,
+        // marked the last)
+        let mut config = first.get(9..)?.to_vec();
+        *config.get_mut(4)? |= 0x80;
+        let info = config.get(8..42)?;
+        let rate = (u32::from(info[10]) << 12) | (u32::from(info[11]) << 4) | (u32::from(info[12]) >> 4);
+        let channels = usize::from((info[12] >> 1) & 7) + 1;
+        #[cfg(feature = "flac")]
+        let lengths = kompoz_flac::StreamInfo::parse(info).map_or(Lengths::None, Lengths::Flac);
+        #[cfg(not(feature = "flac"))]
+        let lengths = Lengths::None;
+        return Some(OggStream {
+            stream: SoundStream { id, codec: Some(SoundCodec::Flac), config, rate, channels, end_us: None },
+            serial,
+            pre_skip: 0,
+            granule_rate: rate,
+            lengths,
+            mime: "audio/flac",
+        });
+    }
+    if first.starts_with(b"Speex") {
+        return Some(OggStream {
+            stream: SoundStream { id, ..SoundStream::default() },
+            serial,
+            pre_skip: 0,
+            granule_rate: 1,
+            lengths: Lengths::None,
+            mime: "audio/speex",
+        });
+    }
+    None
+}
+
+/// The samples (at 48 kHz) an Opus packet decodes to, from its TOC (RFC 6716 3.1).
+fn opus_samples(packet: &[u8]) -> Option<i64> {
+    let toc = *packet.first()?;
+    let config = toc >> 3;
+    let per_frame: i64 = match config {
+        0..=11 => [480, 960, 1920, 2880][usize::from(config % 4)],
+        12..=15 => [480, 960][usize::from(config % 2)],
+        _ => [120, 240, 480, 960][usize::from(config % 4)],
+    };
+    let frames = match toc & 3 {
+        0 => 1,
+        1 | 2 => 2,
+        _ => i64::from(*packet.get(1)? & 0x3F),
+    };
+    Some(per_frame * frames)
+}
+
+/// Reads one sound stream of an Ogg file.
+pub(super) struct OggSound {
+    stream: OggStream,
+    /// The stream's pages that complete a packet: where each is, its granule position.
+    pages: Vec<(u64, i64)>,
+    at: u64,
+    assembler: Assembler,
+    ready: VecDeque<CodedFrame>,
+    /// The last Vorbis block size seen (a packet's length depends on the one before).
+    last_block: Option<usize>,
+    /// Header packets are passed over at the start.
+    headers_done: bool,
+}
+
+impl OggSound {
+    /// The reader of stream `want` (none: the first KompozR decodes, else the first), with the file's tracks.
+    pub(super) fn open(source: &mut Source, streams: Vec<OggStream>, want: Option<u64>) -> Option<(OggSound, Demuxed)> {
+        let chosen = match want {
+            Some(id) => streams.iter().find(|s| s.stream.id == id)?.clone(),
+            None => streams
+                .iter()
+                .find(|s| s.stream.codec.is_some_and(SoundCodec::decodes))
+                .or(streams.first())?
+                .clone(),
+        };
+        let mut pages = Vec::new();
+        let mut p = 0u64;
+        while pages.len() < MAX_PAGES {
+            let Some((serial, granule, _, _, len)) = header(source, p) else {
+                let Some(next) = resync(source, p + 1) else { break };
+                p = next;
+                continue;
+            };
+            if serial == chosen.serial && granule != -1 {
+                pages.push((p, granule));
+            }
+            p += len;
+        }
+        let end_us = pages.last().map(|&(_, g)| chosen.us(g));
+        let mut sound: Vec<SoundStream> = streams.iter().map(|s| s.stream.clone()).collect();
+        for s in &mut sound {
+            if s.id == chosen.stream.id {
+                s.end_us = end_us;
+            }
+        }
+        let tracks = streams
+            .iter()
+            .map(|s| DemuxedTrack {
+                id: s.stream.id,
+                kind: TrackType::AUDIO,
+                mime: Some(s.mime.into()),
+                language: None,
+                label: None,
+                width: 0,
+                height: 0,
+                default: s.serial == chosen.serial,
+            })
+            .collect();
+        let mut stream = chosen;
+        stream.stream.end_us = end_us;
+        let info = Demuxed {
+            container: Container::Ogg,
+            webm: false,
+            tracks,
+            video: None,
+            sound,
+            duration_us: end_us.unwrap_or(0).max(0),
+        };
+        let reader = OggSound {
+            stream,
+            pages,
+            at: 0,
+            assembler: Assembler::default(),
+            ready: VecDeque::new(),
+            last_block: None,
+            headers_done: false,
+        };
+        Some((reader, info))
+    }
+
+    /// The length in samples of each of a page's packets, where known.
+    fn length(&mut self, packet: &[u8]) -> Option<i64> {
+        match &self.stream.lengths {
+            #[cfg(feature = "vorbis")]
+            Lengths::Vorbis(d) => {
+                let this = d.packet_block_size(packet)?;
+                let previous = self.last_block.replace(this);
+                previous.map(|p| (p / 4 + this / 4) as i64)
+            }
+            Lengths::Opus => opus_samples(packet),
+            #[cfg(feature = "flac")]
+            Lengths::Flac(info) => kompoz_flac::FrameHeader::parse(packet, Some(info)).map(|h| i64::from(h.block_size)),
+            Lengths::None => None,
+        }
+    }
+
+    fn take(&mut self, p: &Page) {
+        let packets = self.assembler.page(p);
+        let packets: Vec<Vec<u8>> = packets
+            .into_iter()
+            .filter(|packet| {
+                let header = self.stream.is_header(packet);
+                if !header {
+                    self.headers_done = true;
+                }
+                !header && !packet.is_empty()
+            })
+            .collect();
+        if packets.is_empty() {
+            return;
+        }
+        let lengths: Vec<Option<i64>> = packets.iter().map(|packet| self.length(packet)).collect();
+        // (counted back from the page's granule position: each packet ends where the next starts)
+        let mut times = vec![UNKNOWN_US; packets.len()];
+        if p.granule != -1 {
+            let mut end = p.granule;
+            for i in (0..packets.len()).rev() {
+                let Some(n) = lengths[i] else { break };
+                end -= n;
+                times[i] = self.stream.us(end);
+            }
+        }
+        for (data, pts_us) in packets.into_iter().zip(times) {
+            self.ready.push_back(CodedFrame { pts_us, key: true, data });
+        }
+    }
+}
+
+impl Reader for OggSound {
+    fn next(&mut self, source: &mut Source) -> SourceNext {
+        for _ in 0..100_000 {
+            if let Some(f) = self.ready.pop_front() {
+                return SourceNext::Frame(f);
+            }
+            if self.at >= source.len {
+                return SourceNext::End;
+            }
+            let Some(p) = page(source, self.at) else {
+                match resync(source, self.at + 1) {
+                    Some(next) => {
+                        self.at = next;
+                        self.assembler.clear();
+                        continue;
+                    }
+                    None => return SourceNext::End,
+                }
+            };
+            self.at += p.len;
+            if p.serial == self.stream.serial {
+                self.take(&p);
+            }
+        }
+        SourceNext::Pending
+    }
+
+    fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {
+        self.ready.clear();
+        self.assembler.clear();
+        self.last_block = None;
+        // (the last page ending before the target: reading starts after it, its granule position the time of the
+        // packet that starts there)
+        let i = self.pages.partition_point(|&(_, g)| self.stream.us(g) < us);
+        if i == 0 {
+            self.at = 0;
+            self.assembler = Assembler::default();
+            return Some(0);
+        }
+        let (at, granule) = self.pages[i - 1];
+        // (the page itself is read for its packets' lengths: what it completes is before the target)
+        self.at = at;
+        Some(self.stream.us(granule))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opus_packets_say_their_length() {
+        // (config 1: SILK NB 20 ms; code 0: one frame)
+        assert_eq!(opus_samples(&[1 << 3]), Some(960));
+        // (config 31: CELT FB 20 ms, code 3 with 3 frames)
+        assert_eq!(opus_samples(&[(31 << 3) | 3, 3]), Some(2880));
+        // (config 15: hybrid FB 20 ms, code 1: two frames)
+        assert_eq!(opus_samples(&[(15 << 3) | 1]), Some(1920));
+        assert_eq!(opus_samples(&[]), None);
+    }
+}
