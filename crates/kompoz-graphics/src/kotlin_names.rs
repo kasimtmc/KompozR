@@ -178,6 +178,7 @@ const _: () = {
                 Self::Gray8 => "Gray8",
                 Self::Gray10 => "Gray10",
                 Self::Gray12 => "Gray12",
+                Self::Gray16 => "Gray16",
                 Self::Bgra8 => "Bgra8",
                 Self::Rgba8 => "Rgba8",
                 Self::Rgb10a2 => "Rgb10a2",

@@ -265,6 +265,49 @@ pub fn ycbcr_frames_are_made_rgb(g: &mut Gpu) {
     }
 }
 
+/// (stage 18) Luma alone at every depth is the same grey: 8-bit codes, the same values at 10 and 12 bits (in the low
+/// bits of 16) and at 16 bits (GStreamer's GRAY16_LE) draw alike, limited range.
+pub fn grey_frames_of_every_depth_are_alike(g: &mut Gpu) {
+    let codes8 = [16u32, 60, 100, 140, 180, 220, 235, 128];
+    let (w, h) = (8usize, 2usize);
+    let frame = |format: VideoPixelFormat| {
+        let bits = format.code_scale().0;
+        let wide = format.sample_bytes() == 2;
+        let mut data = Vec::new();
+        for _ in 0..h {
+            for &c in &codes8 {
+                // (a code of `bits` as the 8-bit one scaled: H.273's limited range at that depth)
+                let v = c << (bits - 8);
+                if wide {
+                    data.extend((v as u16).to_le_bytes());
+                } else {
+                    data.push(v as u8);
+                }
+            }
+        }
+        let stride = w * format.sample_bytes();
+        GpuVideoFrame::from_planes(
+            w as i32,
+            h as i32,
+            format,
+            VideoColor::BT709,
+            data,
+            vec![PlaneLayout { offset: 0, stride }],
+        )
+    };
+    let reference = draw(g, frame(VideoPixelFormat::Gray8), w as i32, h as i32, SDR);
+    for format in [VideoPixelFormat::Gray10, VideoPixelFormat::Gray12, VideoPixelFormat::Gray16] {
+        let got = draw(g, frame(format), w as i32, h as i32, SDR);
+        for x in 0..w as i32 {
+            let (a, b) = (got.at(x, 1), reference.at(x, 1));
+            check!(
+                off(a, [b[0], b[1], b[2]]) <= 1 && a[0] == a[1] && a[1] == a[2],
+                "  {format:?} column {x}: {a:?}, Gray8 {b:?}"
+            );
+        }
+    }
+}
+
 /// Chroma is sampled where its siting puts it: a frame whose chroma changes from one column of chroma samples to the
 /// next shows, at luma column 1, the two samples' mean when they are sited left (sample k at luma 2k), three
 /// quarters of the first when centred (at luma 2k + ½).
