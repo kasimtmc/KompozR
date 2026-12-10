@@ -9,9 +9,12 @@
 //! - **Memory**: at most [`KEPT`] bytes of blocks, the least recently read let go of first (a seek far into a large
 //!   file reads only what is around it and the container's index).
 //! - **A server without ranges** answers the whole file (`200`): kept whole then, never asked again.
+//! - **Shared**: the readers of one file (the decoding worker's picture and sound of one media) share its blocks
+//!   ([`RangeSource::file`], [`RangeSource::of`]): what one has read the other doesn't ask for again.
 
 use kompoz_graphics::video::container::ByteSource;
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, Weak};
 
 /// The size of a block, bytes.
 pub(crate) const BLOCK: u64 = 256 << 10;
@@ -34,8 +37,60 @@ pub(crate) enum Got {
 /// A fetch of `length` bytes at `at`.
 pub(crate) type Fetch = Box<dyn FnMut(u64, u64) -> Got + Send>;
 
-/// A file read by ranges (module docs).
-pub(crate) struct RangeSource {
+/// A file read by ranges (module docs): a reader of it, sharing its blocks with the others of it.
+pub(crate) struct RangeSource(Arc<Mutex<RangeFile>>);
+
+impl RangeSource {
+    /// A file of `len` bytes read through `fetch`.
+    pub(crate) fn new(len: u64, fetch: Fetch) -> RangeSource {
+        RangeSource(Arc::new(Mutex::new(RangeFile::new(len, fetch))))
+    }
+
+    /// The file, kept only while it has readers (what finds a reader of a file already read).
+    pub(crate) fn file(&self) -> Weak<Mutex<RangeFile>> {
+        Arc::downgrade(&self.0)
+    }
+
+    /// A reader of a file kept by [`RangeSource::file`], while it has others.
+    pub(crate) fn of(file: &Weak<Mutex<RangeFile>>) -> Option<RangeSource> {
+        file.upgrade().map(RangeSource)
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut RangeFile) -> T) -> T {
+        f(&mut self.0.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// How many requests were made and how many bytes they brought (a check's).
+    #[cfg(test)]
+    pub(crate) fn fetched(&self) -> (u64, u64) {
+        self.with(|f| (f.requests, f.fetched))
+    }
+
+    /// Whether a fetch failed (what was read since ends there).
+    #[cfg(test)]
+    pub(crate) fn failed(&self) -> bool {
+        self.with(|f| f.failed)
+    }
+
+    /// How many bytes of blocks are held.
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> u64 {
+        self.with(|f| f.kept + f.whole.as_ref().map_or(0, |w| w.len() as u64))
+    }
+}
+
+impl ByteSource for RangeSource {
+    fn len(&self) -> u64 {
+        self.with(|f| f.len)
+    }
+
+    fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+        self.with(|f| f.read_at(at, buf))
+    }
+}
+
+/// A file read by ranges: its blocks, what its readers share.
+pub(crate) struct RangeFile {
     fetch: Fetch,
     len: u64,
     blocks: HashMap<u64, (Vec<u8>, u64)>,
@@ -44,15 +99,14 @@ pub(crate) struct RangeSource {
     /// A counter of reads, for the least recently read block.
     tick: u64,
     /// How many requests were made and how many bytes they brought (a check's).
-    pub requests: u64,
-    pub fetched: u64,
+    requests: u64,
+    fetched: u64,
     failed: bool,
 }
 
-impl RangeSource {
-    /// A file of `len` bytes read through `fetch`.
-    pub(crate) fn new(len: u64, fetch: Fetch) -> RangeSource {
-        RangeSource {
+impl RangeFile {
+    fn new(len: u64, fetch: Fetch) -> RangeFile {
+        RangeFile {
             fetch,
             len,
             blocks: HashMap::new(),
@@ -63,12 +117,6 @@ impl RangeSource {
             fetched: 0,
             failed: false,
         }
-    }
-
-    /// Whether a fetch failed (what was read since ends there).
-    #[cfg(test)]
-    pub(crate) fn failed(&self) -> bool {
-        self.failed
     }
 
     /// Block `index`'s bytes, fetched with those after it where they aren't held.
@@ -131,18 +179,6 @@ impl RangeSource {
         }
     }
 
-    /// How many bytes of blocks are held.
-    #[cfg(test)]
-    pub(crate) fn kept(&self) -> u64 {
-        self.kept + self.whole.as_ref().map_or(0, |w| w.len() as u64)
-    }
-}
-
-impl ByteSource for RangeSource {
-    fn len(&self) -> u64 {
-        self.len
-    }
-
     fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
         let mut done = 0usize;
         while done < buf.len() {
@@ -180,7 +216,6 @@ impl ByteSource for RangeSource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
 
     /// A file of `len` bytes (each its offset's low byte), its fetches logged.
     fn file(len: u64, ranges: bool) -> (RangeSource, Arc<Mutex<Vec<(u64, u64)>>>) {
@@ -231,7 +266,8 @@ mod tests {
         s.read_at(300 << 20, &mut buf);
         assert_eq!(buf[0], 0);
         assert_eq!(log.lock().unwrap().len(), 3);
-        assert!(s.fetched <= 3 * READ_AHEAD, "{} bytes fetched", s.fetched);
+        let fetched = s.fetched().1;
+        assert!(fetched <= 3 * READ_AHEAD, "{fetched} bytes fetched");
     }
 
     #[test]
@@ -255,6 +291,25 @@ mod tests {
         assert_eq!(buf[0], 1);
         assert_eq!(s.read_at(7, &mut buf), 4);
         assert_eq!(log.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn readers_of_one_file_share_its_blocks() {
+        let (mut s, log) = file(10 * BLOCK, true);
+        let mut other = RangeSource::of(&s.file()).expect("a reader");
+        let mut buf = [0u8; 4];
+        s.read_at(3, &mut buf);
+        assert_eq!(other.read_at(5, &mut buf), 4);
+        assert_eq!(buf, [5, 6, 7, 8]);
+        assert_eq!(log.lock().unwrap().len(), 1);
+        // (kept while it has readers: found again from what was kept of it)
+        let kept = s.file();
+        drop(s);
+        let mut again = RangeSource::of(&kept).expect("another reader");
+        assert_eq!(again.read_at(9, &mut buf), 4);
+        assert_eq!(log.lock().unwrap().len(), 1);
+        drop((other, again));
+        assert!(RangeSource::of(&kept).is_none());
     }
 
     #[test]

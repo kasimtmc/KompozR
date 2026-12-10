@@ -15,7 +15,9 @@
 //! the xtask checks what the server sent) and played while the page's thread is measured (the time between turns of
 //! a coroutine's: the decoding is the worker's); `KOMPOZ_MEDIA_BIG_SOUND`, a large sound-only file (ten minutes of
 //! Ogg Vorbis) KompozR plays alone, decoded in the worker as it reads the file by ranges: a seek near its end, the
-//! sound playing on from there while the page's thread is measured.
+//! sound playing on from there while the page's thread is measured; `KOMPOZ_MEDIA_BIG_OGV`, a large Ogg Theora file
+//! with its Vorbis sound (two minutes of 640 × 360) read by ranges as the others are (no index of every page): a seek
+//! to the key frame near its end, playing on from there while the page's thread is measured.
 //!
 //! Which of the two paths decodes is the page's `KOMPOZ_WEB_VIDEO_DECODER` (`wasm`: KompozR's decoders in the module,
 //! their planes drawn; `webcodecs`: the browser's WebCodecs decoder where it has one, its frames copied as an
@@ -176,6 +178,12 @@ async fn worker_steps(platform: &Platform, decoder: &str) -> Result<(), String> 
         p.dispose();
         result.map_err(|e| format!("the large clip: {e}"))?;
     }
+    if let Some(big) = var("KOMPOZ_MEDIA_BIG_OGV") {
+        let p = preferring();
+        let result = large_ogv(&p, &big).await;
+        p.dispose();
+        result.map_err(|e| format!("the large Ogg Theora file: {e}"))?;
+    }
     if let Some(big) = var("KOMPOZ_MEDIA_BIG_SOUND") {
         let p = preferring();
         let result = large_sound(&p, &big).await;
@@ -201,6 +209,37 @@ async fn page_thread(ms: i64) -> (i64, i64, u32) {
     }
     gaps.sort();
     (gaps.get(gaps.len() * 95 / 100).copied().unwrap_or(0), longest, turns)
+}
+
+/// (stage 18) The large Ogg Theora file (two minutes of 640 × 360 with Vorbis, a key frame every 2 s): its start and a
+/// seek to the key frame before 1:50 read by ranges (the xtask checks what was sent: less than half of it), playing on
+/// from there with the page's thread free.
+async fn large_ogv(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
+    open(p, url, Vec::new()).await?;
+    ensure!(until(15_000, || p.stats().rendered_frames > 0).await, "no frame shown: {:?}", p.stats());
+    ensure!((p.video_width(), p.video_height()) == (640, 360), "{}x{}", p.video_width(), p.video_height());
+    ensure!((119_000..=121_000).contains(&p.duration_ms()), "its duration: {} ms", p.duration_ms());
+    p.set_seek_mode(SeekMode::CLOSEST_SYNC);
+    seek(p, 110_000).await;
+    ensure!(
+        until(15_000, || (107_900..=110_100).contains(&p.position_ms())).await,
+        "the key-frame seek to 1:50 is at {} ms",
+        p.position_ms()
+    );
+    p.set_seek_mode(SeekMode::EXACT);
+    let before = p.stats();
+    p.play();
+    let (p95, longest, turns) = page_thread(3_000).await;
+    let at = p.position_ms();
+    p.pause();
+    let shown = p.stats().rendered_frames - before.rendered_frames;
+    ensure!(shown > 0 && at > 109_000, "playing: {shown} frames shown, the position at {at} ms");
+    ensure!(p95 <= 100, "the page's thread: {turns} turns in 3 s, 95% within {p95} ms, the longest {longest} ms");
+    say(&format!(
+        "the large Ogg Theora file (640x360, 2 min): read by ranges, a key-frame seek to 1:50; playing 3 s to {at} ms, \
+         {shown} frames shown; the page's thread: {turns} turns, 95% within {p95} ms, the longest {longest} ms"
+    ));
+    Ok(())
 }
 
 /// (stage 18) The large sound-only file (ten minutes of Ogg Vorbis): KompozR's alone, a seek to 9:30 read by ranges

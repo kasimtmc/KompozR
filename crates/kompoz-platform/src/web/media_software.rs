@@ -660,7 +660,7 @@ mod page {
                 Shown::Frame(us) => {
                     let [picture, w, h, _, _, planes] = sys::remote_info(self.handle);
                     let frame = if planes == 1 {
-                        let got = sys::remote_planes(self.handle).and_then(|(header, data)| {
+                        sys::remote_planes(self.handle).and_then(|(header, data)| {
                             let len = data.len();
                             let head = FrameHeader::decode(&header);
                             let described = format!("{head:?}, {len} bytes");
@@ -670,8 +670,7 @@ mod page {
                                 crate::system::log(&format!("kompoz: media: planes that don't fit: {described}"));
                             }
                             frame
-                        });
-                        got
+                        })
                     } else if w > 0 && h > 0 {
                         Some(web_frame(w as i32, h as i32, picture as u32))
                     } else {

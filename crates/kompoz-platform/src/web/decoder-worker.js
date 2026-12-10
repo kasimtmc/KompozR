@@ -90,15 +90,32 @@ function lengthOf(source) {
     }
 }
 
+// A source read (its id): a URL already read by another stream (a media's picture and sound) is the same source,
+// whose bytes the module reads once for both (web/ranges.rs shares its blocks).
 function addSource(source) {
+    const key = source.url ? `${source.url}\n${source.headers || ""}` : null;
+    if (key) {
+        for (const [id, src] of sources) {
+            if (src.key === key) {
+                src.refs++;
+                return id;
+            }
+        }
+    }
     const id = nextSource++;
     const headers = [];
     for (const line of (source.headers || "").split("\n")) {
         const tab = line.indexOf("\t");
         if (tab > 0) headers.push([line.substring(0, tab), line.substring(tab + 1)]);
     }
-    sources.set(id, { url: source.url, headers, blob: source.blob || null });
+    sources.set(id, { url: source.url, headers, blob: source.blob || null, key, refs: 1 });
     return id;
+}
+
+// A stream is done with a source (let go of once none reads it).
+function releaseSource(id) {
+    const src = sources.get(id);
+    if (src && --src.refs <= 0) sources.delete(id);
 }
 
 const sourceLength = (source) => (source.blob ? source.blob.size : source.len || 0);
@@ -713,7 +730,7 @@ const handlers = {
             if (st.decoder && st.decoder.state !== "closed") st.decoder.close();
         } catch {}
         x.kompoz_dw_close(m.id);
-        if (st.source) sources.delete(st.source);
+        if (st.source) releaseSource(st.source);
     },
     // (xtask's decoding benchmark: decode-bench.js) The first `frames` frames of a file decoded by KompozR's decoder
     // as fast as it can (none sent): the frames a second after the first, and the threads it took.
@@ -725,7 +742,7 @@ const handlers = {
         const source = addSource(m.source);
         const done = (result) => {
             streams.delete(id);
-            sources.delete(source);
+            releaseSource(source);
             x.kompoz_dw_close(id);
             post({ bench: true, req: m.req, ...result });
         };
@@ -750,7 +767,7 @@ const handlers = {
         if (m.source.url && !m.source.len) m.source.len = lengthOf(m.source);
         const source = addSource(m.source);
         const ok = x.kompoz_dw_thumbnail(source, sourceLength(m.source), m.us, m.max);
-        sources.delete(source);
+        releaseSource(source);
         const bytes = ok ? replied : null;
         replied = null;
         post({ thumb: true, req: m.req, bytes }, bytes ? [bytes.buffer] : []);

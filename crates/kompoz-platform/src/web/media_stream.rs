@@ -181,7 +181,7 @@ pub(crate) fn buffer_mime(track: &StreamTrack, codecs: &str) -> String {
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(crate) use page::Stream;
+pub(crate) use page::{Manifest, Stream};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
@@ -289,6 +289,15 @@ mod page {
         last_at: Cell<i64>,
     }
 
+    /// Where a stream's manifest is: its URL (a stored download's key where `cached`: read from Cache Storage), the
+    /// headers' lines its requests carry, and its format.
+    pub(crate) struct Manifest<'a> {
+        pub url: &'a str,
+        pub headers: &'a str,
+        pub cached: bool,
+        pub format: Arc<dyn StreamingFormat>,
+    }
+
     /// One stream played in an element.
     pub(crate) struct Stream {
         inner: Rc<Inner>,
@@ -296,19 +305,17 @@ mod page {
     }
 
     impl Stream {
-        /// Starts playing `url` (a `format` manifest) in the element `handle`, its events to `listener`.
+        /// Starts playing `manifest`'s stream in the element `handle`, its events to `listener`.
         pub(crate) fn start(
             handle: u32,
-            url: &str,
-            format: Arc<dyn StreamingFormat>,
-            headers: &str,
-            cached: bool,
+            manifest: Manifest<'_>,
             audio_only: bool,
             listener: SessionListener,
             mode: ExtensionRendererMode,
             output: Option<VideoOutput>,
             picture: Rc<RefCell<Option<Rc<StreamPicture>>>>,
         ) -> Stream {
+            let Manifest { url, headers, cached, format } = manifest;
             let inner = Rc::new(Inner {
                 handle,
                 listener,

@@ -829,6 +829,7 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
     // checked after the pass; the page's thread kept free while it plays).
     let big = big_fixture(workspace);
     let big_sound = big_sound_fixture(workspace);
+    let big_ogv = big_ogv_fixture(workspace);
     let _ = BIG_FIXTURES.set(workspace.join("target/web-test/media-big"));
     let software_at = format!("KOMPOZ_MEDIA_SOFTWARE=http://127.0.0.1:{other_port}/media/cors/");
     let worker_steps = |d: &str| {
@@ -837,6 +838,9 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
         );
         if big.is_some() {
             at.push_str(&format!("&KOMPOZ_MEDIA_BIG=http://127.0.0.1:{other_port}/media/cors/sw-big.webm?pass={d}"));
+        }
+        if big_ogv.is_some() {
+            at.push_str(&format!("&KOMPOZ_MEDIA_BIG_OGV=http://127.0.0.1:{other_port}/media/cors/sw-big.ogv?pass={d}"));
         }
         if big_sound.is_some() {
             at.push_str(&format!(
@@ -886,18 +890,25 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
     }
     for url in passes {
         media_check_pass(&dir, &url, firefox, &messages)?;
-        // (stage 18) The large clip and the large sound read by ranges: less than half of each sent for its start
-        // and a seek near its end (the page's probe of its first and last MiB included)
-        for (file, variable, name) in
-            [(&big, "KOMPOZ_MEDIA_BIG=", "sw-big.webm"), (&big_sound, "KOMPOZ_MEDIA_BIG_SOUND=", "sw-big-sound.ogg")]
-        {
+        // (stage 18) The large clip, the large sound and the large Ogg Theora file read by ranges: less than half of
+        // each sent for its start and a seek near its end (the page's probe of its first and last MiB included). The
+        // browser's element, where it plays the sound, reads too, by open ranges (`bytes=N-`, read as it buffers,
+        // dropped when it seeks): told apart, not KompozR's reading.
+        for (file, variable, name) in [
+            (&big, "KOMPOZ_MEDIA_BIG=", "sw-big.webm"),
+            (&big_sound, "KOMPOZ_MEDIA_BIG_SOUND=", "sw-big-sound.ogg"),
+            (&big_ogv, "KOMPOZ_MEDIA_BIG_OGV=", "sw-big.ogv"),
+        ] {
             let Some(file) = file else { continue };
             let Some(pass) = url.split(variable).nth(1).and_then(|u| u.split("pass=").nth(1)) else { continue };
             let pass = pass.split('&').next().unwrap_or(pass);
             let size = std::fs::metadata(file).map_or(0, |m| m.len());
             let path = format!("/media/cors/{name}?pass={pass}");
-            let (requests, sent) = served(&path);
-            println!("web: {name} ({pass}): {requests} requests, {sent} of its {size} bytes sent");
+            let (requests, sent, open_requests, open_sent) = served_by_kind(&path);
+            println!(
+                "web: {name} ({pass}): KompozR's reading {requests} requests, {sent} of its {size} bytes sent; the \
+                 browser's element {open_requests} open ranges, {open_sent} bytes (as it buffers its sound)"
+            );
             if requests == 0 || sent * 2 > size {
                 for (p, range, n) in RANGES.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                     if *p == path {
@@ -911,6 +922,33 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
         }
     }
     Ok(())
+}
+
+/// (stage 18) The large Ogg Theora file of the ranged reading's step: two minutes of FFmpeg's `testsrc2` at 640 × 360,
+/// 15 fps, a key frame every 2 s, with pink noise as Vorbis — made once in target/web-test/media-big with the local
+/// FFmpeg; none without it.
+fn big_ogv_fixture(workspace: &Path) -> Option<PathBuf> {
+    let dir = workspace.join("target/web-test/media-big");
+    let file = dir.join("sw-big.ogv");
+    if file.exists() {
+        return Some(file);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let partial = dir.join("partial.ogv");
+    println!("web: making the large Ogg Theora file with FFmpeg (once): {}", file.display());
+    let made = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=15:d=120"])
+        .args(["-f", "lavfi", "-i", "anoisesrc=d=120:c=pink:r=48000:a=0.2"])
+        .args(["-c:v", "libtheora", "-q:v", "6", "-g", "30", "-c:a", "libvorbis", "-q:a", "4"])
+        .arg(&partial)
+        .status();
+    match made {
+        Ok(s) if s.success() => std::fs::rename(&partial, &file).ok().map(|_| file),
+        _ => {
+            println!("web: no FFmpeg to make the large Ogg Theora file: its ranged reading's step not run");
+            None
+        }
+    }
 }
 
 /// (stage 18) The large sound of the ranged reading's step: ten minutes of Ogg Vorbis, a tone on the left whose pitch
@@ -975,11 +1013,22 @@ static SERVED: std::sync::Mutex<Vec<(String, u64)>> = std::sync::Mutex::new(Vec:
 /// (stage 18) The ranges asked of the other origin, by path, and the bytes sent each (what a failed check shows).
 static RANGES: std::sync::Mutex<Vec<(String, String, u64)>> = std::sync::Mutex::new(Vec::new());
 
-/// How many requests of `path` the other origin answered, and how many bytes of the file it sent them.
-fn served(path: &str) -> (usize, u64) {
-    let log = SERVED.lock().unwrap_or_else(|e| e.into_inner());
-    let of: Vec<u64> = log.iter().filter(|(p, _)| p == path).map(|(_, n)| *n).collect();
-    (of.len(), of.iter().sum())
+/// How many requests of `path` the other origin answered, and how many bytes of the file it sent them: those with a
+/// range that has an end (or none: the whole file) — KompozR's reading —, then those with an open range (`bytes=N-`:
+/// a browser's element's).
+fn served_by_kind(path: &str) -> (usize, u64, usize, u64) {
+    let log = RANGES.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut closed, mut closed_sent, mut open, mut open_sent) = (0, 0, 0, 0);
+    for (_, range, n) in log.iter().filter(|(p, _, _)| p == path) {
+        if range.ends_with(", None))") {
+            open += 1;
+            open_sent += n;
+        } else {
+            closed += 1;
+            closed_sent += n;
+        }
+    }
+    (closed, closed_sent, open, open_sent)
 }
 
 /// A run of the media check's page at `url`, followed to its verdict and its end.

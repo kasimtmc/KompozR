@@ -2322,8 +2322,9 @@ class WebPlatform {
             if (!head) return null;
             let tail = new Uint8Array(0);
             if (head.ranged && head.told && head.total > N) {
-                // (not `bytes=-N`: another origin's server would be asked first whether it may be)
-                const t = await part(`bytes=${head.total - N}-`);
+                // (not `bytes=-N`: another origin's server would be asked first whether it may be; with its end, as
+                // KompozR's reads ask — a browser's element asks open ranges)
+                const t = await part(`bytes=${head.total - N}-${head.total - 1}`);
                 if (t && t.ranged) tail = t.bytes;
             }
             const out = new Uint8Array(16 + head.bytes.length + tail.length);

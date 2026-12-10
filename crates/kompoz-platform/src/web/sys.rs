@@ -771,8 +771,7 @@ pub fn remote_sound_seek(remote: u32, us: i64) {
 }
 
 /// A worker's sound's next decoded packet: its time (µs), then the rate and channels (u32 each, little-endian) and
-/// the samples (f32) — what [`SoundDecoder::decoded`](kompoz_media_engine::software_video::sound::SoundDecoder::decoded)
-/// takes; none for now.
+/// the samples (f32) — what kompoz-media-engine's `SoundDecoder::decoded` takes; none for now.
 pub fn remote_sound_next(remote: u32) -> Option<(i64, Vec<u8>)> {
     // SAFETY: the import holds the bytes as the result and returns their length.
     let mut bytes = take_result(unsafe { imports::web_remote_sound_next(remote) })?;

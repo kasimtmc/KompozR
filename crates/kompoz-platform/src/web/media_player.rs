@@ -311,7 +311,7 @@ pub(super) mod page {
         parse_stats,
     };
     use crate::web::media_software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
-    use crate::web::media_stream::Stream;
+    use crate::web::media_stream::{Manifest, Stream};
     use crate::web::{filekit, files, sys};
     use kompoz_graphics::video::container::Bytes;
     use kompoz_media_engine::engine::{FailedSession, MediaProbeLoader};
@@ -980,10 +980,7 @@ pub(super) mod page {
                     Some(format) => {
                         let stream = Stream::start(
                             handle,
-                            &key,
-                            format,
-                            "",
-                            true,
+                            Manifest { url: &key, headers: "", cached: true, format },
                             self.audio_only,
                             listener,
                             ours.mode,
@@ -1026,12 +1023,10 @@ pub(super) mod page {
                         && sys::mse_supported("video/mp4; codecs=\"avc1.42E01E\"") =>
                 {
                     let format = kompoz_media_engine::streaming::streaming_format_for(&url).expect("just found");
+                    let lines = header_lines(headers);
                     let stream = Stream::start(
                         handle,
-                        &url,
-                        format,
-                        &header_lines(headers),
-                        false,
+                        Manifest { url: &url, headers: &lines, cached: false, format },
                         self.audio_only,
                         listener,
                         ours.mode,

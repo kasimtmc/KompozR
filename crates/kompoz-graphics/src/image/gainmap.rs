@@ -566,7 +566,7 @@ fn iso_metadata(b: &[u8]) -> Option<Metadata> {
             None => words.next()?,
         };
         let n = if signed { n as i32 as f64 } else { n as f64 };
-        (d != 0).then(|| (n / d as f64) as f32)
+        (d != 0).then_some((n / d as f64) as f32)
     };
     let (base_headroom, alternate_headroom) = (fraction(false)?, fraction(false)?);
     if alternate_headroom <= base_headroom {

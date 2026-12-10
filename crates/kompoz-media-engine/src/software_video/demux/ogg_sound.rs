@@ -407,14 +407,15 @@ impl OggSound {
         let (mut lo, mut lo_us) = (self.data_at, 0i64);
         let (mut hi, mut hi_us) = (source.len, self.end_us.unwrap_or(i64::MAX).max(1));
         let mut best: Option<(u64, i64)> = None;
-        // (after a guess past the target, the next halves what is left: an uneven bitrate's guesses don't stall)
-        let mut halve = false;
+        // (after two guesses past the target in a row, the next halves what is left: an uneven bitrate's
+        // guesses don't stall; after one, the next is interpolated again from what that one found)
+        let mut past = 0;
         for _ in 0..GUESSES {
             if hi <= lo + NEAR {
                 break;
             }
             let span = (hi - lo) as f64;
-            let fraction = if !halve && hi_us > lo_us && hi_us != i64::MAX {
+            let fraction = if past < 2 && hi_us > lo_us && hi_us != i64::MAX {
                 ((us - lo_us) as f64 / (hi_us - lo_us) as f64).clamp(0.0, 1.0)
             } else {
                 0.5
@@ -427,16 +428,16 @@ impl OggSound {
                     best = Some((at, granule));
                     lo = at + len;
                     lo_us = self.stream.us(granule);
-                    halve = false;
+                    past = 0;
                 }
                 Some((_, granule, _)) => {
                     hi = guess;
                     hi_us = self.stream.us(granule);
-                    halve = true;
+                    past += 1;
                 }
                 None => {
                     hi = guess;
-                    halve = true;
+                    past += 1;
                 }
             }
         }

@@ -55,7 +55,7 @@ impl Ivf {
         }
         let step = frames.windows(2).next().map_or(0, |w| w[1].2 - w[0].2).max(0);
         let duration_us = frames.last().map_or(0, |f| f.2 + step);
-        let frame_rate = (step > 0).then(|| (1e6 / step as f64) as f32);
+        let frame_rate = (step > 0).then_some((1e6 / step as f64) as f32);
         let video =
             VideoStream { id: 1, codec, config: Vec::new(), hints: StreamHints::default(), width, height, frame_rate };
         let track = DemuxedTrack {

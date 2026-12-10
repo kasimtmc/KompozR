@@ -275,7 +275,7 @@ mod worker {
     #![allow(unsafe_code)]
 
     use super::super::media_software::{codec_string, fit, shrink};
-    use super::super::ranges::{Got, RangeSource};
+    use super::super::ranges::{Got, RangeFile, RangeSource};
     use super::FrameHeader;
     use kompoz_media_engine::VideoBuffer;
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
@@ -404,6 +404,24 @@ mod worker {
     kompoz_runtime::tls::thread_local! {
         static STREAMS: RefCell<HashMap<u32, Stream>> = RefCell::new(HashMap::new());
         static SOUNDS: RefCell<HashMap<u32, Sound>> = RefCell::new(HashMap::new());
+        /// The files read, by the script's source (one a file: a media's picture and sound share it), while read.
+        static FILES: RefCell<HashMap<u32, std::sync::Weak<std::sync::Mutex<RangeFile>>>> =
+            RefCell::new(HashMap::new());
+    }
+
+    /// A reader of the script's source `source` (`length` bytes) by ranges: its blocks shared with the other readers
+    /// of it (a media's picture and sound read once).
+    fn ranged(source: u32, length: f64) -> RangeSource {
+        FILES.with(|f| {
+            let mut f = f.borrow_mut();
+            f.retain(|_, file| file.strong_count() > 0);
+            if let Some(reader) = f.get(&source).and_then(RangeSource::of) {
+                return reader;
+            }
+            let reader = RangeSource::new(length.max(0.0) as u64, Box::new(move |at, n| read(source, at, n)));
+            f.insert(source, reader.file());
+            reader
+        })
     }
 
     /// The worker's instance starts: the glue's runtime (clocks, the panic hook writing to the console).
@@ -454,7 +472,7 @@ mod worker {
     /// `threads`: KompozR's decoders' (0: one).
     #[unsafe(no_mangle)]
     pub extern "C" fn kompoz_dw_open(id: u32, source: u32, length: f64, threads: u32) -> u32 {
-        let ranged = RangeSource::new(length.max(0.0) as u64, Box::new(move |at, n| read(source, at, n)));
+        let ranged = ranged(source, length);
         let Some(mut demuxer) = VideoDemuxer::open(Box::new(ranged)) else { return 0 };
         let Some(stream) = demuxer.info().video.clone() else { return 0 };
         if stream.codec.is_none() {
@@ -561,14 +579,9 @@ mod worker {
             }
             let Source::Fed(fed) = &mut st.source else { return -1 };
             let mut n = 0;
-            loop {
-                match demuxer.next() {
-                    SourceNext::Frame(f) => {
-                        fed.frames.push_back(f);
-                        n += 1;
-                    }
-                    _ => break,
-                }
+            while let SourceNext::Frame(f) = demuxer.next() {
+                fed.frames.push_back(f);
+                n += 1;
             }
             n
         })
@@ -699,11 +712,11 @@ mod worker {
         drop(sound);
     }
 
-    /// (stage 18) Opens sound `id`: the track `track` ([`SoundStream::id`](kompoz_media_engine::software_video::demux::SoundStream))
-    /// of the file `source` (`length` bytes), read by ranges, decoded by KompozR's decoders. 1 if it can.
+    /// (stage 18) Opens sound `id`: the track `track` (a `SoundStream`'s id) of the file `source` (`length` bytes),
+    /// read by ranges, decoded by KompozR's decoders. 1 if it can.
     #[unsafe(no_mangle)]
     pub extern "C" fn kompoz_dw_sound_open(id: u32, source: u32, length: f64, track: f64) -> u32 {
-        let ranged = RangeSource::new(length.max(0.0) as u64, Box::new(move |at, n| read(source, at, n)));
+        let ranged = ranged(source, length);
         let track = track as u64;
         let Some(demuxer) = VideoDemuxer::open_sound(Box::new(ranged), track) else { return 0 };
         let Some(stream) = demuxer.info().sound.iter().find(|s| s.id == track).cloned() else { return 0 };
@@ -779,7 +792,7 @@ mod worker {
     /// (a thumbnail): replied as its width and height (u32 each) and RGBA. 1 if there is one.
     #[unsafe(no_mangle)]
     pub extern "C" fn kompoz_dw_thumbnail(source: u32, length: f64, us: f64, max: u32) -> u32 {
-        let ranged = RangeSource::new(length.max(0.0) as u64, Box::new(move |at, n| read(source, at, n)));
+        let ranged = ranged(source, length);
         let Some(frame) = kompoz_media_engine::software_video::decode_frame(Box::new(ranged), us as i64) else {
             return 0;
         };

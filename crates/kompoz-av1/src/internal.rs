@@ -1119,24 +1119,57 @@ pub(crate) struct Rav1dTaskContext {
 }
 
 impl Rav1dTaskContext {
-    pub(crate) fn new(task_thread: Arc<Rav1dTaskContextTaskThread>) -> Self {
-        Self {
-            ts: Default::default(),
-            b: Default::default(),
-            l: Default::default(),
-            a: Default::default(),
-            rt: Default::default(),
-            cf: FromZeros::new_zeroed(),
-            al_pal: FromZeros::new_zeroed(),
-            pal_sz_uv: Default::default(),
-            scratch: FromZeros::new_zeroed(),
-            warpmv: Default::default(),
-            lf_mask: Default::default(),
-            top_pre_cdef_toggle: Default::default(),
-            cur_sb_cdef_idx: Default::default(),
-            tl_4x4_filter: Default::default(),
-            frame_thread: Default::default(),
-            task_thread,
+    /// A [`Rav1dTaskContext`] built in place on the heap (the only way one is made). Built as a value it would be
+    /// on the stack first (its coefficient and scratch buffers are hundreds of kilobytes; a debug build makes copies
+    /// of it): past wasm32's 1 MiB stack. Here only its small fields pass through the stack; the large ones are
+    /// zeroed in the heap, their `FromZeros::new_zeroed` value.
+    pub(crate) fn new_boxed(task_thread: Arc<Rav1dTaskContextTaskThread>) -> Box<Self> {
+        let mut boxed = Box::<Self>::new_uninit();
+        let p = boxed.as_mut_ptr();
+        // SAFETY: `p` points to an allocation of one `Rav1dTaskContext`, valid for writes and aligned. Every byte is
+        // zeroed first (no field is read or dropped before it is written: `write` stores without dropping); `cf`,
+        // `al_pal` and `scratch` are `FromZeros`, so zero bytes are their valid `new_zeroed` value, and every other
+        // field is then written with its default. So the whole value is initialized when `assume_init` runs.
+        unsafe {
+            std::ptr::write_bytes(p, 0, 1);
+            std::ptr::addr_of_mut!((*p).ts).write(Default::default());
+            std::ptr::addr_of_mut!((*p).b).write(Default::default());
+            std::ptr::addr_of_mut!((*p).l).write(Default::default());
+            std::ptr::addr_of_mut!((*p).a).write(Default::default());
+            std::ptr::addr_of_mut!((*p).rt).write(Default::default());
+            std::ptr::addr_of_mut!((*p).pal_sz_uv).write(Default::default());
+            std::ptr::addr_of_mut!((*p).warpmv).write(Default::default());
+            std::ptr::addr_of_mut!((*p).lf_mask).write(Default::default());
+            std::ptr::addr_of_mut!((*p).top_pre_cdef_toggle).write(Default::default());
+            std::ptr::addr_of_mut!((*p).cur_sb_cdef_idx).write(Default::default());
+            std::ptr::addr_of_mut!((*p).tl_4x4_filter).write(Default::default());
+            std::ptr::addr_of_mut!((*p).frame_thread).write(Default::default());
+            std::ptr::addr_of_mut!((*p).task_thread).write(task_thread);
+            boxed.assume_init()
         }
     }
+}
+
+/// Every field of [`Rav1dTaskContext`] is written by [`Rav1dTaskContext::new_boxed`]: a field added to the struct
+/// stops the build here until it is written there too.
+#[allow(dead_code)]
+fn boxed_task_context_writes_every_field(t: &Rav1dTaskContext) {
+    let Rav1dTaskContext {
+        ts: _,
+        b: _,
+        l: _,
+        a: _,
+        rt: _,
+        cf: _,
+        al_pal: _,
+        pal_sz_uv: _,
+        scratch: _,
+        warpmv: _,
+        lf_mask: _,
+        top_pre_cdef_toggle: _,
+        cur_sb_cdef_idx: _,
+        tl_4x4_filter: _,
+        frame_thread: _,
+        task_thread: _,
+    } = t;
 }

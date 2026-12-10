@@ -685,3 +685,63 @@ fn dolby_vision_profile_10_plays_its_base_with_its_level_1() {
     let refused = decoded(matroska_of("V_AV1", &config, Some(&record(0)), &frames)).err().unwrap_or_default();
     assert!(refused.contains("Dolby Vision"), "{refused}");
 }
+
+/// (stage 18) A long Ogg Theora file with its Vorbis sound (3 min, a key frame every 2 s) opened and sought near its
+/// end reads only its start, its end and a few places near the target (an interpolated bisection over its pages, to
+/// the target's page and to the key frame it names; no index of every page): what lets the web's decoding worker read
+/// it by ranges. Each seek lands on the key frame before its target, as decoding from the start would find it.
+#[test]
+fn ogg_theora_is_sought_without_being_read_whole() {
+    use kompoz_graphics::video::container::ByteSource;
+    use std::collections::HashSet;
+    struct Counting(std::fs::File, Arc<Mutex<HashSet<u64>>>);
+    impl ByteSource for Counting {
+        fn len(&self) -> u64 {
+            self.0.len()
+        }
+        fn read_at(&mut self, at: u64, buf: &mut [u8]) -> usize {
+            let n = self.0.read_at(at, buf);
+            let mut t = self.1.lock().unwrap();
+            for block in at / 4096..(at + n as u64).div_ceil(4096) {
+                t.insert(block);
+            }
+            n
+        }
+    }
+    let path = dir().join("long-theora.ogv");
+    if !path.exists() {
+        let tmp = dir().join(format!("tmp-{}-long-theora.ogv", std::process::id()));
+        let made = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-y"])
+            .args(["-f", "lavfi", "-i", "testsrc2=size=320x240:rate=15:duration=180"])
+            .args(["-f", "lavfi", "-i", "anoisesrc=d=180:c=pink:r=48000:a=0.2"])
+            .args(["-c:v", "libtheora", "-q:v", "6", "-g", "30", "-c:a", "libvorbis", "-q:a", "4"])
+            .arg(&tmp)
+            .status();
+        if !made.is_ok_and(|s| s.success()) || std::fs::rename(&tmp, &path).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+            eprintln!("  (long-theora.ogv: no ffmpeg or encoder here; skipped)");
+            return;
+        }
+    }
+    let size = std::fs::metadata(&path).unwrap().len();
+    // (where each key frame is, decoding from the start)
+    let keys: Vec<i64> =
+        frames(&mut VideoDemuxer::open_file(&path).unwrap()).into_iter().filter(|f| f.1).map(|f| f.0).collect();
+    let touched = Arc::new(Mutex::new(HashSet::new()));
+    let file = Counting(std::fs::File::open(&path).unwrap(), touched.clone());
+    let mut d = VideoDemuxer::open(Box::new(file)).expect("opened");
+    let duration = d.info().duration_us;
+    assert!((duration - 180_000_000).abs() < 100_000, "{duration} µs");
+    let opened = touched.lock().unwrap().len() as u64 * 4096;
+    for target in [150_500_000i64, 171_000_000, 3_300_000] {
+        let want = keys.iter().rev().find(|&&k| k <= target).copied().unwrap_or(0);
+        let landed = d.seek(target);
+        assert!(landed.is_some_and(|l| near(l, want)), "to {target}: {landed:?}, not {want}");
+        let SourceNext::Frame(f) = d.next() else { panic!("nothing after a seek to {target}") };
+        assert!(f.key && near(f.pts_us, want), "to {target}: {} (key {}), not {want}", f.pts_us, f.key);
+    }
+    let read = touched.lock().unwrap().len() as u64 * 4096;
+    assert!(read * 10 < size, "{read} of its {size} bytes read (opening: {opened})");
+    eprintln!("  long-theora.ogv: {size} bytes; opened reading {opened}, three seeks then {read} in all");
+}

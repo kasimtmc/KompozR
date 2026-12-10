@@ -694,7 +694,7 @@ pub fn rav1d_worker_task(task_thread: Arc<Rav1dTaskContextTaskThread>) {
         }
         thread::park();
     };
-    let mut tc = Rav1dTaskContext::new(task_thread);
+    let mut tc = Rav1dTaskContext::new_boxed(task_thread);
 
     // We clone the Arc here for the lifetime of this function to avoid an
     // immutable borrow of tc across the call to park
