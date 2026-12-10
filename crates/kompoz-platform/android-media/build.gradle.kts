@@ -33,4 +33,7 @@ dependencies {
     implementation("androidx.media3:media3-datasource:1.11.1")
     implementation("androidx.media3:media3-database:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+
+    // (stage 18) The players' lifecycle (KompozPlayerHandover: plain Kotlin) tested on the host: `testDebugUnitTest`.
+    testImplementation("junit:junit:4.13.2")
 }

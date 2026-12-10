@@ -4,7 +4,9 @@
 //! UI thread (Java's main thread, ExoPlayer's application looper: no posting); what the player does comes back as its
 //! natives, by the session's id, into the session's [`SessionListener`] (from the main thread) and its
 //! [`VideoOutput`] (frames, from the session's GL thread). A session released is out of the sessions' table before
-//! its player goes: what Java reports for it afterwards finds nothing.
+//! its player goes: what Java reports for it afterwards finds nothing. (stage 18) Opening and releasing don't hold
+//! the UI thread: KompozMediaPlayer builds its ExoPlayer on a worker and lets a released one go on its playback
+//! thread first (KompozPlayerHandover).
 //!
 //! Frames (stage 17 V7): where the renderer imports Android's hardware buffers, ExoPlayer decodes into an ImageReader
 //! of the decoder's private format (KompozVideoBuffers) and each image's AHardwareBuffer is handed to the output as

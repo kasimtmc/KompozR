@@ -56,7 +56,6 @@ import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.floor
 import org.xmlpull.v1.XmlPullParser
-
 /**
  * One opened source of KompozR's media player on Android (kompoz-platform's android/media_player.rs, the engine
  * contract's session; Nucleus's AndroidPlaybackSession): a Media3 ExoPlayer of its own, on the main looper — KompozR's
@@ -64,44 +63,52 @@ import org.xmlpull.v1.XmlPullParser
  * session's id: the main thread's events, the GL thread's frames ([KompozVideoFrames]). The common code (Rust's
  * MediaPlaybackState) holds every policy: this only plays, and reports.
  *
+ * (stage 18) Neither the player's making nor its release holds the UI thread (each took 20-60 ms of a phone's, a
+ * frame or more, as a video scrolled into view and out of it): the player is built on a worker of its own ([MAKER]:
+ * ExoPlayer may be built on any thread, its application looper given) with what it decodes into and its media's
+ * source, and handed over on the main thread ([KompozPlayerHandover]: what the native session asked before then done
+ * to it in order, as it arrives); a player released is stopped — its decoders, its sound and its loads let go on its
+ * own playback thread — and released only once that thread is done with it ([letGo]).
+ *
  * Text crosses as UTF-8 `byte[]`; a list of texts as one, each ended by a NUL (the tracks: nine fields a track).
  */
 @OptIn(UnstableApi::class)
 internal class KompozMediaPlayer private constructor(
     private val session: Long,
     context: Context,
-    uri: String,
-    headers: Map<String, String>,
     private val audioOnly: Boolean,
     private val interruption: Int,
-    cacheBytes: Long,
-    softwareVideo: Int,
 ) {
-    private val player: ExoPlayer
+    /** The player as it is made off the main thread and handed over to it; released, it is let go as it arrives. */
+    private val handover = KompozPlayerHandover<Made> { made -> letGo(made.player, made.frames, made.buffers) }
+
+    /** The player (set as it is handed over: what reads it runs from then on). */
+    private lateinit var player: ExoPlayer
     /**
      * The frames (stage 17 V7): the decoder's buffers imported by KompozR's renderer where it can ([buffers]), else
      * drawn into memory ([frames]: also where the renderer said it couldn't import one, switched to then).
      */
-    private var buffers: KompozVideoBuffers? =
-        if (audioOnly || !nativeUsesHardwareBuffers()) null else KompozVideoBuffers(session) { fallBackToCopies() }
-    private var frames: KompozVideoFrames? =
-        if (audioOnly || buffers?.surface != null) null else KompozVideoFrames(session)
+    private var buffers: KompozVideoBuffers? = null
+    private var frames: KompozVideoFrames? = null
     private val audio = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private var focus: AudioFocusRequest? = null
     private val appContext: Context = context.applicationContext
 
     /** The session's HTTP (and file, content, asset) reads, with its headers. */
-    private val upstream: DataSource.Factory
+    private lateinit var upstream: DataSource.Factory
 
     /** What the session reads a media through that isn't stored: [upstream], through the disk cache when it is on. */
-    private val source: DataSource.Factory
+    private lateinit var source: DataSource.Factory
 
-    private var released = false
+    private val released: Boolean get() = handover.released
     private var ready = false
     private var buffering = false
     private var commandedPlaying = false
     private var ended = false
+
+    /** Where a seek asked before the player was handed over goes (the position until then). */
+    private var startMs = 0L
 
     // Written by the playback thread (frames) and the main thread (drops), read on the main thread.
     @Volatile private var renderedFrames = 0L
@@ -115,14 +122,42 @@ internal class KompozMediaPlayer private constructor(
     /** The previous frame handed to the surface (µs), to learn an unknown frame rate from playback. */
     private var lastPresentedUs = -1L
 
-    init {
+    /** What the worker made for the session: the player, what it decodes into, how it reads, its media's source. */
+    private class Made(
+        val player: ExoPlayer,
+        val buffers: KompozVideoBuffers?,
+        val frames: KompozVideoFrames?,
+        val upstream: DataSource.Factory,
+        val source: DataSource.Factory,
+        /** The media's source; none where the app lacks its format's module ([missing] says which). */
+        val media: MediaSource?,
+        val missing: String?,
+    )
+
+    /** The player made on [MAKER] for [uri], then handed over on the main thread. */
+    private fun start(context: Context, uri: String, headers: Map<String, String>, cacheBytes: Long, softwareVideo: Int) {
+        MAKER.execute {
+            val made = try {
+                make(context, uri, headers, cacheBytes, softwareVideo)
+            } catch (e: Exception) {
+                val why = "ExoPlayer couldn't be made: $e".toByteArray()
+                MAIN.post { if (!released) nativeError(session, ERROR_CODE_UNSPECIFIED, why) }
+                return@execute
+            }
+            // (when the main thread is next idle: right after a frame, not in the middle of one)
+            whenIdle { handover.arrived(made) { adopt(it, uri) } }
+        }
+    }
+
+    /** On [MAKER]: the session's reads, what it decodes into, its media's source and the player (not yet prepared). */
+    private fun make(context: Context, uri: String, headers: Map<String, String>, cacheBytes: Long, softwareVideo: Int): Made {
         val manageFocus = interruption == INTERRUPTION_DO_NOT_MIX
         // Every HTTP request of the session (the media and what it refers to) carries the headers.
-        upstream = DefaultDataSource.Factory(
+        val upstream = DefaultDataSource.Factory(
             context,
             DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(headers),
         )
-        source = if (cacheBytes > 0) {
+        val source = if (cacheBytes > 0) {
             CacheDataSource.Factory()
                 .setCache(cache(context, cacheBytes))
                 .setUpstreamDataSourceFactory(upstream)
@@ -130,24 +165,47 @@ internal class KompozMediaPlayer private constructor(
         } else {
             upstream
         }
-        val p = ExoPlayer.Builder(context)
-            // (the audio effects in the audio chain: KompozAudioEffects)
-            .setRenderersFactory(KompozRenderersFactory(context, KompozAudioEffects(session), session, softwareVideo).setEnableDecoderFallback(true))
-            .setHandleAudioBecomingNoisy(manageFocus)
-            .setWakeMode(if (manageFocus) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NONE)
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                manageFocus,
-            )
-            .setPauseAtEndOfMediaItems(false)
-            // Start as soon as a little is buffered (ExoPlayer waits for 2.5 s by default), and never retry a
-            // request the server refused: an HTTP 4xx is the source's error.
-            .setLoadControl(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
-                    .build(),
-            )
-            .build()
+        val missing = KompozStreamingModules.missing(uri)
+        val media = if (missing == null) mediaSource(uri, upstream, source) else null
+        val buffers = if (audioOnly || !nativeUsesHardwareBuffers()) null else KompozVideoBuffers(session) { fallBackToCopies() }
+        val frames = if (audioOnly || buffers?.surface != null) null else KompozVideoFrames(session)
+        val player = try {
+            ExoPlayer.Builder(context)
+                // (built here, used on the main thread: KompozR's UI thread, where the native session calls it)
+                .setLooper(Looper.getMainLooper())
+                // (the audio effects in the audio chain: KompozAudioEffects)
+                .setRenderersFactory(KompozRenderersFactory(context, KompozAudioEffects(session), session, softwareVideo).setEnableDecoderFallback(true))
+                .setHandleAudioBecomingNoisy(manageFocus)
+                .setWakeMode(if (manageFocus) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NONE)
+                .setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                    manageFocus,
+                )
+                .setPauseAtEndOfMediaItems(false)
+                // Start as soon as a little is buffered (ExoPlayer waits for 2.5 s by default), and never retry a
+                // request the server refused: an HTTP 4xx is the source's error.
+                .setLoadControl(
+                    DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
+                        .build(),
+                )
+                .build()
+        } catch (e: Exception) {
+            frames?.release()
+            buffers?.release()
+            throw e
+        }
+        return Made(player, buffers, frames, upstream, source, media, missing)
+    }
+
+    /** On the main thread: the player handed over, set up and prepared (what was asked meanwhile is done next). */
+    private fun adopt(made: Made, uri: String) {
+        val p = made.player
+        player = p
+        buffers = made.buffers
+        frames = made.frames
+        upstream = made.upstream
+        source = made.source
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             // The stream's default audio plays, as on every platform: not the one in the device's languages.
             .setPreferredAudioLanguages()
@@ -193,15 +251,15 @@ internal class KompozMediaPlayer private constructor(
         p.addListener(Events())
         (buffers?.surface ?: frames?.surface)?.let(p::setVideoSurface)
         buffers?.let { BUFFERS[session] = it }
-        player = p
-        val missing = KompozStreamingModules.missing(uri)
-        if (missing == null) {
-            p.setMediaSource(mediaSource(uri))
+        val media = made.media
+        if (media != null) {
+            p.setMediaSource(media)
             p.playWhenReady = false
             p.prepare()
             readSampleAspects(uri)
         } else {
-            // (after open returns: the native session exists when its error comes)
+            // (after this returns: what was asked meanwhile is done first, as it was before the error came)
+            val missing = made.missing.orEmpty()
             main.post { if (!released) nativeError(session, ERROR_MANIFEST_UNSUPPORTED, missing.toByteArray()) }
         }
     }
@@ -266,8 +324,13 @@ internal class KompozMediaPlayer private constructor(
      * [uri]'s media source: read from its stored copy when it is downloaded whole (KompozMediaDownloads' cache,
      * network or not), else through the session's own reads; its format's (progressive, HLS, DASH, Smooth Streaming)
      * as DefaultMediaSourceFactory finds it. One source an item, so that a queued item is read from where it is too.
+     * (The first on [MAKER], the session's reads given: the stored copy's lookup reads a database.)
      */
-    private fun mediaSource(uri: String): MediaSource {
+    private fun mediaSource(
+        uri: String,
+        upstream: DataSource.Factory = this.upstream,
+        source: DataSource.Factory = this.source,
+    ): MediaSource {
         val stored = if (uri.startsWith("http://") || uri.startsWith("https://")) {
             KompozMediaDownloads.storedSource(appContext, uri, upstream)
         } else {
@@ -427,8 +490,7 @@ internal class KompozMediaPlayer private constructor(
     private var native: android.view.Surface? = null
 
     /** The video into a SurfaceView's [surface] (composited by the system), or (null) frames to KompozR again. */
-    fun setNativeSurface(surface: android.view.Surface?) {
-        if (released) return
+    fun setNativeSurface(surface: android.view.Surface?) = handover.run {
         native = surface
         player.setVideoSurface(surface ?: buffers?.surface ?: frames?.surface)
     }
@@ -594,17 +656,18 @@ internal class KompozMediaPlayer private constructor(
         else f.sampleMimeType.orEmpty()
 
     // ---- What the native session calls (on the main thread) --------------------------------------------------
+    //
+    // (stage 18) Before the player is handed over, what is asked is kept and done to it as it arrives, in order
+    // ([KompozPlayerHandover.run]); what is asked to know is answered as of a player not yet prepared.
 
-    fun play() {
-        if (released) return
+    fun play() = handover.run {
         commandedPlaying = true
         requestFocus()
         // (at the end, ExoPlayer stays ended until a seek: the common code seeks back before it plays again)
         player.play()
     }
 
-    fun pause() {
-        if (released) return
+    fun pause() = handover.run {
         commandedPlaying = false
         player.pause()
         abandonFocus()
@@ -613,53 +676,51 @@ internal class KompozMediaPlayer private constructor(
     /** A seek to [positionMs], already where the contract wants it (the native side aims frame-exact seeks). */
     fun seekTo(positionMs: Long) {
         if (released) return
-        ended = false
-        player.seekTo(positionMs)
+        if (!handover.arrived) startMs = positionMs
+        handover.run {
+            ended = false
+            player.seekTo(positionMs)
+        }
     }
 
-    fun setSeekMode(closestSync: Boolean) {
-        if (!released) player.setSeekParameters(if (closestSync) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
+    fun setSeekMode(closestSync: Boolean) = handover.run {
+        player.setSeekParameters(if (closestSync) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
     }
 
     /** The frame rate of the video (its format's, else what playback showed); 0 when unknown. */
-    fun frameRate(): Float = frameRate.takeIf { it > 0f } ?: player.videoFormat?.frameRate?.takeIf { it > 0f } ?: 0f
-
-    fun setVolume(volume: Float) {
-        if (!released) player.volume = volume
+    fun frameRate(): Float = handover.ask(0f) { _ ->
+        frameRate.takeIf { it > 0f } ?: player.videoFormat?.frameRate?.takeIf { it > 0f } ?: 0f
     }
 
-    fun setPlayback(rate: Float, pitch: Float) {
-        if (!released) player.playbackParameters = PlaybackParameters(rate, pitch)
+    fun setVolume(volume: Float) = handover.run { player.volume = volume }
+
+    fun setPlayback(rate: Float, pitch: Float) = handover.run { player.playbackParameters = PlaybackParameters(rate, pitch) }
+
+    fun setSkipSilence(skip: Boolean) = handover.run { player.skipSilenceEnabled = skip }
+
+    fun setLooping(looping: Boolean) = handover.run {
+        player.repeatMode = if (looping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
-    fun setSkipSilence(skip: Boolean) {
-        if (!released) player.skipSilenceEnabled = skip
-    }
-
-    fun setLooping(looping: Boolean) {
-        if (!released) player.repeatMode = if (looping) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-    }
-
-    fun queueNext(uri: ByteArray) {
-        if (released) return
-        clearNext()
+    fun queueNext(uri: ByteArray) = handover.run {
+        clearQueued()
         val next = String(uri)
         // (a format the app has no module for isn't queued: the common code opens it after this one, and says why)
         if (KompozStreamingModules.missing(next) == null) player.addMediaSource(mediaSource(next))
     }
 
-    fun clearNext() {
-        if (released) return
+    fun clearNext() = handover.run { clearQueued() }
+
+    private fun clearQueued() {
         val after = player.currentMediaItemIndex + 1
         if (player.mediaItemCount > after) player.removeMediaItems(after, player.mediaItemCount)
     }
 
-    fun selectTrack(groupIndex: Int, trackIndex: Int) {
-        if (released) return
-        val group = player.currentTracks.groups.getOrNull(groupIndex) ?: return
-        if (trackIndex !in 0 until group.length) return
+    fun selectTrack(groupIndex: Int, trackIndex: Int) = handover.run {
+        val group = player.currentTracks.groups.getOrNull(groupIndex) ?: return@run
+        if (trackIndex !in 0 until group.length) return@run
         // (one no decoder plays would leave nothing playing)
-        if (!group.isTrackSupported(trackIndex, true)) return
+        if (!group.isTrackSupported(trackIndex, true)) return@run
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(group.type, false)
             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, trackIndex))
@@ -667,8 +728,7 @@ internal class KompozMediaPlayer private constructor(
     }
 
     /** Back to ExoPlayer's own choice for type (0 audio, 1 video, 2 text: none). */
-    fun clearTrackSelection(type: Int) {
-        if (released) return
+    fun clearTrackSelection(type: Int) = handover.run {
         val c = when (type) {
             0 -> C.TRACK_TYPE_AUDIO
             1 -> C.TRACK_TYPE_VIDEO
@@ -684,13 +744,13 @@ internal class KompozMediaPlayer private constructor(
     /** The position (at the end: the duration, where ExoPlayer may stop a little short of it). */
     fun position(): Long {
         if (released) return 0L
-        if (ended) return player.duration.takeIf { it != C.TIME_UNSET } ?: player.currentPosition
-        return player.currentPosition
+        return handover.ask(startMs) { _ ->
+            if (ended) player.duration.takeIf { it != C.TIME_UNSET } ?: player.currentPosition else player.currentPosition
+        }
     }
 
     /** `[rendered, dropped, bufferedAhead, displayedFrame (-1: none), seekableStart, seekableEnd (-1: no window)]`. */
-    fun snapshot(): LongArray {
-        if (released) return longArrayOf(0, 0, 0, -1, -1, -1)
+    fun snapshot(): LongArray = handover.ask(longArrayOf(0, 0, 0, -1, -1, -1)) {
         var start = -1L
         var end = -1L
         if (player.isCurrentMediaItemLive && player.isCurrentMediaItemSeekable && !player.currentTimeline.isEmpty) {
@@ -700,19 +760,39 @@ internal class KompozMediaPlayer private constructor(
                 end = window.durationMs
             }
         }
-        return longArrayOf(renderedFrames, droppedFrames, player.totalBufferedDuration, presentedMs, start, end)
+        longArrayOf(renderedFrames, droppedFrames, player.totalBufferedDuration, presentedMs, start, end)
     }
 
     fun release() {
         if (released) return
-        released = true
+        val made = handover.release()
         main.removeCallbacksAndMessages(null)
         abandonFocus()
-        player.clearVideoSurface()
-        player.release()
-        frames?.release()
-        BUFFERS.remove(session)
-        buffers?.release()
+        // (one not handed over yet is let go as it arrives)
+        if (made != null) letGo(player, frames, buffers)
+    }
+
+    /**
+     * (stage 18) [p] let go without holding the main thread: stopped — its decoders, its sound and its loads released
+     * on its playback thread, where ExoPlayer's release would have waited for them (20-35 ms of a phone's UI thread)
+     * —, then released once that thread is done with the stop (its release then only ends the thread, a moment), and
+     * what it decoded into after it. A playback thread that doesn't get there within [RELEASE_WAIT_MS] (a decoder
+     * stuck) is waited for by the release itself, as before (ExoPlayer's own time-out).
+     */
+    private fun letGo(p: ExoPlayer, frames: KompozVideoFrames?, buffers: KompozVideoBuffers?) {
+        p.stop()
+        val done = KompozOnce {
+            p.release()
+            frames?.release()
+            if (buffers != null) {
+                BUFFERS.remove(session, buffers)
+                buffers.release()
+            }
+        }
+        // (the playback thread's messages are handled in order: this one after the stop; then when the main thread
+        // is next idle, right after a frame)
+        Handler(p.playbackLooper).post { whenIdle(done::run) }
+        MAIN.postDelayed(done::run, RELEASE_WAIT_MS)
     }
 
     // ---- Audio focus beyond ExoPlayer's -------------------------------------------------------------------------
@@ -769,6 +849,12 @@ internal class KompozMediaPlayer private constructor(
         /** PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED: the source's error (a format the app can't play). */
         private const val ERROR_MANIFEST_UNSUPPORTED = 3004
 
+        /** PlaybackException.ERROR_CODE_UNSPECIFIED: the player couldn't be made. */
+        private const val ERROR_CODE_UNSPECIFIED = 1000
+
+        /** How long a released player's playback thread is given to be done with its stop before it is released all the same. */
+        private const val RELEASE_WAIT_MS = 1_000L
+
         /** The application's context (the activity's, given as it is created): the players' and thumbnails'. */
         @Volatile private var context: Context? = null
 
@@ -804,7 +890,32 @@ internal class KompozMediaPlayer private constructor(
             val fields = String(headers).split('\u0000').dropLast(1)
             val map = LinkedHashMap<String, String>()
             for (i in 0 until fields.size / 2) map[fields[2 * i]] = fields[2 * i + 1]
-            return KompozMediaPlayer(session, c, String(uri), map, audioOnly, interruption, cacheBytes, softwareVideo)
+            return KompozMediaPlayer(session, c, audioOnly, interruption).also {
+                it.start(c, String(uri), map, cacheBytes, softwareVideo)
+            }
+        }
+
+        /** (stage 18) Where the players are made: a worker of their own, one at a time. */
+        private val MAKER = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
+            Thread(work, "kompoz-media-open").apply { isDaemon = true }
+        }
+
+        /** The main thread's handler for what outlives a session's own posts (a player handed over, let go). */
+        private val MAIN = Handler(Looper.getMainLooper())
+
+        /**
+         * [work] on the main thread when it is next idle (any thread): its queue empty, as it is right after a frame
+         * until the display's next beat, so that a millisecond or two of it (a player's set-up or its last release)
+         * doesn't make a frame late. (Posted first: a message wakes a main thread asleep with nothing to do, whose
+         * idle handlers then run at once.)
+         */
+        private fun whenIdle(work: () -> Unit) {
+            MAIN.post {
+                Looper.myQueue().addIdleHandler {
+                    work()
+                    false
+                }
+            }
         }
 
         /** The players' disk cache, shared by them all (made again with another size). */

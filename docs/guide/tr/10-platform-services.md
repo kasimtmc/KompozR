@@ -885,6 +885,12 @@ altyazıları, perdesi korunan hız, döngüler, atlamalar, yerel katman ve kü�
 `set_default_android_engine` bunu bütün uygulama için, `create_media_playback_state(android_engine = …)` tek bir
 oynatıcı için söyler.
 
+Hiçbir motor bir oynatıcı açılırken ya da giderken arayüz iş parçacığını bekletmez: görünüme kaydırılıp yeniden
+çıkarılan bir video bölümü kaydırmayı akıcı bırakır. ExoPlayer'ın oynatıcısı kendine ait bir iş parçacığında kurulur
+ve arayüz iş parçacığı ilk boş kaldığında ona verilir (uygulamanın bu arada istedikleri o zaman sırayla yapılır);
+bırakılan bir oynatıcı hemen durdurulur, çözücüleri oynatma iş parçacığında bırakılır, o iş parçacığı işini bitirince de
+oynatıcı bırakılır. MediaCodec motorunun oynatıcısı baştan kendi iş parçacığıdır.
+
 İkisi de bir ortamın ses izlerini aynı biçimde listeler, AC-3, E-AC-3 ve DTS olanları da; her birini kodlamasının MIME
 türüyle (`sample_mime_type`, Kotlin'de `sampleMimeType`, Media3'ün adlarıyla: `audio/ac3`, `audio/eac3`,
 `audio/vnd.dts`, `video/hevc`, …; her platformun motoru söyleyebildiği yerde doldurur). Aygıtta çözücüsü olmayan bir
