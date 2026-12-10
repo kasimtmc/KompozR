@@ -10,7 +10,7 @@ pub const DAILY_VISITS: [i32; 30] = [
 
 #[kompozable]
 pub fn VisitsChart(#[default(Modifier)] modifier: Modifier) {
-    let model = remember(|| {
+    let model = remember({
         let columns = ColumnCartesianLayerModel::build(|s| s.series(DAILY_VISITS));
         CartesianChartModel::new(vec![Arc::new(columns)], ExtraStore::new())
     });

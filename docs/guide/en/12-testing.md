@@ -42,8 +42,8 @@ use kompoz::test::KompozTestRule;
 
 #[kompozable]
 pub fn Likes() {
-    let likes = remember(|| mutable_state_of(0));
-    Button(on_click = || likes.set(likes.get() + 1), content = || Text(format!("Likes: {}", likes.get())));
+    let mut likes = remember(mutable_state_of(0));
+    Button(on_click = likes += 1, content = { Text(format!("Likes: {likes}")) });
 }
 
 // A headless test: compose, find nodes by what they show, act on them, check what changed.

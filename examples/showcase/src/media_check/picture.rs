@@ -350,12 +350,11 @@ pub fn MediaCheck() {
     let player = remember_video_player_state();
     let layer = remember_graphics_layer();
     let display_hdr = kompoz::ui::platform::LocalHdrCapabilities.current().is_hdr();
-    let (p, l) = (player.clone(), layer.clone());
     // (stage 18) KompozR's decoders on the web: the fixtures' folder, and whether only they are checked
     let software = kompoz::runtime::environment::var("KOMPOZ_MEDIA_SOFTWARE");
     let only_software = kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK").is_some_and(|v| v == "software");
     let platform = LocalPlatform.current().get();
-    LaunchedEffect((), async move {
+    LaunchedEffect((), {
         if only_software {
             let result = match &software {
                 Some(base) => super::software::steps(base, platform).await,
@@ -368,21 +367,21 @@ pub fn MediaCheck() {
             exit_application();
             return;
         }
-        let result = steps(p.clone(), l).await;
+        let result = steps(player.clone(), layer).await;
         // (stage 17 V6b: then the browser's media session, on the same playback)
         let result = match result {
-            Ok(()) => super::session::steps(p.playback()).await,
+            Ok(()) => super::session::steps(player.playback()).await,
             failed => failed,
         };
         // (stage 17 V6a: then adaptive streams, their variants and downloads, by KompozR's own player over Media
         // Source Extensions, from the xtask's stream server)
         let result = match result {
-            Ok(()) => super::streams::steps(&p.playback()).await,
+            Ok(()) => super::streams::steps(&player.playback()).await,
             failed => failed,
         };
         // (stage 17 V7: then an HDR clip on a display said to be HDR: the canvas in HDR while it shows)
         let result = match result {
-            Ok(()) => hdr(&p, display_hdr).await,
+            Ok(()) => hdr(&player, display_hdr).await,
             failed => failed,
         };
         // (stage 18: then pictures the browser doesn't decode, by KompozR's decoders)
@@ -396,13 +395,12 @@ pub fn MediaCheck() {
         }
         exit_application();
     });
-    let recorded = layer.clone();
     Column(
-        content = move || {
+        content = {
             VideoPlayerSurface(
                 player.clone(),
                 modifier = Modifier.size_wh(240.dp(), 135.dp()).draw_with_content({
-                    let layer = recorded.clone();
+                    let layer = layer.clone();
                     move |scope| {
                         let s = scope.size();
                         let size = IntSize::new(s.width.round() as i32, s.height.round() as i32);

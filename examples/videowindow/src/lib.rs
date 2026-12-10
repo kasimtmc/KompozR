@@ -47,20 +47,17 @@ fn check_asked() -> bool {
 fn Player() {
     let activity = LocalActivity.current();
     let in_pip = remember_is_in_pip_mode();
-    let playing = remember(|| mutable_state_of(true));
-    let brightness = remember(|| mutable_state_of(WindowManagerLayoutParams::BRIGHTNESS_OVERRIDE_NONE));
-    let landscape = remember(|| mutable_state_of(false));
-    let immersive = remember(|| mutable_state_of(false));
+    let mut playing = remember(mutable_state_of(true));
+    let mut brightness = remember(mutable_state_of(WindowManagerLayoutParams::BRIGHTNESS_OVERRIDE_NONE));
+    let mut landscape = remember(mutable_state_of(false));
+    let mut immersive = remember(mutable_state_of(false));
     // The window's parameters: a 16:9 window entered by itself as the user leaves, with the play/pause action.
-    let (a, p) = (activity.clone(), playing.clone());
-    LaunchedEffect(playing.get(), async move {
-        let Some(activity) = a else { return };
-        let pp = p.clone();
-        let icon = if p.get() { "ic_media_pause" } else { "ic_media_play" };
-        let toggle =
-            RemoteAction(RemoteActionIcon::create_with_resource("android", icon), "Play", "Play or pause", move || {
-                pp.set(!pp.get());
-            });
+    LaunchedEffect(playing, {
+        let Some(activity) = activity else { return };
+        let icon = if playing { "ic_media_pause" } else { "ic_media_play" };
+        let toggle = RemoteAction(RemoteActionIcon::create_with_resource("android", icon), "Play", "Play or pause", {
+            playing = !playing
+        });
         let params = PictureInPictureParamsBuilder()
             .set_aspect_ratio(Some(Rational(16, 9)))
             .set_auto_enter_enabled(true)
@@ -69,31 +66,30 @@ fn Player() {
             .build();
         activity.set_picture_in_picture_params(&params);
     });
-    let mut window = Modifier.fill_max_size().background(Color::Black).screen_brightness(brightness.get());
-    if landscape.get() {
+    let mut window = Modifier.fill_max_size().background(Color::Black).screen_brightness(brightness);
+    if landscape {
         window = window.screen_orientation(ActivityInfo::SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
-    if immersive.get() {
+    if immersive {
         window = window.hide_system_bars();
     }
-    let p = playing.clone();
     Column(
         modifier = window,
-        content = move || {
-            let p = p.clone();
+        content = {
             AndroidExternalSurface(
                 modifier = Modifier.fill_max_width().aspect_ratio(16.0 / 9.0).picture_in_picture_source_rect_hint(),
-                on_init = move |scope| {
-                    let p = p.clone();
+                on_init = |scope| {
+                    // (the surface's own closures are plain Rust's: the state's handle, cloned for each)
+                    let playing = state!(playing);
                     scope.on_surface(move |_, surface, width, height| {
-                        let p = p.clone();
+                        let playing = playing.clone();
                         async move {
                             let size = Rc::new(Cell::new((width, height)));
                             let s = size.clone();
                             surface.on_changed(move |_, w, h| s.set((w, h)));
                             let mut hue = 0.0_f32;
                             while surface.is_valid() {
-                                if p.get() {
+                                if playing.get() {
                                     hue = (hue + 2.0) % 360.0;
                                 }
                                 let c = Color::hsv(hue, 0.8, 0.9, 1.0);
@@ -108,26 +104,21 @@ fn Player() {
                 },
             );
             if !in_pip {
-                let a = activity.clone();
-                Row(content = move || {
-                    let a = a.clone();
+                Row(content = {
                     Button(
-                        on_click = move || {
-                            if let Some(activity) = &a {
+                        on_click = {
+                            if let Some(activity) = &activity {
                                 activity.enter_picture_in_picture_mode(&PictureInPictureParamsBuilder().build());
                             }
                         },
-                        content = || Text("PiP"),
+                        content = { Text("PiP") },
                     );
-                    let b = brightness.clone();
                     Button(
-                        on_click = move || b.set(if b.get() < 0.0 { 0.2 } else { (b.get() + 0.4).min(1.0) }),
-                        content = || Text("Brighter"),
+                        on_click = brightness = if brightness < 0.0 { 0.2 } else { (brightness + 0.4).min(1.0) },
+                        content = { Text("Brighter") },
                     );
-                    let l = landscape.clone();
-                    Button(on_click = move || l.set(!l.get()), content = || Text("Rotate"));
-                    let i = immersive.clone();
-                    Button(on_click = move || i.set(!i.get()), content = || Text("Full"));
+                    Button(on_click = { landscape = !landscape }, content = { Text("Rotate") });
+                    Button(on_click = { immersive = !immersive }, content = { Text("Full") });
                 });
             }
         },
@@ -173,17 +164,17 @@ struct Seen {
 #[kompozable]
 fn Check() {
     let seen: Rc<Seen> = remember(Rc::default);
-    let surfaces = remember(|| mutable_state_of(true));
-    let window = remember(|| mutable_state_of(false));
+    // (handles: the steps change them)
+    let surfaces = remember(mutable_state_of(true));
+    let window = remember(mutable_state_of(false));
     let activity = LocalActivity.current();
     let in_pip = remember_is_in_pip_mode();
-    let pip = remember(|| Rc::new(Cell::new(false)));
+    let pip = remember(Rc::new(Cell::new(false)));
     pip.set(in_pip);
     seen.landscape.set(LocalConfiguration.current().orientation() == Configuration::ORIENTATION_LANDSCAPE);
     seen.status_bars.set(WindowInsets::are_status_bars_visible());
-    let (s, su, w, a, pp) = (seen.clone(), surfaces.clone(), window.clone(), activity.clone(), pip.clone());
-    LaunchedEffect((), async move {
-        match steps(&s, &su, &w, a, &pp).await {
+    LaunchedEffect((), {
+        match steps(&seen, &surfaces, &window, activity, &pip).await {
             Ok(()) => say("passed"),
             Err(why) => say(&format!("FAILED: {why}")),
         }
@@ -194,15 +185,14 @@ fn Check() {
         root = root.screen_orientation(ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE).hide_system_bars();
     }
     let shown = surfaces.get();
-    let s = seen.clone();
     Column(
         modifier = root,
-        content = move || {
+        content = {
             Spacer(Modifier.height(80.dp()));
             if !shown {
                 return;
             }
-            let (told, probes) = (s.clone(), s.clone());
+            let probes = seen.clone();
             Box(
                 modifier = Modifier
                     .fill_max_width()
@@ -222,12 +212,11 @@ fn Check() {
                             .join(" ");
                         *p = format!("{picture} {controls} {rest}");
                     }),
-                content = move || {
-                    let told = told.clone();
+                content = {
                     AndroidExternalSurface(
                         modifier = Modifier.fill_max_size(),
-                        on_init = move |scope| {
-                            let told = told.clone();
+                        on_init = |scope| {
+                            let told = seen.clone();
                             scope.on_surface(move |_, surface, width, height| {
                                 let told = told.clone();
                                 async move {
@@ -250,7 +239,7 @@ fn Check() {
                         Modifier.align(Alignment::BottomCenter).fill_max_width().height(24.dp()).background(CONTROLS));
                 },
             );
-            let (told, probes) = (s.clone(), s.clone());
+            let probes = seen.clone();
             AndroidEmbeddedExternalSurface(
                 modifier = Modifier.padding(16.dp()).size(96.dp()).on_globally_positioned(move |c| {
                     let b = c.bounds_in_window();
@@ -268,8 +257,8 @@ fn Check() {
                         b.center().y as i32
                     );
                 }),
-                on_init = move |scope| {
-                    let told = told.clone();
+                on_init = |scope| {
+                    let told = seen.clone();
                     scope.on_surface(move |_, surface, width, height| {
                         let told = told.clone();
                         async move {

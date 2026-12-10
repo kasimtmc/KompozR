@@ -36,10 +36,9 @@ pub fn CartScreen() {
     let vm: Rc<CartViewModel> = view_model();
     let items = vm.items().collect_as_state_with_lifecycle();
     Column(
-        content = move || {
+        content = {
             Text(format!("{} in the cart", items.get().len()));
-            let vm = vm.clone();
-            Button(on_click = move || vm.add("Apple"), content = || Text("Add an apple"));
+            Button(on_click = { vm.add("Apple") }, content = { Text("Add an apple") });
         },
     );
 }

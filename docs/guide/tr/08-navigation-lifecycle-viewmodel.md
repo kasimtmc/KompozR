@@ -62,25 +62,23 @@ pub fn AppNavigation() {
     NavHost_of(
         nav.clone(),
         Home,
-        builder = move |graph: &mut NavGraphBuilder| {
+        builder = |graph: &mut NavGraphBuilder| {
+            // (a destination's closure, given to a plain method, is Rust's own: `move`, its own handle)
             let to_profile = nav.clone();
             graph.kompozable_of::<Home>(move |_, _| {
-                let nav = to_profile.clone();
-                Button(on_click = move || nav.navigate(Profile { id: 7 }), content = || Text("Open profile 7"));
+                Button(on_click = { to_profile.navigate(Profile { id: 7 }) }, content = { Text("Open profile 7") });
             });
             let back = nav.clone();
             graph.kompozable_of::<Profile>(move |_, entry: NavBackStackEntry| {
                 let profile = entry.to_route::<Profile>();
-                let nav = back.clone();
                 Column(
-                    content = move || {
+                    content = {
                         Text(format!("Profile {}", profile.id));
-                        let nav = nav.clone();
                         Button(
-                            on_click = move || {
-                                nav.pop_back_stack();
+                            on_click = {
+                                back.pop_back_stack();
                             },
-                            content = || Text("Back"),
+                            content = { Text("Back") },
                         );
                     },
                 );
@@ -175,10 +173,9 @@ pub fn CartScreen() {
     let vm: Rc<CartViewModel> = view_model();
     let items = vm.items().collect_as_state_with_lifecycle();
     Column(
-        content = move || {
+        content = {
             Text(format!("{} in the cart", items.get().len()));
-            let vm = vm.clone();
-            Button(on_click = move || vm.add("Apple"), content = || Text("Add an apple"));
+            Button(on_click = { vm.add("Apple") }, content = { Text("Add an apple") });
         },
     );
 }

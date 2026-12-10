@@ -10,7 +10,11 @@
 //! - lets its parameters have defaults, `#[default(expr)]`, and be named at the call (`Text("x", style = s)`);
 //! - rewrites its body: calls into the callees' builders, closures passed to calls into ones capturing clones of
 //!   the locals they use, memoized by them (see `transform`). `#[kompozable(plain(name, …))]` leaves the calls of
-//!   those names as written (methods of other types named as a `#[named]` one of the API index).
+//!   those names as written (methods of other types named as a `#[named]` one of the API index);
+//! - (stage 18) takes Kotlin's lambda forms where a parameter takes a lambda (`content = { … }`, `on_click = count
+//!   += 1`, `remember(mutable_state_of(0))`, `{ cups = it }`) and state variables (`let mut count =
+//!   remember(mutable_state_of(0))`: `count` its value, `count += 1` a write, `state!(count)` the state; see
+//!   `transform`).
 //!
 //! `#[named]` gives the same named and defaulted parameters to a plain function or to the methods of an impl block;
 //! `#[named(trait Name)]` on an impl puts its methods into a trait implemented for the type, so a crate can add

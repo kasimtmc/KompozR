@@ -6,12 +6,12 @@ pub fn Browser() {
     let state = remember_web_view_state("https://example.org");
     let navigator = remember_web_view_navigator();
     Column(
-        content = || {
-            Row(content = || {
+        content = {
+            Row(content = {
                 Button(
-                    on_click = || navigator.navigate_back(),
+                    on_click = { navigator.navigate_back() },
                     enabled = navigator.can_go_back(),
-                    content = || Text("Back"),
+                    content = { Text("Back") },
                 );
                 Text(state.page_title().unwrap_or_else(|| "Loading…".to_string()));
             });

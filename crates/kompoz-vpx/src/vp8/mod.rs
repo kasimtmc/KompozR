@@ -11,6 +11,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use crate::bool_decoder::BoolDecoder;
 use crate::frame::{ColorSpace, Frame, FramePool, Pixel, Samples};
 use crate::wavefront::{AbortOnDrop, AbortOnUnwind, FailOnUnwind, Halo, Pipe};
+use crate::workers::Workers;
 use crate::{Error, Result};
 use loopfilter::{Above, MbFilter};
 use modes::*;
@@ -82,6 +83,8 @@ pub struct Vp8Decoder {
     /// The macroblock records of the frame being decoded, with a border row above and column on the left.
     mbs: Vec<MbInfo>,
     threads: usize,
+    /// The threads decoding and filtering rows, kept from frame to frame.
+    workers: Workers,
 }
 
 impl Default for Vp8Decoder {
@@ -127,6 +130,7 @@ impl Vp8Decoder {
             last_shown: None,
             mbs: Vec::new(),
             threads: threads.max(1),
+            workers: Workers::default(),
         }
     }
 
@@ -583,7 +587,7 @@ impl Vp8Decoder {
                     }
                     Ok(())
                 };
-                std::thread::scope(|s| {
+                self.workers.scope(|s| {
                     let decoding: Vec<_> = (0..decoders).map(|i| s.spawn(move || decode(i))).collect();
                     let filtering: Vec<_> = if lf_on {
                         (decoders + 1..threads).map(|_| s.spawn(filter_rows)).collect()
@@ -616,7 +620,7 @@ impl Vp8Decoder {
                 decode_rows()
             } else {
                 // The decoding on this thread, the filtering on the others (a wavefront of rows), then here too.
-                std::thread::scope(|s| {
+                self.workers.scope(|s| {
                     let workers: Vec<_> = (1..threads).map(|_| s.spawn(filter_rows)).collect();
                     let r = {
                         let _fail = FailOnUnwind(&pipe);

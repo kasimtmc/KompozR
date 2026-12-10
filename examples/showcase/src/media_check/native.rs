@@ -19,20 +19,20 @@ pub const BAND: Color = Color::from_argb(0x80FFFFFF);
 #[kompozable]
 pub fn MediaCheck() {
     let player = remember_video_player_state();
-    let p = player.clone();
-    LaunchedEffect((), async move {
+    LaunchedEffect((), {
         // (the bars clip in the container each platform's engine opens: AVFoundation and Media Foundation no MKV)
-        p.open_uri(Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension)).as_str());
+        player.open_uri(Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension)).as_str());
         let start = kompoz::runtime::clock::Instant::now();
-        while !(p.has_media() && p.is_playing()) && p.error().is_none() && start.elapsed().as_secs() < 20 {
+        while !(player.has_media() && player.is_playing()) && player.error().is_none() && start.elapsed().as_secs() < 20
+        {
             kompoz::coroutines::delay_ms(50).await;
         }
-        if !(p.has_media() && p.is_playing()) {
-            say(&format!("FAILED: the bars don't play ({:?})", p.error()));
+        if !(player.has_media() && player.is_playing()) {
+            say(&format!("FAILED: the bars don't play ({:?})", player.error()));
             exit_application();
             return;
         }
-        p.set_repeat_mode(kompoz::media_engine::RepeatMode::ONE);
+        player.set_repeat_mode(kompoz::media_engine::RepeatMode::ONE);
         kompoz::coroutines::delay_ms(1500).await;
         say("native layer shown: the picture at 0,0 640x360 (window px), the translucent band at 0,120 640x60, the \
              controls at 0,300 640x60");
@@ -47,16 +47,16 @@ pub fn MediaCheck() {
     let px = move |v: f32| (v / density.density).dp();
     Box(
         modifier = Modifier.size_wh(px(640.0), px(360.0)),
-        content = move || {
+        content = {
             VideoPlayerSurface(
                 player.clone(),
                 modifier = Modifier.fill_max_size(),
                 content_scale = ContentScale::FillBounds,
                 surface_type = VideoSurfaceType::NativeLayer,
-                overlay = move || {
+                overlay = {
                     Box(
                         modifier = Modifier.fill_max_size(),
-                        content = move || {
+                        content = {
                             Box(modifier = Modifier
                                 .align(Alignment::TopStart)
                                 .offset(0.dp(), px(120.0))

@@ -5,7 +5,7 @@ use kompoz::prelude::*;
 #[kompozable]
 pub fn Inbox(name: String, unread: i32) {
     Column(
-        content = move || {
+        content = {
             Image(painter_resource(Res::drawable::logo()), Some(string_resource(Res::string::app_name())));
             // Strings in the UI's language, with their arguments; plurals by the language's rules.
             Text(string_resource_formatted(Res::string::welcome(), &[&name]));
