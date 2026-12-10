@@ -117,10 +117,14 @@ impl Default for Vp9Decoder {
 }
 
 impl Vp9Decoder {
-    /// A decoder using as many threads as the machine has (at most 8), decoding frame-parallel if that is two or
-    /// more ([`Vp9Decoder::with_threads_auto`]).
+    /// A decoder using as many threads as the machine has cores (at most 8; [`kompoz_cpus::all_cores`], slow ones
+    /// included), decoding frame-parallel if that is two or more ([`Vp9Decoder::with_threads_auto`]). Frame-parallel
+    /// threads take the oldest frame's work as it comes rather than waiting for each other, so a slow core still
+    /// helps: on an 8-core phone with 6 fast cores it decoded 1080p at 112 frames a second on 4 threads and 127 on 8.
+    /// (VP8's [`Vp8Decoder::new`](crate::Vp8Decoder::new), whose threads wait for each other, counts fast cores
+    /// only.)
     pub fn new() -> Vp9Decoder {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        let threads = kompoz_cpus::all_cores().min(8);
         Vp9Decoder::with_threads_auto(threads)
     }
 
