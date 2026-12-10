@@ -7,7 +7,7 @@
 //! The file is read through [`ByteSource`]: a file (seeked, only the boxes and elements needed) or, where reading at
 //! will isn't possible (a page's fetched head and tail), the windows of it that were fetched.
 
-use super::dynamic::{DolbyVisionConfig, DynamicHdr, SampleCodec, hdr10plus_in_sample};
+use super::dynamic::{DolbyVisionConfig, DynamicHdr, SampleCodec, dynamic_in_sample};
 use super::grading::LogCurve;
 use super::{ColorPrimaries, ColorTransfer, VideoColor, YCbCrMatrix};
 
@@ -120,7 +120,8 @@ pub struct ContainerColor {
     pub log: Option<LogCurve>,
     /// Its video track's Dolby Vision configuration.
     pub dolby_vision: Option<DolbyVisionConfig>,
-    /// Whether its first video samples carry HDR10+ metadata.
+    /// Whether its first video samples carry dynamic HDR metadata: HDR10+'s, or (stage 18) a Dolby Vision RPU's
+    /// level 1.
     pub hdr10plus: bool,
 }
 
@@ -309,7 +310,7 @@ fn read_hdr10plus(
     // (the metadata comes before the picture's slices: the sample's first bytes are enough)
     let mut buf = vec![0; (size as usize).min(64 * 1024)];
     let n = source.read_at(offset, &mut buf);
-    hdr10plus_in_sample(&buf[..n], codec, length_size).map(|h| h.dynamic())
+    dynamic_in_sample(&buf[..n], codec, length_size)
 }
 
 /// What [`Container::read`] found.
@@ -876,7 +877,11 @@ mod tests {
                 dv.decide(false, |m| m == "video/hevc"),
                 Ok(Some((ColorTransfer::Pq, ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020)))
             );
-            assert!(c.log.is_none() && !c.hdr10plus, "{name}: {c:?}");
+            // (stage 18) their RPUs' level 1 (max 3079 of 4095: 1000 cd/m²) is each frame's dynamic metadata
+            assert!(c.log.is_none() && c.hdr10plus, "{name}: {c:?}");
+            let mut index = Hdr10PlusIndex::open_file(&fixture(name)).unwrap_or_else(|| panic!("{name}: an index"));
+            let peak = index.at(300_000).map(|d| d.scene_peak_nits).unwrap_or_default();
+            assert!((peak - 1000.0).abs() < 15.0, "{name}: {peak}");
         }
         let p5 = probe_file(&fixture("dv-p5.mp4")).dolby_vision.expect("profile 5");
         assert_eq!(p5.profile, 5);

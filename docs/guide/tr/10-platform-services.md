@@ -769,10 +769,13 @@ izi o zaman oynatılamaz diye bildirilir).
 - **Linux**: KompozR'ın çözücüleri uygulamanın sürecinde GStreamer öğeleridir (`kompozav1dec`, `kompozvp9dec`,
   `kompozvp8dec`, `kompoztheoradec`); ortamın geri kalanını — sesi, altyazıları, uyarlanabilir yayınları — GStreamer
   her zamanki gibi oynatır.
-- **Android**: ExoPlayer onları bir Media3 eklenti oluşturucusu olarak alır; MediaCodec motoru onları sesin saatine
-  göre gösterir. Android'in ayıklayıcılarının okumadığı Theora (Ogg ya da Matroska içinde) sesiyle oynar.
+- **Android**: ExoPlayer onları bir Media3 eklenti oluşturucusu olarak alır; MediaCodec motoru onları sesin saatine göre
+  gösterir. Android'in ayıklayıcılarının okumadığı Theora (Ogg ya da Matroska içinde) sesiyle oynar. Yerel bir
+  SurfaceView'da (`VideoSurfaceType::NativeLayer`) kareleri, görünümün penceresinde KompozR'a ait bir katmanda, HDR de
+  içinde, gösterilir.
 - **Windows**: süreçte kayıtlı, KompozR'ın bir Media Foundation çözücüsü; kodekler Mağaza'nın video eklentileri olmadan
-  da oynar. Kayıt sürecin tamamına aittir: farklı kiplerde oynatıcılar aynı anda açıksa en geniş olanı geçerlidir.
+  da oynar. Farklı kiplerde oynatıcılar aynı anda açık olsa da her oynatıcının kipi kendinedir; kareleri Media
+  Foundation'ın dönüştürdüğü gibi değil, KompozR'ın çözdüğü gibi gösterilir.
 - **macOS**: MP4 ve QuickTime dosyalarında ses AVFoundation'da çalmayı sürdürürken KompozR, VideoToolbox'ın
   çözemediği görüntüyü (VP8; Mac'in donanım çözücüsü yoksa VP9 ve AV1) çözer.
 - **Web**: tarayıcının o kodek için WebCodecs çözücüsü varsa o, yoksa uygulamanın modülüne derlenmiş KompozR
@@ -788,9 +791,45 @@ izi o zaman oynatılamaz diye bildirilir).
   [başvuruya](../../reference/tr/software-video-decoders.md) bakın.
 - **Başsız (headless)**: bu kodekleri KompozR'ın kendi motoru oynatır, her makinede aynı.
 
+Her platformda bu kareler çözücünün onlar için söylediklerini korur: H.273'ün adlandırdığı her renk (YCgCo, ICtCp, ST
+2085, renk koordinatlarından türetilen matrisler, film ana renkleri, BT.1361 eğrisi ve ötekiler; platformun kendi boru
+hattının adını bilmediği yerde de), her düzen ve derinlik, HDR10'un durağan üst verisi ve her karenin dinamik HDR üst
+verisi — AV1'in üst veri OBU'larındaki HDR10+ ve bir Dolby Vision RPU'sunun 1. düzeyi, WebM'in BlockAdditional'ındaki
+VP9 HDR10+'sı —; böylece ton eşleme her sahnenin tepesini izler. Dolby Vision profil 10 bir video AV1 tabanını kendi
+renkleriyle oynatır (10.1 HDR10, 10.4 HLG olarak).
+
 Platform dosyanın kabını okuyamıyorsa (macOS'ta WebM, Matroska, Ogg ve IVF; Windows'ta IVF; Windows'un okumadığı bir
-Ogg; tarayıcının oynatamadığı IVF ya da Ogg), görüntüsünü KompozR'ın kendi motoru kendi saatiyle oynatır, ses izleri
-oynatılamaz olarak listelenir. Bkz. [sınırlar](../../limits.tr.md#video-oynatıcı).
+Ogg; tarayıcının oynatamadığı IVF ya da Ogg), onu KompozR'ın kendi motoru oynatır — görüntüsünü de sesini de; sesi de
+KompozR çözer (aşağıda). Bkz. [sınırlar](../../limits.tr.md#video-oynatıcı).
+
+## KompozR'ın kendisinin çözdüğü sesler
+
+Opus, Vorbis, FLAC, MPEG sesi (MP3 ile Katman I ve II) ve PCM (WAV'ın, Matroska'nın, QuickTime'ın ve MP4'ün; A-law ve
+μ-law da) platformun çözemediği yerde KompozR'ın Rust ile yazılmış kendi çözücüleriyle (`kompoz-opus`,
+`kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`) çözülür: önce platformun çözücüsü çalar, yoksa KompozR'ınki; kural
+videolardaki `extension_renderer_mode` ile aynıdır (`ON` platformda çözücü yoksa, `PREFER` her zaman, `OFF` hiçbir
+zaman). Başvuru çözücülerinin verdiği örnekleri verirler (FLAC ve PCM aynı örnekleri; Opus, RFC 8251'in
+`opus_compare` ölçüsüyle libopus'a karşı denetlenir; Vorbis, libvorbis'ten bir kayan nokta yuvarlaması kadar ayrılır;
+MPEG sesi, ISO/IEC 11172-4'ün tam doğruluğuyla mpg123'e karşı denetlenir); her kabın baş ve son kırpması uygulanır (Ogg'un ön atlaması ve son granül
+konumu, Matroska'nın `CodecDelay` ve `DiscardPadding` değerleri, MP4'ün düzenleme listesi, LAME'in ve Xing'in boşluksuz
+başlıkları). Neleri çözdükleri, nasıl denetlendikleri ve lisansları:
+[yazılım ses çözücüleri](../../reference/tr/software-sound-decoders.md).
+
+KompozR'ın kendi motoru Matroska ve WebM, Ogg, MP4 ve QuickTime, FLAC, MP3 ve WAV dosyalarının sesini okur ve
+platformun ses çıkışında çalar — macOS'ta Core Audio, Windows'ta WASAPI, webde bir `AudioContext` —; görüntü, duyulan
+sese uyar (ExoPlayer'daki gibi). Oturumlarında öbür motorlardakiler vardır: tam atlamalar, ses düzeyi, perdesi korunan
+ya da hıza uyan hız, ekolayzır ve ses yüksekliği, atlanan sessizlikler, ses izi seçimi (`select_track`), yalnızca ses
+çalan oynatıcılar. Çaldığı yerler:
+
+- **macOS**: WebM, Matroska, Ogg ve IVF dosyaları (AVFoundation hiçbirini okumaz), görüntülü ya da görüntüsüz.
+- **Windows**: IVF dosyaları ve Windows'un Ogg okuyamadığı yerde (Web Media Extensions yoksa) Ogg dosyaları.
+- **Web**: görüntüsünü KompozR'ın çözdüğü ve sesini tarayıcının çalamadığı bir ortam (Safari'de bir Ogg).
+- **Android**: MediaCodec motoru bir sesi kipin dediği gibi KompozR'ın çözücüleriyle çözer (`PREFER`; `ON` ise cihazda
+  çözücüsü olmayan bir kodek için); ExoPlayer cihazınkileri kullanır.
+- **Başsız (headless)**: ses dosyaları ve videolar; ses çözülür ama duyulmaz (çıkış yok), saat gerçek zamanda ilerler.
+
+AAC, AC-3, E-AC-3, DTS, TrueHD ve KompozR'ın çözücüsü olmayan öbür sesler platforma bırakılır: platformda da çözücü
+yoksa izleri `playable` değeri false olarak listelenir.
 
 <!-- example: kt/platform/software_decoders.kt -->
 ```kotlin

@@ -54,7 +54,7 @@
 
 #![allow(unsafe_code)]
 
-use super::media_decoder::{self, Registration};
+use super::media_decoder::{self, Registration, SessionExtension, SessionLink};
 use super::media_effect::AudioEffect;
 use super::media_proxy;
 use crate::media_text;
@@ -907,6 +907,12 @@ struct Shared {
     audio_only: bool,
     /// (stage 18) Whether KompozR's own video decoders play (its tracks' `playable`).
     mode: ExtensionRendererMode,
+    /// (stage 18) The session as KompozR's decoders see it (its mode; the frames they decoded for it, shown as
+    /// they are instead of the engine's RGB conversion).
+    link: Option<Arc<SessionLink>>,
+    /// The clockwise degrees the video stream says its frames are turned by (KompozR's decoders' frames are never
+    /// turned by the engine).
+    stream_turn: AtomicU32,
     running: AtomicBool,
     ready: AtomicBool,
     errored: AtomicBool,
@@ -1231,6 +1237,7 @@ impl Shared {
             turn = 0;
         }
         self.default_audio.store(default_audio.unwrap_or(u32::MAX), Ordering::Release);
+        self.stream_turn.store(turn, Ordering::Release);
         self.turn.store(turn, Ordering::Release);
         let (dw, dh) = if turn % 180 == 90 { (h as i32, w as i32) } else { (w as i32, h as i32) };
         *lock(&self.reported_size) = (dw, dh);
@@ -1662,6 +1669,15 @@ impl Shared {
         if hr != HRESULT(0) || inner.native.is_some() {
             return None;
         }
+        // (stage 18) A frame of KompozR's decoders: shown as decoded (its own colours, layout and dynamic HDR
+        // metadata; the engine's conversion has only Media Foundation's colours, and 10-bit RGB or averaged chroma
+        // for some layouts).
+        if pts >= 0
+            && let Some(own) = self.link.as_ref().and_then(|l| l.frame_at(pts))
+        {
+            self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+            return Some(self.own_frame(own, pts));
+        }
         let (mut w, mut h) = (0u32, 0u32);
         // SAFETY: a getter, the sizes written.
         unsafe { engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)) }.ok()?;
@@ -1799,6 +1815,23 @@ impl Shared {
         frame.quarter_turns = (turn / 90) as i32 % 4;
         frame.display_size = if turn % 180 == 90 { (h as i32, w as i32) } else { (w as i32, h as i32) };
         Some(Arc::new(frame))
+    }
+
+    /// A frame of KompozR's decoders as the session shows it: the container's colours applied, turned as the
+    /// stream says.
+    fn own_frame(&self, frame: Arc<GpuVideoFrame>, pts: i64) -> Arc<GpuVideoFrame> {
+        // (the link hands each frame over once: the only reference)
+        let mut frame = match Arc::try_unwrap(frame) {
+            Ok(f) => f,
+            Err(shared) => return shared,
+        };
+        self.color.apply(&mut frame, Some(pts / 10));
+        let turn = self.stream_turn.load(Ordering::Acquire);
+        frame.quarter_turns = (turn / 90) as i32 % 4;
+        if turn % 180 == 90 {
+            frame.display_size = (frame.display_size.1, frame.display_size.0);
+        }
+        Arc::new(frame)
     }
 
     // ---- The subtitles' reader ----
@@ -2394,6 +2427,8 @@ fn open_session(
         is_file,
         audio_only,
         mode,
+        link: (!audio_only).then(|| SessionLink::new(mode)),
+        stream_turn: AtomicU32::new(0),
         running: AtomicBool::new(true),
         ready: AtomicBool::new(false),
         errored: AtomicBool::new(false),
@@ -2461,9 +2496,14 @@ fn open_session(
             let factory: IMFMediaEngineClassFactory =
                 CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
             let mut attributes = None;
-            MFCreateAttributes(&mut attributes, 3)?;
+            MFCreateAttributes(&mut attributes, 4)?;
             let attributes = attributes.ok_or_else(|| ::windows_core::Error::from(HRESULT(-1)))?;
             attributes.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
+            // (stage 18) the session's media sources made by our extension: their types name the session, whose
+            // mode KompozR's decoders follow
+            if let Some(link) = &shared.link {
+                attributes.SetUnknown(&MF_MEDIA_ENGINE_EXTENSION, &SessionExtension::of(link))?;
+            }
             if let Some(d) = &device {
                 attributes.SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &d.manager)?;
                 attributes.SetUINT32(&MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_R8G8B8A8_UNORM.0 as u32)?;
@@ -2553,13 +2593,15 @@ impl MfEngine {
     }
 
     /// (stage 18) KompozR's own engine for a file Media Foundation reads no picture of (IVF; Ogg where Windows has
-    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]); none: Media Foundation's.
+    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]), its picture and its sound (an Ogg
+    /// Vorbis, Opus or FLAC file without a picture too); none: Media Foundation's.
     fn own_engine_for(&self, uri: &str, headers: &BTreeMap<String, String>) -> Option<SoftwareEngine> {
-        if self.config.audio_only || self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
+        if self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
             return None;
         }
+        // (its sound too, on WASAPI's output)
         own_container_of(&kompoz_media_engine::downloads::playable_uri(uri), headers)
-            .map(|()| SoftwareEngine::new(&self.config))
+            .map(|()| SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener()))
     }
 }
 
@@ -2577,7 +2619,7 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()>
         file = Some(path);
     } else if uri.starts_with("http://") || uri.starts_with("https://") {
         let path = uri.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
-        if ![".ivf", ".ogv", ".ogg", ".ogx"].iter().any(|e| path.ends_with(e)) {
+        if ![".ivf", ".ogv", ".ogg", ".oga", ".ogx", ".opus"].iter().any(|e| path.ends_with(e)) {
             return None;
         }
         let client = kompoz_media_engine::http::media_http()?;
@@ -2864,7 +2906,7 @@ mod tests {
         let off = EngineConfig { extension_renderer_mode: ExtensionRendererMode::OFF, ..EngineConfig::default() };
         assert!(MfEngine::with_config(&off).own_engine_for(&ivf, &none).is_none());
         assert!(MfEngine::new(false).own_engine_for(&ivf, &none).is_some());
-        assert!(MfEngine::new(true).own_engine_for(&ivf, &none).is_none(), "audio only: no picture to decode");
+        assert!(MfEngine::new(true).own_engine_for(&ivf, &none).is_some(), "audio only: its sound");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

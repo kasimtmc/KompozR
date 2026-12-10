@@ -54,6 +54,9 @@ const _: () = {
                 Self::Mp4 => "Mp4",
                 Self::Ogg => "Ogg",
                 Self::Ivf => "Ivf",
+                Self::Flac => "Flac",
+                Self::Mpa => "Mpa",
+                Self::Wav => "Wav",
             });
         }
     }

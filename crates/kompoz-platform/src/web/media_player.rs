@@ -1404,6 +1404,10 @@ pub(super) mod page {
             if let Some(h) = self.sound() {
                 sys::media_set(h, 0, volume as f64);
             }
+            // (stage 18: the sound KompozR plays where the element plays none)
+            if let Some(soft) = self.soft() {
+                soft.set_volume(volume);
+            }
         }
         fn set_rate(&self, rate: f32) {
             self.ours.rate.set(rate);

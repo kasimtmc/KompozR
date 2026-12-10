@@ -71,6 +71,8 @@ mod images;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod run;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod sound_output;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod sys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod webview;

@@ -349,7 +349,13 @@ struct OutputSlot {
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
     generation: u64,
     waker: Option<Waker>,
+    /// (stage 18) Where the decoder's frames go instead while it is set: a platform's native layer.
+    sink: Option<VideoSink>,
 }
+
+/// (stage 18) What takes a session's decoded frames instead of its output (a platform's native video layer: an
+/// Android SurfaceView's), called on the thread that publishes them.
+pub type VideoSink = Arc<dyn Fn(&Arc<GpuVideoFrame>) + Send + Sync>;
 
 /// Where a session's frames go, for [`VideoPlayerSurface`] to draw (what Nucleus's `videoOutput` is on the desktop):
 /// the latest frame, handed over from the decoding thread and taken on the UI thread. Clones are the same output.
@@ -381,12 +387,38 @@ impl VideoOutput {
     /// Shows a decoder's frame next (any thread), converted by the renderer on the GPU as it draws it; its buffer
     /// goes back to the decoder once no renderer needs it (a frame not taken yet is replaced: dropped at once).
     pub fn publish_video(&self, frame: Arc<GpuVideoFrame>) {
-        {
+        let sink = {
             let mut s = self.0.lock();
             s.color = Some(frame.color);
             s.last_video = Arc::downgrade(&frame);
+            s.sink.clone()
+        };
+        match sink {
+            // (stage 18) to the native layer alone (the frame kept while the layer holds it)
+            Some(sink) => sink(&frame),
+            None => self.hand(OutputChange::Video(frame)),
         }
-        self.hand(OutputChange::Video(frame));
+    }
+
+    /// (stage 18) The decoder's frames go to `sink` from now on (the frame showing now at once, if a surface or the
+    /// sink still holds it), or to the output again (none).
+    pub fn set_sink(&self, sink: Option<VideoSink>) {
+        let last = {
+            let mut s = self.0.lock();
+            s.sink = sink.clone();
+            s.last_video.upgrade()
+        };
+        if let Some(frame) = last {
+            match sink {
+                Some(sink) => sink(&frame),
+                None => self.hand(OutputChange::Video(frame)),
+            }
+        }
+    }
+
+    /// (stage 18) Whether a native layer takes the decoder's frames.
+    pub fn has_sink(&self) -> bool {
+        self.0.lock().sink.is_some()
     }
 
     /// (stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable,
@@ -807,6 +839,44 @@ pub fn media_http_client() -> Option<HttpGet> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// (stage 18) A sink takes the decoder's frames instead of the output (the frame showing then at once); the
+    /// output takes them again once it goes, the last one handed back.
+    #[test]
+    fn a_sink_takes_the_frames_while_it_is_set() {
+        use kompoz_graphics::video::{PlaneLayout, VideoPixelFormat};
+        let frame = |v: u8| {
+            Arc::new(GpuVideoFrame::from_planes(
+                2,
+                2,
+                VideoPixelFormat::Gray8,
+                kompoz_graphics::video::VideoColor::BT709,
+                vec![v; 4],
+                vec![PlaneLayout { offset: 0, stride: 2 }],
+            ))
+        };
+        let output = VideoOutput::new();
+        let first = frame(1);
+        output.publish_video(first.clone());
+        assert!(matches!(output.take_change(), Some(OutputChange::Video(_))));
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let sink: VideoSink = {
+            let got = got.clone();
+            Arc::new(move |f: &Arc<GpuVideoFrame>| got.lock().push(f.clone()))
+        };
+        output.set_sink(Some(sink));
+        assert!(output.has_sink());
+        output.publish_video(frame(2));
+        assert!(output.take_change().is_none(), "nothing to the output");
+        let seen: Vec<_> = got.lock().iter().map(|f| f.width).collect();
+        assert_eq!(seen.len(), 2, "the frame showing, then the new one");
+        assert!(Arc::ptr_eq(&got.lock()[0], &first));
+        output.set_sink(None);
+        match output.take_change() {
+            Some(OutputChange::Video(f)) => assert!(Arc::ptr_eq(&f, &got.lock()[1])),
+            _ => panic!("the last frame back to the output"),
+        }
+    }
 
     fn track(r#type: TrackType, playable: bool, mime: &str) -> MediaTrack {
         MediaTrack { playable, sample_mime_type: Some(mime.into()), ..MediaTrack::new("", r#type) }

@@ -91,6 +91,8 @@ struct Shared {
     video: Arc<Mutex<media3::VideoDescription>>,
     /// (stage 17 V9) What the media's container says of its colours (read on a thread for HTTP sources).
     color: Arc<Mutex<crate::media_color::MediaColor>>,
+    /// (stage 18) The native SurfaceView's window KompozR's decoders' frames go to (a layer of KompozR's in it).
+    layer: Option<Arc<Mutex<super::mediacodec::video_layer::LayerHolder>>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -271,7 +273,14 @@ impl PlaybackEngine for ExoPlayerEngine {
         sessions(|s| {
             s.insert(
                 id,
-                Shared { listener: listener.clone(), output: output.clone(), audio, video: Arc::default(), color },
+                Shared {
+                    listener: listener.clone(),
+                    output: output.clone(),
+                    audio,
+                    video: Arc::default(),
+                    color,
+                    layer: None,
+                },
             )
         });
         let player = java().and_then(|(env, java)| {
@@ -408,6 +417,22 @@ impl PlaybackSession for AndroidSession {
             Some(_) => return false,
         };
         self.call(|j| j.set_native_surface, &[object.into()]);
+        // (stage 18) KompozR's decoders' frames (KompozVideoRenderer's: never into ExoPlayer's surface) to a layer
+        // of KompozR's in the same window
+        let holder = (!object.is_null())
+            .then(|| java().and_then(|(env, _)| super::mediacodec::video_layer::holder_of_surface(&env, object)))
+            .flatten()
+            .map(|h| Arc::new(Mutex::new(h)));
+        if let Some(output) = &self.output {
+            output.set_sink(holder.clone().map(super::mediacodec::video_layer::sink));
+        }
+        sessions(|s| {
+            if let Some(shared) = s.get_mut(&self.id)
+                && let Some(old) = std::mem::replace(&mut shared.layer, holder)
+            {
+                lock(&old).hide();
+            }
+        });
         true
     }
 
@@ -746,6 +771,16 @@ extern "system" fn native_frame(
                 output.publish(frame);
             }
         });
+    });
+}
+
+/// (stage 18) KompozVideoRenderer of session `id` off (another renderer shows the picture now): KompozR's layer
+/// taken off the native window.
+pub(super) fn renderer_off(id: jlong) {
+    sessions(|s| {
+        if let Some(layer) = s.get(&id).and_then(|shared| shared.layer.as_ref()) {
+            lock(layer).hide();
+        }
     });
 }
 

@@ -58,20 +58,29 @@ KompozR's for every video they decode. `MediaTrack.playable` (Kotlin's `playable
 takes the track under the mode. How each engine places them:
 
 - **GStreamer (Linux)**: `kompozav1dec`, `kompozvp9dec`, `kompozvp8dec` and `kompoztheoradec`, `GstVideoDecoder`
-  subclasses registered in the process as GStreamer loads, ranked above every decoder. Each opens only where its
-  session uses it (`PREFER`; `ON` where no other decoder of rank marginal or more takes the codec,
-  `GST_PLUGIN_FEATURE_RANK` applied), else decodebin3 takes the next; a pipeline not a player's (a thumbnail's) is
-  `ON`. Their frames go out as decoded, their planes wrapped with a video meta, and the app sink takes 4:2:0, 4:2:2
-  and 4:4:4 at 8, 10 and 12 bits, planar G'B'R' and grey as they are; 4:4:0 and 12-bit grey, which GStreamer has no
-  format for, are given as 4:4:4 and 4:2:0. Colours and HDR10's metadata are in their caps.
-- **ExoPlayer (Android)**: `KompozVideoRenderer`, placed as `DefaultRenderersFactory` places extension renderers
-  (`OFF` 0, `ON` 1, `PREFER` 2) after or before `MediaCodecVideoRenderer`.
-- **MediaCodec (Android)**: the device's decoder counts only if MediaCodecList lists the track's profile (AV1 Main10
-  for 10 bits, VP9 profiles 1 to 3); else KompozR's decoder, its frames timed against the sound's clock. Theora,
-  which MediaExtractor doesn't read, is demuxed by KompozR.
+  subclasses registered in the process as GStreamer loads, ranked above every decoder. Each opens only where its session
+  uses it (`PREFER`; `ON` where no other decoder of rank marginal or more takes the codec, `GST_PLUGIN_FEATURE_RANK`
+  applied), else decodebin3 takes the next; a pipeline not a player's (a thumbnail's) is `ON`. Their frames go out as
+  decoded, their planes wrapped with a video meta and each carrying a meta of KompozR's (registered as
+  `GstKompozColorMetaAPI`) with the frame's own layout, colours and dynamic HDR metadata, which the app sink reads: every
+  layout (4:4:0 and 12-bit grey as they are, under the nearest format GStreamer names) and every H.273 colour,
+  GStreamer's colorimetry or not. Where the element after them doesn't announce that meta (or video metas) in its
+  allocation query, the frames are converted to a format GStreamer names. Colours and HDR10's metadata are in their caps
+  too.
+- **ExoPlayer (Android)**: `KompozVideoRenderer`, placed as `DefaultRenderersFactory` places extension renderers (`OFF`
+  0, `ON` 1, `PREFER` 2) after or before `MediaCodecVideoRenderer`. Its frames go to the session's output, or, with a
+  native SurfaceView, to a layer of KompozR's in the view's window (as the MediaCodec engine's).
+- **MediaCodec (Android)**: the device's decoder counts only if MediaCodecList lists the track's profile (AV1 Main10 for
+  10 bits, VP9 profiles 1 to 3); else KompozR's decoder, its frames timed against the sound's clock. Theora, which
+  MediaExtractor doesn't read, is demuxed by KompozR. With a native SurfaceView the frames go to a child surface of its
+  window (`ASurfaceControl`): 4:2:0 as decoded where Android's data spaces name the colours (HDR10's static metadata
+  beside it), else made sRGB or scRGB on the CPU.
 - **Media Foundation (Windows)**: a decoder transform of KompozR's registered in the process (`MFTRegisterLocal`) for
-  the codecs Windows has none of (`ON`) or for all three (`PREFER`, ahead of Windows'); the registration is the
-  process's.
+  the codecs Windows has none of (`ON`) or for all three (`PREFER`, ahead of Windows') while any engine wants it. The
+  mode is each player's: the session's media engine extension makes its media sources and tags their media types with
+  the session, and the transform refuses a type whose session's mode doesn't use it (the topology takes the next
+  decoder). Each decoded frame is handed to its session by its time and shown as decoded: KompozR's colours, layouts and
+  dynamic HDR metadata, not the media engine's RGB conversion of the samples it outputs.
 - **AVFoundation (macOS)**: the item's video track disabled where VideoToolbox can't decode it
   (`VTIsHardwareDecodeSupported`, the profile and depth), the picture decoded by KompozR in step with the item's time.
 - **The web**: WebCodecs where the browser has the codec, else KompozR's decoders, both in a decoding worker (a

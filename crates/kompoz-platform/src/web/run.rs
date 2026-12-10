@@ -59,6 +59,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     super::webview::install();
     // (The media player's engine: a <video> element per session.)
     super::media_player::install();
+    // (stage 18) KompozR's own engine's sound on an AudioContext
+    kompoz_media_engine::software_video::sound::set_sound_device_opener(Some(super::sound_output::opener()));
     // (stage 17 V6a) The adaptive streams' formats (KompozR's own player reads them) and the downloads (Cache Storage).
     crate::media_streams::register_streaming_formats();
     super::media_downloads::install();

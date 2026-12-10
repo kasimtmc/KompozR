@@ -769,10 +769,12 @@ device; `OFF` never (such a video's track is then reported not playable).
   `kompozvp8dec`, `kompoztheoradec`), so GStreamer plays the rest of the media as ever — the sound, the subtitles,
   adaptive streams.
 - **Android**: ExoPlayer gets them as a Media3 extension renderer; the MediaCodec engine shows them against the sound's
-  clock. Theora (in Ogg or Matroska), which Android's extractors don't read, plays with its sound.
+  clock. Theora (in Ogg or Matroska), which Android's extractors don't read, plays with its sound. In a native
+  SurfaceView (`VideoSurfaceType::NativeLayer`) their frames are shown in a layer of KompozR's in the view's window, HDR
+  included.
 - **Windows**: a Media Foundation decoder of KompozR's, registered in the process, so the codecs play without the
-  Store's video extensions. The registration is the process's: with players of different modes open at once, the
-  most permissive applies.
+  Store's video extensions. Each player's mode is its own, even with players of different modes open at once, and its
+  frames are shown as KompozR decoded them, not as Media Foundation converts them.
 - **macOS**: in MP4 and QuickTime files AVFoundation keeps playing the sound while KompozR decodes the picture
   VideoToolbox can't (VP8; VP9 and AV1 without the Mac's hardware decoder).
 - **Web**: the browser's WebCodecs decoder where it has one for the codec, else KompozR's decoders compiled into the
@@ -787,9 +789,43 @@ device; `OFF` never (such a video's track is then reported not playable).
   worker's one thread. See [the reference](../../reference/en/software-video-decoders.md) for hosting it.
 - **Headless**: KompozR's own engine plays these codecs, the same on every machine.
 
+On every platform these frames keep what the decoder says of them: every colour H.273 names (YCgCo, ICtCp, ST 2085, the
+chromaticity-derived matrices, film primaries, BT.1361's curve and the others, where the platform's own pipeline has no
+name for them), every layout and depth, HDR10's static metadata and each frame's dynamic HDR metadata — HDR10+ and a
+Dolby Vision RPU's level 1 in AV1's metadata OBUs, VP9's HDR10+ in WebM's BlockAdditional — so the tone mapping follows
+each scene's peak. A Dolby Vision profile 10 video plays its AV1 base in its colours (10.1 as HDR10, 10.4 as HLG).
+
 Where a platform can't read the file's container (WebM, Matroska, Ogg and IVF on macOS; IVF on Windows; an Ogg
-Windows doesn't read; IVF or Ogg the browser can't play), KompozR's own engine plays its picture, on a clock of its
-own, and its sound tracks are listed as not playable. See [the limits](../../limits.md#video-player).
+Windows doesn't read; IVF or Ogg the browser can't play), KompozR's own engine plays it — its picture and its sound,
+the sound decoded by KompozR too (below). See [the limits](../../limits.md#video-player).
+
+## Sounds KompozR decodes itself
+
+Opus, Vorbis, FLAC, MPEG audio (MP3, and Layers I and II) and PCM (WAV's, Matroska's, QuickTime's and MP4's, A-law and
+μ-law too) are decoded by KompozR's own decoders (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`), in
+Rust, where the platform can't: the platform's decoder plays first, KompozR's otherwise, under the same
+`extension_renderer_mode` as videos (`ON` where the platform has none, `PREFER` always, `OFF` never). They give the
+samples the reference decoders give (FLAC and PCM the same samples; Opus checked against libopus with RFC 8251's
+`opus_compare`, Vorbis to within a float's rounding of libvorbis, MPEG audio with ISO/IEC 11172-4's full accuracy against mpg123), with each
+container's start and end trimming (Ogg's pre-skip and last granule position, Matroska's `CodecDelay` and
+`DiscardPadding`, MP4's edit list, LAME's and Xing's gapless headers). What they decode, how they are checked and
+their licences: [software sound decoders](../../reference/en/software-sound-decoders.md).
+
+KompozR's own engine reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, FLAC, MP3 and WAV files, and plays
+it on the platform's sound output — Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web —; the picture
+follows the sound heard, as ExoPlayer's does. Its sessions have what other engines' have: exact seeks, the volume, the
+speed with the pitch kept or following it, the equalizer and loudness, silences skipped, its sound tracks chosen
+(`select_track`), audio-only players. Where it plays:
+
+- **macOS**: WebM, Matroska, Ogg and IVF files (AVFoundation reads none), with or without a picture.
+- **Windows**: IVF files and Ogg files where Windows can't read Ogg (no Web Media Extensions).
+- **Web**: a media whose picture KompozR decodes and whose sound the browser can't play (an Ogg on Safari).
+- **Android**: the MediaCodec engine decodes a sound with KompozR's decoders as the mode says (`PREFER`; `ON` for a
+  codec the device has no decoder of); ExoPlayer keeps the device's.
+- **Headless**: its sound files and videos, the sound decoded and not heard (no output), on a clock at real time.
+
+AAC, AC-3, E-AC-3, DTS, TrueHD and the other sounds KompozR has no decoder of are left to the platform: where it has
+none, their tracks are listed with `playable` false.
 
 <!-- example: kt/platform/software_decoders.kt -->
 ```kotlin
