@@ -144,19 +144,17 @@ fn rule(table: usize, sb: usize) -> &'static Rule {
     }
 }
 
-/// The allocation table of a frame (an index for [`rule`]) and its number of coded subbands.
-fn table(h: &FrameHeader, frame_len: usize) -> (usize, usize) {
+/// The allocation table of a frame (an index for [`rule`]) and its number of coded subbands: by the bitrate per
+/// channel (ISO/IEC 11172-3 Table 3-B.2's notes); free format has table A at 48 kHz and table B at 44.1 and 32 kHz,
+/// whatever its actual bitrate.
+fn table(h: &FrameHeader) -> (usize, usize) {
     if h.is_lsf() {
         return (4, 30);
     }
-    let bitrate = if h.bitrate_kbps != 0 {
-        h.bitrate_kbps
-    } else {
-        // Free format: the bitrate the frame's length gives.
-        ((frame_len - h.padding as usize) as u64 * h.sample_rate as u64 / 144_000) as u32
-    };
-    let per_channel = bitrate / h.channels as u32;
-    let table = if (h.sample_rate == 48000 && per_channel >= 56) || (56..=80).contains(&per_channel) {
+    let per_channel = h.bitrate_kbps / h.channels as u32;
+    let table = if h.bitrate_kbps == 0 {
+        if h.sample_rate == 48000 { 0 } else { 1 }
+    } else if (h.sample_rate == 48000 && per_channel >= 56) || (56..=80).contains(&per_channel) {
         0
     } else if h.sample_rate != 48000 && per_channel >= 96 {
         1
@@ -173,7 +171,7 @@ pub(crate) fn decode_layer2(h: &FrameHeader, frame: &[u8], out: &mut Slots) -> R
     let nch = h.channels as usize;
     let start = 4 + 2 * h.crc as usize;
     let mut br = BitReader::new(frame.get(start..).ok_or(Error::Truncated)?);
-    let (table, limit) = table(h, frame.len());
+    let (table, limit) = table(h);
     let bound = bound(h, limit);
     // The class of each allocated subband (None: not allocated).
     let mut class: [[Option<Class>; 32]; 2] = [[None; 32]; 2];

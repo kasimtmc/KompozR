@@ -367,20 +367,58 @@ impl Layer3 {
     /// Joint stereo: mid/side and intensity stereo of one granule.
     fn stereo(&mut self, h: &FrameHeader, g: &[Granule; 2], bands: &Bands, nonzero: &mut [usize; 2]) {
         let ms = h.mode_extension & 2 != 0;
-        let n = nonzero[0].max(nonzero[1]);
+        let intensity = h.mode_extension & 1 != 0;
+        let lsf = h.is_lsf();
+        let right = &g[1];
         let [xr0, xr1] = &mut self.xr;
+        // Where intensity stereo starts: above the coded right channel's last nonzero value (before mid/side
+        // fills it): a long band, or a short band per window (for a mixed block, its long bands too when the
+        // short part is all zero).
+        let band_after = |i: usize| bands.long.iter().rposition(|&b| b as usize <= i).unwrap_or(0) + 1;
+        let long_bands = match (right.block_type, right.mixed) {
+            (2, false) => 0,
+            (2, true) => {
+                if lsf {
+                    6
+                } else {
+                    8
+                }
+            }
+            _ => 22,
+        };
+        let first_short = if right.mixed { 3 } else { 0 };
+        let short_lines = |sfb: usize, w: usize| {
+            let s = bands.short[sfb] as usize;
+            (s..bands.short[sfb + 1] as usize).map(move |f| 3 * f + w)
+        };
+        let mut long_first = long_bands;
+        let mut short_first = [13; 3];
+        if intensity {
+            if right.block_type == 2 {
+                for (w, first) in short_first.iter_mut().enumerate() {
+                    *first = (first_short..13)
+                        .rev()
+                        .find(|&sfb| short_lines(sfb, w).any(|i| xr1[i] != 0.0))
+                        .map_or(first_short, |sfb| sfb + 1);
+                }
+            }
+            // A mixed block's long bands only when no window has anything above them.
+            if right.block_type != 2 || (right.mixed && short_first.iter().all(|&f| f <= 3)) {
+                let end = bands.long[long_bands] as usize;
+                long_first = xr1[..end].iter().rposition(|&v| v != 0.0).map_or(0, band_after);
+            }
+        }
         if ms {
             let r = std::f32::consts::FRAC_1_SQRT_2;
-            for i in 0..n {
+            for i in 0..nonzero[0].max(nonzero[1]) {
                 let (m, s) = (xr0[i], xr1[i]);
                 xr0[i] = (m + s) * r;
                 xr1[i] = (m - s) * r;
             }
         }
-        if h.mode_extension & 1 != 0 {
-            let right = &g[1];
+        if intensity {
             let sf = &self.scalefactors[1];
-            let lsf = h.is_lsf();
+            // After mid/side, the left channel holds the intensity values over sqrt(2).
             let scale = if ms { SQRT_2 } else { 1.0 };
             let ratio = |pos: u8| -> (f32, f32) {
                 let (l, r) = if lsf {
@@ -397,61 +435,26 @@ impl Layer3 {
                 let (l, r) = (l * scale, r * scale);
                 if l.is_finite() && r.is_finite() { (l as f32, r as f32) } else { (0.0, 0.0) }
             };
-            let apply =
-                |xr0: &mut [f32; 576], xr1: &mut [f32; 576], lines: &mut dyn Iterator<Item = usize>, pos: u8| {
-                    let (kl, kr) = ratio(pos);
-                    for i in lines {
-                        let v = xr0[i];
-                        xr0[i] = v * kl;
-                        xr1[i] = v * kr;
-                    }
-                };
-            if right.block_type != 2 {
-                // Intensity coded from the band above the right channel's last nonzero line.
-                let last = xr1.iter().rposition(|&v| v != 0.0);
-                let first = last.map_or(0, |i| bands.long.iter().rposition(|&b| b as usize <= i).unwrap_or(0) + 1);
-                for sfb in first..22 {
-                    let b = sfb.min(20);
-                    if sf.l[b] != sf.l_illegal[b] {
-                        let mut lines = bands.long[sfb] as usize..bands.long[sfb + 1] as usize;
-                        apply(xr0, xr1, &mut lines, sf.l[b]);
-                    }
+            let mut apply = |lines: &mut dyn Iterator<Item = usize>, pos: u8| {
+                let (kl, kr) = ratio(pos);
+                for i in lines {
+                    let v = xr0[i];
+                    xr0[i] = v * kl;
+                    xr1[i] = v * kr;
                 }
-            } else {
-                let first_short = if right.mixed { 3 } else { 0 };
-                let mut long_too = right.mixed;
-                for w in 0..3 {
-                    let lines = |sfb: usize| {
-                        let s = bands.short[sfb] as usize;
-                        (s..bands.short[sfb + 1] as usize).map(move |f| 3 * f + w)
-                    };
-                    let mut first = first_short;
-                    for sfb in (first_short..13).rev() {
-                        if lines(sfb).any(|i| xr1[i] != 0.0) {
-                            first = sfb + 1;
-                            break;
-                        }
-                    }
-                    if first > 3 {
-                        long_too = false;
-                    }
-                    for sfb in first..13 {
-                        let b = sfb.min(11);
-                        if sf.s[b][w] != sf.s_illegal[b][w] {
-                            apply(xr0, xr1, &mut lines(sfb), sf.s[b][w]);
-                        }
-                    }
+            };
+            // Long bands (the last, without a scalefactor, takes the one before it).
+            for sfb in long_first..long_bands {
+                let b = sfb.min(20);
+                if sf.l[b] != sf.l_illegal[b] {
+                    apply(&mut (bands.long[sfb] as usize..bands.long[sfb + 1] as usize), sf.l[b]);
                 }
-                if long_too {
-                    let long_bands = if lsf { 6 } else { 8 };
-                    let end = bands.long[long_bands] as usize;
-                    let last = xr1[..end].iter().rposition(|&v| v != 0.0);
-                    let first = last.map_or(0, |i| bands.long.iter().rposition(|&b| b as usize <= i).unwrap_or(0) + 1);
-                    for sfb in first..long_bands {
-                        if sf.l[sfb] != sf.l_illegal[sfb] {
-                            let mut lines = bands.long[sfb] as usize..bands.long[sfb + 1] as usize;
-                            apply(xr0, xr1, &mut lines, sf.l[sfb]);
-                        }
+            }
+            for (w, &first) in short_first.iter().enumerate() {
+                for sfb in first..13 {
+                    let b = sfb.min(11);
+                    if sf.s[b][w] != sf.s_illegal[b][w] {
+                        apply(&mut short_lines(sfb, w), sf.s[b][w]);
                     }
                 }
             }

@@ -4,15 +4,17 @@
 
 #![allow(dead_code)]
 
+pub mod craft;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
 use kompoz_mp3::{FrameHeader, Mp3Decoder, VbrInfo};
 
-/// Whether a program runs (`--version` or `-version` answers).
+/// Whether a program is installed (it starts; `arg` asks it for its version or usage).
 fn installed(program: &str, arg: &str) -> bool {
-    Command::new(program).arg(arg).output().is_ok_and(|o| o.status.success() || !o.stdout.is_empty())
+    Command::new(program).arg(arg).output().is_ok()
 }
 
 pub fn ffmpeg() -> bool {
@@ -238,4 +240,43 @@ pub fn check(path: &Path) {
     );
     assert_eq!(ours.len(), reference.len(), "{name}: sample count differs from mpg123's");
     assert!(rms < RMS_LIMIT && max <= MAX_LIMIT, "{name}: not full accuracy: RMS {rms:.3e}, max {max:.3e}");
+}
+
+/// The 16-bit samples of a WAV file made by [`source`] (its data after the 44-byte header), as floats.
+pub fn wav_samples(path: &Path) -> Vec<f32> {
+    let data = std::fs::read(path).unwrap();
+    let start = data.windows(4).position(|w| w == b"data").unwrap() + 8;
+    data[start..].as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c) as f32 / 32768.0).collect()
+}
+
+/// The signal-to-noise ratio (dB) of a decode against its source, at the encoder's delay that fits best (for
+/// streams no reference decoder decodes as the standard says).
+pub fn snr_against_source(ours: &[f32], source: &[f32], channels: usize) -> f64 {
+    let frames = (ours.len() / channels).min(source.len() / channels);
+    let error = |lag: usize, step: usize| -> (f64, f64) {
+        let (mut err, mut sig) = (0f64, 0f64);
+        for i in (0..frames.saturating_sub(lag)).step_by(step) {
+            for c in 0..channels {
+                let (a, b) = (ours[(i + lag) * channels + c] as f64, source[i * channels + c] as f64);
+                err += (a - b) * (a - b);
+                sig += b * b;
+            }
+        }
+        (err, sig)
+    };
+    let lag = (0..2400).min_by(|&a, &b| error(a, 13).0.total_cmp(&error(b, 13).0)).unwrap();
+    let (err, sig) = error(lag, 1);
+    10.0 * (sig / err.max(1e-30)).log10()
+}
+
+/// Saves a stream the test built (always anew) and checks ours against mpg123's decode of it.
+pub fn check_crafted(name: &str, data: &[u8]) {
+    if !mpg123() {
+        eprintln!("mpg123 is not installed: {name} skipped");
+        return;
+    }
+    let path = dir().join(name);
+    std::fs::write(&path, data).unwrap();
+    let _ = std::fs::remove_file(path.with_extension("ref.f32"));
+    check(&path);
 }
