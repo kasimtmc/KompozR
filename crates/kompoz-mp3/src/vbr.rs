@@ -113,3 +113,55 @@ impl VbrInfo {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vbri_header() {
+        // MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, stereo: 417 bytes, VBRI 32 bytes after the header.
+        let mut frame = vec![0u8; 417];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x00]);
+        let v = &mut frame[36..];
+        v[..4].copy_from_slice(b"VBRI");
+        v[4..6].copy_from_slice(&1u16.to_be_bytes());
+        v[10..14].copy_from_slice(&123_456u32.to_be_bytes());
+        v[14..18].copy_from_slice(&789u32.to_be_bytes());
+        v[18..20].copy_from_slice(&3u16.to_be_bytes());
+        v[20..22].copy_from_slice(&2u16.to_be_bytes());
+        v[22..24].copy_from_slice(&2u16.to_be_bytes());
+        v[24..26].copy_from_slice(&263u16.to_be_bytes());
+        for (i, e) in [100u16, 200, 300].iter().enumerate() {
+            v[26 + 2 * i..28 + 2 * i].copy_from_slice(&e.to_be_bytes());
+        }
+        let info = VbrInfo::parse(&frame).unwrap();
+        assert_eq!(info.frames, Some(789));
+        assert_eq!(info.bytes, Some(123_456));
+        assert_eq!(info.vbri_toc, Some((vec![200, 400, 600], 263)));
+        assert_eq!(info.toc, None);
+        // Cut short: no header.
+        assert_eq!(VbrInfo::parse(&frame[..60]), None);
+    }
+
+    #[test]
+    fn xing_header_fields() {
+        // MPEG-2 Layer III mono: the side information is 9 bytes.
+        let mut frame = vec![0u8; 200];
+        frame[..4].copy_from_slice(&[0xff, 0xf3, 0x80, 0xc0]);
+        let x = &mut frame[13..];
+        x[..4].copy_from_slice(b"Xing");
+        x[4..8].copy_from_slice(&3u32.to_be_bytes());
+        x[8..12].copy_from_slice(&1000u32.to_be_bytes());
+        x[12..16].copy_from_slice(&50_000u32.to_be_bytes());
+        let lame = &mut x[16..];
+        lame[..9].copy_from_slice(b"LAME3.100");
+        // Delay 576 (0x240), padding 1234 (0x4d2).
+        lame[21..24].copy_from_slice(&[0x24, 0x04, 0xd2]);
+        let info = VbrInfo::parse(&frame).unwrap();
+        assert_eq!(info.frames, Some(1000));
+        assert_eq!(info.bytes, Some(50_000));
+        assert_eq!(info.toc, None);
+        assert_eq!((info.encoder_delay, info.encoder_padding), (576, 1234));
+    }
+}

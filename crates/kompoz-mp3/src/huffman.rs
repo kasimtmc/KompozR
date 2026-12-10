@@ -3,7 +3,9 @@
 //!
 //! Each pair table is given as its codewords and their lengths in a matrix indexed by `x * size + y`; a length here
 //! counts the sign bits too (one per nonzero value), as the table's "hlen" plus the signs: the codeword alone is
-//! `len - (x != 0) - (y != 0)` bits. At first use the codes are turned into lookup tables read a few bits at a time.
+//! `len - (x != 0) - (y != 0)` bits. A unit test checks every table is a complete prefix code (no codeword a prefix
+//! of another, Kraft's sum exactly 1). At first use the codes are turned into lookup tables read a few bits at a
+//! time.
 
 use std::sync::OnceLock;
 

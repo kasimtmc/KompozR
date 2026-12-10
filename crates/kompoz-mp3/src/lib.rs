@@ -29,9 +29,14 @@
 //! bitrate, VBR and ABR mode and channel mode, with CRCs and in free format; ffmpeg's and TwoLAME's Layer II
 //! encoders; a Layer I encoder of the tests' own) and compare the samples with mpg123's decode of the same
 //! streams (32-bit float output) by ISO/IEC 11172-4's criterion for a "full accuracy" decoder: the RMS of the
-//! difference is below 2^-15 / sqrt(12) of full scale and no sample differs by more than 2^-14. Intensity stereo,
-//! which LAME doesn't make, is tested with frames the tests build. Random, truncated and bit-flipped frames
-//! must return an error or decode, never panic.
+//! difference is below 2^-15 / sqrt(12) of full scale and no sample differs by more than 2^-14 (ours is typically
+//! within 1e-7 RMS and 3e-6 at most). Intensity stereo and mixed blocks, which LAME doesn't make, are tested with
+//! frames the tests build. Random, truncated and bit-flipped frames must return an error or decode, never panic.
+//!
+//! Where mpg123 departs from the standards, this decoder follows the standards: free-format Layer II at 44.1 and
+//! 32 kHz takes allocation table B (mpg123 takes table A, and its output is noise; those streams are checked
+//! against their source signal instead), and MPEG-2's intensity stereo takes `2^slen - 1` as a band's illegal
+//! position (mpg123 takes 7, as MPEG-1 does; the built frames use 3-bit positions, where the two agree).
 
 // Codec code follows the specification's indexed notation (loops over line, band and channel indices into several
 // arrays at once).
