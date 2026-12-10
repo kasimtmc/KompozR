@@ -153,6 +153,12 @@ pub(super) fn load(env: &Env<'_>) {
                     "kompoz: no KompozVideoDecoder in :kompoz-media: ExoPlayer decodes video with MediaCodec alone",
                 );
             }
+            // (stage 18: KompozR's own sound decoders as ExoPlayer's KompozAudioRenderer)
+            if !super::media3_sound::load(env) {
+                log_line(
+                    "kompoz: no KompozAudioDecoder in :kompoz-media: ExoPlayer decodes sound with MediaCodec alone",
+                );
+            }
             // (the offline downloads: Media3's DownloadManager, KompozMediaDownloads of the same module)
             super::media_downloads::load(env);
             true

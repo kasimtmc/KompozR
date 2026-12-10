@@ -12,7 +12,9 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -75,9 +77,10 @@ internal class KompozAudioEffects(private val session: Long) : BaseAudioProcesso
 
 /**
  * ExoPlayer's renderers with [effects] in their audio sink's chain (before its silence skipping and speed), and
- * (stage 18) KompozR's own video decoders ([KompozVideoRenderer], session [session]'s) among the video renderers as
- * [softwareVideo] says: Media3's EXTENSION_RENDERER_MODE_OFF (none), _ON (after MediaCodec's: chosen for a track
- * MediaCodec can't decode) or _PREFER (before it). Media3's own extension renderers (libvpx, dav1d, FFmpeg: not in
+ * (stage 18) KompozR's own decoders among the renderers as [softwareVideo] (the session's extension renderer mode)
+ * says — its video decoders ([KompozVideoRenderer], session [session]'s) among the video renderers, its sound
+ * decoders ([KompozAudioRenderer]) among the audio ones: Media3's EXTENSION_RENDERER_MODE_OFF (none), _ON (after
+ * MediaCodec's: chosen for a track MediaCodec can't decode) or _PREFER (before it). Media3's own extension renderers (libvpx, dav1d, FFmpeg: not in
  * the app) are left as DefaultRenderersFactory's mode says, off.
  */
 @OptIn(UnstableApi::class)
@@ -110,6 +113,32 @@ internal class KompozRenderersFactory(
         if (softwareVideo == EXTENSION_RENDERER_MODE_OFF) return
         val ours = KompozVideoRenderer(session, allowedVideoJoiningTimeMs, eventHandler, eventListener)
         val mediaCodec = out.indexOfFirst { it is MediaCodecVideoRenderer }
+        if (softwareVideo == EXTENSION_RENDERER_MODE_PREFER && mediaCodec >= 0) out.add(mediaCodec, ours) else out.add(ours)
+    }
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        super.buildAudioRenderers(
+            context,
+            extensionRendererMode,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out,
+        )
+        if (softwareVideo == EXTENSION_RENDERER_MODE_OFF) return
+        val ours = KompozAudioRenderer(eventHandler, eventListener, audioSink)
+        val mediaCodec = out.indexOfFirst { it is MediaCodecAudioRenderer }
         if (softwareVideo == EXTENSION_RENDERER_MODE_PREFER && mediaCodec >= 0) out.add(mediaCodec, ours) else out.add(ours)
     }
 
