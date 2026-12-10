@@ -6,64 +6,6 @@ mod common;
 
 use common::*;
 
-enum Enc<'a> {
-    Ffmpeg(&'a [&'a str]),
-    Opusenc(&'a [&'a str]),
-}
-
-/// Encodes the test signal (`rate`, `channels`), decodes it both ways and checks the result; returns the quality.
-fn case(name: &str, rate: u32, channels: usize, enc: Enc) -> Option<f64> {
-    if !have("opusdec") || !have(match enc {
-        Enc::Ffmpeg(_) => "ffmpeg",
-        Enc::Opusenc(_) => "opusenc",
-    }) {
-        return None;
-    }
-    let dir = tmp("conformance");
-    let wav = dir.join(format!("{name}.wav"));
-    let ogg = dir.join(format!("{name}.opus"));
-    write_wav(&wav, rate, channels, &signal(rate, channels, 4.0));
-    match enc {
-        Enc::Ffmpeg(args) => ffmpeg_encode(&wav, &ogg, args),
-        Enc::Opusenc(args) => opusenc(&wav, &ogg, args),
-    }
-    check(name, &ogg)
-}
-
-/// Decodes an Ogg Opus file both ways and checks it.
-fn check(name: &str, ogg: &std::path::Path) -> Option<f64> {
-    let file = read_ogg(&std::fs::read(ogg).unwrap());
-    let (reference, ref_ranges) = opusdec(ogg);
-    let (head, pcm, ranges) = decode_ogg(&file);
-    let ch = head.channels as usize;
-    let matched = ranges.iter().zip(&ref_ranges).filter(|(a, b)| a == b).count();
-    let first_bad = ranges.iter().zip(&ref_ranges).position(|(a, b)| a != b);
-    let mut q = f64::MAX;
-    if ch <= 2 {
-        q = opus_compare(&reference, &pcm, ch);
-    } else {
-        for c in 0..ch {
-            let r: Vec<f32> = reference.iter().skip(c).step_by(ch).copied().collect();
-            let t: Vec<f32> = pcm.iter().skip(c).step_by(ch).copied().collect();
-            q = q.min(opus_compare(&r, &t, 1));
-        }
-    }
-    println!(
-        "{name}: quality {q:.2}, SNR {:.1} dB, max diff {:.2e}, ranges {matched}/{} (first mismatch {first_bad:?}), \
-         samples {}/{}",
-        snr(&reference, &pcm),
-        max_diff(&reference, &pcm),
-        ref_ranges.len(),
-        pcm.len(),
-        reference.len()
-    );
-    assert_eq!(pcm.len(), reference.len(), "{name}: length");
-    assert_eq!(ranges.len(), ref_ranges.len(), "{name}: packets");
-    assert_eq!(first_bad, None, "{name}: final range");
-    assert!(q >= 0.0, "{name}: quality {q}");
-    Some(q)
-}
-
 #[test]
 fn celt_only() {
     for (name, ch, args) in [

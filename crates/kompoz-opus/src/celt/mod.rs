@@ -36,7 +36,7 @@ pub(crate) struct CeltDecoder {
     pub(crate) end: usize,
     disable_inv: bool,
     pub(crate) rng: u32,
-    loss_count: i32,
+    loss_duration: i32,
     skip_plc: bool,
     postfilter_period: usize,
     postfilter_period_old: usize,
@@ -68,7 +68,7 @@ impl CeltDecoder {
             end: NB_EBANDS,
             disable_inv: channels == 1,
             rng: 0,
-            loss_count: 0,
+            loss_duration: 0,
             skip_plc: true,
             postfilter_period: 0,
             postfilter_period_old: 0,
@@ -96,7 +96,7 @@ impl CeltDecoder {
     /// `OPUS_RESET_STATE`: everything but the configuration.
     pub(crate) fn reset(&mut self) {
         self.rng = 0;
-        self.loss_count = 0;
+        self.loss_duration = 0;
         self.skip_plc = true;
         self.postfilter_period = 0;
         self.postfilter_period_old = 0;
@@ -152,7 +152,10 @@ impl CeltDecoder {
                 return Ok(frame_size);
             }
         };
-        self.skip_plc = self.loss_count != 0;
+        // Pitch-based concealment needs two packets in a row.
+        if self.loss_duration == 0 {
+            self.skip_plc = false;
+        }
         let mut own;
         let dec: &mut RangeDecoder = match dec {
             Some(d) => d,
@@ -203,6 +206,29 @@ impl CeltDecoder {
         };
         let short_blocks = is_transient;
         let intra_ener = if tell + 3 <= total_bits { dec.bit_logp(3) } else { false };
+        // After a loss, make the energy prediction safe (continue a falling trend, else take the lowest of the
+        // last frames) to reduce the risk of loud artifacts.
+        if !intra_ener && self.loss_duration != 0 {
+            let missing = (self.loss_duration >> lm).min(10);
+            let safety = match lm {
+                0 => 1.5,
+                1 => 0.5,
+                _ => 0.0,
+            };
+            for c in 0..2 {
+                for i in start..end {
+                    let k = c * NB_EBANDS + i;
+                    let (e0, e1, e2) = (self.old_band_e[k], self.old_log_e[k], self.old_log_e2[k]);
+                    self.old_band_e[k] = if e0 < e1.max(e2) {
+                        let slope = (e1 - e0).max(0.5 * (e2 - e0));
+                        (e0 - (0.0f32).max((1 + missing) as f32 * slope)).max(-20.0)
+                    } else {
+                        e0.min(e1).min(e2)
+                    };
+                    self.old_band_e[k] -= safety;
+                }
+            }
+        }
         unquant_coarse_energy(start, end, &mut self.old_band_e, intra_ener, dec, c_count, lm);
         let mut tf_res = [0i32; NB_EBANDS];
         tf_decode(start, end, is_transient, &mut tf_res, lm, dec);
@@ -350,14 +376,15 @@ impl CeltDecoder {
         if !is_transient {
             self.old_log_e2 = self.old_log_e;
             self.old_log_e = self.old_band_e;
-            let max_bg = if self.loss_count < 10 { m as f32 * 0.001 } else { 1.0 };
-            for i in 0..2 * NB_EBANDS {
-                self.background_log_e[i] = (self.background_log_e[i] + max_bg).min(self.old_band_e[i]);
-            }
         } else {
             for i in 0..2 * NB_EBANDS {
                 self.old_log_e[i] = self.old_log_e[i].min(self.old_band_e[i]);
             }
+        }
+        // The noise floor rises by up to 2.4 dB/s, or by all the lost time's worth after a loss (DTX).
+        let max_bg = (self.loss_duration + m as i32).min(160) as f32 * 0.001;
+        for i in 0..2 * NB_EBANDS {
+            self.background_log_e[i] = (self.background_log_e[i] + max_bg).min(self.old_band_e[i]);
         }
         for c in 0..2 {
             for i in (0..start).chain(end..NB_EBANDS) {
@@ -368,7 +395,7 @@ impl CeltDecoder {
         }
         self.rng = dec.rng;
         self.deemphasis(pcm, n);
-        self.loss_count = 0;
+        self.loss_duration = 0;
         Ok(frame_size)
     }
 
@@ -461,11 +488,11 @@ impl CeltDecoder {
     fn decode_lost(&mut self, n: usize, lm: usize) {
         let cc = self.channels;
         let start = self.start;
-        let noise_based = self.loss_count >= 5 || start != 0 || self.skip_plc;
+        let noise_based = self.loss_duration >= 40 || start != 0 || self.skip_plc;
         if noise_based {
             let end = self.end;
             let eff_end = start.max(end.min(NB_EBANDS));
-            let decay = if self.loss_count == 0 { 1.5 } else { 0.5 };
+            let decay = if self.loss_duration == 0 { 1.5 } else { 0.5 };
             for c in 0..cc {
                 for i in start..end {
                     let k = c * NB_EBANDS + i;
@@ -493,9 +520,48 @@ impl CeltDecoder {
             self.stream_channels = cc;
             self.synthesis(n, lm, start, eff_end, cc, false, false);
             self.stream_channels = sc;
+            // The post-filter with the last parameters.
+            self.postfilter_period = self.postfilter_period.max(15);
+            self.postfilter_period_old = self.postfilter_period_old.max(15);
+            for c in 0..cc {
+                let off = DECODE_BUFFER_SIZE - n;
+                comb_filter_inplace(
+                    &mut self.decode_mem[c],
+                    off,
+                    self.postfilter_period_old,
+                    self.postfilter_period,
+                    SHORT_MDCT_SIZE,
+                    self.postfilter_gain_old,
+                    self.postfilter_gain,
+                    self.postfilter_tapset_old,
+                    self.postfilter_tapset,
+                    &WINDOW120,
+                    OVERLAP,
+                );
+                if lm != 0 {
+                    comb_filter_inplace(
+                        &mut self.decode_mem[c],
+                        off + SHORT_MDCT_SIZE,
+                        self.postfilter_period,
+                        self.postfilter_period,
+                        n - SHORT_MDCT_SIZE,
+                        self.postfilter_gain,
+                        self.postfilter_gain,
+                        self.postfilter_tapset,
+                        self.postfilter_tapset,
+                        &WINDOW120,
+                        OVERLAP,
+                    );
+                }
+            }
+            self.postfilter_period_old = self.postfilter_period;
+            self.postfilter_gain_old = self.postfilter_gain;
+            self.postfilter_tapset_old = self.postfilter_tapset;
+            // Pitch-based concealment waits for two packets in a row again.
+            self.skip_plc = true;
         } else {
             let mut fade = 1.0f32;
-            let pitch_index = if self.loss_count == 0 {
+            let pitch_index = if self.loss_duration == 0 {
                 let mut lp = vec![0f32; DECODE_BUFFER_SIZE >> 1];
                 let chans: Vec<&[f32]> = (0..cc).map(|c| &self.decode_mem[c][..DECODE_BUFFER_SIZE]).collect();
                 pitch_downsample(&chans, &mut lp);
@@ -521,7 +587,7 @@ impl CeltDecoder {
                 for i in 0..MAX_PERIOD + LPC_ORDER {
                     exc_buf[i] = buf[DECODE_BUFFER_SIZE - MAX_PERIOD - LPC_ORDER + i];
                 }
-                if self.loss_count == 0 {
+                if self.loss_duration == 0 {
                     let mut ac = [0f32; LPC_ORDER + 1];
                     autocorr(&exc_buf[LPC_ORDER..], &mut ac, Some(window), OVERLAP, LPC_ORDER);
                     ac[0] *= 1.0001;
@@ -553,8 +619,9 @@ impl CeltDecoder {
                         let e = exc[MAX_PERIOD - 2 * dl + i];
                         e2 += e * e;
                     }
+                    // libopus's float build: its SHR32(E1, 1) does not shift.
                     e1 = e1.min(e2);
-                    (0.5 * e1 / e2).sqrt()
+                    (e1 / e2).sqrt()
                 };
                 buf.copy_within(n..DECODE_BUFFER_SIZE, 0);
                 let extrapolation_offset = MAX_PERIOD - pitch_index;
@@ -595,7 +662,7 @@ impl CeltDecoder {
                 if !(s1 > 0.2 * s2) {
                     buf[DECODE_BUFFER_SIZE - n..DECODE_BUFFER_SIZE - n + extrapolation_len].fill(0.0);
                 } else if s1 < s2 {
-                    let ratio = ((0.5 * s1 + 1.0) / (s2 + 1.0)).sqrt();
+                    let ratio = ((s1 + 1.0) / (s2 + 1.0)).sqrt();
                     for i in 0..OVERLAP {
                         let g = 1.0 - window[i] * (1.0 - ratio);
                         buf[DECODE_BUFFER_SIZE - n + i] *= g;
@@ -620,7 +687,7 @@ impl CeltDecoder {
                 }
             }
         }
-        self.loss_count += 1;
+        self.loss_duration = (self.loss_duration + (1 << lm)).min(10000);
     }
 }
 

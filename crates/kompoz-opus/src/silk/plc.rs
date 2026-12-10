@@ -246,6 +246,8 @@ impl Channel {
         self.slpc_q14_buf.copy_from_slice(&state[frame_length..frame_length + MAX_LPC_ORDER]);
         self.plc.rand_seed = rand_seed;
         self.plc.rand_scale_q14 = rand_scale_q14 as i16;
+        // The reduced LTP gains carry over to the next lost frame (libopus reduces them in place).
+        self.plc.ltp_coef_q14 = b_q14;
         for p in ctrl.pitch_l.iter_mut() {
             *p = lag as i32;
         }
@@ -267,7 +269,8 @@ impl Channel {
                 } else if energy_shift < plc.conc_energy_shift {
                     energy >>= plc.conc_energy_shift - energy_shift;
                 }
-                if energy > plc.conc_energy {
+                // libopus (1.6) fades in only at 8 and 12 kHz; at 16 kHz the decoded frame follows as it is.
+                if energy > plc.conc_energy && self.fs_khz != 16 {
                     let lz = clz32(plc.conc_energy) - 1;
                     plc.conc_energy = plc.conc_energy.wrapping_shl(lz as u32);
                     energy >>= (24 - lz).max(0);

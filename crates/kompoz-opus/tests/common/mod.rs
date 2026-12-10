@@ -137,13 +137,24 @@ pub fn opusenc(wav: &Path, out: &Path, args: &[&str]) {
 /// Decodes an Ogg Opus file with libopus (opusdec, 48 kHz float, its pre-skip and gain applied, the end trimmed
 /// by the granule position) and the per-packet final range values it saves.
 pub fn opusdec(ogg: &Path) -> (Vec<f32>, Vec<u32>) {
-    let raw = ogg.with_extension("ref.f32");
+    let raw = ogg.with_extension("ref.wav");
     let ranges = ogg.with_extension("ref.rng");
     let mut cmd = Command::new("opusdec");
     cmd.args(["--quiet", "--rate", "48000", "--float", "--save-range"]).arg(&ranges).arg(ogg).arg(&raw);
     run(&mut cmd);
+    // A float WAVE file (in WAVE's channel order).
     let bytes = std::fs::read(&raw).unwrap();
-    let pcm = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    let mut pos = 12;
+    let mut data: &[u8] = &[];
+    while pos + 8 <= bytes.len() {
+        let len = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize;
+        if &bytes[pos..pos + 4] == b"data" {
+            data = &bytes[pos + 8..(pos + 8 + len).min(bytes.len())];
+            break;
+        }
+        pos += 8 + len + (len & 1);
+    }
+    let pcm = data.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
     let text = std::fs::read_to_string(&ranges).unwrap();
     // Each line: the packet's duration and size, then per stream `[[toc, bytes], mode, bandwidth, channels,
     // duration, range]`.
@@ -419,4 +430,239 @@ pub fn snr(reference: &[f32], test: &[f32]) -> f64 {
 /// The largest sample difference.
 pub fn max_diff(reference: &[f32], test: &[f32]) -> f32 {
     reference.iter().zip(test).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+}
+
+pub enum Enc<'a> {
+    Ffmpeg(&'a [&'a str]),
+    Opusenc(&'a [&'a str]),
+}
+
+/// Encodes the test signal (`rate`, `channels`), decodes it both ways and checks the result; returns the quality.
+pub fn case(name: &str, rate: u32, channels: usize, enc: Enc) -> Option<f64> {
+    if !have("opusdec") || !have(match enc {
+        Enc::Ffmpeg(_) => "ffmpeg",
+        Enc::Opusenc(_) => "opusenc",
+    }) {
+        return None;
+    }
+    let dir = tmp("conformance");
+    let wav = dir.join(format!("{name}.wav"));
+    let ogg = dir.join(format!("{name}.opus"));
+    write_wav(&wav, rate, channels, &signal(rate, channels, 4.0));
+    match enc {
+        Enc::Ffmpeg(args) => ffmpeg_encode(&wav, &ogg, args),
+        Enc::Opusenc(args) => opusenc(&wav, &ogg, args),
+    }
+    check(name, &ogg)
+}
+
+/// Decodes an Ogg Opus file both ways and checks it.
+pub fn check(name: &str, ogg: &std::path::Path) -> Option<f64> {
+    let file = read_ogg(&std::fs::read(ogg).unwrap());
+    let (reference, ref_ranges) = opusdec(ogg);
+    let (head, pcm, ranges) = decode_ogg(&file);
+    let ch = head.channels as usize;
+    let matched = ranges.iter().zip(&ref_ranges).filter(|(a, b)| a == b).count();
+    let first_bad = ranges.iter().zip(&ref_ranges).position(|(a, b)| a != b);
+    // Mode changes between packets (SILK-only, hybrid, CELT-only from the first stream's TOC).
+    let mode = |p: &Vec<u8>| if p[0] & 0x80 != 0 { 2 } else if p[0] & 0x60 == 0x60 { 1 } else { 0 };
+    let switches = file.packets[2..].windows(2).filter(|w| mode(&w[0]) != mode(&w[1])).count();
+    let mut q = f64::MAX;
+    if ch <= 2 {
+        q = opus_compare(&reference, &pcm, ch);
+    } else {
+        for c in 0..ch {
+            let r: Vec<f32> = reference.iter().skip(c).step_by(ch).copied().collect();
+            let t: Vec<f32> = pcm.iter().skip(c).step_by(ch).copied().collect();
+            q = q.min(opus_compare(&r, &t, 1));
+        }
+    }
+    println!(
+        "{name}: quality {q:.2}, SNR {:.1} dB, max diff {:.2e}, ranges {matched}/{} (first mismatch {first_bad:?}), \
+         mode switches {switches}, samples {}/{}",
+        snr(&reference, &pcm),
+        max_diff(&reference, &pcm),
+        ref_ranges.len(),
+        pcm.len(),
+        reference.len()
+    );
+    if let Some(i) = reference.iter().zip(&pcm).position(|(a, b)| (a - b).abs() > 1e-3) {
+        // Where the outputs part: the packet (counting from the pre-skip) and its neighbours' TOCs.
+        let mut t = 0;
+        let s = i / ch + head.pre_skip as usize;
+        for (k, p) in file.packets[2..].iter().enumerate() {
+            let n = kompoz_opus::OpusDecoder::packet_frames(p).unwrap_or(0);
+            if t + n > s {
+                let prev = if k > 0 { file.packets[k + 1][0] } else { 0 };
+                println!("  first difference in packet {k} at sample {} of it (TOC {:#04x} after {prev:#04x})", s - t, p[0]);
+                break;
+            }
+            t += n;
+        }
+    }
+    assert_eq!(pcm.len(), reference.len(), "{name}: length");
+    assert_eq!(ranges.len(), ref_ranges.len(), "{name}: packets");
+    assert_eq!(first_bad, None, "{name}: final range");
+    assert!(q >= 0.0, "{name}: quality {q}");
+    Some(q)
+}
+
+
+/// What to do with a packet: decode it, conceal it (`frames` samples), or recover it from the next packet's FEC.
+#[derive(Clone)]
+pub enum Action {
+    Decode(Vec<u8>),
+    Lose(usize),
+    Fec(Vec<u8>, usize),
+}
+
+/// The tests' libopus helper (tests/data/refdec.c), built with the installed C compiler and libopus; None (with
+/// the reason printed) if they are missing.
+pub fn refdec() -> Option<PathBuf> {
+    let dir = tmp("refdec");
+    let exe = dir.join("refdec");
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/refdec.c");
+    let out = Command::new("cc").arg("-O2").arg("-o").arg(&exe).arg(&src).arg("-lopus").output();
+    match out {
+        Ok(o) if o.status.success() => Some(exe),
+        Ok(o) => {
+            eprintln!("skipped: libopus's development files are missing: {}", String::from_utf8_lossy(&o.stderr));
+            None
+        }
+        Err(e) => {
+            eprintln!("skipped: no C compiler ({e})");
+            None
+        }
+    }
+}
+
+/// A head for a single mono (1) or stereo (2) stream.
+pub fn single(channels: usize) -> OpusHead {
+    let mut head = OpusHead::stereo();
+    if channels == 1 {
+        head.channels = 1;
+        head.coupled = 0;
+        head.mapping = vec![0];
+    }
+    head
+}
+
+/// libopus's output (final range, samples) for each action on the streams `head` describes (no output gain;
+/// channels in the mapping's order).
+pub fn libopus(exe: &Path, name: &str, head: &OpusHead, actions: &[Action]) -> Vec<(u32, Vec<f32>)> {
+    let channels = head.channels as usize;
+    let dir = tmp("refdec");
+    let input = dir.join(format!("{name}.in"));
+    let output = dir.join(format!("{name}.out"));
+    let mut w = vec![head.channels, head.streams, head.coupled];
+    w.extend(&head.mapping);
+    for a in actions {
+        let (kind, frames, data): (u8, usize, &[u8]) = match a {
+            Action::Decode(p) => (0, 0, p),
+            Action::Lose(n) => (1, *n, &[]),
+            Action::Fec(p, n) => (2, *n, p),
+        };
+        w.push(kind);
+        w.extend_from_slice(&(frames as u32).to_le_bytes());
+        w.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        w.extend_from_slice(data);
+    }
+    std::fs::write(&input, w).unwrap();
+    run(Command::new(exe).arg(&input).arg(&output));
+    let bytes = std::fs::read(&output).unwrap();
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while pos + 8 <= bytes.len() {
+        let rng = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap());
+        let n = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize * channels;
+        pos += 8;
+        let pcm = bytes[pos..pos + 4 * n].chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+        pos += 4 * n;
+        out.push((rng, pcm));
+    }
+    out
+}
+
+/// This decoder's output for the same actions.
+pub fn ours(head: &OpusHead, actions: &[Action]) -> Vec<(u32, Vec<f32>)> {
+    let mut dec = OpusDecoder::new(head).unwrap();
+    actions
+        .iter()
+        .map(|a| {
+            let mut pcm = Vec::new();
+            let r = match a {
+                Action::Decode(p) => dec.decode(p, &mut pcm),
+                Action::Lose(n) => dec.conceal(*n, &mut pcm),
+                Action::Fec(p, n) => dec.decode_fec(p, *n, &mut pcm),
+            };
+            r.unwrap();
+            (dec.final_range(), pcm)
+        })
+        .collect()
+}
+
+/// The quality (`opus_compare`) of `test` against `reference` with `ch` channels: as stereo or mono, or for more
+/// channels the worst of each channel compared alone.
+pub fn quality(reference: &[f32], test: &[f32], ch: usize) -> f64 {
+    if ch <= 2 {
+        return opus_compare(reference, test, ch);
+    }
+    (0..ch)
+        .map(|c| {
+            let r: Vec<f32> = reference.iter().skip(c).step_by(ch).copied().collect();
+            let t: Vec<f32> = test.iter().skip(c).step_by(ch).copied().collect();
+            opus_compare(&r, &t, 1)
+        })
+        .fold(f64::MAX, f64::min)
+}
+
+/// Compares this decoder with libopus (the C helper) over `actions` on the streams `head` describes: the final
+/// range of every decoded packet must match, the output must pass `opus_compare` (quality at least 0); returns
+/// the quality.
+pub fn compare(exe: &Path, name: &str, head: &OpusHead, actions: &[Action]) -> f64 {
+    let ch = head.channels as usize;
+    let reference = libopus(exe, name, head, actions);
+    let mine = ours(head, actions);
+    let mut first = None;
+    let mut ranges = 0;
+    let mut decoded = 0;
+    for (i, (r, m)) in reference.iter().zip(&mine).enumerate() {
+        let d = max_diff(&r.1, &m.1);
+        let decode = matches!(actions[i], Action::Decode(_));
+        decoded += decode as usize;
+        ranges += (decode && r.0 == m.0) as usize;
+        if (d > 1e-3 || r.1.len() != m.1.len() || (decode && r.0 != m.0)) && first.is_none() {
+            let what = match &actions[i] {
+                Action::Decode(p) => format!("decode, TOC {:#04x}", p[0]),
+                Action::Lose(n) => format!("conceal {n}"),
+                Action::Fec(p, n) => format!("FEC {n}, TOC {:#04x}", p[0]),
+            };
+            first = Some(format!("{i} ({what}): max diff {d:.2e}, samples {}/{}", m.1.len(), r.1.len()));
+        }
+    }
+    let r: Vec<f32> = reference.iter().flat_map(|r| r.1.iter().copied()).collect();
+    let m: Vec<f32> = mine.iter().flat_map(|r| r.1.iter().copied()).collect();
+    let q = quality(&r, &m, ch);
+    println!(
+        "{name}: quality {q:.2}, SNR {:.1} dB, max diff {:.2e}, ranges {ranges}/{decoded}, first difference over 1e-3: \
+         {}",
+        snr(&r, &m),
+        max_diff(&r, &m),
+        first.unwrap_or_else(|| "none".into())
+    );
+    assert_eq!(r.len(), m.len(), "{name}: length");
+    assert_eq!(ranges, decoded, "{name}: final ranges");
+    assert!(q >= 0.0, "{name}: quality {q}");
+    q
+}
+
+/// Decodes an Ogg Opus file with this decoder and with libopus through the C helper (for what opusdec can't
+/// open, such as mapping family 255) and checks it as [`compare`] does.
+pub fn check_libopus(name: &str, ogg: &Path) -> Option<f64> {
+    let exe = refdec()?;
+    let file = read_ogg(&std::fs::read(ogg).unwrap());
+    let mut head = OpusHead::parse(&file.packets[0]).unwrap();
+    head.output_gain_q8 = 0;
+    let actions: Vec<Action> = file.packets[2..].iter().cloned().map(Action::Decode).collect();
+    Some(compare(&exe, name, &head, &actions))
 }

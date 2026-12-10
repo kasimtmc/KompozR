@@ -230,6 +230,7 @@ pub(crate) struct StreamDecoder {
     frame_size: usize,
     prev_redundancy: bool,
     pub(crate) range_final: u32,
+    silk_rate: i32,
     silk: SilkDecoder,
     celt: CeltDecoder,
     pcm_silk: Vec<i16>,
@@ -263,6 +264,7 @@ impl StreamDecoder {
             frame_size: F2_5,
             prev_redundancy: false,
             range_final: 0,
+            silk_rate: 16000,
             silk: SilkDecoder::new(),
             celt: CeltDecoder::new(channels),
             pcm_silk: vec![0; 2 * 2880],
@@ -346,20 +348,21 @@ impl StreamDecoder {
             if self.prev_mode == Some(Mode::CeltOnly) {
                 self.silk.reset();
             }
-            let mut ctl = DecControl {
-                n_channels_api: ch,
-                n_channels_internal: self.stream_channels,
-                api_sample_rate: 48000,
-                internal_sample_rate: 16000,
-                payload_size_ms: (1000 * audiosize / 48000).max(10) as i32,
-            };
-            if data.is_some() && mode == Mode::SilkOnly {
-                ctl.internal_sample_rate = match bandwidth {
-                    BW_NB => 8000,
-                    BW_MB => 12000,
+            // SILK's internal rate is kept from the last packet when concealing (libopus's DecControl persists).
+            if data.is_some() {
+                self.silk_rate = match (mode, bandwidth) {
+                    (Mode::SilkOnly, BW_NB) => 8000,
+                    (Mode::SilkOnly, BW_MB) => 12000,
                     _ => 16000,
                 };
             }
+            let ctl = DecControl {
+                n_channels_api: ch,
+                n_channels_internal: self.stream_channels,
+                api_sample_rate: 48000,
+                internal_sample_rate: self.silk_rate,
+                payload_size_ms: (1000 * audiosize / 48000).max(10) as i32,
+            };
             let lost = if data.is_none() {
                 LostFlag::Lost
             } else if decode_fec {
