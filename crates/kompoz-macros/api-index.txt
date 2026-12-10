@@ -3144,6 +3144,7 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TargetedFlingBehavior - FlingBehavior
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
 * super TestClock - PresentationClock
+* super TestDevice - SoundDevice
 * super TestEngine - PlaybackEngine
 * super TestSession - PlaybackSession
 * super TestTagElement - ModifierNodeElement

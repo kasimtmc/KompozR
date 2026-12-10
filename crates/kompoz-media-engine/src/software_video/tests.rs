@@ -219,12 +219,14 @@ fn tracks_say_which_are_playable() {
     let Some(path) = stream("vp9.webm", VP9, true, &["-c:a", "libopus"]) else { return };
     let d = VideoDemuxer::open_file(&path).unwrap();
     assert!(d.info().webm);
-    let tracks = super::tracks_of(d.info(), None);
+    let id = d.info().sound[0].id;
+    let tracks = super::tracks_of(d.info(), Some(id));
     let video = tracks.iter().find(|t| t.r#type == TrackType::VIDEO).unwrap();
     assert!(video.playable && video.selected);
     assert_eq!(video.sample_mime_type.as_deref(), Some("video/x-vnd.on2.vp9"));
+    // (Opus: KompozR's own decoder plays it, the track chosen)
     let audio = tracks.iter().find(|t| t.r#type == TrackType::AUDIO).unwrap();
-    assert!(!audio.playable);
+    assert!(audio.playable && audio.selected);
     assert_eq!(audio.sample_mime_type.as_deref(), Some("audio/opus"));
     // (a film whose picture plays isn't refused for its sound)
     assert_eq!(crate::engine::unplayable_sound(&tracks, true), None);
@@ -460,7 +462,7 @@ fn the_engine_of_our_own_plays_seeks_and_ends() {
         SessionEvent::Tracks(t) => Some(t.clone()),
         _ => None,
     });
-    assert!(tracks.unwrap().iter().any(|t| t.r#type == TrackType::AUDIO && !t.playable));
+    assert!(tracks.unwrap().iter().any(|t| t.r#type == TrackType::AUDIO && t.playable && t.selected));
     let output = session.video_output().unwrap();
     wait_for("a frame", || session.displayed_frame_ms() == Some(0));
     assert!(output.generation() > 0);
