@@ -1,15 +1,14 @@
 //! (stage 18) Where KompozR's own engine plays its sound on the web: an `AudioContext` per stream (web.js's
 //! `soundOpen`), the engine's [`SoundFeed`] read at each turn of the platform's loop (the module has no threads:
 //! [`SoundDevice::service`]) and scheduled on it as buffers one after another, [`AHEAD_S`] ahead. The clock is the
-//! frame being heard: what was taken less what is scheduled and not played and the context's latency. A page whose
-//! loop the browser slows (a hidden tab) hears its sound stop once what was scheduled has played.
+//! frame being heard: what was taken less what is scheduled and not played and the context's latency. While the page
+//! is hidden (no animation frames, its timers slowed) the turns come from a worker's timer and the sound is scheduled
+//! further ahead (web.js's `soundTicker`, `soundTarget`).
 
 use super::sys;
 use kompoz_media_engine::software_video::sound::{SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat};
 use std::sync::Arc;
 
-/// How far ahead the sound is scheduled (seconds).
-const AHEAD_S: f64 = 0.3;
 /// The fewest frames scheduled at once (smaller buffers cost more than they bring).
 const LEAST_FRAMES: usize = 1024;
 
@@ -55,7 +54,7 @@ impl SoundDevice for WebSoundDevice {
         // (the context not running yet — the page's user hasn't allowed it —: nothing taken, the clock waits)
         let Some(ahead) = sys::sound_ahead(self.handle) else { return };
         let rate = f64::from(self.format.rate);
-        let want = ((AHEAD_S - ahead) * rate) as usize;
+        let want = ((sys::sound_target() - ahead) * rate) as usize;
         if want < LEAST_FRAMES {
             return;
         }

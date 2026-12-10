@@ -810,6 +810,7 @@ fn media_fixture(name: &str) -> Option<(Vec<u8>, &'static str)> {
         Some("mkv") => "video/x-matroska",
         Some("webm") => "video/webm",
         Some("ogv") => "video/ogg",
+        Some("ogg") => "audio/ogg",
         Some("ivf") => "video/x-ivf",
         Some("mp4") => "video/mp4",
         Some("vtt") => "text/vtt",

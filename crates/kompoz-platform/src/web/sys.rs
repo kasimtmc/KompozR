@@ -165,6 +165,7 @@ mod imports {
         pub(super) fn web_sound_flush(sound: u32);
         pub(super) fn web_sound_latency(sound: u32) -> f64;
         pub(super) fn web_sound_close(sound: u32);
+        pub(super) fn web_sound_target() -> f64;
         pub(super) fn web_media_thumbnail(
             id: u32,
             uri: *const u8,
@@ -395,6 +396,12 @@ pub fn sound_latency(sound: u32) -> f64 {
 pub fn sound_close(sound: u32) {
     // SAFETY: a number.
     unsafe { imports::web_sound_close(sound) }
+}
+
+/// (stage 18) How far ahead KompozR's sound is to be scheduled (seconds): further while the page is hidden.
+pub fn sound_target() -> f64 {
+    // SAFETY: an import of no arguments.
+    unsafe { imports::web_sound_target() }
 }
 
 /// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1), 4 the

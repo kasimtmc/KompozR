@@ -10,7 +10,8 @@
 //! their planes drawn; `webcodecs`: the browser's WebCodecs decoder where it has one, its frames copied as an
 //! element's): `cargo xtask web media-check --software` runs the steps with each, the `wasm` pass with
 //! `KOMPOZ_WEB_SOUND_DECODER=wasm`: Theora's Vorbis then decoded by KompozR and played on an `AudioContext`, the
-//! picture following it.
+//! picture following it. (stage 18) A sound-only file (an Ogg Vorbis) KompozR plays alone where the mode prefers its
+//! decoders, in a player and in an audio-only one: ready, its sound track KompozR's, the position moving, a seek.
 
 use super::engine::{open, picture, seek, until};
 use super::say;
@@ -93,6 +94,16 @@ pub async fn steps(base: &str, platform: Platform) -> Result<(), String> {
         let result = fixture(&p, &platform, &format!("{base}{name}"), mime, &decoder).await;
         p.dispose();
         result.map_err(|e| format!("{name}: {e}"))?;
+    }
+    // (stage 18: a sound-only file played by KompozR alone, in a player and in an audio-only one)
+    for audio_only in [false, true] {
+        let p = kompoz::named_args!(create_media_playback_state(
+            audio_only = audio_only,
+            extension_renderer_mode = ExtensionRendererMode::PREFER
+        ));
+        let result = sound_alone(&p, &format!("{base}sw-sound.ogg")).await;
+        p.dispose();
+        result.map_err(|e| format!("sw-sound.ogg (audio only: {audio_only}): {e}"))?;
     }
     // (VP9 by default: the browser plays it, its element shows it)
     let p = create_media_playback_state();
@@ -187,5 +198,28 @@ async fn fixture(
     let right = (n - 14.0).abs() < 1.0;
     ensure!(right, "the thumbnail at 1450 ms shows frame {n:.1}");
     say(&format!("a thumbnail at 1450 ms: {w}x{h}, frame 14"));
+    Ok(())
+}
+
+/// (stage 18) A sound-only file (2 s of Vorbis) played by KompozR alone: ready, its track KompozR's (named by KompozR's
+/// demuxer: `audio/vorbis`), playable and chosen, the position moving as it plays, an exact seek.
+async fn sound_alone(p: &MediaPlaybackState, uri: &str) -> Result<(), String> {
+    open(p, uri, Vec::new()).await?;
+    ensure!((1900..=2100).contains(&p.duration_ms()), "ready: {} ms", p.duration_ms());
+    let tracks = p.tracks();
+    let ours = tracks.iter().any(|t| {
+        t.r#type == TrackType::AUDIO
+            && t.playable
+            && t.selected
+            && t.sample_mime_type.as_deref() == Some("audio/vorbis")
+    });
+    ensure!(ours, "its sound track isn't KompozR's: {tracks:?}");
+    p.play();
+    ensure!(until(5_000, || p.position_ms() > 500).await, "playing: the position at {} ms", p.position_ms());
+    p.pause();
+    p.set_seek_mode(SeekMode::EXACT);
+    seek(p, 1200).await;
+    ensure!((1190..=1210).contains(&p.position_ms()), "a seek to 1200 ms is at {} ms", p.position_ms());
+    say(&format!("{uri}: KompozR plays it alone (its track audio/vorbis), the position moves, a seek lands"));
     Ok(())
 }

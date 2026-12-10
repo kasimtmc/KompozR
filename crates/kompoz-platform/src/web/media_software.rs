@@ -17,6 +17,10 @@
 //!   and the picture follows the sound heard; a sound KompozR doesn't decode either (or none), a clock of its own
 //!   (the session's sound tracks then listed as not playable). `KOMPOZ_WEB_SOUND_DECODER=wasm` has KompozR play a
 //!   sound it decodes even where the browser could (the checks').
+//! - **Sound alone**: a file with no video (an Ogg Vorbis or Opus file on Safari, a FLAC or MP3 file on a browser
+//!   without their decoders), or any file of an audio-only player, whose sound the browser can't play (`canPlayType`
+//!   of its container and codec, or the element's failure) — or every sound KompozR decodes under `PREFER` — is played
+//!   by KompozR alone on an `AudioContext`, the element let go.
 //! - **On the module's thread**: a module of the web has no threads (the app's is built without shared memory), so
 //!   KompozR's decoders run in the platform's loop at each animation frame for a few milliseconds
 //!   ([`SoftwareVideo::pump`](kompoz_media_engine::software_video::SoftwareVideo::pump)); WebCodecs decodes off the
@@ -29,6 +33,7 @@ use kompoz_graphics::video::container::ByteSource;
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::software_video::VideoCodec;
 use kompoz_media_engine::software_video::demux::Container;
+use kompoz_media_engine::software_video::sound::SoundCodec;
 use std::sync::Arc;
 
 /// What a decoder of the browser's showed at a turn.
@@ -186,6 +191,36 @@ pub(crate) fn element_types(container: Container, webm: bool, codec: VideoCodec,
     }
 }
 
+/// (stage 18) The types an element of the page's is asked about (`canPlayType`) for a sound of `codec` in `container`
+/// (the file's sound alone): any it plays, it plays the sound. None: no browser plays that container (IVF).
+pub(crate) fn sound_types(container: Container, webm: bool, codec: SoundCodec) -> Vec<String> {
+    let name = match codec {
+        SoundCodec::Opus => "opus",
+        SoundCodec::Vorbis => "vorbis",
+        SoundCodec::Flac => "flac",
+        SoundCodec::Mpeg { .. } => "mp3",
+        SoundCodec::Pcm(_) => "1",
+    };
+    let with = |mime: &str, codecs: &str| format!("{mime}; codecs=\"{codecs}\"");
+    match container {
+        Container::Matroska if webm => vec![with("audio/webm", name)],
+        Container::Matroska => vec![with("audio/x-matroska", name), with("audio/webm", name)],
+        Container::Mp4 => vec![with(
+            "audio/mp4",
+            match codec {
+                SoundCodec::Flac => "fLaC",
+                SoundCodec::Mpeg { .. } => "mp4a.6B",
+                _ => name,
+            },
+        )],
+        Container::Ogg => vec![with("audio/ogg", name)],
+        Container::Flac => vec!["audio/flac".into()],
+        Container::Mpa => vec!["audio/mpeg".into()],
+        Container::Wav => vec![with("audio/wav", name)],
+        Container::Ivf => Vec::new(),
+    }
+}
+
 /// Whether KompozR decodes a video of `codec` (none: no video, or one it doesn't decode) under `mode`, the browser
 /// playing it or not.
 pub(crate) fn uses_ours(mode: ExtensionRendererMode, codec: Option<VideoCodec>, browser_plays: bool) -> bool {
@@ -230,7 +265,7 @@ pub(crate) fn shrink(rgba: &[u8], w: i32, h: i32, to_w: i32, to_h: i32) -> Vec<u
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub(crate) use page::{Soft, decode_thumbnail, start};
+pub(crate) use page::{Soft, decode_thumbnail, start, start_sound};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod page {
@@ -488,6 +523,10 @@ mod page {
         own: RefCell<Option<OwnSound>>,
         /// The picture has ended (the media ends once the sound KompozR plays has too).
         picture_ended: Cell<bool>,
+        /// (stage 18) The sound alone (no picture: a sound-only file, an audio-only player).
+        sound_only: bool,
+        /// The volume of the sound KompozR plays (kept for one started later).
+        volume: Cell<f32>,
     }
 
     /// The sound KompozR decodes and plays for a session, and what it told.
@@ -543,6 +582,8 @@ mod page {
             keys: RefCell::new(None),
             own: RefCell::new(None),
             picture_ended: Cell::new(false),
+            sound_only: false,
+            volume: Cell::new(1.0),
         };
         let started = match (decoder, codecs) {
             (Decoder::WebCodecs, Some(codec)) => soft.start_codecs(&codec),
@@ -579,6 +620,56 @@ mod page {
                 "no sound played"
             }
         ));
+        soft.tell_tracks();
+        soft.listener.on_ready(media);
+        Some(soft)
+    }
+
+    /// (stage 18) The session's sound (the file `info` tells of, its `bytes`) decoded and played by KompozR alone, the
+    /// element `element` let go (its sound the browser can't play: [`super::sound_types`]). Told to `listener` as an
+    /// engine's media are: its tracks, then ready. None: KompozR decodes none of its sounds.
+    pub(crate) fn start_sound(
+        bytes: Arc<Vec<u8>>,
+        info: Demuxed,
+        element: u32,
+        state: (bool, f32, bool, bool),
+        output: VideoOutput,
+        listener: SessionListener,
+    ) -> Option<Soft> {
+        let (playing, rate, looping, to_key) = state;
+        let clock = Arc::new(SoundClock::new(0, info.duration_us));
+        clock.set_rate(rate as f64);
+        clock.set_playing(playing);
+        let soft = Soft {
+            element,
+            sound: Cell::new(false),
+            clock,
+            picture: RefCell::new(Picture::None),
+            events: Arc::default(),
+            listener,
+            output,
+            info,
+            bytes,
+            playing: Cell::new(playing),
+            looping: Cell::new(looping),
+            to_key: Cell::new(to_key),
+            seek: Cell::new(None),
+            first_shown: Cell::new(true),
+            released: Cell::new(false),
+            which: Cell::new(Decoder::Wasm),
+            keys: RefCell::new(None),
+            own: RefCell::new(None),
+            picture_ended: Cell::new(true),
+            sound_only: true,
+            volume: Cell::new(1.0),
+        };
+        if !soft.start_own_sound() {
+            return None;
+        }
+        sys::media_detach(element);
+        let mime = soft.info.container.mime(soft.info.webm).replace("video/", "audio/");
+        let media =
+            MediaInfo { mime_type: Some(mime), has_audio: true, ..MediaInfo::new(soft.info.duration_us / 1000, 0, 0) };
         soft.tell_tracks();
         soft.listener.on_ready(media);
         Some(soft)
@@ -661,6 +752,7 @@ mod page {
                 Box::new(move |ev| e.lock().unwrap_or_else(|e| e.into_inner()).push(ev)),
             );
             sound.seek(at);
+            sound.set_volume(self.volume.get());
             sound.set_speed(f64::from_bits(self.clock.rate.load(Ordering::Acquire)) as f32, true);
             if self.playing.get() {
                 sound.play();
@@ -806,7 +898,7 @@ mod page {
         /// The media has ended (on a clock of its own, or the sound KompozR plays): looped, or told.
         fn media_ended(&self) {
             if self.looping.get() {
-                self.picture_ended.set(false);
+                self.picture_ended.set(self.sound_only);
                 self.clock.set_position_us(0);
                 self.seek_picture(0, true);
                 if let Some(own) = self.own.borrow().as_ref() {
@@ -912,15 +1004,21 @@ mod page {
             let us = if self.info.duration_us > 0 { us.min(self.info.duration_us) } else { us };
             // (to the key frame: its time found first, the sound and the picture both going there)
             let to_key = self.to_key.get();
-            let us = if to_key { self.key_frame_before(us) } else { us };
+            let us = if to_key && !self.sound_only { self.key_frame_before(us) } else { us };
             if self.sound.get() {
                 sys::media_seek(self.element, (us / 1000) as f64, false);
             } else {
                 self.clock.set_position_us(us);
             }
-            self.picture_ended.set(false);
+            self.picture_ended.set(self.sound_only);
             if let Some(own) = self.own.borrow().as_ref() {
                 own.sound.seek(us);
+            }
+            if self.sound_only {
+                // (no picture to wait for: the sound goes on from there)
+                self.listener.on_seek_completed(us / 1000);
+                self.wake();
+                return;
             }
             let n = self.seek_picture(us, true);
             self.seek.set(Some((n, us, false)));
@@ -953,6 +1051,7 @@ mod page {
 
         /// (stage 18) The volume of the sound KompozR plays (the element's is set by the session).
         pub(crate) fn set_volume(&self, volume: f32) {
+            self.volume.set(volume);
             if let Some(own) = self.own.borrow().as_ref() {
                 own.sound.set_volume(volume);
             }

@@ -359,6 +359,8 @@ pub(super) mod page {
         scope: RefCell<Option<kompoz_coroutines::CoroutineScope>>,
         /// What the app asked of the session (for a decoding started later).
         rate: Cell<f32>,
+        /// (stage 18) The volume (of the sound KompozR plays, once it does).
+        volume: Cell<f32>,
         looping: Cell<bool>,
         to_key: Cell<bool>,
     }
@@ -379,6 +381,7 @@ pub(super) mod page {
                 soft: RefCell::new(None),
                 scope: RefCell::new(None),
                 rate: Cell::new(1.0),
+                volume: Cell::new(1.0),
                 looping: Cell::new(false),
                 to_key: Cell::new(false),
             }
@@ -453,7 +456,7 @@ pub(super) mod page {
                     .map(|l| (l.listener.clone(), l.output.clone(), l.playing.clone(), l.ours.clone()))
             })
         };
-        let Some((_, Some(_), _, ours)) = live(handle) else { return false };
+        let Some((_, output, _, ours)) = live(handle) else { return false };
         let fetch_whole = |url: String, headers: String| async move {
             job(|id| {
                 sys::media_fetch_with(id, &url, &headers);
@@ -482,6 +485,34 @@ pub(super) mod page {
         // (looked into: a failure of the element's later is told as it is)
         ours.tried.set(true);
         let info = demuxer.info().clone();
+        // (stage 18) The sound alone (a file without video, an audio-only player): KompozR's where the browser can't
+        // play it
+        if output.is_none() || info.video.is_none() {
+            let Some(sound) = info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())) else { return false };
+            let codec = sound.codec.expect("a codec");
+            let browser_plays = !failed
+                && media_software::sound_types(info.container, info.webm, codec).iter().any(|t| sys::media_can_play(t));
+            if !ours.mode.uses_ours(browser_plays, true) {
+                return false;
+            }
+            if bytes.is_none()
+                && let Origin::Url(url, headers) = &origin
+            {
+                bytes = fetch_whole(url.clone(), headers.clone()).await;
+            }
+            let Some(bytes) = bytes else { return false };
+            let Some((listener, output, playing, ours)) = live(handle) else { return false };
+            let state = (playing.get(), ours.rate.get(), ours.looping.get(), ours.to_key.get());
+            let output = output.unwrap_or_else(VideoOutput::new);
+            let Some(soft) = media_software::start_sound(bytes, info, handle, state, output, listener) else {
+                return false;
+            };
+            crate::system::log(&format!("kompoz: media: its sound ({}) KompozR's alone", codec.mime()));
+            soft.set_volume(ours.volume.get());
+            *ours.soft.borrow_mut() = Some(Rc::new(soft));
+            sys::request_frame();
+            return true;
+        }
         let Some(stream) = info.video.clone() else { return false };
         let Some(codec) = stream.codec else { return false };
         // (its first key frame: VP9's profile and depth)
@@ -532,6 +563,7 @@ pub(super) mod page {
         let Some(soft) = media_software::start(bytes, info, decoder, codecs, handle, state, output, listener) else {
             return false;
         };
+        soft.set_volume(ours.volume.get());
         *ours.soft.borrow_mut() = Some(Rc::new(soft));
         sys::request_frame();
         true
@@ -640,7 +672,6 @@ pub(super) mod page {
         }
         // (a media the element couldn't decode: tried by KompozR's decoders before the failure is told)
         if what == "error"
-            && output.is_some()
             && ours.mode != ExtensionRendererMode::OFF
             && failed_to_decode(fields)
             && !matches!(*ours.origin.borrow(), Origin::None)
@@ -774,7 +805,7 @@ pub(super) mod page {
             let output = (!self.audio_only).then(VideoOutput::new);
             let playing = Rc::new(Cell::new(false));
             let log = Rc::new(Cell::new(None));
-            let ours = Rc::new(Ours::new(if self.audio_only { ExtensionRendererMode::OFF } else { self.mode }));
+            let ours = Rc::new(Ours::new(self.mode));
             LIVE.with(|l| {
                 l.borrow_mut().insert(
                     handle,
@@ -823,7 +854,8 @@ pub(super) mod page {
                 }
                 Source::Url(url) => {
                     sys::media_source(handle, &url, &header_lines(headers));
-                    if !self.audio_only {
+                    if !self.audio_only || decides {
+                        let audio_only = self.audio_only;
                         // (stage 17 V9) What its container says of its colours, read from its fetched head and tail;
                         // (stage 18) and whether KompozR decodes its picture.
                         let (headers, listener, log) = (header_lines(headers), listener.clone(), log.clone());
@@ -845,7 +877,9 @@ pub(super) mod page {
                                 }
                             });
                             let mut ends = ends;
-                            if let Some(source) = ends.as_mut() {
+                            if let Some(source) = ends.as_mut()
+                                && !audio_only
+                            {
                                 container_colour(source, &listener, &log);
                             }
                             if decides {
@@ -1169,6 +1203,7 @@ pub(super) mod page {
             self.soft().is_some() || self.element().is_some_and(sys::media_fast_seek)
         }
         fn set_volume(&self, volume: f32) {
+            self.ours.volume.set(volume);
             if let Some(h) = self.sound() {
                 sys::media_set(h, 0, volume as f64);
             }

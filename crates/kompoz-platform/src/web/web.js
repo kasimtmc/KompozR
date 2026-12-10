@@ -362,6 +362,7 @@ class WebPlatform {
             if (visible && this.wantAwake) this.keepAwake(true);
             // (The state kept as the page hides: a phone may end a hidden tab without a pagehide.)
             if (!visible) this.call("kompoz_web_turn", 0, performance.now());
+            if (this.sounds) this.soundTicker();
         });
         document.addEventListener("fullscreenchange", () => this.record("page", "fullscreen"));
         window.addEventListener("hashchange", () => {
@@ -1851,6 +1852,10 @@ class WebPlatform {
     // stream, at the stream's rate where the browser allows it, the module's samples (interleaved floats) scheduled on
     // it as buffers one after another, a few hundred milliseconds ahead, at each turn of the platform's loop. Pausing
     // suspends the context (its time stands still, what is scheduled stays); a seek stops what is scheduled.
+    //
+    // A hidden page runs no animation frames and its timers are slowed: while one of these sounds plays there, the
+    // turns come from a worker's timer (a worker's aren't slowed; its messages reach the page as they come), and the
+    // sound is scheduled further ahead (soundTarget), so a late turn doesn't leave a gap.
 
     soundOpen(rate, channels) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -1867,8 +1872,47 @@ class WebPlatform {
             }
         }
         const id = (this.nextSound = (this.nextSound || 0) + 1);
-        (this.sounds || (this.sounds = new Map())).set(id, { ctx, rate, channels, next: 0, sources: new Set() });
+        (this.sounds || (this.sounds = new Map())).set(id, {
+            ctx,
+            rate,
+            channels,
+            next: 0,
+            sources: new Set(),
+            running: false,
+        });
         return id;
+    }
+
+    // How far ahead the sound is to be scheduled (seconds): further while the page is hidden.
+    soundTarget() {
+        return document.visibilityState === "visible" ? 0.3 : 1.5;
+    }
+
+    // The turns of a hidden page playing KompozR's sound: a worker's timer, or (where the page may make no worker) a
+    // timer of its own, slowed as the browser slows it.
+    soundTicker() {
+        const want =
+            document.visibilityState !== "visible" &&
+            !!this.sounds &&
+            [...this.sounds.values()].some((s) => s.running);
+        if (want === !!this.soundTick) return;
+        if (!want) {
+            this.soundTick.stop();
+            this.soundTick = null;
+            return;
+        }
+        const turn = () => this.call("kompoz_web_turn", 0, performance.now());
+        try {
+            const code = "setInterval(() => postMessage(0), 100);";
+            const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+            const worker = new Worker(url);
+            URL.revokeObjectURL(url);
+            worker.onmessage = turn;
+            this.soundTick = { stop: () => worker.terminate() };
+        } catch (e) {
+            const timer = setInterval(turn, 100);
+            this.soundTick = { stop: () => clearInterval(timer) };
+        }
     }
 
     // `frames` frames of interleaved floats at `pointer`, played after what is scheduled.
@@ -1905,8 +1949,10 @@ class WebPlatform {
     soundRun(id, running) {
         const s = this.sounds && this.sounds.get(id);
         if (!s) return;
+        s.running = !!running;
         if (running) s.ctx.resume().catch(() => {});
         else s.ctx.suspend().catch(() => {});
+        this.soundTicker();
     }
 
     soundFlush(id) {
@@ -1933,6 +1979,7 @@ class WebPlatform {
         this.soundFlush(id);
         s.ctx.close().catch(() => {});
         this.sounds.delete(id);
+        this.soundTicker();
     }
 
     // ---- The audio effects and silences (Nucleus's WebAudioGraph) ----
@@ -3695,6 +3742,7 @@ class WebPlatform {
             web_sound_flush: (id) => this.soundFlush(id),
             web_sound_latency: (id) => this.soundLatency(id),
             web_sound_close: (id) => this.soundClose(id),
+            web_sound_target: () => this.soundTarget(),
             web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
                 this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
             web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {
