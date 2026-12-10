@@ -18,7 +18,9 @@
 //!   (`cpufreq/cpuinfo_max_freq`) stands in, and then a core is fast from four fifths of the highest: a clock
 //!   leaves out how much a core does per cycle, and the same phone's slow cores run at 69% of the fastest's
 //!   clock while doing 37% of its work. A machine whose cores are all alike (every capacity the same) has all of
-//!   them fast.
+//!   them fast. Before both, a hybrid Intel CPU's performance cores (`/sys/devices/cpu_core/cpus`, beside
+//!   `/sys/devices/cpu_atom/cpus`), which the kernel may give the same capacity as its efficiency cores: an
+//!   i7-13620H gives 1024 for all 16, its performance cores' 12 threads listed as `cpu_core`, as Windows counts them.
 //! - macOS and iOS: the performance cores (`hw.perflevel0.logicalcpu`); Apple's efficiency cores are left out.
 //! - Windows: the cores of every efficiency class but the lowest (`GetSystemCpuSetInformation`), so a hybrid
 //!   Intel CPU's performance cores, or a three-tier Arm CPU's two upper tiers as on Linux; all of them where every
@@ -92,6 +94,9 @@ mod sysfs {
     /// The fast cores the process may run on, from the files under `root`: `None` when they don't say.
     pub(crate) fn fast_cores(root: &Path) -> Option<usize> {
         let cpus = cpus(root)?;
+        if let Some(n) = hybrid_cores(root, &cpus) {
+            return Some(n);
+        }
         let measure = |file: &str| -> Option<Vec<u64>> {
             cpus.iter().map(|c| read_number(&root.join(format!("sys/devices/system/cpu/cpu{c}/{file}")))).collect()
         };
@@ -99,6 +104,19 @@ mod sysfs {
             return Some(super::count_fast(&capacities, 1, 2));
         }
         measure("cpufreq/cpuinfo_max_freq").map(|clocks| super::count_fast(&clocks, 4, 5))
+    }
+
+    /// On a hybrid Intel CPU, the performance cores among `cpus`: the kernel's performance-monitoring units list
+    /// them apart (`/sys/devices/cpu_core/cpus`, the performance cores; `/sys/devices/cpu_atom/cpus`, the efficiency
+    /// cores), while it may give every core the same capacity. All of `cpus` when none of them is a performance core
+    /// (a process kept on efficiency cores: those are alike). `None` where the two lists aren't both there.
+    fn hybrid_cores(root: &Path, cpus: &[usize]) -> Option<usize> {
+        let list = |pmu: &str| {
+            std::fs::read_to_string(root.join(format!("sys/devices/{pmu}/cpus"))).ok().and_then(|l| parse_cpu_list(&l))
+        };
+        let (performance, _efficiency) = (list("cpu_core")?, list("cpu_atom")?);
+        let fast = cpus.iter().filter(|c| performance.contains(c)).count();
+        Some(if fast == 0 { cpus.len() } else { fast })
     }
 
     /// The cores the process may run on: those of its affinity (the calling thread's, as
@@ -399,6 +417,29 @@ mod tests {
             root.cpu(cpu, "cpufreq/cpuinfo_max_freq", [4_700_000, 4_900_000, 3_600_000][cpu / 4 % 3]);
         }
         root.write("proc/self/status", "Cpus_allowed_list:\t0-15\n").write("sys/devices/system/cpu/online", "0-15\n");
+        assert_eq!(fast_cores(root.path()), Some(16));
+    }
+
+    #[test]
+    fn hybrid_intel() {
+        // The i7-13620H: 6 performance cores with two threads each (0-11), 4 efficiency cores (12-15), every
+        // capacity 1024: the performance cores, as Windows' efficiency classes give them.
+        let root = Root::new("hybrid");
+        for cpu in 0..16 {
+            root.cpu(cpu, "cpu_capacity", 1024);
+        }
+        root.write("proc/self/status", "Cpus_allowed_list:\t0-15\n").write("sys/devices/system/cpu/online", "0-15\n");
+        root.write("sys/devices/cpu_core/cpus", "0-11\n").write("sys/devices/cpu_atom/cpus", "12-15\n");
+        assert_eq!(fast_cores(root.path()), Some(12));
+        // An affinity across both: its performance cores.
+        root.write("proc/self/status", "Cpus_allowed_list:\t10-15\n");
+        assert_eq!(fast_cores(root.path()), Some(2));
+        // Efficiency cores alone: all of them.
+        root.write("proc/self/status", "Cpus_allowed_list:\t12-15\n");
+        assert_eq!(fast_cores(root.path()), Some(4));
+        // One list alone (a CPU of one kind, or an older kernel): the capacities.
+        std::fs::remove_file(root.path().join("sys/devices/cpu_atom/cpus")).unwrap();
+        root.write("proc/self/status", "Cpus_allowed_list:\t0-15\n");
         assert_eq!(fast_cores(root.path()), Some(16));
     }
 
