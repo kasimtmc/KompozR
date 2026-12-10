@@ -303,6 +303,7 @@ impl Services {
             })
             .unwrap_or_default();
         if v.len() < 5 || v[0] == 0.0 {
+            super::video_layer_plan::set_display(false, 1.0);
             return HdrCapabilities::default();
         }
         // (Display.HdrCapabilities' types: 1 Dolby Vision, 2 HDR10, 3 HLG, 4 HDR10+)
@@ -317,6 +318,8 @@ impl Services {
             })
             .collect::<Vec<_>>();
         let peak = if v[1] > 0.0 { v[1] } else { 1000.0 };
+        // (the native video layer's frames follow the display: stage 18)
+        super::video_layer_plan::set_display(true, if v[4] > 0.0 { v[4] } else { 1.0 });
         HdrCapabilities {
             supported_hdr_types: if types.is_empty() { vec![HdrType::Hdr10, HdrType::Hlg] } else { types },
             desired_max_luminance: peak,

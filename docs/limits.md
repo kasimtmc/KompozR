@@ -317,53 +317,66 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   there).
 - (stage 18) AV1, VP9, VP8 and Theora decoded by KompozR itself (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`) where
   the platform has no decoder for the video, its profile or depth (`ExtensionRendererMode.ON`, the default), for every
-  such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; on the web
-  only on a cross-origin isolated page): 1080p AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where the platform reads the
-  container they run inside its engine, the sound and the clock its own: GStreamer elements of the process
-  (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`, ranked above every decoder, each refusing to
-  open unless its session's mode uses it; their frames handed over as decoded, each with a buffer meta of KompozR's
-  the renderer reads — the frame's own colours, layout and dynamic HDR metadata: YCgCo, ICtCp, ST 2085, the derived
-  matrices, film primaries, BT.1361's curve and the rest of H.273 GStreamer has no name for, 4:4:0, 12-bit grey —;
-  converted to a format GStreamer names only where the element after them reads neither that meta nor video metas), a
-  Media3 extension renderer, the MediaCodec engine's own path, a Media Foundation decoder registered in the process
-  (registered while any engine wants it, but each player's mode decides: a session's media sources are made by its
-  media engine extension, which tags their media types with it, and the decoder refuses a type whose session's mode
-  doesn't use it — the topology then takes the next decoder; each frame is handed to its session as decoded and shown
-  as it is, every colour, layout and depth with its dynamic HDR metadata; the copy Media Foundation gets — NV12, P010,
-  P016, YUY2, Y210, Y216, AYUV, Y416 or RGB — is shown only in a native DirectComposition layer, where the media
-  engine's conversion has 12-bit RGB at 10 bits and colours Media Foundation has no name for as unknown), AVFoundation
-  with its video disabled (the sound AVPlayer's), the web's `<video>` for the sound (WebCodecs or the module's
-  decoders for the picture). Where the platform can't read the container — WebM, Matroska, Ogg and IVF on macOS, IVF
-  (and an Ogg without the Web Media Extensions) on Windows, IVF and an Ogg the browser can't play on the web —
-  KompozR's own engine plays it, its sound decoded by KompozR too (next point). Android: in a native SurfaceView a
-  video KompozR decodes is shown in a layer of KompozR's in the view's window (`ASurfaceControl`, both engines): 8-bit
-  and 10-bit 4:2:0 as decoded where Android's data spaces name its colours (BT.709, BT.601, BT.2020, BT.470 M, film;
-  BT.709's, sRGB's, gamma, linear, PQ and HLG curves), HDR10's static metadata beside it; other colours and layouts
-  made RGB on the CPU (SDR as sRGB, HDR as scRGB for the compositor to tone map), which costs milliseconds a frame per
-  million pixels; each frame's dynamic HDR metadata isn't handed to the compositor (the NDK has no way to: KompozR's
-  own surface tone maps with it); ExoPlayer hands Theora over HTTP to the MediaCodec engine by an `.ogv` name only;
-  the MediaCodec engine's key-frame seeks land on the key frame at or before (the device's: the closest). The web:
-  KompozR's decoders (and WebCodecs for them) run in one decoding worker. On a cross-origin isolated page (served with
-  `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and the app built with
-  `--threads`, which adds `decoder-threads.wasm`) the worker loads the threaded decoding module (shared memory), and
-  AV1 and VP9 decode on up to 8 threads, Workers started ahead of the decoders: as many as the machine's cores plus
-  one, more as decoders take them, at most 48. Such a page needs every resource from another origin to allow it (CORS,
-  or `Cross-Origin-Resource-Policy`), and the app's module itself stays without shared memory (a wait on the page's
-  thread would trap). Elsewhere the worker is a second instance of the app's module, each decoder single-threaded, so
-  the module's decoders drop frames above about 720p in a release build (the page stays smooth: frames late by half a
-  second are passed over to the next key frame); without a worker (a browser that can't instantiate the module in one)
-  they run on the page's thread from the whole file, as before. The worker reads by synchronous range requests (a
-  server without ranges is read once whole; one that refuses CORS can't be read there). A stream's rendition goes to
-  KompozR's pipeline only if the stream's first segment's codec says so (variants of another codec than the first
-  aren't switched to); a transport stream with its sound muxed in stays the browser's where it plays it (else its
-  picture plays without sound); a stream without a separate audio rendition and with only KompozR's picture plays on a
-  clock of its own. `PREFER` with sound swaps the `<video>` for an `<audio>` (not for a stream: its sound buffer is
-  the element's MediaSource's). Adaptive streams with AV1 or VP9 on macOS stay AVFoundation's. On KompozR's path each
-  frame carries its dynamic HDR metadata on every engine: AV1's T.35 metadata OBUs (HDR10+, and Dolby Vision profile
-  10's RPU — its level 1) given to the frame its temporal unit shows, VP9's HDR10+ from WebM/Matroska BlockAdditional
-  ID 4 where KompozR's demuxer reads the file (GStreamer's, Media Foundation's and Media3's demuxers drop it: there
-  the container's index gives it to PQ frames, as for the platforms' decoders); Dolby Vision profile 10 plays its AV1
-  base (10.1 as HDR10, 10.4 as HLG), 10.0 refused with a codec error.
+  such video (`PREFER`) or never (`OFF`). They decode on the CPU (threads where the platform has them; on the web only
+  on a cross-origin isolated page): 1080p AV1 and VP9 hold real time on a desktop, 4K AV1 is heavy on phones. Where
+  the platform reads the container they run inside its engine, the sound and the clock its own: GStreamer elements of
+  the process (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`, ranked above every decoder, each
+  refusing to open unless its session's mode uses it; their frames handed over as decoded, each with a buffer meta of
+  KompozR's the renderer reads — the frame's own colours, layout and dynamic HDR metadata: YCgCo, ICtCp, ST 2085, the
+  derived matrices, film primaries, BT.1361's curve and the rest of H.273 GStreamer has no name for, 4:4:0, 12-bit
+  grey —; converted to a format GStreamer names only where the element after them reads neither that meta nor video
+  metas), a Media3 extension renderer, the MediaCodec engine's own path, a Media Foundation decoder registered in the
+  process (registered while any engine wants it, but each player's mode decides: a session's media sources are made by
+  its media engine extension, which tags their media types with it, and the decoder refuses a type whose session's
+  mode doesn't use it — the topology then takes the next decoder; each frame is handed to its session as decoded and
+  shown as it is, every colour, layout and depth with its dynamic HDR metadata, in a native DirectComposition layer
+  too (drawn there by KompozR's renderer on the GPU into a texture shared with the engine's device, then copied into
+  the layer's swapchain: scRGB on an HDR monitor; the engine's own conversion only where there is no Vulkan device on
+  the engine's adapter), and a thumbnail of a file KompozR's demuxer reads is decoded by KompozR's decoder too (the
+  source reader's RGB32 conversion otherwise; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216,
+  AYUV, Y416 or RGB — is what other consumers of the topology see), AVFoundation with its video disabled (the sound
+  AVPlayer's), the web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the
+  platform can't read the container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media
+  Extensions) on Windows, IVF and an Ogg the browser can't play on the web — KompozR's own engine plays it, its sound
+  decoded by KompozR too (next point). Android: in a native SurfaceView a video KompozR decodes is shown in a layer of
+  KompozR's in the view's window (`ASurfaceControl`, both engines): 8-bit and 10-bit 4:2:0 as decoded where Android's
+  data spaces name its colours (BT.709, BT.601, BT.2020, BT.470 M, film; BT.709's, sRGB's, gamma, linear, PQ and HLG
+  curves), HDR10's static metadata beside it; other colours and layouts, and every frame a colour transform or the
+  video effects' look applies to, drawn RGB into the buffer by KompozR's renderer on the GPU (a Vulkan device of the
+  layers' importing the hardware buffers; the CPU's model only without one, milliseconds a frame per million pixels);
+  the buffers come from a pool that grows to what the compositor's queue needs (six at most), each reused once its
+  release fence signals. Each frame's dynamic HDR metadata (HDR10+, Dolby Vision's level 1) has no way of its own to
+  the compositor in the NDK, so: on an SDR display KompozR tone maps such frames itself, each scene to its own peak;
+  on an HDR display from Android 14 it tone maps them to the display's headroom now in extended range
+  (`setExtendedRangeBrightness`, asking for the content's; the next frames follow what the system gives); before
+  Android 14 they go as decoded with the scene's peak and average as each frame's MaxCLL and MaxFALL (whether the
+  compositor or display re-reads them per frame is the device's); Android 15 is told the headroom HDR content wants
+  (`setDesiredHdrHeadroom`). The display's headroom is the window's `Display.getHdrSdrRatio` as last read; ExoPlayer
+  hands Theora over HTTP to the MediaCodec engine by an `.ogv` name only; the MediaCodec engine's key-frame seeks land
+  on the key frame at or before (the device's: the closest). The web: KompozR's decoders (and WebCodecs for them) run
+  in one decoding worker. On a cross-origin isolated page (served with `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: require-corp`, and the app built with `--threads`, which adds `decoder-threads.wasm`)
+  the worker loads the threaded decoding module (shared memory), and AV1 and VP9 decode on up to 8 threads, Workers
+  started ahead of the decoders: as many as the machine's cores plus one, more as decoders take them, at most 48. Such
+  a page needs every resource from another origin to allow it (CORS, or `Cross-Origin-Resource-Policy`), and the app's
+  module itself stays without shared memory (a wait on the page's thread would trap). Elsewhere the worker is a second
+  instance of the app's module, each decoder single-threaded, so the module's decoders drop frames above about 720p in
+  a release build (the page stays smooth: frames late by half a second are passed over to the next key frame); without
+  a worker (a browser that can't instantiate the module in one) they run on the page's thread from the whole file, as
+  before. The worker reads by synchronous range requests (a server without ranges is read once whole; one that refuses
+  CORS can't be read there). A stream's rendition goes to KompozR's pipeline only if the stream's first segment's
+  codec says so (variants of another codec than the first aren't switched to); a transport stream with its sound muxed
+  in stays the browser's where it plays it (else its picture plays without sound); a stream without a separate audio
+  rendition and with only KompozR's picture plays on a clock of its own. `PREFER` with sound swaps the `<video>` for
+  an `<audio>` (not for a stream: its sound buffer is the element's MediaSource's). Adaptive streams with AV1 or VP9
+  on macOS stay AVFoundation's. On KompozR's path each frame carries its dynamic HDR metadata on every engine: AV1's
+  T.35 metadata OBUs (HDR10+, and Dolby Vision profile 10's RPU — its level 1) given to the frame its temporal unit
+  shows, VP9's HDR10+ from WebM/Matroska BlockAdditional ID 4 beside each frame, every frame its own whatever its
+  transfer: read by KompozR's demuxer, by Media3's Matroska extractor (its supplemental data, handed to KompozR's
+  decoder with the sample), and — where GStreamer's and Media Foundation's demuxers drop it — by KompozR's container
+  index of the file beside them (local files; its clusters walked as playback reaches them; over HTTP those two
+  engines' frames have none); Dolby Vision profile 10 plays its AV1 base (10.1 as HDR10, 10.4 as HLG), 10.0 refused
+  with a codec error.
 - (stage 18) Opus, Vorbis, FLAC, MPEG audio and PCM decoded by KompozR itself (`kompoz-opus`, `kompoz-vorbis`,
   `kompoz-flac`, `kompoz-mp3`) where the platform can't, under the same extension renderer mode as videos; AAC, AC-3,
   E-AC-3, DTS and TrueHD never (left to the platform: not playable where it has no decoder). KompozR's own engine

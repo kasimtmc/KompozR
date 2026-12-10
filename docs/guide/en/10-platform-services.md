@@ -771,10 +771,12 @@ device; `OFF` never (such a video's track is then reported not playable).
 - **Android**: ExoPlayer gets them as a Media3 extension renderer; the MediaCodec engine shows them against the sound's
   clock. Theora (in Ogg or Matroska), which Android's extractors don't read, plays with its sound. In a native
   SurfaceView (`VideoSurfaceType::NativeLayer`) their frames are shown in a layer of KompozR's in the view's window, HDR
-  included.
+  included: as decoded where the compositor can take them, else drawn into the layer by KompozR's renderer on the GPU
+  (with the colour transform and the look, each HDR scene tone mapped to its own peak).
 - **Windows**: a Media Foundation decoder of KompozR's, registered in the process, so the codecs play without the
   Store's video extensions. Each player's mode is its own, even with players of different modes open at once, and its
-  frames are shown as KompozR decoded them, not as Media Foundation converts them.
+  frames are shown as KompozR decoded them, not as Media Foundation converts them — in a native layer too (drawn there
+  by KompozR's renderer), and in thumbnails.
 - **macOS**: in MP4 and QuickTime files AVFoundation keeps playing the sound while KompozR decodes the picture
   VideoToolbox can't (VP8; VP9 and AV1 without the Mac's hardware decoder).
 - **Web**: the browser's WebCodecs decoder where it has one for the codec, else KompozR's decoders compiled into the
@@ -1091,8 +1093,9 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   `on_fallback_applied`). The listeners are told on the UI thread; without one (a tool, a test)
   `wait_for_completion()` waits and tells them on the calling thread.
 - **Preview.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer's `setVideoEffects`) draws a playing video
-  through the same effects, HDR kept HDR — in `VideoPlayerSurface`'s texture mode (the default), not in its native
-  layer.
+  through the same effects, HDR kept HDR — in `VideoPlayerSurface`'s texture mode (the default), and in its native
+  layer where KompozR draws into it (Windows; on Android the frames of KompozR's decoders), not where the platform's
+  decoder shows its frames itself.
 
 The export runs on Android (MediaCodec and MediaMuxer); other platforms tell the listener's `on_error` it isn't
 supported there yet (see the limits).

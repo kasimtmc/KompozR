@@ -172,6 +172,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
         "colour_transforms_and_dynamic_metadata_match_the_model",
         video::colour_transforms_and_dynamic_metadata_match_the_model,
     ),
+    ("layer_buffers_get_the_frame_as_the_window_draws_it", video::layer_buffers_get_the_frame_as_the_window_draws_it),
     #[cfg(all(target_os = "linux", not(target_os = "android")))]
     ("dmabuf_frames_are_imported", video::dmabuf_frames_are_imported),
 ];

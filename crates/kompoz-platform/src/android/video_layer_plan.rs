@@ -1,14 +1,17 @@
 //! (stage 18) How a frame KompozR's own decoders decoded goes into a native SurfaceView's layer (the platform side
-//! is `video_layer`'s, Android's): what form its buffer takes and what the compositor is told of its colours.
+//! is `video_layer`'s, Android's): what form its buffer takes, who fills it and what the compositor is told of its
+//! colours.
 //!
 //! A frame whose colours Android's data spaces can name (their standards pair primaries with a matrix: BT.709,
 //! BT.601's two with BT.601's matrix or the one their primaries give, BT.2020's constant and non-constant
 //! luminance, BT.470 M with the FCC's, film with its derived one; the curves BT.709's, sRGB's, gamma 2.2 and 2.8,
 //! linear, PQ and HLG; limited or full range) goes as it is: 8-bit 4:2:0 in a YCbCr 4:2:0 buffer, 10-bit 4:2:0 in a
-//! P010 one — the compositor (or the display's hardware) converts it, HDR10's static metadata beside it. Any other
-//! frame (YCgCo, ICtCp, ST 2085, SMPTE 240M's curve, the other primaries, 4:2:2, 4:4:4, 4:4:0, 12 bits, RGB) is
-//! made RGB here, as the renderer would make it: SDR in 8-bit sRGB, HDR (PQ, HLG, linear) in scRGB half floats, its
-//! light as it is for the compositor to tone map to the display. Plain computations, tested on every host.
+//! P010 one — the compositor (or the display's hardware) converts it, HDR10's metadata beside it. Any other frame
+//! (YCgCo, ICtCp, ST 2085, SMPTE 240M's curve, the other primaries, 4:2:2, 4:4:4, 4:4:0, 12 bits, RGB), a frame
+//! with a colour transform's or a look's LUT, and an HDR frame whose scenes the compositor would tone map alike is
+//! made RGB by KompozR's renderer (its CPU model without a GPU), as it draws video in the window: see [`plan`].
+//! The display's HDR and headroom are the window's, as it last read them ([`set_display`]). Plain computations,
+//! tested on every host.
 
 use kompoz_graphics::video::{
     ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, SdrCurve, VideoBuffer,
@@ -60,10 +63,14 @@ pub enum Form {
     Yuv420,
     /// 10-bit YCbCr 4:2:0 as decoded (`AHARDWAREBUFFER_FORMAT_YCbCr_P010`).
     P010,
-    /// Made 8-bit sRGB here.
+    /// Made 8-bit sRGB here (HDR tone mapped to SDR white).
     Rgba8,
-    /// Made scRGB half floats here (HDR as it is).
+    /// Made scRGB half floats here (HDR as it is: 1.0 is 80 cd/m², the compositor tone maps).
     ScRgb,
+    /// (Android 14) Made extended-range half floats here (1.0 SDR white), HDR tone mapped to the display's headroom
+    /// now; the compositor told the buffer's HDR/SDR ratio and the one wanted
+    /// (`ASurfaceTransaction_setExtendedRangeBrightness`).
+    Extended,
 }
 
 impl Form {
@@ -72,15 +79,56 @@ impl Form {
             Form::Yuv420 => FORMAT_YUV420,
             Form::P010 => FORMAT_P010,
             Form::Rgba8 => FORMAT_RGBA8,
-            Form::ScRgb => FORMAT_RGBA16F,
+            Form::ScRgb | Form::Extended => FORMAT_RGBA16F,
         }
     }
+
+    /// Whether it is the frame's samples as decoded (copied), not made RGB.
+    pub fn is_yuv(self) -> bool {
+        matches!(self, Form::Yuv420 | Form::P010)
+    }
 }
+
+/// Who fills a frame's buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fill {
+    /// The samples copied (the YCbCr forms).
+    Copy,
+    /// KompozR's renderer on the GPU, into the buffer (imported by its Vulkan device).
+    Gpu,
+    /// The CPU's model of it (`video::cpu`), where there is no GPU to draw with.
+    Cpu,
+}
+
+/// What the device, its display and the layer offer a frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Caps {
+    /// P010 buffers the CPU writes can be had.
+    pub p010: bool,
+    /// KompozR's renderer draws into the layer's buffers (a Vulkan device importing hardware buffers).
+    pub gpu: bool,
+    /// Android's API level.
+    pub api: i32,
+    /// The display shows HDR (its `HdrCapabilities` name a type).
+    pub display_hdr: bool,
+    /// How many times SDR white the display shows now (`Display.getHdrSdrRatio`, Android 14; 1 where none is said).
+    pub headroom: f32,
+}
+
+impl Default for Caps {
+    fn default() -> Caps {
+        Caps { p010: false, gpu: false, api: 29, display_hdr: false, headroom: 1.0 }
+    }
+}
+
+/// SDR white, cd/m² (BT.2408's: what KompozR takes it as everywhere).
+pub const SDR_WHITE: f32 = 203.0;
 
 /// What a frame becomes in the layer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Plan {
     pub form: Form,
+    pub fill: Fill,
     /// The buffer's `ADataSpace`.
     pub dataspace: i32,
     /// The buffer's size (the coded frame's, even, for the YCbCr forms; the display size for the RGB ones).
@@ -89,8 +137,33 @@ pub struct Plan {
     pub source: (i32, i32, i32, i32),
     /// The `ANativeWindowTransform` it is shown with (the RGB forms are made turned).
     pub transform: i32,
-    /// HDR10's static metadata, told to the compositor with it.
+    /// HDR10's metadata told to the compositor with it (per frame: a scene's HDR10+ or Dolby Vision peak as its
+    /// MaxCLL, its average as MaxFALL, where the compositor maps the frame itself).
     pub hdr: Option<HdrMetadata>,
+    /// The brightest an RGB form keeps, cd/m² (what HDR is tone mapped to: SDR white for `Rgba8`).
+    pub peak_nits: f32,
+    /// (`Extended`) The buffer's HDR/SDR ratio and the one wanted (the content's peak over SDR white).
+    pub extended: Option<(f32, f32)>,
+    /// (Android 15, HDR as decoded) The headroom the content wants (`ASurfaceTransaction_setDesiredHdrHeadroom`).
+    pub desired_headroom: Option<f32>,
+}
+
+/// (The display's HDR as the window last read it: whether it shows HDR, and its HDR/SDR ratio's bits.)
+static DISPLAY_HDR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static DISPLAY_HEADROOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+
+/// What the window's display shows, as it was read last (`Display.getHdrCapabilities`, `getHdrSdrRatio` — read again
+/// as the ratio changes): the layers' frames follow it.
+pub fn set_display(hdr: bool, headroom: f32) {
+    use std::sync::atomic::Ordering;
+    DISPLAY_HDR.store(hdr, Ordering::Relaxed);
+    DISPLAY_HEADROOM.store(headroom.max(1.0).to_bits(), Ordering::Relaxed);
+}
+
+/// The display's HDR and headroom as [`set_display`] said last (SDR, 1, before).
+pub fn display() -> (bool, f32) {
+    use std::sync::atomic::Ordering;
+    (DISPLAY_HDR.load(Ordering::Relaxed), f32::from_bits(DISPLAY_HEADROOM.load(Ordering::Relaxed)))
 }
 
 /// The data space naming `color` (a YCbCr frame's: its matrix too), if Android has one.
@@ -136,45 +209,91 @@ pub fn transform(quarter_turns: i32, mirrored: bool) -> i32 {
     if mirrored { (turn & ROT_90) | ((turn & ROT_180) ^ FLIP_H) } else { turn }
 }
 
-/// What `frame` becomes (`p010`: whether the device allocates P010 buffers the CPU writes); none for a frame not
-/// in memory (a hardware buffer: not a frame of KompozR's decoders).
-pub fn plan(frame: &GpuVideoFrame, p010: bool) -> Option<Plan> {
+/// What `frame` becomes given `caps`; none for a frame not in memory (a hardware buffer: not a frame of KompozR's
+/// decoders).
+///
+/// A frame whose colours a data space names, 8-bit 4:2:0 (or 10-bit with P010 buffers) and without a colour
+/// transform's LUT, goes as decoded unless the compositor would lose something of it: an HDR frame's per-scene
+/// peak (HDR10+, Dolby Vision's level 1). Then, and for every other frame, KompozR makes it RGB — on the GPU when
+/// it can, as its renderer draws video in the window:
+/// - SDR display: HDR tone mapped to SDR white, each scene to its own peak (`Rgba8`); HDR without dynamic
+///   metadata goes as decoded (the compositor's tone mapping with its static metadata).
+/// - HDR display, Android 14 and the GPU: tone mapped to the display's headroom now, each scene from its own peak,
+///   extended range (`Extended`), the compositor asked for the content's headroom (the next frames follow what it
+///   gives).
+/// - HDR display, before Android 14: as decoded where it can be, each frame's scene peak told as its MaxCLL
+///   (the only per-frame way to the compositor there); otherwise scRGB, the light as it is (`ScRgb`).
+pub fn plan(frame: &GpuVideoFrame, caps: &Caps) -> Option<Plan> {
     if !matches!(frame.buffer, VideoBuffer::Planes { .. }) || !frame.planes_fit() {
         return None;
     }
     use VideoPixelFormat as F;
-    let direct = dataspace(&frame.color);
-    let form = match (frame.format, direct) {
-        (F::I420 | F::Nv12 | F::Gray8, Some(_)) => Form::Yuv420,
-        (F::I010 | F::P010 | F::Gray10, Some(_)) if p010 => Form::P010,
-        _ if matches!(frame.color.transfer, ColorTransfer::Pq | ColorTransfer::Hlg | ColorTransfer::Linear) => {
-            Form::ScRgb
-        }
-        _ => Form::Rgba8,
+    let direct = if frame.lut().is_some() { None } else { dataspace(&frame.color) };
+    let yuv = match (frame.format, direct) {
+        (F::I420 | F::Nv12 | F::Gray8, Some(_)) => Some(Form::Yuv420),
+        (F::I010 | F::P010 | F::Gray10, Some(_)) if caps.p010 => Some(Form::P010),
+        _ => None,
     };
-    let hdr = frame.color.hdr;
+    let hdr = matches!(frame.color.transfer, ColorTransfer::Pq | ColorTransfer::Hlg | ColorTransfer::Linear);
+    let dynamic = frame.dynamic_hdr.filter(|d| d.scene_peak_nits > 0.0);
+    let content = frame.content_peak(1000.0).max(SDR_WHITE);
+    let rgb = if caps.gpu { Fill::Gpu } else { Fill::Cpu };
+    let (form, fill) = match yuv {
+        _ if !hdr => yuv.map_or((Form::Rgba8, rgb), |f| (f, Fill::Copy)),
+        Some(f) if !caps.display_hdr && dynamic.is_none() => (f, Fill::Copy),
+        _ if !caps.display_hdr => (Form::Rgba8, rgb),
+        _ if caps.api >= 34 && caps.gpu && (dynamic.is_some() || yuv.is_none()) => (Form::Extended, Fill::Gpu),
+        Some(f) => (f, Fill::Copy),
+        None => (Form::ScRgb, rgb),
+    };
+    // (the static metadata, a scene's peak and average in it where the frame has them)
+    let told = frame.color.hdr.map(|h| match dynamic {
+        Some(d) => HdrMetadata {
+            max_content_light_level: d.scene_peak_nits,
+            max_frame_average_light_level: if d.scene_average_nits > 0.0 {
+                d.scene_average_nits
+            } else {
+                h.max_frame_average_light_level
+            },
+            ..h
+        },
+        None => h,
+    });
+    let (w, h) = frame.display_size;
+    let rgb_plan = |dataspace, peak_nits| Plan {
+        form,
+        fill,
+        dataspace,
+        size: (w.max(1) as u32, h.max(1) as u32),
+        source: (0, 0, w.max(1), h.max(1)),
+        transform: 0,
+        hdr: None,
+        peak_nits,
+        extended: None,
+        desired_headroom: None,
+    };
     Some(match form {
         Form::Yuv420 | Form::P010 => {
             let (x, y, w, h) = frame.visible;
             Plan {
                 form,
+                fill,
                 dataspace: direct.expect("a data space"),
                 size: ((frame.width.max(2) as u32 + 1) & !1, (frame.height.max(2) as u32 + 1) & !1),
                 source: (x, y, w, h),
                 transform: transform(frame.quarter_turns, frame.mirrored),
-                hdr,
+                hdr: if hdr { told } else { None },
+                peak_nits: content,
+                extended: None,
+                desired_headroom: (hdr && caps.api >= 35).then_some(content / SDR_WHITE),
             }
         }
-        Form::Rgba8 | Form::ScRgb => {
-            let (w, h) = frame.display_size;
-            Plan {
-                form,
-                dataspace: if form == Form::ScRgb { DATASPACE_SCRGB_LINEAR } else { DATASPACE_SRGB },
-                size: (w.max(1) as u32, h.max(1) as u32),
-                source: (0, 0, w.max(1), h.max(1)),
-                transform: 0,
-                hdr: if form == Form::ScRgb { hdr } else { None },
-            }
+        Form::Rgba8 => rgb_plan(DATASPACE_SRGB, SDR_WHITE),
+        Form::ScRgb => Plan { hdr: told, ..rgb_plan(DATASPACE_SCRGB_LINEAR, content) },
+        Form::Extended => {
+            let peak = SDR_WHITE * caps.headroom.max(1.0);
+            let current = content.min(peak) / SDR_WHITE;
+            Plan { extended: Some((current, content / SDR_WHITE)), ..rgb_plan(DATASPACE_SCRGB_LINEAR, peak) }
         }
     })
 }
@@ -315,7 +434,8 @@ mod tests {
                 PlaneLayout { offset: 10, stride: 2 },
             ],
         );
-        let p = plan(&i420, true).unwrap();
+        let p010 = Caps { p010: true, ..Caps::default() };
+        let p = plan(&i420, &p010).unwrap();
         assert_eq!((p.form, p.size, p.source, p.transform), (Form::Yuv420, (4, 2), (0, 0, 4, 2), 0));
         let hdr10 = VideoColor {
             primaries: ColorPrimaries::Bt2020,
@@ -334,11 +454,12 @@ mod tests {
                 PlaneLayout { offset: 20, stride: 4 },
             ],
         );
-        let p = plan(&i010, true).unwrap();
+        let p = plan(&i010, &p010).unwrap();
         assert_eq!((p.form, p.dataspace), (Form::P010, 298188800));
         assert_eq!(p.hdr.map(|h| h.max_content_light_level), Some(1000.0));
         // (no P010 buffers: made RGB, HDR as it is)
-        assert_eq!(plan(&i010, false).unwrap().form, Form::ScRgb);
+        assert_eq!(plan(&i010, &Caps::default()).unwrap().form, Form::Rgba8);
+        assert_eq!(plan(&i010, &Caps { display_hdr: true, ..Caps::default() }).unwrap().form, Form::ScRgb);
         // ICtCp and YCgCo: made RGB here.
         let ictcp = frame(
             VideoPixelFormat::I010,
@@ -350,8 +471,9 @@ mod tests {
                 PlaneLayout { offset: 20, stride: 4 },
             ],
         );
-        let p = plan(&ictcp, true).unwrap();
+        let p = plan(&ictcp, &Caps { display_hdr: true, ..p010 }).unwrap();
         assert_eq!((p.form, p.dataspace, p.size), (Form::ScRgb, DATASPACE_SCRGB_LINEAR, (4, 2)));
+        assert_eq!(plan(&ictcp, &p010).unwrap().form, Form::Rgba8, "tone mapped for an SDR display");
         let ycgco = frame(
             VideoPixelFormat::I420,
             VideoColor { matrix: YCbCrMatrix::YCgCo, ..color },
@@ -362,8 +484,65 @@ mod tests {
                 PlaneLayout { offset: 10, stride: 2 },
             ],
         );
-        let p = plan(&ycgco, true).unwrap();
+        let p = plan(&ycgco, &p010).unwrap();
         assert_eq!((p.form, p.dataspace, p.hdr), (Form::Rgba8, DATASPACE_SRGB, None));
+    }
+
+    /// Dynamic HDR and colour transforms choose who makes the frame: the compositor (as decoded, the scene's peak
+    /// told as MaxCLL before Android 14) or KompozR's renderer (each scene tone mapped to its own peak: for SDR, or
+    /// to the display's headroom in extended range on Android 14).
+    #[test]
+    fn dynamic_hdr_and_transforms_choose_who_makes_the_frame() {
+        use kompoz_graphics::video::{ColorTransform, DynamicHdr, Lut3d, LutStage};
+        let hdr10 = VideoColor {
+            primaries: ColorPrimaries::Bt2020,
+            matrix: YCbCrMatrix::Bt2020,
+            transfer: ColorTransfer::Pq,
+            hdr: Some(HdrMetadata { max_content_light_level: 1000.0, ..HdrMetadata::default() }),
+            ..VideoColor::BT709
+        };
+        let planes = vec![
+            PlaneLayout { offset: 0, stride: 8 },
+            PlaneLayout { offset: 16, stride: 4 },
+            PlaneLayout { offset: 20, stride: 4 },
+        ];
+        let mut scene = frame(VideoPixelFormat::I010, hdr10, vec![0; 24], planes.clone());
+        scene.dynamic_hdr =
+            Some(DynamicHdr { scene_peak_nits: 400.0, scene_average_nits: 80.0, ..DynamicHdr::default() });
+        let film = frame(VideoPixelFormat::I010, hdr10, vec![0; 24], planes);
+        let sdr = Caps { p010: true, gpu: true, api: 33, ..Caps::default() };
+        let p = plan(&scene, &sdr).unwrap();
+        assert_eq!((p.form, p.fill, p.peak_nits), (Form::Rgba8, Fill::Gpu, SDR_WHITE), "scene tone mapped here");
+        assert_eq!(plan(&film, &sdr).unwrap().form, Form::P010, "static HDR10: the compositor's");
+        let hdr13 = Caps { display_hdr: true, headroom: 2.0, ..sdr };
+        let p = plan(&scene, &hdr13).unwrap();
+        assert_eq!(p.form, Form::P010);
+        let told = p.hdr.unwrap();
+        assert_eq!((told.max_content_light_level, told.max_frame_average_light_level), (400.0, 80.0));
+        let hdr14 = Caps { api: 34, ..hdr13 };
+        let p = plan(&scene, &hdr14).unwrap();
+        assert_eq!((p.form, p.fill, p.dataspace), (Form::Extended, Fill::Gpu, DATASPACE_SCRGB_LINEAR));
+        assert_eq!((p.peak_nits, p.extended), (406.0, Some((400.0 / 203.0, 400.0 / 203.0))));
+        assert_eq!(plan(&scene, &Caps { gpu: false, ..hdr14 }).unwrap().form, Form::P010, "no GPU: as decoded");
+        let p = plan(&film, &Caps { api: 35, ..hdr14 }).unwrap();
+        assert_eq!((p.form, p.desired_headroom), (Form::P010, Some(1000.0 / 203.0)));
+        // A colour transform's LUT: the renderer's, whatever the colours.
+        let i420 = frame(
+            VideoPixelFormat::I420,
+            VideoColor::BT709,
+            vec![0; 12],
+            vec![
+                PlaneLayout { offset: 0, stride: 4 },
+                PlaneLayout { offset: 8, stride: 2 },
+                PlaneLayout { offset: 10, stride: 2 },
+            ],
+        );
+        assert_eq!(plan(&i420, &sdr).unwrap().form, Form::Yuv420);
+        let lut = ColorTransform::Lut { lut: std::sync::Arc::new(Lut3d::from_fn(2, |c| c)), stage: LutStage::Display };
+        i420.set_lut(lut.resolve(ColorTransfer::Sdr).map(std::sync::Arc::new));
+        let p = plan(&i420, &sdr).unwrap();
+        assert_eq!((p.form, p.fill), (Form::Rgba8, Fill::Gpu));
+        assert_eq!(plan(&i420, &Caps { gpu: false, ..sdr }).unwrap().fill, Fill::Cpu);
     }
 
     /// The samples land where the locked buffer's planes are: an NV12-like layout (Cb and Cr interleaved) and a

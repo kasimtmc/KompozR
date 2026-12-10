@@ -66,21 +66,29 @@ takes the track under the mode. How each engine places them:
   layout (4:4:0 and 12-bit grey as they are, under the nearest format GStreamer names) and every H.273 colour,
   GStreamer's colorimetry or not. Where the element after them doesn't announce that meta (or video metas) in its
   allocation query, the frames are converted to a format GStreamer names. Colours and HDR10's metadata are in their caps
-  too.
+  too. matroskademux drops WebM's BlockAdditional: each VP9 frame's HDR10+ is read beside it from the file by
+  KompozR's container index (local files).
 - **ExoPlayer (Android)**: `KompozVideoRenderer`, placed as `DefaultRenderersFactory` places extension renderers (`OFF`
   0, `ON` 1, `PREFER` 2) after or before `MediaCodecVideoRenderer`. Its frames go to the session's output, or, with a
-  native SurfaceView, to a layer of KompozR's in the view's window (as the MediaCodec engine's).
+  native SurfaceView, to a layer of KompozR's in the view's window (as the MediaCodec engine's). VP9's HDR10+ comes
+  with each sample from Media3's Matroska extractor (its supplemental data: WebM's BlockAdditional).
 - **MediaCodec (Android)**: the device's decoder counts only if MediaCodecList lists the track's profile (AV1 Main10 for
   10 bits, VP9 profiles 1 to 3); else KompozR's decoder, its frames timed against the sound's clock. Theora, which
   MediaExtractor doesn't read, is demuxed by KompozR. With a native SurfaceView the frames go to a child surface of its
   window (`ASurfaceControl`): 4:2:0 as decoded where Android's data spaces name the colours (HDR10's static metadata
-  beside it), else made sRGB or scRGB on the CPU.
+  beside it), else — and when a colour transform, a look or a scene's dynamic HDR needs it — drawn by KompozR's renderer
+  on the GPU into the layer's buffer (sRGB; scRGB or, from Android 14, extended range tone mapped to the display's
+  headroom), its buffers pooled.
 - **Media Foundation (Windows)**: a decoder transform of KompozR's registered in the process (`MFTRegisterLocal`) for
   the codecs Windows has none of (`ON`) or for all three (`PREFER`, ahead of Windows') while any engine wants it. The
   mode is each player's: the session's media engine extension makes its media sources and tags their media types with
   the session, and the transform refuses a type whose session's mode doesn't use it (the topology takes the next
   decoder). Each decoded frame is handed to its session by its time and shown as decoded: KompozR's colours, layouts and
-  dynamic HDR metadata, not the media engine's RGB conversion of the samples it outputs.
+  dynamic HDR metadata, not the media engine's RGB conversion of the samples it outputs — in a native
+  DirectComposition layer too, where KompozR's renderer draws it into a texture shared with the engine's device that is
+  copied into the layer's swapchain (scRGB on an HDR monitor). VP9's HDR10+, which Media Foundation's sources drop, is
+  read beside each frame by KompozR's container index (local files). Thumbnails of files KompozR's demuxer reads are
+  decoded by KompozR's decoder when the mode uses it.
 - **AVFoundation (macOS)**: the item's video track disabled where VideoToolbox can't decode it
   (`VTIsHardwareDecodeSupported`, the profile and depth), the picture decoded by KompozR in step with the item's time.
 - **The web**: WebCodecs where the browser has the codec, else KompozR's decoders, both in a decoding worker (a

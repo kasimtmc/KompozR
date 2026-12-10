@@ -569,6 +569,100 @@ pub fn colour_transforms_and_dynamic_metadata_match_the_model(g: &mut Gpu) {
     check!(off(got.at(1, 1), [want[36], want[37], want[38]]) <= 2, "  HDR10+ vs the CPU model: {:?}", &want[36..39]);
 }
 
+/// (stage 18) A native video layer's buffer gets the frame as the window's renderer draws it (`video_layer`): fitted
+/// into the buffer with black around, through its colour transform's LUT; an HDR10+ frame tone mapped to its scene's
+/// peak for an SDR layer, kept as light for an scRGB one, and tone mapped to the display's headroom for an extended
+/// one (Android 14's extended range).
+pub fn layer_buffers_get_the_frame_as_the_window_draws_it(g: &mut Gpu) {
+    use kompoz_gpu::video_layer::{LayerDraw, LayerScratch, fitted};
+    use kompoz_graphics::video::cpu::{SdrTarget, to_rgba};
+    use kompoz_graphics::video::{ColorTransform, DynamicHdr, Lut3d, LutStage};
+    let mut scratch = LayerScratch::default();
+    let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
+    // SDR through a display LUT, 8 × 8 fitted into 16 × 8.
+    let codes: [[u16; 3]; 4] = [[100, 128, 128], [105, 128, 128], [150, 100, 160], [200, 140, 110]];
+    let lut = ColorTransform::Lut {
+        lut: Arc::new(Lut3d::from_fn(17, |c| [1.0 - c[0], c[1], c[2] * 0.5])),
+        stage: LutStage::Display,
+    }
+    .resolve(VideoColor::BT709.transfer)
+    .map(Arc::new);
+    let model = quadrant_frame(8, 8, codes, false, VideoColor::BT709);
+    model.set_lut(lut.clone());
+    let (_, _, want) = to_rgba(&model, SdrTarget::default()).expect("in memory");
+    let frame = Arc::new(quadrant_frame(8, 8, codes, false, VideoColor::BT709));
+    frame.set_lut(lut);
+    let rect = fitted(frame.display_size, (16, 8));
+    check!(rect == [4.0, 0.0, 8.0, 8.0], "  fitted: {rect:?}");
+    let target = g.renderer.device_mut().create_texture(16, 8, Format::Rgba8, usage).expect("a buffer");
+    let how = LayerDraw { rect, video: VideoTarget::default(), encoding: None };
+    check!(scratch.draw(&mut g.renderer, &frame, target.id(), &how), "  drawn");
+    g.renderer.device_mut().begin_frame();
+    let got = g.renderer.device_mut().read_pixels(target.id(), IRect::new(0, 0, 16, 8));
+    g.renderer.device_mut().end_frame(false);
+    let at = |x: usize, y: usize| [got[(y * 16 + x) * 4], got[(y * 16 + x) * 4 + 1], got[(y * 16 + x) * 4 + 2]];
+    for (x, y) in [(1, 1), (6, 1), (1, 6), (6, 6)] {
+        let i = (y * 8 + x) * 4;
+        let w = [want[i], want[i + 1], want[i + 2]];
+        let p = at(x + 4, y);
+        check!(off([p[0], p[1], p[2], 255], w) <= 3, "  layer at ({x}, {y}): {p:?}, want {w:?}");
+    }
+    check!(at(1, 4) == [0, 0, 0] && at(14, 4) == [0, 0, 0], "  black around: {:?} {:?}", at(1, 4), at(14, 4));
+    // HDR10+: a 300 cd/m² grey in a 400 cd/m² scene of a 4000 cd/m² film.
+    let color = VideoColor {
+        hdr: Some(HdrMetadata { max_content_light_level: 4000.0, ..HdrMetadata::default() }),
+        ..VideoColor::from_h273(9, 16, 9, false, 2160)
+    };
+    let grey: [[u16; 3]; 4] = [ycbcr10([nits_to_pq(300.0); 3], YCbCrMatrix::Bt2020); 4];
+    let nits = pq_to_nits((grey[0][0] as f64 - 64.0) / 876.0);
+    let hdr_frame = |dynamic: bool| {
+        let mut f = quadrant_frame(8, 8, grey, true, color);
+        f.dynamic_hdr = dynamic.then_some(DynamicHdr { scene_peak_nits: 400.0, ..DynamicHdr::default() });
+        Arc::new(f)
+    };
+    let full = [0.0, 0.0, 8.0, 8.0];
+    let sdr = g.renderer.device_mut().create_texture(8, 8, Format::Rgba8, usage).expect("an SDR buffer");
+    let how = LayerDraw { rect: full, video: VideoTarget::default(), encoding: None };
+    check!(scratch.draw(&mut g.renderer, &hdr_frame(true), sdr.id(), &how), "  HDR drawn for SDR");
+    let half_floats = |g: &mut Gpu, id| -> Vec<f32> {
+        g.renderer.device_mut().begin_frame();
+        let b = g.renderer.device_mut().read_pixels(id, IRect::new(0, 0, 8, 8));
+        g.renderer.device_mut().end_frame(false);
+        b.as_chunks::<2>().0.iter().map(|b| half(u16::from_ne_bytes(*b))).collect()
+    };
+    g.renderer.device_mut().begin_frame();
+    let px = g.renderer.device_mut().read_pixels(sdr.id(), IRect::new(0, 0, 8, 8));
+    g.renderer.device_mut().end_frame(false);
+    let scene = byte(srgb_encode(eetf(nits, 400.0, 203.0) / 203.0));
+    check!(off([px[36], px[37], px[38], 255], [scene; 3]) <= 2, "  SDR layer, HDR10+: {:?}, want {scene}", &px[36..39]);
+    let scrgb = g.renderer.device_mut().create_texture(8, 8, Format::Rgba16f, usage).expect("an scRGB buffer");
+    let hdr = VideoTarget {
+        hdr: true,
+        sdr_white_nits: 203.0,
+        peak_nits: 1000.0,
+        headroom: 1000.0 / 203.0,
+        wide_gamut: false,
+    };
+    let how = LayerDraw { rect: full, video: hdr, encoding: Some(HdrEncoding::ScRgb) };
+    check!(scratch.draw(&mut g.renderer, &hdr_frame(true), scrgb.id(), &how), "  HDR drawn for scRGB");
+    let v = half_floats(g, scrgb.id());
+    check!(((v[36] as f64) - nits / 80.0).abs() < 0.04 * nits / 80.0, "  scRGB layer: {}, want {}", v[36], nits / 80.0);
+    // Extended range, the display 2× SDR white now: the film's 4000 cd/m² tone mapped to 406, the scene's 400 not.
+    let extended = g.renderer.device_mut().create_texture(8, 8, Format::Rgba16f, usage).expect("an extended buffer");
+    let two = VideoTarget { peak_nits: 406.0, headroom: 2.0, ..hdr };
+    let how = LayerDraw { rect: full, video: two, encoding: Some(HdrEncoding::ExtendedLinear) };
+    for (dynamic, peak) in [(true, 400.0), (false, 4000.0)] {
+        check!(scratch.draw(&mut g.renderer, &hdr_frame(dynamic), extended.id(), &how), "  HDR drawn extended");
+        let v = half_floats(g, extended.id());
+        let want = eetf(nits, peak, 406.0) / 203.0;
+        check!(
+            ((v[36] as f64) - want).abs() < 0.03 * want,
+            "  extended layer (scene peak {peak}): {}, want {want}",
+            v[36]
+        );
+    }
+}
+
 /// A frame's buffer goes back to its decoder only once the GPU is done with the pass that read it: not when the
 /// bitmap lets go of it, but when the device's frame that drew it has finished.
 pub fn frames_go_back_once_the_gpu_is_done(g: &mut Gpu) {

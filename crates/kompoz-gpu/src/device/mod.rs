@@ -605,6 +605,15 @@ pub trait FrameSink: Send {
     fn swapchain_presented(&mut self) {}
 }
 
+/// (stage 18) A buffer of another API's a device draws into ([`Device::import_target`]): a native video layer's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExternalTarget {
+    /// An Android `AHardwareBuffer *` allocated for GPU color output (RGBA8, RGBA16F, RGBA1010102).
+    HardwareBuffer(usize),
+    /// A shared Direct3D 11 texture's NT handle (a render target on the device's adapter).
+    D3D11(usize),
+}
+
 /// A size two threads share (the platform's window, the render thread's device): px, set by the one, read by the
 /// other — a window's drawable size, as `Surface::drawable_size` reads it.
 #[derive(Clone, Debug)]
@@ -950,6 +959,24 @@ pub trait Device {
     /// two after their [`end_frame`](Device::end_frame).
     fn take_gpu_times(&mut self) -> Vec<GpuFrameTime> {
         Vec::new()
+    }
+    /// (stage 18) A buffer of another API's ([`ExternalTarget`]: a native video layer's) as a render target `width` ×
+    /// `height` of `format` (its own format, which the buffer was allocated in), the same texture each time it is
+    /// drawn into until [`forget_target`](Device::forget_target); none where the device can't import it (Vulkan
+    /// imports Android's hardware buffers and Windows' shared Direct3D 11 textures).
+    fn import_target(&mut self, target: ExternalTarget, width: i32, height: i32, format: Format) -> Option<TextureId> {
+        let _ = (target, width, height, format);
+        None
+    }
+    /// An imported target let go of (waits for the GPU to be done with it).
+    fn forget_target(&mut self, texture: TextureId) {
+        let _ = texture;
+    }
+    /// What was drawn into an imported target handed to its API (its queue's ownership released); outside passes,
+    /// before [`end_frame`](Device::end_frame). Its API reads it once the frame's work is done
+    /// ([`wait_idle`](Device::wait_idle)).
+    fn release_target(&mut self, texture: TextureId) {
+        let _ = texture;
     }
     /// Waits for the GPU to finish everything (before resources it uses go).
     fn wait_idle(&mut self);
