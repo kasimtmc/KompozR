@@ -127,6 +127,11 @@ impl Random {
     }
 }
 
+/// Rounds of each random damage (more with `KOMPOZ_VORBIS_FUZZ=<rounds>`).
+fn rounds() -> usize {
+    std::env::var("KOMPOZ_VORBIS_FUZZ").ok().and_then(|v| v.parse().ok()).unwrap_or(300)
+}
+
 #[test]
 fn damaged_headers_never_panic() {
     let Some(packets) = packets() else { return };
@@ -143,7 +148,7 @@ fn damaged_headers_never_panic() {
         assert!(VorbisDecoder::new(ident, comment, &setup[..cut]).is_err(), "setup cut at {cut}");
     }
     // Bit flips and random bytes in the setup header (it decodes or fails; it never panics).
-    for _ in 0..300 {
+    for _ in 0..rounds() {
         let mut s = setup.clone();
         for _ in 0..1 + rng.next() % 4 {
             let at = 7 + (rng.next() as usize % (s.len() - 7));
@@ -156,7 +161,7 @@ fn damaged_headers_never_panic() {
             }
         }
     }
-    for _ in 0..300 {
+    for _ in 0..rounds() {
         let mut s = setup[..7].to_vec();
         s.extend((0..rng.next() % 2000).map(|_| rng.next() as u8));
         let _ = VorbisDecoder::new(ident, comment, &s);

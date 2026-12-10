@@ -710,3 +710,45 @@ fn floor0_and_residues_mono() {
 fn floor0_and_residues_equal_blocks() {
     check("crafted-2ch-512-512", 2, (9, 9), 150, 0x0bad_cafe);
 }
+
+/// The crafted streams' setup headers and packets damaged (bit flips, truncations): floor 0 and residues 0 and 1
+/// meet broken data too. They decode or fail; they never panic. (No ffmpeg needed.)
+#[test]
+fn damaged_crafted_streams_never_panic() {
+    let rounds: usize = std::env::var("KOMPOZ_VORBIS_FUZZ").ok().and_then(|v| v.parse().ok()).unwrap_or(100);
+    let mut rng = Random(0xc0ff_ee11);
+    for (channels, bits) in [(3, (6, 13)), (1, (8, 11)), (2, (7, 10))] {
+        let stream = Stream::new(channels, bits, &mut rng);
+        let headers = [stream.ident(), stream.comment(), stream.setup()];
+        let packets: Vec<Vec<u8>> = (0..40)
+            .map(|i| {
+                let mode = rng.below(stream.modes.len() as u64) as usize;
+                stream.packet(mode, i % 2 == 0, i % 3 == 0, &mut rng)
+            })
+            .collect();
+        for round in 0..rounds {
+            let mut setup = headers[2].clone();
+            if round % 4 != 0 {
+                for _ in 0..1 + rng.below(3) {
+                    let at = 7 + rng.below(setup.len() as u64 - 7) as usize;
+                    setup[at] ^= 1 << rng.below(8);
+                }
+            }
+            let Ok(mut decoder) = VorbisDecoder::new(&headers[0], &headers[1], &setup) else { continue };
+            let mut out = Vec::new();
+            for p in &packets {
+                let mut p = p.clone();
+                match rng.below(3) {
+                    0 => p.truncate(rng.below(p.len() as u64 + 1) as usize),
+                    1 => {
+                        let at = rng.below(p.len() as u64) as usize;
+                        p[at] ^= 1 << rng.below(8);
+                    }
+                    _ => {}
+                }
+                let _ = decoder.decode(&p, &mut out);
+                let _ = decoder.packet_block_size(&p);
+            }
+        }
+    }
+}

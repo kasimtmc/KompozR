@@ -40,7 +40,8 @@ impl ResidueScratch {
         }
         if residue.kind == 0 {
             let min_dim = residue.books.iter().flatten().flatten().map(|&b| books[b as usize].dim).min().unwrap_or(1);
-            let entries = residue.partition_size / min_dim.max(1);
+            // A partition longer than the vector is never decoded.
+            let entries = residue.partition_size.min(length) / min_dim.max(1);
             if self.entries.len() < entries {
                 self.entries.resize(entries, 0);
             }
