@@ -15,7 +15,8 @@
 //!   Vorbis on Chrome), and the picture follows the element's time; where it plays none (an Ogg on Safari), KompozR
 //!   decodes it (Opus, Vorbis, FLAC, MPEG audio, PCM: kompoz-media-engine's `SoftwareSound`, on an `AudioContext`)
 //!   and the picture follows the sound heard; a sound KompozR doesn't decode either (or none), a clock of its own
-//!   (the session's sound tracks then listed as not playable).
+//!   (the session's sound tracks then listed as not playable). `KOMPOZ_WEB_SOUND_DECODER=wasm` has KompozR play a
+//!   sound it decodes even where the browser could (the checks').
 //! - **On the module's thread**: a module of the web has no threads (the app's is built without shared memory), so
 //!   KompozR's decoders run in the platform's loop at each animation frame for a few milliseconds
 //!   ([`SoftwareVideo::pump`](kompoz_media_engine::software_video::SoftwareVideo::pump)); WebCodecs decodes off the
@@ -491,6 +492,8 @@ mod page {
 
     /// The sound KompozR decodes and plays for a session, and what it told.
     struct OwnSound {
+        /// Its track's id.
+        id: u64,
         sound: SoftwareSound,
         events: Arc<Mutex<Vec<SoundEvent>>>,
     }
@@ -510,7 +513,10 @@ mod page {
         listener: SessionListener,
     ) -> Option<Soft> {
         let (playing, rate, looping, to_key) = state;
-        let has_sound = info.tracks.iter().any(|t| t.kind == TrackType::AUDIO);
+        // (KOMPOZ_WEB_SOUND_DECODER=wasm: the sound KompozR's where it decodes it, the element let go)
+        let ours_forced = kompoz_runtime::environment::var("KOMPOZ_WEB_SOUND_DECODER").is_some_and(|v| v == "wasm")
+            && info.sound.iter().any(|s| s.codec.is_some_and(|c| c.decodes()));
+        let has_sound = !ours_forced && info.tracks.iter().any(|t| t.kind == TrackType::AUDIO);
         if !has_sound {
             sys::media_detach(element);
         }
@@ -545,12 +551,15 @@ mod page {
         if !started && !soft.start_wasm() {
             return None;
         }
+        if ours_forced {
+            soft.start_own_sound();
+        }
         let stream = soft.info.video.as_ref()?;
         let (w, h) = stream.display_size();
         let media = MediaInfo {
             mime_type: Some(soft.info.container.mime(soft.info.webm).into()),
             frame_rate: stream.frame_rate,
-            has_audio: has_sound,
+            has_audio: has_sound || soft.own.borrow().is_some(),
             ..MediaInfo::new(soft.info.duration_us / 1000, w, h)
         };
         crate::system::log(&format!(
@@ -562,7 +571,13 @@ mod page {
                 Decoder::WebCodecs => "WebCodecs",
                 Decoder::Wasm => "KompozR's decoder",
             },
-            if has_sound { "its sound the browser's" } else { "no sound played" }
+            if has_sound {
+                "its sound the browser's"
+            } else if soft.own.borrow().is_some() {
+                "its sound KompozR's"
+            } else {
+                "no sound played"
+            }
         ));
         soft.tell_tracks();
         soft.listener.on_ready(media);
@@ -651,7 +666,7 @@ mod page {
                 sound.play();
             }
             *self.clock.own.lock().unwrap_or_else(|e| e.into_inner()) = Some(clock);
-            *self.own.borrow_mut() = Some(OwnSound { sound, events });
+            *self.own.borrow_mut() = Some(OwnSound { id: stream.id, sound, events });
             crate::system::log(&format!("kompoz: media: its sound ({}) KompozR's", codec.mime()));
             true
         }
@@ -680,10 +695,12 @@ mod page {
 
         fn tell_tracks(&self) {
             let sound = self.sound.get() || self.own.borrow().is_some();
-            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, None)
+            // (the one KompozR plays chosen; the element's as it was)
+            let own = self.own.borrow().as_ref().map(|o| o.id);
+            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, own)
                 .into_iter()
                 .map(|mut t| {
-                    if t.r#type == TrackType::AUDIO {
+                    if t.r#type == TrackType::AUDIO && own.is_none() {
                         t.playable = sound;
                         t.selected = sound && t.selected;
                     }
