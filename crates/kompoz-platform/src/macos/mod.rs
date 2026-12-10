@@ -50,6 +50,7 @@ mod media_tap;
 mod native_layer;
 mod notifications;
 mod services;
+mod software_choice;
 mod sys;
 mod text_input;
 mod tray;

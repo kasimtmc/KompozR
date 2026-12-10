@@ -38,17 +38,35 @@
 //! seen (and jumps over one known ahead by a seek of its own, not reported). An HLS stream's item takes no audio mix
 //! (AVFoundation applies one to file-based assets only): no effects there.
 //!
+//! (stage 18) KompozR's own video decoders (kompoz-media-engine's `software_video`; [`super::software_choice`] says
+//! where): a file AVFoundation doesn't open (Matroska / WebM, Ogg, IVF) plays in KompozR's own engine, the picture
+//! alone; an MP4 or QuickTime file whose picture VideoToolbox doesn't decode (VP8; VP9 and AV1 without the Mac's
+//! hardware decoder or beyond its profiles), or whose picture the app wants decoded by KompozR
+//! (`ExtensionRendererMode.PREFER`), is played by AVPlayer as it is — sound, clock, seeks, tracks, the end —, its
+//! video track turned off in the item and the video output taken away, while KompozR's demuxer reads the file's
+//! video samples (a file, or HTTP by ranges) and its decoder shows them on the session's output as the item's
+//! timebase reaches them. KompozR's demuxer rather than AVAssetReader: it reads by ranges over HTTP too (an
+//! AVAssetReader wants a local asset), it seeks (a reader can't: it would be made again for each seek), and it is the
+//! one tested on every host with the streams FFmpeg makes.
+//!
 //! The only `unsafe` code of the engine is here, each block saying why it holds.
 
 #![allow(unsafe_code)]
 
 use super::exception::catch;
+use super::software_choice;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
+use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
+};
+use kompoz_media_engine::software_video::CodedSource as _;
+use kompoz_media_engine::software_video::{
+    PresentationClock, PresenterEvent, SoftwareEngine, SoftwareVideo, SoftwareVideoDecoder, VideoCodec,
+    demux::VideoDemuxer,
 };
 use kompoz_media_engine::{
     ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, VideoBuffer, VideoColor, VideoPixelFormat,
@@ -245,6 +263,75 @@ unsafe extern "C" {
     fn CMFormatDescriptionGetMediaSubType(desc: *const c_void) -> u32;
 }
 
+#[link(name = "CoreMedia", kind = "framework")]
+unsafe extern "C" {
+    fn CMTimebaseGetTime(timebase: *const c_void) -> CMTime;
+    fn CMTimebaseGetRate(timebase: *const c_void) -> f64;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFRetain(object: *const c_void) -> *const c_void;
+    fn CFRelease(object: *const c_void);
+}
+
+// (VideoToolbox's answer since macOS 10.13)
+#[link(name = "VideoToolbox", kind = "framework")]
+unsafe extern "C" {
+    fn VTIsHardwareDecodeSupported(codec_type: u32) -> u8;
+}
+
+/// (stage 18) Whether VideoToolbox decodes `codec` in the Mac's hardware (its only VP9 and AV1 decoders).
+fn vt_hardware(codec: VideoCodec) -> bool {
+    let code = match codec {
+        VideoCodec::Av1 => u32::from_be_bytes(*b"av01"),
+        VideoCodec::Vp9 => u32::from_be_bytes(*b"vp09"),
+        VideoCodec::Vp8 | VideoCodec::Theora => return false,
+    };
+    // SAFETY: a query of the system's decoders by codec type.
+    unsafe { VTIsHardwareDecodeSupported(code) != 0 }
+}
+
+/// (stage 18) An item's timebase, the clock KompozR's decoder shows its picture against: CoreMedia's C calls,
+/// answered on any thread.
+struct ItemClock(*const c_void);
+
+// SAFETY: a retained CMTimebase, read only through CMTimebaseGetTime / GetRate (thread-safe), released once.
+unsafe impl Send for ItemClock {}
+// SAFETY: as above.
+unsafe impl Sync for ItemClock {}
+
+impl ItemClock {
+    /// The item's timebase, retained (none before the item has one).
+    fn of(item: &AnyObject) -> Option<ItemClock> {
+        // SAFETY: AVPlayerItem's `timebase` (a CMTimebaseRef, nullable, owned by the item): retained here.
+        unsafe {
+            let timebase: *const c_void = msg_send![item, timebase];
+            (!timebase.is_null()).then(|| ItemClock(CFRetain(timebase)))
+        }
+    }
+}
+
+impl Drop for ItemClock {
+    fn drop(&mut self) {
+        // SAFETY: the retain taken in `of`.
+        unsafe { CFRelease(self.0) }
+    }
+}
+
+impl PresentationClock for ItemClock {
+    fn now_us(&self) -> Option<i64> {
+        // SAFETY: the timebase retained by `of`.
+        let t = unsafe { CMTimebaseGetTime(self.0) };
+        t.numeric().then(|| (t.value as i128 * 1_000_000 / t.timescale as i128) as i64)
+    }
+
+    fn rate(&self) -> f64 {
+        // SAFETY: as above.
+        unsafe { CMTimebaseGetRate(self.0) }
+    }
+}
+
 #[link(name = "QuartzCore", kind = "framework")]
 unsafe extern "C" {
     fn CACurrentMediaTime() -> f64;
@@ -414,6 +501,24 @@ fn variant_mime(variant: &AnyObject) -> Option<String> {
         let code: u32 = msg_send![&*first, unsignedIntValue];
         fourcc_mime(code)
     }
+}
+
+/// (stage 18) The codec of an AVAssetTrack when it is one KompozR decodes (its first format description's subtype).
+fn track_codec(track: &AnyObject) -> Option<VideoCodec> {
+    // SAFETY: AVAssetTrack's `formatDescriptions` (an NSArray of CMFormatDescriptions), its first one's subtype.
+    unsafe {
+        let formats: Option<Retained<AnyObject>> = msg_send![track, formatDescriptions];
+        let format = items(formats.as_deref()).into_iter().next()?;
+        let code = CMFormatDescriptionGetMediaSubType(&*format as *const AnyObject as *const c_void);
+        VideoCodec::of_fourcc(&code.to_be_bytes())
+    }
+}
+
+/// (stage 18) KompozR's decoder handed from its opening thread to the queue.
+struct HandedVideo(Option<Arc<SoftwareVideo>>);
+
+fn lock_software(m: &Mutex<Option<Arc<SoftwareVideo>>>) -> MutexGuard<'_, Option<Arc<SoftwareVideo>>> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn ptr_of(object: &AnyObject) -> usize {
@@ -974,6 +1079,11 @@ struct Item {
     reported_cues: Option<Vec<String>>,
     /// Its audio mix (the effects' taps) is set.
     effects_installed: bool,
+    /// (stage 18) Its video track's codec when it is one KompozR decodes, and whether the track is listed playable.
+    video_codec: Option<VideoCodec>,
+    video_playable: bool,
+    /// (stage 18) KompozR's decoder shows its picture (AVFoundation's video track off).
+    software: bool,
 }
 
 /// What the session's queue works with.
@@ -1042,6 +1152,12 @@ struct Shared {
     bridge: Option<u64>,
     /// Where the bridged events were last looked at, ms.
     events_from: AtomicI64,
+    /// (stage 18) Whether KompozR's own video decoders show a picture.
+    mode: ExtensionRendererMode,
+    /// (stage 18) KompozR's decoder showing the current item's picture, and the number of the last one started
+    /// (one started for an item no longer current is let go).
+    software: Mutex<Option<Arc<SoftwareVideo>>>,
+    software_epoch: AtomicU64,
 }
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
@@ -1192,6 +1308,9 @@ impl Shared {
                 reported_tracks: None,
                 reported_cues: None,
                 effects_installed: false,
+                video_codec: None,
+                video_playable: true,
+                software: false,
             })
         }
     }
@@ -1406,6 +1525,9 @@ impl Shared {
                 videos.clear();
             }
             item.video_track = videos.first().cloned();
+            item.video_codec = item.video_track.as_deref().and_then(track_codec);
+            item.video_playable =
+                software_choice::playable(self.mode, item.video_codec, software_choice::Needs::default(), vt_hardware);
             let (mut width, mut height, mut fps) = (0, 0, None);
             if let Some(video) = &item.video_track {
                 // The size it is shown at: the item's presentation size (the pixels' shape and the track's turn
@@ -1483,6 +1605,149 @@ impl Shared {
         }
         self.prepare_tracks(core);
         self.install_effects(core);
+        self.consider_software(core);
+    }
+
+    // ---- KompozR's own decoders (stage 18) ----
+
+    /// Looks into the current item's video with KompozR's demuxer, off the queue, when it is a codec KompozR decodes:
+    /// whether the system decodes it (its profile told from the stream), and if KompozR's decoder is to show it,
+    /// starts it and hands it to the queue ([`Self::attach_software`]).
+    fn consider_software(self: &Arc<Self>, core: &mut Core) {
+        let Some(item) = core.current.as_ref() else { return };
+        let (Some(codec), Some(output)) = (item.video_codec, self.output.clone()) else { return };
+        if self.audio_only || !codec.decodes() || self.mode == ExtensionRendererMode::OFF || !item.variants.is_empty() {
+            return;
+        }
+        // SAFETY: NSURL's `absoluteString`.
+        let uri = text(unsafe { msg_send![&*item.url, absoluteString] });
+        let uri = file_path(&item.url).unwrap_or(uri);
+        let Some(clock) = ItemClock::of(&item.item) else { return };
+        let target = ptr_of(&item.item);
+        let epoch = self.software_epoch.fetch_add(1, Ordering::AcqRel) + 1;
+        let (headers, mode, shared) = (self.headers.clone(), self.mode, Arc::downgrade(self));
+        let started = std::thread::Builder::new().name("kompoz-video-open".into()).spawn(move || {
+            let Some(mut demuxer) = software_choice::byte_source(&uri, &headers).and_then(VideoDemuxer::open) else {
+                return;
+            };
+            let Some(stream) = demuxer.info().video.clone().filter(|v| v.codec == Some(codec)) else { return };
+            // (the first frame says VP9's profile; then back to the start)
+            let first = match demuxer.next() {
+                kompoz_media_engine::software_video::SourceNext::Frame(f) => f.data,
+                _ => Vec::new(),
+            };
+            demuxer.seek(0);
+            let needs = software_choice::needs_of(codec, &stream.config, &first);
+            let playable = software_choice::playable(mode, Some(codec), needs, vt_hardware);
+            let video = if software_choice::ours(mode, Some(codec), needs, vt_hardware) {
+                SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0).ok().map(|decoder| {
+                    let events = {
+                        let shared = shared.clone();
+                        move |event: PresenterEvent| {
+                            let Some(s) = shared.upgrade() else { return };
+                            if s.released.load(Ordering::Acquire) {
+                                return;
+                            }
+                            match event {
+                                PresenterEvent::Size(w, h) => s.listener.on_video_size(w, h),
+                                PresenterEvent::Error(e) => media_log(|| format!("KompozR's decoder: {e}")),
+                                // (AVPlayer reports the seeks and the end)
+                                PresenterEvent::Shown { .. } | PresenterEvent::Ended => {}
+                            }
+                        }
+                    };
+                    Arc::new(SoftwareVideo::start(
+                        Box::new(demuxer),
+                        decoder,
+                        output,
+                        Arc::new(clock),
+                        Box::new(events),
+                    ))
+                })
+            } else {
+                None
+            };
+            let Some(shared) = shared.upgrade() else {
+                if let Some(v) = video {
+                    v.release();
+                }
+                return;
+            };
+            let handed = HandedVideo(video);
+            shared.on_queue(move |s, core| {
+                let handed = handed;
+                s.attach_software(core, target, epoch, handed.0, playable);
+            });
+        });
+        if started.is_err() {
+            media_log(|| "no thread for KompozR's decoder".into());
+        }
+    }
+
+    /// Takes KompozR's decoder of the current item (when it still is the one it was made for): AVFoundation's video
+    /// track turned off and its output taken away; the track's `playable` as the stream says.
+    fn attach_software(
+        &self,
+        core: &mut Core,
+        target: usize,
+        epoch: u64,
+        video: Option<Arc<SoftwareVideo>>,
+        playable: bool,
+    ) {
+        let current = core.current.as_mut().filter(|i| ptr_of(&i.item) == target);
+        let (Some(item), true) = (current, self.software_epoch.load(Ordering::Acquire) == epoch) else {
+            if let Some(v) = video {
+                v.release();
+            }
+            return;
+        };
+        let changed = item.video_playable != playable;
+        item.video_playable = playable;
+        if let Some(video) = video {
+            media_log(|| format!("{:?}: KompozR's decoder shows the picture", item.video_codec));
+            // SAFETY: the item's tracks (AVPlayerItemTracks) and their `assetTrack`, the video ones disabled; the
+            // video output removed from the item.
+            unsafe {
+                let list: Option<Retained<AnyObject>> = msg_send![&*item.item, tracks];
+                for track in items(list.as_deref()) {
+                    let asset_track: Option<Retained<AnyObject>> = msg_send![&*track, assetTrack];
+                    let is_video =
+                        asset_track.is_some_and(|t| text(msg_send![&*t, mediaType]) == AVMediaTypeVideo.to_string());
+                    if is_video {
+                        let _: () = msg_send![&*track, setEnabled: false];
+                    }
+                }
+                if let Some(output) = item.output.take() {
+                    let _: () = msg_send![&*item.item, removeOutput: &*output];
+                }
+            }
+            item.software = true;
+            // (where AVPlayer is: a paused player's picture there at once)
+            let at = self.position_ms.load(Ordering::Relaxed).max(0);
+            if at > 0 {
+                video.seek(at * 1000, true);
+            }
+            if let Some(old) = lock_software(&self.software).replace(video) {
+                old.release();
+            }
+        }
+        if changed {
+            self.report_tracks(core);
+        }
+    }
+
+    /// KompozR's decoder of the current item, if it shows its picture.
+    fn software(&self) -> Option<Arc<SoftwareVideo>> {
+        lock_software(&self.software).clone()
+    }
+
+    /// Lets KompozR's decoder go (the item changed, the session is released).
+    fn stop_software(&self) {
+        self.software_epoch.fetch_add(1, Ordering::AcqRel);
+        let video = lock_software(&self.software).take();
+        if let Some(v) = video {
+            v.release();
+        }
     }
 
     // ---- Audio effects and silences ----
@@ -1733,7 +1998,8 @@ impl Shared {
                         height: item.display.1,
                         bitrate: rate as i32,
                         selected: true,
-                        playable: true,
+                        // (stage 18) where the system or KompozR's decoder decodes it
+                        playable: item.video_playable,
                         sample_mime_type: track_mime(video),
                     });
                 }
@@ -1926,6 +2192,9 @@ impl Shared {
 
     fn play(&self, core: &mut Core) {
         self.wake(core);
+        if let Some(v) = self.software() {
+            v.wake();
+        }
         core.playing = true;
         core.fast = false;
         if let Some(player) = self.player(core) {
@@ -1936,6 +2205,9 @@ impl Shared {
 
     fn pause(&self, core: &mut Core) {
         self.wake(core); // the frame the player stops on
+        if let Some(v) = self.software() {
+            v.wake();
+        }
         core.playing = false;
         if let Some(player) = self.player(core) {
             // SAFETY: AVPlayer's `pause`.
@@ -2004,6 +2276,10 @@ impl Shared {
             ms = (key.seconds() * 1000.0).round() as i64;
         }
         self.position_ms.store(ms, Ordering::Relaxed);
+        // (KompozR's decoder to the same frame: the key frame chosen above, or the target)
+        if let Some(v) = self.software() {
+            v.seek(ms.max(0) * 1000, true);
+        }
         let shared = self.clone();
         let done = RcBlock::new(move |finished: Bool| {
             // A newer seek cancels this one (finished = NO): only the latest is answered.
@@ -2044,6 +2320,9 @@ impl Shared {
         {
             // SAFETY: AVPlayer's `setRate:`.
             let _: () = unsafe { msg_send![player, setRate: rate] };
+        }
+        if let Some(v) = self.software() {
+            v.wake();
         }
     }
 
@@ -2103,6 +2382,9 @@ impl Shared {
                 }
             }
             self.position_ms.store(0, Ordering::Relaxed);
+            if let Some(v) = self.software() {
+                v.seek(0, true);
+            }
             self.listener.on_looped();
         } else if core.next.is_some() {
             // The player goes on into the next item: its transition is reported when it is the current one.
@@ -2129,6 +2411,7 @@ impl Shared {
                 Self::unobserve(&observer, &mut old);
                 Self::detach_outputs(&mut old);
             }
+            self.stop_software();
             let mut next = core.next.take().expect("checked above");
             next.transition = true;
             self.is_file.store(next.is_file, Ordering::Relaxed);
@@ -2400,6 +2683,7 @@ impl Shared {
     // ---- Release ----
 
     fn teardown(&self, core: &mut Core) {
+        self.stop_software();
         let Some(observer) = core.observer.take() else { return };
         // SAFETY: the player's KVO registrations removed (made in `open`), the items' (`unobserve`), the outputs'
         // delegates let go of; the player paused, its seeks and loads cancelled and its queue emptied.
@@ -2608,12 +2892,23 @@ impl PlaybackSession for AvSession {
     }
 
     fn displayed_frame_ms(&self) -> Option<i64> {
+        if let Some(v) = self.shared.software() {
+            return v.displayed_us().map(|us| us / 1000);
+        }
         let shown = self.shared.presented_ms.load(Ordering::Acquire);
         (shown >= 0).then_some(shown)
     }
 
     fn stats(&self) -> PlaybackStats {
         let s = &self.shared;
+        if let Some(v) = s.software() {
+            let st = v.stats();
+            return PlaybackStats {
+                rendered_frames: st.shown as i64,
+                dropped_frames: st.dropped as i64,
+                buffered_ahead_ms: s.buffered_ahead.load(Ordering::Relaxed),
+            };
+        }
         PlaybackStats {
             rendered_frames: s.rendered.load(Ordering::Relaxed),
             dropped_frames: s.dropped.load(Ordering::Relaxed),
@@ -2654,16 +2949,42 @@ impl Drop for AvSession {
     }
 }
 
-/// macOS's engine: AVFoundation's AVQueuePlayer for each session (an audio player's without a picture).
+/// macOS's engine: AVFoundation's AVQueuePlayer for each session (an audio player's without a picture); KompozR's
+/// own engine for the files AVFoundation doesn't open.
 pub struct AvEngine {
     audio_only: bool,
+    mode: ExtensionRendererMode,
+    config: EngineConfig,
 }
 
 impl AvEngine {
     /// An engine whose sessions play without their picture when `audio_only`.
     pub fn new(audio_only: bool) -> AvEngine {
-        AvEngine { audio_only }
+        AvEngine::with_config(&EngineConfig { audio_only, ..EngineConfig::default() })
     }
+
+    /// (stage 18) An engine made for `config` (its sound only, and whether KompozR's decoders show a picture).
+    pub fn with_config(config: &EngineConfig) -> AvEngine {
+        AvEngine { audio_only: config.audio_only, mode: config.extension_renderer_mode, config: *config }
+    }
+}
+
+/// (stage 18) Whether `uri` names a file AVFoundation doesn't open and KompozR's own engine plays: a local file by
+/// its first bytes, a URL by its extension.
+fn foreign_file(uri: &str) -> bool {
+    let head = match kompoz_media_engine::http::local_path(uri) {
+        Some(path) => {
+            use std::io::Read;
+            let mut head = [0u8; 16];
+            let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+            head[..n].to_vec()
+        }
+        None => Vec::new(),
+    };
+    let path = uri.split(['?', '#']).next().unwrap_or(uri);
+    let extension = path.rsplit_once('.').map_or("", |(_, e)| e);
+    let extension = if extension.contains('/') { "" } else { extension };
+    software_choice::foreign_container(&head, extension)
 }
 
 impl PlaybackEngine for AvEngine {
@@ -2691,6 +3012,12 @@ impl PlaybackEngine for AvEngine {
         };
         let uri = uri.as_str();
         let headers = &headers;
+        // (stage 18) Matroska / WebM, Ogg, IVF: KompozR's own engine, the picture alone (AVFoundation reads none
+        // of them, their sound neither)
+        if !self.audio_only && self.mode != ExtensionRendererMode::OFF && bridge.is_none() && foreign_file(uri) {
+            media_log(|| format!("open {uri}: KompozR's own engine"));
+            return SoftwareEngine::new(&self.config).open(uri, listener, headers);
+        }
         let shared = Arc::new(Shared {
             queue,
             listener,
@@ -2734,6 +3061,9 @@ impl PlaybackEngine for AvEngine {
             effects_wanted: AtomicBool::new(false),
             bridge,
             events_from: AtomicI64::new(-1),
+            mode: self.mode,
+            software: Mutex::new(None),
+            software_epoch: AtomicU64::new(0),
         });
         let observer = Observer::new(Arc::downgrade(&shared));
         let uri = uri.to_string();
@@ -2761,6 +3091,16 @@ unsafe impl Send for HandedObserver {}
 /// The frame of `uri` containing `position_ms`, turned as displayed (an image generator of its own, zero
 /// tolerance: the frame containing the time, not the nearest key frame).
 fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+    // (stage 18) What AVFoundation doesn't decode (a file it doesn't open, a picture VideoToolbox doesn't decode):
+    // KompozR's decoders.
+    av_decode_frame(uri, position_ms, headers).or_else(|| {
+        let source = software_choice::byte_source(uri, headers)?;
+        kompoz_media_engine::software_video::decode_frame(source, position_ms.max(0) * 1000)
+    })
+}
+
+/// The frame AVFoundation decodes (module docs of [`decode_frame`]).
+fn av_decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     autoreleasepool(|_| {
         let url = url_of(uri).ok()?;
         if let Some(path) = file_path(&url)
@@ -2831,7 +3171,7 @@ pub fn install_media_engine() {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;
         }
-        Rc::new(AvEngine::new(config.audio_only)) as Rc<dyn PlaybackEngine>
+        Rc::new(AvEngine::with_config(config)) as Rc<dyn PlaybackEngine>
     })));
 }
 

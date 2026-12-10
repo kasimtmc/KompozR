@@ -9,8 +9,8 @@
 mod codec;
 mod input;
 mod language;
-mod matroska;
-mod mp4;
+pub(crate) mod matroska;
+pub(crate) mod mp4;
 mod session;
 mod sources;
 mod ts;
@@ -461,7 +461,7 @@ fn millis(duration: u64, timescale: u32) -> Option<i64> {
 }
 
 /// A text a file keeps (its ending NULs left out; none when empty).
-fn text(b: &[u8]) -> Option<String> {
+pub(crate) fn text(b: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(b);
     let text = text.trim_matches('\0').trim();
     (!text.is_empty()).then(|| text.to_string())

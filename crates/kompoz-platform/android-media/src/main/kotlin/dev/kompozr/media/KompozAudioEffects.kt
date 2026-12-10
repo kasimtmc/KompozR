@@ -1,12 +1,17 @@
 package dev.kompozr.media
 
 import android.content.Context
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import java.nio.ByteBuffer
@@ -68,12 +73,46 @@ internal class KompozAudioEffects(private val session: Long) : BaseAudioProcesso
     }
 }
 
-/** ExoPlayer's renderers with [effects] in their audio sink's chain (before its silence skipping and speed). */
+/**
+ * ExoPlayer's renderers with [effects] in their audio sink's chain (before its silence skipping and speed), and
+ * (stage 18) KompozR's own video decoders ([KompozVideoRenderer], session [session]'s) among the video renderers as
+ * [softwareVideo] says: Media3's EXTENSION_RENDERER_MODE_OFF (none), _ON (after MediaCodec's: chosen for a track
+ * MediaCodec can't decode) or _PREFER (before it). Media3's own extension renderers (libvpx, dav1d, FFmpeg: not in
+ * the app) are left as DefaultRenderersFactory's mode says, off.
+ */
 @OptIn(UnstableApi::class)
 internal class KompozRenderersFactory(
     context: Context,
     private val effects: KompozAudioEffects,
+    private val session: Long,
+    private val softwareVideo: Int,
 ) : DefaultRenderersFactory(context) {
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        super.buildVideoRenderers(
+            context,
+            extensionRendererMode,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            eventHandler,
+            eventListener,
+            allowedVideoJoiningTimeMs,
+            out,
+        )
+        if (softwareVideo == EXTENSION_RENDERER_MODE_OFF) return
+        val ours = KompozVideoRenderer(session, allowedVideoJoiningTimeMs, eventHandler, eventListener)
+        val mediaCodec = out.indexOfFirst { it is MediaCodecVideoRenderer }
+        if (softwareVideo == EXTENSION_RENDERER_MODE_PREFER && mediaCodec >= 0) out.add(mediaCodec, ours) else out.add(ours)
+    }
+
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,

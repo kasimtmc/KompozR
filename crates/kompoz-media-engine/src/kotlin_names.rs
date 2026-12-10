@@ -32,6 +32,34 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::software_video::VideoCodec;
+    impl ::kompoz_runtime::kt::KtToString for VideoCodec {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Av1 => "Av1",
+                Self::Vp9 => "Vp9",
+                Self::Vp8 => "Vp8",
+                Self::Theora => "Theora",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::software_video::demux::Container;
+    impl ::kompoz_runtime::kt::KtToString for Container {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Matroska => "Matroska",
+                Self::Mp4 => "Mp4",
+                Self::Ogg => "Ogg",
+                Self::Ivf => "Ivf",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::sound::SoundContainer;
     impl ::kompoz_runtime::kt::KtToString for SoundContainer {
         fn kt_write(&self, out: &mut String) {
@@ -131,6 +159,19 @@ const _: () = {
                 Self::Auto => "Auto",
                 Self::ExoPlayer => "ExoPlayer",
                 Self::MediaCodec => "MediaCodec",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::types::ExtensionRendererMode;
+    impl ::kompoz_runtime::kt::KtToString for ExtensionRendererMode {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::OFF => "OFF",
+                Self::ON => "ON",
+                Self::PREFER => "PREFER",
             });
         }
     }

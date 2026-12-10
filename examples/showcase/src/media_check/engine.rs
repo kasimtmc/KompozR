@@ -176,7 +176,7 @@ pub(super) async fn seek(p: &MediaPlaybackState, ms: i64) {
 
 /// The frame `output` was handed last as RGBA at the size it is shown at (stage 17 V7): a decoder's frame drawn by
 /// the app's renderer and read back (its buffer imported as for the screen), one in memory as it is.
-async fn picture(
+pub(super) async fn picture(
     platform: &Rc<dyn kompoz::ui::platform::PlatformCallbacks>,
     output: &kompoz::media_engine::VideoOutput,
 ) -> Option<(i32, i32, Vec<u8>, &'static str)> {

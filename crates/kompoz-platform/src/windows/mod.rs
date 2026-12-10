@@ -79,6 +79,8 @@ mod input_method;
 mod keyboard;
 mod manipulation;
 pub mod media_control;
+mod media_decoder;
+mod media_decoder_pack;
 mod media_effect;
 pub mod media_player;
 mod media_proxy;

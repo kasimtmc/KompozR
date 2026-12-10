@@ -27,15 +27,15 @@ const BLOCK_ADDITIONS: u32 = 0x75A1;
 /// The end of a file looked into for its last cluster.
 const TAIL: u64 = 1 << 20;
 
-fn find(data: &[u8], id: u32) -> Option<&[u8]> {
+pub(crate) fn find(data: &[u8], id: u32) -> Option<&[u8]> {
     elements(data).find(|e| e.0 == id).map(|e| e.1)
 }
 
-fn number(data: &[u8], id: u32) -> Option<u64> {
+pub(crate) fn number(data: &[u8], id: u32) -> Option<u64> {
     find(data, id).map(uint)
 }
 
-fn float(data: &[u8], id: u32) -> Option<f64> {
+pub(crate) fn float(data: &[u8], id: u32) -> Option<f64> {
     let b = find(data, id)?;
     let v = match b.len() {
         4 => f32::from_be_bytes(b.try_into().ok()?).into(),
@@ -308,7 +308,7 @@ fn video_of(input: &mut Input, track: &[u8], h: &Header, end: u64, scale: u64, l
     }
 }
 
-fn hdr_metadata(colour: &[u8]) -> Option<HdrMetadata> {
+pub(crate) fn hdr_metadata(colour: &[u8]) -> Option<HdrMetadata> {
     let mastering = find(colour, 0x55D0);
     let (content, average) = (number(colour, 0x55BC), number(colour, 0x55BD));
     if mastering.is_none() && content.is_none() && average.is_none() {
@@ -494,7 +494,7 @@ fn walked_blocks(input: &mut Input, cluster: Element, end: u64) -> (Option<i64>,
     (last, at)
 }
 
-fn audio_of(track: &[u8]) -> ProbedAudioTrack {
+pub(crate) fn audio_of(track: &[u8]) -> ProbedAudioTrack {
     let id = find(track, 0x86).and_then(text).unwrap_or_default();
     let private = find(track, 0x63A2).unwrap_or(&[]);
     let audio = find(track, 0xE1).unwrap_or(&[]);
@@ -572,7 +572,7 @@ fn left_out(track: &[u8]) -> Option<&[u8]> {
     (frames && alone).then(|| find(compression, 0x4255).unwrap_or(&[])).filter(|p| p.len() <= 64)
 }
 
-fn subtitles_of(track: &[u8]) -> ProbedSubtitleTrack {
+pub(crate) fn subtitles_of(track: &[u8]) -> ProbedSubtitleTrack {
     let id = find(track, 0x86).and_then(text).unwrap_or_default();
     let mime = match id.as_str() {
         "S_TEXT/UTF8" | "S_TEXT/ASCII" => Some("application/x-subrip"),

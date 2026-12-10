@@ -186,6 +186,23 @@ mod imports {
             headers_length: usize,
         );
         pub(super) fn web_media_can_play(mime: *const u8, length: usize) -> u32;
+        pub(super) fn web_media_fetch_with(
+            id: u32,
+            url: *const u8,
+            length: usize,
+            headers: *const u8,
+            headers_length: usize,
+        );
+        pub(super) fn web_media_detach(media: u32);
+        pub(super) fn web_codecs_supported(id: u32, codec: *const u8, length: usize, width: u32, height: u32);
+        pub(super) fn web_codecs_new(codec: *const u8, length: usize, width: u32, height: u32) -> u32;
+        pub(super) fn web_codecs_decode(decoder: u32, key: u32, us: f64, data: *const u8, length: usize);
+        pub(super) fn web_codecs_flush(decoder: u32);
+        pub(super) fn web_codecs_reset(decoder: u32, target: f64);
+        pub(super) fn web_codecs_queued(decoder: u32) -> u32;
+        pub(super) fn web_codecs_show(decoder: u32, now: f64, seeking: u32) -> f64;
+        pub(super) fn web_codecs_info(decoder: u32) -> i32;
+        pub(super) fn web_codecs_drop(decoder: u32);
         pub(super) fn web_mse_supported(mime: *const u8, length: usize) -> u32;
         pub(super) fn web_mse_open(id: u32, media: u32);
         pub(super) fn web_mse_add(media: u32, mime: *const u8, length: usize) -> i32;
@@ -439,6 +456,83 @@ pub fn media_probe(id: u32, url: &str, headers: &str) {
 pub fn media_can_play(mime: &str) -> bool {
     // SAFETY: the import reads the string's bytes at its pointer.
     unsafe { imports::web_media_can_play(mime.as_ptr(), mime.len()) != 0 }
+}
+
+/// (stage 18) `url`'s body fetched whole by the page with `headers` (`name\tvalue` lines): a `media` record `done`
+/// with `id` once it is there (taken with [`media_job_take`]).
+pub fn media_fetch_with(id: u32, url: &str, headers: &str) {
+    // SAFETY: the import reads the strings' bytes at their pointers.
+    unsafe { imports::web_media_fetch_with(id, url.as_ptr(), url.len(), headers.as_ptr(), headers.len()) }
+}
+
+/// (stage 18) The element stops reading its source (KompozR's decoders show the picture of a media without sound):
+/// it stays the session's, and tells nothing more.
+pub fn media_detach(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_media_detach(media) }
+}
+
+/// (stage 18) Whether WebCodecs' `VideoDecoder` decodes `codec` at `width` × `height` (`isConfigSupported`): a
+/// `media` record `done` with `id` once told, the job's bytes `[1]` if it does (none otherwise).
+pub fn codecs_supported(id: u32, codec: &str, width: u32, height: u32) {
+    // SAFETY: the import reads the string's bytes at its pointer; numbers.
+    unsafe { imports::web_codecs_supported(id, codec.as_ptr(), codec.len(), width, height) }
+}
+
+/// (stage 18) A WebCodecs `VideoDecoder` of `codec` configured: its handle, 0 if none could be made.
+pub fn codecs_new(codec: &str, width: u32, height: u32) -> u32 {
+    // SAFETY: the import reads the string's bytes at its pointer; numbers.
+    unsafe { imports::web_codecs_new(codec.as_ptr(), codec.len(), width, height) }
+}
+
+/// A coded frame (a key frame or not) of time `us` decoded (its output kept until shown).
+pub fn codecs_decode(decoder: u32, key: bool, us: i64, data: &[u8]) {
+    // SAFETY: the import copies the slice's range; numbers.
+    unsafe { imports::web_codecs_decode(decoder, key as u32, us as f64, data.as_ptr(), data.len()) }
+}
+
+/// The stream's end: what the decoder holds handed out.
+pub fn codecs_flush(decoder: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_codecs_flush(decoder) }
+}
+
+/// A seek: the decoder and the frames waiting forgotten; frames before `target` µs kept back (none: to the key
+/// frame).
+pub fn codecs_reset(decoder: u32, target: Option<i64>) {
+    // SAFETY: numbers.
+    unsafe { imports::web_codecs_reset(decoder, target.map_or(f64::NAN, |t| t as f64)) }
+}
+
+/// The frames on their way (the decoder's queue) and waiting to be shown.
+pub fn codecs_queued(decoder: u32) -> u32 {
+    // SAFETY: a number.
+    unsafe { imports::web_codecs_queued(decoder) }
+}
+
+/// What the decoder shows at `now` µs (`seeking`: the first frame after a seek, at once).
+pub fn codecs_show(decoder: u32, now: i64, seeking: bool) -> super::media_software::Shown {
+    // SAFETY: numbers.
+    let got = unsafe { imports::web_codecs_show(decoder, now as f64, seeking as u32) };
+    super::media_software::Shown::of(got)
+}
+
+/// What a decoder knows: its picture's handle (the frame shown), the frame's width and height as shown, frames
+/// decoded and dropped.
+pub fn codecs_info(decoder: u32) -> [i64; 5] {
+    // SAFETY: the import holds the text as the result and returns its length.
+    let text = take_string(unsafe { imports::web_codecs_info(decoder) }).unwrap_or_default();
+    let mut out = [0; 5];
+    for (o, v) in out.iter_mut().zip(text.split(' ')) {
+        *o = v.parse().unwrap_or(0);
+    }
+    out
+}
+
+/// The decoder closed, its frames and handles let go of.
+pub fn codecs_drop(decoder: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_codecs_drop(decoder) }
 }
 
 /// What the work `id` brought (a thumbnail's: its width and height, 4 bytes each, little-endian, then RGBA; a

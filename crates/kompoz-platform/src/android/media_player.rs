@@ -117,7 +117,7 @@ pub(super) fn load(env: &Env<'_>) {
         let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
         let java = Java {
             attach: s(c"attach", c"(Landroid/content/Context;)V")?,
-            open: s(c"open", c"(J[B[BZIJ)Ldev/kompozr/media/KompozMediaPlayer;")?,
+            open: s(c"open", c"(J[B[BZIJI)Ldev/kompozr/media/KompozMediaPlayer;")?,
             clear_cache: s(c"clearCache", c"(J)V")?,
             thumbnail: s(c"thumbnail", c"([BJ[B)[I")?,
             play: m(c"play", c"()V")?,
@@ -145,6 +145,12 @@ pub(super) fn load(env: &Env<'_>) {
     let exoplayer = match found {
         Some(java) => {
             let _ = JAVA.set(java);
+            // (stage 18: KompozR's own video decoders as ExoPlayer's KompozVideoRenderer)
+            if !super::media3_video::load(env) {
+                log_line(
+                    "kompoz: no KompozVideoDecoder in :kompoz-media: ExoPlayer decodes video with MediaCodec alone",
+                );
+            }
             // (the offline downloads: Media3's DownloadManager, KompozMediaDownloads of the same module)
             super::media_downloads::load(env);
             true
@@ -216,6 +222,17 @@ impl PlaybackEngine for ExoPlayerEngine {
         listener: SessionListener,
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
+        // (stage 18) A picture Media3 doesn't read — Theora's: no extractor of Media3's lists it — played by the
+        // MediaCodec engine, whose reader is KompozR's own (local media by its first bytes, HTTP by the name `.ogv`)
+        if !self.config.audio_only
+            && self.config.extension_renderer_mode != kompoz_media_engine::ExtensionRendererMode::OFF
+            && super::mediacodec::has_own_video(uri, &media3::headers_bytes(headers))
+        {
+            log_line(
+                "kompoz: media player: Theora video: played by KompozR's MediaCodec engine (Media3 doesn't read it)",
+            );
+            return super::mediacodec::engine(&self.config).open(uri, listener, headers);
+        }
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let output = (!self.config.audio_only).then(VideoOutput::new);
         let effects = AudioEffects::new();
@@ -272,6 +289,7 @@ impl PlaybackEngine for ExoPlayerEngine {
                 self.config.audio_only.into(),
                 interruption.into(),
                 self.cache_bytes().into(),
+                media3::extension_renderer_mode(self.config.extension_renderer_mode).into(),
             ];
             let made = env.call_static_object(java.class.object(), java.open, &args)?;
             env.new_global(made.object())
@@ -321,8 +339,11 @@ impl PlaybackEngine for ExoPlayerEngine {
             let u = env.new_bytes(uri.as_bytes())?;
             let h = env.new_bytes(&media3::headers_bytes(headers))?;
             let args = [jvalue::from(u.object()), position_ms.into(), jvalue::from(h.object())];
-            let ints = env.call_static_object(java.class.object(), java.thumbnail, &args)?;
-            media3::frame_of_argb(&env.ints(ints.object()))
+            let ints = env.call_static_object(java.class.object(), java.thumbnail, &args);
+            // (stage 18: what MediaMetadataRetriever can't decode — a 10-bit AV1 the device's decoder doesn't
+            // take, Theora — by KompozR's own decoders, through the MediaCodec engine's reader)
+            ints.and_then(|ints| media3::frame_of_argb(&env.ints(ints.object())))
+                .or_else(|| super::mediacodec::frame_at(uri, position_ms, &media3::headers_bytes(headers)))
         }))
     }
 }
@@ -725,6 +746,17 @@ extern "system" fn native_frame(
                 output.publish(frame);
             }
         });
+    });
+}
+
+/// (stage 18) A frame KompozR's decoder decoded in ExoPlayer (KompozVideoRenderer rendered it) to session `id`'s
+/// output, the container's colours applied as to the decoders' buffers.
+pub(super) fn publish_frame(id: jlong, mut frame: kompoz_media_engine::GpuVideoFrame, pts_us: i64) {
+    sessions(|s| {
+        let Some(shared) = s.get(&id) else { return };
+        let Some(output) = &shared.output else { return };
+        lock(&shared.color).apply(&mut frame, Some(pts_us));
+        output.publish_video(Arc::new(frame));
     });
 }
 

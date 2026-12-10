@@ -17,9 +17,9 @@ use crate::engine::{
 use crate::metadata::VideoMetadata;
 use crate::play_order::PlayOrder;
 use crate::types::{
-    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, InitialPlayerState, MAX_EQUALIZER_GAIN_DB,
-    MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode, SeekMode, TimedMetadata,
-    TrackType, VideoPlayerError,
+    AndroidEngine, AudioMode, CacheConfig, EqualizerBand, ExtensionRendererMode, InitialPlayerState,
+    MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode,
+    SeekMode, TimedMetadata, TrackType, VideoPlayerError,
 };
 use crate::util::{PlatformFileUri, TaggedLogger, format_time};
 use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, Job as CoroutineJob, delay_ms};
@@ -207,17 +207,26 @@ impl std::fmt::Debug for MediaPlaybackState {
 /// `audio_mode`: how the audio mixes with other apps' (mobile); `cache_config`: on-disk caching of streamed media
 /// (Android and iOS); `audio_only`: the sound of any media without decoding its picture (an audio player:
 /// `video_width()` stays 0 and no video track plays); `android_engine`: which engine plays on Android
-/// ([`AndroidEngine`]: ExoPlayer or KompozR's own MediaCodec engine; ignored elsewhere).
+/// ([`AndroidEngine`]: ExoPlayer or KompozR's own MediaCodec engine; ignored elsewhere); `extension_renderer_mode`:
+/// whether KompozR's own video decoders (AV1, VP9, VP8, Theora) play a picture ([`ExtensionRendererMode`]: where
+/// the platform has no decoder for it, the default; never; or first, as Media3's extension renderer modes).
 ///
-/// Kotlin: `createMediaPlaybackState(audioMode: AudioMode = AudioMode(), cacheConfig: CacheConfig = CacheConfig(), audioOnly: Boolean = false, androidEngine: AndroidEngine = AndroidEngine.Auto): MediaPlaybackState`
+/// Kotlin: `createMediaPlaybackState(audioMode: AudioMode = AudioMode(), cacheConfig: CacheConfig = CacheConfig(), audioOnly: Boolean = false, androidEngine: AndroidEngine = AndroidEngine.Auto, extensionRendererMode: ExtensionRendererMode = ExtensionRendererMode.ON): MediaPlaybackState`
 #[kompoz_runtime::named]
 pub fn create_media_playback_state(
     #[default(AudioMode::default())] audio_mode: AudioMode,
     #[default(CacheConfig::default())] cache_config: CacheConfig,
     #[default(false)] audio_only: bool,
     #[default(AndroidEngine::Auto)] android_engine: AndroidEngine,
+    #[default(ExtensionRendererMode::ON)] extension_renderer_mode: ExtensionRendererMode,
 ) -> MediaPlaybackState {
-    let engine = make_playback_engine(&EngineConfig { audio_mode, cache_config, audio_only, android_engine });
+    let engine = make_playback_engine(&EngineConfig {
+        audio_mode,
+        cache_config,
+        audio_only,
+        android_engine,
+        extension_renderer_mode,
+    });
     MediaPlaybackState::with_engine(engine, &Dispatcher::main())
 }
 

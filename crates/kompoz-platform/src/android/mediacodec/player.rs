@@ -14,17 +14,19 @@
 use super::audio::AudioOut;
 use super::ffi::*;
 use super::frames;
+use super::software::{ExtractorSource, SoftVideo};
 use super::source::{Source, SourceReader};
 use crate::android::media3::VideoDescription;
-use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat, VideoDecoderChoice};
+use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat, VideoDecoderChoice, VideoPath};
 use kompoz_graphics::video::container::Seekable;
 use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
+use kompoz_media_engine::software_video::{CodedSource, SoftwareVideoDecoder, VideoCodec, demux::VideoDemuxer};
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
 use kompoz_media_engine::time_stretch::TimeStretch;
-use kompoz_media_engine::{ColorTransfer, DynamicHdr, LogCurve, MediaTrack, TrackType};
+use kompoz_media_engine::{ColorTransfer, DynamicHdr, ExtensionRendererMode, LogCurve, MediaTrack, TrackType};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -75,6 +77,9 @@ pub struct Status {
     pub buffered_us: AtomicI64,
     /// The session was released: no frame goes to its output any more.
     pub released: AtomicBool,
+    /// (stage 18) The picture is decoded by KompozR's own decoder: it goes to the output, never into a native
+    /// layer's window.
+    pub software: AtomicBool,
 }
 
 impl Status {
@@ -227,6 +232,13 @@ pub struct Player {
     clock_zero: Option<i64>,
     container_mime: Option<String>,
     video: Option<Video>,
+    /// (stage 18) The picture decoded by KompozR's own decoder instead (`video` none then).
+    soft: Option<SoftVideo>,
+    /// Which decoders a picture KompozR decodes gets (EngineConfig's extension renderer mode).
+    mode: ExtensionRendererMode,
+    /// (stage 18) A video track MediaExtractor doesn't list (Theora's, in Ogg or Matroska), read by KompozR's own
+    /// demuxer: the contract's `v:1000`.
+    own_video: Option<TrackFormat>,
     audio: Option<Audio>,
     text: Option<Text>,
     selected_audio: Option<usize>,
@@ -301,6 +313,8 @@ pub struct Opening {
     pub audio_only: bool,
     pub session: i64,
     pub interruption_mode: i32,
+    /// (stage 18) Which decoders a video KompozR decodes gets.
+    pub extension_renderer_mode: ExtensionRendererMode,
 }
 
 impl Player {
@@ -312,7 +326,7 @@ impl Player {
         status: Arc<Status>,
         opening: Opening,
     ) -> Option<Player> {
-        let Opening { headers, audio_only, session, interruption_mode } = opening;
+        let Opening { headers, audio_only, session, interruption_mode, extension_renderer_mode } = opening;
         let fail = |kind: SessionErrorKind, message: String| {
             super::super::log_error(&format!("kompoz: MediaCodec engine: {message}"));
             listener.on_error(kind, message);
@@ -335,8 +349,9 @@ impl Player {
                 formats = (0..probe.track_count()).map(format).collect();
                 container_mime = probe.file_format().and_then(|f| f.string(c"mime"));
             }
-            // (a file with nothing but sound it doesn't know)
+            // (a file with nothing but sound it doesn't know, or with a picture KompozR reads itself: Theora's)
             Err(_) if sound.as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.coding.is_some())) => {}
+            Err(_) if !audio_only && own_video_format(&source).is_some() => {}
             Err((kind, message)) => {
                 fail(kind, message);
                 return None;
@@ -365,6 +380,9 @@ impl Player {
             clock_zero: None,
             container_mime,
             video: None,
+            soft: None,
+            mode: extension_renderer_mode,
+            own_video: None,
             audio: None,
             text: None,
             selected_audio: None,
@@ -392,7 +410,12 @@ impl Player {
                 .collect();
             of_kind.iter().copied().find(|&i| player.formats[i].is_default).or(of_kind.first().copied())
         };
-        let (video_index, audio_index) = (pick(TrackType::VIDEO), player.default_sound());
+        let (mut video_index, audio_index) = (pick(TrackType::VIDEO), player.default_sound());
+        // (stage 18: a picture MediaExtractor doesn't list — Theora's —, read by KompozR's own demuxer)
+        if video_index.is_none() && !audio_only {
+            player.own_video = own_video_format(&player.source);
+            video_index = player.own_video.as_ref().map(|_| CONTAINER_TRACK);
+        }
         // (subtitles MediaExtractor doesn't list — all of Matroska's —: read from the container itself)
         if pick(TrackType::TEXT).is_none()
             && let Some(reader) = player.source.reader()
@@ -445,7 +468,7 @@ impl Player {
         {
             super::super::log_error(&format!("kompoz: MediaCodec engine: no subtitles: {message}"));
         }
-        let video = player.video.as_ref().map(|v| &v.format);
+        let video = player.video.as_ref().map(|v| &v.format).or(player.soft.as_ref().map(|s| &s.format));
         let audio = audio_index.and_then(|i| player.sounds.iter().find(|s| s.0 == i)).map(|s| &s.1);
         let info =
             ndk_media::media_info(video, audio.filter(|_| player.audio.is_some()), player.container_mime.clone());
@@ -457,7 +480,9 @@ impl Player {
     /// The tracks as the contract lists them.
     fn tracks(&self) -> Vec<MediaTrack> {
         let selected = |kind: TrackType, i: usize| match kind {
-            TrackType::VIDEO => self.video.as_ref().is_some_and(|v| v.index == i),
+            TrackType::VIDEO => {
+                self.video.as_ref().is_some_and(|v| v.index == i) || self.soft.as_ref().is_some_and(|s| s.index == i)
+            }
             TrackType::AUDIO => self.audio.as_ref().is_some_and(|a| a.index == i),
             TrackType::TEXT => self.text.as_ref().is_some_and(|t| t.index == i),
         };
@@ -467,17 +492,17 @@ impl Player {
             listed.filter(move |(_, f)| ndk_media::track_kind(&f.mime) == Some(kind)).map(move |(i, f)| (i, f, kind))
         };
         let sounds = self.sounds.iter().map(|(i, f)| (*i, f, TrackType::AUDIO));
+        let own = self.own_video.iter().map(|f| (CONTAINER_TRACK, f, TrackType::VIDEO));
         let mut tracks: Vec<MediaTrack> = of(TrackType::VIDEO)
+            .chain(own)
             .chain(sounds)
             .chain(of(TrackType::TEXT))
             .filter_map(|(i, f, kind)| {
                 let mut track = ndk_media::media_track(i, f, selected(kind, i))?;
                 track.playable = match kind {
                     TrackType::AUDIO => self.sound_decoder(i, f).is_some(),
-                    TrackType::VIDEO => match ndk_media::video_decoder(f, super::has_decoder) {
-                        VideoDecoderChoice::Mime { mime, .. } => super::has_decoder(&mime),
-                        VideoDecoderChoice::Unsupported(_) => false,
-                    },
+                    // (stage 18: KompozR's own decoder counted, as the mode lets it)
+                    TrackType::VIDEO => ndk_media::video_playable(&super::video_path(f, self.mode), super::has_decoder),
                     TrackType::TEXT => true,
                 };
                 Some(track)
@@ -536,11 +561,19 @@ impl Player {
     }
 
     fn start_video(&mut self, index: usize, at_us: i64) -> Result<(), (SessionErrorKind, String)> {
-        let format = self.formats[index].clone();
-        let (mime, forced) = match ndk_media::video_decoder(&format, super::has_decoder) {
-            VideoDecoderChoice::Mime { mime, colors } => (mime, colors),
-            VideoDecoderChoice::Unsupported(why) => return Err((SessionErrorKind::Codec, why)),
+        let format = match index.checked_sub(CONTAINER_TRACK) {
+            Some(_) => self.own_video.clone(),
+            None => self.formats.get(index).cloned(),
         };
+        let format = format.ok_or((SessionErrorKind::Source, format!("no video track {index}")))?;
+        let (mime, forced) = match super::video_path(&format, self.mode) {
+            VideoPath::Device(VideoDecoderChoice::Mime { mime, colors }) => (mime, colors),
+            VideoPath::Ours(codec) => return self.start_soft(index, format, codec, at_us),
+            VideoPath::Device(VideoDecoderChoice::Unsupported(why)) | VideoPath::Unsupported(why) => {
+                return Err((SessionErrorKind::Codec, why));
+            }
+        };
+        self.status.software.store(false, Ordering::Relaxed);
         let extractor = self.source.extractor()?;
         extractor.select(index);
         extractor.seek(at_us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
@@ -602,6 +635,40 @@ impl Player {
             codec_kind,
             dynamic: BTreeMap::new(),
         });
+        Ok(())
+    }
+
+    /// (stage 18) The video track `index` decoded by KompozR's own decoder (`codec`), from `at_us`: its frames from
+    /// an extractor of its own, or — a track MediaExtractor doesn't list — from KompozR's demuxer.
+    fn start_soft(
+        &mut self,
+        index: usize,
+        format: TrackFormat,
+        codec: VideoCodec,
+        at_us: i64,
+    ) -> Result<(), (SessionErrorKind, String)> {
+        let output = self.output.clone().ok_or((SessionErrorKind::Unknown, "no video output".to_string()))?;
+        let (source, config, hints): (Box<dyn CodedSource>, Vec<u8>, _) = if index >= CONTAINER_TRACK {
+            let demuxer =
+                open_demuxer(&self.source).ok_or((SessionErrorKind::Source, "the media can't be read".into()))?;
+            let stream = demuxer.info().video.clone().ok_or((SessionErrorKind::Source, "no video stream".into()))?;
+            (Box::new(demuxer), stream.config, stream.hints)
+        } else {
+            let extractor = self.source.extractor()?;
+            extractor.select(index);
+            let config = format.configuration.clone().unwrap_or_default();
+            let hints = ndk_media::stream_hints(&format);
+            (Box::new(ExtractorSource { extractor, codec, buffer: Vec::new() }), config, hints)
+        };
+        let decoder = SoftwareVideoDecoder::new(codec, &config, hints, 0).map_err(|e| (SessionErrorKind::Codec, e))?;
+        if self.video.as_ref().is_some_and(|v| v.native.is_some()) {
+            super::super::log_error(
+                "kompoz: MediaCodec engine: a picture KompozR decodes goes to the video output, not the native surface",
+            );
+        }
+        self.video = None;
+        self.status.software.store(true, Ordering::Relaxed);
+        self.soft = Some(SoftVideo::start(index, format, source, decoder, output, self.status.clone(), at_us));
         Ok(())
     }
 
@@ -781,14 +848,22 @@ impl Player {
         }
         // (the decoders first: they stop writing into the reader before it goes)
         self.video = None;
+        // (KompozR's decoder's thread stopped: a frame it handed over as the session was released goes too)
+        if self.soft.take().is_some()
+            && self.status.released.load(Ordering::Relaxed)
+            && let Some(output) = &self.output
+        {
+            output.clear();
+        }
         self.audio = None;
         self.text = None;
     }
 
     /// How long to wait for a command before stepping again.
     fn wait(&self) -> Duration {
-        let busy =
-            self.video.as_ref().is_some_and(|v| v.seeking.is_some() || v.show_next) || (self.playing && !self.ended);
+        let busy = self.video.as_ref().is_some_and(|v| v.seeking.is_some() || v.show_next)
+            || self.soft.as_ref().is_some_and(|s| s.seeking.is_some())
+            || (self.playing && !self.ended);
         Duration::from_millis(if busy { 4 } else { 50 })
     }
 
@@ -810,6 +885,7 @@ impl Player {
                 if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
                     out.play();
                 }
+                self.wake_soft();
             }
             Command::Pause => self.pause(),
             Command::Seek { position_ms, exact } => self.seek(position_ms * 1000, exact),
@@ -829,6 +905,7 @@ impl Player {
                 if let Some(a) = &mut self.audio {
                     a.stretch.set(rate, keep_pitch);
                 }
+                self.wake_soft();
             }
             Command::Looping(l) => self.looping = l,
             Command::SkipSilence(s) => {
@@ -874,6 +951,14 @@ impl Player {
         if let Some(out) = self.audio.as_mut().and_then(|a| a.out.as_mut()) {
             out.pause();
         }
+        self.wake_soft();
+    }
+
+    /// KompozR's decoder's presenter told the clock changed (played, paused, its rate).
+    fn wake_soft(&self) {
+        if let Some(s) = &self.soft {
+            s.video.wake();
+        }
     }
 
     fn seek(&mut self, target_us: i64, exact: bool) {
@@ -882,6 +967,10 @@ impl Player {
         self.audio_clock_done = false;
         self.seek_reported = false;
         let mut landed = target_us;
+        if let Some(s) = &mut self.soft {
+            // (not exact: the key frame at or before the target, where the sound goes too)
+            landed = s.seek(target_us, exact);
+        }
         if let Some(v) = &mut self.video {
             // (a held output buffer is void after the flush: not released)
             v.held = None;
@@ -921,7 +1010,8 @@ impl Player {
         }
         self.skipper.discontinuity();
         self.set_clock(landed);
-        if self.video.is_none() {
+        self.wake_soft();
+        if self.video.is_none() && self.soft.is_none() {
             self.seek_reported = true;
             self.listener.on_seek_completed(landed / 1000);
         }
@@ -958,6 +1048,7 @@ impl Player {
             (TrackType::VIDEO, Some(i)) if !self.audio_only => {
                 let native = self.video.as_mut().and_then(|v| v.native.take());
                 self.video = None;
+                self.soft = None;
                 let r = self.start_video(i, now);
                 if let (Some(v), Some(n)) = (&mut self.video, native) {
                     v.codec.set_surface(n.0);
@@ -979,6 +1070,11 @@ impl Player {
     }
 
     fn set_surface(&mut self, window: Option<Window>) {
+        if self.soft.is_some() && window.is_some() {
+            super::super::log_error(
+                "kompoz: MediaCodec engine: a picture KompozR decodes goes to the video output, not the native surface",
+            );
+        }
         let Some(v) = &mut self.video else { return };
         let target = window.as_ref().map(|w| w.0).or(v.reader.as_ref().map(|r| r.window));
         if let Some(target) = target
@@ -1027,6 +1123,7 @@ impl Player {
         self.pump_audio();
         self.pump_video();
         self.pump_images();
+        self.pump_soft();
         if let Some(message) = self.broken.take() {
             // (a decoder that failed on the way decodes no more: told once, the sound stopped)
             self.failed = true;
@@ -1349,6 +1446,27 @@ impl Player {
         }
     }
 
+    /// (stage 18) What KompozR's decoder's presenter told: a seek's first frame shown, an error (logged: it goes on
+    /// from the next key frame); its counts and the frame shown into the status.
+    fn pump_soft(&mut self) {
+        let Some(s) = &mut self.soft else { return };
+        if let Some(why) = s.told.error.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: KompozR's video decoder: {why}"));
+        }
+        if let Some(target) = s.seek_done()
+            && !self.seek_reported
+        {
+            self.seek_reported = true;
+            self.listener.on_seek_completed(target / 1000);
+        }
+        let stats = s.video.stats();
+        self.status.rendered.store(stats.shown as i64, Ordering::Relaxed);
+        self.status.dropped.store(stats.dropped as i64, Ordering::Relaxed);
+        if let Some(us) = s.video.displayed_us() {
+            self.status.displayed_us.store(us, Ordering::Relaxed);
+        }
+    }
+
     fn pump_text(&mut self) {
         let clock = self.clock_us();
         let Some(t) = &mut self.text else { return };
@@ -1399,7 +1517,8 @@ impl Player {
         if self.ended || !self.playing {
             return;
         }
-        let video_done = self.video.as_ref().is_none_or(|v| v.output_done && v.held.is_none());
+        let video_done = self.video.as_ref().is_none_or(|v| v.output_done && v.held.is_none())
+            && self.soft.as_ref().is_none_or(SoftVideo::ended);
         let audio_done =
             self.audio.as_ref().is_none_or(|a| a.output_done && a.out.as_ref().is_none_or(AudioOut::drained));
         if audio_done && !video_done && !self.audio_clock_done && self.audio.is_some() {
@@ -1424,6 +1543,40 @@ impl Player {
             self.listener.on_ended();
         }
     }
+}
+
+/// (stage 18) KompozR's own demuxer over the whole source (a file, a descriptor, memory, HTTP of a known length).
+fn open_demuxer(source: &Source) -> Option<VideoDemuxer> {
+    let reader = source.reader()?;
+    let len = reader.len().filter(|n| *n > 0)?;
+    VideoDemuxer::open(Box::new(Seekable(reader, len)))
+}
+
+/// (stage 18) A video track of the source MediaExtractor doesn't list and KompozR reads itself: Theora's (in Ogg or
+/// Matroska, said in the file's first bytes before the whole file is indexed), its format.
+pub(super) fn own_video_format(source: &Source) -> Option<TrackFormat> {
+    let mut reader = source.reader()?;
+    let mut head = vec![0; 64 * 1024];
+    let n = std::io::Read::read(&mut reader, &mut head).ok()?;
+    let head = &head[..n];
+    let says = |what: &[u8]| head.windows(what.len()).any(|w| w == what);
+    if !says(b"\x80theora") && !says(b"V_THEORA") {
+        return None;
+    }
+    let demuxer = open_demuxer(source)?;
+    let info = demuxer.info();
+    let stream = info.video.as_ref()?;
+    let codec = stream.codec?;
+    Some(TrackFormat {
+        mime: codec.mime().to_string(),
+        width: stream.width,
+        height: stream.height,
+        frame_rate: stream.frame_rate,
+        duration_us: Some(info.duration_us).filter(|us| *us > 0),
+        rotation: stream.hints.quarter_turns * 90,
+        sar: stream.hints.pixel_aspect.map(|(w, h)| (w as i32, h as i32)),
+        ..TrackFormat::default()
+    })
 }
 
 /// The colours, turn and depth a decoder's output format says (the description follows it), Dolby Vision's base
