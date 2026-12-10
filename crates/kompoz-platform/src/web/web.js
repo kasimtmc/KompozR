@@ -79,6 +79,8 @@ class WebPlatform {
         // fetched — by the work's id, until the module takes it)
         this.media = new Map();
         this.mediaJobs = new Map();
+        // (stage 18: KompozR's decoding worker, made the first time a picture is decoded: undefined until then)
+        this.dw = undefined;
         this.devices = { microphone: false, camera: false };
         this.wakeLock = null;
         this.wantAwake = false;
@@ -1525,6 +1527,14 @@ class WebPlatform {
             reported: new WeakSet(),
         };
         this.media.set(handle, m);
+        this.mediaListen(m, handle);
+        return handle;
+    }
+
+    // The element's events as the session's records (again for a new element of the session's: mediaAudioOnly).
+    mediaListen(m, handle) {
+        const v = m.v;
+        const audioOnly = m.audioOnly;
         const rec = (what, ...fields) => {
             if (!m.released) this.record("media", handle, what, ...fields);
         };
@@ -1563,6 +1573,11 @@ class WebPlatform {
         on(v, "seeked", () => {
             settle();
             if (!m.ready) return;
+            // (stage 18: the place an element of the session's took over from: no seek of the app's, nor a loop)
+            if (m.swapSeek) {
+                m.swapSeek = false;
+                return;
+            }
             // (a burst of seeks ends with one: it answers them all)
             if (m.ownSeeks > 0) {
                 m.ownSeeks = 0;
@@ -1599,7 +1614,6 @@ class WebPlatform {
             };
             v.requestVideoFrameCallback(each);
         }
-        return handle;
     }
 
     mediaWidth(m) {
@@ -1624,6 +1638,11 @@ class WebPlatform {
         else m.v.removeAttribute("crossorigin");
         m.v.src = src;
         m.v.load();
+        if (m.wantAudio) {
+            const handle = m.wantAudio;
+            m.wantAudio = 0;
+            this.mediaAudioOnly(handle);
+        }
     }
 
     mediaSource(handle, uri, headers) {
@@ -2295,6 +2314,36 @@ class WebPlatform {
             .catch(() => this.record("media", handle, "error", 0, 0, ""));
     }
 
+    // (stage 18) A stored download's file read from Cache Storage: its first and last MiB as mediaProbe answers (the
+    // length told, its ranges "given"), or (`whole`) all of it. A `done` record of `id`.
+    mediaCachedRead(id, key, whole) {
+        const N = 1 << 20;
+        caches
+            .open("kompoz-media-downloads")
+            .then((c) => c.match(key))
+            .then((r) => (r ? r.blob() : null))
+            .then(async (b) => {
+                if (!b) return null;
+                if (whole) return new Uint8Array(await b.arrayBuffer());
+                const head = new Uint8Array(await b.slice(0, N).arrayBuffer());
+                const tail = b.size > N ? new Uint8Array(await b.slice(Math.max(N, b.size - N)).arrayBuffer()) : new Uint8Array(0);
+                const out = new Uint8Array(16 + head.length + tail.length);
+                const view = new DataView(out.buffer);
+                view.setUint32(0, b.size % 4294967296, true);
+                view.setUint32(4, Math.floor(b.size / 4294967296), true);
+                view.setUint32(8, head.length, true);
+                view.setUint32(12, 3, true);
+                out.set(head, 16);
+                out.set(tail, 16 + head.length);
+                return out;
+            })
+            .catch(() => null)
+            .then((out) => {
+                this.mediaJobs.set(id, out);
+                this.record("media", id, "done");
+            });
+    }
+
     storeJob(id, promise) {
         promise
             .then((ok) => this.mediaJobs.set(id, new Uint8Array([ok ? 1 : 0])))
@@ -2385,6 +2434,59 @@ class WebPlatform {
         m.v.pause();
         m.v.removeAttribute("src");
         m.v.load();
+    }
+
+    // (stage 18) The session's sound alone: its <video> replaced by an <audio> of the same source, where it was, as
+    // fast and loud, playing if it did — KompozR shows the picture (a PREFER mode's), and an audio element decodes no
+    // video. The handle stays the session's (its records' key). Not for a stream (its MediaSource is the element's).
+    mediaAudioOnly(handle) {
+        const m = this.media.get(handle);
+        if (!m || m.audioOnly || m.detached || m.released || m.streamed) return;
+        // (a source still on its way — fetched with the app's headers —: swapped once it is there)
+        if (!m.src) {
+            m.wantAudio = handle;
+            return;
+        }
+        const old = m.v;
+        const a = document.createElement("audio");
+        for (const [target, type, f] of m.listeners) target.removeEventListener(type, f);
+        m.listeners = [];
+        if (m.graph) {
+            m.graph.ctx.close().catch(() => {});
+            m.graph = null;
+        }
+        a.controls = false;
+        a.autoplay = false;
+        a.preload = "auto";
+        a.loop = old.loop;
+        a.volume = old.volume;
+        a.muted = old.muted;
+        a.defaultPlaybackRate = old.defaultPlaybackRate;
+        a.playbackRate = old.playbackRate;
+        if ("preservesPitch" in old) a.preservesPitch = old.preservesPitch;
+        if (m.cors) a.crossOrigin = "anonymous";
+        const at = old.currentTime;
+        const playing = m.playing;
+        old.pause();
+        old.removeAttribute("src");
+        old.load();
+        m.v = a;
+        m.audioOnly = true;
+        m.swapTime = at;
+        this.glue.objects[handle] = a;
+        this.mediaListen(m, handle);
+        const resume = () => {
+            m.swapSeek = at > 0;
+            if (at > 0) a.currentTime = at;
+            m.swapTime = undefined;
+            if (m.playing) a.play().catch(() => {});
+            this.mediaAudio(m);
+        };
+        a.addEventListener("loadedmetadata", resume, { once: true });
+        a.src = m.src;
+        a.load();
+        if (playing) a.play().catch(() => {});
+        this.glue.log(0, "kompoz: media: the element plays the sound alone (an <audio>): KompozR shows the picture");
     }
 
     // (stage 18) `url`'s body fetched whole with `headers` (`name\tvalue` lines): the file KompozR's decoders read
@@ -2570,6 +2672,283 @@ class WebPlatform {
         } catch {}
         this.glue.release(r.picture);
         this.glue.release(handle);
+    }
+
+    // ---- (stage 18) KompozR's decoding worker (decoder-worker.js, web/decoder_worker.rs) --------------------------
+    //
+    // A picture KompozR shows is decoded off the page's thread where the page can start a worker: the app's module,
+    // compiled once, instantiated again in it — or, where the page is cross-origin isolated, the threaded decoding
+    // module (kompoz-web-decoder's, shared memory), whose decoders run on several threads (Workers it starts). A session's `remote` here holds the frames it sent (a VideoFrame, or a
+    // frame's planes and their description), shown as the module asks at each turn (remoteShow), the worker told what
+    // was shown (`ack`) so that it decodes a few more. Each seek has a number; frames of an older one are let go of.
+
+    // The worker (made the first time; null where the page can't have one: no Worker, no compiled module kept).
+    decoderWorker() {
+        if (this.dw !== undefined) return this.dw;
+        this.dw = null;
+        if (typeof Worker !== "function" || !this.glue.module) return null;
+        try {
+            const w = new Worker(new URL("decoder-worker.js", import.meta.url), { type: "module", name: "kompoz-decoder" });
+            const dw = { w, remotes: new Map(), thumbs: new Map(), next: 1, broken: "" };
+            w.onmessage = (e) => this.remoteMessage(dw, e.data);
+            w.onerror = (e) => this.remoteBroken(dw, (e && e.message) || "the worker failed");
+            // (a cross-origin isolated page's worker decodes on threads: the threaded module beside this script —
+            // `cargo xtask web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
+            const threads = self.crossOriginIsolated ? new URL("decoder-threads.wasm", import.meta.url).href : null;
+            w.postMessage({ init: true, module: this.glue.module, threads, cores: navigator.hardwareConcurrency || 1 });
+            this.dw = dw;
+        } catch (e) {
+            this.glue.log(1, `kompoz: media: no decoding worker: ${(e && e.message) || e}`);
+        }
+        return this.dw;
+    }
+
+    // The worker can't decode: each of its sessions failed (KompozR then decodes on the page's thread).
+    remoteBroken(dw, why) {
+        if (dw.broken) return;
+        dw.broken = why || "broken";
+        this.glue.log(1, `kompoz: media: the decoding worker: ${dw.broken}`);
+        for (const r of dw.remotes.values()) {
+            if (!r.path) r.path = "none";
+            r.failed = r.failed || dw.broken;
+        }
+        for (const [id] of dw.thumbs) this.remoteThumbDone(dw, id, null);
+        this.schedule();
+    }
+
+    remoteMessage(dw, m) {
+        if (m.log) return this.glue.log(m.level ?? 1, m.log);
+        if (m.broken) return this.remoteBroken(dw, m.broken);
+        if (m.ready) return;
+        if (m.thumb) return this.remoteThumbDone(dw, m.req, m.bytes);
+        const r = dw.remotes.get(m.id);
+        if (!r) {
+            if (m.frame) m.frame.close();
+            return;
+        }
+        if (m.opened) {
+            r.path = m.path || "none";
+        } else if (m.frame || m.header) {
+            if (m.gen !== r.gen) {
+                if (m.frame) m.frame.close();
+                return;
+            }
+            r.decoded++;
+            const f = { ts: m.ts, frame: m.frame || null, header: m.header || null, data: m.data || null };
+            let i = r.frames.length;
+            while (i > 0 && r.frames[i - 1].ts > f.ts) i--;
+            r.frames.splice(i, 0, f);
+        } else if (m.seeked) {
+            r.keys.set(m.gen, m.key);
+            if (r.keys.size > 8) r.keys.delete(r.keys.keys().next().value);
+        } else if (m.end) {
+            if (m.gen === r.gen) r.flushed = true;
+        } else if (m.failed) {
+            r.failed = m.failed;
+            this.glue.log(1, `kompoz: media: the worker's decoder failed: ${m.failed}`);
+        }
+        this.schedule();
+    }
+
+    // A source as the worker reads it: kind 0 a URL (`a`, its headers `b`, `len` bytes), 1 bytes (`a`), 2 a stored
+    // download (its key `a`), 3 an adaptive stream's segments fed (remoteFeed). Resolved (a cached download's blob)
+    // before it is sent.
+    remoteSource(kind, a, b, len) {
+        if (kind === 0) return Promise.resolve({ url: new URL(a, location.href).href, headers: b, len });
+        if (kind === 1) return Promise.resolve({ blob: new Blob([a]) });
+        return caches
+            .open("kompoz-media-downloads")
+            .then((c) => c.match(a))
+            .then((r) => (r ? r.blob() : null))
+            .then((blob) => (blob ? { blob } : null));
+    }
+
+    // A session's picture decoded by the worker: its handle (0: there is no worker). `force` 1 KompozR's decoders,
+    // 2 WebCodecs' (0: WebCodecs where it decodes the codec).
+    remoteNew(kind, a, b, len, force, threads) {
+        const dw = this.decoderWorker();
+        if (!dw || dw.broken) return 0;
+        const id = dw.next++;
+        const r = {
+            dw,
+            id,
+            gen: 0,
+            frames: [],
+            shown: null,
+            planes: null,
+            path: "",
+            failed: "",
+            flushed: false,
+            decoded: 0,
+            dropped: 0,
+            consumed: 0,
+            lastAck: 0,
+            keys: new Map(),
+            picture: this.glue.add({ kompozNoFrame: true }),
+        };
+        dw.remotes.set(id, r);
+        // (what is sent before the worker was told to open it — a seek — waits for that)
+        const held = [];
+        r.post = (m, transfer) => (r.sent ? dw.w.postMessage(m, transfer || []) : held.push([m, transfer || []]));
+        const opened = (m) => {
+            dw.w.postMessage(m);
+            r.sent = true;
+            for (const [m2, t] of held) dw.w.postMessage(m2, t);
+            held.length = 0;
+        };
+        const forced = force === 1 ? "wasm" : force === 2 ? "webcodecs" : "";
+        if (kind === 3) {
+            opened({ openFed: true, id, force: forced, threads });
+        } else {
+            this.remoteSource(kind, a, b, len).then(
+                (source) => {
+                    if (r.closed) return;
+                    if (!source) {
+                        r.path = "none";
+                        r.failed = "the stored file isn't there";
+                        return this.schedule();
+                    }
+                    opened({ open: true, id, source, force: forced, threads });
+                },
+                (e) => {
+                    r.path = "none";
+                    r.failed = String((e && e.message) || e);
+                    this.schedule();
+                },
+            );
+        }
+        r.handle = this.glue.add(r);
+        return r.handle;
+    }
+
+    // Where it stands: -1 opening, 0 it can't (no decoder for it: KompozR decodes elsewhere), 1 KompozR's decoders
+    // decode it in the worker, 2 WebCodecs does.
+    remoteState(handle) {
+        const r = this.glue.get(handle);
+        if (!r) return 0;
+        if (!r.path) return -1;
+        return r.path === "wasm" ? 1 : r.path === "webcodecs" ? 2 : 0;
+    }
+
+    // A seek (exact, or to the key frame before `us`): its number.
+    remoteSeek(handle, us, exact) {
+        const r = this.glue.get(handle);
+        if (!r) return 0;
+        r.gen++;
+        for (const f of r.frames) if (f.frame) f.frame.close();
+        r.frames = [];
+        r.flushed = false;
+        r.consumed = 0;
+        r.post({ seek: true, id: r.id, gen: r.gen, us, exact: !!exact });
+        return r.gen;
+    }
+
+    // The key frame's time a seek of that number went to (NaN: not known yet, or none).
+    remoteKey(handle, gen) {
+        const r = this.glue.get(handle);
+        const k = r && r.keys.get(gen);
+        return typeof k === "number" ? k : NaN;
+    }
+
+    // The frame due at `now` µs (the clock running at `rate`) shown (`seeking`: the seek's first at once): its time;
+    // -1 none now; -2 every frame shown; -3 the decoder failed.
+    remoteShow(handle, now, rate, seeking) {
+        const r = this.glue.get(handle);
+        if (!r) return -1;
+        if (r.failed) return -3;
+        let due = null;
+        if (seeking) {
+            due = r.frames.shift() || null;
+            if (due) r.consumed++;
+            else if (r.flushed) return -2;
+        } else {
+            while (r.frames.length && r.frames[0].ts <= now) {
+                if (due) {
+                    if (due.frame) due.frame.close();
+                    r.dropped++;
+                }
+                due = r.frames.shift();
+                r.consumed++;
+            }
+        }
+        // (the worker told what was shown, and the clock, now and then while nothing is)
+        const t = performance.now();
+        if (r.consumed > 0 || t - r.lastAck > 100) {
+            if (r.sent) r.post({ ack: true, id: r.id, gen: r.gen, n: r.consumed, now, rate });
+            r.consumed = 0;
+            r.lastAck = t;
+        }
+        if (!due) return r.flushed && !r.frames.length ? -2 : -1;
+        const before = r.shown;
+        r.shown = due;
+        r.planes = due.frame ? null : due;
+        this.glue.objects[r.picture] = due.frame || { kompozNoFrame: true };
+        if (before && before.frame) before.frame.close();
+        return due.ts;
+    }
+
+    // The frame shown: `picture w h decoded dropped kind` (kind 0 a VideoFrame, the picture's object; 1 planes).
+    remoteInfo(handle) {
+        const r = this.glue.get(handle);
+        if (!r) return "";
+        const s = r.shown;
+        const f = s && s.frame;
+        return `${r.picture} ${f ? f.displayWidth : 0} ${f ? f.displayHeight : 0} ${r.decoded} ${r.dropped} ${s && !f ? 1 : 0}`;
+    }
+
+    // The shown planes' description (what = 0) or bytes (1), for the module to take.
+    remotePlanes(handle, what) {
+        const r = this.glue.get(handle);
+        const p = r && r.planes;
+        if (!p) return this.glue.hold(null);
+        const bytes = new Uint8Array(what === 0 ? p.header : p.data);
+        if (what === 1) r.planes = null;
+        return this.glue.hold(bytes);
+    }
+
+    // A segment of an adaptive stream's (with its initialization segment ahead), `end`: its last.
+    remoteFeed(handle, bytes, end) {
+        const r = this.glue.get(handle);
+        if (!r) return;
+        r.post({ feed: true, id: r.id, bytes: bytes.buffer, end: !!end }, [bytes.buffer]);
+    }
+
+    remoteDrop(handle) {
+        const r = this.glue.get(handle);
+        if (!r) return;
+        r.closed = true;
+        r.dw.remotes.delete(r.id);
+        if (r.sent) r.dw.w.postMessage({ close: true, id: r.id });
+        for (const f of r.frames) if (f.frame) f.frame.close();
+        if (r.shown && r.shown.frame) r.shown.frame.close();
+        r.frames = [];
+        r.shown = null;
+        this.glue.release(r.picture);
+        this.glue.release(handle);
+    }
+
+    // A thumbnail by KompozR's decoders in the worker (a source as remoteNew's): a `done` record of `id`, its bytes
+    // (width, height, RGBA) or none.
+    remoteThumbnail(id, kind, a, b, len, us, max) {
+        const dw = this.decoderWorker();
+        const done = (bytes) => {
+            this.mediaJobs.set(id, bytes);
+            this.record("media", id, "done");
+        };
+        if (!dw || dw.broken) return done(null);
+        const req = dw.next++;
+        dw.thumbs.set(req, done);
+        this.remoteSource(kind, a, b, len).then(
+            (source) => (source ? dw.w.postMessage({ thumb: true, req, source, us, max }) : this.remoteThumbDone(dw, req, null)),
+            () => this.remoteThumbDone(dw, req, null),
+        );
+    }
+
+    remoteThumbDone(dw, req, bytes) {
+        const done = dw.thumbs.get(req);
+        if (!done) return;
+        dw.thumbs.delete(req);
+        done(bytes ? new Uint8Array(bytes) : null);
     }
 
     // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds`, the frame
@@ -3668,7 +4047,14 @@ class WebPlatform {
             web_media_clear: (h, kind) => this.mediaClear(h, kind),
             web_media_time: (h) => {
                 const m = this.media.get(h);
-                return m ? m.v.currentTime * 1000 : 0;
+                if (!m) return 0;
+                // (an element taking over from another: where that one was until it is there)
+                return (m.swapTime !== undefined ? m.swapTime : m.v.currentTime) * 1000;
+            },
+            web_media_audio_only: (h) => this.mediaAudioOnly(h),
+            web_media_preload: (h, all) => {
+                const m = this.media.get(h);
+                if (m && !m.released) m.v.preload = all ? "auto" : "metadata";
             },
             web_media_displayed: (h) => {
                 const m = this.media.get(h);
@@ -3724,6 +4110,23 @@ class WebPlatform {
             web_codecs_show: (h, now, seeking) => this.codecsShow(h, now, !!seeking),
             web_codecs_info: (h) => glue.hold(this.codecsInfo(h)),
             web_codecs_drop: (h) => this.codecsDrop(h),
+            web_remote_new: (kind, ap, al, bp, bl, len, force, threads) =>
+                this.remoteNew(kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, force, threads),
+            web_remote_state: (h) => this.remoteState(h),
+            web_remote_seek: (h, us, exact) => this.remoteSeek(h, us, exact),
+            web_remote_key: (h, gen) => this.remoteKey(h, gen),
+            web_remote_show: (h, now, rate, seeking) => this.remoteShow(h, now, rate, !!seeking),
+            web_remote_info: (h) => glue.hold(this.remoteInfo(h)),
+            web_remote_planes: (h, what) => this.remotePlanes(h, what),
+            web_remote_feed: (h, p, l, end) => this.remoteFeed(h, glue.view(p, l).slice(), end),
+            web_remote_drop: (h) => this.remoteDrop(h),
+            web_remote_thumbnail: (id, kind, ap, al, bp, bl, len, us, max) =>
+                this.remoteThumbnail(id, kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, us, max),
+            // (the decoding worker's imports: its instance's, never the page's — decoder-worker.js gives them)
+            web_dw_read: () => -1,
+            web_dw_frame: () => {},
+            web_dw_chunk: () => {},
+            web_dw_reply: () => {},
             web_media_can_play: (p, l) => {
                 try {
                     return document.createElement("video").canPlayType(s(p, l)) !== "" ? 1 : 0;
@@ -3749,6 +4152,7 @@ class WebPlatform {
             web_stream_fetch: (id, up, ul, hp, hl, from, to, cached) =>
                 this.streamFetch(id, s(up, ul), s(hp, hl), from, to, !!cached),
             web_media_cached: (h, kp, kl, mp, ml) => this.mediaCached(h, s(kp, kl), s(mp, ml)),
+            web_media_cached_read: (id, kp, kl, whole) => this.mediaCachedRead(id, s(kp, kl), !!whole),
             web_store_put: (id, kp, kl, dp, dl) => {
                 const key = s(kp, kl);
                 const bytes = glue.view(dp, dl).slice();

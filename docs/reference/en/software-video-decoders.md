@@ -91,9 +91,40 @@ takes the track under the mode. How each engine places them:
   decoded by KompozR's decoder when the mode uses it.
 - **AVFoundation (macOS)**: the item's video track disabled where VideoToolbox can't decode it
   (`VTIsHardwareDecodeSupported`, the profile and depth), the picture decoded by KompozR in step with the item's time.
-- **The web**: WebCodecs where the browser has the codec, else KompozR's decoders in the app's module; the
-  `<video>` plays the sound where it can.
+- **The web**: WebCodecs where the browser has the codec, else KompozR's decoders, both in a decoding worker (a
+  second instance of the app's module in a Web Worker): it reads the file by HTTP range requests (a stored
+  download's from Cache Storage, a blob's by slices), demuxes and decodes it off the page's thread, and posts the
+  frames back (WebCodecs' `VideoFrame`s transferred; KompozR's planes, and WebCodecs' HDR, wide-gamut or 10/12-bit
+  frames copied as planes with their H.273 colours and HDR metadata, in transferred buffers). The `<video>` plays
+  the sound where it can (an `<audio>` element in its place once KompozR shows the picture, so the browser decodes
+  no video it doesn't show). HLS and DASH renditions the browser's Media Source Extensions don't take (or any KompozR
+  decodes, in `PREFER`) go through the same pipeline: KompozR's stream player feeds their segments to the worker, the
+  sound staying the element's buffer's.
 - **Headless**: KompozR's own engine.
+
+On the web the decoders run on threads where the page is cross-origin isolated (`crossOriginIsolated`). The worker
+then loads the threaded decoding module, `decoder-threads.wasm`: kompoz-web-decoder (the worker's side of the web
+platform and the decoders) built for wasm32 with shared memory (`+atomics,+bulk-memory`, its own std).
+`cargo xtask web build <app> --threads` puts it beside the app's module, and `web serve --threads` or
+`dev web --threads` serve the page isolated. The decoders' threads (`kompoz-thread`, std's threads natively) are
+Workers running the same module over the same memory, each with its own stack and thread-locals. They are started
+before the decoders that use them, because a Worker starts only once its maker is back in its event loop. A decoder
+takes as many threads as the machine's cores and the free threads allow, at most 8. The app's own module is not
+built this way: on the page's thread a wait for a lock would trap. Elsewhere, and where the module can't be loaded,
+the worker decodes with the app's module on its one thread. Measured in Chrome on a desktop x86-64 (16 threads), a
+release build decoding a 1080p VP9 clip flat out (`cargo xtask web media-check`'s benchmark): 29.8 frames a second on
+the worker's one thread, 110.8 on 8 threads; the page's thread kept its 10 ms timer within 11 ms meanwhile.
+
+To host an app this way, serve every file of the page (the page, its scripts, the modules, the worker's script) with:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Every resource the page loads from another origin must then allow it: with CORS (KompozR's own reads ask with CORS)
+or with `Cross-Origin-Resource-Policy: cross-origin` (needed for what an element loads without CORS, such as a
+`<video>`'s sound from another server). A page opened in a popup from another origin loses its `window.opener`.
 
 Where the platform can't read the container, `kompoz_media_engine::software_video`'s own engine plays the picture:
 its demuxers (Matroska and WebM, MP4 and fragmented MP4, Ogg, IVF), a presenter on worker threads (four frames ahead,

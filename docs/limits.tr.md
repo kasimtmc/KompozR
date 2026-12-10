@@ -335,56 +335,69 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku ve
   dmabuf yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda; Direct3D 11 içe alımı CI'da GPU
   olmadığından orada çalışmaz).
-- (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı yerde
-  (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`) KompozR'ın
-  kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden çok iş
-  parçacığında; web'de tek): 1080p AV1 ve VP9 masaüstünde gerçek zamanda kalır, 4K AV1 telefonlarda ağırdır. Platform
-  kabı okuyabiliyorsa onun motorunun içinde çalışırlar, ses ve saat onundur: sürecin GStreamer öğeleri (`kompozav1dec`,
-  `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`; her çözücünün üstünde sıralanır, oturumunun kipi kullanmıyorsa her
-  biri açılmayı reddeder; kareleri çözüldüğü gibi verilir, her birinin yanında çizicinin okuduğu, KompozR'a ait bir
-  arabellek üst verisi vardır — karenin kendi renkleri, düzeni ve dinamik HDR üst verisi: YCgCo, ICtCp, ST 2085,
-  türetilmiş matrisler, film ana renkleri, BT.1361 eğrisi ve H.273'ün GStreamer'ın adını bilmediği öteki değerleri,
-  4:4:0, 12 bit gri —; yalnızca ardındaki öğe ne bu üst veriyi ne de video üst verisini okuyorsa GStreamer'ın adını
-  bildiği bir biçime dönüştürülür), bir Media3 eklenti oluşturucusu, MediaCodec motorunun kendi yolu, süreçte kayıtlı
-  bir Media Foundation çözücüsü (bir motor istediği sürece kayıtlıdır, ama her oynatıcının kipi karar verir: bir
-  oturumun ortam kaynaklarını onun ortam motoru uzantısı yapar ve ortam türlerini oturumla etiketler; çözücü, oturumunun
-  kipi onu kullanmayan bir türü reddeder — topoloji o zaman sıradaki çözücüyü alır; her kare oturumuna çözüldüğü gibi
-  verilir ve olduğu gibi gösterilir, her renk, düzen ve derinlik dinamik HDR üst verisiyle birlikte; yerel bir
-  DirectComposition katmanında da öyle (orada KompozR'ın çizicisi onu GPU'da motorun aygıtıyla paylaşılan bir dokuya
-  çizer, sonra katmanın takas zincirine kopyalanır: HDR monitörde scRGB; motorun kendi dönüşümü yalnızca motorun
-  bağdaştırıcısında Vulkan aygıtı olmadığında), KompozR'ın ayırıcısının okuduğu bir dosyanın küçük resmini de
-  KompozR'ın çözücüsü çözer (yoksa kaynak okuyucunun RGB32 dönüşümü; Media Foundation'ın aldığı kopya — NV12, P010,
-  P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — topolojinin öteki tüketicilerinin gördüğüdür), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
+- (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı
+  yerde (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`)
+  KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden
+  çok iş parçacığında; web'de yalnızca çapraz köken yalıtımlı bir sayfada): 1080p AV1 ve VP9 masaüstünde gerçek
+  zamanda kalır, 4K AV1 telefonlarda ağırdır. Platform kabı okuyabiliyorsa onun motorunun içinde çalışırlar, ses ve
+  saat onundur: sürecin GStreamer öğeleri (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`; her
+  çözücünün üstünde sıralanır, oturumunun kipi kullanmıyorsa her biri açılmayı reddeder; kareleri çözüldüğü gibi
+  verilir, her birinin yanında çizicinin okuduğu, KompozR'a ait bir arabellek üst verisi vardır — karenin kendi
+  renkleri, düzeni ve dinamik HDR üst verisi: YCgCo, ICtCp, ST 2085, türetilmiş matrisler, film ana renkleri, BT.1361
+  eğrisi ve H.273'ün GStreamer'ın adını bilmediği öteki değerleri, 4:4:0, 12 bit gri —; yalnızca ardındaki öğe ne bu
+  üst veriyi ne de video üst verisini okuyorsa GStreamer'ın adını bildiği bir biçime dönüştürülür), bir Media3 eklenti
+  oluşturucusu, MediaCodec motorunun kendi yolu, süreçte kayıtlı bir Media Foundation çözücüsü (bir motor istediği
+  sürece kayıtlıdır, ama her oynatıcının kipi karar verir: bir oturumun ortam kaynaklarını onun ortam motoru uzantısı
+  yapar ve ortam türlerini oturumla etiketler; çözücü, oturumunun kipi onu kullanmayan bir türü reddeder — topoloji o
+  zaman sıradaki çözücüyü alır; her kare oturumuna çözüldüğü gibi verilir ve olduğu gibi gösterilir, her renk, düzen
+  ve derinlik dinamik HDR üst verisiyle birlikte; yerel bir DirectComposition katmanında da öyle (orada KompozR'ın
+  çizicisi onu GPU'da motorun aygıtıyla paylaşılan bir dokuya çizer, sonra katmanın takas zincirine kopyalanır: HDR
+  monitörde scRGB; motorun kendi dönüşümü yalnızca motorun bağdaştırıcısında Vulkan aygıtı olmadığında), KompozR'ın
+  ayırıcısının okuduğu bir dosyanın küçük resmini de KompozR'ın çözücüsü çözer (yoksa kaynak okuyucunun RGB32
+  dönüşümü; Media Foundation'ın aldığı kopya — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — topolojinin
+  öteki tüketicilerinin gördüğüdür), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
   (görüntü için WebCodecs ya da modülün çözücüleri). Platform kabı okuyamıyorsa — macOS'ta WebM, Matroska, Ogg ve IVF,
   Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı bir Ogg — onu
-  KompozR'ın kendi motoru oynatır, sesini de KompozR çözer (sonraki madde). Android: yerel bir SurfaceView'da KompozR'ın çözdüğü bir video, görünümün penceresinde KompozR'a ait
-  bir katmanda gösterilir (`ASurfaceControl`, iki motorda da): Android'in veri uzaylarının renklerini adlandırabildiği
-  yerde (BT.709, BT.601, BT.2020, BT.470 M, film; BT.709, sRGB, gama, doğrusal, PQ ve HLG eğrileri) 8 ve 10 bit 4:2:0
-  çözüldüğü gibi, yanında HDR10'un durağan üst verisiyle; öteki renkler ve düzenler ile renk dönüşümünün ya da video
-  efektlerinin görünüşünün uygulandığı her kare, KompozR'ın çizicisi tarafından GPU'da arabelleğe RGB olarak çizilir
-  (katmanların donanım arabelleklerini içe alan bir Vulkan aygıtı; yalnızca o yoksa işlemcinin modeli, milyon piksel
-  başına kare başına milisaniyeler); arabellekler, bileştiricinin kuyruğunun gerektirdiği kadar büyüyen bir havuzdan
-  gelir (en çok altı), her biri bırakma çiti sinyal verince yeniden kullanılır. Her karenin dinamik HDR üst verisinin
-  (HDR10+, Dolby Vision'ın 1. düzeyi) NDK'da bileştiriciye kendi yolu yoktur, bu yüzden: SDR ekranda KompozR bu
-  kareleri kendisi ton eşler, her sahneyi kendi tepesine göre; Android 14'ten itibaren HDR ekranda onları genişletilmiş
-  aralıkta ekranın o anki payına ton eşler (`setExtendedRangeBrightness`, içeriğinkini isteyerek; sonraki kareler
-  sistemin verdiğine uyar); Android 14'ten önce sahnenin tepesi ve ortalaması her karenin MaxCLL ve MaxFALL değeri
-  olarak, çözüldüğü gibi gider (bileştiricinin ya da ekranın bunları her karede yeniden okuması cihaza kalmıştır);
-  Android 15'e HDR içeriğin istediği pay söylenir (`setDesiredHdrHeadroom`). Ekranın payı pencerenin son okuduğu
-  `Display.getHdrSdrRatio`'dur; ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp verir;
-  MediaCodec motorunun anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en yakınına).
-  Web: KompozR'ın çözücüleri için dosya bütün olarak indirilir (henüz parça parça değil); uyarlanabilir yayınlar ve
-  kaydedilmiş indirmeler tarayıcıda kalır; WebCodecs kareleri SDR gösterilir; sesli bir ortamda `PREFER` kipinde
-  tarayıcı göstermediği videoyu da çözer; modülün çözücüleri sayfanın iş parçacığında, her turda birkaç milisaniye
-  çalışır (işçi yok: modülde paylaşılan bellek yok), bu yüzden orada yaklaşık 480p'nin üstündeki videolar kare atlar.
-  macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. KompozR'ın yolunda her kare dinamik HDR
-  üst verisini her motorda taşır: AV1'in T.35 üst veri OBU'ları (HDR10+ ve Dolby Vision profil 10'un RPU'su — onun 1.
-  düzeyi) zaman biriminin gösterdiği kareye verilir; VP9'un HDR10+'sı her karenin yanındaki WebM/Matroska
-  BlockAdditional kimlik 4'ten alınır, aktarımı ne olursa olsun her kare kendisininkini alır: KompozR'ın ayırıcısı,
-  Media3'ün Matroska çıkarıcısı (ek verisi, örnekle birlikte KompozR'ın çözücüsüne verilir) ve — GStreamer'ın ile
-  Media Foundation'ın ayırıcılarının onu düşürdüğü yerde — yanlarında KompozR'ın dosyanın kabı dizini okur (yerel
-  dosyalar; kümeleri oynatma oraya vardıkça yürünür; HTTP üzerinden bu iki motorun karelerinde yoktur); Dolby Vision profil 10
-  AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
+  KompozR'ın kendi motoru oynatır, sesini de KompozR çözer (sonraki madde). Android: yerel bir SurfaceView'da
+  KompozR'ın çözdüğü bir video, görünümün penceresinde KompozR'a ait bir katmanda gösterilir (`ASurfaceControl`, iki
+  motorda da): Android'in veri uzaylarının renklerini adlandırabildiği yerde (BT.709, BT.601, BT.2020, BT.470 M, film;
+  BT.709, sRGB, gama, doğrusal, PQ ve HLG eğrileri) 8 ve 10 bit 4:2:0 çözüldüğü gibi, yanında HDR10'un durağan üst
+  verisiyle; öteki renkler ve düzenler ile renk dönüşümünün ya da video efektlerinin görünüşünün uygulandığı her kare,
+  KompozR'ın çizicisi tarafından GPU'da arabelleğe RGB olarak çizilir (katmanların donanım arabelleklerini içe alan
+  bir Vulkan aygıtı; yalnızca o yoksa işlemcinin modeli, milyon piksel başına kare başına milisaniyeler);
+  arabellekler, bileştiricinin kuyruğunun gerektirdiği kadar büyüyen bir havuzdan gelir (en çok altı), her biri
+  bırakma çiti sinyal verince yeniden kullanılır. Her karenin dinamik HDR üst verisinin (HDR10+, Dolby Vision'ın 1.
+  düzeyi) NDK'da bileştiriciye kendi yolu yoktur, bu yüzden: SDR ekranda KompozR bu kareleri kendisi ton eşler, her
+  sahneyi kendi tepesine göre; Android 14'ten itibaren HDR ekranda onları genişletilmiş aralıkta ekranın o anki payına
+  ton eşler (`setExtendedRangeBrightness`, içeriğinkini isteyerek; sonraki kareler sistemin verdiğine uyar); Android
+  14'ten önce sahnenin tepesi ve ortalaması her karenin MaxCLL ve MaxFALL değeri olarak, çözüldüğü gibi gider
+  (bileştiricinin ya da ekranın bunları her karede yeniden okuması cihaza kalmıştır); Android 15'e HDR içeriğin
+  istediği pay söylenir (`setDesiredHdrHeadroom`). Ekranın payı pencerenin son okuduğu `Display.getHdrSdrRatio`'dur;
+  ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp verir; MediaCodec motorunun
+  anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en yakınına). Web: KompozR'ın
+  çözücüleri (ve onlar için WebCodecs) tek bir çözme işçisinde çalışır. Çapraz köken yalıtımlı bir sayfada
+  (`Cross-Origin-Opener-Policy: same-origin` ve `Cross-Origin-Embedder-Policy: require-corp` başlıklarıyla sunulan,
+  uygulaması `decoder-threads.wasm`'ı ekleyen `--threads` ile derlenmiş) işçi iş parçacıklı çözme modülünü (paylaşılan
+  bellek) yükler; AV1 ile VP9 en çok 8 iş parçacığında çözülür: çözücülerden önce başlatılan Worker'lar, makinenin
+  çekirdekleri kadar artı bir, çözücüler aldıkça daha fazlası, en çok 48. Böyle bir sayfada başka kökenden gelen her
+  kaynağın buna izin vermesi gerekir (CORS ya da `Cross-Origin-Resource-Policy`); uygulamanın kendi modülü paylaşılan
+  belleksiz kalır (sayfanın iş parçacığında bir bekleme modülü durdururdu). Başka yerlerde işçi, uygulamanın modülünün
+  ikinci bir örneğidir, her çözücü tek iş parçacıklıdır; bu yüzden modülün çözücüleri sürüm derlemesinde yaklaşık
+  720p'nin üstünde kare atlar (sayfa akıcı kalır: yarım saniye geciken kareler sonraki anahtar kareye dek atlanır);
+  işçi yoksa (modülü bir işçide örnekleyemeyen bir tarayıcı) eskisi gibi sayfanın iş parçacığında, bütün dosyadan
+  çalışırlar. İşçi eşzamanlı aralık istekleriyle okur (aralık desteklemeyen bir sunucu bir kez bütün okunur; CORS'u
+  reddeden okunamaz). Bir yayının sürümü KompozR'ın yoluna yalnızca ilk parçasının kodeki öyle diyorsa gider (ilkinden
+  başka kodekteki sürümlere geçilmez); sesi içine katılmış bir taşıma akışı, tarayıcı onu oynatıyorsa tarayıcıda kalır
+  (yoksa görüntüsü sessiz oynar); ayrı ses sürümü olmayan ve yalnızca KompozR'ın görüntüsü olan bir yayın kendi
+  saatiyle oynar. Sesli `PREFER`, `<video>`'yu bir `<audio>` ile değiştirir (bir yayında değil: ses arabelleği öğenin
+  MediaSource'unundur). macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. KompozR'ın yolunda
+  her kare dinamik HDR üst verisini her motorda taşır: AV1'in T.35 üst veri OBU'ları (HDR10+ ve Dolby Vision profil
+  10'un RPU'su — onun 1. düzeyi) zaman biriminin gösterdiği kareye verilir; VP9'un HDR10+'sı her karenin yanındaki
+  WebM/Matroska BlockAdditional kimlik 4'ten alınır, aktarımı ne olursa olsun her kare kendisininkini alır: KompozR'ın
+  ayırıcısı, Media3'ün Matroska çıkarıcısı (ek verisi, örnekle birlikte KompozR'ın çözücüsüne verilir) ve —
+  GStreamer'ın ile Media Foundation'ın ayırıcılarının onu düşürdüğü yerde — yanlarında KompozR'ın dosyanın kabı dizini
+  okur (yerel dosyalar; kümeleri oynatma oraya vardıkça yürünür; HTTP üzerinden bu iki motorun karelerinde yoktur);
+  Dolby Vision profil 10 AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
 - (aşama 18) Opus, Vorbis, FLAC, MPEG sesi ve PCM, platformun çözemediği yerde KompozR'ın kendi çözücüleriyle
   (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`) çözülür; kural videolardaki eklenti oluşturucu kipiyle
   aynıdır. AAC, AC-3, E-AC-3, DTS ve TrueHD hiçbir zaman (platforma bırakılır: platformda çözücü yoksa oynatılamaz).
@@ -398,12 +411,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   çalınınca susar; `AudioContext`, kendiliğinden oynatmadaki gibi sayfadaki ilk kullanıcı hareketini bekler;
   tarayıcının çalamadığı yalnızca sesli bir dosyayı (Safari'de bir Ogg) orada KompozR da çalmaz. macOS ve Windows
   varsayılan çıkışı her akış için bir kez açar (varsayılan çıkış değişirse macOS'ta Core Audio izler; Windows'ta akış,
-  cihazı gidene dek onda kalır, sonra yeni varsayılan açılır, sesin bir anı yiter); gecikme, sistemin söylediği cihaz gecikmesidir (Bluetooth'unki kısa söylenebilir).
-  Blokları zamansız olan bir Matroska dosyasındaki ses (`DefaultDuration` olmadan bağlanmış) ve içindekiler tablosu
-  olmayan değişken bit hızlı bir MP3'te atlama, zamanının örneğine değil yakınına iner. Opus çözücüsü libopus 1.6'ya
-  (son aralık, RFC 8251'in `opus_compare` ölçüsü), Vorbis'inki libvorbis'e, MP3'ünkü (Katman I, II, III; MPEG-1, 2 ve
-  2.5) mpg123'e karşı denetlenir: sınamaları çalıştıran makinedekilerden başka
-  kodlayıcıların yaptığı akışlar, yalnızca aynı biçimleri paylaştıkları kadarıyla sınanmıştır.
+  cihazı gidene dek onda kalır, sonra yeni varsayılan açılır, sesin bir anı yiter); gecikme, sistemin söylediği cihaz
+  gecikmesidir (Bluetooth'unki kısa söylenebilir). Blokları zamansız olan bir Matroska dosyasındaki ses
+  (`DefaultDuration` olmadan bağlanmış) ve içindekiler tablosu olmayan değişken bit hızlı bir MP3'te atlama, zamanının
+  örneğine değil yakınına iner. Opus çözücüsü libopus 1.6'ya (son aralık, RFC 8251'in `opus_compare` ölçüsü),
+  Vorbis'inki libvorbis'e, MP3'ünkü (Katman I, II, III; MPEG-1, 2 ve 2.5) mpg123'e karşı denetlenir: sınamaları
+  çalıştıran makinedekilerden başka kodlayıcıların yaptığı akışlar, yalnızca aynı biçimleri paylaştıkları kadarıyla
+  sınanmıştır.
 - HDR (PQ, HLG; Windows'ta scRGB): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
   ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta
   `KOMPOZ_HDR=1` ile): HDR video gösterilirken pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri

@@ -9,9 +9,11 @@
 //!     the app on this computer: KOMPOZ_STATE_FILE and KOMPOZ_WINDOW_FILE in target/kompoz-dev/<package>/ (fresh at
 //!     each `dev`), the restart asked on the app's standard input (KOMPOZ_DEV_CONTROL=stdin: kompoz-platform's
 //!     app/dev.rs); on Windows a copy of the program runs (the build can't replace a running one there)
-//! cargo xtask dev web -p <package> [--bin <name>] [--release] [--port <n>] [--polling]
+//! cargo xtask dev web -p <package> [--bin <name>] [--release] [--port <n>] [--threads] [--polling]
 //!     the app built for the web and served (`cargo xtask web serve`'s page), the page reloading at each build;
-//!     the app's state kept in the tab's sessionStorage across the reload, as the web platform keeps it across any
+//!     the app's state kept in the tab's sessionStorage across the reload, as the web platform keeps it across any;
+//!     with `--threads` (as `web serve --threads`) the threaded decoding module built once beside it and the page
+//!     cross-origin isolated
 //! cargo xtask dev android -p <package> [--serial <device>] [--polling]
 //!     the app's APK (the showcase's Gradle project with -Pkompozr.crate=<package>, for the device's ABI) built and
 //!     installed, then at each change of the Rust its library alone rebuilt (cargo-ndk), pushed into the debuggable
@@ -36,7 +38,7 @@ use std::time::{Duration, Instant};
 use watch::{Debounced, watcher};
 
 const USAGE: &str = "usage: cargo xtask dev [desktop|web|android] -p <package> [--bin <name>] [--release] \
-                     [--headless] [--port <n>] [--serial <device>] [--polling] [-- <app's args>…]";
+                     [--headless] [--port <n>] [--threads] [--serial <device>] [--polling] [-- <app's args>…]";
 
 /// How long changes must stop coming before a rebuild.
 const QUIET: Duration = Duration::from_millis(300);
@@ -51,6 +53,8 @@ pub struct Options {
     pub headless: bool,
     pub polling: bool,
     pub port: u16,
+    /// (the web's) The threaded decoding module beside the app, the page cross-origin isolated.
+    pub threads: bool,
     pub serial: Option<String>,
     pub app_args: Vec<String>,
 }
@@ -69,6 +73,7 @@ impl Options {
                 "--release" => o.release = true,
                 "--headless" => o.headless = true,
                 "--polling" => o.polling = true,
+                "--threads" => o.threads = true,
                 "--port" => {
                     let v = value()?;
                     o.port = v.parse().map_err(|_| format!("dev: --port {v}: not a port"))?;
@@ -351,13 +356,14 @@ fn web_session(workspace: &Path, o: &Options) -> Result<(), String> {
             }
         }
     };
+    web::put_threads(workspace, &dist, o.release, o.threads)?;
     let builds = Arc::new(DevBuilds::default());
     let listener =
         std::net::TcpListener::bind(("127.0.0.1", o.port)).map_err(|e| format!("dev: port {}: {e}", o.port))?;
     let (sender, messages) = std::sync::mpsc::channel();
     {
-        let (dist, builds) = (dist.clone(), builds.clone());
-        std::thread::spawn(move || web::serve_with(listener, dist.clone(), dist, sender, Some(builds)));
+        let (dist, builds, isolated) = (dist.clone(), builds.clone(), o.threads);
+        std::thread::spawn(move || web::serve_isolated(listener, dist.clone(), dist, sender, Some(builds), isolated));
     }
     std::thread::spawn(move || {
         for message in messages {
@@ -392,7 +398,8 @@ mod tests {
 
     #[test]
     fn options_as_written() {
-        let o = Options::parse(&["web", "-p", "counter", "--port", "9000", "--polling"]).unwrap();
+        let o = Options::parse(&["web", "-p", "counter", "--port", "9000", "--polling", "--threads"]).unwrap();
+        assert!(o.threads);
         assert_eq!((o.target.as_str(), o.package.as_deref(), o.port, o.polling), ("web", Some("counter"), 9000, true));
         let o = Options::parse(&["-p", "showcase", "--bin", "showcase", "--", "kompoz://places", "--x"]).unwrap();
         assert_eq!(o.target, "desktop");

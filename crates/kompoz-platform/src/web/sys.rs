@@ -201,6 +201,8 @@ mod imports {
             headers_length: usize,
         );
         pub(super) fn web_media_detach(media: u32);
+        pub(super) fn web_media_audio_only(media: u32);
+        pub(super) fn web_media_preload(media: u32, all: u32);
         pub(super) fn web_codecs_supported(id: u32, codec: *const u8, length: usize, width: u32, height: u32);
         pub(super) fn web_codecs_new(codec: *const u8, length: usize, width: u32, height: u32) -> u32;
         pub(super) fn web_codecs_decode(decoder: u32, key: u32, us: f64, data: *const u8, length: usize);
@@ -210,6 +212,35 @@ mod imports {
         pub(super) fn web_codecs_show(decoder: u32, now: f64, seeking: u32) -> f64;
         pub(super) fn web_codecs_info(decoder: u32) -> i32;
         pub(super) fn web_codecs_drop(decoder: u32);
+        pub(super) fn web_remote_new(
+            kind: u32,
+            a: *const u8,
+            a_length: usize,
+            b: *const u8,
+            b_length: usize,
+            length: f64,
+            force: u32,
+            threads: u32,
+        ) -> u32;
+        pub(super) fn web_remote_state(remote: u32) -> i32;
+        pub(super) fn web_remote_seek(remote: u32, us: f64, exact: u32) -> u32;
+        pub(super) fn web_remote_key(remote: u32, seek: u32) -> f64;
+        pub(super) fn web_remote_show(remote: u32, now: f64, rate: f64, seeking: u32) -> f64;
+        pub(super) fn web_remote_info(remote: u32) -> i32;
+        pub(super) fn web_remote_planes(remote: u32, what: u32) -> i32;
+        pub(super) fn web_remote_feed(remote: u32, data: *const u8, length: usize, end: u32);
+        pub(super) fn web_remote_drop(remote: u32);
+        pub(super) fn web_remote_thumbnail(
+            id: u32,
+            kind: u32,
+            a: *const u8,
+            a_length: usize,
+            b: *const u8,
+            b_length: usize,
+            length: f64,
+            us: f64,
+            max: u32,
+        );
         pub(super) fn web_mse_supported(mime: *const u8, length: usize) -> u32;
         pub(super) fn web_mse_open(id: u32, media: u32);
         pub(super) fn web_mse_add(media: u32, mime: *const u8, length: usize) -> i32;
@@ -231,6 +262,7 @@ mod imports {
             cached: u32,
         );
         pub(super) fn web_media_cached(media: u32, key: *const u8, key_length: usize, mime: *const u8, length: usize);
+        pub(super) fn web_media_cached_read(id: u32, key: *const u8, length: usize, whole: u32);
         pub(super) fn web_store_put(id: u32, key: *const u8, key_length: usize, data: *const u8, length: usize);
         pub(super) fn web_store_has(id: u32, key: *const u8, key_length: usize);
         pub(super) fn web_store_delete(id: u32, prefix: *const u8, length: usize);
@@ -505,6 +537,13 @@ pub fn media_probe(id: u32, url: &str, headers: &str) {
     unsafe { imports::web_media_probe(id, url.as_ptr(), url.len(), headers.as_ptr(), headers.len()) }
 }
 
+/// (stage 18) A stored download's file read from Cache Storage: its first and last MiB as [`media_probe`] gives a
+/// URL's (`whole` false), or all of it: a `media` record `done` with `id` once read.
+pub fn media_cached_read(id: u32, key: &str, whole: bool) {
+    // SAFETY: the import reads the string's bytes at its pointer.
+    unsafe { imports::web_media_cached_read(id, key.as_ptr(), key.len(), whole as u32) }
+}
+
 /// (stage 17 V9) Whether the page's media elements play `mime` (`canPlayType`, codecs named).
 pub fn media_can_play(mime: &str) -> bool {
     // SAFETY: the import reads the string's bytes at its pointer.
@@ -523,6 +562,19 @@ pub fn media_fetch_with(id: u32, url: &str, headers: &str) {
 pub fn media_detach(media: u32) {
     // SAFETY: a number.
     unsafe { imports::web_media_detach(media) }
+}
+
+/// (stage 18) How much the element reads ahead: all it buffers (`all`), or its metadata alone.
+pub fn media_preload(media: u32, all: bool) {
+    // SAFETY: numbers.
+    unsafe { imports::web_media_preload(media, all as u32) }
+}
+
+/// (stage 18) The element's video given up: an `<audio>` of the same source plays the sound from where it was (the
+/// browser decodes no picture KompozR shows instead).
+pub fn media_audio_only(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_media_audio_only(media) }
 }
 
 /// (stage 18) Whether WebCodecs' `VideoDecoder` decodes `codec` at `width` × `height` (`isConfigSupported`): a
@@ -586,6 +638,104 @@ pub fn codecs_info(decoder: u32) -> [i64; 5] {
 pub fn codecs_drop(decoder: u32) {
     // SAFETY: a number.
     unsafe { imports::web_codecs_drop(decoder) }
+}
+
+/// (stage 18) Where the decoding worker reads a file from (web.js's `remoteSource`).
+pub enum RemoteSource<'a> {
+    /// A URL with its headers' lines, `length` bytes long (as its probe told; 0: not known).
+    Url { url: &'a str, headers: &'a str, length: u64 },
+    /// Bytes the app holds (a blob made of them).
+    Bytes(&'a [u8]),
+    /// A stored download, by its key in Cache Storage.
+    Cached(&'a str),
+    /// An adaptive stream's segments, fed ([`remote_feed`]).
+    Fed,
+}
+
+impl RemoteSource<'_> {
+    fn parts(&self) -> (u32, &[u8], &[u8], f64) {
+        match self {
+            RemoteSource::Url { url, headers, length } => (0, url.as_bytes(), headers.as_bytes(), *length as f64),
+            RemoteSource::Bytes(b) => (1, b, &[], b.len() as f64),
+            RemoteSource::Cached(key) => (2, key.as_bytes(), &[], 0.0),
+            RemoteSource::Fed => (3, &[], &[], 0.0),
+        }
+    }
+}
+
+/// (stage 18) A picture decoded by the decoding worker from `source` (`force` 1: KompozR's decoders, 2: WebCodecs';
+/// 0: WebCodecs where it decodes the codec; `threads` KompozR's decoders'): its handle, 0 where the page has no
+/// worker.
+pub fn remote_new(source: RemoteSource<'_>, force: u32, threads: u32) -> u32 {
+    let (kind, a, b, length) = source.parts();
+    // SAFETY: the import reads (or copies) both slices' bytes at their pointers; numbers.
+    unsafe { imports::web_remote_new(kind, a.as_ptr(), a.len(), b.as_ptr(), b.len(), length, force, threads) }
+}
+
+/// Where a worker's picture stands: none while it opens, `Some(0)` it can't decode it, 1 KompozR's decoders do, 2
+/// WebCodecs'.
+pub fn remote_state(remote: u32) -> Option<u32> {
+    // SAFETY: a number.
+    u32::try_from(unsafe { imports::web_remote_state(remote) }).ok()
+}
+
+/// A seek of a worker's picture (exactly, or to the key frame before): its number.
+pub fn remote_seek(remote: u32, us: i64, exact: bool) -> u32 {
+    // SAFETY: numbers.
+    unsafe { imports::web_remote_seek(remote, us as f64, exact as u32) }
+}
+
+/// The key frame a seek of that number went to, once the worker said.
+pub fn remote_key(remote: u32, seek: u32) -> Option<i64> {
+    // SAFETY: numbers.
+    let k = unsafe { imports::web_remote_key(remote, seek) };
+    k.is_finite().then_some(k as i64)
+}
+
+/// What a worker's picture shows at `now` µs (the clock at `rate`; `seeking`: the seek's first frame at once).
+pub fn remote_show(remote: u32, now: i64, rate: f64, seeking: bool) -> super::media_software::Shown {
+    // SAFETY: numbers.
+    super::media_software::Shown::of(unsafe { imports::web_remote_show(remote, now as f64, rate, seeking as u32) })
+}
+
+/// What a worker's picture shows: its picture's handle, width and height as shown (a page's frame), frames decoded
+/// and dropped, and whether it is planes (1).
+pub fn remote_info(remote: u32) -> [i64; 6] {
+    // SAFETY: the import holds the text as the result and returns its length.
+    let text = take_string(unsafe { imports::web_remote_info(remote) }).unwrap_or_default();
+    let mut out = [0; 6];
+    for (o, v) in out.iter_mut().zip(text.split(' ')) {
+        *o = v.parse().unwrap_or(0);
+    }
+    out
+}
+
+/// The planes a worker's picture shows: their description and their bytes.
+pub fn remote_planes(remote: u32) -> Option<(Vec<u8>, Vec<u8>)> {
+    // SAFETY: the import holds the bytes as the result and returns their length.
+    let header = take_result(unsafe { imports::web_remote_planes(remote, 0) })?;
+    // SAFETY: as above.
+    let data = take_result(unsafe { imports::web_remote_planes(remote, 1) })?;
+    Some((header, data))
+}
+
+/// A segment (its initialization segment ahead) of a fed picture's stream; `end`: the stream's last.
+pub fn remote_feed(remote: u32, data: &[u8], end: bool) {
+    // SAFETY: the import copies the slice's bytes; numbers.
+    unsafe { imports::web_remote_feed(remote, data.as_ptr(), data.len(), end as u32) }
+}
+
+pub fn remote_drop(remote: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_remote_drop(remote) }
+}
+
+/// A thumbnail of `source` at `us` fitted to `max`, by KompozR's decoders in the worker: a `media` record `done` with
+/// `id` (its bytes: width, height, RGBA; none where it couldn't).
+pub fn remote_thumbnail(id: u32, source: RemoteSource<'_>, us: i64, max: u32) {
+    let (kind, a, b, length) = source.parts();
+    // SAFETY: the import reads (or copies) both slices' bytes; numbers.
+    unsafe { imports::web_remote_thumbnail(id, kind, a.as_ptr(), a.len(), b.as_ptr(), b.len(), length, us as f64, max) }
 }
 
 /// What the work `id` brought (a thumbnail's: its width and height, 4 bytes each, little-endian, then RGBA; a

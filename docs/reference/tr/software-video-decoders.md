@@ -94,9 +94,44 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
   KompozR'ın çözücüsü çözer.
 - **AVFoundation (macOS)**: VideoToolbox'ın çözemediği yerde (`VTIsHardwareDecodeSupported`, profil ve bit derinliği)
   öğenin video izi kapatılır, görüntüyü KompozR öğenin zamanıyla adım adım çözer.
-- **Web**: tarayıcıda kodek varsa WebCodecs, yoksa uygulamanın modülündeki KompozR çözücüleri; `<video>` sesi
-  çalabildiği yerde çalar.
+- **Web**: tarayıcıda kodek varsa WebCodecs, yoksa KompozR çözücüleri; ikisi de bir çözme işçisinde (uygulamanın
+  modülünün bir Web Worker'daki ikinci örneği): dosyayı HTTP aralık istekleriyle okur (kaydedilmiş bir indirmeyi
+  Cache Storage'dan, bir blob'u dilim dilim), sayfanın iş parçacığı dışında ayrıştırıp çözer, kareleri geri gönderir
+  (WebCodecs'in `VideoFrame`'leri aktarılarak; KompozR'ın düzlemleri ve WebCodecs'in HDR, geniş gamlı ya da 10/12
+  bitlik kareleri H.273 renkleri ve HDR üst verisiyle düzlem olarak, aktarılan arabelleklerde). `<video>` sesi
+  çalabildiği yerde çalar (KompozR görüntüyü gösterdiğinde yerini bir `<audio>` öğesi alır; tarayıcı göstermediği
+  videoyu çözmez). Tarayıcının Media Source Extensions'ının almadığı HLS ve DASH sürümleri (`PREFER` kipinde
+  KompozR'ın çözdüğü her biri) aynı yoldan geçer: KompozR'ın yayın oynatıcısı parçalarını işçiye verir, ses öğenin
+  arabelleğinde kalır.
 - **Başsız (headless)**: KompozR'ın kendi motoru.
+
+Webde çözücüler, sayfa çapraz köken yalıtımlıysa (`crossOriginIsolated`) birden çok iş parçacığında çalışır. İşçi o
+zaman iş parçacıklı çözme modülünü, `decoder-threads.wasm`'ı yükler: paylaşılan bellekle (`+atomics,+bulk-memory`,
+kendi std'siyle) wasm32 için derlenmiş kompoz-web-decoder (web platformunun işçi tarafı ve çözücüler).
+`cargo xtask web build <uygulama> --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
+`dev web --threads` sayfayı yalıtımlı sunar. Çözücülerin iş parçacıkları (`kompoz-thread`; yerelde std'nin iş
+parçacıkları), aynı belleğin üzerinde aynı modülü çalıştıran Worker'lardır; her birinin kendi yığını ve iş
+parçacığına özgü değişkenleri vardır. Onları kullanan çözücülerden önce başlatılırlar, çünkü bir Worker ancak onu
+yapan iş parçacığı olay döngüsüne dönünce başlar. Bir çözücü, makinenin çekirdeklerinin ve boştaki iş parçacıklarının
+izin verdiği kadar iş parçacığı alır, en çok 8. Uygulamanın kendi modülü böyle derlenmez: sayfanın iş parçacığında bir
+kilidi beklemek modülü durdururdu. Başka yerlerde ve modül yüklenemediğinde işçi, uygulamanın modülüyle tek iş
+parçacığında çözer. Chrome'da bir masaüstü x86-64'te (16 iş parçacığı) ölçüldü, sürüm derlemesi 1080p bir VP9
+klibini olabildiğince hızlı çözerken (`cargo xtask web media-check`'in hız ölçümü): işçinin tek iş parçacığında
+saniyede 29,8 kare, 8 iş parçacığında 110,8; sayfanın iş parçacığı bu arada 10 ms'lik zamanlayıcısını 11 ms içinde
+tuttu.
+
+Bir uygulamayı böyle barındırmak için sayfanın her dosyasını (sayfa, betikleri, modüller, işçinin betiği) şu
+başlıklarla sunun:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Sayfanın başka bir kökenden yüklediği her kaynağın da buna izin vermesi gerekir: CORS ile (KompozR'ın kendi okumaları
+CORS ile ister) ya da `Cross-Origin-Resource-Policy: cross-origin` ile (bir öğenin CORS'suz yüklediği şey için
+gerekir, örneğin başka bir sunucudan bir `<video>`'nun sesi). Başka bir kökenden açılır pencerede açılan sayfa
+`window.opener`'ını yitirir.
 
 Platform kabı okuyamıyorsa görüntüyü `kompoz_media_engine::software_video`'nun kendi motoru oynatır: ayıklayıcıları
 (Matroska ve WebM, MP4 ve parçalı MP4, Ogg, IVF), işçi iş parçacıklarında bir sunucu (dört kare önde; Media3 gibi,

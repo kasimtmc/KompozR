@@ -124,7 +124,11 @@ impl Vp9Decoder {
     /// (VP8's [`Vp8Decoder::new`](crate::Vp8Decoder::new), whose threads wait for each other, counts fast cores
     /// only.)
     pub fn new() -> Vp9Decoder {
+        // (the web: the worker pool's threads where the page is cross-origin isolated, else one)
+        #[cfg(not(target_family = "wasm"))]
         let threads = kompoz_cpus::all_cores().min(8);
+        #[cfg(target_family = "wasm")]
+        let threads = kompoz_thread::available_parallelism().map_or(1, |n| n.get()).min(8);
         Vp9Decoder::with_threads_auto(threads)
     }
 

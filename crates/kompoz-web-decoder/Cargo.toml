@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-web-decoder"
+description = "KompozR's threaded decoding module on the web: the decoding worker's exports (kompoz-platform's) and the decoders, built with shared memory for a cross-origin isolated page (cargo xtask web build --threads)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+# (only the web's: elsewhere the crate is empty)
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+kompoz-platform = { path = "../kompoz-platform" }
+kompoz-thread = { path = "../kompoz-thread" }

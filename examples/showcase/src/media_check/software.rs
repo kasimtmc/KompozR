@@ -6,6 +6,15 @@
 //! pixels wide a frame) — at its start, after an exact seek and one to the key frame, and as a thumbnail; the tracks'
 //! `playable`, the statistics while it plays, the mode `OFF` leaving the browser's failure told.
 //!
+//! The decoding worker's steps (each where its variable says where): `KOMPOZ_MEDIA_STREAMS`, the stream server's
+//! `sw-hls.m3u8` (VP9) and `sw-dash.mpd` (AV1) played through KompozR's pipeline (the mode preferring it: its
+//! segments fed to the worker, the sound the element's buffer's), their frames checked as the files' are;
+//! `KOMPOZ_MEDIA_HDR`, the HDR10 VP9 clip's frames drawn with their colours (PQ, BT.2020: WebCodecs' too, copied as
+//! planes); `KOMPOZ_MEDIA_ONCE`, a Theora clip the server sends once, downloaded (`MediaDownloads`) then played from
+//! its stored copy; `KOMPOZ_MEDIA_BIG`, a large 1080p VP9 clip read by ranges (its start, then a seek near its end:
+//! the xtask checks what the server sent) and played while the page's thread is measured (the time between turns of
+//! a coroutine's: the decoding is the worker's).
+//!
 //! Which of the two paths decodes is the page's `KOMPOZ_WEB_VIDEO_DECODER` (`wasm`: KompozR's decoders in the module,
 //! their planes drawn; `webcodecs`: the browser's WebCodecs decoder where it has one, its frames copied as an
 //! element's): `cargo xtask web media-check --software` runs the steps with each, the `wasm` pass with
@@ -14,8 +23,10 @@
 
 use super::engine::{open, picture, seek, until};
 use super::say;
+use kompoz::coroutines::delay_ms;
 use kompoz::media_engine::{
-    ExtensionRendererMode, MediaPlaybackState, SeekMode, TrackType, create_media_playback_state,
+    DownloadState, ExtensionRendererMode, MediaDownloads, MediaPlaybackState, SeekMode, TrackType,
+    create_media_playback_state,
 };
 use std::rc::Rc;
 
@@ -113,6 +124,160 @@ pub async fn steps(base: &str, platform: Platform) -> Result<(), String> {
             say("Theora with the mode OFF: not decoded by KompozR (the browser plays what it can of it)");
         }
     }
+    worker_steps(&platform, &decoder).await
+}
+
+/// A player whose mode prefers KompozR's decoders.
+fn preferring() -> MediaPlaybackState {
+    kompoz::named_args!(create_media_playback_state(extension_renderer_mode = ExtensionRendererMode::PREFER))
+}
+
+/// The decoding worker's steps (see the module's comment), each where its variable is set.
+async fn worker_steps(platform: &Platform, decoder: &str) -> Result<(), String> {
+    let var = kompoz::runtime::environment::var;
+    if let Some(server) = var("KOMPOZ_MEDIA_STREAMS") {
+        for name in ["sw-hls.m3u8", "sw-dash.mpd"] {
+            let p = preferring();
+            let result = stream(&p, platform, &format!("{server}/{name}")).await;
+            p.dispose();
+            result.map_err(|e| format!("{name}: {e}"))?;
+        }
+    }
+    if let Some(clip) = var("KOMPOZ_MEDIA_HDR") {
+        let p = preferring();
+        let result = hdr(&p, platform, &clip, decoder).await;
+        p.dispose();
+        result.map_err(|e| format!("the HDR10 clip: {e}"))?;
+    }
+    if let Some(once) = var("KOMPOZ_MEDIA_ONCE") {
+        let p = create_media_playback_state();
+        let result = offline(&p, platform, &once).await;
+        p.dispose();
+        MediaDownloads::remove(once.as_str());
+        result.map_err(|e| format!("the stored download: {e}"))?;
+    }
+    if let Some(big) = var("KOMPOZ_MEDIA_BIG") {
+        let p = preferring();
+        let result = large(&p, &big).await;
+        p.dispose();
+        result.map_err(|e| format!("the large clip: {e}"))?;
+    }
+    Ok(())
+}
+
+/// An adaptive stream of the fixtures' pictures through KompozR's pipeline: its frames, an exact seek, playing.
+async fn stream(p: &MediaPlaybackState, platform: &Platform, url: &str) -> Result<(), String> {
+    // (the stream server answers only the check's requests)
+    open(p, url, vec![("X-Kompoz-Check".into(), "v2".into())]).await?;
+    ensure!(
+        until(8_000, || p.stats().rendered_frames > 0 && p.video_width() == 160).await,
+        "no frame shown ({}x{}): {:?}",
+        p.video_width(),
+        p.video_height(),
+        p.stats()
+    );
+    let kind = shows(p, platform, 0.0, "the stream's first frame").await?;
+    p.set_seek_mode(SeekMode::EXACT);
+    seek(p, 1450).await;
+    ensure!(until(3_000, || (1440..=1460).contains(&p.position_ms())).await, "the seek: at {} ms", p.position_ms());
+    shows(p, platform, 14.0, "the stream's exact seek to 1450 ms").await?;
+    seek(p, 0).await;
+    p.play();
+    ensure!(until(5_000, || p.position_ms() > 800).await, "playing: the position at {} ms", p.position_ms());
+    ensure!(until(3_000, || p.stats().rendered_frames > 5).await, "playing: {:?}", p.stats());
+    p.pause();
+    say(&format!(
+        "{url}: through KompozR's pipeline (frame 0 {kind}, an exact seek frame 14, playing: {:?})",
+        p.stats()
+    ));
+    Ok(())
+}
+
+/// The HDR10 VP9 clip: its frames drawn with their colours (PQ, BT.2020), the path's frames as planes.
+async fn hdr(p: &MediaPlaybackState, platform: &Platform, clip: &str, decoder: &str) -> Result<(), String> {
+    open(p, clip, Vec::new()).await?;
+    ensure!(until(8_000, || p.stats().rendered_frames > 0).await, "no frame shown: {:?}", p.stats());
+    let output = p.video_output().ok_or("no video output")?;
+    use kompoz::graphics::video::{ColorPrimaries, ColorTransfer};
+    // (the element's frames may show while it is decided: KompozR's then)
+    until(5_000, || {
+        output.video_color().is_some_and(|c| c.transfer == ColorTransfer::Pq && c.primaries == ColorPrimaries::Bt2020)
+    })
+    .await;
+    let color = output.video_color().ok_or("no colours")?;
+    ensure!(
+        color.transfer == ColorTransfer::Pq && color.primaries == ColorPrimaries::Bt2020,
+        "its frames' colours: {color:?}"
+    );
+    let (_, _, _, kind) = picture(platform, &output).await.unwrap_or((0, 0, Vec::new(), "none"));
+    ensure!(
+        kind == "planes in memory" || kind == "none",
+        "an HDR frame of {decoder:?} is {kind}, not planes (its colours read)"
+    );
+    say(&format!(
+        "the HDR10 clip ({decoder}): its frames PQ, BT.2020{} ({kind})",
+        if color.hdr.is_some() { ", with their HDR metadata" } else { "" }
+    ));
+    Ok(())
+}
+
+/// A Theora clip the server sends once: downloaded, then played (decoded by KompozR) from its stored copy.
+async fn offline(p: &MediaPlaybackState, platform: &Platform, url: &str) -> Result<(), String> {
+    MediaDownloads::remove(url);
+    until(5_000, || MediaDownloads::download_of(url).is_none()).await;
+    MediaDownloads::download(url, Vec::new());
+    let state = || MediaDownloads::download_of(url).map(|d| d.state);
+    until(20_000, || matches!(state(), Some(DownloadState::COMPLETED | DownloadState::FAILED))).await;
+    ensure!(state() == Some(DownloadState::COMPLETED), "downloaded: {:?}", MediaDownloads::download_of(url));
+    open(p, url, Vec::new()).await?;
+    ensure!(until(8_000, || p.stats().rendered_frames > 0).await, "no frame shown: {:?}", p.stats());
+    shows(p, platform, 0.0, "the stored copy's first frame").await?;
+    p.set_seek_mode(SeekMode::EXACT);
+    seek(p, 1450).await;
+    shows(p, platform, 14.0, "the stored copy's exact seek to 1450 ms").await?;
+    say("a stored download (its server gone): played offline, decoded by KompozR (frame 0, an exact seek frame 14)");
+    Ok(())
+}
+
+/// The large 1080p clip: its start and a seek near its end read by ranges (the xtask checks what was sent), and the
+/// page's thread free while it plays (the longest time between turns of a coroutine's).
+async fn large(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
+    open(p, url, Vec::new()).await?;
+    ensure!(until(15_000, || p.stats().rendered_frames > 0).await, "no frame shown: {:?}", p.stats());
+    ensure!((p.video_width(), p.video_height()) == (1920, 1080), "{}x{}", p.video_width(), p.video_height());
+    p.set_seek_mode(SeekMode::CLOSEST_SYNC);
+    seek(p, 35_000).await;
+    ensure!(
+        until(15_000, || (34_900..=35_100).contains(&p.position_ms())).await,
+        "the seek to 35 s is at {} ms",
+        p.position_ms()
+    );
+    p.set_seek_mode(SeekMode::EXACT);
+    let before = p.stats();
+    p.play();
+    let now = kompoz::runtime::clock::current_time_millis;
+    let (start, mut last, mut longest, mut turns) = (now(), now(), 0i64, 0u32);
+    let mut gaps = Vec::new();
+    while now() - start < 4_000 {
+        delay_ms(10).await;
+        let t = now();
+        longest = longest.max(t - last);
+        gaps.push(t - last);
+        last = t;
+        turns += 1;
+    }
+    p.pause();
+    gaps.sort();
+    let p95 = gaps.get(gaps.len() * 95 / 100).copied().unwrap_or(0);
+    let stats = p.stats();
+    let shown = stats.rendered_frames - before.rendered_frames;
+    ensure!(shown > 0, "playing: no frame shown ({stats:?})");
+    ensure!(p95 <= 100, "the page's thread: {turns} turns in 4 s, 95% within {p95} ms, the longest {longest} ms");
+    say(&format!(
+        "the large clip (1080p): read by ranges, a seek to 35 s; playing 4 s, {shown} frames shown, {} dropped; the \
+         page's thread: {turns} turns, 95% within {p95} ms, the longest {longest} ms",
+        stats.dropped_frames - before.dropped_frames
+    ));
     Ok(())
 }
 

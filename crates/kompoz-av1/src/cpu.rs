@@ -4,10 +4,10 @@
 // Copyright © 2023-2024, VideoLAN, dav1d authors, and Internet Security Research Group
 // SPDX-License-Identifier: BSD-2-Clause (see LICENSE)
 
+use kompoz_thread::available_parallelism;
 use std::ffi::c_uint;
 use std::num::NonZero;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::thread::available_parallelism;
 
 use bitflags::bitflags;
 

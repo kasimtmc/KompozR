@@ -310,7 +310,7 @@ pub(super) mod page {
         FetchedEnds, MediaRecord, Source, bands_text, header_lines, kind_number, mime_of, parse_range, parse_record,
         parse_stats,
     };
-    use crate::web::media_software::{self, Decoder, SharedBytes, Soft};
+    use crate::web::media_software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
     use crate::web::media_stream::Stream;
     use crate::web::{filekit, files, sys};
     use kompoz_graphics::video::container::Bytes;
@@ -355,8 +355,13 @@ pub(super) mod page {
         /// Whether the element's failure to decode had the file tried.
         tried: Cell<bool>,
         soft: RefCell<Option<Rc<Soft>>>,
+        /// An adaptive stream's picture KompozR decodes (media_stream's player makes it).
+        picture: Rc<RefCell<Option<Rc<StreamPicture>>>>,
         /// Reading what the file is (its colours, its video), and deciding.
         scope: RefCell<Option<kompoz_coroutines::CoroutineScope>>,
+        /// (stage 18) The URL and headers' lines the element is given once it is decided (the mode preferring
+        /// KompozR's decoders: none read before).
+        deferred: RefCell<Option<(String, String)>>,
         /// What the app asked of the session (for a decoding started later).
         rate: Cell<f32>,
         looping: Cell<bool>,
@@ -366,6 +371,8 @@ pub(super) mod page {
     enum Origin {
         Url(String, String),
         Bytes(Arc<Vec<u8>>),
+        /// (a stored download, by its key in Cache Storage)
+        Cached(String),
         None,
     }
 
@@ -377,6 +384,8 @@ pub(super) mod page {
                 held: RefCell::new(None),
                 tried: Cell::new(false),
                 soft: RefCell::new(None),
+                picture: Rc::new(RefCell::new(None)),
+                deferred: RefCell::new(None),
                 scope: RefCell::new(None),
                 rate: Cell::new(1.0),
                 looping: Cell::new(false),
@@ -386,6 +395,10 @@ pub(super) mod page {
 
         fn soft(&self) -> Option<Rc<Soft>> {
             self.soft.borrow().clone()
+        }
+
+        fn picture(&self) -> Option<Rc<StreamPicture>> {
+            self.picture.borrow().clone()
         }
 
         /// Runs `work` in the session's scope (made the first time).
@@ -433,10 +446,23 @@ pub(super) mod page {
     }
 
     /// (stage 18) Decides whether KompozR decodes the picture of the session of element `handle` (`ends`: its URL's
-    /// first and last MiB, where it is one; `failed`: the element failed to decode it), and starts it if so; the
-    /// element's records held meanwhile then go where they belong.
-    async fn decide(handle: u32, ends: Option<kompoz_graphics::video::container::HeadAndTail>, failed: bool) {
-        try_ours(handle, ends, failed).await;
+    /// first and last MiB, where it is one, `length` the file's length where the server told it; `failed`: the
+    /// element failed to decode it), and starts it if so; the element's records held meanwhile then go where they
+    /// belong.
+    async fn decide(
+        handle: u32,
+        ends: Option<kompoz_graphics::video::container::HeadAndTail>,
+        length: Option<u64>,
+        failed: bool,
+    ) {
+        if !try_ours(handle, ends, length, failed).await {
+            // (the element's: it reads ahead as it does — its source given now where it waited)
+            sys::media_preload(handle, true);
+            let deferred = LIVE.with(|l| l.borrow().get(&handle).and_then(|l| l.ours.deferred.borrow_mut().take()));
+            if let Some((url, headers)) = deferred {
+                sys::media_source(handle, &url, &headers);
+            }
+        }
         let Some(ours) = LIVE.with(|l| l.borrow().get(&handle).map(|l| l.ours.clone())) else { return };
         let held = ours.held.borrow_mut().take().unwrap_or_default();
         for (what, fields) in held {
@@ -444,8 +470,58 @@ pub(super) mod page {
         }
     }
 
+    /// A file's first and last MiB as web.js's `mediaProbe` (or, of a stored download, `mediaCachedRead`) reads
+    /// them: the parts, and the file's length where it is told.
+    async fn probe_ends(origin: &Origin) -> Option<(kompoz_graphics::video::container::HeadAndTail, Option<u64>)> {
+        let got = match origin {
+            Origin::Url(url, headers) => {
+                job(|id| {
+                    sys::media_probe(id, url, headers);
+                    true
+                })
+                .await
+            }
+            Origin::Cached(key) => {
+                job(|id| {
+                    sys::media_cached_read(id, key, false);
+                    true
+                })
+                .await
+            }
+            _ => None,
+        }?;
+        let got = super::parse_probe(&got)?;
+        let length = got.told.then_some(got.len);
+        Some((kompoz_graphics::video::container::HeadAndTail { head: got.head, tail: got.tail, len: got.len }, length))
+    }
+
+    /// A file's whole bytes: a URL's fetched with its headers, a stored download's read from Cache Storage.
+    async fn whole(origin: &Origin) -> Option<Arc<Vec<u8>>> {
+        match origin {
+            Origin::Bytes(b) => Some(b.clone()),
+            Origin::Url(url, headers) => job(|id| {
+                sys::media_fetch_with(id, url, headers);
+                true
+            })
+            .await
+            .map(Arc::new),
+            Origin::Cached(key) => job(|id| {
+                sys::media_cached_read(id, key, true);
+                true
+            })
+            .await
+            .map(Arc::new),
+            Origin::None => None,
+        }
+    }
+
     /// Whether KompozR decodes it now (see [`decide`]).
-    async fn try_ours(handle: u32, ends: Option<kompoz_graphics::video::container::HeadAndTail>, failed: bool) -> bool {
+    async fn try_ours(
+        handle: u32,
+        mut ends: Option<kompoz_graphics::video::container::HeadAndTail>,
+        mut length: Option<u64>,
+        failed: bool,
+    ) -> bool {
         let live = |handle: u32| {
             LIVE.with(|l| {
                 l.borrow()
@@ -454,30 +530,34 @@ pub(super) mod page {
             })
         };
         let Some((_, Some(_), _, ours)) = live(handle) else { return false };
-        let fetch_whole = |url: String, headers: String| async move {
-            job(|id| {
-                sys::media_fetch_with(id, &url, &headers);
-                true
-            })
-            .await
-            .map(Arc::new)
-        };
         let origin = match &*ours.origin.borrow() {
             Origin::Url(url, headers) => Origin::Url(url.clone(), headers.clone()),
             Origin::Bytes(b) => Origin::Bytes(b.clone()),
+            Origin::Cached(key) => Origin::Cached(key.clone()),
             Origin::None => Origin::None,
         };
-        // (what the file is: from its bytes, else its URL's ends; a URL whose element failed fetched whole then)
+        // (what the file is: from its bytes, else its first and last MiB — read now where they weren't —; the
+        // whole file where those don't say (an MP4 whose index is in its middle) and the element failed)
         let mut bytes = match &origin {
             Origin::Bytes(b) => Some(b.clone()),
-            Origin::Url(url, headers) if failed => fetch_whole(url.clone(), headers.clone()).await,
             _ => None,
         };
-        let demuxer = match (&bytes, ends) {
+        if bytes.is_none()
+            && ends.is_none()
+            && let Some((e, l)) = probe_ends(&origin).await
+        {
+            ends = Some(e);
+            length = l;
+        }
+        let mut demuxer = match (&bytes, ends) {
             (Some(b), _) => VideoDemuxer::open(Box::new(SharedBytes(b.clone()))),
             (None, Some(ends)) => VideoDemuxer::open(Box::new(ends)),
             (None, None) => None,
         };
+        if demuxer.is_none() && failed && bytes.is_none() {
+            bytes = whole(&origin).await;
+            demuxer = bytes.as_ref().and_then(|b| VideoDemuxer::open(Box::new(SharedBytes(b.clone()))));
+        }
         let Some(mut demuxer) = demuxer else { return false };
         // (looked into: a failure of the element's later is told as it is)
         ours.tried.set(true);
@@ -504,32 +584,62 @@ pub(super) mod page {
         if !media_software::uses_ours(ours.mode, Some(codec), browser_plays) {
             return false;
         }
-        if bytes.is_none()
-            && let Origin::Url(url, headers) = &origin
-        {
-            bytes = fetch_whole(url.clone(), headers.clone()).await;
-        }
-        let Some(bytes) = bytes else { return false };
         // (WebCodecs where the browser has a decoder of it, else KompozR's: KOMPOZ_WEB_VIDEO_DECODER picks)
         let forced =
             media_software::forced_decoder(kompoz_runtime::environment::var("KOMPOZ_WEB_VIDEO_DECODER").as_deref());
-        let decoder = match &codecs {
-            Some(c) if forced != Some(Decoder::Wasm) => {
-                let (w, h) = (stream.width.max(1) as u32, stream.height.max(1) as u32);
-                let supported = job(|id| {
-                    sys::codecs_supported(id, c, w, h);
-                    true
-                })
-                .await
-                .is_some();
-                if supported { Decoder::WebCodecs } else { Decoder::Wasm }
+        // (the decoding worker first: the file read there by ranges, decoded off the page's thread)
+        let remote_origin = match &origin {
+            Origin::Url(url, headers) => {
+                Some(RemoteOrigin::Url { url: url.clone(), headers: headers.clone(), length: length.unwrap_or(0) })
             }
-            _ => Decoder::Wasm,
+            Origin::Bytes(b) => Some(RemoteOrigin::Bytes(b.clone())),
+            Origin::Cached(key) => Some(RemoteOrigin::Cached(key.clone())),
+            Origin::None => None,
         };
+        let remote = match &remote_origin {
+            Some(o) => media_software::open_remote(o, forced).await,
+            None => None,
+        };
+        // (no worker: on the page's thread, from the whole file)
+        let mut decoder = remote.map_or(Decoder::Wasm, |r| r.1);
+        if remote.is_none() {
+            if bytes.is_none() {
+                bytes = whole(&origin).await;
+            }
+            if bytes.is_none() {
+                return false;
+            }
+            decoder = match &codecs {
+                Some(c) if forced != Some(Decoder::Wasm) => {
+                    let (w, h) = (stream.width.max(1) as u32, stream.height.max(1) as u32);
+                    let supported = job(|id| {
+                        sys::codecs_supported(id, c, w, h);
+                        true
+                    })
+                    .await
+                    .is_some();
+                    if supported { Decoder::WebCodecs } else { Decoder::Wasm }
+                }
+                _ => Decoder::Wasm,
+            };
+        }
         // (released meanwhile: nothing)
-        let Some((listener, Some(output), playing, ours)) = live(handle) else { return false };
+        let Some((listener, Some(output), playing, ours)) = live(handle) else {
+            if let Some((h, _)) = remote {
+                sys::remote_drop(h);
+            }
+            return false;
+        };
         let state = (playing.get(), ours.rate.get(), ours.looping.get(), ours.to_key.get());
-        let Some(soft) = media_software::start(bytes, info, decoder, codecs, handle, state, output, listener) else {
+        // (an element waiting for its source: given it for the sound, where there is one)
+        if let Some((url, headers)) = ours.deferred.borrow_mut().take()
+            && info.tracks.iter().any(|t| t.kind == TrackType::AUDIO)
+        {
+            sys::media_source(handle, &url, &headers);
+        }
+        let Some(soft) =
+            media_software::start(bytes, remote_origin, remote, info, decoder, codecs, handle, state, output, listener)
+        else {
             return false;
         };
         *ours.soft.borrow_mut() = Some(Rc::new(soft));
@@ -647,10 +757,20 @@ pub(super) mod page {
             && !ours.tried.replace(true)
         {
             *ours.held.borrow_mut() = Some(vec![(what.to_string(), fields.to_vec())]);
-            ours.launch(decide(handle, None, true));
+            ours.launch(decide(handle, None, None, true));
             return;
         }
+        // (stage 18) A stream's picture KompozR decodes: its size, not the element's (it has only the sound's buffer)
+        let picture = ours.picture();
         match told {
+            MediaRecord::Ready(mut info) if picture.is_some() => {
+                if let Some((w, h)) = picture.as_ref().and_then(|p| p.size()) {
+                    (info.width, info.height) = (w, h);
+                }
+                info.has_video = true;
+                listener.on_ready(info);
+            }
+            MediaRecord::Resize(..) if picture.is_some() => {}
             MediaRecord::Ready(info) => {
                 if let Some(output) = &output
                     && let Some((w, h)) = sys::media_frame(handle)
@@ -717,20 +837,31 @@ pub(super) mod page {
     /// At a turn of the loop: each element that may show another frame hands it to its surface (copied by the
     /// renderer as it draws); whether any plays (the loop then turns at each animation frame: a video's frames).
     pub(crate) fn tick() -> bool {
-        type Each = (u32, Option<VideoOutput>, bool, Option<kompoz_media_engine::LogCurve>, Option<Rc<Soft>>);
+        type Each = (
+            u32,
+            Option<VideoOutput>,
+            bool,
+            Option<kompoz_media_engine::LogCurve>,
+            Option<Rc<Soft>>,
+            Option<Rc<StreamPicture>>,
+        );
         let live: Vec<Each> = LIVE.with(|l| {
             l.borrow()
                 .iter()
-                .map(|(h, l)| (*h, l.output.clone(), l.playing.get(), l.log.get(), l.ours.soft()))
+                .map(|(h, l)| (*h, l.output.clone(), l.playing.get(), l.log.get(), l.ours.soft(), l.ours.picture()))
                 .collect()
         });
         let mut any = false;
         // (stage 18) The sessions of KompozR's own engine an app made (`SoftwareEngine`), decoding in the loop.
         kompoz_media_engine::software_video::pump(std::time::Duration::from_millis(8));
-        for (handle, output, playing, log, soft) in live {
+        for (handle, output, playing, log, soft, picture) in live {
             // (stage 18) A picture KompozR decodes: its work of the turn, its frames shown by it)
             if let Some(soft) = soft {
                 any |= soft.tick();
+                continue;
+            }
+            if let Some(picture) = picture {
+                any |= picture.tick() | playing;
                 continue;
             }
             any |= playing;
@@ -755,7 +886,7 @@ pub(super) mod page {
         fn decide_bytes(&self, handle: u32, ours: &Ours, bytes: Vec<u8>) {
             *ours.held.borrow_mut() = Some(Vec::new());
             *ours.origin.borrow_mut() = Origin::Bytes(Arc::new(bytes));
-            ours.launch(decide(handle, None, false));
+            ours.launch(decide(handle, None, None, false));
         }
     }
 
@@ -802,10 +933,43 @@ pub(super) mod page {
             if let Some((key, is_stream)) = crate::web::media_downloads::stored(uri) {
                 match kompoz_media_engine::streaming::streaming_format_for(uri).filter(|_| is_stream) {
                     Some(format) => {
-                        let stream = Stream::start(handle, &key, format, "", true, self.audio_only, listener);
+                        let stream = Stream::start(
+                            handle,
+                            &key,
+                            format,
+                            "",
+                            true,
+                            self.audio_only,
+                            listener,
+                            ours.mode,
+                            session.output.clone(),
+                            ours.picture.clone(),
+                        );
                         *session.stream.borrow_mut() = Some(stream);
                     }
-                    None => sys::media_cached(handle, &key, mime_of(uri)),
+                    None => {
+                        sys::media_cached(handle, &key, mime_of(uri));
+                        // (stage 18) Its colours and whether KompozR decodes its picture, read from Cache Storage (the
+                        // decoding worker reads it there by ranges, offline as the element does).
+                        if !self.audio_only {
+                            let (listener, log) = (listener.clone(), log.clone());
+                            let origin = Origin::Cached(key.clone());
+                            if decides {
+                                *ours.held.borrow_mut() = Some(Vec::new());
+                                *ours.origin.borrow_mut() = Origin::Cached(key.clone());
+                            }
+                            ours.launch(async move {
+                                let mut found = probe_ends(&origin).await;
+                                if let Some((ends, _)) = found.as_mut() {
+                                    container_colour(ends, &listener, &log);
+                                }
+                                if decides {
+                                    let (ends, length) = found.map_or((None, None), |(e, l)| (Some(e), l));
+                                    decide(handle, ends, length, false).await;
+                                }
+                            });
+                        }
+                    }
                 }
                 return session;
             }
@@ -817,12 +981,32 @@ pub(super) mod page {
                         && sys::mse_supported("video/mp4; codecs=\"avc1.42E01E\"") =>
                 {
                     let format = kompoz_media_engine::streaming::streaming_format_for(&url).expect("just found");
-                    let stream =
-                        Stream::start(handle, &url, format, &header_lines(headers), false, self.audio_only, listener);
+                    let stream = Stream::start(
+                        handle,
+                        &url,
+                        format,
+                        &header_lines(headers),
+                        false,
+                        self.audio_only,
+                        listener,
+                        ours.mode,
+                        session.output.clone(),
+                        ours.picture.clone(),
+                    );
                     *session.stream.borrow_mut() = Some(stream);
                 }
                 Source::Url(url) => {
-                    sys::media_source(handle, &url, &header_lines(headers));
+                    // (stage 18) While it is decided whether KompozR decodes the picture (its decoding worker then
+                    // reads the file by ranges), the element reads no more than its metadata; where the mode prefers
+                    // KompozR's decoders, nothing (its source given once it is decided: the sound's, or all of it)
+                    if decides && !self.audio_only {
+                        sys::media_preload(handle, false);
+                    }
+                    if decides && !self.audio_only && ours.mode == ExtensionRendererMode::PREFER {
+                        *ours.deferred.borrow_mut() = Some((url.clone(), header_lines(headers)));
+                    } else {
+                        sys::media_source(handle, &url, &header_lines(headers));
+                    }
                     if !self.audio_only {
                         // (stage 17 V9) What its container says of its colours, read from its fetched head and tail;
                         // (stage 18) and whether KompozR decodes its picture.
@@ -837,19 +1021,18 @@ pub(super) mod page {
                                 true
                             })
                             .await;
-                            let ends = got.as_deref().and_then(super::parse_probe).map(|got| {
-                                kompoz_graphics::video::container::HeadAndTail {
-                                    head: got.head,
-                                    tail: got.tail,
-                                    len: got.len,
-                                }
+                            let got = got.as_deref().and_then(super::parse_probe);
+                            let length = got.as_ref().and_then(|g| g.told.then_some(g.len));
+                            let mut ends = got.map(|got| kompoz_graphics::video::container::HeadAndTail {
+                                head: got.head,
+                                tail: got.tail,
+                                len: got.len,
                             });
-                            let mut ends = ends;
                             if let Some(source) = ends.as_mut() {
                                 container_colour(source, &listener, &log);
                             }
                             if decides {
-                                decide(handle, ends, false).await;
+                                decide(handle, ends, length, false).await;
                             }
                         });
                     }
@@ -904,12 +1087,31 @@ pub(super) mod page {
                         Source::Kept(path) => files::read(path).map(Arc::new),
                         _ => None,
                     };
-                    let ours = |bytes: Arc<Vec<u8>>| {
-                        media_software::decode_thumbnail(bytes, position_ms.max(0) * 1000, max as i32)
+                    let us = position_ms.max(0) * 1000;
+                    // (stage 18) KompozR's decoders: in the decoding worker (a URL read there by ranges), else on the
+                    // page's thread from the whole file
+                    let ours = |origin: RemoteOrigin| async move {
+                        let by_worker = job(|id| {
+                            sys::remote_thumbnail(id, origin.source(), us, max);
+                            true
+                        })
+                        .await
+                        .and_then(rgba_frame);
+                        if by_worker.is_some() {
+                            return by_worker;
+                        }
+                        let bytes = match &origin {
+                            RemoteOrigin::Bytes(b) => b.clone(),
+                            RemoteOrigin::Url { url, headers, .. } => {
+                                whole(&Origin::Url(url.clone(), headers.clone())).await?
+                            }
+                            RemoteOrigin::Cached(key) => whole(&Origin::Cached(key.clone())).await?,
+                        };
+                        media_software::decode_thumbnail(bytes, us, max as i32)
                     };
                     if let Some(b) = &known
                         && thumbnail_by_ours(mode, b)
-                        && let Some(frame) = ours(b.clone())
+                        && let Some(frame) = ours(RemoteOrigin::Bytes(b.clone())).await
                     {
                         return Some(frame);
                     }
@@ -935,12 +1137,7 @@ pub(super) mod page {
                             },
                             Source::Unreadable(_) => None,
                         }?;
-                        // (its width and height, 4 bytes each, then RGBA)
-                        let head = |at: usize| Some(u32::from_le_bytes(found.get(at..at + 4)?.try_into().ok()?));
-                        let (w, h) = (head(0)?, head(4)?);
-                        let rgba = found.get(8..)?.to_vec();
-                        (w > 0 && h > 0 && rgba.len() >= (w * h * 4) as usize)
-                            .then_some(VideoFrame::new(w as i32, h as i32, rgba))
+                        rgba_frame(found)
                     };
                     if let Some(frame) = by_element.await {
                         return Some(frame);
@@ -948,18 +1145,15 @@ pub(super) mod page {
                     if mode == ExtensionRendererMode::OFF {
                         return None;
                     }
-                    // (the element couldn't: KompozR's decoders, a URL's file fetched whole)
-                    let bytes = match (&source, known) {
-                        (_, Some(b)) => b,
-                        (Source::Url(url), None) => job(|id| {
-                            sys::media_fetch_with(id, url, &headers);
-                            true
-                        })
-                        .await
-                        .map(Arc::new)?,
+                    // (the element couldn't: KompozR's decoders)
+                    let origin = match (&source, known) {
+                        (_, Some(b)) => RemoteOrigin::Bytes(b),
+                        (Source::Url(url), None) => {
+                            RemoteOrigin::Url { url: url.clone(), headers: headers.clone(), length: 0 }
+                        }
                         _ => return None,
                     };
-                    ours(bytes)
+                    ours(origin).await
                 }) as Pin<Box<dyn Future<Output = Option<VideoFrame>>>>
             }))
         }
@@ -973,6 +1167,14 @@ pub(super) mod page {
         fn fetcher(&self) -> Option<Fetcher> {
             Some(Rc::new(fetch))
         }
+    }
+
+    /// A thumbnail's bytes as web.js gives them: its width and height (4 bytes each), then RGBA.
+    fn rgba_frame(found: Vec<u8>) -> Option<VideoFrame> {
+        let head = |at: usize| Some(u32::from_le_bytes(found.get(at..at + 4)?.try_into().ok()?));
+        let (w, h) = (head(0)?, head(4)?);
+        let rgba = found.get(8..)?.to_vec();
+        (w > 0 && h > 0 && rgba.len() >= (w * h * 4) as usize).then_some(VideoFrame::new(w as i32, h as i32, rgba))
     }
 
     /// `probe_media`: the files the app holds read from their bytes, a URL from the parts the page fetches. What the
@@ -1100,10 +1302,22 @@ pub(super) mod page {
         /// doesn't play).
         fn sound(&self) -> Option<u32> {
             let h = self.element()?;
-            match self.ours.soft() {
-                Some(soft) if !soft.sound() => None,
+            match (self.ours.soft(), self.picture()) {
+                (Some(soft), _) if !soft.sound() => None,
+                (_, Some(p)) if !p.sound() => None,
                 _ => Some(h),
             }
+        }
+
+        /// (stage 18) An adaptive stream's picture KompozR decodes, if it does.
+        fn picture(&self) -> Option<Rc<StreamPicture>> {
+            self.element()?;
+            self.ours.picture()
+        }
+
+        /// (stage 18) That picture where it has no sound of the element's: its clock the session's.
+        fn silent_picture(&self) -> Option<Rc<StreamPicture>> {
+            self.picture().filter(|p| !p.sound())
         }
     }
 
@@ -1113,7 +1327,7 @@ pub(super) mod page {
         fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
             let Some(h) = self.element() else { return false };
             // (stage 18: a picture KompozR decodes is drawn into the canvas)
-            if self.soft().is_some() {
+            if self.soft().is_some() || self.picture().is_some() {
                 return false;
             }
             match surface {
@@ -1132,6 +1346,10 @@ pub(super) mod page {
                 self.playing.set(true);
                 return soft.play();
             }
+            if let Some(p) = self.silent_picture() {
+                self.playing.set(true);
+                return p.play();
+            }
             if let Some(h) = self.element() {
                 self.playing.set(true);
                 sys::media_play(h);
@@ -1144,6 +1362,10 @@ pub(super) mod page {
                 self.playing.set(false);
                 return soft.pause();
             }
+            if let Some(p) = self.silent_picture() {
+                self.playing.set(false);
+                return p.pause();
+            }
             if let Some(h) = self.element() {
                 self.playing.set(false);
                 sys::media_pause(h);
@@ -1152,6 +1374,16 @@ pub(super) mod page {
         fn seek_to(&self, position_ms: i64) {
             if let Some(soft) = self.soft() {
                 return soft.seek_to(position_ms);
+            }
+            // (stage 18) A stream's picture KompozR decodes seeks with the element (to the key frame before, where
+            // the app asks for it), alone where it has no sound.
+            if self.picture().is_some()
+                && let Some(stream) = self.stream.borrow().as_ref()
+            {
+                stream.seeked(position_ms, !self.ours.to_key.get());
+                if self.silent_picture().is_some() {
+                    return;
+                }
             }
             if let Some(h) = self.element() {
                 sys::media_seek(h, position_ms as f64, self.fast_seeks.get());
@@ -1166,7 +1398,7 @@ pub(super) mod page {
             self.fast_seeks.set(mode == SeekMode::CLOSEST_SYNC && self.element().is_some_and(sys::media_fast_seek));
         }
         fn seeks_to_key_frames(&self) -> bool {
-            self.soft().is_some() || self.element().is_some_and(sys::media_fast_seek)
+            self.soft().is_some() || self.silent_picture().is_some() || self.element().is_some_and(sys::media_fast_seek)
         }
         fn set_volume(&self, volume: f32) {
             if let Some(h) = self.sound() {
@@ -1181,6 +1413,9 @@ pub(super) mod page {
             self.ours.rate.set(rate);
             if let Some(soft) = self.soft() {
                 return soft.set_rate(rate);
+            }
+            if let Some(p) = self.silent_picture() {
+                return p.set_rate(rate);
             }
             if let Some(h) = self.element() {
                 sys::media_set(h, 1, rate as f64);
@@ -1216,6 +1451,9 @@ pub(super) mod page {
             if let Some(soft) = self.soft() {
                 return soft.set_looping(looping);
             }
+            if let Some(p) = self.silent_picture() {
+                p.set_looping(looping);
+            }
             if let Some(h) = self.element() {
                 sys::media_set(h, 2, looping as u32 as f64);
             }
@@ -1247,6 +1485,9 @@ pub(super) mod page {
             if let Some(soft) = self.soft() {
                 return soft.position_ms();
             }
+            if let Some(p) = self.silent_picture() {
+                return p.position_us() / 1000;
+            }
             self.element().map_or(0, |h| sys::media_time(h).max(0.0) as i64)
         }
         fn seekable_ms(&self) -> Option<RangeInclusive<i64>> {
@@ -1259,12 +1500,18 @@ pub(super) mod page {
             if let Some(soft) = self.soft() {
                 return soft.displayed_frame_ms();
             }
+            if let Some(p) = self.picture() {
+                return p.displayed_frame_ms();
+            }
             let ms = sys::media_displayed(self.element()?);
             (ms >= 0.0).then(|| ms.ceil() as i64)
         }
         fn stats(&self) -> PlaybackStats {
             if let Some(soft) = self.soft() {
                 return soft.stats();
+            }
+            if let Some(p) = self.picture() {
+                return p.stats();
             }
             self.element().map(|h| parse_stats(&sys::media_info(h, 0))).unwrap_or_default()
         }
@@ -1283,6 +1530,7 @@ pub(super) mod page {
             if let Some(stream) = self.stream.borrow_mut().take() {
                 stream.release();
             }
+            self.ours.picture.borrow_mut().take();
             self.handle.set(0);
             self.playing.set(false);
             LIVE.with(|l| l.borrow_mut().remove(&h));

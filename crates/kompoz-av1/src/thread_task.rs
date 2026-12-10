@@ -686,9 +686,14 @@ fn delayed_fg_task<'l, 'ttd: 'l>(ttd: &'ttd TaskThreadData, task_thread_lock: &'
 }
 
 pub fn rav1d_worker_task(task_thread: Arc<Rav1dTaskContextTaskThread>) {
-    // The main thread will unpark us once `task_thread.c` is set.
-    thread::park();
-    let c = &*task_thread.c.lock().take().unwrap();
+    // The main thread will unpark us once `task_thread.c` is set (parked until then: a park may return early, a
+    // thread the web's threaded module reuses may hold an earlier job's unpark).
+    let c = &*loop {
+        if let Some(c) = task_thread.c.lock().take() {
+            break c;
+        }
+        thread::park();
+    };
     let mut tc = Rav1dTaskContext::new(task_thread);
 
     // We clone the Arc here for the lifetime of this function to avoid an

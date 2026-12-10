@@ -54,7 +54,7 @@ fn thread_count(threads: usize) -> usize {
     if threads > 0 {
         return threads;
     }
-    std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8)
+    kompoz_thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8)
 }
 
 impl SoftwareVideoDecoder {

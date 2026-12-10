@@ -11,5 +11,6 @@ workspace = true
 
 [dependencies]
 kompoz-cpus = { path = "../kompoz-cpus" }
+kompoz-thread = { path = "../kompoz-thread" }
 
 [dev-dependencies]

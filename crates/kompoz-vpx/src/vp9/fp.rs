@@ -13,11 +13,11 @@
 //! first; the decoder's own thread parses each frame and joins in while it waits for
 //! the oldest frame to be done.
 
+use kompoz_thread::JoinHandle;
 use std::collections::VecDeque;
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
-use std::thread::JoinHandle;
 
 use super::lf::{self, LfFrame};
 use super::mc::RefPlane;
@@ -386,7 +386,7 @@ impl Engine {
         let workers = (1..threads)
             .filter_map(|_| {
                 let s = shared.clone();
-                std::thread::Builder::new().name("kompoz-vp9".into()).stack_size(8 << 20).spawn(move || s.work()).ok()
+                kompoz_thread::Builder::new().name("kompoz-vp9".into()).stack_size(8 << 20).spawn(move || s.work()).ok()
             })
             .collect();
         Engine { shared, workers }

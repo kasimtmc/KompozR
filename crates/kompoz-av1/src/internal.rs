@@ -4,12 +4,12 @@
 // Copyright © 2023-2024, VideoLAN, dav1d authors, and Internet Security Research Group
 // SPDX-License-Identifier: BSD-2-Clause (see LICENSE)
 
+use kompoz_thread::JoinHandle;
 use std::ffi::{c_int, c_uint};
 use std::mem;
 use std::ops::{Deref, Range};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::thread::JoinHandle;
 
 use crate::atomic::{Atom, Atomic};
 use parking_lot::{Condvar, Mutex, RwLock, RwLockReadGuard};
