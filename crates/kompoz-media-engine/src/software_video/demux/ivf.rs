@@ -86,7 +86,7 @@ impl Reader for Ivf {
         self.next += 1;
         let data = source.read(at, u64::from(size));
         let key = self.codec.is_key_frame(&data);
-        SourceNext::Frame(CodedFrame { pts_us, key, data })
+        SourceNext::Frame(CodedFrame { pts_us, key, data, t35: None })
     }
 
     fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {

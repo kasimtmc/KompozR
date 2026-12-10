@@ -434,6 +434,8 @@ fn entry_hints(children: &[u8], codec: Option<VideoCodec>) -> StreamHints {
                     hints.h273 = h273(u64::from(*p), u64::from(*t), u64::from(*m));
                 }
             }
+            // (stage 18) Dolby Vision's record: its base layer's colours, its RPUs' level 1
+            b"dvcC" | b"dvvC" | b"dvwC" => hints.dolby_vision = kompoz_graphics::video::DolbyVisionConfig::parse(body),
             b"pasp" => {
                 if let (Some(h), Some(v)) = (be32(body, 0), be32(body, 4)) {
                     hints.pixel_aspect = reduced(u64::from(h), u64::from(v)).filter(|r| *r != (1, 1));
@@ -450,7 +452,12 @@ impl Reader for Mp4 {
     fn next(&mut self, source: &mut Source) -> SourceNext {
         let Some(&s) = self.samples.get(self.next) else { return SourceNext::End };
         self.next += 1;
-        SourceNext::Frame(CodedFrame { pts_us: s.pts_us, key: s.key, data: source.read(s.at, u64::from(s.size)) })
+        SourceNext::Frame(CodedFrame {
+            pts_us: s.pts_us,
+            key: s.key,
+            data: source.read(s.at, u64::from(s.size)),
+            t35: None,
+        })
     }
 
     fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {

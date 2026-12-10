@@ -103,7 +103,7 @@ impl Reader for Wav {
             (u128::from(frame) * 1_000_000 / u128::from(self.rate.max(1))) as i64
         };
         self.at += data.len() as u64;
-        SourceNext::Frame(CodedFrame { pts_us, key: true, data })
+        SourceNext::Frame(CodedFrame { pts_us, key: true, data, t35: None })
     }
 
     fn seek(&mut self, _: &mut Source, us: i64) -> Option<i64> {

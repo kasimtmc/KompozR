@@ -236,7 +236,7 @@ pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64) -> Option<Video
                     continue;
                 }
                 started = true;
-                let _ = decoder.decode(&f.data, f.pts_us, &mut out);
+                let _ = decoder.decode_coded(&f, &mut out);
             }
             SourceNext::Pending => continue,
             SourceNext::End => {

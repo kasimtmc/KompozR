@@ -75,6 +75,7 @@ pub(super) fn natives() -> Vec<super::jni::JNINativeMethod> {
         native(c"nativeDropFrame", c"(JJ)V", native_drop_frame as *mut c_void),
         native(c"nativePublish", c"(JJJ)V", native_publish as *mut c_void),
         native(c"nativeRelease", c"(J)V", native_release as *mut c_void),
+        native(c"nativeRendererOff", c"(J)V", native_renderer_off as *mut c_void),
     ]
 }
 
@@ -250,6 +251,11 @@ extern "system" fn native_publish(_: *mut JNIEnv, _: JObject, session: jlong, ha
         let Some(frame) = lock(&native.frames).handed.remove(&id) else { return };
         super::media_player::publish_frame(session, frame.frame, frame.pts_us);
     });
+}
+
+/// (stage 18) Session `session`'s KompozVideoRenderer disabled: its frames' layer taken off the native window.
+extern "system" fn native_renderer_off(_: *mut JNIEnv, _: JObject, session: jlong) {
+    guard("KompozVideoDecoder.nativeRendererOff", (), || super::media_player::renderer_off(session));
 }
 
 /// The decoder let go (its thread joined; no call on the handle follows).

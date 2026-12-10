@@ -282,7 +282,7 @@ impl Reader for Mpa {
         if let Some(s) = &mut self.sample {
             *s += h.samples as i64;
         }
-        SourceNext::Frame(CodedFrame { pts_us, key: true, data })
+        SourceNext::Frame(CodedFrame { pts_us, key: true, data, t35: None })
     }
 
     fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64> {

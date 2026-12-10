@@ -335,30 +335,44 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   belleğe okunur: CI'daki lavapipe gibi yazılım Vulkan'da). Küçük resimler bellekte RGBA'dır. Paylaşılan doku ve
   dmabuf yolları GPU olan yerde sınanır (dmabuf bu makinenin Intel GPU'sunda; Direct3D 11 içe alımı CI'da GPU
   olmadığından orada çalışmaz).
-- (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı
-  yerde (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`)
-  KompozR'ın kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden
-  çok iş parçacığında; web'de tek): 1080p AV1 ve VP9 masaüstünde gerçek zamanda kalır, 4K AV1 telefonlarda ağırdır.
-  Platform kabı okuyabiliyorsa onun motorunun içinde çalışırlar, ses ve saat onundur: sürecin GStreamer öğeleri
-  (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`; her çözücünün üstünde sıralanır, oturumunun kipi
-  kullanmıyorsa her biri açılmayı reddeder; kareleri çözüldüğü gibi verilir, yalnızca ardındaki öğe video üst verisi
-  okumuyorsa kopyalanır; GStreamer'ın adını bilmediği renkler — YCgCo, ICtCp, ST 2085, türetilmiş matrisler — çiziciye
-  belirtilmemiş olarak varır, yani tahmin edilir; HDR10+'nın dinamik üst verisi taşınmaz), bir Media3 eklenti
-  oluşturucusu, MediaCodec motorunun kendi yolu, süreçte kayıtlı bir Media Foundation çözücüsü (kip oynatıcı başına
-  değil süreç başınadır: açık olanların en genişi geçerlidir; kareler Media Foundation'a NV12, P010, P016, YUY2, Y210,
-  Y216, AYUV, Y416 ya da RGB olarak verilir, 12 bit RGB 10 bitte kalır; Media Foundation'ın adını bilmediği YCgCo,
-  ICtCp ve öteki matrisler bilinmiyor olarak verilir), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses
-  için `<video>` (görüntü için WebCodecs ya da modülün çözücüleri). Platform kabı okuyamıyorsa — macOS'ta WebM,
-  Matroska, Ogg ve IVF, Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı
-  bir Ogg — onu KompozR'ın kendi motoru oynatır, sesini de KompozR çözer (sonraki madde). Android: KompozR'ın çözdüğü bir video yerel bir SurfaceView'da gösterilmez
-  (video çıkışına gider); ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp
-  verir; MediaCodec motorunun anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en
-  yakınına). Web: KompozR'ın çözücüleri için dosya bütün olarak indirilir (henüz parça parça değil); uyarlanabilir
-  yayınlar ve kaydedilmiş indirmeler tarayıcıda kalır; WebCodecs kareleri SDR gösterilir; sesli bir ortamda `PREFER`
-  kipinde tarayıcı göstermediği videoyu da çözer; modülün çözücüleri sayfanın iş parçacığında, her turda birkaç
-  milisaniye çalışır (işçi yok: modülde paylaşılan bellek yok), bu yüzden orada yaklaşık 480p'nin üstündeki videolar
-  kare atlar. macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. HDR10+'nın dinamik üst
-  verisi ve Dolby Vision hiçbir platformda KompozR'ın yolunda taşınmaz (HDR10'un durağan üst verisi taşınır).
+- (aşama 18) AV1, VP9, VP8 ve Theora'yı, platformun video için, profili ya da bit derinliği için çözücüsü olmadığı yerde
+  (`ExtensionRendererMode.ON`, varsayılan), çözebildiği her videoda (`PREFER`) ya da hiçbir zaman (`OFF`) KompozR'ın
+  kendisi çözer (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`). İşlemcide çözerler (platformda varsa birden çok iş
+  parçacığında; web'de tek): 1080p AV1 ve VP9 masaüstünde gerçek zamanda kalır, 4K AV1 telefonlarda ağırdır. Platform
+  kabı okuyabiliyorsa onun motorunun içinde çalışırlar, ses ve saat onundur: sürecin GStreamer öğeleri (`kompozav1dec`,
+  `kompozvp9dec`, `kompozvp8dec`, `kompoztheoradec`; her çözücünün üstünde sıralanır, oturumunun kipi kullanmıyorsa her
+  biri açılmayı reddeder; kareleri çözüldüğü gibi verilir, her birinin yanında çizicinin okuduğu, KompozR'a ait bir
+  arabellek üst verisi vardır — karenin kendi renkleri, düzeni ve dinamik HDR üst verisi: YCgCo, ICtCp, ST 2085,
+  türetilmiş matrisler, film ana renkleri, BT.1361 eğrisi ve H.273'ün GStreamer'ın adını bilmediği öteki değerleri,
+  4:4:0, 12 bit gri —; yalnızca ardındaki öğe ne bu üst veriyi ne de video üst verisini okuyorsa GStreamer'ın adını
+  bildiği bir biçime dönüştürülür), bir Media3 eklenti oluşturucusu, MediaCodec motorunun kendi yolu, süreçte kayıtlı
+  bir Media Foundation çözücüsü (bir motor istediği sürece kayıtlıdır, ama her oynatıcının kipi karar verir: bir
+  oturumun ortam kaynaklarını onun ortam motoru uzantısı yapar ve ortam türlerini oturumla etiketler; çözücü, oturumunun
+  kipi onu kullanmayan bir türü reddeder — topoloji o zaman sıradaki çözücüyü alır; her kare oturumuna çözüldüğü gibi
+  verilir ve olduğu gibi gösterilir, her renk, düzen ve derinlik dinamik HDR üst verisiyle birlikte; Media Foundation'ın
+  aldığı kopya — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — yalnızca yerel bir DirectComposition
+  katmanında gösterilir; orada ortam motorunun dönüşümünde 12 bit RGB 10 bitte kalır, Media Foundation'ın adını
+  bilmediği renkler bilinmiyor sayılır), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
+  (görüntü için WebCodecs ya da modülün çözücüleri). Platform kabı okuyamıyorsa — macOS'ta WebM, Matroska, Ogg ve IVF,
+  Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı bir Ogg — onu
+  KompozR'ın kendi motoru oynatır, sesini de KompozR çözer (sonraki madde). Android: yerel bir SurfaceView'da KompozR'ın çözdüğü bir video, görünümün penceresinde KompozR'a ait
+  bir katmanda gösterilir (`ASurfaceControl`, iki motorda da): Android'in veri uzaylarının renklerini adlandırabildiği
+  yerde (BT.709, BT.601, BT.2020, BT.470 M, film; BT.709, sRGB, gama, doğrusal, PQ ve HLG eğrileri) 8 ve 10 bit 4:2:0
+  çözüldüğü gibi, yanında HDR10'un durağan üst verisiyle; öteki renkler ve düzenler işlemcide RGB'ye çevrilir (SDR sRGB
+  olarak, HDR bileştiricinin ton eşlemesi için scRGB olarak), bu da milyon piksel başına kare başına milisaniyeler
+  tutar; her karenin dinamik HDR üst verisi bileştiriciye verilmez (NDK'da bunun yolu yok: KompozR'ın kendi yüzeyi
+  onunla ton eşler); ExoPlayer HTTP üzerinden Theora'yı MediaCodec motoruna yalnızca `.ogv` adından tanıyıp verir;
+  MediaCodec motorunun anahtar kare atlamaları önceki ya da aynı andaki anahtar kareye iner (cihazınki: en yakınına).
+  Web: KompozR'ın çözücüleri için dosya bütün olarak indirilir (henüz parça parça değil); uyarlanabilir yayınlar ve
+  kaydedilmiş indirmeler tarayıcıda kalır; WebCodecs kareleri SDR gösterilir; sesli bir ortamda `PREFER` kipinde
+  tarayıcı göstermediği videoyu da çözer; modülün çözücüleri sayfanın iş parçacığında, her turda birkaç milisaniye
+  çalışır (işçi yok: modülde paylaşılan bellek yok), bu yüzden orada yaklaşık 480p'nin üstündeki videolar kare atlar.
+  macOS'ta AV1 ya da VP9 içeren uyarlanabilir yayınlar AVFoundation'da kalır. KompozR'ın yolunda her kare dinamik HDR
+  üst verisini her motorda taşır: AV1'in T.35 üst veri OBU'ları (HDR10+ ve Dolby Vision profil 10'un RPU'su — onun 1.
+  düzeyi) zaman biriminin gösterdiği kareye verilir; VP9'un HDR10+'sı, dosyayı KompozR'ın ayırıcısı okuduğunda
+  WebM/Matroska BlockAdditional kimlik 4'ten alınır (GStreamer'ın, Media Foundation'ın ve Media3'ün ayırıcıları onu
+  düşürür: orada, platformların çözücülerinde olduğu gibi, kabın dizini onu PQ karelere verir); Dolby Vision profil 10
+  AV1 tabanını oynatır (10.1 HDR10, 10.4 HLG olarak), 10.0 bir çözücü hatasıyla reddedilir.
 - (aşama 18) Opus, Vorbis, FLAC, MPEG sesi ve PCM, platformun çözemediği yerde KompozR'ın kendi çözücüleriyle
   (`kompoz-opus`, `kompoz-vorbis`, `kompoz-flac`, `kompoz-mp3`) çözülür; kural videolardaki eklenti oluşturucu kipiyle
   aynıdır. AAC, AC-3, E-AC-3, DTS ve TrueHD hiçbir zaman (platforma bırakılır: platformda çözücü yoksa oynatılamaz).
@@ -480,40 +494,41 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   izleri kendininkini söylemez (uyarlanır bir akışınkiler söyler). ExoPlayer yalnızca 188
   baytlık paketli MPEG-TS açar (`.m2ts` açmaz) ve bir aktarım akışının 0x82 türünü, ffmpeg'in yazdığı gibi, DTS sayması
   söylenir: orada SCTE-27 altyazıları olan eski bir ABD kablo yayını kaydı onda başlamayabilir.
-- Akışın etiketlerinin ötesinde renk (aşama 17 V8, V9'dan beri her motorda), her platformun karelerinde (işleyicinin
-  LUT aşaması ve CPU modeli aynı; tarayıcının RGB olarak kopyaladığı web kareleri de kopyadan sonra aynı LUT
-  geçişinden geçer, yalnızca SDR olanlar — bir HDR öğenin kopyası dönüştürülmez): kamera log görüntüsü (Sony S-Log3,
-  Panasonic V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log) varsayılan olarak log gösterilir (kod değerleri
-  olduğu gibi: soluk, asla HDR gibi ton eşlenmez) ve `MediaPlaybackState::set_color_transform` ile izlenebilir kılınır
+- Akışın etiketlerinin ötesinde renk (aşama 17 V8, V9'dan beri her motorda), her platformun karelerinde (işleyicinin LUT
+  aşaması ve CPU modeli aynı; tarayıcının RGB olarak kopyaladığı web kareleri de kopyadan sonra aynı LUT geçişinden
+  geçer, yalnızca SDR olanlar — bir HDR öğenin kopyası dönüştürülmez): kamera log görüntüsü (Sony S-Log3, Panasonic
+  V-Log, Canon Log 3, ARRI LogC3, Apple Log, Fujifilm F-Log) varsayılan olarak log gösterilir (kod değerleri olduğu
+  gibi: soluk, asla HDR gibi ton eşlenmez) ve `MediaPlaybackState::set_color_transform` ile izlenebilir kılınır
   (`ColorTransform::ToDisplay`: eğrinin yayımlanmış tersi → doğrusal → gamı film benzeri bir eğriyle BT.709'unkine, ya
-  da HDR görünümü için dağınık beyazı 203 cd/m²'de BT.2020 PQ'ya), bir `.cube` LUT'u (`Lut3d::parse_cube`, 3B ya da
-  1B, her boyut ve tanım aralığı; giriş ya da gösterim aşamasında) ya da ikisi tek bir 33³ tabloda birleştirilir.
-  Kabın söyledikleri her motorda aynı biçimde okunur (kompoz-graphics'in `video::container`'ı): log eğrisi bir
-  MP4/MOV'un `udta`/`meta`/`uuid`/`XMP_` kutularındaki ya da bir Matroska dosyasının etiketleri ve bilgisindeki kamera
-  üst veri metinlerinden (Sony'nin XAVC XML'i, Apple'ınki, telefonlarınki), yalnızca kamera onu adlandırıyorsa — DJI,
-  Nikon, Xiaomi, Samsung ve yayımlanmamış öteki eğriler bilinmeyen log olarak bildirilir (olduğu gibi gösterilir;
-  üreticinin LUT'uyla izlenebilir); macOS ayrıca AVFoundation'ın piksel arabelleklerine koyduğu Apple Log etiketini
-  alır. Kap, masaüstü motorlarında yerel dosyalardan (yollar, `file:` URI'leri); Android'de iki motor için de NDK
-  motorunun kaynaklarından (dosyalar, `content://`, `fd:`, varlıklar, http(s)); web'de dosyanın aralık istekleriyle
-  getirilen ilk ve son MiB'ından (seçilmiş ya da saklanan bir dosyada baytlarından) okunur — bir masaüstü oynatıcının
-  http(s) ortamı okunmaz (logu anlaşılmaz, Dolby Vision'ı platforma kalır). HDR10+ (ST 2094-40) her kareye ulaşır
+  da HDR görünümü için dağınık beyazı 203 cd/m²'de BT.2020 PQ'ya), bir `.cube` LUT'u (`Lut3d::parse_cube`, 3B ya da 1B,
+  her boyut ve tanım aralığı; giriş ya da gösterim aşamasında) ya da ikisi tek bir 33³ tabloda birleştirilir. Kabın
+  söyledikleri her motorda aynı biçimde okunur (kompoz-graphics'in `video::container`'ı): log eğrisi bir MP4/MOV'un
+  `udta`/`meta`/`uuid`/`XMP_` kutularındaki ya da bir Matroska dosyasının etiketleri ve bilgisindeki kamera üst veri
+  metinlerinden (Sony'nin XAVC XML'i, Apple'ınki, telefonlarınki), yalnızca kamera onu adlandırıyorsa — DJI, Nikon,
+  Xiaomi, Samsung ve yayımlanmamış öteki eğriler bilinmeyen log olarak bildirilir (olduğu gibi gösterilir; üreticinin
+  LUT'uyla izlenebilir); macOS ayrıca AVFoundation'ın piksel arabelleklerine koyduğu Apple Log etiketini alır. Kap,
+  masaüstü motorlarında yerel dosyalardan (yollar, `file:` URI'leri); Android'de iki motor için de NDK motorunun
+  kaynaklarından (dosyalar, `content://`, `fd:`, varlıklar, http(s)); web'de dosyanın aralık istekleriyle getirilen ilk
+  ve son MiB'ından (seçilmiş ya da saklanan bir dosyada baytlarından) okunur — bir masaüstü oynatıcının http(s) ortamı
+  okunmaz (logu anlaşılmaz, Dolby Vision'ı platforma kalır). HDR10+ (ST 2094-40) her kareye ulaşır
   (`GpuVideoFrame.dynamic_hdr`), sahnenin tepesi ton eşlemede MaxCLL'in yerini alır (Bézier eğrisi ve yüzdelikler
-  kullanılmaz): Android'in MediaCodec motoru onu çözücüsüne verdiği örneklerden okur (HEVC/H.264 SEI, AV1 üst veri
-  OBU'ları); çözücüleri onu resimleriyle vermeyen ExoPlayer, GStreamer, Media Foundation ve AVFoundation için dosyanın
-  kendi örneklerinden her karenin ortam zamanında okunur (MP4/MOV örnek tabloları, Matroska blokları ve VP9'un
-  BlockAdditional'ı; ExoPlayer'ın kareleri ortam zamanlarıyla kare üst veri dinleyicisi üzerinden eşleşir; Windows'un
-  scRGB kareleri de ton eşlemelerini sahnenin tepesine göre yapar) — masaüstünde yerel dosyalar, Android'de NDK
-  motorunun okuduğu her kaynak. Web'de HDR10+ yoktur: tarayıcılar ne bir karenin dinamik üst verisini (WebCodecs'in
-  `VideoFrame.colorSpace`'i yalnızca ana renkleri, aktarımı, matrisi ve aralığı tutar) ne de bir öğenin ortamının
-  örneklerini verir, HDR'ı kendileri ton eşler. Dolby Vision her motorda aynı biçimde kararlaştırılır
-  (`DolbyVisionConfig::decide`): platformun Dolby Vision çözücüsü varsa onunla (Android'in `video/dolby-vision`'ı,
-  Dolby'nin uzantısıyla Windows, her profili çözen AVFoundation, `canPlayType`'a göre tarayıcının
-  `dvh1`/`dvav`/`dav1`'i; çıkışının renkleri onun söylediği gibi), yoksa kendi başına bir resim olan temel katmanıyla
-  (profil 8.1 ve 7 HDR10, 8.4 HLG, 8.2 ve 9 SDR, 10 AV1 tabanıyla; Android'in motorlarında ve Dolby Vision çözücüsü
-  olmayan GStreamer'da bu renklerle; Media Foundation ve tarayıcı temel katmanın renklerini kendileri dönüştürür),
-  iyileştirme katmanı ve RPU üst verisi yok sayılır; Dolby Vision çözücüsü olmadan profil 5 (IPT, uyumlu taban yok)
-  bunu söyleyen bir çözücü hatasıyla reddedilir, asla yanlış renklerle gösterilmez (ExoPlayer başlamadan önce; web'in
-  öğesi başı getirilince).
+  kullanılmaz); bir Dolby Vision RPU'sunun 1. düzeyi de öyle (sahnesinin en parlak ışığı: profil 8'inki 62 türündeki
+  HEVC NAL birimlerinde, profil 10'unki AV1 T.35 iletilerinde; örneklerden HDR10+ gibi okunur): Android'in MediaCodec
+  motoru onu çözücüsüne verdiği örneklerden okur (HEVC/H.264 SEI, AV1 üst veri OBU'ları); çözücüleri onu resimleriyle
+  vermeyen ExoPlayer, GStreamer, Media Foundation ve AVFoundation için dosyanın kendi örneklerinden her karenin ortam
+  zamanında okunur (MP4/MOV örnek tabloları, Matroska blokları ve VP9'un BlockAdditional'ı; ExoPlayer'ın kareleri ortam
+  zamanlarıyla kare üst veri dinleyicisi üzerinden eşleşir; Windows'un scRGB kareleri de ton eşlemelerini sahnenin
+  tepesine göre yapar) — masaüstünde yerel dosyalar, Android'de NDK motorunun okuduğu her kaynak. Web'de HDR10+ yoktur:
+  tarayıcılar ne bir karenin dinamik üst verisini (WebCodecs'in `VideoFrame.colorSpace`'i yalnızca ana renkleri,
+  aktarımı, matrisi ve aralığı tutar) ne de bir öğenin ortamının örneklerini verir, HDR'ı kendileri ton eşler. Dolby
+  Vision her motorda aynı biçimde kararlaştırılır (`DolbyVisionConfig::decide`): platformun Dolby Vision çözücüsü varsa
+  onunla (Android'in `video/dolby-vision`'ı, Dolby'nin uzantısıyla Windows, her profili çözen AVFoundation,
+  `canPlayType`'a göre tarayıcının `dvh1`/`dvav`/`dav1`'i; çıkışının renkleri onun söylediği gibi), yoksa kendi başına
+  bir resim olan temel katmanıyla (profil 8.1 ve 7 HDR10, 8.4 HLG, 8.2 ve 9 SDR, 10 AV1 tabanıyla; Android'in
+  motorlarında ve Dolby Vision çözücüsü olmayan GStreamer'da bu renklerle; Media Foundation ve tarayıcı temel katmanın
+  renklerini kendileri dönüştürür), iyileştirme katmanı, RPU'nun yeniden biçimlendirmesi ve öteki düzeyleri yok sayılır;
+  Dolby Vision çözücüsü olmadan profil 5 (IPT, uyumlu taban yok) bunu söyleyen bir çözücü hatasıyla reddedilir, asla
+  yanlış renklerle gösterilmez (ExoPlayer başlamadan önce; web'in öğesi başı getirilince).
 - Ses efektleri (`loudnessGainDb`, `equalizer`, `outputLevelDb`) her yerel motorda KompozR'ın kendi işlemesidir
   (Nucleus'unki: Q 1.41'lik tepe süzgeçleri, bir kazanç, onlardan sonraki RMS düzeyi) ve her motorun çözülmüş sesi
   verdiği yerde çalışır: GStreamer'ın ses süzgeci, motora eklenen bir Media Foundation dönüştürücüsü, ögenin ses

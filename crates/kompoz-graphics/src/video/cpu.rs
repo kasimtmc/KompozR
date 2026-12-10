@@ -316,6 +316,57 @@ fn half(h: u16) -> f32 {
 /// `frame` made straight RGBA (8 bits a channel, the top row first) at its display size for an SDR `target`, as
 /// the GPU makes it; none for a frame not in memory (or whose planes don't fit it).
 pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Vec<u8>)> {
+    let (dw, dh) = frame.display_size;
+    let mut out = vec![0u8; dw.max(0) as usize * dh.max(0) as usize * 4];
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    render(frame, target, false, &mut |i, rgb, alpha| {
+        out[i * 4..i * 4 + 4].copy_from_slice(&[byte(rgb[0]), byte(rgb[1]), byte(rgb[2]), byte(alpha)]);
+    })?;
+    Some((dw, dh, out))
+}
+
+/// (stage 18) `frame` made linear BT.709 light of an extended range (scRGB: 1.0 is 80 cd/m², HDR past it; half
+/// floats R, G, B, A, the top row first) at its display size, for a compositor that tone maps it to its display
+/// itself: HDR content as it is (no tone mapping here), SDR content's white at `target`'s white.
+pub fn to_scrgb(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Vec<u16>)> {
+    let (dw, dh) = frame.display_size;
+    let mut out = vec![0u16; dw.max(0) as usize * dh.max(0) as usize * 4];
+    render(frame, target, true, &mut |i, rgb, alpha| {
+        out[i * 4..i * 4 + 4].copy_from_slice(&[to_half(rgb[0]), to_half(rgb[1]), to_half(rgb[2]), to_half(alpha)]);
+    })?;
+    Some((dw, dh, out))
+}
+
+/// An f32 as an IEEE half float (rounded to nearest; past the range: infinity; below: zero).
+pub fn to_half(v: f32) -> u16 {
+    let bits = v.to_bits();
+    let sign = ((bits >> 16) & 0x8000) as u16;
+    let a = v.abs();
+    if a.is_nan() {
+        return sign | 0x7e00;
+    }
+    if a >= 65520.0 {
+        return sign | 0x7c00;
+    }
+    if a < 6.103_515_6e-5 {
+        // (subnormal: multiples of 2^-24)
+        return sign | (a * 16_777_216.0).round() as u16;
+    }
+    let e = ((a.to_bits() >> 23) as i32) - 127;
+    let m = a.to_bits() & 0x7f_ffff;
+    let half = (((e + 15) as u32) << 10) | (m >> 13);
+    // (round to nearest, ties up: a carry into the exponent is right)
+    sign | (half + ((m >> 12) & 1)) as u16
+}
+
+/// `frame` at its display size, each pixel handed to `put` (its index, R'G'B' — or scRGB's linear light when
+/// `linear` —, alpha); none for a frame not in memory (or whose planes don't fit it).
+fn render(
+    frame: &GpuVideoFrame,
+    target: SdrTarget,
+    linear: bool,
+    put: &mut dyn FnMut(usize, [f32; 3], f32),
+) -> Option<(i32, i32)> {
     let VideoBuffer::Planes { data, planes } = &frame.buffer else { return None };
     if !frame.planes_fit() {
         return None;
@@ -375,8 +426,7 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
     if dw <= 0 || dh <= 0 {
         return None;
     }
-    let mut out = vec![0u8; dw as usize * dh as usize * 4];
-    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let hdr_transfer = matches!(transfer, ColorTransfer::Pq | ColorTransfer::Hlg | ColorTransfer::Linear);
     for y in 0..dh {
         for x in 0..dw {
             let q = ((x as f32 + 0.5) / dw as f32, (y as f32 + 0.5) / dh as f32);
@@ -429,29 +479,36 @@ pub fn to_rgba(frame: &GpuVideoFrame, target: SdrTarget) -> Option<(i32, i32, Ve
                         _ => rgb.map(|v| v * 80.0 / white),
                     };
                     let light = to_bt709(light, primaries);
-                    let mut positive = light.map(|v| v.max(0.0));
-                    let m = positive.iter().cloned().fold(0.0, f32::max) * white;
-                    let content_peak = if transfer == ColorTransfer::Hlg { 1000.0 } else { peak };
-                    if m > 0.0 && content_peak > white {
-                        let k = eetf(m, content_peak, white) / m;
-                        positive = positive.map(|v| v * k);
+                    if linear {
+                        // (scRGB: the light as it is, 80 cd/m² to 1)
+                        light.map(|v| v * white / 80.0)
                     } else {
-                        positive = positive.map(|v| v.min(1.0));
+                        let mut positive = light.map(|v| v.max(0.0));
+                        let m = positive.iter().cloned().fold(0.0, f32::max) * white;
+                        let content_peak = if transfer == ColorTransfer::Hlg { 1000.0 } else { peak };
+                        if m > 0.0 && content_peak > white {
+                            let k = eetf(m, content_peak, white) / m;
+                            positive = positive.map(|v| v * k);
+                        } else {
+                            positive = positive.map(|v| v.min(1.0));
+                        }
+                        positive.map(srgb_encode)
                     }
-                    positive.map(srgb_encode)
                 }
             };
-            if let Some(l) = lut.as_ref().filter(|l| l.stage == LutStage::Display) {
-                pixel = l.lut.sample(pixel.map(|v| v.clamp(0.0, 1.0)));
+            if !(linear && hdr_transfer) {
+                if let Some(l) = lut.as_ref().filter(|l| l.stage == LutStage::Display) {
+                    pixel = l.lut.sample(pixel.map(|v| v.clamp(0.0, 1.0)));
+                }
+                if linear {
+                    // (an SDR picture in scRGB: its white the target's)
+                    pixel = pixel.map(|v| srgb_decode(v.clamp(0.0, 1.0)) * white / 80.0);
+                }
             }
-            let i = (y as usize * dw as usize + x as usize) * 4;
-            out[i] = byte(pixel[0]);
-            out[i + 1] = byte(pixel[1]);
-            out[i + 2] = byte(pixel[2]);
-            out[i + 3] = byte(alpha);
+            put(y as usize * dw as usize + x as usize, pixel, alpha);
         }
     }
-    Some((dw, dh, out))
+    Some((dw, dh))
 }
 
 #[cfg(test)]
@@ -474,6 +531,45 @@ mod tests {
         let (w, h, rgba) = to_rgba(&frame, SdrTarget::default()).expect("in memory");
         assert_eq!((w, h), (2, 2));
         assert!(rgba.chunks(4).all(|p| p == [128, 128, 128, 255]), "{rgba:?}");
+    }
+
+    /// (stage 18) scRGB: an HDR frame's light as it is (1.0 = 80 cd/m², no tone mapping), an SDR frame's white at
+    /// the target's; half floats as IEEE's.
+    #[test]
+    fn scrgb_is_the_light_as_it_is() {
+        for (v, h) in [(1.0f32, 0x3c00u16), (2.5, 0x4100), (0.0, 0), (-2.0, 0xc000), (65504.0, 0x7bff), (1e6, 0x7c00)] {
+            assert_eq!(to_half(v), h, "{v}");
+        }
+        for v in [0.1f32, 0.333, 12.5, 1000.0, 3.0e-5] {
+            assert!((half(to_half(v)) - v).abs() <= v * 1e-3, "{v}");
+        }
+        // 2 x 2 grey of full range: PQ's code for 1000 cd/m², BT.2020; then BT.709 SDR white.
+        let grey = |code: u8, color: VideoColor| {
+            GpuVideoFrame::from_planes(
+                2,
+                2,
+                VideoPixelFormat::Nv12,
+                VideoColor { range: crate::video::ColorRange::Full, ..color },
+                vec![code, code, code, code, 128, 128],
+                vec![PlaneLayout { offset: 0, stride: 2 }, PlaneLayout { offset: 4, stride: 2 }],
+            )
+        };
+        let code = (nits_to_pq(1000.0) * 255.0).round() as u8;
+        let pq = VideoColor {
+            transfer: ColorTransfer::Pq,
+            primaries: ColorPrimaries::Bt2020,
+            matrix: crate::video::YCbCrMatrix::Bt2020,
+            ..VideoColor::BT709
+        };
+        let want = pq_to_nits(code as f32 / 255.0) / 80.0;
+        let (w, h, px) = to_scrgb(&grey(code, pq), SdrTarget::default()).unwrap();
+        assert_eq!((w, h, px.len()), (2, 2, 16));
+        for c in &px[..3] {
+            assert!((half(*c) - want).abs() < want * 0.01, "{} vs {want}", half(*c));
+        }
+        assert_eq!(half(px[3]), 1.0);
+        let (_, _, sdr) = to_scrgb(&grey(255, VideoColor::BT709), SdrTarget::default()).unwrap();
+        assert!((half(sdr[0]) - 203.0 / 80.0).abs() < 0.01, "{}", half(sdr[0]));
     }
 
     #[test]

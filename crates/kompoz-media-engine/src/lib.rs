@@ -51,8 +51,8 @@ pub use downloads::{DownloadState, MediaDownload, MediaDownloads};
 pub use engine::{
     EngineConfig, Fetcher, FrameDecoder, FrameLoader, MediaInfo, MediaProbeLoader, MediaProber, NativeVideoSurface,
     OutputChange, PlaybackEngine, PlaybackEngineFactory, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, has_playback_engine, has_playback_engine_factory, make_playback_engine,
-    media_http_client, set_media_http_client, set_playback_engine_factory, unplayable_sound,
+    UnavailableEngine, VideoFrame, VideoOutput, VideoSink, has_playback_engine, has_playback_engine_factory,
+    make_playback_engine, media_http_client, set_media_http_client, set_playback_engine_factory, unplayable_sound,
 };
 pub use kompoz_graphics::video::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,

@@ -769,16 +769,24 @@ device; `OFF` never (such a video's track is then reported not playable).
   `kompozvp8dec`, `kompoztheoradec`), so GStreamer plays the rest of the media as ever — the sound, the subtitles,
   adaptive streams.
 - **Android**: ExoPlayer gets them as a Media3 extension renderer; the MediaCodec engine shows them against the sound's
-  clock. Theora (in Ogg or Matroska), which Android's extractors don't read, plays with its sound.
+  clock. Theora (in Ogg or Matroska), which Android's extractors don't read, plays with its sound. In a native
+  SurfaceView (`VideoSurfaceType::NativeLayer`) their frames are shown in a layer of KompozR's in the view's window, HDR
+  included.
 - **Windows**: a Media Foundation decoder of KompozR's, registered in the process, so the codecs play without the
-  Store's video extensions. The registration is the process's: with players of different modes open at once, the
-  most permissive applies.
+  Store's video extensions. Each player's mode is its own, even with players of different modes open at once, and its
+  frames are shown as KompozR decoded them, not as Media Foundation converts them.
 - **macOS**: in MP4 and QuickTime files AVFoundation keeps playing the sound while KompozR decodes the picture
   VideoToolbox can't (VP8; VP9 and AV1 without the Mac's hardware decoder).
 - **Web**: the browser's WebCodecs decoder where it has one for the codec, else KompozR's decoders compiled into the
   app's module (Theora on Chrome, AV1 or Ogg on Safari, IVF anywhere); the `<video>` still plays the sound where the
   browser can, the picture following it.
 - **Headless**: KompozR's own engine plays these codecs, the same on every machine.
+
+On every platform these frames keep what the decoder says of them: every colour H.273 names (YCgCo, ICtCp, ST 2085, the
+chromaticity-derived matrices, film primaries, BT.1361's curve and the others, where the platform's own pipeline has no
+name for them), every layout and depth, HDR10's static metadata and each frame's dynamic HDR metadata — HDR10+ and a
+Dolby Vision RPU's level 1 in AV1's metadata OBUs, VP9's HDR10+ in WebM's BlockAdditional — so the tone mapping follows
+each scene's peak. A Dolby Vision profile 10 video plays its AV1 base in its colours (10.1 as HDR10, 10.4 as HLG).
 
 Where a platform can't read the file's container (WebM, Matroska, Ogg and IVF on macOS; IVF on Windows; an Ogg
 Windows doesn't read; IVF or Ogg the browser can't play), KompozR's own engine plays it — its picture and its sound,

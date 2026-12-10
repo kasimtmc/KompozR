@@ -416,7 +416,7 @@ impl OggSound {
             self.previous = Some(p.granule);
         }
         for (data, pts_us) in packets.into_iter().zip(times) {
-            self.ready.push_back(CodedFrame { pts_us, key: true, data });
+            self.ready.push_back(CodedFrame { pts_us, key: true, data, t35: None });
         }
     }
 }

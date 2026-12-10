@@ -156,6 +156,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
         colors::pictures_in_their_own_colors_tile_paint_and_are_drawn_into,
     ),
     ("ycbcr_frames_are_made_rgb", video::ycbcr_frames_are_made_rgb),
+    ("grey_frames_of_every_depth_are_alike", video::grey_frames_of_every_depth_are_alike),
     ("chroma_is_sampled_at_its_siting", video::chroma_is_sampled_at_its_siting),
     ("frames_are_turned_and_in_their_channels_order", video::frames_are_turned_and_in_their_channels_order),
     ("hdr_frames_are_tone_mapped_for_sdr", video::hdr_frames_are_tone_mapped_for_sdr),

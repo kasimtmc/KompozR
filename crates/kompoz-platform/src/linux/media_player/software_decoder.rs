@@ -10,11 +10,19 @@
 //!
 //! The frames go downstream as the decoders made them (their planes wrapped, with a video meta saying where they
 //! are, given back to the decoder's pool when the buffer is freed) where downstream reads video metas, else copied
-//! into a buffer of its own; the formats GStreamer has no name for (4:4:0, 12-bit grey) are turned into ones it has.
+//! into a buffer of its own; the formats GStreamer has no name for (4:4:0, 12-bit grey) are turned into ones it has
+//! unless downstream is KompozR's app sink.
+//!
+//! (stage 18) Each frame's own colours go with its buffer in a meta of KompozR's ([`ColorMeta`]): the app sink shows
+//! it in them, not in what the caps' colorimetry could name (GStreamer has no YCgCo, YCgCo-R, ICtCp, ST 2085 or
+//! chromaticity-derived matrices, no film primaries, no BT.1361 or xvYCC curves...), with its dynamic HDR metadata
+//! (AV1's HDR10+ or Dolby Vision level 1). Where the app sink says it reads the meta (its allocation answer), 4:4:0
+//! goes as Y444 caps and 12-bit grey as GRAY16_LE caps holding the planes as decoded, the meta saying their layout:
 
 use super::*;
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::software_video::{DecodedFrame, SoftwareVideoDecoder, StreamHints, VideoCodec};
+use kompoz_media_engine::{DynamicHdr, VideoPixelFormat};
 
 /// Above every decoder (VA-API's are primary + 1): whether one plays is decided as it opens.
 const RANK: c_uint = 256 + 64;
@@ -38,7 +46,94 @@ const ELEMENTS: [(VideoCodec, &CStr, &CStr); 4] = [
 
 /// The raw formats the elements give (their source pad's caps).
 const SOURCE_CAPS: &CStr = c"video/x-raw, format=(string){ I420, I420_10LE, I420_12LE, Y42B, I422_10LE, I422_12LE, \
-    Y444, Y444_10LE, Y444_12LE, GBR, GBR_10LE, GBR_12LE, GRAY8, GRAY10_LE16 }";
+    Y444, Y444_10LE, Y444_12LE, GBR, GBR_10LE, GBR_12LE, GRAY8, GRAY10_LE16, GRAY16_LE }";
+
+/// (stage 18) KompozR's buffer meta (`GstKompozColorMetaAPI`): a frame's colours as KompozR knows them, its dynamic
+/// HDR metadata, and its planes' own layout where the caps name another (4:4:0 as Y444, 12-bit grey as GRAY16_LE).
+/// Copied with its buffer, dropped by any other transform (a converter's output is in the caps' format and colours).
+#[repr(C)]
+pub(super) struct ColorMeta {
+    /// `GstMeta`: its flags and info.
+    header: [usize; 2],
+    /// The caps' format (`GstVideoFormat`) the meta was written for: a frame converted since isn't its.
+    pub caps_format: c_int,
+    /// The planes' layout where it isn't the caps' format.
+    pub layout: Option<VideoPixelFormat>,
+    pub color: VideoColor,
+    pub dynamic: Option<DynamicHdr>,
+}
+
+/// The meta's API type and info, once registered.
+static META: OnceLock<Option<(GType, usize)>> = OnceLock::new();
+
+/// The meta's API type, if it is registered.
+pub(super) fn meta_api() -> Option<GType> {
+    META.get().copied().flatten().map(|(api, _)| api)
+}
+
+/// Registers the meta (once).
+fn register_meta(f: &Functions) -> Option<(GType, usize)> {
+    unsafe extern "C" fn init(meta: Ptr, _: Ptr, _: Ptr) -> Gboolean {
+        // SAFETY: the meta's memory (as big as ColorMeta: registered so), its payload written before it is read.
+        unsafe {
+            let m = meta as *mut ColorMeta;
+            std::ptr::addr_of_mut!((*m).caps_format).write(0);
+            std::ptr::addr_of_mut!((*m).layout).write(None);
+            std::ptr::addr_of_mut!((*m).color).write(VideoColor::BT709);
+            std::ptr::addr_of_mut!((*m).dynamic).write(None);
+        }
+        1
+    }
+    unsafe extern "C" fn free(_: Ptr, _: Ptr) {}
+    unsafe extern "C" fn transform(to: *mut Buffer, meta: Ptr, _: *mut Buffer, kind: u32, _: Ptr) -> Gboolean {
+        let f = functions();
+        // SAFETY: GStreamer's copy of a buffer's metas: ours added to the new buffer, its payload copied.
+        unsafe {
+            if kind != (f.g_quark_from_static_string)(c"gst-copy".as_ptr()) {
+                return 1;
+            }
+            let Some((_, info)) = META.get().copied().flatten() else { return 0 };
+            let new = (f.gst_buffer_add_meta)(to, info as Ptr, std::ptr::null_mut()) as *mut ColorMeta;
+            if new.is_null() {
+                return 0;
+            }
+            let old = meta as *const ColorMeta;
+            (*new).caps_format = (*old).caps_format;
+            (*new).layout = (*old).layout;
+            (*new).color = (*old).color;
+            (*new).dynamic = (*old).dynamic;
+        }
+        1
+    }
+    // SAFETY: GStreamer's meta registry: an API type of no tags (NULL-terminated), its implementation's size and
+    // functions (static); the names static.
+    unsafe {
+        let tags: [*const c_char; 1] = [std::ptr::null()];
+        let api = (f.gst_meta_api_type_register)(c"GstKompozColorMetaAPI".as_ptr(), tags.as_ptr());
+        if api == 0 {
+            return None;
+        }
+        let info = (f.gst_meta_register)(
+            api,
+            c"GstKompozColorMeta".as_ptr(),
+            std::mem::size_of::<ColorMeta>(),
+            Some(init),
+            Some(free),
+            Some(transform),
+        );
+        (!info.is_null()).then_some((api, info as usize))
+    }
+}
+
+/// KompozR's meta of a buffer, if it has one.
+///
+/// # Safety
+/// `buffer` is a live GstBuffer, the meta read while it is.
+pub(super) unsafe fn color_meta<'a>(f: &Functions, buffer: *mut Buffer) -> Option<&'a ColorMeta> {
+    let api = meta_api()?;
+    // SAFETY: the buffer's meta of our API (ours: a ColorMeta).
+    unsafe { ((f.gst_buffer_get_meta)(buffer, api) as *const ColorMeta).as_ref() }
+}
 
 /// `GTypeInfo`.
 #[repr(C)]
@@ -117,6 +212,7 @@ pub(super) fn is_ours(name: &str) -> bool {
 /// Registers the elements (once, after GStreamer started).
 pub(super) fn register(f: &'static Functions) {
     FUNCTIONS.get_or_init(|| f);
+    META.get_or_init(|| register_meta(f));
     REGISTERED.get_or_init(|| {
         let mut registered = Registered { types: [0; 4], slot: 0, parent_decide_allocation: None };
         // SAFETY: GObject's type system queried and extended with subclasses of GstVideoDecoder whose class and
@@ -236,8 +332,15 @@ struct Decoder {
     output: Option<(c_int, u32, u32, VideoColor)>,
     /// Whether downstream reads video metas (the frames' planes wrapped as they are).
     video_meta: bool,
+    /// (stage 18) Whether downstream reads KompozR's meta (the app sink: 4:4:0 and 12-bit grey as decoded).
+    kompoz_meta: bool,
+    /// Whether downstream answered an allocation query yet (what it reads is known).
+    allocated: bool,
     errors: u32,
     out: Vec<DecodedFrame>,
+    /// VP9's coded frames not shown yet (its frame-parallel decoder gives their pictures a few frames later; one
+    /// never shown — a hidden frame on its own — is let go once a later one comes out).
+    pending: std::collections::VecDeque<u32>,
 }
 
 /// The element's decoder.
@@ -368,8 +471,11 @@ unsafe extern "C" fn start(element: Ptr) -> Gboolean {
             input_state: std::ptr::null_mut(),
             output: None,
             video_meta: false,
+            kompoz_meta: false,
+            allocated: false,
             errors: 0,
             out: Vec::new(),
+            pending: std::collections::VecDeque::new(),
         }));
     }
     1
@@ -503,8 +609,12 @@ unsafe extern "C" fn decide_allocation(element: Ptr, query: Ptr) -> Gboolean {
     unsafe {
         let ok = parent.is_none_or(|p| p(element, query) != 0);
         let meta = (f.gst_query_find_allocation_meta)(query, (f.gst_video_meta_api_get_type)(), std::ptr::null_mut());
+        let ours =
+            meta_api().is_some_and(|api| (f.gst_query_find_allocation_meta)(query, api, std::ptr::null_mut()) != 0);
         if let Some(d) = state(element).as_mut() {
             d.video_meta = meta != 0;
+            d.kompoz_meta = ours;
+            d.allocated = true;
         }
         ok as Gboolean
     }
@@ -516,6 +626,7 @@ unsafe extern "C" fn flush(element: Ptr) -> Gboolean {
         && let Some(decoder) = d.decoder.as_mut()
     {
         decoder.reset();
+        d.pending.clear();
     }
     1
 }
@@ -526,7 +637,16 @@ unsafe extern "C" fn finish(element: Ptr) -> c_int {
         let Some(d) = state(element).as_mut() else { return FLOW_OK };
         let Some(decoder) = d.decoder.as_mut() else { return FLOW_OK };
         decoder.drain(&mut d.out);
-        push_out(element, d)
+        let flow = push_out(element, d);
+        // (the frames never shown let go)
+        let f = functions();
+        for number in std::mem::take(&mut d.pending) {
+            let frame = (f.gst_video_decoder_get_frame)(element, number as c_int);
+            if !frame.is_null() {
+                (f.gst_video_decoder_release_frame)(element, frame);
+            }
+        }
+        flow
     }
 }
 
@@ -570,9 +690,12 @@ unsafe extern "C" fn handle_frame(element: Ptr, frame: Ptr) -> c_int {
             }
         }
         let shown = d.out.iter().any(|o| o.pts_us == number as i64);
+        if !shown && d.codec == VideoCodec::Vp9 {
+            d.pending.push_back(number);
+        }
         let flow = push_out(element, d);
-        if shown || d.codec == VideoCodec::Av1 {
-            // (finished above, or AV1's, given out a few frames later)
+        if shown || matches!(d.codec, VideoCodec::Av1 | VideoCodec::Vp9) {
+            // (finished above, or AV1's and VP9's, given out a few frames later)
             (f.gst_video_codec_frame_unref)(frame);
         } else {
             // (decoded but not shown: VP8's and VP9's hidden frames)
@@ -622,24 +745,68 @@ unsafe fn post_error(f: &Functions, element: Ptr, domain: u32, code: c_int, text
 unsafe fn push_out(element: Ptr, d: &mut Decoder) -> c_int {
     let f = functions();
     for decoded in std::mem::take(&mut d.out) {
-        // SAFETY: the coded frame (a new reference, finished or released here), its output buffer set.
+        // SAFETY: the coded frame (a new reference, finished or released here), its output buffer set; VP9's frames
+        // before it never shown let go.
         unsafe {
+            let number = decoded.pts_us as u32;
+            d.pending.retain(|&p| p != number);
+            while let Some(&p) = d.pending.front()
+                && p < number
+            {
+                d.pending.pop_front();
+                let old = (f.gst_video_decoder_get_frame)(element, p as c_int);
+                if !old.is_null() {
+                    (f.gst_video_decoder_release_frame)(element, old);
+                }
+            }
             let frame = (f.gst_video_decoder_get_frame)(element, decoded.pts_us as c_int);
             if frame.is_null() {
                 continue;
             }
-            let Some(picture) = Picture::of(decoded.frame) else {
+            let Some(mut picture) = Picture::of(decoded.frame) else {
                 (f.gst_video_decoder_drop_frame)(element, frame);
                 continue;
             };
+            let as_decoded = |d: &Decoder| d.kompoz_meta && d.video_meta;
+            if picture.layout.is_some() && d.allocated && !as_decoded(d) {
+                let Some(converted) = picture.converted() else {
+                    (f.gst_video_decoder_drop_frame)(element, frame);
+                    continue;
+                };
+                picture = converted;
+            }
             if !negotiate(f, element, d, &picture) {
                 (f.gst_video_decoder_drop_frame)(element, frame);
                 return FLOW_NOT_NEGOTIATED;
             }
+            // (4:4:0 and 12-bit grey as decoded only for KompozR's app sink (known once negotiated), else turned
+            // into formats GStreamer has)
+            if picture.layout.is_some() && !as_decoded(d) {
+                let Some(converted) = picture.converted() else {
+                    (f.gst_video_decoder_drop_frame)(element, frame);
+                    continue;
+                };
+                picture = converted;
+                if !negotiate(f, element, d, &picture) {
+                    (f.gst_video_decoder_drop_frame)(element, frame);
+                    return FLOW_NOT_NEGOTIATED;
+                }
+            }
+            let meta = (picture.format, picture.layout, picture.color, picture.dynamic);
             let ok = if d.video_meta { picture.wrap(f, frame) } else { picture.copy(f, element, frame) };
             if !ok {
                 (f.gst_video_decoder_drop_frame)(element, frame);
                 return FLOW_ERROR;
+            }
+            // (the frame's own colours and dynamic metadata, and its layout, with its buffer)
+            let buffer = *(frame.byte_add(FRAME_OUTPUT) as *const *mut Buffer);
+            if let Some((_, info)) = META.get().copied().flatten()
+                && !buffer.is_null()
+            {
+                let m = (f.gst_buffer_add_meta)(buffer, info as Ptr, std::ptr::null_mut()) as *mut ColorMeta;
+                if let Some(m) = m.as_mut() {
+                    (m.caps_format, m.layout, m.color, m.dynamic) = meta;
+                }
             }
             let flow = (f.gst_video_decoder_finish_frame)(element, frame);
             if flow != FLOW_OK {
@@ -778,6 +945,11 @@ struct Picture {
     width: c_uint,
     height: c_uint,
     color: VideoColor,
+    /// (stage 18) The planes' layout where the format (GStreamer's) is another's name for it: 4:4:0 as Y444, 12-bit
+    /// grey as GRAY16_LE (for KompozR's app sink only).
+    layout: Option<VideoPixelFormat>,
+    /// The frame's dynamic HDR metadata.
+    dynamic: Option<DynamicHdr>,
     /// Its planes are G, B and R (GBR formats).
     rgb: bool,
     /// Its chroma's subsampling (log2, across and down) and the bytes of a sample.
@@ -806,7 +978,8 @@ impl Held {
 }
 
 impl Picture {
-    /// The picture of a decoder's frame (its shown part), turned into a format GStreamer has where it has none.
+    /// The picture of a decoder's frame (its shown part) as decoded: 4:4:0 and 12-bit grey named as Y444 and
+    /// GRAY16_LE, their own layout in [`layout`](Picture::layout) (see [`converted`](Picture::converted)).
     fn of(frame: GpuVideoFrame) -> Option<Picture> {
         use VideoPixelFormat::*;
         let VideoBuffer::Planes { planes, .. } = &frame.buffer else { return None };
@@ -829,9 +1002,13 @@ impl Picture {
             I412 => "Y444_12LE",
             Gray8 => "GRAY8",
             Gray10 => "GRAY10_LE16",
-            I440 | I440_10 | I440_12 | Gray12 => return Picture::converted(frame),
+            I440 => "Y444",
+            I440_10 => "Y444_10LE",
+            I440_12 => "Y444_12LE",
+            Gray12 => "GRAY16_LE",
             _ => return None,
         };
+        let layout = matches!(format, I440 | I440_10 | I440_12 | Gray12).then_some(format);
         let (sx, sy) = format.chroma_shift();
         let s = format.sample_bytes();
         // (the shown part's start in each plane; chroma at its subsampling)
@@ -848,6 +1025,8 @@ impl Picture {
             width: w as c_uint,
             height: h as c_uint,
             color: frame.color,
+            layout,
+            dynamic: frame.dynamic_hdr,
             rgb,
             shift: (sx, sy),
             sample: s,
@@ -856,8 +1035,16 @@ impl Picture {
         })
     }
 
-    /// 4:4:0 as 4:4:4 (each chroma row twice), 12-bit grey as 4:2:0 with neutral chroma.
-    fn converted(frame: GpuVideoFrame) -> Option<Picture> {
+    /// A picture GStreamer has a name for: 4:4:0 as 4:4:4 (each chroma row twice), 12-bit grey as 4:2:0 with
+    /// neutral chroma (where downstream isn't KompozR's app sink).
+    fn converted(self) -> Option<Picture> {
+        match self.held {
+            Held::Frame(frame) => Picture::convert(frame),
+            Held::Bytes(_) => None,
+        }
+    }
+
+    fn convert(frame: GpuVideoFrame) -> Option<Picture> {
         use VideoPixelFormat::*;
         let VideoBuffer::Planes { data, planes } = &frame.buffer else { return None };
         let data = (**data).as_ref();
@@ -901,6 +1088,8 @@ impl Picture {
             width: w as c_uint,
             height: h as c_uint,
             color: frame.color,
+            layout: None,
+            dynamic: frame.dynamic_hdr,
             rgb: false,
             shift: if shift_y { (0, 0) } else { (1, 1) },
             sample: s.max(if shift_y { 1 } else { 2 }),

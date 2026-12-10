@@ -193,7 +193,7 @@ impl Ogg {
                 continue;
             }
             self.await_key = false;
-            self.ready.push_back(CodedFrame { pts_us: self.us(frame), key, data });
+            self.ready.push_back(CodedFrame { pts_us: self.us(frame), key, data, t35: None });
         }
     }
 }
@@ -238,7 +238,7 @@ impl Reader for Ogg {
                     let first = self.last.unwrap_or(0) + 1;
                     for (i, data) in std::mem::take(&mut self.unnumbered).into_iter().enumerate() {
                         let key = VideoCodec::Theora.is_key_frame(&data);
-                        self.ready.push_back(CodedFrame { pts_us: self.us(first + i as i64), key, data });
+                        self.ready.push_back(CodedFrame { pts_us: self.us(first + i as i64), key, data, t35: None });
                     }
                     continue;
                 }

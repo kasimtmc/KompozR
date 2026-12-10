@@ -24,7 +24,8 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  * late ones, the counts, the frame metadata listener the player's stats and displayed frame come from); each one it
  * renders goes straight to the native session's output ([KompozVideoDecoder.publish]): never to a Surface, so the
  * player's surfaces (KompozVideoBuffers, KompozVideoFrames, a native SurfaceView's) are left to MediaCodec's
- * renderer.
+ * renderer. (stage 18) With a native SurfaceView, the session shows these frames in a layer of its own in the view's
+ * window (its colours and HDR10 metadata told to the compositor), taken away when this renderer is disabled.
  */
 @OptIn(UnstableApi::class)
 internal class KompozVideoRenderer(
@@ -77,6 +78,8 @@ internal class KompozVideoRenderer(
     override fun onDisabled() {
         super.onDisabled()
         decoder = null
+        // (stage 18) its frames' layer off a native SurfaceView: MediaCodec's renderer draws there now
+        KompozVideoDecoder.rendererOff(session)
     }
 
     /** Never called: the output is [publisher] alone. */
