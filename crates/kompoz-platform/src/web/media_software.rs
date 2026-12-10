@@ -954,9 +954,15 @@ mod page {
         }
 
         fn tell_tracks(&self) {
-            let sound = self.sound.get() || self.own.borrow().is_some();
-            // (the one KompozR plays chosen; the element's as it was)
-            let own = self.own.borrow().as_ref().map(|o| o.id);
+            // (the one KompozR plays chosen — or will, its file coming for it —; the element's as it was)
+            let own = self.own.borrow().as_ref().map(|o| o.id).or_else(|| {
+                self.sound_fetch
+                    .borrow()
+                    .is_some()
+                    .then(|| self.info.sound.iter().find(|s| s.codec.is_some_and(|c| c.decodes())).map(|s| s.id))
+                    .flatten()
+            });
+            let sound = self.sound.get() || own.is_some();
             let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, own)
                 .into_iter()
                 .map(|mut t| {
