@@ -190,6 +190,38 @@ Vulkan), web (wasm32, WebGPU), macOS (AppKit, Metal; sürekli tümleştirmede).
 durumu koruyarak yeniden başlatma, önizlemeler, betikli ekran görüntüleri, kare profilleme (`KOMPOZ_PROFILE`,
 `KOMPOZ_TRACE`), her platform için paketleme, README ve rehber iki dilde, değişiklik günlüğü.
 
+**Aşama 17 — Medya.** Nucleus'un medya oynatıcısı ve motoru (her platformda: GStreamer, Media Foundation,
+AVFoundation, Media3, tarayıcının `<video>`'su), oynatma listeleri, izler ve altyazılar, ses efektleri, medya oturumu
+ve denetimleri, ses oynatıcı, uyarlamalı akışlar (HLS, DASH, Smooth Streaming) ve çevrimdışı indirmeler, Android'de
+videonun penceresi (dış yüzey, resim içinde resim), resimler ve JPEG çözücümüz. *Doğrulama:* her platformun medya
+denetimi (`media-check`), telefonda deneme.
+
+**Aşama 18 — Kendi çözücülerimiz ve platformların eksikleri.** KompozR'ın kendi video çözücüleri (AV1: rav1d'den,
+VP8/VP9, Theora) ve ses çözücüleri (Opus, Vorbis, FLAC, MP3), her motora bağlı: önce donanım ve platform, yoksa
+bizimki (`ExtensionRendererMode`); kendi motorumuz (kaplar, ses yolu, görüntü sesi izler), H.273'ün bütün renkleri,
+HDR10+ ve Dolby Vision, Android ve Windows'un yerel katmanları, web'de çözme işçisi (parça parça okuma, yalıtımlı
+sayfada iş parçacıkları), hızlı çekirdek sayımı; medya dönüştürücü, fotoğrafların renkleri (ICC, Ultra HDR), titreşim
+motoru, Vico grafikleri, kimlik doğrulama istemi; Rust yazımında `||`'sız lambdalar ve durum değişkenleri.
+*Doğrulama:* çözücüler başvuru çözücüleriyle bit bit (ya da standardın payı içinde), her motorun testleri, gösterinin
+başvuru resimleri, telefonda ölçüm ve deneme.
+
+**Aşama 19 — Platform bütünleştirme.** Önce küçük işler: JNI dize yardımcıları (UTF-16, `String[]`,
+`call_static_int`), Kotlin `vararg`'ının bir uygulama paketinin Rust işlevine iletilmesi, sürükle-bırakın cihazlarda
+(Android'de başka uygulamalardan; Windows'ta) ve tepsiye gizlemenin Wayland, X11 ve Win32'de elle denenmesi. Sonra:
+panonun değişikliğini izleme (Wayland data-control, XFixes, AddClipboardFormatListener, changeCount, Android'in
+dinleyicisi); zengin bildirimler (eylemler, ilerleme, yerinde güncelleme, kaldırma; Linux, Windows, Android, macOS);
+Android'de Activity olmadan çalışma (süreç düzeyinde döngü ve dağıtıcı, servisten giriş); Windows'ta yedek olarak
+Direct3D 11 arka ucu ve gerçek GPU'lu Windows test planı; Android'de açılır pencere başına odak
+(`isWindowFocused` bir iletişim kutusunun altında yanlış, Compose'daki gibi); tek kopya çalışma
+(`on_second_instance`, Wayland'de etkinleştirme belirtecinin iletilmesi). *Doğrulama:* her platformda testler,
+telefonda ve Windows bilgisayarda deneme.
+
+**Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
+seçimiyle; GStreamer parça parça, WPE WebKit üç yapıda), kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
+akış kaynağı ve Media Foundation altında HTTP'den VP9 HDR10+ da onunla), AAC-LC'nin patent durumunun doğrulanması ve
+kendi AAC-LC çözücümüz, kaçınılabilir `unsafe`'in denetimi. *Öneri (onaylanmadı):* kendi medya motorumuz
+(GStreamer'sız).
+
 ## 5. C++'tan devralınmayacak borçlar
 
 C++ sürümünün "bilinen sınırlamaları"ndan Rust'ta baştan doğru kurulacak olanlar:
