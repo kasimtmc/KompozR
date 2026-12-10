@@ -55,6 +55,9 @@ internal object KompozMediaLibrary {
     private const val SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
     private const val SEEK_MS = 10_000L
 
+    /** How long the session stays as the app's after the last playback bound to it goes. */
+    private const val LEAVE_MS = 3_000L
+
     private val main = Handler(Looper.getMainLooper())
 
     /** The application's context (the activity's, given as the app starts; the service's in its own process). */
@@ -132,8 +135,13 @@ internal object KompozMediaLibrary {
             val before = this.binding?.shown
             if (before != null) adapter?.show(before) else adapter?.clear()
         }
-        appLeft()
+        // (a moment later: a playback that leaves the screen as it scrolls, bound again as it comes back, keeps the
+        // session and its player rather than release them and make them anew each time, on the UI thread)
+        main.removeCallbacks(leftLater)
+        main.postDelayed(leftLater, LEAVE_MS)
     }
+
+    private val leftLater = Runnable { appLeft() }
 
     /** A bound playback's state changed: shown if it is the one shown, and the service started as it starts playing
      *  (its notification). */

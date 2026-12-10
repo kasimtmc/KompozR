@@ -668,7 +668,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The system's media controls (kompoz-media-session, kompoz-media-control) are one per app, as Nucleus's: the latest
   `MediaSessionBinding` (or `MediaSessionEffect`) shows its player. On the desktop and the web releasing any binding
   unregisters the app's controls (two players shown at once take turns); on Android the binding before it is shown
-  again.
+  again, and after the last one the session stays the app's for 3 s (a player scrolled out of a list and back keeps
+  it rather than make it anew).
 - Linux: an MPRIS player on the session bus (KompozR's own D-Bus client), checked on a bus of the tests' own and in
   the showcase's media check on a virtual kwin; KDE's and GNOME's media applets themselves haven't been looked at.
   Its `DesktopEntry` is the app's id (the desktop file KompozR's packages install), its rate 1 only (`Rate` set by the

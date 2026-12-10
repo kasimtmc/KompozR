@@ -245,6 +245,42 @@ fn bitmaps_are_composes() {
 }
 
 #[test]
+fn an_argb8888_bitmap_keeps_8_bit_pixels_as_the_general_path_does() {
+    // Every channel value under every alpha (a 256 x 256 picture: x the channel, y the alpha), stored through the
+    // 8-bit path (store, store_version, kept_argb8888 + replace_pixels) and through the general one (a pixel
+    // writer's parts): the same pixels kept, with alpha and without.
+    let srgb = &ColorSpaces::Srgb;
+    let mut premultiplied = Vec::with_capacity(256 * 256 * 4);
+    for a in 0..256u32 {
+        for c in 0..256u32 {
+            let p = c.min(a) as u8; // (premultiplied: never past the alpha)
+            let q = (c * 7 % 256).min(a) as u8;
+            premultiplied.extend_from_slice(&[p, q, (255 - c).min(a) as u8, a as u8]);
+        }
+    }
+    for has_alpha in [true, false] {
+        let general = ImageBitmap::new(256, 256, ImageBitmapConfig::Argb8888, has_alpha, srgb);
+        let mut writer = general.pixel_writer();
+        for band in 0..4 {
+            writer.put(0, band * 64, 256, 64, &premultiplied[band as usize * 64 * 256 * 4..]);
+        }
+        writer.finish(true);
+        let stored = ImageBitmap::new(256, 256, ImageBitmapConfig::Argb8888, has_alpha, srgb);
+        stored.store(&premultiplied, true);
+        let at_version = ImageBitmap::new(256, 256, ImageBitmapConfig::Argb8888, has_alpha, srgb);
+        let version = at_version.drawn_on_renderer();
+        at_version.store_version(&premultiplied, version);
+        let replaced = ImageBitmap::new(256, 256, ImageBitmapConfig::Argb8888, has_alpha, srgb);
+        assert!(replaced.replace_pixels(ImageBitmap::kept_argb8888(&premultiplied, has_alpha)));
+        let expected = general.cpu_copy().1;
+        for b in [&stored, &at_version, &replaced] {
+            assert!(b.cpu_copy().1 == expected, "has_alpha {has_alpha}");
+            assert!(b.pixels_current());
+        }
+    }
+}
+
+#[test]
 fn a_decoders_frame_is_the_renderers_until_replaced() {
     use kompoz_graphics::video::{GpuVideoFrame, VideoBuffer, VideoColor, VideoPixelFormat};
     use std::sync::Arc;

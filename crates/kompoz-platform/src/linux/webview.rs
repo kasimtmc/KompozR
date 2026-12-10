@@ -762,7 +762,7 @@ fn frame_of(buffer: Ptr) -> Option<WebFrame> {
                 *o = [i[2], i[1], i[0], i[3]];
             }
         }
-        Some(WebFrame { width: w, height: h, rgba })
+        Some(WebFrame::premultiplied(w, h, rgba))
     }
 }
 

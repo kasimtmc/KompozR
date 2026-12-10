@@ -385,6 +385,18 @@ impl Averages {
         cell.set(Self::average_time(time_nanos, cell.get()));
     }
 
+    /// A step held back by these averages, in a pause shorter than they say it takes: they are aged (a quarter
+    /// off). What a step took is only measured as it runs, so an average one long piece once raised — a platform
+    /// view made, a first use of something — would otherwise keep every later item of its content type from being
+    /// prefetched, each composed in the frame that shows it instead; aged a pause at a time, it lets the step run
+    /// again (pausable, it pauses as soon as its pieces take what the pause has), and what it takes then is
+    /// measured anew. (KompozR's own: Compose keeps a held-back average as it is.)
+    fn hold(cells: &[&Cell<i64>]) {
+        for cell in cells {
+            cell.set(cell.get() / 4 * 3);
+        }
+    }
+
     fn save_nested_prefetch_count(&self, count: i32) {
         let current = self.nested_prefetch_count.get();
         self.nested_prefetch_count.set(if current == UnspecifiedNestedPrefetchCount {
@@ -605,6 +617,8 @@ impl HandleAndRequest {
                 average.resume_time_nanos.get() + average.pause_time_nanos.get(),
             ) {
                 self.perform_pausable_composition(&key, &content_type, &average);
+            } else {
+                Averages::hold(&[&average.resume_time_nanos, &average.pause_time_nanos]);
             }
             if !self.is_composed() {
                 return true;
@@ -617,6 +631,7 @@ impl HandleAndRequest {
                 self.update_elapsed_and_available_time();
                 Averages::save(&average.apply_time_nanos, self.elapsed_time_nanos.get());
             } else {
+                Averages::hold(&[&average.apply_time_nanos]);
                 return true;
             }
         }
@@ -658,6 +673,7 @@ impl HandleAndRequest {
                     on_premeasured(self);
                 }
             } else {
+                Averages::hold(&[&average.measure_time_nanos]);
                 return true;
             }
         }

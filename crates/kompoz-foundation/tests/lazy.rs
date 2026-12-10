@@ -262,6 +262,76 @@ fn lazy_list_composes_the_next_item_in_a_pause() {
     assert!(made.borrow().is_empty() && rule.host().has_idle_work());
 }
 
+fn a_prefetch_held_back_by_one_long_item_runs_again() {
+    // One item whose composition took long (a platform view made, say: one piece that can't pause) raised what its
+    // content type's composition is reckoned to take past any pause: the items after it are held back at first,
+    // their estimate aged each pause that holds them, and composed between frames again within a few pauses —
+    // not left for the frame that shows each.
+    let state = LazyListState::new(0, 0);
+    let made = Rc::new(RefCell::new(Vec::<i32>::new()));
+    let slow = Rc::new(Cell::new(-1));
+    let scope = new_scope();
+    let (s, m, sl, sc) = (state.clone(), made.clone(), slow.clone(), scope.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            *sc.borrow_mut() = Some(remember_coroutine_scope());
+            let (m, sl) = (m.clone(), sl.clone());
+            LazyColumn(
+                modifier = Modifier.fill_max_size(),
+                state = Some(s.clone()),
+                content = move |this: &mut LazyListScope| {
+                    let (m, sl) = (m.clone(), sl.clone());
+                    this.items(100, move |i| {
+                        let m = m.clone();
+                        remember(move || m.borrow_mut().push(i));
+                        if sl.get() == i {
+                            std::thread::sleep(std::time::Duration::from_millis(40));
+                        }
+                        Box(modifier = Modifier.fill_max_width().height(500.dp()).test_tag(format!("page {i}")));
+                    });
+                },
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    let has_page = |i: i32| has(&rule, &format!("page {i}"));
+    let mut past = 0;
+    while has_page(past) {
+        past += 1;
+    }
+    // The next item is the slow one: composed in a long pause (40 ms in one piece).
+    slow.set(past);
+    scroll_by(&rule, &scope, &state, 10.0);
+    assert!(rule.host().has_idle_work());
+    made.borrow_mut().clear();
+    rule.host().idle(1_000_000_000);
+    assert_eq!(*made.borrow(), vec![past]);
+    rule.wait_for_idle();
+    // Scrolled on until the item after it is the one to prefetch.
+    let mut tries = 0;
+    while !(has_page(past) && !has_page(past + 1) && rule.host().has_idle_work()) && tries < 100 {
+        scroll_by(&rule, &scope, &state, 25.0);
+        tries += 1;
+    }
+    assert!(tries < 100);
+    made.borrow_mut().clear();
+    // Pauses of 5 ms: the first holds it back (40 ms reckoned); the estimate aged, it is composed in a later one.
+    rule.host().idle(5_000_000);
+    assert!(made.borrow().is_empty() && rule.host().has_idle_work());
+    let mut pauses = 1;
+    while !made.borrow().contains(&(past + 1)) && pauses < 30 {
+        rule.host().idle(5_000_000);
+        pauses += 1;
+    }
+    assert!(made.borrow().contains(&(past + 1)), "composed between frames again");
+    assert!(pauses < 30);
+    rule.wait_for_idle();
+    // The frame that shows it composes nothing new.
+    made.borrow_mut().clear();
+    scroll_by(&rule, &scope, &state, 500.0);
+    assert!(has_page(past + 1) && !made.borrow().contains(&(past + 1)));
+}
+
 fn lazy_list_state_opens_at_an_item() {
     // C++ 1907: remembered at item 500 before the list knows its count.
     let first = Rc::new(Cell::new(-1));
@@ -1837,6 +1907,7 @@ tests!(
     lazy_column_composes_only_what_is_visible,
     lazy_column_scrolls_and_disposes_items,
     lazy_list_composes_the_next_item_in_a_pause,
+    a_prefetch_held_back_by_one_long_item_runs_again,
     lazy_list_state_opens_at_an_item,
     lazy_column_stops_at_the_end,
     lazy_column_keys_keep_item_state,

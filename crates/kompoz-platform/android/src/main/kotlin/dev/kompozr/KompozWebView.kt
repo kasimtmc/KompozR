@@ -58,7 +58,10 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
     }
     private var reader: ImageReader? = null
     private var surface: Surface? = null
-    private var alive = true
+    // (read on the frames thread too)
+    @Volatile private var alive = true
+    /** Held while a frame is read on the frames thread, and while the reader is changed or closed. */
+    private val frameLock = Any()
     private val main = Handler(Looper.getMainLooper())
     private var bridgeName = ""
     private var capturing = false
@@ -83,9 +86,11 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
         alive = false
         (host.parent as? ViewGroup)?.removeView(host)
         web.destroy()
-        reader?.close()
+        synchronized(frameLock) {
+            reader?.close()
+            reader = null
+        }
         surface?.release()
-        reader = null
         surface = null
     }
 
@@ -96,16 +101,17 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
         if (width <= 0 || height <= 0) return
         val r = reader
         if (r != null && r.width == width && r.height == height) return
-        r?.close()
+        synchronized(frameLock) { r?.close() }
         surface?.release()
         // (read by the CPU: the frame is copied into KompozR's own image)
         val next = ImageReader.newInstance(
             width, height, PixelFormat.RGBA_8888, 3,
             HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
         )
-        reader = next
+        synchronized(frameLock) { reader = next }
         surface = next.surface
-        next.setOnImageAvailableListener({ frame(it) }, main)
+        // (its frames read, copied and made ready on a thread of their own: the UI thread only takes them)
+        next.setOnImageAvailableListener({ frame(it) }, frames)
         host.layoutParams = host.layoutParams.apply {
             this.width = width
             this.height = height
@@ -119,15 +125,18 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
         host.translationY = y
     }
 
+    /** A frame of the page, on the frames thread: copied and made as KompozR's image keeps it there (the reader
+     * not closed meanwhile: closing waits for it). */
     private fun frame(r: ImageReader) {
-        val image = r.acquireLatestImage() ?: return
-        try {
-            if (alive) {
+        synchronized(frameLock) {
+            if (!alive || r !== reader) return
+            val image = r.acquireLatestImage() ?: return
+            try {
                 val plane = image.planes[0]
                 nativeFrame(engine, plane.buffer, image.width, image.height, plane.rowStride)
+            } finally {
+                image.close()
             }
-        } finally {
-            image.close()
         }
     }
 
@@ -451,6 +460,13 @@ internal class KompozWebView private constructor(activity: KompozActivity, priva
     }
 
     companion object {
+        /** The thread the WebViews' frames are read on (one for all of them, made with the first). */
+        private val frames: Handler by lazy {
+            val thread = android.os.HandlerThread("kompoz-webview-frames")
+            thread.start()
+            Handler(thread.looper)
+        }
+
         /** The app's activity (set as it is created), where the pages' views are laid out. */
         @JvmStatic
         var activity: WeakReference<KompozActivity> = WeakReference(null)

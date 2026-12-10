@@ -445,10 +445,27 @@ impl ImageBitmap {
     /// (straight; Alpha8 its alpha alone; Rgb565 over black, rounded to 5, 6 and 5 bits as Skia stores them; an
     /// opaque one's over black), and, if `drawn`, a new version. Too few pixels: nothing.
     pub fn store(&self, premultiplied: &[u8], drawn: bool) {
-        if premultiplied.len() < self.width() as usize * self.height() as usize * 4 {
+        let n = self.width() as usize * self.height() as usize * 4;
+        if premultiplied.len() < n {
+            return;
+        }
+        if self.config() == ImageBitmapConfig::Argb8888 {
+            // (8 bits in, 8 bits kept: each channel a lookup, the same as the general path)
+            let rgba = kept_argb8888(&premultiplied[..n], self.has_alpha());
+            let writer = PixelWriter { bitmap: self.clone(), rgba, floats: Vec::new() };
+            writer.finish_as(if drawn { Stored::Drawn } else { Stored::Current });
             return;
         }
         self.keep(|i, c| premultiplied[i * 4 + c] as f32 / 255.0, if drawn { Stored::Drawn } else { Stored::Current });
+    }
+
+    /// For frame sources on a thread of their own (a WebView's page, stage 18): premultiplied RGBA, 8 bits a
+    /// channel, as an Argb8888 bitmap (with alpha: `has_alpha`) keeps them — exactly what [`store`](Self::store)
+    /// would keep —, made on any thread, for [`replace_pixels`](Self::replace_pixels) to take on the UI thread
+    /// without the per-pixel work there.
+    #[doc(hidden)]
+    pub fn kept_argb8888(premultiplied: &[u8], has_alpha: bool) -> Vec<u8> {
+        kept_argb8888(premultiplied, has_alpha)
     }
 
     /// For renderers on another thread (the render thread): what was drawn into it as of `version` — the version
@@ -457,7 +474,13 @@ impl ImageBitmap {
     /// one already), whatever was drawn into it since. Too few pixels: nothing.
     #[doc(hidden)]
     pub fn store_version(&self, premultiplied: &[u8], version: u64) {
-        if premultiplied.len() < self.width() as usize * self.height() as usize * 4 {
+        let n = self.width() as usize * self.height() as usize * 4;
+        if premultiplied.len() < n {
+            return;
+        }
+        if self.config() == ImageBitmapConfig::Argb8888 {
+            let rgba = kept_argb8888(&premultiplied[..n], self.has_alpha());
+            PixelWriter { bitmap: self.clone(), rgba, floats: Vec::new() }.finish_as(Stored::At(version));
             return;
         }
         self.keep(|i, c| premultiplied[i * 4 + c] as f32 / 255.0, Stored::At(version));
@@ -659,6 +682,32 @@ impl PixelWriter {
         p.cpu_version = version;
         p.blank = false;
     }
+}
+
+/// Premultiplied 8-bit RGBA as an Argb8888 bitmap keeps it (straight 8 bits; without alpha, opaque): each pixel
+/// what [`kept_pixel`] makes of it, through a table of what it makes of every channel and alpha (a channel's kept
+/// value depends only on it and the alpha), filled by `kept_pixel` itself.
+fn kept_argb8888(premultiplied: &[u8], has_alpha: bool) -> Vec<u8> {
+    static TABLE: std::sync::OnceLock<Box<[[u8; 256]; 256]>> = std::sync::OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let mut t = Box::new([[0u8; 256]; 256]);
+        for (a, row) in t.iter_mut().enumerate() {
+            for (c, kept) in row.iter_mut().enumerate() {
+                let (v, k) = (c as f32 / 255.0, a as f32 / 255.0);
+                let mut q = [0u8; 4];
+                kept_pixel(ImageBitmapConfig::Argb8888, true, [v, v, v, k], &mut q, None);
+                *kept = q[0];
+            }
+        }
+        t
+    });
+    let mut out = vec![0u8; premultiplied.len() / 4 * 4];
+    for (o, p) in out.as_chunks_mut::<4>().0.iter_mut().zip(premultiplied.as_chunks::<4>().0) {
+        let a = if has_alpha { p[3] } else { 255 };
+        let row = &table[a as usize];
+        *o = [row[p[0] as usize], row[p[1] as usize], row[p[2] as usize], a];
+    }
+    out
 }
 
 /// A premultiplied pixel (0..1) as `config` keeps it: into `q` (straight 8 bits; Alpha8 its alpha alone; Rgb565 over

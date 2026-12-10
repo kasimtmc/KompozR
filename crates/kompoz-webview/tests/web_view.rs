@@ -296,13 +296,29 @@ fn web_view_draws_its_frames_and_takes_input() {
     }));
     // Sized in px; a frame comes: drawn where the WebView is, at its size in px.
     assert!(log.borrow().iter().any(|l| l == "size 100x80 @2"), "{:?}", log.borrow());
-    made(&slot).events.frame(WebFrame { width: 100, height: 80, rgba: vec![200; 100 * 80 * 4] });
+    made(&slot).events.frame(WebFrame::premultiplied(100, 80, vec![200; 100 * 80 * 4]));
     rule.wait_for_idle();
     let canvas = rule.draw();
     assert_eq!(canvas.drawn_images.len(), 1);
     assert!(canvas.drawn_images[0].width() == 100 && canvas.drawn_images[0].height() == 80);
     assert_eq!(canvas.image_sources[0], Rect::new(0.0, 0.0, 100.0, 80.0));
     assert_eq!(canvas.image_destinations[0], Rect::new(0.0, 20.0, 100.0, 100.0));
+    // A frame made ready on the engine's own thread (kept there, as Android's are): the image holds what its
+    // premultiplied pixels make.
+    let premultiplied: Vec<u8> = (0..100 * 80)
+        .flat_map(|i: u32| {
+            let a = (i % 256) as u8;
+            [a / 2, a / 3, a, a]
+        })
+        .collect();
+    let (events, p) = (made(&slot).events.clone(), premultiplied.clone());
+    std::thread::spawn(move || events.frame(WebFrame::premultiplied(100, 80, p).kept())).join().unwrap();
+    rule.wait_for_idle();
+    let canvas = rule.draw();
+    let expected =
+        ImageBitmap::new(100, 80, ImageBitmapConfig::Argb8888, true, &kompoz_graphics::colorspace::ColorSpaces::Srgb);
+    expected.store(&premultiplied, true);
+    assert!(canvas.drawn_images.len() == 1 && canvas.drawn_images[0].cpu_copy().1 == expected.cpu_copy().1);
     // A press focuses it (the page is told, before the press: KompozR's focus moves as it is asked, where C++'s
     // came after the click) and goes to it in px; again, a double click — the page told it has the focus again on
     // that press too (the platform's own focus given back to it, wherever it went meanwhile).
