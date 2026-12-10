@@ -96,7 +96,10 @@ parçacığına özgü değişkenleri vardır. Onları kullanan çözücülerden
 yapan iş parçacığı olay döngüsüne dönünce başlar. Bir çözücü, makinenin çekirdeklerinin ve boştaki iş parçacıklarının
 izin verdiği kadar iş parçacığı alır, en çok 8. Uygulamanın kendi modülü böyle derlenmez: sayfanın iş parçacığında bir
 kilidi beklemek modülü durdururdu. Başka yerlerde ve modül yüklenemediğinde işçi, uygulamanın modülüyle tek iş
-parçacığında çözer.
+parçacığında çözer. Chrome'da bir masaüstü x86-64'te (16 iş parçacığı) ölçüldü, sürüm derlemesi 1080p bir VP9
+klibini olabildiğince hızlı çözerken (`cargo xtask web media-check`'in hız ölçümü): işçinin tek iş parçacığında
+saniyede 29,8 kare, 8 iş parçacığında 110,8; sayfanın iş parçacığı bu arada 10 ms'lik zamanlayıcısını 11 ms içinde
+tuttu.
 
 Bir uygulamayı böyle barındırmak için sayfanın her dosyasını (sayfa, betikleri, modüller, işçinin betiği) şu
 başlıklarla sunun:

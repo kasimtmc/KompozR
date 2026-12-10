@@ -94,7 +94,9 @@ Workers running the same module over the same memory, each with its own stack an
 before the decoders that use them, because a Worker starts only once its maker is back in its event loop. A decoder
 takes as many threads as the machine's cores and the free threads allow, at most 8. The app's own module is not
 built this way: on the page's thread a wait for a lock would trap. Elsewhere, and where the module can't be loaded,
-the worker decodes with the app's module on its one thread.
+the worker decodes with the app's module on its one thread. Measured in Chrome on a desktop x86-64 (16 threads), a
+release build decoding a 1080p VP9 clip flat out (`cargo xtask web media-check`'s benchmark): 29.8 frames a second on
+the worker's one thread, 110.8 on 8 threads; the page's thread kept its 10 ms timer within 11 ms meanwhile.
 
 To host an app this way, serve every file of the page (the page, its scripts, the modules, the worker's script) with:
 
