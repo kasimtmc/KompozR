@@ -6,10 +6,10 @@
 use super::{
     Container, Demuxed, DemuxedTrack, KeyIndex, Reader, SoundStream, Source, UNKNOWN_US, VideoStream, h273, reduced,
 };
-use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::probe::matroska::{audio_of, find, float, hdr_metadata, number, subtitles_of};
 use crate::probe::text;
 use crate::software_video::presenter::SourceNext;
+use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec};
 use crate::types::TrackType;
 use kompoz_graphics::video::ChromaSiting;
@@ -93,6 +93,9 @@ pub(super) struct Matroska {
     cluster: Option<(Option<u64>, i64)>,
     cluster_at: u64,
     pending: VecDeque<CodedFrame>,
+    /// The padding at the end of each pending frame (µs), and of the frame given last.
+    padding: VecDeque<i64>,
+    given_padding: i64,
     /// After a seek: frames until the first key frame at or after this time are passed over (a cue names a cluster;
     /// the key frame may be anywhere in it).
     await_key: Option<i64>,
@@ -280,16 +283,18 @@ impl Matroska {
             cluster: None,
             cluster_at: first,
             pending: VecDeque::new(),
+            padding: VecDeque::new(),
+            given_padding: 0,
             await_key: None,
         };
-        let info = Demuxed {
-            container: Container::Matroska,
-            webm,
-            tracks,
-            video: stream,
-            sound: sounds,
-            duration_us: duration.map_or(0, |d| (d * scale_ns as f64 / 1000.0) as i64),
-        };
+        let duration_us = duration.map_or(0, |d| (d * scale_ns as f64 / 1000.0).round() as i64);
+        // (a sound's end: the segment's duration (an encoder's padding, which DiscardPadding says, left out))
+        if duration_us > 0 {
+            for s in &mut sounds {
+                s.end_us = Some(duration_us);
+            }
+        }
+        let info = Demuxed { container: Container::Matroska, webm, tracks, video: stream, sound: sounds, duration_us };
         Some((reader, info))
     }
 
@@ -348,7 +353,17 @@ impl Matroska {
                             let group = source.read(e.data, e.size.unwrap_or(0));
                             let referenced = elements(&group).any(|(id, _)| id == REFERENCE_BLOCK);
                             if let Some(body) = elements(&group).find(|(id, _)| *id == BLOCK).map(|(_, b)| b) {
+                                let before = self.pending.len();
                                 self.block(body, time, Some(!referenced));
+                                // (DiscardPadding, signed nanoseconds: the last frame's end)
+                                let discard = find(&group, 0x75A2).map_or(0, |b| {
+                                    let v = b.iter().fold(0i64, |v, &x| (v << 8) | i64::from(x));
+                                    let bits = 64 - 8 * b.len().min(8) as u32;
+                                    (v << bits) >> bits
+                                });
+                                if discard > 0 && self.pending.len() > before {
+                                    *self.padding.back_mut().unwrap_or(&mut 0) = discard / 1000;
+                                }
                             }
                         }
                         _ => {}
@@ -389,6 +404,7 @@ impl Matroska {
                 self.await_key = None;
             }
             self.pending.push_back(CodedFrame { pts_us, key, data: data.to_vec() });
+            self.padding.push_back(0);
         }
     }
 
@@ -478,14 +494,20 @@ fn block_key(head: &[u8], track: u64, sound: bool) -> Option<(i16, bool)> {
 impl Reader for Matroska {
     fn next(&mut self, source: &mut Source) -> SourceNext {
         if self.read(source) {
+            self.given_padding = self.padding.pop_front().unwrap_or(0);
             self.pending.pop_front().map_or(SourceNext::End, SourceNext::Frame)
         } else {
             SourceNext::End
         }
     }
 
+    fn discard_us(&self) -> i64 {
+        self.given_padding
+    }
+
     fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64> {
         self.pending.clear();
+        self.padding.clear();
         self.cluster = None;
         let point = if self.cues.points.is_empty() {
             self.walk_to(source, us);
@@ -583,14 +605,8 @@ fn sound_stream(entry: &[u8], id: u64, codec_id: &str) -> (SoundStream, i64) {
         SoundCodec::of_matroska(codec_id, bits)
     };
     let delay_us = number(entry, 0x56AA).map_or(0, |ns| (ns / 1000) as i64);
-    let stream = SoundStream {
-        id,
-        codec: codec.filter(|_| !encoded),
-        config: private.to_vec(),
-        rate,
-        channels,
-        end_us: None,
-    };
+    let stream =
+        SoundStream { id, codec: codec.filter(|_| !encoded), config: private.to_vec(), rate, channels, end_us: None };
     (stream, delay_us)
 }
 

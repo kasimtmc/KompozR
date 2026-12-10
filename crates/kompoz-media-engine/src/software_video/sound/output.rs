@@ -56,9 +56,13 @@ pub fn sound_device_opener() -> Option<SoundDeviceOpener> {
     OPENER.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// Opens a device for `format`: the platform's, else a [`NullDevice`].
-pub fn open_sound_device(format: SoundFormat, feed: &Arc<SoundFeed>) -> Box<dyn SoundDevice> {
-    if let Some(open) = sound_device_opener() {
+/// Opens a device for `format`: `opener`'s (an engine's own), else the platform's, else a [`NullDevice`].
+pub fn open_sound_device(
+    format: SoundFormat,
+    feed: &Arc<SoundFeed>,
+    opener: Option<&SoundDeviceOpener>,
+) -> Box<dyn SoundDevice> {
+    if let Some(open) = opener.cloned().or_else(sound_device_opener) {
         match open(format, Arc::clone(feed)) {
             Ok(d) => return d,
             Err(e) => crate::util::TaggedLogger::new("SoftwareSound").w(|| format!("no sound output: {e}")),

@@ -6,7 +6,9 @@
 //! [`SoundFeed`]. The feed's clock ([`MediaClock`]) is what the picture follows.
 
 use super::codec::SoundDecoder;
-use super::output::{MediaClock, SoundDevice, SoundFeed, SoundFormat, mix_to_stereo, open_sound_device};
+use super::output::{
+    MediaClock, SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat, mix_to_stereo, open_sound_device,
+};
 use crate::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use crate::software_video::demux::UNKNOWN_US;
 use crate::software_video::presenter::{CodedSource, SourceNext};
@@ -42,6 +44,16 @@ pub struct SoundTiming {
     pub end_us: Option<i64>,
 }
 
+/// Where a stream is heard: the output a [`SoundDeviceOpener`] opens (none: the platform's).
+#[derive(Clone, Default)]
+pub struct SoundOutput(pub Option<SoundDeviceOpener>);
+
+impl std::fmt::Debug for SoundOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() { "SoundOutput(own)" } else { "SoundOutput(platform's)" })
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Settings {
     volume: f32,
@@ -66,6 +78,7 @@ struct Shared {
     skipper: Arc<SilenceSkipper>,
     ended: AtomicBool,
     decoded: AtomicU64,
+    output: SoundOutput,
 }
 
 /// The decoding side's state.
@@ -81,7 +94,7 @@ struct Pipeline {
     stretch: TimeStretch,
     applied: (f32, bool),
     /// Where the next decoded sample is, in media µs (none: not known yet).
-    next_us: Option<i64>,
+    next_us: Option<f64>,
     /// Samples before this are dropped (a seek's target; the stream's start).
     from_us: i64,
     decoded: Vec<f32>,
@@ -124,12 +137,13 @@ impl SoftwareSound {
         clock: Arc<MediaClock>,
         effects: Arc<AudioEffects>,
         skipper: Arc<SilenceSkipper>,
+        output: SoundOutput,
         events: Box<dyn Fn(SoundEvent) + Send>,
     ) -> SoftwareSound {
         let format = SoundFormat { rate: decoder.sample_rate().max(8000), channels: decoder.channels() };
         let feed = SoundFeed::new(format, FEED_MS);
         feed.flush(0);
-        let device = open_sound_device(format, &feed);
+        let device = open_sound_device(format, &feed, output.0.as_ref());
         let device_format = device.format();
         feed.set_latency_us(device.latency_us());
         clock.set_feed(Some(Arc::clone(&feed)));
@@ -145,6 +159,7 @@ impl SoftwareSound {
             skipper,
             ended: AtomicBool::new(false),
             decoded: AtomicU64::new(0),
+            output,
         });
         let pipeline = Pipeline {
             source,
@@ -312,7 +327,7 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
         let mut device = lock(&shared.device);
         if device.as_ref().is_some_and(|d| d.lost()) {
             let feed = Arc::clone(&lock(&shared.feed));
-            let mut d = open_sound_device(p.format, &feed);
+            let mut d = open_sound_device(p.format, &feed, shared.output.0.as_ref());
             d.set_running(lock(&shared.control).playing);
             *device = Some(d);
         }
@@ -362,6 +377,11 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
                 }
             };
             p.reformat(shared, &feed);
+            // (padding at the packet's end, dropped)
+            let discard =
+                ((p.source.discard_us() * i64::from(p.format.rate) + 500_000) / 1_000_000).clamp(0, frames as i64);
+            let frames = frames - discard as usize;
+            p.decoded.truncate(frames * p.format.channels.max(1));
             p.place(f.pts_us, frames);
             p.process(shared, settings, false);
         }
@@ -415,7 +435,7 @@ impl Pipeline {
         let new = SoundFeed::new(format, FEED_MS);
         new.flush(at);
         new.set_running(feed.is_running());
-        let mut device = open_sound_device(format, &new);
+        let mut device = open_sound_device(format, &new, shared.output.0.as_ref());
         device.set_running(feed.is_running());
         self.device_format = device.format();
         new.set_latency_us(device.latency_us());
@@ -428,31 +448,37 @@ impl Pipeline {
     /// stream's end dropped.
     fn place(&mut self, pts_us: i64, frames: usize) {
         let rate = i64::from(self.format.rate.max(1));
-        if pts_us != UNKNOWN_US && frames > 0 && self.next_us.is_none_or(|n| (n - pts_us).abs() > RESYNC_US) {
-            self.next_us = Some(pts_us);
+        // (the time counted on in samples (exactly, not in whole µs) from the last time taken from a packet)
+        if pts_us != UNKNOWN_US
+            && frames > 0
+            && self.next_us.is_none_or(|n| (n - pts_us as f64).abs() > RESYNC_US as f64)
+        {
+            self.next_us = Some(pts_us as f64);
         }
         let Some(start) = self.next_us else {
             // (no time known yet: the decoder warms up, nothing heard)
             self.decoded.clear();
             return;
         };
-        self.next_us = Some(start + frames as i64 * 1_000_000 / rate);
+        let us_per_frame = 1_000_000.0 / rate as f64;
+        self.next_us = Some(start + frames as f64 * us_per_frame);
         let c = self.format.channels.max(1);
         let mut keep_from = 0usize;
-        if start < self.from_us {
-            keep_from = (((self.from_us - start) * rate + 999_999) / 1_000_000) as usize;
+        // (times to the nearest sample: a container's µs are a sample's time rounded)
+        if start < self.from_us as f64 {
+            keep_from = ((self.from_us as f64 - start) / us_per_frame).round() as usize;
         }
         let mut keep_to = frames;
         if let Some(end) = self.timing.end_us
-            && start + frames as i64 * 1_000_000 / rate > end
+            && start + frames as f64 * us_per_frame > end as f64
         {
-            keep_to = (((end - start).max(0) * rate) / 1_000_000) as usize;
+            keep_to = ((end as f64 - start).max(0.0) / us_per_frame).round() as usize;
         }
         let keep_from = keep_from.min(frames);
         let keep_to = keep_to.clamp(keep_from, frames);
         self.decoded.truncate(keep_to * c);
         self.decoded.drain(..keep_from * c);
-        self.pending_us = start + keep_from as i64 * 1_000_000 / rate;
+        self.pending_us = (start + keep_from as f64 * us_per_frame).round() as i64;
     }
 
     /// The samples kept through the effects, the speed, the volume and the device's channels, into `pending`.
@@ -475,7 +501,7 @@ impl Pipeline {
             // (what the stretcher held, from where its output got to)
             let held = self.stretch.latency_frames();
             self.stretch.drain(&mut self.stretched);
-            (self.next_us.unwrap_or(start_us) as f64 - held * 1_000_000.0 / rate) as i64
+            (self.next_us.unwrap_or(start_us as f64) - held * 1_000_000.0 / rate) as i64
         } else {
             self.stretch.process(&self.decoded, &mut self.stretched);
             let in_end = start_us as f64 + (self.decoded.len() / c) as f64 * 1_000_000.0 / rate;

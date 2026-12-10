@@ -160,7 +160,9 @@ pub(super) fn streams(source: &mut Source) -> Vec<OggStream> {
             f.1.extend(packets.into_iter().take(3));
         }
         // (every stream's headers read: the first page of sound of each comes after them)
-        if found.iter().all(|f| f.1.len() >= 3 || f.1.first().is_some_and(|h| h.starts_with(b"OpusHead")) && f.1.len() >= 2)
+        if found
+            .iter()
+            .all(|f| f.1.len() >= 3 || f.1.first().is_some_and(|h| h.starts_with(b"OpusHead")) && f.1.len() >= 2)
             && p.flags & 2 == 0
         {
             break;
@@ -283,6 +285,8 @@ pub(super) struct OggSound {
     last_block: Option<usize>,
     /// Header packets are passed over at the start.
     headers_done: bool,
+    /// The last granule position read.
+    previous: Option<i64>,
 }
 
 impl OggSound {
@@ -290,11 +294,9 @@ impl OggSound {
     pub(super) fn open(source: &mut Source, streams: Vec<OggStream>, want: Option<u64>) -> Option<(OggSound, Demuxed)> {
         let chosen = match want {
             Some(id) => streams.iter().find(|s| s.stream.id == id)?.clone(),
-            None => streams
-                .iter()
-                .find(|s| s.stream.codec.is_some_and(SoundCodec::decodes))
-                .or(streams.first())?
-                .clone(),
+            None => {
+                streams.iter().find(|s| s.stream.codec.is_some_and(SoundCodec::decodes)).or(streams.first())?.clone()
+            }
         };
         let mut pages = Vec::new();
         let mut p = 0u64;
@@ -347,6 +349,7 @@ impl OggSound {
             ready: VecDeque::new(),
             last_block: None,
             headers_done: false,
+            previous: None,
         };
         Some((reader, info))
     }
@@ -369,6 +372,9 @@ impl OggSound {
 
     fn take(&mut self, p: &Page) {
         let packets = self.assembler.page(p);
+        if packets.is_empty() && p.granule != -1 {
+            self.previous = Some(p.granule);
+        }
         let packets: Vec<Vec<u8>> = packets
             .into_iter()
             .filter(|packet| {
@@ -383,15 +389,31 @@ impl OggSound {
             return;
         }
         let lengths: Vec<Option<i64>> = packets.iter().map(|packet| self.length(packet)).collect();
-        // (counted back from the page's granule position: each packet ends where the next starts)
         let mut times = vec![UNKNOWN_US; packets.len()];
-        if p.granule != -1 {
+        if p.flags & 4 != 0 && p.granule != -1 {
+            // (the last page: counted on from the page before (its granule position may end the stream before its
+            // last packet does: the end's padding, dropped); the first packet after a reset gives nothing)
+            let mut at = self.previous.unwrap_or(0);
+            for (i, n) in lengths.iter().enumerate() {
+                times[i] = self.stream.us(at);
+                match n {
+                    Some(n) => at += n,
+                    None if i == 0 => {}
+                    None => break,
+                }
+            }
+        } else if p.granule != -1 {
+            // (counted back from the page's granule position: each packet ends where the next starts; a first page
+            // whose position is less than its packets' samples starts the stream later)
             let mut end = p.granule;
             for i in (0..packets.len()).rev() {
                 let Some(n) = lengths[i] else { break };
                 end -= n;
                 times[i] = self.stream.us(end);
             }
+        }
+        if p.granule != -1 {
+            self.previous = Some(p.granule);
         }
         for (data, pts_us) in packets.into_iter().zip(times) {
             self.ready.push_back(CodedFrame { pts_us, key: true, data });
@@ -433,6 +455,7 @@ impl Reader for OggSound {
         // (the last page ending before the target: reading starts after it, its granule position the time of the
         // packet that starts there)
         let i = self.pages.partition_point(|&(_, g)| self.stream.us(g) < us);
+        self.previous = None;
         if i == 0 {
             self.at = 0;
             self.assembler = Assembler::default();

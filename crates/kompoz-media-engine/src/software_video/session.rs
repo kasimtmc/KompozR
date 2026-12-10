@@ -6,7 +6,7 @@
 
 use super::demux::{Demuxed, VideoDemuxer};
 use super::presenter::{PresentationClock, PresenterEvent, SoftwareVideo};
-use super::sound::{MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundTiming};
+use super::sound::{MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundTiming};
 use super::{SoftwareVideoDecoder, VideoCodec};
 use crate::audio::{AudioEffects, SilenceSkipper};
 use crate::engine::{
@@ -29,6 +29,7 @@ pub struct SoftwareEngine {
     opener: SourceOpener,
     mode: ExtensionRendererMode,
     audio_only: bool,
+    sound: SoundOutput,
 }
 
 impl std::fmt::Debug for SoftwareEngine {
@@ -46,7 +47,19 @@ impl SoftwareEngine {
 
     /// An engine reading through `opener` (the web: a fetched file's bytes).
     pub fn with_opener(config: &EngineConfig, opener: SourceOpener) -> SoftwareEngine {
-        SoftwareEngine { opener, mode: config.extension_renderer_mode, audio_only: config.audio_only }
+        SoftwareEngine {
+            opener,
+            mode: config.extension_renderer_mode,
+            audio_only: config.audio_only,
+            sound: SoundOutput::default(),
+        }
+    }
+
+    /// The engine playing its sound on `opener`'s output (by default, the platform's:
+    /// [`set_sound_device_opener`](super::sound::set_sound_device_opener)).
+    pub fn with_sound_output(mut self, opener: super::sound::SoundDeviceOpener) -> SoftwareEngine {
+        self.sound = SoundOutput(Some(opener));
+        self
     }
 
     /// Whether this engine plays a file: a container it reads whose video or a sound KompozR decodes.
@@ -179,6 +192,7 @@ impl PlaybackEngine for SoftwareEngine {
             headers: headers.clone(),
             mode: self.mode,
             audio_only: self.audio_only,
+            sound_output: self.sound.clone(),
             listener,
             shared: Arc::clone(&session.shared),
             clock: Arc::clone(&session.clock),
@@ -262,6 +276,7 @@ struct Shared {
     /// What the file is (for a sound track chosen later), and the opener's arguments.
     info: Option<Demuxed>,
     reopen: Option<(SourceOpener, String, BTreeMap<String, String>)>,
+    output: SoundOutput,
     /// The sound track played, and the one chosen by the app (none: the default).
     sound_track: Option<u64>,
     chosen_sound: Option<u64>,
@@ -301,6 +316,7 @@ struct Opening {
     headers: BTreeMap<String, String>,
     mode: ExtensionRendererMode,
     audio_only: bool,
+    sound_output: SoundOutput,
     listener: SessionListener,
     shared: Arc<Mutex<Shared>>,
     clock: Arc<MediaClock>,
@@ -329,8 +345,9 @@ fn start_sound(
         let s = lock(shared);
         let (opener, uri, headers) = s.reopen.clone()?;
         let stream = s.info.as_ref()?.sound.iter().find(|t| t.id == id)?.clone();
-        (opener, uri, headers, stream)
+        (opener, uri, headers, (stream, s.output.clone()))
     };
+    let (stream, output) = stream;
     let codec = stream.codec.filter(|c| c.decodes())?;
     let source = opener(&uri, &headers)?;
     let demuxer = VideoDemuxer::open_sound(source, id)?;
@@ -383,6 +400,7 @@ fn start_sound(
         Arc::clone(clock),
         Arc::clone(effects),
         Arc::clone(skipper),
+        output,
         Box::new(events),
     ));
     if at_us > 0 {
@@ -431,7 +449,20 @@ fn seek_all(s: &mut Shared, clock: &MediaClock, us: i64, exact: bool, told: bool
 }
 
 fn open_session(o: Opening) {
-    let Opening { opener, uri, headers, mode, audio_only, listener, shared, clock, output, effects, skipper } = o;
+    let Opening {
+        opener,
+        uri,
+        headers,
+        mode,
+        audio_only,
+        sound_output,
+        listener,
+        shared,
+        clock,
+        output,
+        effects,
+        skipper,
+    } = o;
     let fail = |kind, message: String| {
         let s = lock(&shared);
         if !s.released {
@@ -458,6 +489,7 @@ fn open_session(o: Opening) {
         let mut s = lock(&shared);
         s.info = Some(info.clone());
         s.reopen = Some((Arc::clone(&opener), uri.clone(), headers.clone()));
+        s.output = sound_output;
     }
     if video_codec.is_none() && sound_id.is_none() {
         let tracks = tracks_of(&info, None);
@@ -496,7 +528,10 @@ fn open_session(o: Opening) {
                             let at = if to_key { pts_us } else { target };
                             clock.set_position_us(at);
                             // (to the key frame: the sound goes there too)
-                            if to_key && at != target && let Some(sound) = &s.sound {
+                            if to_key
+                                && at != target
+                                && let Some(sound) = &s.sound
+                            {
                                 sound.seek(at);
                             }
                             listener.on_seek_completed(at / 1000);

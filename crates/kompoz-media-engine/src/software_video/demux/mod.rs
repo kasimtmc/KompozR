@@ -156,6 +156,10 @@ pub struct Demuxed {
 trait Reader: Send {
     fn next(&mut self, source: &mut Source) -> SourceNext;
     fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64>;
+    /// The padding at the end of the frame just given (µs).
+    fn discard_us(&self) -> i64 {
+        0
+    }
 }
 
 /// The file, read within bounds.
@@ -280,6 +284,10 @@ impl CodedSource for VideoDemuxer {
 
     fn seek(&mut self, us: i64) -> Option<i64> {
         self.reader.seek(&mut self.source, us)
+    }
+
+    fn discard_us(&self) -> i64 {
+        self.reader.discard_us()
     }
 }
 

@@ -4,9 +4,9 @@
 //! VP8 (`vp08`) are KompozR's; the others are listed.
 
 use super::{Container, Demuxed, DemuxedTrack, KeyIndex, Reader, SoundStream, Source, VideoStream, h273, reduced};
-use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::probe::mp4::{hdr_metadata, rotation};
 use crate::software_video::presenter::SourceNext;
+use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec};
 use crate::types::TrackType;
 use kompoz_graphics::video::container::{be32, be64, boxes, child};
@@ -193,7 +193,14 @@ impl Mp4 {
             (Some(d), Some(s)) if d > 0 && s > 0 && d != u64::from(u32::MAX) => (d as f64 * 1e6 / f64::from(s)) as i64,
             _ => last + step,
         };
-        let info = Demuxed { container: Container::Mp4, webm: false, tracks: listed, video, sound: sounds, duration_us };
+        // (a sound's end: the movie's duration (the edit list leaves an encoder's padding out))
+        if movie_duration.is_some_and(|d| d > 0 && d != u64::from(u32::MAX)) {
+            for s in &mut sounds {
+                s.end_us = Some(duration_us);
+            }
+        }
+        let info =
+            Demuxed { container: Container::Mp4, webm: false, tracks: listed, video, sound: sounds, duration_us };
         Some((Mp4 { samples, keys, next: 0 }, info))
     }
 }
