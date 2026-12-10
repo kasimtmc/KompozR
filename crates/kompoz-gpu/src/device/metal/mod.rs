@@ -400,6 +400,8 @@ impl Device for MetalDevice {
             P::Rgba8 => &[(MTLPixelFormat::RGBA8Unorm, Format::Rgba8)],
             P::Rgb10a2 => &[(MTLPixelFormat::RGB10A2Unorm, Format::Rgb10a2)],
             P::Rgba16f => &[(MTLPixelFormat::RGBA16Float, Format::Rgba16f)],
+            // (software decoders' layouts, in memory: never IOSurfaces)
+            _ => return None,
         };
         let mut ids = Vec::new();
         for (i, &(pixel_format, format)) in planes.iter().enumerate() {

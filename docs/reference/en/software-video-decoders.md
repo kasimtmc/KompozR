@@ -24,9 +24,25 @@ decoder.reset(); // after a seek: the next frame must be a key frame
 
 A `Frame` is planar Y'CbCr, top row first: 8-bit samples one byte each, 10- and 12-bit ones two (little-endian, the value in the low bits). Its planes are what a GPU video frame takes as they are, with no colour conversion on the CPU. It also says the bit depth, the subsampling, the colour space (with its ITU-T H.273 code points), whether the range is full, the size VP9 asks the picture be shown at, and whether it is a key frame. Cloning a frame is cheap (the buffer is shared); the decoder reuses a buffer once no frame holds it. An empty packet (a frame the encoder dropped) gives the last frame again, marked `repeated`.
 
-VP9 decodes a frame's tile columns on separate threads (`Vp9Decoder::with_threads(n)` sets how many; 1 keeps all on the caller's thread). The hot loops are written so the compiler vectorizes them; on x86-64 a copy built for AVX2 runs where the CPU has it, AArch64 uses NEON, and on the web WebAssembly's SIMD is used when the app is built with `-C target-feature=+simd128`.
+Both decoders use threads (`Vp9Decoder::with_threads(n)` and `Vp8Decoder::with_threads(n)` set how many, `new()` takes the machine's cores up to 8; 1 keeps all on the caller's thread). VP9 decodes a frame's tile columns on separate threads, superblock row by row; with more threads than tile columns (libvpx's row multithreading), each tile column's thread only parses its blocks and every thread reconstructs superblock rows as they get parsed, several rows at once. VP8 decodes on the caller's thread, or, when the stream has several token partitions and there are four threads or more, half the threads decode macroblock rows at once (one a partition at most), as libvpx does. Both hand each decoded row to the loop filter, which runs on the other threads at the same time as a wavefront of rows (each row at most at the block behind the one the row above has finished, as libvpx's threads do), so the frame's filtering overlaps its decoding. Every thread count gives the same, bit-exact frames. The loop filters work a whole edge of a superblock (macroblock) at once, every sample with its own filter, as libvpx's SIMD filters do. The hot loops are written so the compiler vectorizes them; on x86-64 a copy built for AVX2 runs where the CPU has it, AArch64 uses NEON, and on the web WebAssembly's SIMD is used when the app is built with `-C target-feature=+simd128`.
 
-Speed, measured on a desktop x86-64 (16 threads, AVX2) while the machine was busy with other work: 1080p VP9 (4 tile columns) about 43 frames a second on one thread and 56 with its tile threads (10-bit: 45); 1080p VP8 about 53 on one thread. A phone decodes slower; a platform decoder, where there is one, is still the first choice.
+Speed, measured on a desktop x86-64 (16 threads, AVX2) while the machine was busy with other work, in frames a second on 1, 2, 4 and 8 threads: 1080p VP9 with 4 tile columns 60, 100, 132, 163 (10-bit: 59, 99, 180, 168); with one tile column 77, 130, 172, 178; 1080p VP8 with one token partition 152, 161, 212, 203, with eight 104, 131, 167, 217. A phone decodes slower; a platform decoder, where there is one, is still the first choice.
+
+## Showing the frames
+
+A `Frame` becomes a frame for the video renderer without a copy. With kompoz-graphics' `vpx` feature, the `SoftwareFrame` trait (`kompoz_graphics::video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The player's engines don't use the decoders yet.
+
+```rust
+use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
+
+if let Some(frame) = decoder.decode(&packet)? {
+    // BT.709's primaries, transfer and matrix, as the container says.
+    let hints = StreamHints { h273: Some((1, 1, 1)), ..StreamHints::default() };
+    if let Some(video) = frame.into_video_frame(&hints) {
+        bitmap.show_video_frame(std::sync::Arc::new(video));
+    }
+}
+```
 
 ## Licences and patents
 

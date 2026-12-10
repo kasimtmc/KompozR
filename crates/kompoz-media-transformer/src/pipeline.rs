@@ -185,6 +185,8 @@ struct SequenceAudio {
 /// One item's sound being made.
 struct ItemSound {
     decoder_done: bool,
+    /// The decoder's frames placed so far, from the item's start (where its next samples belong).
+    placed_frames: i64,
     stretch: Option<TimeStretch>,
     format: kompoz_media_engine::export::PcmFormat,
     processors: Vec<Arc<Mutex<dyn AudioProcessor>>>,
@@ -237,7 +239,8 @@ impl SequenceAudio {
         let (ch, rate) = (f.channel_count.max(1) as usize, f.sample_rate.max(1) as u32);
         let mix = (ch != self.channels).then(|| ChannelMixingMatrix::create(ch, self.channels));
         let resampler = (rate != self.rate).then(|| Resampler::new(self.channels, rate, self.rate));
-        self.stream = Some(ItemSound { decoder_done: false, stretch, format, processors, mix, resampler });
+        self.stream =
+            Some(ItemSound { decoder_done: false, placed_frames: 0, stretch, format, processors, mix, resampler });
         Ok(())
     }
 
@@ -254,17 +257,29 @@ impl SequenceAudio {
         match decoder.next_samples().map_err(decoding_error)? {
             None => end = true,
             Some((t, mut samples)) => {
-                // (before the clip: dropped; past it: cut, and the end)
-                if t < item.start_us {
-                    let skip = ((item.start_us - t) * rate / 1_000_000) as usize * channels;
-                    samples.drain(..skip.min(samples.len()));
+                // The item's first buffer placed by its time (what comes before the clip's start dropped, a seek
+                // landing after it preceded by silence: the clip starts where it says); the rest one after another,
+                // by their count, where a decoder's times say little (a phone's AAC decoder, its 256-frame delay
+                // taken off its first buffer only, labels the rest 5.3 ms ahead of their sound); a jump of over
+                // 200 ms (a stream missing a stretch) followed, as Media3's audio sink does.
+                let at = item.start_us + s.placed_frames * 1_000_000 / rate;
+                // (rounded: times are whole µs, a frame isn't)
+                let gap = ((t - at) as f64 * rate as f64 / 1e6).round() as i64;
+                let slack = if s.placed_frames == 0 { 0 } else { rate / 5 };
+                if gap > slack {
+                    let mut filled = vec![0.0; gap as usize * channels];
+                    filled.append(&mut samples);
+                    samples = filled;
+                } else if gap < -slack {
+                    samples.drain(..((-gap) as usize * channels).min(samples.len()));
                 }
-                let t0 = t.max(item.start_us);
+                let t0 = at;
                 let frames_left = ((item.end_us - t0).max(0) * rate / 1_000_000) as usize;
                 if samples.len() / channels >= frames_left {
                     samples.truncate(frames_left * channels);
                     end = true;
                 }
+                s.placed_frames += (samples.len() / channels) as i64;
                 if let Some(st) = &mut s.stretch {
                     st.set(item.map.speed_at(t0 - item.start_us), true);
                     st.process(&samples, &mut raw);

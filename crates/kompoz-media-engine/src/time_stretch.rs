@@ -18,7 +18,8 @@ pub struct TimeStretch {
     input: Vec<f32>,
     /// The last window's tail, cross-faded into the next window (WSOLA).
     tail: Vec<f32>,
-    /// Where the next window is taken from, in input frames (fractional: hops of `(window - overlap) · speed`).
+    /// Where the next window is taken from, in input frames (fractional: hops of `(window - overlap) · speed`): the
+    /// best continuation is searched for around it (`search` frames either side), the input before it kept for that.
     position: f64,
     window: usize,
     overlap: usize,
@@ -116,37 +117,50 @@ impl TimeStretch {
     fn wsola(&mut self, out: &mut Vec<f32>) {
         let c = self.channels;
         let (window, overlap, search) = (self.window, self.overlap, self.search);
-        let hop = (window - overlap) as f64 * self.speed;
+        let piece_len = window - overlap;
+        let hop = piece_len as f64 * self.speed;
+        // A piece is played at 1× within itself: taken from where the output's place maps to, its sound would
+        // drift across it (up to a piece's length × (1 − 1/speed): 30 ms early at 0.5×, 15 ms late at 2×). Taken
+        // half that earlier or later, its middle is where it belongs, the sound on time on average.
+        let bias = piece_len as f64 / 2.0 * (self.speed - 1.0);
+        // (input kept behind `position`: the search's and the bias's reach)
+        let history = search + (piece_len / 2).max(1) * 3 / 2 + 1;
         loop {
             let frames = self.input.len() / c;
-            let start = self.position.floor() as usize;
-            if start + 2 * search + window > frames {
+            let centre = (self.position + bias).floor().max(0.0) as usize;
+            if centre + search + window > frames {
                 break;
             }
-            // The offset (0..2·search) where the input best continues the last window's tail.
+            // The offset (−search..search, as 0..2·search from `centre − search`) where the input best continues
+            // the last window's tail: centred on where the piece belongs, the centre kept where all are alike (in
+            // silence). (Searched only forwards, the sound came `search` early: 30 ms at 0.5×.)
+            let first = search.saturating_sub(centre);
             let best = if self.tail.is_empty() {
                 search
             } else {
-                let mut best = (0usize, f32::MIN);
-                for k in (0..=2 * search).step_by(if self.rate > 24_000 { 2 } else { 1 }) {
-                    let at = (start + k) * c;
+                let score = |k: usize| {
+                    let at = (centre + k - search) * c;
                     let candidate = &self.input[at..at + overlap * c];
                     let (mut dot, mut energy) = (0.0f32, 1e-9f32);
                     for (a, b) in candidate.iter().zip(&self.tail) {
                         dot += a * b;
                         energy += a * a;
                     }
-                    let score = dot / energy.sqrt();
-                    if score > best.1 {
-                        best = (k, score);
+                    dot / energy.sqrt()
+                };
+                let mut best = (search, score(search));
+                for k in (first..=2 * search).step_by(if self.rate > 24_000 { 2 } else { 1 }) {
+                    let v = score(k);
+                    if v > best.1 + 1e-6 {
+                        best = (k, v);
                     }
                 }
                 best.0
             };
-            let at = (start + best) * c;
+            let at = (centre + best - search) * c;
             let piece = &self.input[at..at + window * c];
             if self.tail.is_empty() {
-                out.extend_from_slice(&piece[..(window - overlap) * c]);
+                out.extend_from_slice(&piece[..piece_len * c]);
             } else {
                 for i in 0..overlap {
                     let t = (i as f32 + 0.5) / overlap as f32;
@@ -154,11 +168,11 @@ impl TimeStretch {
                         out.push(self.tail[i * c + k] * (1.0 - t) + piece[i * c + k] * t);
                     }
                 }
-                out.extend_from_slice(&piece[overlap * c..(window - overlap) * c]);
+                out.extend_from_slice(&piece[overlap * c..piece_len * c]);
             }
-            self.tail = piece[(window - overlap) * c..].to_vec();
+            self.tail = piece[piece_len * c..].to_vec();
             self.position += hop;
-            let drop = (self.position.floor() as usize).min(frames);
+            let drop = (self.position.floor() as usize).saturating_sub(history).min(frames);
             self.input.drain(..drop * c);
             self.position -= drop as f64;
         }
@@ -222,5 +236,49 @@ mod tests {
         let mut out = Vec::new();
         s.process(&input[..100], &mut out);
         assert_eq!(out, &input[..100]);
+    }
+}
+
+#[cfg(test)]
+mod timing_tests {
+    use super::*;
+
+    /// The energy-weighted centre (s) of a mono signal.
+    fn centre(samples: &[f32], rate: u32) -> f32 {
+        let (mut sum, mut weighted) = (0.0f64, 0.0f64);
+        for (i, v) in samples.iter().enumerate() {
+            let e = f64::from(v * v);
+            sum += e;
+            weighted += e * i as f64;
+        }
+        (weighted / sum / f64::from(rate)) as f32
+    }
+
+    #[test]
+    fn sound_keeps_its_time_through_the_stretch() {
+        // A 200 ms tone burst centred at 1.1 s of 3 s of silence: at each speed its centre at 1.1 s / speed, within
+        // 8 ms (0.25×, a burst four times as long with its edges repeated: 40 ms). Before the windows were centred,
+        // it came 33 ms early at 0.5× and 100 ms early at 0.25×.
+        let rate = 48_000;
+        let input: Vec<f32> = (0..3 * rate as usize)
+            .map(|i| {
+                let t = i as f32 / rate as f32;
+                if (1.0..1.2).contains(&t) { (t * 523.0 * std::f32::consts::TAU).sin() * 0.5 } else { 0.0 }
+            })
+            .collect();
+        for (speed, within) in
+            [(0.5f32, 0.008), (0.75, 0.008), (1.5, 0.008), (2.0, 0.008), (3.0, 0.008), (4.0, 0.008), (0.25, 0.04)]
+        {
+            let mut s = TimeStretch::new(1, rate);
+            s.set(speed, true);
+            let mut out = Vec::new();
+            for chunk in input.chunks(1024) {
+                s.process(chunk, &mut out);
+            }
+            s.drain(&mut out);
+            let got = centre(&out, rate);
+            let want = 1.1 / speed;
+            assert!((got - want).abs() < within, "{speed}x: the burst's centre at {got} s, want {want} s");
+        }
     }
 }

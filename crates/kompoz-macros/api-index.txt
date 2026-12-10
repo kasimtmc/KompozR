@@ -1206,6 +1206,7 @@ kompoz-material3-adaptive/pane_scaffolds kompozable FocusingScaffold rrr crates/
 kompoz-runtime/macros kompozable Forwarding rr crates/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros lambdas Forwarding 2/1:on_click:f0 crates/kompoz-runtime/tests/macros.rs
 * super FractionLazyLayoutCacheWindow - LazyLayoutCacheWindow
+* super Frame - SoftwareFrame
 * super FrameRateElement - ModifierNodeElement
 * super FrameRateNode - ModifierNode
 kompoz-platform/app_core kompozable Framer r crates/kompoz-platform/tests/app_core.rs
@@ -3407,6 +3408,7 @@ kompoz-material3/floating_toolbar kompozable TrailingContent - crates/kompoz-mat
 * super TransformableState - KtClassOf
 * super TransformableState - ScrollableStateEq
 * lambdas TransformableState 1/0:on_transformation:F4 crates/kompoz-foundation/src/gestures/transformable_state.rs
+* kompozable TransformerCheck - examples/showcase/src/media_check/transformer.rs
 * kompozable TransitionAnimatedContent rrrrrrr crates/kompoz-animation/src/animated_content.rs
 * lambdas TransitionAnimatedContent 7/2:transition_spec:V1,5:mutable_transform_spec:V1,6:content:F2 crates/kompoz-animation/src/animated_content.rs
 * kompozable TransitionAnimatedVisibility rrrrrrr crates/kompoz-animation/src/animated_visibility.rs

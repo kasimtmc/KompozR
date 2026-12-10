@@ -165,6 +165,19 @@ const _: () = {
                 Self::P016 => "P016",
                 Self::I420 => "I420",
                 Self::I010 => "I010",
+                Self::I012 => "I012",
+                Self::I422 => "I422",
+                Self::I210 => "I210",
+                Self::I212 => "I212",
+                Self::I444 => "I444",
+                Self::I410 => "I410",
+                Self::I412 => "I412",
+                Self::I440 => "I440",
+                Self::I440_10 => "I440_10",
+                Self::I440_12 => "I440_12",
+                Self::Gray8 => "Gray8",
+                Self::Gray10 => "Gray10",
+                Self::Gray12 => "Gray12",
                 Self::Bgra8 => "Bgra8",
                 Self::Rgba8 => "Rgba8",
                 Self::Rgb10a2 => "Rgb10a2",
@@ -183,6 +196,16 @@ const _: () = {
                 Self::Bt709 => "Bt709",
                 Self::Bt2020 => "Bt2020",
                 Self::Identity => "Identity",
+                Self::Fcc => "Fcc",
+                Self::Smpte240 => "Smpte240",
+                Self::YCgCo => "YCgCo",
+                Self::YCgCoRe => "YCgCoRe",
+                Self::YCgCoRo => "YCgCoRo",
+                Self::Bt2020Constant => "Bt2020Constant",
+                Self::St2085 => "St2085",
+                Self::ChromaticityDerived => "ChromaticityDerived",
+                Self::ChromaticityDerivedConstant => "ChromaticityDerivedConstant",
+                Self::ICtCp => "ICtCp",
             });
         }
     }
@@ -201,6 +224,25 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::video::SdrCurve;
+    impl ::kompoz_runtime::kt::KtToString for SdrCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Gamma22 => "Gamma22",
+                Self::Gamma28 => "Gamma28",
+                Self::Smpte240 => "Smpte240",
+                Self::Log100 => "Log100",
+                Self::Log316 => "Log316",
+                Self::Xvycc => "Xvycc",
+                Self::Bt1361 => "Bt1361",
+                Self::Srgb => "Srgb",
+                Self::St428 => "St428",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::video::ColorPrimaries;
     impl ::kompoz_runtime::kt::KtToString for ColorPrimaries {
         fn kt_write(&self, out: &mut String) {
@@ -210,6 +252,11 @@ const _: () = {
                 Self::Bt601_625 => "Bt601_625",
                 Self::Bt2020 => "Bt2020",
                 Self::DisplayP3 => "DisplayP3",
+                Self::Bt470M => "Bt470M",
+                Self::Film => "Film",
+                Self::Xyz => "Xyz",
+                Self::DciP3 => "DciP3",
+                Self::Ebu3213 => "Ebu3213",
             });
         }
     }

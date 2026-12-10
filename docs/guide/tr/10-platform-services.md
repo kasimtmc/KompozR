@@ -761,7 +761,10 @@ Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
 Her platform için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
 KompozR'ın VP8 ve VP9 için kendi yazılım çözücüleri (`kompoz-vpx`, bir platformun kendi çözücüsü olmadığı yerler için),
-hızları, lisans ve patent durumları: [yazılım video çözücüleri](../../reference/tr/software-video-decoders.md).
+hızları, lisans ve patent durumları: [yazılım video çözücüleri](../../reference/tr/software-video-decoders.md);
+AV1 için (`kompoz-av1`): [AV1 çözücüsü](../../reference/tr/av1-decoder.md). Çizici, verdikleri her kare düzenini
+(8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, düzlemlerde RGB, tek renkli) çizer; düzlemleri çözücünün yazdığı
+gibi verilir.
 
 ## Android'in medya motorları
 

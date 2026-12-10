@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 // ---- The model ------------------------------------------------------------------------------------------------------
 
-fn pq_to_nits(e: f64) -> f64 {
+pub fn pq_to_nits(e: f64) -> f64 {
     let (m1, m2) = (2610.0 / 16384.0, 2523.0 / 4096.0 * 128.0);
     let (c1, c2, c3) = (3424.0 / 4096.0, 2413.0 / 4096.0 * 32.0, 2392.0 / 4096.0 * 32.0);
     let p = e.clamp(0.0, 1.0).powf(1.0 / m2);
@@ -36,7 +36,7 @@ fn nits_to_pq(nits: f64) -> f64 {
 }
 
 /// BT.2390's EETF (no black level): content peaking at `peak` under `target`, cd/m².
-fn eetf(nits: f64, peak: f64, target: f64) -> f64 {
+pub fn eetf(nits: f64, peak: f64, target: f64) -> f64 {
     if peak <= target {
         return nits.min(target);
     }
@@ -55,18 +55,18 @@ fn eetf(nits: f64, peak: f64, target: f64) -> f64 {
     pq_to_nits(e2.min(1.0) * pq_peak)
 }
 
-fn hlg_to_scene(e: f64) -> f64 {
+pub fn hlg_to_scene(e: f64) -> f64 {
     let (a, b, c) = (0.17883277, 0.28466892, 0.55991073);
     if e <= 0.5 { e * e / 3.0 } else { (((e - c) / a).exp() + b) / 12.0 }
 }
 
-fn srgb_encode(v: f64) -> f64 {
+pub fn srgb_encode(v: f64) -> f64 {
     let a = v.abs();
     let e = if a <= 0.0031308 { a * 12.92 } else { 1.055 * a.powf(1.0 / 2.4) - 0.055 };
     if v < 0.0 { -e } else { e }
 }
 
-fn byte(v: f64) -> u8 {
+pub fn byte(v: f64) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
@@ -137,7 +137,7 @@ fn quadrant_frame(w: i32, h: i32, codes: [[u16; 3]; 4], ten: bool, color: VideoC
 }
 
 /// The frame drawn at `w` × `h` (it shown at that size) for `target`, on an RGBA8 target cleared black, read back.
-fn draw(g: &mut Gpu, frame: GpuVideoFrame, w: i32, h: i32, target: VideoTarget) -> Pixels {
+pub fn draw(g: &mut Gpu, frame: GpuVideoFrame, w: i32, h: i32, target: VideoTarget) -> Pixels {
     let bitmap = ImageBitmap::new(w, h, ImageBitmapConfig::Argb8888, false, &ColorSpaces::Srgb);
     bitmap.show_video_frame(Arc::new(frame));
     g.renderer.set_video_target(target);
@@ -186,7 +186,7 @@ fn off(p: [u8; 4], want: [u8; 3]) -> i32 {
     (0..3).map(|i| (p[i] as i32 - want[i] as i32).abs()).max().unwrap_or(0)
 }
 
-const SDR: VideoTarget =
+pub const SDR: VideoTarget =
     VideoTarget { hdr: false, sdr_white_nits: 203.0, peak_nits: 203.0, headroom: 1.0, wide_gamut: false };
 const HDR: VideoTarget =
     VideoTarget { hdr: true, sdr_white_nits: 203.0, peak_nits: 1000.0, headroom: 1000.0 / 203.0, wide_gamut: false };

@@ -53,7 +53,10 @@ pub fn hardware_frame(image: Image, reader: Arc<ImageReader>, desc: &VideoDescri
     }
     // SAFETY: the image's buffer, referenced for the frame (let go of by HeldImage).
     unsafe { AHardwareBuffer_acquire(buffer) };
-    let size = image.size();
+    // (the buffer's own size, which the renderer imports: a decoder's is aligned — 1366 × 766 pictures come in
+    // 1376 × 768 buffers on Snapdragon 8 Gen 3 — the picture its crop; the image's size is the reader's, and taken
+    // for the buffer's it squeezed the padding into the picture)
+    let size = hardware_buffer_size(buffer);
     let crop = image.crop();
     let held = HeldImage { image: Some(image), buffer, _reader: reader };
     let mut frame = desc.frame(buffer as usize, 0, size, crop, held);

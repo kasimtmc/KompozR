@@ -761,7 +761,10 @@ platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
 
 KompozR's own software decoders for VP8 and VP9 (`kompoz-vpx`, for where a platform has no decoder of its own), their
-speed and their licence and patent situation: [software video decoders](../../reference/en/software-video-decoders.md).
+speed and their licence and patent situation: [software video decoders](../../reference/en/software-video-decoders.md);
+for AV1 (`kompoz-av1`): [the AV1 decoder](../../reference/en/av1-decoder.md). The renderer draws every frame layout
+they give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, RGB in planes, monochrome), their planes handed over
+as the decoder wrote them.
 
 ## Android's media engines
 
