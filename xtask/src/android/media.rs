@@ -127,6 +127,113 @@ fn fixture(dir: &Path) -> Result<PathBuf, String> {
     Ok(out)
 }
 
+/// (stage 18) The fixtures of KompozR's own decoders in the engines (examples/showcase/src/media_check/own.rs): the
+/// frame-numbered clips of kompoz-platform's tests/media/make-software.sh, and made here with ffmpeg once into
+/// `dir` (nothing downloaded) the same pictures as Theora in Matroska, VP9 profile 2 and 10-bit AV1, a VP9 picture
+/// with Vorbis (English) and Opus (French) tracks, 6 s of a 440 Hz tone in each sound codec, and an Opus with a
+/// silence in it (2 s of tone, 3 s of silence, 3 s of tone); and make-advanced.sh's HDR10+ clip as VP9 in WebM.
+fn own_fixtures(workspace: &Path, dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let media = workspace.join("crates/kompoz-platform/tests/media");
+    for name in ["sw-theora.ogv", "sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv"] {
+        std::fs::copy(media.join(name), dir.join(name)).map_err(|e| format!("{name}: {e}"))?;
+    }
+    // (make-software.sh's picture)
+    let pic = "color=c=black:s=160x96:r=10:d=2,drawbox=x=0:y=0:w=40:h=48:c=white:t=fill,\
+               drawbox=x=40:y=0:w=40:h=48:c=yellow:t=fill,drawbox=x=80:y=0:w=40:h=48:c=lime:t=fill,\
+               drawbox=x=120:y=0:w=40:h=48:c=red:t=fill,format=yuv420p,\
+               geq=lum='if(between(Y\\,64\\,87)*lt(X\\,8*(N+1))\\,235\\,p(X\\,Y))':cb='p(X\\,Y)':cr='p(X\\,Y)'";
+    let pic10 = format!("{pic},format=yuv420p10le");
+    let tone = |seconds: u32| format!("sine=f=440:d={seconds}:r=48000");
+    let vp9 = ["-c:v", "libvpx-vp9", "-g", "10", "-b:v", "200k", "-deadline", "realtime", "-cpu-used", "8"];
+    let made: [(&str, Vec<String>); 10] = [
+        ("sw-theora.mkv", args(&[&["-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", &tone(2)][..], &[
+            "-c:v", "libtheora", "-g", "10", "-q:v", "7", "-c:a", "libvorbis", "-q:a", "0",
+        ]])),
+        ("sw-vp9-p2.webm", args(&[&["-f", "lavfi", "-i", &pic10][..], &vp9, &["-profile:v", "2"]])),
+        ("sw-av1-10.mkv", args(&[&["-f", "lavfi", "-i", &pic10][..], &[
+            "-c:v", "libaom-av1", "-g", "10", "-cpu-used", "8", "-crf", "30",
+        ]])),
+        ("sw-tracks.mkv", args(&[&["-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", &tone(2)][..], &[
+            "-f", "lavfi", "-i", "sine=f=880:d=2:r=48000", "-map", "0:v", "-map", "1:a", "-map", "2:a",
+        ], &vp9, &[
+            "-c:a:0", "libvorbis", "-c:a:1", "libopus", "-metadata:s:a:0", "language=eng",
+            "-metadata:s:a:1", "language=fra",
+        ]])),
+        ("sw-tone.ogg", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "libvorbis"]])),
+        ("sw-tone.opus", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "libopus"]])),
+        ("sw-tone.flac", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "flac"]])),
+        ("sw-tone.mp3", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "libmp3lame"]])),
+        ("sw-tone.mp2", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "mp2"]])),
+        ("sw-gap.opus", args(&[&["-f", "lavfi", "-i", &tone(8)][..], &[
+            "-af", "volume='if(between(t,2,5),0,1)':eval=frame", "-c:a", "libopus",
+        ]])),
+    ];
+    // (VP9 with HDR10+ in WebM's BlockAdditional, FFmpeg's libvpx-vp9 carrying make-advanced.sh's HDR10+ HEVC's)
+    let hdr10plus = media.join("hdr10plus.mp4").to_string_lossy().into_owned();
+    let vp9_hdr10plus: (&str, Vec<String>) = (
+        "sw-vp9-hdr10plus.webm",
+        args(&[&["-i", &hdr10plus][..], &["-c:v", "libvpx-vp9", "-profile:v", "2", "-pix_fmt", "yuv420p10le"], &[
+            "-deadline", "realtime", "-cpu-used", "8",
+        ]]),
+    );
+    for (name, args) in made.into_iter().chain([vp9_hdr10plus]) {
+        let out = dir.join(name);
+        if out.is_file() {
+            continue;
+        }
+        let status = Command::new("ffmpeg")
+            .args(["-y", "-loglevel", "error"])
+            .args(&args)
+            .arg(&out)
+            .status()
+            .map_err(|e| format!("ffmpeg ({name}): {e}"))?;
+        if !status.success() {
+            let _ = std::fs::remove_file(&out);
+            return Err(format!("ffmpeg ({name}): {status}"));
+        }
+    }
+    Ok(())
+}
+
+fn args(parts: &[&[&str]]) -> Vec<String> {
+    parts.iter().flat_map(|p| p.iter().map(|a| a.to_string())).collect()
+}
+
+/// (stage 18) The own decoders' steps held to what each expected (`own: <file> <mode>: expect …` in the app's log,
+/// then the engines' "KompozR's <mime> decoder (…)" lines until the next step): what each step's decoders were.
+fn own_decoders_as_expected(log: &str) -> Result<Vec<String>, String> {
+    let mut steps: Vec<(String, String, Vec<String>)> = Vec::new();
+    for line in log.lines() {
+        if let Some((_, step)) = line.split_once("media check: own: ") {
+            let (what, expect) = step.split_once(": expect ").unwrap_or((step, ""));
+            steps.push((what.trim().to_string(), expect.trim().to_string(), Vec::new()));
+        } else if let Some((_, decoder)) = line.split_once("media player: KompozR's ")
+            && let Some(step) = steps.last_mut()
+        {
+            step.2.push(decoder.trim().to_string());
+        }
+    }
+    if steps.is_empty() {
+        return Err("no step of KompozR's own decoders in the log".into());
+    }
+    let mut said = Vec::new();
+    for (what, expect, decoders) in steps {
+        let wrong = match expect.as_str() {
+            "KompozR's" => decoders.is_empty(),
+            "the device's" => !decoders.is_empty(),
+            _ => false,
+        };
+        if wrong {
+            return Err(format!("{what}: {expect} expected, KompozR's decoders: {decoders:?}"));
+        }
+        if !expect.is_empty() {
+            said.push(format!("{what}: {expect} ({})", decoders.join(", ")));
+        }
+    }
+    Ok(said)
+}
+
 /// What the server saw: requests served, and refused (no header).
 #[derive(Default)]
 pub(crate) struct Seen {
@@ -274,7 +381,12 @@ fn verdict(log: &str) -> Option<Result<(), String>> {
 
 pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     super::ci::boot(o)?;
-    super::ci::prepare(o)?;
+    // (a phone's settings — its rotation, its screen kept on, its animations — are its owner's: it is only woken)
+    if super::phone::emulator(o) {
+        super::ci::prepare(o)?;
+    } else {
+        adb(o, &["shell", "input", "keyevent", "KEYCODE_WAKEUP"])?;
+    }
     let abi =
         String::from_utf8_lossy(&adb_output(o, &["shell", "getprop ro.product.cpu.abi"], None)?).trim().to_string();
     let apk = match &o.apk {
@@ -282,6 +394,8 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         None => super::build(workspace, &Options { abis: vec![abi], ..o.clone() })?,
     };
     let fixture = fixture(&workspace.join("target/android-media"))?;
+    let own = workspace.join("target/android-media/own");
+    own_fixtures(workspace, &own)?;
     let body = std::fs::read(&fixture).map_err(|e| format!("{}: {e}", fixture.display()))?;
     let (seen, stop) = (Arc::new(Seen::default()), Arc::new(AtomicBool::new(false)));
     let port = server(Files::One(body), seen.clone(), stop.clone())?;
@@ -305,6 +419,9 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
             run_as(o, &format!("mkdir -p files/advanced && cp /data/local/tmp/kompoz-{clip} files/advanced/{clip}"))?;
         }
         run_as(o, "echo $PWD/files/advanced/ > files/kompoz-media-advanced")?;
+        // (stage 18) KompozR's own decoders' fixtures, in the app's files.
+        adb(o, &["push", &own.to_string_lossy(), "/data/local/tmp/kompoz-own"])?;
+        run_as(o, "rm -rf files/own && cp -r /data/local/tmp/kompoz-own files/own && echo $PWD/files/own/ > files/kompoz-media-own")?;
         run_as(
             o,
             &format!(
@@ -320,8 +437,24 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         let import = if o.engine.as_deref() == Some("exoplayer") { "1" } else { "''" };
         adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", import])?;
         adb(o, &["logcat", "-c"])?;
+        // (the app's log kept from its start: a long run's first lines may leave the device's buffer)
+        let kept = std::env::temp_dir().join(format!("kompoz-media-log-{}.txt", std::process::id()));
+        let file = std::fs::File::create(&kept).map_err(|e| format!("{}: {e}", kept.display()))?;
+        let mut logcat = super::adb_command(o)
+            .args(["logcat", "-v", "brief", "-s", "kompoz:*"])
+            .stdout(file)
+            .spawn()
+            .map_err(|e| format!("adb logcat: {e}"))?;
         adb(o, &["shell", "am", "start", "-W", "-n", ACTIVITY])?;
-        follow(o)?;
+        let followed = follow(o);
+        let _ = logcat.kill();
+        let _ = logcat.wait();
+        let log = std::fs::read_to_string(&kept).unwrap_or_default();
+        let _ = std::fs::remove_file(&kept);
+        followed?;
+        for step in own_decoders_as_expected(&log)? {
+            println!("media check: {step}");
+        }
         resumed_by_play_key(o)
     })();
     let _ = adb(o, &["shell", "setprop", "debug.kompoz.hardware_buffers", "''"]);
@@ -346,8 +479,9 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     let _ = run_as(
         o,
         "rm -f files/kompoz-media-check files/kompoz-media-server files/kompoz-media-streams files/kompoz-media-fixture.mkv \
-         files/kompoz-media-engine files/kompoz-media-advanced && rm -rf files/advanced",
+         files/kompoz-media-engine files/kompoz-media-advanced files/kompoz-media-own && rm -rf files/advanced files/own",
     );
+    let _ = adb(o, &["shell", "rm", "-rf", "/data/local/tmp/kompoz-own"]);
     let _ = adb(o, &["shell", "rm", "-f", "/data/local/tmp/kompoz-media-fixture.mkv"]);
     for clip in ADVANCED {
         let _ = adb(o, &["shell", "rm", "-f", &format!("/data/local/tmp/kompoz-{clip}")]);
@@ -521,6 +655,26 @@ mod tests {
         assert!(lists(output, SERVICE));
         assert!(!lists("No services found\n", SERVICE));
         assert!(!lists("dev.kompozr.showcase/dev.kompozr.media.KompozPlaybackServiceX\n", SERVICE));
+    }
+
+    #[test]
+    fn the_own_decoders_steps_are_held_to_what_they_expect() {
+        let log = "I/kompoz: media check: own: a.webm PREFER: expect KompozR's\n\
+                   I/kompoz: media player: KompozR's video/x-vnd.on2.vp9 decoder (ExoPlayer)\n\
+                   I/kompoz: media check: frame 0\n\
+                   I/kompoz: media check: own: a.webm ON: expect the device's\n\
+                   I/kompoz: media check: own: b.mkv ON: expect either\n\
+                   I/kompoz: media player: KompozR's video/av01 decoder (MediaCodec engine)\n\
+                   I/kompoz: media check: own: done\n\
+                   I/kompoz: media player: KompozR's audio/opus decoder (ExoPlayer)\n";
+        let said = own_decoders_as_expected(log).unwrap();
+        assert_eq!(said.len(), 3);
+        assert!(said[0].starts_with("a.webm PREFER: KompozR's (video/x-vnd.on2.vp9"));
+        let wrong = log.replace("a.webm ON: expect the device's", "a.webm ON: expect KompozR's");
+        assert!(own_decoders_as_expected(&wrong).is_err());
+        let wrong = log.replace("b.mkv ON: expect either", "b.mkv ON: expect the device's");
+        assert!(own_decoders_as_expected(&wrong).is_err());
+        assert!(own_decoders_as_expected("I/kompoz: media check: passed\n").is_err());
     }
 
     #[test]

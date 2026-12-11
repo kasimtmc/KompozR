@@ -57,7 +57,7 @@ const FIXTURES: [(&str, &str); 4] = [
 ];
 
 /// The frame number a picture (RGBA, `w` × `h`) shows: its foot's white bar's width in eighths of the width of 160.
-fn frame_number(w: i32, h: i32, rgba: &[u8]) -> f32 {
+pub(super) fn frame_number(w: i32, h: i32, rgba: &[u8]) -> f32 {
     let y = (76 * h / 96).min(h - 1);
     let white = (0..w)
         .filter(|x| {
@@ -69,7 +69,7 @@ fn frame_number(w: i32, h: i32, rgba: &[u8]) -> f32 {
 }
 
 /// The top's bars where they are (within a decoder's conversion of them).
-fn bars(w: i32, h: i32, rgba: &[u8], what: &str) -> Result<(), String> {
+pub(super) fn bars(w: i32, h: i32, rgba: &[u8], what: &str) -> Result<(), String> {
     let want = [
         ("white", 20, [235, 235, 235]),
         ("yellow", 60, [235, 235, 16]),
@@ -87,7 +87,7 @@ fn bars(w: i32, h: i32, rgba: &[u8], what: &str) -> Result<(), String> {
 
 /// The picture on the output now (read back as drawn): its frame number checked to be `frame`, its bars; what holds
 /// it.
-async fn shows(p: &MediaPlaybackState, platform: &Platform, frame: f32, what: &str) -> Result<&'static str, String> {
+pub(super) async fn shows(p: &MediaPlaybackState, platform: &Platform, frame: f32, what: &str) -> Result<&'static str, String> {
     let output = p.video_output().ok_or("no video output")?;
     let (w, h, rgba, kind) =
         picture(platform, &output).await.ok_or_else(|| format!("{what}: no picture on the output"))?;
@@ -379,13 +379,15 @@ async fn large(p: &MediaPlaybackState, url: &str) -> Result<(), String> {
     Ok(())
 }
 
-async fn fixture(
+/// A fixture's checks (see [`FIXTURES`]): ready, its video track, frame 0, exact and key-frame seeks, playing, a
+/// thumbnail; what held its first frame.
+pub(super) async fn fixture(
     p: &MediaPlaybackState,
     platform: &Platform,
     uri: &str,
     mime: &str,
     decoder: &str,
-) -> Result<(), String> {
+) -> Result<&'static str, String> {
     open(p, uri, Vec::new()).await?;
     ensure!(
         (1900..=2100).contains(&p.duration_ms()) && (p.video_width(), p.video_height()) == (160, 96),
@@ -423,7 +425,10 @@ async fn fixture(
 
     p.set_seek_mode(SeekMode::EXACT);
     seek(p, 1450).await;
-    shows(p, platform, 14.0, "an exact seek to 1450 ms").await?;
+    // (Media3's renderers — its decoders' and KompozR's alike — skip the frames before an exact seek's position:
+    // ExoPlayer shows the first frame at or after it, frame 15; the other engines the frame containing it)
+    let exact = if decoder == "exoplayer" && mime != "video/theora" { 15.0 } else { 14.0 };
+    shows(p, platform, exact, "an exact seek to 1450 ms").await?;
     ensure!((1440..=1460).contains(&p.position_ms()), "an exact seek to 1450 ms is at {} ms", p.position_ms());
     p.set_seek_mode(SeekMode::CLOSEST_SYNC);
     seek(p, 1450).await;
@@ -450,7 +455,7 @@ async fn fixture(
     let right = (n - 14.0).abs() < 1.0;
     ensure!(right, "the thumbnail at 1450 ms shows frame {n:.1}");
     say(&format!("a thumbnail at 1450 ms: {w}x{h}, frame 14"));
-    Ok(())
+    Ok(kind)
 }
 
 /// (stage 18) A sound-only file (2 s of Vorbis) played by KompozR alone: ready, its track KompozR's (named by KompozR's

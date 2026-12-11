@@ -285,6 +285,10 @@ async fn steps(
     // (stage 17 V8) Which engine runs: KompozR's own MediaCodec engine has steps of its own.
     let mediacodec = cfg!(target_os = "android") && default_android_engine() == AndroidEngine::MediaCodec;
     say(if mediacodec { "engine: MediaCodec (KompozR's own)" } else { "engine: the platform's default" });
+    // (stage 18) KompozR's own decoders in the engine, where the xtask gave their fixtures.
+    if let Some(base) = option("KOMPOZ_MEDIA_OWN", "kompoz-media-own", true) {
+        super::own::steps(&base, &platform, mediacodec).await?;
+    }
     let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
     let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
     let ended = Rc::new(Cell::new(0));
