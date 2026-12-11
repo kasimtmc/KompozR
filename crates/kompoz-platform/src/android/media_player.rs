@@ -233,10 +233,10 @@ impl PlaybackEngine for ExoPlayerEngine {
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
         // (stage 18) A picture Media3 doesn't read — Theora's: no extractor of Media3's lists it — played by the
-        // MediaCodec engine, whose reader is KompozR's own (local media by its first bytes, HTTP by the name `.ogv`)
-        if !self.config.audio_only
-            && self.config.extension_renderer_mode != kompoz_media_engine::ExtensionRendererMode::OFF
-            && super::mediacodec::has_own_video(uri, &media3::headers_bytes(headers))
+        // MediaCodec engine, whose reader is KompozR's own (local media by its first bytes, HTTP by the name `.ogv`).
+        // With `OFF` too: its codec error says why (Media3's would be an unsupported container's, a source error);
+        // and for an audio-only player, which plays an Ogg's sound beside it there.
+        if super::mediacodec::has_own_video(uri, &media3::headers_bytes(headers))
         {
             log_line(
                 "kompoz: media player: Theora video: played by KompozR's MediaCodec engine (Media3 doesn't read it)",

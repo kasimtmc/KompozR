@@ -77,7 +77,11 @@ biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
   BlockAdditional'ı).
 - **MediaCodec (Android)**: cihazın çözücüsü yalnızca MediaCodecList izin profilini listeliyorsa sayılır (10 bit için
   AV1 Main10, VP9 profil 1-3); yoksa KompozR'ın çözücüsü, kareleri sesin saatine göre zamanlanır. MediaExtractor'ın
-  okumadığı Theora'yı KompozR ayıklar. Yerel bir SurfaceView varsa kareler onun penceresinin bir alt yüzeyine gider
+  okumadığı Theora'yı KompozR ayıklar; bir Ogg'da onun yanındaki Vorbis'i ya da Opus'u da (KompozR'ın çözücüleri
+  çözer; `OFF` hiçbirini oynatmaz: bir çözücü hatası). ExoPlayer bu dosyaları bu motora verir, `OFF` iken de.
+  KompozR'ın çözdüğü bir Matroska ya da WebM görüntüsünü de KompozR ayıklar: VP9'un WebM'in BlockAdditional'ındaki
+  HDR10+'ı kareleriyle gelir (bazı cihazlarda MediaExtractor hiç vermez). Başka yerlerde anahtar kareye arama,
+  hedeften önceki son anahtar kareye bit akışının dediğiyle varır (MediaExtractor işaret noktasına varır). Yerel bir SurfaceView varsa kareler onun penceresinin bir alt yüzeyine gider
   (`ASurfaceControl`): Android'in veri uzayları renkleri adlandırabiliyorsa 4:2:0 çözüldüğü gibi (yanında HDR10'un
   durağan üst verisi), yoksa — ve bir renk dönüşümü, bir görünüş ya da bir sahnenin dinamik HDR'ı gerektirdiğinde —
   KompozR'ın çizicisi onu GPU'da katmanın arabelleğine çizer (sRGB; scRGB ya da Android 14'ten itibaren ekranın payına

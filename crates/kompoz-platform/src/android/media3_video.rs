@@ -14,7 +14,7 @@
 #![allow(unsafe_code)]
 
 use super::jni::{JNIEnv, JObject, Local, jboolean, jint, jlong, native};
-use super::log_error;
+use super::{log_error, log_line};
 use super::natives::{env, guard};
 use crate::android::ndk_media::{TrackFormat, stream_hints};
 use kompoz_media_engine::software_video::{DecodedFrame, SoftwareVideoDecoder, VideoCodec, decodes_mime};
@@ -120,6 +120,7 @@ extern "system" fn native_open(
         };
         match SoftwareVideoDecoder::new(codec, &config, stream_hints(&format), 0) {
             Ok(decoder) => {
+                log_line(&format!("kompoz: media player: KompozR's {} decoder (ExoPlayer)", format.mime));
                 let handle = Handle {
                     decoding: Mutex::new(Decoding { decoder, codec, to_key: true, out: Vec::new() }),
                     frames: Mutex::new(Frames { next: 1, ..Frames::default() }),

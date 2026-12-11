@@ -74,7 +74,11 @@ takes the track under the mode. How each engine places them:
   with each sample from Media3's Matroska extractor (its supplemental data: WebM's BlockAdditional).
 - **MediaCodec (Android)**: the device's decoder counts only if MediaCodecList lists the track's profile (AV1 Main10 for
   10 bits, VP9 profiles 1 to 3); else KompozR's decoder, its frames timed against the sound's clock. Theora, which
-  MediaExtractor doesn't read, is demuxed by KompozR. With a native SurfaceView the frames go to a child surface of its
+  MediaExtractor doesn't read, is demuxed by KompozR, and so is an Ogg's Vorbis or Opus beside it (decoded by
+  KompozR's; `OFF` plays none of it: a codec error). ExoPlayer hands such files to this engine, `OFF` too. A Matroska
+  or WebM file's picture decoded by KompozR is demuxed by KompozR too: VP9's HDR10+ in WebM's BlockAdditional comes
+  with its frames (MediaExtractor gives none on some devices). Elsewhere a key-frame seek lands on the last key frame
+  before the target as the bitstream marks it (MediaExtractor lands on the cue point). With a native SurfaceView the frames go to a child surface of its
   window (`ASurfaceControl`): 4:2:0 as decoded where Android's data spaces name the colours (HDR10's static metadata
   beside it), else — and when a colour transform, a look or a scene's dynamic HDR needs it — drawn by KompozR's renderer
   on the GPU into the layer's buffer (sRGB; scRGB or, from Android 14, extended range tone mapped to the display's

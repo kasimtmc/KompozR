@@ -7,6 +7,7 @@ use super::ffi::{
     AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM, AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED, AMEDIACODEC_INFO_TRY_AGAIN_LATER,
     AMediaCodecBufferInfo, Codec, Format,
 };
+use kompoz_media_engine::software_video::demux::UNKNOWN_US;
 use kompoz_media_engine::software_video::sound::{SoundCodec, SoundDecoder};
 use std::collections::VecDeque;
 
@@ -26,6 +27,9 @@ pub(super) struct OwnSound {
     /// The format is to be said (at the start, after a flush).
     shape_pending: bool,
     samples: Vec<f32>,
+    /// The time the next packet's sound starts at, as the packets before it end: a packet whose container gives no
+    /// time of its own (an Ogg page's after its first) is heard then.
+    next_us: i64,
 }
 
 /// The largest packet taken (a FLAC frame of 8 channels of 32 bits at most is about this).
@@ -47,13 +51,21 @@ impl OwnSound {
             SoundCodec::Opus | SoundCodec::Flac => csd(c"csd-0"),
             _ => Vec::new(),
         };
-        let decoder = match SoundDecoder::new(codec, &config, rate, channels) {
+        OwnSound::with_config(mime, &config, rate, channels)
+    }
+
+    /// KompozR's decoder of `mime` made with `config` as KompozR's demuxers give it
+    /// ([`SoundDecoder::new`]'s).
+    pub(super) fn with_config(mime: &str, config: &[u8], rate: u32, channels: usize) -> Option<OwnSound> {
+        let codec = SoundCodec::of_mime(mime).filter(|c| c.decodes() && !matches!(c, SoundCodec::Pcm(_)))?;
+        let decoder = match SoundDecoder::new(codec, config, rate, channels) {
             Ok(d) => d,
             Err(e) => {
                 crate::android::log_error(&format!("kompoz: KompozR's {mime} decoder: {e}"));
                 return None;
             }
         };
+        crate::android::log_line(&format!("kompoz: media player: KompozR's {mime} decoder (MediaCodec engine)"));
         Some(OwnSound {
             decoder,
             input: vec![0; LARGEST_PACKET],
@@ -61,6 +73,7 @@ impl OwnSound {
             current: Vec::new(),
             shape_pending: true,
             samples: Vec::new(),
+            next_us: 0,
         })
     }
 }
@@ -116,11 +129,14 @@ impl AudioCodec {
                     return true;
                 }
                 o.samples.clear();
+                let time_us = if time_us == UNKNOWN_US { o.next_us } else { time_us };
                 let packet = &o.input[..size.min(o.input.len())];
                 // (a packet that fails: nothing of it heard, the next one's time going on)
                 if let Err(e) = o.decoder.decode(packet, &mut o.samples) {
                     crate::android::log_error(&format!("kompoz: {}: {e}", o.decoder.codec().mime()));
                 }
+                let (rate, channels) = (o.decoder.sample_rate().max(1) as i64, o.decoder.channels().max(1) as i64);
+                o.next_us = time_us + o.samples.len() as i64 / channels * 1_000_000 / rate;
                 if !o.samples.is_empty() {
                     let bytes = o.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
                     o.out.push_back((time_us, bytes, 0));

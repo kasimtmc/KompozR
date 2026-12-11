@@ -58,9 +58,65 @@ impl CodedSource for ExtractorSource {
         SourceNext::Frame(CodedFrame { pts_us: time, key, data, t35: None })
     }
 
+    /// (stage 18) To the last key frame at or before `us`, as the bitstream says. MediaExtractor's Matroska reader
+    /// lands a "previous sync" seek where the cue point is — the cluster's start, a key frame before others that are
+    /// nearer (seen on Android 16: a WebM's frame 0, not its frame 10) —; and an extractor that marks no key frame,
+    /// on any frame. From where it lands the frames up to `us` are read for the last key frame; none: from further
+    /// back each time.
     fn seek(&mut self, us: i64) -> Option<i64> {
-        self.extractor.seek(us.max(0), AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
-        self.extractor.sample().map(|(time, _, _)| time)
+        /// (frames read from one landing at most: a cluster's)
+        const SCAN: usize = 2000;
+        let us = us.max(0);
+        self.extractor.seek(us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+        let (landed, _, _) = self.extractor.sample()?;
+        let mut from = us;
+        let mut back = 1_000_000i64;
+        loop {
+            let mut key = None;
+            let mut n = 0;
+            while let Some((time, flags, _)) = self.extractor.sample()
+                && time <= us
+                && n < SCAN
+            {
+                if self.is_key(flags) {
+                    key = Some(time);
+                }
+                n += 1;
+                if !self.extractor.advance() {
+                    break;
+                }
+            }
+            self.extractor.seek(from, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+            if let Some(key) = key {
+                while let Some((time, _, _)) = self.extractor.sample()
+                    && time < key
+                    && self.extractor.advance()
+                {}
+                return Some(key);
+            }
+            if from == 0 {
+                // (no key frame before it: where MediaExtractor put it)
+                self.extractor.seek(us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+                return Some(landed);
+            }
+            from = (us - back).max(0);
+            back = back.saturating_mul(2);
+            self.extractor.seek(from, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+        }
+    }
+}
+
+impl ExtractorSource {
+    /// Whether the frame the extractor is at is a key frame: as its bitstream says (AV1's in MP4 without its sequence
+    /// header in the frame: as the extractor says too).
+    fn is_key(&mut self, flags: u32) -> bool {
+        let Some((_, _, size)) = self.extractor.sample() else { return false };
+        if self.buffer.len() < size {
+            self.buffer.resize(size.min(64 << 20), 0);
+        }
+        let n = self.extractor.read(&mut self.buffer).max(0) as usize;
+        let data = &self.buffer[..n.min(self.buffer.len())];
+        self.codec.is_key_frame(data) || (self.codec == VideoCodec::Av1 && flags & AMEDIAEXTRACTOR_SAMPLE_FLAG_SYNC != 0)
     }
 }
 
@@ -119,6 +175,10 @@ impl SoftVideo {
         status: Arc<Status>,
         at_us: i64,
     ) -> SoftVideo {
+        crate::android::log_line(&format!(
+            "kompoz: media player: KompozR's {} decoder (MediaCodec engine)",
+            format.mime
+        ));
         let source = SharedSource(Arc::new(Mutex::new(source)));
         let told = Arc::new(Told::default());
         let events = {
@@ -143,19 +203,22 @@ impl SoftVideo {
         soft
     }
 
-    /// Goes to `us`: exactly, or to the key frame at or before it. Where it lands (µs): the key frame's time when not
-    /// exact (the sound goes there too).
-    pub fn seek(&mut self, us: i64, exact: bool) -> i64 {
-        let landed = if exact {
-            us
-        } else {
-            let mut source = self.source.clone();
-            source.seek(us).unwrap_or(us)
-        };
+    /// Where a seek to `us` lands (µs): `us` when exact, else the key frame's time at or before it (the sound goes
+    /// there too).
+    pub fn landing(&mut self, us: i64, exact: bool) -> i64 {
+        if exact {
+            return us;
+        }
+        let mut source = self.source.clone();
+        source.seek(us).unwrap_or(us)
+    }
+
+    /// Goes to `landed` ([`landing`](Self::landing)'s), the clock already there: the presenter shows the frames due
+    /// by the clock once the seek's first is shown, so a clock still at the place left would show those up to it.
+    pub fn seek(&mut self, landed: i64, exact: bool) {
         self.told.ended.store(false, Ordering::Relaxed);
         self.seek_n = self.video.seek(landed, true);
         self.seeking = Some((self.seek_n, landed, exact));
-        landed
     }
 
     /// Whether every frame since the last seek has been shown.
