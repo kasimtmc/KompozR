@@ -97,16 +97,49 @@ fn framed_rust() {
     frames(|photo| framed::framed(&photo, 4));
 }
 
-/// A quarter of an Ultra HDR photo, its gain map half its size: still one, the map a quarter too.
+/// An ICC profile of Display P3 (its colorants, sRGB's curve), as a phone's photos carry.
+fn display_p3_profile() -> Vec<u8> {
+    let fixed = |v: f64| ((v * 65536.0).round() as i32).to_be_bytes();
+    let colorants = [[0.51512, 0.2412, -0.00105], [0.29198, 0.69225, 0.04189], [0.1571, 0.06657, 0.78407]];
+    let curve = [2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045];
+    let mut tags: Vec<(&[u8], Vec<u8>)> = Vec::new();
+    for (name, c) in [b"rXYZ", b"gXYZ", b"bXYZ"].into_iter().zip(colorants) {
+        tags.push((name, b"XYZ \0\0\0\0".iter().copied().chain(c.into_iter().flat_map(fixed)).collect()));
+    }
+    for name in [b"rTRC", b"gTRC", b"bTRC"] {
+        tags.push((name, b"para\0\0\0\0\0\x03\0\0".iter().copied().chain(curve.into_iter().flat_map(fixed)).collect()));
+    }
+    let mut p = vec![0u8; 128];
+    p[16..24].copy_from_slice(b"RGB XYZ ");
+    p[36..40].copy_from_slice(b"acsp");
+    p.extend((tags.len() as u32).to_be_bytes());
+    let mut at = 132 + tags.len() * 12;
+    for (name, data) in &tags {
+        p.extend(*name);
+        p.extend((at as u32).to_be_bytes());
+        p.extend((data.len() as u32).to_be_bytes());
+        at += data.len();
+    }
+    tags.iter().for_each(|(_, data)| p.extend(data));
+    p
+}
+
+/// A quarter of an Ultra HDR photo in Display P3, its gain map half its size: still one, the map a quarter too, and
+/// written in Display P3 with the photo's profile (it was written sRGB, without one: the phone checks of stage 18).
 fn crops(cropped: impl Fn(Vec<u8>) -> Option<Vec<u8>>) {
     let picture = |w: i32, h: i32| ImageBitmap::from_pixels(w, h, vec![200; (w * h * 4) as usize]).unwrap();
-    let options = JpegOptions::new(90).with_gainmap(Some(Gainmap::new(picture(32, 16))));
+    let profile = display_p3_profile();
+    let options =
+        JpegOptions::new(90).with_icc_profile(Some(profile.clone())).with_gainmap(Some(Gainmap::new(picture(32, 16))));
     let jpeg = cropped(picture(64, 32).encode_jpeg(&options).unwrap()).expect("a JPEG");
     let back = decode_image(&jpeg, ImageRequestSize::original().with_allow_hdr(true)).expect("it decodes");
     let map = back.gainmap().expect("its gain map");
     let contents = &map.gainmap_contents;
     assert_eq!((back.width(), back.height(), contents.width(), contents.height()), (32, 16, 16, 8));
     assert_eq!((map.ratio_max, map.display_ratio_for_full_hdr), ([2.0; 3], 2.0));
+    assert!(read_icc_profile(&jpeg) == Some(profile), "the photo's profile written");
+    let space = back.color_space();
+    assert!(kompoz::graphics::colorspace::same_space(space, &kompoz::graphics::colorspace::ColorSpaces::DisplayP3));
 }
 
 fn cropped_kotlin() {
