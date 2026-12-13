@@ -3143,18 +3143,21 @@ impl Shared {
     /// window, its picture filling `width` × `height` px (stage 18: stretched — the layer is the picture's shape, its
     /// content scale applied; X cuts the window to its parent), behind a videoflip turning a picture stored turned
     /// upright (X sinks copy the frames anyway; a passthrough for an upright one); the bin and how it turns, none
-    /// without either sink.
+    /// without either sink. ximagesink doesn't scale: it asks for its window's size in square pixels, which the
+    /// scaler gives with `add-borders=false` — its default keeps the picture's shape inside that size, black bars
+    /// around it (FillBounds letterboxed on Xvfb: a 440 × 330 layer showed the 16:9 picture 440 × 248, 41 px down).
     fn x_sink(&self, window: u64, width: i32, height: i32) -> Option<(Ptr, NativeTurn)> {
         let f = self.f();
         for (description, turn) in [
             (c"videoconvert ! videoflip video-direction=auto ! videoconvert ! xvimagesink name=x", NativeTurn::Flip),
             (
-                c"videoconvert ! videoflip video-direction=auto ! videoconvert ! videoscale ! ximagesink name=x",
+                c"videoconvert ! videoflip video-direction=auto ! videoconvert ! videoscale add-borders=false ! \
+                  ximagesink name=x",
                 NativeTurn::Flip,
             ),
             // (without videoflip: upright as stored)
             (c"videoconvert ! xvimagesink name=x", NativeTurn::None),
-            (c"videoconvert ! videoscale ! ximagesink name=x", NativeTurn::None),
+            (c"videoconvert ! videoscale add-borders=false ! ximagesink name=x", NativeTurn::None),
         ] {
             // SAFETY: a bin made from a description and its sink found (references ours); the window is the
             // layer's (alive while it is), the rectangle its size.
