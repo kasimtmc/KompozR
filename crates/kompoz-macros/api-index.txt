@@ -742,6 +742,7 @@ kompoz-material3/date_picker kompozable DateRangePickerSample - crates/kompoz-ma
 * super DerivedSizeElement - ModifierNodeElement
 * super DerivedState - StateSource
 kompoz-platform/desktop_windows kompozable Desktop - crates/kompoz-platform/tests/desktop_windows.rs
+* kompozable DesktopLayerHole rrr crates/kompoz-media-player/src/surface.rs
 * super DesktopMediaSession - PlatformMediaSession
 * kompozable DesktopVideoLayer rrr crates/kompoz-media-player/src/surface.rs
 * super DestinationBuilder - KtClassOf
@@ -2264,6 +2265,7 @@ kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/
 * lambdas PermanentNavigationDrawer 3/0:drawer_content:F0,2:content:F0 crates/kompoz-material3/src/navigation_drawer.rs
 kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - crates/kompoz-material3/tests/navigation_drawer.rs
 * super Picture - GraphicsContext
+* kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
 * fn PieChart rddddd crates/kompoz-vico/src/pie/chart.rs
 * super PieChartDrawingContext - PieChartMeasuringContext
 * kompozable PieChartHost rrdddddd crates/kompoz-vico/src/pie/host.rs
