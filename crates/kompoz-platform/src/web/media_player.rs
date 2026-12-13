@@ -120,6 +120,41 @@ pub(crate) fn error_of(code: i64, reachable: bool, message: &str) -> (SessionErr
     }
 }
 
+/// (stage 18) The codecs an MP4's (or a QuickTime file's) index names (RFC 6381: `avc1.42c00d`, `mp4a.40.2`), its
+/// `moov` box read where `src` has it whole (a file's first and last MiB: an index at its start or at its end); none
+/// for another container.
+pub(crate) fn mp4_codecs(src: &mut dyn kompoz_graphics::video::container::ByteSource) -> Vec<String> {
+    let len = src.len();
+    let mut at = 0u64;
+    while at + 8 <= len {
+        let mut head = [0u8; 16];
+        let n = src.read_at(at, &mut head);
+        if n < 8 {
+            break;
+        }
+        let size = match u32::from_be_bytes([head[0], head[1], head[2], head[3]]) {
+            1 if n >= 16 => u64::from_be_bytes(head[8..16].try_into().expect("8 bytes")),
+            0 => len - at,
+            size => u64::from(size),
+        };
+        if size < 8 {
+            break;
+        }
+        if &head[4..8] == b"moov" {
+            if size > 64 << 20 {
+                break;
+            }
+            let mut moov = vec![0u8; size as usize];
+            if src.read_at(at, &mut moov) as u64 != size {
+                break;
+            }
+            return kompoz_media_engine::mp4::codecs_of_init(&moov);
+        }
+        at += size;
+    }
+    Vec::new()
+}
+
 /// Tracks as web.js writes them (Nucleus's `decodeStreamTracks`): one a line, fields between tabs — `<v|a|t>:<index>`,
 /// label, language, width, height, bitrate, selected (`1`).
 pub(crate) fn parse_tracks(encoded: &str) -> Vec<MediaTrack> {
@@ -359,6 +394,8 @@ pub(super) mod page {
         held: RefCell<Option<Vec<(String, Vec<String>)>>>,
         /// Whether the element's failure to decode had the file tried.
         tried: Cell<bool>,
+        /// (stage 18) Whether its failure had a codec the browser may take later waited for.
+        waited: Cell<bool>,
         soft: RefCell<Option<Rc<Soft>>>,
         /// An adaptive stream's picture KompozR decodes (media_stream's player makes it).
         picture: Rc<RefCell<Option<Rc<StreamPicture>>>>,
@@ -390,6 +427,7 @@ pub(super) mod page {
                 origin: RefCell::new(Origin::None),
                 held: RefCell::new(None),
                 tried: Cell::new(false),
+                waited: Cell::new(false),
                 soft: RefCell::new(None),
                 picture: Rc::new(RefCell::new(None)),
                 deferred: RefCell::new(None),
@@ -463,7 +501,10 @@ pub(super) mod page {
         length: Option<u64>,
         failed: bool,
     ) {
-        if !try_ours(handle, ends, length, failed).await {
+        let mode = LIVE.with(|l| l.borrow().get(&handle).map(|l| l.ours.mode));
+        let ours_decodes =
+            mode.is_some_and(|m| m != ExtensionRendererMode::OFF) && try_ours(handle, ends, length, failed).await;
+        if !ours_decodes {
             // (the element's: it reads ahead as it does — its source given now where it waited)
             sys::media_preload(handle, true);
             let deferred = LIVE.with(|l| l.borrow().get(&handle).and_then(|l| l.ours.deferred.borrow_mut().take()));
@@ -471,11 +512,80 @@ pub(super) mod page {
                 sys::media_source(handle, &url, &headers);
             }
         }
+        // (stage 18) The element failed a codec the browser may take later (H.264 while Firefox installs its
+        // decoder): played again once it does, its failure not told
+        let again = !ours_decodes && failed && codec_comes_later(handle).await;
+        release_held(handle, again);
+    }
+
+    /// The element's records held while it was decided go where they belong (its failure dropped where it plays its
+    /// source `again`).
+    fn release_held(handle: u32, again: bool) {
         let Some(ours) = LIVE.with(|l| l.borrow().get(&handle).map(|l| l.ours.clone())) else { return };
         let held = ours.held.borrow_mut().take().unwrap_or_default();
         for (what, fields) in held {
+            if again && what == "error" {
+                continue;
+            }
             record(handle, &what, &fields);
         }
+    }
+
+    /// (stage 18) Whether the file the element of `handle` failed is of codecs the browser takes no more than now but
+    /// may take later ([`may_come_later`](super::super::media_stream::may_come_later): H.264, whose decoder a
+    /// fresh Firefox profile installs some 20 s after it started): waits for it (the browser asked again every
+    /// 250 ms, at most [`LATER_CODEC_WAIT_MS`](super::super::media_stream::LATER_CODEC_WAIT_MS)), then has the element
+    /// play its source again, from where it was. False where it isn't such a file, or the codecs didn't come.
+    async fn codec_comes_later(handle: u32) -> bool {
+        use super::super::media_stream::{LATER_CODEC_WAIT_MS, may_come_later};
+        let Some(ours) = LIVE.with(|l| l.borrow().get(&handle).map(|l| l.ours.clone())) else { return false };
+        // (once: a failure after the source was played again is told)
+        if ours.waited.replace(true) {
+            return false;
+        }
+        let origin = match &*ours.origin.borrow() {
+            Origin::Url(url, headers) => Origin::Url(url.clone(), headers.clone()),
+            Origin::Bytes(b) => Origin::Bytes(b.clone()),
+            Origin::Cached(key) => Origin::Cached(key.clone()),
+            Origin::None => return false,
+        };
+        let codecs = match &origin {
+            Origin::Bytes(b) => super::mp4_codecs(&mut kompoz_graphics::video::container::Bytes(b)),
+            _ => match probe_ends(&origin).await {
+                Some((mut ends, _)) => super::mp4_codecs(&mut ends),
+                None => return false,
+            },
+        }
+        .join(",");
+        if !may_come_later(&codecs) {
+            return false;
+        }
+        let kind = format!("video/mp4; codecs=\"{codecs}\"");
+        if sys::media_can_play(&kind) {
+            return false;
+        }
+        crate::system::log(&format!(
+            "kompoz: media: the browser plays no {kind} yet (a decoder it may install later: Firefox's OpenH264): \
+             waiting for it, up to {} s",
+            LATER_CODEC_WAIT_MS / 1000
+        ));
+        let now = kompoz_runtime::clock::current_time_millis;
+        let start = now();
+        while now() - start < LATER_CODEC_WAIT_MS {
+            kompoz_coroutines::delay_ms(250).await;
+            if LIVE.with(|l| !l.borrow().contains_key(&handle)) {
+                return false;
+            }
+            if sys::media_can_play(&kind) {
+                crate::system::log(&format!(
+                    "kompoz: media: the browser plays {kind} after {} ms: the element plays its source again",
+                    now() - start
+                ));
+                sys::media_retry(handle);
+                return true;
+            }
+        }
+        false
     }
 
     /// A file's first and last MiB as web.js's `mediaProbe` (or, of a stored download, `mediaCachedRead`) reads
@@ -800,15 +910,21 @@ pub(super) mod page {
             return soft.record(told);
         }
         // (a media the element couldn't decode: tried by KompozR's decoders before the failure is told)
-        if what == "error"
-            && ours.mode != ExtensionRendererMode::OFF
-            && failed_to_decode(fields)
-            && !matches!(*ours.origin.borrow(), Origin::None)
-            && !ours.tried.replace(true)
-        {
-            *ours.held.borrow_mut() = Some(vec![(what.to_string(), fields.to_vec())]);
-            ours.launch(decide(handle, None, None, true));
-            return;
+        if what == "error" && failed_to_decode(fields) && !matches!(*ours.origin.borrow(), Origin::None) {
+            if !ours.tried.replace(true) {
+                *ours.held.borrow_mut() = Some(vec![(what.to_string(), fields.to_vec())]);
+                ours.launch(decide(handle, None, None, true));
+                return;
+            }
+            // (stage 18) Its codecs may be the browser's later (KompozR's decoders already looked into it)
+            if !ours.waited.get() {
+                *ours.held.borrow_mut() = Some(vec![(what.to_string(), fields.to_vec())]);
+                ours.launch(async move {
+                    let again = codec_comes_later(handle).await;
+                    release_held(handle, again);
+                });
+                return;
+            }
         }
         // (stage 18) A stream's picture KompozR decodes: its size, not the element's (it has only the sound's buffer)
         let picture = ours.picture();
@@ -1023,9 +1139,10 @@ pub(super) mod page {
                         if !self.audio_only {
                             let (listener, log) = (listener.clone(), log.clone());
                             let origin = Origin::Cached(key.clone());
+                            // (kept whatever the mode: a codec the browser takes later plays it again, see decide)
+                            *ours.origin.borrow_mut() = Origin::Cached(key.clone());
                             if decides {
                                 *ours.held.borrow_mut() = Some(Vec::new());
-                                *ours.origin.borrow_mut() = Origin::Cached(key.clone());
                             }
                             ours.launch(async move {
                                 let mut found = probe_ends(&origin).await;
@@ -1075,6 +1192,8 @@ pub(super) mod page {
                     } else {
                         sys::media_source(handle, &url, &header_lines(headers));
                     }
+                    // (kept whatever the mode: a codec the browser takes later plays it again, see decide)
+                    *ours.origin.borrow_mut() = Origin::Url(url.clone(), header_lines(headers));
                     if !self.audio_only || decides {
                         let audio_only = self.audio_only;
                         // (stage 17 V9) What its container says of its colours, read from its fetched head and tail;
@@ -1082,7 +1201,6 @@ pub(super) mod page {
                         let (headers, listener, log) = (header_lines(headers), listener.clone(), log.clone());
                         if decides {
                             *ours.held.borrow_mut() = Some(Vec::new());
-                            *ours.origin.borrow_mut() = Origin::Url(url.clone(), headers.clone());
                         }
                         ours.launch(async move {
                             let got = job(|id| {
@@ -1116,6 +1234,8 @@ pub(super) mod page {
                         sys::media_bytes(handle, &bytes, mime_of(&uri));
                         if decides {
                             self.decide_bytes(handle, &ours, bytes.to_vec());
+                        } else {
+                            *ours.origin.borrow_mut() = Origin::Bytes(Arc::new(bytes.to_vec()));
                         }
                     }
                     None => listener.on_error(SessionErrorKind::Source, format!("{uri}: no such picked file")),
@@ -1128,6 +1248,8 @@ pub(super) mod page {
                         sys::media_bytes(handle, &bytes, mime_of(&path));
                         if decides {
                             self.decide_bytes(handle, &ours, bytes);
+                        } else {
+                            *ours.origin.borrow_mut() = Origin::Bytes(Arc::new(bytes));
                         }
                     }
                     None => listener.on_error(SessionErrorKind::Source, format!("{path}: no such file")),
@@ -1664,6 +1786,48 @@ mod tests {
             (kompoz_media_engine::ID3_SCHEME, "TXXX", "7")
         );
         assert_eq!((m.data.as_str(), m.presentation_time_ms, m.duration_ms), ("merhaba", 2000, 0));
+    }
+
+    #[test]
+    fn an_mp4s_codecs_from_its_index_at_its_start_or_its_end() {
+        use kompoz_graphics::video::container::{Bytes, HeadAndTail};
+        let file = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/media/clip.mp4")).expect("clip.mp4");
+        let codecs = mp4_codecs(&mut Bytes(&file));
+        assert!(codecs.iter().any(|c| c.starts_with("avc1.")), "{codecs:?}");
+        assert!(codecs.iter().any(|c| c.starts_with("mp4a.40.")), "{codecs:?}");
+        assert!(crate::web::media_stream::may_come_later(&codecs.join(",")));
+        // (its top boxes, moved: the index after the media, read from the file's last part)
+        let mut top = Vec::new();
+        let mut at = 0;
+        while at + 8 <= file.len() {
+            let size = u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+            top.push(&file[at..at + size]);
+            at += size;
+        }
+        let moov = top.iter().position(|b| &b[4..8] == b"moov").expect("a moov");
+        let moved: Vec<u8> = top
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != moov)
+            .flat_map(|(_, b)| b.iter())
+            .chain(top[moov])
+            .copied()
+            .collect();
+        let tail = top[moov].len() + 16;
+        let mut ends = HeadAndTail {
+            head: moved[..64].to_vec(),
+            tail: moved[moved.len() - tail..].to_vec(),
+            len: moved.len() as u64,
+        };
+        assert_eq!(mp4_codecs(&mut ends), codecs);
+        // (an index neither part holds whole, another container: none)
+        let mut short = HeadAndTail {
+            head: moved[..64].to_vec(),
+            tail: moved[moved.len() - 100..].to_vec(),
+            len: moved.len() as u64,
+        };
+        assert!(mp4_codecs(&mut short).is_empty());
+        assert!(mp4_codecs(&mut Bytes(b"\x1a\x45\xdf\xa3 a Matroska file")).is_empty());
     }
 
     #[test]

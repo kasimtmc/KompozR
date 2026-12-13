@@ -1105,6 +1105,18 @@ fn served_by_kind(path: &str) -> (usize, u64, usize, u64) {
     (closed, closed_sent, open, open_sent)
 }
 
+/// The crash reports in a browser profile of `dir`'s (Firefox's `minidumps`, Chrome's `Crashpad/reports`): their
+/// names.
+fn crash_reports(dir: &Path) -> Vec<String> {
+    ["firefox-profile/minidumps", "chrome-profile/Crashpad/reports", "chrome-profile/Crashpad/pending"]
+        .iter()
+        .filter_map(|sub| std::fs::read_dir(dir.join(sub)).ok())
+        .flatten()
+        .flatten()
+        .map(|e| e.path().display().to_string())
+        .collect()
+}
+
 /// How long a pass of the media check's page may take, s (the full one takes some 140 s on a desktop, 20 of them its
 /// first step's wait for a fresh Firefox profile's H.264 decoder: the lines' times tell).
 const MEDIA_PASS_S: u64 = 300;
@@ -1124,13 +1136,31 @@ fn media_check_pass(dir: &Path, url: &str, engine: Browser, messages: &mpsc::Rec
     // (stage 18) KompozR's sound decoded off the page's thread too (the software passes' sound-only file's)
     let mut sound_in_worker = false;
     let mut no_webgpu = NoWebGpu::default();
+    let mut last_line = opened;
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            break Err(format!("web: the media check didn't end in {MEDIA_PASS_S} s"));
+            // (what tells a page frozen or gone from a step waiting: the page's last line — its loop tells it goes
+            // on every 20 s —, the browser, its crash reports)
+            let browser_state = match browser.try_wait() {
+                Ok(Some(status)) => format!("the browser exited ({status})"),
+                _ => "the browser still runs".to_string(),
+            };
+            let reports = crash_reports(dir);
+            break Err(format!(
+                "web: the media check didn't end in {MEDIA_PASS_S} s (its last line {} s before; {browser_state}; \
+                 {})",
+                last_line.elapsed().as_secs(),
+                if reports.is_empty() {
+                    "no crash report".to_string()
+                } else {
+                    format!("crash reports: {}", reports.join(", "))
+                }
+            ));
         }
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
+                last_line = Instant::now();
                 no_webgpu.see(&line);
                 passed |= line.contains("kompoz: media check: passed");
                 in_worker |= line.contains("in the decoding worker");

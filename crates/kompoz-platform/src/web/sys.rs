@@ -205,6 +205,7 @@ mod imports {
         pub(super) fn web_media_detach(media: u32);
         pub(super) fn web_media_audio_only(media: u32);
         pub(super) fn web_media_preload(media: u32, all: u32);
+        pub(super) fn web_media_retry(media: u32);
         pub(super) fn web_codecs_supported(id: u32, codec: *const u8, length: usize, width: u32, height: u32);
         pub(super) fn web_codecs_new(codec: *const u8, length: usize, width: u32, height: u32) -> u32;
         pub(super) fn web_codecs_decode(decoder: u32, key: u32, us: f64, data: *const u8, length: usize);
@@ -590,6 +591,12 @@ pub fn media_fetch_with(id: u32, url: &str, headers: &str) {
 pub fn media_detach(media: u32) {
     // SAFETY: a number.
     unsafe { imports::web_media_detach(media) }
+}
+
+/// (stage 18) The element plays its source again (it failed a codec the browser takes now), from where it was.
+pub fn media_retry(media: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_media_retry(media) }
 }
 
 /// (stage 18) How much the element reads ahead: all it buffers (`all`), or its metadata alone.

@@ -354,6 +354,16 @@ pub fn MediaCheck() {
     let software = kompoz::runtime::environment::var("KOMPOZ_MEDIA_SOFTWARE");
     let only_software = kompoz::runtime::environment::var("KOMPOZ_MEDIA_CHECK").is_some_and(|v| v == "software");
     let platform = LocalPlatform.current().get();
+    // (stage 18) Every 20 s, that the page's loop goes on: a check that stops telling anything has its page frozen (or
+    // gone) where this stops too, a step waiting on something where it doesn't.
+    LaunchedEffect((), {
+        let mut seconds = 0;
+        loop {
+            kompoz::coroutines::delay_ms(20_000).await;
+            seconds += 20;
+            say(&format!("(the page's loop goes on: {seconds} s)"));
+        }
+    });
     LaunchedEffect((), {
         if only_software {
             let result = match &software {
@@ -367,10 +377,12 @@ pub fn MediaCheck() {
             exit_application();
             return;
         }
-        // (stage 18) First, before any other media: an H.264 stream (a browser whose H.264 decoder comes later)
-        let first = kompoz::media_engine::create_media_playback_state();
-        let result = super::streams::first(&first).await;
-        first.dispose();
+        // (stage 18) First, before any other media: H.264, a stream and a file (a browser whose H.264 decoder comes later)
+        let (stream, file) =
+            (kompoz::media_engine::create_media_playback_state(), kompoz::media_engine::create_media_playback_state());
+        let result = super::streams::first(&stream, &file).await;
+        stream.dispose();
+        file.dispose();
         let result = match result {
             Ok(()) => steps(player.clone(), layer).await,
             failed => failed,
