@@ -568,9 +568,9 @@ kompoz! {
 }
 
 /// The menu bar's shortcuts with a text field focused (C++ `menu_bar_opens_menus_and_runs_shortcuts`'s last part): the
-/// window's keys go along its focused path first, so the field takes Ctrl+A (it selects its text, the menu's item
-/// doesn't run) and leaves Ctrl+O to the menu, as the window's key handlers (`WindowRequest::key_handlers`, the app
-/// core's) have them; with nothing focused the menu takes both.
+/// window's keys go along its focused path first, so the field takes Ctrl+A (it selects its text — on macOS it moves to
+/// the line's start —, the menu's item doesn't run) and leaves Ctrl+O to the menu, as the window's key handlers
+/// (`WindowRequest::key_handlers`, the app core's) have them; with nothing focused the menu takes both.
 fn menu_bar_shortcuts_and_a_focused_field() {
     let request = Rc::new(WindowRequest::new(
         WindowProperties { title: "Notlar".into(), ..WindowProperties::default() },
@@ -597,10 +597,14 @@ fn menu_bar_shortcuts_and_a_focused_field() {
     rule.on_node_with_tag("alan").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_tag("alan").assert_is_focused();
+    assert_eq!(text.selection(), TextRange::new(3, 3), "the caret where the click put it, past the text");
     assert!(rule.host().key_down(Key::A, ctrl));
     rule.wait_for_idle();
     assert_eq!(selected.peek(), 1, "the field took Ctrl+A");
-    assert_eq!(text.selection(), TextRange::new(0, 3));
+    // (as its platform's key mapping has it: select all; on macOS Emacs's line start — select all is Cmd+A there,
+    // Compose desktop's macOS mapping)
+    let ctrl_a = if cfg!(target_os = "macos") { TextRange::new(0, 0) } else { TextRange::new(0, 3) };
+    assert_eq!(text.selection(), ctrl_a);
     assert!(rule.host().key_down(Key::O, ctrl));
     assert_eq!((opened.peek(), selected.peek()), (2, 1));
     // (the menu bar gone: its shortcuts with it)
