@@ -609,6 +609,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `PREFER` mode with sound the element is an `<audio>` (the browser decodes no video it doesn't show).
 - `KOMPOZ_WEB_VIDEO_DECODER=wasm|webcodecs` and `KOMPOZ_WEB_SOUND_DECODER=wasm` pick the path.
 
+### Fixes found by the closing checks (phone, Windows PC, browsers, CI)
+
+- Android: while the activity is stopped (below STARTED) frames, recomposition and drawing wait, as androidx's
+  recomposer's clock does, but posted tasks, timers and coroutines still run at once: a lifecycle observer's call (a
+  player paused as picture-in-picture is closed) reaches the engine before `onStop` returns, not when the app is back.
+  Desktop windows go on composing while minimized.
+- `rememberSaveable` values under a subcomposition (a `LazyColumn`, a `Scaffold`'s content) come back with their
+  holder's key after the holder's content left the composition for a while (a child composition disposed during its
+  parent's forgets dropped them).
+- Android media: ExoPlayer hands `.ogv` and KompozR's own WebM on to KompozR's decoders; AAudio's flush waits for
+  PAUSED; the position comes from `framesRead` and the learned output pipeline where AAudio's timestamps are missing or
+  stale; ExoPlayer's frames are described from its frame metadata listener; the media check measures a 2× rate once
+  the media plays (Bluetooth headphones start about half a second late).
+- Windows media: every decoded frame (SDR and HDR) comes to KompozR's renderer raw through a video effect (one GPU
+  copy), the engine's own frame only if none arrives within 300 ms; HDR thumbnails; stream colours read from the
+  headers; gamma 2.2 read as BT.709; Theora goes to KompozR's decoders.
+- Native video layers honour `ContentScale` everywhere (FillBounds stretched, Crop cut) and show a turned video
+  upright; X11's `ximagesink` stretches instead of letterboxing; Wayland's software frames are no longer sheared.
+- Web: KompozR's adaptive stream player runs wherever Media Source Extensions exist (each track asks for its own
+  codec); a codec the browser gets later (Firefox's OpenH264, downloaded some seconds after start) is waited for, for
+  streams and files, and the file retried at its position; a stream's sound the browser can't play leaves the picture
+  playing; a decoder error is a codec error, not "the server cannot be reached"; a refused HDR canvas falls back to SDR
+  without a validation error.
+- AV1 (KompozR's decoder): CDEF borrows a block's top and bottom rows from the pixels it reads (a borrow two pixels
+  further left overlapped another thread's in debug builds and hung the decoder); a decoder thread that panics aborts
+  the process loudly instead of leaving the others waiting. VP9/VP8's worker pool counts a job done only once its
+  thread is idle again (a burst could start more threads than jobs).
+- Picture-in-picture in the showcase: the video alone in the small window, entered by itself while playing, paused when
+  the window is closed; the guide shows the pattern.
+- Every native video layer is pixel-checked against its logged layout in CI, Firefox's too (WebDriver BiDi).
+
 ### Rust syntax
 
 - The Rust syntax takes Kotlin's lambda forms in a `#[kompozable]` body: a parameter taking a lambda is given its body
