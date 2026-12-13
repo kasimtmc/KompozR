@@ -209,7 +209,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   subtype of their own given only to the sessions that use them, so players of different modes side by side each get
   their own decoder.
 - Windows: thumbnails of HDR10 and HLG videos are tone mapped as the player shows them (they came washed out), in every
-  mode; a BT.601 video decoded by Windows' AV1 or VP9 decoder shows with BT.601 colours (it showed as BT.709); a
+  mode (and SDR's are converted by KompozR from the decoder's own frame, stage 18 s18-winsdr); a BT.601 video decoded by Windows' AV1 or VP9 decoder shows with BT.601 colours (it showed as BT.709); a
   Matroska stream's BT.709 transfer is read as BT.709 (Windows' source names it gamma 2.2).
 - KompozR's own engine plays sound: the sound tracks of Matroska/WebM, Ogg, MP4, QuickTime, FLAC, MP3 and WAV files,
   decoded on a worker, with the session's equalizer, loudness, volume, speed (pitch kept or not) and silence skipping,
@@ -277,7 +277,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   multi-planar Vulkan images) or read back where it is on another adapter —, so only KompozR tone maps them: the
   engine's scRGB conversion tone mapped them to the display Windows shows (a Radeon on Windows 11: 1000 cd/m² came out
   as ~270 with Windows' HDR off, as the panel's 400 with it on) and KompozR then mapped them again. Native layers draw
-  them too; SDR media keep the engine's conversion.
+  them too.
+- Windows' SDR media too come to the renderer as Windows' decoders gave them, in every mode, on a texture, in a native
+  layer and in thumbnails: NV12 shared on the GPU (one copy a frame), the packed 4:2:2 and 4:4:4 formats (YUY2, Y210,
+  Y216, AYUV, Y410, Y416), luma alone and RGB read back into KompozR's planes; only their visible part (the type's
+  display aperture), their colours as the stream's own headers and container say (AV1's sequence header, VP9's colour
+  config, Theora's identification header: Windows' decoders' types say no siting, VP9's no matrix, Theora's no
+  colours). The media engine's conversion filled the last chroma row of padded AV1 and VP9 frames from their padding,
+  stretched an odd size, sited chroma as MPEG-2's and took G, B, R planes as Y'CbCr; every FFmpeg fixture a Windows
+  decoder decodes right now shows within a code of FFmpeg's conversion, as KompozR's own decoders' do (AV1's 4:2:2,
+  4:4:4 and G, B, R planes under `OFF` too). What Windows' decoders lose themselves stays lost: VP9's 4:2:2, 4:4:0, 4:4:4
+  and 12 bits given as 4:2:0 or 10 bits under `OFF`, AV1's 12 bits as 8, and the Web Media Extensions' Theora decoder's
+  frames (its 4:2:2 and 4:4:4 as 4:2:0, its luma up to 10 codes off libtheora's).
+- Windows: a session whose frames come as decoded never shows the media engine's conversion in their place: a time with
+  none holds the frame shown, and the frames kept across a flush are shown at their own time. An HDR10 VP9 clip played
+  in a loop in a native layer ended each pass on the engine's SDR tone-mapped frame (its quadrants 186 and 255 shown as
+  141 and 220): the loop's restart flushed the frame kept for its last tick.
 - Native video layers show KompozR's frames as decoded on Windows (DirectComposition, drawn by KompozR's renderer; scRGB
   on HDR monitors; thumbnails too) and Android (a pool of hardware buffers, RGB drawn on the GPU, colour transforms and
   looks applied); `Device::import_target` and `kompoz_gpu::video_layer` draw into another API's buffer.

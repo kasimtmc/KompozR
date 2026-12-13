@@ -333,8 +333,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   too (drawn there by KompozR's renderer on the GPU into a texture shared with the engine's device, then copied into
   the layer's swapchain: scRGB on an HDR monitor; the engine's own conversion only where there is no Vulkan device on
   the engine's adapter), and a thumbnail of a file KompozR's demuxer reads is decoded by KompozR's decoder too (the
-  source reader's RGB32 conversion otherwise; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216,
-  AYUV, Y416 or RGB — is what other consumers of the topology see), AVFoundation with its video disabled (the sound
+  frame of Windows' decoder as it decoded it otherwise, converted by KompozR — the source reader's RGB32 only for a
+  format not read —; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 or RGB — is
+  what other consumers of the topology see), AVFoundation with its video disabled (the sound
   AVPlayer's), the web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the
   platform can't read the container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media
   Extensions) on Windows, IVF and an Ogg the browser can't play on the web — KompozR's own engine plays it, its sound
@@ -412,10 +413,15 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   HDR color space while an HDR video shows (Vulkan HDR10 or scRGB swapchains with the content's metadata, Metal's
   EDR) and back 2 s after; `KOMPOZ_HDR=0` keeps it SDR. SDR white is taken as BT.2408's 203 cd/m² (Windows' "SDR
   content brightness" isn't read). No HDR display was at hand: the HDR swapchains are untested on a real one; the
-  encodings and tone mapping are pixel-checked on lavapipe. Windows: HDR media come as Windows' decoder gave them (P010
-  or P016 Direct3D 11 textures with their colours, kept by a video effect of KompozR's in the media engine, shared with
-  the renderer or read back where it is on another adapter; checked on a Radeon) — the engine's own conversion tone maps
-  HDR to the display Windows shows, so it is used for SDR media only —, and its HEVC needs the system's extension
+  encodings and tone mapping are pixel-checked on lavapipe. Windows: every frame of Windows' decoders comes as it gave
+  it (HDR's P010 or P016, SDR's NV12 Direct3D 11 textures, kept by a video effect of KompozR's in the media engine,
+  shared with the renderer or read back where it is on another adapter; packed 4:2:2 and 4:4:4, luma alone and RGB
+  read back into planes; checked on a Radeon), its visible part, in the colours the stream's headers say — the engine's
+  own conversion tone maps HDR to the display Windows shows and gets SDR's padding, odd sizes, siting and G, B, R
+  planes wrong, so it is shown only for a format the effect doesn't read (none seen) —; what Windows' decoders lose
+  themselves stays lost: VP9's 4:2:2, 4:4:0 and 4:4:4 given as 4:2:0, its 12 bits as 10 or 8 and AV1's as 8 (`OFF`
+  only: `ON` has KompozR's decoders decode those), and Theora through the Web Media Extensions in every mode (its 4:2:2
+  and 4:4:4 as 4:2:0, its luma up to 10 codes off libtheora's); and its HEVC needs the system's extension
   (absent on CI's server: the HDR test skips it there; VP9 and AV1 play through KompozR's decoders without theirs, stage
   18). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan imports where
   they are, sampled through a YCbCr conversion of the decoder's external format (checked on a Xiaomi 14

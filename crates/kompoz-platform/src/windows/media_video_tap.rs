@@ -1,22 +1,32 @@
-//! (stage 18) HDR frames as Windows' decoder gave them: a video effect of ours in every session's media engine
+//! (stage 18) Windows' decoders' frames as they decoded them: a video effect of ours in every session's media engine
 //! (`IMFMediaEngineEx::InsertVideoEffect`), a Media Foundation transform the decoded samples go through unchanged
-//! (the same sample handed on: nothing copied for the engine), which keeps a copy of each HDR frame for the session.
+//! (the same sample handed on: nothing copied for the engine), which keeps a copy of each frame for the session.
 //!
-//! Why: the media engine's `TransferVideoFrame` converts a frame with Windows' video processor, and for HDR media
-//! (PQ, HLG) that tone maps it to the display Windows shows — to its peak where Windows' HDR is on, to SDR's ~270
-//! cd/m² where it is off (an AMD driver on Windows 11, whatever output format is asked: scRGB half floats, 10-bit
-//! RGB, 8-bit) —, and KompozR's renderer then tone mapped it again. Here the decoder's own frame (10-bit YCbCr: P010,
-//! or P016 at 12 bits), its colours as Media Foundation's types say them (PQ or HLG, BT.2020, HDR10's metadata), goes
-//! to the session as it is — as on Linux (dmabufs), macOS (IOSurfaces) and Android (hardware buffers) —, so that
-//! only KompozR tone maps (its BT.2390, each scene to its peak, to the display's headroom), the session showing it
-//! instead of the engine's conversion ([`SessionLink::frame_at`], by its time, as KompozR's own decoders' frames).
+//! Why: the media engine's `TransferVideoFrame` converts a frame with Windows' video processor, which gets frames
+//! wrong in places KompozR's renderer doesn't — for HDR media (PQ, HLG) it tone maps them to the display Windows
+//! shows (to its peak where Windows' HDR is on, to SDR's ~270 cd/m² where it is off: an AMD driver on Windows 11,
+//! whatever output format is asked), and KompozR's renderer then tone mapped them again; for SDR it fills the last
+//! chroma row's lines of the Store AV1 and VP9 decoders' padded frames from their padding (tens of codes off), rounds
+//! an odd size up and stretches it back, takes chroma as MPEG-2's siting where Windows' Matroska source drops the
+//! stream's, converts BT.601 and Theora's frames a few codes off, and 4:4:4 G, B, R planes, 4:2:2 and 4:4:4 at 10 and
+//! 12 bits as garbage. Here the decoder's own frame (NV12, P010, P016, 4:2:2 and 4:4:4 packed formats, luma alone,
+//! RGB), the part of it shown (the type's display aperture) and its colours as the stream's own headers and its
+//! container say ([`VideoFacts`], read as the session opens: Windows' decoders' types say no chroma siting, VP9's no
+//! matrix), else as Media Foundation's type says, goes to the session as it is — as on Linux (dmabufs), macOS
+//! (IOSurfaces) and Android (hardware buffers) —, so that only KompozR converts and tone maps (its BT.2390, each scene
+//! to its peak, to the display's headroom): the session shows it instead of the engine's conversion
+//! ([`SessionLink::frame_at`], by its time, as KompozR's own decoders' frames), on a texture, in a native layer and
+//! in a thumbnail ([`frame_of_type`]).
 //!
-//! Each frame (a slice of the decoder's Direct3D 11 texture array, on the media engine's device) is copied on the GPU
-//! into a shared texture of ours — a ring of them, each handed over again once the renderer let go of it, the
-//! renderer importing each once — where the renderer's Vulkan device is on the same adapter and imports them; else
-//! (another adapter, a renderer that can't import them) read back into memory, as is a frame a software decoder
-//! gave in memory. SDR media goes through untouched (the engine's conversion is exact there), as do frames KompozR's
-//! own decoders gave (the session has those already).
+//! Each frame of a 4:2:0 semi-planar format (a slice of the decoder's Direct3D 11 texture array, on the media
+//! engine's device) is copied on the GPU into a shared texture of ours — one copy a frame, into a ring of them, each
+//! handed over again once the renderer let go of it, the renderer importing each once — where the renderer's Vulkan
+//! device is on the same adapter and imports them; else (another adapter, a renderer that can't import them, a
+//! packed format, a stream of luma alone) read back into memory and made KompozR's planes
+//! ([`media_decoder_pack::unpack`](pack::unpack)), as is a frame a software decoder gave in memory. Frames KompozR's
+//! own decoders gave go through untouched (the session has those already). A format the effect doesn't read (none
+//! of Windows' decoders' that it has seen) leaves the session showing the engine's conversion, as does a frame it
+//! couldn't keep.
 //!
 //! One input and one output stream; the decoder's output type is the effect's on both sides (a format change of the
 //! decoder's goes on as one of the effect's: `MF_E_TRANSFORM_STREAM_CHANGE`). Direct3D 11-aware
@@ -28,101 +38,147 @@
 #![allow(unsafe_code)]
 
 use super::media_decoder::SessionLink;
-use super::media_decoder_pack as pack;
+use super::media_decoder_pack::{self as pack, DecodedFormat};
 use ::windows::Win32::Foundation::{CloseHandle, E_INVALIDARG, E_NOTIMPL, E_POINTER, HANDLE};
 use ::windows::Win32::Graphics::Direct3D11::{
-    D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_QUERY_DESC,
-    D3D11_QUERY_EVENT, D3D11_RESOURCE_MISC_SHARED, D3D11_RESOURCE_MISC_SHARED_NTHANDLE, D3D11_TEXTURE2D_DESC,
-    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, ID3D11Device, ID3D11DeviceContext, ID3D11Query, ID3D11Texture2D,
+    D3D11_BIND_SHADER_RESOURCE, D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE,
+    D3D11_QUERY_DESC, D3D11_QUERY_EVENT, D3D11_RESOURCE_MISC_SHARED, D3D11_RESOURCE_MISC_SHARED_NTHANDLE,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, ID3D11Device, ID3D11DeviceContext, ID3D11Query,
+    ID3D11Texture2D,
 };
 use ::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
 use ::windows::Win32::Graphics::Dxgi::{DXGI_SHARED_RESOURCE_READ, IDXGIDevice, IDXGIResource1};
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows_core::{Error, GUID, HRESULT, Interface, Ref, Result, implement};
 use kompoz_media_engine::{
-    ColorTransfer, GpuVideoFrame, HdrMetadata, NativeHandle, PlaneLayout, VideoBuffer, VideoColor, VideoPixelFormat,
+    ChromaSiting, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, NativeHandle, PlaneLayout, VideoBuffer,
+    VideoColor, VideoPixelFormat,
 };
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// How many of its shared textures a session's frames may be in at once: those the session keeps until it shows them
-/// (the link's 8), the renderer's few in flight, the one written.
+/// (the link's), the renderer's few in flight, the one written. (A frame past them is read back.)
 const RING: usize = 14;
 
-/// (stage 18) How many HDR frames the effects kept for their sessions in this process (tests, diagnostics).
+/// (stage 18) How many frames the effects kept for their sessions in this process (tests, diagnostics).
 pub(super) static TAPPED: AtomicU64 = AtomicU64::new(0);
 
-/// What the frames going through are, as the input type says (decided when it is set).
+/// (stage 18) What a session's video stream is as its own headers and its container say (kompoz-media-engine's
+/// demuxer and headers readers, no decoding: [`stream_color`](kompoz_media_engine::software_video::stream_color)),
+/// read as the session opens: what Windows' decoders' frames are taken as, their types saying less.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct VideoFacts {
+    /// Its colours, as KompozR's decoder of it shows its frames in.
+    pub color: VideoColor,
+    /// Luma alone (Windows' decoders give such frames with chroma of their own).
+    pub monochrome: bool,
+}
+
+/// What the frames going through are, as the input type (and the session's stream) says (decided when it is set).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Shape {
-    format: VideoPixelFormat,
+    format: DecodedFormat,
+    /// The stream is luma alone: its frames' luma only.
+    monochrome: bool,
     /// The type's frame size (the decoder's surfaces': coded, aligned).
     width: u32,
     height: u32,
-    /// The part shown (the type's minimum display aperture, else the whole).
+    /// A row's bytes in memory where a buffer doesn't say (the type's default stride; negative: bottom-up).
+    stride: i32,
+    /// The part shown (the type's minimum display aperture, else its geometric aperture, else the whole).
     visible: (i32, i32, i32, i32),
     /// The visible part's size, its pixels' aspect ratio applied.
     display: (i32, i32),
     color: VideoColor,
+    /// The stream's transfer the colours were taken with (where the type says none): made again once it is known.
+    stream_transfer: u32,
 }
 
-/// The HDR frames' shape of a decoder's output type: none for SDR, or a layout the renderer doesn't take as it is.
-/// `stream_transfer`: the stream's transfer (Media Foundation's enum; 0 unknown), where the type doesn't say one.
-fn hdr_shape(t: &IMFMediaType, stream_transfer: u32) -> Option<Shape> {
-    // SAFETY: getters of a live media type.
-    unsafe {
-        if t.GetGUID(&MF_MT_MAJOR_TYPE).ok()? != MFMediaType_Video {
+impl Shape {
+    /// The part of a frame `bounds` big kept: the visible part, grown to even edges (4:2:0's and 4:2:2's chroma
+    /// pairs, NV12 textures' sizes) — never the padding below or beside it, which the renderer's filters would reach
+    /// into at its edges (the Store AV1 and VP9 decoders' frames are 32 × 32 for 32 × 24). `(x, y, width, height)`.
+    fn kept(&self, bounds: (u32, u32)) -> (u32, u32, u32, u32) {
+        let (vx, vy, vw, vh) =
+            (self.visible.0 as u32, self.visible.1 as u32, self.visible.2 as u32, self.visible.3 as u32);
+        let (x0, y0) = (vx & !1, vy & !1);
+        let (x1, y1) = (((vx + vw + 1) & !1).min(bounds.0), ((vy + vh + 1) & !1).min(bounds.1));
+        if x1 <= x0 || y1 <= y0 {
+            return (0, 0, bounds.0, bounds.1);
+        }
+        (x0, y0, x1 - x0, y1 - y0)
+    }
+
+    /// The visible part of a frame kept from `(x, y)` of the type's frame.
+    fn visible_from(&self, (x, y): (u32, u32)) -> (i32, i32, i32, i32) {
+        let v = self.visible;
+        (v.0 - x as i32, v.1 - y as i32, v.2, v.3)
+    }
+
+    /// The format of the frames kept of it as they are (the renderer takes them, as textures too).
+    fn as_is(&self) -> Option<VideoPixelFormat> {
+        if !self.format.as_is(self.monochrome) {
             return None;
         }
-        let sub = t.GetGUID(&MF_MT_SUBTYPE).ok()?;
-        let format = if sub == MFVideoFormat_P010 {
-            VideoPixelFormat::P010
-        } else if sub == MFVideoFormat_P016 {
-            VideoPixelFormat::P016
-        } else {
-            return None;
-        };
-        let get = |key: &GUID| t.GetUINT32(key).unwrap_or(0);
-        // (PQ: MFVideoTransFunc_2084 = 15, HLG = 16)
-        let transfer = match get(&MF_MT_TRANSFER_FUNCTION) {
-            0 => stream_transfer,
-            t => t,
-        };
-        if transfer != 15 && transfer != 16 {
-            return None;
-        }
-        let size = t.GetUINT64(&MF_MT_FRAME_SIZE).ok()?;
-        let (width, height) = ((size >> 32) as u32, size as u32);
-        if width < 2 || height < 2 {
-            return None;
-        }
-        let mut visible = (0, 0, width as i32, height as i32);
-        let mut area = MFVideoArea::default();
+        Some(match self.format {
+            DecodedFormat::Nv12 => VideoPixelFormat::Nv12,
+            DecodedFormat::P010 => VideoPixelFormat::P010,
+            _ => VideoPixelFormat::P016,
+        })
+    }
+}
+
+/// An area of a type's (an aperture), if it says one inside the frame.
+///
+/// # Safety
+/// `t` is a live media type.
+unsafe fn area(t: &IMFMediaType, key: &GUID, (width, height): (u32, u32)) -> Option<(i32, i32, i32, i32)> {
+    let mut area = MFVideoArea::default();
+    // SAFETY: the blob written into an `MFVideoArea` of its size (the attribute is one).
+    let read = unsafe {
         let bytes = std::slice::from_raw_parts_mut((&raw mut area).cast::<u8>(), size_of::<MFVideoArea>());
-        if t.GetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, bytes, None).is_ok()
-            && area.Area.cx > 0
-            && area.Area.cy > 0
-            && area.OffsetX.value as u32 + area.Area.cx as u32 <= width
-            && area.OffsetY.value as u32 + area.Area.cy as u32 <= height
-        {
-            visible = (i32::from(area.OffsetX.value), i32::from(area.OffsetY.value), area.Area.cx, area.Area.cy);
-        }
-        let (pn, pd) = t.GetUINT64(&MF_MT_PIXEL_ASPECT_RATIO).map_or((1, 1), |r| ((r >> 32) as u32, r as u32));
-        let display = if pn > 0 && pd > 0 && pn != pd {
-            ((visible.2 as f64 * pn as f64 / pd as f64).round() as i32, visible.3)
-        } else {
-            (visible.2, visible.3)
-        };
-        // (HDR's primaries and matrix where the type doesn't say: BT.2020's — MFVideoPrimaries_BT2020 = 9,
-        // MFVideoTransferMatrix_BT2020_10 = 4)
-        let or = |v: u32, default: u32| if v == 0 { default } else { v };
-        let (primaries, matrix) = (or(get(&MF_MT_VIDEO_PRIMARIES), 9), or(get(&MF_MT_YUV_MATRIX), 4));
-        let (p, tr, m) = pack::h273_of_mf(primaries, transfer, matrix).unwrap_or((9, 16, 9));
-        // (MFNominalRange_0_255 = 1; HDR video is limited range unless it says)
-        let full = get(&MF_MT_VIDEO_NOMINAL_RANGE) == 1;
-        let mut color = VideoColor::from_h273(p, tr, m, full, visible.3);
-        let level = |key: &GUID| t.GetUINT32(key).map_or(0.0, |v| v as f32);
+        t.GetBlob(key, bytes, None).is_ok()
+    };
+    let (x, y) = (i32::from(area.OffsetX.value), i32::from(area.OffsetY.value));
+    (read
+        && area.Area.cx > 0
+        && area.Area.cy > 0
+        && x >= 0
+        && y >= 0
+        && (x + area.Area.cx) as u32 <= width
+        && (y + area.Area.cy) as u32 <= height)
+        .then_some((x, y, area.Area.cx, area.Area.cy))
+}
+
+/// The colours of a type's frames as Media Foundation's attributes say them (a stream whose own headers aren't read
+/// here: HEVC, H.264...), `rgb` values or Y'CbCr, `height` high; `stream_transfer` the stream's where the type says
+/// none. HDR (PQ, HLG): BT.2020's primaries and matrix where it doesn't say, HDR10's metadata as it says.
+fn type_color(t: &IMFMediaType, stream_transfer: u32, height: i32, rgb: bool) -> VideoColor {
+    // SAFETY: getters of a live media type.
+    let get = |key: &GUID| unsafe { t.GetUINT32(key) }.unwrap_or(0);
+    // (PQ: MFVideoTransFunc_2084 = 15, HLG = 16)
+    let transfer = match get(&MF_MT_TRANSFER_FUNCTION) {
+        0 => stream_transfer,
+        t => t,
+    };
+    let hdr = matches!(transfer, 15 | 16);
+    // (HDR's primaries and matrix where the type doesn't say: BT.2020's — MFVideoPrimaries_BT2020 = 9,
+    // MFVideoTransferMatrix_BT2020_10 = 4)
+    let or = |v: u32, default: u32| if v == 0 { default } else { v };
+    let (primaries, matrix) = if hdr {
+        (or(get(&MF_MT_VIDEO_PRIMARIES), 9), or(get(&MF_MT_YUV_MATRIX), 4))
+    } else {
+        (get(&MF_MT_VIDEO_PRIMARIES), get(&MF_MT_YUV_MATRIX))
+    };
+    let (p, tr, m) = pack::h273_of_mf(primaries, transfer, matrix).unwrap_or((2, 2, 2));
+    // (MFNominalRange_0_255 = 1; Y'CbCr video is limited range unless it says, RGB full)
+    let full = rgb || get(&MF_MT_VIDEO_NOMINAL_RANGE) == 1;
+    let mut color = VideoColor::from_h273(p, tr, m, full, height);
+    color.chroma_siting = pack::siting_of_mf(get(&MF_MT_VIDEO_CHROMA_SITING)).unwrap_or(ChromaSiting::LEFT);
+    if matches!(color.transfer, ColorTransfer::Pq | ColorTransfer::Hlg) {
+        let level = |key: &GUID| get(key) as f32;
         color.hdr = Some(HdrMetadata {
             max_mastering_luminance: level(&MF_MT_MAX_MASTERING_LUMINANCE),
             min_mastering_luminance: level(&MF_MT_MIN_MASTERING_LUMINANCE) * 0.0001,
@@ -130,10 +186,55 @@ fn hdr_shape(t: &IMFMediaType, stream_transfer: u32) -> Option<Shape> {
             max_frame_average_light_level: level(&MF_MT_MAX_FRAME_AVERAGE_LUMINANCE_LEVEL),
             ..HdrMetadata::default()
         });
-        if !matches!(color.transfer, ColorTransfer::Pq | ColorTransfer::Hlg) {
+    }
+    color
+}
+
+/// The frames' shape of a decoder's output type `t`, `facts` what the session's stream is (none: the type's colours,
+/// `stream_transfer` the stream's transfer where it says none): none for a format the effect doesn't read.
+fn frame_shape(t: &IMFMediaType, facts: Option<&VideoFacts>, stream_transfer: u32) -> Option<Shape> {
+    // SAFETY: getters of a live media type.
+    unsafe {
+        if t.GetGUID(&MF_MT_MAJOR_TYPE).ok()? != MFMediaType_Video {
             return None;
         }
-        Some(Shape { format, width, height, visible, display, color })
+        // (a video subtype: a FOURCC, or Direct3D's number, in Media Foundation's base GUID)
+        let sub = t.GetGUID(&MF_MT_SUBTYPE).ok()?;
+        if (sub.data2, sub.data3, sub.data4) != (0, 0x10, [0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]) {
+            return None;
+        }
+        let format = DecodedFormat::of_fourcc(sub.data1)?;
+        let size = t.GetUINT64(&MF_MT_FRAME_SIZE).ok()?;
+        let (width, height) = ((size >> 32) as u32, size as u32);
+        if width < 2 || height < 2 {
+            return None;
+        }
+        let visible = area(t, &MF_MT_MINIMUM_DISPLAY_APERTURE, (width, height))
+            .or_else(|| area(t, &MF_MT_GEOMETRIC_APERTURE, (width, height)))
+            .unwrap_or((0, 0, width as i32, height as i32));
+        let (pn, pd) = t.GetUINT64(&MF_MT_PIXEL_ASPECT_RATIO).map_or((1, 1), |r| ((r >> 32) as u32, r as u32));
+        let display = if pn > 0 && pd > 0 && pn != pd {
+            ((visible.2 as f64 * pn as f64 / pd as f64).round() as i32, visible.3)
+        } else {
+            (visible.2, visible.3)
+        };
+        let stride = t.GetUINT32(&MF_MT_DEFAULT_STRIDE).map_or(0, |s| s as i32);
+        let monochrome = facts.is_some_and(|f| f.monochrome);
+        let mut color = match facts {
+            Some(f) => {
+                let mut color = f.color;
+                // (HDR10's static metadata the stream's headers and container don't say: the type's)
+                if color.hdr.is_none() && matches!(color.transfer, ColorTransfer::Pq | ColorTransfer::Hlg) {
+                    color.hdr = type_color(t, stream_transfer, visible.3, false).hdr;
+                }
+                color
+            }
+            None => type_color(t, stream_transfer, visible.3, format.is_rgb()),
+        };
+        if format.is_rgb() {
+            color.range = ColorRange::Full;
+        }
+        Some(Shape { format, monochrome, width, height, stride, visible, display, color, stream_transfer })
     }
 }
 
@@ -169,7 +270,7 @@ struct Ring {
     /// Its adapter's LUID (the renderer imports what is on its own adapter).
     luid: Option<[u8; 8]>,
     slots: Vec<Arc<Slot>>,
-    /// A copy read back into memory (another adapter's renderer).
+    /// A copy read back into memory (another adapter's renderer, a format it doesn't take as it is).
     staging: Option<ID3D11Texture2D>,
     done: ID3D11Query,
 }
@@ -279,7 +380,7 @@ struct State {
     changed: bool,
     /// The sample taken in and not yet handed out.
     pending: Option<IMFSample>,
-    /// What the frames are while they are HDR (none: SDR, not kept).
+    /// What the frames are (none: a format not read here, not kept).
     shape: Option<Shape>,
     ring: Option<Ring>,
     attributes: Option<IMFAttributes>,
@@ -303,7 +404,7 @@ unsafe impl Send for VideoTap {}
 unsafe impl Sync for VideoTap {}
 
 impl VideoTap {
-    /// The effect of the session `link` names: its HDR frames go to it.
+    /// The effect of the session `link` names: its frames go to it.
     pub(super) fn transform(link: Arc<SessionLink>) -> IMFTransform {
         VideoTap {
             state: Mutex::new(State {
@@ -343,41 +444,55 @@ impl VideoTap {
         Ok(made)
     }
 
-    /// `sample` (shown at its time) kept for the session if it is an HDR frame of Windows' decoder.
+    /// The shape of the input type's frames, the session's stream as it says (`s.input` set).
+    fn shape_of(&self, t: &IMFMediaType) -> Option<Shape> {
+        frame_shape(t, self.link.stream_facts().as_ref(), self.link.stream_transfer())
+    }
+
+    /// `sample` (shown at its time) kept for the session, if it is a frame of Windows' decoder: the session shows
+    /// it instead of the engine's conversion. One it can't keep leaves the session showing the engine's frames (until
+    /// the decoder's type changes).
     fn keep(&self, s: &mut State, sample: &IMFSample) {
-        // (a decoder whose type doesn't say its transfer: the stream's, once the session knows it)
-        if s.shape.is_none()
-            && matches!(self.link.stream_transfer(), 15 | 16)
-            && let Some(t) = &s.input
-        {
-            s.shape = hdr_shape(t, self.link.stream_transfer());
-        }
-        let Some(shape) = s.shape else { return };
         if self.link.own_video() {
             return;
         }
+        // (a type that doesn't say its transfer: the stream's, once the session knows it)
+        if let (Some(shape), Some(t)) = (s.shape, &s.input)
+            && shape.stream_transfer != self.link.stream_transfer()
+        {
+            s.shape = self.shape_of(t);
+        }
+        let Some(shape) = s.shape else { return };
         // SAFETY: the sample's time and first buffer read (a live sample of the decoder's).
         let (time, buffer) = match unsafe { (sample.GetSampleTime(), sample.GetBufferByIndex(0)) } {
             (Ok(t), Ok(b)) => (t, b),
-            _ => return,
+            _ => return self.lost(s, "a sample without a time or a buffer"),
         };
         let frame = match buffer.cast::<IMFDXGIBuffer>() {
             Ok(dxgi) => self.copied(s, &shape, &dxgi),
             Err(_) => in_memory(&shape, &buffer),
         };
-        let Some(mut frame) = frame else { return };
-        frame.visible = shape.visible;
+        let Some(mut frame) = frame else { return self.lost(s, "a frame not read") };
         frame.display_size = shape.display;
         if !s.told {
             s.told = true;
-            super::media_player::media_log(|| format!("HDR frames kept as decoded: {frame:?} {:?}", frame.color));
+            super::media_player::media_log(|| {
+                format!("frames kept as decoded ({:?}): {frame:?} {:?}", shape.format, frame.color)
+            });
         }
         TAPPED.fetch_add(1, Ordering::Relaxed);
         self.link.push(time, Arc::new(frame));
     }
 
-    /// A frame of the decoder's texture `buffer` names: copied into a shared texture of ours on the GPU (the
-    /// renderer on that adapter imports it), else read back into memory.
+    /// A frame it couldn't keep: the session shows the engine's conversion from here on (until the type changes).
+    fn lost(&self, s: &mut State, why: &str) {
+        super::media_player::media_log(|| format!("video effect: {why}: the engine's frames shown"));
+        s.shape = None;
+        self.link.set_tapping(false);
+    }
+
+    /// A frame of the decoder's texture `buffer` names (the part kept: [`Shape::kept`]): copied into a shared texture
+    /// of ours on the GPU (the renderer on that adapter imports it), else read back into memory.
     fn copied(&self, s: &mut State, shape: &Shape, buffer: &IMFDXGIBuffer) -> Option<GpuVideoFrame> {
         let mut raw: *mut std::ffi::c_void = std::ptr::null_mut();
         // SAFETY: the buffer's texture (a new reference, owned by `texture`) and its slice.
@@ -391,7 +506,10 @@ impl VideoTap {
             texture.GetDesc(&mut desc);
             texture.GetDevice().ok()?
         };
-        let size = (desc.Width, desc.Height);
+        let kept = shape.kept((desc.Width, desc.Height));
+        let size = (kept.2, kept.3);
+        let from =
+            D3D11_BOX { left: kept.0, top: kept.1, front: 0, right: kept.0 + kept.2, bottom: kept.1 + kept.3, back: 1 };
         if s.ring.as_ref().is_none_or(|r| r.device != device || r.format != desc.Format || r.size != size) {
             s.ring = Ring::new(device, desc.Format, size);
         }
@@ -400,23 +518,26 @@ impl VideoTap {
         let shared =
             ring.luid.is_some() && imports.d3d11_adapter_luid == ring.luid && !kompoz_graphics::video::import_failed();
         let (w, h) = (size.0 as i32, size.1 as i32);
-        if shared {
-            let slot = ring.free_slot()?;
-            // SAFETY: the decoder's slice copied into our texture of its format and size, on its device's immediate
-            // context (multithread-protected); the copy waited for before the frame is handed over.
-            unsafe { ring.context.CopySubresourceRegion(&slot.texture, 0, 0, 0, 0, &texture, index, None) };
+        if shared
+            && let Some(format) = shape.as_is()
+            && let Some(slot) = ring.free_slot()
+        {
+            // SAFETY: the part kept of the decoder's slice copied into our texture of its format and size, on its
+            // device's immediate context (multithread-protected); the copy waited for before the frame is handed over.
+            unsafe { ring.context.CopySubresourceRegion(&slot.texture, 0, 0, 0, 0, &texture, index, Some(&from)) };
             ring.wait();
             slot.busy.store(true, Ordering::Release);
             let held = slot.clone();
             let mut frame = GpuVideoFrame::new(
                 w,
                 h,
-                shape.format,
+                format,
                 shape.color,
                 VideoBuffer::D3D11Texture { handle: NativeHandle(slot.handle.0 as usize) },
                 Some(Box::new(move || held.busy.store(false, Ordering::Release))),
             );
             frame.buffer_id = Some(slot.id);
+            frame.visible = shape.visible_from((kept.0, kept.1));
             return Some(frame);
         }
         if ring.staging.is_none() {
@@ -432,65 +553,144 @@ impl VideoTap {
         }
         let staging = ring.staging.as_ref()?;
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        // SAFETY: the slice copied into the staging texture and mapped to read (the chroma plane `RowPitch` × height
-        // after the luma's), read, unmapped.
+        // SAFETY: the slice copied into the staging texture and mapped to read (a planar format's chroma rows
+        // `RowPitch` apart after the luma's), read, unmapped.
         unsafe {
-            ring.context.CopySubresourceRegion(staging, 0, 0, 0, 0, &texture, index, None);
+            ring.context.CopySubresourceRegion(staging, 0, 0, 0, 0, &texture, index, Some(&from));
             ring.context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).ok()?;
             let pitch = mapped.RowPitch as usize;
-            let bytes = pitch * size.1 as usize * 3 / 2;
-            let data = std::slice::from_raw_parts(mapped.pData as *const u8, bytes).to_vec();
+            let bytes = shape.format.frame_bytes(pitch, size.1 as usize);
+            let data = (!mapped.pData.is_null())
+                .then(|| std::slice::from_raw_parts(mapped.pData as *const u8, bytes).to_vec());
             ring.context.Unmap(staging, 0);
-            Some(planes_frame(shape, w, h, data, pitch))
+            planes_frame(shape, &data?, pitch, size, (kept.0, kept.1))
         }
     }
 }
 
-/// A frame of 4:2:0 16-bit planes in memory, `pitch` bytes a row, the chroma rows after the luma's.
-fn planes_frame(shape: &Shape, w: i32, h: i32, data: Vec<u8>, pitch: usize) -> GpuVideoFrame {
-    let planes =
-        vec![PlaneLayout { offset: 0, stride: pitch }, PlaneLayout { offset: pitch * h as usize, stride: pitch }];
-    GpuVideoFrame::from_planes(w, h, shape.format, shape.color, data, planes)
+/// A frame of `shape`'s format in memory, `pitch` bytes a row, `size` big from `at` of the type's frame, as
+/// KompozR's frame (its planes as [`pack::unpack`] makes them): the part kept of it ([`Shape::kept`]), its planes
+/// starting there (nothing copied).
+fn planes_frame(shape: &Shape, data: &[u8], pitch: usize, size: (u32, u32), at: (u32, u32)) -> Option<GpuVideoFrame> {
+    let (format, bytes, planes) = pack::unpack(shape.format, data, pitch, size, shape.monochrome)?;
+    // (the part kept, in the frame's own coordinates)
+    let bounds = (at.0 + size.0, at.1 + size.1);
+    let kept = shape.kept(bounds);
+    let (x, y) = (kept.0.max(at.0) - at.0, kept.1.max(at.1) - at.1);
+    let (w, h) = (kept.2.min(size.0 - x), kept.3.min(size.1 - y));
+    let (sx, sy) = format.chroma_shift();
+    let bytes_per = format.sample_bytes();
+    let planes = planes
+        .into_iter()
+        .enumerate()
+        .map(|(i, (offset, stride))| {
+            // (a semi-planar format's chroma: two samples a pair)
+            let (dx, dy, b) = match i {
+                0 => (x as usize, y as usize, bytes_per),
+                _ if format.planes() == 2 => ((x >> sx) as usize, (y >> sy) as usize, 2 * bytes_per),
+                _ => ((x >> sx) as usize, (y >> sy) as usize, bytes_per),
+            };
+            PlaneLayout { offset: offset + dy * stride + dx * b, stride }
+        })
+        .collect();
+    let mut frame = GpuVideoFrame::from_planes(w as i32, h as i32, format, shape.color, bytes, planes);
+    frame.visible = shape.visible_from((at.0 + x, at.1 + y));
+    Some(frame)
 }
 
-/// (stage 18) An HDR frame of a decoder's output type `t` (P010 / P016, PQ or HLG — the stream's `stream_transfer`
-/// where the type doesn't say) in memory, as KompozR's frame (the part shown, its shape): none for SDR. What a
-/// thumbnail's source reader gives, made RGB by KompozR as the player shows it.
-pub(super) fn hdr_frame(t: &IMFMediaType, stream_transfer: u32, buffer: &IMFMediaBuffer) -> Option<GpuVideoFrame> {
-    let shape = hdr_shape(t, stream_transfer)?;
+/// (stage 18) A decoder's frame of output type `t` in memory (a thumbnail's source reader's), as KompozR's frame (the
+/// part shown, its shape), `facts` what its stream is (none: its type's colours; `stream_transfer` the stream's
+/// transfer where the type says none): what the effect keeps of the engine's frames, made RGB by KompozR as the player
+/// shows it. None for a format not read here.
+pub(super) fn frame_of_type(
+    t: &IMFMediaType,
+    facts: Option<&VideoFacts>,
+    stream_transfer: u32,
+    buffer: &IMFMediaBuffer,
+) -> Option<GpuVideoFrame> {
+    let shape = frame_shape(t, facts, stream_transfer)?;
     let mut frame = in_memory(&shape, buffer)?;
-    frame.visible = shape.visible;
     frame.display_size = shape.display;
     Some(frame)
 }
 
-/// A frame a decoder gave in memory (a software decoder's), copied.
+/// A frame a decoder gave in memory (a software decoder's), copied: its rows as the buffer says them apart (a 2-D
+/// buffer's pitch, else the type's stride; a bottom-up one's turned the right way up).
 fn in_memory(shape: &Shape, buffer: &IMFMediaBuffer) -> Option<GpuVideoFrame> {
-    let (w, h) = (shape.width as i32, shape.height as i32);
-    let rows = shape.height as usize * 3 / 2;
+    // (the `rows` rows of a frame `pitch` bytes apart from `first`, the top row's start, read top to bottom into rows
+    // `|pitch|` apart; a negative pitch only for RGB's one plane)
+    let read = |first: *const u8, pitch: isize, rows: u32| -> Option<GpuVideoFrame> {
+        let row = pitch.unsigned_abs();
+        if first.is_null() || row == 0 || (pitch < 0 && !shape.format.is_rgb()) {
+            return None;
+        }
+        let bytes = shape.format.frame_bytes(row, rows as usize);
+        let data = if pitch > 0 {
+            // SAFETY: the buffer's frame, `bytes` long from its first row (locked by the caller).
+            unsafe { std::slice::from_raw_parts(first, bytes) }.to_vec()
+        } else {
+            let mut data = Vec::with_capacity(bytes);
+            for y in 0..rows as isize {
+                // SAFETY: row `y` of a bottom-up frame, `row` bytes, inside the locked buffer.
+                data.extend_from_slice(unsafe { std::slice::from_raw_parts(first.offset(y * pitch), row) });
+            }
+            data
+        };
+        planes_frame(shape, &data, row, (shape.width, rows), (0, 0))
+    };
     // SAFETY: the buffer locked (as rows `pitch` apart where it is a 2-D one, else contiguous at the type's stride),
     // its rows copied, unlocked.
     unsafe {
         if let Ok(two) = buffer.cast::<IMF2DBuffer>() {
+            // (its rows as its contiguous length says them: a decoder's frame may have more than its type says — the
+            // planes after the luma's start after them —, Microsoft's H.264 decoder's 240 × 180 as 240 × 192)
+            let length = two.GetContiguousLength().unwrap_or(0) as usize;
+            let rows = rows_of(shape, default_pitch(shape.format, shape.width), length);
             let (mut p, mut pitch) = (std::ptr::null_mut(), 0i32);
             two.Lock2D(&mut p, &mut pitch).ok()?;
-            let frame = (!p.is_null() && pitch > 0).then(|| {
-                let pitch = pitch as usize;
-                let data = std::slice::from_raw_parts(p, pitch * rows).to_vec();
-                planes_frame(shape, w, h, data, pitch)
-            });
+            let frame = read(p, pitch as isize, rows);
             let _ = two.Unlock2D();
             return frame;
         }
         let (mut p, mut length) = (std::ptr::null_mut(), 0u32);
         buffer.Lock(&mut p, None, Some(&mut length)).ok()?;
-        let pitch = shape.width as usize * 2;
-        let frame = (!p.is_null() && length as usize >= pitch * rows).then(|| {
-            let data = std::slice::from_raw_parts(p, pitch * rows).to_vec();
-            planes_frame(shape, w, h, data, pitch)
+        let pitch = match shape.stride {
+            0 => default_pitch(shape.format, shape.width) as isize,
+            s => s as isize,
+        };
+        let row = pitch.unsigned_abs();
+        let rows = rows_of(shape, row, length as usize);
+        let frame = (length as usize >= shape.format.frame_bytes(row, rows as usize)).then(|| {
+            // (a bottom-up frame's top row is its last in memory)
+            let first = if pitch < 0 { p.add(row * (rows as usize - 1)) } else { p };
+            read(first, pitch, rows)
         });
         let _ = buffer.Unlock();
-        frame
+        frame.flatten()
+    }
+}
+
+/// The rows of a frame of `shape`'s `length` bytes, `row` bytes a row: its type's height, or more where the bytes are
+/// exactly a taller frame's (a decoder's surface aligned down, its height in the type the picture's).
+fn rows_of(shape: &Shape, row: usize, length: usize) -> u32 {
+    (shape.height..shape.height + 64)
+        .find(|&h| shape.format.frame_bytes(row, h as usize) == length)
+        .unwrap_or(shape.height)
+}
+
+/// A row's bytes of a `width`-wide frame of `format` packed without padding (luma's, of the planar ones).
+fn default_pitch(format: DecodedFormat, width: u32) -> usize {
+    let w = width as usize;
+    match format {
+        DecodedFormat::Nv12 | DecodedFormat::I420 | DecodedFormat::L8 => w,
+        DecodedFormat::P010 | DecodedFormat::P016 | DecodedFormat::L16 | DecodedFormat::Yuy2 => w * 2,
+        DecodedFormat::Y210
+        | DecodedFormat::Y216
+        | DecodedFormat::Ayuv
+        | DecodedFormat::Y410
+        | DecodedFormat::Rgb32
+        | DecodedFormat::A2r10g10b10 => w * 4,
+        DecodedFormat::Y416 => w * 8,
     }
 }
 
@@ -510,7 +710,6 @@ const PASSED: [GUID; 12] = [
     MFVideoFormat_A2R10G10B10,
     MFVideoFormat_I420,
 ];
-
 fn stream(id: u32) -> Result<()> {
     if id == 0 { Ok(()) } else { Err(MF_E_INVALIDSTREAMNUMBER.into()) }
 }
@@ -699,6 +898,7 @@ impl IMFTransform_Impl for VideoTap_Impl {
         let Some(t) = t.as_ref() else {
             if flags & MFT_SET_TYPE_TEST_ONLY.0 as u32 == 0 {
                 (s.input, s.shape) = (None, None);
+                self.link.set_tapping(false);
             }
             return Ok(());
         };
@@ -712,10 +912,12 @@ impl IMFTransform_Impl for VideoTap_Impl {
         // too: Windows' AV1 and VP9 decoders give a type of no matrix first, then the stream's, the same format; the
         // video processor after the effect reads the colours of the type handed on: BT.601 shown as BT.709)
         s.changed = s.output.as_ref().is_some_and(|o| !identical(o, t));
-        s.shape = hdr_shape(t, self.link.stream_transfer());
+        s.shape = self.shape_of(t);
         s.told = false;
+        // (the session shows the frames kept from here on, never the engine's conversion of them)
+        self.link.set_tapping(s.shape.is_some());
         super::media_player::media_log(|| {
-            format!("video effect's type: {} (HDR kept: {})", describe(t), s.shape.is_some())
+            format!("video effect's type: {} (kept: {:?})", describe(t), s.shape.map(|s| (s.format, s.visible)))
         });
         s.input = Some(t.clone());
         Ok(())
@@ -771,12 +973,12 @@ impl IMFTransform_Impl for VideoTap_Impl {
     fn ProcessMessage(&self, message: MFT_MESSAGE_TYPE, _: usize) -> Result<()> {
         let mut s = self.state();
         match message {
-            // A seek: what was taken in belongs to the media left behind (the decoder's flush emptied the link of
-            // what it had kept).
+            // A seek, a loop's restart: what was taken in belongs to the media left behind; what was kept is shown
+            // only at its own time (the engine shows a loop's last frame after this flush: [`SessionLink::flushed`]).
             MFT_MESSAGE_COMMAND_FLUSH => {
                 s.pending = None;
                 if s.shape.is_some() && !self.link.own_video() {
-                    self.link.clear();
+                    self.link.flushed();
                 }
             }
             // (the device manager: the decoder's textures are only handed on, read on their own device)
@@ -847,17 +1049,17 @@ mod tests {
         }
     }
 
-    /// A 64 × 48 P010 frame in a 2-D buffer of Media Foundation's (luma `y`, chroma 512), shown at `time`.
-    fn p010_sample(y: u16, time: i64) -> IMFSample {
+    /// A 64 × 48 frame of `subtype` in a 2-D buffer of Media Foundation's, shown at `time`: each of its `rows`
+    /// (`row_bytes` of each written) filled by `fill(row, bytes)`.
+    fn made_sample(subtype: &GUID, rows: usize, fill: impl Fn(usize, &mut [u8]), time: i64) -> IMFSample {
         // SAFETY: a new 2-D buffer written while locked (its rows `pitch` apart), in a new sample.
         unsafe {
-            let buffer = MFCreate2DMediaBuffer(64, 48, MFVideoFormat_P010.data1, false).unwrap();
+            let buffer = MFCreate2DMediaBuffer(64, 48, subtype.data1, false).unwrap();
             let two: IMF2DBuffer = buffer.cast().unwrap();
             let (mut p, mut pitch) = (std::ptr::null_mut(), 0i32);
             two.Lock2D(&mut p, &mut pitch).unwrap();
-            for row in 0..72usize {
-                let line = std::slice::from_raw_parts_mut(p.add(row * pitch as usize).cast::<u16>(), 64);
-                line.fill(if row < 48 { y << 6 } else { 512 << 6 });
+            for row in 0..rows {
+                fill(row, std::slice::from_raw_parts_mut(p.add(row * pitch as usize), pitch as usize));
             }
             two.Unlock2D().unwrap();
             let s = MFCreateSample().unwrap();
@@ -865,6 +1067,22 @@ mod tests {
             s.SetSampleTime(time).unwrap();
             s
         }
+    }
+
+    /// A 64 × 48 P010 frame (luma `y`, chroma 512), shown at `time`.
+    fn p010_sample(y: u16, time: i64) -> IMFSample {
+        let fill = move |row: usize, bytes: &mut [u8]| {
+            let v: u16 = if row < 48 { y << 6 } else { 512 << 6 };
+            for px in bytes[..128].as_chunks_mut::<2>().0 {
+                px.copy_from_slice(&v.to_le_bytes());
+            }
+        };
+        made_sample(&MFVideoFormat_P010, 72, fill, time)
+    }
+
+    /// A 64 × 48 NV12 frame (luma `y`, chroma 128), shown at `time`.
+    fn nv12_sample(y: u8, time: i64) -> IMFSample {
+        made_sample(&MFVideoFormat_NV12, 72, move |row, bytes| bytes[..64].fill(if row < 48 { y } else { 128 }), time)
     }
 
     /// One sample through: in, then out (the same sample), or the error the output gave.
@@ -881,12 +1099,30 @@ mod tests {
         }
     }
 
+    /// `t`'s input and output types set to `subtype`'s (a format change of the decoder's: told by the next output,
+    /// then the output type set again), `transfer` as [`decoded_type`] takes it.
+    fn set_type(t: &IMFTransform, subtype: &GUID, transfer: u32) {
+        // SAFETY: the transform called as a topology calls it.
+        unsafe {
+            t.SetInputType(0, &decoded_type(subtype, transfer), 0).unwrap();
+            t.SetOutputType(0, &t.GetOutputAvailableType(0, 0).unwrap(), 0).unwrap();
+        }
+    }
+
+    /// A frame in memory's bytes and planes.
+    fn planes(frame: &GpuVideoFrame) -> (&[u8], &[PlaneLayout]) {
+        let VideoBuffer::Planes { data, planes } = &frame.buffer else { panic!("a frame in memory: {frame:?}") };
+        ((**data).as_ref(), planes)
+    }
+
     /// The effect as the media engine drives it: Direct3D 11-aware, whatever the decoder gives taken and handed on as
-    /// it is (the same sample); an HDR frame (P010, PQ) kept for the session as decoded — its colours, metadata and
-    /// time —, an SDR one not; a format change of the decoder's told as the effect's own; a flush lets go of what was
-    /// kept; a type that doesn't say its transfer goes by the stream's.
+    /// it is (the same sample); every frame of a format it reads kept for the session as decoded — SDR's (NV12) and
+    /// HDR's (P010, PQ), their colours, metadata and time; packed 4:2:2 made planar; the colours the session's stream
+    /// says over the type's —, the session told it shows them; a format change of the decoder's told as the effect's
+    /// own; a flush lets go of what was kept; a type that doesn't say its transfer goes by the stream's; a format it
+    /// doesn't read isn't kept, the session told it shows the engine's frames.
     #[test]
-    fn hdr_frames_go_to_the_session_as_decoded() {
+    fn frames_go_to_the_session_as_decoded() {
         // SAFETY: Media Foundation started for the test; the transform called as a topology calls it.
         unsafe {
             MFStartup(MF_VERSION, MFSTARTUP_FULL).unwrap();
@@ -894,16 +1130,21 @@ mod tests {
             let t = VideoTap::transform(link.clone());
             assert_eq!(t.GetAttributes().unwrap().GetUINT32(&MF_SA_D3D11_AWARE), Ok(1));
             assert!(t.GetInputAvailableType(0, 0).is_ok(), "a type the topology can start from");
-            // SDR NV12: handed on, nothing kept.
+            // SDR NV12: handed on and kept, its colours the type's (none said: a small picture's BT.601, limited).
             let sdr = decoded_type(&MFVideoFormat_NV12, 0);
             t.SetInputType(0, &sdr, 0).unwrap();
+            assert!(link.supplies_frames(), "the session shows the frames kept");
             assert_eq!(t.GetOutputAvailableType(0, 0).unwrap().GetGUID(&MF_MT_SUBTYPE), Ok(MFVideoFormat_NV12));
             t.SetOutputType(0, &sdr, 0).unwrap();
             assert!(t.SetOutputType(0, &decoded_type(&MFVideoFormat_P010, 0), 0).is_err(), "out must be as in");
-            let sample = p010_sample(100, 0);
+            let sample = nv12_sample(100, 0);
             let out = through(&t, &sample).unwrap();
             assert_eq!(out.as_raw(), sample.as_raw(), "the same sample handed on");
-            assert!(link.frame_at(0).is_none(), "an SDR frame isn't kept");
+            let frame = link.frame_at(0).expect("the SDR frame kept for the session");
+            assert_eq!((frame.width, frame.height, frame.format), (64, 48, VideoPixelFormat::Nv12));
+            assert_eq!((frame.color.matrix, frame.color.range), (YCbCrMatrix::Bt601, ColorRange::Limited));
+            let (data, layout) = planes(&frame);
+            assert_eq!((data[0], data[layout[1].offset]), (100, 128), "its luma and chroma as decoded");
             // The decoder's format changes to P010 PQ: told once, then the output type set again.
             let hdr = decoded_type(&MFVideoFormat_P010, 15);
             t.SetInputType(0, &hdr, 0).unwrap();
@@ -920,24 +1161,76 @@ mod tests {
             assert_eq!(frame.color.transfer, ColorTransfer::Pq);
             assert_eq!((frame.color.primaries, frame.color.matrix), (ColorPrimaries::Bt2020, YCbCrMatrix::Bt2020));
             assert_eq!(frame.color.hdr.map(|h| h.max_content_light_level), Some(1000.0));
-            let VideoBuffer::Planes { data, planes } = &frame.buffer else { panic!("a frame in memory: {frame:?}") };
-            let data: &[u8] = (**data).as_ref();
+            let (data, layout) = planes(&frame);
             assert_eq!(u16::from_le_bytes([data[0], data[1]]), 500 << 6, "its luma as decoded");
-            let chroma = planes[1].offset;
+            let chroma = layout[1].offset;
             assert_eq!(u16::from_le_bytes([data[chroma], data[chroma + 1]]), 512 << 6, "its chroma");
-            // A flush (a seek) lets go of what was kept.
+            // A flush (a seek): what was kept is shown only at its own time.
             through(&t, &p010_sample(600, 2_000_000)).unwrap();
             t.ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0).unwrap();
-            assert!(link.frame_at(2_000_000).is_none());
-            // A type that doesn't say its transfer: the stream's, once the session knows it.
-            t.SetInputType(0, &decoded_type(&MFVideoFormat_P010, 0), 0).unwrap();
-            t.SetOutputType(0, &decoded_type(&MFVideoFormat_P010, 0), 0).unwrap();
+            assert!(link.frame_at(2_500_000).is_none());
+            // A type that doesn't say its transfer: SDR, then the stream's once the session knows it.
+            set_type(&t, &MFVideoFormat_P010, 0);
             through(&t, &p010_sample(600, 3_000_000)).unwrap();
-            assert!(link.frame_at(3_000_000).is_none(), "SDR as far as anything says");
+            let frame = link.frame_at(3_000_000).expect("kept");
+            assert_eq!(frame.color.transfer, ColorTransfer::Sdr, "SDR as far as anything says");
             link.set_stream_transfer(16);
             through(&t, &p010_sample(600, 4_000_000)).unwrap();
-            let frame = link.frame_at(4_000_000).expect("kept once the stream says HLG");
+            let frame = link.frame_at(4_000_000).expect("kept");
             assert_eq!((frame.color.transfer, frame.color.primaries), (ColorTransfer::Hlg, ColorPrimaries::Bt2020));
+            // The stream's own colours (its headers': BT.709, top-left chroma) over the type's.
+            let stream = VideoColor { chroma_siting: ChromaSiting::TOP_LEFT, ..VideoColor::BT709 };
+            link.set_stream_facts(Some(VideoFacts { color: stream, monochrome: false }));
+            set_type(&t, &MFVideoFormat_NV12, 0);
+            through(&t, &nv12_sample(50, 5_000_000)).unwrap();
+            let frame = link.frame_at(5_000_000).expect("kept");
+            assert_eq!(frame.color, stream);
+            // Packed 4:2:2 (YUY2: Y0 Cb Y1 Cr): planar.
+            set_type(&t, &MFVideoFormat_YUY2, 0);
+            let yuy2 =
+                made_sample(&MFVideoFormat_YUY2, 48, |_, b| b[..128].copy_from_slice(&[10, 20, 30, 40].repeat(32)), 6);
+            through(&t, &yuy2).unwrap();
+            let frame = link.frame_at(6).expect("kept");
+            assert_eq!(frame.format, VideoPixelFormat::I422);
+            let (data, layout) = planes(&frame);
+            assert_eq!((data[0], data[1], data[layout[1].offset], data[layout[2].offset]), (10, 30, 20, 40));
+            // A frame shown in part (its display aperture 64 × 37 at 0, 3): only the part, grown to even edges, kept
+            // (no padding for the renderer's filters to reach); a type 64 × 40 high whose buffer's frame is 64 × 48
+            // read as the buffer has it (its chroma after 48 rows).
+            let t40 = decoded_type(&MFVideoFormat_NV12, 0);
+            let area = MFVideoArea {
+                OffsetX: MFOffset { fract: 0, value: 0 },
+                OffsetY: MFOffset { fract: 0, value: 3 },
+                Area: ::windows::Win32::Foundation::SIZE { cx: 64, cy: 37 },
+            };
+            let blob = std::slice::from_raw_parts((&raw const area).cast::<u8>(), size_of::<MFVideoArea>());
+            t40.SetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, blob).unwrap();
+            t.SetInputType(0, &t40, 0).unwrap();
+            t.SetOutputType(0, &t.GetOutputAvailableType(0, 0).unwrap(), 0).unwrap();
+            through(&t, &nv12_sample(70, 8)).unwrap();
+            let frame = link.frame_at(8).expect("kept");
+            assert_eq!((frame.width, frame.height, frame.visible), (64, 38, (0, 1, 64, 37)), "rows 2 to 39 kept");
+            let (data, layout) = planes(&frame);
+            assert_eq!((data[layout[0].offset], data[layout[1].offset]), (70, 128));
+            set_type(&t, &MFVideoFormat_NV12, 0);
+            t40.DeleteItem(&MF_MT_MINIMUM_DISPLAY_APERTURE).unwrap();
+            t40.SetUINT64(&MF_MT_FRAME_SIZE, (64 << 32) | 40).unwrap();
+            t.SetInputType(0, &t40, 0).unwrap();
+            t.SetOutputType(0, &t.GetOutputAvailableType(0, 0).unwrap(), 0).unwrap();
+            through(&t, &nv12_sample(80, 9)).unwrap();
+            let frame = link.frame_at(9).expect("kept");
+            assert_eq!((frame.width, frame.height, frame.visible), (64, 40, (0, 0, 64, 40)));
+            let (data, layout) = planes(&frame);
+            assert_eq!(
+                (data[layout[0].offset], data[layout[1].offset]),
+                (80, 128),
+                "its chroma where the buffer has it"
+            );
+            // A format not read here: handed on, not kept; the session shows the engine's frames.
+            set_type(&t, &MFVideoFormat_RGB24, 0);
+            assert!(!link.supplies_frames());
+            through(&t, &made_sample(&MFVideoFormat_RGB24, 48, |_, _| {}, 7)).unwrap();
+            assert!(link.frame_at(7).is_none());
         }
     }
 }

@@ -562,10 +562,12 @@ fn difference(w: i32, h: i32, got: &[u8], want: impl Fn(i32, i32) -> [u8; 3]) ->
 /// the media engine — the IVFs in Matroska (made with FFmpeg, or found in `KOMPOZ_TEST_PIXFMT_DIR`), Theora's Ogg
 /// as it is — in each mode: PREFER and ON must play every one (ON with KompozR's decoder where Windows' refuses the
 /// stream); OFF plays what Windows' decoders take. The first frame paused is compared with FFmpeg's own conversion
-/// of it (SDR; HDR's with the CPU's model of the renderer, which tests/gpu checks against FFmpeg's): KompozR's frames
-/// drawn by this machine's GPU within a few codes of 255 (as tests/gpu allows), the media engine's conversion of
-/// Windows' decoders' within what its filters round by; the picture's size exact (no edge lost or added on the odd
-/// one).
+/// of it (SDR; HDR's with the CPU's model of the renderer, which tests/gpu checks against FFmpeg's): every frame
+/// converted by KompozR — its own decoders', and Windows' decoders' as they decoded them (the video effect's, its
+/// visible part, the stream's colours; never the media engine's conversion) — drawn by this machine's GPU within a few
+/// codes of 255 (as tests/gpu allows); the picture's size exact (no edge lost or added on the odd one). Only what
+/// Windows' decoder itself loses under OFF is told, not failed: a layout it gives in fewer bits or less chroma than
+/// the stream has (VP9's 4:2:2, 4:4:0, 4:4:4 and 12 bits, Theora's 4:2:2 and 4:4:4 as 4:2:0...).
 pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
     common::start_gpu();
     let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
@@ -600,7 +602,7 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
         )
     };
     let mut failures = Vec::new();
-    // (what Windows' own decoders and video processor get wrong: told, not failed — KompozR's decoders are the fix)
+    // (what Windows' own decoders lose, decoding into a format of less: told, not failed — KompozR's are the fix)
     let mut windows_limits = Vec::new();
     let mut checked = 0;
     for name in &names {
@@ -624,6 +626,23 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
         let windows_layout = name.starts_with("theora")
             || ["-420-8", "-420-10", "-pq-10", "-hlg-10"].iter().any(|l| name.contains(l))
             || name == "av1-gray-8";
+        // (the stream's layout, as its name says: chroma's subsampling, luma alone, bits)
+        let chroma = if name.contains("-422") {
+            (1, 0)
+        } else if name.contains("-440") {
+            (0, 1)
+        } else if name.contains("-444") || name.contains("-gbr") || name.contains("-gray") {
+            (0, 0)
+        } else {
+            (1, 1)
+        };
+        let bits = if name.contains("-12") {
+            12
+        } else if name.contains("-10") {
+            10
+        } else {
+            8
+        };
         for mode in [ExtensionRendererMode::PREFER, ExtensionRendererMode::ON, ExtensionRendererMode::OFF] {
             let (ok, playable, ours, t) = open(mode, &source);
             if !(ok && playable) {
@@ -651,7 +670,9 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                 };
                 [sample(2), sample(0), sample(1)]
             };
-            let kompoz = matches!(frame.buffer, VideoBuffer::Planes { .. });
+            // (converted by KompozR: a frame as decoded, Y'CbCr — not the media engine's RGB)
+            let kompoz = frame.format.is_ycbcr();
+            let in_memory = matches!(frame.buffer, VideoBuffer::Planes { .. });
             let (_, _, model) = common::picture_of(&frame).expect("the frame read");
             let Some((_, _, drawn)) = common::gpu_picture_of(&frame) else {
                 failures.push(format!("{name}: {mode:?}: no GPU to draw it"));
@@ -672,45 +693,64 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
             println!(
                 "  {name}: {mode:?} ({}, {:?} {w} x {h}): {} off by {worst} at most ({at:?}), {mean:.3} on average; \
                  the GPU from the CPU's model by {model_worst}, {model_mean:.3}",
-                if ours || kompoz { "KompozR's decoder" } else { "Windows' decoder" },
+                if ours {
+                    "KompozR's decoder"
+                } else if in_memory {
+                    "decoded, in memory"
+                } else {
+                    "decoded, a texture"
+                },
                 frame.format,
                 if sdr { "FFmpeg's" } else { "the model's" },
             );
             checked += 1;
-            if !kompoz && !windows_layout {
+            // (luma alone, BT.601's weights: what the decoder gave, whatever its chroma — KompozR's conversion of a
+            // right decode is within a code and a half of it)
+            let luma_off = sdr.then(|| {
+                let y = |p: [u8; 3]| 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64;
+                let (mut most, mut total) = (0f64, 0f64);
+                for py in 0..h {
+                    for px in 0..w {
+                        let d = (y(pixel(&drawn, px, py)) - y(ffmpeg(px, py))).abs();
+                        most = most.max(d);
+                        total += d;
+                    }
+                }
+                println!("    its luma off by {most:.1} at most, {:.3} on average", total / (w * h) as f64);
+                most
+            });
+            if !kompoz {
+                failures.push(format!("{name}: {mode:?}: the media engine's conversion shown ({:?})", frame.format));
+                continue;
+            }
+            if !ours {
                 // (stage 18) a layout Windows' decoders take but don't decode right: only OFF has them decode it
-                if mode != ExtensionRendererMode::OFF {
+                if !windows_layout && mode != ExtensionRendererMode::OFF {
                     failures.push(format!("{name}: {mode:?}: Windows' decoder, which doesn't decode the layout"));
                 }
-                windows_limits.push(format!("{name}: {mode:?}: off by {worst}, {mean:.1} on average"));
-                continue;
-            }
-            if !kompoz && sdr && (w % 2 == 1 || h % 2 == 1 || name.ends_with("-top")) {
-                // (Windows' VP9 decoder gives an odd-sized picture rounded up, the media engine stretching it back;
-                // Windows' Matroska source doesn't tell the chroma's siting: the video processor's, MPEG-2's, used)
-                windows_limits.push(format!("{name}: {mode:?}: off by {worst}, {mean:.1} on average"));
-                continue;
-            }
-            // (Windows' AV1 and VP9 decoders give frames padded below, the media engine's video processor filling
-            // the last chroma row's two lines from the padding: compared above them, the full picture told)
-            let (worst, at, mean) = if !kompoz && sdr && !name.starts_with("theora") {
-                if worst > 16 {
-                    windows_limits.push(format!("{name}: {mode:?}: its last two lines off by {worst}"));
+                // (what it lost itself: a format of fewer bits or less chroma than the stream's, or other samples than
+                // the stream's — its luma off by more than KompozR's conversion of a right decode is; else as any)
+                let monochrome = name.contains("-gray");
+                let lost = frame.format.code_scale().0 < bits
+                    || (!monochrome && frame.format.chroma_shift() != chroma)
+                    || (monochrome && !frame.format.is_monochrome());
+                let differs = luma_off.is_some_and(|l| l > 2.0);
+                if lost || differs {
+                    let how = if lost { "as" } else { "decoded otherwise, as" };
+                    let luma = luma_off.unwrap_or(0.0);
+                    windows_limits.push(format!(
+                        "{name}: {mode:?}: Windows' decoder gives it {how} {:?}: off by {worst}, {mean:.1} on average, its \
+                         luma by {luma:.1}",
+                        frame.format
+                    ));
+                    continue;
                 }
-                difference(w, h - 2, &drawn, ffmpeg)
-            } else {
-                (worst, at, mean)
-            };
-            let (allowed, allowed_mean) = match (kompoz, sdr, filtered8) {
-                (true, true, true) => (4, 0.75),
-                (true, true, false) => (2, 0.75),
-                (true, false, _) => (if filtered8 { 3 } else { 1 }, 0.5),
-                // (the media engine's video processor: its own chroma filter, siting and rounding, 8 bits out)
-                (false, _, _) => (16, 3.5),
-            };
-            if !kompoz {
-                println!("    (Windows' decoder: compared: off by {worst} at most ({at:?}), {mean:.3} on average)");
             }
+            let (allowed, allowed_mean) = match (sdr, filtered8) {
+                (true, true) => (4, 0.75),
+                (true, false) => (2, 0.75),
+                (false, _) => (if filtered8 { 3 } else { 1 }, 0.5),
+            };
             if worst > allowed || mean > allowed_mean {
                 failures.push(format!(
                     "{name}: {mode:?}: off by {worst} at {at:?} ({:?}, want {:?}), {mean:.3} on average",
@@ -718,12 +758,12 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                     if sdr { ffmpeg(at.0, at.1) } else { pixel(&model, at.0, at.1) }
                 ));
             }
-            if kompoz && (model_worst > if filtered8 { 3 } else { 1 } || model_mean > 0.5) {
+            if model_worst > if filtered8 { 3 } else { 1 } || model_mean > 0.5 {
                 failures.push(format!("{name}: {mode:?}: the GPU off the CPU's model by {model_worst}"));
             }
         }
     }
-    println!("  {checked} pictures checked; Windows' own decoders' limits ({}):", windows_limits.len());
+    println!("  {checked} pictures checked; what Windows' own decoders lose ({}):", windows_limits.len());
     for limit in &windows_limits {
         println!("    {limit}");
     }

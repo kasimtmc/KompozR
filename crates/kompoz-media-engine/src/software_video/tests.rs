@@ -787,3 +787,36 @@ fn stream_layouts_are_read_from_headers() {
     assert!(checked >= 30, "{checked} streams");
     assert_eq!(stream_layout(VideoCodec::Vp9, &[], &[0x86, 0]), None, "an inter frame says nothing");
 }
+
+/// (stage 18) A stream's colours read from its headers alone are those KompozR's decoder shows its frames in: every
+/// AV1, VP9 and Theora layout of kompoz-gpu's fixtures (tests/video: BT.709 and BT.601 matrices, limited and full
+/// range, left, top-left and centred chroma, PQ and HLG, G, B, R planes), with what the container says.
+#[test]
+fn stream_colours_are_read_from_headers() {
+    use super::demux::VideoDemuxer;
+    use super::stream_color;
+    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+    let mut checked = 0;
+    for entry in std::fs::read_dir(&videos).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "ivf" && e != "ogv") {
+            continue;
+        }
+        let mut d = VideoDemuxer::open_file(&path).unwrap();
+        let video = d.info().video.clone().expect("a video track");
+        let key = loop {
+            match d.next() {
+                SourceNext::Frame(f) if f.key => break f.data,
+                SourceNext::Frame(_) | SourceNext::Pending => continue,
+                SourceNext::End => panic!("{}: no key frame", path.display()),
+            }
+        };
+        let codec = video.codec.unwrap();
+        let read = stream_color(codec, &video.config, &key, &video.hints, video.height)
+            .unwrap_or_else(|| panic!("{}: its colours read", path.display()));
+        let shown = decoded(std::fs::read(&path).unwrap()).unwrap().remove(0).frame.color;
+        assert_eq!(read, shown, "{}", path.display());
+        checked += 1;
+    }
+    assert!(checked >= 30, "{checked} streams");
+}

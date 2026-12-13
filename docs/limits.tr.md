@@ -353,8 +353,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ve derinlik dinamik HDR üst verisiyle birlikte; yerel bir DirectComposition katmanında da öyle (orada KompozR'ın
   çizicisi onu GPU'da motorun aygıtıyla paylaşılan bir dokuya çizer, sonra katmanın takas zincirine kopyalanır: HDR
   monitörde scRGB; motorun kendi dönüşümü yalnızca motorun bağdaştırıcısında Vulkan aygıtı olmadığında), KompozR'ın
-  ayırıcısının okuduğu bir dosyanın küçük resmini de KompozR'ın çözücüsü çözer (yoksa kaynak okuyucunun RGB32
-  dönüşümü; Media Foundation'ın aldığı kopya — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — topolojinin
+  ayırıcısının okuduğu bir dosyanın küçük resmini de KompozR'ın çözücüsü çözer (yoksa Windows'un çözücüsünün çözdüğü
+  gibi karesi, KompozR'ın dönüşümüyle — kaynak okuyucunun RGB32 dönüşümü yalnızca okunmayan bir biçimde —; Media
+  Foundation'ın aldığı kopya — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 ya da RGB — topolojinin
   öteki tüketicilerinin gördüğüdür), videosu kapatılmış AVFoundation (ses AVPlayer'ın), web'de ses için `<video>`
   (görüntü için WebCodecs ya da modülün çözücüleri). Platform kabı okuyamıyorsa — macOS'ta WebM, Matroska, Ogg ve IVF,
   Windows'ta IVF (ve Web Media Extensions'sız bir Ogg), web'de IVF ve tarayıcının oynatamadığı bir Ogg — onu
@@ -431,10 +432,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `KOMPOZ_HDR=1` ile): HDR video gösterilirken pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri
   ve içeriğin üst verisi, Metal EDR), 2 sn sonra geri döner; `KOMPOZ_HDR=0` SDR'de tutar. SDR beyazı BT.2408'in 203
   cd/m²'si sayılır. Elde HDR ekran yoktu: HDR takas zincirleri gerçek bir ekranda sınanmadı; kodlamalar ve ton eşleme
-  lavapipe'te piksel piksel sınandı. Windows: HDR ortam Windows'un çözücüsünün verdiği gibi gelir (renkleriyle P010 ya
-  da P016 Direct3D 11 dokuları; ortam motorundaki bir KompozR video etkisi onları alır, çiziciyle paylaşır ya da çizici
-  başka bir bağdaştırıcıdaysa belleğe okur; bir Radeon'da sınandı) — motorun kendi dönüşümü HDR'ı Windows'un gösterdiği
-  ekrana ton eşler, o yüzden yalnızca SDR ortamda kullanılır —, HEVC sistemin eklentisini ister (CI sunucusunda yok: HDR
+  lavapipe'te piksel piksel sınandı. Windows: Windows'un çözücülerinin her karesi verdiği gibi gelir (HDR'ın P010 ya da
+  P016, SDR'ın NV12 Direct3D 11 dokuları; ortam motorundaki bir KompozR video etkisi onları alır, çiziciyle paylaşır ya
+  da çizici başka bir bağdaştırıcıdaysa belleğe okur; paketli 4:2:2 ve 4:4:4, yalnız parlaklık ve RGB belleğe okunup
+  düzlemlere ayrılır; bir Radeon'da sınandı), görünen bölümüyle, akışın kendi başlıklarının söylediği renklerle —
+  motorun kendi dönüşümü HDR'ı Windows'un gösterdiği ekrana ton eşler, SDR'da dolguyu, tek sayılı boyutları, renk
+  örneklerinin yerini ve G, B, R düzlemlerini yanlış alır; o yüzden yalnızca etkinin okumadığı bir biçimde gösterilir
+  (hiç görülmedi) —; Windows'un çözücülerinin kendilerinin yitirdiği yitik kalır: VP9'un 4:2:2, 4:4:0 ve 4:4:4'ü 4:2:0,
+  12 biti 10 ya da 8 bit, AV1'in 12 biti 8 bit verilir (yalnızca `OFF`'ta: `ON` bunları KompozR'ın çözücülerine
+  çözdürür), Theora ise her kipte Web Media Extensions'tan geçer (4:2:2 ve 4:4:4'ü 4:2:0 olur, parlaklığı
+  libtheora'nınkinden 10 koda dek sapar); HEVC sistemin eklentisini ister (CI sunucusunda yok: HDR
   sınaması orada onu atlar; VP9 ve AV1, aşama 18'den beri onlar olmadan KompozR'ın çözücüleriyle oynar). Android:
   ExoPlayer bir ImageReader'a (PRIVATE, GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün
   dış biçimi bir YCbCr çevirimiyle

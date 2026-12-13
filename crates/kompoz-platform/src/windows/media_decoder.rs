@@ -42,6 +42,7 @@
 #![allow(unsafe_code)]
 
 use super::media_decoder_pack::{self as pack, OutFormat, Planes};
+use super::media_video_tap::VideoFacts;
 use ::windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_INVALIDARG, E_NOTIMPL, E_POINTER, SIZE};
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl};
@@ -164,7 +165,9 @@ const KEPT_FRAMES: usize = 8;
 pub(super) struct SessionLink {
     pub(super) token: u64,
     pub(super) mode: ExtensionRendererMode,
-    frames: Mutex<VecDeque<(i64, Arc<GpuVideoFrame>)>>,
+    /// Each with its time, and whether a flush came after it (decoded before a seek or a loop's restart: taken only
+    /// at its own time — the media engine may still show it —, let go of once a newer one is).
+    frames: Mutex<VecDeque<(i64, Arc<GpuVideoFrame>, bool)>>,
     /// (stage 18) What the session's file's container says: the HDR10+ beside each coded frame (Matroska's
     /// BlockAdditional, VP9's in WebM), which Media Foundation's sources drop — given to the decoder with its frame.
     color: Mutex<Option<crate::media_color::MediaColor>>,
@@ -180,6 +183,12 @@ pub(super) struct SessionLink {
     /// (stage 18) Whether Windows' decoders decode the session's video right, as its headers say
     /// ([`pack::windows_decodes`]): `ON` has ours decode it where they don't.
     windows_decodes: AtomicBool,
+    /// (stage 18) What the video stream is as its own headers and container say (read as the session opens): what
+    /// the video effect takes Windows' decoders' frames as.
+    stream: Mutex<Option<VideoFacts>>,
+    /// (stage 18) The video effect keeps Windows' decoder's frames for the session (a format it reads): the session
+    /// shows them, never the engine's conversion of them.
+    tapping: AtomicBool,
 }
 
 static LINKS: Mutex<Vec<(u64, Weak<SessionLink>)>> = Mutex::new(Vec::new());
@@ -198,6 +207,8 @@ impl SessionLink {
             own_video: AtomicBool::new(false),
             stream_transfer: AtomicU32::new(0),
             windows_decodes: AtomicBool::new(true),
+            stream: Mutex::new(None),
+            tapping: AtomicBool::new(false),
         });
         let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
         links.retain(|(_, l)| l.strong_count() > 0);
@@ -253,26 +264,67 @@ impl SessionLink {
         self.stream_transfer.store(transfer, Ordering::Release);
     }
 
+    /// (stage 18) What the video stream is as its own headers say (none: not read).
+    pub(super) fn set_stream_facts(&self, facts: Option<VideoFacts>) {
+        *self.stream.lock().unwrap_or_else(|e| e.into_inner()) = facts;
+    }
+
+    /// (stage 18) What the video stream is as its own headers say, if they were read.
+    pub(super) fn stream_facts(&self) -> Option<VideoFacts> {
+        *self.stream.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// (stage 18) Whether the video effect keeps the decoder's frames for the session.
+    pub(super) fn set_tapping(&self, tapping: bool) {
+        self.tapping.store(tapping, Ordering::Release);
+    }
+
+    /// (stage 18) Whether the session's frames come from the link (a decoder of ours, or the video effect's copies of
+    /// Windows' decoder's): where none is there for a time, the session holds the last it showed rather than show the
+    /// engine's conversion.
+    pub(super) fn supplies_frames(&self) -> bool {
+        self.own_video() || self.tapping.load(Ordering::Acquire)
+    }
+
     /// A frame decoded for the session, shown at `time` (100 ns units), kept until it is shown.
     pub(super) fn push(&self, time: i64, frame: Arc<GpuVideoFrame>) {
         let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
         if frames.len() >= KEPT_FRAMES {
             frames.pop_front();
         }
-        frames.push_back((time, frame));
+        frames.push_back((time, frame, false));
     }
 
-    /// What was kept let go of (a seek).
-    pub(super) fn clear(&self) {
-        self.frames.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    /// A flush (a seek, a loop's restart): what was kept is of the media before it — shown only at its own time (the
+    /// media engine shows a loop's last frame after the flush of its restart), let go of once a newer frame is.
+    pub(super) fn flushed(&self) {
+        for frame in self.frames.lock().unwrap_or_else(|e| e.into_inner()).iter_mut() {
+            frame.2 = true;
+        }
     }
 
     /// The frame shown at `time` (100 ns units: what the media engine's `OnVideoStreamTick` says), taken with those
-    /// before it: the latest at or before it (within a millisecond), if its decoder gave one.
+    /// kept before it: the latest at or before it (within a millisecond), if its decoder gave one; one from before a
+    /// flush only at its own time. (Times kept needn't rise: a loop's start comes after its end.)
     pub(super) fn frame_at(&self, time: i64) -> Option<Arc<GpuVideoFrame>> {
         let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
-        let n = frames.iter().take_while(|(t, _)| *t <= time + 10_000).count();
-        frames.drain(..n).next_back().map(|(_, f)| f)
+        if let Some(i) = frames.iter().position(|(t, _, flushed)| *flushed && (t - time).abs() <= 10_000) {
+            let frame = frames[i].1.clone();
+            frames.retain(|(_, _, flushed)| !flushed);
+            return Some(frame);
+        }
+        let due = |t: i64| t <= time + 10_000;
+        let kept: Vec<usize> = (0..frames.len()).filter(|&i| !frames[i].2).collect();
+        let first = kept.iter().position(|&i| due(frames[i].0))?;
+        // (from the first due, on while they rise and are due: a loop's start isn't its end's successor)
+        let mut last = first;
+        while kept.get(last + 1).is_some_and(|&i| due(frames[i].0) && frames[i].0 >= frames[kept[last]].0) {
+            last += 1;
+        }
+        let frame = frames[kept[last]].1.clone();
+        frames.drain(..=kept[last]);
+        frames.retain(|(_, _, flushed)| !flushed);
+        Some(frame)
     }
 }
 
@@ -1074,7 +1126,7 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
                 s.frames.clear();
                 s.durations.clear();
                 if let Some(link) = &s.link {
-                    link.clear();
+                    link.flushed();
                 }
                 if let Some(d) = &mut s.decoder {
                     d.reset();
@@ -1185,6 +1237,49 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A session's kept frames are taken by the time shown: the latest due with those before it, none before the
+    /// first; a loop's start (kept after its end) for its own time, not its end's; each once.
+    #[test]
+    fn kept_frames_are_taken_by_their_time() {
+        let link = SessionLink::new(ExtensionRendererMode::ON);
+        let planes = || vec![kompoz_media_engine::PlaneLayout { offset: 0, stride: 2 }];
+        let frame = |y: u8| {
+            let color = kompoz_media_engine::VideoColor::BT709;
+            Arc::new(GpuVideoFrame::from_planes(2, 2, VideoPixelFormat::Gray8, color, vec![y; 4], planes()))
+        };
+        let luma = |f: Option<Arc<GpuVideoFrame>>| match f.as_deref().map(|f| &f.buffer) {
+            Some(kompoz_media_engine::VideoBuffer::Planes { data, .. }) => Some((**data).as_ref()[0]),
+            _ => None,
+        };
+        for (time, y) in [(1_000_000, 1), (2_000_000, 2), (3_000_000, 3)] {
+            link.push(time, frame(y));
+        }
+        assert_eq!(luma(link.frame_at(500_000)), None, "none due yet");
+        assert_eq!(luma(link.frame_at(2_005_000)), Some(2), "the latest due, within a millisecond");
+        assert_eq!(luma(link.frame_at(2_005_000)), None, "taken once");
+        link.push(0, frame(10));
+        link.push(1_000_000, frame(11));
+        assert_eq!(luma(link.frame_at(3_000_000)), Some(3), "the loop's end, not its start");
+        assert_eq!(luma(link.frame_at(0)), Some(10), "the loop's start");
+        assert_eq!(luma(link.frame_at(1_000_000)), Some(11));
+        // A flush (a loop's restart): what was kept shown only at its own time, let go of once a newer one is.
+        link.push(8_000_000, frame(8));
+        link.push(9_000_000, frame(9));
+        link.flushed();
+        link.push(0, frame(20));
+        assert_eq!(luma(link.frame_at(9_000_000)), Some(9), "the loop's last frame, shown after the flush");
+        assert_eq!(luma(link.frame_at(0)), Some(20));
+        assert_eq!(luma(link.frame_at(8_000_000)), None, "let go of");
+        link.push(5_000_000, frame(5));
+        link.flushed();
+        link.push(1_000_000, frame(21));
+        assert_eq!(luma(link.frame_at(1_000_000)), Some(21), "a seek's frame, not one from before it");
+        assert_eq!(luma(link.frame_at(5_000_000)), None, "let go of with it");
+        assert!(!link.supplies_frames());
+        link.set_tapping(true);
+        assert!(link.supplies_frames());
+    }
 
     /// The 64 × 48 VP9 stream's frames (a WebM made by the test: see the core's software_video tests), found by
     /// kompoz-media-engine's demuxer.
