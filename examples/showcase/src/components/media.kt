@@ -252,6 +252,13 @@ fun VideoPlayerSection() {
             StreamControls(playerState)
         }
         OutlinedButton(onClick = { openVideo.launch() }) { Text("Video aç…") }
+        // (Android: the activity goes to a small window of its own, the picture in it)
+        if (onAndroid) {
+            val activity = LocalActivity.current
+            OutlinedButton(onClick = {
+                activity?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+            }) { Text("Resim içinde resim") }
+        }
         val error = playerState.error
         if (error != null) {
             Text(
