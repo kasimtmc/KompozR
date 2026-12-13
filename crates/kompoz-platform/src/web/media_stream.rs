@@ -1050,7 +1050,10 @@ mod page {
                 }
                 // The lane with less ahead fed first.
                 let video = self.video_choice().filter(|_| !self.audio_only || self.audio_choice(None).is_none());
-                let audio = self.audio_choice(video.as_deref());
+                // (no sound fed once the element failed to play it: the picture KompozR shows goes on alone)
+                let audio = self
+                    .audio_choice(video.as_deref())
+                    .filter(|_| !self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost()));
                 let start_us = if !placed && live {
                     let p = self.p.borrow();
                     p.range_us().map_or(at_us, |(a, b)| (b - p.live_delay_us.unwrap_or(6_000_000)).max(a))

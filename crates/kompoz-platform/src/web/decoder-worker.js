@@ -229,10 +229,16 @@ function importedMemory(bytes) {
 async function threadedModule(url) {
     try {
         const response = await fetch(url);
-        if (!response.ok) return null;
+        if (!response.ok) {
+            log(`kompoz: media: no threaded decoding module: ${url}: HTTP ${response.status}`);
+            return null;
+        }
         const bytes = await response.arrayBuffer();
         const limits = importedMemory(new Uint8Array(bytes));
-        if (!limits || !limits.shared) return null;
+        if (!limits || !limits.shared) {
+            log(`kompoz: media: no threaded decoding module: ${url} imports no shared memory`);
+            return null;
+        }
         const module = await WebAssembly.compile(bytes);
         return { module, memory: new WebAssembly.Memory(limits) };
     } catch (e) {
@@ -586,6 +592,10 @@ const handlers = {
         glue.log = (level, text) => post({ log: text, level });
         const cores = Math.min(m.cores || 1, 8);
         const threaded = m.threads && cores > 1 && typeof SharedArrayBuffer === "function" ? await threadedModule(m.threads) : null;
+        // (a cross-origin isolated page's worker on one thread all the same: why told)
+        if (m.threads && !threaded && (cores <= 1 || typeof SharedArrayBuffer !== "function")) {
+            log(`kompoz: media: the decoding worker decodes on one thread (${cores <= 1 ? `${m.cores || 1} core` : "no SharedArrayBuffer"})`);
+        }
         const start = async (module, memory) => {
             glue.memory = memory || null;
             const instance = await WebAssembly.instantiate(module, imports(module, memory));

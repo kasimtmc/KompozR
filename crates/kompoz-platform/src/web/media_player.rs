@@ -836,6 +836,16 @@ pub(super) mod page {
                 playing.set(false);
                 listener.on_paused_by_engine();
             }
+            // (the element fails to play the sound of a stream whose picture KompozR shows — a browser with no sound
+            // output —: the picture goes on alone, on a clock of its own)
+            MediaRecord::Error(_, message) if picture.as_ref().is_some_and(|p| p.sound()) => {
+                crate::system::log(&format!(
+                    "kompoz: media: the element plays no sound ({message}): the stream's picture goes on alone"
+                ));
+                if let Some(p) = &picture {
+                    p.lose_sound(playing.get(), ours.rate.get(), ours.looping.get());
+                }
+            }
             MediaRecord::Error(kind, message) => {
                 playing.set(false);
                 listener.on_error(kind, message);
