@@ -73,6 +73,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
     val inPip = rememberIsInPipMode()
     val pipVideo = remember { PipVideoHolder() }
     val appState = rememberSaveableStateHolder()
+    PauseWhenPipClosed(inPip, pipVideo)
 
     // On a desktop (and the web), the window's menus and their shortcuts (Compose Desktop's MenuBar): drawn across the
     // window's top on Linux, Windows' and macOS's own menus there, a global menu where the desktop has one.

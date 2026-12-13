@@ -211,6 +211,29 @@ fun PipVideo(playerState: VideoPlayerState) {
                        modifier = Modifier.fillMaxSize().background(Color.Black).testTag("pip-video"))
 }
 
+// The video picture-in-picture showed, until the activity is resumed or stopped after it.
+class PipShown {
+    var playerState: VideoPlayerState? = null
+}
+
+// Picture-in-picture's window closed by its X pauses its video, as Android's guidance does: the activity is stopped
+// while in picture-in-picture, or just out of it before it is resumed (whichever Android tells first); back to full
+// screen (resumed) it plays on. Composed at the app's root, as long as the app is.
+@Kompozable
+fun PauseWhenPipClosed(inPip: Boolean, pipVideo: PipVideoHolder) {
+    val shown = remember { PipShown() }
+    val activity = LocalActivity.current
+    val video = if (inPip) pipVideo.playerState else null
+    SideEffect { if (video != null) shown.playerState = video }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        shown.playerState?.pause()
+        shown.playerState = null
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (activity?.isInPictureInPictureMode != true) shown.playerState = null
+    }
+}
+
 @Kompozable
 fun VideoPlayerSection() {
     val playerState = viewModel<VideoViewModel>().playerState

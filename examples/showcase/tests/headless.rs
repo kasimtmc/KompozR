@@ -334,6 +334,71 @@ fn picture_in_picture_shows_the_video_alone() {
     assert!(!rule.host().picture_in_picture_params().expect("the section's").is_auto_enter_enabled());
 }
 
+/// Picture-in-picture's window closed (its X: Android stops the activity while it is in picture-in-picture) pauses
+/// the video, as Android's guidance does; back to full screen from it the video plays on; going to picture-in-picture
+/// itself (the activity paused, not stopped) doesn't pause it either.
+fn closing_picture_in_picture_pauses_the_video() {
+    use kompoz::lifecycle::LifecycleState;
+    use kompoz::media_engine::test_engine::TestEngine;
+    use kompoz::test::{has_any_descendant, has_scroll_action, has_text};
+    // (the media engine's scripted one: its clip ready, it plays)
+    let engine = TestEngine::new();
+    engine.install();
+    let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
+    rule.on_all_nodes_with_text("Bileşenler").on_first().perform_click();
+    let first = has_text("StateFlow · collectAsState · viewModel()", false, false);
+    rule.on_node_with(has_scroll_action().and(has_any_descendant(first)), false)
+        .perform_scroll_to_key(&"VideoPlayerSection".to_string());
+    rule.wait_for_idle();
+    engine.last().ready_default();
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Oynat").perform_scroll_to().perform_click();
+    rule.on_node_with_content_description("Duraklat").assert_exists(); // (playing)
+    // While it plays, picture-in-picture is entered by itself as the user leaves the app.
+    assert!(rule.host().picture_in_picture_params().expect("the section's").is_auto_enter_enabled());
+    let host = rule.host();
+    // To picture-in-picture and back to full screen: playing on.
+    host.set_lifecycle_state(LifecycleState::Started);
+    host.set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("pip-video").assert_exists();
+    host.set_in_picture_in_picture_mode(false);
+    host.set_lifecycle_state(LifecycleState::Resumed);
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Duraklat").assert_exists();
+    // (and the app hidden later, from full screen: that is not picture-in-picture's to pause)
+    host.set_lifecycle_state(LifecycleState::Created);
+    rule.wait_for_idle();
+    host.set_lifecycle_state(LifecycleState::Resumed);
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Duraklat").assert_exists();
+    // Closed by its X: stopped in picture-in-picture, then out of it: paused.
+    host.set_lifecycle_state(LifecycleState::Started);
+    host.set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    host.set_lifecycle_state(LifecycleState::Created);
+    host.set_in_picture_in_picture_mode(false);
+    rule.wait_for_idle();
+    host.set_lifecycle_state(LifecycleState::Resumed); // (the app opened again)
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Oynat").assert_exists();
+    // The other order (picture-in-picture's end told before the stop): paused as well.
+    rule.on_node_with_content_description("Oynat").perform_click();
+    rule.on_node_with_content_description("Duraklat").assert_exists();
+    host.set_lifecycle_state(LifecycleState::Started);
+    host.set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    host.set_in_picture_in_picture_mode(false);
+    rule.wait_for_idle();
+    host.set_lifecycle_state(LifecycleState::Created);
+    rule.wait_for_idle();
+    host.set_lifecycle_state(LifecycleState::Resumed);
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Oynat").assert_exists();
+    drop(rule);
+    kompoz::media_engine::set_playback_engine_factory(None);
+}
+
 /// The keyboard up on a phone leaves no band between the screen's content and the keyboard (A5, a Xiaomi 14 Ultra:
 /// 1080x2400 at 2.625, gesture navigation, Gboard): the navigation suite consumes only its bar's insets, not its
 /// height, so the content finds what it consumes from where it is (`recalculateWindowInsets`) before padding by the
@@ -492,6 +557,7 @@ fn main() {
         ("the_map_button_opens_the_places_screen", the_map_button_opens_the_places_screen),
         ("deep_links_open_their_screens", deep_links_open_their_screens),
         ("picture_in_picture_shows_the_video_alone", picture_in_picture_shows_the_video_alone),
+        ("closing_picture_in_picture_pauses_the_video", closing_picture_in_picture_pauses_the_video),
         ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
         ("random_flings_break_nothing", random_flings_break_nothing),
     ];
