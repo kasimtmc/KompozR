@@ -299,8 +299,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   platform can't decode a video: below): three planes at 4:2:0, 4:2:2, 4:4:0 or 4:4:4, 8, 10 or 12 bits; RGB coded in planes (VP9's sRGB, AV1's
   identity matrix); luma alone (AV1's monochrome, shown grey). Their frames are handed over without a copy
   (`video::software` in kompoz-graphics) and uploaded as planes; tests compare each layout with FFmpeg's own
-  conversion. 8-bit chroma that is subsampled is interpolated by the GPU's texture filter at 8 bits: up to 3 codes of
-  255 off an exact conversion (lavapipe; 10- and 12-bit planes are exact). Every matrix of H.273 is converted as it
+  conversion. Subsampled chroma is interpolated by the renderer's shader itself, in 32-bit floats, not by the GPU's
+  texture filter (which works at 8 bits on most GPUs and short of 16 bits on Apple's): the same on every GPU, within
+  float arithmetic of an exact conversion. Every matrix of H.273 is converted as it
   says: BT.601, BT.709, BT.2020, the FCC's, SMPTE 240M, YCgCo, ST 2085's Y'D'zD'x, the chromaticity-derived ones,
   the identity; BT.2020's constant luminance through the transfer (G from linear light), ICtCp (PQ's and HLG's,
   BT.2100's scene light for HLG), YCgCo-R (lossless, exact); tests compare each with zimg's conversion (H.273's and

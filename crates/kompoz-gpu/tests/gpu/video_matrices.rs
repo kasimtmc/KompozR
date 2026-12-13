@@ -253,13 +253,10 @@ pub fn every_h273_matrix_matches_zimg(g: &mut Gpu) {
              on average; off the model's by {}, {:.3}",
             case.name, case.format, case.matrix, zimg.worst, zimg.mean, modelled.worst, modelled.mean
         );
-        // (4:4:4 sampled at texels' middles, deeper planes filtered exactly: what is left is float arithmetic, and
-        // HDR's steep curves. 8-bit chroma interpolated between texels comes out of the GPU's filtering at 8 bits —
-        // lavapipe's, and most GPUs': the matrix spreads its half a code over a few, as tests/gpu/software_video.rs
-        // finds.)
-        let filtered8 = subsampled && case.format.sample_bytes() == 1;
+        // (4:4:4 sampled at texels' middles, subsampled chroma filtered by video.slang itself in f32 as the model
+        // does — not by the GPU's filtering, which isn't exact everywhere (tests/gpu/software_video.rs): what is left
+        // is float arithmetic, and HDR's steep curves.)
         let (zimg_worst, model_worst, model_mean) = match case.shown {
-            _ if filtered8 => (4, 3, 0.5),
             _ if ycgco_r => (2, 2, 0.15),
             // (the web's WebGPU — WGSL's pow and exp2 on SwiftShader and wgpu — a code more on PQ's steepest part)
             Shown::Pq | Shown::Hlg => (3, HDR_MODEL_WORST, HDR_MODEL_MEAN),

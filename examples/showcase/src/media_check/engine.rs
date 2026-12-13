@@ -317,8 +317,8 @@ async fn steps(
     if let Some(base) = option("KOMPOZ_MEDIA_OWN", "kompoz-media-own", true) {
         super::own::steps(&base, &platform, mediacodec).await?;
     }
-    let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
-    let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
+    let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension()));
+    let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension()));
     let ended = Rc::new(Cell::new(0));
     let changed = Rc::new(Cell::new(-1));
     let (e, c) = (ended.clone(), changed.clone());

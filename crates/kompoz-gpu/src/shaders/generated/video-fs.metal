@@ -30,40 +30,60 @@ float2 unturn_0(float2 q_0, int turns_0, bool mirrored_0)
     return s_0;
 }
 
+float4 chromaSample_0(texture2d<float, access::sample> plane_texture_0, sampler plane_sampler_0, float2 uv_0)
+{
+    thread uint w_0;
+    thread uint h_0;
+    (*((&w_0)) = (plane_texture_0).get_width(0)),(*((&h_0)) = (plane_texture_0).get_height(0));
+    float2 last_0 = float2(float(w_0) - 1.0f, float(h_0) - 1.0f);
+    float2 p_0 = clamp(uv_0 * float2(float(w_0), float(h_0)) - float2(0.5f) , float2(0.0f, 0.0f), last_0);
+    float2 f0_0 = floor(p_0);
+    int2 _S1 = int2(f0_0);
+    int2 _S2 = int2(min(f0_0 + float2(1.0f) , last_0));
+    float2 f_0 = p_0 - f0_0;
+    float4 _S3 = ((plane_texture_0).read(uint2((_S1))));
+    float4 _S4 = ((plane_texture_0).read(uint2((int2(_S2.x, _S1.y)))));
+    float4 _S5 = ((plane_texture_0).read(uint2((int2(_S1.x, _S2.y)))));
+    float4 _S6 = ((plane_texture_0).read(uint2((_S2))));
+    float4 _S7 = float4(f_0.x) ;
+    float4 top_0 = _S3 + (_S4 - _S3) * _S7;
+    return top_0 + (_S5 + (_S6 - _S5) * _S7 - top_0) * float4(f_0.y) ;
+}
+
 float bt709ToLinear_0(float v_0)
 {
-    float _S1 = max(v_0, 0.0f);
-    float _S2;
-    if(_S1 < 0.081000000238418579f)
+    float _S8 = max(v_0, 0.0f);
+    float _S9;
+    if(_S8 < 0.081000000238418579f)
     {
-        _S2 = _S1 / 4.5f;
+        _S9 = _S8 / 4.5f;
     }
     else
     {
-        _S2 = pow((_S1 + 0.098999999463558197f) / 1.0989999771118164f, 2.2222223281860352f);
+        _S9 = pow((_S8 + 0.098999999463558197f) / 1.0989999771118164f, 2.2222223281860352f);
     }
-    return _S2;
+    return _S9;
 }
 
 float pqToNits_0(float e_0)
 {
-    float p_0 = pow(clamp(e_0, 0.0f, 1.0f), 0.012683313339948654f);
-    return 10000.0f * pow(max(p_0 - 0.8359375f, 0.0f) / (18.8515625f - 18.6875f * p_0), 6.2773947715759277f);
+    float p_1 = pow(clamp(e_0, 0.0f, 1.0f), 0.012683313339948654f);
+    return 10000.0f * pow(max(p_1 - 0.8359375f, 0.0f) / (18.8515625f - 18.6875f * p_1), 6.2773947715759277f);
 }
 
 float hlgToScene_0(float e_1)
 {
-    float _S3 = max(e_1, 0.0f);
-    float _S4;
-    if(_S3 <= 0.5f)
+    float _S10 = max(e_1, 0.0f);
+    float _S11;
+    if(_S10 <= 0.5f)
     {
-        _S4 = _S3 * _S3 / 3.0f;
+        _S11 = _S10 * _S10 / 3.0f;
     }
     else
     {
-        _S4 = (exp((_S3 - 0.55991071462631226f) / 0.1788327693939209f) + 0.28466892242431641f) / 12.0f;
+        _S11 = (exp((_S10 - 0.55991071462631226f) / 0.1788327693939209f) + 0.28466892242431641f) / 12.0f;
     }
-    return _S4;
+    return _S11;
 }
 
 float srgbDecode_0(float e_2)
@@ -117,18 +137,18 @@ float stepToLinear_0(float v_2, int curve_0)
                     }
                     else
                     {
-                        float _S5;
+                        float _S12;
                         if(curve_0 == int(6))
                         {
                             if(v_2 < 0.091300003230571747f)
                             {
-                                _S5 = v_2 / 4.0f;
+                                _S12 = v_2 / 4.0f;
                             }
                             else
                             {
-                                _S5 = pow((v_2 + 0.11150000244379044f) / 1.1115000247955322f, 2.2222223281860352f);
+                                _S12 = pow((v_2 + 0.11150000244379044f) / 1.1115000247955322f, 2.2222223281860352f);
                             }
-                            return _S5;
+                            return _S12;
                         }
                         else
                         {
@@ -148,13 +168,13 @@ float stepToLinear_0(float v_2, int curve_0)
                                     {
                                         if(v_2 < 0.0f)
                                         {
-                                            _S5 = - bt709ToLinear_0(- v_2);
+                                            _S12 = - bt709ToLinear_0(- v_2);
                                         }
                                         else
                                         {
-                                            _S5 = bt709ToLinear_0(v_2);
+                                            _S12 = bt709ToLinear_0(v_2);
                                         }
-                                        return _S5;
+                                        return _S12;
                                     }
                                     else
                                     {
@@ -162,13 +182,13 @@ float stepToLinear_0(float v_2, int curve_0)
                                         {
                                             if(v_2 < 0.0f)
                                             {
-                                                _S5 = - bt709ToLinear_0(-4.0f * v_2) / 4.0f;
+                                                _S12 = - bt709ToLinear_0(-4.0f * v_2) / 4.0f;
                                             }
                                             else
                                             {
-                                                _S5 = bt709ToLinear_0(v_2);
+                                                _S12 = bt709ToLinear_0(v_2);
                                             }
-                                            return _S5;
+                                            return _S12;
                                         }
                                         else
                                         {
@@ -198,17 +218,17 @@ float stepToLinear_0(float v_2, int curve_0)
 
 float bt709FromLinear_0(float l_0)
 {
-    float _S6 = max(l_0, 0.0f);
-    float _S7;
-    if(_S6 < 0.017999999225139618f)
+    float _S13 = max(l_0, 0.0f);
+    float _S14;
+    if(_S13 < 0.017999999225139618f)
     {
-        _S7 = _S6 * 4.5f;
+        _S14 = _S13 * 4.5f;
     }
     else
     {
-        _S7 = 1.0989999771118164f * pow(_S6, 0.44999998807907104f) - 0.098999999463558197f;
+        _S14 = 1.0989999771118164f * pow(_S13, 0.44999998807907104f) - 0.098999999463558197f;
     }
-    return _S7;
+    return _S14;
 }
 
 float nitsToPq_0(float nits_0)
@@ -219,17 +239,17 @@ float nitsToPq_0(float nits_0)
 
 float sceneToHlg_0(float l_1)
 {
-    float _S8 = max(l_1, 0.0f);
-    float _S9;
-    if(_S8 <= 0.083333335816860199f)
+    float _S15 = max(l_1, 0.0f);
+    float _S16;
+    if(_S15 <= 0.083333335816860199f)
     {
-        _S9 = sqrt(3.0f * _S8);
+        _S16 = sqrt(3.0f * _S15);
     }
     else
     {
-        _S9 = min(0.1788327693939209f * log(12.0f * _S8 - 0.28466892242431641f) + 0.55991071462631226f, 1.0f);
+        _S16 = min(0.1788327693939209f * log(12.0f * _S15 - 0.28466892242431641f) + 0.55991071462631226f, 1.0f);
     }
-    return _S9;
+    return _S16;
 }
 
 float srgbEncode_0(float v_3)
@@ -283,18 +303,18 @@ float stepFromLinear_0(float l_2, int curve_1)
                     }
                     else
                     {
-                        float _S10;
+                        float _S17;
                         if(curve_1 == int(6))
                         {
                             if(l_2 < 0.022800000384449959f)
                             {
-                                _S10 = l_2 * 4.0f;
+                                _S17 = l_2 * 4.0f;
                             }
                             else
                             {
-                                _S10 = 1.1115000247955322f * pow(l_2, 0.44999998807907104f) - 0.11150000244379044f;
+                                _S17 = 1.1115000247955322f * pow(l_2, 0.44999998807907104f) - 0.11150000244379044f;
                             }
-                            return _S10;
+                            return _S17;
                         }
                         else
                         {
@@ -314,13 +334,13 @@ float stepFromLinear_0(float l_2, int curve_1)
                                     {
                                         if(l_2 < 0.0f)
                                         {
-                                            _S10 = - bt709FromLinear_0(- l_2);
+                                            _S17 = - bt709FromLinear_0(- l_2);
                                         }
                                         else
                                         {
-                                            _S10 = bt709FromLinear_0(l_2);
+                                            _S17 = bt709FromLinear_0(l_2);
                                         }
-                                        return _S10;
+                                        return _S17;
                                     }
                                     else
                                     {
@@ -328,13 +348,13 @@ float stepFromLinear_0(float l_2, int curve_1)
                                         {
                                             if(l_2 < 0.0f)
                                             {
-                                                _S10 = - bt709FromLinear_0(-4.0f * l_2) / 4.0f;
+                                                _S17 = - bt709FromLinear_0(-4.0f * l_2) / 4.0f;
                                             }
                                             else
                                             {
-                                                _S10 = bt709FromLinear_0(l_2);
+                                                _S17 = bt709FromLinear_0(l_2);
                                             }
-                                            return _S10;
+                                            return _S17;
                                         }
                                         else
                                         {
@@ -389,37 +409,37 @@ struct KernelContext_0
 
 float3 matrixStep_0(float3 ycbcr_0, int step_0, KernelContext_0 thread* kernelContext_0)
 {
-    float _S11 = kernelContext_0->uniforms_0->rowR_0.x * ycbcr_0.x + kernelContext_0->uniforms_0->rowR_0.w;
-    float _S12 = kernelContext_0->uniforms_0->rowG_0.y * ycbcr_0.y + kernelContext_0->uniforms_0->rowG_0.w;
-    float _S13 = kernelContext_0->uniforms_0->rowB_0.z * ycbcr_0.z + kernelContext_0->uniforms_0->rowB_0.w;
-    float3 n_0 = float3(_S11, _S12, _S13);
+    float _S18 = kernelContext_0->uniforms_0->rowR_0.x * ycbcr_0.x + kernelContext_0->uniforms_0->rowR_0.w;
+    float _S19 = kernelContext_0->uniforms_0->rowG_0.y * ycbcr_0.y + kernelContext_0->uniforms_0->rowG_0.w;
+    float _S20 = kernelContext_0->uniforms_0->rowB_0.z * ycbcr_0.z + kernelContext_0->uniforms_0->rowB_0.w;
+    float3 n_0 = float3(_S18, _S19, _S20);
     if(step_0 <= int(13))
     {
         int curve_2 = step_0 - int(1);
         float kr_0 = kernelContext_0->uniforms_0->rowR_0.y;
         float kb_0 = kernelContext_0->uniforms_0->rowR_0.z;
-        float _S14 = _S12 * 2.0f;
-        float _S15;
-        if(_S12 < 0.0f)
+        float _S21 = _S19 * 2.0f;
+        float _S22;
+        if(_S19 < 0.0f)
         {
-            _S15 = kernelContext_0->uniforms_0->rowG_0.x;
+            _S22 = kernelContext_0->uniforms_0->rowG_0.x;
         }
         else
         {
-            _S15 = kernelContext_0->uniforms_0->rowG_0.z;
+            _S22 = kernelContext_0->uniforms_0->rowG_0.z;
         }
-        float b_0 = _S11 + _S14 * _S15;
-        float _S16 = _S13 * 2.0f;
-        if(_S13 < 0.0f)
+        float b_0 = _S18 + _S21 * _S22;
+        float _S23 = _S20 * 2.0f;
+        if(_S20 < 0.0f)
         {
-            _S15 = kernelContext_0->uniforms_0->rowB_0.x;
+            _S22 = kernelContext_0->uniforms_0->rowB_0.x;
         }
         else
         {
-            _S15 = kernelContext_0->uniforms_0->rowB_0.y;
+            _S22 = kernelContext_0->uniforms_0->rowB_0.y;
         }
-        float r_0 = _S11 + _S16 * _S15;
-        return float3(r_0, stepFromLinear_0((stepToLinear_0(_S11, curve_2) - kr_0 * stepToLinear_0(r_0, curve_2) - kb_0 * stepToLinear_0(b_0, curve_2)) / (1.0f - kr_0 - kb_0), curve_2), b_0);
+        float r_0 = _S18 + _S23 * _S22;
+        return float3(r_0, stepFromLinear_0((stepToLinear_0(_S18, curve_2) - kr_0 * stepToLinear_0(r_0, curve_2) - kb_0 * stepToLinear_0(b_0, curve_2)) / (1.0f - kr_0 - kb_0), curve_2), b_0);
     }
     else
     {
@@ -449,36 +469,36 @@ float3 matrixStep_0(float3 ycbcr_0, int step_0, KernelContext_0 thread* kernelCo
         }
     }
     float3 c_0 = round(n_0);
-    float _S17 = c_0.y;
-    float t_0 = c_0.x - floor(_S17 * 0.5f);
-    float _S18 = c_0.z;
-    float b_1 = t_0 - floor(_S18 * 0.5f);
-    float3 _S19 = float3(kernelContext_0->uniforms_0->rowR_0.y) ;
-    return clamp(float3(b_1 + _S18, t_0 + _S17, b_1), float3(0.0f) , _S19) / _S19;
+    float _S24 = c_0.y;
+    float t_0 = c_0.x - floor(_S24 * 0.5f);
+    float _S25 = c_0.z;
+    float b_1 = t_0 - floor(_S25 * 0.5f);
+    float3 _S26 = float3(kernelContext_0->uniforms_0->rowR_0.y) ;
+    return clamp(float3(b_1 + _S25, t_0 + _S24, b_1), float3(0.0f) , _S26) / _S26;
 }
 
 float3 lutSample_0(float3 c_1, float n_1, KernelContext_0 thread* kernelContext_1)
 {
-    float _S20 = n_1 - 1.0f;
-    float3 p_1 = clamp(c_1, float3(0.0f) , float3(1.0f) ) * float3(_S20) ;
-    float _S21 = p_1.z;
-    float b0_0 = floor(_S21);
-    float _S22 = p_1.x + 0.5f;
-    float _S23 = p_1.y + 0.5f;
-    float _S24 = n_1 * n_1;
-    return mix(((kernelContext_1->lut_texture_0).sample((kernelContext_1->lut_sampler_0), (float2((_S22 + b0_0 * n_1) / _S24, _S23 / n_1)), level((0.0f)))).xyz, ((kernelContext_1->lut_texture_0).sample((kernelContext_1->lut_sampler_0), (float2((_S22 + min(b0_0 + 1.0f, _S20) * n_1) / _S24, _S23 / n_1)), level((0.0f)))).xyz, float3((_S21 - b0_0)) );
+    float _S27 = n_1 - 1.0f;
+    float3 p_2 = clamp(c_1, float3(0.0f) , float3(1.0f) ) * float3(_S27) ;
+    float _S28 = p_2.z;
+    float b0_0 = floor(_S28);
+    float _S29 = p_2.x + 0.5f;
+    float _S30 = p_2.y + 0.5f;
+    float _S31 = n_1 * n_1;
+    return mix(((kernelContext_1->lut_texture_0).sample((kernelContext_1->lut_sampler_0), (float2((_S29 + b0_0 * n_1) / _S31, _S30 / n_1)), level((0.0f)))).xyz, ((kernelContext_1->lut_texture_0).sample((kernelContext_1->lut_sampler_0), (float2((_S29 + min(b0_0 + 1.0f, _S27) * n_1) / _S31, _S30 / n_1)), level((0.0f)))).xyz, float3((_S28 - b0_0)) );
 }
 
 float3 lutSample_1(float3 c_2, float n_2, KernelContext_0 thread* kernelContext_2)
 {
-    float _S25 = n_2 - 1.0f;
-    float3 p_2 = clamp(c_2, float3(0.0f) , float3(1.0f) ) * float3(_S25) ;
-    float _S26 = p_2.z;
-    float b0_1 = floor(_S26);
-    float _S27 = p_2.x + 0.5f;
-    float _S28 = p_2.y + 0.5f;
-    float _S29 = n_2 * n_2;
-    return mix(((kernelContext_2->lut_texture_0).sample((kernelContext_2->lut_sampler_0), (float2((_S27 + b0_1 * n_2) / _S29, _S28 / n_2)), level((0.0f)))).xyz, ((kernelContext_2->lut_texture_0).sample((kernelContext_2->lut_sampler_0), (float2((_S27 + min(b0_1 + 1.0f, _S25) * n_2) / _S29, _S28 / n_2)), level((0.0f)))).xyz, float3((_S26 - b0_1)) );
+    float _S32 = n_2 - 1.0f;
+    float3 p_3 = clamp(c_2, float3(0.0f) , float3(1.0f) ) * float3(_S32) ;
+    float _S33 = p_3.z;
+    float b0_1 = floor(_S33);
+    float _S34 = p_3.x + 0.5f;
+    float _S35 = p_3.y + 0.5f;
+    float _S36 = n_2 * n_2;
+    return mix(((kernelContext_2->lut_texture_0).sample((kernelContext_2->lut_sampler_0), (float2((_S34 + b0_1 * n_2) / _S36, _S35 / n_2)), level((0.0f)))).xyz, ((kernelContext_2->lut_texture_0).sample((kernelContext_2->lut_sampler_0), (float2((_S34 + min(b0_1 + 1.0f, _S32) * n_2) / _S36, _S35 / n_2)), level((0.0f)))).xyz, float3((_S33 - b0_1)) );
 }
 
 float sdrLight_0(float v_4, int curve_4)
@@ -492,52 +512,52 @@ float sdrLight_0(float v_4, int curve_4)
     {
         extended_0 = curve_4 == int(10);
     }
-    bool _S30;
+    bool _S37;
     if(curve_4 == int(0))
     {
-        _S30 = true;
+        _S37 = true;
     }
     else
     {
-        _S30 = curve_4 == int(6);
+        _S37 = curve_4 == int(6);
     }
-    if(_S30)
+    if(_S37)
     {
-        _S30 = true;
+        _S37 = true;
     }
     else
     {
         if(extended_0)
         {
-            _S30 = v_4 >= 0.0f;
+            _S37 = v_4 >= 0.0f;
         }
         else
         {
-            _S30 = false;
+            _S37 = false;
         }
-        if(_S30)
+        if(_S37)
         {
-            _S30 = v_4 <= 1.0f;
+            _S37 = v_4 <= 1.0f;
         }
         else
         {
-            _S30 = false;
+            _S37 = false;
         }
     }
-    if(_S30)
+    if(_S37)
     {
         return pow(clamp(v_4, 0.0f, 1.0f), 2.4000000953674316f);
     }
-    float _S31;
+    float _S38;
     if(extended_0)
     {
-        _S31 = v_4;
+        _S38 = v_4;
     }
     else
     {
-        _S31 = clamp(v_4, 0.0f, 1.0f);
+        _S38 = clamp(v_4, 0.0f, 1.0f);
     }
-    return stepToLinear_0(_S31, curve_4);
+    return stepToLinear_0(_S38, curve_4);
 }
 
 float3 primariesTo709_0(float3 c_3, int primaries_0)
@@ -618,12 +638,12 @@ float eetf_0(float nits_1, float peak_0, float target_0)
     float e2_0;
     if(e1_0 > ks_0)
     {
-        float _S32 = 1.0f - ks_0;
-        float t_1 = (e1_0 - ks_0) / _S32;
+        float _S39 = 1.0f - ks_0;
+        float t_1 = (e1_0 - ks_0) / _S39;
         float t2_0 = t_1 * t_1;
         float t3_0 = t2_0 * t_1;
-        float _S33 = 3.0f * t2_0;
-        e2_0 = (2.0f * t3_0 - _S33 + 1.0f) * ks_0 + (t3_0 - 2.0f * t2_0 + t_1) * _S32 + (-2.0f * t3_0 + _S33) * maxLum_0;
+        float _S40 = 3.0f * t2_0;
+        e2_0 = (2.0f * t3_0 - _S40 + 1.0f) * ks_0 + (t3_0 - 2.0f * t2_0 + t_1) * _S39 + (-2.0f * t3_0 + _S40) * maxLum_0;
     }
     else
     {
@@ -636,13 +656,13 @@ float3 displayLut_0(float3 encoded_0, float n_3, float headroom_0, KernelContext
 {
     if(headroom_0 <= 1.0f)
     {
-        float3 _S34 = lutSample_1(encoded_0, n_3, kernelContext_3);
-        return _S34;
+        float3 _S41 = lutSample_1(encoded_0, n_3, kernelContext_3);
+        return _S41;
     }
-    float3 _S35 = float3(headroom_0) ;
-    float3 light_0 = float3(srgbDecode_0(encoded_0.x), srgbDecode_0(encoded_0.y), srgbDecode_0(encoded_0.z)) / _S35;
-    float3 _S36 = lutSample_1(float3(srgbEncode_0(light_0.x), srgbEncode_0(light_0.y), srgbEncode_0(light_0.z)), n_3, kernelContext_3);
-    float3 light_1 = float3(srgbDecode_0(_S36.x), srgbDecode_0(_S36.y), srgbDecode_0(_S36.z)) * _S35;
+    float3 _S42 = float3(headroom_0) ;
+    float3 light_0 = float3(srgbDecode_0(encoded_0.x), srgbDecode_0(encoded_0.y), srgbDecode_0(encoded_0.z)) / _S42;
+    float3 _S43 = lutSample_1(float3(srgbEncode_0(light_0.x), srgbEncode_0(light_0.y), srgbEncode_0(light_0.z)), n_3, kernelContext_3);
+    float3 light_1 = float3(srgbDecode_0(_S43.x), srgbDecode_0(_S43.y), srgbDecode_0(_S43.z)) * _S42;
     return float3(srgbEncode_0(light_1.x), srgbEncode_0(light_1.y), srgbEncode_0(light_1.z));
 }
 
@@ -656,7 +676,7 @@ struct pixelInput_0
     float2 q_1 [[user(TEXEL)]];
 };
 
-[[fragment]] pixelOutput_0 fs(pixelInput_0 _S37 [[stage_in]], float4 position_0 [[position]], Uniforms_0 constant* uniforms_1 [[buffer(0)]], texture2d<float, access::sample> plane0_texture_1 [[texture(0)]], sampler plane0_sampler_1 [[sampler(0)]], texture2d<float, access::sample> plane1_texture_1 [[texture(1)]], sampler plane1_sampler_1 [[sampler(1)]], texture2d<float, access::sample> plane2_texture_1 [[texture(2)]], sampler plane2_sampler_1 [[sampler(2)]], texture2d<float, access::sample> lut_texture_1 [[texture(3)]], sampler lut_sampler_1 [[sampler(3)]])
+[[fragment]] pixelOutput_0 fs(pixelInput_0 _S44 [[stage_in]], float4 position_0 [[position]], Uniforms_0 constant* uniforms_1 [[buffer(0)]], texture2d<float, access::sample> plane0_texture_1 [[texture(0)]], sampler plane0_sampler_1 [[sampler(0)]], texture2d<float, access::sample> plane1_texture_1 [[texture(1)]], sampler plane1_sampler_1 [[sampler(1)]], texture2d<float, access::sample> plane2_texture_1 [[texture(2)]], sampler plane2_sampler_1 [[sampler(2)]], texture2d<float, access::sample> lut_texture_1 [[texture(3)]], sampler lut_sampler_1 [[sampler(3)]])
 {
     thread KernelContext_0 kernelContext_4;
     (&kernelContext_4)->uniforms_0 = uniforms_1;
@@ -675,38 +695,41 @@ struct pixelInput_0
     int orientationAndSize_0 = int(uniforms_1->chroma_0.w + 0.5f);
     int orientation_0 = orientationAndSize_0 & int(7);
     float lutSize_0 = float(orientationAndSize_0 >> 3U);
-    float2 uv_0 = uniforms_1->map_0.xy + unturn_0(_S37.q_1, orientation_0 & int(3), (orientation_0 & int(4)) != int(0)) * uniforms_1->map_0.zw;
+    float2 uv_1 = uniforms_1->map_0.xy + unturn_0(_S44.q_1, orientation_0 & int(3), (orientation_0 & int(4)) != int(0)) * uniforms_1->map_0.zw;
     thread float3 ycbcr_1;
-    bool _S38 = planes_0 == int(1);
+    bool _S45 = planes_0 == int(1);
     float alpha_0;
-    if(_S38)
+    if(_S45)
     {
-        float4 _S39 = (((&kernelContext_4)->plane0_texture_0).sample(((&kernelContext_4)->plane0_sampler_0), (uv_0), level((0.0f))));
-        ycbcr_1 = _S39.xyz;
-        alpha_0 = _S39.w;
+        float4 _S46 = (((&kernelContext_4)->plane0_texture_0).sample(((&kernelContext_4)->plane0_sampler_0), (uv_1), level((0.0f))));
+        ycbcr_1 = _S46.xyz;
+        alpha_0 = _S46.w;
     }
     else
     {
-        texture2d<float, access::sample> _S40 = (&kernelContext_4)->plane0_texture_0;
+        texture2d<float, access::sample> _S47 = (&kernelContext_4)->plane0_texture_0;
         thread uint w0_0;
         thread uint h0_0;
-        (*((&w0_0)) = (_S40).get_width(0)),(*((&h0_0)) = (_S40).get_height(0));
-        texture2d<float, access::sample> _S41 = (&kernelContext_4)->plane1_texture_0;
+        (*((&w0_0)) = (_S47).get_width(0)),(*((&h0_0)) = (_S47).get_height(0));
+        texture2d<float, access::sample> _S48 = (&kernelContext_4)->plane1_texture_0;
         thread uint w1_0;
         thread uint h1_0;
-        (*((&w1_0)) = (_S41).get_width(0)),(*((&h1_0)) = (_S41).get_height(0));
+        (*((&w1_0)) = (_S48).get_width(0)),(*((&h1_0)) = (_S48).get_height(0));
         float2 lumaSize_0 = float2(float(w0_0), float(h0_0));
         float2 chromaSize_0 = float2(float(w1_0), float(h1_0));
-        float2 cuv_0 = (uv_0 + uniforms_1->chroma_0.xy) * lumaSize_0 / (max(floor(lumaSize_0 / chromaSize_0 + float2(0.5f) ), float2(1.0f, 1.0f)) * chromaSize_0);
-        ycbcr_1.x = (((&kernelContext_4)->plane0_texture_0).sample(((&kernelContext_4)->plane0_sampler_0), (uv_0), level((0.0f)))).x;
+        float2 cuv_0 = (uv_1 + uniforms_1->chroma_0.xy) * lumaSize_0 / (max(floor(lumaSize_0 / chromaSize_0 + float2(0.5f) ), float2(1.0f, 1.0f)) * chromaSize_0);
+        ycbcr_1.x = (((&kernelContext_4)->plane0_texture_0).sample(((&kernelContext_4)->plane0_sampler_0), (uv_1), level((0.0f)))).x;
         if(planes_0 == int(2))
         {
-            ycbcr_1.yz = (((&kernelContext_4)->plane1_texture_0).sample(((&kernelContext_4)->plane1_sampler_0), (cuv_0), level((0.0f)))).xy;
+            float4 _S49 = chromaSample_0((&kernelContext_4)->plane1_texture_0, (&kernelContext_4)->plane1_sampler_0, cuv_0);
+            ycbcr_1.yz = _S49.xy;
         }
         else
         {
-            ycbcr_1.y = (((&kernelContext_4)->plane1_texture_0).sample(((&kernelContext_4)->plane1_sampler_0), (cuv_0), level((0.0f)))).x;
-            ycbcr_1.z = (((&kernelContext_4)->plane2_texture_0).sample(((&kernelContext_4)->plane2_sampler_0), (cuv_0), level((0.0f)))).x;
+            float4 _S50 = chromaSample_0((&kernelContext_4)->plane1_texture_0, (&kernelContext_4)->plane1_sampler_0, cuv_0);
+            ycbcr_1.y = _S50.x;
+            float4 _S51 = chromaSample_0((&kernelContext_4)->plane2_texture_0, (&kernelContext_4)->plane2_sampler_0, cuv_0);
+            ycbcr_1.z = _S51.x;
         }
         alpha_0 = 1.0f;
     }
@@ -717,7 +740,7 @@ struct pixelInput_0
     }
     else
     {
-        if(_S38)
+        if(_S45)
         {
             rgb_0 = ycbcr_1.yzx;
         }
@@ -725,13 +748,13 @@ struct pixelInput_0
         {
             rgb_0 = ycbcr_1;
         }
-        float3 _S42 = matrixStep_0(rgb_0, step_1, &kernelContext_4);
-        rgb_0 = _S42;
+        float3 _S52 = matrixStep_0(rgb_0, step_1, &kernelContext_4);
+        rgb_0 = _S52;
     }
     if(lutStage_0 == int(1))
     {
-        float3 _S43 = lutSample_0(rgb_0, lutSize_0, &kernelContext_4);
-        rgb_0 = _S43;
+        float3 _S53 = lutSample_0(rgb_0, lutSize_0, &kernelContext_4);
+        rgb_0 = _S53;
     }
     int transfer_0 = int((&kernelContext_4)->uniforms_0->tone_0.x);
     bool hdrTarget_0 = ((&kernelContext_4)->uniforms_0->extra_0.y) > 0.5f;
@@ -751,19 +774,19 @@ struct pixelInput_0
         float3 c_5 = clamp(rgb_0, float3(0.0f) , float3(1.0f) );
         if(lutStage_0 == int(2))
         {
-            float3 _S44 = lutSample_0(c_5, lutSize_0, &kernelContext_4);
-            c_4 = _S44;
+            float3 _S54 = lutSample_0(c_5, lutSize_0, &kernelContext_4);
+            c_4 = _S54;
         }
         else
         {
             c_4 = c_5;
         }
-        pixelOutput_0 _S45 = { float4(c_4, alpha_0) };
-        return _S45;
+        pixelOutput_0 _S55 = { float4(c_4, alpha_0) };
+        return _S55;
     }
-    bool _S46 = transfer_0 == int(1);
+    bool _S56 = transfer_0 == int(1);
     bool sdr_0;
-    if(_S46)
+    if(_S56)
     {
         sdr_0 = true;
     }
@@ -775,7 +798,7 @@ struct pixelInput_0
     int curve_5;
     if(sdr_0)
     {
-        if(_S46)
+        if(_S56)
         {
             curve_5 = int(0);
         }
@@ -811,7 +834,7 @@ struct pixelInput_0
     if(sdr_0)
     {
         float3 c_8 = clamp(light_3, float3(0.0f) , float3(1.0f) );
-        if(_S46)
+        if(_S56)
         {
             curve_5 = int(0);
         }
@@ -853,17 +876,17 @@ struct pixelInput_0
         }
         if(lutStage_0 == int(2))
         {
-            float3 _S47 = lutSample_0(c_4, lutSize_0, &kernelContext_4);
-            c_4 = _S47;
+            float3 _S57 = lutSample_0(c_4, lutSize_0, &kernelContext_4);
+            c_4 = _S57;
         }
-        pixelOutput_0 _S48 = { float4(c_4, alpha_0) };
-        return _S48;
+        pixelOutput_0 _S58 = { float4(c_4, alpha_0) };
+        return _S58;
     }
     float peak_1 = (&kernelContext_4)->uniforms_0->tone_0.z;
     float target_1 = (&kernelContext_4)->uniforms_0->tone_0.w;
-    float3 _S49 = float3(0.0f) ;
-    float3 _S50 = max(light_3, _S49);
-    float m_0 = max(_S50.x, max(_S50.y, _S50.z)) * white_0;
+    float3 _S59 = float3(0.0f) ;
+    float3 _S60 = max(light_3, _S59);
+    float m_0 = max(_S60.x, max(_S60.y, _S60.z)) * white_0;
     if(m_0 > 0.0f)
     {
         sdr_0 = peak_1 > target_1;
@@ -874,17 +897,17 @@ struct pixelInput_0
     }
     if(sdr_0)
     {
-        c_4 = _S50 * float3((eetf_0(m_0, peak_1, target_1) / m_0)) ;
+        c_4 = _S60 * float3((eetf_0(m_0, peak_1, target_1) / m_0)) ;
     }
     else
     {
-        c_4 = min(_S50, float3((target_1 / white_0)) );
+        c_4 = min(_S60, float3((target_1 / white_0)) );
     }
     float3 encoded_1 = float3(srgbEncode_0(c_4.x), srgbEncode_0(c_4.y), srgbEncode_0(c_4.z));
     float3 encoded_2;
     if(!hdrTarget_0)
     {
-        encoded_2 = clamp(encoded_1, _S49, float3(1.0f) );
+        encoded_2 = clamp(encoded_1, _S59, float3(1.0f) );
     }
     else
     {
@@ -892,10 +915,10 @@ struct pixelInput_0
     }
     if(lutStage_0 == int(2))
     {
-        float3 _S51 = displayLut_0(encoded_2, lutSize_0, headroom_1, &kernelContext_4);
-        encoded_2 = _S51;
+        float3 _S61 = displayLut_0(encoded_2, lutSize_0, headroom_1, &kernelContext_4);
+        encoded_2 = _S61;
     }
-    pixelOutput_0 _S52 = { float4(encoded_2, alpha_0) };
-    return _S52;
+    pixelOutput_0 _S62 = { float4(encoded_2, alpha_0) };
+    return _S62;
 }
 

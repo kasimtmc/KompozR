@@ -64,7 +64,7 @@ pub fn MediaCheck() {
         // (the bars clip in the container each platform's engine opens: AVFoundation and Media Foundation no MKV)
         let uri = kompoz::runtime::environment::var("KOMPOZ_MEDIA_NATIVE_CLIP")
             .filter(|c| !c.is_empty())
-            .unwrap_or_else(|| Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension)));
+            .unwrap_or_else(|| Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension())));
         say(&format!("native layer: the clip {uri}"));
         player.open_uri(uri.as_str());
         cropped.open_uri(uri.as_str());

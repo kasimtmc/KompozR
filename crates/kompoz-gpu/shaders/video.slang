@@ -360,6 +360,39 @@ float3 displayLut(float3 encoded, float n, float headroom) {
     return float3(srgbEncode(light.r), srgbEncode(light.g), srgbEncode(light.b));
 }
 
+// Texel `at` of a plane, as it is (see primitives.slang's tableLoad: Slang's combined sampler's Load written out for
+// WGSL and Metal).
+float4 planeLoad(Sampler2D plane, int2 at) {
+    __target_switch {
+    case wgsl: __intrinsic_asm "textureLoad($0, $2, 0)";
+    case metal: __intrinsic_asm "$0.read(uint2($2))";
+    default: return plane.Load(int3(at, 0));
+    }
+}
+
+// A chroma plane at `uv` (0..1), bilinearly between its texels' middles and clamped to its edges — what the sampler
+// does — with the weights and the sums in f32: the four texels fetched. (A GPU's filtering isn't as exact everywhere:
+// Apple's interpolates 16-bit planes short of their precision — a 10-bit code off by a fraction, which the matrix
+// spreads to a code of R'G'B' — and most filter 8-bit ones to 8 bits. This is the CPU's model's, cpu.rs's
+// `Plane::sample`, on every GPU.)
+float4 chromaSample(Sampler2D plane, float2 uv) {
+    uint w, h;
+    plane.GetDimensions(w, h);
+    float2 last = float2(float(w) - 1.0, float(h) - 1.0);
+    float2 p = clamp(uv * float2(float(w), float(h)) - 0.5, float2(0.0, 0.0), last);
+    float2 f0 = floor(p);
+    int2 i0 = int2(f0);
+    int2 i1 = int2(min(f0 + 1.0, last));
+    float2 f = p - f0;
+    float4 a = planeLoad(plane, i0);
+    float4 b = planeLoad(plane, int2(i1.x, i0.y));
+    float4 c = planeLoad(plane, int2(i0.x, i1.y));
+    float4 d = planeLoad(plane, i1);
+    float4 top = a + (b - a) * f.x;
+    float4 bottom = c + (d - c) * f.x;
+    return top + (bottom - top) * f.y;
+}
+
 [shader("fragment")]
 float4 fs(Varyings v) : SV_Target {
     int planesAndStage = int(uniforms.chroma.z + 0.5);
@@ -391,10 +424,10 @@ float4 fs(Varyings v) : SV_Target {
         float2 cuv = (uv + uniforms.chroma.xy) * lumaSize / (factor * chromaSize);
         ycbcr.x = plane0.SampleLevel(uv, 0).r;
         if (planes == 2) {
-            ycbcr.yz = plane1.SampleLevel(cuv, 0).rg;
+            ycbcr.yz = chromaSample(plane1, cuv).rg;
         } else {
-            ycbcr.y = plane1.SampleLevel(cuv, 0).r;
-            ycbcr.z = plane2.SampleLevel(cuv, 0).r;
+            ycbcr.y = chromaSample(plane1, cuv).r;
+            ycbcr.z = chromaSample(plane2, cuv).r;
         }
     }
     float3 rgb;
