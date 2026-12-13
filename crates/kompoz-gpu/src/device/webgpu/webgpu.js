@@ -432,7 +432,9 @@ export function gpuImports(glue) {
             try {
                 context.configure(configuration);
             } catch (e) {
-                if (p3) return 0; // (a browser without it: told as none)
+                // (a browser without it — Firefox takes no `rgba16float` canvas yet —: told as none, the caller
+                // configures the canvas in SDR)
+                if (p3 || hdr) return 0;
                 throw e;
             }
             c.kompozConfigured.configure = configuration;

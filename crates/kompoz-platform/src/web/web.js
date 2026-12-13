@@ -1705,11 +1705,37 @@ class WebPlatform {
         }
         if (code !== 4) return rec("error", code, 1, encoded(message));
         // (The spec folds every failure before the metadata into code 4: a refused connection, an HTTP error, an
-        // unknown container. A probe of the URL tells them apart: answered, the source; not, the network.)
+        // unknown container. A probe of the URL tells them apart: answered, the source; not, the network. A source of
+        // the page's own — a Media Source's, a blob's, a data URL — has no server: it was there, the media is what
+        // failed; a HEAD request of it fails whatever it holds.)
+        if (m.streamed || !this.mediaServed(m.src)) return rec("error", 4, 1, encoded(message));
         fetch(m.src, { method: "HEAD", mode: "no-cors", cache: "no-store" }).then(
             () => rec("error", 4, 1, encoded(message)),
             () => rec("error", 4, 0, encoded(message)),
         );
+    }
+
+    // (stage 18) The element's source again (it failed a codec the browser takes now), from where it was; playing
+    // if it was asked to.
+    mediaRetry(handle) {
+        const m = this.media.get(handle);
+        if (!m || !m.src) return;
+        const v = m.v;
+        const at = v.currentTime || 0;
+        if (at > 0) v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
+        v.src = m.src;
+        v.load();
+        if (m.playing) v.play().catch(() => {});
+    }
+
+    // Whether `src` is a server's (http or https, a relative URL the page's server's).
+    mediaServed(src) {
+        try {
+            const protocol = new URL(src, location.href).protocol;
+            return protocol === "http:" || protocol === "https:";
+        } catch {
+            return false;
+        }
     }
 
     // The element's tracks (a line each: `<v|a|t>:<index>`, label, language, width, height, bitrate, selected),
@@ -1891,13 +1917,25 @@ class WebPlatform {
             }
         }
         const id = (this.nextSound = (this.nextSound || 0) + 1);
-        (this.sounds || (this.sounds = new Map())).set(id, {
+        const s = {
             ctx,
             rate,
             channels,
             next: 0,
             sources: new Set(),
             running: false,
+        };
+        (this.sounds || (this.sounds = new Map())).set(id, s);
+        // (stage 18) A context the browser stops while it plays (suspended, interrupted, closed: not KompozR's pause)
+        // told, with what it holds: what tells a sound the browser stopped from a page that stopped.
+        ctx.addEventListener("statechange", () => {
+            if (!s.running || ctx.state === "running" || !this.sounds.has(id)) return;
+            this.glue.log(
+                1,
+                `kompoz: media: KompozR's sound ${id}: the browser's context ${ctx.state} as it plays (its time ` +
+                    `${ctx.currentTime.toFixed(3)} s, ${Math.max(0, s.next - ctx.currentTime).toFixed(3)} s ` +
+                    `scheduled ahead, ${s.sources.size} buffers, the page ${document.visibilityState})`,
+            );
         });
         return id;
     }
@@ -4207,6 +4245,7 @@ class WebPlatform {
                 return (m.swapTime !== undefined ? m.swapTime : m.v.currentTime) * 1000;
             },
             web_media_audio_only: (h) => this.mediaAudioOnly(h),
+            web_media_retry: (h) => this.mediaRetry(h),
             web_media_preload: (h, all) => {
                 const m = this.media.get(h);
                 if (m && !m.released) m.v.preload = all ? "auto" : "metadata";
@@ -4299,6 +4338,8 @@ class WebPlatform {
             },
             web_mse_supported: (p, l) =>
                 typeof MediaSource !== "undefined" && MediaSource.isTypeSupported(s(p, l)) ? 1 : 0,
+            web_mse_available: () =>
+                typeof MediaSource !== "undefined" && typeof MediaSource.isTypeSupported === "function" ? 1 : 0,
             web_mse_open: (id, h) => this.mseOpen(id, h),
             web_mse_add: (h, p, l) => this.mseAdd(h, s(p, l)),
             web_mse_change: (h, b, p, l) => this.mseChange(h, b, s(p, l)),

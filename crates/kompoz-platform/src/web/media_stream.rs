@@ -168,6 +168,17 @@ pub(crate) fn our_codec(codecs: &str) -> Option<kompoz_media_engine::software_vi
     })
 }
 
+/// (stage 18) Whether codecs the browser's buffers don't take now may be taken later: H.264, whose decoder a browser
+/// may install after the page started — Firefox without the system's codecs downloads its OpenH264 plugin into a fresh
+/// profile some 20 s after it started, and until then nothing tells it is coming (`isTypeSupported`,
+/// `MediaCapabilities.decodingInfo` and WebCodecs' `isConfigSupported` all answer no; no event tells the change).
+pub(crate) fn may_come_later(codecs: &str) -> bool {
+    codecs.split(',').any(|c| matches!(c.trim().to_ascii_lowercase().split('.').next(), Some("avc1" | "avc3")))
+}
+
+/// (stage 18) How long a stream waits for the browser to take such a codec (asked again every 250 ms), ms.
+pub(crate) const LATER_CODEC_WAIT_MS: i64 = 60_000;
+
 /// The MIME type a buffer of `track`'s segments is made for, with `codecs` (fragmented MP4 whatever the container
 /// fetched: transport streams and Smooth Streaming's fragments are made so).
 pub(crate) fn buffer_mime(track: &StreamTrack, codecs: &str) -> String {
@@ -287,6 +298,9 @@ mod page {
         inits: RefCell<HashMap<String, Vec<u8>>>,
         /// The element's time at the last turn (a jump back — a loop — has the picture seek too), µs.
         last_at: Cell<i64>,
+        /// The browser's buffers take no codec of the stream's sound (a Linux Firefox without AAC): its picture plays
+        /// alone, its sound tracks listed as not playable (the engines' rule, `unplayable_sound`).
+        no_sound: Cell<bool>,
     }
 
     /// Where a stream's manifest is: its URL (a stored download's key where `cached`: read from Cache Storage), the
@@ -343,6 +357,7 @@ mod page {
                 picture,
                 inits: RefCell::new(HashMap::new()),
                 last_at: Cell::new(0),
+                no_sound: Cell::new(false),
             });
             let scope = CoroutineScope::new_supervisor(&Dispatcher::main(), CoroutineContext::new());
             let run = inner.clone();
@@ -420,6 +435,17 @@ mod page {
         pub(crate) fn seeked(&self, ms: i64, exact: bool) {
             self.inner.picture_seek(ms * 1000, exact);
         }
+    }
+
+    /// A fetched segment's codecs: as its initialization segment says, else as the manifest does.
+    fn codecs_of(f: &Fetched) -> String {
+        let found = kompoz_media_engine::mp4::codecs_of_init(&f.data).join(",");
+        if found.is_empty() { f.track.codecs.clone().unwrap_or_default() } else { found }
+    }
+
+    /// Whether the browser's buffers take a fetched segment's codecs.
+    fn buffers_take(f: &Fetched) -> bool {
+        sys::mse_supported(&buffer_mime(&f.track, &codecs_of(f)))
     }
 
     impl Inner {
@@ -737,8 +763,10 @@ mod page {
             // (the first segment fed: the worker reads its codec, and asks WebCodecs)
             sys::remote_feed(handle, data, false);
             let mut path = None;
+            let mut state = None;
             for _ in 0..4000 {
-                match sys::remote_state(handle) {
+                state = sys::remote_state(handle);
+                match state {
                     None => delay_ms(5).await,
                     Some(1) => {
                         path = Some(super::super::media_software::Decoder::Wasm);
@@ -752,6 +780,12 @@ mod page {
                 }
             }
             let Some(path) = path else {
+                crate::system::log(&format!(
+                    "kompoz: media: the decoding worker {} {}'s {codecs}{}",
+                    if state.is_none() { "didn't answer in 20 s for" } else { "can't decode" },
+                    self.format.name(),
+                    if browser { ": the browser's buffers play it" } else { "" },
+                ));
                 sys::remote_drop(handle);
                 return if browser {
                     Ok(())
@@ -760,7 +794,7 @@ mod page {
                 };
             };
             let duration_us = self.p.borrow().duration_us.unwrap_or(0);
-            let sound = !self.audio_only && self.audio_choice(Some(&track.id)).is_some();
+            let sound = !self.audio_only && !self.no_sound.get() && self.audio_choice(Some(&track.id)).is_some();
             let picture = Rc::new(StreamPicture::new(
                 handle,
                 path,
@@ -784,6 +818,28 @@ mod page {
             lane.ours = true;
             lane.codecs = codecs;
             Ok(())
+        }
+
+        /// (stage 18) Waits until the browser's buffers take `f`'s codecs ([`may_come_later`]), at most
+        /// [`LATER_CODEC_WAIT_MS`], the browser asked again every 250 ms (or until the stream is let go).
+        async fn wait_for_codec(&self, f: &Fetched) {
+            let mime = buffer_mime(&f.track, &codecs_of(f));
+            crate::system::log(&format!(
+                "kompoz: media: the browser's buffers take no {mime} yet (a decoder it may install later: Firefox's \
+                 OpenH264): waiting for it, up to {} s",
+                LATER_CODEC_WAIT_MS / 1000
+            ));
+            let start = Self::now_ms();
+            while Self::now_ms() - start < LATER_CODEC_WAIT_MS && !self.released.get() {
+                delay_ms(250).await;
+                if sys::mse_supported(&mime) {
+                    crate::system::log(&format!(
+                        "kompoz: media: the browser's buffers take {mime} after {} ms",
+                        Self::now_ms() - start
+                    ));
+                    return;
+                }
+            }
         }
 
         /// (stage 18) The picture KompozR decodes to `us`: the worker forgets what it was fed, the lane is fed again
@@ -912,7 +968,13 @@ mod page {
             if let Some(t) = &text {
                 selected.push(t);
             }
-            let tracks = self.p.borrow().media_tracks(&selected);
+            let mut tracks = self.p.borrow().media_tracks(&selected);
+            if self.no_sound.get() {
+                for t in tracks.iter_mut().filter(|t| t.r#type == TrackType::AUDIO) {
+                    t.playable = false;
+                    t.selected = false;
+                }
+            }
             if *self.reported_tracks.borrow() != tracks {
                 *self.reported_tracks.borrow_mut() = tracks.clone();
                 self.listener.on_tracks(tracks);
@@ -981,19 +1043,40 @@ mod page {
                     _ => p.range_us().map_or(0, |r| r.0),
                 }
             };
-            let mut first: Vec<(bool, Fetched)> = Vec::new();
+            let mut fetched: Vec<(bool, Fetched)> = Vec::new();
             for (video, id) in [(true, first_video.clone()), (false, first_audio.clone())] {
                 if let Some(id) = id
                     && let Some(f) = self.fetch_segment(video, &id, start_us).await?
                 {
-                    if video {
-                        self.choose_video(&f.track, &f.data).await?;
-                    }
-                    if !(video && self.video.borrow().ours) {
-                        self.buffer_for(video, &f.track, &f.data)?;
-                    }
-                    first.push((video, f));
+                    fetched.push((video, f));
                 }
+            }
+            // (a codec the browser may take later — H.264 while Firefox installs its decoder —: waited for, a while)
+            for (_, f) in &fetched {
+                if !buffers_take(f) && may_come_later(&codecs_of(f)) {
+                    self.wait_for_codec(f).await;
+                }
+            }
+            // (a sound the browser's buffers take no codec of, in a stream with a picture: the picture plays alone)
+            let pictured = fetched.iter().any(|(video, _)| *video);
+            if let Some(i) = fetched.iter().position(|(video, f)| !video && pictured && !buffers_take(f)) {
+                let (_, f) = fetched.remove(i);
+                crate::system::log(&format!(
+                    "kompoz: media: the browser plays no {}: {}'s picture plays without its sound",
+                    buffer_mime(&f.track, &codecs_of(&f)),
+                    self.format.name()
+                ));
+                self.no_sound.set(true);
+            }
+            let mut first: Vec<(bool, Fetched)> = Vec::new();
+            for (video, f) in fetched {
+                if video {
+                    self.choose_video(&f.track, &f.data).await?;
+                }
+                if !(video && self.video.borrow().ours) {
+                    self.buffer_for(video, &f.track, &f.data)?;
+                }
+                first.push((video, f));
             }
             for (video, f) in first {
                 if video && self.video.borrow().ours {
@@ -1051,9 +1134,9 @@ mod page {
                 // The lane with less ahead fed first.
                 let video = self.video_choice().filter(|_| !self.audio_only || self.audio_choice(None).is_none());
                 // (no sound fed once the element failed to play it: the picture KompozR shows goes on alone)
-                let audio = self
-                    .audio_choice(video.as_deref())
-                    .filter(|_| !self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost()));
+                let audio = self.audio_choice(video.as_deref()).filter(|_| {
+                    !self.no_sound.get() && !self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost())
+                });
                 let start_us = if !placed && live {
                     let p = self.p.borrow();
                     p.range_us().map_or(at_us, |(a, b)| (b - p.live_delay_us.unwrap_or(6_000_000)).max(a))
@@ -1165,6 +1248,15 @@ mod page {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn h264_may_come_later() {
+        assert!(may_come_later("avc1.42c00d"));
+        assert!(may_come_later("mp4a.40.2, AVC3.640028"));
+        assert!(!may_come_later("vp09.00.10.08,mp4a.40.2"));
+        assert!(!may_come_later("hvc1.1.6.L93.B0"));
+        assert!(!may_come_later(""));
+    }
 
     #[test]
     fn fetch_results_read_as_web_js_writes_them() {

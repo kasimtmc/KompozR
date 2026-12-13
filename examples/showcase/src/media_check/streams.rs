@@ -39,6 +39,55 @@ fn headers() -> Vec<(String, String)> {
     vec![("X-Kompoz-Check".into(), "v2".into())]
 }
 
+/// (stage 18) H.264 as the page's first media (the web's check runs this before anything else), opened at once: the
+/// stream server's HLS stream (KompozR's stream player) and an MP4 file (`KOMPOZ_MEDIA_ORIGIN`'s `ornek-1.mp4`, the
+/// browser's element). Each plays, in a browser whose H.264 decoder comes after the page did (a fresh Firefox
+/// profile's OpenH264 plugin, installed some 20 s after the browser started: until then it plays no H.264).
+pub async fn first(stream: &MediaPlaybackState, file: &MediaPlaybackState) -> Result<(), String> {
+    let Some(server) = option("KOMPOZ_MEDIA_STREAMS", "kompoz-media-streams", true) else {
+        return Ok(());
+    };
+    let stream_url = format!("{server}/hls-master.m3u8");
+    let Some(other) = kompoz::runtime::environment::var("KOMPOZ_MEDIA_ORIGIN") else {
+        return Ok(());
+    };
+    let file_url = format!("{other}/media/cors/ornek-1.mp4");
+    let start = kompoz::runtime::clock::current_time_millis();
+    for (p, url, headers) in [(stream, &stream_url, headers()), (file, &file_url, Vec::new())] {
+        p.clear_error();
+        kompoz::named_args!(p.open_uri_with_headers(
+            url,
+            headers,
+            initializeplayer_state = kompoz::media_engine::InitialPlayerState::PAUSE
+        ));
+    }
+    let ready = |p: &MediaPlaybackState| p.error().is_some() || (p.has_media() && !p.is_loading());
+    until(90_000, || ready(stream) && ready(file)).await;
+    for (p, url) in [(stream, &stream_url), (file, &file_url)] {
+        ensure!(p.error().is_none(), "{url} as the first media: {:?}", p.error());
+        ensure!(p.has_media(), "{url} as the first media: not ready in 90 s");
+    }
+    let ready_ms = kompoz::runtime::clock::current_time_millis() - start;
+    for (p, url) in [(stream, &stream_url), (file, &file_url)] {
+        let ended = Rc::new(Cell::new(0));
+        let e = ended.clone();
+        let before = p.on_playback_ended();
+        p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+        p.play();
+        let over = until(12_000, || ended.get() > 0 || p.error().is_some()).await;
+        p.pause();
+        p.set_on_playback_ended(before);
+        ensure!(p.error().is_none(), "{url} as the first media: {:?}", p.error());
+        ensure!(over, "{url} as the first media didn't end (at {} ms)", p.position_ms());
+        ensure!(p.stats().rendered_frames > 0, "{url} as the first media: no frame shown ({:?})", p.stats());
+    }
+    say(&format!(
+        "H.264 as the page's first media ({stream_url}, {file_url}): both ready in {ready_ms} ms, each played to its \
+         end, its frames shown"
+    ));
+    Ok(())
+}
+
 pub async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
     let Some(server) = option("KOMPOZ_MEDIA_STREAMS", "kompoz-media-streams", true) else {
         say("no stream server: adaptive streams and downloads not checked");
