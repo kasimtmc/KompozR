@@ -1,7 +1,8 @@
 //! What the compiler says when `#[kompozable]` code is wrong: the messages point at the call and name the problem.
 //!
-//! `tests/ui-1.100/` holds the cases whose messages changed with rustc 1.100 (older ones add a follow-up error):
-//! checked against CI's toolchain, skipped on an older rustc than that.
+//! `tests/ui-1.100/` holds the cases whose messages changed with rustc 1.100 (older ones add a follow-up error, or
+//! point at one place less): checked against CI's toolchain; `tests/ui-before-1.100/` the same cases as an older
+//! rustc tells them (where both have one).
 
 use std::process::Command;
 
@@ -20,6 +21,6 @@ fn ui() {
     t.compile_fail("tests/ui/*.rs");
     match rustc_version() {
         Some(v) if v >= (1, 100) => t.compile_fail("tests/ui-1.100/*.rs"),
-        v => println!("skipped tests/ui-1.100: rustc {v:?} is older than 1.100, whose messages they hold"),
+        _ => t.compile_fail("tests/ui-before-1.100/*.rs"),
     }
 }
