@@ -73,7 +73,7 @@ pub(super) fn natives() -> Vec<super::jni::JNINativeMethod> {
         native(c"nativeFrameTime", c"(JJ)J", native_frame_time as *mut c_void),
         native(c"nativeFrameSize", c"(JJ)J", native_frame_size as *mut c_void),
         native(c"nativeDropFrame", c"(JJ)V", native_drop_frame as *mut c_void),
-        native(c"nativePublish", c"(JJJ)V", native_publish as *mut c_void),
+        native(c"nativePublish", c"(JJJJ)V", native_publish as *mut c_void),
         native(c"nativeRelease", c"(J)V", native_release as *mut c_void),
         native(c"nativeRendererOff", c"(J)V", native_renderer_off as *mut c_void),
     ]
@@ -248,13 +248,22 @@ extern "system" fn native_drop_frame(_: *mut JNIEnv, _: JObject, handle: jlong, 
     });
 }
 
-/// A handed frame rendered: to session `session`'s output.
-extern "system" fn native_publish(_: *mut JNIEnv, _: JObject, session: jlong, handle: jlong, id: jlong) {
+/// A handed frame rendered: to session `session`'s output, at media time `media_us` (the renderer's: the frame's own
+/// time is the renderer's, the stream's offset in it — a trillion µs on —, which found the clip's last HDR10+ in the
+/// container's index).
+extern "system" fn native_publish(
+    _: *mut JNIEnv,
+    _: JObject,
+    session: jlong,
+    handle: jlong,
+    id: jlong,
+    media_us: jlong,
+) {
     guard("KompozVideoDecoder.nativePublish", (), || {
         // SAFETY: as in native_reset.
         let Some(native) = (unsafe { native_of(handle) }) else { return };
         let Some(frame) = lock(&native.frames).handed.remove(&id) else { return };
-        super::media_player::publish_frame(session, frame.frame, frame.pts_us);
+        super::media_player::publish_frame(session, frame.frame, media_us);
     });
 }
 

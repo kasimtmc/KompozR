@@ -150,10 +150,15 @@ internal class KompozVideoDecoder(format: Format) :
         nativeRelease(handle)
     }
 
-    /** The frame of [buffer], rendered: to session [session]'s output. */
-    fun publish(session: Long, buffer: VideoDecoderOutputBuffer) {
+    /**
+     * The frame of [buffer], rendered: to session [session]'s output, at media time [mediaTimeUs] (the buffer's own
+     * time is the renderer's, its stream offset in it).
+     */
+    fun publish(session: Long, buffer: VideoDecoderOutputBuffer, mediaTimeUs: Long) {
         synchronized(lock) {
-            if (!released && buffer.decoderPrivate != 0L) nativePublish(session, handle, buffer.decoderPrivate)
+            if (!released && buffer.decoderPrivate != 0L) {
+                nativePublish(session, handle, buffer.decoderPrivate, mediaTimeUs)
+            }
             buffer.decoderPrivate = 0L
         }
     }
@@ -241,7 +246,7 @@ internal class KompozVideoDecoder(format: Format) :
         @JvmStatic private external fun nativeFrameTime(handle: Long, id: Long): Long
         @JvmStatic private external fun nativeFrameSize(handle: Long, id: Long): Long
         @JvmStatic private external fun nativeDropFrame(handle: Long, id: Long)
-        @JvmStatic private external fun nativePublish(session: Long, handle: Long, id: Long)
+        @JvmStatic private external fun nativePublish(session: Long, handle: Long, id: Long, mediaTimeUs: Long)
         @JvmStatic private external fun nativeRelease(handle: Long)
 
         /** (stage 18) Session [session]'s renderer off: KompozR's layer in a native SurfaceView taken away. */

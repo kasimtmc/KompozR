@@ -629,12 +629,22 @@ fn lists(output: &str, component: &str) -> bool {
     output.lines().any(|l| l.trim() == component)
 }
 
-/// The app's log followed to the check's verdict (or the app's end without one, or the timeout).
+/// How long the check may go without a step's line before it is called stalled (a step's own wait is five minutes at
+/// most: the session's player's start on a busy emulator).
+const STALL: Duration = Duration::from_secs(300);
+
+/// The app's log followed to the check's verdict (or the app's end without one, or the timeout): [`STALL`] without a
+/// step's line in it, or the task's timeout in all (the check grew with stage 18's own decoders' steps: about two
+/// minutes more on an emulator, the whole run over five minutes on a busy one).
 fn follow(o: &Options) -> Result<(), String> {
     let started = Instant::now();
-    let timeout = o.timeout.min(Duration::from_secs(300));
+    let (mut steps, mut stepped) = (0, Instant::now());
     loop {
         let log = String::from_utf8_lossy(&adb_output(o, &["logcat", "-d", "-s", "kompoz:*"], None)?).into_owned();
+        let now = log.matches("kompoz: media check: ").count();
+        if now != steps {
+            (steps, stepped) = (now, Instant::now());
+        }
         if let Some(result) = verdict(&log) {
             for line in log.lines().filter(|l| l.contains("media check") || l.contains("media player")) {
                 println!("{line}");
@@ -647,8 +657,11 @@ fn follow(o: &Options) -> Result<(), String> {
                 .unwrap_or_default();
             return Err(format!("the app ended without a verdict; its log:\n{}", String::from_utf8_lossy(&all)));
         }
-        if started.elapsed() > timeout {
-            return Err(format!("no verdict in {timeout:?}; its log:\n{log}"));
+        if stepped.elapsed() > STALL {
+            return Err(format!("no step in {STALL:?}, no verdict; its log:\n{log}"));
+        }
+        if started.elapsed() > o.timeout {
+            return Err(format!("no verdict in {:?}; its log:\n{log}", o.timeout));
         }
         std::thread::sleep(Duration::from_secs(2));
     }

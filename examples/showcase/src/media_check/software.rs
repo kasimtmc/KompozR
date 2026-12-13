@@ -57,12 +57,16 @@ const FIXTURES: [(&str, &str); 4] = [
 ];
 
 /// The frame number a picture (RGBA, `w` × `h`) shows: its foot's white bar's width in eighths of the width of 160.
+/// The bar is in the luma alone (white on black, both without colour), so it is read from the luma the pixel's
+/// colour gives back (BT.601's weights: any chroma cancels out in them, up to clipping): a decoder's buffer whose
+/// chroma is read in the wrong layout (the emulator's driver reads its decoders' so) turns the foot's black into
+/// bright colours — magenta (201, 0, 237), as bright in its sum as white — and its luma stays dark.
 pub(super) fn frame_number(w: i32, h: i32, rgba: &[u8]) -> f32 {
     let y = (76 * h / 96).min(h - 1);
     let white = (0..w)
         .filter(|x| {
             let i = ((y * w + x) * 4) as usize;
-            rgba.get(i..i + 3).is_some_and(|p| p.iter().map(|c| *c as u32).sum::<u32>() > 3 * 128)
+            rgba.get(i..i + 3).is_some_and(|p| 299 * p[0] as u32 + 587 * p[1] as u32 + 114 * p[2] as u32 > 128 * 1000)
         })
         .count() as f32;
     white * 160.0 / w as f32 / 8.0 - 1.0

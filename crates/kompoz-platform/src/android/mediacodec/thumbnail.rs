@@ -61,7 +61,7 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
     if mime != format.mime {
         track_format.set_string(c"mime", &mime);
     }
-    let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || forced.is_some_and(|f| f.0.is_hdr());
+    let ten_bit = ndk_media::high_depth(&format) || forced.is_some_and(|f| f.0.is_hdr());
     let reader_format = if ten_bit && super::super::ndk::api_level() >= 31 {
         frames::AIMAGE_FORMAT_YCBCR_P010
     } else {

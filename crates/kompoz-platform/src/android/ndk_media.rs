@@ -398,6 +398,26 @@ const VP9_PROFILE2_HDR: i32 = 0x1000;
 const VP9_PROFILE3_HDR: i32 = 0x2000;
 const VP9_PROFILE2_HDR10_PLUS: i32 = 0x4000;
 const VP9_PROFILE3_HDR10_PLUS: i32 = 0x8000;
+// (and HEVC's Main 10 profiles)
+const HEVC_MAIN10: i32 = 0x2;
+const HEVC_MAIN10_HDR10: i32 = 0x1000;
+const HEVC_MAIN10_HDR10_PLUS: i32 = 0x2000;
+
+/// (stage 18) Whether `format`'s pictures have more than 8 bits, as its transfer (PQ, HLG) or its codec's
+/// configuration or profile says (AV1's `av1C` or profile, VP9's profile 2 or 3, HEVC's Main 10): a device decoder
+/// then hands 10-bit frames (P010), which an image reader of 8-bit YUV refuses — an SDR 10-bit AV1 gave no frame
+/// where the frames are read in memory.
+pub fn high_depth(format: &TrackFormat) -> bool {
+    if matches!(format.color_transfer, Some(6 | 7)) {
+        return true;
+    }
+    match (format.mime.as_str(), device_profiles(format)) {
+        ("video/av01", DeviceProfiles::OneOf(profiles)) => !profiles.contains(&AV1_MAIN8),
+        ("video/x-vnd.on2.vp9", DeviceProfiles::OneOf(profiles)) => !profiles.contains(&VP9_PROFILE1),
+        ("video/hevc", _) => matches!(format.profile, Some(HEVC_MAIN10 | HEVC_MAIN10_HDR10 | HEVC_MAIN10_HDR10_PLUS)),
+        _ => false,
+    }
+}
 
 /// The profiles a device decoder of `format`'s MIME type must list to decode it: AV1's from its `av1C` (csd-0: the
 /// sequence's profile and depth), else the extractor's profile; VP9's from the extractor's profile, else its
@@ -1085,6 +1105,35 @@ mod tests {
         assert_eq!(device_profiles(&vp9(None, Some(vec![9, 9, 9]))), DeviceProfiles::Any);
         let vp8 = TrackFormat { mime: "video/x-vnd.on2.vp8".into(), ..TrackFormat::default() };
         assert_eq!(device_profiles(&vp8), DeviceProfiles::Any);
+    }
+
+    #[test]
+    fn the_depth_comes_from_the_transfer_the_configuration_and_the_profile() {
+        // (AV1: av1C's high_bitdepth, else the extractor's profile; an SDR 10-bit one too)
+        assert!(high_depth(&av1(true, 0)));
+        assert!(!high_depth(&av1(false, 0)));
+        let said = |mime: &str, profile| TrackFormat { mime: mime.into(), profile, ..TrackFormat::default() };
+        assert!(high_depth(&said("video/av01", Some(AV1_MAIN10))));
+        assert!(!high_depth(&said("video/av01", Some(AV1_MAIN8))));
+        assert!(!high_depth(&said("video/av01", None)));
+        // (VP9: profiles 2 and 3; 1 is 8-bit 4:4:4 — its constant AV1's Main 10's)
+        assert!(high_depth(&said("video/x-vnd.on2.vp9", Some(VP9_PROFILE2))));
+        assert!(high_depth(&said("video/x-vnd.on2.vp9", Some(VP9_PROFILE3_HDR))));
+        assert!(!high_depth(&said("video/x-vnd.on2.vp9", Some(VP9_PROFILE1))));
+        assert!(!high_depth(&said("video/x-vnd.on2.vp9", Some(1))));
+        let matroska_p2 = TrackFormat {
+            mime: "video/x-vnd.on2.vp9".into(),
+            configuration: Some(vec![1, 1, 2, 2, 1, 31, 3, 1, 10]),
+            ..TrackFormat::default()
+        };
+        assert!(high_depth(&matroska_p2));
+        // (HEVC: Main 10; Main is 8-bit)
+        assert!(high_depth(&said("video/hevc", Some(HEVC_MAIN10))));
+        assert!(!high_depth(&said("video/hevc", Some(0x1))));
+        assert!(!high_depth(&said("video/avc", Some(HEVC_MAIN10))));
+        // (PQ or HLG: 10-bit whatever else is said)
+        let hlg = TrackFormat { mime: "video/avc".into(), color_transfer: Some(7), ..TrackFormat::default() };
+        assert!(high_depth(&hlg));
     }
 
     #[test]

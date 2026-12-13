@@ -38,8 +38,25 @@ internal class KompozVideoRenderer(
 
     /** Where the rendered frames go: the native session's output (the renderer's "YUV" output). */
     private val publisher = VideoDecoderOutputBufferRenderer { buffer ->
-        decoder?.publish(session, buffer)
+        decoder?.publish(session, buffer, renderingUs)
         buffer.release()
+    }
+
+    /**
+     * The media time of the frame being rendered, as [renderOutputBuffer] is told it (the buffers' times are the
+     * renderer's, the stream's offset in them: a trillion microseconds on): what the session finds the frame's
+     * HDR10+ by in the container where Media3's extractor handed none over with the sample (found by the buffer's
+     * time, every frame had the clip's last one's).
+     */
+    private var renderingUs = 0L
+
+    override fun renderOutputBuffer(
+        outputBuffer: VideoDecoderOutputBuffer,
+        presentationTimeUs: Long,
+        outputFormat: Format,
+    ) {
+        renderingUs = presentationTimeUs
+        super.renderOutputBuffer(outputBuffer, presentationTimeUs, outputFormat)
     }
 
     override fun getName(): String = NAME

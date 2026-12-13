@@ -127,8 +127,13 @@ async fn pictures(base: &str, platform: &Platform, mediacodec: bool) -> Result<(
         let p = player(ExtensionRendererMode::ON);
         let kind = first_frame(&p, platform, &uri).await;
         // (where the device decodes it: the frame its exact seek shows, as the engine's own rule says)
+        let device_frame = match &kind {
+            Ok(k) if frames_tell() => *k != OURS,
+            Ok(_) => ours == Some(false),
+            Err(_) => false,
+        };
         let exact = match &kind {
-            Ok(k) if *k != OURS => {
+            Ok(_) if device_frame => {
                 p.set_seek_mode(SeekMode::EXACT);
                 seek(&p, 1450).await;
                 frame_now(&p, platform).await.ok()
@@ -142,10 +147,15 @@ async fn pictures(base: &str, platform: &Platform, mediacodec: bool) -> Result<(
         }
         match ours {
             Some(true) => ensure!(kind == OURS, "{name} (ON): the frame is {kind}, not KompozR's"),
-            Some(false) => ensure!(kind != OURS, "{name} (ON): KompozR's decoder, the device has one"),
-            None => {}
+            Some(false) if frames_tell() => ensure!(kind != OURS, "{name} (ON): KompozR's decoder, the device has one"),
+            _ => {}
         }
-        say(&format!("{name} with ON: decoded by {}", if kind == OURS { "KompozR" } else { "the device" }));
+        let by = match (frames_tell(), kind == OURS) {
+            (false, _) => "the decoder the engine's log names (the device's frames come through memory here too)",
+            (true, true) => "KompozR",
+            (true, false) => "the device",
+        };
+        say(&format!("{name} with ON: decoded by {by}"));
 
         // OFF: never KompozR's.
         expect(name, ExtensionRendererMode::OFF, Some(false));
@@ -175,7 +185,7 @@ async fn pictures(base: &str, platform: &Platform, mediacodec: bool) -> Result<(
             (Device::IfProfile, Err(why)) if !mediacodec || p.error().is_some() => Ok(format!("not played ({why})")),
             (_, Err(why)) => Err(format!("{name} (OFF): {why}")),
             (_, Ok(())) => match first_frame(&p, platform, &uri).await {
-                Ok(kind) if kind != OURS => Ok(format!("the device's ({kind})")),
+                Ok(kind) if kind != OURS || !frames_tell() => Ok(format!("the device's ({kind})")),
                 Ok(_) => Err(format!("{name} (OFF): KompozR's decoder")),
                 Err(why) if device == Device::IfProfile => Ok(format!("not played ({why})")),
                 Err(why) => Err(format!("{name} (OFF): {why}")),
@@ -187,6 +197,14 @@ async fn pictures(base: &str, platform: &Platform, mediacodec: bool) -> Result<(
     Ok(())
 }
 
+/// Whether a frame's buffer tells whose decoder made it: KompozR's decoders hand their planes in memory, the device's
+/// hand hardware buffers where the app's renderer imports them — and their planes in memory too where it doesn't
+/// (the emulator's MediaCodec engine run: its driver misreads the decoders' buffers). There each step's decoder is
+/// held to the engine's log alone (the xtask reads the decoders it names, as it does everywhere).
+fn frames_tell() -> bool {
+    !cfg!(target_os = "android") || kompoz::graphics::video::video_imports().android_hardware_buffers
+}
+
 /// Opens `uri` and reads its first frame back: what held it.
 async fn first_frame(p: &MediaPlaybackState, platform: &Platform, uri: &str) -> Result<&'static str, String> {
     open(p, uri, Vec::new()).await?;
@@ -195,7 +213,13 @@ async fn first_frame(p: &MediaPlaybackState, platform: &Platform, uri: &str) -> 
     let (w, h, rgba, kind) = picture(platform, &output).await.ok_or("a frame published, then gone")?;
     ensure!((w, h) == (160, 96), "the frame is {w}x{h}");
     let n = frame_number(w, h, &rgba);
-    ensure!(n.abs() < 0.5, "the first frame shows frame {n:.1}");
+    if n.abs() >= 0.5 {
+        // (the foot's row as read, what the number was counted from)
+        let y = (76 * h / 96) as usize;
+        let at = |x: usize| (y * w as usize + x) * 4;
+        let row: Vec<[u8; 3]> = (0..64).step_by(4).map(|x| [rgba[at(x)], rgba[at(x) + 1], rgba[at(x) + 2]]).collect();
+        return Err(format!("the first frame shows frame {n:.1} ({kind}; its foot's row from x 0 by 4: {row:?})"));
+    }
     Ok(kind)
 }
 
@@ -389,17 +413,26 @@ async fn hdr10_plus(p: &MediaPlaybackState, uri: &str) -> Result<(), String> {
     let output = p.video_output().ok_or("no video output")?;
     p.play();
     let peak = Rc::new(Cell::new(None));
-    let seen = peak.clone();
+    // (the frames taken until then: the position, whether HDR, their peak — said if the peak is wrong)
+    let frames = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let (seen, taken, q) = (peak.clone(), frames.clone(), p.clone());
     let found = until(5_000, move || {
         if let Some(OutputChange::Video(f)) = output.take_change() {
+            taken.borrow_mut().push((q.position_ms(), f.is_hdr(), f.dynamic_hdr.map(|d| d.scene_peak_nits)));
             ensure_hdr(&f, &seen);
         }
         seen.get().is_some()
     })
     .await;
     p.pause();
-    ensure!(found, "no frame with its HDR10+");
-    ensure!(peak.get() == Some(800.0), "the first scene's peak {:?}", peak.get());
+    ensure!(found, "no frame with its HDR10+: {:?}", frames.borrow());
+    ensure!(
+        peak.get() == Some(800.0),
+        "the first scene's peak {:?} (the frames taken, position, HDR, peak: {:?}; {:?})",
+        peak.get(),
+        frames.borrow(),
+        p.stats()
+    );
     say("VP9 HDR10+ (WebM BlockAdditional): the scene's peak on KompozR's frames");
     Ok(())
 }
