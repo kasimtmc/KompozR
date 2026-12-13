@@ -354,7 +354,10 @@ fn frames_show_when_the_clock_reaches_them() {
         let (video, clock, events, _) = presenter(&path);
         // (the first frame at once, before the clock runs: a paused player's picture)
         wait_for("the first frame", || video.displayed_us() == Some(0));
-        assert!(events.lock().unwrap().contains(&PresenterEvent::Shown { pts_us: 0, seek: 0 }));
+        // (its event told just after it's on the output: waited for, not raced)
+        wait_for("the first frame's event", || {
+            events.lock().unwrap().contains(&PresenterEvent::Shown { pts_us: 0, seek: 0 })
+        });
         assert!(events.lock().unwrap().contains(&PresenterEvent::Size(64, 48)));
         clock.running.store(true, Ordering::SeqCst);
         for frame in [3i64, 4, 12, 13, 29] {
