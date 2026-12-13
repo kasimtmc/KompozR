@@ -9,8 +9,11 @@ missing. (stage 18) With --layout <the showcase's log>, the pictures are where t
 "native layout:" line (window px) placed on the screen by the green controls bar found there, each surface's pixels
 — across it, near the picture's top and a quarter down it — the bar of the clip's seven (white, yellow, cyan, green,
 magenta, red, blue, each a seventh of the picture's width) the picture puts there: a picture letterboxed (black where
-it should be), squeezed or not cut as its content scale says (another bar there) fails.
-Usage: check-native-layer.py [--blended] [--layout <log>] <screenshot.png>"""
+it should be), squeezed or not cut as its content scale says (another bar there) fails. (stage 18) With --quadrants
+"r,g,b r,g,b r,g,b r,g,b" (and --layout) the clip is one of four flat quadrants instead (an HDR fixture of
+kompoz-platform's tests/media, the check run with KOMPOZ_MEDIA_NATIVE_CLIP): each surface's quadrants, at the middle
+of each quarter of the picture, are those colours (top left, top right, bottom left, bottom right) within 8 codes.
+Usage: check-native-layer.py [--blended] [--layout <log> [--quadrants <colours>]] <screenshot.png>"""
 
 import re
 import struct
@@ -73,8 +76,9 @@ def read_layout(log):
     raise SystemExit(f"{log}: no 'native layout:' line")
 
 
-def check_layout(layout, width, channels, rows):
-    """Fails unless each surface shows the bars where its picture puts them (see the module's doc)."""
+def check_layout(layout, width, channels, rows, quadrants=None):
+    """Fails unless each surface shows the bars (or the quadrants) where its picture puts them (see the module's
+    doc)."""
     pixel = lambda x, y: tuple(rows[y][x * channels:x * channels + 3])
     green = lambda px: abs(px[0]) <= 8 and abs(px[1] - 192) <= 8 and abs(px[2]) <= 8
     # (the controls: the longest run of their green on the screen, its first row; its length over theirs the scale
@@ -102,6 +106,22 @@ def check_layout(layout, width, channels, rows):
     covered = [layout[n] for n in ("band", "controls") if n in layout]
     inside = lambda r, x, y, m=0: r[0] + m <= x < r[0] + r[2] - m and r[1] + m <= y < r[1] + r[3] - m
     wrong = []
+    if quadrants is not None:
+        for surface in ("fill", "crop"):
+            box, picture = layout[surface], layout[surface + "-picture"]
+            for q, want in enumerate(quadrants):
+                x = picture[0] + (0.25 + 0.5 * (q % 2)) * picture[2]
+                y = picture[1] + (0.25 + 0.5 * (q // 2)) * picture[3]
+                if not inside(box, x, y, 3) or any(inside(r, x, y, -3) for r in covered):
+                    wrong.append(f"{surface}: quadrant {q} at {x:.0f},{y:.0f} isn't to be seen")
+                    continue
+                px = pixel(round(left + x * scale), round(top + y * scale))
+                print(f"{surface}: quadrant {q} at {x:.0f},{y:.0f}: {px}, want {want}")
+                if any(abs(px[c] - want[c]) > 8 for c in range(3)):
+                    wrong.append(f"{surface}: quadrant {q} at {x:.0f},{y:.0f} is {px}, want {want}")
+        if wrong:
+            raise SystemExit("the pictures aren't as they should be:\n  " + "\n  ".join(wrong))
+        return
     for surface in ("fill", "crop"):
         box, picture = layout[surface], layout[surface + "-picture"]
         bar_w = picture[2] / 7
@@ -138,11 +158,20 @@ def main():
         at = argv.index("--layout")
         layout = read_layout(argv[at + 1])
         del argv[at:at + 2]
+    quadrants = None
+    if "--quadrants" in argv:
+        at = argv.index("--quadrants")
+        quadrants = [tuple(int(v) for v in c.split(",")) for c in argv[at + 1].split()]
+        del argv[at:at + 2]
+        if layout is None or len(quadrants) != 4 or any(len(c) != 3 for c in quadrants):
+            raise SystemExit("--quadrants needs --layout and four r,g,b colours")
     args = [a for a in argv if not a.startswith("--")]
     blended = "--blended" in argv
     width, height, channels, rows = read_png(args[0])
     if layout is not None:
-        check_layout(layout, width, channels, rows)
+        check_layout(layout, width, channels, rows, quadrants)
+    if quadrants is not None:
+        return
     # (the controls are KompozR's exact green; the bars the decoder's, near their colours; the band's blend half white
     # over them)
     near = lambda px, want, slack: all(abs(px[i] - want[i]) <= slack for i in range(3))
