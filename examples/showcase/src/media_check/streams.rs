@@ -39,6 +39,39 @@ fn headers() -> Vec<(String, String)> {
     vec![("X-Kompoz-Check".into(), "v2".into())]
 }
 
+/// (stage 18) An H.264 stream as the page's first media (the web's check runs it before anything else): it plays,
+/// in a browser whose H.264 decoder comes after the page did (a fresh Firefox profile's OpenH264 plugin, installed
+/// some 20 s after the browser started: its Media Source Extensions take no H.264 until then).
+pub async fn first(p: &MediaPlaybackState) -> Result<(), String> {
+    let Some(server) = option("KOMPOZ_MEDIA_STREAMS", "kompoz-media-streams", true) else {
+        return Ok(());
+    };
+    let url = format!("{server}/hls-master.m3u8");
+    let start = kompoz::runtime::clock::current_time_millis();
+    p.clear_error();
+    kompoz::named_args!(p.open_uri_with_headers(
+        &url,
+        headers(),
+        initializeplayer_state = kompoz::media_engine::InitialPlayerState::PAUSE
+    ));
+    until(90_000, || p.error().is_some() || (p.has_media() && !p.is_loading())).await;
+    ensure!(p.error().is_none(), "{url} as the first media: {:?}", p.error());
+    ensure!(p.has_media(), "{url} as the first media: not ready in 90 s");
+    let ready_ms = kompoz::runtime::clock::current_time_millis() - start;
+    let ended = Rc::new(Cell::new(0));
+    let e = ended.clone();
+    let before = p.on_playback_ended();
+    p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+    p.play();
+    let over = until(12_000, || ended.get() > 0 || p.error().is_some()).await;
+    p.pause();
+    p.set_on_playback_ended(before);
+    ensure!(p.error().is_none(), "{url} as the first media: {:?}", p.error());
+    ensure!(over, "{url} as the first media didn't end (at {} ms)", p.position_ms());
+    say(&format!("{url}: H.264 as the page's first media, ready in {ready_ms} ms, played to its end"));
+    Ok(())
+}
+
 pub async fn steps(p: &MediaPlaybackState) -> Result<(), String> {
     let Some(server) = option("KOMPOZ_MEDIA_STREAMS", "kompoz-media-streams", true) else {
         say("no stream server: adaptive streams and downloads not checked");

@@ -367,7 +367,14 @@ pub fn MediaCheck() {
             exit_application();
             return;
         }
-        let result = steps(player.clone(), layer).await;
+        // (stage 18) First, before any other media: an H.264 stream (a browser whose H.264 decoder comes later)
+        let first = kompoz::media_engine::create_media_playback_state();
+        let result = super::streams::first(&first).await;
+        first.dispose();
+        let result = match result {
+            Ok(()) => steps(player.clone(), layer).await,
+            failed => failed,
+        };
         // (stage 17 V6b: then the browser's media session, on the same playback)
         let result = match result {
             Ok(()) => super::session::steps(player.playback()).await,

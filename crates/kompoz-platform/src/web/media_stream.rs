@@ -168,6 +168,17 @@ pub(crate) fn our_codec(codecs: &str) -> Option<kompoz_media_engine::software_vi
     })
 }
 
+/// (stage 18) Whether codecs the browser's buffers don't take now may be taken later: H.264, whose decoder a browser
+/// may install after the page started — Firefox without the system's codecs downloads its OpenH264 plugin into a fresh
+/// profile some 20 s after it started, and until then nothing tells it is coming (`isTypeSupported`,
+/// `MediaCapabilities.decodingInfo` and WebCodecs' `isConfigSupported` all answer no; no event tells the change).
+pub(crate) fn may_come_later(codecs: &str) -> bool {
+    codecs.split(',').any(|c| matches!(c.trim().to_ascii_lowercase().split('.').next(), Some("avc1" | "avc3")))
+}
+
+/// (stage 18) How long a stream waits for the browser to take such a codec (asked again every 250 ms), ms.
+pub(crate) const LATER_CODEC_WAIT_MS: i64 = 60_000;
+
 /// The MIME type a buffer of `track`'s segments is made for, with `codecs` (fragmented MP4 whatever the container
 /// fetched: transport streams and Smooth Streaming's fragments are made so).
 pub(crate) fn buffer_mime(track: &StreamTrack, codecs: &str) -> String {
@@ -809,6 +820,28 @@ mod page {
             Ok(())
         }
 
+        /// (stage 18) Waits until the browser's buffers take `f`'s codecs ([`may_come_later`]), at most
+        /// [`LATER_CODEC_WAIT_MS`], the browser asked again every 250 ms (or until the stream is let go).
+        async fn wait_for_codec(&self, f: &Fetched) {
+            let mime = buffer_mime(&f.track, &codecs_of(f));
+            crate::system::log(&format!(
+                "kompoz: media: the browser's buffers take no {mime} yet (a decoder it may install later: Firefox's \
+                 OpenH264): waiting for it, up to {} s",
+                LATER_CODEC_WAIT_MS / 1000
+            ));
+            let start = Self::now_ms();
+            while Self::now_ms() - start < LATER_CODEC_WAIT_MS && !self.released.get() {
+                delay_ms(250).await;
+                if sys::mse_supported(&mime) {
+                    crate::system::log(&format!(
+                        "kompoz: media: the browser's buffers take {mime} after {} ms",
+                        Self::now_ms() - start
+                    ));
+                    return;
+                }
+            }
+        }
+
         /// (stage 18) The picture KompozR decodes to `us`: the worker forgets what it was fed, the lane is fed again
         /// from there.
         fn picture_seek(&self, us: i64, exact: bool) {
@@ -1018,6 +1051,12 @@ mod page {
                     fetched.push((video, f));
                 }
             }
+            // (a codec the browser may take later — H.264 while Firefox installs its decoder —: waited for, a while)
+            for (_, f) in &fetched {
+                if !buffers_take(f) && may_come_later(&codecs_of(f)) {
+                    self.wait_for_codec(f).await;
+                }
+            }
             // (a sound the browser's buffers take no codec of, in a stream with a picture: the picture plays alone)
             let pictured = fetched.iter().any(|(video, _)| *video);
             if let Some(i) = fetched.iter().position(|(video, f)| !video && pictured && !buffers_take(f)) {
@@ -1209,6 +1248,15 @@ mod page {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn h264_may_come_later() {
+        assert!(may_come_later("avc1.42c00d"));
+        assert!(may_come_later("mp4a.40.2, AVC3.640028"));
+        assert!(!may_come_later("vp09.00.10.08,mp4a.40.2"));
+        assert!(!may_come_later("hvc1.1.6.L93.B0"));
+        assert!(!may_come_later(""));
+    }
 
     #[test]
     fn fetch_results_read_as_web_js_writes_them() {

@@ -1105,11 +1105,17 @@ fn served_by_kind(path: &str) -> (usize, u64, usize, u64) {
     (closed, closed_sent, open, open_sent)
 }
 
-/// A run of the media check's page at `url`, followed to its verdict and its end.
+/// How long a pass of the media check's page may take, s (the full one takes some 140 s on a desktop, 20 of them its
+/// first step's wait for a fresh Firefox profile's H.264 decoder: the lines' times tell).
+const MEDIA_PASS_S: u64 = 300;
+
+/// A run of the media check's page at `url`, followed to its verdict and its end (each line with the seconds since
+/// the page was opened).
 fn media_check_pass(dir: &Path, url: &str, engine: Browser, messages: &mpsc::Receiver<Message>) -> Result<(), String> {
     let mut browser = engine.open(dir, url, false)?;
     println!("web: media check in {}: {url}", engine.name());
-    let deadline = Instant::now() + Duration::from_secs(300);
+    let opened = Instant::now();
+    let deadline = opened + Duration::from_secs(MEDIA_PASS_S);
     let mut passed = false;
     let mut hdr_shown = false;
     // (stage 18) KompozR's decoders' pictures decoded off the page's thread; on several threads (the isolated pass)
@@ -1121,7 +1127,7 @@ fn media_check_pass(dir: &Path, url: &str, engine: Browser, messages: &mpsc::Rec
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            break Err("web: the media check didn't end in 300 s".to_string());
+            break Err(format!("web: the media check didn't end in {MEDIA_PASS_S} s"));
         }
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
@@ -1131,7 +1137,7 @@ fn media_check_pass(dir: &Path, url: &str, engine: Browser, messages: &mpsc::Rec
                 sound_in_worker |= line.contains("KompozR's, decoded in the decoding worker");
                 on_threads |= line.contains("the decoding worker decodes on up to") && !line.contains("up to 1 thread");
                 hdr_shown |= line.contains("the canvas HDR while it shows");
-                println!("  {line}");
+                println!("  [{:3}s] {line}", opened.elapsed().as_secs());
             }
             Ok(Message::Done(_)) => {
                 break if let (false, Some(why)) = (passed, no_webgpu.why(engine)) {
