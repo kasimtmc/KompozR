@@ -85,6 +85,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   shows cut from the stored picture before it turns; a videoflip in front of the X sinks and of older waylandsinks;
   Windows draws Media Foundation's stored frames turned with its renderer. The Linux engine now reports a native
   layer's video size from its sink (the app sink, out of the pipeline then, gave none) and as it changes.
+- Wayland's `NativeLayer`: `FillBounds` really stretches (waylandsink took `force-aspect-ratio` only into a window it
+  already had, and the layer's is made as the first frame comes: it kept the picture's shape), and a video a software
+  decoder decodes plays (its frames in memory, in a YCbCr format waylandsink can't take, failed to negotiate on the
+  dmabuf path: a videoconvert in front converts them, and passes a hardware decoder's dmabufs through untouched). A
+  turned picture is turned as its tags say from its first frame on, a looping one's after each wrap too.
 - The variant marked selected while an engine adapts is the one on screen, two variants of one size told apart (it
   was matched by size: both were marked): by the bitrate its stream's tags give on Linux, AVFoundation's access log
   on macOS, the video stream's current type (stored size, pixels' shape, bitrate) on Windows.

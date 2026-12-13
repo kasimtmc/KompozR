@@ -2317,6 +2317,22 @@ fn default_planes(format: VideoPixelFormat, width: i32, height: i32) -> Vec<Plan
     }
 }
 
+/// (stage 18) waylandsink's `rotate-method` (`GstVideoOrientationMethod`) turning a picture as [`orientation_of`]
+/// says (quarter turns clockwise, mirrored left to right first) — set as the tags say rather than `auto`: waylandsink
+/// let the tag's turn go at a seek's flush (a looping video's first frame after each wrap shown on its side).
+fn rotate_method((turns, mirrored): (i32, bool)) -> c_int {
+    match (turns.rem_euclid(4), mirrored) {
+        (0, false) => 0, // identity
+        (1, false) => 1, // 90r
+        (2, false) => 2, // 180
+        (3, false) => 3, // 90l
+        (0, true) => 4,  // horiz
+        (1, true) => 7,  // ur-ll: mirrored, then a quarter clockwise
+        (2, true) => 5,  // vert
+        _ => 6,          // ul-lr: mirrored, then three quarters
+    }
+}
+
 /// How a stream's `image-orientation` tag turns its picture: quarter turns clockwise, and mirrored (left to right,
 /// before turning).
 fn orientation_of(tag: &str) -> (i32, bool) {
@@ -2606,6 +2622,7 @@ unsafe extern "C" fn on_native_frame(_pad: Ptr, _info: *mut ProbeInfo, data: Ptr
     let s = unsafe { shared(data) };
     if s.native_frames.fetch_add(1, Ordering::AcqRel) == 0 {
         media_log(|| "the first frame reached the native layer's sink".into());
+        s.stretch_native();
     }
     PROBE_OK
 }
@@ -2949,8 +2966,8 @@ enum NativeTurn {
     None,
     /// A `videoflip video-direction=auto` in front of the crop turns it (the turned picture cut; a copy on the CPU).
     Flip,
-    /// waylandsink itself after the crop (`rotate-method=auto`: the buffer's transform, the compositor turning it as
-    /// it composites — no copy): the stored picture cut.
+    /// waylandsink itself after the crop (`rotate-method` as the tags say: the buffer's transform, the compositor
+    /// turning it as it composites — no copy): the stored picture cut.
     Sink,
 }
 
@@ -3077,6 +3094,11 @@ struct NativeCrop {
     cut: (i32, i32, i32, i32),
     sink: usize,
     turn: NativeTurn,
+    /// The sink's video overlay (waylandsink, an X sink: borrowed from its bin) and the rectangle it fills (points).
+    overlay: usize,
+    rect: (i32, i32),
+    /// The `rotate-method` given to waylandsink where it turns the picture ([`rotate_method`]).
+    rotation: c_int,
 }
 
 impl Shared {
@@ -3170,9 +3192,16 @@ impl Shared {
                 .map(|(bin, crop, _)| (bin, crop, NativeTurn::Flip))
         };
         let turn_of = |rotates: bool| if rotates { NativeTurn::Sink } else { NativeTurn::None };
-        // (The decoder's buffers straight to the compositor where it takes dmabufs; where it takes only shared memory
-        // — Weston's pixman renderer — in a format of its, converted.)
-        let direct = [c"videocrop name=crop ! waylandsink name=x", c"waylandsink name=x"];
+        // (The decoder's buffers straight to the compositor where it takes dmabufs — videoconvert passes them through
+        // untouched (its caps take any memory: DMA_DRM ones too, which it can't convert, so it doesn't), and converts
+        // a software decoder's frames in memory into a format waylandsink takes (shared memory: no YCbCr there); where
+        // the compositor takes only shared memory — Weston's pixman renderer — every frame converted.)
+        let direct = [
+            c"videoconvert ! videocrop name=crop ! waylandsink name=x",
+            c"videoconvert ! waylandsink name=x",
+            c"videocrop name=crop ! waylandsink name=x",
+            c"waylandsink name=x",
+        ];
         let (bin, crop, rotates) =
             direct.iter().find_map(|d| self.wayland_sink_in(d, display, surface, width, height))?;
         if !rotates && turned {
@@ -3225,7 +3254,7 @@ impl Shared {
 
     /// A bin made from `description`, its waylandsink (named "x") given the display and the surface; the bin, its
     /// videocrop (named "crop", borrowed; 0: none) and whether waylandsink turns the picture as its orientation tag
-    /// says (`rotate-method` set to auto: GStreamer 1.24 or later).
+    /// says (`rotate-method`: GStreamer 1.24 or later).
     fn wayland_sink_in(
         &self,
         description: &CStr,
@@ -3257,11 +3286,12 @@ impl Shared {
             if has_property(f, sink, c"force-aspect-ratio") {
                 (f.g_object_set)(sink, c"force-aspect-ratio".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
             }
-            // (stage 18: turned as the stream's tag says — the buffer's transform, the compositor turning it)
+            // (stage 18: turned as the stream's tag says — the buffer's transform, the compositor turning it; the
+            // turn known so far, the tags' as they come: `NativeCrop::rotation`)
             let rotates = has_property(f, sink, c"rotate-method");
             if rotates {
-                const VIDEO_ORIENTATION_AUTO: c_int = 8;
-                (f.g_object_set)(sink, c"rotate-method".as_ptr(), VIDEO_ORIENTATION_AUTO, std::ptr::null::<c_char>());
+                let method = rotate_method(orientation_of(&lock(&self.state).orientation));
+                (f.g_object_set)(sink, c"rotate-method".as_ptr(), method, std::ptr::null::<c_char>());
             }
             const G_TYPE_POINTER: GType = 17 << 2;
             for (kind, field) in
@@ -3392,7 +3422,10 @@ impl Shared {
         match (want, native.as_mut()) {
             (Some((d, s, w, h, part)), Some(n)) if n.display == d && n.surface == s && !remake => {
                 (n.width, n.height) = (w, h);
-                self.native_crop.lock().unwrap_or_else(|e| e.into_inner()).part = part;
+                {
+                    let mut c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+                    (c.part, c.rect) = (part, (w, h));
+                }
                 let overlay = self.overlay_of(n.sink);
                 // (paused, the frame shown cut again — in place where it can be, else decoded again)
                 let recut = self.apply_crop(std::ptr::null_mut()) && !self.recrop_shown(overlay);
@@ -3421,7 +3454,10 @@ impl Shared {
                     Some((sink, crop, turn)) => {
                         media_log(|| format!("native layer's sink turns a turned picture: {turn:?}"));
                         let n = NativeSink { sink, display: d, surface: s, width: w, height: h };
-                        Some((n, NativeCrop { element: crop, part, cut: (0, 0, 0, 0), sink: sink as usize, turn }))
+                        let overlay = self.overlay_of(sink) as usize;
+                        let (cut, sink, rect) = ((0, 0, 0, 0), sink as usize, (w, h));
+                        let rotation = rotate_method(orientation_of(&lock(&self.state).orientation));
+                        Some((n, NativeCrop { element: crop, part, cut, sink, turn, overlay, rect, rotation }))
                     }
                     None => {
                         media_log(|| {
@@ -3477,6 +3513,27 @@ impl Shared {
         true
     }
 
+    /// (stage 18) The native sink's picture stretched to its rectangle once its window is there (its first frame):
+    /// waylandsink takes `force-aspect-ratio` only into a window it has — the layer's surface's is made as the first
+    /// caps come, after the property was set, and kept the shape (FillBounds letterboxed: a 440 × 360 layer showed
+    /// 440 × 247) — so it is set again then, the rectangle given again (the picture laid out again).
+    fn stretch_native(&self) {
+        let f = self.f();
+        let c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+        if c.overlay == 0 {
+            return;
+        }
+        let (overlay, (w, h)) = (c.overlay as Ptr, c.rect);
+        // SAFETY: the sink (alive while the crop names it) and its overlay's rectangle.
+        unsafe {
+            if has_property(f, overlay, c"force-aspect-ratio") {
+                (f.g_object_set)(overlay, c"force-aspect-ratio".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
+            }
+            (f.gst_video_overlay_set_render_rectangle)(overlay, 0, 0, w.max(1), h.max(1));
+        }
+        media_log(|| format!("the native layer's picture stretched to {w}x{h}"));
+    }
+
     /// (stage 18) The native layer's sink (its bin), a reference of the caller's; null: none.
     fn native_sink_ref(&self) -> Ptr {
         let c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
@@ -3514,12 +3571,24 @@ impl Shared {
     /// media is ready (the app sink's frames, which report it otherwise, don't come while a native layer shows
     /// them). On a streaming thread.
     fn native_changed(&self, caps: Ptr) {
-        let turn = self.native_crop.lock().unwrap_or_else(|e| e.into_inner()).turn;
+        let (turns, mirrored) = orientation_of(&lock(&self.state).orientation);
+        let turn = {
+            let mut c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+            let method = rotate_method((turns, mirrored));
+            if c.turn == NativeTurn::Sink && c.overlay != 0 && c.rotation != method {
+                c.rotation = method;
+                // SAFETY: waylandsink (alive while the crop names it), its enum property.
+                unsafe {
+                    let overlay = c.overlay as Ptr;
+                    (self.f().g_object_set)(overlay, c"rotate-method".as_ptr(), method, std::ptr::null::<c_char>());
+                }
+            }
+            c.turn
+        };
         let sink = self.native_sink_ref();
         if sink.is_null() {
             return;
         }
-        let (turns, mirrored) = orientation_of(&lock(&self.state).orientation);
         if turn == NativeTurn::None && (turns != 0 || mirrored) {
             self.post_application(c"kompoz-native-turn");
         }
@@ -4582,6 +4651,80 @@ mod tests {
             (f.gst_object_unref)(bin);
             assert!((6..=10).contains(&white), "frame 0's bar, 8 pixels wide: {white}");
         }
+    }
+
+    /// (stage 18) The `rotate-method` a native layer's waylandsink is given for each orientation tag turns the picture
+    /// as GStreamer itself does for that tag (videoflip's `auto`), and as the frames drawn as content are turned
+    /// ([`orientation_of`]): a 4 × 2 picture of eight distinct pixels through videoflip both ways.
+    #[test]
+    fn a_native_sinks_turn_is_the_tags() {
+        let Ok(lib) = lib() else { return println!("skipped: no GStreamer") };
+        let f = &lib.f;
+        let path = std::env::temp_dir().join(format!("kompoz-turn-{}.gray", std::process::id()));
+        std::fs::write(&path, [0u8, 1, 2, 3, 4, 5, 6, 7]).unwrap();
+        // The picture through `videoflip video-direction=<direction>`, the tag `tag` on it: its rows' pixels.
+        let turned = |tag: &str, direction: &str| -> Option<Vec<Vec<u8>>> {
+            let description = CString::new(format!(
+                "filesrc location={} blocksize=8 ! rawvideoparse width=4 height=2 format=gray8 framerate=1/1 ! \
+                 taginject tags=image-orientation={tag} ! videoflip video-direction={direction} ! \
+                 appsink name=out sync=false",
+                path.display()
+            ))
+            .ok()?;
+            // SAFETY: a bin of its own, run until its first sample, read (mapped and unmapped), stopped and freed.
+            unsafe {
+                let mut error = std::ptr::null_mut();
+                let bin = (f.gst_parse_bin_from_description)(description.as_ptr(), 0, &mut error);
+                if bin.is_null() {
+                    println!("skipped: {}", take_error(f, error));
+                    return None;
+                }
+                (f.gst_object_ref_sink)(bin);
+                let sink = (f.gst_bin_get_by_name)(bin, c"out".as_ptr());
+                (f.gst_element_set_state)(bin, STATE_PLAYING);
+                let sample = (f.gst_app_sink_pull_sample)(sink);
+                assert!(!sample.is_null(), "a frame ({tag}, {direction})");
+                let st = (f.gst_caps_get_structure)((f.gst_sample_get_caps)(sample), 0);
+                let (mut w, mut h) = (0, 0);
+                (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
+                (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+                let buffer = (f.gst_sample_get_buffer)(sample);
+                let mut map: MapInfo = std::mem::zeroed();
+                assert!((f.gst_buffer_map)(buffer, &mut map, 1) != 0);
+                let data = std::slice::from_raw_parts(map.data, map.size);
+                // (GRAY8 rows four bytes apart at least)
+                let stride = (w as usize).next_multiple_of(4);
+                let rows = (0..h as usize).map(|y| data[y * stride..][..w as usize].to_vec()).collect();
+                (f.gst_buffer_unmap)(buffer, &mut map);
+                (f.gst_mini_object_unref)(sample);
+                (f.gst_element_set_state)(bin, STATE_NULL);
+                (f.gst_object_unref)(sink);
+                (f.gst_object_unref)(bin);
+                Some(rows)
+            }
+        };
+        let tags = [
+            "rotate-0",
+            "rotate-90",
+            "rotate-180",
+            "rotate-270",
+            "flip-rotate-0",
+            "flip-rotate-90",
+            "flip-rotate-180",
+            "flip-rotate-270",
+        ];
+        for tag in tags {
+            let Some(auto) = turned(tag, "auto") else { break };
+            let method = rotate_method(orientation_of(tag));
+            let ours = turned(tag, &method.to_string()).expect("the same elements");
+            assert_eq!(ours, auto, "{tag}: rotate-method {method}");
+        }
+        // (the turn the frames drawn as content get: a quarter clockwise is the left column, bottom up, on top)
+        if let Some(quarter) = turned("rotate-90", "auto") {
+            assert_eq!(orientation_of("rotate-90"), (1, false));
+            assert_eq!(quarter[0], vec![4, 0]);
+        }
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
