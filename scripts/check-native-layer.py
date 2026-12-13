@@ -76,9 +76,10 @@ def read_layout(log):
 def check_layout(layout, width, channels, rows):
     """Fails unless each surface shows the bars where its picture puts them (see the module's doc)."""
     pixel = lambda x, y: tuple(rows[y][x * channels:x * channels + 3])
-    green = lambda px: abs(px[0]) <= 8 and abs(px[1] - 192) <= 8 and abs(px[2]) <= 8
     # (the controls: the longest run of their green on the screen, its first row; its length over theirs the scale
-    # of the shot's pixels over the window's)
+    # of the shot's pixels over the window's. Their green as near as the colours' count takes it: a screen shot in a
+    # display's colour space — macOS's — moves it a little; the bars' green, 255, and black stay far)
+    green = lambda px: px[0] <= 25 and abs(px[1] - 192) <= 25 and px[2] <= 25
     best = None
     for y, line in enumerate(rows):
         x = 0

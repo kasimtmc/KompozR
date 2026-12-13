@@ -3083,6 +3083,43 @@ unsafe extern "C" fn on_crop_caps(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_
     PROBE_OK
 }
 
+/// (stage 18) A caps event reaching a Wayland layer's identity ("own", after videoconvert): frames in memory (a
+/// software decoder's, converted) kept out of waylandsink's own buffers — its allocation dropped there, so videoconvert
+/// writes into buffers of its own and waylandsink copies them into its shared memory — while a decoder's dmabufs pass
+/// with its allocation as before. waylandsink 1.28 hands out buffers whose rows are padded (480 px of BGRx 2048 bytes
+/// apart, not 1920: dmabufs of `/dev/udmabuf`) and, where the compositor doesn't take them as dmabufs (KWin on
+/// NVIDIA), shows them as shared memory with the unpadded rows: every row sheared. Its copy has the rows it says.
+unsafe extern "C" fn on_own_caps(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: an event probe's info: its data an event, its type read, its caps parsed (borrowed); the functions'
+    // table (`data`, static); the pad's parent the identity (a reference of ours, let go of).
+    unsafe {
+        let event = (*info).data;
+        if event.is_null() || (*(event as *const Event)).r#type != EVENT_CAPS {
+            return PROBE_OK;
+        }
+        let f = &*(data as *const Functions);
+        let mut caps: Ptr = std::ptr::null_mut();
+        (f.gst_event_parse_caps)(event, &mut caps);
+        if caps.is_null() {
+            return PROBE_OK;
+        }
+        let in_memory = !take_string(f, (f.gst_caps_to_string)(caps)).unwrap_or_default().contains("memory:DMABuf");
+        let own = (f.gst_object_get_parent)(pad);
+        if !own.is_null() {
+            (f.g_object_set)(own, c"drop-allocation".as_ptr(), in_memory as c_int, std::ptr::null::<c_char>());
+            (f.gst_object_unref)(own);
+        }
+        media_log(|| {
+            if in_memory {
+                "the native layer's frames in memory: copied into waylandsink's".into()
+            } else {
+                "the native layer's frames are dmabufs: waylandsink's allocation".into()
+            }
+        });
+    }
+    PROBE_OK
+}
+
 /// (stage 18) What a Wayland native layer's videocrop cuts: the element (borrowed from the native sink's bin, alive
 /// while it is; 0: none), the part of the picture the layer's surface shows, and what it cuts now (stored px); and
 /// of every native sink, the sink (its bin: borrowed, alive while it is; 0: none) and how it turns the picture —
@@ -3183,8 +3220,8 @@ impl Shared {
         // (A waylandsink that can't turn, the stream turned: turned before it's cut, and the frames copied.)
         let flipped = || {
             let flip = [
-                c"videoconvert ! videoflip video-direction=auto ! videocrop name=crop ! waylandsink name=x",
-                c"videoconvert ! videoflip video-direction=auto ! waylandsink name=x",
+                c"videoconvert ! videoflip video-direction=auto ! identity name=own ! videocrop name=crop ! waylandsink name=x",
+                c"videoconvert ! videoflip video-direction=auto ! identity name=own ! waylandsink name=x",
             ];
             media_log(|| "waylandsink can't turn the picture: turned by videoflip".into());
             flip.iter()
@@ -3195,10 +3232,12 @@ impl Shared {
         // (The decoder's buffers straight to the compositor where it takes dmabufs — videoconvert passes them through
         // untouched (its caps take any memory: DMA_DRM ones too, which it can't convert, so it doesn't), and converts
         // a software decoder's frames in memory into a format waylandsink takes (shared memory: no YCbCr there); where
-        // the compositor takes only shared memory — Weston's pixman renderer — every frame converted.)
+        // the compositor takes only shared memory — Weston's pixman renderer — every frame converted. The frames in
+        // memory don't go into waylandsink's own buffers: the identity, "own", keeps its allocation from them —
+        // [`on_own_caps`] — and it copies them into its own instead.)
         let direct = [
-            c"videoconvert ! videocrop name=crop ! waylandsink name=x",
-            c"videoconvert ! waylandsink name=x",
+            c"videoconvert ! identity name=own ! videocrop name=crop ! waylandsink name=x",
+            c"videoconvert ! identity name=own ! waylandsink name=x",
             c"videocrop name=crop ! waylandsink name=x",
             c"waylandsink name=x",
         ];
@@ -3244,8 +3283,10 @@ impl Shared {
         media_log(|| "the compositor takes no dmabufs: the native layer's frames converted into shared memory".into());
         // SAFETY: our reference to the bin tried, let go of.
         unsafe { (f.gst_object_unref)(bin) };
-        let converted =
-            [c"videoconvert ! videocrop name=crop ! waylandsink name=x", c"videoconvert ! waylandsink name=x"];
+        let converted = [
+            c"videoconvert ! identity name=own ! videocrop name=crop ! waylandsink name=x",
+            c"videoconvert ! identity name=own ! waylandsink name=x",
+        ];
         converted
             .iter()
             .find_map(|d| self.wayland_sink_in(d, display, surface, width, height))
@@ -3277,6 +3318,16 @@ impl Shared {
             if sink.is_null() {
                 (f.gst_object_unref)(made);
                 return None;
+            }
+            let own = (f.gst_bin_get_by_name)(made, c"own".as_ptr());
+            if !own.is_null() {
+                let pad = (f.gst_element_get_static_pad)(own, c"sink".as_ptr());
+                if !pad.is_null() {
+                    let data = f as *const Functions as Ptr;
+                    (f.gst_pad_add_probe)(pad, PROBE_EVENT_DOWNSTREAM, on_own_caps, data, std::ptr::null_mut());
+                    (f.gst_object_unref)(pad);
+                }
+                (f.gst_object_unref)(own);
             }
             let crop = (f.gst_bin_get_by_name)(made, c"crop".as_ptr());
             if !crop.is_null() {

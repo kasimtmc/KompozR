@@ -89,7 +89,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   already had, and the layer's is made as the first frame comes: it kept the picture's shape), and a video a software
   decoder decodes plays (its frames in memory, in a YCbCr format waylandsink can't take, failed to negotiate on the
   dmabuf path: a videoconvert in front converts them, and passes a hardware decoder's dmabufs through untouched). A
-  turned picture is turned as its tags say from its first frame on, a looping one's after each wrap too.
+  turned picture is turned as its tags say from its first frame on, a looping one's after each wrap too. Those
+  frames in memory are no longer sheared where `/dev/udmabuf` is there and the compositor takes them as shared
+  memory (KWin on NVIDIA): waylandsink 1.28 handed out buffers with padded rows and showed them with unpadded ones;
+  videoconvert now writes into buffers of its own and waylandsink copies them (a hardware decoder's dmabufs keep the
+  sink's allocation).
+- Every platform's native layer is pixel-checked against the native check's layout
+  (`scripts/check-native-layer.py --layout`): on Weston (Wayland) and Xvfb (X11) in CI's Linux job, macOS's
+  screen, Chrome's composited page (`scripts/web-native-check.py` keeps the page's console for it), as on Windows.
 - The variant marked selected while an engine adapts is the one on screen, two variants of one size told apart (it
   was matched by size: both were marked): by the bitrate its stream's tags give on Linux, AVFoundation's access log
   on macOS, the video stream's current type (stored size, pixels' shape, bitrate) on Windows.
