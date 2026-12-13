@@ -212,6 +212,26 @@ struct NumThreads {
     n_fc: u16,
 }
 
+/// (KompozR) A decoder thread: rav1d's worker, the process aborted if it panics. The decoder's threads share the
+/// frames' tasks and wait for each other's progress: without it the others (and the caller) would wait forever, the
+/// panic's message unseen where a test harness captured it. It is said on the process's own standard error first.
+fn worker_or_abort(n: u16, task_thread: Arc<Rav1dTaskContextTaskThread>) {
+    let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rav1d_worker_task(task_thread))) else {
+        return;
+    };
+    let message = panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("(not a string)");
+    let said = format!(
+        "kompoz-av1: decoder thread {n} panicked: {message}\nkompoz-av1: aborting (the decoder's other threads would \
+         wait for it forever)\n"
+    );
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+    std::process::abort();
+}
+
 #[cold]
 fn get_num_threads(s: &Rav1dSettings) -> NumThreads {
     let n_tc = if s.n_threads.get() != 0 {
@@ -284,7 +304,7 @@ pub(crate) fn rav1d_open(s: &Rav1dSettings) -> Rav1dResult<Arc<Rav1dContext>> {
                     // Don't set stack size like `dav1d` does.
                     // See <https://github.com/memorysafety/rav1d/issues/889>.
                     .name(format!("kompoz-av1-{n}"))
-                    .spawn(|| rav1d_worker_task(thread_data_copy))
+                    .spawn(move || worker_or_abort(n, thread_data_copy))
                     .expect("a decoder thread");
                 Rav1dContextTaskType::Worker(handle)
             } else {
