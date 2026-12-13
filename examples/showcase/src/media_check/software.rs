@@ -293,8 +293,19 @@ async fn stream(p: &MediaPlaybackState, platform: &Platform, url: &str) -> Resul
     shows(p, platform, 14.0, "the stream's exact seek to 1450 ms").await?;
     seek(p, 0).await;
     p.play();
-    ensure!(until(5_000, || p.position_ms() > 800).await, "playing: the position at {} ms", p.position_ms());
-    ensure!(until(3_000, || p.stats().rendered_frames > 5).await, "playing: {:?}", p.stats());
+    ensure!(
+        until(5_000, || p.position_ms() > 800).await,
+        "playing: the position at {} ms ({:?})",
+        p.position_ms(),
+        p.error()
+    );
+    ensure!(
+        until(3_000, || p.stats().rendered_frames > 5).await,
+        "playing: {:?} at {} ms ({:?})",
+        p.stats(),
+        p.position_ms(),
+        p.error()
+    );
     p.pause();
     say(&format!(
         "{url}: through KompozR's pipeline (frame 0 {kind}, an exact seek frame 14, playing: {:?})",
@@ -434,7 +445,12 @@ async fn fixture(
 
     seek(p, 0).await;
     p.play();
-    ensure!(until(5_000, || p.position_ms() > 800).await, "playing: the position at {} ms", p.position_ms());
+    ensure!(
+        until(5_000, || p.position_ms() > 800).await,
+        "playing: the position at {} ms ({:?})",
+        p.position_ms(),
+        p.error()
+    );
     p.pause();
     let stats = p.stats();
     ensure!(stats.rendered_frames > 3, "playing: {stats:?}");

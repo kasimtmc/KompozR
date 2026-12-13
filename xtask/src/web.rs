@@ -181,11 +181,27 @@ pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Resul
 /// (stage 18) How the threaded decoding module is built: wasm32 with shared memory (`atomics`, `bulk-memory`; the
 /// memory imported, shared, at most 2 GiB) — std rebuilt with it —, and what each thread's Worker sets exported (its
 /// stack pointer, its thread-locals' initialization and their size and alignment).
-const THREADS_RUSTFLAGS: &str = "target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', \
-    '-Cllvm-args=-wasm-use-legacy-eh=false', '-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals', \
-    '-Clink-arg=--shared-memory', '-Clink-arg=--import-memory', '-Clink-arg=--max-memory=2147483648', \
-    '-Clink-arg=--export=__stack_pointer', '-Clink-arg=--export=__wasm_init_tls', '-Clink-arg=--export=__tls_size', \
-    '-Clink-arg=--export=__tls_align']";
+const THREADS_RUSTFLAGS: [&str; 10] = [
+    "-Cpanic=unwind",
+    "-Cllvm-args=-wasm-use-legacy-eh=false",
+    "-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals",
+    "-Clink-arg=--shared-memory",
+    "-Clink-arg=--import-memory",
+    "-Clink-arg=--max-memory=2147483648",
+    "-Clink-arg=--export=__stack_pointer",
+    "-Clink-arg=--export=__wasm_init_tls",
+    "-Clink-arg=--export=__tls_size",
+    "-Clink-arg=--export=__tls_align",
+];
+
+/// The flags the threaded module is built with: those of `RUSTFLAGS` (a CI's `-D warnings`), then its own. (Given
+/// as `CARGO_ENCODED_RUSTFLAGS`: a `RUSTFLAGS` set replaces a configuration's `target.….rustflags` altogether — the
+/// module was then built without shared memory.)
+fn threads_rustflags(rustflags: Option<&str>) -> String {
+    let mut flags: Vec<&str> = rustflags.map(|f| f.split_whitespace().collect()).unwrap_or_default();
+    flags.extend(THREADS_RUSTFLAGS);
+    flags.join("\x1f")
+}
 
 /// (stage 18) With `threads`, the threaded decoding module (kompoz-web-decoder, built with shared memory in
 /// target/wasm-threads: its own std) put into `dist` as decoder-threads.wasm, which a cross-origin isolated page's
@@ -205,11 +221,12 @@ pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads:
         .env_remove("CARGO")
         .env("CARGO_PROFILE_DEV_DEBUG", "false")
         .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
+        .env_remove("RUSTFLAGS")
+        .env("CARGO_ENCODED_RUSTFLAGS", threads_rustflags(std::env::var("RUSTFLAGS").ok().as_deref()))
         .arg(format!("+{toolchain}"))
         .args(["build", "-p", "kompoz-web-decoder", "--lib", "--target", "wasm32-unknown-unknown"])
         .args(["-Zbuild-std=std,panic_unwind", "--target-dir"])
-        .arg(&target_dir)
-        .args(["--config", THREADS_RUSTFLAGS]);
+        .arg(&target_dir);
     if release {
         cargo.arg("--release");
     }
@@ -852,13 +869,17 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     std::thread::spawn(move || serve_other_origin(other));
     // (stage 17 V6a) The adaptive stream fixtures, by the Android check's server (the header asked for on every
     // request, each answer a little late, `/__stop`), from another origin: KompozR's stream player's requests with CORS.
+    // A server for each pass: the full check's stream steps stop theirs (its downloads played with the server
+    // stopped), and a later pass asks its own.
     use crate::android::media::{Files, Seen, server};
     let streams = workspace.join("crates/kompoz-platform/tests/media/streams");
-    let stream_port = server(
-        Files::Folder(streams),
-        std::sync::Arc::new(Seen::default()),
-        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-    )?;
+    let stream_server = || {
+        server(
+            Files::Folder(streams.clone()),
+            std::sync::Arc::new(Seen::default()),
+            std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        )
+    };
     // (stage 18) The pictures KompozR decodes: with WebCodecs where the browser has it (the full check's), then with
     // KompozR's decoders in the module. The decoding worker's steps: the streams of tests/media/streams/sw-*, the
     // HDR10 VP9 clip (WebCodecs' frames' colours), a stored download served once (played offline), and a large 1080p
@@ -869,7 +890,8 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     let big_ogv = big_ogv_fixture(workspace);
     let _ = BIG_FIXTURES.set(workspace.join("target/web-test/media-big"));
     let software_at = format!("KOMPOZ_MEDIA_SOFTWARE=http://127.0.0.1:{other_port}/media/cors/");
-    let worker_steps = |d: &str| {
+    let worker_steps = |d: &str| -> Result<String, String> {
+        let stream_port = stream_server()?;
         let mut at = format!(
             "&KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm&KOMPOZ_MEDIA_ONCE=http://127.0.0.1:{other_port}/media/once/sw-theora.ogv?pass={d}"
         );
@@ -884,32 +906,33 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
                 "&KOMPOZ_MEDIA_BIG_SOUND=http://127.0.0.1:{other_port}/media/cors/sw-big-sound.ogg?pass={d}"
             ));
         }
-        at
+        Ok(at)
     };
     let mut passes: Vec<String> = if software {
         ["webcodecs", "wasm"]
             .iter()
             // (with KompozR's decoders, the sound KompozR's too)
             .map(|d| {
-                format!(
+                Ok(format!(
                     "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}{}{}",
                     if *d == "wasm" { "&KOMPOZ_WEB_SOUND_DECODER=wasm" } else { "" },
-                    worker_steps(d)
-                )
+                    worker_steps(d)?
+                ))
             })
-            .collect()
+            .collect::<Result<_, String>>()?
     } else {
         vec![
             format!(
                 "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
-                 &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}\
+                 &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{}\
                  &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm\
-                 &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}"
+                 &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}",
+                stream_server()?
             ),
             format!(
                 "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}\
                  &KOMPOZ_WEB_VIDEO_DECODER=wasm&KOMPOZ_WEB_SOUND_DECODER=wasm{}",
-                worker_steps("wasm")
+                worker_steps("wasm")?
             ),
         ]
     };
@@ -918,7 +941,7 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     passes.push(format!(
         "http://127.0.0.1:{isolated_port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}\
          &KOMPOZ_WEB_VIDEO_DECODER=wasm&KOMPOZ_WEB_THREADS=1{}",
-        worker_steps("isolated")
+        worker_steps("isolated")?
     ));
     if big.is_some() {
         passes.push(format!(
@@ -1484,6 +1507,17 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_threaded_module_keeps_its_shared_memory_under_a_ci_s_rustflags() {
+        // (a CI's RUSTFLAGS kept, the module's own after them: a RUSTFLAGS would replace a configuration's)
+        let flags = threads_rustflags(Some("-D warnings"));
+        let flags: Vec<&str> = flags.split('\x1f').collect();
+        assert_eq!(&flags[..2], ["-D", "warnings"]);
+        assert!(flags.contains(&"-Clink-arg=--shared-memory") && flags.contains(&"-Clink-arg=--import-memory"));
+        assert_eq!(threads_rustflags(None).split('\x1f').count(), THREADS_RUSTFLAGS.len());
+        assert_eq!(threads_rustflags(Some("  ")).split('\x1f').count(), THREADS_RUSTFLAGS.len());
+    }
 
     #[test]
     fn a_browser_is_chosen_by_its_flag() {

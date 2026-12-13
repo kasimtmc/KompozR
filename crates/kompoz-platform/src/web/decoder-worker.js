@@ -177,7 +177,8 @@ const MOST_THREADS = 48;
 // The threads: their Workers, how many are starting, how many a decoder uses (the cores, at most 8).
 let pool = null;
 
-// The memory a module imports (its limits, in pages), from its bytes' import section; null where it imports none.
+// The memory a module imports (its limits, in pages, and whether it is shared), from its bytes' import section; else
+// why not (a string): no memory imported, or an import it can't read.
 function importedMemory(bytes) {
     let i = 8;
     const leb = () => {
@@ -194,6 +195,20 @@ function importedMemory(bytes) {
         const n = leb();
         i += n;
     };
+    // (a value type: one byte, or a reference type's — `ref` / `ref null` and its heap type)
+    const skipType = () => {
+        const t = bytes[i++];
+        if (t === 0x63 || t === 0x64) leb();
+    };
+    // (limits: their flags — a maximum, shared, 64-bit, a page size of its own —, the minimum, the maximum, the page
+    // size)
+    const limits = () => {
+        const flags = bytes[i++];
+        const initial = leb();
+        const maximum = flags & 1 ? leb() : 65536;
+        if (flags & 8) leb();
+        return { flags, initial, maximum };
+    };
     while (i < bytes.length) {
         const id = bytes[i++];
         const size = leb();
@@ -206,33 +221,41 @@ function importedMemory(bytes) {
                 const kind = bytes[i++];
                 if (kind === 0) leb();
                 else if (kind === 1) {
-                    i++;
-                    const flags = bytes[i++];
-                    leb();
-                    if (flags & 1) leb();
+                    skipType();
+                    limits();
                 } else if (kind === 2) {
-                    const flags = bytes[i++];
-                    const initial = leb();
-                    const maximum = flags & 1 ? leb() : 65536;
-                    return { initial, maximum, shared: (flags & 2) !== 0 };
-                } else if (kind === 3) i += 2;
-                else return null;
+                    const m = limits();
+                    return { initial: m.initial, maximum: m.maximum, shared: (m.flags & 2) !== 0, flags: m.flags };
+                } else if (kind === 3) {
+                    skipType();
+                    i++;
+                } else if (kind === 4) {
+                    i++;
+                    leb();
+                } else return `an import of kind ${kind} (number ${k + 1} of ${n}) not read`;
             }
-            return null;
+            return `no memory among its ${n} imports`;
         }
         i = end;
     }
-    return null;
+    return "no imports";
 }
 
 // The threaded module, compiled, and its shared memory; null where it can't be had.
 async function threadedModule(url) {
     try {
         const response = await fetch(url);
-        if (!response.ok) return null;
+        if (!response.ok) {
+            log(`kompoz: media: no threaded decoding module: ${url}: HTTP ${response.status}`);
+            return null;
+        }
         const bytes = await response.arrayBuffer();
         const limits = importedMemory(new Uint8Array(bytes));
-        if (!limits || !limits.shared) return null;
+        if (typeof limits === "string" || !limits.shared) {
+            const why = typeof limits === "string" ? limits : `its memory not shared (flags ${limits.flags})`;
+            log(`kompoz: media: no threaded decoding module: ${url} (${bytes.byteLength} bytes): ${why}`);
+            return null;
+        }
         const module = await WebAssembly.compile(bytes);
         return { module, memory: new WebAssembly.Memory(limits) };
     } catch (e) {
@@ -586,6 +609,10 @@ const handlers = {
         glue.log = (level, text) => post({ log: text, level });
         const cores = Math.min(m.cores || 1, 8);
         const threaded = m.threads && cores > 1 && typeof SharedArrayBuffer === "function" ? await threadedModule(m.threads) : null;
+        // (a cross-origin isolated page's worker on one thread all the same: why told)
+        if (m.threads && !threaded && (cores <= 1 || typeof SharedArrayBuffer !== "function")) {
+            log(`kompoz: media: the decoding worker decodes on one thread (${cores <= 1 ? `${m.cores || 1} core` : "no SharedArrayBuffer"})`);
+        }
         const start = async (module, memory) => {
             glue.memory = memory || null;
             const instance = await WebAssembly.instantiate(module, imports(module, memory));

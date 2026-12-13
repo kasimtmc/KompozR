@@ -1050,7 +1050,10 @@ mod page {
                 }
                 // The lane with less ahead fed first.
                 let video = self.video_choice().filter(|_| !self.audio_only || self.audio_choice(None).is_none());
-                let audio = self.audio_choice(video.as_deref());
+                // (no sound fed once the element failed to play it: the picture KompozR shows goes on alone)
+                let audio = self
+                    .audio_choice(video.as_deref())
+                    .filter(|_| !self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost()));
                 let start_us = if !placed && live {
                     let p = self.p.borrow();
                     p.range_us().map_or(at_us, |(a, b)| (b - p.live_delay_us.unwrap_or(6_000_000)).max(a))
@@ -1075,6 +1078,9 @@ mod page {
                 lanes.sort_by_key(|l| l.2);
                 if let Some((is_video, id, from)) = lanes.into_iter().next() {
                     match self.feed(is_video, &id, from).await {
+                        // (the sound's segment the element failed as it failed to play it: no longer fed, the picture
+                        // KompozR shows going on)
+                        Err(_) if !is_video && self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost()) => {}
                         Ok(true) => {
                             let lane = if is_video { &self.video } else { &self.audio };
                             lane.borrow_mut().tries = 0;

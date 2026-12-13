@@ -1965,6 +1965,23 @@ class WebPlatform {
         return Math.max(0, s.next - s.ctx.currentTime);
     }
 
+    // The context's time (seconds); -1 while it doesn't run. A playing sound's context still suspended — made before
+    // the page's user allowed sound, or by a browser whose output didn't start — is asked to resume again (one ask
+    // at a time: a browser with no output may never answer), so the sound is heard once it may be.
+    soundTime(id) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s) return -1;
+        if (s.ctx.state === "running") return s.ctx.currentTime;
+        if (s.running && s.ctx.state === "suspended" && !s.resuming) {
+            s.resuming = true;
+            s.ctx
+                .resume()
+                .catch(() => {})
+                .finally(() => (s.resuming = false));
+        }
+        return -1;
+    }
+
     soundRun(id, running) {
         const s = this.sounds && this.sounds.get(id);
         if (!s) return;
@@ -2182,19 +2199,23 @@ class WebPlatform {
             this.mediaJobs.set(id, new Uint8Array([code]));
             this.record("media", id, "done");
         };
-        if (!sb || m.released) return done(2);
+        // (an element that failed — a browser with no sound output fails a stream's sound — updates nothing: its update
+        // failed at once, or as it fails, not waited for)
+        if (!sb || m.released || m.v.error) return done(2);
         let over = false;
         const finish = (code) => {
             if (over) return;
             over = true;
             sb.removeEventListener("updateend", ok);
             sb.removeEventListener("error", bad);
+            m.v.removeEventListener("error", bad);
             done(code);
         };
         const ok = () => finish(0);
         const bad = () => finish(2);
         sb.addEventListener("updateend", ok);
         sb.addEventListener("error", bad);
+        m.v.addEventListener("error", bad);
         try {
             start(sb);
         } catch (e) {
@@ -2997,6 +3018,19 @@ class WebPlatform {
             r.consumed = 0;
             r.lastAck = t;
         }
+        // (a picture that stands still for 2 s while its clock runs: what it waits for told, once a stall)
+        if (!due && rate > 0 && !(r.flushed && !r.frames.length) && t - (r.lastDue || t) > 2000 && !r.stallTold) {
+            r.stallTold = true;
+            const first = r.frames.length ? r.frames[0].ts : "none";
+            this.glue.log(
+                1,
+                `kompoz: media: the decoding worker's picture stands still: ${r.frames.length} frames waiting (the first at ${first} µs), the clock at ${now} µs, ${r.decoded} decoded`,
+            );
+        }
+        if (due) {
+            r.lastDue = t;
+            r.stallTold = false;
+        } else if (!r.lastDue) r.lastDue = t;
         if (!due) return r.flushed && !r.frames.length ? -2 : -1;
         const before = r.shown;
         r.shown = due;
@@ -4197,6 +4231,7 @@ class WebPlatform {
             web_sound_open: (rate, channels) => this.soundOpen(rate, channels),
             web_sound_queue: (id, p, frames) => this.soundQueue(id, p, frames),
             web_sound_ahead: (id) => this.soundAhead(id),
+            web_sound_time: (id) => this.soundTime(id),
             web_sound_run: (id, running) => this.soundRun(id, running),
             web_sound_flush: (id) => this.soundFlush(id),
             web_sound_latency: (id) => this.soundLatency(id),

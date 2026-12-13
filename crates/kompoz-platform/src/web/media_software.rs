@@ -1487,8 +1487,10 @@ mod page {
     pub(crate) struct StreamPicture {
         remote: RefCell<Remote>,
         clock: Arc<SoundClock>,
-        /// Whether the element plays the sound (its time the picture's).
-        sound: bool,
+        /// Whether the element plays the sound (its time the picture's): no longer once it failed to.
+        sound: Cell<bool>,
+        /// The element failed to play the stream's sound: its lane no longer fed.
+        sound_lost: Cell<bool>,
         output: VideoOutput,
         listener: SessionListener,
         duration_us: Cell<i64>,
@@ -1516,7 +1518,8 @@ mod page {
             StreamPicture {
                 remote: RefCell::new(Remote::new(handle, path, StreamHints::default())),
                 clock,
-                sound,
+                sound: Cell::new(sound),
+                sound_lost: Cell::new(false),
                 output,
                 listener,
                 duration_us: Cell::new(duration_us),
@@ -1540,7 +1543,36 @@ mod page {
 
         /// Whether the element plays the sound (else this picture's clock is the session's).
         pub(crate) fn sound(&self) -> bool {
-            self.sound
+            self.sound.get()
+        }
+
+        /// Whether the element failed to play the stream's sound (its lane no longer fed).
+        pub(crate) fn sound_lost(&self) -> bool {
+            self.sound_lost.get()
+        }
+
+        /// The element failed to play the stream's sound (a browser with no sound output fails a media of sound
+        /// alone — Firefox's `OnMediaSinkAudioError` —, as its buffers are only the sound's): the picture goes on
+        /// alone, on a clock of its own from the frame it shows (a failed element's time isn't the picture's),
+        /// playing as the session asked it to, at `rate`; the session's play, pause, seeks and rate then this one's,
+        /// its end told by it. Whether it plays.
+        pub(crate) fn lose_sound(&self, rate: f32, looping: bool) -> bool {
+            if !self.sound.replace(false) {
+                return self.playing.get();
+            }
+            self.sound_lost.set(true);
+            let shown = self.remote.borrow().shown_us;
+            self.clock.lose_element();
+            if let Some(us) = shown {
+                self.clock.set_position_us(us);
+            }
+            self.clock.set_rate(rate as f64);
+            self.looping.set(looping);
+            self.clock.set_playing(self.playing.get());
+            // (an end the worker told while the element had the sound was the element's to tell: told again now)
+            self.remote.borrow_mut().ended_told = false;
+            sys::request_frame();
+            self.playing.get()
         }
 
         /// A turn: the frame due shown, what happened told. Whether it wants the next animation frame.
@@ -1560,7 +1592,7 @@ mod page {
                 match e {
                     PresenterEvent::Size(w, h) => {
                         // (no sound: the element never gets ready — the picture tells it)
-                        if !self.sound && !self.ready_told.replace(true) {
+                        if !self.sound.get() && !self.ready_told.replace(true) {
                             let media =
                                 MediaInfo { has_audio: false, ..MediaInfo::new(self.duration_us.get() / 1000, w, h) };
                             self.listener.on_ready(media);
@@ -1573,7 +1605,7 @@ mod page {
                             && n == seek
                         {
                             self.seek.set(None);
-                            if !self.sound {
+                            if !self.sound.get() {
                                 self.clock.set_position_us(at);
                                 self.listener.on_seek_completed(at / 1000);
                             }
@@ -1581,7 +1613,7 @@ mod page {
                         let _ = pts_us;
                     }
                     PresenterEvent::Ended => {
-                        if self.sound || self.seek.get().is_some() {
+                        if self.sound.get() || self.seek.get().is_some() {
                             continue;
                         }
                         if self.looping.get() {
@@ -1596,14 +1628,14 @@ mod page {
                     PresenterEvent::Error(e) => crate::system::log(&format!("kompoz: media: decoder: {e}")),
                 }
             }
-            self.playing.get() || self.sound || self.seek.get().is_some() || !self.first_shown.get()
+            self.playing.get() || self.sound.get() || self.seek.get().is_some() || !self.first_shown.get()
         }
 
         /// The picture to `us` (exactly, or the key frame before): the stream player feeds it from there.
         pub(crate) fn seek_to(&self, us: i64, exact: bool) {
             let n = self.remote.borrow_mut().seek(us, exact);
             self.seek.set(Some((n, us)));
-            if !self.sound {
+            if !self.sound.get() {
                 self.clock.set_position_us(us);
             }
             sys::request_frame();
@@ -1618,6 +1650,12 @@ mod page {
         pub(crate) fn pause(&self) {
             self.playing.set(false);
             self.clock.set_playing(false);
+        }
+
+        /// The session played or paused while the element plays the sound (its time the picture's): kept, for the
+        /// picture to go on as asked should the element fail to.
+        pub(crate) fn asked_to_play(&self, playing: bool) {
+            self.playing.set(playing);
         }
 
         pub(crate) fn set_rate(&self, rate: f32) {
