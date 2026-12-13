@@ -808,6 +808,15 @@ pub(super) mod page {
         // (stage 18) A stream's picture KompozR decodes: its size, not the element's (it has only the sound's buffer)
         let picture = ours.picture();
         match told {
+            // (the element failed to play the stream's sound: what it tells of its playback is no longer the
+            // session's — the picture KompozR shows goes on alone)
+            MediaRecord::Error(..)
+            | MediaRecord::PausedByBrowser
+            | MediaRecord::Ended
+            | MediaRecord::Buffering(_)
+            | MediaRecord::Seeked(_)
+            | MediaRecord::Looped
+                if picture.as_ref().is_some_and(|p| p.sound_lost()) => {}
             MediaRecord::Ready(mut info) if picture.is_some() => {
                 if let Some((w, h)) = picture.as_ref().and_then(|p| p.size()) {
                     (info.width, info.height) = (w, h);
@@ -843,7 +852,7 @@ pub(super) mod page {
                     "kompoz: media: the element plays no sound ({message}): the stream's picture goes on alone"
                 ));
                 if let Some(p) = &picture {
-                    p.lose_sound(playing.get(), ours.rate.get(), ours.looping.get());
+                    playing.set(p.lose_sound(ours.rate.get(), ours.looping.get()));
                 }
             }
             MediaRecord::Error(kind, message) => {
@@ -1403,6 +1412,10 @@ pub(super) mod page {
                 self.playing.set(true);
                 return p.play();
             }
+            // (the element plays the sound of a picture KompozR shows: asked of the picture too, should it fail)
+            if let Some(p) = self.picture() {
+                p.asked_to_play(true);
+            }
             if let Some(h) = self.element() {
                 self.playing.set(true);
                 sys::media_play(h);
@@ -1418,6 +1431,9 @@ pub(super) mod page {
             if let Some(p) = self.silent_picture() {
                 self.playing.set(false);
                 return p.pause();
+            }
+            if let Some(p) = self.picture() {
+                p.asked_to_play(false);
             }
             if let Some(h) = self.element() {
                 self.playing.set(false);

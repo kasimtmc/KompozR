@@ -3019,12 +3019,12 @@ class WebPlatform {
             r.lastAck = t;
         }
         // (a picture that stands still for 2 s while its clock runs: what it waits for told, once a stall)
-        if (!due && rate > 0 && t - (r.lastDue || t) > 2000 && !r.stallTold) {
+        if (!due && rate > 0 && !(r.flushed && !r.frames.length) && t - (r.lastDue || t) > 2000 && !r.stallTold) {
             r.stallTold = true;
             const first = r.frames.length ? r.frames[0].ts : "none";
             this.glue.log(
                 1,
-                `kompoz: media: the decoding worker's picture stands still: ${r.frames.length} frames waiting (the first at ${first} µs), the clock at ${now} µs, ${r.decoded} decoded, flushed ${!!r.flushed}`,
+                `kompoz: media: the decoding worker's picture stands still: ${r.frames.length} frames waiting (the first at ${first} µs), the clock at ${now} µs, ${r.decoded} decoded`,
             );
         }
         if (due) {

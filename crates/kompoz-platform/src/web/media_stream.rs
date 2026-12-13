@@ -657,13 +657,6 @@ mod page {
             if video && lane_cell.borrow().ours {
                 let Some(picture) = self.picture.borrow().clone() else { return Ok(()) };
                 sys::remote_feed(picture.handle(), &data, false);
-                if true {
-                    crate::system::log(&format!(
-                        "kompoz: media: the stream's picture fed {}–{} ms (its sound lost)",
-                        start_us / 1000,
-                        end_us / 1000
-                    ));
-                }
                 let mut lane = lane_cell.borrow_mut();
                 lane.init = Some(init_key);
                 lane.appended.push((start_us, end_us, track.id.clone()));
