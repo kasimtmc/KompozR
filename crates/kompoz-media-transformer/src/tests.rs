@@ -452,16 +452,16 @@ fn sound_follows_on_where_a_decoders_times_are_off_and_jumps_where_its_stream_do
     // (0.505 s to past 1 s, the buffer it falls in: every sample where it belongs)
     let gone = (240..48_000).find(|k| r.audio[*k] == 0.0).unwrap();
     assert!((24_000..25_100).contains(&gone), "the sound gone at frame {gone}");
-    for k in 240..gone {
+    for (k, &got) in r.audio.iter().enumerate().take(gone).skip(240) {
         let want = tone(24_000 + k as i64, 48_000);
-        assert!((r.audio[k] - want).abs() < 1e-4, "frame {k}: {} where the source has {want}", r.audio[k]);
+        assert!((got - want).abs() < 1e-4, "frame {k}: {got} where the source has {want}");
     }
     // (then 300 ms silent, give or take the times' 256 frames, the sound following its times)
     let back = (gone..48_000).find(|k| r.audio[*k] != 0.0).unwrap();
     assert!((gone + 14_400..=gone + 14_656).contains(&back), "silent from {gone} to {back}");
     let late = back as i64 - gone as i64 - 14_400;
-    for k in back..48_000 {
+    for (k, &got) in r.audio.iter().enumerate().skip(back) {
         let want = tone(24_000 + k as i64 - late, 48_000);
-        assert!((r.audio[k] - want).abs() < 1e-4, "frame {k}: {} where the source has {want}", r.audio[k]);
+        assert!((got - want).abs() < 1e-4, "frame {k}: {got} where the source has {want}");
     }
 }
