@@ -88,7 +88,7 @@ cargo xtask android install             # bir Android cihazında ya da öykünü
 
 ## Durum
 
-**0.1.0**, ilk sürüm. KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.1.0"`) ya da bir kopyaya bağlanın.
+**0.2.0**, ikinci sürüm (medya: her platformda video ve ses oynatma; bkz. [CHANGELOG](CHANGELOG.md)). KompozR sürekli tümleştirmede Linux'ta, Windows'ta, macOS'ta, Android'de ve webde derlenir ve sınanır; henüz yapılmamış ya da gerçek donanımda elle değil yalnızca sürekli tümleştirmede sınanmış olanlar [bilinen sınırlar](docs/limits.tr.md)'dadır. crates.io'da yayımlanmaz: depoya (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.2.0"`) ya da bir kopyaya bağlanın.
 
 ## Lisans
 

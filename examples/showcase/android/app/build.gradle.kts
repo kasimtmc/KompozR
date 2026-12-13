@@ -18,7 +18,7 @@ val rustCrate: String = providers.gradleProperty("kompozr.crate").orElse("showca
 // (its [package.metadata.kompoz]), else the showcase's id with the crate's name after it.
 val appId: String? = providers.gradleProperty("kompozr.applicationId").orNull
 val appLabel: String = providers.gradleProperty("kompozr.label").orElse("KompozR").get()
-val appVersion: String = providers.gradleProperty("kompozr.versionName").orElse("0.1.0").get()
+val appVersion: String = providers.gradleProperty("kompozr.versionName").orElse("0.2.0").get()
 val minSdkLevel = 29
 val ndkRelease = "29.0.14206865"
 
@@ -36,7 +36,7 @@ android {
         manifestPlaceholders["kompozrLabel"] = appLabel
         minSdk = minSdkLevel
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = appVersion
         ndk {
             abiFilters += rustAbis

@@ -4,7 +4,7 @@
 
 ```toml
 [dev-dependencies]
-kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.1.0", features = ["test"] }
+kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.2.0", features = ["test"] }
 ```
 
 (The same source as the app's `[dependencies]` one: KompozR's repository at its tag, or a path to a checkout.)
