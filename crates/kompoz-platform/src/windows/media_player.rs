@@ -9,12 +9,15 @@
 //! sometimes never hands a paused engine its frame), a live stream's seekable window, the subtitle cues showing, and
 //! the frames: when the engine has a new one (`OnVideoStreamTick`), `TransferVideoFrame` writes it into a Direct3D 11
 //! texture of the session's (the engine decodes on the GPU through a DXGI device manager: hardware, else WARP) — RGBA,
-//! or half floats in scRGB for HDR media (its range kept: 1.0 is 80 cd/m²) —, a ring of them shared (NT handles)
-//! where the renderer's Vulkan device is on the same adapter and imports them (stage 17 V7): the frame handed to the
-//! session's [`VideoOutput`] is the texture itself, written and waited for, sampled where it is, and the texture is
-//! written again only once the renderer let go of it. Where the renderer can't import it (another adapter, a software
-//! Vulkan), the texture is read back into memory (the renderer uploads it). Frames are turned by the renderer as the
-//! stream's rotation says.
+//! or half floats in scRGB for HDR media where nothing better is had (its range kept: 1.0 is 80 cd/m²) —, a ring of
+//! them shared (NT handles) where the renderer's Vulkan device is on the same adapter and imports them (stage 17 V7):
+//! the frame handed to the session's [`VideoOutput`] is the texture itself, written and waited for, sampled where it
+//! is, and the texture is written again only once the renderer let go of it. Where the renderer can't import it
+//! (another adapter, a software Vulkan), the texture is read back into memory (the renderer uploads it). Frames are
+//! turned by the renderer as the stream's rotation says. (stage 18) HDR media's frames (PQ, HLG) are the decoder's own
+//! instead: a video effect of ours in the engine ([`super::media_video_tap`]) keeps each as decoded (P010 / P016), and
+//! the session shows it by its time — the engine's conversion tone maps HDR to the display Windows shows, and only
+//! KompozR's renderer should.
 //!
 //! The engine's own events (`IMFMediaEngineNotify`, on Media Foundation's worker threads) only read and report:
 //! every engine command runs under the session's lock, from the UI thread or the render thread, never inside a
@@ -55,9 +58,11 @@
 #![allow(unsafe_code)]
 
 use super::media_decoder::{self, Registration, SessionExtension, SessionLink};
+use super::media_decoder_pack;
 use super::media_effect::AudioEffect;
 use super::media_proxy;
 use super::media_sound_decoder::{self, SoundRegistration};
+use super::media_video_tap::{self, VideoFacts, VideoTap};
 use crate::media_text;
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
@@ -90,7 +95,7 @@ use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIn
 use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
 use kompoz_gpu::device::{ExternalTarget, Format as GpuFormat};
-use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer, fitted};
+use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer};
 use kompoz_gpu::{HdrEncoding, VideoTarget};
 use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
@@ -128,7 +133,7 @@ const TICK: Duration = Duration::from_millis(4);
 const IDLE_TICK: Duration = Duration::from_millis(50);
 const ACTIVE: Duration = Duration::from_secs(1);
 
-fn media_log(what: impl FnOnce() -> String) {
+pub(super) fn media_log(what: impl FnOnce() -> String) {
     static ON: OnceLock<bool> = OnceLock::new();
     if *ON.get_or_init(|| std::env::var_os("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1")) {
         crate::system::log(&format!("kompoz: media: {}", what()));
@@ -159,6 +164,27 @@ fn media_foundation() -> Result<(), &'static str> {
         }
     }
 }
+
+/// (stage 18) How many times KompozR's video decoder transform (AV1, VP9, VP8) took a stream to decode in this
+/// process: which decoder played, for tests and diagnostics (as Linux's `kompoz_decoders_opened`).
+pub fn kompoz_decoders_opened() -> u64 {
+    media_decoder::OPENED.load(Ordering::Relaxed)
+}
+
+/// (stage 18) How many times KompozR's sound decoder transform (Opus, Vorbis, FLAC, MPEG audio) took a stream to
+/// decode in this process.
+pub fn kompoz_sound_decoders_opened() -> u64 {
+    super::media_sound_decoder::OPENED.load(Ordering::Relaxed)
+}
+
+/// (stage 18) How many media were handed to KompozR's own engine (`SoftwareEngine`: IVF; Ogg where Media
+/// Foundation reads no such file, and an Ogg's Theora KompozR's decoder decodes in the player's mode) in this process,
+/// its own decoders playing all of them.
+pub fn kompoz_engines_opened() -> u64 {
+    OWN_ENGINES.load(Ordering::Relaxed)
+}
+
+static OWN_ENGINES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Whether Media Foundation's media engine can be made here (Windows N without its Media Feature Pack, a server
 /// without Media Foundation installed: no).
@@ -371,6 +397,8 @@ fn playing_variant(
 fn stream_mime(ex: &IMFMediaEngineEx, stream: u32) -> Option<String> {
     // SAFETY: as above.
     let subtype = with_variant(unsafe { ex.GetStreamAttribute(stream, &MF_MT_SUBTYPE) }, variant_guid)?;
+    // (stage 18) a stream KompozR's decoder decodes has our subtype: the codec's named
+    let subtype = media_decoder::public_subtype(subtype);
     kompoz_media_engine::codec_mime::of_media_foundation(subtype.data1, subtype.data2, subtype.data3, subtype.data4)
         .map(str::to_string)
 }
@@ -788,18 +816,90 @@ struct Inner {
     closest_sync: bool,
     /// (stage 17 V7) A native layer's visual the frames are presented into instead (its swapchain).
     native: Option<NativeTarget>,
+    /// (stage 18) The time (100 ns) of the last frame of KompozR's decoders shown: the media engine's
+    /// `OnVideoStreamTick` says a frame is new more than once (a Radeon's Windows 11, playing and paused), and the
+    /// link hands each frame over once — asked again, the frame shown stays, not the engine's conversion of it.
+    own_shown: Option<i64>,
+    /// (stage 18) The wait for the link's frames: [`LinkWait`].
+    wait: LinkWait,
 }
 
-/// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device that
-/// is its content: the engine's frames transferred into its back buffer (fitted, black around) and presented —
-/// composited by the system under the app's content, nothing copied to the app.
+/// (stage 18) How long a session whose frames come from the link holds its last (or shows none yet) while the engine
+/// has a frame the link has none for: then the engine's is shown until the link's come again — the decoder gave
+/// the video effect no frame at all, or stopped giving them. (A loop's or a seek's flush is a few frames' wait.)
+const STARVED: Duration = Duration::from_millis(300);
+
+/// (stage 18) A session's wait for the link's frames (its frames the link's: KompozR's decoders', the video effect's
+/// copies of Windows' decoders'). Never no picture: a link that has had no frame for [`STARVED`] while the engine had
+/// one falls back to the engine's frames, until the link's come again.
+#[derive(Debug, Default)]
+struct LinkWait {
+    /// Since when, and at what time (100 ns) last, the engine has had a frame the link has none for (the frame shown
+    /// held meanwhile).
+    waiting: Option<(Instant, i64)>,
+    /// The engine's frames shown: the link had none for [`STARVED`].
+    fallback: bool,
+}
+
+impl LinkWait {
+    /// At a tick of the engine's: whether the link's frames are shown (`supplies`: the link gives the session's
+    /// frames), and the time of the engine's frame to show now if the wait just ran out (`pushed_since`: whether
+    /// the link has had a frame since a moment).
+    fn tick(&mut self, supplies: bool, pushed_since: impl Fn(Instant) -> bool) -> (bool, Option<i64>) {
+        if !supplies {
+            *self = LinkWait::default();
+            return (false, None);
+        }
+        let mut ran_out = None;
+        if !self.fallback
+            && let Some((since, at)) = self.waiting
+            && since.elapsed() >= STARVED
+            && !pushed_since(since)
+        {
+            self.fallback = true;
+            ran_out = Some(at);
+        }
+        (!self.fallback, ran_out)
+    }
+
+    /// The engine's frame at `pts` shown or held: a frame of the link's for it (`linked`) ends the wait (and the
+    /// fallback: whether it did, returned); a new time the link has none for (`held`: not the time of the frame
+    /// shown) starts it, or carries it on.
+    fn shown(&mut self, pts: i64, linked: bool, held: bool) -> bool {
+        if linked {
+            let was = self.fallback;
+            *self = LinkWait::default();
+            return was;
+        }
+        if held {
+            self.waiting = Some((self.waiting.map_or_else(Instant::now, |(since, _)| since), pts));
+        }
+        false
+    }
+}
+
+/// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device shown
+/// in it: the engine's frames transferred into its back buffer and presented — composited by the system under the
+/// app's content, nothing copied to the app. (stage 18) The layer is the picture as the app lays it out (its content
+/// scale applied: `FillBounds` stretches it); `TransferVideoFrame` keeps the video's shape (it letterboxes into a
+/// buffer of another), so the engine's frames go into buffers of the video's shape and the swapchain's visual is
+/// scaled to the layer by the compositor (nothing scaled where the shapes agree); KompozR's renderer draws its
+/// frames stretched into buffers of the layer's size.
 struct NativeTarget {
     visual: usize,
+    /// The layer's size, px.
     size: (u32, u32),
     swapchain: IDXGISwapChain1,
-    /// The visual (a reference of ours: its content taken away as the target goes) and its device.
+    /// Its buffers' size, px (the layer's, or the video's shape: see [`engine_buffer`]).
+    buffer: (u32, u32),
+    /// The scale the swapchain's visual is shown with (the layer's size over the buffers').
+    scale: (f32, f32),
+    /// The layer's visual (a reference of ours) and its device.
     layer: IDCompositionVisual2,
     device: IDCompositionDesktopDevice,
+    /// The visual of ours under the layer's the swapchain is the content of (scaled to the layer; taken out of it as
+    /// the target goes).
+    content: IDCompositionVisual2,
     /// Presented again with the current frame (made, resized) even without a new one.
     dirty: bool,
     /// (stage 18) Its buffers are scRGB half floats (an HDR frame of KompozR's on an HDR display), else BGRA.
@@ -808,6 +908,22 @@ struct NativeTarget {
     own: Option<OwnTarget>,
     /// (stage 18) The frame the renderer drew last (drawn again when the window resizes).
     last_own: Option<Arc<GpuVideoFrame>>,
+}
+
+/// (stage 18) The size of the buffers the engine's frames of a `video` (its size as shown, px) are transferred into
+/// for a layer `layer` px, the compositor scaling them to it: the layer's own where the shapes agree (to a pixel: one
+/// to one), else the video's shape (`TransferVideoFrame` letterboxes into another) — at the video's own size, but
+/// never past what covers the layer (only scaled down to it there) nor under what fits in it (only scaled up).
+fn engine_buffer(layer: (u32, u32), video: (u32, u32)) -> (u32, u32) {
+    let (lw, lh) = (f64::from(layer.0.max(1)), f64::from(layer.1.max(1)));
+    let (vw, vh) = (f64::from(video.0.max(1)), f64::from(video.1.max(1)));
+    if (lw * vh / vw - lh).abs() <= 1.0 || (lh * vw / vh - lw).abs() <= 1.0 {
+        return (layer.0.max(1), layer.1.max(1));
+    }
+    let (fits, covers) = ((lw / vw).min(lh / vh), (lw / vw).max(lh / vh));
+    let scale = 1.0f64.clamp(fits, covers);
+    let side = |v: f64| ((v * scale).round() as u32).clamp(1, 16_384);
+    (side(vw), side(vh))
 }
 
 /// (stage 18) A shared texture of the engine's device the layers' renderer draws frames into.
@@ -875,21 +991,27 @@ pub(crate) fn set_display_peak(peak: Option<f32>) {
 
 impl Drop for NativeTarget {
     fn drop(&mut self) {
-        // SAFETY: our visual's content taken away (DirectComposition's objects are free-threaded), committed.
+        // SAFETY: our visual (the swapchain's) taken out of the layer's (DirectComposition's objects are
+        // free-threaded), committed.
         unsafe {
-            let _ = self.layer.SetContent(None::<&::windows_core::IUnknown>);
+            let _ = self.content.SetContent(None::<&::windows_core::IUnknown>);
+            let _ = self.layer.RemoveVisual(&self.content);
             let _ = self.device.Commit();
         }
     }
 }
 
 impl NativeTarget {
-    /// A swapchain on `device` (the engine's), `size` px, the content of the layer's `visual` (committed by
-    /// `composition`).
+    /// A swapchain on `device` (the engine's), `size` px, the content of a visual of ours under the layer's `visual`
+    /// (committed by `composition`).
     fn new(device: &Device, composition: usize, visual: usize, size: (u32, u32)) -> Option<NativeTarget> {
+        use ::windows::Win32::Graphics::DirectComposition::{
+            DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR, DCOMPOSITION_BORDER_MODE_HARD,
+        };
+        let buffer = (size.0.max(1), size.1.max(1));
         let desc = DXGI_SWAP_CHAIN_DESC1 {
-            Width: size.0.max(1),
-            Height: size.1.max(1),
+            Width: buffer.0,
+            Height: buffer.1,
             Format: ::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
             SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
@@ -900,8 +1022,9 @@ impl NativeTarget {
             ..Default::default()
         };
         // SAFETY: the engine's device's factory (its adapter's parent), a swapchain for composition set as the
-        // layer's visual's content (the visual and its device alive while the layer is: the composable tells none
-        // before it goes), committed.
+        // content of a visual of ours added under the layer's (the visual and its device alive while the layer is:
+        // the composable tells none before it goes) — scaled smoothly, its edges hard (nothing under it blended in
+        // where it is scaled) —, committed.
         unsafe {
             let dxgi: IDXGIDevice = device.device.cast().ok()?;
             let factory: IDXGIFactory2 = dxgi.GetAdapter().ok()?.GetParent().ok()?;
@@ -910,14 +1033,23 @@ impl NativeTarget {
             let composition = IDCompositionDesktopDevice::from_raw_borrowed(&raw)?.clone();
             let raw_visual = visual as *mut std::ffi::c_void;
             let layer = IDCompositionVisual2::from_raw_borrowed(&raw_visual)?.clone();
-            layer.SetContent(&swapchain).ok()?;
+            let content = composition.CreateVisual().ok()?;
+            content.SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR).ok()?;
+            content.SetBorderMode(DCOMPOSITION_BORDER_MODE_HARD).ok()?;
+            content.SetContent(&swapchain).ok()?;
+            layer
+                .AddVisual(&content, false, None::<&::windows::Win32::Graphics::DirectComposition::IDCompositionVisual>)
+                .ok()?;
             composition.Commit().ok()?;
             Some(NativeTarget {
                 visual,
                 size,
                 swapchain,
+                buffer,
+                scale: (1.0, 1.0),
                 layer,
                 device: composition,
+                content,
                 dirty: true,
                 hdr: false,
                 own: None,
@@ -926,88 +1058,103 @@ impl NativeTarget {
         }
     }
 
-    /// The engine's current frame presented, fitted to the window (`w` × `h` the frame's shown size).
+    /// The engine's current frame (`video`: its size as shown, `GetNativeVideoSize`'s) presented, the video's shape
+    /// kept in a buffer of that shape ([`engine_buffer`]) the compositor scales to the layer.
     ///
     /// # Safety
     /// `engine` is the session's, under its lock.
-    unsafe fn present(&mut self, engine: &IMFMediaEngine, w: u32, h: u32) -> Option<()> {
-        let (sw, sh) = (self.size.0.max(1) as f64, self.size.1.max(1) as f64);
-        let k = (sw / w.max(1) as f64).min(sh / h.max(1) as f64);
-        let (fw, fh) = (w as f64 * k, h as f64 * k);
-        let (x, y) = ((sw - fw) / 2.0, (sh - fh) / 2.0);
-        let dst = RECT {
-            left: x.round() as i32,
-            top: y.round() as i32,
-            right: (x + fw).round() as i32,
-            bottom: (y + fh).round() as i32,
-        };
+    unsafe fn present(&mut self, engine: &IMFMediaEngine, video: (u32, u32)) -> Option<()> {
+        let scaled = self.shape(engine_buffer(self.size, video), false);
+        let dst = RECT { left: 0, top: 0, right: self.buffer.0 as i32, bottom: self.buffer.1 as i32 };
         let src = MFVideoNormalizedRect { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
         let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
         // SAFETY: the swapchain's back buffer (held only for the transfer), the engine writing its frame into it,
-        // then presented (vsync'ed: the render thread paces with it).
+        // then presented (vsync'ed: the render thread paces with it), the visual's new scale committed with it.
         unsafe {
             let buffer: ID3D11Texture2D = self.swapchain.GetBuffer(0).ok()?;
             engine.TransferVideoFrame(&buffer, Some(&src), &dst, Some(&black)).ok()?;
             drop(buffer);
             self.swapchain.Present(1, DXGI_PRESENT(0)).ok().ok()?;
+            if scaled {
+                let _ = self.device.Commit();
+            }
         }
         self.dirty = false;
         Some(())
     }
 
-    /// The window resized: the buffers too (the frame presented again).
+    /// The layer resized: the frame shown scaled to it at once (committed), presented again (into buffers of the
+    /// size it wants) with the next.
     fn resize(&mut self, size: (u32, u32)) {
         if size != self.size {
             self.size = size;
-            self.remake(self.hdr);
+            if self.place() {
+                // SAFETY: a commit of the layer's device (free-threaded).
+                let _ = unsafe { self.device.Commit() };
+            }
         }
         self.dirty = true;
     }
 
-    /// The buffers made again at the size, scRGB half floats where `hdr`, else BGRA (SDR).
-    fn remake(&mut self, hdr: bool) {
+    /// The buffers `buffer` px (made again if they aren't), scRGB half floats where `hdr`, else BGRA (SDR), and the
+    /// visual scaled to the layer; true if the scale changed (committed by the caller once the frame is presented).
+    fn shape(&mut self, buffer: (u32, u32), hdr: bool) -> bool {
         use ::windows::Win32::Graphics::Dxgi::Common::{
             DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
         };
-        let format = if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM };
-        // SAFETY: no reference to the old buffers is held (each is taken only for a transfer or a copy); the colour
-        // space set on the swapchain's newer interface.
-        unsafe {
-            let _ = self.swapchain.ResizeBuffers(
-                0,
-                self.size.0.max(1),
-                self.size.1.max(1),
-                format,
-                DXGI_SWAP_CHAIN_FLAG(0),
-            );
-            if let Ok(three) = self.swapchain.cast::<IDXGISwapChain3>() {
-                let _ = three.SetColorSpace1(if hdr {
-                    DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
-                } else {
-                    DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
-                });
+        let buffer = (buffer.0.max(1), buffer.1.max(1));
+        if buffer != self.buffer || hdr != self.hdr {
+            let format = if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM };
+            // SAFETY: no reference to the old buffers is held (each is taken only for a transfer or a copy); the
+            // colour space set on the swapchain's newer interface.
+            unsafe {
+                if self.swapchain.ResizeBuffers(0, buffer.0, buffer.1, format, DXGI_SWAP_CHAIN_FLAG(0)).is_ok() {
+                    self.buffer = buffer;
+                }
+                if let Ok(three) = self.swapchain.cast::<IDXGISwapChain3>() {
+                    let _ = three.SetColorSpace1(if hdr {
+                        DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
+                    } else {
+                        DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+                    });
+                }
             }
+            self.hdr = hdr;
         }
-        self.hdr = hdr;
+        self.place()
+    }
+
+    /// The swapchain's visual scaled from its buffers to the layer (not committed); true if the scale changed.
+    fn place(&mut self) -> bool {
+        let scale =
+            (self.size.0.max(1) as f32 / self.buffer.0 as f32, self.size.1.max(1) as f32 / self.buffer.1 as f32);
+        if scale == self.scale {
+            return false;
+        }
+        let matrix = windows_numerics::Matrix3x2 { M11: scale.0, M12: 0.0, M21: 0.0, M22: scale.1, M31: 0.0, M32: 0.0 };
+        // SAFETY: a setter of our visual, the matrix read during the call.
+        if unsafe { self.content.SetTransform2(&matrix) }.is_err() {
+            return false;
+        }
+        self.scale = scale;
+        true
     }
 
     /// (stage 18) `frame` (KompozR's: a decoder's of its own, or one the colour transform applies to) drawn by the
     /// layers' renderer — its own colours, its LUT, HDR tone mapped each scene to its own peak for an SDR display or
-    /// kept as scRGB light for an HDR one — fitted, black around, then presented. False where it can't be (no GPU,
-    /// the texture not shared with it): the engine's frame is presented instead.
+    /// kept as scRGB light for an HDR one — filling the layer (buffers of its size, stretched as the renderer draws
+    /// it), then presented. False where it can't be (no GPU, the texture not shared with it): the engine's frame is
+    /// presented instead.
     fn present_own(&mut self, device: &Device, frame: &Arc<GpuVideoFrame>) -> bool {
         let Some(renderer) = layer_renderer() else { return false };
         let peak = f32::from_bits(DISPLAY_PEAK.load(Ordering::Relaxed));
         let hdr = peak > 0.0 && frame.is_hdr();
-        if hdr != self.hdr {
-            self.own = None;
-            self.remake(hdr);
-        }
         let (w, h) = (self.size.0.max(1), self.size.1.max(1));
+        let scaled = self.shape((w, h), hdr);
         if self.own.as_ref().is_none_or(|o| o.shape != (w, h, hdr)) {
             self.own = OwnTarget::new(device, (w, h, hdr));
         }
-        let Some(own) = self.own.as_ref() else { return false };
+        let Some(own) = self.own.as_ref().filter(|_| self.buffer == (w, h)) else { return false };
         let (video, encoding, format) = if hdr {
             let video = VideoTarget {
                 hdr: true,
@@ -1021,18 +1168,23 @@ impl NativeTarget {
             (VideoTarget::default(), None, GpuFormat::Bgra8)
         };
         let size = (w as i32, h as i32);
-        let how = LayerDraw { rect: fitted(frame.display_size, size), video, encoding };
+        // (filling the layer: it is the picture's shape, its content scale applied)
+        let how = LayerDraw { rect: [0.0, 0.0, w as f32, h as f32], video, encoding };
         if !renderer.draw(frame, ExternalTarget::D3D11(own.handle.0 as usize), size, format, how) {
             return false;
         }
         // SAFETY: the renderer is done with the texture (it waited for its GPU); copied into the back buffer (held
-        // only for the copy) on the engine's device, then presented.
+        // only for the copy; of the texture's size) on the engine's device, then presented, the visual's new scale
+        // committed with it.
         unsafe {
             let Ok(buffer) = self.swapchain.GetBuffer::<ID3D11Texture2D>(0) else { return false };
             device.context.CopyResource(&buffer, &own.texture);
             drop(buffer);
             if self.swapchain.Present(1, DXGI_PRESENT(0)).is_err() {
                 return false;
+            }
+            if scaled {
+                let _ = self.device.Commit();
             }
         }
         self.dirty = false;
@@ -1344,6 +1496,9 @@ impl Shared {
                     stored = stream_u64(ex, i, &MF_MT_FRAME_SIZE).map(|s| ((s >> 32) as u32, s as u32));
                     // (stage 17 V7) HDR (PQ: MFVideoTransFunc_2084 = 15, HLG = 16): its frames in scRGB half floats.
                     let transfer = stream_u64(ex, i, &MF_MT_TRANSFER_FUNCTION).unwrap_or(0);
+                    if let Some(link) = &self.link {
+                        link.set_stream_transfer(transfer as u32);
+                    }
                     if transfer == 15 || transfer == 16 {
                         let level = |key| stream_u64(ex, i, key).map_or(0.0, |v| v as f32);
                         let hdr = HdrMetadata {
@@ -1384,12 +1539,14 @@ impl Shared {
         {
             (channels, rate) = (f.channels, f.sample_rate);
         }
+        // (decoders' own frames are as stored, whoever decoded them: turned by the renderer)
+        let stream_turn = turn;
         // The engine may turn the frames itself: its native size is then the turned one.
         if turn % 180 == 90 && stored.is_some_and(|(sw, sh)| sw != sh && (w, h) == (sh, sw)) {
             turn = 0;
         }
         self.default_audio.store(default_audio.unwrap_or(u32::MAX), Ordering::Release);
-        self.stream_turn.store(turn, Ordering::Release);
+        self.stream_turn.store(stream_turn, Ordering::Release);
         self.turn.store(turn, Ordering::Release);
         let (dw, dh) = if turn % 180 == 90 { (h as i32, w as i32) } else { (w as i32, h as i32) };
         *lock(&self.reported_size) = (dw, dh);
@@ -1807,13 +1964,35 @@ impl Shared {
         let hr = unsafe { (Interface::vtable(engine).OnVideoStreamTick)(Interface::as_raw(engine), &mut pts) };
         // (stage 17 V7) A native layer's window: the frame presented there, nothing handed to the output. (stage 18)
         // KompozR's decoders' frames, and every frame while a colour transform or a look applies, drawn by its
-        // renderer; the engine's own presented by the engine otherwise.
+        // renderer; the engine's own presented by the engine otherwise — but for a stream stored turned the engine
+        // doesn't turn (TransferVideoFrame gives the stored picture: a phone's portrait clip shown on its side),
+        // drawn by the renderer turned upright.
+        // (stage 18) Where the session's frames come from the link (KompozR's decoders', the video effect's copies of
+        // Windows' decoders'), a time it has none for holds the frame shown: the engine's conversion of it (Windows'
+        // video processor's: HDR tone mapped to SDR, chroma filled from padding...) is never shown in its place.
+        // (stage 18) Never no picture: a link that has had no frame for STARVED while the engine had one falls back to
+        // the engine's (its frame then shown, whether the engine tells it new or not).
+        let link = self.link.as_ref();
+        let (supplied, ran_out) =
+            inner.wait.tick(link.is_some_and(|l| l.supplies_frames()), |t| link.is_some_and(|l| l.pushed_since(t)));
+        let mut hr = hr;
+        if let Some(at) = ran_out {
+            media_log(|| format!("{}: no frame of the decoder's for {STARVED:?}: the media engine's shown", self.uri));
+            if hr != HRESULT(0) {
+                (hr, pts) = (HRESULT(0), at);
+            }
+        }
         if inner.native.as_ref().is_some_and(|n| hr == HRESULT(0) || n.dirty) {
-            let fresh = hr == HRESULT(0);
+            let mut fresh = hr == HRESULT(0);
             let mut frame = None;
             if fresh && pts >= 0 {
                 frame = self.link.as_ref().and_then(|l| l.frame_at(pts)).map(|own| self.own_frame(own, pts));
-                if frame.is_none() && self.output.as_ref().is_some_and(|o| o.has_transform()) {
+                // (the same frame told again: KompozR's, already presented, stays)
+                fresh = frame.is_some() || (inner.own_shown != Some(pts) && !supplied);
+                self.waited(inner, pts, frame.is_some(), supplied);
+                inner.own_shown = if frame.is_some() { Some(pts) } else { inner.own_shown.filter(|_| !fresh) };
+                let turned = !self.turn.load(Ordering::Acquire).is_multiple_of(360);
+                if fresh && frame.is_none() && (turned || self.output.as_ref().is_some_and(|o| o.has_transform())) {
                     // SAFETY: as this function's.
                     frame = unsafe { self.server_frame(inner, engine, pts) };
                 }
@@ -1824,7 +2003,9 @@ impl Shared {
             let device = inner.device.clone();
             let native = inner.native.as_mut()?;
             let again = if fresh { None } else { native.last_own.clone() };
-            if let (Some(f), Some(device)) = (frame.or(again), device)
+            let shown = frame.or(again);
+            let had = shown.is_some();
+            if let (Some(f), Some(device)) = (shown, device)
                 && native.present_own(&device, &f)
             {
                 if fresh && pts >= 0 {
@@ -1832,16 +2013,19 @@ impl Shared {
                 }
                 return None;
             }
+            // (none of the link's to show yet: the layer waits for the first)
+            if supplied && !had {
+                return None;
+            }
             native.last_own = None;
             if native.hdr {
                 native.own = None;
-                native.remake(false);
             }
             let (mut w, mut h) = (0u32, 0u32);
             // SAFETY: a getter, the sizes written; the engine's frame presented under the lock.
             unsafe {
                 if engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)).is_ok() && w > 0 && h > 0 {
-                    let _ = native.present(engine, w, h);
+                    let _ = native.present(engine, (w, h));
                     if hr == HRESULT(0) && pts >= 0 {
                         self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
                     }
@@ -1859,14 +2043,33 @@ impl Shared {
             && let Some(own) = self.link.as_ref().and_then(|l| l.frame_at(pts))
         {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+            self.waited(inner, pts, true, supplied);
+            inner.own_shown = Some(pts);
             return Some(self.own_frame(own, pts));
         }
+        if pts >= 0 {
+            self.waited(inner, pts, false, supplied);
+        }
+        // (the frame of KompozR's at this time told again: it is on screen already; none for it: the last stays)
+        if inner.own_shown == Some(pts) || supplied {
+            return None;
+        }
+        inner.own_shown = None;
         // SAFETY: as this function's.
         let frame = unsafe { self.server_frame(inner, engine, pts) };
         if frame.is_some() && pts >= 0 {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
         }
         frame
+    }
+
+    /// (stage 18) The wait for the link's frames kept ([`LinkWait::shown`]): `linked`, a frame of the link's shown at
+    /// `pts`; held, else, where the link's frames are shown and the one shown isn't `pts`'s.
+    fn waited(&self, inner: &mut Inner, pts: i64, linked: bool, supplied: bool) {
+        let held = supplied && inner.own_shown != Some(pts);
+        if inner.wait.shown(pts, linked, held) {
+            media_log(|| format!("{}: the decoder's frames again", self.uri));
+        }
     }
 
     /// The engine's frame at `pts` transferred into a texture of ours (shared with the renderer where it can be, else
@@ -2019,6 +2222,22 @@ impl Shared {
             Err(shared) => return shared,
         };
         self.color.apply(&mut frame, Some(pts / 10));
+        // (stage 18) HDR10's static metadata the decoder's type didn't carry: the stream's
+        if frame.is_hdr()
+            && let Some(stream) = *lock(&self.hdr)
+        {
+            let mut hdr = frame.color.hdr.unwrap_or_default();
+            let fill = |v: &mut f32, from: f32| {
+                if *v <= 0.0 {
+                    *v = from;
+                }
+            };
+            fill(&mut hdr.max_mastering_luminance, stream.max_mastering_luminance);
+            fill(&mut hdr.min_mastering_luminance, stream.min_mastering_luminance);
+            fill(&mut hdr.max_content_light_level, stream.max_content_light_level);
+            fill(&mut hdr.max_frame_average_light_level, stream.max_frame_average_light_level);
+            frame.color.hdr = Some(hdr);
+        }
         let turn = self.stream_turn.load(Ordering::Acquire);
         frame.quarter_turns = (turn / 90) as i32 % 4;
         if turn % 180 == 90 {
@@ -2611,6 +2830,8 @@ fn open_session(
             audio_asked_at: Instant::now(),
             closest_sync: false,
             native: None,
+            own_shown: None,
+            wait: LinkWait::default(),
         }),
         engine_ref: Mutex::new(None),
         output: (!audio_only).then(VideoOutput::new),
@@ -2624,6 +2845,18 @@ fn open_session(
         link: Some({
             let link = SessionLink::new(mode);
             link.set_color(color.clone());
+            // (stage 18) What a file's video stream is as its headers say: the video effect takes Windows' decoders'
+            // frames so; ON: one Windows' decoders take but don't decode right (4:4:4, 12 bits...) decoded by ours.
+            if !audio_only && let Some(path) = kompoz_media_engine::http::local_path(&source) {
+                let (decodes, facts) = file_stream(&path);
+                link.set_stream_facts(facts);
+                if mode == ExtensionRendererMode::ON && !decodes {
+                    media_log(|| {
+                        format!("{}: Windows' decoders don't decode its video right: KompozR's", path.display())
+                    });
+                    link.set_windows_decodes(false);
+                }
+            }
             link
         }),
         stream_turn: AtomicU32::new(0),
@@ -2734,6 +2967,15 @@ fn open_session(
             // SAFETY: the new engine (no source yet), given a transform of ours it keeps a reference to.
             let inserted = unsafe { ex.InsertAudioEffect(&effect, true) };
             shared.effect_in.store(inserted.is_ok(), Ordering::Release);
+            // (stage 18) Our video effect: HDR frames go to the session as Windows' decoder gave them (only KompozR
+            // tone maps them; see `media_video_tap`); optional: a source whose picture can't go through it plays
+            // without it (its HDR frames then as the engine converts them).
+            if !audio_only && let Some(link) = &shared.link {
+                let tap = VideoTap::transform(link.clone());
+                // SAFETY: as above.
+                let inserted = unsafe { ex.InsertVideoEffect(&tap, true) };
+                media_log(|| format!("video effect inserted: {inserted:?}"));
+            }
         }
         inner.engine = Some(engine.clone());
     }
@@ -2794,15 +3036,19 @@ impl MfEngine {
     }
 
     /// (stage 18) KompozR's own engine for a file Media Foundation reads no picture of (IVF; Ogg where Windows has
-    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]), its picture and its sound (an Ogg
-    /// Vorbis, Opus or FLAC file without a picture too); none: Media Foundation's.
+    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]; an Ogg whose Theora KompozR's decoder
+    /// decodes in the mode), its picture and its sound (an Ogg Vorbis, Opus or FLAC file without a picture too); none:
+    /// Media Foundation's.
     fn own_engine_for(&self, uri: &str, headers: &BTreeMap<String, String>) -> Option<SoftwareEngine> {
         if self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
             return None;
         }
         // (its sound too, on WASAPI's output)
-        own_container_of(&kompoz_media_engine::downloads::playable_uri(uri), headers)
-            .map(|()| SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener()))
+        let uri = kompoz_media_engine::downloads::playable_uri(uri);
+        own_container_of(&uri, headers, true, self.config.extension_renderer_mode).map(|()| {
+            OWN_ENGINES.fetch_add(1, Ordering::Relaxed);
+            SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener())
+        })
     }
 }
 
@@ -2811,12 +3057,29 @@ impl MfEngine {
 /// Web Media Extensions: a file's asked of the source resolver itself, an HTTP(S) Ogg of `MFGetSupportedMimeTypes`).
 /// Files are sniffed; HTTP(S) URLs only when their path ends in an Ogg or IVF extension (a range request of their
 /// first bytes), every other URL left to Media Foundation.
-fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()> {
-    let mut head = [0u8; 4];
+///
+/// `engine`: whether the media engine plays it, not a source reader (a thumbnail's). The media engine reads Ogg
+/// files the source resolver doesn't open (the Web Media Extensions' Ogg source, which a Windows 11 with them
+/// installed gives the media engine alone): for the engine, an Ogg file the resolver refuses is Media Foundation's
+/// still where its MIME types name Ogg.
+///
+/// An Ogg Media Foundation reads whose Theora KompozR's decoder decodes in `mode` (its identification header read
+/// from the Ogg's first page) is KompozR's too: PREFER's every Theora, ON's the layouts Windows' Theora decoder (the
+/// Web Media Extensions') gets wrong — 4:2:2 and 4:4:4, which it gives as 4:2:0
+/// ([`media_decoder_pack::windows_decodes`]).
+fn own_container_of(
+    uri: &str,
+    headers: &BTreeMap<String, String>,
+    engine: bool,
+    mode: ExtensionRendererMode,
+) -> Option<()> {
+    // (the Ogg's first pages: its streams' first packets, a Theora's identification header)
+    const HEAD: usize = 4096;
+    let mut head = Vec::new();
     let mut file = None;
     if let Some(path) = kompoz_media_engine::http::local_path(uri) {
         use std::io::Read;
-        std::fs::File::open(&path).ok()?.read_exact(&mut head).ok()?;
+        std::fs::File::open(&path).ok()?.take(HEAD as u64).read_to_end(&mut head).ok()?;
         file = Some(path);
     } else if uri.starts_with("http://") || uri.starts_with("https://") {
         let path = uri.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
@@ -2825,21 +3088,34 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()>
         }
         let client = kompoz_media_engine::http::media_http()?;
         let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let r = client.get(uri, &headers, Some((0, Some(3)))).ok().filter(|r| r.ok())?;
-        head.copy_from_slice(r.body.get(..4)?);
+        let r = client.get(uri, &headers, Some((0, Some(HEAD as u64 - 1)))).ok().filter(|r| r.ok())?;
+        head = r.body;
+        head.truncate(HEAD);
     } else {
         return None;
     }
-    if !super::media_decoder_pack::own_container(&head) {
+    if head.len() < 4 || !media_decoder_pack::own_container(&head) {
         return None;
     }
-    let ogg = head == *b"OggS";
+    let ogg = head.starts_with(b"OggS");
     let read_by_media_foundation = ogg
         && match &file {
-            Some(path) => media_foundation_opens(path),
+            Some(path) => {
+                media_foundation_opens(path) || (engine && !super::sys::under_wine() && media_foundation_reads_ogg())
+            }
             None => media_foundation_reads_ogg(),
         };
-    (!read_by_media_foundation).then_some(())
+    if !read_by_media_foundation {
+        return Some(());
+    }
+    use kompoz_media_engine::software_video::VideoCodec;
+    let theora = media_decoder_pack::ogg_theora_layout(&head)?;
+    let ours = mode
+        .uses_ours(media_decoder_pack::windows_decodes(VideoCodec::Theora, Some(theora)), VideoCodec::Theora.decodes());
+    if ours {
+        media_log(|| format!("{uri}: its Theora ({:?}) decoded by KompozR's engine ({mode:?})", theora.chroma_shift));
+    }
+    ours.then_some(())
 }
 
 /// Whether Media Foundation's source resolver makes a media source of a file (the source shut down at once).
@@ -2866,27 +3142,69 @@ fn media_foundation_opens(path: &std::path::Path) -> bool {
     }
 }
 
-/// Whether Media Foundation's source resolver reads Ogg here (the Web Media Extensions installed), asked once.
+/// Whether Media Foundation's media engine reads Ogg here (the Web Media Extensions installed), asked once: the
+/// engine itself, as a page's `<video>` asks it (`CanPlayType`), and Media Foundation's MIME types. (A Windows 11
+/// with the extensions gives its Ogg source to the media engine alone: neither the source resolver nor
+/// `MFGetSupportedMimeTypes` names Ogg there, and the engine plays it — seen on a real PC, stage 18.)
 fn media_foundation_reads_ogg() -> bool {
     static READS: OnceLock<bool> = OnceLock::new();
     *READS.get_or_init(|| {
-        use ::windows::Win32::System::Com::StructuredStorage::PropVariantClear;
-        // SAFETY: the MIME types' PROPVARIANT (a vector of wide strings, VT_VECTOR | VT_LPWSTR) read, then cleared.
-        unsafe {
-            let Ok(mut v) = MFGetSupportedMimeTypes() else { return false };
-            let inner = &v.Anonymous.Anonymous;
-            let mut found = false;
-            if inner.vt.0 == (::windows::Win32::System::Variant::VT_VECTOR.0 | VT_LPWSTR.0) {
-                let list = inner.Anonymous.calpwstr;
-                for i in 0..list.cElems as usize {
-                    let mime = (*list.pElems.add(i)).to_string().unwrap_or_default().to_ascii_lowercase();
-                    found |= mime.contains("ogg");
-                }
-            }
-            let _ = PropVariantClear(&mut v);
-            found
-        }
+        let (engine, listed) = (media_engine_plays_ogg(), media_foundation_lists_ogg());
+        media_log(|| {
+            format!(
+                "Media Foundation's media engine reads Ogg: {} (engine {engine}, MIME types {listed})",
+                engine || listed
+            )
+        });
+        engine || listed
     })
+}
+
+/// Whether a media engine of Media Foundation's says it plays an Ogg (`CanPlayType`: maybe or probably).
+fn media_engine_plays_ogg() -> bool {
+    if media_foundation().is_err() {
+        return false;
+    }
+    // (a callback the engine requires: of no session, it tells nothing)
+    let notify: IMFMediaEngineNotify = Notify { session: Weak::new() }.into();
+    // SAFETY: an engine made for the question alone (no source, nothing runs), asked, then shut down.
+    unsafe {
+        let made = (|| -> ::windows_core::Result<IMFMediaEngine> {
+            let factory: IMFMediaEngineClassFactory =
+                CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
+            let mut attributes = None;
+            MFCreateAttributes(&mut attributes, 1)?;
+            let attributes = attributes.ok_or_else(|| ::windows_core::Error::from(HRESULT(-1)))?;
+            attributes.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
+            factory.CreateInstance(MF_MEDIA_ENGINE_AUDIOONLY.0 as u32, &attributes)
+        })();
+        let Ok(engine) = made else { return false };
+        let plays = ["audio/ogg", "video/ogg", "audio/ogg; codecs=\"opus\"", "audio/ogg; codecs=\"vorbis\""]
+            .iter()
+            .any(|t| engine.CanPlayType(&BSTR::from(*t)).is_ok_and(|a| a != MF_MEDIA_ENGINE_CANPLAY_NOT_SUPPORTED));
+        let _ = engine.Shutdown();
+        plays
+    }
+}
+
+/// Whether Media Foundation's MIME types name Ogg.
+fn media_foundation_lists_ogg() -> bool {
+    use ::windows::Win32::System::Com::StructuredStorage::PropVariantClear;
+    // SAFETY: the MIME types' PROPVARIANT (a vector of wide strings, VT_VECTOR | VT_LPWSTR) read, then cleared.
+    unsafe {
+        let Ok(mut v) = MFGetSupportedMimeTypes() else { return false };
+        let inner = &v.Anonymous.Anonymous;
+        let mut found = false;
+        if inner.vt.0 == (::windows::Win32::System::Variant::VT_VECTOR.0 | VT_LPWSTR.0) {
+            let list = inner.Anonymous.calpwstr;
+            for i in 0..list.cElems as usize {
+                let mime = (*list.pElems.add(i)).to_string().unwrap_or_default().to_ascii_lowercase();
+                found |= mime.contains("ogg");
+            }
+        }
+        let _ = PropVariantClear(&mut v);
+        found
+    }
 }
 
 impl PlaybackEngine for MfEngine {
@@ -2924,7 +3242,7 @@ impl PlaybackEngine for MfEngine {
             let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
             if own
                 && let Some(path) = file.as_ref()
-                && own_container_of(&path.display().to_string(), headers).is_some()
+                && own_container_of(&path.display().to_string(), headers, false, mode).is_some()
             {
                 let source = std::fs::File::open(path).ok()?;
                 return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
@@ -2934,7 +3252,7 @@ impl PlaybackEngine for MfEngine {
             if own
                 && let Some(path) = file.as_ref()
                 && let Some(codec) = own_codec_of(path)
-                && mode.uses_ours(media_decoder::system_decoder(codec), codec.decodes())
+                && mode.uses_ours(media_decoder::system_decoder(codec) && windows_decodes_file(path), codec.decodes())
                 && let Some(frame) = std::fs::File::open(path).ok().and_then(|source| {
                     kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000)
                 })
@@ -2953,9 +3271,57 @@ fn own_codec_of(path: &std::path::Path) -> Option<kompoz_media_engine::software_
     demuxer.info().video.as_ref()?.codec
 }
 
+/// (stage 18) Whether Windows' own decoders decode a file's video right, its layout as its headers say (its first key
+/// frame's, its `av1C`'s: no decoding; [`media_decoder_pack::windows_decodes`]); true where KompozR's demuxer doesn't
+/// read the file, or says nothing of it.
+fn windows_decodes_file(path: &std::path::Path) -> bool {
+    file_stream(path).0
+}
+
+/// (stage 18) What a file's video stream is as its headers and container say (no decoding): whether Windows' own
+/// decoders decode it right ([`windows_decodes_file`]), and its colours and whether it is luma alone, where its
+/// headers are read here (AV1, VP8, VP9, Theora: the video effect takes Windows' decoders' frames of it so).
+fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) {
+    use kompoz_media_engine::software_video::{
+        CodedSource, SourceNext, demux::VideoDemuxer, stream_color, stream_layout,
+    };
+    let Some(mut demuxer) = std::fs::File::open(path).ok().and_then(|f| VideoDemuxer::open(Box::new(f))) else {
+        return (true, None);
+    };
+    let Some(stream) = demuxer.info().video.clone() else { return (true, None) };
+    let Some(codec) = stream.codec else { return (true, None) };
+    let mut key = Vec::new();
+    for _ in 0..64 {
+        match demuxer.next() {
+            SourceNext::Frame(f) if f.key => {
+                key = f.data;
+                break;
+            }
+            SourceNext::Frame(_) | SourceNext::Pending => continue,
+            SourceNext::End => break,
+        }
+    }
+    let layout = stream_layout(codec, &stream.config, &key);
+    let facts = layout
+        .zip(stream_color(codec, &stream.config, &key, &stream.hints, stream.height))
+        .map(|(layout, color)| VideoFacts { color, monochrome: layout.monochrome });
+    (media_decoder_pack::windows_decodes(codec, layout), facts)
+}
+
 /// The frame of `uri` containing `position_ms`, decoded by a source reader of its own (no engine, no texture),
-/// turned as displayed.
+/// turned as displayed: (stage 18) the decoder's own frame converted by KompozR, else (a decoder that gives none
+/// without the reader's video processor) the reader's RGB32.
 fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+    decode_frame_as(uri, position_ms, headers, true).or_else(|| decode_frame_as(uri, position_ms, headers, false))
+}
+
+/// [`decode_frame`], the decoder's own format taken where `as_decoded` and the effect reads it.
+fn decode_frame_as(
+    uri: &str,
+    position_ms: i64,
+    headers: &BTreeMap<String, String>,
+    as_decoded: bool,
+) -> Option<VideoFrame> {
     media_foundation().ok()?;
     let (url, _, missing) = engine_url(uri);
     if missing {
@@ -2978,10 +3344,45 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
         let rotation =
             reader.GetNativeMediaType(video, 0).ok().and_then(|t| t.GetUINT32(&MF_MT_VIDEO_ROTATION).ok()).unwrap_or(0)
                 % 360;
-        let wanted = MFCreateMediaType().ok()?;
-        wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok()?;
-        wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).ok()?;
-        reader.SetCurrentMediaType(video, None, &wanted).ok()?;
+        // (stage 18) The decoder's frame as it is (HDR's 10-bit, SDR's in the decoder's own format), made RGB by
+        // KompozR as the player shows it — HDR tone mapped for SDR, the source reader's RGB32 being its codes taken
+        // as SDR, washed out; SDR in its stream's own colours, its visible part (Windows' video processor's
+        // conversion is a few codes off, fills chroma from padding, takes 4:4:4 G, B, R planes as Y'CbCr...).
+        let transfer = reader
+            .GetNativeMediaType(video, 0)
+            .ok()
+            .and_then(|t| t.GetUINT32(&MF_MT_TRANSFER_FUNCTION).ok())
+            .unwrap_or(0);
+        let wanted = |subtype: &GUID| -> Option<()> {
+            let t = MFCreateMediaType().ok()?;
+            t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok()?;
+            t.SetGUID(&MF_MT_SUBTYPE, subtype).ok()?;
+            reader.SetCurrentMediaType(video, None, &t).ok()
+        };
+        let hdr = matches!(transfer, 15 | 16) && wanted(&MFVideoFormat_P010).is_some();
+        let mut decoded = hdr;
+        if !hdr {
+            wanted(&MFVideoFormat_RGB32)?;
+            // (the decoder now chosen: its own output format, where the effect reads it)
+            let native = (as_decoded)
+                .then(|| reader.cast::<IMFSourceReaderEx>().ok())
+                .flatten()
+                .and_then(|ex| {
+                    let mut decoder = None;
+                    ex.GetTransformForStream(video, 0, None, &mut decoder).ok()?;
+                    decoder?.GetOutputCurrentType(0).ok()?.GetGUID(&MF_MT_SUBTYPE).ok()
+                })
+                .filter(|g| {
+                    media_decoder_pack::DecodedFormat::of_fourcc(g.data1).is_some() && *g != MFVideoFormat_RGB32
+                });
+            decoded = native.is_some_and(|g| wanted(&g).is_some());
+            media_log(|| {
+                format!("thumbnail of {uri}: the decoder gives {:?}, taken: {decoded}", native.map(|g| g.data1))
+            });
+            if native.is_some() && !decoded {
+                wanted(&MFVideoFormat_RGB32)?;
+            }
+        }
         let actual = reader.GetCurrentMediaType(video).ok()?;
         let size = actual.GetUINT64(&MF_MT_FRAME_SIZE).ok()?;
         let (w, h) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
@@ -3007,7 +3408,8 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
         for _ in 0..1000 {
             let (mut flags, mut at) = (0u32, 0i64);
             let mut sample = None;
-            if reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)).is_err() {
+            if let Err(e) = reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)) {
+                media_log(|| format!("thumbnail of {uri}: {e} (the decoder's own format: {decoded})"));
                 break;
             }
             if let Some(sample) = sample {
@@ -3023,7 +3425,18 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
                 break;
             }
         }
-        let buffer = best?.ConvertToContiguousBuffer().ok()?;
+        let best = best?;
+        if decoded {
+            let facts = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri))
+                .and_then(|path| file_stream(&path).1);
+            let buffer = best.GetBufferByIndex(0).ok()?;
+            let frame = media_video_tap::frame_of_type(&actual, facts.as_ref(), transfer, &buffer)?;
+            let (fw, fh, rgba) = kompoz_graphics::video::cpu::to_rgba(&frame, Default::default())?;
+            let (ow, oh, rgba) = turned(rgba, fw as usize, fh as usize, rotation);
+            // (made at its display size: its pixels square)
+            return Some(VideoFrame { width: ow as i32, height: oh as i32, rgba, pixel_aspect_ratio: 1.0 });
+        }
+        let buffer = best.ConvertToContiguousBuffer().ok()?;
         let (mut data, mut length) = (std::ptr::null_mut(), 0u32);
         buffer.Lock(&mut data, None, Some(&mut length)).ok()?;
         let abs = stride.unsigned_abs();
@@ -3105,6 +3518,63 @@ pub fn install_media_engine() {
 mod tests {
     use super::*;
 
+    /// (stage 18) Never no picture: a session whose frames come from the link holds the frame shown while the link
+    /// has none for a time of the engine's (a loop's flush, a frame on its way), shows the engine's once it has had
+    /// none for `STARVED` (the decoder gave none, or stopped), and the link's again as soon as it has one.
+    #[test]
+    fn the_engines_frame_is_shown_when_the_link_has_none() {
+        let (never, pushed) = (|_| false, |_| true);
+        let mut wait = LinkWait::default();
+        // (frames of the link's at the engine's times: nothing waited for)
+        assert_eq!(wait.tick(true, never), (true, None));
+        assert!(!wait.shown(0, true, false));
+        // (the frame shown told again: not waited for)
+        wait.shown(0, false, false);
+        assert!(wait.waiting.is_none());
+        // (a time the link has none for: held, the wait begun and carried on)
+        wait.shown(400_000, false, true);
+        let since = wait.waiting.unwrap().0;
+        wait.shown(800_000, false, true);
+        assert_eq!(wait.waiting, Some((since, 800_000)));
+        assert_eq!(wait.tick(true, never), (true, None));
+        // (STARVED without a frame of the link's: the engine's, at the last time waited for)
+        wait.waiting = Some((Instant::now() - STARVED, 800_000));
+        assert_eq!(wait.tick(true, never), (false, Some(800_000)));
+        assert_eq!(wait.tick(true, never), (false, None));
+        wait.shown(1_200_000, false, false);
+        assert_eq!(wait.tick(true, never), (false, None));
+        // (the link's frames again: shown, the fallback told ended)
+        assert!(wait.shown(1_600_000, true, false));
+        assert_eq!(wait.tick(true, never), (true, None));
+        // (frames on their way — the link has had some since the wait began: a loop's flush): held on
+        wait.shown(0, false, true);
+        wait.waiting = Some((Instant::now() - STARVED, 0));
+        assert_eq!(wait.tick(true, pushed), (true, None));
+        // (the link no longer gives the session's frames: nothing waited for)
+        assert_eq!(wait.tick(false, never), (false, None));
+        assert!(wait.waiting.is_none() && !wait.fallback);
+    }
+
+    /// (stage 18) The engine's frames keep the video's shape in their buffers (TransferVideoFrame letterboxes): the
+    /// layer's size where the shapes agree, else the video's shape — its own size between what fits in the layer and
+    /// what covers it.
+    #[test]
+    fn engine_buffers_have_the_videos_shape() {
+        // (Fit, Crop: the layer is the picture's shape, one to one; to a pixel)
+        assert_eq!(engine_buffer((640, 360), (1920, 1080)), (640, 360));
+        assert_eq!(engine_buffer((641, 360), (1920, 1080)), (641, 360));
+        assert_eq!(engine_buffer((480, 360), (320, 240)), (480, 360));
+        // (FillBounds: a 16:9 video in a 4:3 layer at its own size, scaled to the layer both ways)
+        assert_eq!(engine_buffer((440, 330), (480, 270)), (480, 270));
+        // (bigger than what covers the layer: that, only scaled down; smaller than what fits in it: that)
+        assert_eq!(engine_buffer((440, 330), (1920, 1080)), (587, 330));
+        assert_eq!(engine_buffer((440, 330), (160, 90)), (440, 248));
+        assert_eq!(engine_buffer((360, 640), (1920, 1080)), (1138, 640));
+        // (a small video in a square: what fits in it; a layer not laid out yet)
+        assert_eq!(engine_buffer((400, 400), (320, 180)), (400, 225));
+        assert_eq!(engine_buffer((0, 0), (320, 180)), (1, 1));
+    }
+
     /// (stage 18) IVF goes to KompozR's engine, Ogg too where Media Foundation reads no Ogg, everything else (and a
     /// player whose mode is OFF) to Media Foundation.
     #[test]
@@ -3120,10 +3590,36 @@ mod tests {
         let ivf = file("a.ivf", b"DKIF\0\0 \0VP90");
         let ogg = file("a.ogv", b"OggS\0\x02");
         let webm = file("a.webm", b"\x1aE\xdf\xa3");
-        assert!(own_container_of(&ivf, &none).is_some());
-        assert_eq!(own_container_of(&ogg, &none).is_some(), !media_foundation_opens(std::path::Path::new(&ogg)));
-        assert!(own_container_of(&webm, &none).is_none());
-        assert!(own_container_of(&dir.join("missing.ivf").display().to_string(), &none).is_none());
+        for engine in [true, false] {
+            for mode in [ExtensionRendererMode::ON, ExtensionRendererMode::PREFER] {
+                assert!(own_container_of(&ivf, &none, engine, mode).is_some());
+                assert!(own_container_of(&webm, &none, engine, mode).is_none());
+                let missing = dir.join("missing.ivf").display().to_string();
+                assert!(own_container_of(&missing, &none, engine, mode).is_none());
+            }
+        }
+        // (a source reader: where the resolver opens no Ogg; the media engine: where its MIME types name none
+        // either — the Web Media Extensions' Ogg source is the media engine's alone on Windows 11)
+        let resolved = media_foundation_opens(std::path::Path::new(&ogg));
+        let on = ExtensionRendererMode::ON;
+        assert_eq!(own_container_of(&ogg, &none, false, on).is_some(), !resolved);
+        let engine_reads = resolved || (!crate::windows::sys::under_wine() && media_foundation_reads_ogg());
+        assert_eq!(own_container_of(&ogg, &none, true, on).is_some(), !engine_reads);
+        // (stage 18) an Ogg Media Foundation reads: its Theora KompozR's under PREFER, under ON where Windows' Theora
+        // decoder gets the layout wrong (4:2:2, 4:4:4)
+        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+        for (name, windows) in [("theora-420", true), ("theora-422", false), ("theora-444", false)] {
+            let path = videos.join(format!("{name}.ogv")).display().to_string();
+            for (mode, ours) in [
+                (ExtensionRendererMode::PREFER, true),
+                (ExtensionRendererMode::ON, !windows),
+                (ExtensionRendererMode::OFF, false),
+            ] {
+                let mf = media_foundation_opens(std::path::Path::new(&path)) || engine_reads;
+                let want = !mf || ours;
+                assert_eq!(own_container_of(&path, &none, true, mode).is_some(), want, "{name} {mode:?}");
+            }
+        }
         let off = EngineConfig { extension_renderer_mode: ExtensionRendererMode::OFF, ..EngineConfig::default() };
         assert!(MfEngine::with_config(&off).own_engine_for(&ivf, &none).is_none());
         assert!(MfEngine::new(false).own_engine_for(&ivf, &none).is_some());

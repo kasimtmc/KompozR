@@ -303,23 +303,99 @@ impl std::fmt::Debug for VideoFrame {
 }
 
 /// A surface of the system's own a session can show its video in ([`PlaybackSession::set_native_surface`]), under
-/// the window's content (a native layer: kompoz-ui's `NativeLayer`), valid while it lives.
+/// the window's content (a native layer: kompoz-ui's `NativeLayer`), valid while it lives. (stage 18) The surface
+/// has the picture's shape as the app lays it out (its content scale applied, cut by the box it is in): the video
+/// fills it, stretched to it. A picture stored turned (its container's display matrix, rotation tag) is shown turned
+/// upright in it, as its frames drawn as content are: the surface has the shape of the turned picture (the size the
+/// session reports), and a [`PicturePart`] is a part of the turned picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NativeVideoSurface {
     /// Android's `android.view.Surface` (a SurfaceView's: the raw `jobject` of a reference).
     Android { surface: usize },
     /// A Wayland surface (libwayland's display, the `wl_surface *`), `width` × `height` points: the video drawn
-    /// in its own subsurfaces of it, fitted.
-    Wayland { display: usize, surface: usize, width: i32, height: i32 },
-    /// A Core Animation layer (`CALayer *`): the video's layer added to it, fitted to it.
+    /// in its own subsurfaces of it, filling it. (stage 18) The surface is cut to the part of the picture that shows
+    /// (a subsurface isn't cut by its parent): `part` says which, the rest of the picture cut away before it shows.
+    Wayland { display: usize, surface: usize, width: i32, height: i32, part: PicturePart },
+    /// A Core Animation layer (`CALayer *`): the video's layer added to it, filling it.
     AppKit { layer: usize },
     /// A DirectComposition visual (`IDCompositionVisual2 *`, committed by the `IDCompositionDesktopDevice *`),
-    /// `width` × `height` px: its content a swapchain of the engine's the video is presented into, fitted.
+    /// `width` × `height` px: its content a swapchain of the engine's the video is presented into, filling it.
     DirectComposition { device: usize, visual: usize, width: i32, height: i32 },
-    /// An element of the web page (its id in the glue): the video element shown in it.
+    /// An element of the web page (its id in the glue): the video element shown in it, filling it.
     Web { element: u32 },
-    /// An X11 window (its XID), `width` × `height` px: the video drawn into it by an X video sink, fitted.
+    /// An X11 window (its XID), `width` × `height` px: the video drawn into it by an X video sink, filling it.
     X11 { window: u64, width: i32, height: i32 },
+}
+
+/// (stage 18) The part of a picture a surface cut to what shows holds: the picture `width` × `height` px as laid out,
+/// its part from (`left`, `top`) to (`right`, `bottom`) shown (the whole: `(0, 0, width, height)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct PicturePart {
+    pub width: i32,
+    pub height: i32,
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl PicturePart {
+    /// All of a `width` × `height` picture.
+    pub fn whole(width: i32, height: i32) -> PicturePart {
+        PicturePart { width, height, left: 0, top: 0, right: width, bottom: height }
+    }
+
+    /// Whether all of it shows (or it says nothing: no size).
+    pub fn is_whole(&self) -> bool {
+        self.width <= 0
+            || self.height <= 0
+            || (self.left <= 0 && self.top <= 0 && self.right >= self.width && self.bottom >= self.height)
+    }
+
+    /// What is cut from a picture stored `stored_width` × `stored_height` px so that this part is left (the part
+    /// scaled to the stored pixels): left, top, right, bottom px, none below 0, a pixel left at least.
+    pub fn cut_of(&self, stored_width: i32, stored_height: i32) -> (i32, i32, i32, i32) {
+        if self.is_whole() || stored_width <= 0 || stored_height <= 0 {
+            return (0, 0, 0, 0);
+        }
+        let along = |a: i32, b: i32, size: i32, stored: i32| {
+            let k = f64::from(stored) / f64::from(size);
+            let first = ((f64::from(a.clamp(0, size)) * k).round() as i32).clamp(0, stored - 1);
+            let last = ((f64::from(b.clamp(0, size)) * k).round() as i32).clamp(first + 1, stored);
+            (first, stored - last)
+        };
+        let (left, right) = along(self.left, self.right, self.width, stored_width);
+        let (top, bottom) = along(self.top, self.bottom, self.height, stored_height);
+        (left, top, right, bottom)
+    }
+
+    /// (stage 18) What is cut from a picture stored `stored_width` × `stored_height` px that is shown turned —
+    /// `quarter_turns` clockwise, `mirrored` (left to right) before it is turned: GStreamer's `image-orientation`
+    /// tags' meaning — when the cut comes before the turn (a sink turning what it is given): the part of the turned
+    /// picture this is, as the margins of the stored picture (left, top, right, bottom px; [`cut_of`](Self::cut_of)
+    /// of the turned picture, turned back).
+    pub fn cut_of_turned(
+        &self,
+        stored_width: i32,
+        stored_height: i32,
+        quarter_turns: i32,
+        mirrored: bool,
+    ) -> (i32, i32, i32, i32) {
+        let turns = quarter_turns.rem_euclid(4);
+        let (w, h) = if turns & 1 == 1 { (stored_height, stored_width) } else { (stored_width, stored_height) };
+        let mut cut = self.cut_of(w, h);
+        // (a clockwise quarter turn takes the stored left margin to the top, the top to the right, the right to the
+        // bottom, the bottom to the left: each undone)
+        for _ in 0..turns {
+            let (left, top, right, bottom) = cut;
+            cut = (top, right, bottom, left);
+        }
+        if mirrored {
+            let (left, top, right, bottom) = cut;
+            cut = (right, top, left, bottom);
+        }
+        cut
+    }
 }
 
 /// What an output was handed since it was last looked at ([`VideoOutput::take_change`]).
@@ -857,6 +933,56 @@ pub fn media_http_client() -> Option<HttpGet> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// (stage 18) The part of a picture a cut surface shows, as cut from the stored pixels.
+    #[test]
+    fn a_pictures_part_is_cut_from_its_stored_pixels() {
+        // (the whole: nothing cut, whatever is stored)
+        assert_eq!(PicturePart::whole(400, 200).cut_of(1920, 1080), (0, 0, 0, 0));
+        assert!(PicturePart::default().is_whole());
+        // Crop of a 16:9 picture in a square box: 400 × 225 laid out, its middle 225 shown — the sides cut, scaled
+        // to the stored 1920 × 1080.
+        let crop = PicturePart { width: 400, height: 225, left: 87, top: 0, right: 312, bottom: 225 };
+        assert!(!crop.is_whole());
+        assert_eq!(crop.cut_of(1920, 1080), (418, 0, 422, 0));
+        // An anamorphic picture's stored pixels are narrower than shown: scaled as stored.
+        assert_eq!(crop.cut_of(1440, 1080), (313, 0, 317, 0));
+        // Scrolled past the top: the top half cut.
+        let scrolled = PicturePart { width: 320, height: 180, left: 0, top: 90, right: 320, bottom: 180 };
+        assert_eq!(scrolled.cut_of(640, 360), (0, 180, 0, 0));
+        // A sliver: a pixel left at least.
+        let sliver = PicturePart { width: 1000, height: 100, left: 0, top: 0, right: 1, bottom: 100 };
+        assert_eq!(sliver.cut_of(100, 10), (0, 0, 99, 0));
+    }
+
+    /// (stage 18) The part of a turned picture cut before it is turned (a sink turning it): the stored picture's
+    /// margins. (The pixel checks: GStreamer's videoflip turning a 4 × 2 picture as each tag says.)
+    #[test]
+    fn a_turned_pictures_part_is_cut_from_its_stored_pixels() {
+        // A phone's portrait clip, stored 1920 × 1080 and turned a quarter clockwise: shown 1080 × 1920. Crop in a
+        // wide box shows its middle, cut above and below — the stored picture's left and right (its left is the
+        // shown top).
+        let middle = PicturePart { width: 200, height: 356, left: 0, top: 128, right: 200, bottom: 228 };
+        assert_eq!(middle.cut_of(1080, 1920), (0, 690, 0, 690));
+        assert_eq!(middle.cut_of_turned(1920, 1080, 1, false), (690, 0, 690, 0));
+        // Not turned: as cut_of.
+        assert_eq!(middle.cut_of_turned(1080, 1920, 0, false), middle.cut_of(1080, 1920));
+        assert_eq!(middle.cut_of_turned(1080, 1920, 4, false), middle.cut_of(1080, 1920));
+        // A 4 × 2 picture (pixels 0 1 2 3 / 4 5 6 7); its shown top-left quarter kept, each way it is turned.
+        let corner = |w: i32, h: i32| PicturePart { width: w, height: h, left: 0, top: 0, right: w / 2, bottom: h / 2 };
+        // rotate-90: shown 2 × 4 (4 0 / 5 1 / 6 2 / 7 3); its top-left 1 × 2 (4, 5) is the stored bottom-left pair.
+        assert_eq!(corner(2, 4).cut_of_turned(4, 2, 1, false), (0, 1, 2, 0));
+        // rotate-180: shown 7 6 5 4 / 3 2 1 0; its top-left 2 × 1 (7 6) is the stored bottom-right pair.
+        assert_eq!(corner(4, 2).cut_of_turned(4, 2, 2, false), (2, 1, 0, 0));
+        // rotate-270: shown 3 7 / 2 6 / 1 5 / 0 4; its top-left 1 × 2 (3, 2) is the stored top-right pair.
+        assert_eq!(corner(2, 4).cut_of_turned(4, 2, 3, false), (2, 0, 0, 1));
+        // flip-rotate-0: shown 3 2 1 0 / 7 6 5 4; its top-left 2 × 1 (3 2) is the stored top-right pair.
+        assert_eq!(corner(4, 2).cut_of_turned(4, 2, 0, true), (2, 0, 0, 1));
+        // flip-rotate-90: shown 7 3 / 6 2 / 5 1 / 4 0; its top-left 1 × 2 (7, 6) is the stored bottom-right pair.
+        assert_eq!(corner(2, 4).cut_of_turned(4, 2, 1, true), (2, 1, 0, 0));
+        // flip-rotate-270: shown 0 4 / 1 5 / 2 6 / 3 7; its top-left 1 × 2 (0, 1) is the stored top-left pair.
+        assert_eq!(corner(2, 4).cut_of_turned(4, 2, 3, true), (0, 0, 2, 1));
+    }
 
     /// (stage 18) A sink takes the decoder's frames instead of the output (the frame showing then at once); the
     /// output takes them again once it goes, the last one handed back.

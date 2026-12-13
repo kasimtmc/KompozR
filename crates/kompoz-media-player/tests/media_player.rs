@@ -11,8 +11,8 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::*;
 use kompoz_media_engine::test_engine::{TestEngine, solid_frame_decoder};
 use kompoz_media_engine::{
-    GpuVideoFrame, MediaTrack, TrackType, VideoBuffer, VideoColor, VideoPixelFormat, VideoPlayerError,
-    set_playback_engine_factory,
+    GpuVideoFrame, MediaTrack, NativeVideoSurface, PicturePart, TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
+    VideoPlayerError, set_playback_engine_factory,
 };
 use kompoz_media_player::*;
 use kompoz_runtime::*;
@@ -308,6 +308,201 @@ fn fullscreen_on_an_upright_phone_keeps_the_pictures_shape() {
         drop(rule);
         set_playback_engine_factory(None);
     }
+}
+
+/// (stage 18) A native layer of the test's (a Wayland one's handle: cut to the part that shows), where it was placed.
+#[derive(Default)]
+struct TestLayer {
+    placed: RefCell<Vec<(IntRect, Option<IntRect>)>>,
+}
+
+impl kompoz_ui::platform::NativeLayer for TestLayer {
+    fn handle(&self) -> kompoz_ui::platform::NativeLayerHandle {
+        kompoz_ui::platform::NativeLayerHandle::Wayland { display: 1, surface: 2 }
+    }
+    fn place(&self, bounds: IntRect, visible: Option<IntRect>) {
+        self.placed.borrow_mut().push((bounds, visible));
+    }
+    fn size(&self) -> (i32, i32) {
+        match self.placed.borrow().last() {
+            Some((_, Some(v))) => (v.width(), v.height()),
+            _ => (0, 0),
+        }
+    }
+}
+
+/// A platform whose windows have native layers: [`TestLayer`]s, the last one made kept.
+#[derive(Default)]
+struct LayerPlatform {
+    layer: RefCell<Option<Rc<TestLayer>>>,
+}
+
+impl kompoz_ui::platform::PlatformCallbacks for LayerPlatform {
+    fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
+        let layer = Rc::new(TestLayer::default());
+        *self.layer.borrow_mut() = Some(layer.clone());
+        Some(layer)
+    }
+}
+
+/// Where a native layer is placed for a `width` × `height` video (shown size) with `scale` in the 200 × 100 surface:
+/// the layer's last place, and the part of the picture the session was told shows.
+fn native_place_of(scale: ContentScale, width: i32, height: i32) -> (IntRect, Option<IntRect>, PicturePart) {
+    native_place_with(scale, move |session| session.ready(10_000, width, height))
+}
+
+/// [`native_place_of`] with the session made ready by `ready`.
+fn native_place_with(
+    scale: ContentScale,
+    ready: impl FnOnce(&kompoz_media_engine::test_engine::TestSession),
+) -> (IntRect, Option<IntRect>, PicturePart) {
+    let engine = TestEngine::with_video();
+    engine.install();
+    let slot: Slot = Rc::default();
+    let s = slot.clone();
+    let shown = Rc::new(mutable_state_of(false));
+    let on = shown.clone();
+    let sc = scale.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let state = remember_video_player_state();
+        *s.borrow_mut() = Some(state.clone());
+        // (composed once the platform with layers is the host's: the layer is made as the surface first is)
+        if on.get() {
+            VideoPlayerSurface(
+                state.clone(),
+                modifier = Modifier.size_wh(200.dp(), 100.dp()),
+                content_scale = sc.clone(),
+                surface_type = VideoSurfaceType::NativeLayer,
+            );
+        }
+    }));
+    let platform = Rc::new(LayerPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    shown.set(true);
+    let p = state_of(&slot);
+    open(&p, "a.mp4");
+    rule.wait_for_idle();
+    let session = engine.last();
+    ready(&session);
+    assert!(wait_until(&rule, || p.has_media()));
+    rule.wait_for_idle();
+    let layer = platform.layer.borrow().clone().expect("a native layer was made");
+    let (bounds, visible) = *layer.placed.borrow().last().expect("the layer was placed");
+    assert!(rule.draw().drawn_images.is_empty(), "no frame drawn as content ({scale:?})");
+    let told = session.native_surfaces();
+    let part = match told.last() {
+        Some(Some(NativeVideoSurface::Wayland { width, height, part, .. })) => {
+            let v = visible.expect("shown");
+            assert_eq!((*width, *height), (v.width(), v.height()), "{scale:?}: the surface's size is the shown part's");
+            *part
+        }
+        other => panic!("{scale:?}: the session was told {other:?}"),
+    };
+    drop(rule);
+    set_playback_engine_factory(None);
+    (bounds, visible, part)
+}
+
+fn a_native_layer_is_placed_as_each_content_scale_says() {
+    // (a square video in the 200 × 100 surface: the layer where the frames would be drawn as content —
+    // `every_content_scale_places_the_picture_as_composes_does`' places —, the part that shows what the surface
+    // leaves of it)
+    let whole = |w: i32, h: i32| Some(IntRect::new(0, 0, w, h));
+    for (scale, bounds, visible) in [
+        (ContentScale::Fit, IntRect::new(50, 0, 150, 100), whole(100, 100)),
+        (ContentScale::Inside, IntRect::new(98, 48, 102, 52), whole(4, 4)),
+        (ContentScale::None, IntRect::new(98, 48, 102, 52), whole(4, 4)),
+        (ContentScale::Crop, IntRect::new(0, -50, 200, 150), Some(IntRect::new(0, 50, 200, 150))),
+        (ContentScale::FillWidth, IntRect::new(0, -50, 200, 150), Some(IntRect::new(0, 50, 200, 150))),
+        (ContentScale::FillHeight, IntRect::new(50, 0, 150, 100), whole(100, 100)),
+        (ContentScale::FillBounds, IntRect::new(0, 0, 200, 100), whole(200, 100)),
+        (ContentScale::FixedScale(10.0), IntRect::new(80, 30, 120, 70), whole(40, 40)),
+    ] {
+        let (b, v, part) = native_place_of(scale.clone(), 4, 4);
+        assert_eq!((b, v), (bounds, visible), "{scale:?}");
+        // (the session told the picture's size and its part that shows: a cut layer's video cut the same)
+        let v = visible.unwrap();
+        let expected = PicturePart {
+            width: bounds.width(),
+            height: bounds.height(),
+            left: v.left,
+            top: v.top,
+            right: v.right,
+            bottom: v.bottom,
+        };
+        assert_eq!(part, expected, "{scale:?}");
+    }
+    // An upright video: Fit keeps it whole and narrow, Crop as wide as the surface and cut above and below,
+    // FillBounds the whole surface (stretched).
+    let (b, v, _) = native_place_of(ContentScale::Fit, 9, 16);
+    assert_eq!((b, v), (IntRect::new(72, 0, 128, 100), Some(IntRect::new(0, 0, 56, 100))));
+    let (b, v, part) = native_place_of(ContentScale::Crop, 9, 16);
+    assert_eq!((b, v), (IntRect::new(0, -128, 200, 228), Some(IntRect::new(0, 128, 200, 228))));
+    assert!(!part.is_whole());
+    let (b, _, part) = native_place_of(ContentScale::FillBounds, 9, 16);
+    assert_eq!(b, IntRect::new(0, 0, 200, 100));
+    assert!(part.is_whole());
+}
+
+fn a_turned_videos_native_layer_has_the_turned_pictures_shape() {
+    // (a phone's portrait clip: stored 1920 × 1080, turned a quarter clockwise — shown 1080 × 1920, as the engines
+    // report it; the native layer laid out by that shape, as the frames drawn as content are)
+    let turned = |session: &kompoz_media_engine::test_engine::TestSession| session.ready_turned(10_000, 1920, 1080, 1);
+    // Fit: a narrow upright picture in the middle of the 200 × 100 surface, all of it shown.
+    let (b, v, part) = native_place_with(ContentScale::Fit, turned);
+    assert_eq!((b, v), (IntRect::new(72, 0, 128, 100), Some(IntRect::new(0, 0, 56, 100))));
+    assert_eq!((part.width, part.height), (56, 100), "the part is one of the turned picture");
+    assert!(part.is_whole());
+    assert_eq!(part.cut_of_turned(1920, 1080, 1, false), (0, 0, 0, 0));
+    // Crop: as wide as the surface, cut above and below — of the stored picture, its left and right (a sink that
+    // turns after cutting is given those; one that cuts after turning, the turned picture's top and bottom).
+    let (b, v, part) = native_place_with(ContentScale::Crop, turned);
+    assert_eq!((b, v), (IntRect::new(0, -128, 200, 228), Some(IntRect::new(0, 128, 200, 228))));
+    assert_eq!(part, PicturePart { width: 200, height: 356, left: 0, top: 128, right: 200, bottom: 228 });
+    assert_eq!(part.cut_of(1080, 1920), (0, 690, 0, 690), "cut after the turn");
+    assert_eq!(part.cut_of_turned(1920, 1080, 1, false), (690, 0, 690, 0), "cut before the turn");
+    // Turned half way: the stored shape (wide), the cut the same sides turned over.
+    let half = |session: &kompoz_media_engine::test_engine::TestSession| session.ready_turned(10_000, 1920, 1080, 2);
+    let (b, _, part) = native_place_with(ContentScale::Fit, half);
+    assert_eq!(b, IntRect::new(11, 0, 189, 100));
+    assert!(part.is_whole());
+}
+
+fn a_native_layer_follows_the_videos_size() {
+    // (an adaptive stream's variant of another shape: the layer placed again at the new picture's place)
+    let engine = TestEngine::with_video();
+    engine.install();
+    let slot: Slot = Rc::default();
+    let s = slot.clone();
+    let shown = Rc::new(mutable_state_of(false));
+    let on = shown.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let state = remember_video_player_state();
+        *s.borrow_mut() = Some(state.clone());
+        if on.get() {
+            VideoPlayerSurface(
+                state.clone(),
+                modifier = Modifier.size_wh(200.dp(), 100.dp()),
+                surface_type = VideoSurfaceType::NativeLayer,
+            );
+        }
+    }));
+    let platform = Rc::new(LayerPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    shown.set(true);
+    let p = state_of(&slot);
+    open(&p, "a.m3u8");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 4, 4);
+    assert!(wait_until(&rule, || p.has_media()));
+    rule.wait_for_idle();
+    let layer = platform.layer.borrow().clone().expect("a native layer was made");
+    assert_eq!(layer.placed.borrow().last().map(|p| p.0), Some(IntRect::new(50, 0, 150, 100)));
+    session.listener().on_video_size(8, 4);
+    assert!(wait_until(&rule, || layer.placed.borrow().last().map(|p| p.0) == Some(IntRect::new(0, 0, 200, 100))));
+    drop(rule);
+    set_playback_engine_factory(None);
 }
 
 /// A decoder's frame (`source`'s element on the web, else its planes): `w` × `h` shown, converted on the GPU.
@@ -636,6 +831,12 @@ fn main() {
         (
             "fullscreen_on_an_upright_phone_keeps_the_pictures_shape",
             fullscreen_on_an_upright_phone_keeps_the_pictures_shape,
+        ),
+        ("a_native_layer_is_placed_as_each_content_scale_says", a_native_layer_is_placed_as_each_content_scale_says),
+        ("a_native_layer_follows_the_videos_size", a_native_layer_follows_the_videos_size),
+        (
+            "a_turned_videos_native_layer_has_the_turned_pictures_shape",
+            a_turned_videos_native_layer_has_the_turned_pictures_shape,
         ),
         ("the_state_goes_with_its_composition", the_state_goes_with_its_composition),
         ("a_preview_shows_a_placeholder", a_preview_shows_a_placeholder),

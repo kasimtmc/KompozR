@@ -66,6 +66,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   fullscreen was empty until a new frame came). Checked for each `ContentScale`, an upright phone's fullscreen
   included, by the surface's tests and on the GPU (`video_surface`), and by every engine's test of an anamorphic
   clip and of a stream with variants of three shapes (`tests/media/streams/make-aspect.sh`).
+- `VideoSurfaceType::NativeLayer` honours `ContentScale` as the drawn frames do (every engine fitted the video into
+  its layer: `FillBounds` was letterboxed, `Crop` showed as `Fit`): the layer is as big as the picture, centred, cut by
+  the surface where it goes past, the hole only where the picture is, and every engine stretches the video to its
+  layer (Media Foundation's frames and KompozR's own on Windows, AVPlayerLayer's gravity, the `<video>`'s
+  `object-fit`, GStreamer's sinks, Android's SurfaceView). A Wayland subsurface isn't cut by its window: it is the
+  part that shows, and a videocrop in front of waylandsink cuts the rest away (a crop meta shown through the sink's
+  viewport, no copy) — which also fixes a native video scrolled partly out of view, which was squeezed into the part
+  that showed. On Windows Media Foundation's `TransferVideoFrame` keeps the video's shape (it letterboxed
+  `FillBounds` into its layer): its frames go into buffers of the video's shape, scaled to the layer by
+  DirectComposition (one to one where the shapes agree), KompozR's own drawn stretched. Checked for each
+  `ContentScale` by the surface's tests; the showcase's native check lays its `FillBounds` (4:3) and `Crop`
+  surfaces out in the window, logs where they and their pictures are, and `scripts/check-native-layer.py --layout`
+  checks the screen's pixels against that (each bar where the picture puts it: a letterboxed picture fails).
+- A video stored turned (a phone's portrait clip: an MP4's display matrix, GStreamer's `image-orientation` tag) shows
+  upright in a `NativeLayer` surface on Linux and Windows too (GStreamer's sinks and Media Foundation's frames showed
+  it on its side): waylandsink turns it itself from GStreamer 1.24 (the buffer's transform, no copy), the part that
+  shows cut from the stored picture before it turns; a videoflip in front of the X sinks and of older waylandsinks;
+  Windows draws Media Foundation's stored frames turned with its renderer. The Linux engine now reports a native
+  layer's video size from its sink (the app sink, out of the pipeline then, gave none) and as it changes.
+- Wayland's `NativeLayer`: `FillBounds` really stretches (waylandsink took `force-aspect-ratio` only into a window it
+  already had, and the layer's is made as the first frame comes: it kept the picture's shape), and a video a software
+  decoder decodes plays (its frames in memory, in a YCbCr format waylandsink can't take, failed to negotiate on the
+  dmabuf path: a videoconvert in front converts them, and passes a hardware decoder's dmabufs through untouched). A
+  turned picture is turned as its tags say from its first frame on, a looping one's after each wrap too. Those
+  frames in memory are no longer sheared where `/dev/udmabuf` is there and the compositor takes them as shared
+  memory (KWin on NVIDIA): waylandsink 1.28 handed out buffers with padded rows and showed them with unpadded ones;
+  videoconvert now writes into buffers of its own and waylandsink copies them (a hardware decoder's dmabufs keep the
+  sink's allocation).
+- Every platform's native layer is pixel-checked against the native check's layout
+  (`scripts/check-native-layer.py --layout`): on Weston (Wayland) and Xvfb (X11) in CI's Linux job, macOS's
+  screen, Chrome's composited page (`scripts/web-native-check.py` keeps the page's console for it), as on Windows.
 - The variant marked selected while an engine adapts is the one on screen, two variants of one size told apart (it
   was matched by size: both were marked): by the bitrate its stream's tags give on Linux, AVFoundation's access log
   on macOS, the video stream's current type (stored size, pixels' shape, bitrate) on Windows.
@@ -172,6 +203,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `ExtensionRendererMode` (Media3's `OFF`, `ON`, `PREFER`; `create_media_playback_state(extension_renderer_mode = …)`,
   Kotlin `extensionRendererMode`) chooses per player: `ON`, the default, uses KompozR's decoders only where the
   platform's can't; `PREFER` always; `OFF` never (such a track is then not playable).
+- Windows: `ON` also uses KompozR's decoders for AV1 and VP9 streams Windows' own decoders (the Store's AV1 and VP9
+  extensions) take but decode wrong — 4:2:2, 4:4:0, 4:4:4, G/B/R planes, 12 bits, AV1's 10-bit luma alone (the
+  picture came out garbled) —, read from the file's headers as it opens. KompozR's decoders are registered for a
+  subtype of their own given only to the sessions that use them, so players of different modes side by side each get
+  their own decoder.
+- Windows: thumbnails of HDR10 and HLG videos are tone mapped as the player shows them (they came washed out), in every
+  mode (and SDR's are converted by KompozR from the decoder's own frame, stage 18 s18-winsdr); a BT.601 video decoded by Windows' AV1 or VP9 decoder shows with BT.601 colours (it showed as BT.709); a
+  Matroska stream's BT.709 transfer is read as BT.709 (Windows' source names it gamma 2.2).
 - KompozR's own engine plays sound: the sound tracks of Matroska/WebM, Ogg, MP4, QuickTime, FLAC, MP3 and WAV files,
   decoded on a worker, with the session's equalizer, loudness, volume, speed (pitch kept or not) and silence skipping,
   on the platform's output (Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web, none headless); the
@@ -232,6 +271,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   metadata); Media Foundation sessions show them as decoded instead of the media engine's RGB conversion (no more 10-bit
   cap on 12-bit RGB, no averaged chroma); Android shows them in a native SurfaceView with their data space and HDR10
   metadata.
+- Windows' HDR media (PQ, HLG: HEVC, VP9 and AV1 through Windows' decoders) come to the renderer as the decoder gave
+  them — 10-bit P010 (12-bit P016) Direct3D 11 textures with their colours and HDR10 metadata, kept by a video effect
+  of KompozR's in the media engine (`IMFMediaEngineEx::InsertVideoEffect`), shared with the renderer (imported as
+  multi-planar Vulkan images) or read back where it is on another adapter —, so only KompozR tone maps them: the
+  engine's scRGB conversion tone mapped them to the display Windows shows (a Radeon on Windows 11: 1000 cd/m² came out
+  as ~270 with Windows' HDR off, as the panel's 400 with it on) and KompozR then mapped them again. Native layers draw
+  them too.
+- Windows' SDR media too come to the renderer as Windows' decoders gave them, in every mode, on a texture, in a native
+  layer and in thumbnails: NV12 shared on the GPU (one copy a frame), the packed 4:2:2 and 4:4:4 formats (YUY2, Y210,
+  Y216, AYUV, Y410, Y416), luma alone and RGB read back into KompozR's planes; only their visible part (the type's
+  display aperture), their colours as the stream's own headers and container say (AV1's sequence header, VP9's colour
+  config, Theora's identification header: Windows' decoders' types say no siting, VP9's no matrix, Theora's no
+  colours). The media engine's conversion filled the last chroma row of padded AV1 and VP9 frames from their padding,
+  stretched an odd size, sited chroma as MPEG-2's and took G, B, R planes as Y'CbCr; every FFmpeg fixture a Windows
+  decoder decodes right now shows within a code of FFmpeg's conversion, as KompozR's own decoders' do (AV1's 4:2:2,
+  4:4:4 and G, B, R planes under `OFF` too). What Windows' decoders lose themselves stays lost: VP9's 4:2:2, 4:4:0, 4:4:4
+  and 12 bits given as 4:2:0 or 10 bits under `OFF`, AV1's 12 bits as 8, and the Web Media Extensions' Theora decoder's
+  4:2:2 and 4:4:4 as 4:2:0 (its 4:2:0 decodes as libtheora's).
+- Windows: an Ogg's Theora is decoded by KompozR under `PREFER` (every layout: KompozR's decoders first), and under
+  `ON` where the Web Media Extensions' decoder gets the layout wrong (4:2:2 and 4:4:4, given as 4:2:0): the Ogg plays on
+  KompozR's own engine, its layout read from the identification header in the Ogg's first page (files and HTTP).
+  Before, the Web Media Extensions decoded every Theora in every mode.
+- Windows: never no picture. A session whose frames come as decoded (the video effect's copies of Windows' decoders',
+  KompozR's decoders') shows the media engine's frame once it has had none of them for 300 ms while the engine had one
+  (the decoder gave the effect none, or stopped), until they come again; a loop's or a seek's flush still holds the
+  frame shown. Windows' AV1 decoder now and then gives a 4:2:2 stream no frame at all under `OFF` (drained, the stream
+  ended without output; the media engine has none either, with or without the effect): the layout check tells it and
+  tries again.
+- Windows: a session whose frames come as decoded never shows the media engine's conversion in their place while they
+  come: a time with none holds the frame shown, and the frames kept across a flush are shown at their own time. An HDR10 VP9 clip played
+  in a loop in a native layer ended each pass on the engine's SDR tone-mapped frame (its quadrants 186 and 255 shown as
+  141 and 220): the loop's restart flushed the frame kept for its last tick.
 - Native video layers show KompozR's frames as decoded on Windows (DirectComposition, drawn by KompozR's renderer; scRGB
   on HDR monitors; thumbnails too) and Android (a pool of hardware buffers, RGB drawn on the GPU, colour transforms and
   looks applied); `Device::import_target` and `kompoz_gpu::video_layer` draw into another API's buffer.

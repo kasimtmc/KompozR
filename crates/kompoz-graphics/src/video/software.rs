@@ -54,6 +54,38 @@ pub struct StreamHints {
     pub dolby_vision: Option<super::DolbyVisionConfig>,
 }
 
+/// (stage 18) What a stream's bitstream says of its colours (a frame's, or its headers' read without decoding).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct BitstreamColor {
+    /// H.273's `(colour_primaries, transfer_characteristics, matrix_coefficients)`, 2 where it doesn't say.
+    pub h273: (u8, u8, u8),
+    pub full_range: bool,
+    /// Where chroma sits, if it says.
+    pub chroma_siting: Option<ChromaSiting>,
+    /// HDR10's static metadata, if it has some.
+    pub hdr: Option<HdrMetadata>,
+}
+
+impl BitstreamColor {
+    /// The colours frames of it `height` high are shown in, as KompozR's decoders show them: its code points, what
+    /// it leaves unspecified from `hints`' (the container's), else guessed by the height; its chroma siting, else the
+    /// container's, else H.273's default (left); a Dolby Vision base layer's colours over them.
+    pub fn color(&self, hints: &StreamHints, height: i32) -> VideoColor {
+        let (p, t, m) = self.h273;
+        let (hp, ht, hm) = hints.h273.unwrap_or((2, 2, 2));
+        let pick = |own: u8, hint: u8| if own == 2 { hint } else { own };
+        let mut color = VideoColor::from_h273(pick(p, hp), pick(t, ht), pick(m, hm), self.full_range, height);
+        color.chroma_siting = self.chroma_siting.or(hints.chroma_siting).unwrap_or(ChromaSiting::LEFT);
+        color.hdr = self.hdr.or(hints.hdr);
+        if let Some(super::DolbyVisionPlayback::BaseLayer { transfer, primaries, matrix, .. }) =
+            hints.dolby_vision.map(|dv| dv.playback(false))
+        {
+            super::container::apply_colors(&mut color, Some((transfer, primaries, matrix)), None);
+        }
+        color
+    }
+}
+
 /// A planar frame of a software decoder, described: its planes' bytes (`data`, laid out as `planes` say) and what
 /// they are. What the decoders' frames are turned into ([`SoftwareFrame`]) before they are a [`GpuVideoFrame`].
 pub struct PlanarFrame {
@@ -95,19 +127,13 @@ impl PlanarFrame {
 
     /// The colours its frame is shown in: the bitstream's code points, what it leaves unspecified from `hints`'.
     pub fn color(&self, hints: &StreamHints) -> VideoColor {
-        let (p, t, m) = self.h273;
-        let (hp, ht, hm) = hints.h273.unwrap_or((2, 2, 2));
-        let pick = |own: u8, hint: u8| if own == 2 { hint } else { own };
-        let mut color =
-            VideoColor::from_h273(pick(p, hp), pick(t, ht), pick(m, hm), self.full_range, self.visible.3 as i32);
-        color.chroma_siting = self.chroma_siting.or(hints.chroma_siting).unwrap_or(ChromaSiting::LEFT);
-        color.hdr = self.hdr.or(hints.hdr);
-        if let Some(super::DolbyVisionPlayback::BaseLayer { transfer, primaries, matrix, .. }) =
-            hints.dolby_vision.map(|dv| dv.playback(false))
-        {
-            super::container::apply_colors(&mut color, Some((transfer, primaries, matrix)), None);
-        }
-        color
+        let bitstream = BitstreamColor {
+            h273: self.h273,
+            full_range: self.full_range,
+            chroma_siting: self.chroma_siting,
+            hdr: self.hdr,
+        };
+        bitstream.color(hints, self.visible.3 as i32)
     }
 
     /// The frame for the renderer: none where its layout has no format or its planes don't fit their bytes.

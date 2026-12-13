@@ -333,8 +333,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   too (drawn there by KompozR's renderer on the GPU into a texture shared with the engine's device, then copied into
   the layer's swapchain: scRGB on an HDR monitor; the engine's own conversion only where there is no Vulkan device on
   the engine's adapter), and a thumbnail of a file KompozR's demuxer reads is decoded by KompozR's decoder too (the
-  source reader's RGB32 conversion otherwise; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216,
-  AYUV, Y416 or RGB — is what other consumers of the topology see), AVFoundation with its video disabled (the sound
+  frame of Windows' decoder as it decoded it otherwise, converted by KompozR — the source reader's RGB32 only for a
+  format not read —; the copy Media Foundation gets — NV12, P010, P016, YUY2, Y210, Y216, AYUV, Y416 or RGB — is
+  what other consumers of the topology see), AVFoundation with its video disabled (the sound
   AVPlayer's), the web's `<video>` for the sound (WebCodecs or the module's decoders for the picture). Where the
   platform can't read the container — WebM, Matroska, Ogg and IVF on macOS, IVF (and an Ogg without the Web Media
   Extensions) on Windows, IVF and an Ogg the browser can't play on the web — KompozR's own engine plays it, its sound
@@ -406,16 +407,27 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   its sample. Opus's decoder is checked against libopus 1.6 (final range, RFC 8251's `opus_compare`), Vorbis's against
   libvorbis, MP3's (Layers I, II, III; MPEG-1, 2 and 2.5) against mpg123: streams made by
   other encoders than those on the machine that ran the tests are tested only as far as they share the formats.
-- HDR (PQ, HLG; Windows' scRGB): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
+- HDR (PQ, HLG): tone mapped to SDR white (BT.2390's EETF, BT.2020 made BT.709) on an SDR display;
   shown as HDR where the display is (`LocalHdrCapabilities`: macOS's EDR headroom, Windows' HDR on its monitor;
   Linux with `KOMPOZ_HDR=1`, where the compositor manages HDR and says nothing to apps): the window then turns to an
   HDR color space while an HDR video shows (Vulkan HDR10 or scRGB swapchains with the content's metadata, Metal's
   EDR) and back 2 s after; `KOMPOZ_HDR=0` keeps it SDR. SDR white is taken as BT.2408's 203 cd/m² (Windows' "SDR
   content brightness" isn't read). No HDR display was at hand: the HDR swapchains are untested on a real one; the
-  encodings and tone mapping are pixel-checked on lavapipe. Windows: HDR media come as the engine's scRGB (its own
-  conversion), and its HEVC needs the system's extension (absent on CI's server: the HDR test skips it there; VP9 and
-  AV1 play through KompozR's decoders without theirs, stage 18). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan
-  imports where they are, sampled through a YCbCr conversion of the decoder's external format (checked on a Xiaomi 14
+  encodings and tone mapping are pixel-checked on lavapipe. Windows: every frame of Windows' decoders comes as it gave
+  it (HDR's P010 or P016, SDR's NV12 Direct3D 11 textures, kept by a video effect of KompozR's in the media engine,
+  shared with the renderer or read back where it is on another adapter; packed 4:2:2 and 4:4:4, luma alone and RGB
+  read back into planes; checked on a Radeon), its visible part, in the colours the stream's headers say — the engine's
+  own conversion tone maps HDR to the display Windows shows and gets SDR's padding, odd sizes, siting and G, B, R
+  planes wrong, so it is shown only for a format the effect doesn't read (none seen) —; what Windows' decoders lose
+  themselves stays lost: VP9's 4:2:2, 4:4:0 and 4:4:4 given as 4:2:0, its 12 bits as 10 or 8 and AV1's as 8 (`OFF`
+  only: `ON` has KompozR's decoders decode those), and the Web Media Extensions' Theora decoder's 4:2:2 and 4:4:4 as
+  4:2:0 (`OFF` only: an Ogg's Theora is KompozR's under `PREFER`, and under `ON` in those layouts; its 4:2:0 decodes as
+  libtheora's); Windows' AV1 decoder now and then gives a 4:2:2 stream no frame at all (`OFF`: the media engine shows
+  none either — where the engine has a frame the decoder's copies don't, its own is shown after 300 ms rather than
+  none); and its HEVC needs the system's extension
+  (absent on CI's server: the HDR test skips it there; VP9 and AV1 play through KompozR's decoders without theirs, stage
+  18). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan imports where
+  they are, sampled through a YCbCr conversion of the decoder's external format (checked on a Xiaomi 14
   Ultra, HDR10+ and Dolby Vision's own decoder too; the emulator's driver reads its decoders' chroma in the wrong
   layout, so frames go through memory there); a device that can't import falls back to GLES copies into RGBA for good;
   the window's color mode turns HDR while HDR video shows (Android 8+, an HDR display). The web: what the browser
@@ -426,7 +438,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The video surface draws frames as content by default (`VideoSurfaceType::Texture`, media3's `TextureView` way:
   clipped, under effects). `VideoSurfaceType::NativeLayer` (media3's `SurfaceView` way) shows it in a layer of the
   system's own, composited by the system (no KompozR clipping beyond the rectangle, no transforms, alpha or effects
-  on the picture; scaled to fit, `FillBounds` stretches): Android, ExoPlayer into an `AndroidExternalSurface` behind
+  on the picture; (stage 18) scaled as `content_scale` says, as frames drawn as content are — the layer as big as the
+  picture, centred, cut by the surface's box where it goes past (Crop, FillWidth, FillHeight), the hole only where the
+  picture is; a Wayland subsurface isn't cut by its window, so it is the part that shows and a videocrop in front of
+  waylandsink cuts the rest away, a crop meta the sink shows through its viewport — paused, the frame shown has its
+  meta set again, or is decoded again where it has none; a video stored turned is shown upright, the layer the turned
+  picture's shape — waylandsink turns it itself from GStreamer 1.24 (`rotate-method`: the buffer's transform, no
+  copy; before 1.24 a videoflip in front of it, a copy), a videoflip in front of the X sinks, the renderer on Windows
+  where Media Foundation gives the stored picture (needs the layers' Vulkan renderer: without one it shows as stored),
+  AVFoundation, the browser and Android's decoder by themselves — checked on Linux only (waylandsink's transform and
+  cut in a nested KWin); macOS, Windows, the web and Android untried): Android, ExoPlayer into an `AndroidExternalSurface` behind
   the window; Wayland, GStreamer's waylandsink in a subsurface below the window's (the window composited with its
   alpha while it has one; converted into shared memory where the compositor takes no dmabufs); the web, the `<video>`
   element in a box under the canvas; macOS, an AVPlayerLayer under the view's Metal layer (the view backed by a plain
@@ -530,7 +551,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   engine reads it from the samples it feeds its decoder (HEVC/H.264 SEI, AV1 metadata OBUs); ExoPlayer, GStreamer, Media
   Foundation and AVFoundation, whose decoders don't hand it over with their pictures, have it read from the file's own
   samples at each frame's media time (MP4/MOV sample tables, Matroska blocks and VP9's BlockAdditional; ExoPlayer's
-  frames matched to their media time by its frame metadata listener; Windows' scRGB frames aim their tone mapping at the
+  frames matched to their media time by its frame metadata listener; Windows' frames aim their tone mapping at the
   scene's peak too) — local files on the desktop, every source the NDK engine reads on Android. The web has no HDR10+:
   browsers give neither a frame's dynamic metadata (WebCodecs' `VideoFrame.colorSpace` holds primaries, transfer, matrix
   and range only) nor the samples of an element's media, and tone map HDR themselves. Dolby Vision is decided the same

@@ -24,7 +24,7 @@
 //! Sizes: a 4:2:0 format's width and height are even, a 4:2:2's width is: an odd visible size is padded by its last
 //! column and row, the visible size given as the type's minimum display aperture.
 
-use kompoz_media_engine::software_video::VideoCodec;
+use kompoz_media_engine::software_video::{StreamLayout, VideoCodec};
 use kompoz_media_engine::{
     ColorPrimaries, ColorRange, ColorTransfer, ExtensionRendererMode, SdrCurve, VideoColor, VideoPixelFormat,
     YCbCrMatrix,
@@ -428,8 +428,9 @@ pub(crate) fn h273_of_mf(primaries: u32, transfer: u32, matrix: u32) -> Option<(
     };
     let t = match transfer {
         1 => 8,
-        4 => 4,
-        5 => 1,
+        // (MFVideoTransFunc_22: what Windows' Matroska source makes of BT.709's and BT.601's curves — and of
+        // BT.470 System M's 2.2, rare in video —: BT.709's, as the stream most likely is)
+        4 | 5 => 1,
         6 => 7,
         7 => 13,
         8 => 5,
@@ -450,19 +451,324 @@ pub(crate) fn h273_of_mf(primaries: u32, transfer: u32, matrix: u32) -> Option<(
     (p, t, m).ne(&(2, 2, 2)).then_some((p, t, m))
 }
 
-/// The codecs the transform is registered for under `mode`, `system` saying whether Windows has a decoder of its
-/// own for one: none when off; those Windows lacks when on; all when preferred.
-pub(crate) fn registered_codecs(mode: ExtensionRendererMode, system: impl Fn(VideoCodec) -> bool) -> Vec<VideoCodec> {
+/// The codecs the transform is registered for under `mode`: none when off, all three when on (the streams Windows'
+/// decoders don't take, or all where Windows has none: [`takes_every`]) or preferred.
+pub(crate) fn registered_codecs(mode: ExtensionRendererMode) -> Vec<VideoCodec> {
     [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]
         .into_iter()
-        .filter(|c| c.decodes() && mode.uses_ours(system(*c), true))
+        .filter(|c| c.decodes() && mode != ExtensionRendererMode::OFF)
         .collect()
+}
+
+/// Whether `mode` has ours decode every stream of `codec` (`system`: whether Windows has a decoder of its own for
+/// it), not only those Windows' decoders don't take: preferred, or on where Windows has none.
+pub(crate) fn takes_every(mode: ExtensionRendererMode, codec: VideoCodec, system: bool) -> bool {
+    mode.uses_ours(system, codec.decodes())
+}
+
+/// (stage 18) Whether Windows' own decoders of `codec` (the Store's VP9 and AV1 extensions, the GPU's) decode a
+/// stream of `layout` right: 4:2:0 Y'CbCr at 8 or 10 bits (AV1's Main profile; VP9's profiles 0 and 2 at 10 bits),
+/// and AV1's 8-bit luma alone; VP8 all. Others — 4:2:2, 4:4:0, 4:4:4, G, B, R planes, 12 bits, 10-bit luma alone —
+/// they take all the same and give wrong pictures (seen on Windows 11 with the extensions on an AMD GPU: garbage, or
+/// colours tens of codes off), so `ON` has ours decode them. Theora (the Web Media Extensions' decoder): 4:2:0 alone
+/// (4:2:2 and 4:4:4 come out of it as 4:2:0). An unknown layout: Windows'.
+pub(crate) fn windows_decodes(codec: VideoCodec, layout: Option<StreamLayout>) -> bool {
+    let Some(l) = layout else { return true };
+    match codec {
+        VideoCodec::Vp9 => !l.rgb && l.chroma_shift == (1, 1) && l.bit_depth <= 10,
+        VideoCodec::Av1 => {
+            !l.rgb && l.chroma_shift == (1, 1) && (if l.monochrome { l.bit_depth == 8 } else { l.bit_depth <= 10 })
+        }
+        VideoCodec::Theora => !l.rgb && l.chroma_shift == (1, 1),
+        _ => true,
+    }
 }
 
 /// Whether a file's first bytes are a container Media Foundation reads no stream of KompozR's codecs from: Ogg
 /// (Theora) and IVF. Those play on KompozR's own engine.
 pub(crate) fn own_container(head: &[u8]) -> bool {
     head.starts_with(b"OggS") || head.starts_with(b"DKIF")
+}
+
+/// (stage 18) The layout of an Ogg's Theora stream, as its identification header says (Theora I 6.2: its pixel
+/// format, two bits at its 41st byte), from the Ogg's first bytes (`head`: its streams' first pages, all at the
+/// start); none where they have no Theora stream.
+pub(crate) fn ogg_theora_layout(head: &[u8]) -> Option<StreamLayout> {
+    let mut at = 0;
+    // (the first page of every stream comes before any other page: their first packets, whole)
+    while let Some(page) = head.get(at..).filter(|p| p.starts_with(b"OggS") && p.len() >= 27) {
+        if page[5] & 2 == 0 {
+            return None;
+        }
+        let segments = page[26] as usize;
+        let lacing = page.get(27..27 + segments)?;
+        let body = 27 + segments;
+        let first: usize = lacing
+            .iter()
+            .position(|&l| l < 255)
+            .map_or(lacing.len() * 255, |i| lacing[..i].len() * 255 + lacing[i] as usize);
+        let packet = page.get(body..body + first)?;
+        if packet.starts_with(b"\x80theora") && packet.len() >= 42 {
+            let chroma_shift = match (u16::from_be_bytes([packet[40], packet[41]]) >> 3) & 3 {
+                0 => (1, 1),
+                2 => (1, 0),
+                3 => (0, 0),
+                _ => return None,
+            };
+            return Some(StreamLayout { bit_depth: 8, chroma_shift, monochrome: false, rgb: false });
+        }
+        at += body + lacing.iter().map(|&l| l as usize).sum::<usize>();
+    }
+    None
+}
+
+/// (stage 18) An uncompressed format Windows' decoders give: what the video effect keeps of their frames
+/// ([`super::media_video_tap`]), made KompozR's by [`unpack`] (the renderer converts every frame itself).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DecodedFormat {
+    Nv12,
+    P010,
+    P016,
+    I420,
+    Yuy2,
+    Y210,
+    Y216,
+    Ayuv,
+    Y410,
+    Y416,
+    /// Luma alone, 8 and 16 bits.
+    L8,
+    L16,
+    /// B, G, R, X bytes; A2R10G10B10 (red in the low bits).
+    Rgb32,
+    A2r10g10b10,
+}
+
+impl DecodedFormat {
+    /// The format a Media Foundation video subtype names (its GUID's first four bytes: a FOURCC, or Direct3D's number
+    /// of an RGB or luma format), none for one not read here.
+    pub(crate) fn of_fourcc(fourcc: u32) -> Option<DecodedFormat> {
+        use DecodedFormat::*;
+        let named = |s: &[u8; 4]| u32::from_le_bytes(*s);
+        Some(match fourcc {
+            _ if fourcc == named(b"NV12") => Nv12,
+            _ if fourcc == named(b"P010") => P010,
+            _ if fourcc == named(b"P016") => P016,
+            _ if fourcc == named(b"I420") || fourcc == named(b"IYUV") => I420,
+            _ if fourcc == named(b"YUY2") => Yuy2,
+            _ if fourcc == named(b"Y210") => Y210,
+            _ if fourcc == named(b"Y216") => Y216,
+            _ if fourcc == named(b"AYUV") => Ayuv,
+            _ if fourcc == named(b"Y410") => Y410,
+            _ if fourcc == named(b"Y416") => Y416,
+            // (D3DFMT_L8, D3DFMT_L16; Y800 another name of the first)
+            _ if fourcc == 50 || fourcc == named(b"Y800") => L8,
+            81 => L16,
+            // (D3DFMT_X8R8G8B8 and A8R8G8B8: RGB32, ARGB32; D3DFMT_A2B10G10R10)
+            21 | 22 => Rgb32,
+            31 => A2r10g10b10,
+            _ => return None,
+        })
+    }
+
+    /// The bytes a frame of it `height` rows high takes, `pitch` bytes a row (luma's, of the planar ones), its planes
+    /// one after another as Media Foundation lays them out.
+    pub(crate) fn frame_bytes(self, pitch: usize, height: usize) -> usize {
+        match self {
+            DecodedFormat::Nv12 | DecodedFormat::P010 | DecodedFormat::P016 | DecodedFormat::I420 => {
+                pitch * height + pitch * height.div_ceil(2)
+            }
+            _ => pitch * height,
+        }
+    }
+
+    /// Whether KompozR's renderer takes its frames as they are — their texture too (a copy of the decoder's): the
+    /// 4:2:0 semi-planar ones, of a stream not of luma alone.
+    pub(crate) fn as_is(self, monochrome: bool) -> bool {
+        !monochrome && matches!(self, DecodedFormat::Nv12 | DecodedFormat::P010 | DecodedFormat::P016)
+    }
+
+    /// Whether its values are RGB.
+    pub(crate) fn is_rgb(self) -> bool {
+        matches!(self, DecodedFormat::Rgb32 | DecodedFormat::A2r10g10b10)
+    }
+}
+
+/// A KompozR frame's planes: its format, its bytes and each plane's offset and stride.
+pub(crate) type Unpacked = (VideoPixelFormat, Vec<u8>, Vec<(usize, usize)>);
+
+/// (stage 18) A frame of `format` `w` × `h` (its frame size) in `data` (`pitch` bytes a row, laid out as
+/// [`DecodedFormat::frame_bytes`] says) as KompozR's planes: the 4:2:0 semi-planar formats as they are, packed
+/// Y'CbCr made planar (10 and 12-bit samples in the low bits, as KompozR's formats keep them: Y216's and Y416's 16
+/// bits as 12), RGB's alpha made opaque, a stream of luma alone (`monochrome`) its luma plane only (Windows' decoders
+/// give its frames with chroma of their own). None where `data` is too short.
+pub(crate) fn unpack(
+    format: DecodedFormat,
+    data: &[u8],
+    pitch: usize,
+    (w, h): (u32, u32),
+    monochrome: bool,
+) -> Option<Unpacked> {
+    use DecodedFormat as D;
+    let (w, h) = (w as usize, h as usize);
+    if w == 0 || h == 0 || data.len() < format.frame_bytes(pitch, h) {
+        return None;
+    }
+    let u16_at = |at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
+    let put = |out: &mut Vec<u8>, v: u16| out.extend_from_slice(&v.to_le_bytes());
+    // (luma alone: plane 0's rows, 8 bits as they are, 16 as Gray16 — P010's high 10 bits moved down)
+    if monochrome && !format.is_rgb() {
+        let (gray, wide, shift) = match format {
+            D::Nv12 | D::I420 | D::L8 | D::Yuy2 | D::Ayuv => (VideoPixelFormat::Gray8, false, 0),
+            D::P010 | D::Y210 => (VideoPixelFormat::Gray10, true, 6),
+            _ => (VideoPixelFormat::Gray16, true, 0),
+        };
+        let mut out = Vec::with_capacity(w * h * if wide { 2 } else { 1 });
+        for y in 0..h {
+            for x in 0..w {
+                let row = y * pitch;
+                match format {
+                    D::Nv12 | D::I420 | D::L8 => out.push(data[row + x]),
+                    D::Yuy2 => out.push(data[row + x * 2]),
+                    D::Ayuv => out.push(data[row + x * 4 + 2]),
+                    D::P010 | D::P016 | D::L16 => put(&mut out, u16_at(row + x * 2) >> shift),
+                    D::Y210 | D::Y216 => put(&mut out, u16_at(row + x * 4) >> shift),
+                    D::Y410 => {
+                        let v = u32::from_le_bytes(data[row + x * 4..row + x * 4 + 4].try_into().ok()?);
+                        put(&mut out, ((v >> 10) & 1023) as u16)
+                    }
+                    D::Y416 => put(&mut out, u16_at(row + x * 8 + 2)),
+                    D::Rgb32 | D::A2r10g10b10 => unreachable!(),
+                }
+            }
+        }
+        let gray = if format == D::Y410 { VideoPixelFormat::Gray10 } else { gray };
+        let stride = w * if wide { 2 } else { 1 };
+        return Some((gray, out, vec![(0, stride)]));
+    }
+    match format {
+        D::Nv12 | D::P010 | D::P016 => {
+            let format = match format {
+                D::Nv12 => VideoPixelFormat::Nv12,
+                D::P010 => VideoPixelFormat::P010,
+                _ => VideoPixelFormat::P016,
+            };
+            let bytes = data[..pitch * h + pitch * h.div_ceil(2)].to_vec();
+            Some((format, bytes, vec![(0, pitch), (pitch * h, pitch)]))
+        }
+        D::I420 => {
+            let chroma = pitch / 2;
+            let cb = pitch * h;
+            let cr = cb + chroma * h.div_ceil(2);
+            Some((
+                VideoPixelFormat::I420,
+                data[..cr + chroma * h.div_ceil(2)].to_vec(),
+                vec![(0, pitch), (cb, chroma), (cr, chroma)],
+            ))
+        }
+        D::Rgb32 | D::A2r10g10b10 => {
+            let mut out = Vec::with_capacity(w * h * 4);
+            for y in 0..h {
+                for px in data[y * pitch..y * pitch + w * 4].as_chunks::<4>().0 {
+                    let mut px = *px;
+                    // (opaque: an RGB32 frame's fourth byte is padding, an A2R10G10B10's alpha may be 0)
+                    if format == D::Rgb32 {
+                        px[3] = 255;
+                    } else {
+                        px[3] |= 0xC0;
+                    }
+                    out.extend_from_slice(&px);
+                }
+            }
+            let format = if format == D::Rgb32 { VideoPixelFormat::Bgra8 } else { VideoPixelFormat::Rgb10a2 };
+            Some((format, out, vec![(0, w * 4)]))
+        }
+        D::Yuy2 | D::Y210 | D::Y216 => {
+            // (pairs of pixels: Y0 Cb Y1 Cr, bytes or 16-bit words; 4:2:2)
+            let wide = format != D::Yuy2;
+            let shift = if format == D::Y210 { 6 } else { 4 };
+            let cw = w.div_ceil(2);
+            let bytes = if wide { 2 } else { 1 };
+            let (ys, cs) = (w * bytes, cw * bytes);
+            let mut planes = [Vec::with_capacity(ys * h), Vec::with_capacity(cs * h), Vec::with_capacity(cs * h)];
+            for y in 0..h {
+                let row = y * pitch;
+                for pair in 0..cw {
+                    let at = row + pair * 2 * 2 * bytes;
+                    let value =
+                        |i: usize| -> u16 { if wide { u16_at(at + i * 2) >> shift } else { u16::from(data[at + i]) } };
+                    let push = |plane: &mut Vec<u8>, v: u16| {
+                        if wide { plane.extend_from_slice(&v.to_le_bytes()) } else { plane.push(v as u8) }
+                    };
+                    push(&mut planes[0], value(0));
+                    if pair * 2 + 1 < w {
+                        push(&mut planes[0], value(2));
+                    }
+                    push(&mut planes[1], value(1));
+                    push(&mut planes[2], value(3));
+                }
+            }
+            let format = match format {
+                D::Yuy2 => VideoPixelFormat::I422,
+                D::Y210 => VideoPixelFormat::I210,
+                _ => VideoPixelFormat::I212,
+            };
+            let [y, cb, cr] = planes;
+            let (o1, o2) = (y.len(), y.len() + cb.len());
+            Some((format, [y, cb, cr].concat(), vec![(0, ys), (o1, cs), (o2, cs)]))
+        }
+        D::Ayuv | D::Y410 | D::Y416 => {
+            // (4:4:4: AYUV's bytes V, U, Y, A; Y410's 32 bits U, Y, V (10 each, from the low ones), A; Y416's 16-bit
+            // words U, Y, V, A)
+            let (format, bytes) = match format {
+                D::Ayuv => (VideoPixelFormat::I444, 1),
+                D::Y410 => (VideoPixelFormat::I410, 2),
+                _ => (VideoPixelFormat::I412, 2),
+            };
+            let mut planes = [Vec::with_capacity(w * h * bytes), Vec::with_capacity(w * h * bytes), Vec::new()];
+            planes[2].reserve(w * h * bytes);
+            for y in 0..h {
+                for x in 0..w {
+                    let row = y * pitch;
+                    let (l, u, v) = match format {
+                        VideoPixelFormat::I444 => {
+                            let p = row + x * 4;
+                            (u16::from(data[p + 2]), u16::from(data[p + 1]), u16::from(data[p]))
+                        }
+                        VideoPixelFormat::I410 => {
+                            let p = row + x * 4;
+                            let s = u32::from_le_bytes([data[p], data[p + 1], data[p + 2], data[p + 3]]);
+                            (((s >> 10) & 1023) as u16, (s & 1023) as u16, ((s >> 20) & 1023) as u16)
+                        }
+                        _ => {
+                            let p = row + x * 8;
+                            (u16_at(p + 2) >> 4, u16_at(p) >> 4, u16_at(p + 4) >> 4)
+                        }
+                    };
+                    for (plane, value) in planes.iter_mut().zip([l, u, v]) {
+                        if bytes == 1 { plane.push(value as u8) } else { plane.extend_from_slice(&value.to_le_bytes()) }
+                    }
+                }
+            }
+            let stride = w * bytes;
+            let [y, cb, cr] = planes;
+            let (o1, o2) = (y.len(), y.len() + cb.len());
+            Some((format, [y, cb, cr].concat(), vec![(0, stride), (o1, stride), (o2, stride)]))
+        }
+        D::L8 | D::L16 => {
+            // (luma alone where the stream isn't said to be: grey)
+            unpack(format, data, pitch, (w as u32, h as u32), true)
+        }
+    }
+}
+
+/// (stage 18) Where chroma sits, as Media Foundation's MF_MT_VIDEO_CHROMA_SITING flags say (Horizontally_Cosited 4,
+/// Vertically_Cosited 2); none where they don't say (0, unknown).
+pub(crate) fn siting_of_mf(flags: u32) -> Option<kompoz_media_engine::ChromaSiting> {
+    (flags != 0).then_some(kompoz_media_engine::ChromaSiting {
+        horizontal_center: flags & 4 == 0,
+        vertical_top: flags & 2 != 0,
+    })
 }
 
 #[cfg(test)]
@@ -607,6 +913,72 @@ mod tests {
         assert_eq!(v >> 30, 3);
     }
 
+    /// (stage 18) Windows' decoders' formats made KompozR's planes: what [`pack`] made of planes comes back as they
+    /// were (4:2:2 and 4:4:4 at 8, 10 and 12 bits; NV12 as it is), Y410's and RGB's by hand, luma alone its plane.
+    #[test]
+    fn windows_frames_become_kompozr_planes() {
+        use VideoPixelFormat as P;
+        let fourcc = |s: &[u8; 4]| u32::from_le_bytes(*s);
+        assert_eq!(DecodedFormat::of_fourcc(fourcc(b"NV12")), Some(DecodedFormat::Nv12));
+        assert_eq!(DecodedFormat::of_fourcc(fourcc(b"Y410")), Some(DecodedFormat::Y410));
+        assert_eq!(DecodedFormat::of_fourcc(22), Some(DecodedFormat::Rgb32));
+        assert_eq!(DecodedFormat::of_fourcc(81), Some(DecodedFormat::L16));
+        assert_eq!(DecodedFormat::of_fourcc(fourcc(b"H264")), None);
+        // 4 × 2 pictures of each layout, every sample its own value.
+        let (w, h) = (4u32, 2u32);
+        for (format, out, decoded, want) in [
+            (P::I422, OutFormat::Yuy2, DecodedFormat::Yuy2, P::I422),
+            (P::I210, OutFormat::Y210, DecodedFormat::Y210, P::I210),
+            (P::I212, OutFormat::Y216, DecodedFormat::Y216, P::I212),
+            (P::I444, OutFormat::Ayuv, DecodedFormat::Ayuv, P::I444),
+            (P::I412, OutFormat::Y416, DecodedFormat::Y416, P::I412),
+            (P::I420, OutFormat::Nv12, DecodedFormat::Nv12, P::Nv12),
+        ] {
+            let bytes = format.sample_bytes();
+            let bits = format.code_scale().0;
+            let (cw, ch) = format.plane_size(1, w as i32, h as i32);
+            let count = (w * h) as usize + 2 * (cw * ch) as usize;
+            let values: Vec<u16> = (0..count as u16).map(|i| (i * 7 + 3) % (1 << bits)).collect();
+            let data: Vec<u8> = values
+                .iter()
+                .flat_map(|v| if bytes == 1 { vec![*v as u8] } else { v.to_le_bytes().to_vec() })
+                .collect();
+            let src = planes(&data, format, w, h, [w as usize * bytes, cw as usize * bytes, cw as usize * bytes]);
+            let mut packed = vec![0; out.image_bytes(w, h)];
+            pack(&src, out, &mut packed);
+            let (got, planes_bytes, layout) =
+                unpack(decoded, &packed, out.stride(w) as usize, (w, h), false).expect("unpacked");
+            assert_eq!(got, want, "{out:?}");
+            if want == P::Nv12 {
+                assert_eq!(planes_bytes, packed, "NV12 as it is");
+                assert_eq!(layout, [(0, 4), (8, 4)]);
+                continue;
+            }
+            assert_eq!(planes_bytes, data, "{out:?}: its planes as they were");
+            assert_eq!(layout.len(), 3);
+        }
+        // Y410: U, Y, V of 10 bits from the low ones.
+        let word = 100u32 | (200 << 10) | (300 << 20) | (3 << 30);
+        let (f, bytes, _) = unpack(DecodedFormat::Y410, &word.to_le_bytes(), 4, (1, 1), false).unwrap();
+        assert_eq!(f, P::I410);
+        assert_eq!(bytes, [200u16, 100, 300].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>());
+        // RGB32: opaque whatever its fourth byte.
+        let (f, bytes, _) = unpack(DecodedFormat::Rgb32, &[1, 2, 3, 0, 9, 9, 9, 9], 8, (1, 1), false).unwrap();
+        assert_eq!((f, bytes), (P::Bgra8, vec![1, 2, 3, 255]));
+        // Luma alone: P010's luma, its high 10 bits as the low ones; NV12's bytes.
+        let p010: Vec<u8> = [64u16 << 6, 940 << 6, 1, 2].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let (f, bytes, layout) = unpack(DecodedFormat::P010, &p010, 4, (2, 1), true).unwrap();
+        assert_eq!((f, layout), (P::Gray10, vec![(0, 4)]));
+        assert_eq!(bytes, [64u16, 940].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>());
+        let (f, bytes, _) = unpack(DecodedFormat::Nv12, &[16, 235, 128, 128], 2, (2, 1), true).unwrap();
+        assert_eq!((f, bytes), (P::Gray8, vec![16, 235]));
+        assert!(unpack(DecodedFormat::Ayuv, &[0; 3], 4, (1, 1), false).is_none(), "too short");
+        assert_eq!(siting_of_mf(5), Some(ChromaSiting::LEFT), "MPEG-2's");
+        assert_eq!(siting_of_mf(7), Some(ChromaSiting::TOP_LEFT));
+        assert_eq!(siting_of_mf(1), Some(ChromaSiting::CENTER));
+        assert_eq!(siting_of_mf(0), None);
+    }
+
     #[test]
     fn colours_take_media_foundation_s_names() {
         let mut c = VideoColor::BT709;
@@ -640,16 +1012,51 @@ mod tests {
     #[test]
     fn registration_follows_the_mode() {
         use ExtensionRendererMode::*;
-        let none = |_| false;
-        let vp9_only = |c| c == VideoCodec::Vp9;
-        assert!(registered_codecs(OFF, none).is_empty());
-        assert_eq!(registered_codecs(ON, none), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
-        assert_eq!(registered_codecs(ON, vp9_only), [VideoCodec::Av1, VideoCodec::Vp8]);
-        assert_eq!(registered_codecs(PREFER, vp9_only), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
+        assert!(registered_codecs(OFF).is_empty());
+        assert_eq!(registered_codecs(ON), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
+        assert_eq!(registered_codecs(PREFER), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
+        assert!(takes_every(ON, VideoCodec::Vp9, false) && !takes_every(ON, VideoCodec::Vp9, true));
+        assert!(takes_every(PREFER, VideoCodec::Vp9, true) && !takes_every(OFF, VideoCodec::Vp9, false));
+        // (what Windows' VP9 and AV1 decoders take: 4:2:0 at 8 or 10 bits, AV1's 8-bit luma alone)
+        let layout =
+            |bit_depth, chroma_shift, monochrome, rgb| Some(StreamLayout { bit_depth, chroma_shift, monochrome, rgb });
+        for codec in [VideoCodec::Vp9, VideoCodec::Av1] {
+            assert!(windows_decodes(codec, layout(8, (1, 1), false, false)));
+            assert!(windows_decodes(codec, layout(10, (1, 1), false, false)));
+            assert!(!windows_decodes(codec, layout(12, (1, 1), false, false)), "{codec:?} 12 bits");
+            assert!(!windows_decodes(codec, layout(8, (1, 0), false, false)), "{codec:?} 4:2:2");
+            assert!(!windows_decodes(codec, layout(8, (0, 0), false, false)), "{codec:?} 4:4:4");
+            assert!(!windows_decodes(codec, layout(8, (0, 0), false, true)), "{codec:?} G, B, R");
+            assert!(windows_decodes(codec, None), "{codec:?} unknown: Windows'");
+        }
+        assert!(windows_decodes(VideoCodec::Av1, layout(8, (1, 1), true, false)));
+        assert!(!windows_decodes(VideoCodec::Av1, layout(10, (1, 1), true, false)));
+        assert_eq!(h273_of_mf(2, 4, 1), Some((1, 1, 1)), "Windows' Matroska source's BT.709 (its \"2.2\")");
         assert_eq!(h273_of_mf(0, 0, 0), None);
         assert_eq!(h273_of_mf(9, 15, 4), Some((9, 16, 9)), "HDR10");
         assert_eq!(h273_of_mf(2, 5, 1), Some((1, 1, 1)));
         assert_eq!(h273_of_mf(0, 16, 0), Some((2, 18, 2)), "HLG alone");
         assert!(own_container(b"OggS\0\x02") && own_container(b"DKIF\0\0") && !own_container(b"\x1aE\xdf\xa3"));
+    }
+
+    /// (stage 18) An Ogg's Theora layout read from its first page (the fixtures FFmpeg made, kompoz-gpu's
+    /// tests/video), Windows' Theora decoder taking 4:2:0 alone; none of a page that isn't Theora's.
+    #[test]
+    fn theora_layouts_are_read_from_the_ogg() {
+        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+        for (name, chroma) in [("theora-420", (1, 1)), ("theora-422", (1, 0)), ("theora-444", (0, 0))] {
+            let head = std::fs::read(videos.join(format!("{name}.ogv"))).expect("the fixture");
+            let layout = ogg_theora_layout(&head[..head.len().min(4096)]);
+            assert_eq!(layout.map(|l| (l.chroma_shift, l.bit_depth)), Some((chroma, 8)), "{name}");
+            assert_eq!(windows_decodes(VideoCodec::Theora, layout), chroma == (1, 1), "{name}");
+        }
+        // (a Vorbis stream's first page; cut short)
+        let mut vorbis = b"OggS\0\x02".to_vec();
+        vorbis.extend([0u8; 20]);
+        vorbis.extend([1u8, 30]);
+        vorbis.extend(b"\x01vorbis");
+        vorbis.extend([0u8; 23]);
+        assert_eq!(ogg_theora_layout(&vorbis), None);
+        assert_eq!(ogg_theora_layout(&vorbis[..20]), None);
     }
 }

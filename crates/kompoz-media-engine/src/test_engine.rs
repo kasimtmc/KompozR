@@ -8,8 +8,8 @@
 //! `remember_video_player_state`).
 
 use crate::engine::{
-    FrameDecoder, FrameLoader, GpuVideoFrame, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame,
-    VideoOutput, set_playback_engine_factory,
+    FrameDecoder, FrameLoader, GpuVideoFrame, MediaInfo, NativeVideoSurface, PlaybackEngine, PlaybackSession,
+    SessionListener, VideoFrame, VideoOutput, set_playback_engine_factory,
 };
 use crate::types::{EqualizerBand, PlaybackStats, SeekMode, TrackType};
 use std::cell::{Cell, RefCell};
@@ -117,6 +117,7 @@ impl PlaybackEngine for TestEngine {
             effects: RefCell::new(Vec::new()),
             skips_silence: Cell::new(false),
             output_level_db: Cell::new(None),
+            native: RefCell::new(Vec::new()),
         });
         self.sessions.borrow_mut().push(session.clone());
         session
@@ -160,6 +161,8 @@ pub struct TestSession {
     effects: RefCell<Vec<(f32, Vec<EqualizerBand>)>>,
     skips_silence: Cell<bool>,
     output_level_db: Cell<Option<f32>>,
+    /// (stage 18) The native surfaces it was told to show its video in, in order.
+    native: RefCell<Vec<Option<NativeVideoSurface>>>,
 }
 
 /// A float as Kotlin writes it (`1.0`, `0.25`): what Nucleus's command logs read.
@@ -192,6 +195,13 @@ impl TestSession {
     pub fn ready(&self, duration_ms: i64, width: i32, height: i32) {
         let info = MediaInfo { mime_type: Some("video/avc".into()), ..MediaInfo::new(duration_ms, width, height) };
         self.listener.on_ready(info);
+    }
+    /// (stage 18) Reports it ready as every engine does a picture stored `stored_width` × `stored_height` and turned
+    /// `quarter_turns` clockwise (a phone's portrait clip: its display matrix, its rotation tag): its size as shown,
+    /// turned — what the surfaces lay it out by, a native layer's included.
+    pub fn ready_turned(&self, duration_ms: i64, stored_width: i32, stored_height: i32, quarter_turns: i32) {
+        let (w, h) = if quarter_turns & 1 == 1 { (stored_height, stored_width) } else { (stored_width, stored_height) };
+        self.ready(duration_ms, w, h);
     }
     /// Reports it ready as Nucleus's `ready()` does by default: 10 s, 320 × 240.
     pub fn ready_default(&self) {
@@ -255,6 +265,11 @@ impl TestSession {
     /// The output level it measures (none: it can't).
     pub fn set_output_level_db(&self, level: Option<f32>) {
         self.output_level_db.set(level);
+    }
+
+    /// (stage 18) The native surfaces it was told to show its video in (none: taken away), in order.
+    pub fn native_surfaces(&self) -> Vec<Option<NativeVideoSurface>> {
+        self.native.borrow().clone()
     }
 
     /// Whether it was told something after its release (what the contract forbids; Nucleus's FakeSession throws).
@@ -350,6 +365,13 @@ impl PlaybackSession for TestSession {
     }
     fn video_output(&self) -> Option<VideoOutput> {
         self.output.clone()
+    }
+    fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
+        if self.released.get() {
+            self.misused.set(true);
+        }
+        self.native.borrow_mut().push(surface);
+        true
     }
     fn release(&self) {
         self.released.set(true);

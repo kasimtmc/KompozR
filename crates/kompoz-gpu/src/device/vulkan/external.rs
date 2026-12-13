@@ -234,18 +234,37 @@ impl VulkanDevice {
     }
 
     /// A shared Direct3D 11 texture (its NT handle: the decoder's, open while the frame lives) imported where it is
-    /// (VK_KHR_external_memory_win32, D3D11_TEXTURE: a dedicated allocation of the texture's own memory), one RGB
-    /// plane; the decoder flushed and waited for its writes before handing the frame over.
+    /// (VK_KHR_external_memory_win32, D3D11_TEXTURE: a dedicated allocation of the texture's own memory): one RGB
+    /// plane, or (stage 18) a YCbCr one's planes — P010 / P016, NV12 — as views of one multi-planar image
+    /// (MUTABLE_FORMAT, each plane's view R16 / RG16 or R8 / RG8), where the driver imports it so (its own word:
+    /// VkExternalImageFormatProperties); the decoder flushed and waited for its writes before handing the frame over.
     #[cfg(windows)]
     fn import_d3d11(&mut self, frame: &GpuVideoFrame, handle: usize) -> Option<Imported> {
         let (format, views) = plane_formats(frame.format)?;
-        if views.len() != 1 {
+        let multi = views.len() > 1;
+        if multi && !self.external_support.ycbcr {
+            log(&format!(
+                "kompoz: video: a shared Direct3D 11 {:?} texture: no multi-planar images here",
+                frame.format
+            ));
             return None;
         }
         let win32 = self.external_memory_win32.as_ref()?;
         let handle_type = vk::ExternalMemoryHandleTypeFlags::D3D11_TEXTURE;
+        let mut list: Vec<vk::Format> = vec![format];
+        list.extend(views.iter().map(|v| v.0).filter(|f| *f != format));
+        let flags = if multi { vk::ImageCreateFlags::MUTABLE_FORMAT } else { vk::ImageCreateFlags::empty() };
+        if multi && !self.d3d11_importable(format, flags, &list, (frame.width, frame.height)) {
+            log(&format!(
+                "kompoz: video: a {}x{} shared Direct3D 11 {:?} texture can't be imported on this device",
+                frame.width, frame.height, frame.format
+            ));
+            return None;
+        }
         let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(handle_type);
-        let info = vk::ImageCreateInfo::default()
+        let mut format_list = vk::ImageFormatListCreateInfo::default().view_formats(&list);
+        let mut info = vk::ImageCreateInfo::default()
+            .flags(flags)
             .image_type(vk::ImageType::TYPE_2D)
             .format(format)
             .extent(vk::Extent3D { width: frame.width as u32, height: frame.height as u32, depth: 1 })
@@ -257,7 +276,11 @@ impl VulkanDevice {
             .sharing_mode(vk::SharingMode::EXCLUSIVE)
             .initial_layout(vk::ImageLayout::UNDEFINED)
             .push_next(&mut external);
-        // SAFETY: a valid info for the device (VK_KHR_external_memory_win32 enabled).
+        if multi {
+            info = info.push_next(&mut format_list);
+        }
+        // SAFETY: a valid info for the device (VK_KHR_external_memory_win32 enabled; a multi-planar one's import
+        // checked supported).
         let image = unsafe { self.device.create_image(&info, None) }.ok()?;
         let mut handle_props = vk::MemoryWin32HandlePropertiesKHR::default();
         // SAFETY: the handle is the frame's shared texture's, open; the handle type the extension's.
@@ -289,12 +312,24 @@ impl VulkanDevice {
             }
             Some(memory)
         });
-        let view = memory.and_then(|_| {
-            self.plane_view(image, views[0].0, vk::ImageAspectFlags::COLOR, vk::SamplerYcbcrConversion::null())
-        });
-        let (Some(memory), Some(view)) = (memory, view) else {
+        let plane_aspects = [vk::ImageAspectFlags::PLANE_0, vk::ImageAspectFlags::PLANE_1];
+        let mut made: Vec<(vk::ImageView, Format, i32, i32)> = Vec::new();
+        if memory.is_some() {
+            for (i, &(view_format, plane_format)) in views.iter().enumerate() {
+                let aspect = if multi { plane_aspects[i] } else { vk::ImageAspectFlags::COLOR };
+                let (w, h) = frame.format.plane_size(i, frame.width, frame.height);
+                match self.plane_view(image, view_format, aspect, vk::SamplerYcbcrConversion::null()) {
+                    Some(view) => made.push((view, plane_format, w, h)),
+                    None => break,
+                }
+            }
+        }
+        let Some(memory) = memory.filter(|_| made.len() == views.len()) else {
             // SAFETY: nothing uses them.
             unsafe {
+                for (view, ..) in made {
+                    self.device.destroy_image_view(view, None);
+                }
                 if let Some(m) = memory {
                     self.device.free_memory(m, None);
                 }
@@ -303,7 +338,7 @@ impl VulkanDevice {
             log(&format!("kompoz: video: a shared Direct3D 11 texture ({:?}) can't be imported", frame.format));
             return None;
         };
-        let planes = self.register_planes(vec![(view, views[0].1, frame.width, frame.height)]);
+        let planes = self.register_planes(made);
         Some(Imported {
             images: vec![(image, vk::ImageAspectFlags::COLOR)],
             memories: vec![memory],
@@ -314,6 +349,44 @@ impl VulkanDevice {
             conversion: vk::SamplerYcbcrConversion::null(),
             queue: vk::QUEUE_FAMILY_EXTERNAL,
         })
+    }
+
+    /// (stage 18) Whether an image of `format` with `flags` (and, MUTABLE, viewed as `views`) can be imported from a
+    /// shared Direct3D 11 texture at `width` × `height` (the device's own word: VkExternalImageFormatProperties).
+    #[cfg(windows)]
+    fn d3d11_importable(
+        &self,
+        format: vk::Format,
+        flags: vk::ImageCreateFlags,
+        views: &[vk::Format],
+        (width, height): (i32, i32),
+    ) -> bool {
+        let handle_type = vk::ExternalMemoryHandleTypeFlags::D3D11_TEXTURE;
+        let mut external_info = vk::PhysicalDeviceExternalImageFormatInfo::default().handle_type(handle_type);
+        let mut list = vk::ImageFormatListCreateInfo::default().view_formats(views);
+        let mut info = vk::PhysicalDeviceImageFormatInfo2::default()
+            .format(format)
+            .ty(vk::ImageType::TYPE_2D)
+            .tiling(vk::ImageTiling::OPTIMAL)
+            .usage(vk::ImageUsageFlags::SAMPLED)
+            .flags(flags)
+            .push_next(&mut external_info);
+        if flags.contains(vk::ImageCreateFlags::MUTABLE_FORMAT) {
+            info = info.push_next(&mut list);
+        }
+        let mut external_props = vk::ExternalImageFormatProperties::default();
+        let mut props = vk::ImageFormatProperties2::default().push_next(&mut external_props);
+        // SAFETY: a query of the device's physical device, its structs chained as the extensions say.
+        let ok = unsafe {
+            self.instance.instance.get_physical_device_image_format_properties2(self.choice.physical, &info, &mut props)
+        }
+        .is_ok();
+        let max = props.image_format_properties.max_extent;
+        let memory = external_props.external_memory_properties;
+        ok && width as u32 <= max.width
+            && height as u32 <= max.height
+            && memory.external_memory_features.contains(vk::ExternalMemoryFeatureFlags::IMPORTABLE)
+            && memory.compatible_handle_types.contains(handle_type)
     }
 
     /// The import of `key` taken from the decoder's queue for this frame (once a frame), its planes.

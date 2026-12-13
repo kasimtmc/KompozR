@@ -165,6 +165,150 @@ fn vp9_is_key_frame(data: &[u8]) -> bool {
     read() == 0
 }
 
+/// (stage 18) What a stream's pictures are, as its headers say (no decoding): what a platform looks at before
+/// handing it to a decoder of its own that may take only some (Windows' VP9 and AV1 decoders: 4:2:0 at 8 or 10 bits).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StreamLayout {
+    /// 8, 10 or 12.
+    pub bit_depth: u8,
+    /// Chroma's subsampling, log2 across and down: (1, 1) 4:2:0, (1, 0) 4:2:2, (0, 1) 4:4:0, (0, 0) 4:4:4.
+    pub chroma_shift: (u8, u8),
+    /// Luma alone.
+    pub monochrome: bool,
+    /// G, B, R planes (VP9's sRGB colour space, AV1's identity matrix), not Y'CbCr.
+    pub rgb: bool,
+}
+
+/// (stage 18) The layout of a stream of `codec` from its decoder's `config` (AV1's `av1C`, Theora's headers) and its
+/// first key frame: none where they don't say.
+pub fn stream_layout(codec: VideoCodec, config: &[u8], key_frame: &[u8]) -> Option<StreamLayout> {
+    stream_headers(codec, config, key_frame).map(|(layout, _)| layout)
+}
+
+/// (stage 18) The colours a stream's frames are, `height` high, from its headers (`config` and its first key frame,
+/// as [`stream_layout`] reads them: no decoding) and what its container says (`hints`): what KompozR's decoder of it
+/// shows them in — for a platform's decoder of the same stream whose frames say less (Windows' AV1 and VP9 decoders
+/// say no chroma siting, VP9's no matrix). None where the headers aren't read here.
+pub fn stream_color(
+    codec: VideoCodec,
+    config: &[u8],
+    key_frame: &[u8],
+    hints: &StreamHints,
+    height: i32,
+) -> Option<kompoz_graphics::video::VideoColor> {
+    stream_headers(codec, config, key_frame).map(|(_, color)| color.color(hints, height))
+}
+
+/// A stream's layout and colours as its headers say.
+fn stream_headers(
+    codec: VideoCodec,
+    config: &[u8],
+    key_frame: &[u8],
+) -> Option<(StreamLayout, kompoz_graphics::video::software::BitstreamColor)> {
+    use kompoz_graphics::video::ChromaSiting;
+    use kompoz_graphics::video::software::BitstreamColor;
+    let color = |h273, full_range, chroma_siting| BitstreamColor { h273, full_range, chroma_siting, hdr: None };
+    match codec {
+        // (VP8: BT.601's matrix, limited range, as kompoz-vpx's decoder takes every stream)
+        VideoCodec::Vp8 => Some((
+            StreamLayout { bit_depth: 8, chroma_shift: (1, 1), monochrome: false, rgb: false },
+            color((2, 2, 5), false, None),
+        )),
+        VideoCodec::Vp9 => vp9_headers(key_frame).map(|(layout, h273, full)| (layout, color(h273, full, None))),
+        #[cfg(feature = "av1")]
+        VideoCodec::Av1 => {
+            // (the key frame's sequence header, else the av1C record's configOBUs, after its 4 bytes)
+            let info = kompoz_av1::parse_sequence_header(key_frame)
+                .or_else(|_| kompoz_av1::parse_sequence_header(config.get(4..).unwrap_or_default()))
+                .ok()?;
+            let siting = info
+                .color
+                .chroma_siting
+                .map(|s| ChromaSiting { horizontal_center: s.horizontal_center, vertical_top: !s.vertical_center });
+            Some((
+                StreamLayout {
+                    bit_depth: info.bit_depth,
+                    chroma_shift: (info.subsampling.x, info.subsampling.y),
+                    monochrome: info.monochrome,
+                    rgb: info.color.h273.2 == 0,
+                },
+                color(info.color.h273, info.color.full_range, siting),
+            ))
+        }
+        #[cfg(feature = "theora")]
+        VideoCodec::Theora => {
+            // (its three headers, Xiph-laced: the identification header says the layout and colour space; chroma
+            // centred, limited range, as the specification says)
+            let headers = xiph_unlace(config).filter(|h| h.len() == 3)?;
+            let decoder = kompoz_theora::TheoraDecoder::new(headers).ok()?;
+            let info = decoder.info();
+            let chroma_shift = info.pixel_format.chroma_shift();
+            let siting = ChromaSiting { horizontal_center: chroma_shift.0 == 1, vertical_top: chroma_shift.1 != 1 };
+            Some((
+                StreamLayout { bit_depth: 8, chroma_shift, monochrome: false, rgb: false },
+                color(info.color_space.h273(), false, Some(siting)),
+            ))
+        }
+        #[allow(unreachable_patterns)]
+        _ => {
+            let _ = config;
+            None
+        }
+    }
+}
+
+/// A VP9 key frame's colour configuration (VP9 bitstream 6.2: the uncompressed header's color_config): its layout,
+/// H.273's code points of its colour space (the matrix: VP9 says no primaries or transfer) and its range; none for
+/// other frames.
+fn vp9_headers(data: &[u8]) -> Option<(StreamLayout, (u8, u8, u8), bool)> {
+    let mut at = 0usize;
+    let mut read = |n: usize| -> Option<u32> {
+        let mut v = 0;
+        for _ in 0..n {
+            let byte = *data.get(at / 8)?;
+            v = (v << 1) | u32::from((byte >> (7 - at % 8)) & 1);
+            at += 1;
+        }
+        Some(v)
+    };
+    if read(2)? != 2 {
+        return None;
+    }
+    let profile = read(1)? | (read(1)? << 1);
+    if profile == 3 && read(1)? != 0 {
+        return None;
+    }
+    // (show_existing_frame, then frame_type: 0 a key frame; show_frame, error_resilient_mode; the sync code)
+    if read(1)? != 0 || read(1)? != 0 {
+        return None;
+    }
+    read(2)?;
+    if read(24)? != 0x49_83_42 {
+        return None;
+    }
+    let bit_depth = if profile >= 2 { if read(1)? == 1 { 12 } else { 10 } } else { 8 };
+    // (color_space 7: sRGB, G, B, R planes, 4:4:4, full range)
+    let space = read(3)?;
+    let rgb = space == 7;
+    let (chroma_shift, full) = if rgb {
+        ((0, 0), true)
+    } else {
+        let full = read(1)? == 1;
+        (if profile == 1 || profile == 3 { (read(1)? as u8, read(1)? as u8) } else { (1, 1) }, full)
+    };
+    // (as kompoz-vpx's decoder names them: CS_BT_601, BT_709, SMPTE_170, SMPTE_240, BT_2020, sRGB)
+    let h273 = match space {
+        1 => (2, 2, 5),
+        2 => (2, 2, 1),
+        3 => (2, 2, 6),
+        4 => (2, 2, 7),
+        5 => (2, 2, 9),
+        7 => (1, 13, 0),
+        _ => (2, 2, 2),
+    };
+    Some((StreamLayout { bit_depth, chroma_shift, monochrome: false, rgb }, h273, full))
+}
+
 /// Whether an AV1 temporal unit carries a sequence header (what an encoder puts before each key frame, where
 /// decoding can start): its OBUs walked (AV1 5.3, low-overhead format).
 fn av1_has_sequence_header(mut data: &[u8]) -> bool {

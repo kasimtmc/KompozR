@@ -150,8 +150,14 @@ enum Inner {
     Vorbis(Box<kompoz_vorbis::VorbisDecoder>),
     #[cfg(feature = "flac")]
     Flac(Box<kompoz_flac::FlacDecoder>),
+    /// (stage 18) A FLAC stream's bytes as they come, not framed (see [`SoundDecoder::stream`]).
+    #[cfg(feature = "flac")]
+    FlacStream(Box<FlacStream>),
     #[cfg(feature = "mp3")]
     Mpeg(Box<kompoz_mp3::Mp3Decoder>),
+    /// (stage 18) MPEG audio's bytes as they come, many frames a piece (see [`SoundDecoder::stream`]).
+    #[cfg(feature = "mp3")]
+    MpegStream(Box<MpegStream>),
     Pcm(PcmFormat),
     /// (stage 18) Samples decoded elsewhere (the web's decoding worker): [`SoundDecoder::decoded`]'s packets.
     Decoded,
@@ -166,6 +172,166 @@ fn opus_head(rate: u32, channels: usize) -> Vec<u8> {
     head.extend(0i16.to_le_bytes());
     head.push(0);
     head
+}
+
+/// (stage 18) A FLAC configuration made of what a platform says of a stream whose metadata it keeps none of
+/// (Windows' FLAC source: a type of rate, channels and bits per sample, no user data): `fLaC` and a STREAMINFO of
+/// those, its block sizes the format's whole range, its length and MD5 unknown. Each frame's header says its block
+/// size and, nearly always, its rate and bits; this STREAMINFO is read only where a header refers to it for them.
+/// None where they can't be FLAC's (a rate past 2^20 - 1 Hz, 1 to 8 channels, 4 to 32 bits).
+pub fn flac_config(rate: u32, channels: usize, bits: u32) -> Option<Vec<u8>> {
+    if rate == 0 || rate >= 1 << 20 || !(1..=8).contains(&channels) || !(4..=32).contains(&bits) {
+        return None;
+    }
+    let mut c = b"fLaC\x80\x00\x00\x22".to_vec();
+    c.extend(16u16.to_be_bytes()); // (min block)
+    c.extend(u16::MAX.to_be_bytes()); // (max block)
+    c.extend([0; 6]); // (min and max frame: unknown)
+    let packed = (rate as u64) << 44 | ((channels as u64 - 1) << 41) | ((bits as u64 - 1) << 36);
+    c.extend(packed.to_be_bytes());
+    c.extend([0; 16]); // (MD5: not computed)
+    Some(c)
+}
+
+/// (stage 18) A FLAC stream read from its bytes as a platform hands them over without framing them (Windows' FLAC
+/// source gives the file's bytes in pieces of its own size, its metadata blocks first): the bytes kept until a whole
+/// frame is there, each frame then decoded. The stream's own STREAMINFO is read where its `fLaC` comes; the one the
+/// decoder was made with (of the type's rate, channels and bits) serves until then.
+#[cfg(feature = "flac")]
+struct FlacStream {
+    decoder: kompoz_flac::FlacDecoder,
+    /// The bytes not decoded yet.
+    held: Vec<u8>,
+    /// Past the metadata blocks (or none were there).
+    framed: bool,
+    /// The bytes taken in since a frame was last decoded (those passed over looking for one, and those held).
+    since_frame: usize,
+}
+
+#[cfg(feature = "flac")]
+impl FlacStream {
+    /// How many bytes may come without a frame in them before the stream is taken as no FLAC (a damaged one): RFC
+    /// 9639's largest frame and some.
+    const MAX_WITHOUT_FRAME: usize = 4 << 20;
+
+    /// `bytes` taken in; every whole frame decoded into `out`; the sample frames decoded.
+    fn decode(&mut self, bytes: &[u8], out: &mut Vec<f32>) -> Result<usize, String> {
+        self.held.extend_from_slice(bytes);
+        self.since_frame += bytes.len();
+        if !self.framed {
+            if self.held.len() >= 4 && self.held[..4] != *b"fLaC" {
+                self.framed = true;
+            } else {
+                match kompoz_flac::Metadata::parse_native(&self.held) {
+                    Ok((meta, used)) => {
+                        self.decoder = kompoz_flac::FlacDecoder::new(&meta.stream_info);
+                        self.held.drain(..used);
+                        self.framed = true;
+                    }
+                    Err(kompoz_flac::Error::Truncated) => return Ok(0),
+                    Err(e) => return Err(format!("FLAC metadata: {e}")),
+                }
+            }
+        }
+        let mut frames = 0;
+        let mut at = 0;
+        loop {
+            // (a frame starts with its sync code: what comes before one isn't a frame's)
+            let Some(start) = (at..self.held.len().saturating_sub(1))
+                .find(|&i| self.held[i] == 0xFF && self.held[i + 1] & 0xFE == 0xF8)
+            else {
+                at = self.held.len().saturating_sub(1);
+                break;
+            };
+            at = start;
+            match self.decoder.frame_len(&self.held[at..]) {
+                Ok(Some(len)) => {
+                    frames += self.decoder.decode(&self.held[at..at + len], out).map_err(|e| e.to_string())?;
+                    at += len;
+                    self.since_frame = self.held.len() - at;
+                }
+                Ok(None) => break,
+                // (a sync code that isn't a frame's: looked for again past it)
+                Err(_) => at += 1,
+            }
+        }
+        self.held.drain(..at);
+        if self.since_frame > Self::MAX_WITHOUT_FRAME {
+            // (what is held goes too: the next bytes start afresh, and the error is said once per 4 MB)
+            self.held.clear();
+            self.since_frame = 0;
+            return Err("no FLAC frame in 4 MB".into());
+        }
+        Ok(frames)
+    }
+
+    /// After a seek: the bytes held belong to where the stream was.
+    fn reset(&mut self) {
+        self.held.clear();
+        self.since_frame = 0;
+        self.decoder.reset();
+    }
+}
+
+/// (stage 18) MPEG audio read from its bytes as a platform hands them over, many frames a piece (Windows' MP3
+/// source gives about a second of frames each sample): the bytes kept until a whole frame is there, each frame then
+/// decoded in turn — Layer III's bit reservoir reaches into the frames before, so none may be passed over. A
+/// Xing/Info or VBRI frame (the encoder's, at the stream's start) decodes to nothing.
+#[cfg(feature = "mp3")]
+struct MpegStream {
+    decoder: kompoz_mp3::Mp3Decoder,
+    /// The bytes not decoded yet.
+    held: Vec<u8>,
+    /// The bytes taken in since a frame was last decoded.
+    since_frame: usize,
+}
+
+#[cfg(feature = "mp3")]
+impl MpegStream {
+    /// How many bytes may come without a frame in them before the stream is taken as no MPEG audio.
+    const MAX_WITHOUT_FRAME: usize = 1 << 20;
+
+    fn decode(&mut self, bytes: &[u8], out: &mut Vec<f32>) -> Result<usize, String> {
+        self.held.extend_from_slice(bytes);
+        self.since_frame += bytes.len();
+        let mut frames = 0;
+        let mut at = 0;
+        while at + 4 <= self.held.len() {
+            let Some(h) = kompoz_mp3::FrameHeader::parse(&self.held[at..]) else {
+                at += 1;
+                continue;
+            };
+            let len = match h.frame_len {
+                0 => match kompoz_mp3::FrameHeader::free_format_len(&self.held[at..]) {
+                    Some(len) => len,
+                    None => break,
+                },
+                len => len,
+            };
+            if at + len > self.held.len() {
+                break;
+            }
+            let frame = &self.held[at..at + len];
+            if kompoz_mp3::VbrInfo::parse(frame).is_none() {
+                frames += self.decoder.decode(frame, out).map_err(|e| e.to_string())?;
+            }
+            at += len;
+            self.since_frame = self.held.len() - at;
+        }
+        self.held.drain(..at);
+        if self.since_frame > Self::MAX_WITHOUT_FRAME {
+            self.held.clear();
+            self.since_frame = 0;
+            return Err("no MPEG audio frame in 1 MB".into());
+        }
+        Ok(frames)
+    }
+
+    fn reset(&mut self) {
+        self.held.clear();
+        self.since_frame = 0;
+        self.decoder.reset();
+    }
 }
 
 /// A Vorbis comment header without comments (what a stream's two other headers are completed with).
@@ -268,6 +434,46 @@ impl SoundDecoder {
         Ok(decoder)
     }
 
+    /// (stage 18) A decoder of a stream's bytes as a platform hands them over, not one frame a packet (Windows'
+    /// sources: FLAC's the file's bytes in pieces of its own size, its metadata first; MPEG audio's about a second of
+    /// frames a piece), `config` [`SoundDecoder::new`]'s: each [`decode`](Self::decode) takes a piece and decodes
+    /// the frames it completes. FLAC and MPEG audio; the others as [`new`](Self::new) makes them (their packets are
+    /// framed).
+    pub fn stream(codec: SoundCodec, config: &[u8], rate: u32, channels: usize) -> Result<SoundDecoder, SoundError> {
+        let inner = match codec {
+            #[cfg(feature = "flac")]
+            SoundCodec::Flac => {
+                let (meta, _) =
+                    kompoz_flac::Metadata::parse_native(config).map_err(|e| format!("FLAC metadata: {e}"))?;
+                let decoder = kompoz_flac::FlacDecoder::new(&meta.stream_info);
+                Inner::FlacStream(Box::new(FlacStream { decoder, held: Vec::new(), framed: false, since_frame: 0 }))
+            }
+            #[cfg(feature = "mp3")]
+            SoundCodec::Mpeg { .. } => Inner::MpegStream(Box::new(MpegStream {
+                decoder: kompoz_mp3::Mp3Decoder::new(),
+                held: Vec::new(),
+                since_frame: 0,
+            })),
+            _ => return SoundDecoder::new(codec, config, rate, channels),
+        };
+        let mut decoder = SoundDecoder { inner, codec, rate, channels: channels.max(1) };
+        decoder.refresh();
+        Ok(decoder)
+    }
+
+    /// Whether its packets are a stream's bytes, not one frame each ([`flac_stream`](Self::flac_stream)'s).
+    pub fn takes_bytes(&self) -> bool {
+        #[cfg(feature = "flac")]
+        if let Inner::FlacStream(_) = self.inner {
+            return true;
+        }
+        #[cfg(feature = "mp3")]
+        if let Inner::MpegStream(_) = self.inner {
+            return true;
+        }
+        false
+    }
+
     /// (stage 18) A decoder of `codec`'s sound decoded elsewhere (the web's decoding worker decodes it off the page's
     /// thread): each packet is [`decoded_packet`]'s — the rate and channels of its samples, then the samples —, its
     /// samples given as they are, the rate and channels following them.
@@ -284,8 +490,12 @@ impl SoundDecoder {
             Inner::Vorbis(d) => (d.sample_rate(), d.channels()),
             #[cfg(feature = "flac")]
             Inner::Flac(d) => (d.sample_rate(), d.channels()),
+            #[cfg(feature = "flac")]
+            Inner::FlacStream(d) => (d.decoder.sample_rate(), d.decoder.channels()),
             #[cfg(feature = "mp3")]
             Inner::Mpeg(d) => (d.sample_rate(), d.channels()),
+            #[cfg(feature = "mp3")]
+            Inner::MpegStream(d) => (d.decoder.sample_rate(), d.decoder.channels()),
             Inner::Pcm(_) | Inner::Decoded => (self.rate, self.channels),
         };
         if rate > 0 {
@@ -318,8 +528,12 @@ impl SoundDecoder {
             Inner::Vorbis(d) => d.decode(packet, out).map_err(|e| e.to_string())?,
             #[cfg(feature = "flac")]
             Inner::Flac(d) => d.decode(packet, out).map_err(|e| e.to_string())?,
+            #[cfg(feature = "flac")]
+            Inner::FlacStream(d) => d.decode(packet, out)?,
             #[cfg(feature = "mp3")]
             Inner::Mpeg(d) => d.decode(packet, out).map_err(|e| e.to_string())?,
+            #[cfg(feature = "mp3")]
+            Inner::MpegStream(d) => d.decode(packet, out)?,
             Inner::Pcm(f) => pcm(*f, self.channels, packet, out),
             Inner::Decoded => {
                 let Some((rate, channels, samples)) = of_decoded_packet(packet) else {
@@ -357,8 +571,12 @@ impl SoundDecoder {
             Inner::Vorbis(d) => d.reset(),
             #[cfg(feature = "flac")]
             Inner::Flac(d) => d.reset(),
+            #[cfg(feature = "flac")]
+            Inner::FlacStream(d) => d.reset(),
             #[cfg(feature = "mp3")]
             Inner::Mpeg(d) => d.reset(),
+            #[cfg(feature = "mp3")]
+            Inner::MpegStream(d) => d.reset(),
             Inner::Pcm(_) | Inner::Decoded => {}
         }
     }

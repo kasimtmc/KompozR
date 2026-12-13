@@ -142,7 +142,8 @@ jobs:
           bash "$RUNNER_TEMP/check-shots.sh" shots/x11
       # (stage 17 V7) The video's native layer on Weston: the showcase's KOMPOZ_MEDIA_CHECK=native window (the bars
       # clip in a NativeLayer video surface, green controls drawn over it) shot by Weston's own screenshooter (the
-      # compositor's picture: the window's hole showing the waylandsink subsurface under it) and its colours checked.
+      # compositor's picture: the window's hole showing the waylandsink subsurface under it) and its colours checked;
+      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut).
       - name: The video's native layer on Weston (GStreamer's waylandsink under the window), shot by the compositor
         run: |
           sudo apt-get install -y --no-install-recommends gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
@@ -168,9 +169,9 @@ jobs:
           grep -E "kompoz: |waylandsink|GStreamer-Wayland" shots/native/showcase.log | grep -v "WARN  *default\|pulse\|jack\|oss\|openal" | head -n 80 || true
           grep -q "the first frame reached the native layer's sink" shots/native/showcase.log || { echo "no frame reached waylandsink"; exit 1; }
           shot=$(ls shots/native/wayland-screenshot-*.png | head -n 1)
-          python3 scripts/check-native-layer.py --blended "$shot"
+          python3 scripts/check-native-layer.py --blended --layout shots/native/showcase.log "$shot"
       # (stage 17 V7) The same on X11 (Xvfb): a child window an X video sink draws into, cut where the green controls
-      # are; the screen shot by ImageMagick's import.
+      # are; the screen shot by ImageMagick's import; (stage 18) each bar where the logged layout puts it.
       - name: The video's native layer on X11 (an X video sink's child window under the app's controls), shot
         if: success() || failure()
         run: |
@@ -188,7 +189,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x1024x24" bash "$RUNNER_TEMP/native-x11.sh"
           grep -E "kompoz: media" shots/native-x11/showcase.log | head -n 20 || true
           grep -q "the first frame reached the native layer's sink" shots/native-x11/showcase.log || { echo "no frame reached the X sink"; exit 1; }
-          python3 scripts/check-native-layer.py shots/native-x11/screen.png
+          python3 scripts/check-native-layer.py --layout shots/native-x11/showcase.log shots/native-x11/screen.png
       - name: The Counter's shots on Weston and Xvfb
         if: always()
         uses: actions/upload-artifact@v4
@@ -873,7 +874,8 @@ jobs:
       # through DirectComposition: Media Foundation presenting into a composition swapchain, the content of a visual
       # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
       # from the screen as DWM composites it, its colours checked: the bars, the green controls, the translucent band
-      # blended with the bars.
+      # blended with the bars; (stage 18) each bar where the check's logged layout puts it (FillBounds stretched,
+      # Crop cut).
       - name: The video's native layer (a DirectComposition visual under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
@@ -894,7 +896,8 @@ jobs:
             $bmp.Save("target/tmp/native-layer/screen.png", [System.Drawing.Imaging.ImageFormat]::Png)'
           wait "$app" || true
           grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
-          python scripts/check-native-layer.py --blended target/tmp/native-layer/screen.png
+          python scripts/check-native-layer.py --blended --layout target/tmp/native-layer/showcase.log \
+            target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls: System Media Transport Controls of a hidden window of KompozR's,
       # told metadata, the playing state and the volume, its buttons' handlers registered and removed (Nucleus's
       # WindowsMediaControlNativeTest). Required here (wine has no SMTC).
@@ -1064,7 +1067,8 @@ jobs:
         run: cargo test -p kompoz-platform --test avfoundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
-      # its colours checked: the bars, the green controls, the translucent band blended with the bars.
+      # its colours checked: the bars, the green controls, the translucent band blended with the bars;
+      # (stage 18) each bar where the check's logged layout puts it (FillBounds stretched, Crop cut).
       - name: The video's native layer (AVPlayerLayer under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
@@ -1080,7 +1084,8 @@ jobs:
           wait "$app" || true
           grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
           sips -s format png -s formatOptions default target/tmp/native-layer/screen.png --out target/tmp/native-layer/screen8.png > /dev/null || true
-          python3 scripts/check-native-layer.py --blended target/tmp/native-layer/screen.png
+          python3 scripts/check-native-layer.py --blended --layout target/tmp/native-layer/showcase.log \
+            target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls on macOS: Now Playing told a track and its state, read back from
       # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
       - name: The system's media controls on Now Playing
@@ -1224,7 +1229,8 @@ jobs:
         if: success() || failure()
         run: cargo xtask web media-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (stage 17 V7: the video's native layer — the <video> under the canvas, the green controls over it through the
-      # canvas's hole — shot as Chrome composites the page, over the DevTools pipe)
+      # canvas's hole — shot as Chrome composites the page, over the DevTools pipe; (stage 18) each
+      # bar where the layout the page logged puts it)
       - name: The video's native layer under the canvas, shot by Chrome
         if: matrix.browser == 'chrome' && (success() || failure())
         run: |
