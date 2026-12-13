@@ -348,6 +348,14 @@ impl kompoz_ui::platform::PlatformCallbacks for LayerPlatform {
 /// Where a native layer is placed for a `width` × `height` video (shown size) with `scale` in the 200 × 100 surface:
 /// the layer's last place, and the part of the picture the session was told shows.
 fn native_place_of(scale: ContentScale, width: i32, height: i32) -> (IntRect, Option<IntRect>, PicturePart) {
+    native_place_with(scale, move |session| session.ready(10_000, width, height))
+}
+
+/// [`native_place_of`] with the session made ready by `ready`.
+fn native_place_with(
+    scale: ContentScale,
+    ready: impl FnOnce(&kompoz_media_engine::test_engine::TestSession),
+) -> (IntRect, Option<IntRect>, PicturePart) {
     let engine = TestEngine::with_video();
     engine.install();
     let slot: Slot = Rc::default();
@@ -375,7 +383,7 @@ fn native_place_of(scale: ContentScale, width: i32, height: i32) -> (IntRect, Op
     open(&p, "a.mp4");
     rule.wait_for_idle();
     let session = engine.last();
-    session.ready(10_000, width, height);
+    ready(&session);
     assert!(wait_until(&rule, || p.has_media()));
     rule.wait_for_idle();
     let layer = platform.layer.borrow().clone().expect("a native layer was made");
@@ -433,6 +441,30 @@ fn a_native_layer_is_placed_as_each_content_scale_says() {
     assert!(!part.is_whole());
     let (b, _, part) = native_place_of(ContentScale::FillBounds, 9, 16);
     assert_eq!(b, IntRect::new(0, 0, 200, 100));
+    assert!(part.is_whole());
+}
+
+fn a_turned_videos_native_layer_has_the_turned_pictures_shape() {
+    // (a phone's portrait clip: stored 1920 × 1080, turned a quarter clockwise — shown 1080 × 1920, as the engines
+    // report it; the native layer laid out by that shape, as the frames drawn as content are)
+    let turned = |session: &kompoz_media_engine::test_engine::TestSession| session.ready_turned(10_000, 1920, 1080, 1);
+    // Fit: a narrow upright picture in the middle of the 200 × 100 surface, all of it shown.
+    let (b, v, part) = native_place_with(ContentScale::Fit, turned);
+    assert_eq!((b, v), (IntRect::new(72, 0, 128, 100), Some(IntRect::new(0, 0, 56, 100))));
+    assert_eq!((part.width, part.height), (56, 100), "the part is one of the turned picture");
+    assert!(part.is_whole());
+    assert_eq!(part.cut_of_turned(1920, 1080, 1, false), (0, 0, 0, 0));
+    // Crop: as wide as the surface, cut above and below — of the stored picture, its left and right (a sink that
+    // turns after cutting is given those; one that cuts after turning, the turned picture's top and bottom).
+    let (b, v, part) = native_place_with(ContentScale::Crop, turned);
+    assert_eq!((b, v), (IntRect::new(0, -128, 200, 228), Some(IntRect::new(0, 128, 200, 228))));
+    assert_eq!(part, PicturePart { width: 200, height: 356, left: 0, top: 128, right: 200, bottom: 228 });
+    assert_eq!(part.cut_of(1080, 1920), (0, 690, 0, 690), "cut after the turn");
+    assert_eq!(part.cut_of_turned(1920, 1080, 1, false), (690, 0, 690, 0), "cut before the turn");
+    // Turned half way: the stored shape (wide), the cut the same sides turned over.
+    let half = |session: &kompoz_media_engine::test_engine::TestSession| session.ready_turned(10_000, 1920, 1080, 2);
+    let (b, _, part) = native_place_with(ContentScale::Fit, half);
+    assert_eq!(b, IntRect::new(11, 0, 189, 100));
     assert!(part.is_whole());
 }
 
@@ -802,6 +834,10 @@ fn main() {
         ),
         ("a_native_layer_is_placed_as_each_content_scale_says", a_native_layer_is_placed_as_each_content_scale_says),
         ("a_native_layer_follows_the_videos_size", a_native_layer_follows_the_videos_size),
+        (
+            "a_turned_videos_native_layer_has_the_turned_pictures_shape",
+            a_turned_videos_native_layer_has_the_turned_pictures_shape,
+        ),
         ("the_state_goes_with_its_composition", the_state_goes_with_its_composition),
         ("a_preview_shows_a_placeholder", a_preview_shows_a_placeholder),
         ("a_thumbnail_is_a_frame_fitted", a_thumbnail_is_a_frame_fitted),

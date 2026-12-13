@@ -745,7 +745,8 @@ ama KompozR'ın kırpmaları, dönüşümleri, saydamlığı ve etkileri resme u
 (altyazılar, üst katman, yarı saydam denetimler ve gölgeleri) resimle karışır; yalnızca X11'de yarı saydam bir kısım
 orada resmi değil uygulamanın karesini gösterir. Resim `content_scale` neyse öyle ölçeklenir, içerik olarak çizilen
 kareler gibi: yüzey resim kadar büyüktür, ortalanır ve taştığı yerde kutu onu keser (Crop); kendi siyah şeritleri
-yoktur (kenar boşlukları yüzeyin altına çizileni gösterir).
+yoktur (kenar boşlukları yüzeyin altına çizileni gösterir). Döndürülmüş saklanan bir video (bir telefonun dikey
+çekimi) orada da dik gösterilir; yüzey döndürülmüş resmin biçimindedir.
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
 Her platform için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 

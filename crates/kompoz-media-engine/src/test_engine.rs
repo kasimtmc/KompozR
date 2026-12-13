@@ -196,6 +196,13 @@ impl TestSession {
         let info = MediaInfo { mime_type: Some("video/avc".into()), ..MediaInfo::new(duration_ms, width, height) };
         self.listener.on_ready(info);
     }
+    /// (stage 18) Reports it ready as every engine does a picture stored `stored_width` × `stored_height` and turned
+    /// `quarter_turns` clockwise (a phone's portrait clip: its display matrix, its rotation tag): its size as shown,
+    /// turned — what the surfaces lay it out by, a native layer's included.
+    pub fn ready_turned(&self, duration_ms: i64, stored_width: i32, stored_height: i32, quarter_turns: i32) {
+        let (w, h) = if quarter_turns & 1 == 1 { (stored_height, stored_width) } else { (stored_width, stored_height) };
+        self.ready(duration_ms, w, h);
+    }
     /// Reports it ready as Nucleus's `ready()` does by default: 10 s, 320 × 240.
     pub fn ready_default(&self) {
         self.ready(10_000, 320, 240);

@@ -430,7 +430,12 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   picture, centred, cut by the surface's box where it goes past (Crop, FillWidth, FillHeight), the hole only where the
   picture is; a Wayland subsurface isn't cut by its window, so it is the part that shows and a videocrop in front of
   waylandsink cuts the rest away, a crop meta the sink shows through its viewport — paused, the frame shown has its
-  meta set again, or is decoded again where it has none): Android, ExoPlayer into an `AndroidExternalSurface` behind
+  meta set again, or is decoded again where it has none; a video stored turned is shown upright, the layer the turned
+  picture's shape — waylandsink turns it itself from GStreamer 1.24 (`rotate-method`: the buffer's transform, no
+  copy; before 1.24 a videoflip in front of it, a copy), a videoflip in front of the X sinks, the renderer on Windows
+  where Media Foundation gives the stored picture (needs the layers' Vulkan renderer: without one it shows as stored),
+  AVFoundation, the browser and Android's decoder by themselves — checked on Linux only (waylandsink's transform and
+  cut in a nested KWin); macOS, Windows, the web and Android untried): Android, ExoPlayer into an `AndroidExternalSurface` behind
   the window; Wayland, GStreamer's waylandsink in a subsurface below the window's (the window composited with its
   alpha while it has one; converted into shared memory where the compositor takes no dmabufs); the web, the `<video>`
   element in a box under the canvas; macOS, an AVPlayerLayer under the view's Metal layer (the view backed by a plain
