@@ -426,15 +426,18 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Vorbis'inki libvorbis'e, MP3'ünkü (Katman I, II, III; MPEG-1, 2 ve 2.5) mpg123'e karşı denetlenir: sınamaları
   çalıştıran makinedekilerden başka kodlayıcıların yaptığı akışlar, yalnızca aynı biçimleri paylaştıkları kadarıyla
   sınanmıştır.
-- HDR (PQ, HLG; Windows'ta scRGB): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
+- HDR (PQ, HLG): SDR ekranda SDR beyazına ton eşlenir (BT.2390 EETF, BT.2020 BT.709'a); ekran HDR
   ise HDR gösterilir (`LocalHdrCapabilities`: macOS'ta EDR payı, Windows'ta monitörde HDR açık; Linux'ta
   `KOMPOZ_HDR=1` ile): HDR video gösterilirken pencere HDR renk uzayına geçer (Vulkan HDR10 ya da scRGB takas zinciri
   ve içeriğin üst verisi, Metal EDR), 2 sn sonra geri döner; `KOMPOZ_HDR=0` SDR'de tutar. SDR beyazı BT.2408'in 203
   cd/m²'si sayılır. Elde HDR ekran yoktu: HDR takas zincirleri gerçek bir ekranda sınanmadı; kodlamalar ve ton eşleme
-  lavapipe'te piksel piksel sınandı. Windows: HDR ortam motorun scRGB'si olarak gelir, HEVC sistemin
-  eklentisini ister (CI sunucusunda yok: HDR sınaması orada onu atlar; VP9 ve AV1, aşama 18'den beri onlar olmadan
-  KompozR'ın çözücüleriyle oynar). Android: ExoPlayer bir ImageReader'a (PRIVATE,
-  GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün dış biçimi bir YCbCr çevirimiyle
+  lavapipe'te piksel piksel sınandı. Windows: HDR ortam Windows'un çözücüsünün verdiği gibi gelir (renkleriyle P010 ya
+  da P016 Direct3D 11 dokuları; ortam motorundaki bir KompozR video etkisi onları alır, çiziciyle paylaşır ya da çizici
+  başka bir bağdaştırıcıdaysa belleğe okur; bir Radeon'da sınandı) — motorun kendi dönüşümü HDR'ı Windows'un gösterdiği
+  ekrana ton eşler, o yüzden yalnızca SDR ortamda kullanılır —, HEVC sistemin eklentisini ister (CI sunucusunda yok: HDR
+  sınaması orada onu atlar; VP9 ve AV1, aşama 18'den beri onlar olmadan KompozR'ın çözücüleriyle oynar). Android:
+  ExoPlayer bir ImageReader'a (PRIVATE, GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün
+  dış biçimi bir YCbCr çevirimiyle
   örneklenir (Xiaomi 14 Ultra'da HDR10+ ve Dolby Vision'ın kendi çözücüsüyle birlikte sınandı; emülatörün sürücüsü
   kendi çözücülerinin renk düzlemlerini yanlış yerleşimle okur: orada kareler bellekten geçer); alamayan cihaz kalıcı
   olarak GLES ile RGBA kopyalarına döner; HDR video gösterilirken pencerenin renk kipi HDR olur (Android 8+, HDR
@@ -551,7 +554,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   motoru onu çözücüsüne verdiği örneklerden okur (HEVC/H.264 SEI, AV1 üst veri OBU'ları); çözücüleri onu resimleriyle
   vermeyen ExoPlayer, GStreamer, Media Foundation ve AVFoundation için dosyanın kendi örneklerinden her karenin ortam
   zamanında okunur (MP4/MOV örnek tabloları, Matroska blokları ve VP9'un BlockAdditional'ı; ExoPlayer'ın kareleri ortam
-  zamanlarıyla kare üst veri dinleyicisi üzerinden eşleşir; Windows'un scRGB kareleri de ton eşlemelerini sahnenin
+  zamanlarıyla kare üst veri dinleyicisi üzerinden eşleşir; Windows'un kareleri de ton eşlemelerini sahnenin
   tepesine göre yapar) — masaüstünde yerel dosyalar, Android'de NDK motorunun okuduğu her kaynak. Web'de HDR10+ yoktur:
   tarayıcılar ne bir karenin dinamik üst verisini (WebCodecs'in `VideoFrame.colorSpace`'i yalnızca ana renkleri,
   aktarımı, matrisi ve aralığı tutar) ne de bir öğenin ortamının örneklerini verir, HDR'ı kendileri ton eşler. Dolby

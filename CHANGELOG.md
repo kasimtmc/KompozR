@@ -232,6 +232,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   metadata); Media Foundation sessions show them as decoded instead of the media engine's RGB conversion (no more 10-bit
   cap on 12-bit RGB, no averaged chroma); Android shows them in a native SurfaceView with their data space and HDR10
   metadata.
+- Windows' HDR media (PQ, HLG: HEVC, VP9 and AV1 through Windows' decoders) come to the renderer as the decoder gave
+  them — 10-bit P010 (12-bit P016) Direct3D 11 textures with their colours and HDR10 metadata, kept by a video effect
+  of KompozR's in the media engine (`IMFMediaEngineEx::InsertVideoEffect`), shared with the renderer (imported as
+  multi-planar Vulkan images) or read back where it is on another adapter —, so only KompozR tone maps them: the
+  engine's scRGB conversion tone mapped them to the display Windows shows (a Radeon on Windows 11: 1000 cd/m² came out
+  as ~270 with Windows' HDR off, as the panel's 400 with it on) and KompozR then mapped them again. Native layers draw
+  them too; SDR media keep the engine's conversion.
 - Native video layers show KompozR's frames as decoded on Windows (DirectComposition, drawn by KompozR's renderer; scRGB
   on HDR monitors; thumbnails too) and Android (a pool of hardware buffers, RGB drawn on the GPU, colour transforms and
   looks applied); `Device::import_target` and `kompoz_gpu::video_layer` draw into another API's buffer.

@@ -49,7 +49,7 @@ use kompoz_media_engine::{
     ColorRange, ExtensionRendererMode, GpuVideoFrame, VideoBuffer, VideoColor, VideoPixelFormat, YCbCrMatrix,
 };
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 
 /// (stage 18) How many times a transform of ours took a stream to decode (its input type set) in this process:
@@ -155,6 +155,12 @@ pub(super) struct SessionLink {
     /// How many input types of its a transform of ours took (tests).
     #[allow(dead_code)]
     pub(super) taken: AtomicU64,
+    /// (stage 18) A video decoder of ours decodes its picture (its frames come from it, not from the video effect's
+    /// copies of Windows' decoder's: [`media_video_tap`](super::media_video_tap)).
+    own_video: AtomicBool,
+    /// (stage 18) The video stream's transfer as its source says it (Media Foundation's enum; 0 unknown), once the
+    /// session is ready: the video effect's, where a decoder's output type doesn't say it.
+    stream_transfer: AtomicU32,
 }
 
 static LINKS: Mutex<Vec<(u64, Weak<SessionLink>)>> = Mutex::new(Vec::new());
@@ -170,6 +176,8 @@ impl SessionLink {
             frames: Mutex::new(VecDeque::new()),
             color: Mutex::new(None),
             taken: AtomicU64::new(0),
+            own_video: AtomicBool::new(false),
+            stream_transfer: AtomicU32::new(0),
         });
         let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
         links.retain(|(_, l)| l.strong_count() > 0);
@@ -199,7 +207,23 @@ impl SessionLink {
         unsafe { t.GetUINT64(&KOMPOZ_SESSION) }.ok().and_then(SessionLink::of_token)
     }
 
-    fn push(&self, time: i64, frame: Arc<GpuVideoFrame>) {
+    /// (stage 18) Whether a video decoder of ours decodes the session's picture.
+    pub(super) fn own_video(&self) -> bool {
+        self.own_video.load(Ordering::Acquire)
+    }
+
+    /// (stage 18) The video stream's transfer (Media Foundation's enum; 0 unknown).
+    pub(super) fn stream_transfer(&self) -> u32 {
+        self.stream_transfer.load(Ordering::Acquire)
+    }
+
+    /// (stage 18) What the video stream's source says its transfer is.
+    pub(super) fn set_stream_transfer(&self, transfer: u32) {
+        self.stream_transfer.store(transfer, Ordering::Release);
+    }
+
+    /// A frame decoded for the session, shown at `time` (100 ns units), kept until it is shown.
+    pub(super) fn push(&self, time: i64, frame: Arc<GpuVideoFrame>) {
         let mut frames = self.frames.lock().unwrap_or_else(|e| e.into_inner());
         if frames.len() >= KEPT_FRAMES {
             frames.pop_front();
@@ -207,7 +231,8 @@ impl SessionLink {
         frames.push_back((time, frame));
     }
 
-    fn clear(&self) {
+    /// What was kept let go of (a seek).
+    pub(super) fn clear(&self) {
         self.frames.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
 
@@ -906,6 +931,7 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
         s.durations.clear();
         if let Some(link) = &link {
             link.taken.fetch_add(1, Ordering::Relaxed);
+            link.own_video.store(true, Ordering::Release);
         }
         OPENED.fetch_add(1, Ordering::Relaxed);
         super::media_player::media_log(|| {

@@ -9,12 +9,15 @@
 //! sometimes never hands a paused engine its frame), a live stream's seekable window, the subtitle cues showing, and
 //! the frames: when the engine has a new one (`OnVideoStreamTick`), `TransferVideoFrame` writes it into a Direct3D 11
 //! texture of the session's (the engine decodes on the GPU through a DXGI device manager: hardware, else WARP) — RGBA,
-//! or half floats in scRGB for HDR media (its range kept: 1.0 is 80 cd/m²) —, a ring of them shared (NT handles)
-//! where the renderer's Vulkan device is on the same adapter and imports them (stage 17 V7): the frame handed to the
-//! session's [`VideoOutput`] is the texture itself, written and waited for, sampled where it is, and the texture is
-//! written again only once the renderer let go of it. Where the renderer can't import it (another adapter, a software
-//! Vulkan), the texture is read back into memory (the renderer uploads it). Frames are turned by the renderer as the
-//! stream's rotation says.
+//! or half floats in scRGB for HDR media where nothing better is had (its range kept: 1.0 is 80 cd/m²) —, a ring of
+//! them shared (NT handles) where the renderer's Vulkan device is on the same adapter and imports them (stage 17 V7):
+//! the frame handed to the session's [`VideoOutput`] is the texture itself, written and waited for, sampled where it
+//! is, and the texture is written again only once the renderer let go of it. Where the renderer can't import it
+//! (another adapter, a software Vulkan), the texture is read back into memory (the renderer uploads it). Frames are
+//! turned by the renderer as the stream's rotation says. (stage 18) HDR media's frames (PQ, HLG) are the decoder's own
+//! instead: a video effect of ours in the engine ([`super::media_video_tap`]) keeps each as decoded (P010 / P016), and
+//! the session shows it by its time — the engine's conversion tone maps HDR to the display Windows shows, and only
+//! KompozR's renderer should.
 //!
 //! The engine's own events (`IMFMediaEngineNotify`, on Media Foundation's worker threads) only read and report:
 //! every engine command runs under the session's lock, from the UI thread or the render thread, never inside a
@@ -58,6 +61,7 @@ use super::media_decoder::{self, Registration, SessionExtension, SessionLink};
 use super::media_effect::AudioEffect;
 use super::media_proxy;
 use super::media_sound_decoder::{self, SoundRegistration};
+use super::media_video_tap::VideoTap;
 use crate::media_text;
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
@@ -1368,6 +1372,9 @@ impl Shared {
                     stored = stream_u64(ex, i, &MF_MT_FRAME_SIZE).map(|s| ((s >> 32) as u32, s as u32));
                     // (stage 17 V7) HDR (PQ: MFVideoTransFunc_2084 = 15, HLG = 16): its frames in scRGB half floats.
                     let transfer = stream_u64(ex, i, &MF_MT_TRANSFER_FUNCTION).unwrap_or(0);
+                    if let Some(link) = &self.link {
+                        link.set_stream_transfer(transfer as u32);
+                    }
                     if transfer == 15 || transfer == 16 {
                         let level = |key| stream_u64(ex, i, key).map_or(0.0, |v| v as f32);
                         let hdr = HdrMetadata {
@@ -2052,6 +2059,22 @@ impl Shared {
             Err(shared) => return shared,
         };
         self.color.apply(&mut frame, Some(pts / 10));
+        // (stage 18) HDR10's static metadata the decoder's type didn't carry: the stream's
+        if frame.is_hdr()
+            && let Some(stream) = *lock(&self.hdr)
+        {
+            let mut hdr = frame.color.hdr.unwrap_or_default();
+            let fill = |v: &mut f32, from: f32| {
+                if *v <= 0.0 {
+                    *v = from;
+                }
+            };
+            fill(&mut hdr.max_mastering_luminance, stream.max_mastering_luminance);
+            fill(&mut hdr.min_mastering_luminance, stream.min_mastering_luminance);
+            fill(&mut hdr.max_content_light_level, stream.max_content_light_level);
+            fill(&mut hdr.max_frame_average_light_level, stream.max_frame_average_light_level);
+            frame.color.hdr = Some(hdr);
+        }
         let turn = self.stream_turn.load(Ordering::Acquire);
         frame.quarter_turns = (turn / 90) as i32 % 4;
         if turn % 180 == 90 {
@@ -2768,6 +2791,15 @@ fn open_session(
             // SAFETY: the new engine (no source yet), given a transform of ours it keeps a reference to.
             let inserted = unsafe { ex.InsertAudioEffect(&effect, true) };
             shared.effect_in.store(inserted.is_ok(), Ordering::Release);
+            // (stage 18) Our video effect: HDR frames go to the session as Windows' decoder gave them (only KompozR
+            // tone maps them; see `media_video_tap`); optional: a source whose picture can't go through it plays
+            // without it (its HDR frames then as the engine converts them).
+            if !audio_only && let Some(link) = &shared.link {
+                let tap = VideoTap::transform(link.clone());
+                // SAFETY: as above.
+                let inserted = unsafe { ex.InsertVideoEffect(&tap, true) };
+                media_log(|| format!("video effect inserted: {inserted:?}"));
+            }
         }
         inner.engine = Some(engine.clone());
     }
