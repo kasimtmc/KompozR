@@ -447,7 +447,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   `KOMPOZ_HDR=1` ile sınandı), yoksa SDR (reddeden tarayıcıya bir daha sorulmaz).
 - Video yüzeyi varsayılan olarak kareleri içerik olarak çizer (`VideoSurfaceType::Texture`, media3'ün `TextureView`
   yolu: kırpılır, etkilerin altında). `VideoSurfaceType::NativeLayer` (media3'ün `SurfaceView` yolu) videoyu
-  sistemin birleştirdiği kendi katmanında gösterir (dikdörtgen dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok; sığdırılır, `FillBounds` gerer): Android'de ExoPlayer pencerenin
+  sistemin birleştirdiği kendi katmanında gösterir (dikdörtgen dışında KompozR kırpması, resimde dönüşüm, saydamlık ya da etki yok; (stage 18) `content_scale` neyse öyle ölçeklenir, içerik olarak çizilen kareler gibi — katman
+  resim kadar büyüktür, ortalanır, taştığı yerde yüzeyin kutusu keser (Crop, FillWidth, FillHeight), delik yalnızca
+  resmin olduğu yerdedir; Wayland'de alt yüzeyi penceresi kesmez, bu yüzden alt yüzey görünen kısımdır ve waylandsink'in
+  önündeki bir videocrop gerisini keser, bu bir kırpma metasıdır ve hedef onu görünüm alanından (viewport) gösterir —
+  duraklatılmışken gösterilen karenin metası yeniden ayarlanır, metası yoksa kare yeniden çözülür): Android'de ExoPlayer pencerenin
   arkasındaki bir `AndroidExternalSurface`'a; Wayland'de GStreamer'ın waylandsink'i pencereninkinin altındaki bir alt
   yüzeye (katman varken pencere alfasıyla birleştirilir; birleştirici dmabuf almıyorsa paylaşılan belleğe çevrilir);
   web'de `<video>` öğesi tuvalin altındaki bir kutuya; macOS'ta görünümün Metal katmanının altındaki bir AVPlayerLayer'a

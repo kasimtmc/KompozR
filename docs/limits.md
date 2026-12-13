@@ -429,7 +429,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The video surface draws frames as content by default (`VideoSurfaceType::Texture`, media3's `TextureView` way:
   clipped, under effects). `VideoSurfaceType::NativeLayer` (media3's `SurfaceView` way) shows it in a layer of the
   system's own, composited by the system (no KompozR clipping beyond the rectangle, no transforms, alpha or effects
-  on the picture; scaled to fit, `FillBounds` stretches): Android, ExoPlayer into an `AndroidExternalSurface` behind
+  on the picture; (stage 18) scaled as `content_scale` says, as frames drawn as content are — the layer as big as the
+  picture, centred, cut by the surface's box where it goes past (Crop, FillWidth, FillHeight), the hole only where the
+  picture is; a Wayland subsurface isn't cut by its window, so it is the part that shows and a videocrop in front of
+  waylandsink cuts the rest away, a crop meta the sink shows through its viewport — paused, the frame shown has its
+  meta set again, or is decoded again where it has none): Android, ExoPlayer into an `AndroidExternalSurface` behind
   the window; Wayland, GStreamer's waylandsink in a subsurface below the window's (the window composited with its
   alpha while it has one; converted into shared memory where the compositor takes no dmabufs); the web, the `<video>`
   element in a box under the canvas; macOS, an AVPlayerLayer under the view's Metal layer (the view backed by a plain

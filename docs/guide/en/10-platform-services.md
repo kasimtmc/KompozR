@@ -743,8 +743,10 @@ under the macOS view's Metal layer, a DirectComposition visual under the Windows
 DirectComposition while it has one); on X11 a child window over the content cut where the app draws — the decoder's
 buffers composited by the system: the least power and copies, but KompozR's clips, transforms, alpha and effects don't
 reach the picture. What the app draws over it (the subtitles, the overlay, translucent controls and their shadows)
-blends with the picture, except on X11, where a translucent part shows the app's frame there instead. Where the
-platform has no such surface the frames are drawn as content.
+blends with the picture, except on X11, where a translucent part shows the app's frame there instead. The picture is
+scaled as `content_scale` says, as frames drawn as content are: the surface is as big as the picture, centred and cut
+by the box where it goes past (Crop), with no black bars of its own (letterboxing shows what is drawn under the
+surface). Where the platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
 
 KompozR's own software decoders for VP8 and VP9 (`kompoz-vpx`, for where a platform has no decoder of its own), their

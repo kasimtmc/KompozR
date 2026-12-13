@@ -3395,15 +3395,16 @@ class WebPlatform {
         if (this.canvas) this.canvas.dataset.kompozLayers = String(this.layers.size);
     }
 
-    // A session's <video> shown in layer `id` (fitted to it), or (0) taken out again: its frames then copied into
-    // the canvas as before.
+    // A session's <video> shown in layer `id` (filling it, stretched: stage 18, the layer is the picture's shape as
+    // the app lays it out, its content scale applied — the box cuts what goes past), or (0) taken out again: its
+    // frames then copied into the canvas as before.
     mediaLayer(handle, id) {
         const m = this.media.get(handle);
         if (!m || m.audioOnly) return 0;
         const l = id && this.layers ? this.layers.get(id) : null;
         if (l) {
             Object.assign(m.v.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
-                objectFit: "contain", display: "block" });
+                objectFit: "fill", display: "block" });
             l.inner.appendChild(m.v);
             m.layer = id;
         } else {

@@ -8,8 +8,8 @@
 //! `remember_video_player_state`).
 
 use crate::engine::{
-    FrameDecoder, FrameLoader, GpuVideoFrame, MediaInfo, PlaybackEngine, PlaybackSession, SessionListener, VideoFrame,
-    VideoOutput, set_playback_engine_factory,
+    FrameDecoder, FrameLoader, GpuVideoFrame, MediaInfo, NativeVideoSurface, PlaybackEngine, PlaybackSession,
+    SessionListener, VideoFrame, VideoOutput, set_playback_engine_factory,
 };
 use crate::types::{EqualizerBand, PlaybackStats, SeekMode, TrackType};
 use std::cell::{Cell, RefCell};
@@ -117,6 +117,7 @@ impl PlaybackEngine for TestEngine {
             effects: RefCell::new(Vec::new()),
             skips_silence: Cell::new(false),
             output_level_db: Cell::new(None),
+            native: RefCell::new(Vec::new()),
         });
         self.sessions.borrow_mut().push(session.clone());
         session
@@ -160,6 +161,8 @@ pub struct TestSession {
     effects: RefCell<Vec<(f32, Vec<EqualizerBand>)>>,
     skips_silence: Cell<bool>,
     output_level_db: Cell<Option<f32>>,
+    /// (stage 18) The native surfaces it was told to show its video in, in order.
+    native: RefCell<Vec<Option<NativeVideoSurface>>>,
 }
 
 /// A float as Kotlin writes it (`1.0`, `0.25`): what Nucleus's command logs read.
@@ -257,6 +260,11 @@ impl TestSession {
         self.output_level_db.set(level);
     }
 
+    /// (stage 18) The native surfaces it was told to show its video in (none: taken away), in order.
+    pub fn native_surfaces(&self) -> Vec<Option<NativeVideoSurface>> {
+        self.native.borrow().clone()
+    }
+
     /// Whether it was told something after its release (what the contract forbids; Nucleus's FakeSession throws).
     pub fn used_after_release(&self) -> bool {
         self.misused.get()
@@ -350,6 +358,13 @@ impl PlaybackSession for TestSession {
     }
     fn video_output(&self) -> Option<VideoOutput> {
         self.output.clone()
+    }
+    fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {
+        if self.released.get() {
+            self.misused.set(true);
+        }
+        self.native.borrow_mut().push(surface);
+        true
     }
     fn release(&self) {
         self.released.set(true);
