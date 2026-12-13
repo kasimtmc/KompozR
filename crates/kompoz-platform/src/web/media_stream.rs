@@ -1078,6 +1078,9 @@ mod page {
                 lanes.sort_by_key(|l| l.2);
                 if let Some((is_video, id, from)) = lanes.into_iter().next() {
                     match self.feed(is_video, &id, from).await {
+                        // (the sound's segment the element failed as it failed to play it: no longer fed, the picture
+                        // KompozR shows going on)
+                        Err(_) if !is_video && self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost()) => {}
                         Ok(true) => {
                             let lane = if is_video { &self.video } else { &self.audio };
                             lane.borrow_mut().tries = 0;
