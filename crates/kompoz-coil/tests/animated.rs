@@ -60,9 +60,15 @@ struct Screen {
 type Seen = Vec<(Option<[u8; 3]>, i64)>;
 
 impl Screen {
-    fn new(rule: KompozTestRule) -> Screen {
+    /// `content` in a viewport of `viewport` px, composed with the clock already the test's: the rule's own frames
+    /// (its clock advancing on its own while it waits for the picture's load on a worker thread, as many as that
+    /// takes in real time, and its keep check drawing) would start the animation at a time of the machine's speed.
+    /// It starts at the test's first draw.
+    fn new(content: impl Content + 'static, viewport: IntSize) -> Screen {
+        let rule = KompozTestRule::empty_with_viewport(viewport);
         rule.main_clock().set_auto_advance(false);
         rule.set_keep_check(false); // (it draws each frame, as a hidden window is not)
+        rule.set_content(content);
         Screen { rule, list: RefCell::new(DisplayList::new()), shown: Cell::new(None), draws: Cell::new(0) }
     }
 
@@ -132,7 +138,7 @@ fn builder(bytes: Vec<u8>) -> ImageRequestBuilder {
 /// counts its compositions.
 fn scrolling(request: ImageRequest, above: i32, scroll: &ScrollState, composed: &Rc<Cell<usize>>) -> Screen {
     let (scroll, composed) = (scroll.clone(), composed.clone());
-    Screen::new(KompozTestRule::with_viewport(
+    Screen::new(
         kompozable_lambda!(move || {
             let (request, composed) = (request.clone(), composed.clone());
             Column(
@@ -146,7 +152,7 @@ fn scrolling(request: ImageRequest, above: i32, scroll: &ScrollState, composed: 
             );
         }),
         IntSize::new(100, 100),
-    ))
+    )
 }
 
 fn screen(request: ImageRequest) -> Screen {
@@ -168,7 +174,9 @@ fn frames_are_shown_for_their_time() {
     s.run(50);
     assert_eq!((s.draw(), events.borrow().clone()), (Some(COLORS[0]), vec!["start"]));
     let (before, draws) = (composed.get(), s.draws.get());
-    let seen = s.run(580);
+    // (Started by the first draw, run(50)'s first frame at 16 ms: played twice, 350 ms each time, it ends at 716 ms;
+    // this ends at 704, in the last blue.)
+    let seen = s.run(640);
     assert_eq!(colors(&seen), [0, 1, 2, 0, 1, 2], "{seen:?}");
     for ((_, time), expected) in seen[1..5].iter().zip([200, 50, 100, 200]) {
         assert!((time - expected).abs() <= 17, "{seen:?}");
@@ -250,11 +258,14 @@ fn a_still_one_shows_the_first_frame() {
     assert!(colors(&screen(builder(file.clone()).build()).run(500)).len() > 3);
     assert!(image_cache_size() >= 2 * (4 * 2 * 4) + file.len());
 
-    let s = Screen::new(KompozTestRule::new(kompozable_lambda!(move || {
-        let loader = remember(|| ImageLoader::Builder(&PlatformContext::default()).allow_animation(false).build());
-        let request = builder(file.clone()).build();
-        Image(remember_async_image_painter_with(request, loader), None, modifier = Modifier.size(20.dp()));
-    })));
+    let s = Screen::new(
+        kompozable_lambda!(move || {
+            let loader = remember(|| ImageLoader::Builder(&PlatformContext::default()).allow_animation(false).build());
+            let request = builder(file.clone()).build();
+            Image(remember_async_image_painter_with(request, loader), None, modifier = Modifier.size(20.dp()));
+        }),
+        IntSize::new(400, 800),
+    );
     assert_eq!(colors(&s.run(500)), [0]);
 }
 
