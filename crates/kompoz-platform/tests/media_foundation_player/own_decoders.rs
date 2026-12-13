@@ -495,15 +495,37 @@ pub fn kompoz_hdr_frames_come_as_decoded() {
 /// Thumbnails (the engine's frame decoder) in every mode: AV1, VP9 and VP8 at their time (the frame there, by
 /// KompozR's decoder or Windows'), and HDR — HEVC, VP9 and AV1 HDR10, HLG — tone mapped for an SDR picture as the
 /// player shows it (each quadrant within a few codes of the specifications' colour), never the bare PQ / HLG codes
-/// made RGB.
+/// made RGB. A thumbnail comes exactly where a decoder is: KompozR's (AV1, VP9, VP8) but under OFF, and Windows' own
+/// where the system has one — HEVC's is a Store extension, on most PCs but not on a bare Windows (CI's), where the
+/// HEVC clips have no thumbnail in any mode.
 pub fn thumbnails_are_the_frames_shown() {
+    common::start_gpu();
+    let clips = ["sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv"];
+    let hdr_clips = ["hdr10.mp4", "hlg.mp4", "vp9-hdr10.webm", "av1-hdr10.mkv"];
+    // (whether Windows itself decodes a clip: an OFF player plays it)
+    let windows: Vec<&str> = clips
+        .iter()
+        .chain(&hdr_clips)
+        .copied()
+        .filter(|clip| {
+            let (_, playable, ours, t) = open(ExtensionRendererMode::OFF, &common::fixtures().join(clip));
+            assert!(!ours, "{clip}: OFF never takes KompozR's");
+            println!("  {clip}: Windows' own decoder: {playable} ({:?})", t.player.error());
+            playable
+        })
+        .collect();
+    // (KompozR's decoders: AV1, VP9 and VP8, not HEVC)
+    let has_decoder = |clip: &str, mode: ExtensionRendererMode| {
+        (!clip.ends_with(".mp4") && mode != ExtensionRendererMode::OFF) || windows.contains(&clip)
+    };
     for mode in [ExtensionRendererMode::PREFER, ExtensionRendererMode::ON, ExtensionRendererMode::OFF] {
         let decoder = engine(mode).frame_decoder().expect("frames decoded");
-        for clip in ["sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv"] {
+        for clip in clips {
             let path = common::fixtures().join(clip).display().to_string();
-            let Some(frame) = decoder(&path, 1_250, &Default::default()) else {
+            let frame = decoder(&path, 1_250, &Default::default());
+            assert_eq!(frame.is_some(), has_decoder(clip, mode), "{clip}: {mode:?}: a thumbnail where a decoder is");
+            let Some(frame) = frame else {
                 println!("  {clip}: {mode:?}: no thumbnail (no decoder in this mode)");
-                assert_eq!(mode, ExtensionRendererMode::OFF, "{clip}: {mode:?} has a decoder");
                 continue;
             };
             assert_eq!((frame.width, frame.height), (160, 96), "{clip}: {mode:?}");
@@ -511,11 +533,12 @@ pub fn thumbnails_are_the_frames_shown() {
         }
         let pq = [[509, 512, 512], [573, 512, 512], [723, 512, 512], [567, 477, 537]];
         let hlg = [[283, 512, 512], [502, 512, 512], [721, 512, 512], [706, 438, 566]];
-        for clip in ["hdr10.mp4", "hlg.mp4", "vp9-hdr10.webm", "av1-hdr10.mkv"] {
+        for clip in hdr_clips {
             let path = common::fixtures().join(clip).display().to_string();
-            let Some(frame) = decoder(&path, 500, &Default::default()) else {
+            let frame = decoder(&path, 500, &Default::default());
+            assert_eq!(frame.is_some(), has_decoder(clip, mode), "{clip}: {mode:?}: a thumbnail where a decoder is");
+            let Some(frame) = frame else {
                 println!("  {clip}: {mode:?}: no thumbnail (no decoder in this mode)");
-                assert_eq!(mode, ExtensionRendererMode::OFF, "{clip}: {mode:?} has a decoder");
                 continue;
             };
             assert_eq!((frame.width, frame.height), (128, 96), "{clip}: {mode:?}");
