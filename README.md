@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/kompozr-256.png" width="160" alt="KompozR logo"></p>
+
 # KompozR
 
 **KompozR** is a cross-platform application framework for **Rust** that brings **Jetpack Compose**'s runtime, Material 3, navigation, lifecycle, and tooling to apps written in **Rust** or in **Kotlin syntax compiled at build time**. Built without windowing or drawing middleware, it runs from a single codebase on its own Linux, Windows, macOS, Android, and web layers, backed by its own Vulkan/Metal/WebGPU renderer.

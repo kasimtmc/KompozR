@@ -36,7 +36,7 @@ fn main() -> ExitCode {
         state,
         true,
         showcase::TITLE.to_string(),
-        None,
+        window_icon(),
         false,
         false,
         true,
@@ -61,6 +61,13 @@ fn main() -> ExitCode {
             });
         }),
     ))
+}
+
+/// The window's icon, KompozR's logo (the 256 px one its packages and its Windows resources carry: the platform draws
+/// it at the sizes it shows).
+fn window_icon() -> Option<Rc<dyn kompoz::ui::draw::Painter>> {
+    let bitmap = kompoz::graphics::image::decode_to_image_bitmap(include_bytes!("../windows/icon-256.png"))?;
+    Some(Rc::new(kompoz::ui::draw::BitmapPainter::with_quality(bitmap, kompoz::graphics::FilterQuality::Low)))
 }
 
 /// On the web the showcase brings its fonts (fonts/: natively fontconfig's configuration of that directory names
