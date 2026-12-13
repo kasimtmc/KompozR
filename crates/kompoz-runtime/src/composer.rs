@@ -1825,9 +1825,11 @@ impl Composer {
         Self::destroy_in_call_order(st, parked);
     }
 
-    /// After a composition: forgets (reversed), saveable values whose composables (not providers) left gone,
-    /// remembered and effects, side effects, then the garbage.
+    /// After a composition: forgets (reversed), saveable values whose composables (not providers) left gone (by the
+    /// outermost composition applying: see [`Applying`](crate::saveable::Applying)), remembered and effects, side
+    /// effects, then the garbage.
     fn apply_changes(&self) {
+        let applying = crate::saveable::Applying::enter();
         let (forgets, after, side, garbage) = {
             let mut st = self.state.borrow_mut();
             (
@@ -1840,7 +1842,7 @@ impl Composer {
         for f in forgets.into_iter().rev() {
             f();
         }
-        crate::saveable::settle_saveables();
+        applying.settle();
         for f in after {
             f();
         }
@@ -1848,6 +1850,7 @@ impl Composer {
             f();
         }
         drop(garbage);
+        drop(applying); // (the outermost: what left since settled too)
     }
 }
 

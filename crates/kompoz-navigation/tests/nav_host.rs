@@ -446,6 +446,55 @@ fn nav_host_keeps_saveable_state_on_the_back_stack_and_in_saved_tabs() {
     assert!(rule.on_node_with_text("detay 0 0").exists());
 }
 
+/// A NavHost under a saveable state holder's key that leaves the composition for a while (an app's UI while
+/// picture-in-picture shows a video alone) and comes back: on the same entry (the controller kept above it), with
+/// its screen's `rememberSaveable` values (its scroll position).
+fn nav_host_left_and_back_under_a_holder_keeps_its_screens_state() {
+    let h = held();
+    let away = mutable_state_of(false);
+    let (hc, a) = (h.clone(), away.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let nav = remember_nav_controller();
+        *hc.borrow_mut() = Some(nav.clone());
+        let holder = remember_saveable_state_holder();
+        if a.get() {
+            Text("away");
+        } else {
+            holder.SaveableStateProvider("app", move || {
+                let (enter, exit) = snap_fade();
+                let (e, x) = (enter.clone(), exit.clone());
+                NavHost(
+                    nav.clone(),
+                    "a",
+                    modifier = Modifier.fill_max_size(),
+                    enter_transition = move |s: &NavTransitionScope| e(s),
+                    exit_transition = move |s: &NavTransitionScope| x(s),
+                    pop_enter_transition = Some(enter),
+                    pop_exit_transition = Some(exit),
+                    builder = |graph: &mut NavGraphBuilder| {
+                        graph.kompozable("a", |_, _| SaveableScreen("a"));
+                        graph.kompozable("b", |_, _| SaveableScreen("b"));
+                    },
+                );
+            });
+        }
+    }));
+    let nav = nav_of(&h);
+    nav.navigate("b");
+    rule.wait_for_idle();
+    rule.on_node_with_tag("b+").perform_click();
+    rule.on_node_with_tag("b+").perform_click();
+    assert!(rule.on_node_with_text("b 2 2").exists());
+    let id = nav.current_back_stack_entry().unwrap().id();
+    away.set(true);
+    rule.wait_for_idle();
+    assert!(rule.on_node_with_text("away").exists());
+    away.set(false);
+    rule.wait_for_idle();
+    assert_eq!(nav.current_back_stack_entry().unwrap().id(), id);
+    assert!(rule.on_node_with_text("b 2 0").exists(), "rememberSaveable came back, remember didn't");
+}
+
 // ---- C++ saveable_scroll_position_comes_back_with_its_entry -------------------------------------------------------
 
 fn saveable_scroll_position_comes_back_with_its_entry() {
@@ -1466,6 +1515,10 @@ fn main() {
             nav_host_keeps_saveable_state_on_the_back_stack_and_in_saved_tabs,
         ),
         ("saveable_scroll_position_comes_back_with_its_entry", saveable_scroll_position_comes_back_with_its_entry),
+        (
+            "nav_host_left_and_back_under_a_holder_keeps_its_screens_state",
+            nav_host_left_and_back_under_a_holder_keeps_its_screens_state,
+        ),
         (
             "view_models_of_navigation_entries_go_before_their_host",
             view_models_of_navigation_entries_go_before_their_host,

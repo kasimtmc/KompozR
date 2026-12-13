@@ -1431,6 +1431,41 @@ fn remember_saveable_comes_back_with_its_holders_key() {
     assert!(rule.has("a:5"), "{:?}", rule.names());
 }
 
+/// Content under a holder's key that leaves the composition for a while (the app's UI while picture-in-picture
+/// shows a video alone) comes back with its values — those of a holder inside it too (a NavHost's screens').
+fn remember_saveable_comes_back_with_an_outer_holders_key_through_an_inner_holder() {
+    let away = mutable_state_of(false);
+    let handles = Rc::new(RefCell::new(Vec::<MutableState<i32>>::new()));
+    let (a, h) = (away.clone(), handles.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let holder = remember_saveable_state_holder();
+        if a.get() {
+            Text("away");
+        } else {
+            let h = h.clone();
+            holder.SaveableStateProvider("app", move || {
+                let outer = remember_saveable(|| mutable_state_of(0));
+                let inner = remember_saveable_state_holder();
+                let h = h.clone();
+                inner.SaveableStateProvider("screen", move || {
+                    let count = remember_saveable(|| mutable_state_of(0));
+                    h.borrow_mut().push(count.clone());
+                    Text(format!("count={count} outer={outer}"));
+                });
+            });
+        }
+    }));
+    handles.borrow().last().unwrap().set(4);
+    rule.wait_for_idle();
+    assert!(rule.has("count=4 outer=0"));
+    away.set(true);
+    rule.wait_for_idle();
+    assert!(rule.has("away"));
+    away.set(false);
+    rule.wait_for_idle();
+    assert!(rule.has("count=4 outer=0"), "{:?}", rule.names());
+}
+
 /// The same composable in both hosts: its saved values are found by their place in it.
 #[kompozable]
 fn SavedText(handles: Rc<RefCell<Vec<MutableState<String>>>>) {
@@ -1651,6 +1686,7 @@ tests!(
     movable_content_made_anew_doesnt_run_the_old_ones_scopes,
     movable_content_called_twice_makes_a_second_instance,
     remember_saveable_comes_back_with_its_holders_key,
+    remember_saveable_comes_back_with_an_outer_holders_key_through_an_inner_holder,
     saved_state_outlives_the_host,
     remember_saveable_starts_again_when_its_inputs_change,
     remember_saveable_with_a_saver_of_its_own,
