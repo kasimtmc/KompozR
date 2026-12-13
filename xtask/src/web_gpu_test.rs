@@ -1,12 +1,13 @@
-//! `cargo xtask web-gpu-test [--firefox] [--gpu] [--release] [names…]`: kompoz-gpu's GPU tests (tests/gpu) in a
-//! browser, on WebGPU. The test binary is built for the web (wasm32-unknown-unknown on the web's pinned nightly,
-//! std rebuilt with unwinding, as `cargo check-web`), served with its page (tests/gpu/web: index.html, runner.js) and
-//! the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js) from a server of our own on 127.0.0.1, and
-//! opened in a headless browser: Chrome on SwiftShader's WebGPU (the CPU's, as lavapipe is natively), or with
-//! `--gpu` on the machine's GPU; Firefox with `--firefox`. The page sends back what the run prints (printed here as
-//! it comes), the pictures it writes (saved into target/web-gpu-test/: `<name>.actual.png`, `<name>.diff.png`, or
-//! the goldens with KOMPOZ_GOLDEN_UPDATE=1) and its result: the task fails if a check failed, or if nothing came
-//! back in time.
+//! `cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] [names…]`: kompoz-gpu's GPU tests
+//! (tests/gpu) in a browser, on WebGPU. The test binary is built for the web (wasm32-unknown-unknown on the web's
+//! pinned nightly, std rebuilt with unwinding, as `cargo check-web`), served with its page (tests/gpu/web:
+//! index.html, runner.js) and the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js) from a server
+//! of our own on 127.0.0.1, and opened in a headless browser: Chrome on SwiftShader's WebGPU (the CPU's, as lavapipe
+//! is natively), or with `--gpu` on the machine's GPU; Firefox with `--firefox`; WebKit (Safari's engine: WPE's
+//! MiniBrowser, Playwright's build) with `--webkit`. The page sends back what the run prints (printed here as it
+//! comes), the pictures it writes (saved into target/web-gpu-test/: `<name>.actual.png`, `<name>.diff.png`, or the
+//! goldens with KOMPOZ_GOLDEN_UPDATE=1) and its result: the task fails if a check failed, or if nothing came back in
+//! time.
 //!
 //! The tests' variables go in the page's query: KOMPOZ_GPU_REQUIRED=1 always (no device is a failure), and
 //! KOMPOZ_GPU_VALIDATION, KOMPOZ_GOLDEN_UPDATE, KOMPOZ_BLUR_WORST as set here; names choose the tests
@@ -14,6 +15,8 @@
 //!
 //!   KOMPOZ_CHROME=<binary>         Chrome (else google-chrome-stable, google-chrome, chromium on the PATH)
 //!   KOMPOZ_FIREFOX=<binary>        Firefox (else firefox on the PATH)
+//!   KOMPOZ_WEBKIT=<binary>         WebKit, WPE's MiniBrowser (else Playwright's newest: webkit-*/minibrowser-wpe/
+//!                                  MiniBrowser in PLAYWRIGHT_BROWSERS_PATH, else in ~/.cache/ms-playwright)
 //!   KOMPOZ_WEB_TOOLCHAIN=<name>    the toolchain built with (else nightly-2026-11-13 if installed, else nightly)
 //!   KOMPOZ_WEB_TIMEOUT=<seconds>   how long the run may take (1800)
 //!
@@ -36,11 +39,12 @@ enum Message {
 }
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
-    let firefox = args.contains(&"--firefox");
+    let browser = Browser::of(args)?;
     let gpu = args.contains(&"--gpu");
     let release = args.contains(&"--release");
     let names: Vec<&str> = args.iter().copied().filter(|a| !a.starts_with("--")).collect();
-    if let Some(unknown) = args.iter().find(|a| a.starts_with("--") && !["--firefox", "--gpu", "--release"].contains(a))
+    if let Some(unknown) =
+        args.iter().find(|a| a.starts_with("--") && !["--firefox", "--webkit", "--gpu", "--release"].contains(a))
     {
         return Err(format!("web-gpu-test: unknown option {unknown}"));
     }
@@ -72,7 +76,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     }
     let query: Vec<String> = query.iter().map(|(n, v)| format!("{n}={}", percent_encoded(v))).collect();
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
-    let mut browser = if firefox { open_firefox(&out, &url)? } else { open_chrome(&out, &url, gpu)? };
+    let mut browser = browser.open(&out, &url, gpu)?;
     println!("web-gpu-test: {url}");
 
     let timeout = std::env::var("KOMPOZ_WEB_TIMEOUT").ok().and_then(|s| s.parse().ok()).unwrap_or(1800u64);
@@ -269,6 +273,85 @@ pub(crate) fn open_firefox(out: &Path, url: &str) -> Result<Child, String> {
         .stderr(log)
         .spawn()
         .map_err(|e| format!("Firefox: {e}"))
+}
+
+/// Headless WebKit (Safari's engine): WPE's MiniBrowser, as Playwright builds it — no Playwright needed, the
+/// MiniBrowser opens the page's address itself. WebGPU asked for (`+WebGPU`, still off by default in WebKit's own
+/// builds; Linux's have no WebGPU behind it, so `navigator.gpu` stays missing there), in a profile of its own, the
+/// window Chrome's and Firefox's size. A video plays with its sound without a user's gesture (MiniBrowser's
+/// default). KOMPOZ_WEBKIT names what runs the browser itself (MiniBrowser: its wrapper `exec`s it), not
+/// Playwright's pw_run.sh, which runs it as a child: stopping the script would leave the browser running.
+pub(crate) fn open_webkit(out: &Path, url: &str) -> Result<Child, String> {
+    let binary = std::env::var_os("KOMPOZ_WEBKIT")
+        .map(PathBuf::from)
+        .or_else(playwright_webkit)
+        .ok_or("web-gpu-test: no WebKit (KOMPOZ_WEBKIT names WPE's MiniBrowser)")?;
+    let profile = out.join("webkit-profile");
+    let _ = std::fs::remove_dir_all(&profile);
+    let log = browser_log(out)?;
+    Command::new(binary)
+        .args(["--headless", "--size=1000x1000", "--features=+WebGPU"])
+        .arg(format!("--user-data-dir={}", profile.display()))
+        .arg(url)
+        .stdout(Stdio::null())
+        .stderr(log)
+        .spawn()
+        .map_err(|e| format!("WebKit: {e}"))
+}
+
+/// Playwright's newest WebKit's headless MiniBrowser (WPE's), where Playwright keeps its browsers.
+fn playwright_webkit() -> Option<PathBuf> {
+    let browsers = std::env::var_os("PLAYWRIGHT_BROWSERS_PATH")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache/ms-playwright")))?;
+    let mut builds: Vec<(u64, PathBuf)> = std::fs::read_dir(&browsers)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let number = entry.file_name().to_str()?.strip_prefix("webkit-")?.parse().ok()?;
+            let binary = entry.path().join("minibrowser-wpe/MiniBrowser");
+            binary.is_file().then_some((number, binary))
+        })
+        .collect();
+    builds.sort();
+    builds.pop().map(|(_, binary)| binary)
+}
+
+/// The browser a web run opens: Chrome, unless `--firefox` or `--webkit` says otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Browser {
+    Chrome,
+    Firefox,
+    WebKit,
+}
+
+impl Browser {
+    /// The one the arguments ask for (one of `--firefox` and `--webkit` at most).
+    pub(crate) fn of(args: &[&str]) -> Result<Browser, String> {
+        match (args.contains(&"--firefox"), args.contains(&"--webkit")) {
+            (true, true) => Err("--firefox or --webkit, not both".into()),
+            (true, false) => Ok(Browser::Firefox),
+            (false, true) => Ok(Browser::WebKit),
+            (false, false) => Ok(Browser::Chrome),
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Browser::Chrome => "Chrome",
+            Browser::Firefox => "Firefox",
+            Browser::WebKit => "WebKit",
+        }
+    }
+
+    /// Opened headless at `url`, its output into `out`'s browser.log (`gpu`: Chrome on the machine's GPU).
+    pub(crate) fn open(self, out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
+        match self {
+            Browser::Chrome => open_chrome(out, url, gpu),
+            Browser::Firefox => open_firefox(out, url),
+            Browser::WebKit => open_webkit(out, url),
+        }
+    }
 }
 
 /// What the server serves, and where it saves the pictures.

@@ -43,12 +43,27 @@ async function start() {
         glue.onLog = (level, text) => send("/log", text);
         glue.onFile = (path, bytes) => send(`/file?path=${encodeURIComponent(path)}`, bytes);
         glue.onAlert = (message) => send("/log", `alert: ${message}`);
-        glue.onEnded = (code) => send("/done", JSON.stringify({ code }));
+        glue.onEnded = (code) => {
+            // (what the page says, said to the server too: a run in a browser without WebGPU checks it)
+            const text = stopped(glue, code);
+            show(text);
+            if (text) send("/log", `page: ${text}`);
+            send("/done", JSON.stringify({ code }));
+        };
     } else {
-        glue.onEnded = (code) => show(code === 0 ? "" : `The app stopped (${code}): see the console.`);
+        glue.onEnded = (code) => show(stopped(glue, code));
     }
     show("");
     runApp(glue);
+}
+
+// What the page says when the app ends (nothing when it ended well): why, where the browser has no WebGPU, which
+// KompozR draws with (Safari before 26, WebKit on Linux, a browser with it turned off) — the app can't start there.
+function stopped(glue, code) {
+    if (code === 0) return "";
+    const why = glue.page.get("gpu.unavailable");
+    if (why) return `This browser can't show this app: it has no WebGPU, which the app draws with (${why}).`;
+    return `The app stopped (${code}): see the console.`;
 }
 
 // The driver of `KOMPOZ_WEB_DRIVE`'s actions: a function of the frame's number.
