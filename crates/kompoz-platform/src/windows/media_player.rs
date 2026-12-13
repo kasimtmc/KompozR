@@ -90,7 +90,7 @@ use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIn
 use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
 use kompoz_gpu::device::{ExternalTarget, Format as GpuFormat};
-use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer, fitted};
+use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer};
 use kompoz_gpu::{HdrEncoding, VideoTarget};
 use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
@@ -791,7 +791,8 @@ struct Inner {
 }
 
 /// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device that
-/// is its content: the engine's frames transferred into its back buffer (fitted, black around) and presented —
+/// is its content: the engine's frames transferred into its back buffer (filling it: stage 18, the layer is the
+/// picture's shape) and presented —
 /// composited by the system under the app's content, nothing copied to the app.
 struct NativeTarget {
     visual: usize,
@@ -926,21 +927,13 @@ impl NativeTarget {
         }
     }
 
-    /// The engine's current frame presented, fitted to the window (`w` × `h` the frame's shown size).
+    /// The engine's current frame presented, filling the layer (stage 18: the layer is the picture's shape as the
+    /// app lays it out, its content scale applied).
     ///
     /// # Safety
     /// `engine` is the session's, under its lock.
-    unsafe fn present(&mut self, engine: &IMFMediaEngine, w: u32, h: u32) -> Option<()> {
-        let (sw, sh) = (self.size.0.max(1) as f64, self.size.1.max(1) as f64);
-        let k = (sw / w.max(1) as f64).min(sh / h.max(1) as f64);
-        let (fw, fh) = (w as f64 * k, h as f64 * k);
-        let (x, y) = ((sw - fw) / 2.0, (sh - fh) / 2.0);
-        let dst = RECT {
-            left: x.round() as i32,
-            top: y.round() as i32,
-            right: (x + fw).round() as i32,
-            bottom: (y + fh).round() as i32,
-        };
+    unsafe fn present(&mut self, engine: &IMFMediaEngine) -> Option<()> {
+        let dst = RECT { left: 0, top: 0, right: self.size.0.max(1) as i32, bottom: self.size.1.max(1) as i32 };
         let src = MFVideoNormalizedRect { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
         let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
         // SAFETY: the swapchain's back buffer (held only for the transfer), the engine writing its frame into it,
@@ -993,7 +986,7 @@ impl NativeTarget {
 
     /// (stage 18) `frame` (KompozR's: a decoder's of its own, or one the colour transform applies to) drawn by the
     /// layers' renderer — its own colours, its LUT, HDR tone mapped each scene to its own peak for an SDR display or
-    /// kept as scRGB light for an HDR one — fitted, black around, then presented. False where it can't be (no GPU,
+    /// kept as scRGB light for an HDR one — filling the layer, then presented. False where it can't be (no GPU,
     /// the texture not shared with it): the engine's frame is presented instead.
     fn present_own(&mut self, device: &Device, frame: &Arc<GpuVideoFrame>) -> bool {
         let Some(renderer) = layer_renderer() else { return false };
@@ -1021,7 +1014,8 @@ impl NativeTarget {
             (VideoTarget::default(), None, GpuFormat::Bgra8)
         };
         let size = (w as i32, h as i32);
-        let how = LayerDraw { rect: fitted(frame.display_size, size), video, encoding };
+        // (filling the layer: it is the picture's shape, its content scale applied)
+        let how = LayerDraw { rect: [0.0, 0.0, w as f32, h as f32], video, encoding };
         if !renderer.draw(frame, ExternalTarget::D3D11(own.handle.0 as usize), size, format, how) {
             return false;
         }
@@ -1841,7 +1835,7 @@ impl Shared {
             // SAFETY: a getter, the sizes written; the engine's frame presented under the lock.
             unsafe {
                 if engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)).is_ok() && w > 0 && h > 0 {
-                    let _ = native.present(engine, w, h);
+                    let _ = native.present(engine);
                     if hr == HRESULT(0) && pts >= 0 {
                         self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
                     }

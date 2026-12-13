@@ -66,6 +66,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   fullscreen was empty until a new frame came). Checked for each `ContentScale`, an upright phone's fullscreen
   included, by the surface's tests and on the GPU (`video_surface`), and by every engine's test of an anamorphic
   clip and of a stream with variants of three shapes (`tests/media/streams/make-aspect.sh`).
+- `VideoSurfaceType::NativeLayer` honours `ContentScale` as the drawn frames do (every engine fitted the video into
+  its layer: `FillBounds` was letterboxed, `Crop` showed as `Fit`): the layer is as big as the picture, centred, cut by
+  the surface where it goes past, the hole only where the picture is, and every engine stretches the video to its
+  layer (Media Foundation's frames and KompozR's own on Windows, AVPlayerLayer's gravity, the `<video>`'s
+  `object-fit`, GStreamer's sinks, Android's SurfaceView). A Wayland subsurface isn't cut by its window: it is the
+  part that shows, and a videocrop in front of waylandsink cuts the rest away (a crop meta shown through the sink's
+  viewport, no copy) — which also fixes a native video scrolled partly out of view, which was squeezed into the part
+  that showed. Checked for each `ContentScale` by the surface's tests; the showcase's native check shows `Crop` too.
 - The variant marked selected while an engine adapts is the one on screen, two variants of one size told apart (it
   was matched by size: both were marked): by the bitrate its stream's tags give on Linux, AVFoundation's access log
   on macOS, the video stream's current type (stored size, pixels' shape, bitrate) on Windows.

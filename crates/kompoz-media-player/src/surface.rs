@@ -45,8 +45,9 @@ struct Frames {
 /// blended and under effects as anything drawn; [`VideoSurfaceType::NativeLayer`] shows the video in a surface of the
 /// system's own under the window (Android's SurfaceView), composited by the system — the least power, the system's
 /// HDR —, the surface leaving a hole for it: KompozR's clips, transforms, alpha and effects don't reach the picture
-/// (the subtitles and the overlay are still drawn over it), and it is scaled to fit (`ContentScale.FillBounds`
-/// stretches it). Where the platform has no such surface the frames are drawn as content.
+/// (the subtitles and the overlay are still drawn over it); (stage 18) it is scaled as `content_scale` says, as the
+/// frames drawn as content are (the surface as big as the picture, cut by the surface's box where it goes past).
+/// Where the platform has no such surface the frames are drawn as content.
 ///
 /// Kotlin: `VideoPlayerSurface(playerState: VideoPlayerState, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, surfaceType: VideoSurfaceType = VideoSurfaceType.Texture, overlay: @Composable () -> Unit = {})`
 #[kompozable]
@@ -112,19 +113,63 @@ pub const SURFACE_TYPE_SURFACE_VIEW: VideoSurfaceType = VideoSurfaceType::Native
 /// media3's names of the two (`SURFACE_TYPE_TEXTURE_VIEW`).
 pub const SURFACE_TYPE_TEXTURE_VIEW: VideoSurfaceType = VideoSurfaceType::Texture;
 
+/// (stage 18) The size (px) of the picture of a `video` (its shown size, px; none: not known yet) laid out in a space
+/// of `constraints` as `content_scale` says — what [`VideoFrames`] draws it at (FillBounds, or no size yet: the
+/// space). An unbounded side is the picture's shape of the bounded one (both unbounded: its own size).
+fn picture_size(content_scale: &ContentScale, video: (i32, i32), constraints: kompoz_ui::unit::Constraints) -> IntSize {
+    let c = constraints;
+    let side = |bounded: bool, max: i32, min: i32| if bounded { max } else { min };
+    let (vw, vh) = video;
+    if vw <= 0 || vh <= 0 {
+        return IntSize::new(side(c.has_bounded_width(), c.max_width, c.min_width), {
+            side(c.has_bounded_height(), c.max_height, c.min_height)
+        });
+    }
+    let (vw, vh) = (vw as f32, vh as f32);
+    let dst = match (c.has_bounded_width(), c.has_bounded_height()) {
+        (true, true) => Size::new(c.max_width as f32, c.max_height as f32),
+        (true, false) => Size::new(c.max_width as f32, c.max_width as f32 * vh / vw),
+        (false, true) => Size::new(c.max_height as f32 * vw / vh, c.max_height as f32),
+        (false, false) => Size::new(vw, vh),
+    };
+    if dst.width <= 0.0 || dst.height <= 0.0 {
+        return IntSize::new(0, 0);
+    }
+    let scale = content_scale.compute_scale_factor(Size::new(vw, vh), dst);
+    IntSize::new((vw * scale.scale_x).round() as i32, (vh * scale.scale_y).round() as i32)
+}
+
+/// (stage 18) A native layer's place: the space filled and clipped (`content` in it, centred), `content` laid out
+/// as big as the picture of `playback`'s video is with `content_scale` — past the space where the picture goes past
+/// it (Crop, FillWidth, FillHeight: the space cuts it), as [`VideoFrames`] draws it. The layer goes where `content`
+/// is, its part that shows what the space leaves of it; the system's surface fills it with the video, stretched.
+#[kompozable]
+fn PictureBox(
+    playback: kompoz_media_engine::MediaPlaybackState,
+    content_scale: ContentScale,
+    content: Rc<dyn Fn(Modifier)>,
+) {
+    let video = (playback.video_width(), playback.video_height());
+    let sized = Modifier.layout(move |scope, measurable, constraints| {
+        let size = picture_size(&content_scale, video, constraints);
+        let placeable = measurable.measure(kompoz_ui::unit::Constraints::fixed(size.width, size.height));
+        // (larger than the space: centred over it by the parent, as a required size is)
+        scope.layout(size.width, size.height, move |p| p.place(&placeable, 0, 0))
+    });
+    Box(
+        modifier = Modifier.fill_max_size().clip_to_bounds(),
+        content_alignment = Alignment::Center,
+        content = move || content(sized.clone()),
+    );
+}
+
 /// The video in a surface of the system's own (an AndroidExternalSurface: Android's SurfaceView behind the window,
-/// the composable's place a hole), the session told to decode into it while it lives; sized to the picture's shape
-/// within the space (ContentScale.FillBounds: all of it).
+/// the composable's place a hole), the session told to decode into it while it lives; as big as the picture is with
+/// `content_scale` ([`PictureBox`]: the SurfaceView cut to the part that shows), the video filling it.
 #[kompozable]
 fn NativeVideoLayer(playback: kompoz_media_engine::MediaPlaybackState, content_scale: ContentScale) {
     use kompoz_foundation::external_surface::AndroidExternalSurface;
     use kompoz_media_engine::NativeVideoSurface;
-    let (w, h) = (playback.video_width(), playback.video_height());
-    let modifier = if w > 0 && h > 0 && content_scale != ContentScale::FillBounds {
-        Modifier.aspect_ratio(w as f32 / h as f32)
-    } else {
-        Modifier.fill_max_size()
-    };
     let p = playback.clone();
     kompoz_runtime::DisposableEffect((), move || {
         let p = p.clone();
@@ -132,24 +177,31 @@ fn NativeVideoLayer(playback: kompoz_media_engine::MediaPlaybackState, content_s
             p.set_native_video_surface(None);
         })
     });
-    let p = playback;
-    AndroidExternalSurface(
-        modifier = modifier,
-        on_init = move |scope| {
+    let p = playback.clone();
+    PictureBox(
+        playback,
+        content_scale,
+        Rc::new(move |modifier| {
             let p = p.clone();
-            scope.on_surface(move |_, surface, _, _| {
-                let p = p.clone();
-                async move {
-                    p.set_native_video_surface(Some(NativeVideoSurface::Android {
-                        surface: surface.java_surface() as usize,
-                    }));
-                    let q = p.clone();
-                    surface.on_destroyed(move |_| {
-                        q.set_native_video_surface(None);
+            AndroidExternalSurface(
+                modifier = modifier,
+                on_init = move |scope| {
+                    let p = p.clone();
+                    scope.on_surface(move |_, surface, _, _| {
+                        let p = p.clone();
+                        async move {
+                            p.set_native_video_surface(Some(NativeVideoSurface::Android {
+                                surface: surface.java_surface() as usize,
+                            }));
+                            let q = p.clone();
+                            surface.on_destroyed(move |_| {
+                                q.set_native_video_surface(None);
+                            });
+                        }
                     });
-                }
-            });
-        },
+                },
+            );
+        }),
     );
 }
 
@@ -164,23 +216,29 @@ fn desktop_layer(wanted: bool) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer
 /// The video in a native layer of the window's under its content (a Wayland subsurface, a Core Animation layer, a
 /// DirectComposition visual, a page's element): the composable a transparent hole over it (what is drawn under it
 /// cleared, what is drawn over it after kept), the layer placed where the composable is and the session told to
-/// show its video there, sized to the picture's shape within the space (ContentScale.FillBounds: all of it).
+/// show its video there, as big as the picture is with `content_scale` ([`PictureBox`]: the layer cut to the part
+/// that shows, the hole only where the picture is), the video filling it.
 #[kompozable]
 fn DesktopVideoLayer(
     playback: kompoz_media_engine::MediaPlaybackState,
     content_scale: ContentScale,
     layer: Rc<dyn kompoz_ui::platform::NativeLayer>,
 ) {
+    let p = playback.clone();
+    PictureBox(playback, content_scale, Rc::new(move |modifier| DesktopLayerHole(p.clone(), layer.clone(), modifier)));
+}
+
+/// [`DesktopVideoLayer`]'s hole, laid out by `modifier`: the layer placed where it is, the session told of it.
+#[kompozable]
+fn DesktopLayerHole(
+    playback: kompoz_media_engine::MediaPlaybackState,
+    layer: Rc<dyn kompoz_ui::platform::NativeLayer>,
+    modifier: Modifier,
+) {
     use kompoz_graphics::{BlendMode, Color, IntRect, Offset};
-    use kompoz_media_engine::NativeVideoSurface;
+    use kompoz_media_engine::{NativeVideoSurface, PicturePart};
     use kompoz_ui::draw::Fill;
     use kompoz_ui::platform::NativeLayerHandle;
-    let (w, h) = (playback.video_width(), playback.video_height());
-    let modifier = if w > 0 && h > 0 && content_scale != ContentScale::FillBounds {
-        Modifier.aspect_ratio(w as f32 / h as f32)
-    } else {
-        Modifier.fill_max_size()
-    };
     let told: Rc<Cell<Option<NativeVideoSurface>>> = remember(|| Rc::new(Cell::new(None)));
     let placed = Rc::new(Cell::new(None));
     let covered = layer.clone();
@@ -206,8 +264,18 @@ fn DesktopVideoLayer(
             layer.place(bounds, visible);
             let (lw, lh) = layer.size();
             let surface = match layer.handle() {
+                // (the surface cut to the part that shows: the rest of the picture cut away by the session)
                 NativeLayerHandle::Wayland { display, surface } => {
-                    NativeVideoSurface::Wayland { display, surface, width: lw, height: lh }
+                    let v = visible.unwrap_or_default();
+                    let part = PicturePart {
+                        width: size.width,
+                        height: size.height,
+                        left: v.left,
+                        top: v.top,
+                        right: v.right,
+                        bottom: v.bottom,
+                    };
+                    NativeVideoSurface::Wayland { display, surface, width: lw, height: lh, part }
                 }
                 NativeLayerHandle::AppKit { layer } => NativeVideoSurface::AppKit { layer },
                 NativeLayerHandle::DirectComposition { device, visual } => {

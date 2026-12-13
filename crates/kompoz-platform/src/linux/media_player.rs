@@ -47,8 +47,8 @@ use kompoz_media_engine::engine::{
     unplayable_sound,
 };
 use kompoz_media_engine::{
-    ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PlaybackStats,
-    SeekMode, TimedMetadata, TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
+    ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PicturePart,
+    PlaybackStats, SeekMode, TimedMetadata, TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
@@ -392,6 +392,7 @@ functions! {
     gst_video_overlay_set_render_rectangle: fn(Ptr, c_int, c_int, c_int, c_int) -> Gboolean = c"gst_video_overlay_set_render_rectangle";
     gst_video_overlay_expose: fn(Ptr) = c"gst_video_overlay_expose";
     gst_video_meta_api_get_type: fn() -> GType = c"gst_video_meta_api_get_type";
+    gst_video_crop_meta_api_get_type: fn() -> GType = c"gst_video_crop_meta_api_get_type";
     gst_query_add_allocation_meta: fn(Ptr, GType, Ptr) = c"gst_query_add_allocation_meta";
     gst_video_colorimetry_from_string: fn(*mut Colorimetry, *const c_char) -> Gboolean = c"gst_video_colorimetry_from_string";
     gst_video_color_matrix_to_iso: fn(c_int) -> c_uint = c"gst_video_color_matrix_to_iso";
@@ -728,6 +729,9 @@ struct Shared {
     native: Mutex<Option<NativeSink>>,
     /// (stage 17 V7) Frames that reached a native layer's sink (the first one logged).
     native_frames: AtomicI64,
+    /// (stage 18) A Wayland native layer's crop (its surface is cut to the part of the picture that shows: the rest
+    /// cut away before waylandsink shows it).
+    native_crop: Mutex<NativeCrop>,
     /// The audio filter bin (owned): `audioconvert ! F32 ! queue ! [scaletempo] ! audioconvert` — the silences
     /// watched as the audio enters the queue (ahead of what is heard by as much as it holds), the effects run as it
     /// leaves the stretcher (so a change is heard at once).
@@ -2922,12 +2926,88 @@ struct NativeSink {
     surface: usize,
 }
 
+/// (stage 18) `GstVideoCropMeta`: a `GstMeta` (its flags, its info), then the part of the frame kept.
+#[repr(C)]
+struct VideoCropMeta {
+    flags: c_uint,
+    info: Ptr,
+    x: c_uint,
+    y: c_uint,
+    width: c_uint,
+    height: c_uint,
+}
+
+/// (stage 18) The stored size of what reaches `element`'s sink pad: `caps`' (a caps event's on its way), else the
+/// pad's current caps'; none before they are known.
+///
+/// # Safety
+/// `element` is a live element with a "sink" pad; `caps` null or live caps.
+unsafe fn stored_size(f: &Functions, element: Ptr, caps: Ptr) -> Option<(i32, i32)> {
+    // SAFETY: as the function's; the pad's caps (ours) and the pad let go of.
+    unsafe {
+        let (caps, owned) = if caps.is_null() {
+            let pad = (f.gst_element_get_static_pad)(element, c"sink".as_ptr());
+            if pad.is_null() {
+                return None;
+            }
+            let current = (f.gst_pad_get_current_caps)(pad);
+            (f.gst_object_unref)(pad);
+            (current, true)
+        } else {
+            (caps, false)
+        };
+        if caps.is_null() {
+            return None;
+        }
+        let (mut w, mut h) = (0, 0);
+        if (f.gst_caps_get_size)(caps) > 0 {
+            let st = (f.gst_caps_get_structure)(caps, 0);
+            (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
+            (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+        }
+        if owned {
+            (f.gst_mini_object_unref)(caps);
+        }
+        (w > 0 && h > 0).then_some((w, h))
+    }
+}
+
+/// (stage 18) A caps event reaching a Wayland layer's videocrop: its cut worked out for the new stored size before
+/// it takes them.
+unsafe extern "C" fn on_crop_caps(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: an event probe's info: its data an event, its type read, its caps parsed (borrowed); the session's
+    // shared state, alive while its pipeline runs.
+    unsafe {
+        let event = (*info).data;
+        if event.is_null() || (*(event as *const Event)).r#type != EVENT_CAPS {
+            return PROBE_OK;
+        }
+        let s = shared(data);
+        let mut caps: Ptr = std::ptr::null_mut();
+        (s.f().gst_event_parse_caps)(event, &mut caps);
+        if !caps.is_null() {
+            s.apply_crop(caps);
+        }
+    }
+    PROBE_OK
+}
+
+/// (stage 18) What a Wayland native layer's videocrop cuts: the element (borrowed from the native sink's bin, alive
+/// while it is; 0: none), the part of the picture the layer's surface shows, and what it cuts now (stored px).
+#[derive(Default)]
+struct NativeCrop {
+    element: usize,
+    part: PicturePart,
+    cut: (i32, i32, i32, i32),
+}
+
 impl Shared {
-    /// (stage 17 V7) An X video sink (xvimagesink, else ximagesink behind a converter) for the layer's window,
-    /// its picture fitted to `width` × `height` px; none without either.
+    /// (stage 17 V7) An X video sink (xvimagesink, else ximagesink behind a converter and a scaler) for the layer's
+    /// window, its picture filling `width` × `height` px (stage 18: stretched — the layer is the picture's shape, its
+    /// content scale applied; X cuts the window to its parent); none without either.
     fn x_sink(&self, window: u64, width: i32, height: i32) -> Option<Ptr> {
         let f = self.f();
-        for description in [c"videoconvert ! xvimagesink name=x", c"videoconvert ! ximagesink name=x"] {
+        for description in [c"videoconvert ! xvimagesink name=x", c"videoconvert ! videoscale ! ximagesink name=x"] {
             // SAFETY: a bin made from a description and its sink found (references ours); the window is the
             // layer's (alive while it is), the rectangle its size.
             unsafe {
@@ -2949,7 +3029,8 @@ impl Shared {
                     continue;
                 }
                 (f.gst_element_set_state)(bin, STATE_NULL);
-                (f.g_object_set)(sink, c"force-aspect-ratio".as_ptr(), 1 as c_int, std::ptr::null::<c_char>());
+                // (ximagesink's: the window's size asked of the scaler, the shape not kept)
+                (f.g_object_set)(sink, c"force-aspect-ratio".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
                 (f.gst_video_overlay_set_window_handle)(sink, window as usize);
                 (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
                 (f.gst_object_unref)(sink);
@@ -2973,13 +3054,17 @@ impl Shared {
         }
     }
 
-    /// A waylandsink for the layer's surface (`display`'s), its picture fitted to `width` × `height` points; none
-    /// without waylandsink.
-    fn wayland_sink(&self, display: usize, surface: usize, width: i32, height: i32) -> Option<Ptr> {
+    /// A waylandsink for the layer's surface (`display`'s), its picture filling `width` × `height` points (stage 18:
+    /// stretched — the layer is the picture's shape, cut to the part that shows), behind a videocrop (named "crop":
+    /// what the layer doesn't show cut away, with a crop meta waylandsink shows through its viewport — no copy); the
+    /// bin and its videocrop (borrowed; 0 without videocrop), none without waylandsink.
+    fn wayland_sink(&self, display: usize, surface: usize, width: i32, height: i32) -> Option<(Ptr, usize)> {
         let f = self.f();
         // (The decoder's buffers straight to the compositor where it takes dmabufs; where it takes only shared memory
         // — Weston's pixman renderer — in a format of its, converted.)
-        let sink = self.wayland_sink_in(None, display, surface, width, height)?;
+        let direct = [c"videocrop name=crop ! waylandsink name=x", c"waylandsink name=x"];
+        let (bin, crop) = direct.iter().find_map(|d| self.wayland_sink_in(d, display, surface, width, height))?;
+        let sink = self.overlay_of(bin);
         // SAFETY: the sink opened (READY: the display's formats known) and its pad's caps asked, then closed again.
         let dmabufs = unsafe {
             (f.gst_element_set_state)(sink, STATE_READY);
@@ -3009,40 +3094,48 @@ impl Shared {
             dmabufs
         };
         if dmabufs {
-            return Some(sink);
+            return Some((bin, crop));
         }
         media_log(|| "the compositor takes no dmabufs: the native layer's frames converted into shared memory".into());
-        // SAFETY: our reference to the sink tried, let go of.
-        unsafe { (f.gst_object_unref)(sink) };
-        self.wayland_sink_in(Some(c"videoconvert ! waylandsink name=x"), display, surface, width, height)
+        // SAFETY: our reference to the bin tried, let go of.
+        unsafe { (f.gst_object_unref)(bin) };
+        let converted =
+            [c"videoconvert ! videocrop name=crop ! waylandsink name=x", c"videoconvert ! waylandsink name=x"];
+        converted.iter().find_map(|d| self.wayland_sink_in(d, display, surface, width, height))
     }
 
-    /// waylandsink (alone, or named "x" in a bin made from `description`) given the display and the surface.
+    /// A bin made from `description`, its waylandsink (named "x") given the display and the surface; the bin and
+    /// its videocrop (named "crop", borrowed; 0: none).
     fn wayland_sink_in(
         &self,
-        description: Option<&CStr>,
+        description: &CStr,
         display: usize,
         surface: usize,
         width: i32,
         height: i32,
-    ) -> Option<Ptr> {
+    ) -> Option<(Ptr, usize)> {
         let f = self.f();
         // SAFETY: an element made and set up before it is linked: the display's context (GStreamer 1.24's name and
         // field, and the older one's) shared with it (libwayland's display, alive while the window is), the
         // layer's surface its parent, its rectangle.
         unsafe {
-            let made = match description {
-                Some(d) => parse_bin(f, d),
-                None => (f.gst_element_factory_make)(c"waylandsink".as_ptr(), std::ptr::null()),
-            };
+            let made = parse_bin(f, description);
             if made.is_null() {
                 return None;
             }
             (f.gst_object_ref_sink)(made);
-            let sink = if description.is_some() { (f.gst_bin_get_by_name)(made, c"x".as_ptr()) } else { made };
+            let sink = (f.gst_bin_get_by_name)(made, c"x".as_ptr());
             if sink.is_null() {
                 (f.gst_object_unref)(made);
                 return None;
+            }
+            let crop = (f.gst_bin_get_by_name)(made, c"crop".as_ptr());
+            if !crop.is_null() {
+                (f.gst_object_unref)(crop);
+            }
+            // (stretched to the rectangle: the layer is the picture's shape; older waylandsinks always stretch)
+            if has_property(f, sink, c"force-aspect-ratio") {
+                (f.g_object_set)(sink, c"force-aspect-ratio".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
             }
             const G_TYPE_POINTER: GType = 17 << 2;
             for (kind, field) in
@@ -3062,11 +3155,99 @@ impl Shared {
             }
             (f.gst_video_overlay_set_window_handle)(sink, surface);
             (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
-            if description.is_some() {
-                (f.gst_object_unref)(sink);
-            }
-            Some(made)
+            (f.gst_object_unref)(sink);
+            Some((made, crop as usize))
         }
+    }
+
+    /// (stage 18) The cut the Wayland layer's part asks for given to its videocrop (in the stored pixels of its
+    /// input: `caps`', a caps event's on its way, else its sink pad's); true when it changed. Nothing before the
+    /// input's caps are known (their event gives it then).
+    fn apply_crop(&self, caps: Ptr) -> bool {
+        let f = self.f();
+        let mut c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+        if c.element == 0 {
+            return false;
+        }
+        let element = c.element as Ptr;
+        // SAFETY: the videocrop (alive: as below) and the caller's caps.
+        let Some((w, h)) = (unsafe { stored_size(f, element, caps) }) else { return false };
+        let cut = c.part.cut_of(w, h);
+        if cut == c.cut {
+            return false;
+        }
+        c.cut = cut;
+        media_log(|| format!("native layer cut {cut:?} of {w}x{h}"));
+        // SAFETY: videocrop's integer properties (the element alive while the sink's bin is: `element` cleared before
+        // the bin goes).
+        unsafe {
+            (f.g_object_set)(
+                element,
+                c"left".as_ptr(),
+                cut.0 as c_int,
+                c"top".as_ptr(),
+                cut.1 as c_int,
+                c"right".as_ptr(),
+                cut.2 as c_int,
+                c"bottom".as_ptr(),
+                cut.3 as c_int,
+                std::ptr::null::<c_char>(),
+            );
+        }
+        true
+    }
+
+    /// (stage 18) The frame waylandsink shows now cut as the crop says now (shown again by the caller): no frame
+    /// comes while paused, and its crop meta (videocrop's, which the sink's viewport shows) is what the sink shows
+    /// again. Its meta set in place: the sink holds the buffer until the next frame, nothing else reads it. False
+    /// where it has none (videocrop cut nothing then, or copied what it kept): [`reshow_paused`](Self::reshow_paused).
+    fn recrop_shown(&self, sink: Ptr) -> bool {
+        let f = self.f();
+        let c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+        if c.element == 0 {
+            return true;
+        }
+        // SAFETY: the sink's last sample (a reference of ours, let go of), its buffer's crop meta (a
+        // GstVideoCropMeta: a GstMeta then x, y, width, height) written.
+        unsafe {
+            let Some((w, h)) = stored_size(f, c.element as Ptr, std::ptr::null_mut()) else { return true };
+            let mut sample: Ptr = std::ptr::null_mut();
+            (f.g_object_get)(sink, c"last-sample".as_ptr(), &mut sample, std::ptr::null::<c_char>());
+            if sample.is_null() {
+                return true;
+            }
+            let buffer = (f.gst_sample_get_buffer)(sample);
+            let meta = if buffer.is_null() {
+                std::ptr::null_mut()
+            } else {
+                (f.gst_buffer_get_meta)(buffer, (f.gst_video_crop_meta_api_get_type)())
+            };
+            let found = !meta.is_null();
+            if found {
+                let (l, t, r, b) = c.cut;
+                let meta = &mut *(meta as *mut VideoCropMeta);
+                meta.x = l.max(0) as c_uint;
+                meta.y = t.max(0) as c_uint;
+                meta.width = (w - l - r).max(1) as c_uint;
+                meta.height = (h - t - b).max(1) as c_uint;
+            }
+            (f.gst_mini_object_unref)(sample);
+            found
+        }
+    }
+
+    /// (stage 18) Paused, the frame at the position decoded again (an unreported seek: bursts wait for the one in
+    /// flight) so that it comes through the crop as it is now; nothing while playing (the next frame does) or
+    /// seeking (the frame it lands on does).
+    fn reshow_paused(&self) {
+        let at = self.query_position();
+        let mut s = lock(&self.state);
+        if s.ready && !s.errored && !s.live && !s.seeking && !s.want_playing && at >= 0 {
+            s.report_seek = false;
+            self.issue_seek_locked(&mut s, at);
+        }
+        drop(s);
+        self.flush_outbox();
     }
 
     /// playbin3's video sink replaced (`sink`): the pipeline taken down to READY and back (a sink can't change while
@@ -3095,20 +3276,23 @@ impl Shared {
 
 impl PlaybackSession for GstSession {
     /// (stage 17 V7) A Wayland native layer: the video in waylandsink's subsurfaces of the layer's surface (the
-    /// decoder's buffers shown by the compositor), fitted to the layer; none: the app sink's frames again. The sink
-    /// swapped while the media is open re-prerolls it at its position.
+    /// decoder's buffers shown by the compositor), an X11 one's in its window by an X video sink, filling the layer
+    /// (stage 18: stretched — the layer is the picture's shape; a Wayland layer cut to the part that shows, the rest
+    /// of the picture cut away by its videocrop); none: the app sink's frames again. The sink swapped while the media
+    /// is open re-prerolls it at its position.
     fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
+        use kompoz_media_engine::NativeVideoSurface;
         let sh = &self.shared;
         if sh.video_bin.is_null() {
             return false;
         }
         let want = match surface {
-            Some(kompoz_media_engine::NativeVideoSurface::Wayland { display, surface, width, height }) => {
-                Some((display, surface, width, height))
+            Some(NativeVideoSurface::Wayland { display, surface, width, height, part }) => {
+                Some((display, surface, width, height, part))
             }
-            // (X11: no display shared, the window's XID its surface)
-            Some(kompoz_media_engine::NativeVideoSurface::X11 { window, width, height }) => {
-                Some((0, window as usize, width, height))
+            // (X11: no display shared, the window's XID its surface; the window is all of the picture, X cutting it)
+            Some(NativeVideoSurface::X11 { window, width, height }) => {
+                Some((0, window as usize, width, height, PicturePart::whole(width, height)))
             }
             None => None,
             Some(_) => return false,
@@ -3117,12 +3301,19 @@ impl PlaybackSession for GstSession {
         let f = sh.f();
         let mut native = sh.native.lock().unwrap_or_else(|e| e.into_inner());
         match (want, native.as_ref()) {
-            (Some((d, s, w, h)), Some(n)) if n.display == d && n.surface == s => {
+            (Some((d, s, w, h, part)), Some(n)) if n.display == d && n.surface == s => {
+                sh.native_crop.lock().unwrap_or_else(|e| e.into_inner()).part = part;
+                let overlay = sh.overlay_of(n.sink);
+                // (paused, the frame shown cut again — in place where it can be, else decoded again)
+                let recut = sh.apply_crop(std::ptr::null_mut()) && !sh.recrop_shown(overlay);
                 // SAFETY: the sink's rectangle (points of its parent surface) changed, the picture drawn again.
                 unsafe {
-                    let overlay = sh.overlay_of(n.sink);
                     (f.gst_video_overlay_set_render_rectangle)(overlay, 0, 0, w.max(1), h.max(1));
                     (f.gst_video_overlay_expose)(overlay);
+                }
+                drop(native);
+                if recut {
+                    sh.reshow_paused();
                 }
                 return true;
             }
@@ -3130,19 +3321,24 @@ impl PlaybackSession for GstSession {
             _ => {}
         }
         let next = match want {
-            Some((d, s, w, h)) => match if d == 0 { sh.x_sink(s as u64, w, h) } else { sh.wayland_sink(d, s, w, h) } {
-                Some(sink) => Some(NativeSink { sink, display: d, surface: s }),
-                None => {
-                    media_log(|| "no video sink for the native layer (waylandsink, xvimagesink, ximagesink)".into());
-                    return false;
+            Some((d, s, w, h, part)) => {
+                let made = if d == 0 { sh.x_sink(s as u64, w, h).map(|b| (b, 0)) } else { sh.wayland_sink(d, s, w, h) };
+                match made {
+                    Some((sink, crop)) => Some((NativeSink { sink, display: d, surface: s }, crop, part)),
+                    None => {
+                        media_log(|| {
+                            "no video sink for the native layer (waylandsink, xvimagesink, ximagesink)".into()
+                        });
+                        return false;
+                    }
                 }
-            },
+            }
             None => None,
         };
-        if let Some(n) = &next {
+        if let Some((n, crop, _)) = &next {
             sh.native_frames.store(0, Ordering::Release);
             // SAFETY: the new sink's (or its bin's) pad, a buffer probe with the session's shared state (the pipeline
-            // stops before it goes).
+            // stops before it goes); its videocrop's sink pad, an event probe the same.
             unsafe {
                 let pad = (f.gst_element_get_static_pad)(n.sink, c"sink".as_ptr());
                 if !pad.is_null() {
@@ -3155,8 +3351,29 @@ impl PlaybackSession for GstSession {
                     );
                     (f.gst_object_unref)(pad);
                 }
+                let pad = if *crop == 0 {
+                    std::ptr::null_mut()
+                } else {
+                    (f.gst_element_get_static_pad)(*crop as Ptr, c"sink".as_ptr())
+                };
+                if !pad.is_null() {
+                    (f.gst_pad_add_probe)(
+                        pad,
+                        PROBE_EVENT_DOWNSTREAM,
+                        on_crop_caps,
+                        Arc::as_ptr(sh) as Ptr,
+                        std::ptr::null_mut(),
+                    );
+                    (f.gst_object_unref)(pad);
+                }
             }
         }
+        // (the old sink's videocrop forgotten before it goes; the new one's cut once its input's caps are known)
+        *sh.native_crop.lock().unwrap_or_else(|e| e.into_inner()) = match &next {
+            Some((_, crop, part)) => NativeCrop { element: *crop, part: *part, cut: (0, 0, 0, 0) },
+            None => NativeCrop::default(),
+        };
+        let next = next.map(|(n, _, _)| n);
         sh.swap_video_sink(next.as_ref().map_or(sh.video_bin, |n| n.sink));
         if let Some(old) = std::mem::replace(&mut *native, next) {
             // SAFETY: the old sink's reference, out of the pipeline now.
@@ -3700,6 +3917,7 @@ fn open_session(
             video_bin: if video_bin.is_null() { video_bin } else { (f.gst_object_ref)(video_bin) },
             native: Mutex::new(None),
             native_frames: AtomicI64::new(0),
+            native_crop: Mutex::new(NativeCrop::default()),
             audio_bin: if tempo_parts.0 == 0 { std::ptr::null_mut() } else { audio_bin },
             tempo: Mutex::new(tempo_parts),
             effects: effects.clone(),

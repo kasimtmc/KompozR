@@ -743,7 +743,9 @@ DirectComposition görseli (bir tane varken pencere DirectComposition üzerinden
 uygulamanın çizdiği yerden kesilen bir çocuk pencere — çözücünün tamponlarını sistem birleştirir: en az güç ve kopya,
 ama KompozR'ın kırpmaları, dönüşümleri, saydamlığı ve etkileri resme ulaşmaz. Uygulamanın üstüne çizdikleri
 (altyazılar, üst katman, yarı saydam denetimler ve gölgeleri) resimle karışır; yalnızca X11'de yarı saydam bir kısım
-orada resmi değil uygulamanın karesini gösterir.
+orada resmi değil uygulamanın karesini gösterir. Resim `content_scale` neyse öyle ölçeklenir, içerik olarak çizilen
+kareler gibi: yüzey resim kadar büyüktür, ortalanır ve taştığı yerde kutu onu keser (Crop); kendi siyah şeritleri
+yoktur (kenar boşlukları yüzeyin altına çizileni gösterir).
 Platformda böyle bir yüzey yoksa kareler içerik olarak çizilir.
 Her platform için [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 

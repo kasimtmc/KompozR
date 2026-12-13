@@ -395,6 +395,7 @@ const RGBA_BITMAP: u32 = 1 | (4 << 12);
 #[link(name = "AVFoundation", kind = "framework")]
 unsafe extern "C" {
     static AVMediaTypeVideo: &'static NSString;
+    static AVLayerVideoGravityResize: &'static NSString;
     static AVAssetImageGeneratorApertureModeCleanAperture: &'static NSString;
     static AVMediaTypeAudio: &'static NSString;
     static AVMediaCharacteristicAudible: &'static NSString;
@@ -2767,8 +2768,10 @@ static NATIVE_LAYERS: std::sync::Mutex<Vec<(usize, MainThreadLayer)>> = std::syn
 
 impl PlaybackSession for AvSession {
     /// (stage 17 V7) A native layer (a Core Animation layer under the app's Metal layer, the app's translucent
-    /// drawing over it blended with it): an AVPlayerLayer of the session's player added to it, filling it (the picture fitted: its gravity's
-    /// aspect), composited by the system; none: taken out. Made on the main queue once the player is there.
+    /// drawing over it blended with it): an AVPlayerLayer of the session's player added to it, filling it, the
+    /// picture stretched to it (stage 18: its gravity Resize — the layer is the picture's shape as the app lays it
+    /// out, its content scale applied), composited by the system; none: taken out. Made on the main queue once the
+    /// player is there.
     fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
         let host = match surface {
             Some(kompoz_media_engine::NativeVideoSurface::AppKit { layer }) => Some(layer),
@@ -2797,6 +2800,7 @@ impl PlaybackSession for AvSession {
                     let layer: Retained<AnyObject> = msg_send![class!(AVPlayerLayer), playerLayerWithPlayer: &*player];
                     let bounds: objc2_foundation::NSRect = msg_send![host, bounds];
                     let _: () = msg_send![&*layer, setFrame: bounds];
+                    let _: () = msg_send![&*layer, setVideoGravity: AVLayerVideoGravityResize];
                     let _: () = msg_send![host, addSublayer: &*layer];
                     layers.push((key, MainThreadLayer(handed.0, Some(layer))));
                 }
