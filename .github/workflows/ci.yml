@@ -873,7 +873,8 @@ jobs:
       # through DirectComposition: Media Foundation presenting into a composition swapchain, the content of a visual
       # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
       # from the screen as DWM composites it, its colours checked: the bars, the green controls, the translucent band
-      # blended with the bars.
+      # blended with the bars; (stage 18) each bar where the check's logged layout puts it (FillBounds stretched,
+      # Crop cut).
       - name: The video's native layer (a DirectComposition visual under the app's translucent content), shot from the screen
         if: success() || failure()
         run: |
@@ -894,7 +895,8 @@ jobs:
             $bmp.Save("target/tmp/native-layer/screen.png", [System.Drawing.Imaging.ImageFormat]::Png)'
           wait "$app" || true
           grep "kompoz: media" target/tmp/native-layer/showcase.log | head -n 40 || true
-          python scripts/check-native-layer.py --blended target/tmp/native-layer/screen.png
+          python scripts/check-native-layer.py --blended --layout target/tmp/native-layer/showcase.log \
+            target/tmp/native-layer/screen.png
       # (stage 17 V6b) The system's media controls: System Media Transport Controls of a hidden window of KompozR's,
       # told metadata, the playing state and the volume, its buttons' handlers registered and removed (Nucleus's
       # WindowsMediaControlNativeTest). Required here (wine has no SMTC).

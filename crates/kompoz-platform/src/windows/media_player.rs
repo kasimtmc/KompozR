@@ -818,17 +818,28 @@ struct Inner {
     own_shown: Option<i64>,
 }
 
-/// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device that
-/// is its content: the engine's frames transferred into its back buffer (filling it: stage 18, the layer is the
-/// picture's shape) and presented —
-/// composited by the system under the app's content, nothing copied to the app.
+/// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device shown
+/// in it: the engine's frames transferred into its back buffer and presented — composited by the system under the
+/// app's content, nothing copied to the app. (stage 18) The layer is the picture as the app lays it out (its content
+/// scale applied: `FillBounds` stretches it); `TransferVideoFrame` keeps the video's shape (it letterboxes into a
+/// buffer of another), so the engine's frames go into buffers of the video's shape and the swapchain's visual is
+/// scaled to the layer by the compositor (nothing scaled where the shapes agree); KompozR's renderer draws its
+/// frames stretched into buffers of the layer's size.
 struct NativeTarget {
     visual: usize,
+    /// The layer's size, px.
     size: (u32, u32),
     swapchain: IDXGISwapChain1,
-    /// The visual (a reference of ours: its content taken away as the target goes) and its device.
+    /// Its buffers' size, px (the layer's, or the video's shape: see [`engine_buffer`]).
+    buffer: (u32, u32),
+    /// The scale the swapchain's visual is shown with (the layer's size over the buffers').
+    scale: (f32, f32),
+    /// The layer's visual (a reference of ours) and its device.
     layer: IDCompositionVisual2,
     device: IDCompositionDesktopDevice,
+    /// The visual of ours under the layer's the swapchain is the content of (scaled to the layer; taken out of it as
+    /// the target goes).
+    content: IDCompositionVisual2,
     /// Presented again with the current frame (made, resized) even without a new one.
     dirty: bool,
     /// (stage 18) Its buffers are scRGB half floats (an HDR frame of KompozR's on an HDR display), else BGRA.
@@ -837,6 +848,22 @@ struct NativeTarget {
     own: Option<OwnTarget>,
     /// (stage 18) The frame the renderer drew last (drawn again when the window resizes).
     last_own: Option<Arc<GpuVideoFrame>>,
+}
+
+/// (stage 18) The size of the buffers the engine's frames of a `video` (its size as shown, px) are transferred into
+/// for a layer `layer` px, the compositor scaling them to it: the layer's own where the shapes agree (to a pixel: one
+/// to one), else the video's shape (`TransferVideoFrame` letterboxes into another) — at the video's own size, but
+/// never past what covers the layer (only scaled down to it there) nor under what fits in it (only scaled up).
+fn engine_buffer(layer: (u32, u32), video: (u32, u32)) -> (u32, u32) {
+    let (lw, lh) = (f64::from(layer.0.max(1)), f64::from(layer.1.max(1)));
+    let (vw, vh) = (f64::from(video.0.max(1)), f64::from(video.1.max(1)));
+    if (lw * vh / vw - lh).abs() <= 1.0 || (lh * vw / vh - lw).abs() <= 1.0 {
+        return (layer.0.max(1), layer.1.max(1));
+    }
+    let (fits, covers) = ((lw / vw).min(lh / vh), (lw / vw).max(lh / vh));
+    let scale = 1.0f64.clamp(fits, covers);
+    let side = |v: f64| ((v * scale).round() as u32).clamp(1, 16_384);
+    (side(vw), side(vh))
 }
 
 /// (stage 18) A shared texture of the engine's device the layers' renderer draws frames into.
@@ -904,21 +931,27 @@ pub(crate) fn set_display_peak(peak: Option<f32>) {
 
 impl Drop for NativeTarget {
     fn drop(&mut self) {
-        // SAFETY: our visual's content taken away (DirectComposition's objects are free-threaded), committed.
+        // SAFETY: our visual (the swapchain's) taken out of the layer's (DirectComposition's objects are
+        // free-threaded), committed.
         unsafe {
-            let _ = self.layer.SetContent(None::<&::windows_core::IUnknown>);
+            let _ = self.content.SetContent(None::<&::windows_core::IUnknown>);
+            let _ = self.layer.RemoveVisual(&self.content);
             let _ = self.device.Commit();
         }
     }
 }
 
 impl NativeTarget {
-    /// A swapchain on `device` (the engine's), `size` px, the content of the layer's `visual` (committed by
-    /// `composition`).
+    /// A swapchain on `device` (the engine's), `size` px, the content of a visual of ours under the layer's `visual`
+    /// (committed by `composition`).
     fn new(device: &Device, composition: usize, visual: usize, size: (u32, u32)) -> Option<NativeTarget> {
+        use ::windows::Win32::Graphics::DirectComposition::{
+            DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR, DCOMPOSITION_BORDER_MODE_HARD,
+        };
+        let buffer = (size.0.max(1), size.1.max(1));
         let desc = DXGI_SWAP_CHAIN_DESC1 {
-            Width: size.0.max(1),
-            Height: size.1.max(1),
+            Width: buffer.0,
+            Height: buffer.1,
             Format: ::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
             SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
@@ -929,8 +962,9 @@ impl NativeTarget {
             ..Default::default()
         };
         // SAFETY: the engine's device's factory (its adapter's parent), a swapchain for composition set as the
-        // layer's visual's content (the visual and its device alive while the layer is: the composable tells none
-        // before it goes), committed.
+        // content of a visual of ours added under the layer's (the visual and its device alive while the layer is:
+        // the composable tells none before it goes) — scaled smoothly, its edges hard (nothing under it blended in
+        // where it is scaled) —, committed.
         unsafe {
             let dxgi: IDXGIDevice = device.device.cast().ok()?;
             let factory: IDXGIFactory2 = dxgi.GetAdapter().ok()?.GetParent().ok()?;
@@ -939,14 +973,23 @@ impl NativeTarget {
             let composition = IDCompositionDesktopDevice::from_raw_borrowed(&raw)?.clone();
             let raw_visual = visual as *mut std::ffi::c_void;
             let layer = IDCompositionVisual2::from_raw_borrowed(&raw_visual)?.clone();
-            layer.SetContent(&swapchain).ok()?;
+            let content = composition.CreateVisual().ok()?;
+            content.SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR).ok()?;
+            content.SetBorderMode(DCOMPOSITION_BORDER_MODE_HARD).ok()?;
+            content.SetContent(&swapchain).ok()?;
+            layer
+                .AddVisual(&content, false, None::<&::windows::Win32::Graphics::DirectComposition::IDCompositionVisual>)
+                .ok()?;
             composition.Commit().ok()?;
             Some(NativeTarget {
                 visual,
                 size,
                 swapchain,
+                buffer,
+                scale: (1.0, 1.0),
                 layer,
                 device: composition,
+                content,
                 dirty: true,
                 hdr: false,
                 own: None,
@@ -955,80 +998,103 @@ impl NativeTarget {
         }
     }
 
-    /// The engine's current frame presented, filling the layer (stage 18: the layer is the picture's shape as the
-    /// app lays it out, its content scale applied).
+    /// The engine's current frame (`video`: its size as shown, `GetNativeVideoSize`'s) presented, the video's shape
+    /// kept in a buffer of that shape ([`engine_buffer`]) the compositor scales to the layer.
     ///
     /// # Safety
     /// `engine` is the session's, under its lock.
-    unsafe fn present(&mut self, engine: &IMFMediaEngine) -> Option<()> {
-        let dst = RECT { left: 0, top: 0, right: self.size.0.max(1) as i32, bottom: self.size.1.max(1) as i32 };
+    unsafe fn present(&mut self, engine: &IMFMediaEngine, video: (u32, u32)) -> Option<()> {
+        let scaled = self.shape(engine_buffer(self.size, video), false);
+        let dst = RECT { left: 0, top: 0, right: self.buffer.0 as i32, bottom: self.buffer.1 as i32 };
         let src = MFVideoNormalizedRect { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
         let black = MFARGB { rgbBlue: 0, rgbGreen: 0, rgbRed: 0, rgbAlpha: 255 };
         // SAFETY: the swapchain's back buffer (held only for the transfer), the engine writing its frame into it,
-        // then presented (vsync'ed: the render thread paces with it).
+        // then presented (vsync'ed: the render thread paces with it), the visual's new scale committed with it.
         unsafe {
             let buffer: ID3D11Texture2D = self.swapchain.GetBuffer(0).ok()?;
             engine.TransferVideoFrame(&buffer, Some(&src), &dst, Some(&black)).ok()?;
             drop(buffer);
             self.swapchain.Present(1, DXGI_PRESENT(0)).ok().ok()?;
+            if scaled {
+                let _ = self.device.Commit();
+            }
         }
         self.dirty = false;
         Some(())
     }
 
-    /// The window resized: the buffers too (the frame presented again).
+    /// The layer resized: the frame shown scaled to it at once (committed), presented again (into buffers of the
+    /// size it wants) with the next.
     fn resize(&mut self, size: (u32, u32)) {
         if size != self.size {
             self.size = size;
-            self.remake(self.hdr);
+            if self.place() {
+                // SAFETY: a commit of the layer's device (free-threaded).
+                let _ = unsafe { self.device.Commit() };
+            }
         }
         self.dirty = true;
     }
 
-    /// The buffers made again at the size, scRGB half floats where `hdr`, else BGRA (SDR).
-    fn remake(&mut self, hdr: bool) {
+    /// The buffers `buffer` px (made again if they aren't), scRGB half floats where `hdr`, else BGRA (SDR), and the
+    /// visual scaled to the layer; true if the scale changed (committed by the caller once the frame is presented).
+    fn shape(&mut self, buffer: (u32, u32), hdr: bool) -> bool {
         use ::windows::Win32::Graphics::Dxgi::Common::{
             DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
         };
-        let format = if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM };
-        // SAFETY: no reference to the old buffers is held (each is taken only for a transfer or a copy); the colour
-        // space set on the swapchain's newer interface.
-        unsafe {
-            let _ = self.swapchain.ResizeBuffers(
-                0,
-                self.size.0.max(1),
-                self.size.1.max(1),
-                format,
-                DXGI_SWAP_CHAIN_FLAG(0),
-            );
-            if let Ok(three) = self.swapchain.cast::<IDXGISwapChain3>() {
-                let _ = three.SetColorSpace1(if hdr {
-                    DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
-                } else {
-                    DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
-                });
+        let buffer = (buffer.0.max(1), buffer.1.max(1));
+        if buffer != self.buffer || hdr != self.hdr {
+            let format = if hdr { DXGI_FORMAT_R16G16B16A16_FLOAT } else { DXGI_FORMAT_B8G8R8A8_UNORM };
+            // SAFETY: no reference to the old buffers is held (each is taken only for a transfer or a copy); the
+            // colour space set on the swapchain's newer interface.
+            unsafe {
+                if self.swapchain.ResizeBuffers(0, buffer.0, buffer.1, format, DXGI_SWAP_CHAIN_FLAG(0)).is_ok() {
+                    self.buffer = buffer;
+                }
+                if let Ok(three) = self.swapchain.cast::<IDXGISwapChain3>() {
+                    let _ = three.SetColorSpace1(if hdr {
+                        DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
+                    } else {
+                        DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+                    });
+                }
             }
+            self.hdr = hdr;
         }
-        self.hdr = hdr;
+        self.place()
+    }
+
+    /// The swapchain's visual scaled from its buffers to the layer (not committed); true if the scale changed.
+    fn place(&mut self) -> bool {
+        let scale =
+            (self.size.0.max(1) as f32 / self.buffer.0 as f32, self.size.1.max(1) as f32 / self.buffer.1 as f32);
+        if scale == self.scale {
+            return false;
+        }
+        let matrix = windows_numerics::Matrix3x2 { M11: scale.0, M12: 0.0, M21: 0.0, M22: scale.1, M31: 0.0, M32: 0.0 };
+        // SAFETY: a setter of our visual, the matrix read during the call.
+        if unsafe { self.content.SetTransform2(&matrix) }.is_err() {
+            return false;
+        }
+        self.scale = scale;
+        true
     }
 
     /// (stage 18) `frame` (KompozR's: a decoder's of its own, or one the colour transform applies to) drawn by the
     /// layers' renderer — its own colours, its LUT, HDR tone mapped each scene to its own peak for an SDR display or
-    /// kept as scRGB light for an HDR one — filling the layer, then presented. False where it can't be (no GPU,
-    /// the texture not shared with it): the engine's frame is presented instead.
+    /// kept as scRGB light for an HDR one — filling the layer (buffers of its size, stretched as the renderer draws
+    /// it), then presented. False where it can't be (no GPU, the texture not shared with it): the engine's frame is
+    /// presented instead.
     fn present_own(&mut self, device: &Device, frame: &Arc<GpuVideoFrame>) -> bool {
         let Some(renderer) = layer_renderer() else { return false };
         let peak = f32::from_bits(DISPLAY_PEAK.load(Ordering::Relaxed));
         let hdr = peak > 0.0 && frame.is_hdr();
-        if hdr != self.hdr {
-            self.own = None;
-            self.remake(hdr);
-        }
         let (w, h) = (self.size.0.max(1), self.size.1.max(1));
+        let scaled = self.shape((w, h), hdr);
         if self.own.as_ref().is_none_or(|o| o.shape != (w, h, hdr)) {
             self.own = OwnTarget::new(device, (w, h, hdr));
         }
-        let Some(own) = self.own.as_ref() else { return false };
+        let Some(own) = self.own.as_ref().filter(|_| self.buffer == (w, h)) else { return false };
         let (video, encoding, format) = if hdr {
             let video = VideoTarget {
                 hdr: true,
@@ -1048,13 +1114,17 @@ impl NativeTarget {
             return false;
         }
         // SAFETY: the renderer is done with the texture (it waited for its GPU); copied into the back buffer (held
-        // only for the copy) on the engine's device, then presented.
+        // only for the copy; of the texture's size) on the engine's device, then presented, the visual's new scale
+        // committed with it.
         unsafe {
             let Ok(buffer) = self.swapchain.GetBuffer::<ID3D11Texture2D>(0) else { return false };
             device.context.CopyResource(&buffer, &own.texture);
             drop(buffer);
             if self.swapchain.Present(1, DXGI_PRESENT(0)).is_err() {
                 return false;
+            }
+            if scaled {
+                let _ = self.device.Commit();
             }
         }
         self.dirty = false;
@@ -1866,13 +1936,12 @@ impl Shared {
             native.last_own = None;
             if native.hdr {
                 native.own = None;
-                native.remake(false);
             }
             let (mut w, mut h) = (0u32, 0u32);
             // SAFETY: a getter, the sizes written; the engine's frame presented under the lock.
             unsafe {
                 if engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)).is_ok() && w > 0 && h > 0 {
-                    let _ = native.present(engine);
+                    let _ = native.present(engine, (w, h));
                     if hr == HRESULT(0) && pts >= 0 {
                         self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
                     }
@@ -3219,6 +3288,26 @@ pub fn install_media_engine() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// (stage 18) The engine's frames keep the video's shape in their buffers (TransferVideoFrame letterboxes): the
+    /// layer's size where the shapes agree, else the video's shape — its own size between what fits in the layer and
+    /// what covers it.
+    #[test]
+    fn engine_buffers_have_the_videos_shape() {
+        // (Fit, Crop: the layer is the picture's shape, one to one; to a pixel)
+        assert_eq!(engine_buffer((640, 360), (1920, 1080)), (640, 360));
+        assert_eq!(engine_buffer((641, 360), (1920, 1080)), (641, 360));
+        assert_eq!(engine_buffer((480, 360), (320, 240)), (480, 360));
+        // (FillBounds: a 16:9 video in a 4:3 layer at its own size, scaled to the layer both ways)
+        assert_eq!(engine_buffer((440, 330), (480, 270)), (480, 270));
+        // (bigger than what covers the layer: that, only scaled down; smaller than what fits in it: that)
+        assert_eq!(engine_buffer((440, 330), (1920, 1080)), (587, 330));
+        assert_eq!(engine_buffer((440, 330), (160, 90)), (440, 248));
+        assert_eq!(engine_buffer((360, 640), (1920, 1080)), (1138, 640));
+        // (a small video in a square: what fits in it; a layer not laid out yet)
+        assert_eq!(engine_buffer((400, 400), (320, 180)), (400, 225));
+        assert_eq!(engine_buffer((0, 0), (320, 180)), (1, 1));
+    }
 
     /// (stage 18) IVF goes to KompozR's engine, Ogg too where Media Foundation reads no Ogg, everything else (and a
     /// player whose mode is OFF) to Media Foundation.

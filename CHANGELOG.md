@@ -73,7 +73,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `object-fit`, GStreamer's sinks, Android's SurfaceView). A Wayland subsurface isn't cut by its window: it is the
   part that shows, and a videocrop in front of waylandsink cuts the rest away (a crop meta shown through the sink's
   viewport, no copy) — which also fixes a native video scrolled partly out of view, which was squeezed into the part
-  that showed. Checked for each `ContentScale` by the surface's tests; the showcase's native check shows `Crop` too.
+  that showed. On Windows Media Foundation's `TransferVideoFrame` keeps the video's shape (it letterboxed
+  `FillBounds` into its layer): its frames go into buffers of the video's shape, scaled to the layer by
+  DirectComposition (one to one where the shapes agree), KompozR's own drawn stretched. Checked for each
+  `ContentScale` by the surface's tests; the showcase's native check lays its `FillBounds` (4:3) and `Crop`
+  surfaces out in the window, logs where they and their pictures are, and `scripts/check-native-layer.py --layout`
+  checks the screen's pixels against that (each bar where the picture puts it: a letterboxed picture fails).
 - A video stored turned (a phone's portrait clip: an MP4's display matrix, GStreamer's `image-orientation` tag) shows
   upright in a `NativeLayer` surface on Linux and Windows too (GStreamer's sinks and Media Foundation's frames showed
   it on its side): waylandsink turns it itself from GStreamer 1.24 (the buffer's transform, no copy), the part that
