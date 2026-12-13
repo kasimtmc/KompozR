@@ -181,11 +181,27 @@ pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Resul
 /// (stage 18) How the threaded decoding module is built: wasm32 with shared memory (`atomics`, `bulk-memory`; the
 /// memory imported, shared, at most 2 GiB) — std rebuilt with it —, and what each thread's Worker sets exported (its
 /// stack pointer, its thread-locals' initialization and their size and alignment).
-const THREADS_RUSTFLAGS: &str = "target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', \
-    '-Cllvm-args=-wasm-use-legacy-eh=false', '-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals', \
-    '-Clink-arg=--shared-memory', '-Clink-arg=--import-memory', '-Clink-arg=--max-memory=2147483648', \
-    '-Clink-arg=--export=__stack_pointer', '-Clink-arg=--export=__wasm_init_tls', '-Clink-arg=--export=__tls_size', \
-    '-Clink-arg=--export=__tls_align']";
+const THREADS_RUSTFLAGS: [&str; 10] = [
+    "-Cpanic=unwind",
+    "-Cllvm-args=-wasm-use-legacy-eh=false",
+    "-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals",
+    "-Clink-arg=--shared-memory",
+    "-Clink-arg=--import-memory",
+    "-Clink-arg=--max-memory=2147483648",
+    "-Clink-arg=--export=__stack_pointer",
+    "-Clink-arg=--export=__wasm_init_tls",
+    "-Clink-arg=--export=__tls_size",
+    "-Clink-arg=--export=__tls_align",
+];
+
+/// The flags the threaded module is built with: those of `RUSTFLAGS` (a CI's `-D warnings`), then its own. (Given
+/// as `CARGO_ENCODED_RUSTFLAGS`: a `RUSTFLAGS` set replaces a configuration's `target.….rustflags` altogether — the
+/// module was then built without shared memory.)
+fn threads_rustflags(rustflags: Option<&str>) -> String {
+    let mut flags: Vec<&str> = rustflags.map(|f| f.split_whitespace().collect()).unwrap_or_default();
+    flags.extend(THREADS_RUSTFLAGS);
+    flags.join("\x1f")
+}
 
 /// (stage 18) With `threads`, the threaded decoding module (kompoz-web-decoder, built with shared memory in
 /// target/wasm-threads: its own std) put into `dist` as decoder-threads.wasm, which a cross-origin isolated page's
@@ -205,11 +221,12 @@ pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads:
         .env_remove("CARGO")
         .env("CARGO_PROFILE_DEV_DEBUG", "false")
         .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
+        .env_remove("RUSTFLAGS")
+        .env("CARGO_ENCODED_RUSTFLAGS", threads_rustflags(std::env::var("RUSTFLAGS").ok().as_deref()))
         .arg(format!("+{toolchain}"))
         .args(["build", "-p", "kompoz-web-decoder", "--lib", "--target", "wasm32-unknown-unknown"])
         .args(["-Zbuild-std=std,panic_unwind", "--target-dir"])
-        .arg(&target_dir)
-        .args(["--config", THREADS_RUSTFLAGS]);
+        .arg(&target_dir);
     if release {
         cargo.arg("--release");
     }
@@ -1490,6 +1507,17 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_threaded_module_keeps_its_shared_memory_under_a_ci_s_rustflags() {
+        // (a CI's RUSTFLAGS kept, the module's own after them: a RUSTFLAGS would replace a configuration's)
+        let flags = threads_rustflags(Some("-D warnings"));
+        let flags: Vec<&str> = flags.split('\x1f').collect();
+        assert_eq!(&flags[..2], ["-D", "warnings"]);
+        assert!(flags.contains(&"-Clink-arg=--shared-memory") && flags.contains(&"-Clink-arg=--import-memory"));
+        assert_eq!(threads_rustflags(None).split('\x1f').count(), THREADS_RUSTFLAGS.len());
+        assert_eq!(threads_rustflags(Some("  ")).split('\x1f').count(), THREADS_RUSTFLAGS.len());
+    }
 
     #[test]
     fn a_browser_is_chosen_by_its_flag() {

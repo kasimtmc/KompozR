@@ -2199,19 +2199,23 @@ class WebPlatform {
             this.mediaJobs.set(id, new Uint8Array([code]));
             this.record("media", id, "done");
         };
-        if (!sb || m.released) return done(2);
+        // (an element that failed — a browser with no sound output fails a stream's sound — updates nothing: its update
+        // failed at once, or as it fails, not waited for)
+        if (!sb || m.released || m.v.error) return done(2);
         let over = false;
         const finish = (code) => {
             if (over) return;
             over = true;
             sb.removeEventListener("updateend", ok);
             sb.removeEventListener("error", bad);
+            m.v.removeEventListener("error", bad);
             done(code);
         };
         const ok = () => finish(0);
         const bad = () => finish(2);
         sb.addEventListener("updateend", ok);
         sb.addEventListener("error", bad);
+        m.v.addEventListener("error", bad);
         try {
             start(sb);
         } catch (e) {
