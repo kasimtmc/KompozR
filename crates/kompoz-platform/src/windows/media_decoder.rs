@@ -189,6 +189,9 @@ pub(super) struct SessionLink {
     /// (stage 18) The video effect keeps Windows' decoder's frames for the session (a format it reads): the session
     /// shows them, never the engine's conversion of them.
     tapping: AtomicBool,
+    /// (stage 18) When the session last had a frame: the player falls back to the engine's frame when the decoder
+    /// stops giving them ([`SessionLink::pushed_since`]).
+    last_push: Mutex<Option<std::time::Instant>>,
 }
 
 static LINKS: Mutex<Vec<(u64, Weak<SessionLink>)>> = Mutex::new(Vec::new());
@@ -209,6 +212,7 @@ impl SessionLink {
             windows_decodes: AtomicBool::new(true),
             stream: Mutex::new(None),
             tapping: AtomicBool::new(false),
+            last_push: Mutex::new(None),
         });
         let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
         links.retain(|(_, l)| l.strong_count() > 0);
@@ -293,6 +297,13 @@ impl SessionLink {
             frames.pop_front();
         }
         frames.push_back((time, frame, false));
+        *self.last_push.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+    }
+
+    /// (stage 18) Whether the session has had a frame since `since` (the player waiting on one for a time it has
+    /// none for).
+    pub(super) fn pushed_since(&self, since: std::time::Instant) -> bool {
+        self.last_push.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t >= since)
     }
 
     /// A flush (a seek, a loop's restart): what was kept is of the media before it — shown only at its own time (the

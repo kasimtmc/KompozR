@@ -288,9 +288,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   decoder decodes right now shows within a code of FFmpeg's conversion, as KompozR's own decoders' do (AV1's 4:2:2,
   4:4:4 and G, B, R planes under `OFF` too). What Windows' decoders lose themselves stays lost: VP9's 4:2:2, 4:4:0, 4:4:4
   and 12 bits given as 4:2:0 or 10 bits under `OFF`, AV1's 12 bits as 8, and the Web Media Extensions' Theora decoder's
-  frames (its 4:2:2 and 4:4:4 as 4:2:0, its luma up to 10 codes off libtheora's).
-- Windows: a session whose frames come as decoded never shows the media engine's conversion in their place: a time with
-  none holds the frame shown, and the frames kept across a flush are shown at their own time. An HDR10 VP9 clip played
+  4:2:2 and 4:4:4 as 4:2:0 (its 4:2:0 decodes as libtheora's).
+- Windows: an Ogg's Theora is decoded by KompozR under `PREFER` (every layout: KompozR's decoders first), and under
+  `ON` where the Web Media Extensions' decoder gets the layout wrong (4:2:2 and 4:4:4, given as 4:2:0): the Ogg plays on
+  KompozR's own engine, its layout read from the identification header in the Ogg's first page (files and HTTP).
+  Before, the Web Media Extensions decoded every Theora in every mode.
+- Windows: never no picture. A session whose frames come as decoded (the video effect's copies of Windows' decoders',
+  KompozR's decoders') shows the media engine's frame once it has had none of them for 300 ms while the engine had one
+  (the decoder gave the effect none, or stopped), until they come again; a loop's or a seek's flush still holds the
+  frame shown. Windows' AV1 decoder now and then gives a 4:2:2 stream no frame at all under `OFF` (drained, the stream
+  ended without output; the media engine has none either, with or without the effect): the layout check tells it and
+  tries again.
+- Windows: a session whose frames come as decoded never shows the media engine's conversion in their place while they
+  come: a time with none holds the frame shown, and the frames kept across a flush are shown at their own time. An HDR10 VP9 clip played
   in a loop in a native layer ended each pass on the engine's SDR tone-mapped frame (its quadrants 186 and 255 shown as
   141 and 220): the loop's restart flushed the frame kept for its last tick.
 - Native video layers show KompozR's frames as decoded on Windows (DirectComposition, drawn by KompozR's renderer; scRGB

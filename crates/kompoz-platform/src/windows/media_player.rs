@@ -177,8 +177,9 @@ pub fn kompoz_sound_decoders_opened() -> u64 {
     super::media_sound_decoder::OPENED.load(Ordering::Relaxed)
 }
 
-/// (stage 18) How many media were handed to KompozR's own engine (`SoftwareEngine`: IVF, and Ogg where Media
-/// Foundation reads no such file) in this process, its own decoders playing all of them.
+/// (stage 18) How many media were handed to KompozR's own engine (`SoftwareEngine`: IVF; Ogg where Media
+/// Foundation reads no such file, and an Ogg's Theora KompozR's decoder decodes in the player's mode) in this process,
+/// its own decoders playing all of them.
 pub fn kompoz_engines_opened() -> u64 {
     OWN_ENGINES.load(Ordering::Relaxed)
 }
@@ -819,6 +820,62 @@ struct Inner {
     /// `OnVideoStreamTick` says a frame is new more than once (a Radeon's Windows 11, playing and paused), and the
     /// link hands each frame over once — asked again, the frame shown stays, not the engine's conversion of it.
     own_shown: Option<i64>,
+    /// (stage 18) The wait for the link's frames: [`LinkWait`].
+    wait: LinkWait,
+}
+
+/// (stage 18) How long a session whose frames come from the link holds its last (or shows none yet) while the engine
+/// has a frame the link has none for: then the engine's is shown until the link's come again — the decoder gave
+/// the video effect no frame at all, or stopped giving them. (A loop's or a seek's flush is a few frames' wait.)
+const STARVED: Duration = Duration::from_millis(300);
+
+/// (stage 18) A session's wait for the link's frames (its frames the link's: KompozR's decoders', the video effect's
+/// copies of Windows' decoders'). Never no picture: a link that has had no frame for [`STARVED`] while the engine had
+/// one falls back to the engine's frames, until the link's come again.
+#[derive(Debug, Default)]
+struct LinkWait {
+    /// Since when, and at what time (100 ns) last, the engine has had a frame the link has none for (the frame shown
+    /// held meanwhile).
+    waiting: Option<(Instant, i64)>,
+    /// The engine's frames shown: the link had none for [`STARVED`].
+    fallback: bool,
+}
+
+impl LinkWait {
+    /// At a tick of the engine's: whether the link's frames are shown (`supplies`: the link gives the session's
+    /// frames), and the time of the engine's frame to show now if the wait just ran out (`pushed_since`: whether
+    /// the link has had a frame since a moment).
+    fn tick(&mut self, supplies: bool, pushed_since: impl Fn(Instant) -> bool) -> (bool, Option<i64>) {
+        if !supplies {
+            *self = LinkWait::default();
+            return (false, None);
+        }
+        let mut ran_out = None;
+        if !self.fallback
+            && let Some((since, at)) = self.waiting
+            && since.elapsed() >= STARVED
+            && !pushed_since(since)
+        {
+            self.fallback = true;
+            ran_out = Some(at);
+        }
+        (!self.fallback, ran_out)
+    }
+
+    /// The engine's frame at `pts` shown or held: a frame of the link's for it (`linked`) ends the wait (and the
+    /// fallback: whether it did, returned); a new time the link has none for (`held`: not the time of the frame
+    /// shown) starts it, or carries it on.
+    fn shown(&mut self, pts: i64, linked: bool, held: bool) -> bool {
+        if linked {
+            let was = self.fallback;
+            *self = LinkWait::default();
+            return was;
+        }
+        if held {
+            self.waiting = Some((self.waiting.map_or_else(Instant::now, |(since, _)| since), pts));
+        }
+        false
+    }
 }
 
 /// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device shown
@@ -1913,7 +1970,18 @@ impl Shared {
         // (stage 18) Where the session's frames come from the link (KompozR's decoders', the video effect's copies of
         // Windows' decoders'), a time it has none for holds the frame shown: the engine's conversion of it (Windows'
         // video processor's: HDR tone mapped to SDR, chroma filled from padding...) is never shown in its place.
-        let supplied = self.link.as_ref().is_some_and(|l| l.supplies_frames());
+        // (stage 18) Never no picture: a link that has had no frame for STARVED while the engine had one falls back to
+        // the engine's (its frame then shown, whether the engine tells it new or not).
+        let link = self.link.as_ref();
+        let (supplied, ran_out) =
+            inner.wait.tick(link.is_some_and(|l| l.supplies_frames()), |t| link.is_some_and(|l| l.pushed_since(t)));
+        let mut hr = hr;
+        if let Some(at) = ran_out {
+            media_log(|| format!("{}: no frame of the decoder's for {STARVED:?}: the media engine's shown", self.uri));
+            if hr != HRESULT(0) {
+                (hr, pts) = (HRESULT(0), at);
+            }
+        }
         if inner.native.as_ref().is_some_and(|n| hr == HRESULT(0) || n.dirty) {
             let mut fresh = hr == HRESULT(0);
             let mut frame = None;
@@ -1921,6 +1989,7 @@ impl Shared {
                 frame = self.link.as_ref().and_then(|l| l.frame_at(pts)).map(|own| self.own_frame(own, pts));
                 // (the same frame told again: KompozR's, already presented, stays)
                 fresh = frame.is_some() || (inner.own_shown != Some(pts) && !supplied);
+                self.waited(inner, pts, frame.is_some(), supplied);
                 inner.own_shown = if frame.is_some() { Some(pts) } else { inner.own_shown.filter(|_| !fresh) };
                 let turned = !self.turn.load(Ordering::Acquire).is_multiple_of(360);
                 if fresh && frame.is_none() && (turned || self.output.as_ref().is_some_and(|o| o.has_transform())) {
@@ -1974,8 +2043,12 @@ impl Shared {
             && let Some(own) = self.link.as_ref().and_then(|l| l.frame_at(pts))
         {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+            self.waited(inner, pts, true, supplied);
             inner.own_shown = Some(pts);
             return Some(self.own_frame(own, pts));
+        }
+        if pts >= 0 {
+            self.waited(inner, pts, false, supplied);
         }
         // (the frame of KompozR's at this time told again: it is on screen already; none for it: the last stays)
         if inner.own_shown == Some(pts) || supplied {
@@ -1988,6 +2061,15 @@ impl Shared {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
         }
         frame
+    }
+
+    /// (stage 18) The wait for the link's frames kept ([`LinkWait::shown`]): `linked`, a frame of the link's shown at
+    /// `pts`; held, else, where the link's frames are shown and the one shown isn't `pts`'s.
+    fn waited(&self, inner: &mut Inner, pts: i64, linked: bool, supplied: bool) {
+        let held = supplied && inner.own_shown != Some(pts);
+        if inner.wait.shown(pts, linked, held) {
+            media_log(|| format!("{}: the decoder's frames again", self.uri));
+        }
     }
 
     /// The engine's frame at `pts` transferred into a texture of ours (shared with the renderer where it can be, else
@@ -2749,6 +2831,7 @@ fn open_session(
             closest_sync: false,
             native: None,
             own_shown: None,
+            wait: LinkWait::default(),
         }),
         engine_ref: Mutex::new(None),
         output: (!audio_only).then(VideoOutput::new),
@@ -2953,15 +3036,16 @@ impl MfEngine {
     }
 
     /// (stage 18) KompozR's own engine for a file Media Foundation reads no picture of (IVF; Ogg where Windows has
-    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]), its picture and its sound (an Ogg
-    /// Vorbis, Opus or FLAC file without a picture too); none: Media Foundation's.
+    /// no Ogg source: the Web Media Extensions' — see [`own_container_of`]; an Ogg whose Theora KompozR's decoder
+    /// decodes in the mode), its picture and its sound (an Ogg Vorbis, Opus or FLAC file without a picture too); none:
+    /// Media Foundation's.
     fn own_engine_for(&self, uri: &str, headers: &BTreeMap<String, String>) -> Option<SoftwareEngine> {
         if self.config.extension_renderer_mode == ExtensionRendererMode::OFF {
             return None;
         }
         // (its sound too, on WASAPI's output)
         let uri = kompoz_media_engine::downloads::playable_uri(uri);
-        own_container_of(&uri, headers, true).map(|()| {
+        own_container_of(&uri, headers, true, self.config.extension_renderer_mode).map(|()| {
             OWN_ENGINES.fetch_add(1, Ordering::Relaxed);
             SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener())
         })
@@ -2978,12 +3062,24 @@ impl MfEngine {
 /// files the source resolver doesn't open (the Web Media Extensions' Ogg source, which a Windows 11 with them
 /// installed gives the media engine alone): for the engine, an Ogg file the resolver refuses is Media Foundation's
 /// still where its MIME types name Ogg.
-fn own_container_of(uri: &str, headers: &BTreeMap<String, String>, engine: bool) -> Option<()> {
-    let mut head = [0u8; 4];
+///
+/// An Ogg Media Foundation reads whose Theora KompozR's decoder decodes in `mode` (its identification header read
+/// from the Ogg's first page) is KompozR's too: PREFER's every Theora, ON's the layouts Windows' Theora decoder (the
+/// Web Media Extensions') gets wrong — 4:2:2 and 4:4:4, which it gives as 4:2:0
+/// ([`media_decoder_pack::windows_decodes`]).
+fn own_container_of(
+    uri: &str,
+    headers: &BTreeMap<String, String>,
+    engine: bool,
+    mode: ExtensionRendererMode,
+) -> Option<()> {
+    // (the Ogg's first pages: its streams' first packets, a Theora's identification header)
+    const HEAD: usize = 4096;
+    let mut head = Vec::new();
     let mut file = None;
     if let Some(path) = kompoz_media_engine::http::local_path(uri) {
         use std::io::Read;
-        std::fs::File::open(&path).ok()?.read_exact(&mut head).ok()?;
+        std::fs::File::open(&path).ok()?.take(HEAD as u64).read_to_end(&mut head).ok()?;
         file = Some(path);
     } else if uri.starts_with("http://") || uri.starts_with("https://") {
         let path = uri.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
@@ -2992,15 +3088,16 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>, engine: bool)
         }
         let client = kompoz_media_engine::http::media_http()?;
         let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let r = client.get(uri, &headers, Some((0, Some(3)))).ok().filter(|r| r.ok())?;
-        head.copy_from_slice(r.body.get(..4)?);
+        let r = client.get(uri, &headers, Some((0, Some(HEAD as u64 - 1)))).ok().filter(|r| r.ok())?;
+        head = r.body;
+        head.truncate(HEAD);
     } else {
         return None;
     }
-    if !media_decoder_pack::own_container(&head) {
+    if head.len() < 4 || !media_decoder_pack::own_container(&head) {
         return None;
     }
-    let ogg = head == *b"OggS";
+    let ogg = head.starts_with(b"OggS");
     let read_by_media_foundation = ogg
         && match &file {
             Some(path) => {
@@ -3008,7 +3105,17 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>, engine: bool)
             }
             None => media_foundation_reads_ogg(),
         };
-    (!read_by_media_foundation).then_some(())
+    if !read_by_media_foundation {
+        return Some(());
+    }
+    use kompoz_media_engine::software_video::VideoCodec;
+    let theora = media_decoder_pack::ogg_theora_layout(&head)?;
+    let ours = mode
+        .uses_ours(media_decoder_pack::windows_decodes(VideoCodec::Theora, Some(theora)), VideoCodec::Theora.decodes());
+    if ours {
+        media_log(|| format!("{uri}: its Theora ({:?}) decoded by KompozR's engine ({mode:?})", theora.chroma_shift));
+    }
+    ours.then_some(())
 }
 
 /// Whether Media Foundation's source resolver makes a media source of a file (the source shut down at once).
@@ -3135,7 +3242,7 @@ impl PlaybackEngine for MfEngine {
             let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
             if own
                 && let Some(path) = file.as_ref()
-                && own_container_of(&path.display().to_string(), headers, false).is_some()
+                && own_container_of(&path.display().to_string(), headers, false, mode).is_some()
             {
                 let source = std::fs::File::open(path).ok()?;
                 return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
@@ -3411,6 +3518,43 @@ pub fn install_media_engine() {
 mod tests {
     use super::*;
 
+    /// (stage 18) Never no picture: a session whose frames come from the link holds the frame shown while the link
+    /// has none for a time of the engine's (a loop's flush, a frame on its way), shows the engine's once it has had
+    /// none for `STARVED` (the decoder gave none, or stopped), and the link's again as soon as it has one.
+    #[test]
+    fn the_engines_frame_is_shown_when_the_link_has_none() {
+        let (never, pushed) = (|_| false, |_| true);
+        let mut wait = LinkWait::default();
+        // (frames of the link's at the engine's times: nothing waited for)
+        assert_eq!(wait.tick(true, never), (true, None));
+        assert!(!wait.shown(0, true, false));
+        // (the frame shown told again: not waited for)
+        wait.shown(0, false, false);
+        assert!(wait.waiting.is_none());
+        // (a time the link has none for: held, the wait begun and carried on)
+        wait.shown(400_000, false, true);
+        let since = wait.waiting.unwrap().0;
+        wait.shown(800_000, false, true);
+        assert_eq!(wait.waiting, Some((since, 800_000)));
+        assert_eq!(wait.tick(true, never), (true, None));
+        // (STARVED without a frame of the link's: the engine's, at the last time waited for)
+        wait.waiting = Some((Instant::now() - STARVED, 800_000));
+        assert_eq!(wait.tick(true, never), (false, Some(800_000)));
+        assert_eq!(wait.tick(true, never), (false, None));
+        wait.shown(1_200_000, false, false);
+        assert_eq!(wait.tick(true, never), (false, None));
+        // (the link's frames again: shown, the fallback told ended)
+        assert!(wait.shown(1_600_000, true, false));
+        assert_eq!(wait.tick(true, never), (true, None));
+        // (frames on their way — the link has had some since the wait began: a loop's flush): held on
+        wait.shown(0, false, true);
+        wait.waiting = Some((Instant::now() - STARVED, 0));
+        assert_eq!(wait.tick(true, pushed), (true, None));
+        // (the link no longer gives the session's frames: nothing waited for)
+        assert_eq!(wait.tick(false, never), (false, None));
+        assert!(wait.waiting.is_none() && !wait.fallback);
+    }
+
     /// (stage 18) The engine's frames keep the video's shape in their buffers (TransferVideoFrame letterboxes): the
     /// layer's size where the shapes agree, else the video's shape — its own size between what fits in the layer and
     /// what covers it.
@@ -3447,16 +3591,35 @@ mod tests {
         let ogg = file("a.ogv", b"OggS\0\x02");
         let webm = file("a.webm", b"\x1aE\xdf\xa3");
         for engine in [true, false] {
-            assert!(own_container_of(&ivf, &none, engine).is_some());
-            assert!(own_container_of(&webm, &none, engine).is_none());
-            assert!(own_container_of(&dir.join("missing.ivf").display().to_string(), &none, engine).is_none());
+            for mode in [ExtensionRendererMode::ON, ExtensionRendererMode::PREFER] {
+                assert!(own_container_of(&ivf, &none, engine, mode).is_some());
+                assert!(own_container_of(&webm, &none, engine, mode).is_none());
+                let missing = dir.join("missing.ivf").display().to_string();
+                assert!(own_container_of(&missing, &none, engine, mode).is_none());
+            }
         }
         // (a source reader: where the resolver opens no Ogg; the media engine: where its MIME types name none
         // either — the Web Media Extensions' Ogg source is the media engine's alone on Windows 11)
         let resolved = media_foundation_opens(std::path::Path::new(&ogg));
-        assert_eq!(own_container_of(&ogg, &none, false).is_some(), !resolved);
+        let on = ExtensionRendererMode::ON;
+        assert_eq!(own_container_of(&ogg, &none, false, on).is_some(), !resolved);
         let engine_reads = resolved || (!crate::windows::sys::under_wine() && media_foundation_reads_ogg());
-        assert_eq!(own_container_of(&ogg, &none, true).is_some(), !engine_reads);
+        assert_eq!(own_container_of(&ogg, &none, true, on).is_some(), !engine_reads);
+        // (stage 18) an Ogg Media Foundation reads: its Theora KompozR's under PREFER, under ON where Windows' Theora
+        // decoder gets the layout wrong (4:2:2, 4:4:4)
+        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+        for (name, windows) in [("theora-420", true), ("theora-422", false), ("theora-444", false)] {
+            let path = videos.join(format!("{name}.ogv")).display().to_string();
+            for (mode, ours) in [
+                (ExtensionRendererMode::PREFER, true),
+                (ExtensionRendererMode::ON, !windows),
+                (ExtensionRendererMode::OFF, false),
+            ] {
+                let mf = media_foundation_opens(std::path::Path::new(&path)) || engine_reads;
+                let want = !mf || ours;
+                assert_eq!(own_container_of(&path, &none, true, mode).is_some(), want, "{name} {mode:?}");
+            }
+        }
         let off = EngineConfig { extension_renderer_mode: ExtensionRendererMode::OFF, ..EngineConfig::default() };
         assert!(MfEngine::with_config(&off).own_engine_for(&ivf, &none).is_none());
         assert!(MfEngine::new(false).own_engine_for(&ivf, &none).is_some());

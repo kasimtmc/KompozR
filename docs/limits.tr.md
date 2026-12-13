@@ -440,8 +440,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   örneklerinin yerini ve G, B, R düzlemlerini yanlış alır; o yüzden yalnızca etkinin okumadığı bir biçimde gösterilir
   (hiç görülmedi) —; Windows'un çözücülerinin kendilerinin yitirdiği yitik kalır: VP9'un 4:2:2, 4:4:0 ve 4:4:4'ü 4:2:0,
   12 biti 10 ya da 8 bit, AV1'in 12 biti 8 bit verilir (yalnızca `OFF`'ta: `ON` bunları KompozR'ın çözücülerine
-  çözdürür), Theora ise her kipte Web Media Extensions'tan geçer (4:2:2 ve 4:4:4'ü 4:2:0 olur, parlaklığı
-  libtheora'nınkinden 10 koda dek sapar); HEVC sistemin eklentisini ister (CI sunucusunda yok: HDR
+  çözdürür), Web Media Extensions'ın Theora çözücüsü 4:2:2 ve 4:4:4'ü 4:2:0 verir (yalnızca `OFF`'ta: bir Ogg'un
+  Theora'sı `PREFER`'da, `ON`'da da bu düzenlerde KompozR'ındır; 4:2:0'ı libtheora'nınki gibi çözülür); Windows'un AV1
+  çözücüsü 4:2:2 bir akışa ara sıra hiç kare vermez (`OFF`: ortam motoru da göstermez — motorun bir karesi olup
+  çözücünün kopyası olmadığında, hiç resim yerine 300 ms sonra motorunki gösterilir); HEVC sistemin eklentisini ister
+  (CI sunucusunda yok: HDR
   sınaması orada onu atlar; VP9 ve AV1, aşama 18'den beri onlar olmadan KompozR'ın çözücüleriyle oynar). Android:
   ExoPlayer bir ImageReader'a (PRIVATE, GPU'da örneklenen) çözer, AHardwareBuffer'larını Vulkan yerinde alır, çözücünün
   dış biçimi bir YCbCr çevirimiyle

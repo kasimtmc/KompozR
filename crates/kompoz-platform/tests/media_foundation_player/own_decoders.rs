@@ -68,7 +68,9 @@ fn video_track(p: &kompoz_media_engine::MediaPlaybackState) -> Option<MediaTrack
 /// What a mode does with a clip: whether it opened without an error, its video track playable, KompozR's decoder
 /// taking it, and the player (kept alive by the caller).
 fn open(mode: ExtensionRendererMode, clip: &Path) -> (bool, bool, bool, common::Player) {
-    let before = kompoz_decoders_opened();
+    // (KompozR's decoder transform inside the media engine, or its own engine playing the whole file: IVF, and Ogg)
+    let ours = || kompoz_decoders_opened() + kompoz_engines_opened();
+    let before = ours();
     let t = common::Player::new(engine(mode));
     t.open(&clip.display().to_string(), PAUSE);
     t.until(Duration::from_secs(20), |p| p.error().is_some() || (p.has_media() && video_track(p).is_some()));
@@ -77,7 +79,7 @@ fn open(mode: ExtensionRendererMode, clip: &Path) -> (bool, bool, bool, common::
     t.until(Duration::from_secs(5), |p| p.error().is_some() || output.as_ref().is_some_and(|o| o.generation() > 0));
     let ok = t.player.error().is_none();
     let playable = ok && video_track(&t.player).is_some_and(|v| v.playable);
-    (ok, playable, kompoz_decoders_opened() > before, t)
+    (ok, playable, ours() > before, t)
 }
 
 /// AV1, VP9 and VP8 played by KompozR's decoder transform inside the media engine (PREFER, whatever Windows has):
@@ -560,14 +562,16 @@ fn difference(w: i32, h: i32, got: &[u8], want: impl Fn(i32, i32) -> [u8; 3]) ->
 /// (stage 18) Every layout of the pixel formats' fixtures (kompoz-gpu's tests/video: AV1 and VP9 4:2:0, 4:2:2,
 /// 4:4:0, 4:4:4 at 8, 10 and 12 bits, G, B, R planes, luma alone, an odd size, PQ and HLG; Theora's three) played in
 /// the media engine — the IVFs in Matroska (made with FFmpeg, or found in `KOMPOZ_TEST_PIXFMT_DIR`), Theora's Ogg
-/// as it is — in each mode: PREFER and ON must play every one (ON with KompozR's decoder where Windows' refuses the
-/// stream); OFF plays what Windows' decoders take. The first frame paused is compared with FFmpeg's own conversion
-/// of it (SDR; HDR's with the CPU's model of the renderer, which tests/gpu checks against FFmpeg's): every frame
+/// as it is — in each mode: PREFER and ON must play every one (ON with KompozR's decoder where Windows' decodes the
+/// layout wrong; PREFER with KompozR's every one); OFF plays what Windows' decoders take. The first frame paused is
+/// compared with FFmpeg's own conversion of it (SDR; HDR's with the CPU's model of the renderer, which tests/gpu
+/// checks against FFmpeg's; Theora's, whose Ogg says no primaries, with KompozR's decoder's picture of it): every frame
 /// converted by KompozR — its own decoders', and Windows' decoders' as they decoded them (the video effect's, its
 /// visible part, the stream's colours; never the media engine's conversion) — drawn by this machine's GPU within a few
 /// codes of 255 (as tests/gpu allows); the picture's size exact (no edge lost or added on the odd one). Only what
 /// Windows' decoder itself loses under OFF is told, not failed: a layout it gives in fewer bits or less chroma than
-/// the stream has (VP9's 4:2:2, 4:4:0, 4:4:4 and 12 bits, Theora's 4:2:2 and 4:4:4 as 4:2:0...).
+/// the stream has (VP9's 4:2:2, 4:4:0, 4:4:4 and 12 bits, Theora's 4:2:2 and 4:4:4 as 4:2:0...), or no frame at all
+/// (AV1's 4:2:2 now and then: tried again).
 pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
     common::start_gpu();
     let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
@@ -622,8 +626,8 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
         let reference = std::fs::read(videos.join(format!("{name}.gbr16"))).expect("the reference");
         let sdr = !(name.contains("-pq-") || name.contains("-hlg-"));
         // (stage 18) whether Windows' decoders decode the layout right — 4:2:0 at 8 or 10 bits, AV1's 8-bit luma
-        // alone, Theora —: ON has KompozR's decode the others
-        let windows_layout = name.starts_with("theora")
+        // alone, Theora's 4:2:0 —: ON has KompozR's decode the others
+        let windows_layout = name == "theora-420"
             || ["-420-8", "-420-10", "-pq-10", "-hlg-10"].iter().any(|l| name.contains(l))
             || name == "av1-gray-8";
         // (the stream's layout, as its name says: chroma's subsampling, luma alone, bits)
@@ -643,20 +647,40 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
         } else {
             8
         };
+        // (stage 18) Theora: an Ogg says no primaries, nor does Theora's header here (its colour space unspecified) —
+        // FFmpeg's reference is of BT.709's, as make.sh tagged the stream; KompozR shows a stream that doesn't say them
+        // in its height's (BT.601's here), as it shows every such stream: Windows' decoder's frames are compared with
+        // KompozR's own decoder's picture of it (PREFER's, drawn; tests/gpu checks that decoder against FFmpeg's, the
+        // primaries told), KompozR's with the CPU's model of the renderer
+        let theora = name.starts_with("theora");
+        let mut kompozr_picture: Option<Vec<u8>> = None;
         for mode in [ExtensionRendererMode::PREFER, ExtensionRendererMode::ON, ExtensionRendererMode::OFF] {
-            let (ok, playable, ours, t) = open(mode, &source);
-            if !(ok && playable) {
-                println!("  {name}: {mode:?}: not played ({:?}, playable {playable})", t.player.error());
-                if mode != ExtensionRendererMode::OFF {
-                    failures.push(format!("{name}: {mode:?} doesn't play it ({:?})", t.player.error()));
+            // (stage 18) Windows' AV1 decoder now and then gives a layout it doesn't decode right no frame at all
+            // (4:2:2: drained, the stream ended without output — the media engine without the video effect has none
+            // either): under OFF, told and tried again
+            let flaky = mode == ExtensionRendererMode::OFF && !windows_layout;
+            let mut played = None;
+            for attempt in 1..=3 {
+                let (ok, playable, ours, t) = open(mode, &source);
+                if !(ok && playable) {
+                    println!("  {name}: {mode:?}: not played ({:?}, playable {playable})", t.player.error());
+                    if mode != ExtensionRendererMode::OFF {
+                        failures.push(format!("{name}: {mode:?} doesn't play it ({:?})", t.player.error()));
+                    }
+                    break;
                 }
-                continue;
+                let output = t.player.video_output().expect("a video output");
+                if let Some(frame) = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true) {
+                    played = Some((ours, frame, t));
+                    break;
+                }
+                if !flaky || attempt == 3 {
+                    failures.push(format!("{name}: {mode:?}: no frame"));
+                    break;
+                }
+                windows_limits.push(format!("{name}: {mode:?}: Windows' decoder gave no frame (attempt {attempt})"));
             }
-            let output = t.player.video_output().expect("a video output");
-            let Some(frame) = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true) else {
-                failures.push(format!("{name}: {mode:?}: no frame"));
-                continue;
-            };
+            let Some((ours, frame, _t)) = played else { continue };
             let (w, h) = frame.display_size;
             if reference.len() != (w * h * 6) as usize {
                 failures.push(format!("{name}: {mode:?}: {w} x {h}, a reference of {} bytes", reference.len()));
@@ -683,12 +707,18 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                 let i = ((y * w + x) * 4) as usize;
                 [p[i], p[i + 1], p[i + 2]]
             };
-            // What the frame is compared with: FFmpeg's conversion (SDR), else the CPU's model of the renderer.
-            let (worst, at, mean) = if sdr {
-                difference(w, h, &drawn, ffmpeg)
-            } else {
-                difference(w, h, &drawn, |x, y| pixel(&model, x, y))
+            if theora && ours && kompozr_picture.is_none() {
+                kompozr_picture = Some(drawn.clone());
+            }
+            // What the frame is compared with: FFmpeg's conversion (SDR), else the CPU's model of the renderer;
+            // Theora's, KompozR's decoder's picture of it (Windows' decoder's frames) or the model (KompozR's).
+            let compared = if theora && !ours { kompozr_picture.as_deref() } else { None };
+            let want = |x: i32, y: i32| match compared {
+                Some(p) => pixel(p, x, y),
+                None if sdr && !theora => ffmpeg(x, y),
+                None => pixel(&model, x, y),
             };
+            let (worst, at, mean) = difference(w, h, &drawn, want);
             let (model_worst, _, model_mean) = difference(w, h, &drawn, |x, y| pixel(&model, x, y));
             println!(
                 "  {name}: {mode:?} ({}, {:?} {w} x {h}): {} off by {worst} at most ({at:?}), {mean:.3} on average; \
@@ -701,7 +731,13 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                     "decoded, a texture"
                 },
                 frame.format,
-                if sdr { "FFmpeg's" } else { "the model's" },
+                if compared.is_some() {
+                    "KompozR's decoder's"
+                } else if sdr && !theora {
+                    "FFmpeg's"
+                } else {
+                    "the model's"
+                },
             );
             checked += 1;
             // (luma alone, BT.601's weights: what the decoder gave, whatever its chroma — KompozR's conversion of a
@@ -711,7 +747,7 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                 let (mut most, mut total) = (0f64, 0f64);
                 for py in 0..h {
                     for px in 0..w {
-                        let d = (y(pixel(&drawn, px, py)) - y(ffmpeg(px, py))).abs();
+                        let d = (y(pixel(&drawn, px, py)) - y(want(px, py))).abs();
                         most = most.max(d);
                         total += d;
                     }
@@ -727,6 +763,10 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                 // (stage 18) a layout Windows' decoders take but don't decode right: only OFF has them decode it
                 if !windows_layout && mode != ExtensionRendererMode::OFF {
                     failures.push(format!("{name}: {mode:?}: Windows' decoder, which doesn't decode the layout"));
+                }
+                // (PREFER: KompozR's decoders first, every one of these theirs)
+                if mode == ExtensionRendererMode::PREFER {
+                    failures.push(format!("{name}: PREFER: Windows' decoder"));
                 }
                 // (what it lost itself: a format of fewer bits or less chroma than the stream's, or other samples than
                 // the stream's — its luma off by more than KompozR's conversion of a right decode is; else as any)
@@ -755,7 +795,7 @@ pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
                 failures.push(format!(
                     "{name}: {mode:?}: off by {worst} at {at:?} ({:?}, want {:?}), {mean:.3} on average",
                     pixel(&drawn, at.0, at.1),
-                    if sdr { ffmpeg(at.0, at.1) } else { pixel(&model, at.0, at.1) }
+                    want(at.0, at.1)
                 ));
             }
             if model_worst > if filtered8 { 3 } else { 1 } || model_mean > 0.5 {

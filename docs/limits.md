@@ -420,8 +420,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   own conversion tone maps HDR to the display Windows shows and gets SDR's padding, odd sizes, siting and G, B, R
   planes wrong, so it is shown only for a format the effect doesn't read (none seen) —; what Windows' decoders lose
   themselves stays lost: VP9's 4:2:2, 4:4:0 and 4:4:4 given as 4:2:0, its 12 bits as 10 or 8 and AV1's as 8 (`OFF`
-  only: `ON` has KompozR's decoders decode those), and Theora through the Web Media Extensions in every mode (its 4:2:2
-  and 4:4:4 as 4:2:0, its luma up to 10 codes off libtheora's); and its HEVC needs the system's extension
+  only: `ON` has KompozR's decoders decode those), and the Web Media Extensions' Theora decoder's 4:2:2 and 4:4:4 as
+  4:2:0 (`OFF` only: an Ogg's Theora is KompozR's under `PREFER`, and under `ON` in those layouts; its 4:2:0 decodes as
+  libtheora's); Windows' AV1 decoder now and then gives a 4:2:2 stream no frame at all (`OFF`: the media engine shows
+  none either — where the engine has a frame the decoder's copies don't, its own is shown after 300 ms rather than
+  none); and its HEVC needs the system's extension
   (absent on CI's server: the HDR test skips it there; VP9 and AV1 play through KompozR's decoders without theirs, stage
   18). Android: ExoPlayer decodes into an ImageReader (PRIVATE, GPU-sampled) whose AHardwareBuffers Vulkan imports where
   they are, sampled through a YCbCr conversion of the decoder's external format (checked on a Xiaomi 14

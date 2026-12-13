@@ -470,7 +470,8 @@ pub(crate) fn takes_every(mode: ExtensionRendererMode, codec: VideoCodec, system
 /// stream of `layout` right: 4:2:0 Y'CbCr at 8 or 10 bits (AV1's Main profile; VP9's profiles 0 and 2 at 10 bits),
 /// and AV1's 8-bit luma alone; VP8 all. Others — 4:2:2, 4:4:0, 4:4:4, G, B, R planes, 12 bits, 10-bit luma alone —
 /// they take all the same and give wrong pictures (seen on Windows 11 with the extensions on an AMD GPU: garbage, or
-/// colours tens of codes off), so `ON` has ours decode them. An unknown layout: Windows'.
+/// colours tens of codes off), so `ON` has ours decode them. Theora (the Web Media Extensions' decoder): 4:2:0 alone
+/// (4:2:2 and 4:4:4 come out of it as 4:2:0). An unknown layout: Windows'.
 pub(crate) fn windows_decodes(codec: VideoCodec, layout: Option<StreamLayout>) -> bool {
     let Some(l) = layout else { return true };
     match codec {
@@ -478,6 +479,7 @@ pub(crate) fn windows_decodes(codec: VideoCodec, layout: Option<StreamLayout>) -
         VideoCodec::Av1 => {
             !l.rgb && l.chroma_shift == (1, 1) && (if l.monochrome { l.bit_depth == 8 } else { l.bit_depth <= 10 })
         }
+        VideoCodec::Theora => !l.rgb && l.chroma_shift == (1, 1),
         _ => true,
     }
 }
@@ -486,6 +488,38 @@ pub(crate) fn windows_decodes(codec: VideoCodec, layout: Option<StreamLayout>) -
 /// (Theora) and IVF. Those play on KompozR's own engine.
 pub(crate) fn own_container(head: &[u8]) -> bool {
     head.starts_with(b"OggS") || head.starts_with(b"DKIF")
+}
+
+/// (stage 18) The layout of an Ogg's Theora stream, as its identification header says (Theora I 6.2: its pixel
+/// format, two bits at its 41st byte), from the Ogg's first bytes (`head`: its streams' first pages, all at the
+/// start); none where they have no Theora stream.
+pub(crate) fn ogg_theora_layout(head: &[u8]) -> Option<StreamLayout> {
+    let mut at = 0;
+    // (the first page of every stream comes before any other page: their first packets, whole)
+    while let Some(page) = head.get(at..).filter(|p| p.starts_with(b"OggS") && p.len() >= 27) {
+        if page[5] & 2 == 0 {
+            return None;
+        }
+        let segments = page[26] as usize;
+        let lacing = page.get(27..27 + segments)?;
+        let body = 27 + segments;
+        let first: usize = lacing
+            .iter()
+            .position(|&l| l < 255)
+            .map_or(lacing.len() * 255, |i| lacing[..i].len() * 255 + lacing[i] as usize);
+        let packet = page.get(body..body + first)?;
+        if packet.starts_with(b"\x80theora") && packet.len() >= 42 {
+            let chroma_shift = match (u16::from_be_bytes([packet[40], packet[41]]) >> 3) & 3 {
+                0 => (1, 1),
+                2 => (1, 0),
+                3 => (0, 0),
+                _ => return None,
+            };
+            return Some(StreamLayout { bit_depth: 8, chroma_shift, monochrome: false, rgb: false });
+        }
+        at += body + lacing.iter().map(|&l| l as usize).sum::<usize>();
+    }
+    None
 }
 
 /// (stage 18) An uncompressed format Windows' decoders give: what the video effect keeps of their frames
@@ -1003,5 +1037,26 @@ mod tests {
         assert_eq!(h273_of_mf(2, 5, 1), Some((1, 1, 1)));
         assert_eq!(h273_of_mf(0, 16, 0), Some((2, 18, 2)), "HLG alone");
         assert!(own_container(b"OggS\0\x02") && own_container(b"DKIF\0\0") && !own_container(b"\x1aE\xdf\xa3"));
+    }
+
+    /// (stage 18) An Ogg's Theora layout read from its first page (the fixtures FFmpeg made, kompoz-gpu's
+    /// tests/video), Windows' Theora decoder taking 4:2:0 alone; none of a page that isn't Theora's.
+    #[test]
+    fn theora_layouts_are_read_from_the_ogg() {
+        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+        for (name, chroma) in [("theora-420", (1, 1)), ("theora-422", (1, 0)), ("theora-444", (0, 0))] {
+            let head = std::fs::read(videos.join(format!("{name}.ogv"))).expect("the fixture");
+            let layout = ogg_theora_layout(&head[..head.len().min(4096)]);
+            assert_eq!(layout.map(|l| (l.chroma_shift, l.bit_depth)), Some((chroma, 8)), "{name}");
+            assert_eq!(windows_decodes(VideoCodec::Theora, layout), chroma == (1, 1), "{name}");
+        }
+        // (a Vorbis stream's first page; cut short)
+        let mut vorbis = b"OggS\0\x02".to_vec();
+        vorbis.extend([0u8; 20]);
+        vorbis.extend([1u8, 30]);
+        vorbis.extend(b"\x01vorbis");
+        vorbis.extend([0u8; 23]);
+        assert_eq!(ogg_theora_layout(&vorbis), None);
+        assert_eq!(ogg_theora_layout(&vorbis[..20]), None);
     }
 }
