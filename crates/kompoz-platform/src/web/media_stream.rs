@@ -657,7 +657,7 @@ mod page {
             if video && lane_cell.borrow().ours {
                 let Some(picture) = self.picture.borrow().clone() else { return Ok(()) };
                 sys::remote_feed(picture.handle(), &data, false);
-                if picture.sound_lost() {
+                if true {
                     crate::system::log(&format!(
                         "kompoz: media: the stream's picture fed {}–{} ms (its sound lost)",
                         start_us / 1000,
