@@ -745,3 +745,45 @@ fn ogg_theora_is_sought_without_being_read_whole() {
     assert!(read * 10 < size, "{read} of its {size} bytes read (opening: {opened})");
     eprintln!("  long-theora.ogv: {size} bytes; opened reading {opened}, three seeks then {read} in all");
 }
+
+/// (stage 18) A stream's layout read from its headers alone: every VP9 and AV1 layout of kompoz-gpu's fixtures
+/// (tests/video: their names say it), as their decoders give their frames.
+#[test]
+fn stream_layouts_are_read_from_headers() {
+    use super::{StreamLayout, stream_layout};
+    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+    let mut checked = 0;
+    for entry in std::fs::read_dir(&videos).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+        if path.extension().is_none_or(|e| e != "ivf") {
+            continue;
+        }
+        let codec = if name.starts_with("av1") { VideoCodec::Av1 } else { VideoCodec::Vp9 };
+        let data = std::fs::read(&path).unwrap();
+        // (an IVF file's first frame: after its header and the frame's own 12 bytes)
+        let at = u16::from_le_bytes([data[6], data[7]]) as usize;
+        let size = u32::from_le_bytes(data[at..at + 4].try_into().unwrap()) as usize;
+        let frame = &data[at + 12..at + 12 + size];
+        let part = |i: usize| name.split('-').nth(i).unwrap_or("");
+        let bit_depth = if part(2).starts_with("12") {
+            12
+        } else if part(2).starts_with("10") {
+            10
+        } else {
+            8
+        };
+        let (rgb, monochrome) = (part(1) == "gbr", part(1) == "gray");
+        let chroma_shift = match part(1) {
+            "422" => (1, 0),
+            "440" => (0, 1),
+            "444" | "gbr" => (0, 0),
+            _ => (1, 1),
+        };
+        let want = StreamLayout { bit_depth, chroma_shift, monochrome, rgb };
+        assert_eq!(stream_layout(codec, &[], frame), Some(want), "{name}");
+        checked += 1;
+    }
+    assert!(checked >= 30, "{checked} streams");
+    assert_eq!(stream_layout(VideoCodec::Vp9, &[], &[0x86, 0]), None, "an inter frame says nothing");
+}

@@ -786,6 +786,13 @@ pub fn picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)> {
     if let Some(p) = cpu::to_rgba(frame, cpu::SdrTarget::default()) {
         return Some(p);
     }
+    gpu_picture_of(frame)
+}
+
+/// (stage 18) A frame as RGBA at its display size for an SDR target, drawn by this machine's GPU (its planes or
+/// buffer imported, as a window's renderer shows it) and read back, whatever buffer it comes in. None where there is
+/// no GPU.
+pub fn gpu_picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)> {
     let renderer = gpu()?;
     let mut r = renderer.borrow_mut();
     let (w, h) = frame.display_size;
@@ -838,7 +845,7 @@ pub fn take_picture(output: &VideoOutput) -> Option<(i32, i32, Vec<u8>)> {
 
 /// What a 128 x 96 HDR fixture's quadrants (tests/media/make-hdr.sh) look like on an SDR display: its exact codes as
 /// a frame in memory, made RGBA as the GPU makes it — what the decoded frame must show.
-fn expected_quadrants(codes: [[u16; 3]; 4], color: VideoColor) -> Vec<[u8; 4]> {
+pub fn expected_quadrants(codes: [[u16; 3]; 4], color: VideoColor) -> Vec<[u8; 4]> {
     let (w, h) = (128usize, 96usize);
     let mut data = vec![0u8; w * h * 2 + w * (h / 2) * 2];
     for y in 0..h {

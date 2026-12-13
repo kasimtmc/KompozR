@@ -24,7 +24,7 @@
 //! Sizes: a 4:2:0 format's width and height are even, a 4:2:2's width is: an odd visible size is padded by its last
 //! column and row, the visible size given as the type's minimum display aperture.
 
-use kompoz_media_engine::software_video::VideoCodec;
+use kompoz_media_engine::software_video::{StreamLayout, VideoCodec};
 use kompoz_media_engine::{
     ColorPrimaries, ColorRange, ColorTransfer, ExtensionRendererMode, SdrCurve, VideoColor, VideoPixelFormat,
     YCbCrMatrix,
@@ -428,8 +428,9 @@ pub(crate) fn h273_of_mf(primaries: u32, transfer: u32, matrix: u32) -> Option<(
     };
     let t = match transfer {
         1 => 8,
-        4 => 4,
-        5 => 1,
+        // (MFVideoTransFunc_22: what Windows' Matroska source makes of BT.709's and BT.601's curves — and of
+        // BT.470 System M's 2.2, rare in video —: BT.709's, as the stream most likely is)
+        4 | 5 => 1,
         6 => 7,
         7 => 13,
         8 => 5,
@@ -450,13 +451,35 @@ pub(crate) fn h273_of_mf(primaries: u32, transfer: u32, matrix: u32) -> Option<(
     (p, t, m).ne(&(2, 2, 2)).then_some((p, t, m))
 }
 
-/// The codecs the transform is registered for under `mode`, `system` saying whether Windows has a decoder of its
-/// own for one: none when off; those Windows lacks when on; all when preferred.
-pub(crate) fn registered_codecs(mode: ExtensionRendererMode, system: impl Fn(VideoCodec) -> bool) -> Vec<VideoCodec> {
+/// The codecs the transform is registered for under `mode`: none when off, all three when on (the streams Windows'
+/// decoders don't take, or all where Windows has none: [`takes_every`]) or preferred.
+pub(crate) fn registered_codecs(mode: ExtensionRendererMode) -> Vec<VideoCodec> {
     [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]
         .into_iter()
-        .filter(|c| c.decodes() && mode.uses_ours(system(*c), true))
+        .filter(|c| c.decodes() && mode != ExtensionRendererMode::OFF)
         .collect()
+}
+
+/// Whether `mode` has ours decode every stream of `codec` (`system`: whether Windows has a decoder of its own for
+/// it), not only those Windows' decoders don't take: preferred, or on where Windows has none.
+pub(crate) fn takes_every(mode: ExtensionRendererMode, codec: VideoCodec, system: bool) -> bool {
+    mode.uses_ours(system, codec.decodes())
+}
+
+/// (stage 18) Whether Windows' own decoders of `codec` (the Store's VP9 and AV1 extensions, the GPU's) decode a
+/// stream of `layout` right: 4:2:0 Y'CbCr at 8 or 10 bits (AV1's Main profile; VP9's profiles 0 and 2 at 10 bits),
+/// and AV1's 8-bit luma alone; VP8 all. Others — 4:2:2, 4:4:0, 4:4:4, G, B, R planes, 12 bits, 10-bit luma alone —
+/// they take all the same and give wrong pictures (seen on Windows 11 with the extensions on an AMD GPU: garbage, or
+/// colours tens of codes off), so `ON` has ours decode them. An unknown layout: Windows'.
+pub(crate) fn windows_decodes(codec: VideoCodec, layout: Option<StreamLayout>) -> bool {
+    let Some(l) = layout else { return true };
+    match codec {
+        VideoCodec::Vp9 => !l.rgb && l.chroma_shift == (1, 1) && l.bit_depth <= 10,
+        VideoCodec::Av1 => {
+            !l.rgb && l.chroma_shift == (1, 1) && (if l.monochrome { l.bit_depth == 8 } else { l.bit_depth <= 10 })
+        }
+        _ => true,
+    }
 }
 
 /// Whether a file's first bytes are a container Media Foundation reads no stream of KompozR's codecs from: Ogg
@@ -640,12 +663,26 @@ mod tests {
     #[test]
     fn registration_follows_the_mode() {
         use ExtensionRendererMode::*;
-        let none = |_| false;
-        let vp9_only = |c| c == VideoCodec::Vp9;
-        assert!(registered_codecs(OFF, none).is_empty());
-        assert_eq!(registered_codecs(ON, none), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
-        assert_eq!(registered_codecs(ON, vp9_only), [VideoCodec::Av1, VideoCodec::Vp8]);
-        assert_eq!(registered_codecs(PREFER, vp9_only), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
+        assert!(registered_codecs(OFF).is_empty());
+        assert_eq!(registered_codecs(ON), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
+        assert_eq!(registered_codecs(PREFER), [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8]);
+        assert!(takes_every(ON, VideoCodec::Vp9, false) && !takes_every(ON, VideoCodec::Vp9, true));
+        assert!(takes_every(PREFER, VideoCodec::Vp9, true) && !takes_every(OFF, VideoCodec::Vp9, false));
+        // (what Windows' VP9 and AV1 decoders take: 4:2:0 at 8 or 10 bits, AV1's 8-bit luma alone)
+        let layout =
+            |bit_depth, chroma_shift, monochrome, rgb| Some(StreamLayout { bit_depth, chroma_shift, monochrome, rgb });
+        for codec in [VideoCodec::Vp9, VideoCodec::Av1] {
+            assert!(windows_decodes(codec, layout(8, (1, 1), false, false)));
+            assert!(windows_decodes(codec, layout(10, (1, 1), false, false)));
+            assert!(!windows_decodes(codec, layout(12, (1, 1), false, false)), "{codec:?} 12 bits");
+            assert!(!windows_decodes(codec, layout(8, (1, 0), false, false)), "{codec:?} 4:2:2");
+            assert!(!windows_decodes(codec, layout(8, (0, 0), false, false)), "{codec:?} 4:4:4");
+            assert!(!windows_decodes(codec, layout(8, (0, 0), false, true)), "{codec:?} G, B, R");
+            assert!(windows_decodes(codec, None), "{codec:?} unknown: Windows'");
+        }
+        assert!(windows_decodes(VideoCodec::Av1, layout(8, (1, 1), true, false)));
+        assert!(!windows_decodes(VideoCodec::Av1, layout(10, (1, 1), true, false)));
+        assert_eq!(h273_of_mf(2, 4, 1), Some((1, 1, 1)), "Windows' Matroska source's BT.709 (its \"2.2\")");
         assert_eq!(h273_of_mf(0, 0, 0), None);
         assert_eq!(h273_of_mf(9, 15, 4), Some((9, 16, 9)), "HDR10");
         assert_eq!(h273_of_mf(2, 5, 1), Some((1, 1, 1)));

@@ -9,7 +9,9 @@
 //! same for a tool (`scripts/check-native-layer.py --layout`: the screen's pixels checked against them, each bar where
 //! the picture puts it); then held for `KOMPOZ_MEDIA_NATIVE_HOLD` seconds (5) for a tool to look at the screen from
 //! outside (the bars under the window's hole, the band blended with them, the green bar over them), then "passed" and
-//! the app quits.
+//! the app quits. (stage 18) `KOMPOZ_MEDIA_NATIVE_CLIP`: another clip (a file's path) in both surfaces instead of the
+//! bars — an HDR fixture of kompoz-platform's tests/media, its quadrants checked on the screen by the tool's
+//! `--quadrants`.
 
 use super::say;
 use crate::Res;
@@ -60,7 +62,10 @@ pub fn MediaCheck() {
     let controls: Placed = remember(|| Rc::new(Cell::new(None)));
     LaunchedEffect((), {
         // (the bars clip in the container each platform's engine opens: AVFoundation and Media Foundation no MKV)
-        let uri = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
+        let uri = kompoz::runtime::environment::var("KOMPOZ_MEDIA_NATIVE_CLIP")
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension)));
+        say(&format!("native layer: the clip {uri}"));
         player.open_uri(uri.as_str());
         cropped.open_uri(uri.as_str());
         let start = kompoz::runtime::clock::Instant::now();
