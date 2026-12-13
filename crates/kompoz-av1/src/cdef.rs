@@ -195,11 +195,15 @@ fn padding<BD: BitDepth>(
         x_end -= 2;
     }
 
+    // (KompozR) The rows above and below are borrowed from `x_start` only, the pixels read (as dav1d reads them):
+    // without a left edge, the 2 pixels before x = 0 in the CDEF line buffer are the end of the previous row's pair,
+    // which another thread may be backing up (`backup2lines`) at that moment — the borrow from x = 0 overlapped it
+    // and the debug build's `DisjointMut` check panicked (a worker gone, the decoder waiting for it forever).
     for (i, y) in (y_start..2).enumerate() {
         let top = top + i as isize * stride;
-        let top = top.data.slice_as::<_, BD::Pixel>((top.offset.., ..x_end));
+        let top = top.data.slice_as::<_, BD::Pixel>((top.offset + x_start.., ..x_end - x_start));
         for x in x_start..x_end {
-            tmp[x + y * TMP_STRIDE] = top[x].as_::<i16>();
+            tmp[x + y * TMP_STRIDE] = top[x - x_start].as_::<i16>();
         }
     }
     for y in 0..h {
@@ -220,12 +224,13 @@ fn padding<BD: BitDepth>(
         let bottom = bottom + i as isize * stride;
         // This is a fallback `fn`, so perf is not as important here, so an extra branch
         // here should be okay.
+        let (offset, len) = (bottom.offset + x_start, x_end - x_start);
         let bottom = match bottom.data {
-            PicOrBuf::Pic(pic) => &*pic.slice::<BD, _>((bottom.offset.., ..x_end)),
-            PicOrBuf::Buf(buf) => &*buf.slice_as((bottom.offset.., ..x_end)),
+            PicOrBuf::Pic(pic) => &*pic.slice::<BD, _>((offset.., ..len)),
+            PicOrBuf::Buf(buf) => &*buf.slice_as((offset.., ..len)),
         };
         for x in x_start..x_end {
-            tmp[x] = bottom[x].as_::<i16>();
+            tmp[x] = bottom[x - x_start].as_::<i16>();
         }
     }
 }
@@ -743,5 +748,36 @@ impl Rav1dCdefDSPContext {
 
     pub const fn new<BD: BitDepth>(flags: CpuFlags) -> Self {
         Self::default::<BD>().init::<BD>(flags)
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+    use crate::include::common::bitdepth::BitDepth8;
+    use crate::include::dav1d::picture::Rav1dPictureDataComponent;
+
+    /// (KompozR) A block at x = 0 (no left edge) borrows its rows above and below from x = 0 only: the 2 pixels
+    /// before it in the CDEF line buffer are the previous row pair's, which another thread may be backing up then
+    /// (the debug build's `DisjointMut` check panicked on the overlap, a decoder thread gone and the decoder hung).
+    #[test]
+    fn a_blocks_top_and_bottom_are_borrowed_from_the_pixels_read() {
+        const STRIDE: usize = 64;
+        let mut lines = DisjointMut::<AlignedVec64<u8>>::default();
+        lines.resize(4 * STRIDE, 1);
+        let mut pixels = AlignedVec64::<u8>::default();
+        pixels.resize(16 * STRIDE, 2);
+        let pic = Rav1dPictureDataComponent::wrap_buf::<BitDepth8>(&mut pixels, STRIDE);
+        // (another thread backing up the previous pair of rows, up to this block's first pixel)
+        let _backup = lines.mut_slice_as::<_, u8>((0.., ..2 * STRIDE));
+        let mut tmp = [0; TMP_STRIDE * TMP_STRIDE];
+        let src = WithOffset { data: &pic, offset: 0 };
+        let top = WithOffset { data: &lines, offset: 2 * STRIDE };
+        let bottom = WithOffset { data: PicOrBuf::Pic(&pic), offset: 8 * STRIDE };
+        let edges = CdefEdgeFlags::HAVE_TOP | CdefEdgeFlags::HAVE_BOTTOM | CdefEdgeFlags::HAVE_RIGHT;
+        padding::<BitDepth8>(&mut tmp, src, &[[0; 2]; 8], top, bottom, 8, 8, edges);
+        // (the top rows read from the line buffer, the bottom from the picture, the left filled)
+        assert_eq!((tmp[2], tmp[TMP_STRIDE + 11]), (1, 1));
+        assert_eq!((tmp[10 * TMP_STRIDE + 2], tmp[0]), (2, i16::MIN));
     }
 }
