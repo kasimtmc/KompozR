@@ -554,13 +554,19 @@ fn menu_bar_and_single_window_app_as_compose_writes_them() {
 
 kompoz! {
     @Kompozable
-    fun FrameWindowScope.Notes(opened: MutableState<Int>, selected: MutableState<Int>, text: TextFieldState) {
+    fun FrameWindowScope.Notes(
+        opened: MutableState<Int>,
+        selected: MutableState<Int>,
+        text: TextFieldState,
+        open: KeyShortcut,
+        selectAll: KeyShortcut,
+    ) {
         MenuBar {
             Menu("Dosya") {
-                Item("Aç", shortcut = KeyShortcut(Key.O, ctrl = true), onClick = { opened.value++ })
+                Item("Aç", shortcut = open, onClick = { opened.value++ })
             }
             Menu("Düzen") {
-                Item("Tümünü seç", shortcut = KeyShortcut(Key.A, ctrl = true), onClick = { selected.value++ })
+                Item("Tümünü seç", shortcut = selectAll, onClick = { selected.value++ })
             }
         }
         BasicTextField(text, Modifier.testTag("alan"))
@@ -568,9 +574,11 @@ kompoz! {
 }
 
 /// The menu bar's shortcuts with a text field focused (C++ `menu_bar_opens_menus_and_runs_shortcuts`'s last part): the
-/// window's keys go along its focused path first, so the field takes Ctrl+A (it selects its text — on macOS it moves to
-/// the line's start —, the menu's item doesn't run) and leaves Ctrl+O to the menu, as the window's key handlers
-/// (`WindowRequest::key_handlers`, the app core's) have them; with nothing focused the menu takes both.
+/// window's keys go along its focused path first, so the field takes the shortcut's A (it selects its text, the menu's
+/// item doesn't run) and leaves its O to the menu, as the window's key handlers (`WindowRequest::key_handlers`, the
+/// app core's) have them; with nothing focused the menu takes both. The shortcuts are the platform's: Cmd on macOS,
+/// as its apps' are and as its text fields' key mapping has them (Compose desktop's: Ctrl+A and Ctrl+O are Emacs's
+/// line start and new line there, the field's own), Ctrl elsewhere.
 fn menu_bar_shortcuts_and_a_focused_field() {
     let request = Rc::new(WindowRequest::new(
         WindowProperties { title: "Notlar".into(), ..WindowProperties::default() },
@@ -581,35 +589,41 @@ fn menu_bar_shortcuts_and_a_focused_field() {
     ));
     let (opened, selected) = (mutable_state_of(0), mutable_state_of(0));
     let text = TextFieldState::new("abc");
+    let mac = cfg!(target_os = "macos");
+    let shortcut = |key| KeyShortcut { key, ctrl: !mac, meta: mac, alt: false, shift: false };
+    let (open, select_all) = (shortcut(Key::O), shortcut(Key::A));
     let (r, o, s, t) = (request.clone(), opened.clone(), selected.clone(), text.clone());
     let rule = KompozTestRule::with_viewport(
-        kompozable_lambda!(move || FrameWindowScope::new(KompozWindow::new(&r)).Notes(o.clone(), s.clone(), t.clone())),
+        kompozable_lambda!(move || FrameWindowScope::new(KompozWindow::new(&r)).Notes(
+            o.clone(),
+            s.clone(),
+            t.clone(),
+            open,
+            select_all
+        )),
         IntSize::new(300, 200),
     );
     rule.wait_for_idle();
     rule.host().set_window_key_handlers(Some(WindowRequest::key_handlers(&request, || true)));
-    let ctrl = kompoz::ui::input::KeyModifiers::Ctrl;
+    let modifier = if mac { kompoz::ui::input::KeyModifiers::Meta } else { kompoz::ui::input::KeyModifiers::Ctrl };
     // (nothing focused: the menu's)
-    assert!(rule.host().key_down(Key::A, ctrl));
-    assert!(rule.host().key_down(Key::O, ctrl));
+    assert!(rule.host().key_down(Key::A, modifier));
+    assert!(rule.host().key_down(Key::O, modifier));
     assert_eq!((opened.peek(), selected.peek()), (1, 1));
-    // (the field focused: Ctrl+A its own, Ctrl+O the menu's)
+    // (the field focused: A its own, O the menu's)
     rule.on_node_with_tag("alan").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_tag("alan").assert_is_focused();
     assert_eq!(text.selection(), TextRange::new(3, 3), "the caret where the click put it, past the text");
-    assert!(rule.host().key_down(Key::A, ctrl));
+    assert!(rule.host().key_down(Key::A, modifier));
     rule.wait_for_idle();
-    assert_eq!(selected.peek(), 1, "the field took Ctrl+A");
-    // (as its platform's key mapping has it: select all; on macOS Emacs's line start — select all is Cmd+A there,
-    // Compose desktop's macOS mapping)
-    let ctrl_a = if cfg!(target_os = "macos") { TextRange::new(0, 0) } else { TextRange::new(0, 3) };
-    assert_eq!(text.selection(), ctrl_a);
-    assert!(rule.host().key_down(Key::O, ctrl));
+    assert_eq!(selected.peek(), 1, "the field took the shortcut's A");
+    assert_eq!(text.selection(), TextRange::new(0, 3));
+    assert!(rule.host().key_down(Key::O, modifier));
     assert_eq!((opened.peek(), selected.peek()), (2, 1));
     // (the menu bar gone: its shortcuts with it)
     rule.host().set_window_key_handlers(None);
-    assert!(!rule.host().key_down(Key::O, ctrl));
+    assert!(!rule.host().key_down(Key::O, modifier));
     assert_eq!(opened.peek(), 2);
 }
 
