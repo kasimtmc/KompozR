@@ -226,7 +226,10 @@ uygulamanın adı, sonucunu veren bağlantı açma, başsız çalışmada medya 
 üretici (qrose'un `rememberQrCodePainter`'ı gibi) ve Android'de kamerayla QR okuyucu (`QrScanner`; izin bileşenin
 içinde, Google ya da ML Kit'siz, çözme saf Rust), aynı süreçte yeniden kurulan Activity'ye kompozisyonun yeniden
 bağlanması, Windows tepsisinde tek tıkla eylem seçeneği; Wayland'de küçültülmüş pencerenin çizmeden kompozisyona devam
-etmesi. *Doğrulama:* her platformda testler, telefonda ve Windows bilgisayarda deneme.
+etmesi; resim içinde resmin masaüstünde ve web'de de aynı API'yle
+(`enterPictureInPictureMode`, `setAutoEnterEnabled` ile simge durumuna küçültülünce kendiliğinden, `rememberIsInPipMode`):
+macOS'ta sistemin kendi PiP'i, web'de tarayıcının, Windows ve X11'de köşede hep üstte duran çerçevesiz pencere,
+Wayland'de KDE'de layer-shell ile köşede, GNOME'da yeri compositor'ın. *Doğrulama:* her platformda testler, telefonda ve Windows bilgisayarda deneme.
 
 **Aşama 20 — Hafiflik, hız ve sağlamlık.** `kompoz` paketine özellik bayrakları: ince bir varsayılan ve `full`
 (Kotlin, Material 3, ikonların temaları, gezinme, WebView, Markdown, zengin metin, tablo, Vico, medya, Coil, FileKit
