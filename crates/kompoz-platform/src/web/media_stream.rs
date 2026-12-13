@@ -287,6 +287,9 @@ mod page {
         inits: RefCell<HashMap<String, Vec<u8>>>,
         /// The element's time at the last turn (a jump back — a loop — has the picture seek too), µs.
         last_at: Cell<i64>,
+        /// The browser's buffers take no codec of the stream's sound (a Linux Firefox without AAC): its picture plays
+        /// alone, its sound tracks listed as not playable (the engines' rule, `unplayable_sound`).
+        no_sound: Cell<bool>,
     }
 
     /// Where a stream's manifest is: its URL (a stored download's key where `cached`: read from Cache Storage), the
@@ -343,6 +346,7 @@ mod page {
                 picture,
                 inits: RefCell::new(HashMap::new()),
                 last_at: Cell::new(0),
+                no_sound: Cell::new(false),
             });
             let scope = CoroutineScope::new_supervisor(&Dispatcher::main(), CoroutineContext::new());
             let run = inner.clone();
@@ -420,6 +424,17 @@ mod page {
         pub(crate) fn seeked(&self, ms: i64, exact: bool) {
             self.inner.picture_seek(ms * 1000, exact);
         }
+    }
+
+    /// A fetched segment's codecs: as its initialization segment says, else as the manifest does.
+    fn codecs_of(f: &Fetched) -> String {
+        let found = kompoz_media_engine::mp4::codecs_of_init(&f.data).join(",");
+        if found.is_empty() { f.track.codecs.clone().unwrap_or_default() } else { found }
+    }
+
+    /// Whether the browser's buffers take a fetched segment's codecs.
+    fn buffers_take(f: &Fetched) -> bool {
+        sys::mse_supported(&buffer_mime(&f.track, &codecs_of(f)))
     }
 
     impl Inner {
@@ -737,8 +752,10 @@ mod page {
             // (the first segment fed: the worker reads its codec, and asks WebCodecs)
             sys::remote_feed(handle, data, false);
             let mut path = None;
+            let mut state = None;
             for _ in 0..4000 {
-                match sys::remote_state(handle) {
+                state = sys::remote_state(handle);
+                match state {
                     None => delay_ms(5).await,
                     Some(1) => {
                         path = Some(super::super::media_software::Decoder::Wasm);
@@ -752,6 +769,12 @@ mod page {
                 }
             }
             let Some(path) = path else {
+                crate::system::log(&format!(
+                    "kompoz: media: the decoding worker {} {}'s {codecs}{}",
+                    if state.is_none() { "didn't answer in 20 s for" } else { "can't decode" },
+                    self.format.name(),
+                    if browser { ": the browser's buffers play it" } else { "" },
+                ));
                 sys::remote_drop(handle);
                 return if browser {
                     Ok(())
@@ -760,7 +783,7 @@ mod page {
                 };
             };
             let duration_us = self.p.borrow().duration_us.unwrap_or(0);
-            let sound = !self.audio_only && self.audio_choice(Some(&track.id)).is_some();
+            let sound = !self.audio_only && !self.no_sound.get() && self.audio_choice(Some(&track.id)).is_some();
             let picture = Rc::new(StreamPicture::new(
                 handle,
                 path,
@@ -912,7 +935,13 @@ mod page {
             if let Some(t) = &text {
                 selected.push(t);
             }
-            let tracks = self.p.borrow().media_tracks(&selected);
+            let mut tracks = self.p.borrow().media_tracks(&selected);
+            if self.no_sound.get() {
+                for t in tracks.iter_mut().filter(|t| t.r#type == TrackType::AUDIO) {
+                    t.playable = false;
+                    t.selected = false;
+                }
+            }
             if *self.reported_tracks.borrow() != tracks {
                 *self.reported_tracks.borrow_mut() = tracks.clone();
                 self.listener.on_tracks(tracks);
@@ -981,19 +1010,34 @@ mod page {
                     _ => p.range_us().map_or(0, |r| r.0),
                 }
             };
-            let mut first: Vec<(bool, Fetched)> = Vec::new();
+            let mut fetched: Vec<(bool, Fetched)> = Vec::new();
             for (video, id) in [(true, first_video.clone()), (false, first_audio.clone())] {
                 if let Some(id) = id
                     && let Some(f) = self.fetch_segment(video, &id, start_us).await?
                 {
-                    if video {
-                        self.choose_video(&f.track, &f.data).await?;
-                    }
-                    if !(video && self.video.borrow().ours) {
-                        self.buffer_for(video, &f.track, &f.data)?;
-                    }
-                    first.push((video, f));
+                    fetched.push((video, f));
                 }
+            }
+            // (a sound the browser's buffers take no codec of, in a stream with a picture: the picture plays alone)
+            let pictured = fetched.iter().any(|(video, _)| *video);
+            if let Some(i) = fetched.iter().position(|(video, f)| !video && pictured && !buffers_take(f)) {
+                let (_, f) = fetched.remove(i);
+                crate::system::log(&format!(
+                    "kompoz: media: the browser plays no {}: {}'s picture plays without its sound",
+                    buffer_mime(&f.track, &codecs_of(&f)),
+                    self.format.name()
+                ));
+                self.no_sound.set(true);
+            }
+            let mut first: Vec<(bool, Fetched)> = Vec::new();
+            for (video, f) in fetched {
+                if video {
+                    self.choose_video(&f.track, &f.data).await?;
+                }
+                if !(video && self.video.borrow().ours) {
+                    self.buffer_for(video, &f.track, &f.data)?;
+                }
+                first.push((video, f));
             }
             for (video, f) in first {
                 if video && self.video.borrow().ours {
@@ -1051,9 +1095,9 @@ mod page {
                 // The lane with less ahead fed first.
                 let video = self.video_choice().filter(|_| !self.audio_only || self.audio_choice(None).is_none());
                 // (no sound fed once the element failed to play it: the picture KompozR shows goes on alone)
-                let audio = self
-                    .audio_choice(video.as_deref())
-                    .filter(|_| !self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost()));
+                let audio = self.audio_choice(video.as_deref()).filter(|_| {
+                    !self.no_sound.get() && !self.picture.borrow().as_ref().is_some_and(|p| p.sound_lost())
+                });
                 let start_us = if !placed && live {
                     let p = self.p.borrow();
                     p.range_us().map_or(at_us, |(a, b)| (b - p.live_delay_us.unwrap_or(6_000_000)).max(a))

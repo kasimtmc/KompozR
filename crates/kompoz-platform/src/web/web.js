@@ -1705,11 +1705,24 @@ class WebPlatform {
         }
         if (code !== 4) return rec("error", code, 1, encoded(message));
         // (The spec folds every failure before the metadata into code 4: a refused connection, an HTTP error, an
-        // unknown container. A probe of the URL tells them apart: answered, the source; not, the network.)
+        // unknown container. A probe of the URL tells them apart: answered, the source; not, the network. A source of
+        // the page's own — a Media Source's, a blob's, a data URL — has no server: it was there, the media is what
+        // failed; a HEAD request of it fails whatever it holds.)
+        if (m.streamed || !this.mediaServed(m.src)) return rec("error", 4, 1, encoded(message));
         fetch(m.src, { method: "HEAD", mode: "no-cors", cache: "no-store" }).then(
             () => rec("error", 4, 1, encoded(message)),
             () => rec("error", 4, 0, encoded(message)),
         );
+    }
+
+    // Whether `src` is a server's (http or https, a relative URL the page's server's).
+    mediaServed(src) {
+        try {
+            const protocol = new URL(src, location.href).protocol;
+            return protocol === "http:" || protocol === "https:";
+        } catch {
+            return false;
+        }
     }
 
     // The element's tracks (a line each: `<v|a|t>:<index>`, label, language, width, height, bitrate, selected),
@@ -4299,6 +4312,8 @@ class WebPlatform {
             },
             web_mse_supported: (p, l) =>
                 typeof MediaSource !== "undefined" && MediaSource.isTypeSupported(s(p, l)) ? 1 : 0,
+            web_mse_available: () =>
+                typeof MediaSource !== "undefined" && typeof MediaSource.isTypeSupported === "function" ? 1 : 0,
             web_mse_open: (id, h) => this.mseOpen(id, h),
             web_mse_add: (h, p, l) => this.mseAdd(h, s(p, l)),
             web_mse_change: (h, b, p, l) => this.mseChange(h, b, s(p, l)),

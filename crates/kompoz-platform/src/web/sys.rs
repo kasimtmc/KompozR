@@ -256,6 +256,7 @@ mod imports {
             max: u32,
         );
         pub(super) fn web_mse_supported(mime: *const u8, length: usize) -> u32;
+        pub(super) fn web_mse_available() -> u32;
         pub(super) fn web_mse_open(id: u32, media: u32);
         pub(super) fn web_mse_add(media: u32, mime: *const u8, length: usize) -> i32;
         pub(super) fn web_mse_change(media: u32, buffer: u32, mime: *const u8, length: usize);
@@ -809,6 +810,13 @@ pub fn media_job_take(id: u32) -> Option<Vec<u8>> {
 pub fn mse_supported(mime: &str) -> bool {
     // SAFETY: the import reads the string's bytes at its pointer.
     unsafe { imports::web_mse_supported(mime.as_ptr(), mime.len()) != 0 }
+}
+
+/// Whether the browser has Media Source Extensions at all (which codecs its buffers take is each lane's own
+/// question: [`mse_supported`]).
+pub fn mse_available() -> bool {
+    // SAFETY: no arguments.
+    unsafe { imports::web_mse_available() != 0 }
 }
 
 /// A `MediaSource` made the element's source; a `done` record of the job `id` once it is open.

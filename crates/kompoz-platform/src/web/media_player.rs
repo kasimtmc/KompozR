@@ -100,14 +100,19 @@ pub(crate) fn parse_record(what: &str, fields: &[String]) -> Option<MediaRecord>
 }
 
 /// What failed, by what web.js says: a `MediaError` code (1 aborted, 2 network, 3 decode, 4 source not supported,
-/// `reachable` telling a server that answered from one that didn't, as the spec gives both code 4), an HTTP status
-/// of a fetch with headers (100 + it), or 0 for a fetch nothing answered; the browser's message added.
+/// `reachable` telling a server that answered from one that didn't, as the spec gives both code 4 — a source of
+/// the page's own, a blob's or a Media Source's, is always reachable), an HTTP status of a fetch with headers
+/// (100 + it), or 0 for a fetch nothing answered; the browser's message added. A code 4 whose message names a
+/// decoder (Firefox's "Failed to init decoder": a codec it has no working decoder for) is the codec's.
 pub(crate) fn error_of(code: i64, reachable: bool, message: &str) -> (SessionErrorKind, String) {
     let with = |text: String| if message.is_empty() { text } else { format!("{text}: {message}") };
     match code {
         0 => (SessionErrorKind::Network, with("the server cannot be reached".into())),
         2 => (SessionErrorKind::Network, with("MediaError 2 (network)".into())),
         3 => (SessionErrorKind::Codec, with("MediaError 3 (decode)".into())),
+        4 if reachable && message.to_ascii_lowercase().contains("decoder") => {
+            (SessionErrorKind::Codec, with("MediaError 4 (no decoder for it)".into()))
+        }
         4 if reachable => (SessionErrorKind::Source, with("MediaError 4 (source not supported)".into())),
         4 => (SessionErrorKind::Network, with("MediaError 4: the server cannot be reached".into())),
         100..=699 => (SessionErrorKind::Source, with(format!("HTTP {}", code - 100))),
@@ -818,6 +823,9 @@ pub(super) mod page {
             | MediaRecord::Looped
                 if picture.as_ref().is_some_and(|p| p.sound_lost()) => {}
             MediaRecord::Ready(mut info) if picture.is_some() => {
+                if let Some(p) = &picture {
+                    p.element_ready();
+                }
                 if let Some((w, h)) = picture.as_ref().and_then(|p| p.size()) {
                     (info.width, info.height) = (w, h);
                 }
@@ -1036,10 +1044,11 @@ pub(super) mod page {
             }
             match super::source_of(uri, |p| files::read(p).is_some()) {
                 // (stage 17 V6a) HLS, DASH and Smooth Streaming by KompozR's own player over Media Source Extensions
-                // (where the browser has them: else the element plays what it can, Safari's HLS).
+                // (where the browser has them: else the element plays what it can, Safari's HLS). Whatever codecs its
+                // buffers take: each lane asks for its own (a browser without H.264 — a Linux Firefox without its
+                // codecs — still plays a VP9 stream, or one whose picture KompozR decodes).
                 Source::Url(url)
-                    if kompoz_media_engine::streaming::streaming_format_for(&url).is_some()
-                        && sys::mse_supported("video/mp4; codecs=\"avc1.42E01E\"") =>
+                    if kompoz_media_engine::streaming::streaming_format_for(&url).is_some() && sys::mse_available() =>
                 {
                     let format = kompoz_media_engine::streaming::streaming_format_for(&url).expect("just found");
                     let lines = header_lines(headers);
@@ -1665,6 +1674,19 @@ mod tests {
         // (code 4: a server that answered is the source's fault; one that didn't, the network's)
         assert_eq!(error_of(4, true, "").0, SessionErrorKind::Source);
         assert_eq!(error_of(4, false, "").0, SessionErrorKind::Network);
+        // (a decoder that couldn't be made — Firefox's message — is the codec's)
+        assert_eq!(
+            error_of(4, true, "Failed to init decoder"),
+            (SessionErrorKind::Codec, "MediaError 4 (no decoder for it): Failed to init decoder".to_string())
+        );
+        assert_eq!(error_of(4, true, "DEMUXER_ERROR_NO_SUPPORTED_STREAMS").0, SessionErrorKind::Source);
+        // (as web.js tells a source of the page's own — a Media Source's, a blob's —: answered)
+        let (kind, message) = match parse_record("error", &["4".into(), "1".into(), "Failed to init decoder".into()]) {
+            Some(MediaRecord::Error(kind, message)) => (kind, message),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(kind, SessionErrorKind::Codec);
+        assert!(!message.contains("cannot be reached"), "{message}");
         assert_eq!(error_of(403 + 100, true, ""), (SessionErrorKind::Source, "HTTP 403".to_string()));
         assert_eq!(error_of(0, false, "").0, SessionErrorKind::Network);
         assert_eq!(error_of(1, true, "").0, SessionErrorKind::Unknown);

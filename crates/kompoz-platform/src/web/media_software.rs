@@ -1571,8 +1571,20 @@ mod page {
             self.clock.set_playing(self.playing.get());
             // (an end the worker told while the element had the sound was the element's to tell: told again now)
             self.remote.borrow_mut().ended_told = false;
+            // (an element that failed before it was ready never told it: the picture does, once it knows its size)
+            if let Some((w, h)) = self.size()
+                && !self.ready_told.replace(true)
+            {
+                let media = MediaInfo { has_audio: false, ..MediaInfo::new(self.duration_us.get() / 1000, w, h) };
+                self.listener.on_ready(media);
+            }
             sys::request_frame();
             self.playing.get()
+        }
+
+        /// The element told the session it is ready (the picture's size its): the picture tells it no more.
+        pub(crate) fn element_ready(&self) {
+            self.ready_told.set(true);
         }
 
         /// A turn: the frame due shown, what happened told. Whether it wants the next animation frame.
