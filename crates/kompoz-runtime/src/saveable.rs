@@ -127,9 +127,49 @@ fn note_leaving(registry: &Rc<RefCell<Registry>>, key: u64) {
     r.leaving.push(key);
 }
 
+crate::tls::thread_local! {
+    /// How many compositions are applying their changes now, one inside another.
+    static APPLYING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// A composition applying its changes (what it forgot, its effects): the values that left with their composables
+/// are settled by the outermost one alone. A child composition disposed of meanwhile — a subcomposing layout's, as
+/// its node is released among its parent's forgets — applies its own changes then, its values leaving before the
+/// parent's holder provider that left with them is told gone: settled there, they would be dropped as if the
+/// provider had stayed (a holder's content away for a while, its slots' values lost).
+pub(crate) struct Applying(());
+
+impl Applying {
+    pub(crate) fn enter() -> Applying {
+        APPLYING.with(|a| a.set(a.get() + 1));
+        Applying(())
+    }
+
+    /// Once what left is forgotten: settled, by the outermost composition applying.
+    pub(crate) fn settle(&self) {
+        if APPLYING.with(|a| a.get()) == 1 {
+            settle_saveables();
+        }
+    }
+}
+
+impl Drop for Applying {
+    fn drop(&mut self) {
+        let depth = APPLYING.with(|a| {
+            let d = a.get().saturating_sub(1);
+            a.set(d);
+            d
+        });
+        // (what left later — in an effect, the garbage, a child composition applying there — settled as it ends)
+        if depth == 0 && !std::thread::panicking() {
+            settle_saveables();
+        }
+    }
+}
+
 /// After a composition, once what left it is forgotten: the values that left with their composables, not their
 /// providers, gone.
-pub(crate) fn settle_saveables() {
+fn settle_saveables() {
     let leaving = LEAVING.with(|l| std::mem::take(&mut *l.borrow_mut()));
     let mut dropped = Vec::new();
     for weak in leaving {

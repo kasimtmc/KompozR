@@ -58,6 +58,41 @@ fn panic_message(f: impl FnOnce()) -> String {
         .unwrap_or_default()
 }
 
+/// A slot's `rememberSaveable` values under a saveable state holder's key: kept as the holder's content leaves the
+/// composition for a while (an app's UI while picture-in-picture shows a video alone), found again as it comes back.
+fn a_slots_saveable_values_come_back_with_their_holders_key() {
+    let away = mutable_state_of(false);
+    let handles = Rc::new(RefCell::new(Vec::<MutableState<i32>>::new()));
+    let (a, h) = (away.clone(), handles.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let holder = remember_saveable_state_holder();
+        if a.get() {
+            Text("away");
+        } else {
+            let h = h.clone();
+            holder.SaveableStateProvider("app", move || {
+                let h = h.clone();
+                BoxWithConstraints(
+                    content = move |_: &BoxWithConstraintsScope| {
+                        let count = remember_saveable(|| mutable_state_of(0));
+                        h.borrow_mut().push(count.clone());
+                        Text(format!("count={count}"));
+                    },
+                );
+            });
+        }
+    }));
+    handles.borrow().last().unwrap().set(4);
+    rule.wait_for_idle();
+    assert!(exists(&rule, "count=4"));
+    away.set(true);
+    rule.wait_for_idle();
+    assert!(exists(&rule, "away"));
+    away.set(false);
+    rule.wait_for_idle();
+    assert!(exists(&rule, "count=4"), "the slot's value back");
+}
+
 // ---- C++ 10768: box_with_constraints_and_on_size_changed ---------------------------------------------------------
 
 fn box_with_constraints_and_on_size_changed() {
@@ -797,6 +832,7 @@ fn a_slot_asked_for_twice_panics() {
 
 tests!(
     box_with_constraints_and_on_size_changed,
+    a_slots_saveable_values_come_back_with_their_holders_key,
     a_slots_popup_is_not_one_of_its_measurables,
     subcompose_layout_composes_a_slot_as_it_measures,
     box_with_constraints_composes_with_its_constraints_the_first_time,
