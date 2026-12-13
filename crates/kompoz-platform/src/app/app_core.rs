@@ -678,6 +678,9 @@ impl<P: Platform> AppCore<P> {
         };
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
+        // (A phone's frames stop while the app is stopped, as Android's do — what the app does as it goes, a player
+        // paused, still runs at once: see `run_stopped`; a desktop's window composes while minimized, not drawn.)
+        host.set_frames_pause_when_stopped(PHONE);
         *self.exit_wake.borrow_mut() = Some(host.handle());
         if let Some(gpu) = &self.gpu {
             gpu.link.mail.set_waker(host.handle()); // (the render thread's mail wakes the loop through the host)
@@ -1663,6 +1666,19 @@ impl<P: Platform> AppCore<P> {
             self.drain_render();
         }
         Next { busy, wake_at, quit }
+    }
+
+    /// While the app is stopped and its frames with it (a phone's app in the background: the host's
+    /// [`frames_paused`](KompozHost::frames_paused)), what needs no frame run now: the tasks posted, the coroutines
+    /// woken and the timers due — a player paused as the app stopped tells its engine then, not as the app comes back.
+    /// When the next timer is due, on the platform's clock (none: nothing waits).
+    pub fn run_stopped(&mut self) -> Option<i64> {
+        let now = self.clock();
+        let host = self.host.as_ref()?;
+        host.run_due(now);
+        self.do_window_actions();
+        let host = self.host.as_ref()?;
+        host.next_deadline().map(|deadline| deadline - self.clock_offset + 1_000_000)
     }
 
     /// Frames are drawn while the UI thread waits (on the render thread, through the same code): a script's (its

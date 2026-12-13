@@ -406,6 +406,7 @@ impl PlaybackSession for MediaCodecSession {
     }
 
     fn pause(&self) {
+        super::media_trace(|| "kompoz-media: mediacodec engine pause".into());
         self.send(Command::Pause);
     }
 

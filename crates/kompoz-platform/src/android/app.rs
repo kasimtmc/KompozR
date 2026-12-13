@@ -176,6 +176,7 @@ impl Running {
         // (a new view: opaque until an external surface is behind it)
         super::vulkan::TRANSLUCENT.store(false, Ordering::Release);
         super::delegate::set_timed(shared.option("KOMPOZ_FRAME_TIMES").is_some());
+        super::set_media_trace(shared.option("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1"));
         let made = entry();
         let mut config = made.config;
         config.args = vec![config.title.clone()]; // (the process's are app_process's)
@@ -216,7 +217,20 @@ impl Running {
             return;
         }
         self.core.handle(&event);
-        self.request_frame();
+        if self.stopped {
+            self.run_stopped();
+        } else {
+            self.request_frame();
+        }
+    }
+
+    /// Stopped (no frames, as Android's composition has none then): what needs no frame run at once — the
+    /// coroutines woken, the timers due, the tasks posted (a player paused as the activity stopped tells its engine
+    /// now, not as the app comes back) —, the timer armed for the next one due.
+    fn run_stopped(&mut self) {
+        let wake_at = self.core.run_stopped();
+        super::media_trace(|| format!("kompoz-media: ran while stopped (next timer: {wake_at:?})"));
+        let _ = sys::timerfd_set_at(self.timer.as_fd(), wake_at);
     }
 
     /// The events that came while the app was busy.
@@ -317,6 +331,7 @@ impl Running {
             Event::WillEnterForeground => self.stopped = false,
             _ => {}
         }
+        super::media_trace(|| format!("kompoz-media: activity lifecycle {event:?} (stopped: {})", self.stopped));
         self.deliver(event.clone());
     }
 

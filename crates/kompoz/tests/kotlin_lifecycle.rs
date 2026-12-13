@@ -134,6 +134,9 @@ kompoz! {
 /// ViewModel), collected while started.
 fn state_forms_as_kotlin_writes_them() {
     let rule = KompozTestRule::with_viewport(kompozable_lambda!(|| KitchenForms()), IntSize::new(400, 800));
+    // (a desktop's window, composed while minimized — a phone's composes nothing while stopped —: the closed state
+    // seen)
+    rule.host().set_frames_pause_when_stopped(false);
     rule.set_lifecycle_state(LifecycleState::Resumed);
     rule.wait_for_idle();
     rule.on_node_with_text("servis 0 · ret 0 · ").assert_exists();
@@ -170,6 +173,8 @@ fn lifecycle_runtime_compose_samples() {
             },
         );
     }));
+    // (a desktop's window, composed while minimized — a phone's composes nothing while stopped —: the states seen)
+    rule.host().set_frames_pause_when_stopped(false);
     rule.on_node_with_text("0").assert_exists();
     rule.advance_time_by(1000);
     rule.on_node_with_text("1").assert_exists();
