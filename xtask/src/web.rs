@@ -852,13 +852,17 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     std::thread::spawn(move || serve_other_origin(other));
     // (stage 17 V6a) The adaptive stream fixtures, by the Android check's server (the header asked for on every
     // request, each answer a little late, `/__stop`), from another origin: KompozR's stream player's requests with CORS.
+    // A server for each pass: the full check's stream steps stop theirs (its downloads played with the server
+    // stopped), and a later pass asks its own.
     use crate::android::media::{Files, Seen, server};
     let streams = workspace.join("crates/kompoz-platform/tests/media/streams");
-    let stream_port = server(
-        Files::Folder(streams),
-        std::sync::Arc::new(Seen::default()),
-        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
-    )?;
+    let stream_server = || {
+        server(
+            Files::Folder(streams.clone()),
+            std::sync::Arc::new(Seen::default()),
+            std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        )
+    };
     // (stage 18) The pictures KompozR decodes: with WebCodecs where the browser has it (the full check's), then with
     // KompozR's decoders in the module. The decoding worker's steps: the streams of tests/media/streams/sw-*, the
     // HDR10 VP9 clip (WebCodecs' frames' colours), a stored download served once (played offline), and a large 1080p
@@ -869,7 +873,8 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     let big_ogv = big_ogv_fixture(workspace);
     let _ = BIG_FIXTURES.set(workspace.join("target/web-test/media-big"));
     let software_at = format!("KOMPOZ_MEDIA_SOFTWARE=http://127.0.0.1:{other_port}/media/cors/");
-    let worker_steps = |d: &str| {
+    let worker_steps = |d: &str| -> Result<String, String> {
+        let stream_port = stream_server()?;
         let mut at = format!(
             "&KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm&KOMPOZ_MEDIA_ONCE=http://127.0.0.1:{other_port}/media/once/sw-theora.ogv?pass={d}"
         );
@@ -884,32 +889,33 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
                 "&KOMPOZ_MEDIA_BIG_SOUND=http://127.0.0.1:{other_port}/media/cors/sw-big-sound.ogg?pass={d}"
             ));
         }
-        at
+        Ok(at)
     };
     let mut passes: Vec<String> = if software {
         ["webcodecs", "wasm"]
             .iter()
             // (with KompozR's decoders, the sound KompozR's too)
             .map(|d| {
-                format!(
+                Ok(format!(
                     "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}&KOMPOZ_WEB_VIDEO_DECODER={d}{}{}",
                     if *d == "wasm" { "&KOMPOZ_WEB_SOUND_DECODER=wasm" } else { "" },
-                    worker_steps(d)
-                )
+                    worker_steps(d)?
+                ))
             })
-            .collect()
+            .collect::<Result<_, String>>()?
     } else {
         vec![
             format!(
                 "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=1&KOMPOZ_WEB_REPORT=1&KOMPOZ_MEDIA_ORIGIN=http://127.0.0.1:{other_port}\
-                 &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{stream_port}\
+                 &KOMPOZ_MEDIA_STREAMS=http://127.0.0.1:{}\
                  &KOMPOZ_HDR=1&KOMPOZ_MEDIA_HDR=http://127.0.0.1:{other_port}/media/cors/vp9-hdr10.webm\
-                 &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}"
+                 &KOMPOZ_MEDIA_ADVANCED=http://127.0.0.1:{other_port}/media/cors/&{software_at}",
+                stream_server()?
             ),
             format!(
                 "http://127.0.0.1:{port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}\
                  &KOMPOZ_WEB_VIDEO_DECODER=wasm&KOMPOZ_WEB_SOUND_DECODER=wasm{}",
-                worker_steps("wasm")
+                worker_steps("wasm")?
             ),
         ]
     };
@@ -918,7 +924,7 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     passes.push(format!(
         "http://127.0.0.1:{isolated_port}/?KOMPOZ_MEDIA_CHECK=software&KOMPOZ_WEB_REPORT=1&{software_at}\
          &KOMPOZ_WEB_VIDEO_DECODER=wasm&KOMPOZ_WEB_THREADS=1{}",
-        worker_steps("isolated")
+        worker_steps("isolated")?
     ));
     if big.is_some() {
         passes.push(format!(

@@ -63,6 +63,9 @@ mod media_software;
 mod media_stream;
 mod page;
 mod ranges;
+// (KompozR's own sound: its device the page's; when a playing sound is taken as unheard plain Rust, the host's tests
+// build it)
+mod sound_output;
 pub mod text;
 
 // (What talks to the page: on the web only.)
@@ -70,8 +73,6 @@ pub mod text;
 mod images;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod run;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod sound_output;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod sys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

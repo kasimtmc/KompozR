@@ -1965,6 +1965,23 @@ class WebPlatform {
         return Math.max(0, s.next - s.ctx.currentTime);
     }
 
+    // The context's time (seconds); -1 while it doesn't run. A playing sound's context still suspended — made before
+    // the page's user allowed sound, or by a browser whose output didn't start — is asked to resume again (one ask
+    // at a time: a browser with no output may never answer), so the sound is heard once it may be.
+    soundTime(id) {
+        const s = this.sounds && this.sounds.get(id);
+        if (!s) return -1;
+        if (s.ctx.state === "running") return s.ctx.currentTime;
+        if (s.running && s.ctx.state === "suspended" && !s.resuming) {
+            s.resuming = true;
+            s.ctx
+                .resume()
+                .catch(() => {})
+                .finally(() => (s.resuming = false));
+        }
+        return -1;
+    }
+
     soundRun(id, running) {
         const s = this.sounds && this.sounds.get(id);
         if (!s) return;
@@ -4197,6 +4214,7 @@ class WebPlatform {
             web_sound_open: (rate, channels) => this.soundOpen(rate, channels),
             web_sound_queue: (id, p, frames) => this.soundQueue(id, p, frames),
             web_sound_ahead: (id) => this.soundAhead(id),
+            web_sound_time: (id) => this.soundTime(id),
             web_sound_run: (id, running) => this.soundRun(id, running),
             web_sound_flush: (id) => this.soundFlush(id),
             web_sound_latency: (id) => this.soundLatency(id),

@@ -373,12 +373,6 @@ pub fn MediaCheck() {
             Ok(()) => super::session::steps(player.playback()).await,
             failed => failed,
         };
-        // (stage 17 V6a: then adaptive streams, their variants and downloads, by KompozR's own player over Media
-        // Source Extensions, from the xtask's stream server)
-        let result = match result {
-            Ok(()) => super::streams::steps(&player.playback()).await,
-            failed => failed,
-        };
         // (stage 17 V7: then an HDR clip on a display said to be HDR: the canvas in HDR while it shows)
         let result = match result {
             Ok(()) => hdr(&player, display_hdr).await,
@@ -388,6 +382,13 @@ pub fn MediaCheck() {
         let result = match (result, &software) {
             (Ok(()), Some(base)) => super::software::steps(base, platform).await,
             (result, _) => result,
+        };
+        // (stage 17 V6a: last, adaptive streams, their variants and downloads, by KompozR's own player over Media
+        // Source Extensions, from the xtask's stream server: its downloads are played with the server stopped, so
+        // nothing after them asks it for anything — the steps of KompozR's decoders before, its sw-* streams)
+        let result = match result {
+            Ok(()) => super::streams::steps(&player.playback()).await,
+            failed => failed,
         };
         match result {
             Ok(()) => say("passed"),

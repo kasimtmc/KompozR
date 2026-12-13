@@ -161,6 +161,7 @@ mod imports {
         pub(super) fn web_sound_open(rate: u32, channels: u32) -> u32;
         pub(super) fn web_sound_queue(sound: u32, samples: *const f32, frames: u32);
         pub(super) fn web_sound_ahead(sound: u32) -> f64;
+        pub(super) fn web_sound_time(sound: u32) -> f64;
         pub(super) fn web_sound_run(sound: u32, running: u32);
         pub(super) fn web_sound_flush(sound: u32);
         pub(super) fn web_sound_latency(sound: u32) -> f64;
@@ -416,6 +417,13 @@ pub fn sound_ahead(sound: u32) -> Option<f64> {
     // SAFETY: a number.
     let ahead = unsafe { imports::web_sound_ahead(sound) };
     (ahead >= 0.0).then_some(ahead)
+}
+
+/// The context's time (seconds); none while it doesn't run.
+pub fn sound_time(sound: u32) -> Option<f64> {
+    // SAFETY: a number.
+    let time = unsafe { imports::web_sound_time(sound) };
+    (time >= 0.0).then_some(time)
 }
 
 /// Resumes or suspends the context.
