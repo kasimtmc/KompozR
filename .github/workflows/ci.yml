@@ -1229,15 +1229,15 @@ jobs:
         if: success() || failure()
         run: cargo xtask web media-check ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (stage 17 V7: the video's native layer — the <video> under the canvas, the green controls over it through the
-      # canvas's hole — shot as Chrome composites the page, over the DevTools pipe; (stage 18) each
-      # bar where the layout the page logged puts it)
-      - name: The video's native layer under the canvas, shot by Chrome
-        if: matrix.browser == 'chrome' && (success() || failure())
+      # canvas's hole — shot as the browser composites the page: Chrome over the DevTools pipe, (stage 18) Firefox
+      # over WebDriver BiDi; (stage 18) each bar where the layout the page logged puts it)
+      - name: The video's native layer under the canvas, shot by ${{ matrix.browser }}
+        if: success() || failure()
         run: |
           cargo xtask web serve showcase --port 8799 > target/web-native-serve.log 2>&1 &
           server=$!
           for i in $(seq 900); do curl -s -o /dev/null http://127.0.0.1:8799/ && break; sleep 1; done
-          python3 scripts/web-native-check.py \
+          python3 scripts/web-native-check.py ${{ matrix.browser == 'firefox' && '--firefox' || '' }} \
             "http://127.0.0.1:8799/?KOMPOZ_MEDIA_CHECK=native&KOMPOZ_MEDIA_NATIVE_HOLD=120" target/web-test/native-layer
           code=$?
           kill "$server" || true
@@ -1254,6 +1254,7 @@ jobs:
             target/web-test/webview-check/browser.log
             target/web-test/media-check/browser.log
             target/web-test/native-layer/
+            !target/web-test/native-layer/*-profile/
           if-no-files-found: ignore
 
   # The showcase's Linux packages on every run (`cargo xtask package linux --check`: the .tar.gz, the AppImage and
