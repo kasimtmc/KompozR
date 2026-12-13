@@ -8,7 +8,7 @@
 #![allow(unsafe_code)]
 
 use super::ffi::*;
-use crate::android::ndk_media::{AudioTimeline, mix_to_stereo};
+use crate::android::ndk_media::{AudioTimeline, UnheardAudio, mix_to_stereo};
 use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -42,6 +42,8 @@ pub struct AudioOut {
     /// The channels the stream itself has: `channels`, or 2 where they are mixed here.
     heard: usize,
     playing: bool,
+    /// What of what was written hasn't been heard (from AAudio's counts and timestamps).
+    unheard: Mutex<UnheardAudio>,
 }
 
 // SAFETY: the stream is driven by its player thread alone; the callback reaches only `shared` (synchronized).
@@ -61,8 +63,15 @@ impl AudioOut {
             volume: AtomicU32::new(1f32.to_bits()),
             disconnected: AtomicBool::new(false),
         });
-        let mut out =
-            AudioOut { stream: std::ptr::null_mut(), shared, rate, channels, heard: channels, playing: false };
+        let mut out = AudioOut {
+            stream: std::ptr::null_mut(),
+            shared,
+            rate,
+            channels,
+            heard: channels,
+            playing: false,
+            unheard: Mutex::new(UnheardAudio::default()),
+        };
         out.make_stream().then_some(out)
     }
 
@@ -137,6 +146,10 @@ impl AudioOut {
             }
             self.stream = std::ptr::null_mut();
         }
+        // (another device's, learned anew)
+        if let Ok(mut u) = self.unheard.lock() {
+            u.reset();
+        }
     }
 
     pub fn play(&mut self) {
@@ -160,8 +173,31 @@ impl AudioOut {
         let was = self.playing;
         self.pause();
         if !self.stream.is_null() {
-            // SAFETY: a live, paused stream.
-            unsafe { AAudioStream_requestFlush(self.stream) };
+            // AAudio flushes only a paused stream, and a pause is asked for, not done: a flush while it is still
+            // pausing is refused, and what it held is heard after the seek (the position going back meanwhile —
+            // long on Bluetooth, whose buffers are large). So it waits for the pause first (a few ms; at most 200).
+            // SAFETY: a live stream; `next` ours.
+            unsafe {
+                let mut state = AAudioStream_getState(self.stream);
+                let mut waited = 0;
+                while state == AAUDIO_STREAM_STATE_PAUSING && waited < 20 {
+                    let mut next = state;
+                    if AAudioStream_waitForStateChange(self.stream, state, &mut next, 10_000_000) != AAUDIO_OK
+                        && next == state
+                    {
+                        waited += 1;
+                        continue;
+                    }
+                    state = next;
+                    waited += 1;
+                }
+                if state == AAUDIO_STREAM_STATE_PAUSED
+                    && AAudioStream_requestFlush(self.stream) == AAUDIO_OK
+                    && let Ok(mut u) = self.unheard.lock()
+                {
+                    u.flushed();
+                }
+            }
         }
         if let Ok(mut ring) = self.shared.ring.lock() {
             ring.samples.clear();
@@ -205,8 +241,8 @@ impl AudioOut {
     /// The media time being heard now (none before anything was heard since the last flush).
     pub fn position_us(&self) -> Option<i64> {
         let handed = self.shared.ring.lock().ok()?.timeline.handed();
-        // The frames AAudio has but hasn't presented: written minus presented (its timestamp, moved on to now while
-        // playing).
+        // The frames AAudio has but hasn't presented: by its timestamp (moved on to now while playing), else by
+        // what it has read (`UnheardAudio`).
         let latency = if self.stream.is_null() {
             0
         } else {
@@ -214,15 +250,12 @@ impl AudioOut {
             // SAFETY: a live stream.
             let ok = unsafe { AAudioStream_getTimestamp(self.stream, CLOCK_MONOTONIC, &mut frame, &mut time) };
             // SAFETY: as above.
-            let written = unsafe { AAudioStream_getFramesWritten(self.stream) };
-            if ok == AAUDIO_OK {
-                let since = if self.playing { (monotonic_ns() - time).max(0) } else { 0 };
-                let presented = frame + since * i64::from(self.rate) / 1_000_000_000;
-                (written - presented).max(0)
-            } else {
-                // (no timestamp yet — the stream just started: about what AAudio buffers)
-                i64::from(self.rate) / 10
-            }
+            let (written, read) =
+                unsafe { (AAudioStream_getFramesWritten(self.stream), AAudioStream_getFramesRead(self.stream)) };
+            let timestamp = (ok == AAUDIO_OK).then_some((frame, time));
+            self.unheard
+                .lock()
+                .map_or(0, |mut u| u.frames(written, read, timestamp, monotonic_ns(), self.playing, self.rate))
         };
         let ring = self.shared.ring.lock().ok()?;
         ring.timeline.media_us((handed - latency).max(0))

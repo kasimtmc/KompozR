@@ -164,6 +164,34 @@ pub(super) async fn open(p: &MediaPlaybackState, uri: &str, headers: Vec<(String
     }
 }
 
+/// How far the position goes once a player plays, not just past a seek's landing (ExoPlayer moves it a few
+/// milliseconds there and holds it while a Bluetooth output starts).
+const PLAYING_MS: i64 = 100;
+
+/// Played from 500 ms at the speed set, then paused and back at 1×: how much media went by in how long once it
+/// played, and how long it took to play. The start isn't counted: a sound output's own start goes first
+/// (Bluetooth headphones' takes about half a second, through which ExoPlayer holds the position — a few
+/// milliseconds past the seek's — until the sound comes out), so the speed is measured once the position went
+/// [`PLAYING_MS`] on; 2 s without that fails the step as a stall rather than a slow speed.
+async fn twice_as_fast(p: &MediaPlaybackState) -> Result<(i64, i64, i64), String> {
+    seek(p, 500).await;
+    let (from, asked) = (p.position_ms(), Instant::now());
+    p.play();
+    let playing = until(2_000, || p.position_ms() >= from + PLAYING_MS).await;
+    let started = asked.elapsed().as_millis() as i64;
+    if !playing {
+        p.pause();
+        p.set_playback_speed(1.0);
+        return Err(format!("at 2×, the position went from {from} to {} ms in {started} ms", p.position_ms()));
+    }
+    let (at, start) = (p.position_ms(), Instant::now());
+    delay_ms(1200).await;
+    let (moved, took) = (p.position_ms() - at, start.elapsed().as_millis() as i64);
+    p.pause();
+    p.set_playback_speed(1.0);
+    Ok((moved, took, started))
+}
+
 /// Seeks to `ms`, paused, and waits for the seek to finish (the position settled).
 pub(super) async fn seek(p: &MediaPlaybackState, ms: i64) {
     p.seek_to_millis(ms);
@@ -285,6 +313,10 @@ async fn steps(
     // (stage 17 V8) Which engine runs: KompozR's own MediaCodec engine has steps of its own.
     let mediacodec = cfg!(target_os = "android") && default_android_engine() == AndroidEngine::MediaCodec;
     say(if mediacodec { "engine: MediaCodec (KompozR's own)" } else { "engine: the platform's default" });
+    // (stage 18) KompozR's own decoders in the engine, where the xtask gave their fixtures.
+    if let Some(base) = option("KOMPOZ_MEDIA_OWN", "kompoz-media-own", true) {
+        super::own::steps(&base, &platform, mediacodec).await?;
+    }
     let clip1 = Res::get_uri(format!("files/video/ornek-1.{}", crate::clip_extension));
     let clip2 = Res::get_uri(format!("files/video/ornek-2.{}", crate::clip_extension));
     let ended = Rc::new(Cell::new(0));
@@ -362,31 +394,19 @@ async fn steps(
     // The speed, the pitch with it: twice as fast.
     p.set_preserves_pitch(false);
     p.set_playback_speed(2.0);
-    seek(p, 500).await;
-    let (from, start) = (p.position_ms(), Instant::now());
-    p.play();
-    delay_ms(1200).await;
-    let (moved, took) = (p.position_ms() - from, start.elapsed().as_millis() as i64);
-    p.pause();
-    p.set_playback_speed(1.0);
+    let (moved, took, started) = twice_as_fast(p).await?;
     p.set_preserves_pitch(true);
-    ensure!(moved * 10 > took * 15, "at 2×, {moved} ms of media in {took} ms");
-    say(&format!("at 2×: {moved} ms of media in {took} ms"));
+    ensure!(moved * 10 > took * 15, "at 2×, {moved} ms of media in {took} ms (started after {started} ms)");
+    say(&format!("at 2×: {moved} ms of media in {took} ms (started after {started} ms)"));
 
     // (stage 17 V8) The speed with the pitch kept (the MediaCodec engine's own time stretching): the position moves
     // as fast, the sound goes on.
     if mediacodec {
         p.set_preserves_pitch(true);
         p.set_playback_speed(2.0);
-        seek(p, 500).await;
-        let (from, start) = (p.position_ms(), Instant::now());
-        p.play();
-        delay_ms(1200).await;
-        let (moved, took) = (p.position_ms() - from, start.elapsed().as_millis() as i64);
-        p.pause();
-        p.set_playback_speed(1.0);
+        let (moved, took, started) = twice_as_fast(p).await?;
         ensure!(moved * 10 > took * 15, "at 2× with the pitch kept, {moved} ms of media in {took} ms");
-        say(&format!("at 2× with the pitch kept: {moved} ms of media in {took} ms"));
+        say(&format!("at 2× with the pitch kept: {moved} ms of media in {took} ms (started after {started} ms)"));
     }
 
     // A native loop: past the end, back to the start, still playing, never ended.

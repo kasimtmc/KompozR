@@ -224,8 +224,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Android: both media engines play AV1, VP9, VP8 and Theora with KompozR's decoders as `extensionRendererMode` says
   (`ON`: where the device has no decoder of the video's codec, profile or depth — a 10-bit AV1 on a phone whose AV1
   decoder is 8-bit, a VP9 profile 2). ExoPlayer gets them as a Media3 extension renderer; the MediaCodec engine shows
-  them on its own clock. Theora (Ogg, Matroska), which Android's extractors don't read, plays with its sound; thumbnails
-  decode them too.
+  them on its own clock. Theora (Ogg, Matroska), which Android's extractors don't read, plays with its sound (an Ogg's
+  Vorbis or Opus read and decoded by KompozR, in an audio-only player too; `OFF`: the same codec error from both
+  engines); key-frame seeks land on the last key frame before the position as the bitstream marks it, whatever
+  MediaExtractor says; thumbnails decode them too. The MediaCodec engine's exact seeks and thumbnails show the frame
+  whose interval holds the position where the container gives no frame rate (WebM) too; a Matroska or WebM picture
+  decoded by KompozR is demuxed by KompozR there (VP9's HDR10+ in WebM's BlockAdditional with its frames); its paused
+  position is the frame on screen; with `PREFER` a FLAC file's sound is KompozR's (MediaExtractor gives it decoded),
+  and PCM — a WAV's — plays as it is (it failed: "no decoder for audio/raw"). ExoPlayer's thumbnails are decoded as
+  the MediaCodec engine's (MediaMetadataRetriever only where that fails: its "closest" frame of a WebM was the first).
+  A seek in the MediaCodec engine flushes AAudio once its pause is done (asked while it was still pausing, the flush
+  was refused: the sound from before the seek was heard after it, the position going back meanwhile — on Bluetooth
+  for most of a second); where AAudio gives no timestamps after a flush, the position follows what the device has
+  read, less what lies before the speaker as learned from the timestamps before (it stood still or went back), and
+  timestamps whose frame stands still are not believed. ExoPlayer's frames carry their colours from the first one
+  (told on the main thread only after the first frames, a paused HDR video's first frame was shown as SDR, its HDR10+
+  not read).
 - Windows: AV1, VP9 and VP8 play where Windows has no decoder (no Store extension, no GPU decoder) through a Media
   Foundation decoder of KompozR's, each player in its own mode. IVF files, and Ogg files where Windows reads no Ogg,
   play on KompozR's own engine with their sound; Ogg Vorbis, Opus and FLAC sound files play too.

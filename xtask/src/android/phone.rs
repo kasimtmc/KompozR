@@ -14,9 +14,13 @@ fn shell(o: &Options, command: &str) -> Result<String, String> {
 /// The foreground check before a task touches a phone: an emulator is ours (none is checked); a phone whose screen
 /// shows another app in use is the user's (refused).
 pub(super) fn guard(o: &Options) -> Result<(), String> {
-    let emulator = o.serial.as_deref().is_some_and(|s| s.starts_with("emulator-"))
-        || shell(o, "getprop ro.kernel.qemu").is_ok_and(|v| v.trim() == "1");
-    if emulator { Ok(()) } else { foreground(o) }
+    if emulator(o) { Ok(()) } else { foreground(o) }
+}
+
+/// Whether the device is an emulator (else a phone: someone's, whose settings are left as they are).
+pub(super) fn emulator(o: &Options) -> bool {
+    o.serial.as_deref().is_some_and(|s| s.starts_with("emulator-"))
+        || shell(o, "getprop ro.kernel.qemu").is_ok_and(|v| v.trim() == "1")
 }
 
 /// `cargo xtask android foreground`: fails if the screen is on with another app's activity resumed (neither ours

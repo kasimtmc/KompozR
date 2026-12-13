@@ -14,8 +14,8 @@
 #![allow(unsafe_code)]
 
 use super::jni::{JNIEnv, JObject, Local, jboolean, jint, jlong, native};
-use super::log_error;
 use super::natives::{env, guard};
+use super::{log_error, log_line};
 use kompoz_media_engine::software_video::sound::{SoundCodec, SoundDecoder, decoder_config, decodes_sound_mime};
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -96,6 +96,7 @@ extern "system" fn native_open(
         };
         match SoundDecoder::new(codec, &config, rate, channels) {
             Ok(decoder) => {
+                log_line(&format!("kompoz: media player: KompozR's {mime} decoder (ExoPlayer)"));
                 Box::into_raw(Box::new(Handle { state: Mutex::new(State { decoder, out: Vec::new() }) })) as jlong
             }
             Err(why) => {

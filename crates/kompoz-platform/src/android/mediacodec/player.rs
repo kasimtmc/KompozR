@@ -24,7 +24,8 @@ use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
-use kompoz_media_engine::software_video::{CodedSource, SoftwareVideoDecoder, VideoCodec, demux::VideoDemuxer};
+use kompoz_media_engine::software_video::demux::{Container, VideoDemuxer};
+use kompoz_media_engine::software_video::{CodedFrame, CodedSource, SoftwareVideoDecoder, SourceNext, VideoCodec};
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
 use kompoz_media_engine::time_stretch::TimeStretch;
 use kompoz_media_engine::{ColorTransfer, DynamicHdr, ExtensionRendererMode, LogCurve, MediaTrack, TrackType};
@@ -115,17 +116,27 @@ struct Video {
     seeking: Option<(i64, bool)>,
     /// Show the next picture whatever the clock says (the first after opening or a seek).
     show_next: bool,
+    /// A picture's duration: as the format's frame rate says (30 fps where it says none — a WebM's), then as the
+    /// decoder's pictures are apart (stage 18: an exact seek's picture is the one whose interval holds the target).
     frame_us: i64,
+    /// The time of the decoder's last picture since the last seek.
+    last_out_us: Option<i64>,
     codec_kind: Option<SampleCodec>,
     /// HDR10+ metadata by the presentation time of the sample it came with.
     dynamic: BTreeMap<i64, DynamicHdr>,
 }
+
+/// (stage 18) The first number of the sound tracks of an Ogg file whose picture is Theora's (MediaExtractor reads
+/// nothing of it): read by KompozR's demuxer, decoded by KompozR's decoders (`OFF`: not played).
+const OWN_SOUND: usize = 2000;
 
 /// Where a sound track's coded frames come from.
 enum SoundInput {
     Extractor(Extractor),
     /// One MediaExtractor doesn't list, read from the container itself.
     Container(Box<SoundReader<Seekable<SourceReader>>>),
+    /// (stage 18) One KompozR's demuxer reads ([`OWN_SOUND`]), the packet it is at.
+    Own(Box<VideoDemuxer>, Option<CodedFrame>),
 }
 
 /// What a [`SoundInput`] is at.
@@ -142,6 +153,10 @@ impl SoundInput {
         match self {
             SoundInput::Extractor(e) => e.seek(us, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC),
             SoundInput::Container(r) => r.seek(us),
+            SoundInput::Own(d, at) => {
+                *at = None;
+                d.seek(us);
+            }
         }
     }
 
@@ -153,6 +168,16 @@ impl SoundInput {
                 SoundNext::Pending => Coded::Pending,
                 SoundNext::End => Coded::End,
             },
+            SoundInput::Own(d, at) => {
+                if at.is_none() {
+                    match d.next() {
+                        SourceNext::Frame(f) => *at = Some(f),
+                        SourceNext::Pending => return Coded::Pending,
+                        SourceNext::End => return Coded::End,
+                    }
+                }
+                at.as_ref().map_or(Coded::End, |f| Coded::At(f.pts_us))
+            }
         }
     }
 
@@ -173,6 +198,16 @@ impl SoundInput {
                     n = s.data.len();
                 }
                 r.advance();
+                n
+            }
+            SoundInput::Own(_, at) => {
+                let mut n = 0;
+                if let Some(f) = at.take()
+                    && let Some(to) = buffer.get_mut(..f.data.len())
+                {
+                    to.copy_from_slice(&f.data);
+                    n = f.data.len();
+                }
                 n
             }
         }
@@ -354,7 +389,7 @@ impl Player {
             }
             // (a file with nothing but sound it doesn't know, or with a picture KompozR reads itself: Theora's)
             Err(_) if sound.as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.coding.is_some())) => {}
-            Err(_) if !audio_only && own_video_format(&source).is_some() => {}
+            Err(_) if own_video_format(&source).is_some() => {}
             Err((kind, message)) => {
                 fail(kind, message);
                 return None;
@@ -414,11 +449,36 @@ impl Player {
                 .collect();
             of_kind.iter().copied().find(|&i| player.formats[i].is_default).or(of_kind.first().copied())
         };
-        let (mut video_index, audio_index) = (pick(TrackType::VIDEO), player.default_sound());
+        let (mut video_index, mut audio_index) = (pick(TrackType::VIDEO), player.default_sound());
         // (stage 18: a picture MediaExtractor doesn't list — Theora's —, read by KompozR's own demuxer)
         if video_index.is_none() && !audio_only {
             player.own_video = own_video_format(&player.source);
             video_index = player.own_video.as_ref().map(|_| CONTAINER_TRACK);
+        }
+        // (stage 18: an Ogg file's sound beside Theora's picture, of which MediaExtractor reads nothing)
+        // (and a FLAC file's sound where KompozR's decoder is wanted: MediaExtractor gives it decoded, `audio/raw`)
+        let flac_ours = !player.sounds.is_empty()
+            && player.sounds.iter().all(|(_, f)| f.mime == "audio/raw")
+            && kompoz_media_engine::software_video::sound::uses_ours_for_sound(player.mode, "audio/flac", true);
+        if flac_ours
+            && let sounds = own_sounds(&player.source, Container::Flac)
+            && !sounds.is_empty()
+        {
+            player.sounds = sounds;
+            audio_index = player.default_sound();
+        }
+        if player.sounds.is_empty() {
+            player.sounds = own_sounds(&player.source, Container::Ogg);
+            audio_index = player.default_sound();
+            // (`OFF`: neither its picture nor its sound KompozR's; said as the picture's, as for a Matroska's Theora)
+            if let Some(format) = &player.own_video
+                && let VideoPath::Unsupported(why) = super::video_path(format, player.mode)
+                && !player.sounds.is_empty()
+                && audio_index.is_none()
+            {
+                fail(SessionErrorKind::Codec, why);
+                return None;
+            }
         }
         // (subtitles MediaExtractor doesn't list — all of Matroska's —: read from the container itself)
         if pick(TrackType::TEXT).is_none()
@@ -526,13 +586,12 @@ impl Player {
 
     /// How the sound track `index` is decoded, if this device can.
     fn sound_decoder(&self, index: usize, format: &TrackFormat) -> Option<SoundDecoder> {
+        if index >= OWN_SOUND {
+            let ours = kompoz_media_engine::software_video::sound::uses_ours_for_sound(self.mode, &format.mime, false);
+            return ours.then(|| SoundDecoder { mime: format.mime.clone(), core_only: false });
+        }
         // (stage 18) KompozR's decoders for a track MediaExtractor reads, as the mode says (as for the picture)
-        let ours = index < CONTAINER_TRACK
-            && kompoz_media_engine::software_video::sound::uses_ours_for_sound(
-                self.mode,
-                &format.mime,
-                super::has_decoder(&format.mime),
-            );
+        let ours = index < CONTAINER_TRACK && self.sound_is_ours(index, &format.mime);
         if ours {
             return Some(SoundDecoder { mime: format.mime.clone(), core_only: false });
         }
@@ -540,13 +599,13 @@ impl Player {
     }
 
     /// Whether KompozR decodes the sound track `index` (else the device's MediaCodec).
+    /// (PCM — WAV's, a FLAC file's as MediaExtractor gives it — is played as it is: no decoder of KompozR's for it
+    /// here, `PREFER` too.)
     fn sound_is_ours(&self, index: usize, mime: &str) -> bool {
-        index < CONTAINER_TRACK
-            && kompoz_media_engine::software_video::sound::uses_ours_for_sound(
-                self.mode,
-                mime,
-                super::has_decoder(mime),
-            )
+        use kompoz_media_engine::software_video::sound::{SoundCodec, uses_ours_for_sound};
+        let pcm = matches!(SoundCodec::of_mime(mime), Some(SoundCodec::Pcm(_)));
+        index >= OWN_SOUND
+            || index < CONTAINER_TRACK && !pcm && uses_ours_for_sound(self.mode, mime, super::has_decoder(mime))
     }
 
     /// The sound track played unless another is chosen.
@@ -658,6 +717,7 @@ impl Player {
             seeking: Some((at_us, true)),
             show_next: true,
             frame_us: (1_000_000.0 / fps) as i64,
+            last_out_us: None,
             codec_kind,
             dynamic: BTreeMap::new(),
         });
@@ -665,7 +725,9 @@ impl Player {
     }
 
     /// (stage 18) The video track `index` decoded by KompozR's own decoder (`codec`), from `at_us`: its frames from
-    /// an extractor of its own, or — a track MediaExtractor doesn't list — from KompozR's demuxer.
+    /// KompozR's demuxer where it reads the container's video — a track MediaExtractor doesn't list, a Matroska or
+    /// WebM file's (MediaExtractor gives no HDR10+ of WebM's BlockAdditional on some devices, and lands key-frame
+    /// seeks on the cue point) —, else from an extractor of its own.
     fn start_soft(
         &mut self,
         index: usize,
@@ -677,6 +739,11 @@ impl Player {
         let (source, config, hints): (Box<dyn CodedSource>, Vec<u8>, _) = if index >= CONTAINER_TRACK {
             let demuxer =
                 open_demuxer(&self.source).ok_or((SessionErrorKind::Source, "the media can't be read".into()))?;
+            let stream = demuxer.info().video.clone().ok_or((SessionErrorKind::Source, "no video stream".into()))?;
+            (Box::new(demuxer), stream.config, stream.hints)
+        } else if let Some(demuxer) = open_demuxer(&self.source).filter(|d| {
+            d.info().container == Container::Matroska && d.info().video.as_ref().is_some_and(|v| v.codec == Some(codec))
+        }) {
             let stream = demuxer.info().video.clone().ok_or((SessionErrorKind::Source, "no video stream".into()))?;
             (Box::new(demuxer), stream.config, stream.hints)
         } else {
@@ -700,6 +767,17 @@ impl Player {
         let format = self.sounds.iter().find(|s| s.0 == index).map(|s| s.1.clone()).ok_or_else(no_track)?;
         let no_decoder = || (SessionErrorKind::Codec, format!("no decoder for {}", format.mime));
         let SoundDecoder { mime, core_only } = self.sound_decoder(index, &format).ok_or_else(no_decoder)?;
+        if index >= OWN_SOUND {
+            let config = format.configuration.clone().unwrap_or_default();
+            let (rate, channels) = (
+                format.sample_rate.unwrap_or(48_000).max(8000) as u32,
+                format.channels.unwrap_or(2).clamp(1, 8) as usize,
+            );
+            let mut input = own_sound_input(&self.source, index - OWN_SOUND).ok_or_else(no_track)?;
+            input.seek(at_us);
+            let own = OwnSound::with_config(&mime, &config, rate, channels).ok_or_else(no_decoder)?;
+            return self.start_audio_with(index, input, core_only, AudioCodec::Ours(Box::new(own)), at_us, format);
+        }
         let (mut input, listed) = if index >= CONTAINER_TRACK {
             (self.container_input(index).ok_or_else(no_track)?, None)
         } else {
@@ -847,6 +925,12 @@ impl Player {
 
     /// The clock, µs.
     fn clock_us(&self) -> i64 {
+        // (paused: where it was paused — a paused AAudio stream's timestamp is the last one taken while playing, and
+        // what it says was presented by then put the position up to its age back: a frame or two before the one on
+        // screen, stage 18 on a phone)
+        if !self.playing {
+            return self.status.position_us();
+        }
         if !self.audio_clock_done
             && let Some(position) = self.audio.as_ref().and_then(|a| a.out.as_ref()).and_then(AudioOut::position_us)
         {
@@ -1013,8 +1097,12 @@ impl Player {
         self.seek_reported = false;
         let mut landed = target_us;
         if let Some(s) = &mut self.soft {
-            // (not exact: the key frame at or before the target, where the sound goes too)
-            landed = s.seek(target_us, exact);
+            // (not exact: the key frame at or before the target, where the sound goes too; the clock there first, as
+            // the presenter reads it)
+            landed = s.landing(target_us, exact);
+            self.status.base_us.store(landed, Ordering::Relaxed);
+            self.status.base_ns.store(monotonic_ns(), Ordering::Relaxed);
+            s.seek(landed, exact);
         }
         if let Some(v) = &mut self.video {
             // (a held output buffer is void after the flush: not released)
@@ -1030,6 +1118,7 @@ impl Player {
             v.input_done = false;
             v.output_done = false;
             v.seeking = Some((landed, exact));
+            v.last_out_us = None;
             v.show_next = true;
             v.dynamic.clear();
         }
@@ -1231,6 +1320,15 @@ impl Player {
 
     fn pump_audio(&mut self) {
         let clock = self.clock_us();
+        // (silences skipped: the skipper sees a silence go on far enough ahead to jump — what it keeps of it and the
+        // shortest jump — only in sound decoded; a packet of 20 ms at a time came no further than the queue's 250 ms:
+        // an Opus file's silences went on playing, stage 18)
+        let ahead = if self.skip_silence {
+            AUDIO_AHEAD_US
+                + (kompoz_media_engine::audio::SKIP_KEPT_MS + kompoz_media_engine::audio::SKIP_MIN_JUMP_MS) * 1000
+        } else {
+            AUDIO_AHEAD_US
+        };
         let Some(a) = &mut self.audio else { return };
         // Samples in.
         for _ in 0..8 {
@@ -1259,11 +1357,11 @@ impl Player {
         }
         // Sound out, while the output wants more.
         for _ in 0..8 {
-            if a.output_done || a.out.as_ref().is_some_and(|o| o.queued_us() > AUDIO_AHEAD_US) {
+            if a.output_done || a.out.as_ref().is_some_and(|o| o.queued_us() > ahead) {
                 break;
             }
             // (no output: decoded no further ahead of the clock than an output would hold)
-            if a.out.is_none() && a.last_pts > clock + AUDIO_AHEAD_US {
+            if a.out.is_none() && a.last_pts > clock + ahead {
                 break;
             }
             let (index, info) = a.codec.output(0);
@@ -1430,6 +1528,11 @@ impl Player {
                 // (some decoders mark the last picture itself as the end)
                 v.output_done = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
                 v.held = Some((index as usize, info));
+                let pts = info.presentation_time_us;
+                if let Some(apart) = v.last_out_us.map(|last| pts - last).filter(|d| (1..1_000_000).contains(d)) {
+                    v.frame_us = apart;
+                }
+                v.last_out_us = Some(pts);
             }
             let Some((index, info)) = v.held else { break };
             let pts = info.presentation_time_us;
@@ -1622,6 +1725,43 @@ fn open_demuxer(source: &Source) -> Option<VideoDemuxer> {
     let reader = source.reader()?;
     let len = reader.len().filter(|n| *n > 0)?;
     VideoDemuxer::open(Box::new(Seekable(reader, len)))
+}
+
+/// (stage 18) The sound tracks of a `container` file KompozR's demuxer reads (MediaExtractor reads none of an Ogg
+/// whose picture is Theora's, and gives a FLAC file's decoded), numbered from [`OWN_SOUND`]: their formats, each decoder's configuration
+/// as KompozR's demuxer gives it.
+fn own_sounds(source: &Source, container: Container) -> Vec<(usize, TrackFormat)> {
+    let Some(demuxer) = open_demuxer(source) else { return Vec::new() };
+    let info = demuxer.info();
+    if info.container != container {
+        return Vec::new();
+    }
+    let duration_us = Some(info.duration_us).filter(|us| *us > 0);
+    info.sound
+        .iter()
+        .enumerate()
+        .filter_map(|(n, s)| {
+            let format = TrackFormat {
+                mime: s.codec?.mime().to_string(),
+                duration_us,
+                channels: Some(s.channels as i32).filter(|c| *c > 0),
+                sample_rate: Some(s.rate as i32).filter(|r| *r > 0),
+                is_default: n == 0,
+                configuration: Some(s.config.clone()),
+                ..TrackFormat::default()
+            };
+            Some((OWN_SOUND + n, format))
+        })
+        .collect()
+}
+
+/// The source's `n`th sound stream, read by KompozR's demuxer.
+fn own_sound_input(source: &Source, n: usize) -> Option<SoundInput> {
+    let id = open_demuxer(source)?.info().sound.get(n)?.id;
+    let reader = source.reader()?;
+    let len = reader.len().filter(|n| *n > 0)?;
+    let demuxer = VideoDemuxer::open_sound(Box::new(Seekable(reader, len)), id)?;
+    Some(SoundInput::Own(Box::new(demuxer), None))
 }
 
 /// (stage 18) A video track of the source MediaExtractor doesn't list and KompozR reads itself: Theora's (in Ogg or

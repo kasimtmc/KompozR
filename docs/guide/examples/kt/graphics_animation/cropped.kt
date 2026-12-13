@@ -5,7 +5,8 @@ import plyg.kompozr.ui.Canvas
 import plyg.kompozr.ui.Paint
 
 // A part of a photo written as a JPEG: an Ultra HDR one stays one, its gain map (a smaller picture of its own,
-// stretched over the photo) cropped the same.
+// stretched over the photo) cropped the same, and a photo in colors of its own (a phone's, Display P3) is written in
+// them, with its profile.
 fun cropped(photoFile: ByteArray, left: Float, top: Float, width: Float, height: Float): ByteArray? {
     val size = ImageRequestSize.original().withAllowHdr(true)
     val photo = decodeImageOriented(photoFile, size, ExifOrientationPolicy.RespectAll) ?: return null
@@ -18,5 +19,6 @@ fun cropped(photoFile: ByteArray, left: Float, top: Float, width: Float, height:
     }
     val gainmap = photo.gainmap()?.let { it.withGainmapContents(part(it.gainmapContents)) }
     val exif = readExif(photoFile)?.let { exifWithOrientation(it, ExifOrientation.NORMAL) }
-    return part(photo).encodeJpeg(JpegOptions(92).withExif(exif).withGainmap(gainmap))
+    val options = JpegOptions(92).withExif(exif).withIccProfile(readIccProfile(photoFile))
+    return part(photo).encodeJpeg(options.withGainmap(gainmap))
 }

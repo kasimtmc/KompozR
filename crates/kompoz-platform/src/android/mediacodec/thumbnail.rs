@@ -81,7 +81,6 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
     extractor.select(index);
     let target = position_ms.max(0) * 1000;
     extractor.seek(target, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
-    let frame_us = (1_000_000.0 / format.frame_rate.filter(|f| *f > 0.0).unwrap_or(30.0)) as i64;
     let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
     if let Some((transfer, primaries, matrix)) = forced {
         desc.color.transfer = transfer;
@@ -89,6 +88,10 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
         desc.color.matrix = matrix;
     }
     let (mut input_done, start) = (false, monotonic_ns());
+    // (the last frame at or before the target, held until the next shows it is the one: a frame lasts until the
+    // next, whatever frame rate the container says or doesn't — a WebM says none, and 30 fps made a 10 fps video's
+    // frame at 1450 ms the one after it)
+    let mut held: Option<usize> = None;
     // (5 s at most: a broken stream doesn't hold the thumbnail's thread)
     while monotonic_ns() - start < 5_000_000_000 {
         if !input_done && let Some((i, buffer)) = codec.input(2_000) {
@@ -115,13 +118,30 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
             continue;
         }
         let eos = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
-        let wanted = info.presentation_time_us + frame_us > target || eos;
-        codec.release(i as usize, wanted && info.size > 0);
-        if !wanted {
+        let i = i as usize;
+        if info.presentation_time_us <= target && info.size > 0 && !eos {
+            if let Some(before) = held.replace(i) {
+                codec.release(before, false);
+            }
             continue;
         }
-        if info.size <= 0 {
-            return None;
+        // (past the target, or the end: the frame held, else this one; the last frame at the end where it is before
+        // the target)
+        let last = eos && info.size > 0 && info.presentation_time_us <= target;
+        match held.take() {
+            Some(before) if last => {
+                codec.release(before, false);
+                codec.release(i, true);
+            }
+            Some(before) => {
+                codec.release(i, false);
+                codec.release(before, true);
+            }
+            None if info.size > 0 => codec.release(i, true),
+            None => {
+                codec.release(i, false);
+                return None;
+            }
         }
         // The image the release rendered (it comes a moment later).
         let deadline = monotonic_ns() + 1_000_000_000;
