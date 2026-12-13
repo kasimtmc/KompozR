@@ -217,7 +217,8 @@ Direct3D 11 arka ucu ve gerçek GPU'lu Windows test planı; Android'de açılır
 için Android ön plan servisi (iptal düğmeli ilerleme bildirimi, bildirim izni isteği), çalışma anında izin isteme
 (sonucu Rust'a) ve "Tüm dosyalara erişim" (denetim, ayar ekranı, dönüşte sonuç), depolama birimleri (Android'in
 `StorageManager`'ı: yol, ad, çıkarılabilir mi, toplam ve boş yer; masaüstünde bağlama noktaları), PNG, WebP ve HEIF'in
-çözülürken küçültülmesi. Galeri uygulaması Sergi'nin Linux istekleri: Secret Service, klasör izleme (inotify),
+çözülürken küçültülmesi. Galeri uygulaması Sergi'nin Linux istekleri: Secret Service (ve aynı API'de gizli
+depolama her platformda: Keychain, Windows Credential Manager, Android Keystore; şifreleme uygulamanın crate'leriyle), klasör izleme (inotify),
 XDG kullanıcı klasörleri, deb, rpm ve AUR paketleri, Wayland ve X11'de pencere içinde mpv (masaüstünde dış yüzey ve
 libmpv için çizim hedefi), bağlama bildirimli depolama birimleri; içerikten pencereyi tam ekrana alma,
 "klasörde göster", başsız betikte değiştirici tuşlu fare olayları ve `= + -` tuş adları; paket bildiriminde dosya
