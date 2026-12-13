@@ -314,9 +314,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   her düzeni de çizer: 4:2:0, 4:2:2, 4:4:0 ya da 4:4:4 üç düzlem, 8, 10 ya da 12 bit; düzlemlerde kodlanmış RGB
   (VP9'un sRGB'si, AV1'in birim matrisi); yalnız parlaklık (AV1'in tek renklisi, gri gösterilir). Kareleri
   kopyalanmadan verilir (kompoz-graphics'te `video::software`) ve düzlemler olarak yüklenir; sınamalar her düzeni
-  FFmpeg'in kendi çevirmesiyle karşılaştırır. Alt örneklenmiş 8 bitlik renk, GPU'nun doku süzgecinde 8 bit
-  duyarlıkla ara değerlenir: tam bir çevirmeden 255'te en çok 3 kod sapar (lavapipe; 10 ve 12 bitlik düzlemler tam
-  çıkar). H.273'ün her matrisi dediği gibi çevrilir: BT.601, BT.709, BT.2020, FCC'ninki, SMPTE 240M, YCgCo, ST
+  FFmpeg'in kendi çevirmesiyle karşılaştırır. Alt örneklenmiş renk, GPU'nun doku süzgecinde değil (çoğu GPU'da 8
+  bit, Apple'ınkilerde 16 bitin altında duyarlıkla çalışır) çizicinin gölgelendiricisinde 32 bitlik kayan noktayla
+  ara değerlenir: her GPU'da aynı, tam bir çevirmeden yalnız kayan nokta hesabı kadar uzak. H.273'ün her matrisi dediği gibi çevrilir: BT.601, BT.709, BT.2020, FCC'ninki, SMPTE 240M, YCgCo, ST
   2085'in Y'D'zD'x'i, ana değerlerden türetilenler, birim; BT.2020'nin sabit parlaklığı aktarımdan geçerek (G doğrusal
   ışıktan), ICtCp (PQ'nunki ve HLG'ninki, HLG'de BT.2100'ün sahne ışığı), YCgCo-R (kayıpsız, tam). Sınamalar her birini
   zimg'in çevirmesiyle karşılaştırır (zimg'in başka türlü aldığı ya da hiç bilmediği HLG ICtCp'si ve YCgCo-R için

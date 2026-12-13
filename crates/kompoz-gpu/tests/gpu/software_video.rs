@@ -233,12 +233,14 @@ fn streams_match_ffmpeg(g: &mut Gpu, codec: Codec) {
             "  {}: {:?} {w} x {h}: FFmpeg's off by {} at most, {:.3} on average; the model's by {}, {:.3}",
             s.name, s.format, ffmpeg.worst, ffmpeg.mean, modelled.worst, modelled.mean
         );
-        // How close: 8-bit chroma interpolated between texels comes out of the GPU's filtering at 8 bits (the
-        // matrix then spreads its half a code over a few: lavapipe's, and most GPUs'); deeper planes' filtering, and
-        // planes not subsampled, are exact. FFmpeg's references round once more (16-bit R'G'B'), and HDR's codes are
-        // spread by PQ's and HLG's steep curves.
+        // How close: chroma interpolated between texels is filtered by video.slang itself, in f32, as the model
+        // does (a GPU's own filtering isn't exact: most filter 8-bit planes to 8 bits, Apple's 16-bit ones short of
+        // their precision), and planes not subsampled are sampled at their texels' middles — what is left is float
+        // arithmetic. FFmpeg's references bring 8-bit chroma up at 8 bits (swscale's rounding, a few codes apart
+        // once the matrix spreads it) and round once more (16-bit R'G'B'), and HDR's codes are spread by PQ's and
+        // HLG's steep curves.
         let filtered8 = s.format.sample_bytes() == 1 && s.format.chroma_shift() != (0, 0);
-        let (model_worst, model_mean) = if filtered8 { (3, 0.5) } else { (1, 0.05) };
+        let (model_worst, model_mean) = (1, 0.05);
         let ffmpeg_worst = match s.light {
             Light::Sdr if filtered8 => 4,
             // (16-bit planes as half floats where the device has no 16-bit normalized textures — WebGPU's core:
