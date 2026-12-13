@@ -474,6 +474,12 @@ fn lock() -> ReentrantMutexGuard<'static, RefCell<Globals>> {
     globals().lock()
 }
 
+/// Held by a thread applying the global snapshot until it has told its observers (`send_apply_notifications`): a
+/// thread calling it meanwhile — a host's frame — waits until they know the writes the other took, its own
+/// among them (taken, the writes aren't pending any more: without the wait its frame would go on without them,
+/// and see them a frame late). Reentrant: an observer may apply it again.
+static TELLING: ReentrantMutex<()> = ReentrantMutex::new(());
+
 static VIEW: AtomicPtr<GlobalView> = AtomicPtr::new(ptr::null_mut()); // null: first_view()
 static GLOBAL_DIRTY: AtomicBool = AtomicBool::new(false);
 static UI_THREAD: OnceLock<ThreadId> = OnceLock::new();
@@ -1017,6 +1023,9 @@ impl Snapshot {
     /// hosts do it at every frame; on the UI thread it also frees what no one reads any more (on any thread, what
     /// no one reads of the states confined to it).
     pub fn send_apply_notifications() {
+        // (one thread at a time, to the end of its telling: when this returns, what was written before it is told,
+        // whichever thread's call took it — the global snapshot is every thread's, as Compose's)
+        let _telling = TELLING.lock();
         let mut changed = Vec::new();
         {
             let g = lock();
