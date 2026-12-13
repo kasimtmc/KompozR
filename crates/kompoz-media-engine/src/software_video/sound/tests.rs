@@ -491,6 +491,151 @@ fn long_silences_are_skipped() {
     assert!(took < Duration::from_millis(2200), "{took:?}");
 }
 
+/// (stage 18) FLAC with none of its metadata kept (Windows' FLAC source gives a type of rate, channels and bits per
+/// sample alone): a STREAMINFO made of those decodes a file's frames to the very samples its own STREAMINFO does,
+/// at 16 and 24 bits.
+#[cfg(feature = "flac")]
+#[test]
+fn flac_without_its_metadata_decodes_as_with_it() {
+    use super::{SoundCodec, flac_config};
+    assert!(flac_config(0, 2, 16).is_none() && flac_config(48_000, 9, 16).is_none());
+    assert!(flac_config(48_000, 2, 3).is_none() && flac_config(1 << 20, 2, 16).is_none());
+    for (name, args, bits) in [
+        ("config-s16.flac", &["-c:a", "flac", "-sample_fmt", "s16"][..], 16),
+        ("config-s24.flac", &["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"][..], 24),
+    ] {
+        let Some(path) = made(name, &[TONE], args) else { continue };
+        let demuxer = VideoDemuxer::open_file(&path).expect("the FLAC file");
+        let stream = demuxer.info().sound[0].clone();
+        let own = kompoz_flac::Metadata::parse_native(&stream.config).expect("its metadata").0.stream_info;
+        assert_eq!(own.bits_per_sample, bits, "{name}: made at its bits");
+        let made = flac_config(stream.rate, stream.channels, own.bits_per_sample as u32).expect("made");
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        let mut theirs = SoundDecoder::new(SoundCodec::Flac, &stream.config, stream.rate, stream.channels).unwrap();
+        let mut ours = SoundDecoder::new(SoundCodec::Flac, &made, stream.rate, stream.channels).unwrap();
+        use crate::software_video::{CodedSource, SourceNext};
+        let mut demuxer = VideoDemuxer::open_sound(Box::new(std::fs::File::open(&path).unwrap()), stream.id).unwrap();
+        while let SourceNext::Frame(f) = demuxer.next() {
+            theirs.decode(&f.data, &mut a).unwrap();
+            ours.decode(&f.data, &mut b).unwrap();
+        }
+        assert!(a.len() >= 48_000 * stream.channels && a == b, "{name}: {} and {} samples", a.len(), b.len());
+        assert_eq!((ours.sample_rate(), ours.channels()), (48_000, 2), "{name}");
+    }
+}
+
+/// (stage 18) A FLAC file's bytes handed over in pieces cut at no frame's edge (as Windows' FLAC source gives them:
+/// its metadata first, in pieces of its own size) decode, made of only the rate, channels and bits, to the very
+/// samples the file's frames decode to one by one; the file's own STREAMINFO is read as it comes. After a reset (a
+/// seek) the bytes from a frame on decode as from the start.
+#[cfg(feature = "flac")]
+#[test]
+fn a_flac_streams_bytes_decode_as_its_frames() {
+    use super::{SoundCodec, flac_config};
+    use crate::software_video::{CodedSource, SourceNext};
+    let Some(path) = made("bytes-s16.flac", &[TONE], &["-c:a", "flac", "-sample_fmt", "s16"]) else { return };
+    let bytes = std::fs::read(&path).unwrap();
+    let stream = VideoDemuxer::open_file(&path).unwrap().info().sound[0].clone();
+    let mut framed = SoundDecoder::new(SoundCodec::Flac, &stream.config, stream.rate, stream.channels).unwrap();
+    let mut want = Vec::new();
+    let mut frames = Vec::new();
+    let mut demuxer = VideoDemuxer::open_sound(Box::new(std::fs::File::open(&path).unwrap()), stream.id).unwrap();
+    while let SourceNext::Frame(f) = demuxer.next() {
+        framed.decode(&f.data, &mut want).unwrap();
+        frames.push(f.data);
+    }
+    let config = flac_config(stream.rate, stream.channels, 16).unwrap();
+    for piece in [1, 7, 1000, 4096, 42_204, bytes.len()] {
+        let mut d = SoundDecoder::stream(SoundCodec::Flac, &config, stream.rate, stream.channels).unwrap();
+        assert!(d.takes_bytes());
+        let mut got = Vec::new();
+        for chunk in bytes.chunks(piece) {
+            d.decode(chunk, &mut got).unwrap();
+        }
+        assert!(got == want, "pieces of {piece}: {} samples, want {}", got.len(), want.len());
+        // (a seek: the bytes from a frame on, after a reset)
+        d.reset();
+        let from: Vec<u8> = frames[3..].concat();
+        let mut again = Vec::new();
+        for chunk in from.chunks(piece) {
+            d.decode(chunk, &mut again).unwrap();
+        }
+        let skip = frames[..3].iter().map(|f| {
+            let mut n = Vec::new();
+            framed.decode(f, &mut n).unwrap();
+            n.len()
+        });
+        let skip: usize = skip.sum();
+        assert!(again == want[skip..], "pieces of {piece}, after a seek: {} samples", again.len());
+    }
+    // (bytes that are no FLAC at all: an error once more than 4 MB of them came without a frame — not passed over
+    // in silence for good, as a player would wait on them —, then the stream's frames decode again)
+    let mut d = SoundDecoder::stream(SoundCodec::Flac, &config, stream.rate, stream.channels).unwrap();
+    let junk = vec![0x55u8; 1 << 20];
+    let errors: Vec<usize> = (0..10).filter(|_| d.decode(&junk, &mut Vec::new()).is_err()).collect();
+    assert_eq!(errors, [4, 9], "junk refused past each 4 MB of it (the 5th and the 10th MB)");
+    let mut after = Vec::new();
+    for f in &frames {
+        d.decode(f, &mut after).unwrap();
+    }
+    assert!(after == want, "the frames after the junk: {} samples", after.len());
+}
+
+/// (stage 18) MPEG audio's bytes handed over many frames a piece, at no frame's edge (Windows' MP3 source gives
+/// about a second of them a sample, its first the encoder's Info frame) decode to the very samples its frames do
+/// one by one — the Info frame to nothing, every Layer III frame with the reservoir of those before it — at
+/// MPEG-1's and MPEG-2's rates, and Layer II. After a reset (a seek) the bytes from a frame on decode as the frames
+/// from there do after one.
+#[cfg(feature = "mp3")]
+#[test]
+fn mpeg_audios_bytes_decode_as_its_frames() {
+    use crate::software_video::{CodedSource, SourceNext};
+    for (name, args) in [
+        ("bytes-48k.mp3", &["-c:a", "libmp3lame", "-b:a", "64k"][..]),
+        ("bytes-22k.mp3", &["-c:a", "libmp3lame", "-ar", "22050", "-b:a", "32k"][..]),
+        ("bytes-l2.mp2", &["-c:a", "mp2", "-b:a", "128k"][..]),
+    ] {
+        let Some(path) = made(name, &[TONE], args) else { continue };
+        let bytes = std::fs::read(&path).unwrap();
+        let stream = VideoDemuxer::open_file(&path).unwrap().info().sound[0].clone();
+        let codec = stream.codec.unwrap();
+        let mut demuxer = VideoDemuxer::open_sound(Box::new(std::fs::File::open(&path).unwrap()), stream.id).unwrap();
+        let mut frames = Vec::new();
+        while let SourceNext::Frame(f) = demuxer.next() {
+            frames.push(f.data);
+        }
+        let one_by_one = |from: usize| {
+            let mut d = SoundDecoder::new(codec, &[], stream.rate, stream.channels).unwrap();
+            let mut out = Vec::new();
+            for f in &frames[from..] {
+                d.decode(f, &mut out).unwrap();
+            }
+            out
+        };
+        let want = one_by_one(0);
+        // (nearly a second of the tone, at the file's rate)
+        let second = stream.rate as usize * stream.channels;
+        assert!(want.len() * 10 >= second * 9, "{name}: {} samples, a second is {second}", want.len());
+        // (the file's bytes as they are: its Info frame first, where the encoder wrote one)
+        let start = bytes.windows(2).position(|w| w[0] == 0xFF && w[1] & 0xE0 == 0xE0).unwrap();
+        for piece in [1, 97, 1000, 8064, bytes.len()] {
+            let mut d = SoundDecoder::stream(codec, &[], stream.rate, stream.channels).unwrap();
+            assert!(d.takes_bytes(), "{name}");
+            let mut got = Vec::new();
+            for chunk in bytes[start..].chunks(piece) {
+                d.decode(chunk, &mut got).unwrap();
+            }
+            assert!(got == want, "{name}, pieces of {piece}: {} samples, want {}", got.len(), want.len());
+            d.reset();
+            let mut again = Vec::new();
+            for chunk in frames[5..].concat().chunks(piece) {
+                d.decode(chunk, &mut again).unwrap();
+            }
+            assert!(again == one_by_one(5), "{name}, pieces of {piece}, after a seek");
+        }
+    }
+}
+
 /// What platforms keep of a stream's configuration makes its decoder: Media3's two Vorbis headers (the comment
 /// header left out), Media Foundation's user data, made-up Opus and FLAC headers.
 #[test]

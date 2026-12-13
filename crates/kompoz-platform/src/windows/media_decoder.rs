@@ -52,6 +52,10 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 
+/// (stage 18) How many times a transform of ours took a stream to decode (its input type set) in this process:
+/// [`kompoz_decoders_opened`](super::media_player::kompoz_decoders_opened).
+pub(super) static OPENED: AtomicU64 = AtomicU64::new(0);
+
 /// The codecs the transform decodes, in the order of [`codec_index`].
 const CODECS: [VideoCodec; 3] = [VideoCodec::Av1, VideoCodec::Vp9, VideoCodec::Vp8];
 
@@ -903,6 +907,14 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
         if let Some(link) = &link {
             link.taken.fetch_add(1, Ordering::Relaxed);
         }
+        OPENED.fetch_add(1, Ordering::Relaxed);
+        super::media_player::media_log(|| {
+            format!(
+                "KompozR's {:?} decoder takes a stream ({w}x{h}, session mode {:?})",
+                self.codec,
+                link.as_ref().map(|l| l.mode)
+            )
+        });
         s.link = link;
         Ok(())
     }

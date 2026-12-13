@@ -13,7 +13,7 @@ pub mod output;
 mod player;
 
 pub use codec::{
-    PcmFormat, SoundCodec, SoundDecoder, SoundError, decoded_packet, decoder_config, decodes_sound_mime,
+    PcmFormat, SoundCodec, SoundDecoder, SoundError, decoded_packet, decoder_config, decodes_sound_mime, flac_config,
     uses_ours_for_sound,
 };
 pub use output::{

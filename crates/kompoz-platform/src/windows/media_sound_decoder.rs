@@ -27,19 +27,33 @@ use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl};
 use ::windows_core::{BOOL, Error, GUID, IUnknown, Interface, Ref, Result, implement, w};
 use kompoz_media_engine::ExtensionRendererMode;
-use kompoz_media_engine::software_video::sound::{SoundCodec, SoundDecoder, decoder_config};
+use kompoz_media_engine::software_video::sound::{SoundCodec, SoundDecoder, decoder_config, flac_config};
 use std::collections::VecDeque;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+/// (stage 18) How many times a transform of ours took a stream to decode (its input type set) in this process:
+/// [`kompoz_sound_decoders_opened`](super::media_player::kompoz_sound_decoders_opened).
+pub(super) static OPENED: AtomicU64 = AtomicU64::new(0);
+
+/// Opus as Windows' MP4 source names it ("Opus" in its first four bytes; the Web Media Extensions' WebM and Ogg
+/// sources say `MFAudioFormat_Opus`), its type without user data: the decoder's configuration made from its rate and
+/// channels, as an `OpusHead` of no pre-skip.
+#[allow(non_upper_case_globals)]
+const MFAudioFormat_Opus_Mp4: GUID = GUID::from_u128(0x4f707573_767a_494d_b478_f29d25dc9037);
+
 /// The subtypes the transform decodes and their codecs.
-const SUBTYPES: [(GUID, SoundCodec); 5] = [
+const SUBTYPES: [(GUID, SoundCodec); COUNT] = [
     (MFAudioFormat_Opus, SoundCodec::Opus),
+    (MFAudioFormat_Opus_Mp4, SoundCodec::Opus),
     (MFAudioFormat_Vorbis, SoundCodec::Vorbis),
     (MFAudioFormat_FLAC, SoundCodec::Flac),
     (MFAudioFormat_MP3, SoundCodec::Mpeg { layer: 3 }),
     (MFAudioFormat_MPEG, SoundCodec::Mpeg { layer: 2 }),
 ];
+
+/// How many subtypes there are.
+const COUNT: usize = 6;
 
 /// Packets in a row that fail before the stream is given up.
 const MAX_ERRORS: u32 = 25;
@@ -52,7 +66,7 @@ const CHANNEL_MASKS: [u32; 8] = [0x4, 0x3, 0x7, 0x33, 0x37, 0x3F, 0x70F, 0x63F];
 /// Whether Windows has a decoder of `subtype` of its own (ours, registered in the process, not counted), asked once
 /// per process.
 pub(super) fn system_decoder(subtype: GUID) -> bool {
-    static FOUND: OnceLock<[bool; 5]> = OnceLock::new();
+    static FOUND: OnceLock<[bool; COUNT]> = OnceLock::new();
     let found = FOUND.get_or_init(|| SUBTYPES.map(|(s, _)| enumerate_system_decoders(s)));
     SUBTYPES.iter().position(|(s, _)| *s == subtype).is_some_and(|i| found[i])
 }
@@ -92,14 +106,14 @@ pub(super) fn plays_sound(mode: ExtensionRendererMode, mime: &str) -> bool {
 // ---- Registration ----
 
 struct Registry {
-    factories: [Option<IClassFactory>; 5],
-    users: [usize; 5],
+    factories: [Option<IClassFactory>; COUNT],
+    users: [usize; COUNT],
 }
 
 // SAFETY: the factories are our own free-threaded objects; the registry is only touched under its lock.
 unsafe impl Send for Registry {}
 
-static REGISTRY: Mutex<Registry> = Mutex::new(Registry { factories: [None, None, None, None, None], users: [0; 5] });
+static REGISTRY: Mutex<Registry> = Mutex::new(Registry { factories: [const { None }; COUNT], users: [0; COUNT] });
 
 fn registry() -> MutexGuard<'static, Registry> {
     REGISTRY.lock().unwrap_or_else(|e| e.into_inner())
@@ -424,11 +438,12 @@ impl IMFTransform_Impl for SoundTransform_Impl {
             return Ok(());
         };
         // SAFETY: getters of a live media type; its blob copied out.
-        let (ours, rate, channels, user) = unsafe {
+        let (ours, rate, channels, bits, user) = unsafe {
             let ours = t.GetGUID(&MF_MT_MAJOR_TYPE).is_ok_and(|g| g == MFMediaType_Audio)
                 && t.GetGUID(&MF_MT_SUBTYPE).is_ok_and(|g| g == self.subtype);
             let rate = t.GetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND).unwrap_or(0);
             let channels = t.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(0) as usize;
+            let bits = t.GetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE).unwrap_or(0);
             let mut user = Vec::new();
             if let Ok(n) = t.GetBlobSize(&MF_MT_USER_DATA) {
                 user = vec![0; n as usize];
@@ -436,7 +451,7 @@ impl IMFTransform_Impl for SoundTransform_Impl {
                     user.clear();
                 }
             }
-            (ours, rate, channels, user)
+            (ours, rate, channels, bits, user)
         };
         if !ours {
             return Err(MF_E_INVALIDMEDIATYPE.into());
@@ -448,10 +463,32 @@ impl IMFTransform_Impl for SoundTransform_Impl {
         {
             return Err(MF_E_INVALIDMEDIATYPE.into());
         }
-        let Some(config) = decoder_config(self.codec, &[&user], rate, channels) else {
+        // (Windows' FLAC source keeps none of the stream's metadata and hands over the file's bytes unframed — its
+        // metadata blocks first, then frames cut at no frame's edge —: its STREAMINFO made of the type's rate,
+        // channels and bits per sample, a decoder that finds the frames in the bytes. Containers with FLAC in them
+        // give its metadata as user data, a frame a sample.)
+        let unframed = self.codec == SoundCodec::Flac && user.is_empty();
+        let config = decoder_config(self.codec, &[&user], rate, channels)
+            .or_else(|| unframed.then(|| flac_config(rate, channels, bits)).flatten());
+        let Some(config) = config else {
+            super::media_player::media_log(|| {
+                format!(
+                    "KompozR's {} decoder refuses a type: no configuration in its {} bytes of user data ({rate} Hz, \
+                     {channels} channels)",
+                    self.codec.mime(),
+                    user.len()
+                )
+            });
             return Err(MF_E_INVALIDMEDIATYPE.into());
         };
-        let decoder = SoundDecoder::new(self.codec, &config, rate, channels).map_err(|why| {
+        // (MPEG audio's samples may hold many frames — Windows' MP3 source gives about a second of them a sample —,
+        // and a frame's Layer III data reaches into those before it: each sample's frames decoded in turn)
+        let made = if unframed || matches!(self.codec, SoundCodec::Mpeg { .. }) {
+            SoundDecoder::stream(self.codec, &config, rate, channels)
+        } else {
+            SoundDecoder::new(self.codec, &config, rate, channels)
+        };
+        let decoder = made.map_err(|why| {
             crate::system::log(&format!("kompoz: media: {}'s decoder: {why}", self.codec.mime()));
             Error::from(MF_E_INVALIDMEDIATYPE)
         })?;
@@ -473,6 +510,14 @@ impl IMFTransform_Impl for SoundTransform_Impl {
         if let Some(link) = &link {
             link.taken.fetch_add(1, Ordering::Relaxed);
         }
+        OPENED.fetch_add(1, Ordering::Relaxed);
+        super::media_player::media_log(|| {
+            format!(
+                "KompozR's {} decoder takes a stream ({rate} Hz, session mode {:?})",
+                self.codec.mime(),
+                link.as_ref().map(|l| l.mode)
+            )
+        });
         Ok(())
     }
 
@@ -555,7 +600,11 @@ impl IMFTransform_Impl for SoundTransform_Impl {
         let mut out = Vec::new();
         // SAFETY: the sample's time and flags read; its one buffer (made contiguous) read while locked.
         let (time, decoded) = unsafe {
-            let time = sample.GetSampleTime().ok().or(s.next_time).unwrap_or(0);
+            // (a stream's bytes — an unframed FLAC — decode into frames that began in samples before this one: their
+            // time goes on from the last, the samples' own after a flush only)
+            let bytes = s.decoder.as_ref().is_some_and(SoundDecoder::takes_bytes);
+            let own = sample.GetSampleTime().ok();
+            let time = if bytes { s.next_time.or(own) } else { own.or(s.next_time) }.unwrap_or(0);
             if sample.GetUINT32(&MFSampleExtension_Discontinuity).is_ok_and(|v| v != 0) {
                 s.discontinuity = true;
             }

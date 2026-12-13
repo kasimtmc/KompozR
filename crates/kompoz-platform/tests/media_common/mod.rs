@@ -934,9 +934,12 @@ pub fn hdr_media_comes_to_the_gpu_as_decoded(engine: Rc<dyn PlaybackEngine>, x: 
         let color = VideoColor::from_h273(9, if hlg { 18 } else { 16 }, 9, false, 96);
         let color = VideoColor { hdr: frame.color.hdr, ..color };
         let want = expected_quadrants(if hlg { hlg_codes } else { pq_codes }, color);
-        for (q, &(px, py)) in [(32, 24), (96, 24), (32, 72), (96, 72)].iter().enumerate() {
-            let i = (py * 128 + px) * 4;
-            let got = &rgba[i..i + 3];
+        let shown: Vec<&[u8]> = [(32, 24), (96, 24), (32, 72), (96, 72)]
+            .iter()
+            .map(|&(px, py)| &rgba[(py * 128 + px) * 4..][..3])
+            .collect();
+        println!("  {clip}: quadrants {shown:?}, want {:?}", want.iter().map(|w| &w[..3]).collect::<Vec<_>>());
+        for (q, got) in shown.iter().enumerate() {
             let off = (0..3).map(|c| (got[c] as i32 - want[q][c] as i32).abs()).max().unwrap();
             assert!(off <= 3, "{}: {clip}: quadrant {q} shows {got:?}, want {:?}", x.engine, &want[q][..3]);
         }

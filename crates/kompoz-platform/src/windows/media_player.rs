@@ -128,7 +128,7 @@ const TICK: Duration = Duration::from_millis(4);
 const IDLE_TICK: Duration = Duration::from_millis(50);
 const ACTIVE: Duration = Duration::from_secs(1);
 
-fn media_log(what: impl FnOnce() -> String) {
+pub(super) fn media_log(what: impl FnOnce() -> String) {
     static ON: OnceLock<bool> = OnceLock::new();
     if *ON.get_or_init(|| std::env::var_os("KOMPOZ_MEDIA_TRACE").is_some_and(|v| v == "1")) {
         crate::system::log(&format!("kompoz: media: {}", what()));
@@ -159,6 +159,26 @@ fn media_foundation() -> Result<(), &'static str> {
         }
     }
 }
+
+/// (stage 18) How many times KompozR's video decoder transform (AV1, VP9, VP8) took a stream to decode in this
+/// process: which decoder played, for tests and diagnostics (as Linux's `kompoz_decoders_opened`).
+pub fn kompoz_decoders_opened() -> u64 {
+    media_decoder::OPENED.load(Ordering::Relaxed)
+}
+
+/// (stage 18) How many times KompozR's sound decoder transform (Opus, Vorbis, FLAC, MPEG audio) took a stream to
+/// decode in this process.
+pub fn kompoz_sound_decoders_opened() -> u64 {
+    super::media_sound_decoder::OPENED.load(Ordering::Relaxed)
+}
+
+/// (stage 18) How many media were handed to KompozR's own engine (`SoftwareEngine`: IVF, and Ogg where Media
+/// Foundation reads no such file) in this process, its own decoders playing all of them.
+pub fn kompoz_engines_opened() -> u64 {
+    OWN_ENGINES.load(Ordering::Relaxed)
+}
+
+static OWN_ENGINES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Whether Media Foundation's media engine can be made here (Windows N without its Media Feature Pack, a server
 /// without Media Foundation installed: no).
@@ -788,6 +808,10 @@ struct Inner {
     closest_sync: bool,
     /// (stage 17 V7) A native layer's visual the frames are presented into instead (its swapchain).
     native: Option<NativeTarget>,
+    /// (stage 18) The time (100 ns) of the last frame of KompozR's decoders shown: the media engine's
+    /// `OnVideoStreamTick` says a frame is new more than once (a Radeon's Windows 11, playing and paused), and the
+    /// link hands each frame over once — asked again, the frame shown stays, not the engine's conversion of it.
+    own_shown: Option<i64>,
 }
 
 /// (stage 17 V7) A native layer's DirectComposition visual and the composition swapchain on the engine's device that
@@ -1809,11 +1833,14 @@ impl Shared {
         // KompozR's decoders' frames, and every frame while a colour transform or a look applies, drawn by its
         // renderer; the engine's own presented by the engine otherwise.
         if inner.native.as_ref().is_some_and(|n| hr == HRESULT(0) || n.dirty) {
-            let fresh = hr == HRESULT(0);
+            let mut fresh = hr == HRESULT(0);
             let mut frame = None;
             if fresh && pts >= 0 {
                 frame = self.link.as_ref().and_then(|l| l.frame_at(pts)).map(|own| self.own_frame(own, pts));
-                if frame.is_none() && self.output.as_ref().is_some_and(|o| o.has_transform()) {
+                // (the same frame told again: KompozR's, already presented, stays)
+                fresh = frame.is_some() || inner.own_shown != Some(pts);
+                inner.own_shown = if frame.is_some() { Some(pts) } else { inner.own_shown.filter(|_| !fresh) };
+                if fresh && frame.is_none() && self.output.as_ref().is_some_and(|o| o.has_transform()) {
                     // SAFETY: as this function's.
                     frame = unsafe { self.server_frame(inner, engine, pts) };
                 }
@@ -1859,8 +1886,14 @@ impl Shared {
             && let Some(own) = self.link.as_ref().and_then(|l| l.frame_at(pts))
         {
             self.presented_ms.store((pts + 9_999) / 10_000, Ordering::Release);
+            inner.own_shown = Some(pts);
             return Some(self.own_frame(own, pts));
         }
+        // (the frame of KompozR's at this time told again: it is on screen already)
+        if inner.own_shown == Some(pts) {
+            return None;
+        }
+        inner.own_shown = None;
         // SAFETY: as this function's.
         let frame = unsafe { self.server_frame(inner, engine, pts) };
         if frame.is_some() && pts >= 0 {
@@ -2611,6 +2644,7 @@ fn open_session(
             audio_asked_at: Instant::now(),
             closest_sync: false,
             native: None,
+            own_shown: None,
         }),
         engine_ref: Mutex::new(None),
         output: (!audio_only).then(VideoOutput::new),
@@ -2801,8 +2835,11 @@ impl MfEngine {
             return None;
         }
         // (its sound too, on WASAPI's output)
-        own_container_of(&kompoz_media_engine::downloads::playable_uri(uri), headers)
-            .map(|()| SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener()))
+        let uri = kompoz_media_engine::downloads::playable_uri(uri);
+        own_container_of(&uri, headers, true).map(|()| {
+            OWN_ENGINES.fetch_add(1, Ordering::Relaxed);
+            SoftwareEngine::new(&self.config).with_sound_output(super::sound_output::opener())
+        })
     }
 }
 
@@ -2811,7 +2848,12 @@ impl MfEngine {
 /// Web Media Extensions: a file's asked of the source resolver itself, an HTTP(S) Ogg of `MFGetSupportedMimeTypes`).
 /// Files are sniffed; HTTP(S) URLs only when their path ends in an Ogg or IVF extension (a range request of their
 /// first bytes), every other URL left to Media Foundation.
-fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()> {
+///
+/// `engine`: whether the media engine plays it, not a source reader (a thumbnail's). The media engine reads Ogg
+/// files the source resolver doesn't open (the Web Media Extensions' Ogg source, which a Windows 11 with them
+/// installed gives the media engine alone): for the engine, an Ogg file the resolver refuses is Media Foundation's
+/// still where its MIME types name Ogg.
+fn own_container_of(uri: &str, headers: &BTreeMap<String, String>, engine: bool) -> Option<()> {
     let mut head = [0u8; 4];
     let mut file = None;
     if let Some(path) = kompoz_media_engine::http::local_path(uri) {
@@ -2836,7 +2878,9 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>) -> Option<()>
     let ogg = head == *b"OggS";
     let read_by_media_foundation = ogg
         && match &file {
-            Some(path) => media_foundation_opens(path),
+            Some(path) => {
+                media_foundation_opens(path) || (engine && !super::sys::under_wine() && media_foundation_reads_ogg())
+            }
             None => media_foundation_reads_ogg(),
         };
     (!read_by_media_foundation).then_some(())
@@ -2866,27 +2910,69 @@ fn media_foundation_opens(path: &std::path::Path) -> bool {
     }
 }
 
-/// Whether Media Foundation's source resolver reads Ogg here (the Web Media Extensions installed), asked once.
+/// Whether Media Foundation's media engine reads Ogg here (the Web Media Extensions installed), asked once: the
+/// engine itself, as a page's `<video>` asks it (`CanPlayType`), and Media Foundation's MIME types. (A Windows 11
+/// with the extensions gives its Ogg source to the media engine alone: neither the source resolver nor
+/// `MFGetSupportedMimeTypes` names Ogg there, and the engine plays it — seen on a real PC, stage 18.)
 fn media_foundation_reads_ogg() -> bool {
     static READS: OnceLock<bool> = OnceLock::new();
     *READS.get_or_init(|| {
-        use ::windows::Win32::System::Com::StructuredStorage::PropVariantClear;
-        // SAFETY: the MIME types' PROPVARIANT (a vector of wide strings, VT_VECTOR | VT_LPWSTR) read, then cleared.
-        unsafe {
-            let Ok(mut v) = MFGetSupportedMimeTypes() else { return false };
-            let inner = &v.Anonymous.Anonymous;
-            let mut found = false;
-            if inner.vt.0 == (::windows::Win32::System::Variant::VT_VECTOR.0 | VT_LPWSTR.0) {
-                let list = inner.Anonymous.calpwstr;
-                for i in 0..list.cElems as usize {
-                    let mime = (*list.pElems.add(i)).to_string().unwrap_or_default().to_ascii_lowercase();
-                    found |= mime.contains("ogg");
-                }
-            }
-            let _ = PropVariantClear(&mut v);
-            found
-        }
+        let (engine, listed) = (media_engine_plays_ogg(), media_foundation_lists_ogg());
+        media_log(|| {
+            format!(
+                "Media Foundation's media engine reads Ogg: {} (engine {engine}, MIME types {listed})",
+                engine || listed
+            )
+        });
+        engine || listed
     })
+}
+
+/// Whether a media engine of Media Foundation's says it plays an Ogg (`CanPlayType`: maybe or probably).
+fn media_engine_plays_ogg() -> bool {
+    if media_foundation().is_err() {
+        return false;
+    }
+    // (a callback the engine requires: of no session, it tells nothing)
+    let notify: IMFMediaEngineNotify = Notify { session: Weak::new() }.into();
+    // SAFETY: an engine made for the question alone (no source, nothing runs), asked, then shut down.
+    unsafe {
+        let made = (|| -> ::windows_core::Result<IMFMediaEngine> {
+            let factory: IMFMediaEngineClassFactory =
+                CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)?;
+            let mut attributes = None;
+            MFCreateAttributes(&mut attributes, 1)?;
+            let attributes = attributes.ok_or_else(|| ::windows_core::Error::from(HRESULT(-1)))?;
+            attributes.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
+            factory.CreateInstance(MF_MEDIA_ENGINE_AUDIOONLY.0 as u32, &attributes)
+        })();
+        let Ok(engine) = made else { return false };
+        let plays = ["audio/ogg", "video/ogg", "audio/ogg; codecs=\"opus\"", "audio/ogg; codecs=\"vorbis\""]
+            .iter()
+            .any(|t| engine.CanPlayType(&BSTR::from(*t)).is_ok_and(|a| a != MF_MEDIA_ENGINE_CANPLAY_NOT_SUPPORTED));
+        let _ = engine.Shutdown();
+        plays
+    }
+}
+
+/// Whether Media Foundation's MIME types name Ogg.
+fn media_foundation_lists_ogg() -> bool {
+    use ::windows::Win32::System::Com::StructuredStorage::PropVariantClear;
+    // SAFETY: the MIME types' PROPVARIANT (a vector of wide strings, VT_VECTOR | VT_LPWSTR) read, then cleared.
+    unsafe {
+        let Ok(mut v) = MFGetSupportedMimeTypes() else { return false };
+        let inner = &v.Anonymous.Anonymous;
+        let mut found = false;
+        if inner.vt.0 == (::windows::Win32::System::Variant::VT_VECTOR.0 | VT_LPWSTR.0) {
+            let list = inner.Anonymous.calpwstr;
+            for i in 0..list.cElems as usize {
+                let mime = (*list.pElems.add(i)).to_string().unwrap_or_default().to_ascii_lowercase();
+                found |= mime.contains("ogg");
+            }
+        }
+        let _ = PropVariantClear(&mut v);
+        found
+    }
 }
 
 impl PlaybackEngine for MfEngine {
@@ -2924,7 +3010,7 @@ impl PlaybackEngine for MfEngine {
             let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
             if own
                 && let Some(path) = file.as_ref()
-                && own_container_of(&path.display().to_string(), headers).is_some()
+                && own_container_of(&path.display().to_string(), headers, false).is_some()
             {
                 let source = std::fs::File::open(path).ok()?;
                 return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
@@ -3120,10 +3206,17 @@ mod tests {
         let ivf = file("a.ivf", b"DKIF\0\0 \0VP90");
         let ogg = file("a.ogv", b"OggS\0\x02");
         let webm = file("a.webm", b"\x1aE\xdf\xa3");
-        assert!(own_container_of(&ivf, &none).is_some());
-        assert_eq!(own_container_of(&ogg, &none).is_some(), !media_foundation_opens(std::path::Path::new(&ogg)));
-        assert!(own_container_of(&webm, &none).is_none());
-        assert!(own_container_of(&dir.join("missing.ivf").display().to_string(), &none).is_none());
+        for engine in [true, false] {
+            assert!(own_container_of(&ivf, &none, engine).is_some());
+            assert!(own_container_of(&webm, &none, engine).is_none());
+            assert!(own_container_of(&dir.join("missing.ivf").display().to_string(), &none, engine).is_none());
+        }
+        // (a source reader: where the resolver opens no Ogg; the media engine: where its MIME types name none
+        // either — the Web Media Extensions' Ogg source is the media engine's alone on Windows 11)
+        let resolved = media_foundation_opens(std::path::Path::new(&ogg));
+        assert_eq!(own_container_of(&ogg, &none, false).is_some(), !resolved);
+        let engine_reads = resolved || (!crate::windows::sys::under_wine() && media_foundation_reads_ogg());
+        assert_eq!(own_container_of(&ogg, &none, true).is_some(), !engine_reads);
         let off = EngineConfig { extension_renderer_mode: ExtensionRendererMode::OFF, ..EngineConfig::default() };
         assert!(MfEngine::with_config(&off).own_engine_for(&ivf, &none).is_none());
         assert!(MfEngine::new(false).own_engine_for(&ivf, &none).is_some());

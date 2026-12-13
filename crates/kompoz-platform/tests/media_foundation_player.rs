@@ -10,6 +10,9 @@
 #[cfg(windows)]
 #[path = "media_common/mod.rs"]
 mod common;
+#[cfg(windows)]
+#[path = "media_foundation_player/own_decoders.rs"]
+mod own_decoders;
 
 /// The MP4 clip's audio tracks named as the file names them (`udta/name`, UTF-8: Media Foundation's MPEG-4 source
 /// reads one character too many of "Français"), the default one (English, the enabled track) playing.
@@ -148,7 +151,13 @@ fn main() {
                     }
                 }),
             ),
-            ("errors_fall_in_their_kinds", Box::new(move || errors_fall_in_their_kinds(e(), &dir))),
+            (
+                "errors_fall_in_their_kinds",
+                Box::new({
+                    let dir = dir.clone();
+                    move || errors_fall_in_their_kinds(e(), &dir)
+                }),
+            ),
             ("headers_go_with_http_requests", Box::new(move || headers_go_with_http_requests(e(), &x()))),
             ("a_thumbnail_is_the_frame_at_its_time", Box::new(move || a_thumbnail_is_the_frame_at_its_time(e(), &x()))),
             ("released_sessions_stop_at_once", Box::new(move || released_sessions_stop_at_once(e(), &x()))),
@@ -191,6 +200,27 @@ fn main() {
             ),
             ("dash_events_arrive", Box::new(move || streams::dash_events_arrive(e(), &sx()))),
             ("a_live_stream_has_a_window", Box::new(move || streams::a_live_stream_has_a_window(e(), &sx()))),
+            // (stage 18) KompozR's own decoders inside the media engine, as each player's mode says.
+            ("kompoz_decoders_play_and_seek", Box::new(own_decoders::kompoz_decoders_play_and_seek)),
+            ("the_mode_chooses_the_decoder", Box::new(own_decoders::the_mode_chooses_the_decoder)),
+            (
+                "a_playlist_of_kompoz_decoded_items_goes_on",
+                Box::new(own_decoders::a_playlist_of_kompoz_decoded_items_goes_on),
+            ),
+            (
+                "ivf_plays_on_kompoz_engine",
+                Box::new({
+                    let dir = dir.clone();
+                    move || own_decoders::ivf_plays_on_kompoz_engine(&dir)
+                }),
+            ),
+            (
+                "kompoz_sound_decoders_play_and_seek",
+                Box::new({
+                    let dir = dir.clone();
+                    move || own_decoders::kompoz_sound_decoders_play_and_seek(&dir)
+                }),
+            ),
             (
                 "downloads_store_and_play_offline",
                 Box::new(move || {
