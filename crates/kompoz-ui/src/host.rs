@@ -270,6 +270,9 @@ pub struct KompozHost {
     pending_before_drawing: Cell<bool>,
     /// The same, recomposition left out (see `has_pending_work_besides_recomposition_before_drawing`).
     pending_besides_recomposition_before_drawing: Cell<bool>,
+    /// Whether its frames stop while the app's lifecycle is below `STARTED` (androidx's WindowRecomposer pausing its
+    /// frame clock at `ON_STOP`): on, but for a desktop's window, which composes while minimized.
+    frames_pause_when_stopped: Cell<bool>,
     keep_check_lists: RefCell<Option<Box<(DisplayList, DisplayList)>>>,
     keep_check_mismatches: RefCell<Vec<String>>,
     /// Counted up by `invalidate`: the content's scope composes again when it changes.
@@ -442,6 +445,7 @@ impl KompozHost {
             keep_check: Cell::new(false),
             pending_before_drawing: Cell::new(false),
             pending_besides_recomposition_before_drawing: Cell::new(false),
+            frames_pause_when_stopped: Cell::new(true),
             keep_check_lists: RefCell::new(None),
             keep_check_mismatches: RefCell::new(Vec::new()),
             generation: Rc::new(Cell::new(0)),
@@ -613,6 +617,27 @@ impl KompozHost {
     pub fn set_lifecycle_state(&self, state: LifecycleState) {
         self.architecture.peek().set_lifecycle_state(state);
         self.stop_haptics_if_hidden(state);
+    }
+
+    /// The app's lifecycle state now.
+    pub fn lifecycle_state(&self) -> LifecycleState {
+        self.architecture.peek().lifecycle().current_state()
+    }
+
+    /// Whether frames stop while the app is stopped (its lifecycle below `STARTED`): Android's rule — the
+    /// WindowRecomposer pauses its frame clock at `ON_STOP` and starts it again at `ON_START` —, and so the default
+    /// (a phone's, a test rule's). A desktop's window turns it off: it composes while minimized, not drawn.
+    pub fn set_frames_pause_when_stopped(&self, pause: bool) {
+        self.frames_pause_when_stopped.set(pause);
+    }
+
+    /// Whether frames are stopped now: the app stopped, frames pausing then. A [`frame`](Self::frame) or a
+    /// [`run_due`](Self::run_due) runs only what needs no frame then: the tasks posted, the coroutines woken and the
+    /// timers due, the changes told to their readers (a `snapshotFlow`'s collector) — not the frame's callbacks, nor
+    /// composition, layout or drawing, which wait for the app to start again. So what the app does as it is stopped
+    /// (a player paused in an `ON_STOP` observer: the engine told through the player's coroutine) is done at once.
+    pub fn frames_paused(&self) -> bool {
+        self.frames_pause_when_stopped.get() && !self.lifecycle_state().is_at_least(LifecycleState::Started)
     }
 
     fn stop_haptics_if_hidden(&self, state: LifecycleState) {
@@ -885,6 +910,10 @@ impl KompozHost {
     }
 
     fn pass(&self, time_nanos: i64, frame: bool) -> bool {
+        if self.frames_paused() {
+            self.stopped_pass(time_nanos);
+            return false;
+        }
         let tasks = std::mem::take(&mut *self.handle.posted.lock());
         for task in tasks {
             task();
@@ -984,6 +1013,31 @@ impl KompozHost {
         redraw
     }
 
+    /// A pass while frames are paused ([`frames_paused`](Self::frames_paused)): the tasks posted, the timers due and
+    /// the coroutines woken, the changes applied told to their readers (what that wakes run too), until none is left.
+    fn stopped_pass(&self, time_nanos: i64) {
+        self.dispatcher.run_timers(time_nanos);
+        for _ in 0..100 {
+            let tasks = std::mem::take(&mut *self.handle.posted.lock());
+            for task in tasks {
+                task();
+            }
+            Snapshot::send_apply_notifications();
+            self.dispatcher.run_ready();
+            if !self.has_pending_work_while_stopped() {
+                break;
+            }
+        }
+        let pending = self.has_pending_work_while_stopped();
+        self.pending_before_drawing.set(pending);
+        self.pending_besides_recomposition_before_drawing.set(pending);
+    }
+
+    /// The work a pass does while frames are paused: tasks posted, changes not yet told, coroutines woken.
+    fn has_pending_work_while_stopped(&self) -> bool {
+        global_snapshot_changed() || self.dispatcher.has_ready() || !self.handle.posted.lock().is_empty()
+    }
+
     /// The keep check (C++'s `checkKept`): the frame drawn into a display list that keeps the nodes that didn't
     /// change since it last drew, and into one that draws them all, which must record the same. Its keeping list
     /// goes by a dirty flag of its own (swapped in while it draws), so the platform's keeping list still sees what
@@ -1036,6 +1090,9 @@ impl KompozHost {
     /// Whether the next frame has work: states changed and not yet seen, scopes or layouts waiting, coroutines
     /// woken or waiting for a frame, tasks posted (not a timer: see `next_deadline`; not a redraw alone).
     pub fn has_pending_work(&self) -> bool {
+        if self.frames_paused() {
+            return self.has_pending_work_while_stopped();
+        }
         let composition = self.composition.borrow();
         let composing = composition.as_ref().is_some_and(|c| c.has_invalidations() || c.has_frame_scopes());
         composing
@@ -1052,6 +1109,9 @@ impl KompozHost {
     /// Whether there is work a pass without a frame ([`run_due`](Self::run_due)) does: what `has_pending_work`
     /// says, the coroutines and scopes waiting for a frame left out.
     pub fn has_pending_work_without_frame(&self) -> bool {
+        if self.frames_paused() {
+            return self.has_pending_work_while_stopped();
+        }
         let composition = self.composition.borrow();
         let composing = composition.as_ref().is_some_and(|c| c.has_invalidations());
         composing || self.has_pending_work_besides_recomposition()
@@ -1062,6 +1122,9 @@ impl KompozHost {
     /// (Compose recomposes at frames only: a test's idling resource counts recomposition as work a frame does, and
     /// what isn't laid out as work that needs none.)
     pub fn has_pending_work_besides_recomposition(&self) -> bool {
+        if self.frames_paused() {
+            return self.has_pending_work_while_stopped();
+        }
         global_snapshot_changed()
             || self.owner.snapshot_observer().has_pending()
             || self.owner.has_pending_measure_or_layout()
@@ -1685,6 +1748,9 @@ impl KompozHost {
     /// layouts to measure, a redraw, coroutines waiting for a frame (not a timer to wait for, work on another thread
     /// to come back, a task posted).
     pub fn wants_frame(&self) -> bool {
+        if self.frames_paused() {
+            return false;
+        }
         let composition = self.composition.borrow();
         let composing = composition.as_ref().is_some_and(|c| c.has_invalidations() || c.has_frame_scopes());
         composing

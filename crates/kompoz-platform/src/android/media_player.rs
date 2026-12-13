@@ -446,6 +446,7 @@ impl PlaybackSession for AndroidSession {
     }
 
     fn pause(&self) {
+        super::media_trace(|| "kompoz-media: media3 engine pause".into());
         self.call(|j| j.pause, &[]);
     }
 

@@ -335,8 +335,9 @@ fn picture_in_picture_shows_the_video_alone() {
 }
 
 /// Picture-in-picture's window closed (its X: Android stops the activity while it is in picture-in-picture) pauses
-/// the video, as Android's guidance does; back to full screen from it the video plays on; going to picture-in-picture
-/// itself (the activity paused, not stopped) doesn't pause it either.
+/// the video, as Android's guidance does — the engine told at once, while the app is stopped (no frames then, as on
+/// Android: the sound stops as the window closes, not as the app is opened again) —; back to full screen from it the
+/// video plays on; going to picture-in-picture itself (the activity paused, not stopped) doesn't pause it either.
 fn closing_picture_in_picture_pauses_the_video() {
     use kompoz::lifecycle::LifecycleState;
     use kompoz::media_engine::test_engine::TestEngine;
@@ -369,16 +370,24 @@ fn closing_picture_in_picture_pauses_the_video() {
     // (and the app hidden later, from full screen: that is not picture-in-picture's to pause)
     host.set_lifecycle_state(LifecycleState::Created);
     rule.wait_for_idle();
+    assert_eq!(engine.last().commands().last().map(String::as_str), Some("play"));
     host.set_lifecycle_state(LifecycleState::Resumed);
     rule.wait_for_idle();
     rule.on_node_with_content_description("Duraklat").assert_exists();
-    // Closed by its X: stopped in picture-in-picture, then out of it: paused.
+    // (the engine's last word: what the user hears)
+    let last_command = || engine.last().commands().last().cloned();
+    assert_eq!(last_command().as_deref(), Some("play"));
+    // Closed by its X: stopped in picture-in-picture, then out of it: paused — the engine told while the app is still
+    // stopped (its frames with it: the picture-in-picture screen still composed).
     host.set_lifecycle_state(LifecycleState::Started);
     host.set_in_picture_in_picture_mode(true);
     rule.wait_for_idle();
     host.set_lifecycle_state(LifecycleState::Created);
     host.set_in_picture_in_picture_mode(false);
     rule.wait_for_idle();
+    assert!(host.frames_paused());
+    assert_eq!(last_command().as_deref(), Some("pause"), "paused as picture-in-picture closed, not later");
+    rule.on_node_with_tag("pip-video").assert_exists(); // (nothing composed while stopped)
     host.set_lifecycle_state(LifecycleState::Resumed); // (the app opened again)
     rule.wait_for_idle();
     rule.on_node_with_content_description("Oynat").assert_exists();
@@ -392,6 +401,7 @@ fn closing_picture_in_picture_pauses_the_video() {
     rule.wait_for_idle();
     host.set_lifecycle_state(LifecycleState::Created);
     rule.wait_for_idle();
+    assert_eq!(last_command().as_deref(), Some("pause"), "paused as picture-in-picture closed, not later");
     host.set_lifecycle_state(LifecycleState::Resumed);
     rule.wait_for_idle();
     rule.on_node_with_content_description("Oynat").assert_exists();

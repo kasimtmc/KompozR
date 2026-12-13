@@ -156,13 +156,17 @@ fn lifecycle_effects_follow_the_app_lifecycle() {
     rule.set_lifecycle_state(LifecycleState::Created);
     assert_eq!(*log.borrow(), ["pause a", "stop a"]);
     rule.wait_for_idle();
-    rule.on_node_with_text("created").assert_exists();
+    // (stopped, nothing is composed — Android's frames pause at ON_STOP —: the screen of the last frame, before the pause)
+    rule.on_node_with_text("resumed").assert_exists();
     label.set("b".into()); // keyed the same: not started again
     rule.wait_for_idle();
     taken(&log);
     rule.set_lifecycle_state(LifecycleState::Resumed);
     assert_eq!(taken(&log), ["start a", "resume a"]); // (the effects that started them: Compose's)
     assert_eq!(resumed.get(), 2); // (the latest on_event)
+    rule.wait_for_idle(); // ("b" composed now, its keys the same: nothing started again)
+    rule.on_node_with_text("resumed").assert_exists();
+    assert!(taken(&log).is_empty());
     shown.set(false); // leaving the composition while resumed: stopped
     rule.wait_for_idle();
     let left = taken(&log);

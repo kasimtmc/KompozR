@@ -130,6 +130,25 @@ pub(crate) fn log_line(message: &str) {
     ndk::log_write(ndk::ANDROID_LOG_INFO, c"kompoz", message);
 }
 
+/// `KOMPOZ_MEDIA_TRACE=1` (its option file, `kompoz-media-trace`, in the app's files): what the media do and when,
+/// told into logcat.
+#[cfg(target_os = "android")]
+static MEDIA_TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Media tracing on or off (as the app is made, from its option).
+#[cfg(target_os = "android")]
+pub(crate) fn set_media_trace(on: bool) {
+    MEDIA_TRACE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A line of media tracing into logcat (tag "kompoz"), with `KOMPOZ_MEDIA_TRACE=1` only.
+#[cfg(target_os = "android")]
+pub(crate) fn media_trace(message: impl FnOnce() -> String) {
+    if MEDIA_TRACE.load(std::sync::atomic::Ordering::Relaxed) {
+        log_line(&message());
+    }
+}
+
 /// An error into logcat (tag "kompoz", error).
 #[cfg(target_os = "android")]
 pub(crate) fn log_error(message: &str) {
