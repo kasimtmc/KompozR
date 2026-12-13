@@ -16,7 +16,12 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-type Job = Box<dyn FnOnce() + Send + 'static>;
+/// A scope's count of jobs not done, and its signal.
+type Running = Arc<(Mutex<usize>, Condvar)>;
+
+/// A job: runs, drops all it holds, and gives back its scope's count, told it's done only once its thread is free
+/// again (so the next scope finds it idle, not a thread more).
+type Job = Box<dyn FnOnce() -> Running + Send + 'static>;
 
 /// A decoder's threads (none until a scope first spawns a job; as many as the most jobs a scope runs at once).
 #[derive(Default)]
@@ -47,9 +52,16 @@ impl Shared {
                 s.idle -= 1;
                 drop(s);
                 // A job catches its own panics (`Scope::spawn`).
-                job();
+                let running = job();
                 s = lock(&self.state);
                 s.idle += 1;
+                drop(s);
+                // Done, its thread free: its scope may end now.
+                let (count, cv) = &*running;
+                *lock(count) -= 1;
+                cv.notify_all();
+                drop(running);
+                s = lock(&self.state);
                 continue;
             }
             if s.shutdown {
@@ -112,7 +124,7 @@ impl Drop for Workers {
 pub(crate) struct Scope<'scope, 'env: 'scope> {
     workers: Mutex<&'env mut Workers>,
     /// Jobs not done yet.
-    running: Arc<(Mutex<usize>, Condvar)>,
+    running: Running,
     _env: PhantomData<&'scope mut &'env ()>,
 }
 
@@ -133,22 +145,20 @@ impl<'scope, 'env> Scope<'scope, 'env> {
         let running = self.running.clone();
         *lock(&running.0) += 1;
         let out = slot.clone();
-        let job: Box<dyn FnOnce() + Send + 'scope> = Box::new(move || {
+        let job: Box<dyn FnOnce() -> Running + Send + 'scope> = Box::new(move || {
             let r = std::panic::catch_unwind(AssertUnwindSafe(f));
             *lock(&out.0) = Some(r);
             out.1.notify_all();
             drop(out);
-            // Done: everything the job held is dropped by now.
-            let (count, cv) = &*running;
-            *lock(count) -= 1;
-            cv.notify_all();
+            // Everything the job held is dropped by now; its thread counts it done once free again.
+            running
         });
         // SAFETY: the job borrows only what outlives 'scope, and `Workers::scope` does not return (nor unwind)
         // before every job spawned in it has run to its end, which drops all it holds (the count above is
-        // decremented last, after `f`, its result's slot clone and the rest are gone; the result stays in the
-        // slot, shared with the handle, which lives no longer than 'scope). Its `'static` is never relied on
-        // past that.
-        let job: Job = unsafe { std::mem::transmute::<Box<dyn FnOnce() + Send + 'scope>, Job>(job) };
+        // decremented by its thread after the job has returned, `f`, its result's slot clone and the rest gone; the
+        // result stays in the slot, shared with the handle, which lives no longer than 'scope; the count given
+        // back is an `Arc`, 'static). Its `'static` is never relied on past that.
+        let job: Job = unsafe { std::mem::transmute::<Box<dyn FnOnce() -> Running + Send + 'scope>, Job>(job) };
         lock(&self.workers).push(job);
         ScopedJoinHandle { slot, _scope: PhantomData }
     }
