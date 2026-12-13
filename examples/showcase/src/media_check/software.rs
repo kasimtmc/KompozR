@@ -87,7 +87,12 @@ pub(super) fn bars(w: i32, h: i32, rgba: &[u8], what: &str) -> Result<(), String
 
 /// The picture on the output now (read back as drawn): its frame number checked to be `frame`, its bars; what holds
 /// it.
-pub(super) async fn shows(p: &MediaPlaybackState, platform: &Platform, frame: f32, what: &str) -> Result<&'static str, String> {
+pub(super) async fn shows(
+    p: &MediaPlaybackState,
+    platform: &Platform,
+    frame: f32,
+    what: &str,
+) -> Result<&'static str, String> {
     let output = p.video_output().ok_or("no video output")?;
     let (w, h, rgba, kind) =
         picture(platform, &output).await.ok_or_else(|| format!("{what}: no picture on the output"))?;

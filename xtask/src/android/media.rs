@@ -147,35 +147,61 @@ fn own_fixtures(workspace: &Path, dir: &Path) -> Result<(), String> {
     let tone = |seconds: u32| format!("sine=f=440:d={seconds}:r=48000");
     let vp9 = ["-c:v", "libvpx-vp9", "-g", "10", "-b:v", "200k", "-deadline", "realtime", "-cpu-used", "8"];
     let made: [(&str, Vec<String>); 10] = [
-        ("sw-theora.mkv", args(&[&["-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", &tone(2)][..], &[
-            "-c:v", "libtheora", "-g", "10", "-q:v", "7", "-c:a", "libvorbis", "-q:a", "0",
-        ]])),
+        (
+            "sw-theora.mkv",
+            args(&[
+                &["-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", &tone(2)][..],
+                &["-c:v", "libtheora", "-g", "10", "-q:v", "7", "-c:a", "libvorbis", "-q:a", "0"],
+            ]),
+        ),
         ("sw-vp9-p2.webm", args(&[&["-f", "lavfi", "-i", &pic10][..], &vp9, &["-profile:v", "2"]])),
-        ("sw-av1-10.mkv", args(&[&["-f", "lavfi", "-i", &pic10][..], &[
-            "-c:v", "libaom-av1", "-g", "10", "-cpu-used", "8", "-crf", "30",
-        ]])),
-        ("sw-tracks.mkv", args(&[&["-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", &tone(2)][..], &[
-            "-f", "lavfi", "-i", "sine=f=880:d=2:r=48000", "-map", "0:v", "-map", "1:a", "-map", "2:a",
-        ], &vp9, &[
-            "-c:a:0", "libvorbis", "-c:a:1", "libopus", "-metadata:s:a:0", "language=eng",
-            "-metadata:s:a:1", "language=fra",
-        ]])),
+        (
+            "sw-av1-10.mkv",
+            args(&[
+                &["-f", "lavfi", "-i", &pic10][..],
+                &["-c:v", "libaom-av1", "-g", "10", "-cpu-used", "8", "-crf", "30"],
+            ]),
+        ),
+        (
+            "sw-tracks.mkv",
+            args(&[
+                &["-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", &tone(2)][..],
+                &["-f", "lavfi", "-i", "sine=f=880:d=2:r=48000", "-map", "0:v", "-map", "1:a", "-map", "2:a"],
+                &vp9,
+                &[
+                    "-c:a:0",
+                    "libvorbis",
+                    "-c:a:1",
+                    "libopus",
+                    "-metadata:s:a:0",
+                    "language=eng",
+                    "-metadata:s:a:1",
+                    "language=fra",
+                ],
+            ]),
+        ),
         ("sw-tone.ogg", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "libvorbis"]])),
         ("sw-tone.opus", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "libopus"]])),
         ("sw-tone.flac", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "flac"]])),
         ("sw-tone.mp3", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "libmp3lame"]])),
         ("sw-tone.mp2", args(&[&["-f", "lavfi", "-i", &tone(6)][..], &["-c:a", "mp2"]])),
-        ("sw-gap.opus", args(&[&["-f", "lavfi", "-i", &tone(8)][..], &[
-            "-af", "volume='if(between(t,2,5),0,1)':eval=frame", "-c:a", "libopus",
-        ]])),
+        (
+            "sw-gap.opus",
+            args(&[
+                &["-f", "lavfi", "-i", &tone(8)][..],
+                &["-af", "volume='if(between(t,2,5),0,1)':eval=frame", "-c:a", "libopus"],
+            ]),
+        ),
     ];
     // (VP9 with HDR10+ in WebM's BlockAdditional, FFmpeg's libvpx-vp9 carrying make-advanced.sh's HDR10+ HEVC's)
     let hdr10plus = media.join("hdr10plus.mp4").to_string_lossy().into_owned();
     let vp9_hdr10plus: (&str, Vec<String>) = (
         "sw-vp9-hdr10plus.webm",
-        args(&[&["-i", &hdr10plus][..], &["-c:v", "libvpx-vp9", "-profile:v", "2", "-pix_fmt", "yuv420p10le"], &[
-            "-deadline", "realtime", "-cpu-used", "8",
-        ]]),
+        args(&[
+            &["-i", &hdr10plus][..],
+            &["-c:v", "libvpx-vp9", "-profile:v", "2", "-pix_fmt", "yuv420p10le"],
+            &["-deadline", "realtime", "-cpu-used", "8"],
+        ]),
     );
     for (name, args) in made.into_iter().chain([vp9_hdr10plus]) {
         let out = dir.join(name);
@@ -421,7 +447,10 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         run_as(o, "echo $PWD/files/advanced/ > files/kompoz-media-advanced")?;
         // (stage 18) KompozR's own decoders' fixtures, in the app's files.
         adb(o, &["push", &own.to_string_lossy(), "/data/local/tmp/kompoz-own"])?;
-        run_as(o, "rm -rf files/own && cp -r /data/local/tmp/kompoz-own files/own && echo $PWD/files/own/ > files/kompoz-media-own")?;
+        run_as(
+            o,
+            "rm -rf files/own && cp -r /data/local/tmp/kompoz-own files/own && echo $PWD/files/own/ > files/kompoz-media-own",
+        )?;
         run_as(
             o,
             &format!(

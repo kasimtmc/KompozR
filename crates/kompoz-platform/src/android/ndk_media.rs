@@ -660,12 +660,126 @@ impl AudioTimeline {
     }
 }
 
+/// The frames an audio output was handed that haven't been heard yet, from what it tells (its frames written and
+/// read, its timestamps) — kept between looks.
+///
+/// By its timestamp where it can be believed: written less presented (the timestamp's frame moved on to now). Not
+/// believed: a frame standing still (less than half the frames its time went on by) while playing, one presented
+/// past what the device has read (beyond its read bursts: 50 ms) or a second behind it, or one more than a tenth of
+/// a second off the pipeline learned before. Then: written less read, and what of the device's pipeline (between its
+/// reading and the speaker) hasn't been heard since its last read (the reads go in bursts; at the end of the sound
+/// the pipeline plays out). The pipeline is learned from the timestamps believed (smoothed), else 50 ms.
+///
+/// (Android's AAudio, on a Xiaomi phone with Android 16, gives no timestamp for the rest of a stream after a flush,
+/// and at times one whose frame stands still with a fresh time while the device reads on.)
+#[derive(Debug, Default)]
+pub struct UnheardAudio {
+    pipeline: Option<i64>,
+    /// The last timestamp taken (frame, time ns) and whether it moved on as it should.
+    last: Option<(i64, i64)>,
+    moving: bool,
+    /// The frames read when last looked at, and when they were (ns).
+    read: Option<(i64, i64)>,
+}
+
+impl UnheardAudio {
+    /// The frames unheard now (`now_ns`, the timestamp's clock), `written` and `read` by the device at `rate`, its
+    /// `timestamp` (frame, time ns) if it gave one.
+    pub fn frames(
+        &mut self,
+        written: i64,
+        read: i64,
+        timestamp: Option<(i64, i64)>,
+        now_ns: i64,
+        playing: bool,
+        rate: u32,
+    ) -> i64 {
+        let rate = i64::from(rate);
+        let per_ns = |ns: i64| ns.max(0) * rate / 1_000_000_000;
+        if self.read.is_none_or(|(r, _)| r != read) {
+            self.read = Some((read, now_ns));
+        }
+        if let Some((frame, time)) = timestamp {
+            match self.last {
+                Some((f0, t0)) if time > t0 => {
+                    if playing {
+                        self.moving = (frame - f0) * 2 >= per_ns(time - t0);
+                    }
+                    self.last = Some((frame, time));
+                }
+                Some(_) => {}
+                None => {
+                    self.moving = true;
+                    self.last = Some((frame, time));
+                }
+            }
+            let presented = frame + if playing { per_ns(now_ns - time) } else { 0 };
+            let gap = read - presented;
+            let agrees = self.moving
+                && (-rate / 20..=rate).contains(&gap)
+                && self.pipeline.is_none_or(|p| (gap - p).abs() <= rate / 10);
+            if agrees {
+                let gap = gap.max(0);
+                self.pipeline = Some(self.pipeline.map_or(gap, |p| (p * 7 + gap) / 8));
+                return (written - presented).max(0);
+            }
+        }
+        let since_read = match self.read {
+            Some((_, at)) if playing => now_ns - at,
+            _ => 0,
+        };
+        (written - read).max(0) + (self.pipeline.unwrap_or(rate / 20) - per_ns(since_read)).max(0)
+    }
+
+    /// The stream flushed: its timestamps start anew (the pipeline is the device's, kept).
+    pub fn flushed(&mut self) {
+        self.last = None;
+    }
+
+    /// Another stream (another device): everything learned anew.
+    pub fn reset(&mut self) {
+        *self = UnheardAudio::default();
+    }
+}
+
 /// (stage 17 V9: shared by every engine, in kompoz-graphics' container reading)
 pub use kompoz_graphics::video::container::log_curve_in_mp4;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unheard_audio_comes_from_the_reads_once_the_timestamps_stop() {
+        const MS: i64 = 1_000_000;
+        let mut u = UnheardAudio::default();
+        // (before any timestamp: all that was written, and 50 ms)
+        assert_eq!(u.frames(4800, 0, None, 0, true, 48_000), 4800 + 2400);
+        // A timestamp: written less presented (moved on to now), and the device's pipeline learned from it.
+        assert_eq!(u.frames(20_000, 15_000, Some((8_000, 100 * MS)), 100 * MS, true, 48_000), 12_000);
+        assert_eq!(u.pipeline, Some(7_000));
+        assert_eq!(u.frames(20_000, 15_000, Some((8_000, 100 * MS)), 110 * MS, true, 48_000), 11_520);
+        // None (after a flush): written less read, and the pipeline — less what played since the last read.
+        u.flushed();
+        let p = u.pipeline.unwrap();
+        assert_eq!(u.frames(30_000, 27_000, None, 200 * MS, true, 48_000), 3_000 + p);
+        assert_eq!(u.frames(30_000, 27_000, None, 250 * MS, true, 48_000), 3_000 + p - 2_400);
+        // At the end of the sound: all read, then the pipeline heard out.
+        assert_eq!(u.frames(30_000, 30_000, None, 300 * MS, true, 48_000), p);
+        assert_eq!(u.frames(30_000, 30_000, None, 2_000 * MS, true, 48_000), 0);
+        // A timestamp whose frame stands still while its time goes on: not believed, even close to the pipeline.
+        let mut u = UnheardAudio::default();
+        assert_eq!(u.frames(20_000, 15_000, Some((8_000, 100 * MS)), 100 * MS, true, 48_000), 12_000);
+        let p = u.pipeline.unwrap();
+        assert_eq!(u.frames(22_000, 16_000, Some((8_000, 120 * MS)), 120 * MS, true, 48_000), 6_000 + p);
+        assert_eq!(u.pipeline, Some(p));
+        // One far off the pipeline: not believed either.
+        let mut u = UnheardAudio::default();
+        u.frames(20_000, 15_000, Some((8_000, 100 * MS)), 100 * MS, true, 48_000);
+        assert_eq!(u.frames(40_000, 38_000, Some((20_000, 200 * MS)), 200 * MS, true, 48_000), 2_000 + 7_000);
+        // (paused: nothing moves on)
+        assert_eq!(u.frames(40_000, 38_000, None, 900 * MS, false, 48_000), 2_000 + 7_000);
+    }
 
     #[test]
     fn tracks_are_listed_with_ids_the_engine_reads_back() {

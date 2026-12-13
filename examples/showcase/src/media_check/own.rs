@@ -31,8 +31,11 @@ use std::rc::Rc;
 
 macro_rules! ensure {
     ($cond:expr, $($why:tt)+) => {
-        if !$cond {
-            return Err(format!($($why)+));
+        {
+            let held: bool = $cond;
+            if !held {
+                return Err(format!($($why)+));
+            }
         }
     };
 }
@@ -142,10 +145,7 @@ async fn pictures(base: &str, platform: &Platform, mediacodec: bool) -> Result<(
             Some(false) => ensure!(kind != OURS, "{name} (ON): KompozR's decoder, the device has one"),
             None => {}
         }
-        say(&format!(
-            "{name} with ON: decoded by {}",
-            if kind == OURS { "KompozR" } else { "the device" }
-        ));
+        say(&format!("{name} with ON: decoded by {}", if kind == OURS { "KompozR" } else { "the device" }));
 
         // OFF: never KompozR's.
         expect(name, ExtensionRendererMode::OFF, Some(false));
@@ -286,7 +286,10 @@ async fn theora(p: &MediaPlaybackState, platform: &Platform, uri: &str) -> Resul
     // (held: no other frame handed to the output since, or the same one again)
     let later = p.position_ms();
     let frame_later = frame_now(p, platform).await.unwrap_or(frame);
-    ensure!(at == later && (frame - frame_later).abs() < 0.5, "paused: {at} ms frame {frame} -> {later} ms {frame_later}");
+    ensure!(
+        at == later && (frame - frame_later).abs() < 0.5,
+        "paused: {at} ms frame {frame} -> {later} ms {frame_later}"
+    );
     ensure!(((at as f32 / 100.0) - frame).abs() < 1.6, "paused at {at} ms showing frame {frame}");
     say(&format!("paused at {at} ms: frame {frame:.0} held"));
 
@@ -367,7 +370,10 @@ async fn playlist(p: &MediaPlaybackState, platform: &Platform, base: &str) -> Re
     let (w, h, rgba, kind) = picture(platform, &output).await.ok_or("no picture of the next item")?;
     let (n, at) = (frame_number(w, h, &rgba), p.position_ms());
     ensure!(kind == OURS, "the next item's frame is {kind}, not KompozR's");
-    ensure!((4.5..=14.5).contains(&n) && ((at as f32 / 100.0) - n).abs() < 2.0, "the next item at {at} ms shows frame {n}");
+    ensure!(
+        (4.5..=14.5).contains(&n) && ((at as f32 / 100.0) - n).abs() < 2.0,
+        "the next item at {at} ms shows frame {n}"
+    );
     ensure!(shown >= 8, "{shown} frames shown over the change");
     p.play();
     ensure!(until(4_000, || ended.get() > 0).await, "the playlist didn't end");

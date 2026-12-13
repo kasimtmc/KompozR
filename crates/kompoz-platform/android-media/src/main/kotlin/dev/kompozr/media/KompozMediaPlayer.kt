@@ -214,6 +214,13 @@ internal class KompozMediaPlayer private constructor(
             .build()
         // The frame handed to the surface: the paused position's (the engine contract's displayed frame).
         p.setVideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, format, _ ->
+            // (stage 18) The frame's own format told before its image is handed over: the size change reaches the
+            // main thread after the first frames (a paused HDR video's first frame went out as SDR, its HDR10+
+            // unread).
+            if (format !== describedFormat) {
+                describedFormat = format
+                describeFormat(format, format.pixelWidthHeightRatio)
+            }
             // (stage 17 V9) Which media time the image released at that time is (its HDR10+ is looked up by it).
             buffers?.noteRelease(releaseTimeNs, presentationTimeUs)
             renderedFrames++
@@ -470,9 +477,14 @@ internal class KompozMediaPlayer private constructor(
      * ColorInfo: space, range, transfer, its HDR static info, the bit depth), how it is turned (the buffers come as
      * decoded: an ImageReader applies no rotation) and its pixels' aspect ratio.
      */
-    private fun describeVideo(v: VideoSize) {
+    private fun describeVideo(v: VideoSize) =
+        describeFormat(player.videoFormat, v.pixelWidthHeightRatio)
+
+    /** The format last described from the playback thread (the frames' own). */
+    @Volatile private var describedFormat: Format? = null
+
+    private fun describeFormat(format: Format?, pixelRatio: Float) {
         if (buffers == null) return
-        val format = player.videoFormat
         val color = format?.colorInfo
         nativeVideoColor(
             session,
@@ -481,7 +493,7 @@ internal class KompozMediaPlayer private constructor(
             color?.colorTransfer ?: Format.NO_VALUE,
             color?.lumaBitdepth ?: Format.NO_VALUE,
             format?.rotationDegrees ?: 0,
-            if (v.pixelWidthHeightRatio > 0f) v.pixelWidthHeightRatio else 1f,
+            if (pixelRatio > 0f) pixelRatio else 1f,
             color?.hdrStaticInfo,
         )
     }

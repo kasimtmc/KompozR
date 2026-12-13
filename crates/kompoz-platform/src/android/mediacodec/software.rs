@@ -116,7 +116,8 @@ impl ExtractorSource {
         }
         let n = self.extractor.read(&mut self.buffer).max(0) as usize;
         let data = &self.buffer[..n.min(self.buffer.len())];
-        self.codec.is_key_frame(data) || (self.codec == VideoCodec::Av1 && flags & AMEDIAEXTRACTOR_SAMPLE_FLAG_SYNC != 0)
+        self.codec.is_key_frame(data)
+            || (self.codec == VideoCodec::Av1 && flags & AMEDIAEXTRACTOR_SAMPLE_FLAG_SYNC != 0)
     }
 }
 

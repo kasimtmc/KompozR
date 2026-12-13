@@ -460,7 +460,10 @@ impl Player {
         let flac_ours = !player.sounds.is_empty()
             && player.sounds.iter().all(|(_, f)| f.mime == "audio/raw")
             && kompoz_media_engine::software_video::sound::uses_ours_for_sound(player.mode, "audio/flac", true);
-        if flac_ours && let sounds = own_sounds(&player.source, Container::Flac) && !sounds.is_empty() {
+        if flac_ours
+            && let sounds = own_sounds(&player.source, Container::Flac)
+            && !sounds.is_empty()
+        {
             player.sounds = sounds;
             audio_index = player.default_sound();
         }
@@ -766,8 +769,10 @@ impl Player {
         let SoundDecoder { mime, core_only } = self.sound_decoder(index, &format).ok_or_else(no_decoder)?;
         if index >= OWN_SOUND {
             let config = format.configuration.clone().unwrap_or_default();
-            let (rate, channels) =
-                (format.sample_rate.unwrap_or(48_000).max(8000) as u32, format.channels.unwrap_or(2).clamp(1, 8) as usize);
+            let (rate, channels) = (
+                format.sample_rate.unwrap_or(48_000).max(8000) as u32,
+                format.channels.unwrap_or(2).clamp(1, 8) as usize,
+            );
             let mut input = own_sound_input(&self.source, index - OWN_SOUND).ok_or_else(no_track)?;
             input.seek(at_us);
             let own = OwnSound::with_config(&mime, &config, rate, channels).ok_or_else(no_decoder)?;
@@ -1319,7 +1324,8 @@ impl Player {
         // shortest jump — only in sound decoded; a packet of 20 ms at a time came no further than the queue's 250 ms:
         // an Opus file's silences went on playing, stage 18)
         let ahead = if self.skip_silence {
-            AUDIO_AHEAD_US + (kompoz_media_engine::audio::SKIP_KEPT_MS + kompoz_media_engine::audio::SKIP_MIN_JUMP_MS) * 1000
+            AUDIO_AHEAD_US
+                + (kompoz_media_engine::audio::SKIP_KEPT_MS + kompoz_media_engine::audio::SKIP_MIN_JUMP_MS) * 1000
         } else {
             AUDIO_AHEAD_US
         };

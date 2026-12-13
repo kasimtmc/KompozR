@@ -105,6 +105,8 @@ pub const AAUDIO_USAGE_MEDIA: i32 = 1;
 pub const AAUDIO_CONTENT_TYPE_MOVIE: i32 = 3;
 pub const AAUDIO_CALLBACK_RESULT_CONTINUE: i32 = 0;
 pub const AAUDIO_SHARING_MODE_SHARED: i32 = 1;
+pub const AAUDIO_STREAM_STATE_PAUSING: i32 = 5;
+pub const AAUDIO_STREAM_STATE_PAUSED: i32 = 6;
 
 pub const CLOCK_MONOTONIC: c_int = 1;
 
@@ -277,9 +279,12 @@ unsafe extern "C" {
     pub fn AAudioStream_requestPause(s: *mut AAudioStream) -> i32;
     pub fn AAudioStream_requestFlush(s: *mut AAudioStream) -> i32;
     pub fn AAudioStream_requestStop(s: *mut AAudioStream) -> i32;
+    pub fn AAudioStream_getState(s: *mut AAudioStream) -> i32;
+    pub fn AAudioStream_waitForStateChange(s: *mut AAudioStream, input: i32, next: *mut i32, timeout_ns: i64) -> i32;
     pub fn AAudioStream_getSampleRate(s: *mut AAudioStream) -> i32;
     pub fn AAudioStream_getChannelCount(s: *mut AAudioStream) -> i32;
     pub fn AAudioStream_getFramesWritten(s: *mut AAudioStream) -> i64;
+    pub fn AAudioStream_getFramesRead(s: *mut AAudioStream) -> i64;
     pub fn AAudioStream_getTimestamp(s: *mut AAudioStream, clock: c_int, frame: *mut i64, time_ns: *mut i64) -> i32;
 }
 

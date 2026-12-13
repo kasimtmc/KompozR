@@ -14,8 +14,8 @@
 #![allow(unsafe_code)]
 
 use super::jni::{JNIEnv, JObject, Local, jboolean, jint, jlong, native};
-use super::{log_error, log_line};
 use super::natives::{env, guard};
+use super::{log_error, log_line};
 use crate::android::ndk_media::{TrackFormat, stream_hints};
 use kompoz_media_engine::software_video::{DecodedFrame, SoftwareVideoDecoder, VideoCodec, decodes_mime};
 use std::collections::{HashMap, VecDeque};

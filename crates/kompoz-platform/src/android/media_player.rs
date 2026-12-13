@@ -236,8 +236,7 @@ impl PlaybackEngine for ExoPlayerEngine {
         // MediaCodec engine, whose reader is KompozR's own (local media by its first bytes, HTTP by the name `.ogv`).
         // With `OFF` too: its codec error says why (Media3's would be an unsupported container's, a source error);
         // and for an audio-only player, which plays an Ogg's sound beside it there.
-        if super::mediacodec::has_own_video(uri, &media3::headers_bytes(headers))
-        {
+        if super::mediacodec::has_own_video(uri, &media3::headers_bytes(headers)) {
             log_line(
                 "kompoz: media player: Theora video: played by KompozR's MediaCodec engine (Media3 doesn't read it)",
             );
@@ -347,20 +346,22 @@ impl PlaybackEngine for ExoPlayerEngine {
         Some(super::mediacodec::prober())
     }
 
-    /// MediaMetadataRetriever's frame at the position (the frame containing it: aimed at its middle).
+    /// The frame at the position (the frame containing it) as the MediaCodec engine's thumbnails decode it — the
+    /// device's decoder, else KompozR's —, else MediaMetadataRetriever's (aimed at the frame's middle). (Stage 18:
+    /// MediaMetadataRetriever's "closest" frame of a WebM whose one cue point is its start was its first frame, on
+    /// Android 16; the two engines' thumbnails are now the same.)
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         JAVA.get()?;
         Some(Arc::new(|uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
-            let java = JAVA.get()?;
-            let env = super::network::thread_env()?;
-            let u = env.new_bytes(uri.as_bytes())?;
-            let h = env.new_bytes(&media3::headers_bytes(headers))?;
-            let args = [jvalue::from(u.object()), position_ms.into(), jvalue::from(h.object())];
-            let ints = env.call_static_object(java.class.object(), java.thumbnail, &args);
-            // (stage 18: what MediaMetadataRetriever can't decode — a 10-bit AV1 the device's decoder doesn't
-            // take, Theora — by KompozR's own decoders, through the MediaCodec engine's reader)
-            ints.and_then(|ints| media3::frame_of_argb(&env.ints(ints.object())))
-                .or_else(|| super::mediacodec::frame_at(uri, position_ms, &media3::headers_bytes(headers)))
+            super::mediacodec::frame_at(uri, position_ms, &media3::headers_bytes(headers)).or_else(|| {
+                let java = JAVA.get()?;
+                let env = super::network::thread_env()?;
+                let u = env.new_bytes(uri.as_bytes())?;
+                let h = env.new_bytes(&media3::headers_bytes(headers))?;
+                let args = [jvalue::from(u.object()), position_ms.into(), jvalue::from(h.object())];
+                let ints = env.call_static_object(java.class.object(), java.thumbnail, &args);
+                ints.and_then(|ints| media3::frame_of_argb(&env.ints(ints.object())))
+            })
         }))
     }
 }
