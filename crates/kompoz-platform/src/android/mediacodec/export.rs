@@ -545,7 +545,7 @@ impl ExportPlatform for AndroidExport {
         if mime != format.mime {
             track_format.set_string(c"mime", &mime);
         }
-        let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || forced.is_some_and(|f| f.0.is_hdr());
+        let ten_bit = ndk_media::high_depth(&format) || forced.is_some_and(|f| f.0.is_hdr());
         let hardware = hardware
             && kompoz_graphics::video::video_imports().android_hardware_buffers
             && !kompoz_graphics::video::import_failed();

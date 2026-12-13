@@ -391,6 +391,12 @@ impl Player {
             Err(_) if sound.as_ref().is_some_and(|s| s.tracks.iter().any(|t| t.coding.is_some())) => {}
             Err(_) if own_video_format(&source).is_some() => {}
             Err((kind, message)) => {
+                // (what KompozR's own reader finds there too, logged: an Ogg Theora file only it reads, failing once
+                // on CI's emulator, says why)
+                super::super::log_error(&format!(
+                    "kompoz: MediaCodec engine: KompozR's reader: {}",
+                    own_reading(&source)
+                ));
                 fail(kind, message);
                 return None;
             }
@@ -667,7 +673,7 @@ impl Player {
             // (Dolby Vision's base layer: its codec's MIME type for the decoder)
             track_format.set_string(c"mime", &mime);
         }
-        let ten_bit = matches!(format.color_transfer, Some(6 | 7)) || forced.is_some_and(|f| f.0.is_hdr());
+        let ten_bit = ndk_media::high_depth(&format) || forced.is_some_and(|f| f.0.is_hdr());
         let hardware = kompoz_graphics::video::video_imports().android_hardware_buffers
             && !kompoz_graphics::video::import_failed();
         let (reader_format, usage) = if hardware {
@@ -1762,6 +1768,21 @@ fn own_sound_input(source: &Source, n: usize) -> Option<SoundInput> {
     let len = reader.len().filter(|n| *n > 0)?;
     let demuxer = VideoDemuxer::open_sound(Box::new(Seekable(reader, len)), id)?;
     Some(SoundInput::Own(Box::new(demuxer), None))
+}
+
+/// What KompozR's own reader finds of a source MediaExtractor can't read: its length, its first bytes, what its
+/// demuxer reads of it.
+fn own_reading(source: &Source) -> String {
+    let Some(mut reader) = source.reader() else { return "no reader of its own".into() };
+    let len = reader.len();
+    let mut head = [0u8; 8];
+    let read = std::io::Read::read(&mut reader, &mut head);
+    let first = &head[..*read.as_ref().unwrap_or(&0)];
+    let demuxed = open_demuxer(source).map(|d| {
+        let info = d.info();
+        (info.container, info.video.as_ref().map(|v| v.codec), info.sound.len())
+    });
+    format!("{len:?} bytes, the first {first:02x?} ({read:?}); its demuxer (container, video, sounds): {demuxed:?}")
 }
 
 /// (stage 18) A video track of the source MediaExtractor doesn't list and KompozR reads itself: Theora's (in Ogg or
