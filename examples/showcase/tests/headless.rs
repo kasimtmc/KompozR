@@ -293,6 +293,47 @@ fn deep_links_open_their_screens() {
     rule.on_node_with_text("SearchBar · SearchBarState").assert_exists();
 }
 
+/// Picture-in-picture (the activity's, as Android tells it): the video player section's video alone fills the window
+/// — no tabs, no app bar, no navigation bar, none of the section's controls —, and back from it the app is as it was:
+/// the components screen at the section, the same player (its second clip still chosen: a new one would start at the
+/// first). The section keeps picture-in-picture's parameters (16:9 from the surface, entered by itself only while the
+/// video plays: here paused), and turns its auto-enter off when another screen is shown.
+fn picture_in_picture_shows_the_video_alone() {
+    use kompoz::test::{has_any_descendant, has_scroll_action, has_text};
+    const TITLE: &str = "Video oynatıcı (Nucleus media-player)";
+    let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
+    rule.on_all_nodes_with_text("Bileşenler").on_first().perform_click();
+    // (the components' list scrolled to the section: its item's key is its name)
+    let first = has_text("StateFlow · collectAsState · viewModel()", false, false);
+    rule.on_node_with(has_scroll_action().and(has_any_descendant(first)), false)
+        .perform_scroll_to_key(&"VideoPlayerSection".to_string());
+    rule.wait_for_idle();
+    rule.on_node_with_content_description("Sonraki").perform_scroll_to().perform_click();
+    rule.on_node_with_text("2 / 2 · Top").assert_exists();
+    let params = rule.host().picture_in_picture_params().expect("the section's");
+    assert_eq!(params.aspect_ratio(), Some(kompoz::lifecycle::Rational(16, 9)));
+    assert!(params.source_rect_hint().is_some() && !params.is_auto_enter_enabled());
+
+    rule.host().set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("pip-video").assert_exists();
+    for gone in [TITLE, "2 / 2 · Top", "KompozR", "Ana sayfa", "Bileşenler", "Platform"] {
+        rule.on_all_nodes_with_text(gone).assert_count_equals(0);
+    }
+    let window = rule.on_root().get_bounds_in_root();
+    let video = rule.on_node_with_tag("pip-video").get_bounds_in_root();
+    assert_eq!((video.width(), video.height()), (window.width(), window.height()), "the video fills the window");
+
+    rule.host().set_in_picture_in_picture_mode(false);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("pip-video").assert_does_not_exist();
+    rule.on_node_with_text(TITLE).assert_exists(); // (the list where it was: its state kept meanwhile)
+    rule.on_node_with_text("2 / 2 · Top").assert_exists();
+    rule.on_all_nodes_with_text("Ana sayfa").on_first().perform_click();
+    rule.on_node_with_text(TITLE).assert_does_not_exist();
+    assert!(!rule.host().picture_in_picture_params().expect("the section's").is_auto_enter_enabled());
+}
+
 /// The keyboard up on a phone leaves no band between the screen's content and the keyboard (A5, a Xiaomi 14 Ultra:
 /// 1080x2400 at 2.625, gesture navigation, Gboard): the navigation suite consumes only its bar's insets, not its
 /// height, so the content finds what it consumes from where it is (`recalculateWindowInsets`) before padding by the
@@ -450,6 +491,7 @@ fn main() {
         ("the_menu_bar_runs_the_shell", the_menu_bar_runs_the_shell),
         ("the_map_button_opens_the_places_screen", the_map_button_opens_the_places_screen),
         ("deep_links_open_their_screens", deep_links_open_their_screens),
+        ("picture_in_picture_shows_the_video_alone", picture_in_picture_shows_the_video_alone),
         ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
         ("random_flings_break_nothing", random_flings_break_nothing),
     ];

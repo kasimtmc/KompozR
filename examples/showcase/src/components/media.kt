@@ -167,19 +167,71 @@ fun StreamControls(playerState: VideoPlayerState) {
     }
 }
 
+// The video player, kept by the components screen's ViewModel (its back stack entry's) rather than remembered by the
+// section: in picture-in-picture the app shows the video alone (ShowcaseApp), the section leaving the composition, and
+// back from it the section shows the same player, playing on where it was. Released as the entry goes.
+class VideoViewModel : ViewModel() {
+    val playerState = createVideoPlayerState()
+
+    init {
+        playerState.availableSubtitleTracks.add(
+            SubtitleTrack(label = "English (WebVTT)", language = "en", src = Res.getUri("files/video/ornek-2.en.vtt")))
+        playerState.setPlaylist(
+            listOf(
+                MediaItem(Res.getUri("files/video/ornek-1.$clipExtension"), title = "Renk çubukları"),
+                MediaItem(Res.getUri("files/video/ornek-2.$clipExtension"), title = "Top"),
+            ),
+            initializeplayerState = InitialPlayerState.PAUSE)
+    }
+
+    override fun onCleared() {
+        playerState.dispose()
+    }
+}
+
+// The video picture-in-picture shows (ShowcaseApp, alone in the small window): the video player section's, set while
+// the section is composed.
+class PipVideoHolder {
+    var playerState: VideoPlayerState? by mutableStateOf(null)
+}
+
+val LocalPipVideo = staticCompositionLocalOf { PipVideoHolder() }
+
+// Picture-in-picture's parameters: the clips' 16:9, entered by itself as the user leaves the app when `autoEnter`
+// (where its window grows from: the surface's, Modifier.pictureInPictureSourceRectHint).
+fun pipParams(autoEnter: Boolean): PictureInPictureParams =
+    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(autoEnter).build()
+
+// Picture-in-picture: the video alone, filling the small window; the system's media controls (the window's play /
+// pause too, Android's from the media session) drive it.
+@Kompozable
+fun PipVideo(playerState: VideoPlayerState) {
+    MediaSessionEffect(playerState.playback)
+    VideoPlayerSurface(playerState = playerState,
+                       modifier = Modifier.fillMaxSize().background(Color.Black).testTag("pip-video"))
+}
+
 @Kompozable
 fun VideoPlayerSection() {
-    val playerState = rememberVideoPlayerState()
-    val playlist = remember {
-        listOf(
-            MediaItem(Res.getUri("files/video/ornek-1.$clipExtension"), title = "Renk çubukları"),
-            MediaItem(Res.getUri("files/video/ornek-2.$clipExtension"), title = "Top"),
-        )
+    val playerState = viewModel<VideoViewModel>().playerState
+    // The one picture-in-picture shows; as the user leaves the app while it plays, picture-in-picture by itself
+    // (Android's pattern: auto-enter kept as isPlaying changes), not with it paused nor from another screen.
+    val pipVideo = LocalPipVideo.current
+    val activity = LocalActivity.current
+    SideEffect { pipVideo.playerState = playerState }
+    val playing = playerState.isPlaying
+    LaunchedEffect(activity, playing) {
+        activity?.setPictureInPictureParams(pipParams(playing))
     }
-    val webVtt = remember { SubtitleTrack(label = "English (WebVTT)", language = "en", src = Res.getUri("files/video/ornek-2.en.vtt")) }
-    LaunchedEffect(playerState) {
-        playerState.availableSubtitleTracks.add(webVtt)
-        playerState.setPlaylist(playlist, initializeplayerState = InitialPlayerState.PAUSE)
+    DisposableEffect(activity, playerState) {
+        onDispose {
+            // (gone for picture-in-picture: the app shows it alone there; gone otherwise: paused, not entering it)
+            if (activity?.isInPictureInPictureMode != true) {
+                activity?.setPictureInPictureParams(pipParams(false))
+                playerState.pause()
+                pipVideo.playerState = null
+            }
+        }
     }
     // (the system's media controls show this player while the section is composed)
     MediaSessionEffect(playerState.playback)
@@ -189,7 +241,7 @@ fun VideoPlayerSection() {
     Section("Video oynatıcı (Nucleus media-player)") {
         VideoPlayerSurface(
             playerState = playerState,
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).pictureInPictureSourceRectHint(),
             overlay = {
                 // (fullscreen, the controls go with the picture)
                 if (playerState.isFullscreen) {
@@ -252,12 +304,9 @@ fun VideoPlayerSection() {
             StreamControls(playerState)
         }
         OutlinedButton(onClick = { openVideo.launch() }) { Text("Video aç…") }
-        // (Android: the activity goes to a small window of its own, the picture in it)
+        // (Android: the activity goes to a small window of its own, the video alone in it: ShowcaseApp)
         if (onAndroid) {
-            val activity = LocalActivity.current
-            OutlinedButton(onClick = {
-                activity?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
-            }) { Text("Resim içinde resim") }
+            OutlinedButton(onClick = { activity?.enterPictureInPictureMode(pipParams(playing)) }) { Text("Resim içinde resim") }
         }
         val error = playerState.error
         if (error != null) {

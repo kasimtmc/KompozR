@@ -67,6 +67,12 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
                               "Bileşenler" to Icons.Filled.Star, "Material" to Icons.Filled.CheckCircle)
     val closeDrawer: () -> Unit = { scope.launch { drawer.close() } }
     var notified by remember { mutableStateOf(0) }
+    // Picture-in-picture (Android): the video alone in the small window, as Compose apps show it — the video player
+    // section's (LocalPipVideo), its player kept by its ViewModel. The app's UI leaves the composition meanwhile, its
+    // saveable state kept (the screen, its scroll position) for when it comes back.
+    val inPip = rememberIsInPipMode()
+    val pipVideo = remember { PipVideoHolder() }
+    val appState = rememberSaveableStateHolder()
 
     // On a desktop (and the web), the window's menus and their shortcuts (Compose Desktop's MenuBar): drawn across the
     // window's top on Linux, Windows' and macOS's own menus there, a global menu where the desktop has one.
@@ -252,6 +258,35 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
         }
     }
 
+    val app: @Kompozable () -> Unit = {
+        ModalNavigationDrawer(drawerContent = drawerContent, drawerState = drawer) {
+            // The tabs where they suit the window (currentWindowAdaptiveInfo), as M3 Expressive's: a short bar
+            // on a phone (its labels beside the icons when it lies on its side), a wide rail on a wider window.
+            NavigationSuiteScaffold(
+                navigationItems = {
+                    for (i in 0 until 4) {
+                        val (label, icon) = destinations[i]
+                        NavigationSuiteItem(selected = tab == i, onClick = { goTab(i) }, icon = { Icon(icon, contentDescription = null) },
+                                            label = { Text(label) })
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize().nestedScroll(barScroll.nestedScrollConnection),
+                    topBar = topBar,
+                    floatingActionButton = fab,
+                    // A snackbar of the app's own (here the standard one): a long action under the text.
+                    snackbarHost = {
+                        SnackbarHost(snackbar) { data ->
+                            Snackbar(data, actionOnNewLine = (data.visuals.actionLabel?.length ?: 0) > 12)
+                        }
+                    },
+                ) { padding -> screen(padding) }
+            }
+        }
+    }
+
     // The colors from where the user chose, the app's own where that has none.
     val scheme = when {
         colorSource.value == ColorSource.System && isDynamicColorAvailable() -> if (dark) dynamicDarkColorScheme() else dynamicLightColorScheme()
@@ -264,32 +299,14 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
             LocalStrings provides Strings.turkish(),
             LocalShowRekompozitions provides showRekompozitions,
             LocalLayoutDirection provides (if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr),
+            LocalPipVideo provides pipVideo,
         ) {
-            ModalNavigationDrawer(drawerContent = drawerContent, drawerState = drawer) {
-                // The tabs where they suit the window (currentWindowAdaptiveInfo), as M3 Expressive's: a short bar
-                // on a phone (its labels beside the icons when it lies on its side), a wide rail on a wider window.
-                NavigationSuiteScaffold(
-                    navigationItems = {
-                        for (i in 0 until 4) {
-                            val (label, icon) = destinations[i]
-                            NavigationSuiteItem(selected = tab == i, onClick = { goTab(i) }, icon = { Icon(icon, contentDescription = null) },
-                                                label = { Text(label) })
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize().nestedScroll(barScroll.nestedScrollConnection),
-                        topBar = topBar,
-                        floatingActionButton = fab,
-                        // A snackbar of the app's own (here the standard one): a long action under the text.
-                        snackbarHost = {
-                            SnackbarHost(snackbar) { data ->
-                                Snackbar(data, actionOnNewLine = (data.visuals.actionLabel?.length ?: 0) > 12)
-                            }
-                        },
-                    ) { padding -> screen(padding) }
-                }
+            // (read in picture-in-picture alone: the section setting it doesn't compose the shell again)
+            val video = if (inPip) pipVideo.playerState else null
+            if (video != null) {
+                PipVideo(video)
+            } else {
+                appState.SaveableStateProvider("app") { app() }
             }
         }
     }
