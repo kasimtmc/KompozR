@@ -58,10 +58,11 @@
 #![allow(unsafe_code)]
 
 use super::media_decoder::{self, Registration, SessionExtension, SessionLink};
+use super::media_decoder_pack;
 use super::media_effect::AudioEffect;
 use super::media_proxy;
 use super::media_sound_decoder::{self, SoundRegistration};
-use super::media_video_tap::VideoTap;
+use super::media_video_tap::{self, VideoTap};
 use crate::media_text;
 use ::windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_PATH_NOT_FOUND, HMODULE, RECT,
@@ -395,6 +396,8 @@ fn playing_variant(
 fn stream_mime(ex: &IMFMediaEngineEx, stream: u32) -> Option<String> {
     // SAFETY: as above.
     let subtype = with_variant(unsafe { ex.GetStreamAttribute(stream, &MF_MT_SUBTYPE) }, variant_guid)?;
+    // (stage 18) a stream KompozR's decoder decodes has our subtype: the codec's named
+    let subtype = media_decoder::public_subtype(subtype);
     kompoz_media_engine::codec_mime::of_media_foundation(subtype.data1, subtype.data2, subtype.data3, subtype.data4)
         .map(str::to_string)
 }
@@ -2747,6 +2750,16 @@ fn open_session(
         link: Some({
             let link = SessionLink::new(mode);
             link.set_color(color.clone());
+            // (stage 18) ON: a file whose video Windows' decoders take but don't decode right (4:4:4, 12 bits...)
+            // decoded by ours
+            if mode == ExtensionRendererMode::ON
+                && !audio_only
+                && let Some(path) = kompoz_media_engine::http::local_path(&source)
+                && !windows_decodes_file(&path)
+            {
+                media_log(|| format!("{}: Windows' decoders don't decode its video right: KompozR's", path.display()));
+                link.set_windows_decodes(false);
+            }
             link
         }),
         stream_turn: AtomicU32::new(0),
@@ -2970,7 +2983,7 @@ fn own_container_of(uri: &str, headers: &BTreeMap<String, String>, engine: bool)
     } else {
         return None;
     }
-    if !super::media_decoder_pack::own_container(&head) {
+    if !media_decoder_pack::own_container(&head) {
         return None;
     }
     let ogg = head == *b"OggS";
@@ -3118,7 +3131,7 @@ impl PlaybackEngine for MfEngine {
             if own
                 && let Some(path) = file.as_ref()
                 && let Some(codec) = own_codec_of(path)
-                && mode.uses_ours(media_decoder::system_decoder(codec), codec.decodes())
+                && mode.uses_ours(media_decoder::system_decoder(codec) && windows_decodes_file(path), codec.decodes())
                 && let Some(frame) = std::fs::File::open(path).ok().and_then(|source| {
                     kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000)
                 })
@@ -3135,6 +3148,30 @@ fn own_codec_of(path: &std::path::Path) -> Option<kompoz_media_engine::software_
     let source = std::fs::File::open(path).ok()?;
     let demuxer = kompoz_media_engine::software_video::demux::VideoDemuxer::open(Box::new(source))?;
     demuxer.info().video.as_ref()?.codec
+}
+
+/// (stage 18) Whether Windows' own decoders decode a file's video right, its layout as its headers say (its first key
+/// frame's, its `av1C`'s: no decoding; [`media_decoder_pack::windows_decodes`]); true where KompozR's demuxer doesn't
+/// read the file, or says nothing of it.
+fn windows_decodes_file(path: &std::path::Path) -> bool {
+    use kompoz_media_engine::software_video::{CodedSource, SourceNext, demux::VideoDemuxer, stream_layout};
+    let Some(mut demuxer) = std::fs::File::open(path).ok().and_then(|f| VideoDemuxer::open(Box::new(f))) else {
+        return true;
+    };
+    let Some(stream) = demuxer.info().video.clone() else { return true };
+    let Some(codec) = stream.codec else { return true };
+    let mut key = Vec::new();
+    for _ in 0..64 {
+        match demuxer.next() {
+            SourceNext::Frame(f) if f.key => {
+                key = f.data;
+                break;
+            }
+            SourceNext::Frame(_) | SourceNext::Pending => continue,
+            SourceNext::End => break,
+        }
+    }
+    media_decoder_pack::windows_decodes(codec, stream_layout(codec, &stream.config, &key))
 }
 
 /// The frame of `uri` containing `position_ms`, decoded by a source reader of its own (no engine, no texture),
@@ -3162,10 +3199,23 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
         let rotation =
             reader.GetNativeMediaType(video, 0).ok().and_then(|t| t.GetUINT32(&MF_MT_VIDEO_ROTATION).ok()).unwrap_or(0)
                 % 360;
-        let wanted = MFCreateMediaType().ok()?;
-        wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok()?;
-        wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).ok()?;
-        reader.SetCurrentMediaType(video, None, &wanted).ok()?;
+        // (stage 18) HDR (PQ, HLG): the decoder's 10-bit frame as it is, made RGB by KompozR as the player shows it
+        // (tone mapped for SDR) — the source reader's RGB32 would be its codes taken as SDR, washed out.
+        let transfer = reader
+            .GetNativeMediaType(video, 0)
+            .ok()
+            .and_then(|t| t.GetUINT32(&MF_MT_TRANSFER_FUNCTION).ok())
+            .unwrap_or(0);
+        let wanted = |subtype: &GUID| -> Option<()> {
+            let t = MFCreateMediaType().ok()?;
+            t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).ok()?;
+            t.SetGUID(&MF_MT_SUBTYPE, subtype).ok()?;
+            reader.SetCurrentMediaType(video, None, &t).ok()
+        };
+        let hdr = matches!(transfer, 15 | 16) && wanted(&MFVideoFormat_P010).is_some();
+        if !hdr {
+            wanted(&MFVideoFormat_RGB32)?;
+        }
         let actual = reader.GetCurrentMediaType(video).ok()?;
         let size = actual.GetUINT64(&MF_MT_FRAME_SIZE).ok()?;
         let (w, h) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
@@ -3207,7 +3257,15 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
                 break;
             }
         }
-        let buffer = best?.ConvertToContiguousBuffer().ok()?;
+        let best = best?;
+        if hdr {
+            let frame = media_video_tap::hdr_frame(&actual, transfer, &best.GetBufferByIndex(0).ok()?)?;
+            let (fw, fh, rgba) = kompoz_graphics::video::cpu::to_rgba(&frame, Default::default())?;
+            let (ow, oh, rgba) = turned(rgba, fw as usize, fh as usize, rotation);
+            // (made at its display size: its pixels square)
+            return Some(VideoFrame { width: ow as i32, height: oh as i32, rgba, pixel_aspect_ratio: 1.0 });
+        }
+        let buffer = best.ConvertToContiguousBuffer().ok()?;
         let (mut data, mut length) = (std::ptr::null_mut(), 0u32);
         buffer.Lock(&mut data, None, Some(&mut length)).ok()?;
         let abs = stride.unsigned_abs();

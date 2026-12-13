@@ -453,6 +453,17 @@ fn planes_frame(shape: &Shape, w: i32, h: i32, data: Vec<u8>, pitch: usize) -> G
     GpuVideoFrame::from_planes(w, h, shape.format, shape.color, data, planes)
 }
 
+/// (stage 18) An HDR frame of a decoder's output type `t` (P010 / P016, PQ or HLG — the stream's `stream_transfer`
+/// where the type doesn't say) in memory, as KompozR's frame (the part shown, its shape): none for SDR. What a
+/// thumbnail's source reader gives, made RGB by KompozR as the player shows it.
+pub(super) fn hdr_frame(t: &IMFMediaType, stream_transfer: u32, buffer: &IMFMediaBuffer) -> Option<GpuVideoFrame> {
+    let shape = hdr_shape(t, stream_transfer)?;
+    let mut frame = in_memory(&shape, buffer)?;
+    frame.visible = shape.visible;
+    frame.display_size = shape.display;
+    Some(frame)
+}
+
 /// A frame a decoder gave in memory (a software decoder's), copied.
 fn in_memory(shape: &Shape, buffer: &IMFMediaBuffer) -> Option<GpuVideoFrame> {
     let (w, h) = (shape.width as i32, shape.height as i32);
@@ -521,6 +532,12 @@ fn same(a: &IMFMediaType, b: &IMFMediaType) -> bool {
         a.GetGUID(&MF_MT_SUBTYPE).ok() == b.GetGUID(&MF_MT_SUBTYPE).ok()
             && a.GetUINT64(&MF_MT_FRAME_SIZE).ok() == b.GetUINT64(&MF_MT_FRAME_SIZE).ok()
     }
+}
+
+/// (stage 18) Whether two types say the same in every item (their colours too).
+fn identical(a: &IMFMediaType, b: &IMFMediaType) -> bool {
+    // SAFETY: a comparison of live media types.
+    unsafe { a.Compare(b, MF_ATTRIBUTES_MATCH_ALL_ITEMS).is_ok_and(|same| same.as_bool()) }
 }
 
 /// A type's description for the trace.
@@ -691,8 +708,10 @@ impl IMFTransform_Impl for VideoTap_Impl {
         if flags & MFT_SET_TYPE_TEST_ONLY.0 as u32 != 0 {
             return Ok(());
         }
-        // (the decoder's format changed: the output type set no longer is, the next output says so)
-        s.changed = s.output.as_ref().is_some_and(|o| !same(o, t));
+        // (the decoder's format changed: the output type set no longer is, the next output says so — its colours
+        // too: Windows' AV1 and VP9 decoders give a type of no matrix first, then the stream's, the same format; the
+        // video processor after the effect reads the colours of the type handed on: BT.601 shown as BT.709)
+        s.changed = s.output.as_ref().is_some_and(|o| !identical(o, t));
         s.shape = hdr_shape(t, self.link.stream_transfer());
         s.told = false;
         super::media_player::media_log(|| {

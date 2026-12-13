@@ -3,12 +3,14 @@
 //! [`SoftwareVideoDecoder`], registered in the process (`MFTRegisterLocal`, `MFT_CATEGORY_VIDEO_DECODER`) so that
 //! the media engine's pipeline and the thumbnails' source reader pick it like any decoder Windows has.
 //!
-//! Which codecs it is registered for follows the players' [`ExtensionRendererMode`]: `ON` (the default) those
-//! Windows has no decoder of (`MFTEnumEx` finds none: no AV1 Video Extension, no VP9 Video Extensions from the
-//! Store, no GPU decoding them), `PREFER` all three (ours first: `MFTEnumEx` lists the MFTs registered in the process
-//! before every other — hardware, Store and system ones — and the media engine's topology tries them in that order),
-//! `OFF` none. A registration is the process's (Media Foundation has nothing narrower): each engine holds one
-//! ([`Registration`]) and a codec is registered while any engine alive wants ours for it.
+//! Which streams it takes follows the players' [`ExtensionRendererMode`]: `ON` (the default) those Windows has no
+//! decoder of (`MFTEnumEx` finds none: no AV1 Video Extension, no VP9 Video Extensions from the Store, no GPU decoding
+//! them) and (stage 18) those Windows' decoders take but don't decode right — 4:2:2, 4:4:0, 4:4:4, G, B, R planes,
+//! 12 bits, AV1's 10-bit luma alone (their headers read as the session opens: [`pack::windows_decodes`]) —,
+//! `PREFER` all (ours first: `MFTEnumEx` lists the MFTs registered in the process before every other — hardware,
+//! Store and system ones — and the media engine's topology tries them in that order), `OFF` none. A registration is
+//! the process's (Media Foundation has nothing narrower): each engine holds one ([`Registration`]; `ON` and `PREFER`
+//! register all three) and a codec is registered while any engine alive wants ours for it.
 //!
 //! (stage 18) The choice is each player's all the same: a session's media source is made by the media engine's
 //! extension of ours ([`SessionExtension`], `MF_MEDIA_ENGINE_EXTENSION`), which tags its streams' media types with
@@ -70,6 +72,20 @@ fn subtype(codec: VideoCodec) -> GUID {
         VideoCodec::Vp9 => MFVideoFormat_VP90,
         _ => MFVideoFormat_VP80,
     }
+}
+
+/// (stage 18) The subtype a session's stream of `codec` is given where KompozR's decoder is to decode it
+/// ([`tag_source`]): only ours is registered for it, so the media engine's topology takes ours for that session and
+/// Windows' decoders for the others. (A decoder of ours registered for the codec's own subtype and refusing a
+/// session's type doesn't send the topology on to the next decoder: the session fails with MF_E_INVALIDMEDIATYPE —
+/// seen on Windows 11 —, so the codec's own subtype is registered only where Windows has no decoder of it.)
+pub(super) fn own_subtype(codec: VideoCodec) -> GUID {
+    GUID::from_u128(0x6b6f6d70_6f7a_5201_8000_000000000000 + codec_index(codec).unwrap_or(0) as u128)
+}
+
+/// The codec's own subtype of `subtype` (ours given back as the codec's: what the stream is).
+pub(super) fn public_subtype(subtype: GUID) -> GUID {
+    CODECS.into_iter().find(|&c| own_subtype(c) == subtype).map_or(subtype, self::subtype)
 }
 
 /// An output format's Media Foundation subtype.
@@ -161,6 +177,9 @@ pub(super) struct SessionLink {
     /// (stage 18) The video stream's transfer as its source says it (Media Foundation's enum; 0 unknown), once the
     /// session is ready: the video effect's, where a decoder's output type doesn't say it.
     stream_transfer: AtomicU32,
+    /// (stage 18) Whether Windows' decoders decode the session's video right, as its headers say
+    /// ([`pack::windows_decodes`]): `ON` has ours decode it where they don't.
+    windows_decodes: AtomicBool,
 }
 
 static LINKS: Mutex<Vec<(u64, Weak<SessionLink>)>> = Mutex::new(Vec::new());
@@ -178,11 +197,23 @@ impl SessionLink {
             taken: AtomicU64::new(0),
             own_video: AtomicBool::new(false),
             stream_transfer: AtomicU32::new(0),
+            windows_decodes: AtomicBool::new(true),
         });
         let mut links = LINKS.lock().unwrap_or_else(|e| e.into_inner());
         links.retain(|(_, l)| l.strong_count() > 0);
         links.push((token, Arc::downgrade(&link)));
         link
+    }
+
+    /// (stage 18) That Windows' decoders don't decode the session's video right (its layout: 4:4:4, 12 bits...).
+    pub(super) fn set_windows_decodes(&self, decodes: bool) {
+        self.windows_decodes.store(decodes, Ordering::Release);
+    }
+
+    /// (stage 18) Whether the session's mode has ours decode its video of `codec`.
+    fn uses_ours(&self, codec: VideoCodec) -> bool {
+        let windows = system_decoder(codec) && self.windows_decodes.load(Ordering::Acquire);
+        self.mode.uses_ours(windows, codec.decodes())
     }
 
     /// (stage 18) What the session's file's container says, for its frames' decoder.
@@ -261,6 +292,7 @@ impl SessionExtension {
 /// Every media type of a source's streams tagged with `token` (the presentation descriptors a source makes share
 /// its stream descriptors, and their types: the media engine's topology reads these).
 pub(super) fn tag_source(source: &IMFMediaSource, token: u64) -> Result<()> {
+    let link = SessionLink::of_token(token);
     // SAFETY: the source's descriptors and their media types, live COM objects, read and set.
     unsafe {
         let pd = source.CreatePresentationDescriptor()?;
@@ -271,12 +303,28 @@ pub(super) fn tag_source(source: &IMFMediaSource, token: u64) -> Result<()> {
             let Some(handler) = sd.and_then(|sd| sd.GetMediaTypeHandler().ok()) else { continue };
             for k in 0..handler.GetMediaTypeCount().unwrap_or(0) {
                 if let Ok(t) = handler.GetMediaTypeByIndex(k) {
-                    t.SetUINT64(&KOMPOZ_SESSION, token)?;
+                    tag(&t, link.as_deref(), token)?;
                 }
             }
             if let Ok(t) = handler.GetCurrentMediaType() {
-                t.SetUINT64(&KOMPOZ_SESSION, token)?;
+                tag(&t, link.as_deref(), token)?;
             }
+        }
+    }
+    Ok(())
+}
+
+/// A stream's type tagged with its session's `token`; (stage 18) a video of a codec the session has ours decode given
+/// our subtype ([`own_subtype`]).
+fn tag(t: &IMFMediaType, link: Option<&SessionLink>, token: u64) -> Result<()> {
+    // SAFETY: getters and setters of a live media type.
+    unsafe {
+        t.SetUINT64(&KOMPOZ_SESSION, token)?;
+        let codec = t.GetGUID(&MF_MT_SUBTYPE).ok().and_then(|g| CODECS.into_iter().find(|&c| subtype(c) == g));
+        if let (Some(link), Some(codec)) = (link, codec)
+            && link.uses_ours(codec)
+        {
+            t.SetGUID(&MF_MT_SUBTYPE, &own_subtype(codec))?;
         }
     }
     Ok(())
@@ -408,12 +456,15 @@ struct Registry {
     factories: [Option<IClassFactory>; 3],
     /// How many engines want ours for each codec.
     users: [usize; 3],
+    /// How many of them have ours decode every stream of the codec ([`pack::takes_every`]): what a type of no
+    /// session's (a thumbnail's source reader) is taken by.
+    every: [usize; 3],
 }
 
 // SAFETY: the factories are our own free-threaded objects; the registry is only touched under its lock.
 unsafe impl Send for Registry {}
 
-static REGISTRY: Mutex<Registry> = Mutex::new(Registry { factories: [None, None, None], users: [0; 3] });
+static REGISTRY: Mutex<Registry> = Mutex::new(Registry { factories: [None, None, None], users: [0; 3], every: [0; 3] });
 
 fn registry() -> MutexGuard<'static, Registry> {
     REGISTRY.lock().unwrap_or_else(|e| e.into_inner())
@@ -422,19 +473,32 @@ fn registry() -> MutexGuard<'static, Registry> {
 /// An engine's want of KompozR's decoders: its codecs registered while it lives (module docs).
 pub(super) struct Registration {
     codecs: Vec<VideoCodec>,
+    /// Those it has ours decode every stream of.
+    every: Vec<VideoCodec>,
 }
 
 impl Registration {
     /// Registers what `mode` asks for (Media Foundation started).
     pub(super) fn new(mode: ExtensionRendererMode) -> Registration {
-        let codecs = pack::registered_codecs(mode, system_decoder);
+        let codecs = pack::registered_codecs(mode);
         let mut r = registry();
+        let mut every = Vec::new();
         for &codec in &codecs {
             let Some(i) = codec_index(codec) else { continue };
             r.users[i] += 1;
+            if pack::takes_every(mode, codec, system_decoder(codec)) {
+                r.every[i] += 1;
+                every.push(codec);
+            }
             if r.factories[i].is_none() {
                 let factory: IClassFactory = DecoderFactory { codec }.into();
-                let input = [MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype(codec) }];
+                // (ours for the sessions given our subtype; the codec's own too where Windows has no decoder of it)
+                let mut input =
+                    vec![MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: own_subtype(codec) }];
+                if !system_decoder(codec) {
+                    input
+                        .push(MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype(codec) });
+                }
                 let outputs = OUT_FORMATS
                     .map(|f| MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: out_subtype(f) });
                 // SAFETY: our factory and the type arrays, read during the call.
@@ -454,7 +518,7 @@ impl Registration {
                 }
             }
         }
-        Registration { codecs }
+        Registration { codecs, every }
     }
 
     /// Whether this registration has ours decode `codec`.
@@ -470,6 +534,9 @@ impl Drop for Registration {
         for &codec in &self.codecs {
             let Some(i) = codec_index(codec) else { continue };
             r.users[i] = r.users[i].saturating_sub(1);
+            if self.every.contains(&codec) {
+                r.every[i] = r.every[i].saturating_sub(1);
+            }
             if r.users[i] == 0
                 && let Some(factory) = r.factories[i].take()
             {
@@ -897,19 +964,23 @@ impl IMFTransform_Impl for SoftwareDecoder_Impl {
             return Ok(());
         };
         // SAFETY: getters of a live media type.
-        let ours = unsafe {
-            t.GetGUID(&MF_MT_MAJOR_TYPE).is_ok_and(|g| g == MFMediaType_Video)
-                && t.GetGUID(&MF_MT_SUBTYPE).is_ok_and(|g| g == subtype(self.codec))
+        let sub = unsafe {
+            let video = t.GetGUID(&MF_MT_MAJOR_TYPE).is_ok_and(|g| g == MFMediaType_Video);
+            t.GetGUID(&MF_MT_SUBTYPE).ok().filter(|_| video)
         };
-        if !ours {
+        if sub != Some(subtype(self.codec)) && sub != Some(own_subtype(self.codec)) {
             return Err(MF_E_INVALIDMEDIATYPE.into());
         }
-        // (stage 18) the session's own mode decides; a type of no session's (a thumbnail's reader) is taken, as
-        // the registration (what the engines alive want) says
+        // (stage 18) the session's own mode decides (and, under ON, whether Windows' decoders decode its stream
+        // right); a type of no session's (a thumbnail's reader) is taken where an engine alive has ours decode
+        // every stream of the codec
         let link = SessionLink::of_type(t);
-        if let Some(l) = &link
-            && !l.mode.uses_ours(system_decoder(self.codec), self.codec.decodes())
-        {
+        let taken = match &link {
+            _ if sub == Some(own_subtype(self.codec)) => true,
+            Some(l) => l.uses_ours(self.codec),
+            None => codec_index(self.codec).is_some_and(|i| registry().every[i] > 0),
+        };
+        if !taken {
             return Err(MF_E_INVALIDMEDIATYPE.into());
         }
         if flags & MFT_SET_TYPE_TEST_ONLY.0 as u32 != 0 {
@@ -1156,7 +1227,8 @@ mod tests {
             MFStartup(MF_VERSION, MFSTARTUP_FULL).unwrap();
             let registration = Registration::new(ExtensionRendererMode::PREFER);
             assert!(registration.has(VideoCodec::Vp9));
-            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_VP90 };
+            let input =
+                MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: own_subtype(VideoCodec::Vp9) };
             let flags = MFT_ENUM_FLAG(MFT_ENUM_FLAG_ALL.0 | MFT_ENUM_FLAG_SORTANDFILTER.0);
             let (mut list, mut n): (*mut Option<IMFActivate>, u32) = (std::ptr::null_mut(), 0);
             MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, flags, Some(&input), None, &mut list, &mut n).unwrap();
@@ -1169,7 +1241,7 @@ mod tests {
             let t: IMFTransform = first.ActivateObject().unwrap();
             let in_type = MFCreateMediaType().unwrap();
             in_type.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).unwrap();
-            in_type.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_VP90).unwrap();
+            in_type.SetGUID(&MF_MT_SUBTYPE, &own_subtype(VideoCodec::Vp9)).unwrap();
             in_type.SetUINT64(&MF_MT_FRAME_SIZE, (64 << 32) | 48).unwrap();
             in_type.SetUINT64(&MF_MT_FRAME_RATE, (30 << 32) | 1).unwrap();
             t.SetInputType(0, &in_type, 0).expect("ours is the first listed: it takes VP9");
@@ -1255,14 +1327,15 @@ mod tests {
         }
     }
 
-    /// Our transform, as the topology finds it first for `codec`.
+    /// Our transform of `codec` (its subtype), as the topology finds it first for our subtype of it.
     ///
     /// # Safety
-    /// Media Foundation started, ours registered for VP9.
+    /// Media Foundation started, ours registered for the codec.
     unsafe fn our_transform(codec: GUID) -> IMFTransform {
+        let ours = CODECS.into_iter().find(|&c| subtype(c) == codec).map_or(codec, own_subtype);
         // SAFETY: the enumeration's array read, each released, the array freed.
         unsafe {
-            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: codec };
+            let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: ours };
             let flags = MFT_ENUM_FLAG(MFT_ENUM_FLAG_ALL.0 | MFT_ENUM_FLAG_SORTANDFILTER.0);
             let (mut list, mut n): (*mut Option<IMFActivate>, u32) = (std::ptr::null_mut(), 0);
             MFTEnumEx(MFT_CATEGORY_VIDEO_DECODER, flags, Some(&input), None, &mut list, &mut n).unwrap();
@@ -1314,6 +1387,11 @@ mod tests {
                 t.SetInputType(0, &on_type, MFT_SET_TYPE_TEST_ONLY.0 as u32).is_ok(),
                 !system_decoder(VideoCodec::Vp9),
                 "ON's session: ours only without Windows' own"
+            );
+            on.set_windows_decodes(false);
+            assert!(
+                t.SetInputType(0, &on_type, MFT_SET_TYPE_TEST_ONLY.0 as u32).is_ok(),
+                "ON's session of a stream Windows' decoders don't decode right (4:4:4, 12 bits...): ours"
             );
             t.SetInputType(0, &prefer_type, 0).expect("PREFER's session: ours");
             assert_eq!((prefer.taken.load(Ordering::Relaxed), off.taken.load(Ordering::Relaxed)), (1, 0));

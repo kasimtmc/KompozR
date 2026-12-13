@@ -165,6 +165,86 @@ fn vp9_is_key_frame(data: &[u8]) -> bool {
     read() == 0
 }
 
+/// (stage 18) What a stream's pictures are, as its headers say (no decoding): what a platform looks at before
+/// handing it to a decoder of its own that may take only some (Windows' VP9 and AV1 decoders: 4:2:0 at 8 or 10 bits).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StreamLayout {
+    /// 8, 10 or 12.
+    pub bit_depth: u8,
+    /// Chroma's subsampling, log2 across and down: (1, 1) 4:2:0, (1, 0) 4:2:2, (0, 1) 4:4:0, (0, 0) 4:4:4.
+    pub chroma_shift: (u8, u8),
+    /// Luma alone.
+    pub monochrome: bool,
+    /// G, B, R planes (VP9's sRGB colour space, AV1's identity matrix), not Y'CbCr.
+    pub rgb: bool,
+}
+
+/// (stage 18) The layout of a stream of `codec` from its decoder's `config` (AV1's `av1C`) and its first key frame:
+/// none where they don't say (Theora's headers aren't read here).
+pub fn stream_layout(codec: VideoCodec, config: &[u8], key_frame: &[u8]) -> Option<StreamLayout> {
+    match codec {
+        VideoCodec::Vp8 => Some(StreamLayout { bit_depth: 8, chroma_shift: (1, 1), monochrome: false, rgb: false }),
+        VideoCodec::Vp9 => vp9_layout(key_frame),
+        #[cfg(feature = "av1")]
+        VideoCodec::Av1 => {
+            // (the key frame's sequence header, else the av1C record's configOBUs, after its 4 bytes)
+            let info = kompoz_av1::parse_sequence_header(key_frame)
+                .or_else(|_| kompoz_av1::parse_sequence_header(config.get(4..).unwrap_or_default()))
+                .ok()?;
+            Some(StreamLayout {
+                bit_depth: info.bit_depth,
+                chroma_shift: (info.subsampling.x, info.subsampling.y),
+                monochrome: info.monochrome,
+                rgb: info.color.h273.2 == 0,
+            })
+        }
+        _ => {
+            let _ = config;
+            None
+        }
+    }
+}
+
+/// A VP9 key frame's colour configuration (VP9 bitstream 6.2: the uncompressed header's color_config); none for
+/// other frames.
+fn vp9_layout(data: &[u8]) -> Option<StreamLayout> {
+    let mut at = 0usize;
+    let mut read = |n: usize| -> Option<u32> {
+        let mut v = 0;
+        for _ in 0..n {
+            let byte = *data.get(at / 8)?;
+            v = (v << 1) | u32::from((byte >> (7 - at % 8)) & 1);
+            at += 1;
+        }
+        Some(v)
+    };
+    if read(2)? != 2 {
+        return None;
+    }
+    let profile = read(1)? | (read(1)? << 1);
+    if profile == 3 && read(1)? != 0 {
+        return None;
+    }
+    // (show_existing_frame, then frame_type: 0 a key frame; show_frame, error_resilient_mode; the sync code)
+    if read(1)? != 0 || read(1)? != 0 {
+        return None;
+    }
+    read(2)?;
+    if read(24)? != 0x49_83_42 {
+        return None;
+    }
+    let bit_depth = if profile >= 2 { if read(1)? == 1 { 12 } else { 10 } } else { 8 };
+    // (color_space 7: sRGB, G, B, R planes, 4:4:4)
+    let rgb = read(3)? == 7;
+    let chroma_shift = if rgb {
+        (0, 0)
+    } else {
+        read(1)?;
+        if profile == 1 || profile == 3 { (read(1)? as u8, read(1)? as u8) } else { (1, 1) }
+    };
+    Some(StreamLayout { bit_depth, chroma_shift, monochrome: false, rgb })
+}
+
 /// Whether an AV1 temporal unit carries a sequence header (what an encoder puts before each key frame, where
 /// decoding can start): its OBUs walked (AV1 5.3, low-overhead format).
 fn av1_has_sequence_header(mut data: &[u8]) -> bool {

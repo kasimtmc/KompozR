@@ -214,6 +214,16 @@ fn main() {
                     move || own_decoders::ivf_plays_on_kompoz_engine(&dir)
                 }),
             ),
+            ("windows_decoders_play_and_seek", Box::new(own_decoders::windows_decoders_play_and_seek)),
+            ("kompoz_hdr_frames_come_as_decoded", Box::new(own_decoders::kompoz_hdr_frames_come_as_decoded)),
+            ("thumbnails_are_the_frames_shown", Box::new(own_decoders::thumbnails_are_the_frames_shown)),
+            (
+                "every_layout_shows_as_ffmpeg_converts_it",
+                Box::new({
+                    let dir = dir.clone();
+                    move || own_decoders::every_layout_shows_as_ffmpeg_converts_it(&dir)
+                }),
+            ),
             (
                 "kompoz_sound_decoders_play_and_seek",
                 Box::new({

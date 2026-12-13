@@ -178,6 +178,17 @@ pub fn the_mode_chooses_the_decoder() {
         prefer.player.seek_to_millis(500);
         let (shown, format) = shown_frame(&prefer, &output, Duration::from_secs(5), 5);
         assert_eq!((shown, format), (Some(5), Some(VideoPixelFormat::I420)), "{clip}: PREFER's frames");
+        // (stage 18) An OFF and an ON player opened while the PREFER one lives (ours registered): Windows' decoder
+        // for them where Windows has one — the topology isn't sent to ours.
+        for mode in [ExtensionRendererMode::OFF, ExtensionRendererMode::ON] {
+            let (ok, playable, ours, t) = open(mode, &path);
+            println!("  {clip}: {mode:?} beside PREFER: {:?}, KompozR's {ours}", t.player.error());
+            if windows_has {
+                assert!(ok && playable && !ours, "{clip}: {mode:?} beside PREFER: Windows' ({:?})", t.player.error());
+            } else {
+                assert_eq!(ok && playable, mode == ExtensionRendererMode::ON, "{clip}: {mode:?} beside PREFER");
+            }
+        }
         if windows_has {
             let off = &_off;
             let output = off.player.video_output().expect("a video output");
@@ -368,4 +379,353 @@ pub fn a_playlist_of_kompoz_decoded_items_goes_on() {
     });
     let frame = frame.into_inner().expect("the second item's frame");
     assert!(matches!(frame.buffer, VideoBuffer::Planes { .. }), "{frame:?}");
+}
+
+/// The picture of frame `frame` (at `ms`), shown after an exact seek there: `None` where it doesn't come.
+fn picture_at(t: &common::Player, output: &VideoOutput, ms: i64, frame: i64) -> Option<(i32, i32, Vec<u8>)> {
+    t.player.seek_to_millis(ms);
+    let picture = RefCell::new(None);
+    t.until(Duration::from_secs(5), |_| {
+        if let Some(f) = common::take_gpu_frame(output) {
+            let (w, h, rgba) = common::picture_of(&f).expect("the frame read");
+            if frame_number(w as usize, &rgba) == frame {
+                *picture.borrow_mut() = Some((w, h, rgba));
+            }
+        }
+        picture.borrow().is_some()
+    });
+    picture.into_inner()
+}
+
+/// AV1, VP9 and VP8 played by Windows' own decoders (OFF: a Store extension's, the GPU's) inside the media engine,
+/// where this Windows has them: the first frame paused, exact seeks to the frame there, key-frame seeks, the end on
+/// the clock; and their colours — the bars and the black of a frame — as KompozR's decoder shows the same frame
+/// (PREFER), within what the media engine's conversion rounds by.
+pub fn windows_decoders_play_and_seek() {
+    common::start_gpu();
+    for clip in ["sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv"] {
+        let path = common::fixtures().join(clip);
+        let (ok, windows_has, ours, t) = open(ExtensionRendererMode::OFF, &path);
+        assert!(!ours, "{clip}: OFF never takes KompozR's");
+        if !windows_has {
+            println!("  {clip}: no decoder of Windows' own here ({:?}): left out", t.player.error());
+            continue;
+        }
+        let p = &t.player;
+        assert!(ok, "{clip}: {:?}", p.error());
+        assert_eq!((p.video_width(), p.video_height()), (160, 96), "{clip}");
+        let output = p.video_output().expect("a video output");
+        let (first, format) = shown_frame(&t, &output, Duration::from_secs(5), 0);
+        assert_eq!(first, Some(0), "{clip}: the first frame");
+        assert_ne!(format, Some(VideoPixelFormat::I420), "{clip}: Windows' frames (the engine's conversion)");
+        for (ms, frame) in [(1_250, 12), (450, 4), (1_900, 19), (0, 0)] {
+            p.seek_to_millis(ms);
+            let (shown, _) = shown_frame(&t, &output, Duration::from_secs(5), frame);
+            assert_eq!(shown, Some(frame), "{clip}: an exact seek to {ms} ms shows frame {frame}");
+        }
+        p.set_seek_mode(SeekMode::CLOSEST_SYNC);
+        p.seek_to_millis(1_300);
+        t.wait(Duration::from_millis(800));
+        assert_eq!(p.position_ms(), 1_000, "{clip}: a key-frame seek to 1.3 s lands on the key frame at 1 s");
+        let (shown, _) = shown_frame(&t, &output, Duration::from_secs(5), 10);
+        assert_eq!(shown, Some(10), "{clip}: the key frame shows");
+        p.set_seek_mode(SeekMode::EXACT);
+        // The colours: frame 5 as Windows' decoder and the engine show it, and as KompozR's decoder does.
+        let windows = picture_at(&t, &output, 500, 5).unwrap_or_else(|| panic!("{clip}: OFF's frame 5"));
+        let (_, _, _, prefer) = open(ExtensionRendererMode::PREFER, &path);
+        let prefer_output = prefer.player.video_output().expect("a video output");
+        let kompoz = picture_at(&prefer, &prefer_output, 500, 5).unwrap_or_else(|| panic!("{clip}: PREFER's frame 5"));
+        assert_eq!((windows.0, windows.1), (kompoz.0, kompoz.1), "{clip}: the same size");
+        // (the middles of the white bar, of the black under the bars, of the frame's white bar and of the black beside
+        // it: away from edges, where chroma's filters differ. Grey whatever the matrix: the clips say none, and a
+        // matrix guessed — BT.709 by Media Foundation, BT.601 by KompozR for a picture this small — changes the
+        // coloured bars, which are printed. every_layout_shows_as_ffmpeg_converts_it checks colours where the
+        // container says them.)
+        let grey = [(20, 24), (80, 56), (20, 76), (150, 90)];
+        let bars = [(60, 24), (100, 24), (140, 24)];
+        let at = |rgba: &[u8], (x, y): (usize, usize)| -> [u8; 3] {
+            let i = (y * 160 + x) * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2]]
+        };
+        let worst = grey
+            .iter()
+            .map(|&s| (0..3).map(|c| (at(&windows.2, s)[c] as i32 - at(&kompoz.2, s)[c] as i32).abs()).max().unwrap())
+            .max()
+            .unwrap();
+        println!(
+            "  {clip}: frame 5's white and black by Windows' decoder {:?}, by KompozR's {:?} (off by {worst} at most); \
+             its yellow, green and red bars {:?} and {:?}",
+            grey.map(|s| at(&windows.2, s)),
+            grey.map(|s| at(&kompoz.2, s)),
+            bars.map(|s| at(&windows.2, s)),
+            bars.map(|s| at(&kompoz.2, s))
+        );
+        assert!(worst <= 6, "{clip}: Windows' decoder's whites and blacks are KompozR's (off by {worst})");
+        drop(prefer);
+        let ended = Rc::new(Cell::new(false));
+        let e = ended.clone();
+        p.set_on_playback_ended(Some(Rc::new(move || e.set(true))));
+        p.seek_to_millis(1_000);
+        let started = Instant::now();
+        p.play();
+        assert!(t.until(Duration::from_secs(10), |_| ended.get()), "{clip}: ends");
+        assert!(started.elapsed() > Duration::from_millis(700), "{clip}: played on the clock");
+        assert_eq!(p.error(), None, "{clip}");
+    }
+}
+
+/// HDR10 VP9 and AV1 decoded by KompozR's decoder inside the media engine (PREFER): their frames come as decoded
+/// (10-bit planes in memory, PQ, BT.2020, HDR10's metadata) and show each quadrant tone mapped as the
+/// specifications say — as Windows' decoders' do through the media engine's raw frames.
+pub fn kompoz_hdr_frames_come_as_decoded() {
+    let before = kompoz_decoders_opened();
+    common::hdr_media_comes_to_the_gpu_as_decoded(
+        engine(ExtensionRendererMode::PREFER),
+        &common::HdrExpect {
+            clips: vec!["vp9-hdr10.webm", "av1-hdr10.mkv"],
+            buffer: |f| matches!(f.buffer, VideoBuffer::Planes { .. }) && f.format == VideoPixelFormat::I010,
+            engine: "Media Foundation (KompozR's decoders)",
+        },
+    );
+    assert!(kompoz_decoders_opened() >= before + 2, "KompozR's decoder decoded both");
+}
+
+/// Thumbnails (the engine's frame decoder) in every mode: AV1, VP9 and VP8 at their time (the frame there, by
+/// KompozR's decoder or Windows'), and HDR — HEVC, VP9 and AV1 HDR10, HLG — tone mapped for an SDR picture as the
+/// player shows it (each quadrant within a few codes of the specifications' colour), never the bare PQ / HLG codes
+/// made RGB.
+pub fn thumbnails_are_the_frames_shown() {
+    for mode in [ExtensionRendererMode::PREFER, ExtensionRendererMode::ON, ExtensionRendererMode::OFF] {
+        let decoder = engine(mode).frame_decoder().expect("frames decoded");
+        for clip in ["sw-vp9.webm", "sw-vp8.webm", "sw-av1.mkv"] {
+            let path = common::fixtures().join(clip).display().to_string();
+            let Some(frame) = decoder(&path, 1_250, &Default::default()) else {
+                println!("  {clip}: {mode:?}: no thumbnail (no decoder in this mode)");
+                assert_eq!(mode, ExtensionRendererMode::OFF, "{clip}: {mode:?} has a decoder");
+                continue;
+            };
+            assert_eq!((frame.width, frame.height), (160, 96), "{clip}: {mode:?}");
+            assert_eq!(frame_number(160, &frame.rgba), 12, "{clip}: {mode:?}: the frame at 1.25 s");
+        }
+        let pq = [[509, 512, 512], [573, 512, 512], [723, 512, 512], [567, 477, 537]];
+        let hlg = [[283, 512, 512], [502, 512, 512], [721, 512, 512], [706, 438, 566]];
+        for clip in ["hdr10.mp4", "hlg.mp4", "vp9-hdr10.webm", "av1-hdr10.mkv"] {
+            let path = common::fixtures().join(clip).display().to_string();
+            let Some(frame) = decoder(&path, 500, &Default::default()) else {
+                println!("  {clip}: {mode:?}: no thumbnail (no decoder in this mode)");
+                assert_eq!(mode, ExtensionRendererMode::OFF, "{clip}: {mode:?} has a decoder");
+                continue;
+            };
+            assert_eq!((frame.width, frame.height), (128, 96), "{clip}: {mode:?}");
+            let is_hlg = clip.starts_with("hlg");
+            let color = kompoz_media_engine::VideoColor::from_h273(9, if is_hlg { 18 } else { 16 }, 9, false, 96);
+            let want = common::expected_quadrants(if is_hlg { hlg } else { pq }, color);
+            let shown: Vec<[u8; 3]> = [(32, 24), (96, 24), (32, 72), (96, 72)]
+                .iter()
+                .map(|&(x, y)| {
+                    let i = (y * 128 + x) * 4;
+                    [frame.rgba[i], frame.rgba[i + 1], frame.rgba[i + 2]]
+                })
+                .collect();
+            println!(
+                "  {clip}: {mode:?}: thumbnail quadrants {shown:?}, want {:?}",
+                want.iter().map(|w| [w[0], w[1], w[2]]).collect::<Vec<_>>()
+            );
+            for (q, got) in shown.iter().enumerate() {
+                let off = (0..3).map(|c| (got[c] as i32 - want[q][c] as i32).abs()).max().unwrap();
+                assert!(off <= 3, "{clip}: {mode:?}: quadrant {q} shows {got:?}, want {:?}", &want[q][..3]);
+            }
+        }
+    }
+}
+
+/// How a picture differs from what it should be: the largest difference of a channel, where, and the mean.
+fn difference(w: i32, h: i32, got: &[u8], want: impl Fn(i32, i32) -> [u8; 3]) -> (i32, (i32, i32), f64) {
+    let (mut worst, mut at, mut total) = (0, (0, 0), 0i64);
+    for y in 0..h {
+        for x in 0..w {
+            let (i, v) = (((y * w + x) * 4) as usize, want(x, y));
+            for c in 0..3 {
+                let d = (got[i + c] as i32 - v[c] as i32).abs();
+                total += d as i64;
+                if d > worst {
+                    (worst, at) = (d, (x, y));
+                }
+            }
+        }
+    }
+    (worst, at, total as f64 / (w * h * 3).max(1) as f64)
+}
+
+/// (stage 18) Every layout of the pixel formats' fixtures (kompoz-gpu's tests/video: AV1 and VP9 4:2:0, 4:2:2,
+/// 4:4:0, 4:4:4 at 8, 10 and 12 bits, G, B, R planes, luma alone, an odd size, PQ and HLG; Theora's three) played in
+/// the media engine — the IVFs in Matroska (made with FFmpeg, or found in `KOMPOZ_TEST_PIXFMT_DIR`), Theora's Ogg
+/// as it is — in each mode: PREFER and ON must play every one (ON with KompozR's decoder where Windows' refuses the
+/// stream); OFF plays what Windows' decoders take. The first frame paused is compared with FFmpeg's own conversion
+/// of it (SDR; HDR's with the CPU's model of the renderer, which tests/gpu checks against FFmpeg's): KompozR's frames
+/// drawn by this machine's GPU within a few codes of 255 (as tests/gpu allows), the media engine's conversion of
+/// Windows' decoders' within what its filters round by; the picture's size exact (no edge lost or added on the odd
+/// one).
+pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
+    common::start_gpu();
+    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+    let out = std::env::var_os("KOMPOZ_TEST_PIXFMT_DIR").map(PathBuf::from).unwrap_or_else(|| dir.join("pixfmt"));
+    let _ = std::fs::create_dir_all(&out);
+    let mut names: Vec<String> = std::fs::read_dir(&videos)
+        .expect("kompoz-gpu's tests/video")
+        .filter_map(|e| e.ok()?.path().file_name()?.to_str()?.strip_suffix(".gbr16").map(str::to_string))
+        .collect();
+    names.sort();
+    // (each stream's colours as make.sh made it — "make <name> <codec> <pix_fmt> <matrix> <range> <primaries>
+    // <transfer> <siting> <size>" —, told by the container as a muxer of the encoder's output tells them: VP9's
+    // bitstream has no primaries, transfer or siting, IVF no colours at all)
+    let make = std::fs::read_to_string(videos.join("make.sh")).expect("tests/video/make.sh");
+    let tags = |name: &str| -> Option<Vec<String>> {
+        let line = make.lines().find(|l| l.split_whitespace().take(2).eq(["make", name]))?;
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let (matrix, range, primaries, transfer, siting) = (f[4], f[5], f[6], f[7], f[8]);
+        // (the identity matrix: FFmpeg's option names it "rgb", its pixel formats "gbr")
+        let matrix = if matrix == "gbr" { "rgb" } else { matrix };
+        Some(
+            [
+                ("-colorspace", matrix),
+                ("-color_range", range),
+                ("-color_primaries", primaries),
+                ("-color_trc", transfer),
+                ("-chroma_sample_location", siting),
+            ]
+            .iter()
+            .flat_map(|(k, v)| [k.to_string(), v.to_string()])
+            .collect(),
+        )
+    };
+    let mut failures = Vec::new();
+    // (what Windows' own decoders and video processor get wrong: told, not failed — KompozR's decoders are the fix)
+    let mut windows_limits = Vec::new();
+    let mut checked = 0;
+    for name in &names {
+        let source = if name.starts_with("theora") {
+            videos.join(format!("{name}.ogv"))
+        } else {
+            let mkv = out.join(format!("{name}.mkv"));
+            let ivf = videos.join(format!("{name}.ivf")).display().to_string();
+            let mut args = vec!["-i".to_string(), ivf, "-c".into(), "copy".into()];
+            args.extend(tags(name).unwrap_or_else(|| panic!("{name}: not in make.sh")));
+            if !made(&mkv, &[], &args.iter().map(String::as_str).collect::<Vec<_>>()) {
+                println!("  {name}: no FFmpeg to put it in Matroska: left out");
+                continue;
+            }
+            mkv
+        };
+        let reference = std::fs::read(videos.join(format!("{name}.gbr16"))).expect("the reference");
+        let sdr = !(name.contains("-pq-") || name.contains("-hlg-"));
+        // (stage 18) whether Windows' decoders decode the layout right — 4:2:0 at 8 or 10 bits, AV1's 8-bit luma
+        // alone, Theora —: ON has KompozR's decode the others
+        let windows_layout = name.starts_with("theora")
+            || ["-420-8", "-420-10", "-pq-10", "-hlg-10"].iter().any(|l| name.contains(l))
+            || name == "av1-gray-8";
+        for mode in [ExtensionRendererMode::PREFER, ExtensionRendererMode::ON, ExtensionRendererMode::OFF] {
+            let (ok, playable, ours, t) = open(mode, &source);
+            if !(ok && playable) {
+                println!("  {name}: {mode:?}: not played ({:?}, playable {playable})", t.player.error());
+                if mode != ExtensionRendererMode::OFF {
+                    failures.push(format!("{name}: {mode:?} doesn't play it ({:?})", t.player.error()));
+                }
+                continue;
+            }
+            let output = t.player.video_output().expect("a video output");
+            let Some(frame) = common::next_gpu_frame(&t, &output, Duration::from_secs(5), |_| true) else {
+                failures.push(format!("{name}: {mode:?}: no frame"));
+                continue;
+            };
+            let (w, h) = frame.display_size;
+            if reference.len() != (w * h * 6) as usize {
+                failures.push(format!("{name}: {mode:?}: {w} x {h}, a reference of {} bytes", reference.len()));
+                continue;
+            }
+            let ffmpeg = |x: i32, y: i32| -> [u8; 3] {
+                let sample = |plane: i32| {
+                    let i = ((plane * h + y) * w + x) as usize * 2;
+                    let v = u16::from_le_bytes([reference[i], reference[i + 1]]) as f64 / 65535.0;
+                    (v.clamp(0.0, 1.0) * 255.0).round() as u8
+                };
+                [sample(2), sample(0), sample(1)]
+            };
+            let kompoz = matches!(frame.buffer, VideoBuffer::Planes { .. });
+            let (_, _, model) = common::picture_of(&frame).expect("the frame read");
+            let Some((_, _, drawn)) = common::gpu_picture_of(&frame) else {
+                failures.push(format!("{name}: {mode:?}: no GPU to draw it"));
+                continue;
+            };
+            let filtered8 = frame.format.sample_bytes() == 1 && frame.format.chroma_shift() != (0, 0);
+            let pixel = |p: &[u8], x: i32, y: i32| {
+                let i = ((y * w + x) * 4) as usize;
+                [p[i], p[i + 1], p[i + 2]]
+            };
+            // What the frame is compared with: FFmpeg's conversion (SDR), else the CPU's model of the renderer.
+            let (worst, at, mean) = if sdr {
+                difference(w, h, &drawn, ffmpeg)
+            } else {
+                difference(w, h, &drawn, |x, y| pixel(&model, x, y))
+            };
+            let (model_worst, _, model_mean) = difference(w, h, &drawn, |x, y| pixel(&model, x, y));
+            println!(
+                "  {name}: {mode:?} ({}, {:?} {w} x {h}): {} off by {worst} at most ({at:?}), {mean:.3} on average; \
+                 the GPU from the CPU's model by {model_worst}, {model_mean:.3}",
+                if ours || kompoz { "KompozR's decoder" } else { "Windows' decoder" },
+                frame.format,
+                if sdr { "FFmpeg's" } else { "the model's" },
+            );
+            checked += 1;
+            if !kompoz && !windows_layout {
+                // (stage 18) a layout Windows' decoders take but don't decode right: only OFF has them decode it
+                if mode != ExtensionRendererMode::OFF {
+                    failures.push(format!("{name}: {mode:?}: Windows' decoder, which doesn't decode the layout"));
+                }
+                windows_limits.push(format!("{name}: {mode:?}: off by {worst}, {mean:.1} on average"));
+                continue;
+            }
+            if !kompoz && sdr && (w % 2 == 1 || h % 2 == 1 || name.ends_with("-top")) {
+                // (Windows' VP9 decoder gives an odd-sized picture rounded up, the media engine stretching it back;
+                // Windows' Matroska source doesn't tell the chroma's siting: the video processor's, MPEG-2's, used)
+                windows_limits.push(format!("{name}: {mode:?}: off by {worst}, {mean:.1} on average"));
+                continue;
+            }
+            // (Windows' AV1 and VP9 decoders give frames padded below, the media engine's video processor filling
+            // the last chroma row's two lines from the padding: compared above them, the full picture told)
+            let (worst, at, mean) = if !kompoz && sdr && !name.starts_with("theora") {
+                if worst > 16 {
+                    windows_limits.push(format!("{name}: {mode:?}: its last two lines off by {worst}"));
+                }
+                difference(w, h - 2, &drawn, ffmpeg)
+            } else {
+                (worst, at, mean)
+            };
+            let (allowed, allowed_mean) = match (kompoz, sdr, filtered8) {
+                (true, true, true) => (4, 0.75),
+                (true, true, false) => (2, 0.75),
+                (true, false, _) => (if filtered8 { 3 } else { 1 }, 0.5),
+                // (the media engine's video processor: its own chroma filter, siting and rounding, 8 bits out)
+                (false, _, _) => (16, 3.5),
+            };
+            if !kompoz {
+                println!("    (Windows' decoder: compared: off by {worst} at most ({at:?}), {mean:.3} on average)");
+            }
+            if worst > allowed || mean > allowed_mean {
+                failures.push(format!(
+                    "{name}: {mode:?}: off by {worst} at {at:?} ({:?}, want {:?}), {mean:.3} on average",
+                    pixel(&drawn, at.0, at.1),
+                    if sdr { ffmpeg(at.0, at.1) } else { pixel(&model, at.0, at.1) }
+                ));
+            }
+            if kompoz && (model_worst > if filtered8 { 3 } else { 1 } || model_mean > 0.5) {
+                failures.push(format!("{name}: {mode:?}: the GPU off the CPU's model by {model_worst}"));
+            }
+        }
+    }
+    println!("  {checked} pictures checked; Windows' own decoders' limits ({}):", windows_limits.len());
+    for limit in &windows_limits {
+        println!("    {limit}");
+    }
+    assert!(failures.is_empty(), "{} failed:\n{}", failures.len(), failures.join("\n"));
 }

@@ -196,6 +196,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `ExtensionRendererMode` (Media3's `OFF`, `ON`, `PREFER`; `create_media_playback_state(extension_renderer_mode = …)`,
   Kotlin `extensionRendererMode`) chooses per player: `ON`, the default, uses KompozR's decoders only where the
   platform's can't; `PREFER` always; `OFF` never (such a track is then not playable).
+- Windows: `ON` also uses KompozR's decoders for AV1 and VP9 streams Windows' own decoders (the Store's AV1 and VP9
+  extensions) take but decode wrong — 4:2:2, 4:4:0, 4:4:4, G/B/R planes, 12 bits, AV1's 10-bit luma alone (the
+  picture came out garbled) —, read from the file's headers as it opens. KompozR's decoders are registered for a
+  subtype of their own given only to the sessions that use them, so players of different modes side by side each get
+  their own decoder.
+- Windows: thumbnails of HDR10 and HLG videos are tone mapped as the player shows them (they came washed out), in every
+  mode; a BT.601 video decoded by Windows' AV1 or VP9 decoder shows with BT.601 colours (it showed as BT.709); a
+  Matroska stream's BT.709 transfer is read as BT.709 (Windows' source names it gamma 2.2).
 - KompozR's own engine plays sound: the sound tracks of Matroska/WebM, Ogg, MP4, QuickTime, FLAC, MP3 and WAV files,
   decoded on a worker, with the session's equalizer, loudness, volume, speed (pitch kept or not) and silence skipping,
   on the platform's output (Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web, none headless); the
