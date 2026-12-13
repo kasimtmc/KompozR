@@ -38,7 +38,10 @@ does; a difference that isn't listed is a bug worth reporting.
 
 ## Windows
 
-Windows has been run on GitHub's `windows-latest` runners and under wine only, never by hand on a real machine.
+Windows has been run on GitHub's `windows-latest` runners, under wine, and (stage 18) on one real PC (Windows 11, Ryzen 5
+7600, Radeon RX 6600 and the Ryzen's Radeon iGPU): its media (Media Foundation's and KompozR's decoders, HDR10, HLG,
+Dolby Vision, the native video layer, the sound, Bluetooth headphones), the platform crate's tests and the showcase,
+looked at by hand. The rest below has not been tried by hand.
 
 - Pens (pressure curve, eraser, barrel button, hover), touch screens and precision touchpads (pinch, pan, fling):
   CI only injects one touch tap and one pen press.
@@ -106,7 +109,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - Backends: Vulkan, Metal and WebGPU only; no OpenGL ES or WebGL 2 (see Android and Web).
 - Metal has run only on CI's virtual Macs, never on Apple silicon or an AMD/Intel Mac GPU.
-- Windows has run on lavapipe (software Vulkan) in CI and under wine; no real Windows GPU driver has been tried.
+- Windows has run on lavapipe (software Vulkan) in CI and under wine, and on one real GPU driver (AMD's, a Radeon
+  RX 6600 with the Ryzen's iGPU); NVIDIA's and Intel's Windows drivers have not been tried.
 - Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
   and have not been investigated; a font's first use by the hinter takes about 34 ms of one frame.
 - On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another

@@ -41,8 +41,10 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 
 ## Windows
 
-Windows yalnızca GitHub'ın `windows-latest` çalıştırıcılarında ve wine altında çalıştı, gerçek bir makinede elle
-hiç denenmedi.
+Windows GitHub'ın `windows-latest` çalıştırıcılarında, wine altında ve (18. aşamada) gerçek bir bilgisayarda çalıştı
+(Windows 11, Ryzen 5 7600, Radeon RX 6600 ve Ryzen'in Radeon tümleşik GPU'su): medyası (Media Foundation'ın ve
+KompozR'ın çözücüleri, HDR10, HLG, Dolby Vision, yerel video katmanı, ses, Bluetooth kulaklık), platform paketinin
+testleri ve gösteri uygulaması elle bakılarak. Aşağıdakiler elle denenmedi.
 
 - Kalemler (basınç eğrisi, silgi, yan düğme, havada tutma), dokunmatik ekranlar ve hassas dokunmatik yüzeyler
   (kıstırma, kaydırma, savurma): sürekli tümleştirme yalnızca bir dokunuş ve bir kalem basışı gönderir.
@@ -116,8 +118,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Arka uçlar: yalnızca Vulkan, Metal ve WebGPU; OpenGL ES ya da WebGL 2 yok (Android ve Web'e bakın).
 - Metal yalnızca sürekli tümleştirmenin sanal Mac'lerinde çalıştı; Apple işlemcili ya da AMD/Intel GPU'lu bir
   Mac'te hiç çalışmadı.
-- Windows, sürekli tümleştirmede lavapipe (yazılımla Vulkan) üzerinde ve wine altında çalıştı; gerçek bir Windows
-  GPU sürücüsü denenmedi.
+- Windows, sürekli tümleştirmede lavapipe (yazılımla Vulkan) üzerinde, wine altında ve gerçek bir GPU sürücüsünde
+  (AMD'ninki: Radeon RX 6600 ve Ryzen'in tümleşik GPU'su) çalıştı; NVIDIA'nın ve Intel'in Windows sürücüleri denenmedi.
 - Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
   kareler görüldü; araştırılmadı. Bir yazı tipinin ipuçlayıcıdaki ilk kullanımı bir karenin yaklaşık 34 ms'sini alır.
 - Bir NVIDIA RTX GPU'da çizgiyle çizilmiş bir yolun son pikselinin saydamlığı çizicinin bir durumunda 18, ötekinde 17
