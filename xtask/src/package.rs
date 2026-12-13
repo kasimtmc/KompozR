@@ -17,7 +17,7 @@
 //! cargo xtask package android [common] [--abi <abi>]… [--online]
 //!     the debug-signed APK, arm64-v8a and x86_64 (the app's own android/ Gradle project, else the showcase's
 //!     hosting the crate's library; Gradle offline unless --online) (android.rs)
-//! cargo xtask package web     [common] [--firefox]
+//! cargo xtask package web     [common] [--firefox | --webkit]
 //!     the static page (index.html, its JavaScript, the module) as a .zip, served as it is by any server (web.rs)
 //!
 //! common: [--package <crate> | --manifest-path <Cargo.toml>] [--bin <name>] [--target <triple>]
@@ -49,7 +49,7 @@ const USAGE: &str = "usage: cargo xtask package linux|windows|macos|android|web 
                      <Cargo.toml>] [--bin <name>] [--target <triple>] [--profile <name>] [--out <dir>] [--no-build] \
                      [--check] | linux: [--no-appimage] [--no-flatpak | --flatpak] | windows: [--lavapipe <dir>] \
                      [--vulkan-loader <dll>] [--no-software-driver] | macos: [--no-dmg] | android: [--abi <abi>]… \
-                     [--online] | web: [--firefox]";
+                     [--online] | web: [--firefox | --webkit]";
 
 /// Whether the Flatpak is built.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,7 +77,8 @@ pub(crate) struct Options {
     pub windows: Vec<String>,
     pub abis: Vec<String>,
     pub online: bool,
-    pub firefox: bool,
+    /// The browser the web page is checked in.
+    pub browser: crate::web_gpu_test::Browser,
 }
 
 pub(crate) fn parse_options(args: &[&str]) -> Result<Options, String> {
@@ -100,7 +101,7 @@ pub(crate) fn parse_options(args: &[&str]) -> Result<Options, String> {
         windows: Vec::new(),
         abis: Vec::new(),
         online: false,
-        firefox: false,
+        browser: crate::web_gpu_test::Browser::Chrome,
     };
     let mut it = rest.iter();
     while let Some(&arg) = it.next() {
@@ -125,7 +126,8 @@ pub(crate) fn parse_options(args: &[&str]) -> Result<Options, String> {
             "--no-software-driver" if o.platform == "windows" => o.windows.push(arg.to_string()),
             "--abi" if o.platform == "android" => o.abis.push(value()?),
             "--online" if o.platform == "android" => o.online = true,
-            "--firefox" if o.platform == "web" => o.firefox = true,
+            "--firefox" if o.platform == "web" => o.browser = crate::web_gpu_test::Browser::Firefox,
+            "--webkit" if o.platform == "web" => o.browser = crate::web_gpu_test::Browser::WebKit,
             other => return Err(format!("{other}?\n{USAGE}")),
         }
     }

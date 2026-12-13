@@ -51,7 +51,7 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
             &app.package,
             &[("KOMPOZ_SCRIPT", super::CHECK_SCRIPT)],
             &run,
-            o.firefox,
+            o.browser,
         )?;
         let shot = run.join("check.png");
         let picture = crate::png::decode(&std::fs::read(&shot).map_err(|e| format!("{}: {e}", shot.display()))?)?;

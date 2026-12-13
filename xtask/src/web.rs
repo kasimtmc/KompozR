@@ -12,30 +12,33 @@
 //!   stopped: open the address it prints (the page's query is the app's environment: `?KOMPOZ_SCRIPT=…&LANG=tr_TR`).
 //!   With `--threads` the page is cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`,
 //!   `Cross-Origin-Embedder-Policy: require-corp` on every answer), as an app's own hosting makes it.
-//! - `test [--firefox] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by scripts
-//!   in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
-//!   `--firefox` — and headless natively (lavapipe), with the same scripts, fonts and environment: each shot the
-//!   page sends back is the native run's within the GPU goldens' three a channel (as Linux's display tests compare
-//!   a window's shots with the headless run's; kompoz-gpu's golden tests hold WebGPU to lavapipe the same way).
+//! - `test [--firefox|--webkit] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by
+//!   scripts in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
+//!   `--firefox`, WebKit (Safari's engine) with `--webkit` — and headless natively (lavapipe), with the same scripts,
+//!   fonts and environment: each shot the page sends back is the native run's within the GPU goldens' three a
+//!   channel (as Linux's display tests compare a window's shots with the headless run's; kompoz-gpu's golden tests
+//!   hold WebGPU to lavapipe the same way). A browser without WebGPU (WebKit on Linux) starts no app: told so, and
+//!   checked that the page says why.
 //!   What differs is kept in target/web-test/<app>/ (`<shot>.web.png`, `<shot>.diff.png`), with the browser's log.
 //!   The screen readers' mirror is checked too: dumped by the page as a screen reader reads it (its elements' roles,
 //!   names, places and states: target/web-test/<app>/web/*.aria.txt) where the script says, each holding what it
 //!   must, and the Counter's button activated through it as a screen reader does (its shot as natively the second
 //!   click's).
 //!
-//! - `webview-check [--firefox]`: the WebView's engine checked by examples/webview's check; `media-check
-//!   [--firefox] [--software]`: the media player's engine (a `<video>` per session) checked by the showcase's check on
-//!   its bundled clips, with a header and another origin's CORS served for it; (stage 18) pictures the browser doesn't
-//!   decode shown by KompozR's decoders (kompoz-platform's tests/media/make-software.sh's fixtures), once with
-//!   WebCodecs where the browser has it and once with KompozR's decoders in the module — `--software` those steps
-//!   alone —, and (both ways) once more cross-origin isolated, the threaded module decoding, with the decoding
-//!   benchmark (xtask/web-bench: the 1080p clip decoded flat out on one thread and on several).
+//! - `webview-check [--firefox|--webkit]`: the WebView's engine checked by examples/webview's check; `media-check
+//!   [--firefox|--webkit] [--software]`: the media player's engine (a `<video>` per session) checked by the
+//!   showcase's check on its bundled clips, with a header and another origin's CORS served for it; (stage 18) pictures
+//!   the browser doesn't decode shown by KompozR's decoders (kompoz-platform's tests/media/make-software.sh's
+//!   fixtures), once with WebCodecs where the browser has it and once with KompozR's decoders in the module —
+//!   `--software` those steps alone —, and (both ways) once more cross-origin isolated, the threaded module decoding,
+//!   with the decoding benchmark (xtask/web-bench: the 1080p clip decoded flat out on one thread and on several; it
+//!   draws nothing, so it runs in a browser without WebGPU too).
 //!
-//! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as `web-gpu-test` reads
-//! them. Nothing is downloaded: the browsers are the machine's.
+//! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEBKIT, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as
+//! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
 
 use crate::png::{self, Picture};
-use crate::web_gpu_test::{json_string, open_chrome, open_firefox, percent_decoded, percent_encoded, web_toolchain};
+use crate::web_gpu_test::{Browser, json_string, percent_decoded, percent_encoded, web_toolchain};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -98,12 +101,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             Ok(())
         }
         Some("test") => test(workspace, args, &plain[1..], release),
-        Some("webview-check") => webview_check(workspace, args.contains(&"--firefox"), release),
-        Some("media-check") => {
-            media_check(workspace, args.contains(&"--firefox"), release, args.contains(&"--software"))
-        }
-        _ => Err("web: build <app> [--threads] | serve <app> [--port <n>] [--threads] | test [--firefox] [--gpu] [--release] [apps…] | \
-                  webview-check [--firefox] [--release] | media-check [--firefox] [--release] [--software]"
+        Some("webview-check") => webview_check(workspace, Browser::of(args)?, release),
+        Some("media-check") => media_check(workspace, Browser::of(args)?, release, args.contains(&"--software")),
+        _ => Err("web: build <app> [--threads] | serve <app> [--port <n>] [--threads] | test [--firefox|--webkit] [--gpu] [--release] [apps…] | \
+                  webview-check [--firefox|--webkit] [--release] | media-check [--firefox|--webkit] [--release] [--software]"
             .into()),
     }
 }
@@ -697,7 +698,7 @@ fn run_native(binary: &Path, run: &Run, dir: &Path) -> Result<(), String> {
 }
 
 /// The app run in the browser by `run`'s script; its shots land in `dir`.
-fn run_web(dist: &Path, run: &Run, dir: &Path, firefox: bool, gpu: bool) -> Result<(), String> {
+fn run_web(dist: &Path, run: &Run, dir: &Path, engine: Browser, gpu: bool) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
@@ -713,13 +714,19 @@ fn run_web(dist: &Path, run: &Run, dir: &Path, firefox: bool, gpu: bool) -> Resu
         query.push(format!("KOMPOZ_WEB_DRIVE={}", percent_encoded(&drive)));
     }
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
-    watch_page(&run.app.name, &url, messages, dir, firefox, gpu)
+    watch_page(&run.app.name, &url, messages, dir, engine, gpu)
 }
 
 /// The page `dist` (its own files at the top, as a static server serves them) opened in a headless browser with
 /// `env` as its query and reporting (`KOMPOZ_WEB_REPORT=1`): its log followed until the app ends (well: `Ok`), the
 /// files it writes (its script's shots) landing in `dir`. The browser stopped at the end, whatever it was.
-pub(crate) fn run_page(dist: &Path, name: &str, env: &[(&str, &str)], dir: &Path, firefox: bool) -> Result<(), String> {
+pub(crate) fn run_page(
+    dist: &Path,
+    name: &str,
+    env: &[(&str, &str)],
+    dir: &Path,
+    engine: Browser,
+) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
@@ -729,7 +736,30 @@ pub(crate) fn run_page(dist: &Path, name: &str, env: &[(&str, &str)], dir: &Path
     let mut query: Vec<String> = env.iter().map(|(n, v)| format!("{n}={}", percent_encoded(v))).collect();
     query.push("KOMPOZ_WEB_REPORT=1".into());
     let url = format!("http://127.0.0.1:{port}/?{}", query.join("&"));
-    watch_page(name, &url, messages, dir, firefox, false)
+    watch_page(name, &url, messages, dir, engine, false)
+}
+
+/// A page's log read for a browser without WebGPU (WebKit on Linux; Safari before 26): the app can't start there,
+/// and its page must say why (app.js's `stopped`, sent as a `page: ` line).
+#[derive(Default)]
+struct NoWebGpu {
+    seen: bool,
+    said: bool,
+}
+
+impl NoWebGpu {
+    fn see(&mut self, line: &str) {
+        self.seen |= line.starts_with("kompoz: no WebGPU: ");
+        self.said |= line.starts_with("page: This browser can't show this app: it has no WebGPU");
+    }
+
+    /// Why the app didn't run, where it was this.
+    fn why(&self, engine: Browser) -> Option<String> {
+        self.seen.then(|| {
+            let said = if self.said { "the page says why" } else { "and the page doesn't say why" };
+            format!("{} has no WebGPU here: the app can't start ({said})", engine.name())
+        })
+    }
 }
 
 fn watch_page(
@@ -737,14 +767,15 @@ fn watch_page(
     url: &str,
     messages: mpsc::Receiver<Message>,
     dir: &Path,
-    firefox: bool,
+    engine: Browser,
     gpu: bool,
 ) -> Result<(), String> {
-    let mut browser = if firefox { open_firefox(dir, url)? } else { open_chrome(dir, url, gpu)? };
-    println!("web: {name} in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
+    let mut browser = engine.open(dir, url, gpu)?;
+    println!("web: {name} in {}: {url}", engine.name());
     let timeout = std::env::var("KOMPOZ_WEB_TIMEOUT").ok().and_then(|s| s.parse().ok()).unwrap_or(900u64);
     let deadline = Instant::now() + Duration::from_secs(timeout);
     let mut validation = false;
+    let mut no_webgpu = NoWebGpu::default();
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -752,11 +783,17 @@ fn watch_page(
         }
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
+                no_webgpu.see(&line);
                 validation |= line.contains("GPU validation") || line.contains("WebGPU:");
                 println!("  {line}");
             }
             Ok(Message::Done(0)) => break Ok(()),
-            Ok(Message::Done(code)) => break Err(format!("web test: {name} ended with {code}")),
+            Ok(Message::Done(code)) => {
+                break Err(match no_webgpu.why(engine) {
+                    Some(why) => format!("web test: {name}: {why}"),
+                    None => format!("web test: {name} ended with {code}"),
+                });
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 if let Ok(Some(status)) = browser.try_wait() {
                     break Err(format!(
@@ -783,7 +820,7 @@ fn watch_page(
 /// `/media/auth/` only to a request with the check's header, and a server of another origin (another port) serves
 /// it at `/media/cors/` with CORS and at `/media/plain/` without (and the media tests' HDR clips: the check's HDR step,
 /// the display said to be HDR, KOMPOZ_HDR=1: the canvas HDR while the HDR clip's frame shows).
-fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -> Result<(), String> {
+fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool) -> Result<(), String> {
     let app = app_of("showcase");
     let dist = build_dist(workspace, &app, release)?;
     // (stage 18) The threaded decoding module and the decoding benchmark's page (xtask/web-bench), for the pass on a
@@ -888,8 +925,22 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
             "http://127.0.0.1:{isolated_port}/decode-bench.html?clip=http://127.0.0.1:{other_port}/media/cors/sw-big.webm"
         ));
     }
+    // (A browser without WebGPU — WebKit on Linux — starts no app: the app's passes stop at the first, the decoding
+    // benchmark, which draws nothing, still runs; the check fails after it.)
+    let mut no_webgpu: Option<String> = None;
     for url in passes {
-        media_check_pass(&dir, &url, firefox, &messages)?;
+        let bench = url.contains("decode-bench");
+        if no_webgpu.is_some() && !bench {
+            continue;
+        }
+        match media_check_pass(&dir, &url, engine, &messages) {
+            Err(why) if !bench && why.contains("has no WebGPU here") => {
+                println!("{why}: the passes of the app not run");
+                no_webgpu = Some(why);
+                continue;
+            }
+            passed => passed?,
+        }
         // (stage 18) The large clip, the large sound and the large Ogg Theora file read by ranges: less than half of
         // each sent for its start and a seek near its end (the page's probe of its first and last MiB included). The
         // browser's element, where it plays the sound, reads too, by open ranges (`bytes=N-`, read as it buffers,
@@ -921,7 +972,7 @@ fn media_check(workspace: &Path, firefox: bool, release: bool, software: bool) -
             }
         }
     }
-    Ok(())
+    no_webgpu.map_or(Ok(()), Err)
 }
 
 /// (stage 18) The large Ogg Theora file of the ranged reading's step: two minutes of FFmpeg's `testsrc2` at 640 × 360,
@@ -1032,9 +1083,9 @@ fn served_by_kind(path: &str) -> (usize, u64, usize, u64) {
 }
 
 /// A run of the media check's page at `url`, followed to its verdict and its end.
-fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Receiver<Message>) -> Result<(), String> {
-    let mut browser = if firefox { open_firefox(dir, url)? } else { open_chrome(dir, url, false)? };
-    println!("web: media check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
+fn media_check_pass(dir: &Path, url: &str, engine: Browser, messages: &mpsc::Receiver<Message>) -> Result<(), String> {
+    let mut browser = engine.open(dir, url, false)?;
+    println!("web: media check in {}: {url}", engine.name());
     let deadline = Instant::now() + Duration::from_secs(300);
     let mut passed = false;
     let mut hdr_shown = false;
@@ -1043,6 +1094,7 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
     let mut on_threads = false;
     // (stage 18) KompozR's sound decoded off the page's thread too (the software passes' sound-only file's)
     let mut sound_in_worker = false;
+    let mut no_webgpu = NoWebGpu::default();
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -1050,6 +1102,7 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
         }
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
+                no_webgpu.see(&line);
                 passed |= line.contains("kompoz: media check: passed");
                 in_worker |= line.contains("in the decoding worker");
                 sound_in_worker |= line.contains("KompozR's, decoded in the decoding worker");
@@ -1058,7 +1111,9 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
                 println!("  {line}");
             }
             Ok(Message::Done(_)) => {
-                break if !passed {
+                break if let (false, Some(why)) = (passed, no_webgpu.why(engine)) {
+                    Err(format!("web: the media check: {why}"))
+                } else if !passed {
                     Err("web: the media check didn't pass (above)".to_string())
                 } else if url.contains("KOMPOZ_MEDIA_CHECK=software") && !in_worker {
                     Err("web: no picture was decoded in the decoding worker (above)".to_string())
@@ -1066,7 +1121,7 @@ fn media_check_pass(dir: &Path, url: &str, firefox: bool, messages: &mpsc::Recei
                     Err("web: KompozR's sound wasn't decoded in the decoding worker (above)".to_string())
                 } else if url.contains("KOMPOZ_WEB_THREADS=1") && !on_threads {
                     Err("web: the isolated page's decoding worker didn't decode on threads (above)".to_string())
-                } else if !firefox
+                } else if engine == Browser::Chrome
                     && !hdr_shown
                     && !url.contains("KOMPOZ_MEDIA_CHECK=software")
                     && !url.contains("decode-bench")
@@ -1256,7 +1311,7 @@ fn html_escaped(s: &str) -> String {
 
 /// `webview-check`: the WebView's engine on the web (an iframe over the canvas) checked by examples/webview's check
 /// (`KOMPOZ_WEBVIEW_CHECK=1`) in a headless browser: its log followed to its verdict and its end.
-fn webview_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), String> {
+fn webview_check(workspace: &Path, engine: Browser, release: bool) -> Result<(), String> {
     let app = app_of("webview");
     let dist = build_dist(workspace, &app, release)?;
     let dir = workspace.join("target/web-test/webview-check");
@@ -1268,10 +1323,11 @@ fn webview_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), S
     let (d, out) = (dist.clone(), dir.clone());
     std::thread::spawn(move || serve(listener, d, out, sender));
     let url = format!("http://127.0.0.1:{port}/?KOMPOZ_WEBVIEW_CHECK=1&KOMPOZ_WEB_REPORT=1");
-    let mut browser = if firefox { open_firefox(&dir, &url)? } else { open_chrome(&dir, &url, false)? };
-    println!("web: webview check in {}: {url}", if firefox { "Firefox" } else { "Chrome" });
+    let mut browser = engine.open(&dir, &url, false)?;
+    println!("web: webview check in {}: {url}", engine.name());
     let deadline = Instant::now() + Duration::from_secs(300);
     let mut passed = false;
+    let mut no_webgpu = NoWebGpu::default();
     let result = loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -1279,11 +1335,16 @@ fn webview_check(workspace: &Path, firefox: bool, release: bool) -> Result<(), S
         }
         match messages.recv_timeout(left.min(Duration::from_secs(1))) {
             Ok(Message::Line(line)) => {
+                no_webgpu.see(&line);
                 passed |= line.contains("kompoz: webview check: passed");
                 println!("  {line}");
             }
             Ok(Message::Done(_)) => {
-                break if passed { Ok(()) } else { Err("web: the webview check didn't pass (above)".to_string()) };
+                break match (passed, no_webgpu.why(engine)) {
+                    (true, _) => Ok(()),
+                    (false, Some(why)) => Err(format!("web: the webview check: {why}")),
+                    (false, None) => Err("web: the webview check didn't pass (above)".to_string()),
+                };
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 if let Ok(Some(status)) = browser.try_wait() {
@@ -1391,9 +1452,10 @@ fn compare(run: &Run, native: &Path, web: &Path, out: &Path) -> Vec<String> {
 }
 
 fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Result<(), String> {
-    let firefox = args.contains(&"--firefox");
+    let engine = Browser::of(args)?;
     let gpu = args.contains(&"--gpu");
-    if let Some(unknown) = args.iter().find(|a| a.starts_with("--") && !["--firefox", "--gpu", "--release"].contains(a))
+    if let Some(unknown) =
+        args.iter().find(|a| a.starts_with("--") && !["--firefox", "--webkit", "--gpu", "--release"].contains(a))
     {
         return Err(format!("web test: unknown option {unknown}"));
     }
@@ -1404,7 +1466,7 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
         let out = workspace.join("target").join("web-test").join(&run.app.name);
         let (native, web) = (out.join("native"), out.join("web"));
         run_native(&native_binary, &run, &native)?;
-        if let Err(why) = run_web(&dist, &run, &web, firefox, gpu) {
+        if let Err(why) = run_web(&dist, &run, &web, engine, gpu) {
             failures.push(why);
             continue;
         }
@@ -1416,5 +1478,35 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
         Ok(())
     } else {
         Err(format!("web test:\n  {}", failures.join("\n  ")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_browser_is_chosen_by_its_flag() {
+        assert_eq!(Browser::of(&["test"]), Ok(Browser::Chrome));
+        assert_eq!(Browser::of(&["test", "--firefox"]), Ok(Browser::Firefox));
+        assert_eq!(Browser::of(&["--webkit", "counter"]), Ok(Browser::WebKit));
+        assert!(Browser::of(&["--webkit", "--firefox"]).is_err());
+    }
+
+    #[test]
+    fn no_webgpu_is_told_with_whether_the_page_said_why() {
+        let mut log = NoWebGpu::default();
+        log.see("kompoz: the app started");
+        assert_eq!(log.why(Browser::WebKit), None);
+        log.see("kompoz: no WebGPU: this browser has no WebGPU (navigator.gpu)");
+        assert_eq!(
+            log.why(Browser::WebKit).as_deref(),
+            Some("WebKit has no WebGPU here: the app can't start (and the page doesn't say why)")
+        );
+        log.see("page: This browser can't show this app: it has no WebGPU, which the app draws with (…).");
+        assert_eq!(
+            log.why(Browser::WebKit).as_deref(),
+            Some("WebKit has no WebGPU here: the app can't start (the page says why)")
+        );
     }
 }

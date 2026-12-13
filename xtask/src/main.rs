@@ -23,12 +23,12 @@
 //!                                and compared with its headless run's on the device, its accessibility probed; CI's
 //!                                emulator checks (ci.rs); the phones' foreground guard, frame latency and cold
 //!                                start (phone.rs) (android.rs)
-//! cargo xtask web-gpu-test [--firefox] [--gpu] [--release] [names…]
+//! cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] [names…]
 //!                                kompoz-gpu's GPU tests in a headless browser on WebGPU (Chrome's SwiftShader, the
-//!                                GPU with --gpu, or Firefox), built for the web on its nightly (web_gpu_test.rs)
+//!                                GPU with --gpu, Firefox, WebKit), built for the web on its nightly (web_gpu_test.rs)
 //! cargo xtask web build|serve <app> [--release] [--port <n>]
 //!                                an app (counter, showcase) built for the web with its page, served (web.rs)
-//! cargo xtask web test [--firefox] [--gpu] [--release] [apps…]
+//! cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…]
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
@@ -100,9 +100,9 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] | cargo xtask wayland 
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
                      cargo xtask adaptive-strings [--check] | cargo xtask compose-ui-strings [--check] | cargo xtask material-icons [--check] | cargo xtask \
                      showcase-shots compare [--showcase <binary>] [--out <dir>] | cargo xtask showcase-shots reference \
-                     [--note <text>] | cargo xtask docs [--check] | cargo xtask components-list [--check] | cargo xtask web-gpu-test [--firefox] [--gpu] [--release] \
+                     [--note <text>] | cargo xtask docs [--check] | cargo xtask components-list [--check] | cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
-                     android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox] \
+                     android for its usage) | cargo xtask web build|serve <app> | cargo xtask web test [--firefox|--webkit] \
                      [--gpu] [--release] [apps…] | cargo xtask tzdata [--check] | cargo xtask windows-dist \
                      <package> … (cargo xtask windows-dist for its usage) | cargo xtask package \
                      linux|windows|macos|android|web … | cargo xtask new <name> [--kotlin|--rust] [--path <dir>] … | \
