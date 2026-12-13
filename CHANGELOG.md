@@ -242,6 +242,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   not read). Where the MediaCodec engine reads a device decoder's frames in memory (the renderer importing no
   hardware buffers), a 10-bit picture's are read as P010 whatever its colours — an SDR 10-bit AV1, VP9 profile 2 or
   HEVC Main 10 (as its configuration or profile says); the image reader of 8-bit YUV refused them, and no frame came.
+  KompozR's frames in ExoPlayer find their HDR10+ in the container by their media time where Media3 hands none over
+  with the sample (a WebM whose track header doesn't say MaxBlockAdditionID and its BlockAdditional mapping): looked
+  up by the renderer's time, a trillion microseconds on, every frame had the clip's last one's.
 - Windows: AV1, VP9 and VP8 play where Windows has no decoder (no Store extension, no GPU decoder) through a Media
   Foundation decoder of KompozR's, each player in its own mode. IVF files, and Ogg files where Windows reads no Ogg,
   play on KompozR's own engine with their sound; Ogg Vorbis, Opus and FLAC sound files play too.
