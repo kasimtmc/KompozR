@@ -413,17 +413,26 @@ async fn hdr10_plus(p: &MediaPlaybackState, uri: &str) -> Result<(), String> {
     let output = p.video_output().ok_or("no video output")?;
     p.play();
     let peak = Rc::new(Cell::new(None));
-    let seen = peak.clone();
+    // (the frames taken until then: the position, whether HDR, their peak — said if the peak is wrong)
+    let frames = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let (seen, taken, q) = (peak.clone(), frames.clone(), p.clone());
     let found = until(5_000, move || {
         if let Some(OutputChange::Video(f)) = output.take_change() {
+            taken.borrow_mut().push((q.position_ms(), f.is_hdr(), f.dynamic_hdr.map(|d| d.scene_peak_nits)));
             ensure_hdr(&f, &seen);
         }
         seen.get().is_some()
     })
     .await;
     p.pause();
-    ensure!(found, "no frame with its HDR10+");
-    ensure!(peak.get() == Some(800.0), "the first scene's peak {:?}", peak.get());
+    ensure!(found, "no frame with its HDR10+: {:?}", frames.borrow());
+    ensure!(
+        peak.get() == Some(800.0),
+        "the first scene's peak {:?} (the frames taken, position, HDR, peak: {:?}; {:?})",
+        peak.get(),
+        frames.borrow(),
+        p.stats()
+    );
     say("VP9 HDR10+ (WebM BlockAdditional): the scene's peak on KompozR's frames");
     Ok(())
 }
