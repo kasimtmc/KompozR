@@ -217,8 +217,36 @@ Direct3D 11 arka ucu ve gerçek GPU'lu Windows test planı; Android'de açılır
 için Android ön plan servisi (iptal düğmeli ilerleme bildirimi, bildirim izni isteği), çalışma anında izin isteme
 (sonucu Rust'a) ve "Tüm dosyalara erişim" (denetim, ayar ekranı, dönüşte sonuç), depolama birimleri (Android'in
 `StorageManager`'ı: yol, ad, çıkarılabilir mi, toplam ve boş yer; masaüstünde bağlama noktaları), PNG, WebP ve HEIF'in
-çözülürken küçültülmesi. *Doğrulama:* her platformda testler,
-telefonda ve Windows bilgisayarda deneme.
+çözülürken küçültülmesi. Galeri uygulaması Sergi'nin Linux istekleri: Secret Service, klasör izleme (inotify),
+XDG kullanıcı klasörleri, deb, rpm ve AUR paketleri, Wayland ve X11'de pencere içinde mpv (masaüstünde dış yüzey ve
+libmpv için çizim hedefi), bağlama bildirimli depolama birimleri; içerikten pencereyi tam ekrana alma,
+"klasörde göster", başsız betikte değiştirici tuşlu fare olayları ve `= + -` tuş adları; paket bildiriminde dosya
+türleri ve `Exec` alan kodu, çalışırken açılan kütüphanelerin pakete konması ya da gereksinim yazılması, paket dosyasına
+uygulamanın adı, sonucunu veren bağlantı açma, başsız çalışmada medya motoru. AirLink'in KompozR'a geçişi için: QR
+üretici (qrose'un `rememberQrCodePainter`'ı gibi) ve Android'de kamerayla QR okuyucu (`QrScanner`; izin bileşenin
+içinde, Google ya da ML Kit'siz, çözme saf Rust), aynı süreçte yeniden kurulan Activity'ye kompozisyonun yeniden
+bağlanması, Windows tepsisinde tek tıkla eylem seçeneği; Wayland'de küçültülmüş pencerenin çizmeden kompozisyona devam
+etmesi. *Doğrulama:* her platformda testler, telefonda ve Windows bilgisayarda deneme.
+
+**Aşama 20 — Hafiflik, hız ve sağlamlık.** `kompoz` paketine özellik bayrakları: ince bir varsayılan ve `full`
+(Kotlin, Material 3, ikonların temaları, gezinme, WebView, Markdown, zengin metin, tablo, Vico, medya, Coil, FileKit
+ayrı ayrı seçilebilir; ikon temaları `default-features = false` ile iletilir), sayaç örneğinin 166 paket yerine
+gerekenleri derlemesi. İlk karelerin takılmaları (40–58 ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
+hinter süreleri ayrı ayrı, nedenin bulunup giderilmesi, ilk açılış için hazır boru hattı listesi. kompoz-lsp ve Kotlin
+yazımı: uyarıların da Kotlin satırına eşlenmesi, imzaların Kotlin tipleriyle gösterilmesi, alakaya göre sıralanan
+tamamlama (400 sınırı yerine), çok paketli çalışma alanında doğru `target` dizini, `.kt` satırına eşlenen hatalarla bir
+`cargo xtask check`. Rehbere px↔dp dönüşümü (`Density`, `LocalDensity`) ve yazının nasıl geldiği (metin giriş oturumu
+ile `KeyEvent.utf16CodePoint`, yazı alanı olmayan pencerede ne yapılacağı) bölümleri, örnek kodlarla. Bellek
+güvenliği: Miri'nin saf Rust `unsafe` kullanan öbür paketlere (AV1, iş parçacıkları, çekirdek sayımı, grafik)
+genişlemesi; Kotlin ayrıştırıcısı, D-Bus ve Wayland çözücüleri, XML ve yol ayrıştırıcıları, medya kapları ve çözücüleri
+için fuzz hedefleri ve CI'da periyodik bir iş. Büyük dosyaların sorumluluklarına göre bölünmesi (x11 `ffi.rs`,
+`composer.rs`, Kotlin `codegen`, makroların `transform.rs`, büyük medya oynatıcı dosyaları), crates.io'ya hazırlık (iç
+bağımlılıklara sürüm, bağımlılık sırasıyla yayın betiği; asıl yayın her seferinde kullanıcının onayıyla). Gerçek
+donanım açıkları: Windows'ta TSF ile Japonca, Çince, Korece IME, NVDA ve Ekran Okuyucusu ile UIA; Android'de
+kardeşlerinin örttüğü öğelerin erişilebilirlik ağacından çıkarılması; `dev android` ve `dev web`'in gerçek cihazda ve
+tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca testleri; Mac, Apple silicon ve VoiceOver
+(bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. *Doğrulama:* derleme süresi ve paket boyutu
+ölçümü önce ve sonra, profil ölçümleri, fuzz ve Miri işlerinin CI'da temiz koşması, cihazlarda deneme.
 
 **Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
 seçimiyle; GStreamer parça parça, WPE WebKit üç yapıda), kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
