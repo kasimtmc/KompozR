@@ -245,7 +245,11 @@ güvenliği: Miri'nin saf Rust `unsafe` kullanan öbür paketlere (AV1, iş par�
 genişlemesi; Kotlin ayrıştırıcısı, D-Bus ve Wayland çözücüleri, XML ve yol ayrıştırıcıları, medya kapları ve çözücüleri
 için fuzz hedefleri ve CI'da periyodik bir iş. Büyük dosyaların sorumluluklarına göre bölünmesi (x11 `ffi.rs`,
 `composer.rs`, Kotlin `codegen`, makroların `transform.rs`, büyük medya oynatıcı dosyaları), crates.io'ya hazırlık (iç
-bağımlılıklara sürüm, bağımlılık sırasıyla yayın betiği; asıl yayın her seferinde kullanıcının onayıyla). Gerçek
+bağımlılıklara sürüm, bağımlılık sırasıyla yayın betiği; asıl yayın her seferinde kullanıcının onayıyla). Üçüncü taraf
+geliştiriciler için ekosistem: kurulabilir bir araç (`cargo install` ile; `new`, `package`, `dev`, `check`, `doctor`;
+Git ya da crates.io bağımlılığıyla kurulan uygulama da paketlenebilsin), kararlı API sözü (sürümleme ve kaldırma
+süreci, en düşük Rust sürümü, CI'da API kırılma denetimi), belgelenmiş uygulama bildirimi standardı (alanların şeması,
+izinler, dosya türleri, sürüm, imzalama), üçüncü taraf bileşen paketi için şablon ve kurallar. Gerçek
 donanım açıkları: Windows'ta TSF ile Japonca, Çince, Korece IME, NVDA ve Ekran Okuyucusu ile UIA; Android'de
 kardeşlerinin örttüğü öğelerin erişilebilirlik ağacından çıkarılması; `dev android` ve `dev web`'in gerçek cihazda ve
 tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca testleri; Mac, Apple silicon ve VoiceOver
