@@ -196,6 +196,9 @@ fn shown_as(rgb: [f64; 3], how: Shown) -> [u8; 3] {
 /// How many codes the GPU's HDR (PQ, HLG) may be off the CPU's model: natively 1; on the web 2 (its WGSL's `pow` and
 /// `exp2`, SwiftShader's in Chrome and wgpu's in Firefox, a little less exact on PQ's steepest part).
 const HDR_MODEL_WORST: i32 = if cfg!(target_family = "wasm") { 2 } else { 1 };
+/// The mean of that (natively 0.05; the web's code more on PQ's steepest part raises it: Chrome's 0.062, Firefox's
+/// 0.057 on st2085-xyz-pq-12).
+const HDR_MODEL_MEAN: f64 = if cfg!(target_family = "wasm") { 0.08 } else { 0.05 };
 
 pub fn every_h273_matrix_matches_zimg(g: &mut Gpu) {
     for case in CASES {
@@ -259,7 +262,7 @@ pub fn every_h273_matrix_matches_zimg(g: &mut Gpu) {
             _ if filtered8 => (4, 3, 0.5),
             _ if ycgco_r => (2, 2, 0.15),
             // (the web's WebGPU — WGSL's pow and exp2 on SwiftShader and wgpu — a code more on PQ's steepest part)
-            Shown::Pq | Shown::Hlg => (3, HDR_MODEL_WORST, 0.05),
+            Shown::Pq | Shown::Hlg => (3, HDR_MODEL_WORST, HDR_MODEL_MEAN),
             // (BT.2020's primaries made BT.709's near black, then BT.1886's 1/2.4 — steep there: R'G'B' within zimg's
             // 4e-4 a few codes apart where a component comes out barely above zero)
             Shown::Sdr2020 => (4, 1, 0.05),
@@ -381,7 +384,8 @@ pub fn every_h273_primaries_and_transfer_matches_zimg(g: &mut Gpu) {
             case.shown(zimg.at.0, zimg.at.1)
         );
         check!(
-            modelled.worst <= if color.is_hdr() { HDR_MODEL_WORST } else { 1 } && modelled.mean <= 0.05,
+            modelled.worst <= if color.is_hdr() { HDR_MODEL_WORST } else { 1 }
+                && modelled.mean <= if color.is_hdr() { HDR_MODEL_MEAN } else { 0.05 },
             "  {}: the model's off by {} at {:?}, {:.3} on average",
             case.name,
             modelled.worst,
