@@ -746,7 +746,8 @@ reach the picture. What the app draws over it (the subtitles, the overlay, trans
 blends with the picture, except on X11, where a translucent part shows the app's frame there instead. The picture is
 scaled as `content_scale` says, as frames drawn as content are: the surface is as big as the picture, centred and cut
 by the box where it goes past (Crop), with no black bars of its own (letterboxing shows what is drawn under the
-surface). Where the platform has no such surface the frames are drawn as content.
+surface). A video stored turned (a phone's portrait clip) shows upright there too, the surface the turned picture's
+shape. Where the platform has no such surface the frames are drawn as content.
 See [the limits](../../limits.md#video-player) for each platform.
 
 KompozR's own software decoders for VP8 and VP9 (`kompoz-vpx`, for where a platform has no decoder of its own), their

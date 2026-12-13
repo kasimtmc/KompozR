@@ -1324,10 +1324,13 @@ impl Shared {
         }
         let (mut width, mut height, mut fps) = (0, 0, None);
         let (mut has_video, mut has_audio, mut channels, mut rate) = (false, false, None, None);
-        if !self.video_sink.is_null() {
-            // SAFETY: the app sink's pad and its caps (new references, released).
+        // (stage 18: a native layer's sink, the app sink out of the pipeline while it is in, its caps)
+        let native = self.native_sink_ref();
+        let video_sink = if native.is_null() { self.video_sink } else { native };
+        if !video_sink.is_null() {
+            // SAFETY: the app sink's (or the native sink's bin's) pad and its caps (new references, released).
             unsafe {
-                let pad = (f.gst_element_get_static_pad)(self.video_sink, c"sink".as_ptr());
+                let pad = (f.gst_element_get_static_pad)(video_sink, c"sink".as_ptr());
                 let caps = (f.gst_pad_get_current_caps)(pad);
                 if !caps.is_null() {
                     if (f.gst_caps_get_size)(caps) > 0 {
@@ -1348,6 +1351,10 @@ impl Shared {
                 }
                 (f.gst_object_unref)(pad);
             }
+        }
+        if !native.is_null() {
+            // SAFETY: our reference to the native sink, let go of.
+            unsafe { (f.gst_object_unref)(native) };
         }
         // (Shown turned as the stream's orientation tag says: the renderer turns its frames.)
         if orientation_of(&lock(&self.state).orientation).0 & 1 == 1 {
@@ -1462,6 +1469,8 @@ impl Shared {
             self.report_ready();
             return;
         }
+        // (read before the state's lock: the native sink's is held while it is swapped, which takes the state's)
+        let native = self.native_crop.lock().unwrap_or_else(|e| e.into_inner()).sink != 0;
         let (report, target, key_frame, play) = {
             let mut s = lock(&self.state);
             // A state change (pause) completing while a seek is in flight isn't the seek landing: that is the first
@@ -1469,8 +1478,7 @@ impl Shared {
             // flush it makes, so the number alone isn't enough). (A native layer's sink isn't the app sink whose
             // probe sees the flush: the first ASYNC_DONE is the seek's there — no pause is asked while one is in
             // flight.)
-            let flushed = self.seek_flushed.load(Ordering::Acquire)
-                || self.native.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+            let flushed = self.seek_flushed.load(Ordering::Acquire) || native;
             if !s.seeking || (seqnum != 0 && seqnum != s.seek_seqnum && !flushed) {
                 return;
             }
@@ -1669,6 +1677,9 @@ impl Shared {
                 }
                 if named(c"kompoz-refused") {
                     self.fail(SessionErrorKind::Codec, self.color.refused.clone().unwrap_or_default());
+                }
+                if named(c"kompoz-native-turn") {
+                    self.remake_native_to_turn();
                 }
             }
             _ => {}
@@ -2919,11 +2930,28 @@ impl GstSession {
     }
 }
 
-/// (stage 17 V7) A native layer's sink: waylandsink drawing into subsurfaces of the layer's surface.
+/// (stage 17 V7) A native layer's sink: waylandsink drawing into subsurfaces of the layer's surface (or an X video
+/// sink into its window), the layer's size (points: its render rectangle's).
 struct NativeSink {
     sink: Ptr,
     display: usize,
     surface: usize,
+    width: i32,
+    height: i32,
+}
+
+/// (stage 18) How a native layer's sink shows a picture stored turned (its `image-orientation` tag) upright.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum NativeTurn {
+    /// It doesn't: a waylandsink older than 1.24 (no `rotate-method`) made while the stream was upright — made again
+    /// with a videoflip once a turn is tagged.
+    #[default]
+    None,
+    /// A `videoflip video-direction=auto` in front of the crop turns it (the turned picture cut; a copy on the CPU).
+    Flip,
+    /// waylandsink itself after the crop (`rotate-method=auto`: the buffer's transform, the compositor turning it as
+    /// it composites — no copy): the stored picture cut.
+    Sink,
 }
 
 /// (stage 18) `GstVideoCropMeta`: a `GstMeta` (its flags, its info), then the part of the frame kept.
@@ -2943,6 +2971,25 @@ struct VideoCropMeta {
 /// # Safety
 /// `element` is a live element with a "sink" pad; `caps` null or live caps.
 unsafe fn stored_size(f: &Functions, element: Ptr, caps: Ptr) -> Option<(i32, i32)> {
+    // SAFETY: as the function's.
+    unsafe { pad_size(f, element, caps) }.map(|(w, h, _)| (w, h))
+}
+
+/// (stage 18) The size as shown (its pixels' aspect ratio applied; not turned) of what reaches `element`'s sink pad:
+/// as [`stored_size`].
+///
+/// # Safety
+/// As [`stored_size`]'s.
+unsafe fn shown_size(f: &Functions, element: Ptr, caps: Ptr) -> Option<(i32, i32)> {
+    // SAFETY: as the function's.
+    unsafe { pad_size(f, element, caps) }.map(|(w, h, par)| (display_width(w, par), h))
+}
+
+/// The stored size and the pixels' aspect ratio of what reaches `element`'s sink pad: as [`stored_size`].
+///
+/// # Safety
+/// As [`stored_size`]'s.
+unsafe fn pad_size(f: &Functions, element: Ptr, caps: Ptr) -> Option<(i32, i32, f32)> {
     // SAFETY: as the function's; the pad's caps (ours) and the pad let go of.
     unsafe {
         let (caps, owned) = if caps.is_null() {
@@ -2959,17 +3006,44 @@ unsafe fn stored_size(f: &Functions, element: Ptr, caps: Ptr) -> Option<(i32, i3
         if caps.is_null() {
             return None;
         }
-        let (mut w, mut h) = (0, 0);
+        let (mut w, mut h, mut par) = (0, 0, 1.0);
         if (f.gst_caps_get_size)(caps) > 0 {
             let st = (f.gst_caps_get_structure)(caps, 0);
             (f.gst_structure_get_int)(st, c"width".as_ptr(), &mut w);
             (f.gst_structure_get_int)(st, c"height".as_ptr(), &mut h);
+            par = pixel_aspect_ratio(f, st);
         }
         if owned {
             (f.gst_mini_object_unref)(caps);
         }
-        (w > 0 && h > 0).then_some((w, h))
+        (w > 0 && h > 0).then_some((w, h, par))
     }
+}
+
+/// (stage 18) An event on its way to a native layer's sink: the stream's tags and its flushes as the app sink's
+/// ([`on_video_event`]), and its picture as they and its caps say now ([`Shared::native_changed`]).
+unsafe extern "C" fn on_native_event(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+    // SAFETY: as on_video_event's; a caps event's caps parsed (borrowed).
+    unsafe {
+        on_video_event(pad, info, data);
+        let event = (*info).data;
+        if event.is_null() {
+            return PROBE_OK;
+        }
+        let s = shared(data);
+        match (*(event as *const Event)).r#type {
+            EVENT_TAG => s.native_changed(std::ptr::null_mut()),
+            EVENT_CAPS => {
+                let mut caps: Ptr = std::ptr::null_mut();
+                (s.f().gst_event_parse_caps)(event, &mut caps);
+                if !caps.is_null() {
+                    s.native_changed(caps);
+                }
+            }
+            _ => {}
+        }
+    }
+    PROBE_OK
 }
 
 /// (stage 18) A caps event reaching a Wayland layer's videocrop: its cut worked out for the new stored size before
@@ -2993,21 +3067,36 @@ unsafe extern "C" fn on_crop_caps(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_
 }
 
 /// (stage 18) What a Wayland native layer's videocrop cuts: the element (borrowed from the native sink's bin, alive
-/// while it is; 0: none), the part of the picture the layer's surface shows, and what it cuts now (stored px).
+/// while it is; 0: none), the part of the picture the layer's surface shows, and what it cuts now (stored px); and
+/// of every native sink, the sink (its bin: borrowed, alive while it is; 0: none) and how it turns the picture —
+/// what the streaming threads read (never the `native` lock, held while the sink is swapped: they stop then).
 #[derive(Default)]
 struct NativeCrop {
     element: usize,
     part: PicturePart,
     cut: (i32, i32, i32, i32),
+    sink: usize,
+    turn: NativeTurn,
 }
 
 impl Shared {
     /// (stage 17 V7) An X video sink (xvimagesink, else ximagesink behind a converter and a scaler) for the layer's
     /// window, its picture filling `width` × `height` px (stage 18: stretched — the layer is the picture's shape, its
-    /// content scale applied; X cuts the window to its parent); none without either.
-    fn x_sink(&self, window: u64, width: i32, height: i32) -> Option<Ptr> {
+    /// content scale applied; X cuts the window to its parent), behind a videoflip turning a picture stored turned
+    /// upright (X sinks copy the frames anyway; a passthrough for an upright one); the bin and how it turns, none
+    /// without either sink.
+    fn x_sink(&self, window: u64, width: i32, height: i32) -> Option<(Ptr, NativeTurn)> {
         let f = self.f();
-        for description in [c"videoconvert ! xvimagesink name=x", c"videoconvert ! videoscale ! ximagesink name=x"] {
+        for (description, turn) in [
+            (c"videoconvert ! videoflip video-direction=auto ! videoconvert ! xvimagesink name=x", NativeTurn::Flip),
+            (
+                c"videoconvert ! videoflip video-direction=auto ! videoconvert ! videoscale ! ximagesink name=x",
+                NativeTurn::Flip,
+            ),
+            // (without videoflip: upright as stored)
+            (c"videoconvert ! xvimagesink name=x", NativeTurn::None),
+            (c"videoconvert ! videoscale ! ximagesink name=x", NativeTurn::None),
+        ] {
             // SAFETY: a bin made from a description and its sink found (references ours); the window is the
             // layer's (alive while it is), the rectangle its size.
             unsafe {
@@ -3034,7 +3123,7 @@ impl Shared {
                 (f.gst_video_overlay_set_window_handle)(sink, window as usize);
                 (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
                 (f.gst_object_unref)(sink);
-                return Some(bin);
+                return Some((bin, turn));
             }
         }
         None
@@ -3057,13 +3146,40 @@ impl Shared {
     /// A waylandsink for the layer's surface (`display`'s), its picture filling `width` × `height` points (stage 18:
     /// stretched — the layer is the picture's shape, cut to the part that shows), behind a videocrop (named "crop":
     /// what the layer doesn't show cut away, with a crop meta waylandsink shows through its viewport — no copy); the
-    /// bin and its videocrop (borrowed; 0 without videocrop), none without waylandsink.
-    fn wayland_sink(&self, display: usize, surface: usize, width: i32, height: i32) -> Option<(Ptr, usize)> {
+    /// bin, its videocrop (borrowed; 0 without videocrop) and how it turns a picture stored turned upright
+    /// ([`NativeTurn`]: waylandsink itself since 1.24; before, a videoflip in front where the stream is known to be
+    /// turned), none without waylandsink.
+    fn wayland_sink(
+        &self,
+        display: usize,
+        surface: usize,
+        width: i32,
+        height: i32,
+    ) -> Option<(Ptr, usize, NativeTurn)> {
         let f = self.f();
+        let turned = orientation_of(&lock(&self.state).orientation) != (0, false);
+        // (A waylandsink that can't turn, the stream turned: turned before it's cut, and the frames copied.)
+        let flipped = || {
+            let flip = [
+                c"videoconvert ! videoflip video-direction=auto ! videocrop name=crop ! waylandsink name=x",
+                c"videoconvert ! videoflip video-direction=auto ! waylandsink name=x",
+            ];
+            media_log(|| "waylandsink can't turn the picture: turned by videoflip".into());
+            flip.iter()
+                .find_map(|d| self.wayland_sink_in(d, display, surface, width, height))
+                .map(|(bin, crop, _)| (bin, crop, NativeTurn::Flip))
+        };
+        let turn_of = |rotates: bool| if rotates { NativeTurn::Sink } else { NativeTurn::None };
         // (The decoder's buffers straight to the compositor where it takes dmabufs; where it takes only shared memory
         // — Weston's pixman renderer — in a format of its, converted.)
         let direct = [c"videocrop name=crop ! waylandsink name=x", c"waylandsink name=x"];
-        let (bin, crop) = direct.iter().find_map(|d| self.wayland_sink_in(d, display, surface, width, height))?;
+        let (bin, crop, rotates) =
+            direct.iter().find_map(|d| self.wayland_sink_in(d, display, surface, width, height))?;
+        if !rotates && turned {
+            // SAFETY: our reference to the bin tried, let go of.
+            unsafe { (f.gst_object_unref)(bin) };
+            return flipped();
+        }
         let sink = self.overlay_of(bin);
         // SAFETY: the sink opened (READY: the display's formats known) and its pad's caps asked, then closed again.
         let dmabufs = unsafe {
@@ -3094,18 +3210,22 @@ impl Shared {
             dmabufs
         };
         if dmabufs {
-            return Some((bin, crop));
+            return Some((bin, crop, turn_of(rotates)));
         }
         media_log(|| "the compositor takes no dmabufs: the native layer's frames converted into shared memory".into());
         // SAFETY: our reference to the bin tried, let go of.
         unsafe { (f.gst_object_unref)(bin) };
         let converted =
             [c"videoconvert ! videocrop name=crop ! waylandsink name=x", c"videoconvert ! waylandsink name=x"];
-        converted.iter().find_map(|d| self.wayland_sink_in(d, display, surface, width, height))
+        converted
+            .iter()
+            .find_map(|d| self.wayland_sink_in(d, display, surface, width, height))
+            .map(|(bin, crop, rotates)| (bin, crop, turn_of(rotates)))
     }
 
-    /// A bin made from `description`, its waylandsink (named "x") given the display and the surface; the bin and
-    /// its videocrop (named "crop", borrowed; 0: none).
+    /// A bin made from `description`, its waylandsink (named "x") given the display and the surface; the bin, its
+    /// videocrop (named "crop", borrowed; 0: none) and whether waylandsink turns the picture as its orientation tag
+    /// says (`rotate-method` set to auto: GStreamer 1.24 or later).
     fn wayland_sink_in(
         &self,
         description: &CStr,
@@ -3113,7 +3233,7 @@ impl Shared {
         surface: usize,
         width: i32,
         height: i32,
-    ) -> Option<(Ptr, usize)> {
+    ) -> Option<(Ptr, usize, bool)> {
         let f = self.f();
         // SAFETY: an element made and set up before it is linked: the display's context (GStreamer 1.24's name and
         // field, and the older one's) shared with it (libwayland's display, alive while the window is), the
@@ -3137,6 +3257,12 @@ impl Shared {
             if has_property(f, sink, c"force-aspect-ratio") {
                 (f.g_object_set)(sink, c"force-aspect-ratio".as_ptr(), 0 as c_int, std::ptr::null::<c_char>());
             }
+            // (stage 18: turned as the stream's tag says — the buffer's transform, the compositor turning it)
+            let rotates = has_property(f, sink, c"rotate-method");
+            if rotates {
+                const VIDEO_ORIENTATION_AUTO: c_int = 8;
+                (f.g_object_set)(sink, c"rotate-method".as_ptr(), VIDEO_ORIENTATION_AUTO, std::ptr::null::<c_char>());
+            }
             const G_TYPE_POINTER: GType = 17 << 2;
             for (kind, field) in
                 [(c"GstWlDisplayHandleContextType", c"display"), (c"GstWaylandDisplayHandleContextType", c"handle")]
@@ -3156,15 +3282,18 @@ impl Shared {
             (f.gst_video_overlay_set_window_handle)(sink, surface);
             (f.gst_video_overlay_set_render_rectangle)(sink, 0, 0, width.max(1), height.max(1));
             (f.gst_object_unref)(sink);
-            Some((made, crop as usize))
+            Some((made, crop as usize, rotates))
         }
     }
 
     /// (stage 18) The cut the Wayland layer's part asks for given to its videocrop (in the stored pixels of its
     /// input: `caps`', a caps event's on its way, else its sink pad's); true when it changed. Nothing before the
-    /// input's caps are known (their event gives it then).
+    /// input's caps are known (their event gives it then). The part is one of the picture as shown, turned as its
+    /// orientation tag says: where waylandsink turns it after the cut, the part of the stored picture it is.
     fn apply_crop(&self, caps: Ptr) -> bool {
         let f = self.f();
+        // (read before the crop's lock: the state's is never taken inside it)
+        let (turns, mirrored) = orientation_of(&lock(&self.state).orientation);
         let mut c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
         if c.element == 0 {
             return false;
@@ -3172,7 +3301,8 @@ impl Shared {
         let element = c.element as Ptr;
         // SAFETY: the videocrop (alive: as below) and the caller's caps.
         let Some((w, h)) = (unsafe { stored_size(f, element, caps) }) else { return false };
-        let cut = c.part.cut_of(w, h);
+        let cut =
+            if c.turn == NativeTurn::Sink { c.part.cut_of_turned(w, h, turns, mirrored) } else { c.part.cut_of(w, h) };
         if cut == c.cut {
             return false;
         }
@@ -3250,6 +3380,175 @@ impl Shared {
         self.flush_outbox();
     }
 
+    /// (stage 17 V7) The video shown in a native layer's surface (`want`: its display — 0: an X11 window —, surface,
+    /// size and the part of the picture it shows), or by the app sink again (none); the sink made again for the same
+    /// surface when `remake` (a turn tagged its sink can't show). False where no sink can show it.
+    fn show_native(&self, want: Option<(usize, usize, i32, i32, PicturePart)>, remake: bool) -> bool {
+        if self.video_bin.is_null() {
+            return false;
+        }
+        let f = self.f();
+        let mut native = self.native.lock().unwrap_or_else(|e| e.into_inner());
+        match (want, native.as_mut()) {
+            (Some((d, s, w, h, part)), Some(n)) if n.display == d && n.surface == s && !remake => {
+                (n.width, n.height) = (w, h);
+                self.native_crop.lock().unwrap_or_else(|e| e.into_inner()).part = part;
+                let overlay = self.overlay_of(n.sink);
+                // (paused, the frame shown cut again — in place where it can be, else decoded again)
+                let recut = self.apply_crop(std::ptr::null_mut()) && !self.recrop_shown(overlay);
+                // SAFETY: the sink's rectangle (points of its parent surface) changed, the picture drawn again.
+                unsafe {
+                    (f.gst_video_overlay_set_render_rectangle)(overlay, 0, 0, w.max(1), h.max(1));
+                    (f.gst_video_overlay_expose)(overlay);
+                }
+                drop(native);
+                if recut {
+                    self.reshow_paused();
+                }
+                return true;
+            }
+            (None, None) => return true,
+            _ => {}
+        }
+        let next = match want {
+            Some((d, s, w, h, part)) => {
+                let made = if d == 0 {
+                    self.x_sink(s as u64, w, h).map(|(bin, turn)| (bin, 0, turn))
+                } else {
+                    self.wayland_sink(d, s, w, h)
+                };
+                match made {
+                    Some((sink, crop, turn)) => {
+                        media_log(|| format!("native layer's sink turns a turned picture: {turn:?}"));
+                        let n = NativeSink { sink, display: d, surface: s, width: w, height: h };
+                        Some((n, NativeCrop { element: crop, part, cut: (0, 0, 0, 0), sink: sink as usize, turn }))
+                    }
+                    None => {
+                        media_log(|| {
+                            "no video sink for the native layer (waylandsink, xvimagesink, ximagesink)".into()
+                        });
+                        return false;
+                    }
+                }
+            }
+            None => None,
+        };
+        let data = self as *const Shared as Ptr;
+        if let Some((n, c)) = &next {
+            self.native_frames.store(0, Ordering::Release);
+            // SAFETY: the new sink's (or its bin's) pad, a buffer probe and an event probe (stage 18: the stream's
+            // tags, its caps) with the session's shared state (the pipeline stops before it goes); its videocrop's
+            // sink pad, an event probe the same.
+            unsafe {
+                let pad = (f.gst_element_get_static_pad)(n.sink, c"sink".as_ptr());
+                if !pad.is_null() {
+                    (f.gst_pad_add_probe)(pad, PROBE_BUFFER, on_native_frame, data, std::ptr::null_mut());
+                    (f.gst_pad_add_probe)(
+                        pad,
+                        PROBE_EVENT_DOWNSTREAM | PROBE_EVENT_FLUSH,
+                        on_native_event,
+                        data,
+                        std::ptr::null_mut(),
+                    );
+                    (f.gst_object_unref)(pad);
+                }
+                let pad = if c.element == 0 {
+                    std::ptr::null_mut()
+                } else {
+                    (f.gst_element_get_static_pad)(c.element as Ptr, c"sink".as_ptr())
+                };
+                if !pad.is_null() {
+                    (f.gst_pad_add_probe)(pad, PROBE_EVENT_DOWNSTREAM, on_crop_caps, data, std::ptr::null_mut());
+                    (f.gst_object_unref)(pad);
+                }
+            }
+        }
+        // (the old sink's videocrop forgotten before it goes; the new one's cut once its input's caps are known)
+        let (next, crop) = match next {
+            Some((n, c)) => (Some(n), c),
+            None => (None, NativeCrop::default()),
+        };
+        *self.native_crop.lock().unwrap_or_else(|e| e.into_inner()) = crop;
+        self.swap_video_sink(next.as_ref().map_or(self.video_bin, |n| n.sink));
+        if let Some(old) = std::mem::replace(&mut *native, next) {
+            // SAFETY: the old sink's reference, out of the pipeline now.
+            unsafe { (f.gst_object_unref)(old.sink) };
+        }
+        true
+    }
+
+    /// (stage 18) The native layer's sink (its bin), a reference of the caller's; null: none.
+    fn native_sink_ref(&self) -> Ptr {
+        let c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+        if c.sink == 0 {
+            return std::ptr::null_mut();
+        }
+        // SAFETY: the sink is alive while the crop names it (its reference is let go of only after the crop no
+        // longer does), referenced under the crop's lock.
+        unsafe { (self.f().gst_object_ref)(c.sink as Ptr) }
+    }
+
+    /// (stage 18) The native layer's sink made again for its surface where a turn is tagged that it can't show (an
+    /// older waylandsink made while the stream was upright): a videoflip in front of it then. On the bus thread.
+    fn remake_native_to_turn(&self) {
+        let turned = orientation_of(&lock(&self.state).orientation) != (0, false);
+        let (turn, part) = {
+            let c = self.native_crop.lock().unwrap_or_else(|e| e.into_inner());
+            (c.turn, c.part)
+        };
+        if !turned || turn != NativeTurn::None {
+            return;
+        }
+        let want = {
+            let native = self.native.lock().unwrap_or_else(|e| e.into_inner());
+            native.as_ref().map(|n| (n.display, n.surface, n.width, n.height, part))
+        };
+        if want.is_some_and(|w| w.0 != 0) {
+            media_log(|| "a turn tagged: the native layer's sink made again to show it".into());
+            self.show_native(want, true);
+        }
+    }
+
+    /// (stage 18) The native layer's picture as the stream's tags or caps say now (`caps`: a caps event's on its way
+    /// to the sink, else its pad's): cut again for its turn, and its size as shown reported when it changed once the
+    /// media is ready (the app sink's frames, which report it otherwise, don't come while a native layer shows
+    /// them). On a streaming thread.
+    fn native_changed(&self, caps: Ptr) {
+        let turn = self.native_crop.lock().unwrap_or_else(|e| e.into_inner()).turn;
+        let sink = self.native_sink_ref();
+        if sink.is_null() {
+            return;
+        }
+        let (turns, mirrored) = orientation_of(&lock(&self.state).orientation);
+        if turn == NativeTurn::None && (turns != 0 || mirrored) {
+            self.post_application(c"kompoz-native-turn");
+        }
+        self.apply_crop(std::ptr::null_mut());
+        // SAFETY: the sink's bin (our reference, let go of) and the caller's caps.
+        let size = unsafe {
+            let size = shown_size(self.f(), sink, caps);
+            (self.f().gst_object_unref)(sink);
+            size
+        };
+        let Some((w, h)) = size else { return };
+        let (w, h) = if turns & 1 == 1 { (h, w) } else { (w, h) };
+        let resized = {
+            let mut s = lock(&self.state);
+            let resized = s.ready && (w != s.reported_width || h != s.reported_height);
+            if resized {
+                s.reported_width = w;
+                s.reported_height = h;
+            }
+            resized
+        };
+        if resized {
+            self.display_width.store(w, Ordering::Relaxed);
+            self.display_height.store(h, Ordering::Relaxed);
+            self.report(|l| l.on_video_size(w, h));
+            self.post_application(c"kompoz-tracks");
+        }
+    }
+
     /// playbin3's video sink replaced (`sink`): the pipeline taken down to READY and back (a sink can't change while
     /// it runs), the position the media was at sought again once it is ready, playing again if it was.
     fn swap_video_sink(&self, sink: Ptr) {
@@ -3278,14 +3577,10 @@ impl PlaybackSession for GstSession {
     /// (stage 17 V7) A Wayland native layer: the video in waylandsink's subsurfaces of the layer's surface (the
     /// decoder's buffers shown by the compositor), an X11 one's in its window by an X video sink, filling the layer
     /// (stage 18: stretched — the layer is the picture's shape; a Wayland layer cut to the part that shows, the rest
-    /// of the picture cut away by its videocrop); none: the app sink's frames again. The sink swapped while the media
-    /// is open re-prerolls it at its position.
+    /// of the picture cut away by its videocrop; a picture stored turned shown upright, [`NativeTurn`]); none: the
+    /// app sink's frames again. The sink swapped while the media is open re-prerolls it at its position.
     fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {
         use kompoz_media_engine::NativeVideoSurface;
-        let sh = &self.shared;
-        if sh.video_bin.is_null() {
-            return false;
-        }
         let want = match surface {
             Some(NativeVideoSurface::Wayland { display, surface, width, height, part }) => {
                 Some((display, surface, width, height, part))
@@ -3298,88 +3593,7 @@ impl PlaybackSession for GstSession {
             Some(_) => return false,
         };
         media_log(|| format!("native surface {surface:?}"));
-        let f = sh.f();
-        let mut native = sh.native.lock().unwrap_or_else(|e| e.into_inner());
-        match (want, native.as_ref()) {
-            (Some((d, s, w, h, part)), Some(n)) if n.display == d && n.surface == s => {
-                sh.native_crop.lock().unwrap_or_else(|e| e.into_inner()).part = part;
-                let overlay = sh.overlay_of(n.sink);
-                // (paused, the frame shown cut again — in place where it can be, else decoded again)
-                let recut = sh.apply_crop(std::ptr::null_mut()) && !sh.recrop_shown(overlay);
-                // SAFETY: the sink's rectangle (points of its parent surface) changed, the picture drawn again.
-                unsafe {
-                    (f.gst_video_overlay_set_render_rectangle)(overlay, 0, 0, w.max(1), h.max(1));
-                    (f.gst_video_overlay_expose)(overlay);
-                }
-                drop(native);
-                if recut {
-                    sh.reshow_paused();
-                }
-                return true;
-            }
-            (None, None) => return true,
-            _ => {}
-        }
-        let next = match want {
-            Some((d, s, w, h, part)) => {
-                let made = if d == 0 { sh.x_sink(s as u64, w, h).map(|b| (b, 0)) } else { sh.wayland_sink(d, s, w, h) };
-                match made {
-                    Some((sink, crop)) => Some((NativeSink { sink, display: d, surface: s }, crop, part)),
-                    None => {
-                        media_log(|| {
-                            "no video sink for the native layer (waylandsink, xvimagesink, ximagesink)".into()
-                        });
-                        return false;
-                    }
-                }
-            }
-            None => None,
-        };
-        if let Some((n, crop, _)) = &next {
-            sh.native_frames.store(0, Ordering::Release);
-            // SAFETY: the new sink's (or its bin's) pad, a buffer probe with the session's shared state (the pipeline
-            // stops before it goes); its videocrop's sink pad, an event probe the same.
-            unsafe {
-                let pad = (f.gst_element_get_static_pad)(n.sink, c"sink".as_ptr());
-                if !pad.is_null() {
-                    (f.gst_pad_add_probe)(
-                        pad,
-                        PROBE_BUFFER,
-                        on_native_frame,
-                        Arc::as_ptr(sh) as Ptr,
-                        std::ptr::null_mut(),
-                    );
-                    (f.gst_object_unref)(pad);
-                }
-                let pad = if *crop == 0 {
-                    std::ptr::null_mut()
-                } else {
-                    (f.gst_element_get_static_pad)(*crop as Ptr, c"sink".as_ptr())
-                };
-                if !pad.is_null() {
-                    (f.gst_pad_add_probe)(
-                        pad,
-                        PROBE_EVENT_DOWNSTREAM,
-                        on_crop_caps,
-                        Arc::as_ptr(sh) as Ptr,
-                        std::ptr::null_mut(),
-                    );
-                    (f.gst_object_unref)(pad);
-                }
-            }
-        }
-        // (the old sink's videocrop forgotten before it goes; the new one's cut once its input's caps are known)
-        *sh.native_crop.lock().unwrap_or_else(|e| e.into_inner()) = match &next {
-            Some((_, crop, part)) => NativeCrop { element: *crop, part: *part, cut: (0, 0, 0, 0) },
-            None => NativeCrop::default(),
-        };
-        let next = next.map(|(n, _, _)| n);
-        sh.swap_video_sink(next.as_ref().map_or(sh.video_bin, |n| n.sink));
-        if let Some(old) = std::mem::replace(&mut *native, next) {
-            // SAFETY: the old sink's reference, out of the pipeline now.
-            unsafe { (f.gst_object_unref)(old.sink) };
-        }
-        true
+        self.shared.show_native(want, false)
     }
 
     fn play(&self) {

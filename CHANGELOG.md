@@ -74,6 +74,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   part that shows, and a videocrop in front of waylandsink cuts the rest away (a crop meta shown through the sink's
   viewport, no copy) — which also fixes a native video scrolled partly out of view, which was squeezed into the part
   that showed. Checked for each `ContentScale` by the surface's tests; the showcase's native check shows `Crop` too.
+- A video stored turned (a phone's portrait clip: an MP4's display matrix, GStreamer's `image-orientation` tag) shows
+  upright in a `NativeLayer` surface on Linux and Windows too (GStreamer's sinks and Media Foundation's frames showed
+  it on its side): waylandsink turns it itself from GStreamer 1.24 (the buffer's transform, no copy), the part that
+  shows cut from the stored picture before it turns; a videoflip in front of the X sinks and of older waylandsinks;
+  Windows draws Media Foundation's stored frames turned with its renderer. The Linux engine now reports a native
+  layer's video size from its sink (the app sink, out of the pipeline then, gave none) and as it changes.
 - The variant marked selected while an engine adapts is the one on screen, two variants of one size told apart (it
   was matched by size: both were marked): by the bitrate its stream's tags give on Linux, AVFoundation's access log
   on macOS, the video stream's current type (stored size, pixels' shape, bitrate) on Windows.

@@ -1832,7 +1832,9 @@ impl Shared {
         let hr = unsafe { (Interface::vtable(engine).OnVideoStreamTick)(Interface::as_raw(engine), &mut pts) };
         // (stage 17 V7) A native layer's window: the frame presented there, nothing handed to the output. (stage 18)
         // KompozR's decoders' frames, and every frame while a colour transform or a look applies, drawn by its
-        // renderer; the engine's own presented by the engine otherwise.
+        // renderer; the engine's own presented by the engine otherwise — but for a stream stored turned the engine
+        // doesn't turn (TransferVideoFrame gives the stored picture: a phone's portrait clip shown on its side),
+        // drawn by the renderer turned upright.
         if inner.native.as_ref().is_some_and(|n| hr == HRESULT(0) || n.dirty) {
             let mut fresh = hr == HRESULT(0);
             let mut frame = None;
@@ -1841,7 +1843,8 @@ impl Shared {
                 // (the same frame told again: KompozR's, already presented, stays)
                 fresh = frame.is_some() || inner.own_shown != Some(pts);
                 inner.own_shown = if frame.is_some() { Some(pts) } else { inner.own_shown.filter(|_| !fresh) };
-                if fresh && frame.is_none() && self.output.as_ref().is_some_and(|o| o.has_transform()) {
+                let turned = !self.turn.load(Ordering::Acquire).is_multiple_of(360);
+                if fresh && frame.is_none() && (turned || self.output.as_ref().is_some_and(|o| o.has_transform())) {
                     // SAFETY: as this function's.
                     frame = unsafe { self.server_frame(inner, engine, pts) };
                 }

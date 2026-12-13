@@ -451,7 +451,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   resim kadar büyüktür, ortalanır, taştığı yerde yüzeyin kutusu keser (Crop, FillWidth, FillHeight), delik yalnızca
   resmin olduğu yerdedir; Wayland'de alt yüzeyi penceresi kesmez, bu yüzden alt yüzey görünen kısımdır ve waylandsink'in
   önündeki bir videocrop gerisini keser, bu bir kırpma metasıdır ve hedef onu görünüm alanından (viewport) gösterir —
-  duraklatılmışken gösterilen karenin metası yeniden ayarlanır, metası yoksa kare yeniden çözülür): Android'de ExoPlayer pencerenin
+  duraklatılmışken gösterilen karenin metası yeniden ayarlanır, metası yoksa kare yeniden çözülür; döndürülmüş
+  saklanan bir video dik gösterilir, katman döndürülmüş resmin biçimindedir — GStreamer 1.24'ten beri waylandsink onu
+  kendisi döndürür (`rotate-method`: tamponun dönüşümü, kopya yok; 1.24'ten önce önündeki bir videoflip, bir kopya),
+  X hedeflerinin önünde bir videoflip, Windows'ta Media Foundation saklandığı gibi verdiğinde çizici (katmanların
+  Vulkan çizicisi gerekir: yoksa saklandığı gibi görünür), AVFoundation, tarayıcı ve Android'in çözücüsü kendileri —
+  yalnızca Linux'ta denendi (waylandsink'in dönüşümü ve kesmesi iç içe bir KWin'de); macOS, Windows, web ve Android
+  denenmedi): Android'de ExoPlayer pencerenin
   arkasındaki bir `AndroidExternalSurface`'a; Wayland'de GStreamer'ın waylandsink'i pencereninkinin altındaki bir alt
   yüzeye (katman varken pencere alfasıyla birleştirilir; birleştirici dmabuf almıyorsa paylaşılan belleğe çevrilir);
   web'de `<video>` öğesi tuvalin altındaki bir kutuya; macOS'ta görünümün Metal katmanının altındaki bir AVPlayerLayer'a
