@@ -46,7 +46,7 @@ fn items(extension: &str) -> Vec<MediaItem> {
 pub async fn steps(p: MediaPlaybackState) -> Result<(), String> {
     let binding = MediaSessionBinding::new(p.clone(), platform_media_session());
     kompoz::named_args!(
-        p.set_playlist(items(crate::clip_extension), initializeplayer_state = InitialPlayerState::PAUSE)
+        p.set_playlist(items(crate::clip_extension()), initializeplayer_state = InitialPlayerState::PAUSE)
     );
     until("the session's first item", 20, || p.has_media() && p.duration_ms() > 3_900).await?;
     let result = platform_steps(&p).await;
@@ -305,7 +305,7 @@ mod library {
     use std::rc::Rc;
 
     fn tree() -> LibraryItem {
-        let clip = |n: u8| Res::get_uri(format!("files/video/ornek-{n}.{}", crate::clip_extension));
+        let clip = |n: u8| Res::get_uri(format!("files/video/ornek-{n}.{}", crate::clip_extension()));
         let cover = Res::get_uri("drawable/landscape.png");
         LibraryItem {
             browsable_style: Some(LibraryContentStyle::GRID),
@@ -335,7 +335,7 @@ mod library {
                         ..LibraryItem::playable(
                             "ezgi",
                             "Ezgi",
-                            Res::get_uri(format!("files/audio/ezgi.{}", crate::audio_extension)),
+                            Res::get_uri(format!("files/audio/ezgi.{}", crate::audio_extension())),
                         )
                     },
                 ],

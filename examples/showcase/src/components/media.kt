@@ -1,14 +1,14 @@
 // The video player (Nucleus's media-player over each platform's own engine: GStreamer on Linux, Media3 on Android,
 // Media Foundation on Windows, AVFoundation on macOS, a <video> on the web): a playlist of two bundled clips (made
 // with GStreamer's test sources; VP8/Vorbis Matroska, and H.264/AAC MP4 copies made with ffmpeg for Windows and
-// macOS: `clipExtension`), previous / play / next, repeat and shuffle, the seek slider and the times, the speed, the
+// macOS: `clipExtension()`), previous / play / next, repeat and shuffle, the seek slider and the times, the speed, the
 // audio and subtitle tracks a clip carries, an external WebVTT file drawn over the picture, fullscreen, a video of
 // the user's own; the audio effects (the loudness, a five-band equalizer, silences skipped, the output level).
 // The player shows in the system's media controls (Nucleus's media-session: MPRIS on Linux, the media
 // flyout on Windows, Now Playing on macOS, the media notification on Android, the browser's media hub), whose
 // buttons drive it. Adaptive streams (an HLS and a DASH test stream of the network's), their variants as video tracks,
 // and the item playing downloaded for offline playback (Nucleus's media-hls, -dash and MediaDownloads), where the
-// platform has an engine. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension`), looped, its volume and rate,
+// platform has an engine. Then Nucleus's AudioPlayer: a bundled tune (`audioExtension()`), looped, its volume and rate,
 // shown in the media controls too, with a library of the bundled media the system's media browsers play from.
 // (stage 18) The video drawn through Media3's effects while it plays (setVideoEffects: the media transformer's, which
 // exports them on Android): none, black and white, or turned with a caption (`videoEffectsOf`).
@@ -178,8 +178,8 @@ class VideoViewModel : ViewModel() {
             SubtitleTrack(label = "English (WebVTT)", language = "en", src = Res.getUri("files/video/ornek-2.en.vtt")))
         playerState.setPlaylist(
             listOf(
-                MediaItem(Res.getUri("files/video/ornek-1.$clipExtension"), title = "Renk çubukları"),
-                MediaItem(Res.getUri("files/video/ornek-2.$clipExtension"), title = "Top"),
+                MediaItem(Res.getUri("files/video/ornek-1.${clipExtension()}"), title = "Renk çubukları"),
+                MediaItem(Res.getUri("files/video/ornek-2.${clipExtension()}"), title = "Top"),
             ),
             initializeplayerState = InitialPlayerState.PAUSE)
     }
@@ -353,7 +353,7 @@ fun VideoPlayerSection() {
 fun AudioPlayerSection() {
     val live = rememberAudioPlayerLiveState()
     val player = live.player
-    val tune = remember { Res.getUri("files/audio/ezgi.$audioExtension") }
+    val tune = remember { Res.getUri("files/audio/ezgi.${audioExtension()}") }
     // The player's library for the system's media browsers (Android Auto, Wear OS, the system's resumption; on
     // Android alone): the tune and the two clips' sound under a cover, what a browser picks played here, from it on.
     val library = remember {
@@ -362,9 +362,9 @@ fun AudioPlayerSection() {
             LibraryItem("ezgiler", "Ezgiler", artworkUri = cover, playableStyle = LibraryContentStyle.LIST, children = listOf(
                 LibraryItem("ezgi", "Ezgi", artist = "KompozR", artworkUri = cover, uri = tune),
                 LibraryItem("ornek-1", "Renk çubukları", artist = "KompozR", groupTitle = "Klipler",
-                            uri = Res.getUri("files/video/ornek-1.$clipExtension")),
+                            uri = Res.getUri("files/video/ornek-1.${clipExtension()}")),
                 LibraryItem("ornek-2", "Top", artist = "KompozR", groupTitle = "Klipler",
-                            uri = Res.getUri("files/video/ornek-2.$clipExtension")),
+                            uri = Res.getUri("files/video/ornek-2.${clipExtension()}")),
             )),
         ))
     }

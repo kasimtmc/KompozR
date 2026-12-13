@@ -5,7 +5,7 @@
 //! KompozR brings with their Compose originals' APIs, charts), the Material screen (material/) and the places screen
 //! (places/) — in Kotlin's syntax: `.kt` files read by `kompoz_file!`, a module each.
 //!
-//! Rust here: `onAndroid`, `clipExtension` (the bundled clips' container on this platform), the program's title and window size, the window's and the phone's entries
+//! Rust here: `onAndroid`, `clipExtension()` (the bundled clips' container on this platform), the program's title and window size, the window's and the phone's entries
 //! ([`ShowcaseWindow`], [`ShowcaseOnPhone`]), the media engine's check ([`media_check`]), and what Kotlin's syntax
 //! doesn't translate yet (each says why).
 
@@ -394,16 +394,27 @@ impl SharedVelocityTracker {
 /// Where the app runs, for what differs (a phone has no hardware keyboard, nor a mouse to right-click with).
 pub const on_android: bool = cfg!(target_os = "android");
 
+/// Whether the app runs on Windows' or macOS's own media engine, which play the bundled media's MP4 copies: not
+/// headless (`KOMPOZ_HEADLESS=1`), whose engine is KompozR's own on every machine — it plays the VP8/Vorbis ones and
+/// not H.264 or AAC, and the headless pictures are the same everywhere.
+fn plays_mp4() -> bool {
+    cfg!(any(windows, target_os = "macos")) && !kompoz::platform::headless::headless_requested()
+}
+
 /// The bundled clips' container where the app runs (files/video/ornek-*.{mkv,mp4}): Windows' Media Foundation (without
 /// the Web Media Extensions) can't decode VP8/Vorbis and macOS's AVFoundation can't open Matroska, so they play the
-/// H.264/AAC MP4 copies; Linux's GStreamer (base and good plugins alone have no H.264), Android and the browsers play
-/// the VP8/Vorbis Matroska ones.
-pub const clip_extension: &str = if cfg!(any(windows, target_os = "macos")) { "mp4" } else { "mkv" };
+/// H.264/AAC MP4 copies; Linux's GStreamer (base and good plugins alone have no H.264), Android, the browsers and the
+/// headless platform play the VP8/Vorbis Matroska ones.
+pub fn clip_extension() -> &'static str {
+    if plays_mp4() { "mp4" } else { "mkv" }
+}
 
 /// (stage 17 V6b) The bundled tune's container where the app runs (files/audio/ezgi.{ogg,m4a}, made with ffmpeg): AAC
 /// in MP4 on Windows and macOS (no Vorbis there), Vorbis in Ogg elsewhere (GStreamer's base plugins, Android, the
-/// browsers).
-pub const audio_extension: &str = if cfg!(any(windows, target_os = "macos")) { "m4a" } else { "ogg" };
+/// browsers, the headless platform).
+pub fn audio_extension() -> &'static str {
+    if plays_mp4() { "m4a" } else { "ogg" }
+}
 
 // The showcase on Android: this library built as the app's `libshowcase.so` (a cdylib, by cargo-ndk from the Gradle
 // project in android/: `cargo xtask android`), its activity showing what the desktop program's window does.
