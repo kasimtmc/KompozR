@@ -30,6 +30,14 @@ davranışla yapmak; C++'ta bilinen eksikler (aşağıda "C++'tan devralınmayac
 C++'taki sistem başlık dosyalarının karşılığıdır; pencere, olay döngüsü, giriş yöntemi, çizim, erişilebilirlik
 köprüleri kendi kodumuzdur.
 
+Depo ve dağıtım (2026-12-14): kod tek depoda kalır (androidx gibi); yayın paket paket olur (crates.io'da her
+paket kendi adı ve sürümüyle, `kompoz`'da ince varsayılan ve özellik bayraklarıyla), geliştirici önce çekirdeği,
+sonra eklediği kütüphaneleri indirir. Bölme kütüphane düzeyindedir (material3, adaptive, navigation, medya, mpv,
+grafikler; büyükler gerekirse daha da bölünür), bileşen başına paket yoktur. SDK ve NDK gibi araç zinciri parçalarını
+(platform araçları, Android NDK, imzalama, paketleme, GStreamer ve WebKit gibi isteğe bağlı çalışma zamanı parçaları)
+`kompoz` aracı kurar, günceller ve listeler (`sdkmanager` gibi; `kompoz doctor`); ayrı depoya değecek tek parça bu
+araç ve hazır paket deposudur.
+
 ## 2. Paket yapısı (Cargo çalışma alanı)
 
 Compose'un modül ayrımı izlenir; Compose bilen biri neyin nerede olduğunu tahmin edebilsin.
