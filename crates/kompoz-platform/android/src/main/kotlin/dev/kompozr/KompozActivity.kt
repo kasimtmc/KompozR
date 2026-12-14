@@ -154,11 +154,15 @@ open class KompozActivity : Activity() {
     private fun night(configuration: Configuration) =
         configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
-    /** A link the app is opened with again (its launch mode keeps one activity): the app goes there. */
+    /**
+     * The app started again (its launch mode keeps one activity; a link it is opened with among it): a later launch
+     * for the app (its SecondInstanceHandler), the link a deep link the app goes to.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        deepLink(intent)
+        val link = if (intent.action == Intent.ACTION_VIEW) intent.dataString else null
+        nativeNewIntent(link?.toByteArray())
     }
 
     /** An intent's link (a VIEW intent's data: `kompoz://…`, an http link the app's filters take) for the app. */
@@ -295,6 +299,8 @@ open class KompozActivity : Activity() {
     )
 
     private external fun nativeDeepLink(link: ByteArray)
+
+    private external fun nativeNewIntent(link: ByteArray?)
 
     private external fun nativeConfiguration(values: FloatArray, languages: ByteArray, timeZone: ByteArray)
 

@@ -702,6 +702,8 @@ impl<P: Platform> AppCore<P> {
                 super::dev::start_control(Some(control), host.handle());
                 self.dev_control = true;
             }
+            // (stage 19) The app's later launches wake it (a single instance's; Android's new intents).
+            crate::single_instance::set_root(host.handle());
         }
         self.platform.started(&host);
         self.host = Some(host);
@@ -1454,6 +1456,8 @@ impl<P: Platform> AppCore<P> {
                     self.platform.log(&format!("kompoz: a picture-in-picture action of no parameters now ({action})"));
                 }
             }
+            // (stage 19) The system's clipboard changed (while the app follows it): the listeners told.
+            Event::ClipboardChanged => kompoz_ui::clipboard_watch::primary_clip_changed(),
             // (AccentChanged, WallpaperChanged, AccessibilityRequest and Wake are the platform's own:
             // Platform::handled; the phones' lifecycle events on desktops: the window's says it.)
             _ => {}
@@ -1513,6 +1517,9 @@ impl<P: Platform> AppCore<P> {
     /// beat.
     pub fn frame(&mut self, display_time: Option<i64>) -> Next {
         self.read_gpu_mail();
+        if self.is_root() {
+            self.take_second_instances();
+        }
         if self.holds_script() && self.render_behind() {
             return Next { busy: true, wake_at: None, quit: false }; // (its next step once the render thread took it)
         }
@@ -1666,6 +1673,38 @@ impl<P: Platform> AppCore<P> {
             self.drain_render();
         }
         Next { busy, wake_at, quit }
+    }
+
+    /// (stage 19) The app's later launches heard since ([`single_instance`](crate::single_instance)): each one's
+    /// addresses opened as deep links (as the first launch's are), the app's window brought to the front with its
+    /// activation token (the main window; an app of windows' first one shown: the token is good only now, the user
+    /// having just asked for the app), the launch given to the app's handlers.
+    fn take_second_instances(&mut self) {
+        let launches = crate::single_instance::take();
+        let Some(host) = self.host.as_ref() else {
+            launches.into_iter().for_each(crate::single_instance::deliver); // (kept for the host)
+            return;
+        };
+        for launch in launches {
+            for arg in launch.args.iter().skip(1) {
+                if arg.contains("://") {
+                    host.open_deep_link(arg);
+                }
+            }
+            if let Some(token) = &launch.activation_token {
+                self.platform.set_activation_token(token);
+            }
+            match &self.kind {
+                Kind::Main => self.platform.to_front(),
+                _ => {
+                    let shown = host.window_registry().windows().into_iter().find(|r| r.visible());
+                    if let Some(window) = shown {
+                        window.state().to_front();
+                    }
+                }
+            }
+            host.second_instance(&launch);
+        }
     }
 
     /// While the app is stopped and its frames with it (a phone's app in the background: the host's
@@ -2569,6 +2608,12 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         self.platform.set_clip_entry(entry);
+    }
+    fn watch_clipboard(&self, watching: bool) {
+        self.platform.watch_clipboard(watching);
+    }
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        self.platform.clipboard_watch_support()
     }
     fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
         self.platform.system_bars_appearance(light_status_bars, light_navigation_bars);

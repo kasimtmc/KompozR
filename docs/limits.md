@@ -868,6 +868,31 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   the scanner's button.
 - The web and headless runs: no camera (`LocalCamera.current.isAvailable()` is false; the scanner says so).
 
+## Following the clipboard and a single instance
+
+- Clipboard changes reach every platform's way of telling, but not every platform tells:
+  - Wayland compositors without ext-data-control or wlr-data-control (GNOME's Mutter) tell only the focused client:
+    `watchSupport()` is `WhileFocused`, and a change made while the app has no keyboard focus shows as one change once
+    it gets the focus back (or none, if the text is what it was).
+  - X11 follows CLIPBOARD alone, not PRIMARY: KompozR has no API for the primary selection.
+  - macOS has no notification: the pasteboard's change count is read every half second while someone listens.
+  - Android 10 and later tell only the app in the foreground (or the input method).
+  - The web has no event, and reading the clipboard without a gesture asks the user: `Unsupported`.
+- Clipboard changes run on X11, Wayland (with and without data-control) and headless in the tests; Windows' and macOS's
+  are built for CI but not tried on a desktop yet, Android's not yet on a phone.
+- `watchSupport()` is read as the content composes: it doesn't follow the platform's callbacks changing afterwards.
+- A single instance's later launch is heard on Linux (the session bus, else an abstract socket) in the tests; Windows'
+  named pipe and macOS's socket, reopen and opened URLs are built for CI only, Android's new intents not yet on a phone.
+- On macOS an app opened again (its Dock icon, the Finder) or with URLs is always told as a later launch, whether or not
+  it asked for a single instance: the system keeps one instance of a bundle. A program run from a terminal more than
+  once isn't a bundle opened again: it is a single instance only if it asks.
+- On Windows the mutex and pipe are the session's: another user, or the same user in another session, runs an instance
+  of their own. The later launch can't tell whether the first one handled it: it ends once the pipe took its command
+  line.
+- On X11 the later launch's startup id is set on the window and its `_TIME` is the request's; window managers that
+  ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
+- Not on the web (each tab is its own app) nor headless (each run its own).
+
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;

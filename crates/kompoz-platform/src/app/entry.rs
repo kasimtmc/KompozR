@@ -41,7 +41,8 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 /// nothing is left in it (no window, no tray icon). Then, with `exit_process_on_exit`, the process ends (what follows
 /// the call doesn't run, Compose's); else what the program returns. The app's title (its caches') and its id (what
 /// the desktop knows its windows by) are the program's name; `App::new(title).id(…)….application(content)` gives
-/// others and the rest of its configuration.
+/// others and the rest of its configuration. With `single_instance` (KompozR's) the app runs once: launched again,
+/// the new process hands its command line to this one and ends ([`App::single_instance`]).
 ///
 /// ```text
 /// fn main() -> ExitCode {
@@ -54,16 +55,17 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 #[kompoz_runtime::named]
 pub fn application(
     #[default(true)] exit_process_on_exit: bool,
+    #[default(false)] single_instance: bool,
     content: impl Fn(&ApplicationScope) + 'static,
 ) -> ExitCode {
-    ended(App::new(program_name()).application(content), exit_process_on_exit)
+    ended(App::new(program_name()).single_instance(single_instance).application(content), exit_process_on_exit)
 }
 
 /// Compose Desktop's `singleWindowApplication`: an app of one window (`application { Window(…) }`), its close request
 /// `exitApplication`, `content` given the window's and the app's scopes together ([`SingleWindowApplicationScope`]:
 /// its `window`, its `MenuBar`, `exit_application`). The window's parameters are [`Window`]'s; `state` isn't
 /// remembered (made once by the caller: Compose's `WindowState()`). With `exit_process_on_exit` the process ends as
-/// the app does.
+/// the app does; with `single_instance` (KompozR's) it runs once ([`App::single_instance`]).
 #[allow(clippy::too_many_arguments)]
 #[kompoz_runtime::named]
 pub fn single_window_application(
@@ -80,9 +82,10 @@ pub fn single_window_application(
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(true)] exit_process_on_exit: bool,
+    #[default(false)] single_instance: bool,
     content: impl Fn(&SingleWindowApplicationScope) + 'static,
 ) -> ExitCode {
-    let app = App::new(program_name());
+    let app = App::new(program_name()).single_instance(single_instance);
     let content = single_window_content(
         state,
         visible,

@@ -211,6 +211,7 @@ fn every_component_section_composes() {
         ("CandlestickChartSection", "Vico · CandlestickCartesianLayer"),
         ("PieChartSection", "Vico · PieChart"),
         ("QrCodeSection", "rememberQrCodePainter (qrose) · QrScanner"),
+        ("ClipboardHistorySection", "Pano geçmişi · ClipboardChangedEffect · tek örnek"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

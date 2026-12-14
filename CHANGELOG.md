@@ -92,6 +92,41 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The known limits name Android 14's own dynamic scheme colors as not read (every version takes Android 12's
   mapping); the API docs that still pointed open Android work at a past stage say what is there now.
 
+### Clipboard changes
+
+- `ClipboardChangedEffect { … }` runs each time the clipboard changes, in this app or another. `Clipboard` gains
+  `addPrimaryClipChangedListener` / `removePrimaryClipChangedListener` (Android's `OnPrimaryClipChangedListener`),
+  `changeCount()` and `watchSupport()` (`InBackground`, `WhileFocused`, `Unsupported`). The platform follows the
+  clipboard only while someone listens.
+- Wayland follows it through ext-data-control-v1 or wlr-data-control where the compositor has one (in the
+  background), else through `wl_data_device` while the app has the keyboard focus.
+- X11 follows CLIPBOARD through XFixes. Windows uses `AddClipboardFormatListener` (`WM_CLIPBOARDUPDATE`), and macOS
+  reads the pasteboard's change count twice a second.
+- Android uses ClipboardManager's listener (Android 10 and later: only while the app is in the foreground). The web
+  has no event: `Unsupported`. The headless platform has `set_clip_entry_from_another_app` for tests.
+
+### A single instance
+
+- `App::single_instance(true)` and `application(singleInstance = true)` / `single_window_application`'s
+  `single_instance`: launched again while it runs, the new process hands its arguments, its directory and its
+  activation token to the running one and ends.
+- The running app brings its window to the front with the launch's token and opens a `scheme://` address among the
+  arguments as a deep link. It then gives the launch to `SecondInstanceHandler { launch -> … }` (`SecondInstance`:
+  `args`, `cwd`, `activationToken`; `LocalSecondInstances`).
+- Linux uses the app's id on the session bus (`org.freedesktop.Application`'s `Activate`, `Open` and KompozR's
+  `CommandLine`), else an abstract Unix socket. The token is Wayland's xdg-activation, or X11's startup id with its
+  `_TIME`.
+- Windows uses a named mutex and pipe of the session, with `AllowSetForegroundWindow` for the running app.
+- macOS uses a Unix socket and a lock file. A reopen (`applicationShouldHandleReopen`) and opened URLs
+  (`application:openURLs:`) always come as a later launch.
+- On Android each new intent of the activity is a later launch.
+- `AppConfig` has a new field, `single_instance`: code that builds an `AppConfig` literal adds it.
+
+### Showcase
+
+- The components tab ends with a clipboard history section ("Pano"), which also shows the app's later launches. On
+  the desktop the showcase runs as a single instance (a scripted run excepted).
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

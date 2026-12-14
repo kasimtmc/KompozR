@@ -70,6 +70,9 @@ pub struct AppConfig {
     pub args: Vec<String>,
     /// Which GPU draws where there are two (C++'s Application `gpuPriority`; `KOMPOZ_GPU_PRIORITY` instead).
     pub gpu_priority: GpuPriority,
+    /// (stage 19) A single instance: launched again while it runs, the new process hands its command line to this
+    /// one and ends ([`single_instance`](crate::single_instance)).
+    pub single_instance: bool,
 }
 
 impl AppConfig {
@@ -83,6 +86,7 @@ impl AppConfig {
             image_disk_cache_bytes: 64 << 20,
             args: std::env::args().collect(),
             gpu_priority: GpuPriority::Auto,
+            single_instance: false,
         }
     }
 }
@@ -187,6 +191,18 @@ impl App {
         self
     }
 
+    /// (stage 19) Runs as a single instance (Electron's `requestSingleInstanceLock`): launched again while it runs,
+    /// the new process hands its arguments, the directory it was started in and its activation token to this one and
+    /// ends (exit code 0) before opening a window; this one hears it through
+    /// [`SecondInstanceHandler`](kompoz_ui::single_instance::SecondInstanceHandler), its window brought to the front
+    /// first. The app is known by its [`id`](App::id) (one per user and session). Not on the headless
+    /// platform (each run its own), nor on the web; on Android the activity's `launchMode` decides (each new intent
+    /// is a second instance). See [`single_instance`](crate::single_instance).
+    pub fn single_instance(mut self, single_instance: bool) -> App {
+        self.config.single_instance = single_instance;
+        self
+    }
+
     pub fn config(&self) -> &AppConfig {
         &self.config
     }
@@ -225,6 +241,14 @@ impl App {
     fn run_now(self, content: AppContent) -> ExitCode {
         if crate::headless::headless_requested() {
             return crate::headless::run_headless(&self.config, content);
+        }
+        // (stage 19) Another launch of the app runs: this one handed to it, nothing opened.
+        if self.config.single_instance
+            && !cfg!(target_os = "android")
+            && crate::single_instance::claim(&crate::system::app_id(), &self.config.args)
+                == crate::single_instance::Claim::HandedOver
+        {
+            return ExitCode::SUCCESS;
         }
         let only = kompoz_runtime::environment::var("KOMPOZ_PLATFORM").filter(|p| !p.is_empty());
         if DISPLAY_PLATFORMS.is_empty() {

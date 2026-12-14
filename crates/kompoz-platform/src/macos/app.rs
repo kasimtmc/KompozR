@@ -27,13 +27,14 @@ use objc2::runtime::{AnyObject, NSObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSEvent,
-    NSEventMask, NSEventModifierFlags, NSEventTrackingRunLoopMode, NSEventType, NSMenu, NSMenuItem, NSStatusBarButton,
-    NSSystemColorsDidChangeNotification, NSWindow, NSWorkspace,
+    NSEventMask, NSEventModifierFlags, NSEventTrackingRunLoopMode, NSEventType, NSMenu, NSMenuItem, NSPasteboard,
+    NSStatusBarButton, NSSystemColorsDidChangeNotification, NSWindow, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
-    NSCurrentLocaleDidChangeNotification, NSDate, NSDefaultRunLoopMode, NSNotification, NSNotificationCenter,
-    NSObjectProtocol, NSPoint, NSRunLoop, NSString, NSSystemTimeZoneDidChangeNotification, NSTimer,
+    NSArray, NSCurrentLocaleDidChangeNotification, NSDate, NSDefaultRunLoopMode, NSNotification, NSNotificationCenter,
+    NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoopCommonModes, NSString, NSSystemTimeZoneDidChangeNotification,
+    NSTimer, NSURL,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -44,6 +45,9 @@ use std::time::Duration;
 
 /// How often the app is stepped while AppKit tracks the mouse in a loop of its own (C++'s 120 Hz timer).
 const TRACKING_STEP: f64 = 1.0 / 120.0;
+/// (stage 19) How often the pasteboard's change count is read while the app follows the clipboard (macOS tells no
+/// one of its changes).
+const CLIPBOARD_POLL: f64 = 0.5;
 
 // ---- Waking the loop ---------------------------------------------------------------------------------------------
 
@@ -134,6 +138,14 @@ define_class!(
             }
         }
 
+        /// (stage 19) The clipboard's timer: its change count read.
+        #[unsafe(method(clipboardTick:))]
+        fn clipboard_tick(&self, _timer: &NSTimer) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.clipboard_tick();
+            }
+        }
+
         /// The tracking loop's timer: the app stepped.
         #[unsafe(method(trackingTick:))]
         fn tracking_tick(&self, _timer: &NSTimer) {
@@ -183,6 +195,23 @@ define_class!(
             NSApplicationTerminateReply::TerminateCancel
         }
 
+        /// (stage 19) The app opened again while it runs (its Dock icon clicked, the Finder or `open` launching it:
+        /// macOS starts no second instance of a bundle): a later launch for the app core (the window to the front,
+        /// the handlers told); AppKit's own handling too.
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn application_should_handle_reopen(&self, _sender: &NSApplication, _visible: bool) -> bool {
+            crate::single_instance::deliver(opened_again(Vec::new()));
+            true
+        }
+
+        /// (stage 19) Addresses opened with the app (its URL schemes, its documents; the one it was launched with
+        /// too): a later launch with them as its arguments (the deep links among them opened).
+        #[unsafe(method(application:openURLs:))]
+        fn application_open_urls(&self, _sender: &NSApplication, urls: &NSArray<NSURL>) {
+            let urls = urls.iter().filter_map(|url| url.absoluteString()).map(|s| s.to_string()).collect();
+            crate::single_instance::deliver(opened_again(urls));
+        }
+
         /// The screens changed (one came or went, a resolution, an arrangement).
         #[unsafe(method(applicationDidChangeScreenParameters:))]
         fn application_did_change_screen_parameters(&self, _notification: &NSNotification) {
@@ -192,6 +221,15 @@ define_class!(
         }
     }
 );
+
+/// (stage 19) The app opened again (with `urls`), as a later launch: the program, then the addresses.
+fn opened_again(urls: Vec<String>) -> kompoz_ui::single_instance::SecondInstance {
+    let program = std::env::args().next().unwrap_or_default();
+    kompoz_ui::single_instance::SecondInstance {
+        args: std::iter::once(program).chain(urls).collect(),
+        ..Default::default()
+    }
+}
 
 impl AppDelegate {
     fn new(mtm: MainThreadMarker, shared: Weak<Shared>) -> Retained<AppDelegate> {
@@ -223,6 +261,9 @@ pub struct Shared {
     /// Reduce motion (Accessibility > Display), as last read: what the hosts' motion duration scale reads.
     pub reduce_motion: Rc<Cell<bool>>,
     pub clipboard: Clipboard,
+    /// (stage 19) While the app follows the clipboard: the timer reading its change count, the count last read.
+    clipboard_timer: RefCell<Option<Retained<NSTimer>>>,
+    clipboard_seen: Cell<isize>,
     /// A microphone and a camera, once looked for.
     pub probed: Cell<Option<(bool, bool)>>,
     /// The power assertion keeping the display awake (some window's host asks).
@@ -261,6 +302,8 @@ impl Shared {
             accent: Cell::new(services::accent_color()),
             reduce_motion: Rc::new(Cell::new(services::reduce_motion())),
             clipboard: Clipboard::new(),
+            clipboard_timer: RefCell::new(None),
+            clipboard_seen: Cell::new(0),
             probed: Cell::new(None),
             awake: Cell::new(None),
             menu_items: RefCell::new(Vec::new()),
@@ -371,6 +414,43 @@ impl Shared {
 
     /// An event of the app's own, the loop woken for it (the system's notifications come on their own time: see
     /// `WindowState::push`). Once per batch.
+    /// (stage 19) The clipboard followed (its change count read every `CLIPBOARD_POLL` seconds, in AppKit's loops
+    /// too) or no longer.
+    pub(super) fn watch_clipboard(&self, watching: bool) {
+        let mut timer = self.clipboard_timer.borrow_mut();
+        if watching == timer.is_some() {
+            return;
+        }
+        if let Some(timer) = timer.take() {
+            timer.invalidate();
+            return;
+        }
+        self.clipboard_seen.set(NSPasteboard::generalPasteboard().changeCount());
+        // SAFETY: the delegate implements `clipboardTick:` taking the timer; the timer keeps the delegate alive.
+        let made = unsafe {
+            NSTimer::timerWithTimeInterval_target_selector_userInfo_repeats(
+                CLIPBOARD_POLL,
+                &self.delegate,
+                sel!(clipboardTick:),
+                None,
+                true,
+            )
+        };
+        made.setTolerance(CLIPBOARD_POLL / 2.0);
+        // SAFETY: the main run loop and Foundation's common modes (a static string, valid for the process).
+        unsafe { NSRunLoop::mainRunLoop().addTimer_forMode(&made, NSRunLoopCommonModes) };
+        *timer = Some(made);
+    }
+
+    /// (stage 19) The pasteboard's change count read: a change told.
+    fn clipboard_tick(&self) {
+        let now = NSPasteboard::generalPasteboard().changeCount();
+        if self.clipboard_seen.replace(now) != now {
+            self.push(Route::App, Event::ClipboardChanged);
+            wake_loop();
+        }
+    }
+
     pub(super) fn push(&self, route: Route, event: Event) {
         let mut routed = self.routed.borrow_mut();
         let first = routed.is_empty();

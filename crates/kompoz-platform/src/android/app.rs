@@ -169,6 +169,7 @@ impl Running {
             services: RefCell::new(None),
             insets: RefCell::new(None),
             deep_links: RefCell::new(Vec::new()),
+            watching_clipboard: Cell::new(false),
             animator_scale: Rc::new(Cell::new(1.0)),
             drop_entry: RefCell::new(None),
             drop_taken: Cell::new(false),
@@ -340,7 +341,35 @@ impl Running {
     /// KompozActivity's service objects, for the platform's callbacks; the animator scale as it is now.
     pub fn set_services(&mut self, services: Rc<Services>) {
         self.shared.animator_scale.set(services.animator_scale());
+        if self.shared.watching_clipboard.get() {
+            services.watch_clipboard(true);
+        }
         *self.shared.services.borrow_mut() = Some(services);
+    }
+
+    /// (stage 19) The activity given a new intent (its launch mode keeps one: the app started again, a link opened
+    /// with it): a later launch for the app (`SecondInstanceHandler`), its link (`link`: a VIEW intent's) opened as a
+    /// deep link; before the host is there, only the link (kept for it).
+    pub fn new_intent(&mut self, link: Option<String>) {
+        let Some(host) = self.host() else {
+            self.shared.deep_links.borrow_mut().extend(link);
+            return;
+        };
+        if let Some(link) = &link {
+            host.open_deep_link(link);
+        }
+        let launch = kompoz_ui::single_instance::SecondInstance {
+            args: std::iter::once(crate::system::app_id()).chain(link).collect(),
+            ..Default::default()
+        };
+        host.second_instance(&launch);
+        self.request_frame();
+    }
+
+    /// (stage 19) The clipboard changed (ClipboardManager's listener): the app's listeners told.
+    pub fn clipboard_changed(&mut self) {
+        kompoz_ui::clipboard_watch::primary_clip_changed();
+        self.request_frame();
     }
 
     /// A link the app is opened with: its navigation goes there (once the host is there).

@@ -335,6 +335,9 @@ pub enum Event {
     },
     /// Asked for by the host's waker (work for the next frame).
     Wake,
+    /// (stage 19) The system's clipboard changed, while the app follows it (`PlatformCallbacks::watch_clipboard`):
+    /// the clipboard's listeners told. The app's root core's, whichever window it comes through.
+    ClipboardChanged,
     // The app's tray icons (to the app's core, whichever window they come through).
     /// Tray icon `tray` clicked (activated) at `at` (screen coordinates as the platform has them, a panel's anchor:
     /// [`WindowPopup`](kompoz_ui::window::WindowPopup); none where the platform didn't say): its `on_action`.

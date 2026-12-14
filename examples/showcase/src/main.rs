@@ -1,5 +1,5 @@
 //! KompozR's showcase (its screens in Kotlin's syntax: see lib.rs) as a desktop program: one window, 440 × 900 dp, its
-//! menu bar the window's (Compose Desktop's `singleWindowApplication`); KOMPOZ_HEADLESS=1: without a display. On the
+//! menu bar the window's (Compose Desktop's `singleWindowApplication`), a single instance; KOMPOZ_HEADLESS=1: without a display. On the
 //! web the same in the page's canvas.
 //!
 //! ```text
@@ -31,8 +31,12 @@ fn main() -> ExitCode {
         DpSize(showcase::WINDOW_WIDTH.dp(), showcase::WINDOW_HEIGHT.dp()),
     );
     // (The app's title names its caches; its id — Cargo.toml's, its packages' — is what the desktop knows its window
-    // by; the window is the app's one, closing it ends the app.)
-    App::new(showcase::TITLE).id(kompoz::app_id!()).application(single_window_content(
+    // by; the window is the app's one, closing it ends the app.) A single instance: started again, the showcase hands
+    // its arguments to the one running (its window comes to the front, a kompoz:// address among them opened, the
+    // components tab's clipboard section showing the launch) — except a scripted run (KOMPOZ_SCRIPT: a test's), which
+    // is always its own.
+    let single_instance = std::env::var_os("KOMPOZ_SCRIPT").is_none();
+    App::new(showcase::TITLE).id(kompoz::app_id!()).single_instance(single_instance).application(single_window_content(
         state,
         true,
         showcase::TITLE.to_string(),

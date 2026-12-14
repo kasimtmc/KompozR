@@ -151,6 +151,8 @@ pub struct HeadlessShared {
     /// The time a test holds the clock at (none: the process's own).
     held_clock: Cell<Option<i64>>,
     clipboard: RefCell<Option<ClipEntry>>,
+    /// (stage 19) The app follows the clipboard: each change told (`ClipboardChanged`).
+    watching_clipboard: Cell<bool>,
     options: RefCell<HashMap<String, String>>,
     focused: Cell<Option<WindowId>>,
     windows: RefCell<BTreeMap<WindowId, HeadlessWindow>>,
@@ -195,6 +197,20 @@ impl HeadlessShared {
         self.notifications.borrow().clone()
     }
 
+    /// (stage 19) Another app put `entry` on the clipboard (none: cleared it): the app told, if it follows the
+    /// clipboard (as a desktop's platforms tell it).
+    pub fn set_clip_entry_from_another_app(&self, entry: Option<ClipEntry>) {
+        *self.clipboard.borrow_mut() = entry.map(|e| e.materialized());
+        if self.watching_clipboard.get() {
+            self.queue.post_to(WindowId::MAIN, Event::ClipboardChanged);
+        }
+    }
+
+    /// Whether the app follows the clipboard now.
+    pub fn watching_clipboard(&self) -> bool {
+        self.watching_clipboard.get()
+    }
+
     /// The focus to `window`, from the window that had it (each told).
     fn focus(&self, window: WindowId) {
         if let Some(had) = self.focused.replace(Some(window))
@@ -223,6 +239,16 @@ impl PlatformCallbacks for HeadlessCallbacks {
     }
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         *self.shared.clipboard.borrow_mut() = entry.map(|e| e.materialized());
+        // (A desktop's clipboard tells its own owner's changes too.)
+        if self.shared.watching_clipboard.get() {
+            self.shared.queue.post_to(self.window, Event::ClipboardChanged);
+        }
+    }
+    fn watch_clipboard(&self, watching: bool) {
+        self.shared.watching_clipboard.set(watching);
+    }
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
     }
 }
 

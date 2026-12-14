@@ -102,6 +102,72 @@ id = "com.example.notes"
 
 and give it to the app as the getting-started programs (part 1) do: `App::new("Hello").id(kompoz::app_id!())`. The macro reads that id at compile time (without one, the package's name), so the running app and its packages (part 13) say the same id, and the desktop finds the app's name and icon for its windows. At run time `FLATPAK_ID` (in a Flatpak's sandbox), then `KOMPOZ_APP_ID` (a launcher's or a test's), then the app's own id, then the program's name decide it; `kompoz::platform::system::app_id()` reads the result.
 
+## A single instance
+
+An app that should run once — an editor, a player, an app opened by links — asks for it as it starts: `App::new("Editor").single_instance(true)`, or `application(singleInstance = true)` in Kotlin's syntax. Launched again while it runs, the new process hands its command line, the directory it was started in and its activation token to the running one and ends (exit code 0) before it opens a window. The running app brings its window to the front (the launch's token makes that allowed: Wayland's xdg-activation, X11's startup notification, Windows' `AllowSetForegroundWindow`), opens an address among the arguments as a deep link (part 8), and gives the launch to its `SecondInstanceHandler`s: `args` (the program first), `cwd`, `activationToken`.
+
+<!-- example: kt/platform/single_instance.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// An editor that runs once: started again with files, it opens them in the window already there.
+fun editorMain() = application(singleInstance = true) { Editor() }
+
+// Its window.
+@Kompozable
+fun ApplicationScope.Editor() {
+    Window(onCloseRequest = ::exitApplication, title = "Editor") { OpenedFiles() }
+}
+
+// The files of the later launches (each launch's arguments after the program's name).
+@Kompozable
+fun OpenedFiles() {
+    val files = remember { mutableStateListOf<String>() }
+    SecondInstanceHandler { launch ->
+        files.addAll(launch.args.drop(1))
+    }
+    Column {
+        for (file in files) Text("Opened: $file")
+    }
+}
+```
+
+<!-- example: rs/platform/single_instance.rs -->
+```rust
+use kompoz::prelude::*;
+
+// An editor that runs once: started again with files, it opens them in the window already there.
+#[allow(dead_code)]
+pub fn editor_main() -> ExitCode {
+    App::new("Editor").id(kompoz::app_id!()).single_instance(true).run(OpenedFiles)
+}
+
+// The files of the later launches (each launch's arguments after the program's name).
+#[kompozable]
+pub fn OpenedFiles() {
+    let files = remember(mutable_state_list_of(Vec::<String>::new()));
+    let list = files.clone();
+    SecondInstanceHandler(
+        on_second_instance = move |launch: SecondInstance| {
+            list.update(|all| all.extend(launch.args.into_iter().skip(1)));
+        },
+    );
+    Column(
+        content = {
+            for file in files.to_vec() {
+                Text(format!("Opened: {file}"));
+            }
+        },
+    );
+}
+```
+
+The app is known by its id (above): one instance per user and session. On Linux the id is a name on the session bus, with the desktop's `org.freedesktop.Application` interface (so a desktop entry with `DBusActivatable` can activate it too), else an abstract Unix socket; on Windows a named mutex and a named pipe of the session; on macOS a Unix socket in the user's temporary directory, and the system's own: a bundle opened again (its Dock icon, the Finder, `open`) or with URLs comes to the running app as a later launch, whether or not it asked. Android keeps one activity (the manifest's `launchMode`, `singleTask` or `singleTop`): each new intent is a later launch, its VIEW data among the arguments. The web has none, each tab an app of its own; the headless platform has none, each run its own. See [the limits](../../limits.md).
+
 ## The clipboard
 
 `LocalClipboard` is the system's clipboard; reading and writing it suspend, as in Compose, so they run in a coroutine. Text, HTML, images and files go through each platform's formats.
@@ -157,6 +223,69 @@ pub fn ShareCode(code: String) {
                 content = { Text("Paste") },
             );
             Text(format!("Pasted: {pasted}"));
+        },
+    );
+}
+```
+
+### Following the clipboard
+
+`ClipboardChangedEffect` runs its block each time the clipboard changes — another app copied, or this one — while it is composed (KompozR's: Compose has none; Android's `OnPrimaryClipChangedListener` as a composable). `Clipboard`'s `addPrimaryClipChangedListener` and `removePrimaryClipChangedListener` are the same without a composable. The platform is told to follow the clipboard only while someone listens. What it can tell is `watchSupport()`, read from the platform as the content composes:
+
+- `InBackground`: every change, the app in the background too — X11 (XFixes), Wayland with ext-data-control or wlr-data-control (KDE, wlroots compositors; not GNOME's), Windows (`AddClipboardFormatListener`), macOS (the pasteboard's change count read twice a second while someone listens: macOS tells no one), the headless platform;
+- `WhileFocused`: only while the app has the keyboard's focus — Wayland without data-control (the selection is told to the focused client alone), Android 10 and later (the system tells only the app in the foreground, or the input method);
+- `Unsupported`: never — the web (no event exists, and reading the clipboard without a gesture asks the user's permission).
+
+<!-- example: kt/platform/clipboard_watch.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// The texts copied while the app runs, newest first: in this app or another, as the platform tells.
+@Kompozable
+fun CopiedTexts() {
+    val clipboard = LocalClipboard.current
+    val copied = remember { mutableStateListOf<String>() }
+    ClipboardChangedEffect {
+        val text = clipboard.getClipEntryNow()?.readPlainText()
+        if (text != null) copied.add(0, text)
+    }
+    Column {
+        if (clipboard.watchSupport() == ClipboardWatchSupport.Unsupported) Text("This platform doesn't tell")
+        for (text in copied) Text("Copied: $text")
+    }
+}
+```
+
+<!-- example: rs/platform/clipboard_watch.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The texts copied while the app runs, newest first: in this app or another, as the platform tells.
+#[kompozable]
+pub fn CopiedTexts() {
+    let clipboard = LocalClipboard.current();
+    let copied = remember(mutable_state_list_of(Vec::<String>::new()));
+    let (c, list) = (clipboard.clone(), copied.clone());
+    ClipboardChangedEffect(
+        on_change = move || {
+            if let Some(text) = c.get_clip_entry_now().and_then(|e| e.read_plain_text()) {
+                list.add_at(0, text);
+            }
+        },
+    );
+    Column(
+        content = {
+            if clipboard.watch_support() == ClipboardWatchSupport::Unsupported {
+                Text("This platform doesn't tell");
+            }
+            for text in copied.to_vec() {
+                Text(format!("Copied: {text}"));
+            }
         },
     );
 }

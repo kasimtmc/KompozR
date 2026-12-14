@@ -396,3 +396,41 @@ fn input_contexts_compose_on_the_spot_where_the_method_can() {
     ime.destroy_context();
     assert!(!ime.has_context());
 }
+
+/// (stage 19) A selection's changes followed through XFixes: another client taking it, then letting it go, each told
+/// (a selection of the test's own: the desktop's clipboard isn't touched); after the watch ends, nothing more.
+#[test]
+fn a_selections_changes_are_followed_through_xfixes() {
+    if !enabled() {
+        return;
+    }
+    let watcher = Display::open().expect("an X display");
+    if !watcher.follows_selections() {
+        return; // (a server without XFixes)
+    }
+    let selection = watcher.intern_atom("KOMPOZ_TEST_FOLLOWED_SELECTION");
+    watcher.follow_selection(selection, true);
+    let other = Display::open().expect("a second connection");
+    let window = other.create_window(10, 10, 0).expect("a window");
+    other.set_selection_owner(selection, window, ffi::CURRENT_TIME);
+    other.flush();
+    let told = wait(&watcher, |e| watcher.selection_changed(e).is_some_and(|(s, _)| s == selection));
+    assert!(told.is_some(), "the new owner told");
+    other.set_selection_owner(selection, NONE, ffi::CURRENT_TIME);
+    other.flush();
+    let told = wait(&watcher, |e| watcher.selection_changed(e).is_some_and(|(s, _)| s == selection));
+    assert!(told.is_some(), "the owner letting it go told");
+    watcher.follow_selection(selection, false);
+    other.set_selection_owner(selection, window, ffi::CURRENT_TIME);
+    other.flush();
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(watcher.check_if_event(&mut |e| watcher.selection_changed(e).is_some()).is_none(), "no longer told");
+}
+
+/// (stage 19) A startup notification id's time (the spec's `…_TIME<time>`).
+#[test]
+fn a_startup_ids_time_is_read() {
+    assert_eq!(super::startup_time("kwin-1234-host-myapp-1_TIME5678"), Some(5678));
+    assert_eq!(super::startup_time("no-time-here"), None);
+    assert_eq!(super::startup_time("x_TIME0"), None);
+}

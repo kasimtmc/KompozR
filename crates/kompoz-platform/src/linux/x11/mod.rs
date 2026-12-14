@@ -229,6 +229,7 @@ atoms! {
     _GTK_SHOW_WINDOW_MENU = c"_GTK_SHOW_WINDOW_MENU",
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
+    _NET_STARTUP_ID = c"_NET_STARTUP_ID",
     _NET_WM_ICON = c"_NET_WM_ICON",
     _MOTIF_WM_HINTS = c"_MOTIF_WM_HINTS",
     WM_DELETE_WINDOW = c"WM_DELETE_WINDOW",
@@ -261,6 +262,15 @@ atoms! {
     _NET_WM_WINDOW_TYPE_DND = c"_NET_WM_WINDOW_TYPE_DND",
     _KDE_NET_WM_APPMENU_SERVICE_NAME = c"_KDE_NET_WM_APPMENU_SERVICE_NAME",
     _KDE_NET_WM_APPMENU_OBJECT_PATH = c"_KDE_NET_WM_APPMENU_OBJECT_PATH",
+}
+
+/// (stage 19) How long a later launch's startup notification id is kept for a `to_front`.
+const HANDED_STARTUP_NS: i64 = 10_000_000_000;
+
+/// (stage 19) The time a startup notification id carries (the spec's `…_TIME<server time>`), if it has one.
+fn startup_time(id: &str) -> Option<Time> {
+    let at = id.rfind("_TIME")?;
+    id[at + 5..].parse::<Time>().ok().filter(|&t| t != 0)
 }
 
 /// The X connection's token in the event loop.
@@ -793,6 +803,21 @@ impl PlatformCallbacks for X11Callbacks {
         self.shared.set_clip_entry(entry);
     }
 
+    /// (stage 19) CLIPBOARD's owner followed through XFixes (the app's own copies too, as it takes the selection).
+    /// PRIMARY isn't: KompozR reads and writes the clipboard alone.
+    fn watch_clipboard(&self, watching: bool) {
+        self.shared.display.follow_selection(self.shared.atoms.CLIPBOARD, watching);
+    }
+
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        use kompoz_ui::clipboard_watch::ClipboardWatchSupport;
+        if self.shared.display.follows_selections() {
+            ClipboardWatchSupport::InBackground
+        } else {
+            ClipboardWatchSupport::Unsupported
+        }
+    }
+
     /// feedbackd's (phones).
     fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
         crate::linux::haptics::haptics()
@@ -909,6 +934,9 @@ pub struct X11Platform {
     ime_window: Rc<Cell<Window>>,
     /// Events of the platform's own, for the cores they go to.
     routed: VecDeque<(Route, Event)>,
+    /// (stage 19) A later launch's startup notification id (a single instance's) and when it came: the next
+    /// `to_front` asks for the focus at its time.
+    handed_startup: Option<(String, i64)>,
     desktop_started: bool,
     /// The desktop's scale (Xft.dpi / 96).
     dpi_scale: f64,
@@ -978,6 +1006,7 @@ impl X11Platform {
             focused: None,
             ime_window: Rc::new(Cell::new(NONE)),
             routed: VecDeque::new(),
+            handed_startup: None,
             desktop_started: false,
             dpi_scale: 1.0,
             input,
@@ -1178,6 +1207,13 @@ impl X11Platform {
             return self.displays_changed();
         }
         let a = self.shared.atoms;
+        // (stage 19) The clipboard's owner changed (XFixes), while the app follows it.
+        if let Some((selection, _)) = self.display().selection_changed(e) {
+            if selection == a.CLIPBOARD {
+                self.routed.push_back((Route::App, Event::ClipboardChanged));
+            }
+            return;
+        }
         match e.decode() {
             Decoded::Key(key) => {
                 self.shared.last_time.set(key.time());
@@ -1909,12 +1945,28 @@ impl Platform for X11Platform {
         if window == NONE {
             return;
         }
+        // (stage 19) A later launch's startup notification: its id on the window, its time the request's (the
+        // window manager's focus stealing prevention weighs the launch's time, not the app's last input's).
+        let handed = self.handed_startup.take().filter(|(_, at)| sys::monotonic_now() - at < HANDED_STARTUP_NS);
+        let time = match &handed {
+            Some((id, _)) => {
+                let (d, a) = (self.display(), self.shared.atoms);
+                d.set_property_8(window, a._NET_STARTUP_ID, a.UTF8_STRING, id.as_bytes());
+                startup_time(id).unwrap_or(self.shared.last_time.get())
+            }
+            None => self.shared.last_time.get(),
+        };
         let (d, a) = (self.display(), self.shared.atoms);
-        let data = [1, self.shared.last_time.get() as c_long, 0, 0, 0];
+        let data = [1, time as c_long, 0, 0, 0];
         let root = d.root();
         let mask = ffi::SUBSTRUCTURE_NOTIFY_MASK | ffi::SUBSTRUCTURE_REDIRECT_MASK;
         d.send_client_message(root, window, a._NET_ACTIVE_WINDOW, data, mask);
         d.flush();
+    }
+
+    /// (stage 19) Kept for the next `to_front`.
+    fn set_activation_token(&mut self, token: &str) {
+        self.handed_startup = Some((token.to_string(), sys::monotonic_now()));
     }
 
     fn set_resizable(&mut self, resizable: bool) {
@@ -2133,6 +2185,9 @@ impl Platform for X11Window {
     }
     fn to_front(&mut self) {
         self.on().to_front();
+    }
+    fn set_activation_token(&mut self, token: &str) {
+        self.on().set_activation_token(token);
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);

@@ -386,6 +386,13 @@ pub trait Platform {
     }
     /// To the front, given the keyboard's focus (Wayland: through an xdg-activation token).
     fn to_front(&mut self) {}
+    /// (stage 19) A later launch of the app (a single instance's) handed it `token`, its launcher's (Wayland's
+    /// xdg-activation token, X11's startup notification id): what the next `to_front` of any of the app's windows
+    /// takes the focus with, for a while (the platform's own token, asked for with the last input, wouldn't be the
+    /// launch's: the compositor would refuse the focus). Nothing where the platform needs none.
+    fn set_activation_token(&mut self, token: &str) {
+        let _ = token;
+    }
     /// Whether the user can resize it.
     fn set_resizable(&mut self, resizable: bool) {
         let _ = resizable;

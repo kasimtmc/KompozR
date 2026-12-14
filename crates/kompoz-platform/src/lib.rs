@@ -12,7 +12,7 @@
 //! the activity's surface, frames and lifecycle; its input's decoding built on every target).
 //!
 //! `unsafe` code is confined to `unix::sys`, `linux::sys`, `windows::sys` and the FFI modules (`linux::xkb`'s,
-//! `linux::wayland`'s `ffi` and Vulkan surface, `linux::x11`'s, `linux::curl`'s, `linux::webview`'s (WPE WebKit), `windows`' Vulkan surface, WinHTTP,
+//! `linux::wayland`'s `ffi` and Vulkan surface, `single_instance`'s Unix socket (the peer's credentials), `linux::x11`'s, `linux::curl`'s, `linux::webview`'s (WPE WebKit), `windows`' Vulkan surface, WinHTTP,
 //! IMM32, TSF, UI Automation's providers, OLE's drag and drop and the file dialogs, `android`'s JNI, NDK, natives, files (and the input
 //! method's own native, in `text_input`) and Vulkan surface, `web::sys`) and the macOS platform's that define or
 //! call Objective-C classes through objc2 (`macos`), each block with a `// SAFETY:` comment; everything else is safe.
@@ -53,6 +53,9 @@ mod media_color;
 #[cfg(all(feature = "platform", any(windows, target_os = "android", test)))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod media_text;
+/// (stage 19) An app of a single instance: the launches finding each other.
+#[cfg(feature = "platform")]
+pub mod single_instance;
 #[cfg(feature = "platform")]
 pub mod system;
 #[cfg(all(

@@ -9,6 +9,7 @@
 
 pub mod appmenu;
 pub mod cursor_shape_v1;
+pub mod ext_data_control_v1;
 pub mod fractional_scale_v1;
 pub mod idle_inhibit_unstable_v1;
 pub mod pointer_gestures_unstable_v1;
@@ -16,6 +17,7 @@ pub mod tablet_v2;
 pub mod text_input_unstable_v3;
 pub mod viewporter;
 pub mod wayland;
+pub mod wlr_data_control_unstable_v1;
 pub mod wlr_layer_shell_unstable_v1;
 pub mod xdg_activation_v1;
 pub mod xdg_decoration_unstable_v1;
@@ -26,6 +28,7 @@ pub mod xdg_toplevel_icon_v1;
 
 pub use self::appmenu::*;
 pub use self::cursor_shape_v1::*;
+pub use self::ext_data_control_v1::*;
 pub use self::fractional_scale_v1::*;
 pub use self::idle_inhibit_unstable_v1::*;
 pub use self::pointer_gestures_unstable_v1::*;
@@ -33,6 +36,7 @@ pub use self::tablet_v2::*;
 pub use self::text_input_unstable_v3::*;
 pub use self::viewporter::*;
 pub use self::wayland::*;
+pub use self::wlr_data_control_unstable_v1::*;
 pub use self::wlr_layer_shell_unstable_v1::*;
 pub use self::xdg_activation_v1::*;
 pub use self::xdg_decoration_unstable_v1::*;
@@ -46,6 +50,9 @@ use crate::linux::wayland::ffi::{Args, ObjectId, RawEvent};
 /// An event of any interface's object (the interface's event enum, by its name).
 #[derive(Debug)]
 pub enum Event {
+    ExtDataControlDeviceV1(ExtDataControlDeviceV1Event),
+    ExtDataControlSourceV1(ExtDataControlSourceV1Event),
+    ExtDataControlOfferV1(ExtDataControlOfferV1Event),
     WpFractionalScaleV1(WpFractionalScaleV1Event),
     ZwpPointerGestureSwipeV1(ZwpPointerGestureSwipeV1Event),
     ZwpPointerGesturePinchV1(ZwpPointerGesturePinchV1Event),
@@ -73,6 +80,9 @@ pub enum Event {
     WlKeyboard(WlKeyboardEvent),
     WlTouch(WlTouchEvent),
     WlOutput(WlOutputEvent),
+    ZwlrDataControlDeviceV1(ZwlrDataControlDeviceV1Event),
+    ZwlrDataControlSourceV1(ZwlrDataControlSourceV1Event),
+    ZwlrDataControlOfferV1(ZwlrDataControlOfferV1Event),
     ZwlrLayerSurfaceV1(ZwlrLayerSurfaceV1Event),
     XdgActivationTokenV1(XdgActivationTokenV1Event),
     ZxdgToplevelDecorationV1(ZxdgToplevelDecorationV1Event),
@@ -93,6 +103,15 @@ impl Event {
         let RawEvent { sender, interface, opcode, args } = raw;
         let mut args = Args::new(args);
         let event = match interface.name().to_bytes() {
+            b"ext_data_control_device_v1" => {
+                Event::ExtDataControlDeviceV1(ExtDataControlDeviceV1Event::decode(opcode, &mut args)?)
+            }
+            b"ext_data_control_source_v1" => {
+                Event::ExtDataControlSourceV1(ExtDataControlSourceV1Event::decode(opcode, &mut args)?)
+            }
+            b"ext_data_control_offer_v1" => {
+                Event::ExtDataControlOfferV1(ExtDataControlOfferV1Event::decode(opcode, &mut args)?)
+            }
             b"wp_fractional_scale_v1" => {
                 Event::WpFractionalScaleV1(WpFractionalScaleV1Event::decode(opcode, &mut args)?)
             }
@@ -132,6 +151,15 @@ impl Event {
             b"wl_keyboard" => Event::WlKeyboard(WlKeyboardEvent::decode(opcode, &mut args)?),
             b"wl_touch" => Event::WlTouch(WlTouchEvent::decode(opcode, &mut args)?),
             b"wl_output" => Event::WlOutput(WlOutputEvent::decode(opcode, &mut args)?),
+            b"zwlr_data_control_device_v1" => {
+                Event::ZwlrDataControlDeviceV1(ZwlrDataControlDeviceV1Event::decode(opcode, &mut args)?)
+            }
+            b"zwlr_data_control_source_v1" => {
+                Event::ZwlrDataControlSourceV1(ZwlrDataControlSourceV1Event::decode(opcode, &mut args)?)
+            }
+            b"zwlr_data_control_offer_v1" => {
+                Event::ZwlrDataControlOfferV1(ZwlrDataControlOfferV1Event::decode(opcode, &mut args)?)
+            }
             b"zwlr_layer_surface_v1" => Event::ZwlrLayerSurfaceV1(ZwlrLayerSurfaceV1Event::decode(opcode, &mut args)?),
             b"xdg_activation_token_v1" => {
                 Event::XdgActivationTokenV1(XdgActivationTokenV1Event::decode(opcode, &mut args)?)

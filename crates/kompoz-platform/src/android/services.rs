@@ -57,6 +57,7 @@ pub(super) struct Services {
     clip_description: MethodId,
     clip_read: MethodId,
     clip_set: MethodId,
+    clip_watch: MethodId,
     drag_start: MethodId,
     drag_read: MethodId,
     enter_pip: MethodId,
@@ -107,6 +108,7 @@ impl Services {
             clip_description: m(&cc, c"description", c"()[B")?,
             clip_read: m(&cc, c"read", c"([BJ)[B")?,
             clip_set: m(&cc, c"set", c"([B)V")?,
+            clip_watch: m(&cc, c"watch", c"(Z)V")?,
             drag_start: m(&cd, c"start", c"([B[BIIII)Z")?,
             drag_read: m(&cd, c"read", c"([B)[B")?,
             enter_pip: m(&cw, c"enterPictureInPicture", c"([B)Z")?,
@@ -360,6 +362,13 @@ impl Services {
         });
     }
 
+    /// (stage 19) The clipboard's changes followed (KompozClipboard's OnPrimaryClipChangedListener) or no longer.
+    pub fn watch_clipboard(&self, watching: bool) {
+        self.with(|env| {
+            env.call_void(self.clipboard.object(), self.clip_watch, &[jvalue::from(watching)]).then_some(())
+        });
+    }
+
     // ---- KompozDragAndDrop ----
 
     /// A drop's entry: described by its ClipDescription, its items read from its ClipData as the app asks (until
@@ -458,6 +467,7 @@ pub(super) fn activity_natives() -> Vec<JNINativeMethod> {
             native_services as *mut c_void,
         ),
         native(c"nativeDeepLink", c"([B)V", native_deep_link as *mut c_void),
+        native(c"nativeNewIntent", c"([B)V", native_new_intent as *mut c_void),
     ]
 }
 
@@ -478,6 +488,14 @@ pub(super) fn class_natives() -> Vec<(&'static CStr, Vec<JNINativeMethod>)> {
                 native(c"nativeAnimatorScale", c"(Ldev/kompozr/KompozView;F)V", native_animator_scale as *mut c_void),
                 native(c"nativeWallpaperChanged", c"(Ldev/kompozr/KompozView;)V", native_wallpaper as *mut c_void),
             ],
+        ),
+        (
+            c"dev/kompozr/KompozClipboard",
+            vec![native(
+                c"nativeClipboardChanged",
+                c"(Landroid/content/Context;)V",
+                native_clipboard_changed as *mut c_void,
+            )],
         ),
         (
             c"dev/kompozr/KompozDragAndDrop",
@@ -538,6 +556,25 @@ extern "system" fn native_deep_link(raw: *mut JNIEnv, activity: JObject, link: J
         let env = unsafe { env(raw) };
         let Some(link) = env.utf8(link).filter(|l| !l.is_empty()) else { return };
         with_activity(&env, activity, |app| app.deep_link(link));
+    })
+}
+
+/// (stage 19) `nativeNewIntent(link)`: a new intent (`link`: a VIEW intent's data, else null).
+extern "system" fn native_new_intent(raw: *mut JNIEnv, activity: JObject, link: JObject) {
+    guard("nativeNewIntent", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        let link = env.utf8(link).filter(|l| !l.is_empty());
+        with_activity(&env, activity, |app| app.new_intent(link));
+    })
+}
+
+/// (stage 19) `nativeClipboardChanged(activity)`: the clipboard's primary clip changed.
+extern "system" fn native_clipboard_changed(raw: *mut JNIEnv, _this: JObject, activity: JObject) {
+    guard("nativeClipboardChanged", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        with_activity(&env, activity, |app| app.clipboard_changed());
     })
 }
 
