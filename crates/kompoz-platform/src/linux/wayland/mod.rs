@@ -113,6 +113,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     crate::linux::media_player::install_media_engine();
     // (stage 17 V6b: the system's media controls: an MPRIS player on the session bus.)
     crate::linux::media_control::install_media_control();
+    // (stage 19 E: the secret store, the session's Secret Service)
+    crate::linux::secret_service::install();
     let root = content.core(WaylandWindow::new(&wayland, app_id), config);
     let make = {
         let wayland = wayland.clone();
