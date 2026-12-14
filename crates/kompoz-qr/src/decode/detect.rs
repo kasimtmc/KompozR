@@ -365,7 +365,7 @@ fn alignment_vertical(img: &BitImage, x: i32, y: i32, module: f32) -> Option<f32
         up += 1;
     }
     let mut up_light = 0;
-    while !img.get(x, y - up - up_light - 1) && up_light < max && y - up - up_light - 1 >= 0 {
+    while !img.get(x, y - up - up_light - 1) && up_light < max && y - up - up_light > 0 {
         up_light += 1;
     }
     let mut down = 0;

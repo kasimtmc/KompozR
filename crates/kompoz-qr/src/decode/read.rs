@@ -63,7 +63,7 @@ pub(crate) fn read(size: usize, bits: &[bool]) -> Result<Read, ReadError> {
 
 fn read_as(m: &Modules) -> Result<Read, ReadError> {
     let size = m.size;
-    if size < 21 || (size - 17) % 4 != 0 || size > 177 {
+    if size < 21 || !(size - 17).is_multiple_of(4) || size > 177 {
         return Err(ReadError::Format);
     }
     // The format information: the nearest code to either copy.

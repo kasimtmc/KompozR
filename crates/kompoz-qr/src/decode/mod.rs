@@ -67,7 +67,9 @@ pub fn decode_qr_code(bitmap: &ImageBitmap) -> Option<QrScanResult> {
 /// The luminance of straight RGBA pixels (BT.601's weights; transparent pixels light, as a code drawn on nothing is
 /// seen over a light page).
 pub fn luminance_of_rgba(width: usize, height: usize, rgba: &[u8]) -> Vec<u8> {
-    rgba.chunks_exact(4)
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
         .take(width * height)
         .map(|p| {
             let y = (77 * p[0] as u32 + 150 * p[1] as u32 + 29 * p[2] as u32) >> 8;
