@@ -93,11 +93,13 @@ fn click(rule: &KompozTestRule, text: &str) {
     rule.wait_for_idle();
 }
 
-/// Waits for `done` (a job's thread works meanwhile), the rule's frames going on.
+/// Waits for `done` (a job's thread works meanwhile), the rule's frames going on: up to a minute, as a loaded CI
+/// runner's sleeps run long (the job's 400 steps of 5 ms took over ten seconds on macOS's).
+#[track_caller]
 fn until(rule: &KompozTestRule, mut done: impl FnMut() -> bool) {
     let start = Instant::now();
     while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "waited too long");
+        assert!(start.elapsed() < Duration::from_secs(60), "waited too long");
         std::thread::sleep(Duration::from_millis(5));
         rule.wait_for_idle();
     }

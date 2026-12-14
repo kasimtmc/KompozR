@@ -178,7 +178,7 @@ fn copier(content: impl Content + 'static) {
     // (the job's thread copies meanwhile)
     let start = std::time::Instant::now();
     while rule.on_all_nodes_with_text("Copied").fetch_semantics_nodes().is_empty() {
-        assert!(start.elapsed() < std::time::Duration::from_secs(10), "{:?}", device.take_log());
+        assert!(start.elapsed() < std::time::Duration::from_secs(60), "{:?}", device.take_log());
         std::thread::sleep(std::time::Duration::from_millis(5));
         rule.wait_for_idle();
     }
