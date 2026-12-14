@@ -1298,6 +1298,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-qr"
+version = "0.2.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
+ "kompoz-material3",
+ "kompoz-navigationevent",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-ratingbar"
 version = "0.2.0"
 dependencies = [
