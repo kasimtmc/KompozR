@@ -2626,6 +2626,26 @@ impl Gen<'_, '_> {
         quote_spanned!(span=> { let #f: #ty = #made; #f })
     }
 
+    /// (stage 19) A vararg's element of Kotlin's `Any` or `Any?` (an app's Rust function's `vararg args: Any?`, a
+    /// `Vec<Option<Rc<dyn KtObject>>>`) given a value of a type of its own (`1`, `"iki"`, `null`, a class's): its
+    /// shared object (in `Some` for `Any?`), as a Kotlin function's `Any?` parameter takes it. None for another.
+    fn any_element(&mut self, a: &ArgRef, el: &PInfo, span: Span) -> Option<TokenStream> {
+        let ArgValue::Expr(e) = a.value else { return None };
+        let to = el.ty();
+        if a.spread || !super::hierarchy::is_any(&to.non_null()) {
+            return None;
+        }
+        if matches!(e.kind, ExprKind::Null) {
+            return to.is_nullable().then(|| quote_spanned!(span=> ::core::option::Option::None));
+        }
+        let from = self.peek_ty(e);
+        if from == Ty::Unknown || !self.coerces(&from, &to) {
+            return None;
+        }
+        let v = self.value(e);
+        Some(self.coerce(v, &from, &to, span))
+    }
+
     /// Several arguments to one parameter: a vararg's array (`[a, b]`, `&[a, b]` for a slice), keys' tuple.
     fn many_value(&mut self, all: &[&ArgRef], p: &PInfo, span: Span) -> TokenStream {
         if is_keys(p) {
@@ -2633,6 +2653,15 @@ impl Gen<'_, '_> {
         }
         let p = &PInfo { ty: without_lifetimes(&p.ty), ..p.clone() };
         let el = PInfo { ty: element_ty(&p.ty), vararg: false, ..p.clone() };
+        // ((stage 19) an array given a vararg by name, `parts = arrayOf("p", "q")`: Kotlin spreads it, as `*` would)
+        if let [a] = all
+            && p.vararg
+            && a.name.is_some()
+            && !a.spread
+            && matches!(a.value, ArgValue::Expr(e) if matches!(self.peek_ty(e), Ty::List(_)))
+        {
+            return self.many_value(&[&ArgRef { spread: true, ..**a }], p, span);
+        }
         // ((stage 14 WPB) a spread among them, `*more`: its elements in its place, the arguments in their order)
         if all.iter().any(|a| a.spread) {
             let v = self.fresh("va", span);
@@ -2658,6 +2687,9 @@ impl Gen<'_, '_> {
             let vals: Vec<TokenStream> = all
                 .iter()
                 .map(|a| {
+                    if let Some(v) = self.any_element(a, &el, span) {
+                        return v;
+                    }
                     let v = self.arg_value(a, Some(&el), false);
                     self.shared_value(v, a, shared.as_deref(), span)
                 })
@@ -2710,6 +2742,9 @@ impl Gen<'_, '_> {
             let vals: Vec<TokenStream> = all
                 .iter()
                 .map(|a| {
+                    if let Some(v) = self.any_element(a, &el, span) {
+                        return v;
+                    }
                     let v = self.arg_value(a, Some(&el), false);
                     self.shared_value(v, a, shared.as_deref(), span)
                 })

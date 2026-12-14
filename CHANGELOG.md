@@ -5,6 +5,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Kotlin syntax
+
+- An app's Rust function takes a Kotlin `vararg`: its doc comment's `Kotlin:` line declares it
+  (``/// Kotlin: `joinWith(separator: String = "-", vararg parts: String): String` ``), its parameters' Kotlin names
+  and defaults too, and the Rust takes a `Vec<T>` or a `&[T]`. The Kotlin gives it values, a spread array (a Kotlin
+  function's own `vararg` passed on, `*words`) or an array by name; `vararg args: Any?` takes each value as Kotlin's
+  object (`Vec<Option<Rc<dyn KtObject>>>`).
+
 ### Android
 
 - `kompoz_platform::android::jni` reads and makes Java strings as the UTF-16 they are (`Env::string`,
