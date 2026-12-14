@@ -390,13 +390,13 @@ fn alignment_vertical(img: &BitImage, x: i32, y: i32, module: f32) -> Option<f32
 }
 
 /// The mapping of a code of `dimension` modules at these corners (module coordinates to px), with its bottom right
-/// alignment pattern where it has one and it is found.
-pub(crate) fn mapping(img: &BitImage, c: &Corners, dimension: usize, module: f32) -> Perspective {
+/// alignment pattern where it has one, it is `aligned` and it is found.
+pub(crate) fn mapping(img: &BitImage, c: &Corners, dimension: usize, module: f32, aligned: bool) -> Perspective {
     let (tl, tr, bl) = (c.top_left.center, c.top_right.center, c.bottom_left.center);
     let d = dimension as f32;
     let br = Point::new(tr.x - tl.x + bl.x, tr.y - tl.y + bl.y);
     let mut fourth = (Point::new(d - 3.5, d - 3.5), br);
-    if dimension > 21 {
+    if aligned && dimension > 21 {
         let between = d - 7.0;
         let correction = 1.0 - 3.0 / between;
         let estimate = Point::new(tl.x + correction * (br.x - tl.x), tl.y + correction * (br.y - tl.y));

@@ -115,9 +115,24 @@ fn decode_at(img: &binarize::BitImage, corners: &detect::Corners) -> Option<QrSc
             continue;
         }
         tried.push(side);
-        let mapping = detect::mapping(img, corners, side, module);
-        let modules = detect::sample(img, &mapping, side);
-        match read::read(side, &modules) {
+        // (through the alignment pattern found, else, or where that reads nothing — something over it, a fourth
+        // eye, a logo —, through the finders alone)
+        let mut read = Err(read::ReadError::Errors);
+        let mut mapping = detect::mapping(img, corners, side, module, true);
+        for aligned in [true, false] {
+            if !aligned {
+                if side <= 21 {
+                    break;
+                }
+                mapping = detect::mapping(img, corners, side, module, false);
+            }
+            let modules = detect::sample(img, &mapping, side);
+            read = read::read(side, &modules);
+            if matches!(read, Ok(_) | Err(read::ReadError::Side(_))) {
+                break;
+            }
+        }
+        match read {
             Ok(r) => {
                 let d = side as f32;
                 let corner = |x: f32, y: f32| {

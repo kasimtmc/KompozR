@@ -636,6 +636,7 @@ dependencies = [
  "kompoz-placeholder",
  "kompoz-platform",
  "kompoz-preview",
+ "kompoz-qr",
  "kompoz-ratingbar",
  "kompoz-reorderable",
  "kompoz-resources",

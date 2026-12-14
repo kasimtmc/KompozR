@@ -2023,6 +2023,7 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 * super NavigatorExtras - KtClassOf
 * super NavigatorStateImpl - KtClassOf
 * super NearestRangeKeyIndexMap - LazyLayoutKeyIndexMap
+* fn Neighbors dddddddd crates/kompoz-qr/src/options.rs
 * super NestedPrefetchScopeImpl - NestedPrefetchScope
 * super NestedScrollConnection - KtClassOf
 * super NestedScrollElement - ModifierNodeElement
@@ -2382,6 +2383,13 @@ kompoz-material3/swipe_pull kompozable PullToRefreshScalingSample - crates/kompo
 * super PullToRefreshStateImpl - PullToRefreshState
 kompoz-material3/swipe_pull kompozable PullToRefreshViewModelSample - crates/kompoz-material3/tests/swipe_pull.rs
 kompoz-material3/swipe_pull kompozable PullToRefreshWithLoadingIndicatorSample - crates/kompoz-material3/tests/swipe_pull.rs
+* fn QrBackground ddd crates/kompoz-qr/src/options.rs
+* fn QrCodePainter rd crates/kompoz-qr/src/painter.rs
+* super QrCodePainter - Painter
+* fn QrColors dddd crates/kompoz-qr/src/options.rs
+* fn QrLogo dddd crates/kompoz-qr/src/options.rs
+* fn QrOptions dddddddd crates/kompoz-qr/src/options.rs
+* fn QrShapes dddddd crates/kompoz-qr/src/options.rs
 * kompozable RadioButton rrdddd crates/kompoz-material3/src/radio_button.rs
 * fn RadioButtonColors rrrr crates/kompoz-material3/src/radio_button.rs
 * kompozable RadioButtonImpl rrrrrrr crates/kompoz-material3/src/radio_button.rs
@@ -3807,6 +3815,7 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method-lambdas await_vertical_pointer_slop_or_cancellation 3/2:on_pointer_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
 * method-lambdas await_vertical_touch_slop_or_cancellation 2/1:on_touch_slop_reached:f2 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
 * method background rd crates/kompoz-foundation/src/background.rs Modifier as BackgroundModifiers
+* method-lambdas background 1/0:block:f1 crates/kompoz-qr/src/options.rs QrOptionsBuilderScope
 * method-lambdas background 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
 kompoz-runtime/macros method background rd crates/kompoz-runtime/tests/macros.rs Modifier
 * method background_brush rdd crates/kompoz-foundation/src/background.rs Modifier as BackgroundModifiers
@@ -3823,6 +3832,8 @@ kompoz-runtime/macros method background rd crates/kompoz-runtime/tests/macros.rs
 * method breadcrumb_item_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
 * method breadcrumb_item_inactive_colors dddd crates/kompoz-fluent/src/breadcrumb.rs BreadcrumbBarDefaults
 * method bring_into_view d crates/kompoz-foundation/src/relocation.rs BringIntoViewRequester
+* method brush dr crates/kompoz-qr/src/options.rs QrBrush
+* method-lambdas brush 2/1:builder:V1 crates/kompoz-qr/src/options.rs QrBrush
 * method-lambdas build 1/0:block:f1 crates/kompoz-vico/src/cartesian/data/model.rs ColumnCartesianLayerModel
 * method-lambdas build 1/0:block:f1 crates/kompoz-vico/src/cartesian/data/model.rs LineCartesianLayerModel
 * lambdas build_annotated_string 1/0:build:f1 crates/kompoz-text/src/annotated_string.rs
@@ -3864,6 +3875,10 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * kompozable chip_shape_by_interaction rrrr crates/kompoz-material3/src/chip.rs
 * method chip_style dddddddddddddd crates/kompoz-chiptextfield/src/lib.rs ChipTextFieldDefaults
 * method-lambdas chroma_multiplier 1/0:f:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
+* method circle d crates/kompoz-qr/src/options.rs QrBallShape
+* method circle d crates/kompoz-qr/src/options.rs QrFrameShape
+* method circle d crates/kompoz-qr/src/options.rs QrPixelShape
+* method circle ddd crates/kompoz-qr/src/options.rs QrCodeShape
 * method-lambdas clear_and_set_semantics 1/0:properties:F1 crates/kompoz-ui/src/semantics/modifier.rs Modifier
 * method-lambdas clear_if 1/0:predicate:v1 crates/kompoz-runtime/src/state_observer.rs SnapshotStateObserver
 * method clear_text_substitution dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -3930,6 +3945,7 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * method colors ddddddddddddddddddddddddd crates/kompoz-material3/src/date_picker.rs DatePickerDefaults
 * method colors ddddddddddddddddddddddddddddddddddddddddddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults
 * method colors ddddddddddddddddddddddddddddddddddddddddddd crates/kompoz-material3/src/text_field_defaults.rs TextFieldDefaults
+* method-lambdas colors 1/0:block:f1 crates/kompoz-qr/src/options.rs QrOptionsBuilderScope
 * method colors_of_parts ddddddddddddd crates/kompoz-material3/src/checkbox.rs CheckboxDefaults
 * method colors_with_headline_color ddddddddd crates/kompoz-material3/src/list_item_defaults.rs ListItemDefaults
 * method-lambdas column_model 1/0:block:f1 crates/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
@@ -4058,6 +4074,7 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * method-lambdas custom 1/0:align:V2 crates/kompoz-ui/src/alignment.rs VerticalAlignment
 * method-lambdas custom 1/0:align:V3 crates/kompoz-ui/src/alignment.rs Alignment
 * method-lambdas custom 1/0:align:V3 crates/kompoz-ui/src/alignment.rs HorizontalAlignment
+* method-lambdas custom 2/1:transform:V1 crates/kompoz-qr/src/options.rs QrCodeShape
 * method-lambdas custom_item 2/0:appbar_content:F0,1:menu_content:F1 crates/kompoz-material3/src/app_bar_dsl.rs S as AppBarScopeItems
 * method-lambdas custom_item 2/0:button_group_content:F0,1:menu_content:F1 crates/kompoz-material3/src/button_group.rs ButtonGroupScope
 * method cut_text dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -4323,12 +4340,14 @@ kompoz-navigation3/navigation3 kompozable get_tab_entries rr crates/kompoz-navig
 * method-lambdas handle 2/1:content:F0 crates/kompoz-splitpane/src/lib.rs SplitterScope
 kompoz-runtime/macros fn handled dd crates/kompoz-runtime/tests/macros.rs
 * method height_in dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers
+* method hexagon ddd crates/kompoz-qr/src/options.rs QrCodeShape
 * method hide_system_bars dd crates/kompoz-ui/src/activity_window.rs Modifier
 * method-lambdas horizontal 2/1:arrange:F5 crates/kompoz-foundation/src/layout/arrangement.rs Arrangement
 * method-lambdas horizontal 3/2:width:v1 crates/kompoz-text/src/bidi.rs BidiLine
 * method horizontal_center_optically rdd crates/kompoz-material3/src/horizontal_center_optically.rs Modifier as HorizontalCenterOpticallyModifiers
 * method horizontal_center_optically_of rdd crates/kompoz-material3/src/horizontal_center_optically.rs Modifier as HorizontalCenterOpticallyModifiers
 * method-lambdas horizontal_drag 2/1:on_drag:f1 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method horizontal_lines d crates/kompoz-qr/src/options.rs QrPixelShape
 * method horizontal_scroll rddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
 * method horizontal_scroll_with_overscroll rrddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
 * kompozable host_impl rrrrrrrr crates/kompoz-vico/src/cartesian/host.rs
@@ -4349,6 +4368,7 @@ kompoz-material3/icon_buttons kompozable icon rr crates/kompoz-material3/tests/i
 * method icon_size_of rd crates/kompoz-material3/src/floating_action_button_menu.rs ToggleFloatingActionButtonDefaults
 * method icon_toggle_button_colors dddddd crates/kompoz-material3/src/icon_button_defaults.rs IconButtonDefaults
 * method icon_toggle_button_vibrant_colors dddddd crates/kompoz-material3/src/icon_button_defaults.rs IconButtonDefaults
+* method image rdd crates/kompoz-qr/src/options.rs QrBrush
 * kompozable image_resource r crates/kompoz-resources/src/image.rs
 * method-lambdas in_effect 1/0:block:v0 crates/kompoz-lifecycle/src/saved_state/configuration.rs SavedStateConfiguration
 * method-lambdas index_for_key 1/0:mapping:V1 crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -4467,6 +4487,7 @@ kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/
 * fn load_video_thumbnail rrdd crates/kompoz-media-player/src/thumbnail.rs
 * method local_lookahead_position_of rdd crates/kompoz-ui/src/layout/coordinates.rs LayoutCoordinates
 * lambdas log 2/1:what:v0 crates/kompoz-webview/src/engine.rs
+* method-lambdas logo 1/0:block:f1 crates/kompoz-qr/src/options.rs QrOptionsBuilderScope
 * method long_click dd crates/kompoz-test/src/input.rs MouseInjectionScope
 * method long_click dd crates/kompoz-test/src/input.rs TouchInjectionScope
 * method long_press_draggable_handle dddd crates/kompoz-reorderable/src/handle.rs Modifier as ReorderableHandleModifiers
@@ -4801,6 +4822,8 @@ kompoz-runtime/macros lambdas popper 2/1:on_back:F0 crates/kompoz-runtime/tests/
 * method pull_to_refresh rrddR crates/kompoz-material3/src/pulltorefresh.rs Modifier as PullToRefreshModifiers
 * method-lambdas pull_to_refresh 5/4:on_refresh:F0 crates/kompoz-material3/src/pulltorefresh.rs Modifier as PullToRefreshModifiers
 * method-lambdas put 2/1:value:v2 crates/kompoz-navigation3/src/runtime/nav_metadata.rs MetadataScope
+* lambdas qr_options 1/0:block:f1 crates/kompoz-qr/src/options.rs
+* method random rd crates/kompoz-qr/src/options.rs QrBrush
 * method-lambdas read 1/0:block:v1 crates/kompoz-lifecycle/src/saved_state/mod.rs SavedState
 * method read_pixels rdddddd crates/kompoz-graphics/src/image/bitmap.rs ImageBitmap
 * method record rdr crates/kompoz-ui/src/draw/graphics_layer.rs ContentDrawScope
@@ -4812,6 +4835,7 @@ kompoz-runtime/macros lambdas popper 2/1:on_back:F0 crates/kompoz-runtime/tests/
 * method-lambdas record_sized 3/2:block:f1 crates/kompoz-ui/src/draw/modifiers.rs CacheDrawScope
 * method-lambdas record_with 3/2:block:f1 crates/kompoz-ui/src/draw/graphics_layer.rs ContentDrawScope
 * method-lambdas record_with 3/2:block:f1 crates/kompoz-ui/src/draw/graphics_layer.rs DrawScope
+* method rect rd crates/kompoz-qr/src/options.rs QrLogoShape
 kompoz-runtime/macros method refilled d crates/kompoz-runtime/tests/macros.rs Slot
 kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crates/kompoz-material3-adaptive/tests/samples.rs
 * kompozable register rrrr crates/kompoz-ui/src/back.rs
@@ -4959,6 +4983,11 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_popup_position_provider_at_position rddd crates/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_predictive_back_state - crates/kompoz-material3/src/internal/basic_edge_to_edge_dialog.rs
 * kompozable remember_pull_to_refresh_state - crates/kompoz-material3/src/pulltorefresh.rs
+* kompozable remember_qr_code_painter rr crates/kompoz-qr/src/painter.rs
+* lambdas remember_qr_code_painter 2/1:options:F1 crates/kompoz-qr/src/painter.rs
+* kompozable remember_qr_code_painter_flat rddddddddddddddddddddd crates/kompoz-qr/src/painter.rs
+* kompozable remember_qr_code_painter_options rr crates/kompoz-qr/src/painter.rs
+* kompozable remember_qr_code_painter_parts rdddddddd crates/kompoz-qr/src/painter.rs
 * kompozable remember_range_slider_state dddd crates/kompoz-material3/src/slider/state.rs
 * kompozable remember_reorderable_lazy_grid_state rddr crates/kompoz-reorderable/src/collection.rs
 * lambdas remember_reorderable_lazy_grid_state 4/3:on_move:S2 crates/kompoz-reorderable/src/collection.rs
@@ -5125,6 +5154,9 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * method rotate rd crates/kompoz-ui/src/draw/scope.rs DrawTransform
 * method rotate_by rd crates/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
 * method rotate_rad rd crates/kompoz-ui/src/draw/scope.rs DrawTransform
+* method round_corners d crates/kompoz-qr/src/options.rs QrPixelShape
+* method round_corners rdddd crates/kompoz-qr/src/options.rs QrBallShape
+* method round_corners rddddd crates/kompoz-qr/src/options.rs QrFrameShape
 * method-lambdas row_item 3/2:content:F0 crates/kompoz-datatable/src/lib.rs DataTableRows
 kompoz-foundation/layout_modifiers kompozable rtl r crates/kompoz-foundation/tests/layout_modifiers.rs
 kompoz-foundation/layout_modifiers lambdas rtl 1/0:content:f0 crates/kompoz-foundation/tests/layout_modifiers.rs
@@ -5244,6 +5276,8 @@ kompoz-runtime/macros fn scaled rdd crates/kompoz-runtime/tests/macros.rs
 * method shapes ddd crates/kompoz-material3/src/chip.rs InputChipDefaults
 * method shapes ddd crates/kompoz-material3/src/drag_handle.rs VerticalDragHandleDefaults
 * method shapes dddddd crates/kompoz-material3/src/list_item_defaults.rs ListItemDefaults
+* method shapes dr crates/kompoz-qr/src/options.rs QrOptionsBuilderScope
+* method-lambdas shapes 2/1:block:f1 crates/kompoz-qr/src/options.rs QrOptionsBuilderScope
 * method shared_bounds rrrdddddddd crates/kompoz-animation/src/shared_transition.rs SharedTransitionScope
 * method shared_element rrrddddd crates/kompoz-animation/src/shared_transition.rs SharedTransitionScope
 * method shared_element_with_caller_managed_visibility rrrddddd crates/kompoz-animation/src/shared_transition.rs SharedTransitionScope
@@ -5305,6 +5339,9 @@ kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modif
 * lambdas split_pane 4/3:content:F1 crates/kompoz-splitpane/src/lib.rs
 * method-lambdas splitter 1/0:block:f1 crates/kompoz-splitpane/src/lib.rs SplitPaneScope
 * fn spring ddd crates/kompoz-animation/src/spec.rs
+* method square d crates/kompoz-qr/src/options.rs QrBallShape
+* method square d crates/kompoz-qr/src/options.rs QrFrameShape
+* method square d crates/kompoz-qr/src/options.rs QrPixelShape
 * method standard_floating_toolbar_colors dddd crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * method-lambdas start 2/1:handler:F1 crates/kompoz-media-control/src/queue.rs UiQueue
 * method-lambdas start_input 4/2:on_edit_command:F1,3:on_ime_action:F1 crates/kompoz-ui/src/text_input.rs TextInputService
@@ -5449,6 +5486,7 @@ kompoz-runtime/macros fn top_app_bar_colors dd crates/kompoz-runtime/tests/macro
 * fn veil_out ddd crates/kompoz-animation/src/enter_exit.rs
 * method-lambdas vertical 2/1:arrange:F4 crates/kompoz-foundation/src/layout/arrangement.rs Arrangement
 * method-lambdas vertical_drag 2/1:on_drag:f1 crates/kompoz-foundation/src/gestures/mod.rs AwaitPointerEventScopeGestures
+* method vertical_lines d crates/kompoz-qr/src/options.rs QrPixelShape
 * method vertical_scroll rddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
 * method vertical_scroll_with_overscroll rrddd crates/kompoz-foundation/src/scroll.rs Modifier as ScrollModifiers
 * method vibrant_colors ddddddd crates/kompoz-material3/src/time_picker.rs TimeInputDefaults

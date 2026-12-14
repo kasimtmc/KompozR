@@ -93,6 +93,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-kotstep",
     "kompoz-fluent",
     "kompoz-colorpicker",
+    // (stage 19: qrose's QR code painters, QrScanner)
+    "kompoz-qr",
     // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
     "kompoz-filekit",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
