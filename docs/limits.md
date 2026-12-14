@@ -918,6 +918,18 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   thread: `sleep` returns at once there, so the work should be short steps.
 - Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
 
+## Scrolling with a mouse
+
+- `DesktopScrollType` reaches the one-axis scrollables (`Modifier.scrollable` and all built on it: the lazy lists and
+  grids, `horizontalScroll`/`verticalScroll`, the pagers, the carousels). `Modifier.scrollable2D` takes the wheel
+  only, as in Compose for desktop; a mouse drags it through `Modifier.draggable2D` or `pointerInput` of its own.
+- A vertical wheel's turn scrolls a horizontal scrollable only where no vertical scrollable around it can scroll: in
+  a vertical page that scrolls, rows take Shift and the wheel, a horizontal wheel, a trackpad or a drag.
+- A text field's own scrolling (a single-line field sideways) takes the wheel only, as Compose's: its mouse drags
+  select text.
+- On Linux and Windows, Shift and the wheel turn a vertical turn sideways (a turn down goes right) when the mouse's
+  turn has no horizontal part; macOS and the browsers turn it themselves.
+
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;

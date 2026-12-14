@@ -156,6 +156,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The showcase's new last group, "Bildirimler", shows a notification with two buttons, a progress updated in place
   and removed, and a long job with its Cancel; the guide's platform services chapter and docs/limits.md describe it.
 
+### Scrolling with a mouse
+
+- KompozR's own `DesktopScrollType` (`Wheel`, `Swipe`, `WheelAndSwipe`) says how a mouse scrolls something: by the
+  wheel, by a press-and-drag of the primary button with its fling, or both. `LocalDesktopScrollConfig` provides a
+  `DesktopScrollConfig(horizontal, vertical)` for the app or a part of it; `Modifier.desktopScrollType(type,
+  orientation = null)` sets it for one component and what is inside it (the nearest one wins over the local). By
+  default horizontal scrollables (`LazyRow`, `horizontalScroll`, `HorizontalPager`, the carousels, horizontal lazy
+  grids) take both and vertical ones the wheel only, as Compose for desktop. Fingers, pens, a trackpad's pans and the
+  keys scroll as before. Rust: `desktop_scroll_type`, `DesktopScrollModifiers`.
+- A mouse's drag starts past the touch slop: a click without a move still clicks an item inside, a drag cancels it;
+  a text's selection, a text field and a drag-and-drop source inside keep their own mouse drags.
+- A horizontal scrollable taking the wheel scrolls by a vertical turn where nothing around it scrolls vertically (a
+  dialog, a screen that fits), the content moving as the reading direction goes; inside a vertical page that scrolls,
+  the page keeps the wheel. Shift and the wheel scroll sideways on Windows and Linux (macOS and the browsers turn it
+  themselves). `Scrollable2D` is unchanged.
+- `NestedScrollInput` with `currentNestedScrollInput()` (KompozR's own) tells a nested scroll connection whether a
+  `UserInput` scroll is a mouse wheel's, a trackpad's or another's.
+- Fixed: Material's pull to refresh is pulled by a mouse's drag (the list inside it takes a mouse's drags), never by
+  the wheel; before, a wheel's turn past the list's start showed its indicator and left it there (the user's Windows
+  test). Touch and trackpads pull as before.
+- The showcase's new last group, "Fareyle kaydırma", chooses the type for a row and a pager, lets a vertical list
+  take a mouse's drag by the local, and opens a dialog where the wheel scrolls rows; the guide's layout chapter
+  describes it.
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

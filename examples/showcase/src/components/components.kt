@@ -24,6 +24,7 @@ val componentGroups: List<ComponentGroup> = listOf(
     ComponentGroup("QR kodları", listOf("QrCodeSection")),
     ComponentGroup("Pano", listOf("ClipboardHistorySection")),
     ComponentGroup("Bildirimler", listOf("NotificationsSection")),
+    ComponentGroup("Fareyle kaydırma", listOf("MouseScrollSection")),
 )
 
 // A section by its name.
@@ -117,6 +118,7 @@ fun ComponentSection(name: String) {
         "PieChartSection" -> PieChartSection()
         "ClipboardHistorySection" -> ClipboardHistorySection()
         "NotificationsSection" -> NotificationsSection()
+        "MouseScrollSection" -> MouseScrollSection()
     }
 }
 

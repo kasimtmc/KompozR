@@ -955,6 +955,19 @@ Android telefon).
   bir iş sayfanın iş parçacığında çalışır: orada `sleep` hemen döner, bu yüzden iş kısa adımlar olmalıdır.
 - Headless ve testlerde: test kendininkini vermedikçe (`RecordingNotifications`) bildirim yok.
 
+## Fareyle kaydırma
+
+- `DesktopScrollType` tek eksenli kaydırılanlara ulaşır (`Modifier.scrollable` ve onun üstüne kurulu olanlar: tembel
+  listeler ve ızgaralar, `horizontalScroll`/`verticalScroll`, pager'lar, karuseller). `Modifier.scrollable2D`
+  Compose for desktop'taki gibi yalnızca tekerleği alır; fare onu `Modifier.draggable2D` ya da kendi
+  `pointerInput`'u ile sürükler.
+- Tekerleğin dikey dönüşü yatay bir kaydırılanı yalnızca çevresinde kayabilen dikey bir kaydırılan yoksa kaydırır:
+  kayan dikey bir sayfada satırlar Shift ile tekerleği, yatay tekerleği, dokunmatik yüzeyi ya da sürüklemeyi alır.
+- Metin alanının kendi kaydırması (tek satırlı alanın yana kayması) Compose'unki gibi yalnızca tekerleği alır:
+  farenin sürüklemesi metin seçer.
+- Linux ve Windows'ta Shift ile tekerlek, farenin dönüşünde yatay bir pay yoksa dikey dönüşü yana çevirir (aşağı
+  dönüş sağa gider); macOS ve tarayıcılar bunu kendileri çevirir.
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
