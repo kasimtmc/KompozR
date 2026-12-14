@@ -985,6 +985,34 @@ define_class!(
             });
         }
 
+        /// (stage 19) AVPictureInPictureControllerDelegate (the main thread's): the system's window open.
+        #[unsafe(method(pictureInPictureControllerDidStartPictureInPicture:))]
+        fn pip_started(&self, _controller: &AnyObject) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.on_queue(|s, _| s.listener.on_picture_in_picture(true));
+            }
+        }
+
+        /// Closed (by the app, or the user's close or back-to-the-app button): its layer let go.
+        #[unsafe(method(pictureInPictureControllerDidStopPictureInPicture:))]
+        fn pip_stopped(&self, _controller: &AnyObject) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                pip_let_go(Arc::as_ptr(&shared) as usize);
+                shared.on_queue(|s, _| s.listener.on_picture_in_picture(false));
+            }
+        }
+
+        #[unsafe(method(pictureInPictureController:failedToStartPictureInPictureWithError:))]
+        fn pip_failed(&self, _controller: &AnyObject, error: Option<&AnyObject>) {
+            // SAFETY: NSError's `localizedDescription`.
+            let why = error.map(|e| text(unsafe { msg_send![e, localizedDescription] })).unwrap_or_default();
+            media_log(|| format!("picture-in-picture failed: {why}"));
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                pip_let_go(Arc::as_ptr(&shared) as usize);
+                shared.on_queue(|s, _| s.listener.on_picture_in_picture(false));
+            }
+        }
+
         #[unsafe(method(errorLogged:))]
         fn error_logged(&self, _note: &AnyObject) {
             if let Some(shared) = self.ivars().shared.upgrade() {
@@ -2766,7 +2794,149 @@ unsafe impl Send for MainThreadLayer {}
 /// address), on the main thread.
 static NATIVE_LAYERS: std::sync::Mutex<Vec<(usize, MainThreadLayer)>> = std::sync::Mutex::new(Vec::new());
 
+/// (stage 19) A session's AVPictureInPictureController and the AVPlayerLayer made for it (none: its native layer's),
+/// on the main thread.
+struct MainThreadPip {
+    controller: Retained<AnyObject>,
+    layer: Option<Retained<AnyObject>>,
+}
+// SAFETY: only used on the main queue.
+unsafe impl Send for MainThreadPip {}
+
+/// (stage 19) Each session's picture-in-picture (by its address).
+static PIP_CONTROLLERS: std::sync::Mutex<Vec<(usize, MainThreadPip)>> = std::sync::Mutex::new(Vec::new());
+
+#[link(name = "AVKit", kind = "framework")]
+unsafe extern "C" {}
+
+/// (stage 19) The session's picture-in-picture let go (on the main thread): its controller, the layer made for it
+/// out of the window.
+fn pip_let_go(key: usize) {
+    let mut all = PIP_CONTROLLERS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = all.iter().position(|(k, _)| *k == key) {
+        let (_, pip) = all.remove(i);
+        if let Some(layer) = pip.layer {
+            // SAFETY: the AVPlayerLayer added to the window's view (main thread).
+            let _: () = unsafe { msg_send![&*layer, removeFromSuperlayer] };
+        }
+    }
+}
+
+/// (stage 19) AVKit's picture-in-picture for `player` (on the main thread): an AVPictureInPictureController of the
+/// session's native layer's AVPlayerLayer, else of one made for it under the key window's content (AVKit asks for a
+/// layer in a window; the app's Metal layer covers it), its delegate the session's observer; started once AVKit says
+/// it is possible (asked again for a second while the layer's first frame comes), or stopped.
+fn pip_set(key: usize, player: Retained<AnyObject>, observer: Retained<Observer>, active: bool, tries: u32) {
+    let mut all = PIP_CONTROLLERS.lock().unwrap_or_else(|e| e.into_inner());
+    if !active {
+        if let Some((_, pip)) = all.iter().find(|(k, _)| *k == key) {
+            // SAFETY: AVPictureInPictureController's `stopPictureInPicture` (its delegate told as it stops).
+            let _: () = unsafe { msg_send![&*pip.controller, stopPictureInPicture] };
+        }
+        return;
+    }
+    if !all.iter().any(|(k, _)| *k == key) {
+        let native = NATIVE_LAYERS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|(k, _)| *k == key)
+            .and_then(|(_, l)| l.1.clone());
+        // SAFETY: AppKit's key window (main thread), its content view's layer; an AVPlayerLayer of the player
+        // framed to it, added under its other layers; AVKit's controller of it, its delegate set.
+        unsafe {
+            let (layer, made) = match native {
+                Some(layer) => (layer, None),
+                None => {
+                    let app: Retained<AnyObject> = msg_send![class!(NSApplication), sharedApplication];
+                    let window: Option<Retained<AnyObject>> = msg_send![&*app, keyWindow];
+                    let window = match window {
+                        Some(w) => Some(w),
+                        None => msg_send![&*app, mainWindow],
+                    };
+                    let view: Option<Retained<AnyObject>> = match &window {
+                        Some(w) => msg_send![&**w, contentView],
+                        None => None,
+                    };
+                    let host: Option<Retained<AnyObject>> = match &view {
+                        Some(v) => msg_send![&**v, layer],
+                        None => None,
+                    };
+                    let Some(host) = host else {
+                        media_log(|| "picture-in-picture: no window to show the video's layer in".into());
+                        return;
+                    };
+                    let layer: Retained<AnyObject> = msg_send![class!(AVPlayerLayer), playerLayerWithPlayer: &*player];
+                    let bounds: objc2_foundation::NSRect = msg_send![&*host, bounds];
+                    let _: () = msg_send![&*layer, setFrame: bounds];
+                    let _: () = msg_send![&*host, insertSublayer: &*layer, atIndex: 0u32];
+                    (layer.clone(), Some(layer))
+                }
+            };
+            let controller: Option<Retained<AnyObject>> =
+                msg_send![msg_send![class!(AVPictureInPictureController), alloc], initWithPlayerLayer: &*layer];
+            let Some(controller) = controller else {
+                if let Some(made) = made {
+                    let _: () = msg_send![&*made, removeFromSuperlayer];
+                }
+                return;
+            };
+            let _: () = msg_send![&*controller, setDelegate: &*observer];
+            all.push((key, MainThreadPip { controller, layer: made }));
+        }
+    }
+    let Some((_, pip)) = all.iter().find(|(k, _)| *k == key) else { return };
+    // SAFETY: AVPictureInPictureController's `isPictureInPicturePossible` and `startPictureInPicture`.
+    let possible: bool = unsafe { msg_send![&*pip.controller, isPictureInPicturePossible] };
+    if possible {
+        // SAFETY: as above.
+        let _: () = unsafe { msg_send![&*pip.controller, startPictureInPicture] };
+        return;
+    }
+    drop(all);
+    if tries >= 10 {
+        media_log(|| "picture-in-picture: AVKit says it isn't possible now".into());
+        pip_let_go(key);
+        return;
+    }
+    // (a layer just made shows its first frame soon: asked again in 100 ms)
+    let handed = (MainThreadLayer(0, Some(player)), Handed(Some(Retained::into_super(Retained::into_super(observer)))));
+    let _ = DispatchQueue::main().after(DispatchTime::NOW.time(100_000_000), move || {
+        let (player, observer) = handed;
+        let (Some(player), Some(observer)) = (player.1, observer.0) else { return };
+        // SAFETY: the session's observer, handed back as what it is.
+        let observer: Retained<Observer> = unsafe { Retained::cast_unchecked(observer) };
+        pip_set(key, player, observer, true, tries + 1);
+    });
+}
+
 impl PlaybackSession for AvSession {
+    /// (stage 19) AVKit's picture-in-picture (the system's window showing the video alone), where the Mac has it
+    /// and the session has a picture.
+    fn picture_in_picture_supported(&self) -> bool {
+        // SAFETY: AVPictureInPictureController's class method (macOS 10.15).
+        !self.shared.audio_only
+            && unsafe { msg_send![class!(AVPictureInPictureController), isPictureInPictureSupported] }
+    }
+
+    fn set_picture_in_picture(&self, active: bool) {
+        let key = Arc::as_ptr(&self.shared) as usize;
+        self.shared.on_queue(move |s, core| {
+            let (Some(player), Some(observer)) = (s.player(core).map(|p| p.retain()), core.observer.clone()) else {
+                return;
+            };
+            let handed =
+                (MainThreadLayer(0, Some(player)), Handed(Some(Retained::into_super(Retained::into_super(observer)))));
+            DispatchQueue::main().exec_async(move || {
+                let (player, observer) = handed;
+                let (Some(player), Some(observer)) = (player.1, observer.0) else { return };
+                // SAFETY: the session's observer, handed back as what it is.
+                let observer: Retained<Observer> = unsafe { Retained::cast_unchecked(observer) };
+                pip_set(key, player, observer, active, 0);
+            });
+        });
+    }
+
     /// (stage 17 V7) A native layer (a Core Animation layer under the app's Metal layer, the app's translucent
     /// drawing over it blended with it): an AVPlayerLayer of the session's player added to it, filling it, the
     /// picture stretched to it (stage 18: its gravity Resize — the layer is the picture's shape as the app lays it
@@ -2974,6 +3144,9 @@ impl PlaybackSession for AvSession {
         if let Some(output) = &self.shared.output {
             output.clear();
         }
+        // (stage 19: its picture-in-picture closed with it)
+        let key = Arc::as_ptr(&self.shared) as usize;
+        DispatchQueue::main().exec_async(move || pip_let_go(key));
         if let Some(bridge) = self.shared.bridge {
             kompoz_media_engine::bridge::close_bridge(bridge);
         }

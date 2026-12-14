@@ -49,6 +49,8 @@ pub(crate) enum MediaRecord {
     Ended,
     Resize(i32, i32),
     PausedByBrowser,
+    /// (stage 19) The element in the browser's picture-in-picture window, or out of it.
+    PictureInPicture(bool),
     Error(SessionErrorKind, String),
     Tracks(Vec<MediaTrack>),
     Cues(Vec<String>),
@@ -76,6 +78,7 @@ pub(crate) fn parse_record(what: &str, fields: &[String]) -> Option<MediaRecord>
         "ended" => MediaRecord::Ended,
         "resize" => MediaRecord::Resize(int(0)? as i32, int(1)? as i32),
         "paused" => MediaRecord::PausedByBrowser,
+        "pip" => MediaRecord::PictureInPicture(field(0) == "1"),
         "error" => {
             let (kind, message) = error_of(int(0).unwrap_or(-1), field(1) != "0", field(2));
             MediaRecord::Error(kind, message)
@@ -965,6 +968,7 @@ pub(super) mod page {
                 listener.on_ended();
             }
             MediaRecord::Resize(w, h) => listener.on_video_size(w, h),
+            MediaRecord::PictureInPicture(active) => listener.on_picture_in_picture(active),
             MediaRecord::PausedByBrowser => {
                 playing.set(false);
                 listener.on_paused_by_engine();
@@ -1515,6 +1519,19 @@ pub(super) mod page {
     }
 
     impl PlaybackSession for WebSession {
+        /// (stage 19) The browser's picture-in-picture of the element, where it has one and the element shows the
+        /// picture (not one KompozR decodes: the element has only its sound then).
+        fn picture_in_picture_supported(&self) -> bool {
+            let Some(h) = self.element() else { return false };
+            self.soft().is_none() && self.picture().is_none() && sys::media_pip_supported(h)
+        }
+
+        fn set_picture_in_picture(&self, active: bool) {
+            if let Some(h) = self.element() {
+                sys::media_pip(h, active);
+            }
+        }
+
         /// (stage 17 V7) A native layer under the canvas: the element itself shown there (the browser composites
         /// its picture; nothing copied into the canvas), none: its frames copied again.
         fn set_native_surface(&self, surface: Option<kompoz_media_engine::NativeVideoSurface>) -> bool {

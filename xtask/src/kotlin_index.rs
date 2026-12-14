@@ -2282,9 +2282,30 @@ fn returns_future(
             let last = p.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
             futures.contains(&last)
                 || (p.path.segments.len() == 1 && bounds.get(&last).is_some_and(|b| future_output(b).is_some()))
+                || pinned_boxed_future(t)
         }
         _ => false,
     }
+}
+
+/// (stage 19) Whether a type is a pinned boxed future written out (`Pin<Box<dyn Future<Output = T> + '_>>`: a trait's
+/// suspend method, Nucleus's `VideoPlayerState.enterPip()`).
+fn pinned_boxed_future(t: &Type) -> bool {
+    let only_arg = |t: &Type, name: &str| -> Option<Type> {
+        let Type::Path(p) = t else { return None };
+        let seg = p.path.segments.last()?;
+        if seg.ident != name {
+            return None;
+        }
+        let syn::PathArguments::AngleBracketed(a) = &seg.arguments else { return None };
+        a.args.iter().find_map(|g| match g {
+            syn::GenericArgument::Type(t) => Some(t.clone()),
+            _ => None,
+        })
+    };
+    let Some(boxed) = only_arg(t, "Pin") else { return false };
+    let Some(Type::TraitObject(dyn_future)) = only_arg(&boxed, "Box") else { return false };
+    future_output(&dyn_future.bounds.iter().cloned().collect::<Vec<_>>()).is_some()
 }
 
 /// The `Output` a `Future` bound names (`()` when it names none).
@@ -3216,6 +3237,7 @@ mod tests {
             pub fn pointer_input<K, F, Fut>(keys: K, block: F) where F: Fn(PointerInputScope) -> Fut, Fut: Future<Output = ()> {}
             pub async fn await_frame() -> i64 { 0 }
             pub fn delay(ms: i64) -> Delay { todo() }
+            pub fn enter_pip(&self) -> Pin<Box<dyn Future<Output = PipResult> + '_>> { todo() }
             impl Future for Delay { type Output = (); }
             pub fn LaunchedEffect<K>(keys: K, effect: impl Future<Output = ()> + 'static) {}
             pub const Modifier: Modifier = Modifier { elements: Vec::new() };
@@ -3301,6 +3323,7 @@ mod tests {
         assert_eq!(content.receiver, "LookaheadScope");
         assert!(find("awaitFrame").flags.contains("SUSPEND"));
         assert!(find("delay").flags.contains("SUSPEND"));
+        assert!(find("enterPip").flags.contains("SUSPEND"), "a pinned boxed future: suspend");
         // Kotlin's inline functions with a suspending twin (`<name>_async`, hidden: not an item of its own).
         assert!(find("forEach").flags.contains("ASYNC_TWIN") && find("repeat").flags.contains("ASYNC_TWIN"));
         assert!(!find("padStart").flags.contains("ASYNC_TWIN") && !find("mapAsyncLike").flags.contains("ASYNC_TWIN"));

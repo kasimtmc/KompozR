@@ -517,6 +517,11 @@ impl WaylandPlatform {
                 }
             }
             WlPointerEvent::Motion { surface_x, surface_y, .. } => {
+                // (stage 19) A picture-in-picture layer surface the pointer moves or resizes: the drag's alone.
+                if self.win.layer_drag.is_some() && on_window(self.pointer_on) {
+                    self.follow_layer_drag((surface_x, surface_y));
+                    return;
+                }
                 if let Some(edge) = self.edge_of(self.pointer_on) {
                     self.over_edge(edge, surface_x, surface_y, None);
                     return;
@@ -539,6 +544,13 @@ impl WaylandPlatform {
                 if pressed {
                     self.press_serial = serial;
                     self.press_touch = None;
+                }
+                // (stage 19) A picture-in-picture layer surface's drag ends with the button's release.
+                if self.win.layer_drag.is_some() {
+                    if !pressed {
+                        self.win.layer_drag = None;
+                    }
+                    return;
                 }
                 if self.edge_of(self.pointer_on).is_some() {
                     // (An edge: the left button resizes the window by it.)

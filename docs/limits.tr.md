@@ -663,13 +663,31 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Android'in dış yüzeyleri ve bir videonun penceresi
 
-- `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface`, resim içinde resim ve pencerenin parlaklığı, yönü ve
-  sistem çubukları Android'indir. Her platformda derlenirler (bir uygulamanın kodu tektir), ama başka yerlerde
-  yüzeyler yerleşir ve hiçbir şey göstermez (`onSurface` hiç çağrılmaz), resim içinde resme hiç girilmez
-  (`enterPictureInPictureMode` false'tur, `rememberIsInPipMode()` false kalır), `screenBrightness`,
-  `screenOrientation` ve `hideSystemBars` bir şey yapmaz. Masaüstünün tam ekranı `WindowState.placement`'tır
-  (`WindowPlacement.Fullscreen`), web'inki tarayıcının kendisininki; masaüstlerinde pencere parlaklığı ya da yönü
-  yoktur, resim içinde resimleri (AVKit'inki, tarayıcınınki) bir uygulama penceresinin değil, bir video öğesinindir.
+- `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface` ve pencerenin parlaklığı, yönü ve sistem çubukları
+  Android'indir. Her platformda derlenirler (bir uygulamanın kodu tektir), ama başka yerlerde yüzeyler yerleşir ve
+  hiçbir şey göstermez (`onSurface` hiç çağrılmaz), `screenBrightness`, `screenOrientation` ve `hideSystemBars` bir şey
+  yapmaz. Masaüstünün tam ekranı `WindowState.placement`'tır (`WindowPlacement.Fullscreen`), web'inki tarayıcının
+  kendisininki; masaüstlerinde pencere parlaklığı ya da yönü yoktur.
+- (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
+  - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
+    Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik
+    duraklama), KompozR onu kendi çıkışı içinde taşır ve boyutlar, başka bir çıkışa değil; yoksa (GNOME)
+    bileşikleştiricinin yerleştirdiği, ötekiler öne alındıkça altlarında kalan küçük, çerçevesiz bir penceredir.
+    Gelmekte olan `xx_pip_v1` protokolü (KWin 6.8'de `KWIN_WAYLAND_SUPPORT_XX_PIP_V1` arkasında) kullanılmıyor: XML'i
+    KompozR'ın taşıdığı protokoller arasında değil.
+  - X11'in pencere yöneticileri farklıdır: en-boy oranı bir boyut ipucudur; KWin, Mutter ve Xfwm korur, her döşemeli
+    yönetici korumaz; döşemeli bir yönetici pencereyi yine de döşeyebilir. Her masaüstünde olması istenir (yapışkan
+    durum ve 0xFFFFFFFF masaüstü), ama KWin'in tek masaüstlü sanal sınama oturumu onu 0. masaüstünde tuttu.
+  - Web'inki Chromium'un Document Picture-in-Picture'ıdır (116+): bir kullanıcı hareketinden (bir tıklama) ya da bir
+    video oynarken ve sekme gizlenince ortam oturumundan girilir; bir ret önce girilmiş, sonra çıkılmış olarak
+    okunur. Firefox'ta ve Safari'de yok (`maxNumPictureInPictureActions` 0). Videonun kendisininki (`enterPip`)
+    Chromium'da ve Safari'de `<video>`'nunkidir; Firefox hiçbir sayfanın açmasına izin vermez, bu yüzden orada bir
+    KompozR uygulamasının resim içinde resmi yoktur.
+  - macOS'ta AVKit'in resim içinde resmi, video içerik olarak çizilirken pencerenin içeriğinin altındaki gizli bir
+    oynatıcı katmanından oynar; bir Mac'te elle çalışmadı (CI derler), Windows'un penceresi de gerçek bir masaüstünde
+    çalışmadı (wine biçemleri, boyutları ve boyutlandırmayı sınar).
+  - Denetimler KompozR'ın uygulamanın üstüne çizdikleridir: sistem denetimleri yok (bir masaüstünün resim içinde
+    resminin verecek denetimi yok); ilk üçünden sonraki eylemler gösterilmez.
 - `AndroidExternalSurface`, composable'ın sınırlarına yerleştirilmiş bir `SurfaceView`'dur (görünen kısmına kırpılır,
   hiçbir yeri görünmeyince pencerenin dışına alınır): Compose'daki gibi bir dikdörtgendir, composable'ın saydamlığıyla,
   dönüşümüyle ya da biçimiyle çizilmez. İçeriğin arkasındayken (`Behind`, `MediaOverlay`) composable, katmanında

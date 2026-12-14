@@ -246,6 +246,8 @@ pub struct TrayRequest {
     on_action: RefCell<Rc<dyn Fn(Option<IntOffset>)>>,
     menu: RefCell<Vec<MenuItem>>,
     state: RefCell<TrayState>,
+    /// (stage 19) Its action on a single click where the platform's is a double click (Windows').
+    action_on_single_click: Cell<bool>,
     /// Bumped as what it shows changes.
     version: Cell<u64>,
 }
@@ -259,6 +261,10 @@ impl TrayRequest {
     }
     pub fn tooltip(&self) -> Option<String> {
         self.tooltip.borrow().clone()
+    }
+    /// (stage 19) Whether a single click is its action (the tray's `action_on_single_click`).
+    pub fn action_on_single_click(&self) -> bool {
+        self.action_on_single_click.get()
     }
     /// Its menu's items now.
     pub fn menu(&self) -> Vec<MenuItem> {
@@ -329,12 +335,20 @@ impl TrayAction<NoTrayAction> for NoTrayAction {
 /// (given where, if it takes it: [`TrayAction`]), `menu` its menu's items; `state` sends its notifications. Where no
 /// tray is shown nothing is (Compose's: a message in the log). (Inline: a restartable composable keeps its closures
 /// as `Fn` of one signature, and `on_action` is either of two; what it reads recomposes its caller.)
+///
+/// (stage 19) `action_on_single_click`: `on_action` on a single click on Windows, whose notification area's is a
+/// double click (Compose Desktop's, AWT's TrayIcon's) — a double click then one action, Enter on the icon still one,
+/// the menu on the right click as before. On Linux a single click already is the action (a StatusNotifierItem's
+/// `Activate`, which KDE Plasma and the other hosts send on a left click) and macOS's clicks are single (Compose
+/// Desktop's there: the left click the menu, the right click the action, the left too without a menu): there it
+/// changes nothing.
 #[kompozable(inline)]
 pub fn Tray<M>(
     icon: Rc<dyn Painter>,
     #[default(remember_tray_state())] state: TrayState,
     #[default(None)] tooltip: Option<String>,
     #[default(NoTrayAction)] on_action: impl TrayAction<M> + 'static,
+    #[default(false)] action_on_single_click: bool,
     #[default(|_: &MenuScope| {})] menu: impl Fn(&MenuScope) + 'static,
 ) {
     let Some(registry) = LocalWindowRegistry.current() else { return };
@@ -349,6 +363,7 @@ pub fn Tray<M>(
                 on_action: RefCell::new(Rc::new(|_| {})),
                 menu: RefCell::new(Vec::new()),
                 state: RefCell::new(state),
+                action_on_single_click: Cell::new(false),
                 version: Cell::new(0),
             })
         }
@@ -361,7 +376,9 @@ pub fn Tray<M>(
     // bumped only when what is shown changed (the platform shows it again then).
     let changed = !request.icon.borrow().painter_eq(&*icon)
         || *request.tooltip.borrow() != tooltip
-        || !same_items(&request.menu.borrow(), &items);
+        || !same_items(&request.menu.borrow(), &items)
+        || request.action_on_single_click.get() != action_on_single_click;
+    request.action_on_single_click.set(action_on_single_click);
     *request.icon.borrow_mut() = icon;
     *request.tooltip.borrow_mut() = tooltip;
     *request.on_action.borrow_mut() = on_action.into_action();

@@ -48,6 +48,66 @@ pub struct WindowSpec {
     pub popup: Option<WindowPopup>,
     /// The app's name (its cache directory's, its window class's): the app's title, whichever window this is.
     pub app_title: String,
+    /// (stage 19) The window opened as the activity's picture-in-picture (where the platform makes it anew for it:
+    /// [`PipChange::Reopen`]): small, above the others where the platform can keep it there, out of the taskbar,
+    /// undecorated, as [`PipWindow`] says. Read as it opens.
+    pub picture_in_picture: Option<PipWindow>,
+}
+
+/// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
+/// the screen): its size and where it goes, the screen's points as [`Platform::screen_area`] has them (none: where
+/// the platform puts it — at the bottom right of the screen —); the aspect ratio its resizing keeps.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PipWindow {
+    pub position: Option<(i32, i32)>,
+    pub width: i32,
+    pub height: i32,
+    /// Width to height (none: any).
+    pub aspect: Option<(i32, i32)>,
+}
+
+/// (stage 19) How the platform turns its window into picture-in-picture ([`Platform::set_picture_in_picture`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum PipChange {
+    /// It has none (the app's composition without a window; a platform of no windows of its own).
+    #[default]
+    Unsupported,
+    /// The same window, changed (X11's, Windows', macOS's: undecorated, above the others, out of the taskbar,
+    /// moved and resized; back as it was after).
+    InPlace,
+    /// The window made anew for it (closed and opened again with [`WindowSpec::picture_in_picture`]: Wayland's, whose
+    /// toplevel can't become a layer surface — what keeps it above the others —, nor be restored from minimized by
+    /// the app); back again the same way.
+    Reopen,
+}
+
+/// (stage 19) The edge or corner a picture-in-picture window is resized from ([`WindowAction::Resize`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ResizeEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl ResizeEdge {
+    /// Which sides it moves: left, top, right, bottom.
+    pub fn sides(self) -> (bool, bool, bool, bool) {
+        match self {
+            ResizeEdge::Top => (false, true, false, false),
+            ResizeEdge::Bottom => (false, false, false, true),
+            ResizeEdge::Left => (true, false, false, false),
+            ResizeEdge::Right => (false, false, true, false),
+            ResizeEdge::TopLeft => (true, true, false, false),
+            ResizeEdge::TopRight => (false, true, true, false),
+            ResizeEdge::BottomLeft => (true, false, false, true),
+            ResizeEdge::BottomRight => (false, false, true, true),
+        }
+    }
 }
 
 impl WindowSpec {
@@ -68,6 +128,7 @@ impl WindowSpec {
             always_on_top: false,
             popup: None,
             app_title: title.to_string(),
+            picture_in_picture: None,
         }
     }
 }
@@ -130,6 +191,9 @@ pub struct TrayIcon {
     pub images: Vec<TrayImage>,
     pub tooltip: String,
     pub menu: Vec<TrayMenuItem>,
+    /// (stage 19) Its action on a single click (the tray's `action_on_single_click`): where the platform's own is a
+    /// double click (Windows'); elsewhere a click is already the action.
+    pub single_click: bool,
 }
 
 /// A button of the title bar KompozR draws.
@@ -175,6 +239,9 @@ pub enum WindowAction {
     Close,
     /// The window manager's menu, where the action says.
     Menu,
+    /// (stage 19) Resized from an edge or a corner by the pointer or finger last pressed (a picture-in-picture
+    /// window's, which has no frame of the system's).
+    Resize(ResizeEdge),
 }
 
 /// The window's measures, as the app lays out and draws by them (C++'s Metrics, in px where C++ had dp).
@@ -299,6 +366,13 @@ pub trait Platform {
     fn drop_done(&mut self, taken: bool) {
         let _ = taken;
     }
+    /// (stage 19) The window out of sight as far as the platform can tell, though it wasn't said to be minimized or
+    /// hidden (Wayland: its frame callbacks no longer come — a compositor tells nothing of a window's minimizing —
+    /// or it is suspended): its frames composed, not drawn, until it shows again (an `Event::Exposed` then). Asked
+    /// each frame.
+    fn out_of_sight(&self) -> bool {
+        false
+    }
     /// A frame more wanted for the platform's own sake (a semantics tree still to publish).
     fn wants_frames(&self) -> bool {
         false
@@ -400,6 +474,29 @@ pub trait Platform {
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;
+    }
+    /// (stage 19) How this platform turns its window into the activity's picture-in-picture
+    /// ([`set_picture_in_picture`](Platform::set_picture_in_picture)); asked once, as the core starts.
+    fn picture_in_picture_support(&self) -> PipChange {
+        PipChange::Unsupported
+    }
+    /// (stage 19) The window as the activity's picture-in-picture (Android's, on a desktop): `Some` — undecorated,
+    /// above the other windows, out of the taskbar and the window switcher, on every workspace where the platform has
+    /// such things, of `pip`'s size and place (from minimized or maximized too); its resizing keeping `pip`'s aspect
+    /// ratio where the platform can —, again while it is in it (a new size); `None`: back as it was before (its
+    /// decorations, place, size, placement and stacking). Only where [`picture_in_picture_support`] says
+    /// [`PipChange::InPlace`] (a [`PipChange::Reopen`] platform's window is opened anew instead: told again with a
+    /// size only while it is open as one).
+    ///
+    /// [`picture_in_picture_support`]: Platform::picture_in_picture_support
+    fn set_picture_in_picture(&mut self, pip: Option<&PipWindow>) {
+        let _ = pip;
+    }
+    /// (stage 19) The activity's picture-in-picture entered by the platform itself (the web's media session's) at
+    /// `pip`'s size while its parameters say so (Android's auto-enter); `None`: not. Where the core enters it by
+    /// itself (the window minimized), nothing.
+    fn set_picture_in_picture_auto(&mut self, pip: Option<&PipWindow>) {
+        let _ = pip;
     }
     /// Its icon (none: the app's).
     fn set_icon(&mut self, icon: Option<&TrayImage>) {

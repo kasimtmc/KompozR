@@ -145,10 +145,79 @@ pub fn is_button(hit: isize) -> bool {
     matches!(hit, HTMINBUTTON | HTMAXBUTTON | HTCLOSE)
 }
 
+/// WM_SIZING's edges (WMSZ_*): which of the window's edges the user drags.
+pub const WMSZ_LEFT: usize = 1;
+pub const WMSZ_RIGHT: usize = 2;
+pub const WMSZ_TOP: usize = 3;
+pub const WMSZ_TOPLEFT: usize = 4;
+pub const WMSZ_TOPRIGHT: usize = 5;
+pub const WMSZ_BOTTOM: usize = 6;
+pub const WMSZ_BOTTOMLEFT: usize = 7;
+pub const WMSZ_BOTTOMRIGHT: usize = 8;
+
+/// (stage 19) WM_SIZING's rectangle `r` ([left, top, right, bottom]) as the user drags edge `wmsz`, kept at the
+/// aspect ratio `n` : `d` (a picture-in-picture window's): the side dragged leads (a corner: the wider change), the
+/// other follows from the edge across from the one held (a side's: its bottom or right).
+pub fn sizing_with_aspect(r: [i32; 4], wmsz: usize, n: i32, d: i32) -> [i32; 4] {
+    if n <= 0 || d <= 0 {
+        return r;
+    }
+    let [left, top, right, bottom] = r;
+    let (w, h) = (right - left, bottom - top);
+    let by_width = match wmsz {
+        WMSZ_LEFT | WMSZ_RIGHT => true,
+        WMSZ_TOP | WMSZ_BOTTOM => false,
+        // (a corner: whichever side makes the larger window)
+        _ => (w as i64 * d as i64) >= (h as i64 * n as i64),
+    };
+    let (w, h) = if by_width {
+        (w, ((w as i64 * d as i64 + n as i64 / 2) / n as i64) as i32)
+    } else {
+        (((h as i64 * n as i64 + d as i64 / 2) / d as i64) as i32, h)
+    };
+    // (the edges held stay)
+    let (left, right) = match wmsz {
+        WMSZ_LEFT | WMSZ_TOPLEFT | WMSZ_BOTTOMLEFT => (right - w, right),
+        _ => (left, left + w),
+    };
+    let (top, bottom) = match wmsz {
+        WMSZ_TOP | WMSZ_TOPLEFT | WMSZ_TOPRIGHT => (bottom - h, bottom),
+        _ => (top, top + h),
+    };
+    [left, top, right, bottom]
+}
+
+/// (stage 19) The `WM_SYSCOMMAND` that resizes a window by the mouse from `edge` (SC_SIZE with its WMSZ_* edge).
+pub fn sc_size(edge: crate::app::ResizeEdge) -> usize {
+    use crate::app::ResizeEdge as E;
+    0xF000
+        + match edge {
+            E::Left => WMSZ_LEFT,
+            E::Right => WMSZ_RIGHT,
+            E::Top => WMSZ_TOP,
+            E::TopLeft => WMSZ_TOPLEFT,
+            E::TopRight => WMSZ_TOPRIGHT,
+            E::Bottom => WMSZ_BOTTOM,
+            E::BottomLeft => WMSZ_BOTTOMLEFT,
+            E::BottomRight => WMSZ_BOTTOMRIGHT,
+        }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::TitleBarStyle;
+
+    #[test]
+    fn picture_in_picture_keeps_its_aspect_ratio_as_it_is_resized() {
+        // (16:9; the right edge dragged to 320 wide: 180 high, the top kept)
+        assert_eq!(sizing_with_aspect([0, 0, 320, 100], WMSZ_RIGHT, 16, 9), [0, 0, 320, 180]);
+        // (the top dragged to 90 high: 160 wide, the bottom held)
+        assert_eq!(sizing_with_aspect([0, 10, 300, 100], WMSZ_TOP, 16, 9), [0, 10, 160, 100]);
+        // (the top left corner: the wider change leads, the bottom right held)
+        assert_eq!(sizing_with_aspect([0, 0, 400, 100], WMSZ_TOPLEFT, 16, 9), [0, -125, 400, 100]);
+        assert_eq!(sc_size(crate::app::ResizeEdge::BottomRight), 0xF008);
+    }
 
     fn windows_bar(maximized: bool) -> TitleBar {
         TitleBar {

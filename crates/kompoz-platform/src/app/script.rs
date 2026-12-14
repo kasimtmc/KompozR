@@ -10,7 +10,8 @@
 //! `rclick x y`, `mclick x y`, `down x y`, `up x y`, `move x y`, `fdown id x y`, `fmove id x y`, `fup id x y`,
 //! `drag x1 y1 x2 y2`, `mdrag x1 y1 x2 y2` (with the mouse), `swipe x1 y1 x2 y2 frames`, `wheel x y notches`,
 //! `zoom x y factor`, `dropfile x y path`, `droptext x y text`,
-//! `window focuslost|focusgained|minimized|restored|close`, `type text`, `key [ctrl+][shift+][alt+]name` (enter,
+//! `window focuslost|focusgained|minimized|restored|close` (as the platform's events), `window minimize` (the
+//! platform's window minimized: stage 19), `type text`, `key [ctrl+][shift+][alt+]name` (enter,
 //! backspace, escape, tab, space, up, down, left, right, home, end, delete, pageup, pagedown, a letter, a digit,
 //! f1–f24), `resize w h` (window points), `shot path.png`, `quit`; `@Title: command` runs `command` in the app's
 //! window of that title (a `Window`'s), at its next frame; in an app of windows (`application`,
@@ -73,6 +74,8 @@ pub(crate) enum WindowEvent {
     Restored,
     /// The user closing it (the window manager's close).
     Close,
+    /// (stage 19) The platform's window minimized for real (its events follow).
+    Minimize,
 }
 
 /// A script's command.
@@ -197,6 +200,7 @@ pub(crate) fn parse_command(line: &str) -> Option<Command> {
             Some("minimized") => Some(WindowEvent::Minimized),
             Some("restored") => Some(WindowEvent::Restored),
             Some("close") => Some(WindowEvent::Close),
+            Some("minimize") => Some(WindowEvent::Minimize),
             _ => None,
         }),
         "type" => Command::Type(w.rest()),
@@ -279,6 +283,7 @@ mod tests {
         );
         assert_eq!(parse_command("shot out.png"), Some(Command::Shot("out.png".into())));
         assert_eq!(parse_command("window minimized"), Some(Command::Window(Some(WindowEvent::Minimized))));
+        assert_eq!(parse_command("window minimize"), Some(Command::Window(Some(WindowEvent::Minimize))));
         assert_eq!(parse_command("zoom 1 2"), Some(Command::Zoom(o(1.0, 2.0), 1.0)));
         assert_eq!(parse_command("dance"), Some(Command::Unknown("dance".into())));
         assert_eq!(parse_command("   "), None);

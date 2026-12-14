@@ -375,6 +375,7 @@ fn tray_icon(r: &TrayRequest) -> TrayIcon {
         images,
         tooltip: r.tooltip().unwrap_or_default(),
         menu: r.menu().iter().map(menu_item).collect(),
+        single_click: r.action_on_single_click(),
     }
 }
 

@@ -124,6 +124,44 @@ fn an_error_is_kept_until_cleared() {
     set_playback_engine_factory(None);
 }
 
+/// A future that is ready at once (the state's `enter_pip`), its value.
+fn at_once<T>(f: std::pin::Pin<Box<dyn std::future::Future<Output = T> + '_>>) -> T {
+    let mut f = f;
+    match f.as_mut().poll(&mut std::task::Context::from_waker(std::task::Waker::noop())) {
+        std::task::Poll::Ready(v) => v,
+        std::task::Poll::Pending => panic!("ready at once"),
+    }
+}
+
+/// (stage 19) Picture-in-picture: the video's own where its session has one (the player's picture-in-picture
+/// enabled first: `NotEnabled` before), active as the session tells it is, closed again by `isPipActive = false`;
+/// without one, the activity's — none in a test's host (its platform has none): `NotSupported`.
+fn picture_in_picture_is_the_videos_own_else_the_activitys() {
+    let engine = TestEngine::with_video();
+    let (rule, slot) = player_rule(&engine, ContentScale::Fit);
+    let p = state_of(&slot);
+    open(&p, "video.mp4");
+    rule.wait_for_idle();
+    engine.last().ready(10_000, 1920, 1080);
+    rule.wait_for_idle();
+    assert!(!p.is_pip_supported() && !p.is_pip_active());
+    assert_eq!(at_once(p.enter_pip()), PipResult::NotSupported);
+    engine.last().set_picture_in_picture_supported(true);
+    assert!(p.is_pip_supported());
+    assert_eq!(at_once(p.enter_pip()), PipResult::NotEnabled);
+    p.set_is_pip_enabled(true);
+    assert!(p.is_pip_enabled());
+    assert_eq!(at_once(p.enter_pip()), PipResult::Success);
+    assert!(wait_until(&rule, || p.is_pip_active()));
+    p.set_is_pip_active(false);
+    assert!(wait_until(&rule, || !p.is_pip_active()));
+    let commands = engine.last().commands();
+    let pip: Vec<&String> = commands.iter().filter(|c| c.starts_with("pip:")).collect();
+    assert_eq!(pip, ["pip:true", "pip:false"]);
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
 // ---- The surface ----
 
 fn the_surface_draws_its_frames_scaled_with_the_overlay_over_them() {
@@ -810,6 +848,10 @@ fn main() {
         ("a_new_state_says_nothing_is_open", a_new_state_says_nothing_is_open),
         ("volume_loop_and_fullscreen", volume_loop_and_fullscreen),
         ("an_error_is_kept_until_cleared", an_error_is_kept_until_cleared),
+        (
+            "picture_in_picture_is_the_videos_own_else_the_activitys",
+            picture_in_picture_is_the_videos_own_else_the_activitys,
+        ),
         (
             "the_surface_draws_its_frames_scaled_with_the_overlay_over_them",
             the_surface_draws_its_frames_scaled_with_the_overlay_over_them,

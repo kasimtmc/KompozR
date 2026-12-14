@@ -117,6 +117,22 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     Some(ExitCode::SUCCESS)
 }
 
+/// (stage 19) EWMH's `_NET_WM_MOVERESIZE` direction resizing from `edge` (`_NET_WM_MOVERESIZE_SIZE_TOPLEFT` 0 …
+/// `_LEFT` 7, clockwise).
+fn moveresize_direction(edge: crate::app::ResizeEdge) -> c_long {
+    use crate::app::ResizeEdge as E;
+    match edge {
+        E::TopLeft => 0,
+        E::Top => 1,
+        E::TopRight => 2,
+        E::Right => 3,
+        E::BottomRight => 4,
+        E::Bottom => 5,
+        E::BottomLeft => 6,
+        E::Left => 7,
+    }
+}
+
 /// The loop (C++'s `run`): the X events read (each through the input method first) and handed to the cores of the
 /// windows they are for, the windows synced with their requests, then a frame of each window that wants one — the
 /// pause until the earliest is due the hosts' for work between frames, and what comes meanwhile handled before it
@@ -225,6 +241,8 @@ atoms! {
     _NET_WM_STATE_ABOVE = c"_NET_WM_STATE_ABOVE",
     _NET_WM_STATE_SKIP_TASKBAR = c"_NET_WM_STATE_SKIP_TASKBAR",
     _NET_WM_STATE_SKIP_PAGER = c"_NET_WM_STATE_SKIP_PAGER",
+    _NET_WM_STATE_STICKY = c"_NET_WM_STATE_STICKY",
+    _NET_WM_DESKTOP = c"_NET_WM_DESKTOP",
     _NET_WM_MOVERESIZE = c"_NET_WM_MOVERESIZE",
     _GTK_SHOW_WINDOW_MENU = c"_GTK_SHOW_WINDOW_MENU",
     _NET_WORKAREA = c"_NET_WORKAREA",
@@ -895,6 +913,22 @@ struct XWindowData {
     colormap: ffi::Colormap,
     /// A tray icon's panel (`WindowSpec::popup`): with `focus_on_hover`, the input focus set as the pointer enters.
     popup: Option<WindowPopup>,
+    /// (stage 19) The window as it was before it became picture-in-picture (none: it isn't).
+    pip_saved: Option<PipSaved>,
+}
+
+/// (stage 19) What picture-in-picture changes of a window, as it was: its place, size and placement, its Motif hints,
+/// `_NET_WM_STATE` and size hints.
+#[derive(Clone, Debug)]
+struct PipSaved {
+    position: (i32, i32),
+    size: (i32, i32),
+    placement: WindowPlacement,
+    motif: Option<Vec<c_long>>,
+    states: Vec<c_long>,
+    normal_hints: Option<Vec<c_long>>,
+    /// Its desktop (`_NET_WM_DESKTOP`), if the window manager said.
+    desktop: Option<c_long>,
 }
 
 impl XWindowData {
@@ -912,6 +946,7 @@ impl XWindowData {
             field: Rc::new(Cell::new((false, XPoint::default()))),
             colormap: NONE,
             popup: None,
+            pip_saved: None,
         }
     }
 }
@@ -1493,14 +1528,19 @@ impl X11Platform {
             d.translate_coordinates(window, d.root(), x as i32, y as i32).map(|(x, y)| (x as c_long, y as c_long))
         });
         match action {
-            WindowAction::Move => {
+            WindowAction::Move | WindowAction::Resize(_) => {
                 let (Some((rx, ry)), Some(at)) = (root, self.pointer) else { return };
                 if let drag::Follow::Mouse { device } = at.follow {
                     d.xi_ungrab_device(device, ffi::CURRENT_TIME);
                     self.input.let_go(); // (the window manager's grab that follows calls nothing off)
                 }
-                // (8: _NET_WM_MOVERESIZE_MOVE; the first button; 1: a normal application asks)
-                d.send_client_message(d.root(), window, a._NET_WM_MOVERESIZE, [rx, ry, 8, 1, 1], mask);
+                // (8: _NET_WM_MOVERESIZE_MOVE, else the edge's _NET_WM_MOVERESIZE_SIZE_*; the first button; 1: a
+                // normal application asks)
+                let direction = match action {
+                    WindowAction::Resize(edge) => moveresize_direction(edge),
+                    _ => 8,
+                };
+                d.send_client_message(d.root(), window, a._NET_WM_MOVERESIZE, [rx, ry, direction, 1, 1], mask);
                 d.flush();
                 let (wx, wy) =
                     d.translate_coordinates(d.root(), window, rx as i32, ry as i32).unwrap_or((x as i32, y as i32));
@@ -1537,6 +1577,21 @@ impl X11Platform {
     }
 
     /// A `_NET_WM_STATE` change asked of the window manager (EWMH: 1 adds, 0 removes the states).
+    /// (stage 19) The window manager asked to move the window to `desktop` (EWMH's `_NET_WM_DESKTOP`: 0xFFFFFFFF
+    /// every desktop), as an application asks.
+    fn ask_desktop(&self, desktop: c_long) {
+        let (d, a) = (self.display(), self.shared.atoms);
+        let data = [desktop, 1, 0, 0, 0];
+        d.send_client_message(
+            d.root(),
+            self.window(),
+            a._NET_WM_DESKTOP,
+            data,
+            ffi::SUBSTRUCTURE_NOTIFY_MASK | ffi::SUBSTRUCTURE_REDIRECT_MASK,
+        );
+        d.flush();
+    }
+
     fn ask_wm_state(&self, add: bool, first: Atom, second: Atom) {
         let (d, a) = (self.display(), self.shared.atoms);
         let data = [add as c_long, first as c_long, second as c_long, 1, 0];
@@ -1582,6 +1637,92 @@ impl X11Platform {
         hints[1] = x as c_long;
         hints[2] = y as c_long;
         d.set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
+    }
+
+    /// (stage 19) The window as the activity's picture-in-picture (EWMH): out of the Motif decorations, above the
+    /// others, on every desktop, out of the taskbar and the pager; its size hints keeping `pip`'s aspect ratio (ICCCM's
+    /// PAspect) and its place the user's (USPosition); un-maximized, mapped again if minimized, moved, resized and
+    /// activated. `None`: all of it back as it was.
+    fn picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let d = self.shared.display.clone();
+        let a = self.shared.atoms;
+        let Some(pip) = pip else {
+            let Some(saved) = self.win.pip_saved.take() else { return };
+            match &saved.motif {
+                Some(m) => d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, m),
+                None => d.delete_property(window, a._MOTIF_WM_HINTS),
+            }
+            match &saved.normal_hints {
+                Some(h) => d.set_property_32(window, ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, h),
+                None => d.delete_property(window, ffi::XA_WM_NORMAL_HINTS),
+            }
+            let had = |atom: Atom| saved.states.contains(&(atom as c_long));
+            self.ask_wm_state(had(a._NET_WM_STATE_ABOVE), a._NET_WM_STATE_ABOVE, NONE);
+            self.ask_wm_state(had(a._NET_WM_STATE_STICKY), a._NET_WM_STATE_STICKY, NONE);
+            self.ask_wm_state(had(a._NET_WM_STATE_SKIP_TASKBAR), a._NET_WM_STATE_SKIP_TASKBAR, NONE);
+            self.ask_wm_state(had(a._NET_WM_STATE_SKIP_PAGER), a._NET_WM_STATE_SKIP_PAGER, NONE);
+            if let Some(desktop) = saved.desktop {
+                self.ask_desktop(desktop as u32 as c_long);
+            }
+            d.move_window(window, saved.position.0, saved.position.1);
+            d.resize_window(window, saved.size.0.max(1) as u32, saved.size.1.max(1) as u32);
+            if saved.placement != WindowPlacement::Floating {
+                self.set_placement(saved.placement);
+            }
+            d.flush();
+            return;
+        };
+        if self.win.pip_saved.is_none() {
+            let longs = |atom: Atom| d.property(window, atom, false).map(|p| p.longs());
+            self.win.pip_saved = Some(PipSaved {
+                position: self.win.position,
+                size: self.win.size.get(),
+                placement: self.win.placement,
+                motif: longs(a._MOTIF_WM_HINTS),
+                states: longs(a._NET_WM_STATE).unwrap_or_default(),
+                normal_hints: longs(ffi::XA_WM_NORMAL_HINTS),
+                desktop: longs(a._NET_WM_DESKTOP).and_then(|l| l.first().copied()),
+            });
+            if self.win.placement != WindowPlacement::Floating {
+                self.set_placement(WindowPlacement::Floating);
+            }
+            if self.win.minimized {
+                d.map_window(window);
+            }
+            // (Motif's hints: the decorations field, none.)
+            d.set_property_32(window, a._MOTIF_WM_HINTS, a._MOTIF_WM_HINTS, &[2, 0, 0, 0, 0]);
+            self.ask_wm_state(true, a._NET_WM_STATE_ABOVE, a._NET_WM_STATE_STICKY);
+            self.ask_wm_state(true, a._NET_WM_STATE_SKIP_TASKBAR, a._NET_WM_STATE_SKIP_PAGER);
+            // (on every desktop: EWMH's desktop 0xFFFFFFFF, what KWin follows; the sticky state is others')
+            self.ask_desktop(0xFFFF_FFFF);
+        }
+        // (flags USPosition | PMinSize | PAspect; x, y; the least size; the aspect ratio as least and most)
+        let mut hints = [0 as c_long; 18];
+        hints[0] = 1 | 16;
+        if let Some((x, y)) = pip.position {
+            hints[1] = x as c_long;
+            hints[2] = y as c_long;
+        }
+        hints[5] = 96;
+        hints[6] = 96;
+        if let Some((n, den)) = pip.aspect.filter(|(n, den)| *n > 0 && *den > 0) {
+            hints[0] |= 128;
+            hints[11] = n as c_long;
+            hints[12] = den as c_long;
+            hints[13] = n as c_long;
+            hints[14] = den as c_long;
+        }
+        d.set_property_32(window, ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
+        if let Some((x, y)) = pip.position {
+            d.move_window(window, x, y);
+        }
+        d.resize_window(window, pip.width.max(1) as u32, pip.height.max(1) as u32);
+        d.flush();
+        self.to_front();
     }
 
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or none (resizable).
@@ -1986,6 +2127,39 @@ impl Platform for X11Platform {
         }
     }
 
+    fn picture_in_picture_support(&self) -> crate::app::PipChange {
+        crate::app::PipChange::InPlace
+    }
+
+    fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        self.picture_in_picture(pip);
+    }
+
+    /// (stage 19) The work area of the monitor the window is on (its center's; `_NET_WORKAREA`: the panels left out).
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        let d = self.display();
+        let g = d.geometry(d.root())?;
+        let screen = IntRect::new(0, 0, g.width, g.height);
+        let (w, h) = self.win.size.get();
+        let center = IntOffset { x: self.win.position.0 + w / 2, y: self.win.position.1 + h / 2 };
+        let monitor = d
+            .crtcs()
+            .iter()
+            .filter(|c| c.mode.is_some())
+            .map(|c| IntRect::new(c.x, c.y, c.x + c.width as i32, c.y + c.height as i32))
+            .find(|r| r.contains(center))
+            .unwrap_or(screen);
+        let work = match d.property(d.root(), self.shared.atoms._NET_WORKAREA, false).map(|p| p.longs()) {
+            Some(a) if a.len() >= 4 => {
+                IntRect::new(a[0] as i32, a[1] as i32, (a[0] + a[2]) as i32, (a[1] + a[3]) as i32)
+            }
+            _ => monitor,
+        };
+        let area = monitor.intersect(work);
+        let area = if area.is_empty() { monitor } else { area };
+        Some((area.left, area.top, area.width(), area.height()))
+    }
+
     /// EWMH's `_NET_WM_ICON`: its width, height, then ARGB pixels (a CARDINAL each); none: deleted.
     fn set_icon(&mut self, icon: Option<&TrayImage>) {
         let window = self.window();
@@ -2199,6 +2373,15 @@ impl Platform for X11Window {
     }
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
+    }
+    fn picture_in_picture_support(&self) -> crate::app::PipChange {
+        crate::app::PipChange::InPlace
+    }
+    fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        self.on().set_picture_in_picture(pip);
+    }
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        self.on().screen_area()
     }
     fn set_icon(&mut self, icon: Option<&TrayImage>) {
         self.on().set_icon(icon);

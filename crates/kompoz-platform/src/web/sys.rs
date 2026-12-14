@@ -21,6 +21,12 @@ mod imports {
         pub(super) fn web_set_title(title: *const u8, length: usize);
         pub(super) fn web_set_cursor(name: *const u8, length: usize);
         pub(super) fn web_fullscreen(on: u32);
+        pub(super) fn web_media_pip_supported(media: u32) -> u32;
+        pub(super) fn web_media_pip(media: u32, on: u32);
+        pub(super) fn web_pip_enter(width: f64, height: f64) -> u32;
+        pub(super) fn web_pip_leave();
+        pub(super) fn web_pip_auto(width: f64, height: f64);
+        pub(super) fn web_pip_supported() -> u32;
         pub(super) fn web_text_input(
             active: u32,
             x: f64,
@@ -968,6 +974,18 @@ pub fn layer_drop(id: u32) {
 }
 
 /// A media session's element shown in layer `layer` (0: taken out, its frames copied again).
+/// (stage 19) Whether the session's `<video>` can go into the browser's picture-in-picture window.
+pub fn media_pip_supported(handle: u32) -> bool {
+    // SAFETY: a number.
+    unsafe { imports::web_media_pip_supported(handle) != 0 }
+}
+
+/// The session's `<video>` into the browser's picture-in-picture window, or out of it (told back as `pip` records).
+pub fn media_pip(handle: u32, on: bool) {
+    // SAFETY: numbers.
+    unsafe { imports::web_media_pip(handle, on as u32) }
+}
+
 pub fn media_layer(handle: u32, layer: u32) -> bool {
     // SAFETY: numbers.
     unsafe { imports::web_media_layer(handle, layer) != 0 }
@@ -1089,6 +1107,31 @@ pub fn set_title(title: &str) {
 pub fn set_cursor(name: &str) {
     // SAFETY: as above.
     unsafe { imports::web_set_cursor(name.as_ptr(), name.len()) }
+}
+
+/// (stage 19) The app into the browser's picture-in-picture window (Document Picture-in-Picture), `width` × `height`
+/// CSS pixels (again while in it: that size): false if the browser has none.
+pub fn pip_enter(width: f64, height: f64) -> bool {
+    // SAFETY: numbers.
+    unsafe { imports::web_pip_enter(width, height) != 0 }
+}
+
+/// Out of the picture-in-picture window.
+pub fn pip_leave() {
+    // SAFETY: no arguments.
+    unsafe { imports::web_pip_leave() }
+}
+
+/// The browser's own entering of picture-in-picture (the media session's) at that size; 0 by 0: none.
+pub fn pip_auto(width: f64, height: f64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_pip_auto(width, height) }
+}
+
+/// Whether the browser has Document Picture-in-Picture.
+pub fn pip_supported() -> bool {
+    // SAFETY: no arguments.
+    unsafe { imports::web_pip_supported() != 0 }
 }
 
 /// The page full screen (the Fullscreen API), or not.

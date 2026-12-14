@@ -15,6 +15,7 @@ mod dev;
 pub mod entry;
 mod event;
 pub mod menu_bar;
+mod pip;
 mod platform;
 // (stage 16 T1: KOMPOZ_PREVIEW, the previews' PNGs)
 pub mod preview;
@@ -32,14 +33,18 @@ pub(crate) use event::HeldButtons;
 pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::GpuPriority;
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
+pub use pip::{
+    PIP_MAX_ACTIONS, PipControlsView, PipOverlay, PipOverlayAction, PipRequest, named_icon, pip_window,
+    pip_window_resized, resized,
+};
 pub use platform::{
-    MenuBarShown, Metrics, Platform, TitleBar, TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction,
-    WindowButton, WindowSpec, popup_position,
+    MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayIcon, TrayImage,
+    TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,
 };
 pub use title_bar::{
-    CaptionPart, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID, TitleBarColors,
-    WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action, button_icon,
-    caption_button_colors, caption_button_icon, caption_part,
+    CaptionPart, PipFrame, PipWindowFrame, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID,
+    TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action,
+    button_icon, caption_button_colors, caption_button_icon, caption_part,
 };
 pub use windows::{AppWindows, MakeWindow, key_name};
 

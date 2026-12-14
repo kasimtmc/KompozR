@@ -119,6 +119,8 @@ pub enum SessionEvent {
     Looped,
     PausedByEngine,
     VideoSize(i32, i32),
+    /// (stage 19) The system's picture-in-picture of the session's video opened or closed (the user's close too).
+    PictureInPicture(bool),
     Error(SessionErrorKind, String),
 }
 
@@ -249,6 +251,11 @@ impl SessionListener {
     /// another size or shape, rotation).
     pub fn on_video_size(&self, width: i32, height: i32) {
         self.send(SessionEvent::VideoSize(width, height));
+    }
+    /// (stage 19) The system's picture-in-picture of the video opened or closed (see
+    /// [`PlaybackSession::set_picture_in_picture`]), by the app or by the user.
+    pub fn on_picture_in_picture(&self, active: bool) {
+        self.send(SessionEvent::PictureInPicture(active));
     }
     /// A failure, before or after it was ready: the session is unusable afterwards.
     pub fn on_error(&self, kind: SessionErrorKind, message: impl Into<String>) {
@@ -729,6 +736,16 @@ pub trait PlaybackSession {
     /// Whether the engine loops by itself, gaplessly, when told to ([`set_looping`](Self::set_looping)): it then
     /// reports each wrap with [`SessionListener::on_looped`], never the end while looping. Otherwise the player
     /// loops by seeking back to 0 at the end.
+    /// (stage 19) Whether the system shows the session's video alone in its own picture-in-picture window (macOS's
+    /// AVKit, a browser's `<video>` picture-in-picture): what the video player's `enter_pip` asks first.
+    fn picture_in_picture_supported(&self) -> bool {
+        false
+    }
+    /// The system's picture-in-picture of the video asked open or closed; told back by
+    /// [`SessionListener::on_picture_in_picture`] as it does (it may refuse: nothing told).
+    fn set_picture_in_picture(&self, active: bool) {
+        let _ = active;
+    }
     fn loops_natively(&self) -> bool {
         false
     }

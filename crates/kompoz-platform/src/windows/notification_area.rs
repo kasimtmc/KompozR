@@ -1,7 +1,8 @@
 //! What the Windows platform's tray icons and notifications decide without Win32 (tested on every host): what the
 //! notification area's callbacks say (NOTIFYICON_VERSION_4's: the event and the icon in lParam, the anchor in
 //! wParam) and what each does — Compose Desktop's Tray on Windows: a right click (or the keyboard's menu key, Shift+F10)
-//! opens the menu, a double click (or Enter on the icon) is `on_action`, as AWT's TrayIcon there; a click on a
+//! opens the menu, a double click (or Enter on the icon) is `on_action`, as AWT's TrayIcon there — or, with the
+//! tray's `action_on_single_click` (stage 19), a single click, a double click then one action —; a click on a
 //! notification is its tray icon's `on_action` too —; the texts as Shell_NotifyIcon's fields hold them; a
 //! notification's icon flags; a picture fitted to the size the taskbar asks for at its DPI.
 
@@ -73,9 +74,13 @@ pub enum Reaction {
 /// What `event` does on an icon with a menu or without one: Compose Desktop's rule on Windows (its Tray's KDoc,
 /// AWT's TrayIcon): the menu on the context menu's event (a right click, the menu key, Shift+F10), `on_action` on a
 /// double click and on Enter; a single click does nothing (it would also be a double click's first). A click on a
-/// notification is `on_action` (AWT's ActionEvent of a message's click).
-pub fn reaction(event: u32, has_menu: bool) -> Reaction {
+/// notification is `on_action` (AWT's ActionEvent of a message's click). With `single_click` (the tray's
+/// `action_on_single_click`), a click (NIN_SELECT, as its button comes up) is `on_action` and a double click's second
+/// click nothing more ([`single_click_repeats`] tells a double click's own NIN_SELECT apart).
+pub fn reaction(event: u32, has_menu: bool, single_click: bool) -> Reaction {
     match event {
+        NIN_SELECT if single_click => Reaction::Action,
+        WM_LBUTTONDBLCLK if single_click => Reaction::Nothing,
         WM_LBUTTONDBLCLK | NIN_KEYSELECT => Reaction::Action,
         WM_CONTEXTMENU if has_menu => Reaction::Menu,
         NIN_BALLOONUSERCLICK => Reaction::NotificationClicked,
@@ -84,6 +89,13 @@ pub fn reaction(event: u32, has_menu: bool) -> Reaction {
         NIN_SELECT | NIN_BALLOONSHOW => Reaction::Nothing,
         _ => Reaction::Nothing,
     }
+}
+
+/// (stage 19) Whether a click acted on by a single click ([`reaction`]'s `single_click`) is the second of a double
+/// click — `since_ms` after the one before that acted, within the system's double click time —: one action for a
+/// double click (the shell sends a NIN_SELECT for each of its clicks).
+pub fn single_click_repeats(since_ms: Option<u64>, double_click_ms: u32) -> bool {
+    since_ms.is_some_and(|ms| ms <= u64::from(double_click_ms))
 }
 
 /// `text` as a NOTIFYICONDATAW field of `units` UTF-16 units: cut to fit with its zero (never between a surrogate
@@ -194,15 +206,29 @@ mod tests {
 
     #[test]
     fn compose_desktops_clicks_on_windows() {
-        assert_eq!(reaction(WM_CONTEXTMENU, true), Reaction::Menu);
-        assert_eq!(reaction(WM_CONTEXTMENU, false), Reaction::Nothing, "no menu to open");
-        assert_eq!(reaction(WM_LBUTTONDBLCLK, true), Reaction::Action);
-        assert_eq!(reaction(NIN_KEYSELECT, false), Reaction::Action);
-        assert_eq!(reaction(NIN_SELECT, true), Reaction::Nothing, "a single click: a double click's first");
-        assert_eq!(reaction(NIN_BALLOONUSERCLICK, true), Reaction::NotificationClicked);
-        assert_eq!(reaction(NIN_BALLOONTIMEOUT, true), Reaction::NotificationGone);
-        assert_eq!(reaction(NIN_BALLOONHIDE, false), Reaction::NotificationGone);
-        assert_eq!(reaction(NIN_BALLOONSHOW, true), Reaction::Nothing);
+        assert_eq!(reaction(WM_CONTEXTMENU, true, false), Reaction::Menu);
+        assert_eq!(reaction(WM_CONTEXTMENU, false, false), Reaction::Nothing, "no menu to open");
+        assert_eq!(reaction(WM_LBUTTONDBLCLK, true, false), Reaction::Action);
+        assert_eq!(reaction(NIN_KEYSELECT, false, false), Reaction::Action);
+        assert_eq!(reaction(NIN_SELECT, true, false), Reaction::Nothing, "a single click: a double click's first");
+        assert_eq!(reaction(NIN_BALLOONUSERCLICK, true, false), Reaction::NotificationClicked);
+        assert_eq!(reaction(NIN_BALLOONTIMEOUT, true, false), Reaction::NotificationGone);
+        assert_eq!(reaction(NIN_BALLOONHIDE, false, false), Reaction::NotificationGone);
+        assert_eq!(reaction(NIN_BALLOONSHOW, true, false), Reaction::Nothing);
+    }
+
+    /// (stage 19) `action_on_single_click`: a click is the action, a double click one action (its second click's
+    /// NIN_SELECT within the double click time, its WM_LBUTTONDBLCLK nothing); the menu and Enter as before.
+    #[test]
+    fn a_single_click_acts_where_the_tray_asks() {
+        assert_eq!(reaction(NIN_SELECT, true, true), Reaction::Action);
+        assert_eq!(reaction(WM_LBUTTONDBLCLK, true, true), Reaction::Nothing);
+        assert_eq!(reaction(NIN_KEYSELECT, true, true), Reaction::Action);
+        assert_eq!(reaction(WM_CONTEXTMENU, true, true), Reaction::Menu);
+        assert_eq!(reaction(NIN_BALLOONUSERCLICK, false, true), Reaction::NotificationClicked);
+        assert!(!single_click_repeats(None, 500));
+        assert!(single_click_repeats(Some(120), 500));
+        assert!(!single_click_repeats(Some(501), 500));
     }
 
     #[test]

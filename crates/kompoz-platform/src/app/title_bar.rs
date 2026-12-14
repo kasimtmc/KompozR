@@ -8,6 +8,7 @@
 //! [`Metrics::title_bar`]: super::Metrics::title_bar
 
 use super::menu_bar::{MENU_BAR_ID, MenuBarFrame, MenuBarView};
+use super::pip::{PipControlsView, PipOverlay, PipRequest};
 use super::{TitleBar, TitleBarStyle, WindowAction, WindowButton};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
@@ -483,20 +484,44 @@ pub fn WindowFrame(
     menu_bar: Option<MenuBarFrame>,
     content: Rc<dyn Content>,
 ) {
+    PipWindowFrame(title_bar, title, act, menu_bar, None, content);
+}
+
+/// What a picture-in-picture window shows over the app's content: its controls, and what they ask.
+pub type PipFrame = (PipOverlay, Rc<dyn Fn(PipRequest)>);
+
+/// (stage 19) [`WindowFrame`] in picture-in-picture too: with `pip`, no bars — the content the whole window, the
+/// picture-in-picture window's controls over it ([`PipControlsView`]); the content the same composition either way
+/// (its state kept as the window goes into picture-in-picture and back, as Android's activity's).
+#[kompozable]
+pub fn PipWindowFrame(
+    title_bar: Option<TitleBar>,
+    title: String,
+    act: WindowActions,
+    menu_bar: Option<MenuBarFrame>,
+    pip: Option<PipFrame>,
+    content: Rc<dyn Content>,
+) {
     let policy = FRAME_POLICY.with(Rc::clone);
+    let in_pip = pip.is_some();
     layout_into(Modifier, policy, false, move || {
         // (Each in a group of its own: the content stays what it was as the bars come and go.)
-        key(&0, || match title_bar.clone() {
+        key(&0, || match title_bar.clone().filter(|_| !in_pip) {
             Some(bar) if bar.style == TitleBarStyle::Windows => CaptionBar(bar, title.clone(), act.clone()),
             Some(bar) => Bar(bar, title.clone(), act.clone()),
             None => {}
         });
         key(&2, || {
-            if let Some(menu_bar) = menu_bar.clone() {
+            if let Some(menu_bar) = menu_bar.clone().filter(|_| !in_pip) {
                 MenuBarView(menu_bar);
             }
         });
         key(&1, || content.compose());
+        key(&3, || {
+            if let Some((overlay, act)) = pip.clone() {
+                PipControlsView(overlay, act);
+            }
+        });
     });
 }
 

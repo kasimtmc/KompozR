@@ -1122,6 +1122,7 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-foundation",
  "kompoz-graphics",
+ "kompoz-lifecycle",
  "kompoz-media-effect",
  "kompoz-media-engine",
  "kompoz-runtime",

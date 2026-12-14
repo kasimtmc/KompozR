@@ -13,6 +13,9 @@
 // (stage 18) The video drawn through Media3's effects while it plays (setVideoEffects: the media transformer's, which
 // exports them on Android): none, black and white, or turned with a caption (`videoEffectsOf`).
 
+// (Android's drawable icon, for picture-in-picture's actions: Material's `Icon` stays the composable)
+import android.graphics.drawable.Icon as DrawableIcon
+
 // The equalizer's bands, in Hz.
 val equalizerBands = listOf(60f, 250f, 1000f, 4000f, 12000f)
 
@@ -327,8 +330,9 @@ fun VideoPlayerSection() {
             StreamControls(playerState)
         }
         OutlinedButton(onClick = { openVideo.launch() }) { Text("Video aç…") }
-        // (Android: the activity goes to a small window of its own, the video alone in it: ShowcaseApp)
-        if (onAndroid) {
+        // (the activity goes to a small window of its own, the video alone in it: ShowcaseApp — Android's, and a
+        // desktop's or the web's where the platform has it: stage 19)
+        if ((activity?.maxNumPictureInPictureActions ?: 0) > 0) {
             OutlinedButton(onClick = { activity?.enterPictureInPictureMode(pipParams(playing)) }) { Text("Resim içinde resim") }
         }
         val error = playerState.error
@@ -403,5 +407,65 @@ fun AudioPlayerSection() {
         if (error != null) {
             Text("Çalınamadı: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+// (stage 19) Picture-in-picture on a desktop and the web, with Android's API: the activity's window becomes a small
+// window above the others — KompozR draws its controls over it as the pointer comes (close, back to the app, the
+// parameters' actions: here play and pause), it moves with a drag and resizes from its edges at its aspect ratio —,
+// entered by itself as the window is minimized when the parameters say so; on the web the browser's own
+// picture-in-picture window (Document Picture-in-Picture: Chromium's). And the video's own picture-in-picture
+// (macOS's AVKit, a browser's): the system's window showing the video alone, once the player allows it.
+@Kompozable
+fun PictureInPictureSection() {
+    val playerState = viewModel<VideoViewModel>().playerState
+    val activity = LocalActivity.current
+    val windowPip = (activity?.maxNumPictureInPictureActions ?: 0) > 0
+    var autoEnter by rememberSaveable { mutableStateOf(false) }
+    var asked by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val params = {
+        val playing = playerState.isPlaying
+        val toggle = RemoteAction(DrawableIcon.createWithResource("android", if (playing) "ic_media_pause" else "ic_media_play"),
+                                  if (playing) "Duraklat" else "Oynat", "Videoyu oynat ya da duraklat") {
+            if (playerState.isPlaying) playerState.pause() else playerState.play()
+        }
+        PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(autoEnter)
+            .setActions(listOf(toggle)).build()
+    }
+    LaunchedEffect(activity, autoEnter, playerState.isPlaying) {
+        if (windowPip && !onAndroid) activity?.setPictureInPictureParams(params())
+    }
+    Section("Resim içinde resim (masaüstü ve web)") {
+        Text(if (windowPip) "Uygulamanın penceresi küçük bir pencere olur: diğerlerinin üstünde, sürüklenir, kenarlarından " +
+                 "16:9 kalarak büyür; düğmeleri fare üstüne gelince görünür."
+             else "Bu platformda uygulamanın penceresi resim içinde resim olamıyor.",
+             style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(checked = autoEnter, enabled = windowPip, onCheckedChange = { autoEnter = it })
+            Text("Simge durumuna küçültülünce kendiliğinden")
+        }
+        Button(enabled = windowPip, onClick = { activity?.enterPictureInPictureMode(params()) }) {
+            Text("Pencereyi resim içinde resim yap")
+        }
+        HorizontalDivider()
+        Text("Videonun kendi penceresi: " + (if (playerState.isPipSupported) "var" else "yok") +
+                 (if (playerState.isPipActive) " · açık" else ""),
+             style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(checked = playerState.isPipEnabled, onCheckedChange = { playerState.isPipEnabled = it })
+            Text("Videonun resim içinde resmine izin ver")
+        }
+        OutlinedButton(enabled = playerState.isPipSupported, onClick = {
+            scope.launch {
+                asked = when (playerState.enterPip()) {
+                    PipResult.Success -> "Açıldı"
+                    PipResult.NotSupported -> "Bu platformda yok"
+                    PipResult.NotEnabled -> "Önce izin verin"
+                    PipResult.NotPossible -> "Şu an olmuyor"
+                }
+            }
+        }) { Text("Videoyu resim içinde resim yap") }
+        if (asked.isNotEmpty()) Text(asked, style = MaterialTheme.typography.bodySmall)
     }
 }

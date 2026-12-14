@@ -149,6 +149,8 @@ struct Inner {
     video_output: MutableState<Option<VideoOutput>>,
     video_width: MutableState<i32>,
     video_height: MutableState<i32>,
+    /// (stage 19) The session's video in the system's picture-in-picture window.
+    picture_in_picture: MutableState<bool>,
     slider_pos: MutableState<f32>,
     user_dragging: MutableState<bool>,
     repeat: MutableState<RepeatMode>,
@@ -291,6 +293,7 @@ impl MediaPlaybackState {
             video_output: mutable_state_of(None),
             video_width: mutable_state_of(0),
             video_height: mutable_state_of(0),
+            picture_in_picture: mutable_state_of(false),
             slider_pos: mutable_state_of(0.0),
             user_dragging: mutable_state_of(false),
             repeat: mutable_state_of(RepeatMode::OFF),
@@ -434,6 +437,27 @@ impl MediaPlaybackState {
     /// The video's height in pixels, as displayed (turned); 0 without video.
     pub fn video_height(&self) -> i32 {
         self.0.video_height.get()
+    }
+    /// (stage 19) Whether the current session's video can go alone into the system's picture-in-picture window
+    /// (macOS's AVKit, a browser's `<video>` one; see [`PlaybackSession::picture_in_picture_supported`]).
+    pub fn picture_in_picture_supported(&self) -> bool {
+        self.0.session().is_some_and(|s| s.picture_in_picture_supported())
+    }
+    /// Whether the current session's video is in the system's picture-in-picture window.
+    pub fn is_in_picture_in_picture(&self) -> bool {
+        self.0.picture_in_picture.get()
+    }
+    /// The current session's video into the system's picture-in-picture window, or out of it: whether there is a
+    /// session that has one to ask (it may still refuse; [`is_in_picture_in_picture`](Self::is_in_picture_in_picture)
+    /// says as it opens).
+    pub fn set_picture_in_picture(&self, active: bool) -> bool {
+        match self.0.session().filter(|s| s.picture_in_picture_supported()) {
+            Some(s) => {
+                s.set_picture_in_picture(active);
+                true
+            }
+            None => false,
+        }
     }
     /// The position as a slider's value, 0 to 1000 (the whole duration; a live stream's window).
     pub fn slider_pos(&self) -> f32 {
@@ -1257,6 +1281,7 @@ impl Inner {
     }
 
     fn close_session(&self) {
+        self.picture_in_picture.set(false);
         if let Some(job) = self.ticker.borrow_mut().take() {
             job.cancel();
         }
@@ -1451,6 +1476,7 @@ impl Inner {
                 self.is_playing.set(false);
             }
             SessionEvent::VideoSize(width, height) => self.video_size(width, height),
+            SessionEvent::PictureInPicture(active) => self.picture_in_picture.set(active),
         }
     }
 

@@ -88,6 +88,15 @@ class WebPlatform {
         this.measureContext = null;
         this.drawCanvas = null;
         this.aria = null;
+        // (stage 19) The app's picture-in-picture window (Document Picture-in-Picture), the elements it took and
+        // where they go back to, its size observer; asked and not yet open; its size for the browser's own entering
+        // (the media session's "enterpictureinpicture": none, not asked).
+        this.pipWindow = null;
+        this.pipHome = [];
+        this.pipObserver = null;
+        this.pipAsked = false;
+        this.pipAuto = null;
+        this.pageListeners = { window: [], document: [] };
         this.composing = false;
         this.surfaceSelection = [0, 0];
         // Hooks a page sets (the test runner's): a file the app writes, an error it shows, its end, each animation
@@ -124,10 +133,16 @@ class WebPlatform {
         this.schedule();
     }
 
+    // Whether the app is in sight: the page shown, or the app in its picture-in-picture window (stage 19: the page's
+    // tab may be hidden behind it).
+    inSight() {
+        return document.visibilityState === "visible" || this.pipWindow !== null;
+    }
+
     // A turn soon: the next animation frame (a timeout while the page is hidden: the browser runs no frames then).
     schedule() {
         if (this.ended || this.dead) return;
-        if (document.visibilityState === "visible") {
+        if (this.inSight()) {
             this.requestFrame();
         } else if (!this.hiddenTimer) {
             this.hiddenTimer = setTimeout(() => {
@@ -140,7 +155,8 @@ class WebPlatform {
     requestFrame() {
         if (this.framePending || this.ended || this.dead) return;
         this.framePending = true;
-        requestAnimationFrame((time) => {
+        // (In picture-in-picture: its window's frames, which run while the page's tab is hidden.)
+        (this.pipWindow || window).requestAnimationFrame((time) => {
             this.framePending = false;
             this.measureRefresh(time);
             this.frames++;
@@ -258,6 +274,136 @@ class WebPlatform {
         return this.surfaces.includes(t);
     }
 
+    // The canvas's size in device pixels, where the browser tells them, as `win` (the page's window, or its
+    // picture-in-picture window: an observer sees the elements of its own document) observes it.
+    observeCanvas(win) {
+        if (typeof win.ResizeObserver !== "function") return null;
+        const observer = new win.ResizeObserver((entries) => {
+            for (const entry of entries) {
+                const box = entry.devicePixelContentBoxSize && entry.devicePixelContentBoxSize[0];
+                this.devicePixels = box ? [box.inlineSize, box.blockSize] : [0, 0];
+            }
+            this.record("page", "resize");
+        });
+        try {
+            observer.observe(this.canvas, { box: "device-pixel-content-box" });
+        } catch {
+            observer.observe(this.canvas);
+        }
+        return observer;
+    }
+
+    // A listener of the page's window or document (`target`) that its picture-in-picture window's gets too (the keys,
+    // the clipboard, the selection: what goes to the document with the focus).
+    pageListener(target, type, f) {
+        target.addEventListener(type, f);
+        this.pageListeners[target === window ? "window" : "document"].push([type, f]);
+    }
+
+    // ---- (stage 19) Picture-in-picture: Document Picture-in-Picture (Chromium's) ----
+
+    // Whether the browser has it.
+    pipSupported() {
+        const d = window.documentPictureInPicture;
+        return !!(d && typeof d.requestWindow === "function");
+    }
+
+    // Into picture-in-picture, `width` × `height` CSS pixels: the browser's picture-in-picture window asked for (a
+    // click's or the media session's user activation needed), the canvas, its typing surfaces and its ARIA mirror
+    // moved into it as it opens. Again while in it: that size. 0: the browser has none (Firefox, Safari).
+    pipEnter(width, height) {
+        if (this.pipWindow) {
+            try {
+                this.pipWindow.resizeTo(Math.round(width), Math.round(height));
+            } catch {}
+            return 1;
+        }
+        if (!this.pipSupported()) return 0;
+        if (this.pipAsked) return 1;
+        this.pipAsked = true;
+        const size = { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) };
+        window.documentPictureInPicture
+            .requestWindow(size)
+            .then((w) => this.pipOpened(w))
+            .catch((e) => {
+                this.glue.log(1, `kompoz: picture-in-picture: ${(e && e.message) || e}`);
+                this.pipAsked = false;
+                this.record("page", "pip");
+            });
+        return 1;
+    }
+
+    pipOpened(w) {
+        this.pipAsked = false;
+        this.pipWindow = w;
+        const doc = w.document;
+        doc.title = document.title;
+        doc.documentElement.style.height = "100%";
+        Object.assign(doc.body.style, { margin: "0", height: "100%", overflow: "hidden", background: "black" });
+        const c = this.canvas;
+        const moved = [c, ...this.surfaces];
+        if (this.aria !== null) moved.push(this.aria.root, this.aria.polite, this.aria.assertive);
+        this.pipHome = moved.map((el) => ({ el, parent: el.parentNode, next: el.nextSibling }));
+        this.pipCanvasSize = [c.style.width, c.style.height];
+        for (const el of moved) doc.body.appendChild(el);
+        Object.assign(c.style, { width: "100vw", height: "100vh" });
+        for (const [type, f] of this.pageListeners.window) w.addEventListener(type, f);
+        for (const [type, f] of this.pageListeners.document) doc.addEventListener(type, f);
+        w.addEventListener("resize", () => this.record("page", "resize"));
+        w.addEventListener("focus", () => this.record("page", "focus"));
+        w.addEventListener("blur", () => this.record("page", "focus"));
+        // (closed by the user, or by the page: everything back where it was)
+        w.addEventListener("pagehide", () => this.pipClosed(w), { once: true });
+        this.devicePixels = [0, 0];
+        this.pipObserver = this.observeCanvas(w);
+        this.framePending = false; // (the page's frame asked may never come while its tab is hidden)
+        this.record("page", "pip");
+        this.record("page", "resize");
+    }
+
+    pipClosed(w) {
+        if (this.pipWindow !== w) return;
+        if (this.pipObserver) this.pipObserver.disconnect();
+        this.pipObserver = null;
+        for (const { el, parent, next } of this.pipHome) {
+            if (!parent) continue;
+            if (next && next.parentNode === parent) parent.insertBefore(el, next);
+            else parent.appendChild(el);
+        }
+        this.pipHome = [];
+        const [width, height] = this.pipCanvasSize || ["100vw", "100vh"];
+        Object.assign(this.canvas.style, { width, height });
+        this.pipWindow = null;
+        this.devicePixels = [0, 0];
+        this.framePending = false;
+        this.record("page", "pip");
+        this.record("page", "resize");
+    }
+
+    // Out of picture-in-picture: its window closed (the elements back as it goes).
+    pipLeave() {
+        this.pipAsked = false;
+        if (this.pipWindow) this.pipWindow.close();
+    }
+
+    // The browser's own entering of picture-in-picture (the media session's "enterpictureinpicture" action: Chromium
+    // offers it as a page playing media is left, its user activation the action's) at `width` × `height`; 0 by 0: not.
+    pipAutoEnter(width, height) {
+        const ms = navigator.mediaSession;
+        if (!ms || typeof ms.setActionHandler !== "function" || !this.pipSupported()) return;
+        const on = width > 0 && height > 0;
+        if (on === (this.pipAuto !== null)) {
+            this.pipAuto = on ? [width, height] : null;
+            return;
+        }
+        this.pipAuto = on ? [width, height] : null;
+        try {
+            ms.setActionHandler("enterpictureinpicture", on ? () => this.pipEnter(...this.pipAuto) : null);
+        } catch (e) {
+            this.glue.log(1, `kompoz: picture-in-picture by itself: ${(e && e.message) || e}`);
+        }
+    }
+
     // The canvas fills the page (or not: the app's size).
     fill(on) {
         const c = this.canvas;
@@ -272,6 +418,9 @@ class WebPlatform {
         const c = this.canvas;
         this.ariaPlace();
         const r = c.getBoundingClientRect();
+        // (the window the canvas is in: the page's, or its picture-in-picture window's)
+        const view = (c.ownerDocument && c.ownerDocument.defaultView) || window;
+        const pipFocused = this.pipWindow !== null && this.pipWindow.document.hasFocus();
         const m = (q) => (matchMedia(q).matches ? 1 : 0);
         const safe = getComputedStyle(this.safeProbe);
         const px = (v) => parseFloat(v) || 0;
@@ -283,15 +432,16 @@ class WebPlatform {
         return [
             `width=${r.width}`,
             `height=${r.height}`,
-            `ratio=${window.devicePixelRatio || 1}`,
+            `ratio=${view.devicePixelRatio || 1}`,
             `device_width=${this.devicePixels[0]}`,
             `device_height=${this.devicePixels[1]}`,
             `dark=${m("(prefers-color-scheme: dark)")}`,
             `reduced_motion=${m("(prefers-reduced-motion: reduce)")}`,
             `fine=${m("(any-pointer: fine)")}`,
             `coarse=${m("(any-pointer: coarse)")}`,
-            `focused=${document.hasFocus() ? 1 : 0}`,
-            `visible=${document.visibilityState === "visible" ? 1 : 0}`,
+            `focused=${document.hasFocus() || pipFocused ? 1 : 0}`,
+            `visible=${this.inSight() ? 1 : 0}`,
+            `pip=${this.pipWindow !== null || this.pipAsked ? 1 : 0}`,
             `fullscreen=${document.fullscreenElement ? 1 : 0}`,
             `hash=${encoded(decodedHash)}`,
             `safe=${px(safe.paddingLeft)},${px(safe.paddingTop)},${px(safe.paddingRight)},${px(safe.paddingBottom)}`,
@@ -324,20 +474,7 @@ class WebPlatform {
         };
 
         // The canvas's size, in device pixels where the browser tells them.
-        if (typeof ResizeObserver === "function") {
-            const observer = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    const box = entry.devicePixelContentBoxSize && entry.devicePixelContentBoxSize[0];
-                    this.devicePixels = box ? [box.inlineSize, box.blockSize] : [0, 0];
-                }
-                this.record("page", "resize");
-            });
-            try {
-                observer.observe(c, { box: "device-pixel-content-box" });
-            } catch {
-                observer.observe(c);
-            }
-        }
+        this.observeCanvas(window);
         window.addEventListener("resize", () => this.record("page", "resize"));
         // The device pixel ratio's changes (zoom, another screen): a query for the ratio now, again each time.
         const watchRatio = () => {
@@ -441,16 +578,18 @@ class WebPlatform {
         // Keys.
         const ours = (e) => {
             const t = e.target;
+            const pip = this.pipWindow;
             return (
                 this.isSurface(t) ||
                 t === c ||
                 t === document.body ||
                 t === document.documentElement ||
                 t === window ||
+                (pip !== null && (t === pip || t === pip.document.body || t === pip.document.documentElement)) ||
                 (this.aria !== null && this.aria.root.contains(t))
             );
         };
-        window.addEventListener("keydown", (e) => {
+        this.pageListener(window, "keydown", (e) => {
             if (!ours(e) || e.isComposing || e.keyCode === 229) return; // (an input method's)
             const m = modifiers(e);
             const rec = ["key", 1, encoded(e.code), encoded(e.key), m, e.timeStamp].join("\t");
@@ -468,7 +607,7 @@ class WebPlatform {
             this.schedule();
             if (!types && !clipboard) e.preventDefault();
         });
-        window.addEventListener("keyup", (e) => {
+        this.pageListener(window, "keyup", (e) => {
             if (!ours(e) || e.isComposing || e.keyCode === 229) return;
             this.record("key", 0, encoded(e.code), encoded(e.key), modifiers(e), e.timeStamp);
         });
@@ -492,7 +631,7 @@ class WebPlatform {
             });
             ta.addEventListener("select", () => this.selectionMoved());
         }
-        document.addEventListener("selectionchange", () => this.selectionMoved());
+        this.pageListener(document, "selectionchange", () => this.selectionMoved());
 
         // The clipboard.
         const copy = (cut) => (e) => {
@@ -503,9 +642,9 @@ class WebPlatform {
             this.clipEvent = null;
             if (this.clipSet) e.preventDefault();
         };
-        document.addEventListener("copy", copy(false));
-        document.addEventListener("cut", copy(true));
-        document.addEventListener("paste", (e) => {
+        this.pageListener(document, "copy", copy(false));
+        this.pageListener(document, "cut", copy(true));
+        this.pageListener(document, "paste", (e) => {
             if (!ours(e)) return;
             e.preventDefault();
             const held = this.heldPaste;
@@ -2523,6 +2662,9 @@ class WebPlatform {
         for (const [target, type, f] of m.listeners) target.removeEventListener(type, f);
         m.listeners = [];
         m.v.pause();
+        // (stage 19: out of the browser's picture-in-picture window, out of the page where it was put for it)
+        if (document.pictureInPictureElement === m.v) document.exitPictureInPicture().catch(() => {});
+        if (m.pipPlaced) m.v.remove();
         // (detaching the source is what makes the browser drop the connection and the decoder)
         m.v.removeAttribute("src");
         m.v.load();
@@ -3527,6 +3669,75 @@ class WebPlatform {
         return 1;
     }
 
+    // (stage 19) Whether a session's <video> can go into the browser's own picture-in-picture window (the Picture-in-
+    // Picture API: Chromium's, Safari's; Safari's older presentation mode); Firefox has neither (only its own
+    // button on a <video> shown in the page).
+    mediaPipSupported(handle) {
+        const m = this.media.get(handle);
+        if (!m || m.audioOnly) return 0;
+        const v = m.v;
+        if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === "function") return 1;
+        return typeof v.webkitSupportsPresentationMode === "function" && v.webkitSupportsPresentationMode("picture-in-picture")
+            ? 1
+            : 0;
+    }
+
+    // A session's <video> into the browser's picture-in-picture window (`on`), or out of it: an element shown nowhere
+    // in the page is put in it first, out of sight (the browser asks for an element of the document), taken out
+    // again as the window closes; its opening and closing told as the session's `pip` records. A click's user
+    // activation is needed: a refusal is told as closed.
+    mediaPip(handle, on) {
+        const m = this.media.get(handle);
+        if (!m || m.audioOnly) return;
+        const v = m.v;
+        const rec = (active) => {
+            if (!m.released) this.record("media", handle, "pip", active ? 1 : 0);
+        };
+        if (!m.pipListening) {
+            m.pipListening = true;
+            const left = () => {
+                if (m.pipPlaced && !m.layer) {
+                    v.remove();
+                    m.pipPlaced = false;
+                }
+                rec(false);
+            };
+            v.addEventListener("enterpictureinpicture", () => rec(true));
+            v.addEventListener("leavepictureinpicture", left);
+            v.addEventListener("webkitpresentationmodechanged", () => {
+                if (v.webkitPresentationMode === "picture-in-picture") rec(true);
+                else left();
+            });
+        }
+        const standard = document.pictureInPictureEnabled && typeof v.requestPictureInPicture === "function";
+        if (!on) {
+            if (standard && document.pictureInPictureElement === v) document.exitPictureInPicture().catch(() => {});
+            else if (!standard && v.webkitPresentationMode === "picture-in-picture") v.webkitSetPresentationMode("inline");
+            return;
+        }
+        if (!v.isConnected) {
+            Object.assign(v.style, { position: "fixed", right: "0", bottom: "0", width: "2px", height: "2px",
+                opacity: "0", pointerEvents: "none" });
+            document.body.appendChild(v);
+            m.pipPlaced = true;
+            if (m.playing) v.play().catch(() => {});
+        }
+        const failed = (e) => {
+            this.glue.log(1, `kompoz: the video's picture-in-picture: ${(e && e.message) || e}`);
+            if (m.pipPlaced && !m.layer) {
+                v.remove();
+                m.pipPlaced = false;
+            }
+            rec(false);
+        };
+        try {
+            if (standard) v.requestPictureInPicture().catch(failed);
+            else v.webkitSetPresentationMode("picture-in-picture");
+        } catch (e) {
+            failed(e);
+        }
+    }
+
     frameDrop(id) {
         const f = this.frame(id);
         if (!f) return;
@@ -4146,6 +4357,10 @@ class WebPlatform {
             web_set_cursor: (p, l) => {
                 this.canvas.style.cursor = s(p, l);
             },
+            web_pip_enter: (w, h) => this.pipEnter(w, h),
+            web_pip_leave: () => this.pipLeave(),
+            web_pip_auto: (w, h) => this.pipAutoEnter(w, h),
+            web_pip_supported: () => (this.pipSupported() ? 1 : 0),
             web_fullscreen: (on) => {
                 const done = on
                     ? document.fullscreenElement || document.documentElement.requestFullscreen()
@@ -4274,6 +4489,8 @@ class WebPlatform {
             web_layer_set: (id, x, y, w, h, vl, vt, vr, vb, visible) => this.layerSet(id, x, y, w, h, vl, vt, vr, vb, visible),
             web_layer_drop: (id) => this.layerDrop(id),
             web_media_layer: (h, id) => this.mediaLayer(h, id),
+            web_media_pip_supported: (h) => this.mediaPipSupported(h),
+            web_media_pip: (h, on) => this.mediaPip(h, !!on),
             web_frame_set: (id, x, y, w, h, vl, vt, vr, vb, visible) => this.frameSet(id, x, y, w, h, vl, vt, vr, vb, visible),
             web_frame_load: (id, kind, ap, al, bp, bl) => this.frameLoad(id, kind, s(ap, al), s(bp, bl)),
             web_frame_go: (id, what) => this.frameGo(id, what),

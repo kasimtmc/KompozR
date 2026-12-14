@@ -88,7 +88,7 @@ pub fn main() -> ExitCode {
 }
 ```
 
-`singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
+`singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
 ## The app's identity
 
@@ -1176,7 +1176,21 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 }
 ```
 
-These are Android's: elsewhere the surfaces lay out and show nothing, picture-in-picture isn't entered and the window controls do nothing (a desktop's full screen is `WindowState.placement`). See docs/limits.md.
+The surfaces and the window controls are Android's: elsewhere the surfaces lay out and show nothing and the window controls do nothing (a desktop's full screen is `WindowState.placement`). Picture-in-picture isn't: the next section. See docs/limits.md.
+
+## Picture-in-picture on a desktop and the web
+
+The same API puts a desktop's or the web's window in picture-in-picture: the activity's `enterPictureInPictureMode(params)` and `setPictureInPictureParams(params)`, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (more than 0 where the platform has it: the place to ask before showing a button), the lifecycle `STARTED` (paused) while in it and `ON_STOP` when its window is closed, `framesPaused` and `lifecycleState` as on Android. The app's own window becomes the small one, above the others, out of the taskbar, at the params' aspect ratio, a quarter of the screen's width (240 to 560 dp) in its bottom right corner; what the app composes there is the same as on Android (`rememberIsInPipMode()`: the video alone). As the pointer comes over it, KompozR draws its controls on it: close (the window goes back and is minimized, the activity stopped), back to the app (the window as it was, in front), and the params' `RemoteAction`s (the first three, as their icons: a resource's encoded picture, or the system's `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous` drawn by KompozR); it moves by a drag and is resized from its edges and corners, keeping its aspect ratio. With `setAutoEnterEnabled(true)` it enters by itself as the window is minimized (as Android's does as the user leaves the app); once closed it isn't entered again until the window is restored.
+
+- Windows: a frameless `WS_EX_TOPMOST` tool window (out of the taskbar and Alt+Tab); Windows' own sizing keeps the aspect ratio.
+- macOS: a borderless window at the floating level, on every Space and over full-screen apps, its content's aspect ratio set; out of a full-screen window first.
+- Linux X11: `_NET_WM_STATE_ABOVE`, asked to be on every desktop (sticky, `_NET_WM_DESKTOP` all), out of the taskbar and the pager, no decorations, the aspect ratio in its size hints; moved and resized by the window manager (`_NET_WM_MOVERESIZE`).
+- Linux Wayland: a client can't put a window above the others nor place it. Where the compositor has wlr-layer-shell (KDE Plasma, Sway, Hyprland) the window is opened again as an overlay layer surface in the output's bottom right corner (moved and resized by KompozR, within that output); elsewhere (GNOME) it is a small frameless toplevel the compositor places. A picture-in-picture protocol (`xx_pip_v1`) is in the works; KWin has an experimental one behind a switch, not used yet.
+- The web: the Document Picture-in-Picture API (Chromium 116+): the app's canvas goes into the browser's own picture-in-picture window and comes back as it closes. The browser asks for a user's gesture: enter from a click (a button); auto-enter is the media session's `enterpictureinpicture` (Chromium, when a video plays and the tab is hidden). Firefox and Safari have no Document Picture-in-Picture: `maxNumPictureInPictureActions` is 0 there. Safari offers a video's own picture-in-picture (below); Firefox gives a page no way to open one at all (its picture-in-picture is the user's toggle on a `<video>` the page shows, and KompozR draws its videos in its canvas), so there both are unsupported and the app should show neither button — the video plays on in its tab.
+
+A video player has its own: the media player's `isPipSupported`, `isPipEnabled` (the app's yes, off at first), `isPipActive` and `enterPip()` (Nucleus's, a `PipResult`). It is the video element's where the platform has one — AVKit's `AVPictureInPictureController` on macOS, the browser's `<video>` picture-in-picture (Chromium's, Safari's; not Firefox's, which no page can open) — the system's window showing the video alone with its own controls; elsewhere (Windows, Linux, Android) the activity's, with the video's aspect ratio.
+
+A minimized window keeps composing (frames paused, its effects and lifecycle `STARTED`) as on every desktop; on Wayland too, where a compositor stops a hidden window's frame callbacks.
 
 ## Video and HDR
 

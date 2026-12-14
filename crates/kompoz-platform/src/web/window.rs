@@ -639,6 +639,46 @@ impl Platform for WebWindow {
         (w > 0 && h > 0).then_some((w, h))
     }
 
+    /// (stage 19) The screen (CSS pixels): what the picture-in-picture window's size is made from.
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        let (w, h) = self.shared.page.borrow().screen;
+        (w > 0 && h > 0).then_some((0, 0, w, h))
+    }
+
+    /// (stage 19) Document Picture-in-Picture where the browser has it (Chromium's): the canvas moved into the
+    /// browser's picture-in-picture window.
+    fn picture_in_picture_support(&self) -> crate::app::PipChange {
+        if self.owns_canvas() && sys::pip_supported() {
+            crate::app::PipChange::InPlace
+        } else {
+            crate::app::PipChange::Unsupported
+        }
+    }
+
+    fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        if !self.owns_canvas() {
+            return;
+        }
+        match pip {
+            Some(p) => {
+                if sys::pip_enter(p.width as f64, p.height as f64) {
+                    // (asked: a refusal — no user activation — is told back as it comes, the core out of it again)
+                    self.shared.page.borrow_mut().pip = true;
+                }
+            }
+            None => {
+                sys::pip_leave();
+            }
+        }
+    }
+
+    fn set_picture_in_picture_auto(&mut self, pip: Option<&crate::app::PipWindow>) {
+        if self.owns_canvas() {
+            let (w, h) = pip.map_or((0.0, 0.0), |p| (p.width as f64, p.height as f64));
+            sys::pip_auto(w, h);
+        }
+    }
+
     /// Animations end at once while the page prefers reduced motion (`prefers-reduced-motion: reduce`: Android's
     /// animations turned off).
     fn motion_duration_scale(&self) -> Option<MotionDurationScale> {

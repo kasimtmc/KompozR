@@ -156,6 +156,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The showcase's new last group, "Bildirimler", shows a notification with two buttons, a progress updated in place
   and removed, and a long job with its Cancel; the guide's platform services chapter and docs/limits.md describe it.
 
+### Picture-in-picture on desktops and the web
+
+- Android's picture-in-picture API (`enterPictureInPictureMode`, `setPictureInPictureParams` with aspect ratio,
+  auto-enter and `RemoteAction`s, `rememberIsInPipMode`, `isInPictureInPictureMode`,
+  `maxNumPictureInPictureActions`, the lifecycle `STARTED` in it and `ON_STOP` as it is closed, `framesPaused`,
+  `lifecycleState`) now puts a desktop's or the web's window in picture-in-picture: a small window above the others,
+  out of the taskbar, at the aspect ratio, in the screen's bottom right corner; KompozR's controls over it (close,
+  back to the app, the first three actions), moved by a drag, resized from its edges at its aspect ratio; entered by
+  itself as the window is minimized when auto-enter is on.
+- Windows: a frameless `WS_EX_TOPMOST` tool window, its aspect kept by `WM_SIZING`. macOS: a borderless floating
+  window on every Space. X11: `_NET_WM_STATE_ABOVE`, on every desktop, skip taskbar and pager, aspect size hints. Wayland: an
+  overlay layer surface where wlr-layer-shell exists (KDE Plasma, Sway, Hyprland), else a small frameless toplevel.
+  The web: Document Picture-in-Picture (Chromium), auto-entered by the media session's `enterpictureinpicture`.
+- The video player's own picture-in-picture (Nucleus's `isPipSupported`, `isPipEnabled`, `isPipActive`, `enterPip`):
+  AVKit's `AVPictureInPictureController` on macOS, the `<video>`'s in Chromium and Safari, the activity's elsewhere;
+  `MediaPlaybackState.pictureInPictureSupported`, `isInPictureInPicture`, `setPictureInPicture` below it.
+- The showcase's components screen ends with a picture-in-picture section; its video section's button shows wherever
+  the platform has picture-in-picture.
+
+### Desktop
+
+- Wayland: a minimized window keeps composing (its effects and lifecycle run, frames paused) although the
+  compositor stops its frame callbacks.
+- `Tray(actionOnSingleClick = true)`: the action on a single click in Windows' notification area (a double click by
+  default, as Compose Desktop's); Linux's StatusNotifierItem and macOS's status item act on a single click already.
+- `KOMPOZ_SCRIPT`'s `window minimize`.
+
+### Kotlin
+
+- A method returning `Pin<Box<dyn Future<…>>>` is a suspend function (`VideoPlayerState.enterPip()`).
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player
