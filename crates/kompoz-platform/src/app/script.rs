@@ -11,9 +11,13 @@
 //! `drag x1 y1 x2 y2`, `mdrag x1 y1 x2 y2` (with the mouse), `swipe x1 y1 x2 y2 frames`, `wheel x y notches`,
 //! `zoom x y factor`, `dropfile x y path`, `droptext x y text`,
 //! `window focuslost|focusgained|minimized|restored|close` (as the platform's events), `window minimize` (the
-//! platform's window minimized: stage 19), `type text`, `key [ctrl+][shift+][alt+]name` (enter,
+//! platform's window minimized: stage 19), `type text`, `key [ctrl+][shift+][alt+][meta+]name` (enter,
 //! backspace, escape, tab, space, up, down, left, right, home, end, delete, pageup, pagedown, a letter, a digit,
-//! f1–f24), `resize w h` (window points), `shot path.png`, `quit`; `@Title: command` runs `command` in the app's
+//! f1–f24, and (stage 19) `=`, `+`, `-`, `,`, `.`, `/`, `` ` ``, `[`, `]`, `'`, `\`: `key ctrl+=`, `key ctrl+-`),
+//! `resize w h` (window points), `shot path.png`, `quit`. (stage 19) The mouse's commands — `click`, `rclick`, `mclick`,
+//! `down`, `up`, `move`, `drag`, `mdrag`, `wheel` — take the modifier keys held as their first word
+//! (`click ctrl 70 70`, `click ctrl+shift 70 70`, `wheel ctrl 70 70 1`): they are held for that command alone, a click
+//! with them is the mouse's (the button's press and release, as a Ctrl+click is), not a touch's; `@Title: command` runs `command` in the app's
 //! window of that title (a `Window`'s), at its next frame; in an app of windows (`application`,
 //! `singleWindowApplication`) a command without a title is its first window's (but `wait`, `sleep`, `realtime`,
 //! `quit`: the app's). Time is virtual while a script runs (16.7 ms a frame), so
@@ -93,8 +97,16 @@ pub(crate) enum Command {
     FingerDown(i64, Offset),
     FingerMove(i64, Offset),
     FingerUp(i64, Offset),
-    Drag { from: Offset, to: Offset, mouse: bool },
-    Swipe { from: Offset, to: Offset, frames: i32 },
+    Drag {
+        from: Offset,
+        to: Offset,
+        mouse: bool,
+    },
+    Swipe {
+        from: Offset,
+        to: Offset,
+        frames: i32,
+    },
     Wheel(Offset, f32),
     Zoom(Offset, f32),
     DropFile(Offset, String),
@@ -102,6 +114,8 @@ pub(crate) enum Command {
     Window(Option<WindowEvent>),
     Type(String),
     Key(Option<(Key, KeyModifiers)>),
+    /// (stage 19) A mouse's command with these modifier keys held (`click ctrl 70 70`).
+    Held(KeyModifiers, Box<Command>),
     Resize(i32, i32),
     Shot(String),
     Quit,
@@ -147,10 +161,35 @@ impl<'a> Words<'a> {
     }
 }
 
+/// Modifier keys as a mouse's command names them: `ctrl`, `shift`, `alt`, `meta` (`cmd`), `+` between.
+fn modifiers_named(word: &str) -> Option<KeyModifiers> {
+    let mut held = KeyModifiers::None;
+    for name in word.split('+') {
+        held = held
+            | match name {
+                "ctrl" => KeyModifiers::Ctrl,
+                "shift" => KeyModifiers::Shift,
+                "alt" => KeyModifiers::Alt,
+                "meta" | "cmd" => KeyModifiers::Meta,
+                _ => return None,
+            };
+    }
+    Some(held)
+}
+
 /// A command's line parsed.
 pub(crate) fn parse_command(line: &str) -> Option<Command> {
     let mut w = Words { line, at: 0 };
     let name = w.next()?;
+    // (stage 19) A mouse's command with modifier keys held: their names before its numbers.
+    if matches!(name, "click" | "rclick" | "mclick" | "down" | "up" | "move" | "drag" | "mdrag" | "wheel") {
+        let mut ahead = Words { line, at: w.at };
+        if let Some(held) = ahead.next().and_then(modifiers_named) {
+            let rest = format!("{name} {}", &line[ahead.at..]);
+            let command = parse_command(&rest)?;
+            return Some(Command::Held(held, Box::new(command)));
+        }
+    }
     Some(match name {
         "wait" => Command::Wait(w.number()),
         "realtime" => Command::Realtime,
@@ -215,15 +254,19 @@ pub(crate) fn parse_command(line: &str) -> Option<Command> {
     })
 }
 
-/// A key as a script names it: `ctrl+`, `shift+` and `alt+` in front (any order), then a name, a letter, a digit
-/// or f1–f24.
+/// A key as a script names it: `ctrl+`, `shift+`, `alt+` and `meta+` in front (any order), then a name, a letter, a
+/// digit, f1–f24 or (stage 19) a punctuation key's character (`=`, `+`, `-`: `ctrl++` is Ctrl and the plus key).
 pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
     let mut modifiers = KeyModifiers::None;
     let mut bare = name;
     'prefixes: loop {
-        for (prefix, flag) in
-            [("ctrl+", KeyModifiers::Ctrl), ("shift+", KeyModifiers::Shift), ("alt+", KeyModifiers::Alt)]
-        {
+        for (prefix, flag) in [
+            ("ctrl+", KeyModifiers::Ctrl),
+            ("shift+", KeyModifiers::Shift),
+            ("alt+", KeyModifiers::Alt),
+            ("meta+", KeyModifiers::Meta),
+            ("cmd+", KeyModifiers::Meta),
+        ] {
             if let Some(rest) = bare.strip_prefix(prefix) {
                 modifiers = modifiers | flag;
                 bare = rest;
@@ -255,6 +298,17 @@ pub(crate) fn key_named(name: &str) -> Option<(Key, KeyModifiers)> {
     let key = match b {
         [c @ b'a'..=b'z'] => LETTERS[(c - b'a') as usize],
         [c @ b'0'..=b'9'] => DIGITS[(c - b'0') as usize],
+        [b'='] => Key::Equals,
+        [b'+'] => Key::Plus,
+        [b'-'] => Key::Minus,
+        [b','] => Key::Comma,
+        [b'.'] => Key::Period,
+        [b'/'] => Key::Slash,
+        [b'`'] => Key::Grave,
+        [b'['] => Key::LeftBracket,
+        [b']'] => Key::RightBracket,
+        [b'\''] => Key::Apostrophe,
+        [b'\\'] => Key::Backslash,
         [b'f', ..] => FUNCTION_KEYS[bare[1..].parse::<usize>().ok().filter(|n| (1..=24).contains(n))? - 1],
         _ => return None,
     };
@@ -303,5 +357,33 @@ mod tests {
         assert_eq!(key_named("f25"), None);
         assert_eq!(key_named("ctrl+"), None);
         assert_eq!(key_named("ab"), None);
+        // (stage 19) Zoom's shortcuts, the punctuation keys, Meta.
+        assert_eq!(key_named("ctrl+="), Some((Key::Equals, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("ctrl++"), Some((Key::Plus, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("ctrl+-"), Some((Key::Minus, KeyModifiers::Ctrl)));
+        assert_eq!(key_named("+"), Some((Key::Plus, KeyModifiers::None)));
+        assert_eq!(key_named("ctrl+shift+="), Some((Key::Equals, KeyModifiers::Ctrl | KeyModifiers::Shift)));
+        assert_eq!(key_named("meta+,"), Some((Key::Comma, KeyModifiers::Meta)));
+        assert_eq!(key_named("cmd+q"), Some((Key::Q, KeyModifiers::Meta)));
+    }
+
+    #[test]
+    fn a_mouses_commands_take_the_modifiers_held() {
+        let o = Offset::new;
+        let held = |m, c| Some(Command::Held(m, Box::new(c)));
+        assert_eq!(parse_command("click ctrl 70 70"), held(KeyModifiers::Ctrl, Command::Click(o(70.0, 70.0))));
+        assert_eq!(
+            parse_command("click ctrl+shift 1 2"),
+            held(KeyModifiers::Ctrl | KeyModifiers::Shift, Command::Click(o(1.0, 2.0)))
+        );
+        assert_eq!(parse_command("wheel alt 5 6 -2"), held(KeyModifiers::Alt, Command::Wheel(o(5.0, 6.0), -2.0)));
+        assert_eq!(
+            parse_command("mdrag meta 1 2 3 4"),
+            held(KeyModifiers::Meta, Command::Drag { from: o(1.0, 2.0), to: o(3.0, 4.0), mouse: true })
+        );
+        assert_eq!(parse_command("rclick shift 3 4"), held(KeyModifiers::Shift, Command::RightClick(o(3.0, 4.0))));
+        // (a word that names no modifier is the command's own: a number, else nothing)
+        assert_eq!(parse_command("click 70 70"), Some(Command::Click(o(70.0, 70.0))));
+        assert_eq!(parse_command("click ctrl+x 1 2"), Some(Command::Click(o(0.0, 1.0))));
     }
 }

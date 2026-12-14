@@ -1330,6 +1330,49 @@ fn a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread() {
     assert!(!taken(&log).iter().any(|l| l.contains("GPU validation")));
 }
 
+/// (stage 19) A script's mouse commands with modifier keys: held for each alone, a click the mouse's; a key's own let
+/// go after it.
+fn a_scripts_mouse_holds_its_modifiers() {
+    #[kompozable]
+    fn Recorder(log: Log) {
+        let record = |label: &'static str, log: &Log| {
+            let log = log.clone();
+            move |_: &AwaitPointerEventScope, e: &PointerEvent| {
+                let m = e.keyboard_modifiers;
+                let held: String =
+                    [("ctrl", m.is_ctrl_pressed()), ("shift", m.is_shift_pressed()), ("alt", m.is_alt_pressed())]
+                        .iter()
+                        .filter(|(_, on)| *on)
+                        .map(|(n, _)| format!(" {n}"))
+                        .collect();
+                let kind = if e.changes[0].r#type == PointerType::Mouse { "mouse" } else { "touch" };
+                push(&log, format!("{label} {kind}{held}"));
+            }
+        };
+        Box(
+            modifier = Modifier
+                .fill_max_size()
+                .background(Color::White)
+                .on_pointer_event(PointerEventType::Press, on_event = record("press", &log))
+                .on_pointer_event(PointerEventType::Scroll, on_event = record("scroll", &log)),
+            content = || {},
+        );
+    }
+    let log = new_log();
+    let l = log.clone();
+    let content = kompozable_lambda!(move || Recorder(l.clone()));
+    let script = "wait 3;click ctrl 70 70;wait 1;wheel shift 70 70 1;wait 1;click ctrl+alt 70 70;wait 1;key ctrl+=;\
+                  click 70 70;wait 1;quit";
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]), 200.0, 200.0, content);
+    run(&mut core);
+    drop(core);
+    assert_eq!(
+        taken(&log),
+        ["press mouse ctrl", "scroll mouse shift", "press mouse ctrl alt", "press touch"],
+        "each with its own modifiers, none after"
+    );
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1343,6 +1386,7 @@ fn main() {
     let tests: &[(&str, fn())] = &[
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
+        ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
         (
             "a_platform_presenting_pixels_is_handed_each_changed_frame",
             a_platform_presenting_pixels_is_handed_each_changed_frame,

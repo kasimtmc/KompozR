@@ -42,7 +42,9 @@ use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
 use kompoz_ui::draganddrop::DragAndDropTransferData;
 use kompoz_ui::draw::Picture;
 use kompoz_ui::graphics_context::{GraphicsContext, ShadowLight};
-use kompoz_ui::input::{Key, KeyEvent, KeyEventType, PointerButton, PointerButtons, PointerEventType, PointerType};
+use kompoz_ui::input::{
+    Key, KeyEvent, KeyEventType, KeyModifiers, PointerButton, PointerButtons, PointerEventType, PointerType,
+};
 use kompoz_ui::platform::{
     HapticFeedbackType, ImageRequestSize, ImeOptions, Insets, PlatformCallbacks, PointerIcon, TextEditState,
     TextToolbarActions,
@@ -2299,7 +2301,20 @@ impl<P: Platform> AppCore<P> {
                 continue;
             }
             let host = self.host.as_ref()?;
+            // (stage 19) A mouse's command with modifier keys held: held for it alone, a click the mouse's.
+            let (command, held) = match command {
+                Command::Held(held, command) => (*command, Some(held)),
+                command => (command, None),
+            };
+            if let Some(held) = held {
+                host.set_keyboard_modifiers(held);
+            }
             match command {
+                Command::Click(p) if held.is_some() => {
+                    host.pointer_move(dp(p), -1, 0);
+                    host.mouse_button(dp(p), -1, PointerButton::Primary, true);
+                    host.mouse_button(dp(p), -1, PointerButton::Primary, false);
+                }
                 Command::Wait(frames) => {
                     self.script.wait_frames = frames;
                     return None;
@@ -2407,6 +2422,8 @@ impl<P: Platform> AppCore<P> {
                     if let Some((key, modifiers)) = key {
                         let used = host.key_down(key, modifiers);
                         host.key_up(key, modifiers);
+                        // (the modifier keys let go with it: what comes next isn't Ctrl's)
+                        host.set_keyboard_modifiers(KeyModifiers::None);
                         // (as the user's Escape: one a popup's content leaves unused closes it)
                         if !used && key == Key::Escape && self.popup().is_some() {
                             self.popup_close_requested();
@@ -2436,6 +2453,13 @@ impl<P: Platform> AppCore<P> {
                     return None;
                 }
                 Command::Unknown(name) => self.logf(&format!("kompoz: unknown script command '{name}'")),
+                // (one is never inside another)
+                Command::Held(..) => {}
+            }
+            if held.is_some()
+                && let Some(host) = self.host.as_ref()
+            {
+                host.set_keyboard_modifiers(KeyModifiers::None);
             }
         }
         None
