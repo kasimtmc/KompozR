@@ -201,11 +201,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Navigation
 
-- On purpose: KompozR's navigation is code (typed routes, Navigation 3), not XML. Navigation 2's Android-only API —
-  XML navigation graphs and their inflater, Safe Args' `NavDirections` and actions, `ActivityNavigator`,
-  `NavDeepLinkBuilder` and its `PendingIntent` — is not ported as such; parts useful to KompozR's own navigation may
-  be taken later.
-- `navigateUp()` on the start destination gives false instead of going to the app's parent.
+- On purpose: Navigation 2's Android-only API (XML graphs, Safe Args, `ActivityNavigator`, `NavDeepLinkBuilder`) is
+  not ported; its useful ideas are. KompozR's navigation is code (typed routes, Navigation 3) on every platform, with
+  one activity: there are no XML graphs or their inflater, no Safe Args `NavDirections` (a typed route is that), no
+  activities to navigate between. `NavDeepLinkBuilder`'s idea is `NavController.deepLinkTo(route)` (a destination's
+  deep link filled with its arguments), with `androidIntentUri` (the intent a notification's `PendingIntent` is made
+  from) and `webAddress`; `navigateUp()` with one destination on the stack goes to its parent graph's stack as
+  Compose's Android controller relaunches its activity with it.
+- KompozR has no notifications of its own: an app makes its notification's `PendingIntent` from `androidIntentUri`'s
+  intent (`Intent.parseUri`) in its own Android code. The app's activity needs an intent filter for its links' scheme
+  (the showcase's has `kompoz`; `cargo xtask new --android`'s has none until the app adds its own).
 - A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
 
 ## Rust syntax

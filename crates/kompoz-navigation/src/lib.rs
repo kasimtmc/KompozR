@@ -44,6 +44,7 @@
 
 extern crate self as kompoz_navigation;
 
+mod app_link;
 mod argument;
 mod builder;
 mod compose;
@@ -59,6 +60,7 @@ mod saved_state;
 mod serialization;
 mod uri;
 
+pub use app_link::{android_intent_uri, web_address};
 pub use argument::*;
 pub use builder::*;
 pub use compose::*;

@@ -5,6 +5,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Navigation
+
+- `navigateUp()` goes up as Compose's Android controller does: with one destination on the stack (the app opened at
+  it by a deep link, or the stack popped to it), the stack starts over at its nearest graph that doesn't start with
+  it (that graph's start destination, with the graphs and start destinations below it), instead of giving false;
+  false only on the start destination of every graph it is in.
+- `NavController.deepLinkTo(route)` (Rust: `deep_link_to`) builds the link that opens the app at a destination: its
+  deep link's pattern filled with the route's arguments (a typed route's value too). `androidIntentUri(link,
+  applicationId)` writes it as Android's intent URI (`Intent.parseUri` makes the intent a notification's
+  `PendingIntent` takes), `webAddress(page, link)` as the web app's address; on the desktop it is the program's
+  argument.
+- Decided, in docs/limits.md: Navigation 2's Android-only API (XML graphs, Safe Args, `ActivityNavigator`,
+  `NavDeepLinkBuilder`) is not ported; its useful ideas are.
+
 ### Kotlin syntax
 
 - An app's Rust function takes a Kotlin `vararg`: its doc comment's `Kotlin:` line declares it
