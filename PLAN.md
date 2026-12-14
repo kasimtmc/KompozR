@@ -35,8 +35,9 @@ paket kendi adı ve sürümüyle, `kompoz`'da ince varsayılan ve özellik bayra
 sonra eklediği kütüphaneleri indirir. Bölme kütüphane düzeyindedir (material3, adaptive, navigation, medya, mpv,
 grafikler; büyükler gerekirse daha da bölünür), bileşen başına paket yoktur. SDK ve NDK gibi araç zinciri parçalarını
 (platform araçları, Android NDK, imzalama, paketleme, GStreamer ve WebKit gibi isteğe bağlı çalışma zamanı parçaları)
-`kompoz` aracı kurar, günceller ve listeler (`sdkmanager` gibi; `kompoz doctor`); ayrı depoya değecek tek parça bu
-araç ve hazır paket deposudur.
+`kompoz` aracı kurar, günceller ve listeler (`sdkmanager` gibi; `kompoz doctor`). `kompoz` aracı ayrı bir depoya
+taşınır (kullanıcının kararı, 2026-12-14): kendi sürümü ve yayını olur, framework'ün paketlerine crates.io
+sürümleriyle bağlanır; hazır paket deposu da onunla gider. Taşıma, 20. aşamadaki kurulabilir araç işiyle yapılır.
 
 ## 2. Paket yapısı (Cargo çalışma alanı)
 
