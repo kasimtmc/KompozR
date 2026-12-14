@@ -1,0 +1,31 @@
+[package]
+name = "kompoz-scaling"
+description = "KompozR's smooth scaling (its own; Compose has none): values that follow the window's width between floors and ceilings (fluid sizes, spacing and type, the system's font scale on top), size classes with hysteresis, layouts that glide to their new places when they reflow, the window's least size from what its content needs, rows that wrap, scroll, fold into a menu or hide by priority, and readable line lengths and target sizes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../kompoz-animation" }
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-text = { path = "../kompoz-text" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }
+
+# Smooth scaling at several window sizes: fluid values, size classes with hysteresis, AdaptiveRow's overflow
+# policies, reflow animations, the window's least size, the scrolling fallback, readable widths and target sizes.
+[[test]]
+name = "scaling"
+harness = false

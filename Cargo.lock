@@ -642,6 +642,7 @@ dependencies = [
  "kompoz-resources",
  "kompoz-richtext",
  "kompoz-runtime",
+ "kompoz-scaling",
  "kompoz-shimmer",
  "kompoz-sonner",
  "kompoz-splitpane",
@@ -1385,6 +1386,23 @@ dependencies = [
  "trybuild",
  "windows-sys",
  "writeable",
+]
+
+[[package]]
+name = "kompoz-scaling"
+version = "0.2.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material-icons-core",
+ "kompoz-material3",
+ "kompoz-material3-adaptive",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]

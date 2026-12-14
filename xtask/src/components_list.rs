@@ -61,6 +61,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("kompoz_material3_adaptive", "androidx.compose.material3.adaptive"),
             ("kompoz_material3_adaptive_navigation_suite", "androidx.compose.material3.adaptive.navigationsuite"),
+            ("kompoz_scaling", "KompozR's own smooth scaling"),
         ],
     ),
     (

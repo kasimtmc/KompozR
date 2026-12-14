@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 330 oluşturulabilirler, 251 değiştiriciler, 174 durum ve etkiler.
+Toplam: 332 oluşturulabilirler, 255 değiştiriciler, 177 durum ve etkiler.
 
 ## runtime
 
@@ -285,6 +285,23 @@ Toplam: 330 oluşturulabilirler, 251 değiştiriciler, 174 durum ve etkiler.
 **Durum ve etkiler**
 
 - *navigation_suite_scaffold*: `rememberNavigationSuiteScaffoldState`
+
+### kompoz-scaling — karşılığı KompozR's own smooth scaling
+
+**Oluşturulabilirler**
+
+- *adaptive_row*: `AdaptiveRow`
+- *scaling*: `SmoothScaling`
+
+**Değiştiriciler**
+
+- *reflow*: `smoothReflow`
+- *targets*: `minimumTargetSize`, `overflowPriority`, `readableWidth`
+
+**Durum ve etkiler**
+
+- *fluid_values*: `fluid`
+- *hysteresis*: `currentSmoothWindowSizeClass`, `rememberBreakpointIndex`
 
 ## navigation
 
