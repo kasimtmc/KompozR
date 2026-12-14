@@ -40,6 +40,8 @@ mod on_macos {
             .env("KOMPOZ_LAYOUT_DIRECTION", "ltr")
             .env("KOMPOZ_NO_DESKTOP_ACCENT", "1")
             .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+            // (libmpv not loaded, as in the headless run compared with)
+            .env("KOMPOZ_NO_MPV", "1")
             .env_remove("KOMPOZ_PLATFORM")
             .env_remove("KOMPOZ_STATE_FILE")
             .stdout(Stdio::null())

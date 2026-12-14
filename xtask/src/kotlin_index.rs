@@ -111,6 +111,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-media-hls",
     "kompoz-media-dash",
     "kompoz-media-smoothstreaming",
+    // (stage 19: mpv in the window, libmpv loaded at run time)
+    "kompoz-mpv",
     "kompoz-test",
 ];
 

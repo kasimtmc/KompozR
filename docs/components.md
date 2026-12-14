@@ -4,7 +4,7 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 330 composables, 251 modifiers, 174 state and effects.
+In all: 331 composables, 251 modifiers, 175 state and effects.
 
 ## runtime
 
@@ -404,6 +404,16 @@ In all: 330 composables, 251 modifiers, 174 state and effects.
 **State and effects**
 
 - *(root)*: `rememberAudioPlayerLiveState`
+
+### kompoz-mpv — follows libmpv (mpv's client and render API)
+
+**Composables**
+
+- *player*: `MpvPlayer`
+
+**State and effects**
+
+- *state*: `rememberMpvPlayerState`
 
 ### kompoz-richtext — follows Compose Rich Editor
 

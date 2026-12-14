@@ -105,6 +105,9 @@ pub use kompoz_media_player as media_player;
 // (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
 pub use kompoz_media_effect as media_effect;
 pub use kompoz_media_transformer as media_transformer;
+// (stage 19: mpv in the window — libmpv loaded at run time, its render API or its own window — as an alternative to
+// KompozR's own media engine)
+pub use kompoz_mpv as mpv;
 // (stage 17 V6b: Nucleus's media-control — the desktop's media center: MPRIS, SMTC, Now Playing —, media-session — a
 // playback shown in the system's media controls — and audio-player)
 pub use kompoz_audio_player as audio_player;
@@ -294,6 +297,8 @@ pub mod prelude {
     // `plyg.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
     pub use kompoz_media_effect::prelude::*;
     pub use kompoz_media_transformer::prelude::*;
+    // (stage 19: plyg.kompozr.mpv — MpvPlayer, rememberMpvPlayerState, MpvPlayerState, MpvSurfaceType, MpvNode…)
+    pub use kompoz_mpv::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)

@@ -763,6 +763,34 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - `MediaControlService` delivers its events typed (`MediaControlEvent`), not as the JSON Nucleus's native bridges pass
   across JNI.
 
+## mpv
+
+- libmpv isn't brought with KompozR: the app's users install it (Linux's `mpv`/`libmpv` package; on Windows
+  `libmpv-2.dll` beside the app or on the `PATH`; on macOS Homebrew's `mpv`), or the app ships its own copy and names it
+  with `KOMPOZ_MPV_LIBRARY`. Only libmpv 2 (client API 2.x) is loaded.
+- Android and the web have no mpv: `MpvPlayerState` there is unavailable (its `error` says why) and `MpvPlayer` shows
+  that in its place. KompozR's own media engine plays on them.
+- Windows and macOS: only compiled and checked with the fake mpv here (no run against a real libmpv on them yet). The
+  picture is drawn by mpv's software renderer (the CPU's), slow for large videos; mpv's Direct3D 11 render API and an
+  OpenGL/Metal path aren't used, and `MpvSurfaceType.NativeLayer` is `Texture` there (mpv can't draw into those
+  platforms' layers).
+- Linux, `Texture`: frames go to KompozR's renderer as dmabufs where mpv's EGL device is the renderer's GPU and the
+  renderer imports the driver's format and modifier (checked per size); otherwise each frame is read back into memory
+  and uploaded (a copy each way). mpv draws at the size the picture is shown at, capped at 8192 px a side.
+- Linux, `NativeLayer`: on X11 it is mpv's own `gpu` output in the layer's window: KompozR's clips, transforms and alpha
+  don't reach it, what the app draws over it cuts it (X11's shape), and its frames are timed by mpv, not by KompozR. On
+  Wayland the subsurface is synchronised with nothing of KompozR's (desync): a resize may show a frame at the old size
+  for a moment. Where the layer can't be made, or on Wayland EGL fails, it falls back to `Texture`.
+- One `MpvPlayer` shows a state's video at a time (mpv has one video output); a second one composed meanwhile shows
+  nothing.
+- The state's properties come from mpv's thread through the UI thread's event pump: a composition sees them a frame
+  or so after mpv. `property(name)` observes a property for as long as the state lives (mpv's observers aren't
+  removed when no composition reads it any more).
+- With hardware decoding on (the default, `hwdec=auto-safe`), mpv's render API loads its hardware decoders'
+  interops as the player's context is made: on a GPU asleep (a laptop's NVIDIA, CUDA's) that may take seconds before
+  the first picture (mpv plays on meanwhile). `hwdec=no` loads none (`gpu-hwdec-interop=no` with it); `hwdec` turned
+  on later at run time decodes into memory then (`*-copy`).
+
 ## Charts
 
 `kompoz-vico` has Vico 3.x's line, column and candlestick charts and its pies, with scrolling, zooming, markers,

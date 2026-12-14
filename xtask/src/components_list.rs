@@ -90,6 +90,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_media_hls", "Nucleus's media-hls"),
             ("kompoz_media_dash", "Nucleus's media-dash"),
             ("kompoz_media_smoothstreaming", "Nucleus's media-smoothstreaming"),
+            ("kompoz_mpv", "libmpv (mpv's client and render API)"),
             ("kompoz_richtext", "Compose Rich Editor"),
             ("kompoz_markdown", "multiplatform-markdown-renderer"),
             ("kompoz_colorpicker", "colorpicker-compose"),

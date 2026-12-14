@@ -132,6 +132,12 @@ mod media {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/media.kt");
 }
+// (stage 19: mpv in the window)
+mod mpv {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/mpv.kt");
+}
 mod state {
     use super::*;
     use kompoz::prelude::*;
@@ -211,6 +217,7 @@ pub use list::*;
 pub use main::*;
 pub use material::*;
 pub use media::*;
+pub use mpv::*;
 pub use navigation::*;
 pub use notifications::*;
 pub use places::*;

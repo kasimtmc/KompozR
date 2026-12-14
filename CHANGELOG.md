@@ -187,6 +187,26 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 - A method returning `Pin<Box<dyn Future<…>>>` is a suspend function (`VideoPlayerState.enterPip()`).
 
+### mpv in the window
+
+- `kompoz::mpv` (`kompoz-mpv`): mpv as an alternative to KompozR's own media engine. libmpv is loaded at run time
+  (never linked: an app builds and runs without it, and says so), `KOMPOZ_MPV_LIBRARY` naming another file and
+  `KOMPOZ_NO_MPV=1` loading none.
+- `rememberMpvPlayerState(options)` / `createMpvPlayerState(options)` and `MpvPlayer(state, modifier, contentScale,
+  surfaceType)`, in both syntaxes. The state follows mpv's properties as states (`timePos`, `duration`, `progress`,
+  `isPaused`, `isPlaying`, `eofReached`, `isIdle`, `isBuffering`, `isSeekable`, `volume`, `isMuted`, `speed`,
+  `videoWidth`, `videoHeight`, `mediaTitle`, `path`) and any other one by `property(name)`; its controls are `load`,
+  `append`, `play`, `pause`, `togglePause`, `stop`, `seekTo`, `seekBy`, `seekToPercent`, `next`, `previous`; mpv's own
+  API is there for the rest: `command`, `setProperty`, `getProperty`, `commandAsync`, `events` (mpv's events as a
+  flow), `MpvNode` values, and the instance itself (`Mpv`: options, properties, commands, log messages, hooks).
+- `MpvSurfaceType.Texture` (the default): mpv's render API draws each frame at its shown size into a picture KompozR
+  draws as content — on Linux with OpenGL into dmabufs KompozR's Vulkan renderer imports (no copy), else read back;
+  on Windows and macOS with mpv's software renderer. `MpvSurfaceType.NativeLayer`: on X11 mpv's own window in the
+  window's native layer (`wid`), on Wayland a subsurface mpv's render API draws into through EGL.
+- Android and the web have no mpv: the state says why (`mpvUnavailableReason()`).
+- The showcase has an mpv section, the last of its components screen; the guide's platform-services chapter has
+  "mpv in the window".
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player
