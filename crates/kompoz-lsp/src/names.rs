@@ -1,6 +1,7 @@
 //! (stage 16 KE) KompozR's own names in the editor: the packages the Kotlin imports KompozR's names from (one per
 //! crate under `plyg.kompozr`: the crate's name without `kompoz-`, `-` becoming `.`, so `kompoz-material3` is
-//! `plyg.kompozr.material3`), the annotations, and what the server does with them:
+//! `plyg.kompozr.material3`; KompozR's own APIs under `dev.kompozr`, `kompoz-motion` `dev.kompozr.motion`), the
+//! annotations, and what the server does with them:
 //!
 //! - completion inserts the import of what it completes ([`Imports::edit`]) in a `.kt` file, or in a `kompoz!` block
 //!   that imports already (a block's names need none: it is the crate's Rust);
@@ -19,9 +20,10 @@ use kompoz_kotlin::index::{Item, Kind};
 pub const ROOT: &str = "plyg.kompozr";
 
 /// A crate's package: `kompoz_material3_adaptive` (or `kompoz-material3-adaptive`) → `plyg.kompozr.material3.adaptive`.
+/// KompozR's own APIs' crates are under `dev.kompozr` (`kompoz_motion` → `dev.kompozr.motion`): the generator's
+/// packages, [`kompoz_kotlin::names::package_of`].
 pub fn package_of(krate: &str) -> String {
-    let rest = krate.strip_prefix("kompoz_").or_else(|| krate.strip_prefix("kompoz-")).unwrap_or(krate);
-    format!("{ROOT}.{}", rest.replace(['_', '-'], "."))
+    kompoz_kotlin::names::package_of(krate)
 }
 
 /// An annotation the Kotlin syntax reads, and the package it is imported from (none: Kotlin's own, `kotlin.*`,
@@ -334,6 +336,7 @@ mod tests {
         assert_eq!(package_of("kompoz_material3"), "plyg.kompozr.material3");
         assert_eq!(package_of("kompoz-graphics"), "plyg.kompozr.graphics");
         assert_eq!(package_of("kompoz_material3_adaptive"), "plyg.kompozr.material3.adaptive");
+        assert_eq!(package_of("kompoz_motion"), "dev.kompozr.motion");
         let text = kompoz_kotlin::index::lookup("Text").iter().find(|i| i.krate == "kompoz_material3");
         assert_eq!(text.and_then(import_of).as_deref(), Some("plyg.kompozr.material3.Text"));
         let list_of = kompoz_kotlin::index::lookup("listOf").first();
@@ -381,9 +384,13 @@ mod tests {
         let labels = |text: &str| -> Vec<String> {
             import_completion(text, text.len()).unwrap_or_default().into_iter().map(|i| i.label).collect()
         };
-        assert_eq!(labels("import "), ["plyg"]);
-        assert_eq!(labels("import pl"), ["plyg"]);
+        // (KompozR's own APIs' root, `dev.kompozr`, beside the ports')
+        assert_eq!(labels("import "), ["plyg", "dev"]);
+        assert_eq!(labels("import pl"), ["plyg", "dev"]);
         assert_eq!(labels("import plyg."), ["kompozr"]);
+        assert_eq!(labels("import dev."), ["kompozr"]);
+        assert_eq!(labels("import dev.kompozr."), ["motion"]);
+        assert!(labels("import dev.kompozr.motion.").contains(&"SunThumb".to_string()));
         let packages = labels("fun f() {}\nimport plyg.kompozr.");
         for p in ["material3", "foundation", "graphics", "runtime", "ui"] {
             assert!(packages.contains(&p.to_string()), "{p} in {packages:?}");

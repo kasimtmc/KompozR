@@ -630,6 +630,7 @@ dependencies = [
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
+ "kompoz-motion",
  "kompoz-mpv",
  "kompoz-navigation",
  "kompoz-navigation3",
@@ -1164,6 +1165,19 @@ dependencies = [
  "kompoz-media-engine",
  "kompoz-runtime",
  "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-motion"
+version = "0.2.0"
+dependencies = [
+ "kompoz-animation",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
  "kompoz-ui",
 ]
 

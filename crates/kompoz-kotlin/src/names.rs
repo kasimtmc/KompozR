@@ -7,6 +7,8 @@
 //!   `import plyg.kompozr.graphics.Color`, `import plyg.kompozr.material3.*`). What each package has is the API
 //!   index's [`PACKAGES`](crate::index::PACKAGES). Kotlin's own packages stay as they are (`kotlin.*`, `kotlinx.*`,
 //!   and the JVM's and Android's classes the kt shims are: `java.*`, `javax.*`, `android.*`), as do the crate's own.
+//!   KompozR's own APIs, no port's, are under `dev.kompozr` instead ([`OWN_PACKAGES`]: `kompoz-motion` →
+//!   `dev.kompozr.motion`), their names imported from there only.
 //! - Only KompozR's names: an import of Compose's packages (`androidx.*`), or of the original library a KompozR crate
 //!   ports (`org.jetbrains.compose.resources.stringResource`, `io.github.vinceglb.filekit.*`), is an error naming
 //!   KompozR's import; so is a name imported from the wrong KompozR package. The annotations and API names that say
@@ -20,6 +22,14 @@ use crate::pos::Loc;
 
 /// KompozR's root package.
 pub const ROOT: &str = "plyg.kompozr";
+
+/// The root package of KompozR's own APIs, those that are no port's (Compose's or a library's): their crates'
+/// packages are [`OWN_PACKAGES`]'.
+pub const OWN_ROOT: &str = "dev.kompozr";
+
+/// KompozR's own APIs' crates and their packages, under [`OWN_ROOT`] rather than [`ROOT`] (`kompoz_motion` →
+/// `dev.kompozr.motion`).
+pub const OWN_PACKAGES: &[(&str, &str)] = &[("kompoz_motion", "dev.kompozr.motion")];
 
 /// The packages that are Kotlin's, the JVM's and Android's own (the kt shims'): what the Kotlin syntax leaves as
 /// written.
@@ -97,15 +107,31 @@ const COMPOSE_PACKAGES: &[(&str, &str)] = &[
 ];
 
 /// Kotlin's package of a crate's names: `kompoz_material3_adaptive` → `plyg.kompozr.material3.adaptive`.
+/// KompozR's own APIs' crates are under [`OWN_ROOT`]: `kompoz_motion` → `dev.kompozr.motion`.
 pub fn package_of(krate: &str) -> String {
+    let krate_ = krate.replace('-', "_");
+    if let Some((_, package)) = OWN_PACKAGES.iter().find(|(k, _)| *k == krate_) {
+        return package.to_string();
+    }
     let rest = krate.strip_prefix("kompoz_").or_else(|| krate.strip_prefix("kompoz-")).unwrap_or(krate);
     format!("{ROOT}.{}", rest.replace(['_', '-'], "."))
 }
 
-/// The crate whose package `package` is (`plyg.kompozr.material3` → `kompoz_material3`), one with names.
+/// The crate whose package `package` is (`plyg.kompozr.material3` → `kompoz_material3`, `dev.kompozr.motion` →
+/// `kompoz_motion`), one with names.
 pub fn crate_of(package: &str) -> Option<&'static str> {
-    let rest = package.strip_prefix(ROOT)?.strip_prefix('.')?;
-    let krate = format!("kompoz_{}", rest.replace('.', "_"));
+    let krate = match OWN_PACKAGES.iter().find(|(_, p)| *p == package) {
+        Some((k, _)) => k.to_string(),
+        None => {
+            let rest = package.strip_prefix(ROOT)?.strip_prefix('.')?;
+            let krate = format!("kompoz_{}", rest.replace('.', "_"));
+            // (an own API's crate is under its own root only)
+            if OWN_PACKAGES.iter().any(|(k, _)| *k == krate) {
+                return None;
+            }
+            krate
+        }
+    };
     crate::index::PACKAGES.iter().find(|(_, k)| *k == krate).map(|(_, k)| *k)
 }
 
@@ -277,7 +303,7 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
         return None;
     }
     let loc = import.loc;
-    if own(ROOT) {
+    if own(ROOT) || own(OWN_ROOT) {
         return check_kompozr(import, &segs, loc);
     }
     let compose = segs[0] == "androidx";

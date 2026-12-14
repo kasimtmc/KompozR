@@ -814,6 +814,8 @@ kompoz-material3/navigation_drawer kompozable DismissibleNavigationDrawerSample 
 * kompozable DockedSearchBarLayout rrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 * kompozable DockedSearchBarLayoutImpl rrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 kompoz-material3/search_bar kompozable DockedSearchBarScaffoldSample - crates/kompoz-material3/tests/search_bar.rs
+* kompozable DotsProgressIndicator rddddddd crates/kompoz-motion/src/indicators.rs
+* lambdas DotsProgressIndicator 8/0:progress:V0 crates/kompoz-motion/src/indicators.rs
 * method Dotted d crates/kompoz-kotstep/src/lib.rs LineType
 * super DoubleAreaFill - AreaFill
 * super DoubleLineFill - LineFill
@@ -1233,6 +1235,8 @@ guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/grap
 * super GlobalPositionAwareModifierNode - KtClassOf
 * super GpuFrames - FrameRenderer
 kompoz-runtime/macros kompozable GradientCard r crates/kompoz-runtime/tests/macros.rs
+* kompozable GradientCircularProgressIndicator rdddddd crates/kompoz-motion/src/indicators.rs
+* lambdas GradientCircularProgressIndicator 7/0:progress:V0 crates/kompoz-motion/src/indicators.rs
 * super GraphicsLayerElement - ModifierNodeElement
 * super GraphicsLayerScope - Density
 * kompozable Grid Rdr crates/kompoz-foundation/src/layout/grid.rs
@@ -1253,6 +1257,7 @@ kompoz-foundation/grid kompozable GridLeaf rrrr crates/kompoz-foundation/tests/g
 * kompozable Group dddddddddr crates/kompoz-ui/src/draw/vector.rs
 * lambdas Group 10/9:content:f0 crates/kompoz-ui/src/draw/vector.rs
 * super GroupedStackKeyProvider - StackKeyProvider
+* kompozable HaloThumb rddddd crates/kompoz-motion/src/thumbs.rs
 * super HandleAndRequest - PrefetchResultScope
 * super HandleDragObserver - TextDragObserver
 * kompozable HandleInteractions rrr crates/kompoz-material3/src/label.rs
@@ -1384,10 +1389,15 @@ guide-examples/resources kompozable Inbox rr docs/guide/examples/rs/resources/gr
 * kompozable IndeterminateCircularProgressIndicator dddddd crates/kompoz-material3/src/progress_indicator.rs
 * kompozable IndeterminateCircularWavyProgressIndicator ddddddddd crates/kompoz-material3/src/wavy_progress_indicator.rs
 * kompozable IndeterminateContainedLoadingIndicator ddddd crates/kompoz-material3/src/loading_indicator.rs
+* kompozable IndeterminateDotsProgressIndicator dddddd crates/kompoz-motion/src/indicators.rs
+* kompozable IndeterminateGradientCircularProgressIndicator dddddddd crates/kompoz-motion/src/indicators.rs
 * kompozable IndeterminateLinearProgressIndicator ddddd crates/kompoz-material3/src/progress_indicator.rs
 * kompozable IndeterminateLinearWavyProgressIndicator ddddddddd crates/kompoz-material3/src/wavy_progress_indicator.rs
 * kompozable IndeterminateLoadingIndicator ddd crates/kompoz-material3/src/loading_indicator.rs
 * kompozable IndeterminateLoadingIndicatorImpl rrrrr crates/kompoz-material3/src/loading_indicator.rs
+* kompozable IndeterminatePulsingLinearProgressIndicator ddddd crates/kompoz-motion/src/indicators.rs
+* kompozable IndeterminateSegmentedLinearProgressIndicator ddddddd crates/kompoz-motion/src/indicators.rs
+* kompozable IndeterminateStripedLinearProgressIndicator dddddd crates/kompoz-motion/src/indicators.rs
 * super Indication - IndicationEq
 * super Indication - KtClassOf
 * super IndicationModifierElement - ModifierNodeElement
@@ -1776,6 +1786,10 @@ kompoz-material3/sheets kompozable ManualModalBottomSheetSample - crates/kompoz-
 guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/preview.rs
 * super MapOffsets - KtClassOf
 * kompozable Markdown rddddd crates/kompoz-markdown/src/markdown.rs
+* method MarkedRangeTrack rrddddddddd crates/kompoz-motion/src/marks.rs SliderDefaults as SliderDefaultsMarks
+* kompozable MarkedRangeTrackImpl rrrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
+* method MarkedTrack rrdddddddddd crates/kompoz-motion/src/marks.rs SliderDefaults as SliderDefaultsMarks
+* kompozable MarkedTrackImpl rrrrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
 * fn MarkerCornerBasedShape rd crates/kompoz-vico/src/common/marker_shape.rs
 * super MarkerCornerBasedShape - Shape
 * super MarqueeModifierElement - ModifierNodeElement
@@ -1897,6 +1911,7 @@ kompoz-foundation/text_input kompozable ModelField rr crates/kompoz-foundation/t
 * kompozable Month rrrrrrrrrrrrr crates/kompoz-material3/src/date_picker.rs
 * kompozable MonthsNavigation rrrrrrrrrrrr crates/kompoz-material3/src/date_picker.rs
 * super MorphShape - Shape
+* kompozable MorphThumb rdddddddd crates/kompoz-motion/src/thumbs.rs
 * super MotionSchemeSpecs - KtClassOf
 * super MouseInjectionScope - InjectionScope
 * super MouseObserver - MouseSelectionObserver
@@ -2411,6 +2426,8 @@ kompoz-material3/swipe_pull kompozable PullToRefreshScalingSample - crates/kompo
 * super PullToRefreshStateImpl - PullToRefreshState
 kompoz-material3/swipe_pull kompozable PullToRefreshViewModelSample - crates/kompoz-material3/tests/swipe_pull.rs
 kompoz-material3/swipe_pull kompozable PullToRefreshWithLoadingIndicatorSample - crates/kompoz-material3/tests/swipe_pull.rs
+* kompozable PulsingLinearProgressIndicator rdddddd crates/kompoz-motion/src/indicators.rs
+* lambdas PulsingLinearProgressIndicator 7/0:progress:V0 crates/kompoz-motion/src/indicators.rs
 * fn QrBackground ddd crates/kompoz-qr/src/options.rs
 * fn QrCodePainter rd crates/kompoz-qr/src/painter.rs
 * super QrCodePainter - Painter
@@ -2434,7 +2451,7 @@ kompoz-material3-adaptive/samples lambdas RadioButtonRow 4/1:on_click:F0 crates/
 * kompozable RangeSliderImpl rrrrrrrrrr crates/kompoz-material3/src/slider/mod.rs
 * fn RangeSliderState dddd crates/kompoz-material3/src/slider/state.rs
 * method RangeTrack rddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
-* kompozable RangeTrackImpl rrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
+* kompozable RangeTrackImpl rrrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
 * super Ranges - ByteSource
 * kompozable RatingBar rddddddddddrr crates/kompoz-ratingbar/src/lib.rs
 * lambdas RatingBar 13/11:on_value_change:F1,12:on_rating_changed:F1 crates/kompoz-ratingbar/src/lib.rs
@@ -2760,6 +2777,8 @@ kompoz-platform/windows kompozable SecureWindows r crates/kompoz-platform/tests/
 kompoz-material3/segmented_buttons kompozable SegmentedButtonMultiSelectSample - crates/kompoz-material3/tests/segmented_buttons.rs
 kompoz-material3/segmented_buttons kompozable SegmentedButtonSingleSelectSample - crates/kompoz-material3/tests/segmented_buttons.rs
 * super SegmentedItemPlacer - HorizontalAxisItemPlacer
+* kompozable SegmentedLinearProgressIndicator rddddddd crates/kompoz-motion/src/indicators.rs
+* lambdas SegmentedLinearProgressIndicator 8/0:progress:V0 crates/kompoz-motion/src/indicators.rs
 * kompozable SegmentedListItem rrdddddddddddddr crates/kompoz-material3/src/list_item.rs
 * lambdas SegmentedListItem 16/0:on_click:F0,15:content:F0 crates/kompoz-material3/src/list_item.rs
 kompoz-material3/lists kompozable SegmentedListItemWithExpansionSample - crates/kompoz-material3/tests/lists.rs
@@ -3071,6 +3090,8 @@ kompoz-foundation/text_field_value kompozable StringField rr crates/kompoz-found
 * lambdas StringSearchBar 17/1:on_query_change:F1,2:on_search:F1,4:on_active_change:F1,16:content:F0 crates/kompoz-material3/src/search_bar.rs
 * kompozable StringTextField rrdddddddddddddddddddddd crates/kompoz-material3/src/text_field.rs
 * lambdas StringTextField 24/1:on_value_change:F1 crates/kompoz-material3/src/text_field.rs
+* kompozable StripedLinearProgressIndicator rdddddddd crates/kompoz-motion/src/indicators.rs
+* lambdas StripedLinearProgressIndicator 9/0:progress:V0 crates/kompoz-motion/src/indicators.rs
 * fn Stroke ddddd crates/kompoz-graphics/src/draw_style.rs
 * method Stroke ddd crates/kompoz-ratingbar/src/lib.rs RatingBarStyle
 * kompozable StrokedCheckbox rrrrdddd crates/kompoz-material3/src/checkbox.rs
@@ -3125,6 +3146,7 @@ kompoz-material3/containers kompozable SuggestionChipSample - crates/kompoz-mate
 * lambdas SuggestionChipWithChipBorder 10/0:on_click:F0,1:label:F0 crates/kompoz-material3/src/chip.rs
 * kompozable SuggestionChipWithoutArrangement rrdddddddd crates/kompoz-material3/src/chip.rs
 * lambdas SuggestionChipWithoutArrangement 10/0:on_click:F0,1:label:F0 crates/kompoz-material3/src/chip.rs
+* kompozable SunThumb rddddddddddd crates/kompoz-motion/src/thumbs.rs
 * kompozable SupportingBox r crates/kompoz-material3/src/internal/text_field_impl.rs
 * kompozable SupportingDecorator rrr crates/kompoz-material3/src/list_item.rs
 kompoz-material3-adaptive/samples kompozable SupportingPaneContent d crates/kompoz-material3-adaptive/tests/samples.rs
@@ -3439,7 +3461,7 @@ kompoz-material3/scaffold kompozable TopPaddingText r crates/kompoz-material3/te
 * super TouchInjectionScope - InjectionScope
 * super TouchSelectionObserver - TextDragObserver
 * method Track rddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
-* kompozable TrackImpl rrrrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
+* kompozable TrackImpl rrrrrrrrrrrr crates/kompoz-material3/src/slider/defaults.rs
 kompoz-material3/cross_area kompozable TrailingArrow r crates/kompoz-material3/tests/cross_area.rs
 kompoz-material3/split_buttons kompozable TrailingArrow rrr crates/kompoz-material3/tests/split_buttons.rs
 * method TrailingButton rddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
