@@ -164,12 +164,23 @@ impl SecretBackend for Keychain {
     }
 
     fn set(&self, service: &str, key: &str, value: &[u8], _: &SecretCancel) -> Result<(), SecretStoreError> {
+        let value_is_empty = value.is_empty();
         let value = data(value);
         let label = string(&format!("{service}: {key}"));
         // SAFETY: Security's constants; the dictionaries alive for the calls.
         let status = unsafe {
             let changes = dictionary(&[(kSecValueData, value.0)]);
-            match with_query(service, key, &[], |query| SecItemUpdate(query, changes.0)) {
+            // The file keychain takes an update to no bytes as success but keeps the old ones: an empty value
+            // replaces the item instead.
+            let updated = if value_is_empty {
+                match with_query(service, key, &[], |query| SecItemDelete(query)) {
+                    SUCCESS => ITEM_NOT_FOUND,
+                    status => status,
+                }
+            } else {
+                with_query(service, key, &[], |query| SecItemUpdate(query, changes.0))
+            };
+            match updated {
                 ITEM_NOT_FOUND => {
                     with_query(service, key, &[(kSecValueData, value.0), (kSecAttrLabel, label.0)], |a| {
                         SecItemAdd(a, ptr::null_mut())
