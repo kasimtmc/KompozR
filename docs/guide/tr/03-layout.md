@@ -212,4 +212,100 @@ pub fn Staircase(step: Dp, #[default(Modifier)] modifier: Modifier, content: imp
 }
 ```
 
+## Akıcı ölçekleme
+
+KompozR'ın kendi `plyg.kompozr.scaling` paketi (Rust'ta `kompoz::scaling`, prelude'da) tek bir yerleşimin hem telefona
+hem geniş masaüstü penceresine sıçramadan ve hiçbir şeyi kesmeden uymasını sağlar. Compose'un kendi API'leri olduğu
+gibi kalır; bunlar yanlarına eklenir.
+
+<!-- example: kt/layout/article.kt -->
+```kotlin
+package guide.layout
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.graphics.sp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.scaling.*
+import plyg.kompozr.ui.Modifier
+
+// A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
+// priority as the window narrows, lines no wider than reads well.
+@Kompozable
+fun ArticlePage(body: String, onShare: () -> Unit) {
+    SmoothScaling {
+        Column(
+            modifier = Modifier.padding(fluid(8.dp, 24.dp)),
+            verticalArrangement = Arrangement.spacedBy(fluid(8.dp, 16.dp)),
+        ) {
+            Text("Smooth scaling", fontSize = fluid(20.sp, 32.sp))
+            AdaptiveRow(overflow = Overflow.HideByPriority) {
+                Button(onClick = onShare, modifier = Modifier.overflowPriority(2)) { Text("Share") }
+                OutlinedButton(onClick = {}, modifier = Modifier.overflowPriority(1)) { Text("Print") }
+                TextButton(onClick = {}) { Text("Export") }
+            }
+            Text(body, modifier = Modifier.readableWidth(maxCharacters = 60))
+        }
+    }
+}
+```
+
+<!-- example: rs/layout/article.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
+// priority as the window narrows, lines no wider than reads well.
+#[kompozable]
+pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
+    SmoothScaling(content = move || {
+        Column(
+            modifier = Modifier.padding(fluid(8.dp(), 24.dp())),
+            vertical_arrangement = Arrangement::spaced_by(fluid(8.dp(), 16.dp())),
+            content = || {
+                Text("Smooth scaling", font_size = fluid_sp(20.sp(), 32.sp()));
+                AdaptiveRow(
+                    overflow = Overflow::HideByPriority,
+                    content = || {
+                        Button(on_click = on_share.clone(), modifier = Modifier.overflow_priority(2), content = || {
+                            Text("Share");
+                        });
+                        OutlinedButton(on_click = || {}, modifier = Modifier.overflow_priority(1), content = || {
+                            Text("Print");
+                        });
+                        TextButton(on_click = || {}, content = || Text("Export"));
+                    },
+                );
+                Text(body.clone(), modifier = Modifier.readable_width(max_characters = 60));
+            },
+        );
+    });
+}
+```
+
+- `SmoothScaling(policy) { … }` bir ekranı sarar. İçindekilere politikasını verir (`SmoothScalingDefaults.standard()`,
+  `.phone()`, `.desktop()`, `.dense()` ya da her ayar için `SmoothScalingPolicy(minWidth = …, …)`) ve içeriğini asla
+  kesmez: pencere içeriğin gerektirdiğinden küçükse içerik onun içinde kayar.
+- `fluid(18.sp, 28.sp)` ve `fluid(8.dp, 24.dp)`: CSS'in `clamp()`'i gibi, pencerenin genişliğine göre politikanın
+  `minWidth` ile `maxWidth` arasında, bir taban ile tavan arasında bir değer. Yazı politikanın `minTextSize`'ının altına
+  inmez; kullanıcının yazı ölçeği onun üstüne uygulanır. Boşluklar `spacingScale`'i izler (`dense`'te 0,8).
+- `currentSmoothWindowSizeClass()` Compose'un `WindowSizeClass`'ı, ama gecikmeli (histerezisli): bir yönde aşılan
+  kırılma noktası ancak `hysteresis` (8 dp) ötesinde geri aşılır; 600 dp'nin üstünden sürüklenen pencerenin
+  yerleşimi gidip gelmez. `rememberBreakpointIndex(value, breakpoints)` aynısını kendi kırılma noktalarınız için yapar.
+- `Modifier.smoothReflow()`: bir yerleşim değişikliği (satırın sütun olması, bir bölmenin belirmesi) bir öğeyi
+  kaydırdığında öğe yeni yerine sıçramaz, kayarak gider (`LookaheadScope` üzerinden bir yay). Yalnızca pencerenin
+  kendi boyutlanmasını izleyen kayma canlandırılmaz. Politikanın `reflow = false`'ı bunu kapatır.
+- `AdaptiveRow(overflow = …)`: öğeleri asla kaybolmayan bir satır: `Overflow.Wrap` (alt satırlara), `Overflow.Menu`
+  (sığmayanlar bir "daha fazla" menüsüne geçer), `Overflow.Scroll` (yana kayar) ya da `Overflow.HideByPriority` (en
+  düşük `Modifier.overflowPriority(…)` önce gider).
+- Pencerenin en küçük boyutu içerikten gelir: içeriğin en küçük iç ölçülerinin izin verdiği en dar genişlik ve o
+  genişlikte gereken yükseklik pencereye verilir (Wayland, X11, Windows, macOS'ta; tarayıcıda yoktur).
+  `windowMinSize = WindowMinSize.Fixed(DpSize(…))` bir boyut koyar, `WindowMinSize.Unset` dokunmaz.
+- `Modifier.minimumTargetSize()`: parmak altında en az 48 dp, fare altında 24 dp (son görülen işaretçi ya da
+  politikanın `input`'u belirler). `Modifier.readableWidth(maxCharacters = 75)`: o kadar karakterden geniş olmaz.
+- Pencere elle boyutlandırılırken kareler yetişir: Wayland'de her boyutun karesi gösterilmeden çizilir, X11'de pencere
+  yöneticisi onu bekler (`_NET_WM_SYNC_REQUEST`), macOS'ta canlı boyutlandırma sırasında bir kare çizilir ve eskisi
+  gerilmez, Windows'ta boyutlandırma döngüsünün içinde her boyut için bir kare çizilir.
+
 Compose'daki davranışlarıyla bunlar da vardır: `FlowRow`/`FlowColumn`, `FlexBox`, `Grid`, `BoxWithConstraints`, `SubcomposeLayout`, iç ölçüler, hizalama çizgileri, `LookaheadScope`, pencere kenar boşlukları, sağdan sola yerleşim, Android'in savurma eğrisi ve esneyen aşırı kaydırmasıyla kaydırma, iç içe kaydırma, yapışma.

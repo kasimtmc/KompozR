@@ -934,6 +934,20 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   thread: `sleep` returns at once there, so the work should be short steps.
 - Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
 
+## Smooth scaling
+
+- Live resizing has been measured only on Linux: in a nested KWin (Wayland and its Xwayland, 230 resizes 16 ms apart)
+  every frame came at the size the window was given (none stretched or cut), 12–14 ms after it was asked for (median).
+  Windows and macOS compile (their cross targets) but haven't been dragged by hand yet; GNOME's Mutter and other X11
+  window managers that don't honour `_NET_WM_SYNC_REQUEST` keep showing the old frame until the next one, as before.
+- The window's minimum height is the content's at the window's current width; a narrower window can need more
+  height, which is given as the width shrinks. The browser has no minimum window size: there the content scrolls.
+- `smoothReflow` tells a layout's own move from the window's resizing by the container sizes of the last 50 ms: an
+  instant resize followed within 50 ms by a toggle of the layout is taken as part of the resize and not animated.
+- `AdaptiveRow` has no weights (`Modifier.weight`); its `Overflow.Menu` composes the hidden items again inside the
+  menu, so state they keep themselves (not hoisted) starts anew there. The menu uses Material 3's `DropdownMenu`,
+  `IconButton` and the `MoreVert` icon, with the "More options" text of `LocalStrings`.
+
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
