@@ -2,8 +2,8 @@
 //! crate's `android/` module, an activity of its manifest's) shows the system's document picker (its photo picker
 //! for images and videos) and hands back what was chosen to [`native_on_result`]; the files it gives, `content://`
 //! URIs, are read and written through its static methods (kompoz-filekit's `ContentFiles`, set as the library
-//! loads), from any thread — a worker attached to the VM as it first calls, as the network's are. Texts cross as UTF-8
-//! byte arrays, lists of them NUL-ended in one.
+//! loads), from any thread — a worker attached to the VM as it first calls, as the network's are. Texts cross as Java
+//! strings, lists of them as `String[]` (jni's UTF-16 helpers).
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
@@ -52,17 +52,18 @@ pub(super) fn load(env: &Env<'_>) {
         let class = env.find_class(c"dev/kompozr/KompozFiles")?;
         let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
         let java = Java {
-            show: s(c"show", c"(JII[BZI[B[B)V")?,
-            read: s(c"read", c"([B)[B")?,
-            write: s(c"write", c"([B[B)Z")?,
-            query: s(c"query", c"([B)[B")?,
-            children: s(c"children", c"([B)[B")?,
-            create: s(c"create", c"([B[BZ)[B")?,
-            remove: s(c"remove", c"([B)Z")?,
-            persist: s(c"persist", c"([B)V")?,
+            show: s(c"show", c"(JII[Ljava/lang/String;ZILjava/lang/String;Ljava/lang/String;)V")?,
+            read: s(c"read", c"(Ljava/lang/String;)[B")?,
+            write: s(c"write", c"(Ljava/lang/String;[B)Z")?,
+            query: s(c"query", c"(Ljava/lang/String;)[Ljava/lang/String;")?,
+            children: s(c"children", c"(Ljava/lang/String;)[Ljava/lang/String;")?,
+            create: s(c"create", c"(Ljava/lang/String;Ljava/lang/String;Z)Ljava/lang/String;")?,
+            remove: s(c"remove", c"(Ljava/lang/String;)Z")?,
+            persist: s(c"persist", c"(Ljava/lang/String;)V")?,
             class: env.new_global(class.object())?,
         };
-        let natives = [native(c"nativeOnResult", c"(J[B[B)V", native_on_result as *mut c_void)];
+        let natives =
+            [native(c"nativeOnResult", c"(J[Ljava/lang/String;Ljava/lang/String;)V", native_on_result as *mut c_void)];
         env.register_natives(&class, &natives).then_some(java)
     })();
     let Some(java) = found else {
@@ -71,17 +72,17 @@ pub(super) fn load(env: &Env<'_>) {
     };
     let _ = JAVA.set(java);
     set_content_files(Some(ContentFiles {
-        read: Arc::new(|uri| call_bytes(|j| j.read, &[uri.as_bytes()])),
+        read: Arc::new(|uri| call_with_uri(|j| j.read, uri, |env, bytes| env.bytes(bytes))),
         write: Arc::new(|uri, bytes| {
             with_java(|env, java| {
-                let (u, b) = (env.new_bytes(uri.as_bytes())?, env.new_bytes(bytes)?);
+                let (u, b) = (env.new_string(uri)?, env.new_bytes(bytes)?);
                 let args = [jvalue::from(u.object()), jvalue::from(b.object())];
                 Some(env.call_static_boolean(java.class.object(), java.write, &args))
             })
             .unwrap_or(false)
         }),
         query: Arc::new(|uri| {
-            let row = split(&call_bytes(|j| j.query, &[uri.as_bytes()])?);
+            let row = call_with_uri(|j| j.query, uri, |env, row| env.strings(row))?;
             let [name, size, mime, modified, folder] = row.as_slice() else { return None };
             Some(ContentFileInfo {
                 name: name.clone(),
@@ -92,27 +93,27 @@ pub(super) fn load(env: &Env<'_>) {
             })
         }),
         children: Arc::new(|uri| {
-            let list = split(&call_bytes(|j| j.children, &[uri.as_bytes()]).unwrap_or_default());
+            let list = call_with_uri(|j| j.children, uri, |env, list| env.strings(list)).unwrap_or_default();
             list.as_chunks::<2>().0.iter().map(|[uri, name]| (uri.clone(), name.clone())).collect()
         }),
         create: Arc::new(|parent, name, directory| {
             with_java(|env, java| {
-                let (p, n) = (env.new_bytes(parent.as_bytes())?, env.new_bytes(name.as_bytes())?);
+                let (p, n) = (env.new_string(parent)?, env.new_string(name)?);
                 let args = [jvalue::from(p.object()), jvalue::from(n.object()), jvalue::from(directory)];
                 let made = env.call_static_object(java.class.object(), java.create, &args)?;
-                env.utf8(made.object())
+                env.string(made.object())
             })
         }),
         remove: Arc::new(|uri| {
             with_java(|env, java| {
-                let u = env.new_bytes(uri.as_bytes())?;
+                let u = env.new_string(uri)?;
                 Some(env.call_static_boolean(java.class.object(), java.remove, &[jvalue::from(u.object())]))
             })
             .unwrap_or(false)
         }),
         persist: Arc::new(|uri| {
             with_java(|env, java| {
-                let u = env.new_bytes(uri.as_bytes())?;
+                let u = env.new_string(uri)?;
                 env.call_static_void(java.class.object(), java.persist, &[jvalue::from(u.object())]).then_some(())
             });
         }),
@@ -149,29 +150,17 @@ fn with_java<R>(f: impl FnOnce(&Env<'static>, &Java) -> Option<R>) -> Option<R> 
     f(&env, java)
 }
 
-/// `KompozFiles.<method>(texts…)`'s byte array (none: null, or it failed).
-fn call_bytes(method: fn(&Java) -> MethodId, args: &[&[u8]]) -> Option<Vec<u8>> {
+/// `KompozFiles.<method>(uri)`'s object read by `read` (none: null, or it failed).
+fn call_with_uri<R>(
+    method: fn(&Java) -> MethodId,
+    uri: &str,
+    read: impl FnOnce(&Env<'static>, JObject) -> Option<R>,
+) -> Option<R> {
     with_java(|env, java| {
-        let locals: Vec<_> = args.iter().map(|a| env.new_bytes(a)).collect::<Option<_>>()?;
-        let args: Vec<jvalue> = locals.iter().map(|l| jvalue::from(l.object())).collect();
-        let result = env.call_static_object(java.class.object(), method(java), &args)?;
-        env.bytes(result.object())
+        let u = env.new_string(uri)?;
+        let result = env.call_static_object(java.class.object(), method(java), &[jvalue::from(u.object())])?;
+        read(env, result.object())
     })
-}
-
-/// NUL-ended texts, as KompozFiles writes lists.
-fn split(bytes: &[u8]) -> Vec<String> {
-    bytes.split(|b| *b == 0).filter(|s| !s.is_empty()).map(|s| String::from_utf8_lossy(s).into_owned()).collect()
-}
-
-/// NUL-ended texts.
-fn joined(texts: &[String]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for t in texts {
-        out.extend_from_slice(t.as_bytes());
-        out.push(0);
-    }
-    out
 }
 
 fn take(id: jlong) -> Option<FileDialogDone> {
@@ -187,9 +176,9 @@ pub(super) fn show(request: &FileDialogRequest, done: FileDialogDone) {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     PENDING.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(id, done);
     let shown = with_java(|env, java| {
-        let extensions = env.new_bytes(&joined(&request.r#type.extensions))?;
-        let name = env.new_bytes(request.save_name().as_bytes())?;
-        let initial = env.new_bytes(request.directory.as_bytes())?;
+        let extensions = env.new_strings(&request.r#type.extensions)?;
+        let name = env.new_string(&request.save_name())?;
+        let initial = env.new_string(&request.directory)?;
         let args = [
             jvalue::from(id),
             jvalue::from(request.kind as i32),
@@ -209,15 +198,15 @@ pub(super) fn show(request: &FileDialogRequest, done: FileDialogDone) {
     }
 }
 
-/// KompozFiles' answer: the URIs chosen (NUL-ended; none: closed without a choice), or why it couldn't be shown.
+/// KompozFiles' answer: the URIs chosen (none: closed without a choice), or why it couldn't be shown.
 extern "system" fn native_on_result(raw: *mut JNIEnv, _: JObject, request: jlong, uris: JObject, error: JObject) {
     guard("KompozFiles.nativeOnResult", (), || {
         // SAFETY: the env of this native call.
         let env = unsafe { env(raw) };
         let Some(done) = take(request) else { return };
-        match env.utf8(error) {
+        match env.string(error) {
             Some(why) => done(FileDialogResult::failed(why)),
-            None => done(FileDialogResult::chosen(split(&env.bytes(uris).unwrap_or_default()))),
+            None => done(FileDialogResult::chosen(env.strings(uris).unwrap_or_default())),
         }
     });
 }

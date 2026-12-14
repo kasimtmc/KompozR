@@ -88,7 +88,7 @@ class KompozFiles : Activity() {
     private fun answer(uris: List<String>?, error: String?) {
         if (!answered) {
             answered = true
-            nativeOnResult(request, uris?.let(::joined), error?.toByteArray())
+            nativeOnResult(request, uris?.toTypedArray(), error)
         }
         finish()
         @Suppress("DEPRECATION")
@@ -98,7 +98,7 @@ class KompozFiles : Activity() {
     override fun onDestroy() {
         if (!answered && isFinishing) { // (gone without a result: closed)
             answered = true
-            nativeOnResult(request, ByteArray(0), null)
+            nativeOnResult(request, emptyArray(), null)
         }
         super.onDestroy()
     }
@@ -122,44 +122,31 @@ class KompozFiles : Activity() {
         private const val TYPE_VIDEO = 2
         private const val TYPE_IMAGE_AND_VIDEO = 3
 
-        /** What was chosen (each URI NUL-ended; empty: closed without a choice), or why it couldn't be shown. */
+        /** What was chosen (empty: closed without a choice), or why it couldn't be shown. */
         @JvmStatic
-        private external fun nativeOnResult(request: Long, uris: ByteArray?, error: ByteArray?)
-
-        private fun text(bytes: ByteArray): String = bytes.toString(Charsets.UTF_8)
-
-        private fun joined(list: List<String>): ByteArray {
-            val out = java.io.ByteArrayOutputStream()
-            for (s in list) {
-                out.write(s.toByteArray())
-                out.write(0)
-            }
-            return out.toByteArray()
-        }
-
-        private fun split(bytes: ByteArray): List<String> = text(bytes).split('\u0000').filter { it.isNotEmpty() }
+        private external fun nativeOnResult(request: Long, uris: Array<String>?, error: String?)
 
         // ---- Called from native code ------------------------------------------------------------------------------
 
         /** Shows a dialog over the app's activity: its answer comes to nativeOnResult with `request`. */
         @JvmStatic
-        fun show(request: Long, kind: Int, type: Int, extensions: ByteArray, multiple: Boolean, maxItems: Int,
-                 suggestedName: ByteArray, initial: ByteArray) {
+        fun show(request: Long, kind: Int, type: Int, extensions: Array<String>, multiple: Boolean, maxItems: Int,
+                 suggestedName: String, initial: String) {
             val from = activity.get()
             if (from == null) {
-                nativeOnResult(request, null, "kompoz: there is no activity to show the file dialog over".toByteArray())
+                nativeOnResult(request, null, "kompoz: there is no activity to show the file dialog over")
                 return
             }
             val intent = Intent(from, KompozFiles::class.java)
                 .putExtra("request", request).putExtra("kind", kind).putExtra("type", type)
-                .putExtra("extensions", split(extensions).toTypedArray()).putExtra("multiple", multiple)
-                .putExtra("maxItems", maxItems).putExtra("name", text(suggestedName)).putExtra("initial", text(initial))
+                .putExtra("extensions", extensions).putExtra("multiple", multiple)
+                .putExtra("maxItems", maxItems).putExtra("name", suggestedName).putExtra("initial", initial)
             try {
                 from.startActivity(intent)
                 @Suppress("DEPRECATION")
                 from.overridePendingTransition(0, 0)
             } catch (e: ActivityNotFoundException) {
-                nativeOnResult(request, null, "kompoz: dev.kompozr.KompozFiles isn't in the app's manifest".toByteArray())
+                nativeOnResult(request, null, "kompoz: dev.kompozr.KompozFiles isn't in the app's manifest")
             }
         }
 
@@ -227,17 +214,17 @@ class KompozFiles : Activity() {
 
         /** Its bytes, or null. */
         @JvmStatic
-        fun read(uri: ByteArray): ByteArray? = try {
-            resolver()?.openInputStream(Uri.parse(text(uri)))?.use { it.readBytes() }
+        fun read(uri: String): ByteArray? = try {
+            resolver()?.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
         } catch (e: Exception) {
-            Log.w("kompoz", "can't read ${text(uri)}: $e")
+            Log.w("kompoz", "can't read $uri: $e")
             null
         }
 
         /** It written with `bytes` (truncated first where the provider can); whether it was. */
         @JvmStatic
-        fun write(uri: ByteArray, bytes: ByteArray): Boolean {
-            val u = Uri.parse(text(uri))
+        fun write(uri: String, bytes: ByteArray): Boolean {
+            val u = Uri.parse(uri)
             val r = resolver() ?: return false
             return try {
                 val out = try {
@@ -249,16 +236,16 @@ class KompozFiles : Activity() {
                 }
                 out?.use { it.write(bytes) } != null
             } catch (e: Exception) {
-                Log.w("kompoz", "can't write ${text(uri)}: $e")
+                Log.w("kompoz", "can't write $uri: $e")
                 false
             }
         }
 
-        /** Its name, size, MIME type, last change (ms) and "d" if a folder, each NUL-ended; null if it isn't there. */
+        /** Its name, size, MIME type, last change (ms) and "d" if a folder ("-" if not); null if it isn't there. */
         @JvmStatic
-        fun query(uri: ByteArray): ByteArray? {
+        fun query(uri: String): Array<String>? {
             val c = context ?: return null
-            val u = Uri.parse(text(uri))
+            val u = Uri.parse(uri)
             val document = DocumentsContract.isDocumentUri(c, u)
             val columns = if (document) {
                 arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE,
@@ -274,17 +261,17 @@ class KompozFiles : Activity() {
                     val mime = (if (document) cursor.getString(2) else c.contentResolver.getType(u)) ?: ""
                     val modified = if (document && !cursor.isNull(3)) cursor.getLong(3) else 0L
                     val folder = mime == DocumentsContract.Document.MIME_TYPE_DIR
-                    joined(listOf(name, size.toString(), mime, modified.toString(), if (folder) "d" else "-"))
+                    arrayOf(name, size.toString(), mime, modified.toString(), if (folder) "d" else "-")
                 }
             } catch (e: Exception) {
                 null
             }
         }
 
-        /** A picked folder's children: each one's URI and name, NUL-ended, one after the other. */
+        /** A picked folder's children: each one's URI and name, one after the other. */
         @JvmStatic
-        fun children(uri: ByteArray): ByteArray {
-            val folder = Uri.parse(text(uri))
+        fun children(uri: String): Array<String> {
+            val folder = Uri.parse(uri)
             val out = ArrayList<String>()
             try {
                 val list = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getDocumentId(folder))
@@ -297,34 +284,34 @@ class KompozFiles : Activity() {
                 }
             } catch (e: Exception) {
                 // (not a folder of a picked tree, or no access to it: none)
-                Log.w("kompoz", "can't list ${text(uri)}: $e")
+                Log.w("kompoz", "can't list $uri: $e")
             }
-            return joined(out)
+            return out.toTypedArray()
         }
 
         /** A new file (or folder) in a picked folder: its URI, null if it can't be made. */
         @JvmStatic
-        fun create(parent: ByteArray, name: ByteArray, directory: Boolean): ByteArray? = try {
+        fun create(parent: String, name: String, directory: Boolean): String? = try {
             val r = resolver()
-            val mime = if (directory) DocumentsContract.Document.MIME_TYPE_DIR else mimeOfName(text(name))
-            r?.let { DocumentsContract.createDocument(it, Uri.parse(text(parent)), mime, text(name)) }?.toString()?.toByteArray()
+            val mime = if (directory) DocumentsContract.Document.MIME_TYPE_DIR else mimeOfName(name)
+            r?.let { DocumentsContract.createDocument(it, Uri.parse(parent), mime, name) }?.toString()
         } catch (e: Exception) {
-            Log.w("kompoz", "can't make ${text(name)} in ${text(parent)}: $e")
+            Log.w("kompoz", "can't make $name in $parent: $e")
             null
         }
 
         @JvmStatic
-        fun remove(uri: ByteArray): Boolean = try {
-            resolver()?.let { DocumentsContract.deleteDocument(it, Uri.parse(text(uri))) } ?: false
+        fun remove(uri: String): Boolean = try {
+            resolver()?.let { DocumentsContract.deleteDocument(it, Uri.parse(uri)) } ?: false
         } catch (e: Exception) {
             false
         }
 
         /** Its access kept after the app restarts (bookmarkData): read and write where it was given both. */
         @JvmStatic
-        fun persist(uri: ByteArray) {
+        fun persist(uri: String) {
             val r = resolver() ?: return
-            val u = Uri.parse(text(uri))
+            val u = Uri.parse(uri)
             try {
                 r.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             } catch (e: SecurityException) {

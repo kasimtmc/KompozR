@@ -52,8 +52,8 @@ impl ViewCalls {
         Some(ViewCalls {
             vm: env.vm()?,
             view: env.new_global(view)?,
-            ime_show: m(c"imeShow", c"(I[B[III[B[BI)V")?,
-            ime_update: m(c"imeUpdate", c"(I[B[IZ)V")?,
+            ime_show: m(c"imeShow", c"(ILjava/lang/String;[IIILjava/lang/String;[Ljava/lang/String;I)V")?,
+            ime_update: m(c"imeUpdate", c"(ILjava/lang/String;[IZ)V")?,
             ime_hide: m(c"imeHide", c"(I)V")?,
             ime_hide_keyboard: m(c"imeHideKeyboard", c"()V")?,
             ime_cursor: m(c"imeCursor", c"([F)V")?,
@@ -197,13 +197,11 @@ impl TextInput {
         let flags = config.flags(show_keyboard);
         let method = self.calls.ime_show;
         self.calls.with(|env, view| {
-            let text = env.new_bytes(state.text.as_bytes())?;
+            let text = env.new_string(&state.text)?;
             let offsets =
                 env.new_ints(&[u.selection_start, u.selection_end, u.composition_start, u.composition_end])?;
-            let private = config.private_ime_options.as_ref().and_then(|p| env.new_bytes(p.as_bytes()));
-            let hints = (!config.hint_locales.is_empty())
-                .then(|| env.new_bytes(config.hint_locales.join("\n").as_bytes()))
-                .flatten();
+            let private = config.private_ime_options.as_ref().and_then(|p| env.new_string(p));
+            let hints = (!config.hint_locales.is_empty()).then(|| env.new_strings(&config.hint_locales)).flatten();
             let args = [
                 session.into(),
                 text.object().into(),
@@ -330,7 +328,7 @@ impl TextInput {
         let u = Utf16State::of(state);
         let method = self.calls.ime_update;
         self.calls.with(|env, view| {
-            let text = env.new_bytes(state.text.as_bytes())?;
+            let text = env.new_string(&state.text)?;
             let offsets =
                 env.new_ints(&[u.selection_start, u.selection_end, u.composition_start, u.composition_end])?;
             let args = [session.into(), text.object().into(), offsets.object().into(), restart.into()];

@@ -69,7 +69,9 @@ mod delegate;
 mod external_surface;
 #[cfg(target_os = "android")]
 mod files;
-#[cfg(target_os = "android")]
+// (also on the host's tests: its own, against a stand-in JNIEnv)
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub mod jni;
 #[cfg(target_os = "android")]
 mod media3_sound;

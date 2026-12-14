@@ -307,17 +307,17 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Suppress("unused") // (the app's)
     private fun imeShow(
         session: Int,
-        text: ByteArray,
+        text: String,
         offsets: IntArray,
         inputType: Int,
         imeOptions: Int,
-        privateImeOptions: ByteArray?,
-        hintLocales: ByteArray?,
+        privateImeOptions: String?,
+        hintLocales: Array<String>?,
         flags: Int,
     ) = ime.show(session, text, offsets, inputType, imeOptions, privateImeOptions, hintLocales, flags)
 
     @Suppress("unused") // (the app's)
-    private fun imeUpdate(session: Int, text: ByteArray, offsets: IntArray, restart: Boolean) =
+    private fun imeUpdate(session: Int, text: String, offsets: IntArray, restart: Boolean) =
         ime.update(session, text, offsets, restart)
 
     @Suppress("unused") // (the app's)

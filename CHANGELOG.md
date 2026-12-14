@@ -7,6 +7,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ### Android
 
+- `kompoz_platform::android::jni` reads and makes Java strings as the UTF-16 they are (`Env::string`,
+  `Env::new_string`: emoji and every other character outside the BMP intact, never JNI's modified UTF-8), string
+  arrays (`Env::strings`, `Env::new_strings`) and calls static methods returning an int (`Env::call_static_int`).
+  The file dialogs and `content://` files (KompozFiles) and the input method's text, private options and hint
+  locales cross as strings and string arrays with them instead of UTF-8 byte arrays and NUL- or newline-joined lists.
 - An app built for x86_64 (the emulator, Chromebooks) or 32-bit Arm with nasm installed links: the AV1 decoder's
   assembly referred to Rust tables a shared library exports, which the linker refused ("relocation R_X86_64_PC32
   cannot be used against symbol"); they are hidden from the library now, so `KOMPOZ_AV1_NO_ASM` isn't needed.

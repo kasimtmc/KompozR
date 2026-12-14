@@ -2,8 +2,10 @@
 //! `JavaVM` tables KompozR calls (taken from the tables by their index in `jni.h`, which the JVM spec fixes: they
 //! never move between releases), and a safe layer over them ([`Env`], [`Global`], [`Local`]) — local references
 //! deleted as they go, global ones kept for objects held across calls, a Java exception after each call described to
-//! the log and cleared (an exception left pending would make the next JNI call abort the process), text as UTF-8
-//! `byte[]` both ways (JNI's own strings are modified UTF-8, which mangles emoji: no `NewStringUTF` here).
+//! the log and cleared (an exception left pending would make the next JNI call abort the process), text as Java's
+//! own `String` (and `String[]`) through its UTF-16 ([`Env::string`], [`Env::new_string`], [`Env::strings`],
+//! [`Env::new_strings`]) or as UTF-8 `byte[]` ([`Env::utf8`]). Never JNI's modified UTF-8 (`NewStringUTF`,
+//! `GetStringUTFChars`), which writes a character outside the BMP (an emoji) as two 3-byte surrogates, not UTF-8.
 //!
 //! An FFI module: its `unsafe` is here, each block saying why it holds; everything above it uses [`Env`].
 
@@ -14,6 +16,8 @@ use std::marker::PhantomData;
 use std::ptr;
 
 pub type jint = i32;
+/// A UTF-16 code unit (Java's `char`).
+pub type jchar = u16;
 pub type jlong = i64;
 pub type jboolean = u8;
 pub type jfloat = f32;
@@ -127,9 +131,15 @@ mod slot {
     pub const GET_STATIC_METHOD_ID: usize = 113;
     pub const CALL_STATIC_OBJECT_METHOD_A: usize = 116;
     pub const CALL_STATIC_BOOLEAN_METHOD_A: usize = 119;
+    pub const CALL_STATIC_INT_METHOD_A: usize = 131;
     pub const CALL_STATIC_LONG_METHOD_A: usize = 134;
     pub const CALL_STATIC_VOID_METHOD_A: usize = 143;
+    pub const NEW_STRING: usize = 163;
+    pub const GET_STRING_LENGTH: usize = 164;
     pub const GET_ARRAY_LENGTH: usize = 171;
+    pub const NEW_OBJECT_ARRAY: usize = 172;
+    pub const GET_OBJECT_ARRAY_ELEMENT: usize = 173;
+    pub const SET_OBJECT_ARRAY_ELEMENT: usize = 174;
     pub const NEW_BYTE_ARRAY: usize = 176;
     pub const NEW_INT_ARRAY: usize = 179;
     pub const NEW_FLOAT_ARRAY: usize = 181;
@@ -142,6 +152,7 @@ mod slot {
     pub const SET_FLOAT_ARRAY_REGION: usize = 213;
     pub const REGISTER_NATIVES: usize = 215;
     pub const GET_JAVA_VM: usize = 219;
+    pub const GET_STRING_REGION: usize = 220;
     pub const EXCEPTION_CHECK: usize = 228;
     pub const GET_DIRECT_BUFFER_ADDRESS: usize = 230;
     pub const GET_DIRECT_BUFFER_CAPACITY: usize = 231;
@@ -560,6 +571,22 @@ impl<'a> Env<'a> {
         !self.check() && r != 0
     }
 
+    /// `class.method(args)` of a static method returning an int; none if it threw (the exception logged and cleared);
+    /// `class` a global reference of the class the method was found in.
+    pub fn call_static_int(&self, class: JObject, method: MethodId, args: &[jvalue]) -> Option<jint> {
+        if class.is_null() {
+            return None;
+        }
+        // SAFETY: CallStaticIntMethodA of a live class's static method, with the arguments its signature takes (the
+        // caller's).
+        let r = unsafe {
+            let call: unsafe extern "system" fn(*mut JNIEnv, jclass, jmethodID, *const jvalue) -> jint =
+                self.f(slot::CALL_STATIC_INT_METHOD_A);
+            call(self.raw, class.0, method.0, args.as_ptr())
+        };
+        (!self.check()).then_some(r)
+    }
+
     /// `class.method(args)` of a static method returning a long; none if it threw (the exception logged and cleared);
     /// `class` a global reference of the class the method was found in.
     pub fn call_static_long(&self, class: JObject, method: MethodId, args: &[jvalue]) -> Option<jlong> {
@@ -767,6 +794,94 @@ impl<'a> Env<'a> {
         (!self.check()).then_some(array)
     }
 
+    /// A Java `String`'s text (none for null), read as the UTF-16 it is (`GetStringRegion`): every character, those
+    /// outside the BMP (an emoji) too; an unpaired surrogate (which a Java string may hold) becomes U+FFFD.
+    pub fn string(&self, string: JObject) -> Option<String> {
+        if string.is_null() {
+            return None;
+        }
+        // SAFETY: GetStringLength of a live string reference.
+        let n = unsafe {
+            let length: unsafe extern "system" fn(*mut JNIEnv, jobject) -> jsize = self.f(slot::GET_STRING_LENGTH);
+            length(self.raw, string.0)
+        };
+        if self.check() {
+            return None;
+        }
+        let mut units = vec![0 as jchar; n.max(0) as usize];
+        if !units.is_empty() {
+            // SAFETY: GetStringRegion of the whole string into a buffer of its length.
+            unsafe {
+                let get: unsafe extern "system" fn(*mut JNIEnv, jobject, jsize, jsize, *mut jchar) =
+                    self.f(slot::GET_STRING_REGION);
+                get(self.raw, string.0, 0, units.len() as jsize, units.as_mut_ptr());
+            }
+        }
+        (!self.check()).then(|| String::from_utf16_lossy(&units))
+    }
+
+    /// A new Java `String` of `text` (`NewString` of its UTF-16; none if the VM can't make it: out of memory, the
+    /// exception logged).
+    pub fn new_string(&self, text: &str) -> Option<Local<'a>> {
+        let units: Vec<jchar> = text.encode_utf16().collect();
+        // SAFETY: NewString of `units.len()` UTF-16 units (a dangling but aligned pointer for none, which it doesn't
+        // read).
+        let raw = unsafe {
+            let new: unsafe extern "system" fn(*mut JNIEnv, *const jchar, jsize) -> jobject = self.f(slot::NEW_STRING);
+            new(self.raw, units.as_ptr(), units.len() as jsize)
+        };
+        self.local(raw)
+    }
+
+    /// A `String[]`'s texts (none for a null array, or if reading it threw); a null element is an empty text.
+    pub fn strings(&self, array: JObject) -> Option<Vec<String>> {
+        if array.is_null() {
+            return None;
+        }
+        let n = self.array_length(array);
+        let mut out = Vec::with_capacity(n);
+        for i in 0..n {
+            // SAFETY: GetObjectArrayElement of an index below the array's length; the element a local reference,
+            // deleted by Local (one at a time: a long array doesn't fill the local reference table).
+            let raw = unsafe {
+                let get: unsafe extern "system" fn(*mut JNIEnv, jobject, jsize) -> jobject =
+                    self.f(slot::GET_OBJECT_ARRAY_ELEMENT);
+                get(self.raw, array.0, i as jsize)
+            };
+            if self.check() {
+                return None;
+            }
+            let element = Local { env: *self, raw };
+            out.push(if raw.is_null() { String::new() } else { self.string(element.object())? });
+        }
+        Some(out)
+    }
+
+    /// A new `String[]` of `texts` (none if the VM can't make it).
+    pub fn new_strings<S: AsRef<str>>(&self, texts: &[S]) -> Option<Local<'a>> {
+        let class = self.find_class(c"java/lang/String")?;
+        // SAFETY: NewObjectArray of `texts.len()` elements of a live class, each null at first.
+        let raw = unsafe {
+            let new: unsafe extern "system" fn(*mut JNIEnv, jsize, jclass, jobject) -> jobject =
+                self.f(slot::NEW_OBJECT_ARRAY);
+            new(self.raw, texts.len() as jsize, class.raw, ptr::null_mut())
+        };
+        let array = self.local(raw)?;
+        for (i, text) in texts.iter().enumerate() {
+            let string = self.new_string(text.as_ref())?;
+            // SAFETY: SetObjectArrayElement of an index below the array's length, a String into a String[].
+            unsafe {
+                let set: unsafe extern "system" fn(*mut JNIEnv, jobject, jsize, jobject) =
+                    self.f(slot::SET_OBJECT_ARRAY_ELEMENT);
+                set(self.raw, array.raw, i as jsize, string.raw);
+            }
+            if self.check() {
+                return None;
+            }
+        }
+        Some(array)
+    }
+
     /// The raw `JNIEnv *` (for the NDK's functions that take one: `ANativeWindow_fromSurface`).
     pub fn raw(&self) -> *mut JNIEnv {
         self.raw
@@ -776,4 +891,211 @@ impl<'a> Env<'a> {
 /// A [`JNINativeMethod`] of `name`, `signature` and `function` (an `extern "system"` function of that signature).
 pub fn native(name: &'static CStr, signature: &'static CStr, function: *mut c_void) -> JNINativeMethod {
     JNINativeMethod { name: name.as_ptr(), signature: signature.as_ptr(), fn_ptr: function }
+}
+
+/// The string and array helpers and the static int call against a stand-in `JNIEnv` (a function table of this test's
+/// own, over a small heap of strings, arrays and classes), on the host: what each asks of JNI, the text as UTF-16
+/// both ways (characters outside the BMP as surrogate pairs, never modified UTF-8), every local reference deleted.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    enum Object {
+        Class,
+        String(Vec<jchar>),
+        Array(Vec<jobject>),
+    }
+
+    /// The stand-in VM's objects (a reference is an object's index + 1) and its live local references.
+    #[derive(Default)]
+    struct Heap {
+        objects: Vec<Object>,
+        locals: isize,
+    }
+
+    std::thread_local! {
+        static HEAP: RefCell<Heap> = RefCell::new(Heap::default());
+    }
+
+    fn alloc(object: Object) -> jobject {
+        HEAP.with(|h| {
+            let mut h = h.borrow_mut();
+            h.objects.push(object);
+            h.locals += 1;
+            h.objects.len() as jobject
+        })
+    }
+
+    fn with<R>(reference: jobject, f: impl FnOnce(&mut Object) -> R) -> R {
+        HEAP.with(|h| f(&mut h.borrow_mut().objects[reference as usize - 1]))
+    }
+
+    fn live_locals() -> isize {
+        HEAP.with(|h| h.borrow().locals)
+    }
+
+    unsafe extern "system" fn exception_check(_: *mut JNIEnv) -> jboolean {
+        0
+    }
+    unsafe extern "system" fn delete_local_ref(_: *mut JNIEnv, object: jobject) {
+        assert!(!object.is_null());
+        HEAP.with(|h| h.borrow_mut().locals -= 1);
+    }
+    unsafe extern "system" fn find_class(_: *mut JNIEnv, name: *const c_char) -> jclass {
+        // SAFETY: the caller's NUL-terminated name.
+        assert_eq!(unsafe { CStr::from_ptr(name) }, c"java/lang/String");
+        alloc(Object::Class)
+    }
+    unsafe extern "system" fn new_string(_: *mut JNIEnv, units: *const jchar, n: jsize) -> jobject {
+        // SAFETY: the caller's `n` units.
+        alloc(Object::String(unsafe { std::slice::from_raw_parts(units, n as usize) }.to_vec()))
+    }
+    unsafe extern "system" fn get_string_length(_: *mut JNIEnv, string: jobject) -> jsize {
+        with(string, |o| match o {
+            Object::String(units) => units.len() as jsize,
+            _ => panic!("not a string"),
+        })
+    }
+    unsafe extern "system" fn get_string_region(_: *mut JNIEnv, s: jobject, start: jsize, n: jsize, out: *mut jchar) {
+        with(s, |o| match o {
+            Object::String(units) => {
+                let part = &units[start as usize..(start + n) as usize];
+                // SAFETY: the caller's buffer of `n` units.
+                unsafe { std::slice::from_raw_parts_mut(out, n as usize) }.copy_from_slice(part);
+            }
+            _ => panic!("not a string"),
+        })
+    }
+    unsafe extern "system" fn get_array_length(_: *mut JNIEnv, array: jobject) -> jsize {
+        with(array, |o| match o {
+            Object::Array(elements) => elements.len() as jsize,
+            _ => panic!("not an array"),
+        })
+    }
+    unsafe extern "system" fn new_object_array(_: *mut JNIEnv, n: jsize, class: jclass, init: jobject) -> jobject {
+        assert!(with(class, |o| matches!(o, Object::Class)));
+        alloc(Object::Array(vec![init; n as usize]))
+    }
+    unsafe extern "system" fn get_object_array_element(_: *mut JNIEnv, array: jobject, i: jsize) -> jobject {
+        let element = with(array, |o| match o {
+            Object::Array(elements) => elements[i as usize],
+            _ => panic!("not an array"),
+        });
+        if !element.is_null() {
+            HEAP.with(|h| h.borrow_mut().locals += 1); // (a new local reference to it)
+        }
+        element
+    }
+    unsafe extern "system" fn set_object_array_element(_: *mut JNIEnv, array: jobject, i: jsize, value: jobject) {
+        assert!(with(value, |o| matches!(o, Object::String(_))));
+        with(array, |o| match o {
+            Object::Array(elements) => elements[i as usize] = value,
+            _ => panic!("not an array"),
+        })
+    }
+    unsafe extern "system" fn call_static_int_method_a(
+        _: *mut JNIEnv,
+        class: jclass,
+        _: jmethodID,
+        args: *const jvalue,
+    ) -> jint {
+        assert!(!class.is_null());
+        // SAFETY: the caller's one int argument.
+        unsafe { (*args).i * 2 + 1 }
+    }
+
+    /// The stand-in env: its function table (JNI's slots, the ones above filled in) and the `JNIEnv` pointing to it.
+    struct FakeEnv {
+        _table: Box<[*const c_void; 232]>,
+        env: Box<*const c_void>,
+    }
+
+    impl FakeEnv {
+        fn new() -> FakeEnv {
+            let mut table = Box::new([ptr::null::<c_void>(); 232]);
+            table[slot::EXCEPTION_CHECK] = exception_check as *const c_void;
+            table[slot::DELETE_LOCAL_REF] = delete_local_ref as *const c_void;
+            table[slot::FIND_CLASS] = find_class as *const c_void;
+            table[slot::NEW_STRING] = new_string as *const c_void;
+            table[slot::GET_STRING_LENGTH] = get_string_length as *const c_void;
+            table[slot::GET_STRING_REGION] = get_string_region as *const c_void;
+            table[slot::GET_ARRAY_LENGTH] = get_array_length as *const c_void;
+            table[slot::NEW_OBJECT_ARRAY] = new_object_array as *const c_void;
+            table[slot::GET_OBJECT_ARRAY_ELEMENT] = get_object_array_element as *const c_void;
+            table[slot::SET_OBJECT_ARRAY_ELEMENT] = set_object_array_element as *const c_void;
+            table[slot::CALL_STATIC_INT_METHOD_A] = call_static_int_method_a as *const c_void;
+            let env = Box::new(table.as_ptr().cast::<c_void>());
+            FakeEnv { _table: table, env }
+        }
+
+        fn env(&self) -> Env<'_> {
+            // SAFETY: a pointer to the table's address, as a JNIEnv * is; both live as long as `self`.
+            unsafe { Env::from_raw((&raw const *self.env).cast_mut().cast()) }
+        }
+    }
+
+    const TEXT: &str = "Kompoz é€ 😀 𝄞";
+
+    #[test]
+    fn a_string_goes_both_ways_as_utf16() {
+        let fake = FakeEnv::new();
+        let env = fake.env();
+        {
+            let string = env.new_string(TEXT).unwrap();
+            // Java holds its UTF-16: an emoji is a surrogate pair (modified UTF-8 would have written 6 bytes)
+            let units = with(string.object().raw(), |o| match o {
+                Object::String(units) => units.clone(),
+                _ => unreachable!(),
+            });
+            assert_eq!(units, TEXT.encode_utf16().collect::<Vec<_>>());
+            assert_eq!(units.len(), TEXT.chars().count() + 2); // (two characters outside the BMP: a pair each)
+            assert_eq!(env.string(string.object()).as_deref(), Some(TEXT));
+            let empty = env.new_string("").unwrap();
+            assert_eq!(env.string(empty.object()).as_deref(), Some(""));
+            assert_eq!(env.string(JObject::null()), None);
+            // an unpaired surrogate, which a Java string may hold
+            let lone = JObject(alloc(Object::String(vec![0x61, 0xD83D, 0x62])));
+            assert_eq!(env.string(lone).as_deref(), Some("a\u{FFFD}b"));
+            drop(Local { env, raw: lone.raw() });
+        }
+        assert_eq!(live_locals(), 0);
+    }
+
+    #[test]
+    fn a_string_array_goes_both_ways() {
+        let fake = FakeEnv::new();
+        let env = fake.env();
+        {
+            let texts = ["", "a", TEXT, "son"];
+            let array = env.new_strings(&texts).unwrap();
+            assert_eq!(env.array_length(array.object()), 4);
+            assert_eq!(env.strings(array.object()).unwrap(), texts);
+            let none = env.new_strings::<&str>(&[]).unwrap();
+            assert_eq!(env.strings(none.object()).unwrap(), Vec::<String>::new());
+            assert_eq!(env.strings(JObject::null()), None);
+            // a null element (Java's `arrayOfNulls<String>(2)`): an empty text
+            let class = env.find_class(c"java/lang/String").unwrap();
+            // SAFETY: the stand-in's NewObjectArray, as new_strings calls it.
+            let nulls = unsafe {
+                let new: unsafe extern "system" fn(*mut JNIEnv, jsize, jclass, jobject) -> jobject =
+                    env.f(slot::NEW_OBJECT_ARRAY);
+                Local { env, raw: new(env.raw(), 2, class.raw, ptr::null_mut()) }
+            };
+            assert_eq!(env.strings(nulls.object()).unwrap(), ["", ""]);
+        }
+        assert_eq!(live_locals(), 0);
+    }
+
+    #[test]
+    fn a_static_int_call_gives_the_method_s_int() {
+        let fake = FakeEnv::new();
+        let env = fake.env();
+        let class = JObject(alloc(Object::Class));
+        let method = MethodId(1 as jmethodID);
+        assert_eq!(env.call_static_int(class, method, &[jvalue::from(20)]), Some(41));
+        assert_eq!(env.call_static_int(JObject::null(), method, &[jvalue::from(20)]), None);
+        drop(Local { env, raw: class.raw() });
+        assert_eq!(live_locals(), 0);
+    }
 }
