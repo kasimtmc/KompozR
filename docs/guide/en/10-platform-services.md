@@ -986,6 +986,167 @@ The notifications' small icon is a white bell; an app names its own with the `de
 
 On Linux the desktop's notification server shows them (`org.freedesktop.Notifications`: buttons where it has actions, its progress bar where it draws the `value` hint, else the percent in the text); inside Flatpak the portal's (`org.freedesktop.portal.Notification`). On Windows they are toasts with the app's AppUserModelID (an unpackaged app's is registered for the user as it first notifies), their progress bar updated in place. On macOS the Notification Center's, from the app's bundle (buttons through categories; the progress in the text); a bare program shows them through `osascript`, without buttons or updates. On the web the Notification API's, where the user allowed them: no buttons and no progress bar, and a long job runs on the page's thread. See [what KompozR doesn't do](../../limits.md).
 
+## Run-time permissions and all files access
+
+`LocalPermissions` is the app's permissions, as Android has them. A permission is named as Android's manifest names it: `Manifest.permission.CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`, `READ_MEDIA_IMAGES`… (any other name is taken too: an app's own, a newer Android's). `status(permission)` is a `PermissionStatus`: `Granted`, `NotDetermined` (not asked yet), `Denied` (the user said no and may be asked again: say why first), `DeniedPermanently` (only the system's settings can grant it now), `Unavailable` (the manifest doesn't declare it, or there is nothing it is for). `request(permissions)` asks for several at once and suspends until the user has answered; `openAppSettings()` opens the app's page of the system's settings.
+
+In a composable, Accompanist's way: `rememberPermissionState(permission) { granted -> … }` gives a state whose `status` is read (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) and whose `launchPermissionRequest()` is called from an event handler; `rememberMultiplePermissionsState(permissions) { result -> … }` the same for several (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`, the result a map of each permission asked to whether it was granted). Both read their statuses again as the app comes back to the foreground: the user may have changed them in the settings meanwhile.
+
+<!-- example: kt/platform/permissions.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
+// after a no for good. As the user comes back from the settings, the status is read again.
+@Kompozable
+fun PhotoButton() {
+    val camera = rememberPermissionState(Manifest.permission.CAMERA)
+    val permissions = LocalPermissions.current
+    Column {
+        when {
+            camera.status.isGranted -> Text("Camera ready")
+            camera.status.shouldShowRationale -> {
+                Text("The camera takes the photo")
+                Button(onClick = { camera.launchPermissionRequest() }) { Text("Ask again") }
+            }
+            camera.status.isPermanentlyDenied ->
+                Button(onClick = { permissions.openAppSettings() }) { Text("Open settings") }
+            else -> Button(onClick = { camera.launchPermissionRequest() }) { Text("Take a photo") }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/permissions.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
+// after a no for good. As the user comes back from the settings, the status is read again.
+#[kompozable]
+pub fn PhotoButton() {
+    let camera = remember_permission_state(ManifestPermission::CAMERA.to_string());
+    let permissions = LocalPermissions.current();
+    Column(
+        content = {
+            let status = camera.status();
+            if status.is_granted() {
+                Text("Camera ready");
+            } else if status.should_show_rationale() {
+                Text("The camera takes the photo");
+                Button(on_click = { camera.launch_permission_request() }, content = { Text("Ask again") });
+            } else if status.is_permanently_denied() {
+                Button(
+                    on_click = {
+                        permissions.open_app_settings();
+                    },
+                    content = { Text("Open settings") },
+                );
+            } else {
+                Button(on_click = { camera.launch_permission_request() }, content = { Text("Take a photo") });
+            }
+        },
+    );
+}
+```
+
+On Android a request is the system's dialog, shown by a transparent activity of KompozR's (the camera's and the notifications' requests go through it too); the app's manifest declares each permission it asks for. On the desktops and the web only the camera's (macOS's AVFoundation, the web's `getUserMedia`) and the notifications' permissions are the platform's; every other one reads granted there: a desktop app has its user's rights.
+
+All files access (`MANAGE_EXTERNAL_STORAGE`, Android 11 and later) is asked differently: no dialog, the system's settings page where the user switches it on for the app. `requestAllFilesAccess()` opens it and suspends until the user is back, whether the app has it then; `isExternalStorageManager()` says it at any time. On Android 10 it asks the storage permissions; on macOS it is Full Disk Access (its pane of the System Settings); on Linux and Windows the user's own rights, granted. The app's manifest declares it:
+
+```xml
+<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+```
+
+Google Play lets only apps whose core use needs it (file managers, backup, antivirus, document managers) declare `MANAGE_EXTERNAL_STORAGE`, through the Play Console's permission declaration; others are rejected. An app that only reads its own files, or the user's media, doesn't need it.
+
+## Storage volumes
+
+`LocalStorageManager` (as Android's `StorageManager`) lists the system's storage volumes: `storageVolumes`, `primaryStorageVolume` and `storageVolumeOf(path)`. A `StorageVolume` has its `id`, `uuid`, `description` (as the system shows it: "Internal storage", "SanDisk", a drive's label), `directory`, whether it `isPrimary`, `isRemovable`, `isEmulated`, its `state` (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), its `kind` (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`, `totalBytes` and `freeBytes`. `rememberStorageVolumes()` is the list as a state, kept up to date as a card or a drive comes and goes; `StorageVolumeChangeHandler { change -> … }` is told each change (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
+
+<!-- example: kt/platform/storage_volumes.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
+// come and go; a line says what changed last.
+@Kompozable
+fun BackupTargets() {
+    val volumes by rememberStorageVolumes()
+    var last by remember { mutableStateOf("") }
+    StorageVolumeChangeHandler { change ->
+        last = when (change) {
+            is StorageVolumeChange.Mounted -> "${change.volume.description} plugged in"
+            is StorageVolumeChange.Unmounted -> "${change.volume.description} taken out"
+            is StorageVolumeChange.Changed -> "${change.volume.description} changed"
+        }
+    }
+    Column {
+        val drives = volumes.filter { it.isRemovable && it.isMounted() }
+        if (drives.isEmpty()) Text("Plug in a drive")
+        for (drive in drives) {
+            Text("${drive.description}: ${drive.freeBytes / 1000000} MB free")
+        }
+        Text(last)
+    }
+}
+```
+
+<!-- example: rs/platform/storage_volumes.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
+// come and go; a line says what changed last.
+#[kompozable]
+pub fn BackupTargets() {
+    let volumes = remember_storage_volumes();
+    let mut last = remember(mutable_state_of(String::new()));
+    StorageVolumeChangeHandler(|change| {
+        last = match change {
+            StorageVolumeChange::Mounted(v) => format!("{} plugged in", v.description),
+            StorageVolumeChange::Unmounted(v) => format!("{} taken out", v.description),
+            StorageVolumeChange::Changed(v) => format!("{} changed", v.description),
+        };
+    });
+    Column(
+        content = {
+            let drives: Vec<StorageVolume> =
+                volumes.get().into_iter().filter(|v| v.is_removable && v.is_mounted()).collect();
+            if drives.is_empty() {
+                Text("Plug in a drive");
+            }
+            for drive in drives {
+                Text(format!("{}: {} MB free", drive.description, drive.free_bytes / 1_000_000));
+            }
+            Text(last);
+        },
+    );
+}
+```
+
+On Android these are StorageManager's volumes (a card or a USB drive's path needs all files access to be read by path), told again by its `StorageVolumeCallback` on Android 11 and later (the media broadcasts before). On Linux they are the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`, `/run/media`, `/mnt` and the home folder, removable media and network shares), followed through `/proc/self/mountinfo`; on Windows the drives with letters, followed by `WM_DEVICECHANGE`; on macOS NSFileManager's mounted volumes, followed by NSWorkspace's notifications. The web has none (`isAvailable()` is false). See [what KompozR doesn't do](../../limits.md).
+
+## Android: without an activity, and an activity made again
+
+KompozR's native side starts with the app's process, not with its activity: `KompozRuntime.ensureStarted(context)` loads the app's library and gives it its assets, files and cache, the media engines' context and a queue on the main thread. `KompozActivity` calls it, and so do `KompozApplication` (an app's `android:name` for its `<application>`, to start it with the process), `KompozService` and the notifications' receiver and job service: a notification's button pressed while the app's UI is closed runs Rust code without an activity. `android_app!(App, Content, process = on_start)` runs `on_start` once as the process starts (a place for `set_background_notification_action_handler`, `register_service`); `android::runtime::run_on_main_thread` and `spawn_on_main_thread` run work on the main thread, an activity there or not.
+
+A service of the app's own is a subclass of `dev.kompozr.KompozService` declared in its manifest, whose life is a Rust `BackgroundService` registered under the class's name with `register_service`: `on_create`, `on_start_command` (the intent's action, data and plain extras; its result `StartMode::NotSticky`, `Sticky` or `RedeliverIntent`), `on_timeout` (a foreground service's time is up) and `on_destroy`; its `ServiceHandle` stops it.
+
+An activity destroyed while the process lives — a configuration change the manifest doesn't take, "Don't keep activities", the system reclaiming the activity — doesn't end the app: the next activity is given the same composition, so all its state survives (remembered values, view models, coroutines, the back stack, what is typed in a text field); the input method is told again. Only the activity's own objects are new. A process the system kills is started from nothing, `rememberSaveable`'s saved state aside.
+
+Each popup and dialog has its own `LocalWindowInfo` on Android, as Compose's own windows: `isWindowFocused` is true only in the topmost focusable one, so the content under a dialog reads it false. On the desktops popups are layers of their window, which their content reads.
+
 ## WebView
 
 `kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window, cut to the part of them that shows and where the app draws over them, but not rotated, scaled or shaped).

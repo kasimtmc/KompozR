@@ -82,8 +82,12 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   emulator can't simulate one.
 - Older or low-end devices without Vulkan (roughly before Android 7) are not supported: there is no OpenGL ES
   backend.
-- `WindowInfo.isWindowFocused` stays true while a popup or dialog is up (one window state per host, as on the
-  desktop); Compose on Android gives each popup a window of its own.
+- Each popup and dialog has its own `WindowInfo` (as Compose's own windows), but its window focus is KompozR's: the
+  topmost focusable one is focused while the activity's window is; a popup that shows above a dialog the system draws
+  (another app's, the input method's picker) isn't told apart.
+- An activity made again in the same process keeps the app's composition and all its state; what lives in the
+  activity's own objects of an app's Java or Kotlin code (fields of its `KompozActivity` subclass) is the activity's,
+  made anew. A process the system kills is started again from nothing (the saved state of `rememberSaveable` aside).
 - The accessibility tree of what shows doesn't leave out nodes covered by their siblings.
 - Hot restart (`cargo xtask dev android`) has not been run on a device or emulator yet.
 - A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
@@ -933,6 +937,29 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   text), no channels; none on Chrome for Android (it shows only a service worker's). A long job runs on the page's
   thread: `sleep` returns at once there, so the work should be short steps.
 - Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
+
+## Run-time permissions and storage volumes
+
+- None of it has been tried by hand yet on a real phone, Windows PC or Mac: Android's runs in the emulator, Windows'
+  compiles under the GNU target, macOS's under its cross target; Linux's is read from this machine's mount table.
+- `MANAGE_EXTERNAL_STORAGE` (all files access) is allowed on Google Play only to apps whose core use needs it (file
+  managers, backup and restore, antivirus, document managers…), declared in the Play Console; other apps are
+  rejected. The showcase declares it to show the API.
+- Android: a permission's "denied for good" is KompozR's reading of what the system says (no rationale after a
+  request that was answered no); a permission the user resets in the settings reads as not asked only once the app
+  is resumed. Android 10 has no all-files page: `requestAllFilesAccess` asks the storage permissions there.
+- Desktops and the web: only the camera's and the notifications' permissions are the platform's (asked through the
+  camera and the notification manager: macOS's AVFoundation and UNUserNotificationCenter, the web's
+  `getUserMedia` and Notification API; `Unavailable` where there is no camera or no notification server); every other
+  permission (the microphone, the location, contacts…) reads granted, the system asking, where it does, as it is
+  used. macOS's Full Disk Access is read by trying to open the TCC database (a sandboxed app is told no).
+  `openAppSettings` opens the camera's privacy settings where the platform has such a page, else nothing.
+- Storage volumes: Linux lists only what is mounted (GIO's rules for which mounts a user sees; an unmounted drive
+  udisks knows isn't listed) and doesn't mount or eject. Windows lists the drives with letters (volumes mounted in a
+  folder aren't); a network drive's sizes are the share's. macOS: the hidden volumes are left out. The web has no
+  volumes (`isAvailable` is false). No platform ejects a volume through KompozR.
+- Desktop popups and dialogs are layers of their window (not windows of their own): their `LocalWindowInfo` is the
+  window's.
 
 ## Tools and editors
 

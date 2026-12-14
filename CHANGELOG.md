@@ -186,6 +186,60 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 ### Kotlin
 
 - A method returning `Pin<Box<dyn Future<…>>>` is a suspend function (`VideoPlayerState.enterPip()`).
+- A lowercase nested object the index names (`Manifest.permission.CAMERA`) is read as its type, and a text constant
+  (`&'static str`) is a `String` where one goes.
+
+### Run-time permissions, all files access and storage volumes
+
+- `LocalPermissions` (`Permissions`): `status(permission)` (`PermissionStatus`: `Granted`, `NotDetermined`,
+  `Denied` — the rationale is due —, `DeniedPermanently`, `Unavailable`), `request(permissions)` and
+  `requestPermission(permission)` (suspend for the user's answers), `openAppSettings()` /
+  `openAppSettingsAndWait()`, any of Android's manifest permissions by name (`Manifest.permission.*` for the usual
+  ones). Accompanist's `rememberPermissionState(permission) { granted -> }` and
+  `rememberMultiplePermissionsState(permissions) { result -> }` (`status`, `launchPermissionRequest()`,
+  `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`), read
+  again as the app comes back to the foreground. Android: `KompozPermissions` (one transparent activity of KompozR's
+  for any number of permissions; a no for good told apart from one never asked); the camera's and the notifications'
+  permissions go through it (their own activities are gone). Desktops: what the platform really asks (the camera, the
+  notifications), the rest granted.
+- All files access: `isExternalStorageManager()` and `requestAllFilesAccess()` (suspends until the user is back from
+  Android 11's `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` page; Android 10 asks the storage permissions; macOS's
+  Full Disk Access pane, read again as the app is resumed; Linux and Windows: the user's own rights).
+- `LocalStorageManager` (`StorageManager`: `storageVolumes`, `primaryStorageVolume`, `storageVolumeOf(path)`),
+  `rememberStorageVolumes()` and `StorageVolumeChangeHandler { change -> }`: each `StorageVolume`'s id, UUID,
+  description, directory, primary / removable / emulated, state, kind (internal, SD card, USB, network, optical),
+  file system and sizes. Android: StorageManager's volumes, `StorageVolumeCallback` on 11+ (the media broadcasts
+  before it). Linux: the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`,
+  `/run/media`, `/mnt` and the home folder, removable media and network shares, not the system's own mount points;
+  labels from `/dev/disk/by-label`, the bus from sysfs), `/proc/self/mountinfo` watched by `poll`. Windows: the logical drives
+  (label, serial, file system, read-only, USB or SD bus), told again by `WM_DEVICECHANGE`. macOS: NSFileManager's
+  mounted volumes, NSWorkspace's mount, unmount and rename notifications.
+- The showcase's new last group, "İzinler ve depolama": four permissions asked alone or together, the app's settings,
+  all files access, and the volumes with their sizes and changes (its manifest declares the permissions and
+  `MANAGE_EXTERNAL_STORAGE`, which Google Play allows only to some kinds of app: see the guide).
+
+### Android: running without an activity, and the activity made again
+
+- `KompozRuntime.ensureStarted(context)`: KompozR's native side for the process — the app's library, its assets,
+  cache and files, the media engines' context, a queue on the main looper — started by an activity, by
+  `KompozApplication`, by a `KompozService` or by the notifications' receiver and service, with no activity needed.
+  `android_app!(app, Content, process = f)` runs `f` once as it starts; `run_on_main_thread`, `spawn_on_main_thread`
+  (kompoz-platform's `android::runtime`) run Rust work on the main thread, an activity there or not.
+- `KompozService`: a service of the app's whose life is a Rust `BackgroundService` registered under its class's name
+  (`register_service`): made, its commands (action, data, plain extras, start id), a foreground service's timeout,
+  destroyed; `ServiceHandle::stop_self`.
+- `set_background_notification_action_handler`: a notification's button pressed while no `NotificationActionHandler`
+  is composed (the app's UI closed, its process started for the button) is handled without opening the app.
+- An activity destroyed while the process lives (a configuration change the manifest doesn't take, "Don't keep
+  activities", the system reclaiming it) no longer ends the app: the next activity gets the same composition with all
+  its state (remembered values, view models, coroutines, the back stack, text fields), the input method's session told
+  again.
+
+### Popups' window focus
+
+- Following Android, each popup and dialog has its own `LocalWindowInfo`: `isWindowFocused` is true in the topmost
+  focusable popup or dialog only (the content under a dialog isn't focused, nor a non-focusable popup), as each is an
+  Android window of its own; the desktops' popups stay layers of their window, which their content reads.
 
 ## [0.2.0] - 2026-12-14
 

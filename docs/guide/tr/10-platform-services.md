@@ -986,6 +986,167 @@ Bildirimlerin küçük simgesi beyaz bir zildir; bir uygulama kendininkini `<app
 
 Linux'ta onları masaüstünün bildirim sunucusu gösterir (`org.freedesktop.Notifications`: eylemleri varsa düğmeler, `value` ipucunu çiziyorsa ilerleme çubuğu, yoksa metinde yüzde); Flatpak içinde portalınki (`org.freedesktop.portal.Notification`). Windows'ta uygulamanın AppUserModelID'siyle toast'lardır (paketlenmemiş bir uygulamanınki ilk bildirimde kullanıcı için kaydedilir), ilerleme çubukları yerinde güncellenir. macOS'ta Bildirim Merkezi'nindir, uygulamanın paketinden (düğmeler kategorilerle; ilerleme metinde); paketsiz bir program onları `osascript` ile gösterir, düğmesiz ve güncellemesiz. Web'de kullanıcı izin verdiyse Notification API'ninkidir: düğme ve ilerleme çubuğu yoktur, uzun bir iş sayfanın iş parçacığında çalışır. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+## Çalışma zamanı izinleri ve tüm dosyalara erişim
+
+`LocalPermissions` uygulamanın izinleridir, Android'deki gibi. Bir izin Android'in manifest'inin onu adlandırdığı gibi adlandırılır: `Manifest.permission.CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`, `READ_MEDIA_IMAGES`… (başka her ad da alınır: bir uygulamanın kendi izni, daha yeni bir Android'inki). `status(permission)` bir `PermissionStatus`'tur: `Granted`, `NotDetermined` (henüz sorulmadı), `Denied` (kullanıcı hayır dedi ve yeniden sorulabilir: önce nedenini söyleyin), `DeniedPermanently` (artık yalnızca sistemin ayarları verebilir), `Unavailable` (manifest onu bildirmiyor ya da işe yarayacağı bir şey yok). `request(permissions)` birkaçını birden sorar ve kullanıcı yanıtlayana dek askıya alınır; `openAppSettings()` sistem ayarlarının uygulamaya ait sayfasını açar.
+
+Bir composable'da Accompanist'in yoluyla: `rememberPermissionState(permission) { granted -> … }` `status`'u okunan (`isGranted`, `shouldShowRationale`, `isPermanentlyDenied`, `canRequest`) ve `launchPermissionRequest()`'i bir olay işleyicisinden çağrılan bir durum verir; `rememberMultiplePermissionsState(permissions) { result -> … }` aynısını birkaçı için verir (`permissions`, `allPermissionsGranted`, `revokedPermissions`, `shouldShowRationale`, `launchMultiplePermissionRequest()`; sonuç, sorulan her iznin verilip verilmediğinin bir eşlemidir). İkisi de uygulama ön plana dönünce durumlarını yeniden okur: kullanıcı bu arada onları ayarlarda değiştirmiş olabilir.
+
+<!-- example: kt/platform/permissions.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
+// after a no for good. As the user comes back from the settings, the status is read again.
+@Kompozable
+fun PhotoButton() {
+    val camera = rememberPermissionState(Manifest.permission.CAMERA)
+    val permissions = LocalPermissions.current
+    Column {
+        when {
+            camera.status.isGranted -> Text("Camera ready")
+            camera.status.shouldShowRationale -> {
+                Text("The camera takes the photo")
+                Button(onClick = { camera.launchPermissionRequest() }) { Text("Ask again") }
+            }
+            camera.status.isPermanentlyDenied ->
+                Button(onClick = { permissions.openAppSettings() }) { Text("Open settings") }
+            else -> Button(onClick = { camera.launchPermissionRequest() }) { Text("Take a photo") }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/permissions.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A photo button that needs the camera: asked for on the first press, a word on why after a no, the app's settings
+// after a no for good. As the user comes back from the settings, the status is read again.
+#[kompozable]
+pub fn PhotoButton() {
+    let camera = remember_permission_state(ManifestPermission::CAMERA.to_string());
+    let permissions = LocalPermissions.current();
+    Column(
+        content = {
+            let status = camera.status();
+            if status.is_granted() {
+                Text("Camera ready");
+            } else if status.should_show_rationale() {
+                Text("The camera takes the photo");
+                Button(on_click = { camera.launch_permission_request() }, content = { Text("Ask again") });
+            } else if status.is_permanently_denied() {
+                Button(
+                    on_click = {
+                        permissions.open_app_settings();
+                    },
+                    content = { Text("Open settings") },
+                );
+            } else {
+                Button(on_click = { camera.launch_permission_request() }, content = { Text("Take a photo") });
+            }
+        },
+    );
+}
+```
+
+Android'de bir istek sistemin iletişim kutusudur; onu KompozR'ın saydam bir etkinliği gösterir (kameranın ve bildirimlerin istekleri de ondan geçer); uygulamanın manifest'i sorduğu her izni bildirir. Masaüstlerinde ve web'de yalnızca kameranın (macOS'un AVFoundation'ı, web'in `getUserMedia`'sı) ve bildirimlerin izinleri platformundur; orada öteki her izin verilmiş okunur: bir masaüstü uygulaması kullanıcısının haklarına sahiptir.
+
+Tüm dosyalara erişim (`MANAGE_EXTERNAL_STORAGE`, Android 11 ve sonrası) başka türlü sorulur: iletişim kutusu yok, kullanıcının onu uygulama için açtığı sistem ayarları sayfası var. `requestAllFilesAccess()` onu açar ve kullanıcı dönene dek askıya alınır; uygulamanın o zaman erişimi olup olmadığını verir; `isExternalStorageManager()` bunu her an söyler. Android 10'da depolama izinlerini sorar; macOS'ta Tam Disk Erişimi'dir (Sistem Ayarları'ndaki bölmesi); Linux'ta ve Windows'ta kullanıcının kendi hakları, verilmiş. Uygulamanın manifest'i onu bildirir:
+
+```xml
+<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+```
+
+Google Play `MANAGE_EXTERNAL_STORAGE`'ı yalnızca asıl işi onu gerektiren uygulamaların (dosya yöneticileri, yedekleme, virüs koruması, belge yöneticileri) Play Console'un izin beyanıyla bildirmesine izin verir; ötekiler reddedilir. Yalnızca kendi dosyalarını ya da kullanıcının ortam dosyalarını okuyan bir uygulamanın ona gereksinimi yoktur.
+
+## Depolama birimleri
+
+`LocalStorageManager` (Android'in `StorageManager`'ı gibi) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
+
+<!-- example: kt/platform/storage_volumes.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
+// come and go; a line says what changed last.
+@Kompozable
+fun BackupTargets() {
+    val volumes by rememberStorageVolumes()
+    var last by remember { mutableStateOf("") }
+    StorageVolumeChangeHandler { change ->
+        last = when (change) {
+            is StorageVolumeChange.Mounted -> "${change.volume.description} plugged in"
+            is StorageVolumeChange.Unmounted -> "${change.volume.description} taken out"
+            is StorageVolumeChange.Changed -> "${change.volume.description} changed"
+        }
+    }
+    Column {
+        val drives = volumes.filter { it.isRemovable && it.isMounted() }
+        if (drives.isEmpty()) Text("Plug in a drive")
+        for (drive in drives) {
+            Text("${drive.description}: ${drive.freeBytes / 1000000} MB free")
+        }
+        Text(last)
+    }
+}
+```
+
+<!-- example: rs/platform/storage_volumes.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
+// come and go; a line says what changed last.
+#[kompozable]
+pub fn BackupTargets() {
+    let volumes = remember_storage_volumes();
+    let mut last = remember(mutable_state_of(String::new()));
+    StorageVolumeChangeHandler(|change| {
+        last = match change {
+            StorageVolumeChange::Mounted(v) => format!("{} plugged in", v.description),
+            StorageVolumeChange::Unmounted(v) => format!("{} taken out", v.description),
+            StorageVolumeChange::Changed(v) => format!("{} changed", v.description),
+        };
+    });
+    Column(
+        content = {
+            let drives: Vec<StorageVolume> =
+                volumes.get().into_iter().filter(|v| v.is_removable && v.is_mounted()).collect();
+            if drives.is_empty() {
+                Text("Plug in a drive");
+            }
+            for drive in drives {
+                Text(format!("{}: {} MB free", drive.description, drive.free_bytes / 1_000_000));
+            }
+            Text(last);
+        },
+    );
+}
+```
+
+Android'de bunlar StorageManager'ın birimleridir (bir kartın ya da USB sürücünün yolundan okumak tüm dosyalara erişim ister); Android 11 ve sonrasında `StorageVolumeCallback`'i (öncesinde ortam yayınları) değişiklikleri söyler. Linux'ta bir dosya yöneticisinin gösterdiği bağlamalardır (GIO'nun kuralları: kök, `/media`, `/run/media`, `/mnt` ve ev klasörü altına bağlananlar, çıkarılabilir ortamlar ve ağ paylaşımları), `/proc/self/mountinfo` üzerinden izlenir; Windows'ta harfi olan sürücüler, `WM_DEVICECHANGE` ile izlenir; macOS'ta NSFileManager'ın bağlı birimleri, NSWorkspace'in bildirimleriyle izlenir. Web'de hiç yok (`isAvailable()` yanlış). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
+## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
+
+KompozR'ın yerel yanı etkinlikle değil, uygulamanın süreciyle başlar: `KompozRuntime.ensureStarted(context)` uygulamanın kitaplık dosyasını yükler ve ona varlıklarını, dosyalarını ve önbelleğini, medya motorlarının bağlamını ve ana iş parçacığında bir kuyruk verir. `KompozActivity` onu çağırır, `KompozApplication` (sürecle başlatmak için bir uygulamanın `<application>`'ındaki `android:name`'i), `KompozService` ve bildirimlerin alıcısı ile iş hizmeti de: uygulamanın arayüzü kapalıyken basılan bir bildirim düğmesi Rust kodunu etkinlik olmadan çalıştırır. `android_app!(App, Content, process = on_start)` süreç başlarken `on_start`'ı bir kez çalıştırır (`set_background_notification_action_handler`, `register_service` için bir yer); `android::runtime::run_on_main_thread` ve `spawn_on_main_thread` işi ana iş parçacığında çalıştırır, orada bir etkinlik olsun ya da olmasın.
+
+Uygulamanın kendi hizmeti, manifest'inde bildirilen bir `dev.kompozr.KompozService` alt sınıfıdır; yaşamı, sınıfın adıyla `register_service` ile kaydedilen bir Rust `BackgroundService`'idir: `on_create`, `on_start_command` (niyetin eylemi, verisi ve düz ekleri; sonucu `StartMode::NotSticky`, `Sticky` ya da `RedeliverIntent`), `on_timeout` (bir ön plan hizmetinin süresi doldu) ve `on_destroy`; `ServiceHandle`'ı onu durdurur.
+
+Süreç yaşarken yok edilen bir etkinlik (manifest'in üstlenmediği bir yapılandırma değişikliği, "Etkinlikleri tutma", sistemin etkinliği geri alması) uygulamayı bitirmez: sonraki etkinliğe aynı kompozisyon verilir, böylece tüm durumu kalır (hatırlanan değerler, görünüm modelleri, eşyordamlar, geri yığını, bir metin alanına yazılanlar); giriş yöntemine yeniden söylenir. Yalnızca etkinliğin kendi nesneleri yenidir. Sistemin öldürdüğü bir süreç sıfırdan başlar, `rememberSaveable`'ın kaydedilen durumu dışında.
+
+Android'de her açılır pencerenin ve iletişim kutusunun kendi `LocalWindowInfo`'su vardır, Compose'un kendi pencereleri gibi: `isWindowFocused` yalnızca en üstteki odaklanabilir olanda doğrudur, böylece bir iletişim kutusunun altındaki içerik onu yanlış okur. Masaüstlerinde açılır pencereler penceresinin katmanlarıdır; içerikleri onunkini okur.
+
 ## WebView
 
 `kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).
