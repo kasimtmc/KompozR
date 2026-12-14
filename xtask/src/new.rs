@@ -220,13 +220,14 @@ fn workspace_facts(root: &Path) -> Result<(String, String), String> {
 
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let o = parse_options(args)?;
-    let root = std::fs::canonicalize(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    // (without Windows' verbatim prefix: a path dependency written `//?/D:/…` is no URL cargo takes)
+    let root = crate::app_crate::canonical(root)?;
     let parent = match &o.path {
         Some(p) => p.clone(),
         None => std::env::current_dir().map_err(|e| format!("the current folder: {e}"))?,
     };
     std::fs::create_dir_all(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    let parent = std::fs::canonicalize(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let parent = crate::app_crate::canonical(&parent)?;
     let dir = parent.join(&o.name);
     if dir.exists() && !o.force && std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(true) {
         return Err(format!("{}: there already (--force writes over its files)", dir.display()));
@@ -319,7 +320,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         write(&dir.join(".cargo/config.toml"), config.as_bytes())?;
     }
     if o.android {
-        android_project(&root, &dir, &values, &crate_name, &id)?;
+        android_project(&root, &dir, &values, &o.name, &id)?;
     }
     write(&dir.join("README.md"), readme(&o, &title, &id, &root, member).as_bytes())?;
     println!("new: {} ({}, {id}) in {}", title, if o.kotlin { "Kotlin's syntax" } else { "Rust's" }, dir.display());
@@ -328,7 +329,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
 }
 
 /// The Android Gradle project (android/): the showcase's, its workspace the app's folder and its crate the app's.
-fn android_project(root: &Path, dir: &Path, values: &[(&str, &str)], crate_name: &str, id: &str) -> Result<(), String> {
+fn android_project(root: &Path, dir: &Path, values: &[(&str, &str)], package: &str, id: &str) -> Result<(), String> {
     let android = dir.join("android");
     let showcase = root.join("examples/showcase/android");
     write(&android.join("settings.gradle.kts"), fill(SETTINGS_GRADLE, values)?.as_bytes())?;
@@ -336,11 +337,15 @@ fn android_project(root: &Path, dir: &Path, values: &[(&str, &str)], crate_name:
     // (cargo-ndk's profile `android`: KompozR's, or the app's own [profile.android] where it is a workspace)
     write(&android.join("gradle.properties"), GRADLE_PROPERTIES.as_bytes())?;
     let mut app = replaced(APP_GRADLE, "rootProject.file(\"../../..\")", "rootProject.file(\"..\")")?;
-    app = replaced(&app, ".orElse(\"showcase\")", &format!(".orElse(\"{crate_name}\")"))?;
+    // (the package's name: cargo's `-p` takes it as it is, `my-app`; its library is `libmy_app.so`)
+    app = replaced(&app, ".orElse(\"showcase\")", &format!(".orElse(\"{package}\")"))?;
     app = replaced(&app, "namespace = \"dev.kompozr.showcase\"", &format!("namespace = \"{id}\""))?;
     app = replaced(&app, "appId ?: \"dev.kompozr.showcase\"", &format!("appId ?: \"{id}\""))?;
-    app =
-        replaced(&app, "if (appId == null && rustCrate != \"showcase\") applicationIdSuffix = \".$rustCrate\"\n", "")?;
+    app = replaced(
+        &app,
+        "if (appId == null && rustCrate != \"showcase\") applicationIdSuffix = \".$rustLibrary\"\n",
+        "",
+    )?;
     app = replaced(
         &app,
         ".orElse(\"KompozR\")",
@@ -426,9 +431,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let values =
             [("name", "my-app"), ("crate", "my_app"), ("title", "My App"), ("kotlin_package", "com.example.my_app")];
-        android_project(&root, &dir, &values, "my_app", "com.example.my_app").unwrap();
+        android_project(&root, &dir, &values, "my-app", "com.example.my_app").unwrap();
         let app = std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap();
-        assert!(app.contains("namespace = \"com.example.my_app\"") && app.contains(".orElse(\"my_app\")"));
+        assert!(app.contains("namespace = \"com.example.my_app\"") && app.contains(".orElse(\"my-app\")"));
         assert!(dir.join("android/app/src/main/kotlin/com/example/my_app/MainActivity.kt").is_file());
         assert!(dir.join("android/gradle/wrapper/gradle-wrapper.jar").is_file());
         let _ = std::fs::remove_dir_all(&dir);

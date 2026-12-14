@@ -90,6 +90,8 @@ pub fn AppNavigation() {
 
 In Rust a `NavHost` whose start is a typed route is `NavHost_of`, and Kotlin's `composable<T> { }` is `graph.kompozable_of::<T>(…)`. Routes made of text (`"profile/{id}"`) are there too, as in Compose.
 
+A destination's deep links (`deepLinks = listOf(navDeepLink<Profile>(basePath = "kompoz://profile"))`) open it when the app is started with one: the program's argument on the desktop (`my-app kompoz://profile/7`), the page's fragment on the web (`…/#kompoz://profile/7`), an intent's data on Android (its activity's intent filter for the scheme). `nav.deepLinkTo(Profile(7))` (Rust: `deep_link_to`) builds that link from a route, its arguments filled in, and `androidIntentUri(link, applicationId)` and `webAddress(page, link)` write it as Android's intent (for a notification's `PendingIntent`) and the web's address. `navigateUp()` goes up as Compose's does on Android: with one destination on the stack (the app opened at it, or the stack popped to it), to the start of its nearest graph that doesn't start with it.
+
 Navigation 3 (`kompoz-navigation3`) is there as well: a back stack you own (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, scenes and their strategies (a single pane and dialogs come with it; an app writes its own `SceneStrategy`, a list-detail or a bottom sheet one, as in Compose). Back and forward events, with the predictive back gesture, go through `kompoz-navigationevent`'s dispatcher: its `NavigationBackHandler`, and activity-compose's `BackHandler` and `PredictiveBackHandler` (in `kompoz-ui`).
 
 ## ViewModel and lifecycle

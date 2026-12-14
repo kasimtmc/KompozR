@@ -14,6 +14,8 @@ val rustAbis: List<String> =
 // The crate whose library the app is (`-Pkompozr.crate=webview`: examples/webview, the WebView's engine checked on
 // Android by `cargo xtask android webview-check`), the showcase's by default; another crate's app is another app.
 val rustCrate: String = providers.gradleProperty("kompozr.crate").orElse("showcase").get()
+// (its library's name, and a name an application id takes: a package's `-` is `_` there, `my-app`'s libmy_app.so)
+val rustLibrary: String = rustCrate.replace('-', '_')
 // Another app packaged in this project (`cargo xtask package android --package <crate>`): its own id, name and version
 // (its [package.metadata.kompoz]), else the showcase's id with the crate's name after it.
 val appId: String? = providers.gradleProperty("kompozr.applicationId").orNull
@@ -31,8 +33,8 @@ android {
 
     defaultConfig {
         applicationId = appId ?: "dev.kompozr.showcase"
-        if (appId == null && rustCrate != "showcase") applicationIdSuffix = ".$rustCrate"
-        manifestPlaceholders["kompozrLibrary"] = rustCrate
+        if (appId == null && rustCrate != "showcase") applicationIdSuffix = ".$rustLibrary"
+        manifestPlaceholders["kompozrLibrary"] = rustLibrary
         manifestPlaceholders["kompozrLabel"] = appLabel
         minSdk = minSdkLevel
         targetSdk = 36
@@ -98,7 +100,7 @@ abstract class CargoNdk : DefaultTask() {
         )
         for (abi in abis.get()) {
             val triple = triples[abi] ?: throw GradleException("no Rust target for the ABI $abi")
-            val library = "lib${crate.get()}.so"
+            val library = "lib${crate.get().replace('-', '_')}.so"
             val built = File(target, "$triple/$profileDir/$library")
             if (!built.isFile) throw GradleException("cargo-ndk left no $built")
             built.copyTo(File(out, "$abi/$library"), overwrite = true)

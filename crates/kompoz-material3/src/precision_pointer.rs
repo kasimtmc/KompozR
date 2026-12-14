@@ -1,7 +1,7 @@
 //! Precision pointer sizing, as Compose's PrecisionPointer.kt: whether components may take their smaller sizes for
 //! a mouse and keyboard (Material's dense desktop sizing), behind [`KompozMaterial3Flags`]'
-//! `is_precision_pointer_component_sizing_enabled`. On the desktop (Compose for desktop's actual) the theme registers
-//! nothing and it stays off; Android's input device listening is the Android platform's (stage 15).
+//! `is_precision_pointer_component_sizing_enabled`. The theme registers nothing on any platform (Compose for desktop's
+//! actual), so it stays off everywhere: Android's input devices aren't listened to for it (docs/limits.md, Android).
 
 use crate::flags::KompozMaterial3Flags;
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of};

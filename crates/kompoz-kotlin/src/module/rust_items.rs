@@ -241,9 +241,21 @@ fn kotlin_doc_line(attrs: &[Attribute]) -> Option<String> {
     None
 }
 
-/// The name a doc line ``Kotlin: `name(…)` `` gives a function (its part before the parameters and any type
-/// parameters).
-fn kotlin_doc_name(attrs: &[Attribute]) -> Option<String> {
+/// What a function's doc line ``Kotlin: `name(p: T = default, vararg q: U): R` `` says: its Kotlin name (the part
+/// before the parameters and any type parameters) and its parameters (name, default, `vararg`), as the API index
+/// reads the API's (xtask's `kotlin_sig`).
+struct KotlinDocSig {
+    name: String,
+    params: Vec<KotlinDocParam>,
+}
+
+struct KotlinDocParam {
+    name: String,
+    default: Option<String>,
+    vararg: bool,
+}
+
+fn kotlin_doc_sig(attrs: &[Attribute]) -> Option<KotlinDocSig> {
     for a in attrs.iter().filter(|a| a.path().is_ident("doc")) {
         let syn::Meta::NameValue(nv) = &a.meta else { continue };
         let syn::Expr::Lit(l) = &nv.value else { continue };
@@ -252,17 +264,92 @@ fn kotlin_doc_name(attrs: &[Attribute]) -> Option<String> {
         let Some(sig) = line.trim().strip_prefix("Kotlin: `").and_then(|r| r.strip_suffix('`')) else { continue };
         let Some(open) = sig.find('(') else { continue };
         let name = sig[..open].split('<').next().unwrap_or_default().trim();
-        if !name.is_empty() {
-            return Some(name.to_string());
+        if name.is_empty() {
+            continue;
         }
+        return Some(KotlinDocSig { name: name.to_string(), params: kotlin_doc_params(&sig[open..]) });
     }
     None
+}
+
+/// The parameters of `(p: T = d, vararg q: U): R` (its text from the opening parenthesis).
+fn kotlin_doc_params(text: &str) -> Vec<KotlinDocParam> {
+    let mut depth = 0i32;
+    let mut close = None;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '<' | '[' | '{' => depth += 1,
+            // (`->` in a function type isn't a bracket)
+            '>' if text[..i].ends_with('-') => {}
+            ')' | '>' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 && c == ')' {
+                    close = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(close) = close else { return Vec::new() };
+    split_top(&text[1..close], ',')
+        .into_iter()
+        .map(|part| part.trim().to_string())
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let (vararg, part) = match part.strip_prefix("vararg ") {
+                Some(p) => (true, p.trim().to_string()),
+                None => (false, part),
+            };
+            let (decl, default) = match split_top(&part, '=').as_slice() {
+                [d, rest @ ..] if !rest.is_empty() => (d.trim().to_string(), Some(rest.join("=").trim().to_string())),
+                _ => (part.clone(), None),
+            };
+            let name = decl.split_once(':').map_or(decl.as_str(), |(n, _)| n).trim().to_string();
+            KotlinDocParam { name, default, vararg }
+        })
+        .collect()
+}
+
+/// `s` split at `sep` outside brackets and quotes (the `=` of `->`, `==`, `<=`, `>=` and `!=` doesn't split).
+fn split_top(s: &str, sep: char) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    let mut part = String::new();
+    let chars: Vec<char> = s.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        if let Some(q) = quote {
+            if c == q && (i == 0 || chars[i - 1] != '\\') {
+                quote = None;
+            }
+            part.push(c);
+            continue;
+        }
+        match c {
+            '"' | '\'' => quote = Some(c),
+            '(' | '[' | '{' | '<' => depth += 1,
+            '>' if i > 0 && chars[i - 1] == '-' => {}
+            ')' | ']' | '}' | '>' => depth -= 1,
+            _ => {}
+        }
+        let operator = c == '='
+            && (matches!(chars.get(i + 1), Some('=' | '>')) || i > 0 && matches!(chars[i - 1], '=' | '<' | '>' | '!'));
+        if c == sep && depth == 0 && !operator {
+            out.push(std::mem::take(&mut part));
+        } else {
+            part.push(c);
+        }
+    }
+    out.push(part);
+    out
 }
 
 /// A function or method: a method when it takes `self` (its receiver by how), else a free or associated function.
 fn function(attrs: &[Attribute], sig: &Signature, owner: &str, via: &str, module: &str, named: bool) -> RustItem {
     let rust = unraw(&sig.ident);
-    let kotlin = kotlin_doc_name(attrs).unwrap_or_else(|| camel(&rust));
+    let doc = kotlin_doc_sig(attrs);
+    let kotlin = doc.as_ref().map_or_else(|| camel(&rust), |d| d.name.clone());
     let receiver = match sig.inputs.first() {
         Some(FnArg::Receiver(r)) => match &r.kind {
             syn::ReceiverKind::Reference(_, _, Some(_)) => Receiver::RefMut,
@@ -275,18 +362,37 @@ fn function(attrs: &[Attribute], sig: &Signature, owner: &str, via: &str, module
     let mut it = base(&kotlin, &rust, kind, owner, module);
     it.via = via.to_string();
     it.receiver = receiver;
-    for arg in &sig.inputs {
-        let FnArg::Typed(pt) = arg else { continue };
+    let typed: Vec<&syn::PatType> =
+        sig.inputs.iter().filter_map(|a| if let FnArg::Typed(pt) = a { Some(pt) } else { None }).collect();
+    for (i, pt) in typed.iter().enumerate() {
         let name = match &*pt.pat {
             syn::Pat::Ident(pi) => unraw(&pi.ident),
             other => text(other.to_token_stream()),
         };
-        it.params.push(RustParam {
+        let mut p = RustParam {
             kotlin: camel(&name),
             rust: name,
             ty: text(pt.ty.to_token_stream()),
             default: param_default(&pt.attrs),
-        });
+            kotlin_default: None,
+            vararg: false,
+        };
+        // ((stage 19) the doc line's parameter: by name where it names it, else by place, when it writes as many)
+        if let Some(doc) = &doc {
+            let found = doc
+                .params
+                .iter()
+                .find(|k| k.name == p.kotlin)
+                .or_else(|| (doc.params.len() == typed.len()).then(|| &doc.params[i]));
+            if let Some(k) = found {
+                p.kotlin = k.name.clone();
+                p.vararg = k.vararg;
+                if p.default.is_none() {
+                    p.kotlin_default = k.default.clone();
+                }
+            }
+        }
+        it.params.push(p);
     }
     it.ret = match &sig.output {
         ReturnType::Default => "()".to_string(),
@@ -588,6 +694,39 @@ mod tests {
         let ty = find(&items, "TextStyle", "TextStyle", Kind::Value);
         assert_eq!((ty.kotlin.as_str(), ty.ret.as_str(), ty.flags), ("TextStyle", "TextStyle", 0));
         assert!(!items.iter().any(|i| i.rust.starts_with("private")));
+    }
+
+    /// (stage 19) A function's doc line `Kotlin: name(…)` gives its parameters Kotlin's names, Kotlin defaults and
+    /// `vararg` (an `Any?` one too), by name where it names them, else by place.
+    #[test]
+    fn doc_line_parameters() {
+        let items = rust_items(
+            r#"
+            /// Kotlin: `logAll(tag: String = "app", vararg args: Any?)`
+            pub fn log_all(tag: &str, args: Vec<Option<Rc<dyn KtObject>>>) -> String { String::new() }
+            /// Kotlin: `joinWith(separator: String = ", ", vararg parts: String): String`
+            pub fn join_with(sep: &str, words: &[String]) -> String { String::new() }
+            /// Kotlin: `scaled(vararg factors: Float = floatArrayOf(1f, 2f))`
+            pub fn scaled(#[default(vec![1.0])] factors: Vec<f32>) {}
+            "#,
+            "",
+        );
+        let params = |rust: &str| {
+            find(&items, "", rust, Kind::Function)
+                .params
+                .iter()
+                .map(|p| (p.kotlin.clone(), p.kotlin_default.clone(), p.vararg))
+                .collect::<Vec<_>>()
+        };
+        let s = |t: &str| t.to_string();
+        assert_eq!(find(&items, "", "log_all", Kind::Function).kotlin, "logAll");
+        assert_eq!(params("log_all"), [(s("tag"), Some(s("\"app\"")), false), (s("args"), None, true)]);
+        // (named otherwise in Rust: by place)
+        assert_eq!(params("join_with"), [(s("separator"), Some(s("\", \"")), false), (s("parts"), None, true)]);
+        // (a Rust default wins over the doc line's)
+        let f = find(&items, "", "scaled", Kind::Function);
+        assert_eq!((f.params[0].default.as_deref(), f.params[0].kotlin_default.as_deref()), (Some("vec![1.0]"), None));
+        assert!(f.params[0].vararg);
     }
 
     #[test]

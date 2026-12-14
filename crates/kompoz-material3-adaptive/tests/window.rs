@@ -132,7 +132,7 @@ fn current_window_adaptive_info_follows_the_window() {
     assert_eq!(large.window_size_class, WindowSizeClass(W, HE));
     assert_eq!((dp, px), (DpSize::new(700.dp(), 1000.dp()), IntSize::new(700, 1000)));
     // The desktop's posture: the default one (Compose for desktop's `calculatePosture`; the C++ read its host's
-    // media posture — Compose's posture comes from Android's folding features, stage 15's platform).
+    // media posture — Compose's posture comes from Android's folding features, which KompozR's Android host doesn't read yet).
     assert_eq!(info.window_posture, Posture());
     rule.host().set_media_info(MediaInfo { window_posture: media_query::Posture::Tabletop, ..MediaInfo::default() });
     rule.wait_for_idle();

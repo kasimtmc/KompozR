@@ -5,8 +5,9 @@
 //! `crates/kompoz-material3-adaptive/src/layout/internal/l10n/` (committed) by the converter `material3-strings`
 //! uses (crate::compose_l10n).
 //!
-//! Its sources jar isn't in Gradle's cache: it is read from `~/.cache/compose-src/cmp-adaptive-1.2.0/`; `--check`
-//! converts and compares where the jar is, and says it skipped where it isn't (CI).
+//! Its sources jar isn't in Gradle's cache: it is read from `~/.cache/compose-src/cmp-adaptive-1.2.0/` (or found as the
+//! other generators find theirs: crate::jar); `--check` converts and compares where the jar is, and says it skipped
+//! where it isn't (unless `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
 use crate::compose_l10n::{Spec, convert};
 use crate::jar::Jar;
@@ -15,6 +16,10 @@ use std::path::{Path, PathBuf};
 const OUT: &str = "crates/kompoz-material3-adaptive/src/layout/internal/l10n";
 /// The sources jar, under the home directory.
 const JAR: &str = ".cache/compose-src/cmp-adaptive-1.2.0/adaptive-layout-desktop-1.2.0-sources.jar";
+/// Its Maven coordinates (where else it is looked for: CI fetches it into `~/.cache/compose-src/ci/`).
+const GROUP: &str = "org.jetbrains.compose.material3.adaptive";
+const ARTIFACT: &str = "adaptive-layout-desktop";
+const VERSION: &str = "1.2.0";
 
 const SPEC: Spec = Spec {
     task: "adaptive-strings",
@@ -27,12 +32,11 @@ const SPEC: Spec = Spec {
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let jar = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(JAR)).filter(|p| p.is_file());
+    let jar = jar.or_else(|| Jar::find(GROUP, ARTIFACT, VERSION, "-sources.jar"));
     let Some(jar) = jar else {
-        if check {
-            println!("adaptive-strings: skipped (no ~/{JAR})");
-            return Ok(());
-        }
-        return Err(format!("no ~/{JAR}"));
+        let what =
+            format!("no {GROUP}:{ARTIFACT}:{VERSION} sources jar in ~/{JAR}, Gradle's cache or ~/.cache/compose-src");
+        return crate::jar::missing("adaptive-strings", &what, check);
     };
     let jar = Jar::open(&jar)?;
     let files = convert(&jar, &SPEC, &Vec::new())?;

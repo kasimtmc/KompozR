@@ -469,6 +469,11 @@ impl TypeText<'_, '_> {
                 _ => Ty::Unknown,
             };
         }
+        // ((stage 19) Kotlin's `Any` in a type's text without spaces, `Option<Rc<dynKtObject>>` — a parameter's
+        // `plain_type_text`, an app's Rust function's `vararg args: Any?` —: the trait object still)
+        if self.rest().starts_with("dynKtObject") || self.rest().starts_with("dynkt::KtObject") {
+            self.at += "dyn".len();
+        }
         if self.eat("dyn ") || self.eat("impl ") {
             let w = self.word();
             let w = w.rsplit("::").next().unwrap_or("").to_string();

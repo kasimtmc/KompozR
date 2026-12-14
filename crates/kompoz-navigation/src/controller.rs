@@ -1682,10 +1682,29 @@ impl NavController {
         }
     }
 
-    /// Goes up (Kotlin's `navigateUp`): pops when there is more than one destination on the stack; with one
-    /// there is nothing to go up to on the desktop (Android starts the parent's activity): false.
+    /// Goes up (Kotlin's `navigateUp`): pops when there is more than one destination on the stack. With one — the
+    /// app opened at it by a deep link, or the stack popped to it —, as Compose's Android controller does, the
+    /// stack starts over at its nearest graph whose start destination it isn't (that graph's start destination,
+    /// the graphs on the way and their start destinations below it, the destination's arguments given them: the
+    /// stack a deep link to that graph makes; Android relaunches its activity with that stack). False on the start
+    /// destination of every graph it is in: nothing is above it (the platform's back, an activity's parent, is the
+    /// app's).
     pub fn navigate_up(&self) -> bool {
-        if self.destination_count_on_back_stack() == 1 { false } else { self.pop_back_stack() }
+        if self.destination_count_on_back_stack() != 1 {
+            return self.pop_back_stack();
+        }
+        let Some(entry) = self.current_back_stack_entry() else { return false };
+        let current = entry.destination();
+        let mut id = current.id();
+        let mut parent = current.parent();
+        while let Some(graph) = parent {
+            if graph.start_destination_id() != id {
+                return self.handle_deep_link_match(&graph.as_destination(), entry.arguments());
+            }
+            id = graph.id();
+            parent = graph.as_destination().parent();
+        }
+        false
     }
 
     /// How many entries of destinations that aren't graphs it has (what a NavHost's back handler is enabled by).
@@ -1720,6 +1739,58 @@ impl NavController {
             Some(m) => self.handle_deep_link_match(&m.destination(), m.matching_args()),
             None => false,
         }
+    }
+
+    /// A link that opens the app at `route`'s destination with its arguments (KompozR's own, Navigation 2's Android
+    /// `NavDeepLinkBuilder`'s idea): the first of the destination's deep links whose URI pattern its arguments
+    /// fill (`kompoz://item/{id}` → `kompoz://item/42`; a wildcard's pattern never), which
+    /// [`handle_deep_link_uri`](Self::handle_deep_link_uri) opens. Given to the app as each platform opens it: on the
+    /// desktop the program's argument, on the web its page's fragment ([`web_address`](crate::web_address)), on
+    /// Android an intent's data ([`android_intent_uri`](crate::android_intent_uri), a notification's
+    /// `PendingIntent`'s). None if the destination has no deep link the arguments fill, or nothing matches `route`
+    /// (or before a graph is set). `route`: a route's path, a typed route's value, a deep link's URI (as it is).
+    ///
+    /// Kotlin: `deepLinkTo(route: String): String?`
+    pub fn deep_link_to(&self, route: impl IntoNavTarget) -> Option<String> {
+        self.0.graph.borrow().as_ref()?;
+        let route = match route.into_nav_target() {
+            NavTarget::Route(r) => r,
+            NavTarget::Object(o) => {
+                let id = hash_code_of(o.route_descriptor());
+                let destination =
+                    self.find_destination_comprehensive(&self.graph().as_destination(), id, true, None)?;
+                generate_route_with_args(&*o, &destination.arguments().types())
+            }
+            NavTarget::Uri(u) => return Some(u.to_string()),
+            NavTarget::Request(r) => return r.uri().map(|u| u.to_string()),
+        };
+        let root = self.graph();
+        let m = root.match_route_comprehensive(&route, true, true, &root.as_destination())?;
+        let destination = m.destination();
+        let args = destination.add_in_default_args(m.matching_args().as_ref()).unwrap_or_default();
+        let types = destination.arguments().types();
+        let values = |name: &str| -> Option<Vec<String>> {
+            if !crate::saved_state::contains(&args, name) {
+                return None;
+            }
+            match types.iter().find(|(n, _)| n == name) {
+                Some((_, t)) => {
+                    let value = t.erased().get_any(&args, name);
+                    Some(
+                        t.erased()
+                            .serialize_values_any(value.as_deref())
+                            .unwrap_or_else(|| vec![t.erased().serialize_any(value.as_deref())]),
+                    )
+                }
+                None => crate::saved_state::BundleGetters::get_string(&args, name)
+                    .map(|s| vec![crate::uri::encode(&s, None)]),
+            }
+        };
+        destination
+            .deep_links()
+            .iter()
+            .filter_map(|link| crate::app_link::fill_uri_pattern(&link.uri_pattern()?, &values))
+            .find(|uri| destination.has_deep_link(&NavUri::new(uri)))
     }
 
     /// Whether `link` would be handled (a deep link's URI or a route's path of its graph).

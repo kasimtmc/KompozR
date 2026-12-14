@@ -34,6 +34,17 @@ fn main() -> ExitCode {
 }
 ```
 
+The Kotlin calls a Rust function with its parameters' names in camelCase. A `Kotlin:` line in its doc comment says more, written as Kotlin declares the function: other names, Kotlin defaults (a Rust `#[default]` wins over one), and a `vararg` parameter, which the Rust takes as a `Vec<T>` or a `&[T]`. The Kotlin then gives it any number of values, a spread array (`*words`, a Kotlin `vararg` passed on) or, by name, an array; `vararg args: Any?` takes a `Vec<Option<Rc<dyn KtObject>>>`, each value made Kotlin's object (`null` a `None`):
+
+```rust
+/// Kotlin: `joinWith(separator: String = "-", vararg parts: String): String`
+pub fn join_with(sep: &str, words: Vec<String>) -> String {
+    words.join(sep)
+}
+```
+
+`joinWith(", ", "a", "b")`, `joinWith()`, `joinWith(parts = arrayOf("p", "q"))` and, in a Kotlin function `fun f(vararg words: String)`, `joinWith("/", "start", *words)` all call it.
+
 ## What is translated
 
 Composables and everything Compose's API takes (named and default arguments, trailing lambdas, receivers such as `RowScope.() -> Unit`, `Modifier` chains, `by` delegates to state), and Kotlin itself: classes (data, enum, sealed, open, abstract, inner, generic, with declaration-site variance), interfaces, objects and companions, extension functions and properties, operators, overloads, `when`, `try`/`catch`/`finally` and `throw`, `return@label` out of lambdas, `suspend` functions and coroutines, `Flow`, scope functions, the standard library's collections and strings, `kotlin.time.Duration`, `@Preview` and `@PreviewParameter`.

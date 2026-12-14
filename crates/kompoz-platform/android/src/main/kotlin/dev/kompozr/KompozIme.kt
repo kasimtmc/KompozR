@@ -78,7 +78,7 @@ internal class KompozIme(private val view: KompozView) {
 
     /** The app's state for the Editable that came during a batch of edits (and whether one of them asked the input
      * method to start over): applied after it. */
-    private var pendingUpdate: Triple<ByteArray, IntArray, Boolean>? = null
+    private var pendingUpdate: Triple<String, IntArray, Boolean>? = null
 
     /** What marks a composition in the Editable (BaseInputConnection's own spans, set through one over it). */
     private val spans = object : BaseInputConnection(view, true) {
@@ -110,12 +110,12 @@ internal class KompozIme(private val view: KompozView) {
     /** A field's session shown (or the same one again: its keyboard asked for), the input method restarted for it. */
     fun show(
         session: Int,
-        text: ByteArray,
+        text: String,
         offsets: IntArray,
         inputType: Int,
         imeOptions: Int,
-        privateImeOptions: ByteArray?,
-        hintLocales: ByteArray?,
+        privateImeOptions: String?,
+        hintLocales: Array<String>?,
         flags: Int,
     ) {
         pendingHide?.let { view.removeCallbacks(it) }
@@ -124,11 +124,11 @@ internal class KompozIme(private val view: KompozView) {
         this.session = session
         this.inputType = inputType
         this.imeOptions = imeOptions
-        this.privateImeOptions = privateImeOptions?.let { String(it) }
-        this.hintLocales = hintLocales?.let { LocaleList.forLanguageTags(String(it).replace('\n', ',')) }
+        this.privateImeOptions = privateImeOptions
+        this.hintLocales = hintLocales?.let { LocaleList.forLanguageTags(it.joinToString(",")) }
         acceptsContent = flags and 1 != 0
         stylusHandwriting = flags and 2 != 0
-        setEditable(String(text), offsets)
+        setEditable(text, offsets)
         extractedTextToken = -1
         cursorMonitor = false
         if (!view.hasFocus()) view.requestFocus()
@@ -142,15 +142,14 @@ internal class KompozIme(private val view: KompozView) {
      * its composing and suggestions anew), else told where the selection is (a key the input method sent, as Gboard's
      * held delete: restarting would stop its repeat after the first).
      */
-    fun update(session: Int, text: ByteArray, offsets: IntArray, restart: Boolean) {
+    fun update(session: Int, text: String, offsets: IntArray, restart: Boolean) {
         if (session != this.session) return
         if ((connection?.batchDepth ?: 0) > 0) {
             pendingUpdate = Triple(text, offsets, restart || pendingUpdate?.third == true)
             return
         }
-        val newText = String(text)
-        val textChanged = editable.toString() != newText
-        setEditable(newText, offsets)
+        val textChanged = editable.toString() != text
+        setEditable(text, offsets)
         if (textChanged && restart) {
             imm.restartInput(view)
         } else {

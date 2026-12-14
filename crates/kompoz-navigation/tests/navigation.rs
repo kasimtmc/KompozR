@@ -520,3 +520,88 @@ fn entries_have_view_models_with_their_arguments_saved_and_cleared_with_them() {
     });
     assert_eq!(CLEARED.with(|c| c.get()), 1);
 }
+
+// ---- Going up, and links to destinations ----
+
+/// `navigateUp` with one destination on the stack (opened at it, or popped to it) goes to its nearest graph whose
+/// start destination it isn't, the stack a deep link there makes, as Compose's Android controller relaunches its
+/// activity with it; on the start destination of every graph it is in, there is nothing above: false.
+#[test]
+fn navigate_up_from_a_lone_destination_goes_to_its_parent() {
+    let nav = controller();
+    nav.set_graph(tab_graph(&nav));
+    assert!(!nav.navigate_up() && stack_of(&nav) == "home");
+    nav.navigate_with("item/3", |o| o.pop_up_to("home", |p| p.set_inclusive(true)));
+    assert_eq!(stack_of(&nav), "[list] item/{n}");
+    assert!(nav.navigate_up());
+    assert_eq!(stack_of(&nav), "home [list] list/all");
+    let n = nav.current_back_stack_entry().and_then(|e| e.arguments()).and_then(|a| a.get_string("n"));
+    assert_eq!(n.as_deref(), Some("3"));
+    // (a graph's start destination alone: up past its graph)
+    nav.navigate_with("list/all", |o| o.pop_up_to("home", |p| p.set_inclusive(true)));
+    assert_eq!(stack_of(&nav), "[list] list/all");
+    assert!(nav.navigate_up() && stack_of(&nav) == "home");
+    nav.navigate_with("settings", |o| o.pop_up_to("home", |p| p.set_inclusive(true)));
+    assert!(nav.navigate_up() && stack_of(&nav) == "home");
+    // (more than one: a pop)
+    nav.navigate("settings");
+    assert!(nav.navigate_up() && stack_of(&nav) == "home" && !nav.navigate_up());
+}
+
+#[derive(Route, Clone, PartialEq, Debug)]
+struct Article {
+    id: i32,
+    #[route(default = "news".to_string())]
+    section: String,
+}
+
+/// A link that opens the app at a destination: its deep link's pattern filled with the route's arguments, the
+/// one `handle_deep_link_uri` opens; as Android's intent and the web's address give it the app.
+#[test]
+fn a_destination_s_deep_link_is_built_from_its_route() {
+    let nav = controller();
+    nav.set_graph(nav.create_graph("home", None, |g| {
+        screen(g, "home");
+        let mut item = NavDestinationBuilder::new(test_navigator(g), Some("item/{n}?tag={tag}".into()));
+        item.argument("n", |a| a.set_type(NavType::IntType));
+        item.argument("tag", |a| {
+            a.set_type(NavType::StringType);
+            a.set_nullable(true);
+            a.set_default_value_null();
+        });
+        item.deep_link("kompoz://item/{n}?tag={tag}");
+        g.destination(item);
+        let mut article = NavDestinationBuilder::new_of::<Article>(test_navigator(g), TypeMap::default());
+        article.deep_link_of::<Article>("https://example.com/article");
+        g.destination(article);
+        screen(g, "settings");
+        let mut files = NavDestinationBuilder::new(test_navigator(g), Some("files".into()));
+        files.deep_link("kompoz://files/.*");
+        g.destination(files);
+    }));
+    assert_eq!(nav.deep_link_to("item/42").as_deref(), Some("kompoz://item/42"));
+    assert_eq!(nav.deep_link_to("item/42?tag=a%20b").as_deref(), Some("kompoz://item/42?tag=a%20b"));
+    let typed = nav.deep_link_to(Article { id: 7, section: "sport & more".into() }).expect("a link");
+    assert_eq!(typed, "https://example.com/article/7?section=sport%20%26%20more");
+    // (no deep link, one of a wildcard, no destination: none)
+    assert_eq!(nav.deep_link_to("settings"), None);
+    assert_eq!(nav.deep_link_to("files"), None);
+    assert_eq!(nav.deep_link_to("nowhere"), None);
+    // The link opens the destination with its arguments.
+    assert!(nav.handle_deep_link_uri(&typed));
+    let entry = nav.current_back_stack_entry().expect("the article");
+    assert_eq!(entry.to_route::<Article>(), Article { id: 7, section: "sport & more".into() });
+    assert!(nav.handle_deep_link_uri("kompoz://item/42?tag=a%20b"));
+    let entry = nav.current_back_stack_entry().expect("the item");
+    let args = entry.arguments().expect("its arguments");
+    assert_eq!((args.get_int("n"), args.get_string("tag").as_deref()), (42, Some("a b")));
+    // As each platform opens the app with it.
+    assert_eq!(
+        android_intent_uri("kompoz://item/42", "dev.kompozr.showcase"),
+        "intent://item/42#Intent;scheme=kompoz;action=android.intent.action.VIEW;package=dev.kompozr.showcase;end"
+    );
+    assert_eq!(
+        web_address("https://example.com/app/", "kompoz://item/42"),
+        "https://example.com/app/#kompoz://item/42"
+    );
+}

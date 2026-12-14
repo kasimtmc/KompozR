@@ -34,6 +34,17 @@ fn main() -> ExitCode {
 }
 ```
 
+Kotlin bir Rust fonksiyonunu parametrelerinin camelCase adlarıyla çağırır. Belge yorumundaki bir `Kotlin:` satırı, fonksiyonu Kotlin'in bildirdiği gibi yazarak daha fazlasını söyler: başka adlar, Kotlin varsayılanları (bir Rust `#[default]`'u bunlardan önce gelir) ve Rust'ın bir `Vec<T>` ya da `&[T]` olarak aldığı bir `vararg` parametresi. Kotlin ona istediği sayıda değer, yayılmış bir dizi (`*words`, aktarılan bir Kotlin `vararg`'ı) ya da adıyla bir dizi verir; `vararg args: Any?` bir `Vec<Option<Rc<dyn KtObject>>>` alır, her değer Kotlin'in nesnesi yapılır (`null` bir `None`):
+
+```rust
+/// Kotlin: `joinWith(separator: String = "-", vararg parts: String): String`
+pub fn join_with(sep: &str, words: Vec<String>) -> String {
+    words.join(sep)
+}
+```
+
+`joinWith(", ", "a", "b")`, `joinWith()`, `joinWith(parts = arrayOf("p", "q"))` ve bir Kotlin fonksiyonunda (`fun f(vararg words: String)`) `joinWith("/", "start", *words)` hepsi onu çağırır.
+
 ## Neler çevrilir
 
 Oluşturulabilirler ve Compose'un API'sinin aldığı her şey (adlı ve varsayılan bağımsız değişkenler, sondaki lambdalar, `RowScope.() -> Unit` gibi alıcılar, `Modifier` zincirleri, duruma `by` ile devretme) ve Kotlin'in kendisi: sınıflar (data, enum, sealed, open, abstract, inner, soysal, bildirim yerinde değişkenlikle), arayüzler, nesneler ve eşlik eden nesneler, uzantı işlevleri ve özellikleri, işleçler, aşırı yüklemeler, `when`, `try`/`catch`/`finally` ve `throw`, lambdalardan `return@label`, `suspend` işlevler ve eşyordamlar, `Flow`, kapsam işlevleri, standart kitaplığın koleksiyonları ve dizgileri, `kotlin.time.Duration`, `@Preview` ve `@PreviewParameter`.

@@ -3,8 +3,9 @@
 //! listed from the zip's central directory, stored or deflated ones read (miniz_oxide inflates).
 //!
 //! The jars are on the machine that generates (Gradle's cache, `~/.gradle/caches/modules-2/files-2.1`, or the
-//! sources downloaded by hand into `~/.cache/compose-src/<anything>/`), not on CI: a generator's `--check` checks
-//! only where its jar is.
+//! sources downloaded by hand into `~/.cache/compose-src/<anything>/`); a generator's `--check` checks only where its
+//! jar is, unless `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` makes a missing one a failure (CI, which fetches them into
+//! `~/.cache/compose-src/ci/` first: [`missing`]).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +23,21 @@ struct Entry {
     compressed_size: usize,
     size: usize,
     local_header: usize,
+}
+
+/// What a generator does where its sources (`what`) aren't here: `--check` says it skipped (`task: skipped (…)`),
+/// unless `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` (CI, which fetched them: one not found there is a broken fetch, not a
+/// machine without them); generating fails.
+pub fn missing(task: &str, what: &str, check: bool) -> Result<(), String> {
+    if check && !sources_required() {
+        println!("{task}: skipped ({what})");
+        return Ok(());
+    }
+    Err(format!("{task}: {what}"))
+}
+
+fn sources_required() -> bool {
+    std::env::var("KOMPOZ_COMPOSE_SOURCES_REQUIRED").is_ok_and(|v| v == "1")
 }
 
 impl Jar {

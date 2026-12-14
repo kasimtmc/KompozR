@@ -578,3 +578,10 @@ harness = false
 [[test]]
 name = "kotlin_proofs"
 harness = false
+
+# (stage 19) Kotlin varargs and the app's own Rust functions: a Rust function declaring `vararg` (an `Any?` one too) in
+# its `Kotlin:` doc line, called with several arguments, and a Kotlin function's vararg forwarded to it (a spread)
+# or to one taking a list.
+[[test]]
+name = "kotlin_user_vararg"
+harness = false

@@ -69,6 +69,7 @@ mod adaptive_strings;
 mod android;
 #[path = "../../crates/kompoz-macros/src/api_index.rs"]
 mod api_index;
+mod app_crate;
 mod components_list;
 mod compose_l10n;
 mod compose_ui_strings;

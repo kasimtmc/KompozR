@@ -37,6 +37,61 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   storage sealed with AES-GCM by a non-exportable Android Keystore key. Not on the web (`Unavailable`). Tests set a
   `MemorySecretBackend`.
 
+### Navigation
+
+- `navigateUp()` goes up as Compose's Android controller does: with one destination on the stack (the app opened at
+  it by a deep link, or the stack popped to it), the stack starts over at its nearest graph that doesn't start with
+  it (that graph's start destination, with the graphs and start destinations below it), instead of giving false;
+  false only on the start destination of every graph it is in.
+- `NavController.deepLinkTo(route)` (Rust: `deep_link_to`) builds the link that opens the app at a destination: its
+  deep link's pattern filled with the route's arguments (a typed route's value too). `androidIntentUri(link,
+  applicationId)` writes it as Android's intent URI (`Intent.parseUri` makes the intent a notification's
+  `PendingIntent` takes), `webAddress(page, link)` as the web app's address; on the desktop it is the program's
+  argument.
+- Decided, in docs/limits.md: Navigation 2's Android-only API (XML graphs, Safe Args, `ActivityNavigator`,
+  `NavDeepLinkBuilder`) is not ported; its useful ideas are.
+
+### Kotlin syntax
+
+- An app's Rust function takes a Kotlin `vararg`: its doc comment's `Kotlin:` line declares it
+  (``/// Kotlin: `joinWith(separator: String = "-", vararg parts: String): String` ``), its parameters' Kotlin names
+  and defaults too, and the Rust takes a `Vec<T>` or a `&[T]`. The Kotlin gives it values, a spread array (a Kotlin
+  function's own `vararg` passed on, `*words`) or an array by name; `vararg args: Any?` takes each value as Kotlin's
+  object (`Vec<Option<Rc<dyn KtObject>>>`).
+
+### Android
+
+- `kompoz_platform::android::jni` reads and makes Java strings as the UTF-16 they are (`Env::string`,
+  `Env::new_string`: emoji and every other character outside the BMP intact, never JNI's modified UTF-8), string
+  arrays (`Env::strings`, `Env::new_strings`) and calls static methods returning an int (`Env::call_static_int`).
+  The file dialogs and `content://` files (KompozFiles) and the input method's text, private options and hint
+  locales cross as strings and string arrays with them instead of UTF-8 byte arrays and NUL- or newline-joined lists.
+- An app built for x86_64 (the emulator, Chromebooks) or 32-bit Arm with nasm installed links: the AV1 decoder's
+  assembly referred to Rust tables a shared library exports, which the linker refused ("relocation R_X86_64_PC32
+  cannot be used against symbol"); they are hidden from the library now, so `KOMPOZ_AV1_NO_ASM` isn't needed.
+
+### Tools
+
+- `cargo xtask dev` (desktop, web, Android) and `cargo xtask preview` take an app made with `cargo xtask new` outside
+  KompozR's workspace: `--manifest-path <Cargo.toml>`, or its own folder's Cargo.toml where `cargo kompoz dev` runs.
+  It is built and watched in its own workspace, its session's files kept in its own target directory, and `dev android`
+  builds its own Android project (`new --android`'s `android/`), its id and activity its own.
+- An app whose package name has a `-` (`my-app`) builds for Android: the Gradle build asked cargo for the package
+  `my_app` (cargo has none) and an application id with a `-` (Android takes none); the package is asked by its name,
+  the library and the id's suffix have a `_`.
+- On Windows, `cargo xtask new` outside KompozR's workspace wrote its KompozR dependencies' paths with the verbatim
+  prefix (`//?/D:/…`), which cargo refuses, and `package --manifest-path` gave cargo such a manifest path: both plain
+  paths now.
+- CI checks every generator's output: `wayland`, `material3-tokens`, `material3-strings`, `adaptive-strings`,
+  `compose-ui-strings` and `material-icons` beside the others, on Compose's sources fetched at pinned versions and
+  checksums (`.github/compose-sources.sha256`); `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` makes a generator whose sources
+  aren't there fail its `--check` instead of skipping.
+
+### Documentation
+
+- The known limits name Android 14's own dynamic scheme colors as not read (every version takes Android 12's
+  mapping); the API docs that still pointed open Android work at a past stage say what is there now.
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

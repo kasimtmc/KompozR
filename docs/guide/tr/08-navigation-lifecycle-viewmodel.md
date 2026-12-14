@@ -90,6 +90,8 @@ pub fn AppNavigation() {
 
 Rust'ta başlangıcı türlü bir rota olan `NavHost`, `NavHost_of`'tur; Kotlin'in `composable<T> { }`'i `graph.kompozable_of::<T>(…)` olur. Metinden rotalar (`"profile/{id}"`) da Compose'daki gibi vardır.
 
+Bir hedefin derin bağlantıları (`deepLinks = listOf(navDeepLink<Profile>(basePath = "kompoz://profile"))`), uygulama onlardan biriyle başlatıldığında o hedefi açar: masaüstünde programın bağımsız değişkeni (`my-app kompoz://profile/7`), webde sayfanın parça kısmı (`…/#kompoz://profile/7`), Android'de bir niyetin verisi (etkinliğin o şema için niyet süzgeci). `nav.deepLinkTo(Profile(7))` (Rust'ta `deep_link_to`) bu bağlantıyı bir rotadan, bağımsız değişkenleri doldurularak yapar; `androidIntentUri(link, applicationId)` ve `webAddress(page, link)` onu Android'in niyeti (bir bildirimin `PendingIntent`'i için) ve webin adresi olarak yazar. `navigateUp()`, Compose'un Android'de yaptığı gibi yukarı gider: yığında tek hedef varken (uygulama onda açılmış ya da yığın ona kadar boşaltılmışken), onunla başlamayan en yakın grafiğin başına.
+
 Navigation 3 (`kompoz-navigation3`) da vardır: sizin tuttuğunuz bir geri yığını (`rememberNavBackStack`), `NavDisplay`, `entryProvider`, sahneler ve stratejileri (tek bölme ve iletişim pencereleri onunla gelir; liste-ayrıntı ya da alt sayfa gibi bir `SceneStrategy`'yi uygulama, Compose'daki gibi kendisi yazar). Öngörülü geri hareketiyle geri ve ileri olayları `kompoz-navigationevent`'in dağıtıcısından geçer: onun `NavigationBackHandler`'ı, activity-compose'un `BackHandler`'ı ve `PredictiveBackHandler`'ı (`kompoz-ui`'de).
 
 ## ViewModel ve yaşam döngüsü

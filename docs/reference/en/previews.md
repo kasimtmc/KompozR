@@ -96,6 +96,7 @@ cargo xtask preview -p counter             # lists them; type a number to open o
 cargo xtask preview -p counter list
 cargo xtask preview -p counter "CounterPreview - Dark"
 cargo xtask preview -p counter render out/ --file src/counter.rs
+cargo kompoz preview                       # in the folder of an app made elsewhere (or --manifest-path <Cargo.toml>)
 ```
 
 `KOMPOZ_PREVIEW_LIST=1` lists the program's previews; `KOMPOZ_PREVIEW_RENDER=<dir>` draws them headless into PNGs (those of `KOMPOZ_PREVIEW_FILE`, or the one `KOMPOZ_PREVIEW` names, or all) with an index, `previews.tsv`, and ends. A PNG is the preview's own size (its content's, cut to it, or the size it asks), at its device's density (a phone's 420 dpi without one; `KOMPOZ_PREVIEW_SCALE` instead).

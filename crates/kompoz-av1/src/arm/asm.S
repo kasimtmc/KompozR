@@ -366,6 +366,7 @@ EXTERN\name:
         .hidden X(mc_subpel_filters)
         .hidden X(mc_warp_filter)
         .hidden X(obmc_masks)
+        .hidden X(sgr_x_by_x)
         .hidden X(sm_weights)
 #endif
 

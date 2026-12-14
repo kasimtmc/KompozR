@@ -119,7 +119,8 @@ pub struct ModuleSource {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RustItem {
     /// Kotlin's name: the Rust one in camelCase for functions, methods and fields (`set_title` → `setTitle`),
-    /// PascalCase and constants as they are, or what a doc line ``Kotlin: `name(…)` `` says.
+    /// PascalCase and constants as they are, or what a doc line ``Kotlin: `name(…)` `` says (whose parameters, where
+    /// it writes them, give theirs Kotlin's names, defaults and `vararg`: see [`RustParam`]).
     pub kotlin: String,
     pub rust: String,
     pub kind: crate::index::Kind,
@@ -154,4 +155,10 @@ pub struct RustParam {
     pub ty: String,
     /// A `#[default(expr)]`'s expression (Rust's text).
     pub default: Option<String>,
+    /// (stage 19) The function's doc line ``Kotlin: `name(p: T = default, …)` ``'s default for it: a Kotlin
+    /// expression, translated where a call leaves the parameter out (as the API index's are).
+    pub kotlin_default: Option<String>,
+    /// (stage 19) Its doc line declares it `vararg` (``Kotlin: `log(vararg args: Any?)` ``): Kotlin passes it as
+    /// several arguments (or a spread, `*xs`), Rust takes them as one `Vec` (or slice).
+    pub vararg: bool,
 }

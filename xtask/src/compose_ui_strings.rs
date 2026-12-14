@@ -11,7 +11,7 @@
 //!   takes for the languages KompozR has no texts of its own in.
 //!
 //! It reads the aar from Gradle's cache or `~/.cache/compose-src/` (crate::jar); `--check` compares where the aar is
-//! and says it skipped where it isn't (CI).
+//! and says it skipped where it isn't (a failure with `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
 use crate::jar::Jar;
 use crate::xml::{self, Element, Node};
@@ -40,11 +40,8 @@ const ANDROID: [&str; 9] = [
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let Some(aar) = Jar::find(GROUP, ARTIFACT, VERSION, ".aar") else {
-        if check {
-            println!("compose-ui-strings: skipped (no {GROUP}:{ARTIFACT}:{VERSION} aar here)");
-            return Ok(());
-        }
-        return Err(format!("no {GROUP}:{ARTIFACT}:{VERSION} aar in Gradle's cache or ~/.cache/compose-src"));
+        let what = format!("no {GROUP}:{ARTIFACT}:{VERSION} aar in Gradle's cache or ~/.cache/compose-src");
+        return crate::jar::missing("compose-ui-strings", &what, check);
     };
     let aar = Jar::open(&aar)?;
     // qualifier ("" for the default, "de", "pt-rBR", "b+sr+Latn") -> texts by Compose's name

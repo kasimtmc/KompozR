@@ -1,8 +1,9 @@
 //! (stage 13 WP2) Navigation's core in Kotlin's syntax, as a Compose user writes it with a NavController: typed
 //! routes' `toRoute<T>()` and `hasRoute<T>()`, `NavDestination.hierarchy`, `navOptions { popUpTo<T> { saveState =
 //! true } }`, `navDeepLink { uriPattern = … }` and `navDeepLink<T>(basePath)`, an entry's `arguments?.getInt("n")`,
-//! `navigate(route) { … }` and `popBackStack<T>(inclusive = …)`. The controller's destinations are a test
-//! navigator's here (the NavHost showing them: kotlin_nav_host.rs).
+//! `navigate(route) { … }` and `popBackStack<T>(inclusive = …)`; (stage 19) `navigateUp()`, a destination's link
+//! built (`deepLinkTo`, `androidIntentUri`, `webAddress`). The controller's destinations are a test navigator's here
+//! (the NavHost showing them: kotlin_nav_host.rs).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -57,6 +58,15 @@ kompoz! {
             Button(onClick = { nav.navigate("a/3") { popUpTo("grup") { inclusive = true } } }) { Text("a") }
         }
     }
+
+    // (stage 19) The link that opens the app at a member, as each platform takes it; going up.
+    fun linksTo(nav: NavController, n: Int): String {
+        val link = nav.deepLinkTo(Member(n)) ?: "none"
+        return link + " " + androidIntentUri(link, "dev.kompozr.showcase") + " " + webAddress("https://x.test/#a", link) +
+            " " + (nav.deepLinkTo("Start") ?: "none")
+    }
+
+    fun goUp(nav: NavController): Boolean = nav.navigateUp()
 }
 
 // ---- the controller (a test navigator's destinations) -------------------------------------------------------------
@@ -139,6 +149,18 @@ fn navigation_core_as_compose_writes_it() {
     rule.on_node_with_text("hesapta false n 3 ayrıntı -1 kompoz://a/{n} kompoz://member/{n}").assert_exists();
     assert!(nav.handle_deep_link_uri("kompoz://member/5"));
     assert_eq!(nav.current_back_stack_entry().expect("one").to_route::<Member>().n, 5);
+    // (stage 19) A member's link, as Android's intent and the web's address; a destination without a deep link: none.
+    assert_eq!(
+        links_to(nav.clone(), 8),
+        "kompoz://member/8 intent://member/8#Intent;scheme=kompoz;action=android.intent.action.VIEW;\
+         package=dev.kompozr.showcase;end https://x.test/#kompoz://member/8 none"
+    );
+    // Up: a pop with more than one destination; alone on the stack, the parent graph's start.
+    assert!(go_up(nav.clone()) && stack_of(&nav) == ["Shell"] && !go_up(nav.clone()));
+    nav.navigate_with("a/4", |o| o.pop_up_to("Shell", |p| p.set_inclusive(true)));
+    assert_eq!(stack_of(&nav), ["grup", "a/{n}"]); // (its graph with it: the start destination of "grup")
+    assert!(go_up(nav.clone()));
+    assert_eq!(stack_of(&nav), ["Shell"]);
 }
 
 fn main() {

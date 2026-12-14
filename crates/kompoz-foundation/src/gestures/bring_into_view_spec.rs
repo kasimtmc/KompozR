@@ -93,6 +93,7 @@ pub struct DefaultBringIntoViewSpec;
 impl BringIntoViewSpec for DefaultBringIntoViewSpec {}
 
 /// The spec the scrollables below bring things into view by unless given one (Compose's LocalBringIntoViewSpec,
-/// static: Compose for desktop's, the default; Android's TV pivots, stage 15's).
+/// static: Compose for desktop's, the default, on every platform; Android TV's `PivotBringIntoViewSpec` isn't
+/// there, docs/limits.md).
 pub static LocalBringIntoViewSpec: KompozitionLocal<Rc<dyn BringIntoViewSpec>> =
     KompozitionLocal::new_static(|| Rc::new(DefaultBringIntoViewSpec));

@@ -1735,11 +1735,12 @@ fn rust_overlay(
                 rust: intern(&p.rust),
                 kotlin: intern(&p.kotlin),
                 ty: intern(&p.ty),
-                default: match &p.default {
-                    Some(d) => crate::index::Default::Rust(intern(d)),
-                    None => crate::index::Default::None,
+                default: match (&p.default, &p.kotlin_default) {
+                    (Some(d), _) => crate::index::Default::Rust(intern(d)),
+                    (None, Some(k)) => crate::index::Default::Kotlin(intern(k)),
+                    (None, None) => crate::index::Default::None,
                 },
-                vararg: false,
+                vararg: p.vararg,
                 lambda: None,
             })
             .collect();

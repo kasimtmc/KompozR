@@ -99,6 +99,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Android TV'nin eksen kaydırması (`PivotBringIntoViewSpec`) yok: kaydırılabilirler öğeleri masaüstündeki gibi görünüme
   getirir.
 - Esneyen kaydırma taşması Android'in "animasyonları kaldır" ayarına uymaz: yine esner.
+- Dinamik renkler her sürümde Android 12'nin eşlemesini alır: Android 14'ün kendi şema renkleri
+  (`system_primary_light` ve ötekiler, Compose'un `dynamicLightColorScheme34`'ü) okunmaz.
 
 ## Web
 
@@ -209,11 +211,18 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Gezinme
 
-- Bilerek: KompozR'ın gezinmesi XML değil koddur (türlü rotalar, Navigation 3). Navigation 2'nin yalnızca Android'e
-  özgü arayüzü — XML gezinme çizgeleri ve onları okuyan, Safe Args'ın `NavDirections`'ı ve eylemleri,
-  `ActivityNavigator`, `NavDeepLinkBuilder` ve onun `PendingIntent`'i — olduğu gibi aktarılmadı; KompozR'ın kendi
-  gezinmesine yarayan parçaları ileride alınabilir.
-- Başlangıç hedefinde `navigateUp()`, uygulamanın üst ekranına gitmek yerine false verir.
+- Bilerek: Navigation 2'nin yalnızca Android'e özgü arayüzü (XML çizgeleri, Safe Args, `ActivityNavigator`,
+  `NavDeepLinkBuilder`) aktarılmadı; işe yarar fikirleri alındı. KompozR'ın gezinmesi her platformda koddur (türlü
+  rotalar, Navigation 3) ve tek bir etkinlikle çalışır: XML çizgeleri ve onları okuyan yoktur, Safe Args'ın
+  `NavDirections`'ı yoktur (türlü bir rota odur), aralarında gezinilecek etkinlikler yoktur. `NavDeepLinkBuilder`'ın
+  fikri `NavController.deepLinkTo(route)`'dur (bir hedefin derin bağlantısı, bağımsız değişkenleriyle doldurulmuş),
+  yanında `androidIntentUri` (bir bildirimin `PendingIntent`'inin yapıldığı niyet) ve `webAddress` vardır; yığında
+  tek hedef varken `navigateUp()`, Compose'un Android denetleyicisinin etkinliğini yeniden başlattığı gibi, üst
+  grafiğin yığınına gider.
+- KompozR'ın kendi bildirimleri yoktur: uygulama bildiriminin `PendingIntent`'ini `androidIntentUri`'nin niyetinden
+  (`Intent.parseUri`) kendi Android kodunda yapar. Uygulamanın etkinliğinin, bağlantılarının şeması için bir niyet
+  süzgeci olmalıdır (vitrininkinde `kompoz` vardır; `cargo xtask new --android`'in yaptığında, uygulama kendininkini
+  ekleyene kadar yoktur).
 - Bir `NavType`'ın float ve double bağımsız değişkenleri Java'nın on altılık kayan noktalı sayılarını (`0x1.8p1`)
   okumaz.
 

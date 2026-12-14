@@ -6,8 +6,9 @@
 //! palette the scheme is Material's baseline. The wallpaper's own palettes ([`LocalWallpaperTonalPalette`], where
 //! the platform reads the wallpaper) make schemes of their own the same way (the C++ Kompoz's).
 //!
-//! Android 14's own scheme colors (`system_primary_light`, …: `dynamicLightColorScheme34`) are Android's resources:
-//! the Android platform's (stage 15).
+//! On Android the host's palettes are the system's `system_accent1_*` … `system_neutral2_*` colors (Android 12's), so
+//! every Android version gets the Android 12 mapping: Android 14's own scheme colors (`system_primary_light`, …:
+//! `dynamicLightColorScheme34`) aren't read (docs/limits.md, Android).
 
 use crate::color_scheme::{ColorScheme, dark_color_scheme, light_color_scheme};
 use kompoz_graphics::Color;
