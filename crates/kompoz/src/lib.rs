@@ -377,6 +377,8 @@ pub mod prelude {
         AllowedAuthenticators, AuthenticationAvailability, AuthenticationFailure, AuthenticationRequest,
         AuthenticationResult, AuthenticationResultFailed, Authenticator, LocalAuthenticator,
     };
+    // (stage 19 E: the system's secret store)
+    pub use kompoz_ui::secret_store::{SecretStore, SecretStoreError};
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
     // (stage 18 H: haptic patterns, their players, the ready-made effects)

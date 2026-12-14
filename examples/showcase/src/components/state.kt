@@ -626,6 +626,46 @@ fun SecuritySection() {
     }
 }
 
+// A note kept in the system's secret store (the keychain, the Credential Manager, the Secret Service, the Android
+// Keystore), read back and deleted; what each call answered.
+@Kompozable
+fun SecretStoreSection() {
+    val cs = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val store = remember { SecretStore() }
+    val scope = rememberCoroutineScope()
+    var note by remember { mutableStateOf("çay 80 derecede demlenir") }
+    var status by remember { mutableStateOf(if (store.isSupported()) "Hizmet: ${store.service()}" else "Bu platformda gizli bilgi deposu yok") }
+    Section("SecretStore") {
+        Text("Küçük gizli bilgiler sistemin kendi deposunda: macOS'ta anahtar zinciri, Windows'ta Kimlik Bilgisi Yöneticisi, " +
+                 "Linux'ta Secret Service, Android'de Keystore'un anahtarıyla mühürlenmiş bir dosya. Web'de yok.",
+             color = cs.onSurfaceVariant, style = typography.bodyMedium)
+        OutlinedTextField(value = note, onValueChange = { note = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Gizli not") })
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                scope.launch {
+                    val saved = store.setString("vitrin-notu", note)
+                    status = if (saved.isSuccess) "Kaydedildi" else "Kaydedilemedi: ${saved.exceptionOrNull()}"
+                }
+            }) { Text("Kaydet") }
+            OutlinedButton(onClick = {
+                scope.launch {
+                    val read = store.getString("vitrin-notu")
+                    status = if (read.isSuccess) "Okundu: ${read.getOrThrow() ?: "(kayıtlı not yok)"}" else "Okunamadı: ${read.exceptionOrNull()}"
+                }
+            }) { Text("Oku") }
+            OutlinedButton(onClick = {
+                scope.launch {
+                    val deleted = store.delete("vitrin-notu")
+                    status = if (deleted.isFailure) "Silinemedi: ${deleted.exceptionOrNull()}"
+                        else if (deleted.getOrThrow()) "Silindi" else "Silinecek not yoktu"
+                }
+            }) { Text("Sil") }
+        }
+        Text(status, color = cs.primary, style = typography.bodyMedium)
+    }
+}
+
 // A pattern to try by hand, with its name.
 data class HapticSample(val name: String, val pattern: HapticPattern)
 

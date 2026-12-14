@@ -1040,6 +1040,7 @@ kompoz-material3/navigation_transitions kompozable FadeThroughTransitionSample -
 * fn FadingEdges dddd crates/kompoz-vico/src/cartesian/fading_edges.rs
 kompoz-material3/carousel kompozable FadingHorizontalMultiBrowseCarouselSample - crates/kompoz-material3/tests/carousel.rs
 * super FailedSession - PlaybackSession
+* super Failing - SecretBackend
 * super FakeAudio - AudioDecoder
 * super FakeBackend - FontBackend
 * super FakeFontFamilyResolver - FontFamilyResolver
@@ -1824,6 +1825,7 @@ kompoz-material3/top_app_bars kompozable MediumFlexibleTopAppBarWithSubtitleAndC
 * lambdas MediumFloatingActionButton 8/0:on_click:F0,7:content:F0 crates/kompoz-material3/src/floating_action_button.rs
 * kompozable MediumTopAppBar rdddddddd crates/kompoz-material3/src/app_bar.rs
 * lambdas MediumTopAppBar 9/0:title:F0,2:navigation_icon:F0,3:actions:F0 crates/kompoz-material3/src/app_bar.rs
+* super MemorySecretBackend - SecretBackend
 * method Menu rddr crates/kompoz-ui/src/window/menu.rs MenuBarScope
 * method Menu rddr crates/kompoz-ui/src/window/menu.rs MenuScope
 * method-lambdas Menu 4/3:content:F1 crates/kompoz-ui/src/window/menu.rs MenuBarScope
@@ -2713,6 +2715,7 @@ kompoz-material3/tabs kompozable SecondaryIconTabs - crates/kompoz-material3/tes
 * kompozable SecondaryTabRow rdddddr crates/kompoz-material3/src/tab_row.rs
 * lambdas SecondaryTabRow 7/5:divider:F0,6:tabs:F0 crates/kompoz-material3/src/tab_row.rs
 kompoz-material3/tabs kompozable SecondaryTextTabs - crates/kompoz-material3/tests/tabs.rs
+* fn SecretStore d crates/kompoz-ui/src/secret_store.rs
 * kompozable SecureTextField rdddddddddddddddddddddd crates/kompoz-material3/src/secure_text_field.rs
 * super SecureWindowElement - ModifierNodeElement
 * super SecureWindowNode - ModifierNode
@@ -3367,6 +3370,7 @@ kompoz-runtime/runtime kompozable Toggle rr crates/kompoz-runtime/tests/runtime.
 * lambdas ToggleableSurface 12/1:on_checked_change:F1,11:content:f0 crates/kompoz-material3/src/surface.rs
 * method ToggleableTrailingButton rrddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
 * method-lambdas ToggleableTrailingButton 11/1:on_checked_change:F1,10:content:F0 crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
+guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs
 * method TonalLeadingButton rddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
 * method-lambdas TonalLeadingButton 10/0:on_click:F0,9:content:F0 crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
 * method TonalTrailingButton rrddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
@@ -4626,6 +4630,7 @@ kompoz-runtime/macros method-lambdas of_static 1/0:make:V0 crates/kompoz-runtime
 * method-lambdas on_animation_end 1/0:callback:F0 crates/kompoz-coil/src/request.rs ImageRequestBuilder
 * method-lambdas on_animation_start 1/0:callback:F0 crates/kompoz-coil/src/request.rs ImageRequestBuilder
 * method-lambdas on_any 1/0:on_any:F1 crates/kompoz-foundation/src/text/keyboard_actions.rs KeyboardActions
+* method-lambdas on_cancel 1/0:f:F0 crates/kompoz-ui/src/secret_store.rs SecretCancel
 * method-lambdas on_changed 1/0:on_changed:F3 crates/kompoz-foundation/src/external_surface.rs AndroidSurface
 * method on_click ddddddr crates/kompoz-foundation/src/on_click.rs Modifier as OnClickModifiers
 * method on_click dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration

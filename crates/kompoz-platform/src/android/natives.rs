@@ -84,6 +84,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         super::files::load(&env);
         // (The authentication prompt: KompozAuthentication.)
         super::authentication::load(&env);
+        // (stage 19 E: the secret store: KompozSecrets, the Android Keystore's key.)
+        super::secrets::load(&env);
         // (The vibrator: KompozHaptics.)
         super::haptics::load(&env);
         // (The cameras: KompozCamera.)

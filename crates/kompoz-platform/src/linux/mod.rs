@@ -19,6 +19,8 @@ pub mod media;
 pub mod media_control;
 pub mod media_player;
 pub mod portal;
+// (stage 19 E) The secret store: the Secret Service over D-Bus.
+pub mod secret_service;
 pub mod status_notifier;
 pub mod sys;
 pub use crate::transfer; // (shared with Windows: the crate's own)

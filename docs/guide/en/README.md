@@ -17,7 +17,7 @@ Türkçesi: [../tr/README.md](../tr/README.md).
 7. [Material 3](07-material3.md): `Scaffold`, bars, snackbars, themes.
 8. [Navigation, lifecycle and ViewModel](08-navigation-lifecycle-viewmodel.md): typed routes, ViewModels and their state flows.
 9. [Resources](09-resources.md): `kompozResources/`, strings in the UI's language, plurals, images.
-10. [Platform services](10-platform-services.md): windows, the tray, notifications, the clipboard, drag and drop, file dialogs, the authentication prompt and secure windows, haptics, QR codes and the camera, the WebView, the app's identity, a video's window on Android (external surfaces, picture-in-picture, brightness, orientation, the system bars), video and HDR, Android's media engines, what a media is, log footage and LUTs.
+10. [Platform services](10-platform-services.md): windows, the tray, notifications, the clipboard, drag and drop, file dialogs, the authentication prompt and secure windows, the secret store, haptics, QR codes and the camera, the WebView, the app's identity, a video's window on Android (external surfaces, picture-in-picture, brightness, orientation, the system bars), video and HDR, Android's media engines, what a media is, log footage and LUTs.
 11. [Accessibility](11-accessibility.md): semantics, screen readers on each platform.
 12. [Testing](12-testing.md): `kompoz::test`, headless UI tests.
 13. [Tools](13-tools.md): hot restart, previews, the editors, packaging, profiling and scripts.

@@ -18,7 +18,7 @@ val componentGroups: List<ComponentGroup> = listOf(
     ComponentGroup("Metin", listOf("TextSection", "TextMeasureSection", "RichTextSection", "MarkdownSection", "ChipTextFieldSection")),
     ComponentGroup("Platform", listOf("PlatformServicesSection", "FileDialogsSection", "WindowsSection", "WebViewSection", "VideoPlayerSection", "AudioPlayerSection")),
     ComponentGroup("Kütüphaneler", listOf("DisclosureSection", "PlaceholderSection", "ToastSection", "ZoomableSection", "RatingSection", "StepperSection", "BreadcrumbSection", "ColorPickerSection")),
-    ComponentGroup("Güvenlik", listOf("SecuritySection")),
+    ComponentGroup("Güvenlik", listOf("SecuritySection", "SecretStoreSection")),
     ComponentGroup("Titreşim", listOf("HapticsSection")),
     ComponentGroup("Çizelgeler", listOf("LineChartSection", "ColumnChartSection", "CombinedChartSection", "ScrollingChartSection", "CandlestickChartSection", "PieChartSection")),
     ComponentGroup("QR kodları", listOf("QrCodeSection")),
@@ -105,6 +105,7 @@ fun ComponentSection(name: String) {
         "ColorPickerSection" -> ColorPickerSection()
         "QrCodeSection" -> QrCodeSection()
         "SecuritySection" -> SecuritySection()
+        "SecretStoreSection" -> SecretStoreSection()
         "HapticsSection" -> HapticsSection()
         "LineChartSection" -> LineChartSection()
         "ColumnChartSection" -> ColumnChartSection()

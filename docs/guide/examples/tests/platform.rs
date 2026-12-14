@@ -1,5 +1,5 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
-//! dialog; the authentication prompt; haptics; QR codes and their scanner; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! dialog; the authentication prompt; the secret store (a memory backend of the test's); haptics; QR codes and their scanner; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's.
@@ -24,6 +24,7 @@ mod kotlin {
     kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/authentication.kt");
+    kompoz_file!("kt/platform/secrets.kt");
     kompoz_file!("kt/platform/haptics.kt");
     kompoz_file!("kt/platform/qr.kt");
     kompoz_file!("kt/platform/webview.kt");
@@ -49,6 +50,8 @@ mod media_engine;
 mod media_probe;
 #[path = "../rs/platform/qr.rs"]
 mod qr;
+#[path = "../rs/platform/secrets.rs"]
+mod secrets;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
 #[path = "../rs/platform/video.rs"]
@@ -606,6 +609,34 @@ fn authentication_rust() {
     locked_note(kompozable_lambda!(|| authentication::LockedNote("the secret".to_string())));
 }
 
+// ---- the secret store -----------------------------------------------------------------------------------------------
+
+/// The token saved, read, deleted, read again, in the test's memory backend (the worker thread answers: waited for).
+fn token_box(content: impl Content + 'static) {
+    let backend = std::sync::Arc::new(kompoz::ui::secret_store::MemorySecretBackend::new());
+    kompoz::ui::secret_store::set_secret_backend(Some(backend.clone()));
+    let rule = KompozTestRule::new(content);
+    let step = |button: &str, then: &str| {
+        rule.on_node_with_text(button).perform_click();
+        rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == then));
+    };
+    step("Read", "Token: none");
+    step("Save", "Saved");
+    assert_eq!(backend.len(), 1);
+    step("Read", "Token: abc123");
+    step("Delete", "Deleted");
+    step("Delete", "Nothing to delete");
+    assert!(backend.is_empty());
+    kompoz::ui::secret_store::set_secret_backend(None);
+}
+
+fn secrets_kotlin() {
+    token_box(kompozable_lambda!(|| kotlin::TokenBox()));
+}
+fn secrets_rust() {
+    token_box(kompozable_lambda!(|| secrets::TokenBox()));
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -621,6 +652,8 @@ guide_examples::checks!(
     files_rust,
     authentication_kotlin,
     authentication_rust,
+    secrets_kotlin,
+    secrets_rust,
     webview_kotlin,
     webview_rust,
     video_kotlin,

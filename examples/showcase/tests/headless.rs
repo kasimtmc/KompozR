@@ -203,6 +203,7 @@ fn every_component_section_composes() {
         ("BreadcrumbSection", "BreadcrumbBar (compose-fluent-ui)"),
         ("ColorPickerSection", "HsvColorPicker (colorpicker-compose)"),
         ("SecuritySection", "LocalAuthenticator · secureWindow"),
+        ("SecretStoreSection", "SecretStore"),
         ("LineChartSection", "Vico · LineCartesianLayer"),
         ("ColumnChartSection", "Vico · ColumnCartesianLayer"),
         ("CombinedChartSection", "Vico · iki katman, dört eksen"),
