@@ -3,6 +3,8 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player
