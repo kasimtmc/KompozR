@@ -39,6 +39,7 @@
 //!   plain window).
 
 mod cursor;
+mod data_control;
 mod data_device;
 mod decorations;
 mod drag_source;
@@ -92,6 +93,9 @@ const DISPLAY: u32 = 1;
 /// The app on the compositor until it quits (C++'s `runWayland`); none where there is no Wayland display. Its
 /// windows share one connection: the root core's (the main window's, or the app's composition's without one) and
 /// each `Window`'s, a handle on it by id.
+/// (stage 19) How long a later launch's activation token is kept for a `to_front` (the compositor's own expire).
+const HANDED_TOKEN_NS: i64 = 10_000_000_000;
+
 fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     std::env::var_os("WAYLAND_DISPLAY").filter(|d| !d.is_empty())?;
     let platform = match WaylandPlatform::connect() {
@@ -334,6 +338,8 @@ pub(crate) struct Shared {
     exported: RefCell<HashMap<WindowId, String>>,
     /// (stage 17 V7) What each window's native layers are made with (a video's, under its surface).
     layer_hosts: RefCell<HashMap<WindowId, layer::LayerHost>>,
+    /// (stage 19) The host asked to follow the clipboard or no longer (`watch_clipboard`), until the platform does.
+    watch_request: Cell<Option<bool>>,
 }
 
 /// A window's field as its host told it: whether it takes typing, where (points), its text, what it wants.
@@ -446,6 +452,22 @@ impl PlatformCallbacks for WaylandCallbacks {
 
     fn get_clip_entry(&self) -> Option<ClipEntry> {
         self.shared.clipboard.borrow().entry(&Rc::downgrade(&self.shared))
+    }
+
+    /// (stage 19) Asked of the platform, which follows it as it next reads the compositor's events.
+    fn watch_clipboard(&self, watching: bool) {
+        self.shared.watch_request.set(Some(watching));
+        self.shared.waker.wake();
+    }
+
+    /// In the background through data-control; else only as a window gets the keyboard.
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        use kompoz_ui::clipboard_watch::ClipboardWatchSupport;
+        if self.shared.clipboard.borrow().control.available() {
+            ClipboardWatchSupport::InBackground
+        } else {
+            ClipboardWatchSupport::WhileFocused
+        }
     }
 
     /// (Another app's entry read first, as it is: it may go once ours replaces it.)
@@ -650,6 +672,9 @@ pub struct WaylandPlatform {
     drag_window: Option<WindowId>,
     /// Activation tokens asked for (`to_front`), each for a window.
     activations: Vec<(XdgActivationTokenV1, WindowId)>,
+    /// (stage 19) A later launch's token (a single instance's) and when it came: what the next `to_front` activates
+    /// with, for a while.
+    handed_token: Option<(String, i64)>,
     /// Events of the platform's own, for the cores they go to.
     routed: VecDeque<(Route, Event)>,
     devices: Devices,
@@ -718,6 +743,7 @@ impl WaylandPlatform {
             dragging: Cell::new(false),
             exported: RefCell::new(HashMap::new()),
             layer_hosts: RefCell::new(HashMap::new()),
+            watch_request: Cell::new(None),
         });
         let mut p = WaylandPlatform {
             desktop: DesktopServices::new(),
@@ -733,6 +759,7 @@ impl WaylandPlatform {
             tablet_window: None,
             drag_window: None,
             activations: Vec::new(),
+            handed_token: None,
             routed: VecDeque::new(),
             devices: Devices::default(),
             outputs: Vec::new(),
@@ -795,6 +822,23 @@ impl WaylandPlatform {
         }
         self.shared.clipboard.borrow_mut().serial = self.last_serial;
         self.shared.can_drag.set(self.win.window.is_some() && self.press_serial != 0);
+        // (stage 19) The clipboard followed as the host asked: through data-control where the compositor has it.
+        if let Some(on) = self.shared.watch_request.take() {
+            let mut clipboard = self.shared.clipboard.borrow_mut();
+            clipboard.watching = on;
+            clipboard.control.follow(self.globals.seat.as_ref(), on);
+            drop(clipboard);
+            let _ = self.connection.flush();
+        }
+    }
+
+    /// (stage 19) One of data-control's events: a change of the clipboard told to the app.
+    fn on_data_control(&mut self, sender: ObjectId, event: generated::Event) {
+        let Some(event) = data_control::ControlEvent::of(sender, event) else { return };
+        let changed = self.shared.clipboard.borrow_mut().control.on_event(event);
+        if changed {
+            self.routed.push_back((Route::App, Event::ClipboardChanged));
+        }
     }
 
     /// The cores' events, each for its window: what was read dispatched and handled first; the platform's own to
@@ -804,6 +848,10 @@ impl WaylandPlatform {
             self.lost(&e.to_string());
         }
         self.pump();
+        // (stage 19) The app's own copy, without data-control: a change it tells itself.
+        if std::mem::take(&mut self.shared.clipboard.borrow_mut().changed) {
+            self.routed.push_back((Route::App, Event::ClipboardChanged));
+        }
         let mut out = Vec::new();
         let ids = self.window_ids();
         for (route, e) in std::mem::take(&mut self.routed) {
@@ -1164,6 +1212,10 @@ impl WaylandPlatform {
             E::ZwpTabletV2(e) => self.on_tablet(sender, e),
             E::ZwpTabletToolV2(e) => self.on_tablet_tool(sender, e),
             E::ZwpTabletPadV2(e) => self.on_tablet_pad(sender, e),
+            e @ (E::ExtDataControlDeviceV1(_)
+            | E::ExtDataControlOfferV1(_)
+            | E::ZwlrDataControlDeviceV1(_)
+            | E::ZwlrDataControlOfferV1(_)) => self.on_data_control(sender, e),
             E::WlDataOffer(e) => self.on_data_offer(sender, e),
             E::WlDataDevice(e) => self.on_data_device(e),
             E::WlDataSource(e) if self.outgoing.as_ref().is_some_and(|o| o.is_source(sender)) => {
@@ -1209,6 +1261,18 @@ impl WaylandPlatform {
                     "wl_data_device_manager" => {
                         self.shared.clipboard.borrow_mut().manager = bind(registry, name, version, 3);
                     }
+                    // (stage 19) The clipboard followed in the background: the staging protocol first.
+                    "ext_data_control_manager_v1" => {
+                        let manager = bind(registry, name, version, 1).map(data_control::Manager::Ext);
+                        self.shared.clipboard.borrow_mut().control.manager = manager;
+                    }
+                    "zwlr_data_control_manager_v1" => {
+                        let mut clipboard = self.shared.clipboard.borrow_mut();
+                        if !clipboard.control.available() {
+                            clipboard.control.manager =
+                                bind(registry, name, version, 1).map(data_control::Manager::Wlr);
+                        }
+                    }
                     "wl_shm" => g.shm = bind(registry, name, version, 1).map(Rc::new),
                     "wl_subcompositor" => g.subcompositor = bind(registry, name, version, 1).map(Rc::new),
                     "zwp_pointer_gestures_v1" => g.gestures = bind(registry, name, version, 1),
@@ -1253,7 +1317,14 @@ impl WaylandPlatform {
     fn attach_seat(&mut self) {
         let g = &self.globals;
         let Some(seat) = &g.seat else { return };
-        self.shared.clipboard.borrow_mut().attach(seat);
+        {
+            let mut clipboard = self.shared.clipboard.borrow_mut();
+            clipboard.attach(seat);
+            // (stage 19) Followed already, the seat (or the protocol) just come.
+            if clipboard.watching {
+                clipboard.control.follow(Some(seat), true);
+            }
+        }
         self.shared.tablet.borrow_mut().attach(g.tablets.as_ref(), seat, g.compositor.clone(), g.shm.clone());
         {
             let mut text = self.shared.text.borrow_mut();
@@ -1587,6 +1658,14 @@ impl Platform for WaylandPlatform {
     /// no window raise itself otherwise).
     fn to_front(&mut self) {
         let (Some(activation), Some(w)) = (&self.globals.activation, &self.win.window) else { return };
+        // (stage 19) A later launch's token, its launcher's: the compositor gives the focus for it.
+        if let Some((handed, at)) = self.handed_token.take()
+            && sys::monotonic_now() - at < HANDED_TOKEN_NS
+        {
+            activation.activate(&handed, &w.surface);
+            let _ = self.connection.flush();
+            return;
+        }
         let Some(token) = activation.get_activation_token() else { return };
         if let Some(seat) = &self.globals.seat
             && self.last_serial != 0
@@ -1598,6 +1677,11 @@ impl Platform for WaylandPlatform {
         token.commit();
         self.activations.push((token, self.win.id));
         let _ = self.connection.flush();
+    }
+
+    /// (stage 19) Kept for the next `to_front` (of whichever window).
+    fn set_activation_token(&mut self, token: &str) {
+        self.handed_token = Some((token.to_string(), sys::monotonic_now()));
     }
 
     /// The compositor keeps the size between the bounds: none (resizable), or the window's own.
@@ -1826,6 +1910,9 @@ impl Platform for WaylandWindow {
     }
     fn to_front(&mut self) {
         self.on().to_front();
+    }
+    fn set_activation_token(&mut self, token: &str) {
+        self.on().set_activation_token(token);
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);

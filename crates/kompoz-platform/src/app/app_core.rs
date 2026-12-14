@@ -702,6 +702,8 @@ impl<P: Platform> AppCore<P> {
                 super::dev::start_control(Some(control), host.handle());
                 self.dev_control = true;
             }
+            // (stage 19) The app's later launches wake it (a single instance's; Android's new intents).
+            crate::single_instance::set_root(host.handle());
         }
         self.platform.started(&host);
         self.host = Some(host);
@@ -1454,6 +1456,8 @@ impl<P: Platform> AppCore<P> {
                     self.platform.log(&format!("kompoz: a picture-in-picture action of no parameters now ({action})"));
                 }
             }
+            // (stage 19) The system's clipboard changed (while the app follows it): the listeners told.
+            Event::ClipboardChanged => kompoz_ui::clipboard_watch::primary_clip_changed(),
             // (AccentChanged, WallpaperChanged, AccessibilityRequest and Wake are the platform's own:
             // Platform::handled; the phones' lifecycle events on desktops: the window's says it.)
             _ => {}
@@ -1513,6 +1517,9 @@ impl<P: Platform> AppCore<P> {
     /// beat.
     pub fn frame(&mut self, display_time: Option<i64>) -> Next {
         self.read_gpu_mail();
+        if self.is_root() {
+            self.take_second_instances();
+        }
         if self.holds_script() && self.render_behind() {
             return Next { busy: true, wake_at: None, quit: false }; // (its next step once the render thread took it)
         }
@@ -1666,6 +1673,40 @@ impl<P: Platform> AppCore<P> {
             self.drain_render();
         }
         Next { busy, wake_at, quit }
+    }
+
+    /// (stage 19) The app's later launches heard since ([`single_instance`](crate::single_instance)): each one's
+    /// addresses opened as deep links (as the first launch's are), its activation token given to the platform (for the
+    /// next `to_front`), the launch given to the app's handlers — with none, the app's window brought to the front
+    /// (the main window; an app of windows' first one shown).
+    fn take_second_instances(&mut self) {
+        let launches = crate::single_instance::take();
+        let Some(host) = self.host.as_ref() else {
+            launches.into_iter().for_each(crate::single_instance::deliver); // (kept for the host)
+            return;
+        };
+        for launch in launches {
+            for arg in launch.args.iter().skip(1) {
+                if arg.contains("://") {
+                    host.open_deep_link(arg);
+                }
+            }
+            if let Some(token) = &launch.activation_token {
+                self.platform.set_activation_token(token);
+            }
+            if host.second_instance(&launch) {
+                continue;
+            }
+            match &self.kind {
+                Kind::Main => self.platform.to_front(),
+                _ => {
+                    let shown = host.window_registry().windows().into_iter().find(|r| r.visible());
+                    if let Some(window) = shown {
+                        window.state().to_front();
+                    }
+                }
+            }
+        }
     }
 
     /// While the app is stopped and its frames with it (a phone's app in the background: the host's

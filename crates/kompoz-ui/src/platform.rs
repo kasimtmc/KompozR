@@ -418,6 +418,17 @@ pub trait PlatformCallbacks {
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         let _ = entry;
     }
+    /// (stage 19) Follows the system's clipboard (`watching`) or no longer: while it does, each change of its
+    /// content is told with [`primary_clip_changed`](crate::clipboard_watch::primary_clip_changed) (the app core's
+    /// `ClipboardChanged` event). Told as the first listener comes and the last goes
+    /// ([`Clipboard::add_primary_clip_changed_listener`]).
+    fn watch_clipboard(&self, watching: bool) {
+        let _ = watching;
+    }
+    /// (stage 19) How the platform tells the clipboard's changes.
+    fn clipboard_watch_support(&self) -> crate::clipboard_watch::ClipboardWatchSupport {
+        crate::clipboard_watch::ClipboardWatchSupport::Unsupported
+    }
     /// Dark icons over light system bars (true) or light icons over dark ones.
     fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
         let _ = (light_status_bars, light_navigation_bars);
@@ -786,6 +797,7 @@ impl PlatformHandle {
     }
     pub(crate) fn set(&self, callbacks: Rc<dyn PlatformCallbacks>) {
         *self.0.borrow_mut() = callbacks;
+        crate::clipboard_watch::callbacks_changed(self);
     }
 }
 
@@ -836,6 +848,32 @@ impl Clipboard {
     /// [`set_clip_entry`](Clipboard::set_clip_entry) without suspending.
     pub fn set_clip_entry_now(&self, clip_entry: Option<ClipEntry>) {
         self.0.get().set_clip_entry(clip_entry);
+    }
+
+    /// (stage 19) Runs `listener` each time the clipboard's content changes (Android's
+    /// `ClipboardManager.addPrimaryClipChangedListener`): another app copied, or this one; on the UI thread, until it
+    /// is taken back. The listeners are the process's: the first starts the platform following the clipboard, the
+    /// last taken back stops it. How much the platform tells: [`watch_support`](Clipboard::watch_support).
+    /// [`ClipboardChangedEffect`](crate::clipboard_watch::ClipboardChangedEffect) does this for a composition.
+    pub fn add_primary_clip_changed_listener(&self, listener: Rc<dyn Fn()>) {
+        crate::clipboard_watch::add_listener(&self.0, listener);
+    }
+
+    /// Takes `listener` back (the same `Rc` as was added: Android's `removePrimaryClipChangedListener`).
+    pub fn remove_primary_clip_changed_listener(&self, listener: &Rc<dyn Fn()>) {
+        crate::clipboard_watch::remove_listener(listener);
+    }
+
+    /// How many changes of the clipboard the platform told since the app started (macOS's
+    /// `NSPasteboard.changeCount`, as KompozR counts them: while there are listeners).
+    pub fn change_count(&self) -> u64 {
+        crate::clipboard_watch::change_count()
+    }
+
+    /// (stage 19) How the platform tells the clipboard's changes: always, only while the app has the focus, or not
+    /// at all.
+    pub fn watch_support(&self) -> crate::clipboard_watch::ClipboardWatchSupport {
+        self.0.get().clipboard_watch_support()
     }
 }
 

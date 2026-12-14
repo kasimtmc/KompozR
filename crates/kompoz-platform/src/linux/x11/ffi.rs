@@ -198,6 +198,10 @@ pub const XI_NOTIFY_NORMAL: c_int = 0;
 pub const XI_NOTIFY_GRAB: c_int = 1;
 pub const XI_NOTIFY_UNGRAB: c_int = 2;
 
+// XFixes (Xfixes.h): a selection's owner changed, its window went, its client closed.
+const XFIXES_SELECTION_NOTIFY: c_int = 0;
+const XFIXES_SELECTION_MASKS: c_ulong = (1 << 0) | (1 << 1) | (1 << 2);
+
 // XRandR.
 const RR_SCREEN_CHANGE_NOTIFY_MASK: c_int = 1 << 0;
 const RR_CRTC_CHANGE_NOTIFY_MASK: c_int = 1 << 1;
@@ -394,7 +398,24 @@ union RawEvent {
     client: XClientMessageEvent,
     mapping: XMappingEvent,
     cookie: XGenericEventCookie,
+    fixes_selection: XFixesSelectionNotifyEvent,
     pad: [c_long; 24],
+}
+
+/// (stage 19) XFixes' `XFixesSelectionNotifyEvent`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct XFixesSelectionNotifyEvent {
+    type_: c_int,
+    serial: c_ulong,
+    send_event: Bool,
+    display: *mut RawDisplay,
+    window: Window,
+    subtype: c_int,
+    owner: Window,
+    selection: Atom,
+    timestamp: Time,
+    selection_timestamp: Time,
 }
 
 #[repr(C)]
@@ -884,6 +905,12 @@ struct ShapeFunctions {
     combine_rectangles: unsafe extern "C" fn(D, Window, c_int, c_int, c_int, *mut XRectangle, c_int, c_int, c_int),
 }
 
+/// (stage 19) libXfixes' selections followed.
+struct FixesFunctions {
+    query_extension: unsafe extern "C" fn(D, *mut c_int, *mut c_int) -> Bool,
+    select_selection_input: unsafe extern "C" fn(D, Window, Atom, c_ulong),
+}
+
 /// libXrandr's.
 struct RandrFunctions {
     query_extension: unsafe extern "C" fn(D, *mut c_int, *mut c_int) -> Bool,
@@ -901,6 +928,8 @@ struct Xlib {
     /// libXcursor's `XcursorLibraryLoadCursor`.
     xcursor_load: Option<unsafe extern "C" fn(D, *const c_char) -> Cursor>,
     randr: Option<RandrFunctions>,
+    /// libXfixes' (stage 19: the clipboard followed).
+    fixes: Option<FixesFunctions>,
     /// libXext's shapes.
     shape: Option<ShapeFunctions>,
     /// libX11-xcb's `XGetXCBConnection` (the keyboard's keymap through xkbcommon-x11).
@@ -1040,6 +1069,16 @@ impl Xlib {
                 })
             }
         });
+        let fixes_library = Library::open(&["libXfixes.so.3", "libXfixes.so"]).ok();
+        let fixes = fixes_library.as_ref().and_then(|l| {
+            // SAFETY: as above, Xfixes.h's signatures.
+            unsafe {
+                Some(FixesFunctions {
+                    query_extension: function(l, c"XFixesQueryExtension").ok()?,
+                    select_selection_input: function(l, c"XFixesSelectSelectionInput").ok()?,
+                })
+            }
+        });
         let xext = Library::open(&["libXext.so.6", "libXext.so"]).ok();
         let shape = xext.as_ref().and_then(|l| {
             // SAFETY: as above, shape.h's signatures.
@@ -1054,13 +1093,13 @@ impl Xlib {
         let xcb = Library::open(&["libX11-xcb.so.1", "libX11-xcb.so"]).ok();
         // SAFETY: Xlib-xcb.h's signature (an xcb_connection_t* as a pointer).
         let xcb_connection = xcb.as_ref().and_then(|l| unsafe { function(l, c"XGetXCBConnection") }.ok());
-        libraries.extend([xcursor, randr_library, xext, xcb].into_iter().flatten());
+        libraries.extend([xcursor, randr_library, fixes_library, xext, xcb].into_iter().flatten());
         // SAFETY: XInitThreads before any other of Xlib's calls in the process (the library only just loaded, and
         // only this module calls it), once (the libraries are loaded once).
         if unsafe { (x.init_threads)() } == 0 {
             return Err("Xlib can't be used from several threads".into());
         }
-        Ok(Xlib { x, xi: xi_functions, xcursor_load, randr, shape, xcb_connection, _libraries: libraries })
+        Ok(Xlib { x, xi: xi_functions, xcursor_load, randr, fixes, shape, xcb_connection, _libraries: libraries })
     }
 }
 
@@ -1353,6 +1392,8 @@ pub struct Display {
     xi_minor: c_int,
     /// XRandR's first event, if it is there.
     randr_event: Option<c_int>,
+    /// (stage 19) XFixes' first event, if it is there.
+    fixes_event: Option<c_int>,
 }
 
 impl Display {
@@ -1369,7 +1410,7 @@ impl Display {
             (x.x.set_error_handler)(Some(ignore_error));
             (x.x.root_window)(raw, (x.x.default_screen)(raw))
         };
-        let mut display = Display { x, raw, root, xi_opcode: 0, xi_minor: 0, randr_event: None };
+        let mut display = Display { x, raw, root, xi_opcode: 0, xi_minor: 0, randr_event: None, fixes_event: None };
         let (mut event, mut error, mut major, mut minor) = (0, 0, 2, 4);
         // SAFETY: the display is open; the out pointers are valid locals; the name a valid C string.
         let xi = unsafe {
@@ -1387,6 +1428,13 @@ impl Display {
                 display.randr_event = Some(event);
                 // SAFETY: as above; the root window is the display's.
                 unsafe { (rr.select_input)(raw, root, RR_SCREEN_CHANGE_NOTIFY_MASK | RR_CRTC_CHANGE_NOTIFY_MASK) };
+            }
+        }
+        if let Some(fixes) = &x.fixes {
+            let (mut event, mut error) = (0, 0);
+            // SAFETY: the display is open; the out pointers are valid locals.
+            if unsafe { (fixes.query_extension)(raw, &mut event, &mut error) } != 0 {
+                display.fixes_event = Some(event);
             }
         }
         Ok(display)
@@ -1803,6 +1851,32 @@ impl Display {
         // SAFETY: the data got above, freed once.
         unsafe { (self.x.x.free_event_data)(self.raw, &mut cookie) };
         Some(decoded)
+    }
+
+    /// (stage 19) Whether the server tells the selections' changes (XFixes).
+    pub fn follows_selections(&self) -> bool {
+        self.fixes_event.is_some()
+    }
+
+    /// (stage 19) `selection`'s changes told (`on`: a [`selection_changed`](Display::selection_changed) event each
+    /// time its owner changes, its window goes or its client closes), or no longer. Nothing without XFixes.
+    pub fn follow_selection(&self, selection: Atom, on: bool) {
+        let Some(fixes) = self.x.fixes.as_ref().filter(|_| self.fixes_event.is_some()) else { return };
+        let mask = if on { XFIXES_SELECTION_MASKS } else { 0 };
+        // SAFETY: the display is open, XFixes on it; the root window is its.
+        unsafe { (fixes.select_selection_input)(self.raw, self.root, selection, mask) };
+        self.flush();
+    }
+
+    /// (stage 19) The selection `e` tells changed (XFixes' selection notify), and when; none if it isn't one.
+    pub fn selection_changed(&self, e: &XEvent) -> Option<(Atom, Time)> {
+        let base = self.fixes_event?;
+        if e.kind() != base + XFIXES_SELECTION_NOTIFY {
+            return None;
+        }
+        // SAFETY: an event of XFixes' selection notify type is that struct.
+        let notify = unsafe { e.0.fixes_selection };
+        Some((notify.selection, notify.selection_timestamp))
     }
 
     /// Whether `e` is XRandR's (the screen's configuration or a CRTC changed).
@@ -3124,6 +3198,15 @@ mod tests {
         assert_eq!(offset_of!(XiScrollClassInfo, flags), 24);
         assert_eq!(size_of::<XiTouchClassInfo>(), 16);
         assert_eq!(offset_of!(XiTouchClassInfo, mode), 8);
+    }
+
+    #[test]
+    fn xfixes_selection_notify_is_laid_out_as_libxfixes_has_it() {
+        assert_eq!(size_of::<XFixesSelectionNotifyEvent>(), 80);
+        assert_eq!(offset_of!(XFixesSelectionNotifyEvent, subtype), 40);
+        assert_eq!(offset_of!(XFixesSelectionNotifyEvent, owner), 48);
+        assert_eq!(offset_of!(XFixesSelectionNotifyEvent, selection), 56);
+        assert_eq!(offset_of!(XFixesSelectionNotifyEvent, selection_timestamp), 72);
     }
 
     #[test]

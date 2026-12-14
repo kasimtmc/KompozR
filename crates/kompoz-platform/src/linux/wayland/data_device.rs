@@ -19,7 +19,7 @@ use crate::linux::transfer::{Payload, WAYLAND_TEXT_TYPES};
 use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata};
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -60,6 +60,14 @@ pub(crate) struct Clipboard {
     pub serial: u32,
     /// The serial the next offer gets.
     next_offer: u64,
+    /// (stage 19) The clipboard followed through data-control, where the compositor has it.
+    pub control: super::data_control::DataControl,
+    /// (stage 19) The app follows the clipboard (`watch_clipboard`).
+    pub watching: bool,
+    /// (stage 19) Without data-control: what the last selection seen offered (its types and its text), to tell a
+    /// change from the same selection told again as a window gets the keyboard; and an own copy to tell.
+    fingerprint: Option<u64>,
+    pub changed: bool,
 }
 
 impl Clipboard {
@@ -78,6 +86,10 @@ impl Clipboard {
         if let Some(payload) = &self.payload {
             return Some(payload.entry().clone());
         }
+        // (stage 19) Followed through data-control: the clipboard as it is, whichever window has the keyboard.
+        if self.control.active() {
+            return self.control.entry(shared);
+        }
         let id = self.selection?;
         let offer = self.offers.get(&id)?;
         offer_entry(shared, id, offer)
@@ -87,6 +99,8 @@ impl Clipboard {
     /// clipboard cleared.
     pub fn write(&mut self, entry: Option<ClipEntry>) {
         let (Some(manager), Some(device)) = (&self.manager, &self.device) else { return };
+        // (stage 19) Without data-control, the app's own copy is a change it tells itself.
+        self.changed |= self.watching && !self.control.active();
         let Some(entry) = entry else {
             device.set_selection(None, self.serial);
             self.source = None; // (destroyed)
@@ -144,8 +158,13 @@ impl ClipDataReader for OfferReader {
 /// What `offer` holds as `mime`, read through a pipe from the app offering it (which may take its time: a second at
 /// most between its writes); none if it can't be read.
 fn receive(connection: &Connection, offer: &WlDataOffer, mime: &str) -> Option<Vec<u8>> {
+    receive_with(connection, |fd| offer.receive(mime, fd))
+}
+
+/// What an offer holds as a type, `ask` asking for it into the pipe's end it is given (a data-control offer's too).
+pub(super) fn receive_with(connection: &Connection, ask: impl FnOnce(BorrowedFd<'_>)) -> Option<Vec<u8>> {
     let (read, write) = sys::pipe(false).ok()?;
-    offer.receive(mime, write.as_fd());
+    ask(write.as_fd());
     drop(write); // (ours closed: the end comes when the other app closes its own)
     connection.flush().ok()?;
     let mut file = std::fs::File::from(read);
@@ -162,6 +181,17 @@ fn receive(connection: &Connection, offer: &WlDataOffer, mime: &str) -> Option<V
         }
     }
     Some(out)
+}
+
+/// (stage 19) What tells an offer from another: its types and its text (read, where it offers text).
+fn fingerprint(connection: &Connection, offer: &Offer) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    offer.types.hash(&mut hasher);
+    if let Some(text) = offered(&offer.types, &["text/plain;charset=utf-8", "text/plain", "UTF8_STRING"]) {
+        receive(connection, &offer.offer, text).hash(&mut hasher);
+    }
+    hasher.finish() | 1
 }
 
 /// `bytes` written to `fd` (who asked for our selection, or for what our drag carries), on a thread of its own: a
@@ -225,6 +255,17 @@ impl WaylandPlatform {
                     clipboard.forget(old);
                 }
                 clipboard.selection = id;
+                // (stage 19) Without data-control, another app's selection told as a window gets the keyboard: a
+                // change if it isn't the one seen last (the app's own copies are told as they are made).
+                if clipboard.watching && !clipboard.control.active() && clipboard.payload.is_none() {
+                    let fingerprint =
+                        id.and_then(|id| clipboard.offers.get(&id)).map(|o| fingerprint(&self.connection, o));
+                    if clipboard.fingerprint != Some(fingerprint.unwrap_or(0)) {
+                        clipboard.fingerprint = Some(fingerprint.unwrap_or(0));
+                        drop(clipboard);
+                        self.routed.push_back((super::Route::App, Event::ClipboardChanged));
+                    }
+                }
             }
             // Files from a file manager, text or an image from a browser: taken as a copy (a type it offers accepted,
             // files and text first), told to the core as SDL told them (begin with what it offers, moves, what it

@@ -296,6 +296,8 @@ pub struct KompozHost {
     pub(crate) drag_and_drop: Rc<DragAndDropManager>,
     /// The links the app is opened with.
     deep_links: DeepLinks,
+    /// (stage 19) Where the app's second instances go.
+    second_instances: crate::single_instance::SecondInstances,
     /// Work waiting for the time between frames, in the order asked.
     idle_work: IdleWorkQueue,
     /// A trackpad's pinch under way (ScaleStart sent, ScaleEnd not yet).
@@ -459,6 +461,7 @@ impl KompozHost {
             media_info: Cell::new(MediaInfo::default()),
             drag_and_drop,
             deep_links: DeepLinks::new(),
+            second_instances: crate::single_instance::SecondInstances::new(),
             idle_work: IdleWorkQueue::new(),
             scaling: Cell::new(false),
             architecture,
@@ -503,6 +506,7 @@ impl KompozHost {
         let text_input = self.text_input.clone();
         let media = self.media.clone();
         let deep_links = self.deep_links.clone();
+        let second_instances = self.second_instances.clone();
         let idle_work = self.idle_work.clone();
         let autofill = self.owner.autofill().map(|a| crate::autofill::AutofillManager(Rc::downgrade(&a)));
         let architecture = self.architecture.clone();
@@ -530,6 +534,12 @@ impl KompozHost {
             // `singleWindowApplication` — sees the app's, where its NavHost takes them.)
             let deep_links =
                 if parent.provides(&LocalDeepLinks) { parent.peek(&LocalDeepLinks) } else { deep_links.clone() };
+            // (The same for the app's second instances.)
+            let second_instances = if parent.provides(&crate::single_instance::LocalSecondInstances) {
+                parent.peek(&crate::single_instance::LocalSecondInstances)
+            } else {
+                second_instances.clone()
+            };
             let values = [
                 LocalConfiguration.provides(configuration),
                 LocalActivity.provides(Some(activity.clone())),
@@ -551,6 +561,7 @@ impl KompozHost {
                 LocalClipboardManager.provides(ClipboardManager(platform.clone())),
                 LocalUriHandler.provides(UriHandler(platform.clone(), deep_links.clone())),
                 LocalDeepLinks.provides(deep_links.clone()),
+                crate::single_instance::LocalSecondInstances.provides(second_instances),
                 LocalTextInputService.provides(text_input.clone()),
                 LocalUiMediaScope.provides(media.clone()),
                 LocalStrings.provides(env.strings.clone()),
@@ -1845,6 +1856,18 @@ impl KompozHost {
     /// The links the app is opened with (LocalDeepLinks).
     pub fn deep_links(&self) -> DeepLinks {
         self.deep_links.clone()
+    }
+
+    /// (stage 19) The app was launched again while it runs (a single instance's): `instance` to the
+    /// [`SecondInstanceHandler`](crate::single_instance::SecondInstanceHandler)s composed; whether there was one
+    /// (none: the platform's app core brings the app to the front itself).
+    pub fn second_instance(&self, instance: &crate::single_instance::SecondInstance) -> bool {
+        self.second_instances.deliver(instance)
+    }
+
+    /// Where the app's second instances go (LocalSecondInstances).
+    pub fn second_instances(&self) -> crate::single_instance::SecondInstances {
+        self.second_instances.clone()
     }
 
     // ---- Text input ----
