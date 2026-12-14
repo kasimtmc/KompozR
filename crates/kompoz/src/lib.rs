@@ -362,6 +362,8 @@ pub mod prelude {
     // (what a scroll behavior's nested scroll connection is — a top app bar's, a floating toolbar's, a sheet's —: the
     // generated Rust types it, as a Compose app imports `NestedScrollConnection` beside `Modifier.nestedScroll`)
     pub use kompoz_ui::input::{NestedScrollConnection, NestedScrollSource};
+    // (stage 19 WP-L: KompozR's own, what a connection reads to tell a mouse wheel's scrolls apart)
+    pub use kompoz_ui::input::{NestedScrollInput, current_nested_scroll_input, with_nested_scroll_input};
     // (WP1b: fab_segmented — what M15's FloatingActionButtonMenuSample imports: the back handler (CMP's
     // androidx.compose.ui.backhandler.BackHandler), the keys of androidx.compose.ui.input.key, the semantics' custom
     // actions, the focus requester)

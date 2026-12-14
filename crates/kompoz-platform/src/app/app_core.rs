@@ -1313,6 +1313,9 @@ impl<P: Platform> AppCore<P> {
                 if ctrl && host.zoom(at, 1.1f32.powf(dy), 0.0) {
                     return;
                 }
+                // Shift turns a vertical wheel's turn sideways, a turn down to the right (Compose for desktop's, the
+                // browsers'; macOS and the browsers turn it themselves: no vertical part is left then).
+                let (dx, dy) = if shift && !ctrl && dx == 0.0 { (-dy, 0.0) } else { (dx, dy) };
                 host.scroll(at, Offset::new(dx, -dy));
             }
             &Event::PinchBegin { x, y } => {

@@ -434,6 +434,10 @@ fn chart_gestures(
     };
     let scrollable = shared.scroll_state.scrollable_state();
     let fling = shared.scroll_state.snap_fling_behavior(decay);
+    // (KompozR's: its own drag above is a mouse's too, Vico's; the scrollable's isn't added to it)
+    let modifier = named_args!(
+        modifier.desktop_scroll_type(DesktopScrollType::Wheel, orientation = Some(Orientation::Horizontal))
+    );
     named_args!(modifier.scrollable(
         scrollable,
         Orientation::Horizontal,

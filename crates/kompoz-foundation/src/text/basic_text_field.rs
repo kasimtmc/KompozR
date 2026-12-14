@@ -27,7 +27,7 @@ use super::selection::{
 use super::text_field_delegate::OnValueChange;
 use super::text_field_scroll_state::TextFieldScrollState;
 use super::text_field_size::TextFieldSizeModifiers;
-use crate::gestures::{Orientation, ScrollableDefaults, ScrollableModifiers};
+use crate::gestures::{Orientation, ScrollableDefaults};
 use crate::interaction::MutableInteractionSource;
 use crate::layout::{Box, SizeModifiers, Spacer};
 use crate::scroll::{ScrollState, remember_scroll_state};
@@ -338,14 +338,16 @@ pub(crate) fn basic_text_field_impl(args: BasicTextFieldArgs) {
                 interaction_source: interaction_source.clone(),
                 is_password,
             })
-            .scrollable(
-                state = scroll_state.clone(),
-                orientation = orientation,
+            .then(crate::gestures::scrollable::text_field_scrollable(
+                Modifier,
+                Rc::new(scroll_state.clone()),
+                orientation,
+                None,
                 // Not while disabled, nor while another drag is under way.
-                enabled = enabled && drag_input_type == super::input::internal::selection::InputType::None,
-                reverse_direction = ScrollableDefaults::reverse_direction(layout_direction, orientation, false),
-                interaction_source = Some(interaction_source.clone()),
-            )
+                enabled && drag_input_type == super::input::internal::selection::InputType::None,
+                ScrollableDefaults::reverse_direction(layout_direction, orientation, false),
+                Some(interaction_source.clone()),
+            ))
             .pointer_hover_icon(PointerIcon::Text, false)
             // The magnifier on the decoration box (KompozR draws its loupe in the layout: not cut by the core's clip).
             .then_element(TextFieldMagnifierElement {

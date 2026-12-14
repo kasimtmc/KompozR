@@ -45,8 +45,8 @@ pub use key_input::{
     RotaryScrollEvent, SoftKeyboardInterceptionModifierNode,
 };
 pub use nested_scroll::{
-    FlingFuture, NestedScrollConnection, NestedScrollDispatcher, NestedScrollNode, NestedScrollSource,
-    nested_scroll_modifier_node,
+    FlingFuture, NestedScrollConnection, NestedScrollDispatcher, NestedScrollInput, NestedScrollNode,
+    NestedScrollSource, current_nested_scroll_input, nested_scroll_modifier_node, with_nested_scroll_input,
 };
 pub use on_pointer_event::OnPointerEventNode;
 pub use pointer::{

@@ -2,6 +2,9 @@
 //! a scrollable of a `rememberScrollableState { delta -> … }`, an animated scroll from a LaunchedEffect, through
 //! `kompoz!`; and in a `.kt` file (kompoz_file!) a scrollable with its overscroll effect, a draggable and a
 //! horizontal scroll animated to a value. The same behaviour crates/kompoz-foundation/tests/scroll.rs checks in Rust.
+//! KompozR's desktop scrolling in Kotlin too (`LocalDesktopScrollConfig`, `DesktopScrollConfig`, `DesktopScrollType`,
+//! `Modifier.desktopScrollType`, `currentNestedScrollInput()`): crates/kompoz-foundation/tests/desktop_scroll.rs's in
+//! Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -69,6 +72,81 @@ kompoz! {
             Box(Modifier.size(100.dp, 1000.dp).testTag("tall"))
         }
     }
+}
+
+kompoz! {
+    // KompozR's desktop scrolling: the app's configuration (vertical ones by a mouse's drag too), a row of its own
+    // by the wheel only, and a scrollable telling the wheel's scrolls apart.
+    @Kompozable
+    fun MouseScrolling(wheelSeen: (Float) -> Unit) {
+        val config = DesktopScrollConfig(vertical = DesktopScrollType.WheelAndSwipe)
+        CompositionLocalProvider(LocalDesktopScrollConfig provides config) {
+            Column {
+                LazyRow(Modifier.fillMaxWidth().height(100.dp).desktopScrollType(DesktopScrollType.Wheel)) {
+                    items(20) { i -> Box(Modifier.size(100.dp).testTag("w$i")) }
+                }
+                LazyRow(Modifier.fillMaxWidth().height(100.dp)) {
+                    items(20) { i -> Box(Modifier.size(100.dp).testTag("r$i")) }
+                }
+                var wheel by remember { mutableStateOf(0f) }
+                Box(
+                    Modifier.size(100.dp).scrollable(
+                        rememberScrollableState { delta ->
+                            if (currentNestedScrollInput() == NestedScrollInput.MouseWheel) {
+                                wheel += delta
+                                wheelSeen(wheel)
+                            }
+                            delta
+                        },
+                        Orientation.Vertical,
+                    )
+                )
+                Column(Modifier.fillMaxWidth().height(100.dp).verticalScroll(rememberScrollState())) {
+                    for (i in 0 until 10) {
+                        Box(Modifier.fillMaxWidth().height(50.dp).testTag("d$i"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The mouse pressed at `from`, moved to `to` over 20 frames, held, let go.
+fn mouse_drag(rule: &KompozTestRule, from: Offset, to: Offset) {
+    let h = rule.host();
+    h.pointer_move(from, -1, 0);
+    h.pointer_down(from, -1, 0, PointerType::Mouse);
+    for i in 1..=20 {
+        rule.advance_frame();
+        h.pointer_move(from + (to - from) * (i as f32 / 20.0), -1, 0);
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(to, -1, 0);
+    rule.wait_for_idle();
+}
+
+fn the_desktop_scroll_configuration_in_kotlin() {
+    let wheel = Rc::new(Cell::new(0.0f32));
+    let w = wheel.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let w = w.clone();
+            MouseScrolling(move |v| w.set(v));
+        }),
+        IntSize::new(400, 800),
+    );
+    // The wheel-only row: a mouse's drag leaves it; the default row (both) follows it.
+    mouse_drag(&rule, Offset::new(300.0, 50.0), Offset::new(100.0, 50.0));
+    assert_eq!(bounds(&rule, "w0").left, 0.0);
+    mouse_drag(&rule, Offset::new(300.0, 150.0), Offset::new(100.0, 150.0));
+    assert!(bounds(&rule, "r2").left < 20.0, "{:?}", bounds(&rule, "r2")); // (200 - 192)
+    // The vertical one: a mouse's drag too, by the app's configuration.
+    mouse_drag(&rule, Offset::new(200.0, 390.0), Offset::new(200.0, 310.0));
+    assert!(bounds(&rule, "d0").top < 300.0 - 50.0, "{:?}", bounds(&rule, "d0"));
+    // The wheel over the scrollable of its own: told it is the wheel's (a notch down, 64 the finger's way: up).
+    rule.host().scroll(Offset::new(50.0, 250.0), Offset::new(0.0, 1.0));
+    rule.wait_for_idle();
+    assert_eq!(wheel.get(), -64.0);
 }
 
 fn a_column_scrolls_with_the_finger() {
@@ -159,4 +237,5 @@ tests![
     a_scrollable_with_its_overscroll_effect_from_a_kt_file,
     a_draggable_from_a_kt_file,
     a_scroll_animated_to_a_value_from_a_kt_file,
+    the_desktop_scroll_configuration_in_kotlin,
 ];

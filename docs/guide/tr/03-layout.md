@@ -149,6 +149,79 @@ pub fn ContactList(contacts: Vec<Contact>, on_open: impl Fn(&Contact) + 'static)
 }
 ```
 
+## Fareyle kaydırma
+
+Parmak, kalem, dokunmatik yüzeyin kaydırması ve tuşlar her yerde aynı kaydırır. Fare KompozR'ın seçimidir, çünkü Compose for desktop ona yalnızca tekerleği verir: `DesktopScrollType` bir şeyi tekerleğin mi (`Wheel`), birincil düğmeyle basıp sürüklemenin ve fırlatmasının mı (`Swipe`), yoksa ikisinin de mi (`WheelAndSwipe`) kaydıracağını söyler. Öntanımlı olarak yatay kaydırılanlar — `LazyRow`, `horizontalScroll`'lu bir `Row`, `HorizontalPager`, karuseller, yatay tembel ızgaralar — ikisini de alır, dikeyler yalnızca tekerleği (Compose for desktop'ınki: bir sayfada farenin sürüklemesi metin seçer, sürükle-bırakı başlatır).
+
+- `LocalDesktopScrollConfig` bütün uygulama ya da bir parçası için bir `DesktopScrollConfig(horizontal, vertical)` sağlar;
+- `Modifier.desktopScrollType(type, orientation = null)` onu bir bileşen ve içindekiler için, yerelin üstünde koyar (en yakını geçer).
+
+Farenin sürüklemesi parmağınki gibi dokunma eşiğinden sonra başlar: kımıldamadan tıklamak bir öğeye yine tıklar, sürüklemek tıklamayı iptal eder; içerideki metin seçimi, metin alanı ve sürükle-bırak kaynağı kendi sürüklemelerini korur. Shift ile tekerlek yana kaydırır. Tekerleği alan yatay bir kaydırılan, çevresinde dikey kaydırılan bir şey yoksa (bir iletişim kutusu, sığan bir ekran) tekerleğin dikey dönüşüyle de kayar; kayan dikey bir sayfanın içindeyse tekerlek sayfanındır. Material'ın çekip yenilemesi farenin sürüklemesiyle çekilir (içindeki liste farenin sürüklemesini alır), tekerlekle asla.
+
+<!-- example: kt/layout/mouse_scroll.kt -->
+```kotlin
+package guide.layout
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+
+// The whole app: vertical lists scroll by a mouse's drag too (a kiosk's touch-like feel); horizontal ones keep
+// the default, the wheel and a drag.
+@Kompozable
+fun KioskScrolling(content: @Kompozable () -> Unit) {
+    val config = DesktopScrollConfig(vertical = DesktopScrollType.WheelAndSwipe)
+    CompositionLocalProvider(LocalDesktopScrollConfig provides config) {
+        content()
+    }
+}
+
+// One row of its own: only by a drag, the wheel left to the page around it.
+@Kompozable
+fun PhotoStrip(photos: List<String>) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().desktopScrollType(DesktopScrollType.Swipe),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(photos) { photo ->
+            Text(photo, modifier = Modifier.size(120.dp, 80.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/layout/mouse_scroll.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The whole app: vertical lists scroll by a mouse's drag too (a kiosk's touch-like feel); horizontal ones keep
+// the default, the wheel and a drag.
+#[kompozable]
+pub fn KioskScrolling(content: impl Fn() + 'static) {
+    let config = DesktopScrollConfig(vertical = DesktopScrollType::WheelAndSwipe);
+    KompozitionLocalProvider(&[LocalDesktopScrollConfig.provides(config)], content);
+}
+
+// One row of its own: only by a drag, the wheel left to the page around it.
+#[kompozable]
+pub fn PhotoStrip(photos: Vec<String>) {
+    LazyRow(
+        modifier = Modifier.fill_max_width().desktop_scroll_type(DesktopScrollType::Swipe),
+        horizontal_arrangement = Arrangement::spaced_by(8.dp()),
+        content = |row: &mut LazyListScope| {
+            row.items_list(
+                photos.clone(),
+                item_content = |photo: &String| {
+                    Text(photo.clone(), modifier = Modifier.size_wh(120.dp(), 80.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
 ## Kendi yerleşiminiz
 
 `Layout` bir ölçme politikası alır: çocukları kısıtlarla ölçün, sonra yerleştirin. Burada her çocuk bir üsttekinin bir basamak sağına gelir.

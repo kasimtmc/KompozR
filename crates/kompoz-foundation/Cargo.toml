@@ -37,6 +37,10 @@ name = "gestures"
 harness = false
 
 [[test]]
+name = "desktop_scroll"
+harness = false
+
+[[test]]
 name = "gestures2d"
 harness = false
 

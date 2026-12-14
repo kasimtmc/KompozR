@@ -149,6 +149,79 @@ pub fn ContactList(contacts: Vec<Contact>, on_open: impl Fn(&Contact) + 'static)
 }
 ```
 
+## Scrolling with a mouse
+
+A finger, a pen, a trackpad's pans and the keys scroll the same everywhere. A mouse is KompozR's choice, since Compose for desktop gives it the wheel only: `DesktopScrollType` says whether the wheel (`Wheel`), a press-and-drag of the primary button with its fling (`Swipe`), or both (`WheelAndSwipe`) scroll something. By default horizontal scrollables — `LazyRow`, a `Row` with `horizontalScroll`, `HorizontalPager`, the carousels, horizontal lazy grids — take both, and vertical ones the wheel only (Compose for desktop's: a page's mouse drags select text and start drag and drop).
+
+- `LocalDesktopScrollConfig` provides a `DesktopScrollConfig(horizontal, vertical)` for the whole app or a part of it;
+- `Modifier.desktopScrollType(type, orientation = null)` sets it for one component and what is inside it, over the local (the nearest one counts).
+
+A mouse's drag starts past the touch slop, as a finger's: a click without a move still clicks an item, a drag cancels the click; a text's selection, a text field and a drag-and-drop source inside keep their own drags. Shift and the wheel scroll sideways. A horizontal scrollable taking the wheel also scrolls by a vertical turn where nothing around it scrolls vertically (in a dialog, a screen that fits); inside a vertical page that scrolls, the page keeps the wheel. Material's pull to refresh is pulled by a mouse's drag (the list inside it takes a mouse's drags), never by the wheel.
+
+<!-- example: kt/layout/mouse_scroll.kt -->
+```kotlin
+package guide.layout
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+
+// The whole app: vertical lists scroll by a mouse's drag too (a kiosk's touch-like feel); horizontal ones keep
+// the default, the wheel and a drag.
+@Kompozable
+fun KioskScrolling(content: @Kompozable () -> Unit) {
+    val config = DesktopScrollConfig(vertical = DesktopScrollType.WheelAndSwipe)
+    CompositionLocalProvider(LocalDesktopScrollConfig provides config) {
+        content()
+    }
+}
+
+// One row of its own: only by a drag, the wheel left to the page around it.
+@Kompozable
+fun PhotoStrip(photos: List<String>) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().desktopScrollType(DesktopScrollType.Swipe),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(photos) { photo ->
+            Text(photo, modifier = Modifier.size(120.dp, 80.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/layout/mouse_scroll.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The whole app: vertical lists scroll by a mouse's drag too (a kiosk's touch-like feel); horizontal ones keep
+// the default, the wheel and a drag.
+#[kompozable]
+pub fn KioskScrolling(content: impl Fn() + 'static) {
+    let config = DesktopScrollConfig(vertical = DesktopScrollType::WheelAndSwipe);
+    KompozitionLocalProvider(&[LocalDesktopScrollConfig.provides(config)], content);
+}
+
+// One row of its own: only by a drag, the wheel left to the page around it.
+#[kompozable]
+pub fn PhotoStrip(photos: Vec<String>) {
+    LazyRow(
+        modifier = Modifier.fill_max_width().desktop_scroll_type(DesktopScrollType::Swipe),
+        horizontal_arrangement = Arrangement::spaced_by(8.dp()),
+        content = |row: &mut LazyListScope| {
+            row.items_list(
+                photos.clone(),
+                item_content = |photo: &String| {
+                    Text(photo.clone(), modifier = Modifier.size_wh(120.dp(), 80.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
 ## A layout of your own
 
 `Layout` takes a measure policy: measure the children with constraints, then place them. Here each child goes one step to the right of the one above.

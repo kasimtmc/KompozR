@@ -1,5 +1,5 @@
-//! The layout part: rows, columns and boxes with weights, a lazy list with keys, a layout of one's own; each in
-//! Kotlin's syntax and in Rust, composed headless and measured.
+//! The layout part: rows, columns and boxes with weights, a lazy list with keys, a layout of one's own, how a mouse
+//! scrolls; each in Kotlin's syntax and in Rust, composed headless and measured.
 
 #![allow(non_snake_case)]
 
@@ -13,6 +13,7 @@ mod kotlin {
     kompoz_file!("kt/layout/profile.kt");
     kompoz_file!("kt/layout/list.kt");
     kompoz_file!("kt/layout/staircase.kt");
+    kompoz_file!("kt/layout/mouse_scroll.kt");
 
     // (the test's side, in Kotlin too: a hundred contacts, the opened one's name handed out)
     kompoz! {
@@ -25,6 +26,8 @@ mod kotlin {
 
 #[path = "../rs/layout/list.rs"]
 mod list;
+#[path = "../rs/layout/mouse_scroll.rs"]
+mod mouse_scroll;
 #[path = "../rs/layout/profile.rs"]
 mod profile;
 #[path = "../rs/layout/staircase.rs"]
@@ -113,4 +116,74 @@ fn staircase_rust() {
     )));
 }
 
-guide_examples::checks!(profile_kotlin, profile_rust, list_kotlin, list_rust, staircase_kotlin, staircase_rust);
+/// The mouse pressed at `from`, moved to `to` over 20 frames, held, let go.
+fn mouse_drag(rule: &KompozTestRule, from: Offset, to: Offset) {
+    let h = rule.host();
+    h.pointer_move(from, -1, 0);
+    h.pointer_down(from, -1, 0, kompoz::ui::input::PointerType::Mouse);
+    for i in 1..=20 {
+        rule.advance_frame();
+        h.pointer_move(from + (to - from) * (i as f32 / 20.0), -1, 0);
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(to, -1, 0);
+    rule.wait_for_idle();
+}
+
+/// The strip (40 photos) over a vertical list (50 rows 50 tall), in a 400 × 800 window.
+#[kompozable]
+fn StripOverList(strip: impl Fn() + 'static) {
+    Column(|| {
+        strip();
+        LazyColumn(
+            modifier = Modifier.fill_max_size(),
+            content = |list: &mut LazyListScope| {
+                list.items(50, |i| Text(format!("row {i}"), modifier = Modifier.height(50.dp())));
+            },
+        );
+    });
+}
+
+fn photos() -> Vec<String> {
+    (0..40).map(|i| format!("photo {i}")).collect()
+}
+
+fn mouse_scroll_checks(rule: KompozTestRule) {
+    // (the third photo's: 2 × (120 + 8) from the start)
+    let left = |rule: &KompozTestRule| rule.on_node_with_text("photo 2").get_unclipped_bounds_in_root().left;
+    // The strip: the wheel leaves it (Shift and the wheel, a horizontal turn), a drag moves it.
+    rule.host().scroll(Offset::new(200.0, 40.0), Offset::new(1.0, 0.0));
+    rule.wait_for_idle();
+    assert_eq!(left(&rule), 256.0);
+    mouse_drag(&rule, Offset::new(300.0, 40.0), Offset::new(100.0, 40.0));
+    assert!(left(&rule) < 100.0, "{}", left(&rule));
+    // The list: a drag too, by the app's configuration.
+    mouse_drag(&rule, Offset::new(200.0, 700.0), Offset::new(200.0, 400.0));
+    // (the seventh row: from 80 + 6 × 50 up by 300 less the touch slop)
+    let top = rule.on_node_with_text("row 6").get_unclipped_bounds_in_root().top;
+    assert!(top < 100.0, "{top}");
+}
+
+fn mouse_scroll_kotlin() {
+    mouse_scroll_checks(KompozTestRule::with_viewport(
+        kompozable_lambda!(|| kotlin::KioskScrolling(|| StripOverList(|| kotlin::PhotoStrip(photos())))),
+        IntSize::new(400, 800),
+    ));
+}
+fn mouse_scroll_rust() {
+    mouse_scroll_checks(KompozTestRule::with_viewport(
+        kompozable_lambda!(|| mouse_scroll::KioskScrolling(|| StripOverList(|| mouse_scroll::PhotoStrip(photos())))),
+        IntSize::new(400, 800),
+    ));
+}
+
+guide_examples::checks!(
+    profile_kotlin,
+    profile_rust,
+    list_kotlin,
+    list_rust,
+    staircase_kotlin,
+    staircase_rust,
+    mouse_scroll_kotlin,
+    mouse_scroll_rust
+);

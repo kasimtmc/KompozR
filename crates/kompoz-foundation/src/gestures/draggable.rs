@@ -483,6 +483,8 @@ pub(crate) struct DragGestureCore {
     me: Weak<DragGestureCore>,
     owner: RefCell<Option<Weak<dyn DragGestureOwner>>>,
     pub(crate) can_drag: RefCell<Rc<dyn Fn(PointerType) -> bool>>,
+    /// KompozR's: a mouse's drag starts past a finger's slop (a scrollable's), not a mouse's (Compose's).
+    pub(crate) mouse_touch_slop: Cell<bool>,
     pub(crate) enabled: Cell<bool>,
     pub(crate) interaction_source: RefCell<Option<MutableInteractionSource>>,
     pub(crate) orientation: Cell<Option<Orientation>>,
@@ -511,6 +513,7 @@ impl DragGestureCore {
             me: me.clone(),
             owner: RefCell::new(None),
             can_drag: RefCell::new(can_drag),
+            mouse_touch_slop: Cell::new(false),
             enabled: Cell::new(enabled),
             interaction_source: RefCell::new(interaction_source),
             orientation: Cell::new(orientation),
@@ -962,7 +965,8 @@ impl DragGestureCore {
                         || LocalViewConfiguration.default_value(),
                         |h| h.current_value_of(&LocalViewConfiguration),
                     );
-                    let touch_slop = pointer_slop(&vc, drag_event.r#type);
+                    let touch_slop =
+                        if self.mouse_touch_slop.get() { vc.touch_slop } else { pointer_slop(&vc, drag_event.r#type) };
                     let post_slop_offset = self
                         .touch_slop_detector
                         .borrow_mut()
