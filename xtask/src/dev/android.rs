@@ -1,6 +1,7 @@
-//! `cargo xtask dev android`: hot restart on a device or an emulator. The app is the showcase's Gradle project's
-//! with `-Pkompozr.crate=<package>` (its id `dev.kompozr.showcase.<package>`, the showcase's own without a suffix),
-//! a debug build for the device's ABI. A change of the Rust (or of the Kotlin syntax's `.kt` files, which are its
+//! `cargo xtask dev android`: hot restart on a device or an emulator. The app is its own Gradle project's — android/
+//! beside its manifest, as `cargo xtask new --android` makes it (its id its `[package.metadata.kompoz]` id) —, else,
+//! for KompozR's own packages, the showcase's with `-Pkompozr.crate=<package>` (its id
+//! `dev.kompozr.showcase.<package>`, the showcase's own without a suffix); a debug build for the device's ABI. A change of the Rust (or of the Kotlin syntax's `.kt` files, which are its
 //! sources) rebuilds the library alone with cargo-ndk, as the Gradle build does, and pushes it into the app's own
 //! files (`run-as`: a debuggable app's), where KompozActivity loads it before the APK's; then the app goes through
 //! a process death — HOME (its state saved: `onSaveInstanceState`), `am kill`, started again — and comes back with
@@ -10,6 +11,7 @@
 
 use super::{Options, said, start_watching};
 use crate::android::{project, sdk};
+use crate::app_crate::AppCrate;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -22,27 +24,63 @@ const MIN_SDK: &str = "29";
 const PUSHED: &str = "/data/local/tmp/kompozr-dev";
 
 /// The app of `package` as Gradle names it.
+#[derive(Debug, PartialEq)]
 pub(crate) struct AndroidApp {
     pub package: String,
     pub id: String,
     pub activity: String,
-    /// Its library's file name (`lib<package>.so`, as cargo-ndk builds it and the APK holds it).
+    /// Its library's file name (`lib<package>.so`, `-` as `_`: as cargo-ndk builds it and the APK holds it).
     pub library: String,
+    /// The Gradle project building it.
+    pub project: PathBuf,
+    /// Whether that is the showcase's, told which crate (`-Pkompozr.crate`).
+    pub showcase: bool,
 }
 
 impl AndroidApp {
-    pub fn of(package: &str) -> AndroidApp {
+    /// A package of KompozR's workspace in the showcase's project (`workspace` KompozR's).
+    pub fn of(workspace: &Path, package: &str) -> AndroidApp {
+        let library = package.replace('-', "_");
         let id = if package == "showcase" {
             "dev.kompozr.showcase".to_string()
         } else {
-            format!("dev.kompozr.showcase.{package}")
+            format!("dev.kompozr.showcase.{library}")
         };
         AndroidApp {
             activity: format!("{id}/dev.kompozr.showcase.MainActivity"),
             id,
             package: package.to_string(),
-            library: format!("lib{}.so", package.replace('-', "_")),
+            library: format!("lib{library}.so"),
+            project: project(workspace),
+            showcase: true,
         }
+    }
+
+    /// The app crate's: in its own project where it has one (its `[package.metadata.kompoz]` id the application's,
+    /// its activity `<id>.MainActivity` as `new` writes it), else a package of KompozR's in the showcase's.
+    pub fn of_crate(workspace: &Path, app: &AppCrate) -> Result<AndroidApp, String> {
+        let Some(own) = app.own_android_project() else {
+            if app.manifest.is_some() {
+                return Err(format!(
+                    "dev: {} has no Android project (android/settings.gradle.kts beside its manifest: \
+                     `cargo xtask new --android` makes one)",
+                    app.package
+                ));
+            }
+            return Ok(AndroidApp::of(workspace, &app.package));
+        };
+        let id = app.id.clone().ok_or(format!(
+            "dev: {}'s Cargo.toml has no [package.metadata.kompoz] id (its Android project's application id)",
+            app.package
+        ))?;
+        Ok(AndroidApp {
+            activity: format!("{id}/{id}.MainActivity"),
+            id,
+            package: app.package.clone(),
+            library: format!("lib{}.so", app.package.replace('-', "_")),
+            project: own,
+            showcase: false,
+        })
     }
 }
 
@@ -112,17 +150,17 @@ impl Adb<'_> {
 
 /// The APK built for `abi` and installed (`-r`: the app's data kept); the library pushed before removed (the
 /// APK's is newer).
-fn install(workspace: &Path, adb: &Adb, app: &AndroidApp, abi: &str) -> Result<(), String> {
-    let project = project(workspace);
+fn install(adb: &Adb, app: &AndroidApp, abi: &str) -> Result<(), String> {
+    let project = &app.project;
     let gradlew = project.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
-    println!("dev: building the APK ({abi})…");
-    let status = Command::new(&gradlew)
-        .current_dir(&project)
-        .args(["--offline", "--no-daemon", "assembleDebug"])
-        .arg(format!("-Pkompozr.crate={}", app.package))
-        .arg(format!("-Pkompozr.abis={abi}"))
-        .status()
-        .map_err(|e| format!("{}: {e}", gradlew.display()))?;
+    println!("dev: building the APK ({abi}) in {}…", project.display());
+    let mut gradle = Command::new(&gradlew);
+    gradle.current_dir(project).args(["--offline", "--no-daemon", "assembleDebug"]);
+    if app.showcase {
+        gradle.arg(format!("-Pkompozr.crate={}", app.package));
+    }
+    let status =
+        gradle.arg(format!("-Pkompozr.abis={abi}")).status().map_err(|e| format!("{}: {e}", gradlew.display()))?;
     if !status.success() {
         return Err(format!("gradle: {status}"));
     }
@@ -132,22 +170,30 @@ fn install(workspace: &Path, adb: &Adb, app: &AndroidApp, abi: &str) -> Result<(
     adb.run(&["shell", "am", "start", "-W", "-n", &app.activity])
 }
 
-/// The library built by cargo-ndk for `abi` (the Gradle build's way: the `android` profile); its path.
-fn build_library(workspace: &Path, app: &AndroidApp, abi: &str) -> Result<PathBuf, String> {
+/// cargo-ndk's build of the library for `abi` (the Gradle build's way: the `android` profile), in the app crate's
+/// workspace (its manifest given where it has one).
+fn library_command(app_crate: &AppCrate, abi: &str) -> Command {
+    let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    command
+        .current_dir(&app_crate.workspace)
+        .env("ANDROID_NDK_HOME", sdk().join("ndk").join(NDK))
+        .args(["ndk", "-t", abi, "--platform", MIN_SDK, "rustc", "-p", &app_crate.package, "--lib"])
+        .args(["--crate-type", "cdylib", "--profile", "android"]);
+    if let Some(manifest) = &app_crate.manifest {
+        command.arg("--manifest-path").arg(manifest);
+    }
+    command
+}
+
+/// The library built by cargo-ndk for `abi`; its path (in the app crate's target directory).
+fn build_library(app_crate: &AppCrate, app: &AndroidApp, abi: &str) -> Result<PathBuf, String> {
     let triple = abi_triple(abi).ok_or(format!("dev: no Rust target for the ABI {abi}"))?;
     println!("dev: building {} ({abi})…", app.library);
-    let status = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-        .current_dir(workspace)
-        .env("ANDROID_NDK_HOME", sdk().join("ndk").join(NDK))
-        .args(["ndk", "-t", abi, "--platform", MIN_SDK, "rustc", "-p", &app.package, "--lib"])
-        .args(["--crate-type", "cdylib", "--profile", "android"])
-        .status()
-        .map_err(|e| format!("cargo ndk: {e}"))?;
+    let status = library_command(app_crate, abi).status().map_err(|e| format!("cargo ndk: {e}"))?;
     if !status.success() {
         return Err("the build failed".into());
     }
-    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| workspace.join("target"));
-    Ok(target.join(triple).join("android").join(&app.library))
+    Ok(app_crate.target_dir.join(triple).join("android").join(&app.library))
 }
 
 /// The library pushed into the app's files and the app brought back through a process death.
@@ -170,18 +216,18 @@ fn push_and_restart(adb: &Adb, app: &AndroidApp, library: &Path) -> Result<(), S
     adb.run(&["shell", "am", "start", "-W", "-n", &app.activity])
 }
 
-pub(super) fn session(workspace: &Path, o: &Options) -> Result<(), String> {
-    let app = AndroidApp::of(o.package()?);
+pub(super) fn session(workspace: &Path, app_crate: &AppCrate, o: &Options) -> Result<(), String> {
+    let app = AndroidApp::of_crate(workspace, app_crate)?;
     let adb = Adb { serial: o.serial.as_deref() };
     let abi = adb.output(&["shell", "getprop", "ro.product.cpu.abi"])?.trim().to_string();
     if abi_triple(&abi).is_none() {
         return Err(format!("dev: the device's ABI {abi:?} has no Rust target"));
     }
     let changes = start_watching(
-        workspace,
+        app_crate,
         o,
         &[
-            project(workspace),
+            app.project.clone(),
             workspace.join("crates/kompoz-platform/android"),
             workspace.join("crates/kompoz-platform/android-media"),
         ],
@@ -191,10 +237,10 @@ pub(super) fn session(workspace: &Path, o: &Options) -> Result<(), String> {
     loop {
         if let Some(rebuild) = pending.take() {
             let done = match rebuild {
-                Rebuild::Install => install(workspace, &adb, &app, &abi).map(|()| installed = true),
-                Rebuild::Library if !installed => install(workspace, &adb, &app, &abi).map(|()| installed = true),
+                Rebuild::Install => install(&adb, &app, &abi).map(|()| installed = true),
+                Rebuild::Library if !installed => install(&adb, &app, &abi).map(|()| installed = true),
                 Rebuild::Library => {
-                    build_library(workspace, &app, &abi).and_then(|library| push_and_restart(&adb, &app, &library))
+                    build_library(app_crate, &app, &abi).and_then(|library| push_and_restart(&adb, &app, &library))
                 }
             };
             match done {
@@ -213,7 +259,7 @@ pub(super) fn session(workspace: &Path, o: &Options) -> Result<(), String> {
                 break paths;
             }
         };
-        println!("dev: changed: {}", said(&paths, workspace));
+        println!("dev: changed: {}", said(&paths, &app_crate.workspace));
         pending = Some(rebuild_for(&paths));
     }
 }
@@ -224,10 +270,55 @@ mod tests {
 
     #[test]
     fn apps_by_package() {
-        let showcase = AndroidApp::of("showcase");
+        let workspace = crate::workspace();
+        let showcase = AndroidApp::of(&workspace, "showcase");
         assert_eq!((showcase.id.as_str(), showcase.library.as_str()), ("dev.kompozr.showcase", "libshowcase.so"));
-        let webview = AndroidApp::of("webview");
+        assert_eq!((showcase.project, showcase.showcase), (workspace.join("examples/showcase/android"), true));
+        let webview = AndroidApp::of(&workspace, "webview");
         assert_eq!(webview.activity, "dev.kompozr.showcase.webview/dev.kompozr.showcase.MainActivity");
+        // (an application id takes no `-`: the package's `_`, as the Gradle build's suffix)
+        let kotlin = AndroidApp::of(&workspace, "counter-kotlin");
+        assert_eq!(
+            (kotlin.id.as_str(), kotlin.library.as_str()),
+            ("dev.kompozr.showcase.counter_kotlin", "libcounter_kotlin.so")
+        );
+    }
+
+    /// An app `cargo xtask new --android` made outside KompozR's workspace: its own Gradle project, its own id and
+    /// activity, its library built in its own workspace; one without an Android project is told how to make one.
+    #[test]
+    fn an_app_made_elsewhere_uses_its_own_android_project() {
+        let root = crate::workspace();
+        let place = root.join("target/xtask-tests").join(format!("dev-android-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&place);
+        let place_text = place.to_string_lossy().into_owned();
+        crate::new::run(&root, &["my-app", "--path", &place_text, "--android"]).unwrap();
+        crate::new::run(&root, &["no-android", "--path", &place_text]).unwrap();
+        let app_crate = AppCrate::find(&root, None, Some(Path::new("my-app")), &place).unwrap();
+        let app = AndroidApp::of_crate(&root, &app_crate).unwrap();
+        let dir = std::fs::canonicalize(place.join("my-app")).unwrap();
+        assert_eq!(app.project, dir.join("android"));
+        assert!(!app.showcase);
+        assert_eq!(app.id, "com.example.my_app");
+        assert_eq!(app.activity, "com.example.my_app/com.example.my_app.MainActivity");
+        assert_eq!(app.library, "libmy_app.so");
+        // (the activity `new` wrote is the one started)
+        let activity = dir.join("android/app/src/main/kotlin/com/example/my_app/MainActivity.kt");
+        assert!(std::fs::read_to_string(activity).unwrap().starts_with("package com.example.my_app\n"));
+        let ndk = library_command(&app_crate, "x86_64");
+        let args: Vec<String> = ndk.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert!(args.windows(2).any(|w| w == ["-p", "my-app"]), "{args:?}");
+        assert_eq!(
+            args[args.len() - 2..],
+            ["--manifest-path".to_string(), dir.join("Cargo.toml").to_string_lossy().into_owned()]
+        );
+        assert_eq!(ndk.get_current_dir(), Some(app_crate.workspace.as_path()));
+        let without = AppCrate::find(&root, None, Some(Path::new("no-android")), &place).unwrap();
+        assert!(AndroidApp::of_crate(&root, &without).unwrap_err().contains("new --android"));
+        // (KompozR's own package: the showcase's project)
+        let counter = AppCrate::find(&root, Some("counter"), None, &root).unwrap();
+        assert!(AndroidApp::of_crate(&root, &counter).unwrap().showcase);
+        std::fs::remove_dir_all(&place).unwrap();
     }
 
     #[test]

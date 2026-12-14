@@ -2,7 +2,7 @@
 
 ## Sıcak yeniden başlatma
 
-`cargo xtask dev -p <paket>` uygulamanın kaynaklarını izler; her kaydedişte uygulamayı yeniden derler ve eskisinin yerine yeniden başlatır, kaydedilen durumu (`rememberSaveable`, `SavedStateHandle`, gezinmenin geri yığını) ve penceresinin yeri korunur. Webde sayfa yeniden yüklenir, Android'de yeni kitaplık cihaza gönderilir. Bütün başvuru: [sıcak yeniden başlatma](../../reference/tr/hot-restart.md).
+`cargo xtask dev -p <paket>` (başka bir yerdeki bir uygulama için kendi klasöründe `cargo kompoz dev` ya da `--manifest-path`) uygulamanın kaynaklarını izler; her kaydedişte uygulamayı yeniden derler ve eskisinin yerine yeniden başlatır, kaydedilen durumu (`rememberSaveable`, `SavedStateHandle`, gezinmenin geri yığını) ve penceresinin yeri korunur. Webde sayfa yeniden yüklenir, Android'de yeni kitaplık cihaza gönderilir. Bütün başvuru: [sıcak yeniden başlatma](../../reference/tr/hot-restart.md).
 
 ## Önizlemeler
 

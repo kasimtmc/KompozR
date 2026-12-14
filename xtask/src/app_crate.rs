@@ -1,0 +1,177 @@
+//! The app crate `cargo xtask dev` and `cargo xtask preview` build: a package of KompozR's workspace (`-p <package>`),
+//! or any crate by its manifest (`--manifest-path <Cargo.toml>`: an app `cargo xtask new` made elsewhere, its own
+//! workspace). Run from such an app's folder (`cargo kompoz dev`, the alias `cargo xtask new` writes there) without
+//! either, the folder's own Cargo.toml is the app's (KompozR's own folder's is its workspace's: `-p` says which).
+//!
+//! What a task needs of it is `cargo metadata`'s: the package's name and folder, its workspace (where cargo runs and
+//! what `dev` watches), its target directory (where `dev` keeps a session's files), its `[package.metadata.kompoz]`
+//! id (an app's own Android project's application id).
+
+use crate::package::json::{self, Json};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AppCrate {
+    pub package: String,
+    /// Its manifest where it isn't a package of KompozR's workspace: cargo is given it (`--manifest-path`).
+    pub manifest: Option<PathBuf>,
+    /// The crate's folder.
+    pub dir: PathBuf,
+    /// Its workspace's root (KompozR's for its own packages): where cargo runs, whose packages `dev` watches.
+    pub workspace: PathBuf,
+    /// Cargo's target directory for it.
+    pub target_dir: PathBuf,
+    /// Its `[package.metadata.kompoz]` id.
+    pub id: Option<String>,
+}
+
+impl AppCrate {
+    /// The app crate `package` (of KompozR's workspace `kompozr`) or `manifest` (relative to `cwd`) names; `cwd`'s
+    /// own Cargo.toml where neither does.
+    pub fn find(
+        kompozr: &Path,
+        package: Option<&str>,
+        manifest: Option<&Path>,
+        cwd: &Path,
+    ) -> Result<AppCrate, String> {
+        let manifest = match (package, manifest) {
+            (_, Some(m)) => Some(cwd.join(m)),
+            (Some(_), None) => None,
+            // (the folder's own, a package's manifest: an app's, as `cargo kompoz …` runs in it; KompozR's own
+            // folder's is its workspace's, of no package, which asks for `-p`)
+            (None, None) if cwd.join("Cargo.toml").is_file() => Some(cwd.join("Cargo.toml")),
+            (None, None) => {
+                return Err("which app (-p <package> of KompozR's workspace, or --manifest-path <Cargo.toml>)?".into());
+            }
+        };
+        let manifest = match manifest {
+            Some(m) => {
+                let m = if m.is_dir() { m.join("Cargo.toml") } else { m };
+                Some(canonical(&m)?)
+            }
+            None => None,
+        };
+        let from = manifest.as_deref().unwrap_or(&kompozr.join("Cargo.toml")).to_path_buf();
+        let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+            .current_dir(from.parent().unwrap_or(kompozr))
+            .args(["metadata", "--format-version", "1", "--no-deps", "--offline", "--manifest-path"])
+            .arg(&from)
+            .output()
+            .map_err(|e| format!("cargo metadata: {e}"))?;
+        if !output.status.success() {
+            return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr).trim()));
+        }
+        let metadata = json::parse(&String::from_utf8_lossy(&output.stdout))?;
+        of_metadata(&metadata, package, manifest)
+    }
+
+    /// `cargo <subcommand> -p <package>`, run in its workspace (`--manifest-path` its manifest where it has one).
+    pub fn cargo(&self, subcommand: &str) -> Command {
+        let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+        command.current_dir(&self.workspace).arg(subcommand).args(["-p", &self.package]);
+        if let Some(manifest) = &self.manifest {
+            command.arg("--manifest-path").arg(manifest);
+        }
+        command
+    }
+
+    /// Its own Android Gradle project, `android/` beside its manifest (what `cargo xtask new --android` writes).
+    pub fn own_android_project(&self) -> Option<PathBuf> {
+        let own = self.dir.join("android");
+        own.join("settings.gradle.kts").is_file().then_some(own)
+    }
+}
+
+fn canonical(path: &Path) -> Result<PathBuf, String> {
+    std::fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The app crate of `cargo metadata`'s JSON: `package` by name, else the package of `manifest`.
+fn of_metadata(metadata: &Json, package: Option<&str>, manifest: Option<PathBuf>) -> Result<AppCrate, String> {
+    let same = |p: &Json, m: &Path| {
+        p.get("manifest_path")
+            .as_str()
+            .map(Path::new)
+            .is_some_and(|pm| pm == m || canonical(pm).ok().as_deref() == Some(m))
+    };
+    let found = metadata.get("packages").as_array().iter().find(|p| match (package, &manifest) {
+        (Some(name), _) => p.get("name").as_str() == Some(name),
+        (None, Some(m)) => same(p, m),
+        (None, None) => false,
+    });
+    let p = found.ok_or_else(|| match (package, &manifest) {
+        (Some(name), None) => format!("{name}: no such package in KompozR's workspace (--manifest-path for another)"),
+        (Some(name), Some(m)) => format!("{name}: no such package in {}'s workspace", m.display()),
+        (None, Some(m)) => format!("{}: no package there (a workspace's manifest: say which with -p)", m.display()),
+        (None, None) => "which package?".to_string(),
+    })?;
+    let text = |j: &Json, key: &str| j.get(key).as_str().map(PathBuf::from).ok_or(format!("cargo metadata: no {key}"));
+    let package_manifest = text(p, "manifest_path")?;
+    Ok(AppCrate {
+        package: p.get("name").as_str().unwrap_or_default().to_string(),
+        manifest,
+        dir: package_manifest.parent().map(Path::to_path_buf).unwrap_or_default(),
+        workspace: text(metadata, "workspace_root")?,
+        target_dir: text(metadata, "target_directory")?,
+        id: p.get("metadata").get("kompoz").get("id").as_str().map(String::from),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const METADATA: &str = r#"{"packages":[
+        {"name":"lib-part","manifest_path":"/a/app/crates/part/Cargo.toml","metadata":null},
+        {"name":"my-app","manifest_path":"/a/app/Cargo.toml","metadata":{"kompoz":{"id":"com.example.my_app"}}}],
+        "workspace_root":"/a/app","target_directory":"/a/app/target"}"#;
+
+    #[test]
+    fn the_app_of_cargo_metadata() {
+        let metadata = json::parse(METADATA).unwrap();
+        let by_manifest = of_metadata(&metadata, None, Some(PathBuf::from("/a/app/Cargo.toml"))).unwrap();
+        assert_eq!(by_manifest.package, "my-app");
+        assert_eq!(by_manifest.dir, PathBuf::from("/a/app"));
+        assert_eq!(by_manifest.workspace, PathBuf::from("/a/app"));
+        assert_eq!(by_manifest.target_dir, PathBuf::from("/a/app/target"));
+        assert_eq!(by_manifest.id.as_deref(), Some("com.example.my_app"));
+        let by_name = of_metadata(&metadata, Some("lib-part"), None).unwrap();
+        assert_eq!((by_name.dir, by_name.id), (PathBuf::from("/a/app/crates/part"), None));
+        assert!(of_metadata(&metadata, Some("nope"), None).is_err());
+        assert!(of_metadata(&metadata, None, Some(PathBuf::from("/a/other/Cargo.toml"))).is_err());
+    }
+
+    /// An app made by `cargo xtask new` outside KompozR's workspace (with its Android project): found by its
+    /// manifest, by its folder, from its folder with neither (as `cargo kompoz …` runs there), and its own Android
+    /// project; KompozR's packages by name, none from KompozR's own folder.
+    #[test]
+    fn an_app_made_elsewhere_is_found() {
+        let root = crate::workspace();
+        let place = root.join("target/xtask-tests").join(format!("app-crate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&place);
+        let place_text = place.to_string_lossy().into_owned();
+        crate::new::run(&root, &["my-app", "--path", &place_text, "--android"]).unwrap();
+        let dir = canonical(&place.join("my-app")).unwrap();
+        let by_manifest = AppCrate::find(&root, None, Some(Path::new("my-app/Cargo.toml")), &place).unwrap();
+        assert_eq!(by_manifest.package, "my-app");
+        assert_eq!(by_manifest.manifest, Some(dir.join("Cargo.toml")));
+        assert_eq!(canonical(&by_manifest.workspace).unwrap(), dir);
+        assert_eq!(by_manifest.id.as_deref(), Some("com.example.my_app"));
+        assert_eq!(by_manifest.own_android_project(), Some(dir.join("android")));
+        assert_eq!(AppCrate::find(&root, None, Some(&dir), &root).unwrap(), by_manifest);
+        assert_eq!(AppCrate::find(&root, None, None, &dir).unwrap(), by_manifest);
+        let command = by_manifest.cargo("build");
+        let args: Vec<_> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args[..3], ["build", "-p", "my-app"]);
+        assert_eq!(args[3..], ["--manifest-path".to_string(), dir.join("Cargo.toml").to_string_lossy().into_owned()]);
+        let counter = AppCrate::find(&root, Some("counter"), None, &place).unwrap();
+        assert_eq!(
+            (counter.manifest.as_ref(), canonical(&counter.workspace).unwrap()),
+            (None, canonical(&root).unwrap())
+        );
+        assert_eq!(counter.own_android_project(), None);
+        assert!(AppCrate::find(&root, None, None, &root).is_err());
+        std::fs::remove_dir_all(&place).unwrap();
+    }
+}

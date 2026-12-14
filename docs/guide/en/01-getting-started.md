@@ -148,8 +148,10 @@ cargo xtask package linux --package my-app         # what you ship (part 13)
 ```
 
 `-p` and `--package` name a package of KompozR's workspace: an app made with `--path examples`. An app made anywhere
-else gets `cargo kompoz …` in its own folder (the checkout's tasks, where it depends on the checkout by path), and its
-packages are made from its manifest: `cargo kompoz package linux --manifest-path Cargo.toml`. Hot restart takes the
-workspace's packages only.
+else gets `cargo kompoz …` in its own folder (the checkout's tasks, where it depends on the checkout by path), and the
+tasks take it by its manifest: run there, `cargo kompoz dev`, `cargo kompoz dev web`, `cargo kompoz dev android` and
+`cargo kompoz preview` take the folder's own app (`--manifest-path <Cargo.toml>` names another), and its packages are
+made with `cargo kompoz package linux --manifest-path Cargo.toml`. Hot restart watches the app's own workspace, and
+`dev android` builds its own Android project (the `android/` folder `new --android` makes).
 
 Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU.

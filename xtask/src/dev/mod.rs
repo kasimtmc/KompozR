@@ -4,31 +4,39 @@
 //! `remember_saveable`, `rememberSaveable`, a ViewModel's `SavedStateHandle`, the navigation's back stack) and its
 //! window where it was. A failed build's errors are cargo's, in the terminal; the old app goes on running.
 //!
+//! The app is a package of KompozR's workspace (`-p <package>`) or any app crate by its manifest (`--manifest-path
+//! <Cargo.toml>`: one `cargo xtask new` made elsewhere, its own workspace; run from its folder — `cargo kompoz dev`,
+//! the alias `new` writes there — its own Cargo.toml without either): [`crate::app_crate`].
+//!
 //! ```text
-//! cargo xtask dev [desktop] -p <package> [--bin <name>] [--release] [--headless] [--polling] [-- <app's args>…]
-//!     the app on this computer: KOMPOZ_STATE_FILE and KOMPOZ_WINDOW_FILE in target/kompoz-dev/<package>/ (fresh at
+//! cargo xtask dev [desktop] (-p <package> | --manifest-path <Cargo.toml>) [--bin <name>] [--release] [--headless]
+//!         [--polling] [-- <app's args>…]
+//!     the app on this computer: KOMPOZ_STATE_FILE and KOMPOZ_WINDOW_FILE in <target>/kompoz-dev/<package>/ (fresh at
 //!     each `dev`), the restart asked on the app's standard input (KOMPOZ_DEV_CONTROL=stdin: kompoz-platform's
 //!     app/dev.rs); on Windows a copy of the program runs (the build can't replace a running one there)
-//! cargo xtask dev web -p <package> [--bin <name>] [--release] [--port <n>] [--threads] [--polling]
+//! cargo xtask dev web (-p <package> | --manifest-path <Cargo.toml>) [--bin <name>] [--release] [--port <n>]
+//!         [--threads] [--polling]
 //!     the app built for the web and served (`cargo xtask web serve`'s page), the page reloading at each build;
 //!     the app's state kept in the tab's sessionStorage across the reload, as the web platform keeps it across any;
 //!     with `--threads` (as `web serve --threads`) the threaded decoding module built once beside it and the page
 //!     cross-origin isolated
-//! cargo xtask dev android -p <package> [--serial <device>] [--polling]
-//!     the app's APK (the showcase's Gradle project with -Pkompozr.crate=<package>, for the device's ABI) built and
-//!     installed, then at each change of the Rust its library alone rebuilt (cargo-ndk), pushed into the debuggable
+//! cargo xtask dev android (-p <package> | --manifest-path <Cargo.toml>) [--serial <device>] [--polling]
+//!     the app's APK (its own Gradle project, android/ beside its manifest, as `cargo xtask new --android` makes it;
+//!     else, for KompozR's own packages, the showcase's with -Pkompozr.crate=<package>; for the device's ABI) built
+//!     and installed, then at each change of the Rust its library alone rebuilt (cargo-ndk), pushed into the debuggable
 //!     app's files (KompozActivity loads it there first) and the activity restarted through a process death (HOME,
 //!     `am kill`, started again: Android's saved state restores it, as after any process death); a change of the
 //!     Gradle project's own files (its Kotlin, manifest, resources) builds and installs the APK again
 //! ```
 //!
-//! What is watched: the workspace's packages' directories (`cargo metadata`), without their build output; the
-//! Gradle project too for Android. `--polling`: the files looked at twice a second instead of the system's events.
+//! What is watched: the app's workspace's packages' directories (`cargo metadata`; KompozR's for its own packages,
+//! the app's own for one elsewhere), without their build output; the Gradle project too for Android. `--polling`: the files looked at twice a second instead of the system's events.
 
 mod android;
 pub mod watch;
 
-use crate::web::{self, DevBuilds, Message, app_of, artifact, build_dist};
+use crate::app_crate::AppCrate;
+use crate::web::{self, DevBuilds, Message, WebApp, artifact, build_dist};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -37,8 +45,9 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use watch::{Debounced, watcher};
 
-const USAGE: &str = "usage: cargo xtask dev [desktop|web|android] -p <package> [--bin <name>] [--release] \
-                     [--headless] [--port <n>] [--threads] [--serial <device>] [--polling] [-- <app's args>…]";
+const USAGE: &str = "usage: cargo xtask dev [desktop|web|android] (-p <package> | --manifest-path <Cargo.toml>) \
+                     [--bin <name>] [--release] [--headless] [--port <n>] [--threads] [--serial <device>] \
+                     [--polling] [-- <app's args>…]";
 
 /// How long changes must stop coming before a rebuild.
 const QUIET: Duration = Duration::from_millis(300);
@@ -48,6 +57,8 @@ const QUIET: Duration = Duration::from_millis(300);
 pub struct Options {
     pub target: String,
     pub package: Option<String>,
+    /// The app crate's manifest (a crate outside KompozR's workspace).
+    pub manifest: Option<PathBuf>,
     pub bin: Option<String>,
     pub release: bool,
     pub headless: bool,
@@ -69,6 +80,7 @@ impl Options {
             match arg {
                 "desktop" | "web" | "android" if first => o.target = arg.to_string(),
                 "-p" | "--package" => o.package = Some(value()?),
+                "--manifest-path" => o.manifest = Some(PathBuf::from(value()?)),
                 "--bin" => o.bin = Some(value()?),
                 "--release" => o.release = true,
                 "--headless" => o.headless = true,
@@ -89,28 +101,32 @@ impl Options {
         Ok(o)
     }
 
-    fn package(&self) -> Result<&str, String> {
-        self.package.as_deref().ok_or_else(|| format!("dev: which package (-p)?\n{USAGE}"))
+    /// The app crate the options name (`cwd`'s own where they name none and it is outside KompozR's workspace).
+    pub fn app(&self, kompozr: &Path, cwd: &Path) -> Result<AppCrate, String> {
+        AppCrate::find(kompozr, self.package.as_deref(), self.manifest.as_deref(), cwd)
+            .map_err(|e| format!("dev: {e}\n{USAGE}"))
     }
 }
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let o = Options::parse(args)?;
+    let cwd = std::env::current_dir().map_err(|e| format!("dev: {e}"))?;
+    let app = o.app(workspace, &cwd)?;
     match o.target.as_str() {
-        "web" => web_session(workspace, &o),
-        "android" => android::session(workspace, &o),
-        _ => desktop_session(workspace, &o),
+        "web" => web_session(workspace, &app, &o),
+        "android" => android::session(workspace, &app, &o),
+        _ => desktop_session(&app, &o),
     }
 }
 
-/// The directories watched: the workspace's packages' (their sources, manifests, resources).
-pub fn watched_dirs(workspace: &Path) -> Result<Vec<PathBuf>, String> {
-    let out = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-        .current_dir(workspace)
-        .args(["metadata", "--format-version", "1", "--no-deps", "--offline"])
-        .stderr(Stdio::inherit())
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+/// The directories watched: the app's workspace's packages' (their sources, manifests, resources).
+pub fn watched_dirs(app: &AppCrate) -> Result<Vec<PathBuf>, String> {
+    let mut metadata = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    metadata.current_dir(&app.workspace).args(["metadata", "--format-version", "1", "--no-deps", "--offline"]);
+    if let Some(manifest) = &app.manifest {
+        metadata.arg("--manifest-path").arg(manifest);
+    }
+    let out = metadata.stderr(Stdio::inherit()).output().map_err(|e| format!("cargo metadata: {e}"))?;
     if !out.status.success() {
         return Err("cargo metadata failed".into());
     }
@@ -158,8 +174,8 @@ fn manifest_paths(json: &str) -> Vec<String> {
 }
 
 /// The changes the session waits on.
-fn start_watching(workspace: &Path, o: &Options, extra: &[PathBuf]) -> Result<Debounced, String> {
-    let mut dirs = watched_dirs(workspace)?;
+fn start_watching(app: &AppCrate, o: &Options, extra: &[PathBuf]) -> Result<Debounced, String> {
+    let mut dirs = watched_dirs(app)?;
     dirs.extend(extra.iter().filter(|d| d.is_dir()).cloned());
     let (debounced, backend) = watcher(&dirs, o.polling, QUIET);
     println!(
@@ -184,13 +200,9 @@ fn said(paths: &[PathBuf], workspace: &Path) -> String {
 // ---- The desktop ----
 
 /// The app's program built; its path (cargo's diagnostics in the terminal).
-fn build_desktop(workspace: &Path, o: &Options) -> Result<PathBuf, String> {
-    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    cargo
-        .current_dir(workspace)
-        .args(["build", "-p", o.package()?, "--message-format=json-render-diagnostics"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
+fn build_desktop(app: &AppCrate, o: &Options) -> Result<PathBuf, String> {
+    let mut cargo = app.cargo("build");
+    cargo.arg("--message-format=json-render-diagnostics").stdout(Stdio::piped()).stderr(Stdio::inherit());
     if let Some(bin) = &o.bin {
         cargo.args(["--bin", bin]);
     }
@@ -243,9 +255,10 @@ impl Running {
     }
 }
 
-/// Where a session keeps the app's state between its builds: target/kompoz-dev/<package>/, emptied.
-fn session_dir(workspace: &Path, package: &str) -> Result<PathBuf, String> {
-    let dir = workspace.join("target").join("kompoz-dev").join(package);
+/// Where a session keeps the app's state between its builds: <target>/kompoz-dev/<package>/ (the app's target
+/// directory's), emptied.
+fn session_dir(app: &AppCrate) -> Result<PathBuf, String> {
+    let dir = app.target_dir.join("kompoz-dev").join(&app.package);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     Ok(dir)
@@ -284,11 +297,11 @@ pub fn session_env(dir: &Path, headless: bool) -> Vec<(&'static str, String)> {
     env
 }
 
-fn desktop_session(workspace: &Path, o: &Options) -> Result<(), String> {
-    let package = o.package()?.to_string();
-    let dir = session_dir(workspace, &package)?;
+fn desktop_session(app_crate: &AppCrate, o: &Options) -> Result<(), String> {
+    let package = app_crate.package.clone();
+    let dir = session_dir(app_crate)?;
     let env = session_env(&dir, o.headless);
-    let changes = start_watching(workspace, o, &[])?;
+    let changes = start_watching(app_crate, o, &[])?;
     let mut app: Option<Running> = None;
     let mut starts = 0u32;
     let mut build = true;
@@ -297,7 +310,7 @@ fn desktop_session(workspace: &Path, o: &Options) -> Result<(), String> {
             build = false;
             println!("dev: building {package}…");
             let started = Instant::now();
-            match build_desktop(workspace, o) {
+            match build_desktop(app_crate, o) {
                 Ok(built) => {
                     if let Some(old) = app.take() {
                         old.stop(Duration::from_secs(10));
@@ -322,7 +335,7 @@ fn desktop_session(workspace: &Path, o: &Options) -> Result<(), String> {
         }
         match changes.next(Duration::from_millis(250)) {
             Ok(Some(paths)) => {
-                println!("dev: changed: {}", said(&paths, workspace));
+                println!("dev: changed: {}", said(&paths, &app_crate.workspace));
                 build = true;
             }
             Ok(None) => {}
@@ -339,14 +352,19 @@ fn desktop_session(workspace: &Path, o: &Options) -> Result<(), String> {
 
 // ---- The web ----
 
-fn web_session(workspace: &Path, o: &Options) -> Result<(), String> {
-    let package = o.package()?;
-    let name = match &o.bin {
-        Some(bin) => format!("{package}:{bin}"),
-        None => package.to_string(),
-    };
-    let app = app_of(&name);
-    let changes = start_watching(workspace, o, &[])?;
+/// The web's app of an app crate (its binary `--bin`'s, else the package's own).
+fn web_app(app: &AppCrate, o: &Options) -> WebApp {
+    WebApp {
+        name: app.package.clone(),
+        package: app.package.clone(),
+        binary: o.bin.clone().unwrap_or_else(|| app.package.clone()),
+        manifest: app.manifest.clone(),
+    }
+}
+
+fn web_session(workspace: &Path, app_crate: &AppCrate, o: &Options) -> Result<(), String> {
+    let app = web_app(app_crate, o);
+    let changes = start_watching(app_crate, o, &[])?;
     let dist = loop {
         match build_dist(workspace, &app, o.release) {
             Ok(dist) => break dist,
@@ -377,7 +395,7 @@ fn web_session(workspace: &Path, o: &Options) -> Result<(), String> {
         let Some(paths) = changes.next(Duration::from_secs(3600)).map_err(|()| "dev: the watcher stopped")? else {
             continue;
         };
-        println!("dev: changed: {}", said(&paths, workspace));
+        println!("dev: changed: {}", said(&paths, &app_crate.workspace));
         match build_dist(workspace, &app, o.release) {
             Ok(_) => {
                 builds.failed.store(false, Ordering::SeqCst);
@@ -406,7 +424,33 @@ mod tests {
         assert_eq!(o.app_args, ["kompoz://places", "--x"]);
         assert!(Options::parse(&["-p"]).is_err());
         assert!(Options::parse(&["-p", "a", "web"]).is_err());
-        assert!(Options::parse(&["desktop"]).unwrap().package().is_err());
+        let o = Options::parse(&["android", "--manifest-path", "../my-app/Cargo.toml", "--serial", "emulator-5554"]);
+        let o = o.unwrap();
+        assert_eq!(o.manifest, Some(PathBuf::from("../my-app/Cargo.toml")));
+        assert_eq!((o.target.as_str(), o.package, o.serial.as_deref()), ("android", None, Some("emulator-5554")));
+        assert!(Options::parse(&["--manifest-path"]).is_err());
+    }
+
+    /// An app crate outside KompozR's workspace: built in its own workspace, its session's files in its own target
+    /// directory, its web build of its own manifest.
+    #[test]
+    fn an_app_elsewhere_builds_in_its_own_workspace() {
+        let app = AppCrate {
+            package: "my-app".into(),
+            manifest: Some(PathBuf::from("/a/my-app/Cargo.toml")),
+            dir: PathBuf::from("/a/my-app"),
+            workspace: PathBuf::from("/a/my-app"),
+            target_dir: PathBuf::from("/a/my-app/target"),
+            id: Some("com.example.my_app".into()),
+        };
+        let o = Options::parse(&["web", "--manifest-path", "/a/my-app/Cargo.toml"]).unwrap();
+        let web = web_app(&app, &o);
+        assert_eq!((web.package.as_str(), web.binary.as_str()), ("my-app", "my-app"));
+        assert_eq!(web.manifest, app.manifest);
+        let o = Options::parse(&["web", "--manifest-path", "/a/my-app/Cargo.toml", "--bin", "other"]).unwrap();
+        assert_eq!(web_app(&app, &o).binary, "other");
+        let build = app.cargo("build");
+        assert_eq!(build.get_current_dir(), Some(Path::new("/a/my-app")));
     }
 
     #[test]

@@ -1,6 +1,9 @@
 //! `cargo xtask preview`: a program's previews (kompoz-preview's `#[preview]`s, Kotlin's `@Preview`s) listed,
 //! opened in a window, or drawn into PNGs. The program is built first (any of a package's binaries links its crates'
-//! previews; kompoz-platform's app entry shows them: its app/preview.rs).
+//! previews; kompoz-platform's app entry shows them: its app/preview.rs). The program's package is one of KompozR's
+//! workspace (`-p <package>`) or any app crate by its manifest (`--manifest-path <Cargo.toml>`, built in its own
+//! workspace; from its folder, as `cargo kompoz preview` runs, its own Cargo.toml without either:
+//! [`crate::app_crate`]). Below, `-p <package>` stands for either.
 //!
 //! ```text
 //! cargo xtask preview -p <package> [--bin <name>] [--release]
@@ -15,17 +18,20 @@
 //!     (KOMPOZ_PREVIEW_RENDER)
 //! ```
 
+use crate::app_crate::AppCrate;
 use crate::web::artifact;
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const USAGE: &str = "usage: cargo xtask preview -p <package> [--bin <name>] [--release] [list | <preview> \
-                     [--headless] | render <dir> [--file <source>] [--scale <px per dp>]]";
+const USAGE: &str = "usage: cargo xtask preview (-p <package> | --manifest-path <Cargo.toml>) [--bin <name>] \
+                     [--release] [list | <preview> [--headless] | render <dir> [--file <source>] \
+                     [--scale <px per dp>]]";
 
 #[derive(Default, Debug, PartialEq)]
 struct Options {
     package: Option<String>,
+    manifest: Option<PathBuf>,
     bin: Option<String>,
     release: bool,
     headless: bool,
@@ -41,6 +47,7 @@ fn parse(args: &[&str]) -> Result<Options, String> {
         let mut value = || it.next().map(str::to_string).ok_or(format!("preview: {arg} wants a value"));
         match arg {
             "-p" | "--package" => o.package = Some(value()?),
+            "--manifest-path" => o.manifest = Some(PathBuf::from(value()?)),
             "--bin" => o.bin = Some(value()?),
             "--release" => o.release = true,
             "--headless" => o.headless = true,
@@ -53,22 +60,25 @@ fn parse(args: &[&str]) -> Result<Options, String> {
     Ok(o)
 }
 
-/// The program built; its path.
-fn build(workspace: &Path, o: &Options) -> Result<PathBuf, String> {
-    let package = o.package.as_deref().ok_or(format!("preview: which package (-p)?\n{USAGE}"))?;
-    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    cargo
-        .current_dir(workspace)
-        .args(["build", "-p", package, "--message-format=json-render-diagnostics"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
+/// The program's build (in its app crate's workspace).
+fn build_command(app: &AppCrate, o: &Options) -> Command {
+    let mut cargo = app.cargo("build");
+    cargo.arg("--message-format=json-render-diagnostics").stdout(Stdio::piped()).stderr(Stdio::inherit());
     if let Some(bin) = &o.bin {
         cargo.args(["--bin", bin]);
     }
     if o.release {
         cargo.arg("--release");
     }
-    artifact(cargo, "preview: the build")
+    cargo
+}
+
+/// The program built; its path.
+fn build(workspace: &Path, o: &Options) -> Result<PathBuf, String> {
+    let cwd = std::env::current_dir().map_err(|e| format!("preview: {e}"))?;
+    let app = AppCrate::find(workspace, o.package.as_deref(), o.manifest.as_deref(), &cwd)
+        .map_err(|e| format!("preview: {e}\n{USAGE}"))?;
+    artifact(build_command(&app, o), "preview: the build")
 }
 
 /// The program's previews as it lists them: (id, display name, the rest of its line).
@@ -177,5 +187,32 @@ mod tests {
         assert_eq!(o.free, ["render", "out"]);
         assert_eq!((o.file.as_deref(), o.scale.as_deref()), (Some("src/a.rs"), Some("2")));
         assert!(parse(&["--nope"]).is_err());
+        let o = parse(&["--manifest-path", "../my-app/Cargo.toml", "list"]).unwrap();
+        assert_eq!(
+            (o.manifest, o.package, o.free),
+            (Some(PathBuf::from("../my-app/Cargo.toml")), None, vec!["list".into()])
+        );
+    }
+
+    /// An app crate elsewhere: its program built in its own workspace, of its own manifest.
+    #[test]
+    fn an_app_elsewhere_is_built_from_its_manifest() {
+        let app = AppCrate {
+            package: "my-app".into(),
+            manifest: Some(PathBuf::from("/a/my-app/Cargo.toml")),
+            dir: PathBuf::from("/a/my-app"),
+            workspace: PathBuf::from("/a/my-app"),
+            target_dir: PathBuf::from("/a/my-app/target"),
+            id: None,
+        };
+        let o = parse(&["--manifest-path", "/a/my-app/Cargo.toml", "--bin", "my-app", "--release", "list"]).unwrap();
+        let command = build_command(&app, &o);
+        let args: Vec<String> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(command.get_current_dir(), Some(Path::new("/a/my-app")));
+        assert_eq!(args[..3], ["build", "-p", "my-app"]);
+        for want in [["--manifest-path", "/a/my-app/Cargo.toml"], ["--bin", "my-app"]] {
+            assert!(args.windows(2).any(|w| w == want), "{args:?}");
+        }
+        assert!(args.contains(&"--release".to_string()));
     }
 }

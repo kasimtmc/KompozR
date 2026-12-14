@@ -2,7 +2,7 @@
 
 ## Hot restart
 
-`cargo xtask dev -p <package>` watches the app's sources and, at each save, rebuilds the app and starts it again in place of the old one, with its saved state (`rememberSaveable`, `SavedStateHandle`, the navigation back stack) and its window's place kept; on the web the page reloads, on Android the new library is pushed to the device. The whole reference: [hot restart](../../reference/en/hot-restart.md).
+`cargo xtask dev -p <package>` (an app elsewhere: `cargo kompoz dev` in its folder, or `--manifest-path`) watches the app's sources and, at each save, rebuilds the app and starts it again in place of the old one, with its saved state (`rememberSaveable`, `SavedStateHandle`, the navigation back stack) and its window's place kept; on the web the page reloads, on Android the new library is pushed to the device. The whole reference: [hot restart](../../reference/en/hot-restart.md).
 
 ## Previews
 

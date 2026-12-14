@@ -6,6 +6,8 @@
 cargo xtask dev -p counter                 # on this computer (the default: desktop)
 cargo xtask dev web -p counter             # in the browser: http://127.0.0.1:8765/
 cargo xtask dev android -p showcase        # on a device or an emulator (adb)
+cargo kompoz dev                           # in the folder of an app made elsewhere (`cargo xtask new`)
+cargo xtask dev --manifest-path ../my-app/Cargo.toml
 ```
 
 ## What is kept
@@ -23,7 +25,8 @@ Plain `remember` state starts over, as it does after a process death. If somethi
 
 | Option | |
 | --- | --- |
-| `-p <package>` | The app's package (required). |
+| `-p <package>` | The app's package, one of KompozR's workspace. |
+| `--manifest-path <Cargo.toml>` | The app by its manifest: one made elsewhere, built in its own workspace. Without this or `-p`, the current folder's Cargo.toml (where `cargo kompoz dev` runs in an app's folder). |
 | `--bin <name>` | Which of its binaries, when it has several. |
 | `--release` | A release build. |
 | `--headless` | Desktop: the app on the headless platform (`KOMPOZ_HEADLESS=1`), for scripts and CI. |
@@ -34,7 +37,7 @@ Plain `remember` state starts over, as it does after a process death. If somethi
 
 ## How it works
 
-**Watching.** The directories of the workspace's packages are watched, with the system's own file events: inotify on Linux, `ReadDirectoryChangesW` on Windows, FSEvents on macOS; anywhere else, or where the system refuses (too many inotify watches), the files are looked at twice a second. Build output and tools' directories (`target`, `build`, `out`, `dist`, `node_modules`, `.git` and other hidden ones) and editors' scratch files (`~` backups, `.swp`, `#…#`) are left out. A burst of changes (an editor's save, a `git checkout`) waits until it has been quiet for 300 ms, then makes one rebuild. Rust sources, the Kotlin syntax's `.kt` files, manifests and resources all count: a `.kt` file read by `kompoz_file!` is a source of the crate that reads it.
+**Watching.** The directories of the app's workspace's packages are watched (KompozR's for its own packages, the app's own workspace for one made elsewhere), with the system's own file events: inotify on Linux, `ReadDirectoryChangesW` on Windows, FSEvents on macOS; anywhere else, or where the system refuses (too many inotify watches), the files are looked at twice a second. Build output and tools' directories (`target`, `build`, `out`, `dist`, `node_modules`, `.git` and other hidden ones) and editors' scratch files (`~` backups, `.swp`, `#…#`) are left out. A burst of changes (an editor's save, a `git checkout`) waits until it has been quiet for 300 ms, then makes one rebuild. Rust sources, the Kotlin syntax's `.kt` files, manifests and resources all count: a `.kt` file read by `kompoz_file!` is a source of the crate that reads it.
 
 **A failed build** shows cargo's errors in the terminal, and the app goes on running as it was. Fix the error and save again.
 
@@ -50,7 +53,7 @@ If you close the app yourself, `dev` waits: the next change starts it again. Ctr
 
 **Web.** The app is built for the web (as `cargo xtask web build` does) and served. The served page asks the server for the next build and reloads when there is one; the web platform keeps the app's state in the tab's `sessionStorage` across the reload, as it does across any reload. A failed build leaves the page as it was and says so in its console.
 
-**Android.** The app is the showcase's Gradle project with `-Pkompozr.crate=<package>`: the showcase's own app for `showcase`, `dev.kompozr.showcase.<package>` for another package. It is built for the device's ABI and installed first. After that, a change of the Rust (or of a `.kt` file of the Kotlin syntax) rebuilds the library alone with cargo-ndk, the way the Gradle build does, pushes it into the app's private files (`run-as`, so a debug build), and brings the app back through a process death: HOME (Android saves the activity's state), `am kill`, `am start`. `KompozActivity` loads the pushed library before the APK's one in a debuggable app; a release build never looks for it. A change of a Gradle project's own files (its Kotlin, manifest or resources) builds and installs the APK again; an install ends the app, so its state starts over then.
+**Android.** The app is its own Gradle project's, the `android/` folder beside its manifest that `cargo xtask new --android` makes: its application id is its `[package.metadata.kompoz]` id, its activity that id's `MainActivity`. A package of KompozR's workspace without one is the showcase's Gradle project with `-Pkompozr.crate=<package>`: the showcase's own app for `showcase`, `dev.kompozr.showcase.<package>` for another package (a `-` of its name a `_`). It is built for the device's ABI and installed first. After that, a change of the Rust (or of a `.kt` file of the Kotlin syntax) rebuilds the library alone with cargo-ndk, the way the Gradle build does, pushes it into the app's private files (`run-as`, so a debug build), and brings the app back through a process death: HOME (Android saves the activity's state), `am kill`, `am start`. `KompozActivity` loads the pushed library before the APK's one in a debuggable app; a release build never looks for it. A change of a Gradle project's own files (its Kotlin, manifest or resources) builds and installs the APK again; an install ends the app, so its state starts over then.
 
 ## In your own app
 

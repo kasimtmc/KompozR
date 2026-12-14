@@ -26,6 +26,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ### Tools
 
+- `cargo xtask dev` (desktop, web, Android) and `cargo xtask preview` take an app made with `cargo xtask new` outside
+  KompozR's workspace: `--manifest-path <Cargo.toml>`, or its own folder's Cargo.toml where `cargo kompoz dev` runs.
+  It is built and watched in its own workspace, its session's files kept in its own target directory, and `dev android`
+  builds its own Android project (`new --android`'s `android/`), its id and activity its own.
+- An app whose package name has a `-` (`my-app`) builds for Android: the Gradle build asked cargo for the package
+  `my_app` (cargo has none) and an application id with a `-` (Android takes none); the package is asked by its name,
+  the library and the id's suffix have a `_`.
 - CI checks every generator's output: `wayland`, `material3-tokens`, `material3-strings`, `adaptive-strings`,
   `compose-ui-strings` and `material-icons` beside the others, on Compose's sources fetched at pinned versions and
   checksums (`.github/compose-sources.sha256`); `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` makes a generator whose sources

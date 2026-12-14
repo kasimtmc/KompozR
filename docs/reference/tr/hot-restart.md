@@ -6,6 +6,8 @@
 cargo xtask dev -p counter                 # bu bilgisayarda (varsayılan: masaüstü)
 cargo xtask dev web -p counter             # tarayıcıda: http://127.0.0.1:8765/
 cargo xtask dev android -p showcase        # bir cihazda ya da öykünücüde (adb)
+cargo kompoz dev                           # başka bir yerde yapılmış bir uygulamanın klasöründe (`cargo xtask new`)
+cargo xtask dev --manifest-path ../my-app/Cargo.toml
 ```
 
 ## Ne korunur
@@ -23,7 +25,8 @@ Düz `remember` durumu, süreç ölümünde olduğu gibi baştan başlar. Yenide
 
 | Seçenek | |
 | --- | --- |
-| `-p <paket>` | Uygulamanın paketi (gerekli). |
+| `-p <paket>` | Uygulamanın paketi, KompozR'ın çalışma alanından biri. |
+| `--manifest-path <Cargo.toml>` | Bildirim dosyasıyla uygulama: başka bir yerde yapılmış, kendi çalışma alanında derlenen bir uygulama. Bu da `-p` de yoksa bulunulan klasörün Cargo.toml'u (bir uygulamanın klasöründe `cargo kompoz dev` çalıştığında). |
 | `--bin <ad>` | Birden çok programı varsa hangisi. |
 | `--release` | Yayın derlemesi. |
 | `--headless` | Masaüstü: uygulama ekransız platformda (`KOMPOZ_HEADLESS=1`), betikler ve sürekli tümleştirme için. |
@@ -34,7 +37,7 @@ Düz `remember` durumu, süreç ölümünde olduğu gibi baştan başlar. Yenide
 
 ## Nasıl çalışır
 
-**İzleme.** Çalışma alanının paketlerinin dizinleri sistemin kendi dosya olaylarıyla izlenir: Linux'ta inotify, Windows'ta `ReadDirectoryChangesW`, macOS'ta FSEvents; başka bir yerde ya da sistem reddettiğinde (inotify izlemeleri tükendiğinde) dosyalara saniyede iki kez bakılır. Derleme çıktısı ve araç dizinleri (`target`, `build`, `out`, `dist`, `node_modules`, `.git` ve öbür gizli dizinler) ile düzenleyicilerin geçici dosyaları (`~` yedekleri, `.swp`, `#…#`) dışarıda kalır. Bir değişiklik dalgası (bir düzenleyicinin kaydı, bir `git checkout`) 300 ms sessizlik bekler, sonra tek bir derleme yapılır. Rust kaynakları, Kotlin yazımının `.kt` dosyaları, bildirim dosyaları ve kaynaklar hepsi sayılır: `kompoz_file!` ile okunan bir `.kt` dosyası, onu okuyan paketin kaynağıdır.
+**İzleme.** Uygulamanın çalışma alanındaki paketlerin dizinleri (KompozR'ın kendi paketleri için KompozR'ınki, başka bir yerde yapılmış bir uygulama için kendi çalışma alanı) sistemin kendi dosya olaylarıyla izlenir: Linux'ta inotify, Windows'ta `ReadDirectoryChangesW`, macOS'ta FSEvents; başka bir yerde ya da sistem reddettiğinde (inotify izlemeleri tükendiğinde) dosyalara saniyede iki kez bakılır. Derleme çıktısı ve araç dizinleri (`target`, `build`, `out`, `dist`, `node_modules`, `.git` ve öbür gizli dizinler) ile düzenleyicilerin geçici dosyaları (`~` yedekleri, `.swp`, `#…#`) dışarıda kalır. Bir değişiklik dalgası (bir düzenleyicinin kaydı, bir `git checkout`) 300 ms sessizlik bekler, sonra tek bir derleme yapılır. Rust kaynakları, Kotlin yazımının `.kt` dosyaları, bildirim dosyaları ve kaynaklar hepsi sayılır: `kompoz_file!` ile okunan bir `.kt` dosyası, onu okuyan paketin kaynağıdır.
 
 **Başarısız bir derleme** cargo'nun hatalarını terminalde gösterir; uygulama olduğu gibi çalışmayı sürdürür. Hatayı düzeltip yeniden kaydedin.
 
@@ -50,7 +53,7 @@ Uygulamayı kendiniz kapatırsanız `dev` bekler: bir sonraki değişiklik onu y
 
 **Web.** Uygulama web için derlenir (`cargo xtask web build` gibi) ve sunulur. Sunulan sayfa sunucuya bir sonraki derlemeyi sorar ve olunca yeniden yüklenir; web platformu uygulamanın durumunu, her yeniden yüklemede olduğu gibi, sekmenin `sessionStorage`'ında tutar. Başarısız bir derleme sayfayı olduğu gibi bırakır ve bunu konsoluna yazar.
 
-**Android.** Uygulama, vitrinin Gradle projesidir, `-Pkompozr.crate=<paket>` ile: `showcase` için vitrinin kendi uygulaması, başka bir paket için `dev.kompozr.showcase.<paket>`. Önce cihazın ABI'si için derlenip kurulur. Ondan sonra Rust'taki (ya da Kotlin yazımının bir `.kt` dosyasındaki) bir değişiklik, Gradle derlemesinin yaptığı gibi yalnızca kitaplığı cargo-ndk ile yeniden derler, uygulamanın kendi dosyalarına iter (`run-as`: yani bir hata ayıklama derlemesi) ve uygulamayı bir süreç ölümünden geçirerek geri getirir: HOME (Android etkinliğin durumunu kaydeder), `am kill`, `am start`. `KompozActivity` hata ayıklanabilir bir uygulamada itilen kitaplığı APK'dakinden önce yükler; bir yayın derlemesi ona hiç bakmaz. Bir Gradle projesinin kendi dosyalarındaki (Kotlin'i, bildirim dosyası, kaynakları) bir değişiklik APK'yı yeniden derleyip kurar; kurulum uygulamayı bitirir, durumu o zaman baştan başlar.
+**Android.** Uygulama kendi Gradle projesinindir, `cargo xtask new --android`'in bildirim dosyasının yanına yaptığı `android/` klasörü: uygulama kimliği `[package.metadata.kompoz]` kimliği, etkinliği o kimliğin `MainActivity`'sidir. Böyle bir projesi olmayan, KompozR'ın çalışma alanındaki bir paket vitrinin Gradle projesiyle, `-Pkompozr.crate=<paket>` ile derlenir: `showcase` için vitrinin kendi uygulaması, başka bir paket için `dev.kompozr.showcase.<paket>` (adındaki `-` yerine `_`). Önce cihazın ABI'si için derlenip kurulur. Ondan sonra Rust'taki (ya da Kotlin yazımının bir `.kt` dosyasındaki) bir değişiklik, Gradle derlemesinin yaptığı gibi yalnızca kitaplığı cargo-ndk ile yeniden derler, uygulamanın kendi dosyalarına iter (`run-as`: yani bir hata ayıklama derlemesi) ve uygulamayı bir süreç ölümünden geçirerek geri getirir: HOME (Android etkinliğin durumunu kaydeder), `am kill`, `am start`. `KompozActivity` hata ayıklanabilir bir uygulamada itilen kitaplığı APK'dakinden önce yükler; bir yayın derlemesi ona hiç bakmaz. Bir Gradle projesinin kendi dosyalarındaki (Kotlin'i, bildirim dosyası, kaynakları) bir değişiklik APK'yı yeniden derleyip kurar; kurulum uygulamayı bitirir, durumu o zaman baştan başlar.
 
 ## Kendi uygulamanızda
 
