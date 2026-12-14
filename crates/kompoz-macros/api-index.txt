@@ -3359,6 +3359,7 @@ kompoz-runtime/runtime kompozable Toggle rr crates/kompoz-runtime/tests/runtime.
 * lambdas ToggleableSurface 12/1:on_checked_change:F1,11:content:f0 crates/kompoz-material3/src/surface.rs
 * method ToggleableTrailingButton rrddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
 * method-lambdas ToggleableTrailingButton 11/1:on_checked_change:F1,10:content:F0 crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
+guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs
 * method TonalLeadingButton rddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
 * method-lambdas TonalLeadingButton 10/0:on_click:F0,9:content:F0 crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
 * method TonalTrailingButton rrddddddddr crates/kompoz-material3/src/split_button.rs SplitButtonDefaults
