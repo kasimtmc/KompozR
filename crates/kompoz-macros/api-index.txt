@@ -2267,6 +2267,7 @@ kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - 
 * super Picture - GraphicsContext
 * kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
 kompoz-platform/wayland_display kompozable PictureInPicture - crates/kompoz-platform/tests/wayland_display.rs
+kompoz-platform/x11_windows kompozable PictureInPicture - crates/kompoz-platform/tests/x11_windows.rs
 * fn PieChart rddddd crates/kompoz-vico/src/pie/chart.rs
 * super PieChartDrawingContext - PieChartMeasuringContext
 * kompozable PieChartHost rrdddddd crates/kompoz-vico/src/pie/host.rs
