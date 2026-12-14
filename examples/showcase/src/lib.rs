@@ -125,6 +125,12 @@ mod mouse_scroll {
     use kompoz::ui::window::Dialog;
     kompoz::kompoz_file!("src/components/mouse_scroll.kt");
 }
+// (stage 19: the run-time permissions, all files access and the storage volumes)
+mod storage {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/storage.kt");
+}
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
@@ -232,6 +238,7 @@ pub use places::*;
 pub use scroll::*;
 pub use sections::*;
 pub use state::*;
+pub use storage::*;
 pub use text::*;
 pub use text_fields::*;
 

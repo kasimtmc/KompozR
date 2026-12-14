@@ -1122,8 +1122,12 @@ impl Gen<'_, '_> {
                 Some(self.user_class(&n.name).map_or_else(|| n.name.clone(), |c| c.rust.clone()))
             }
             ExprKind::Member { receiver, safe: false, name } if name.name == "Companion" => self.qualifier(receiver),
-            // (a nested object Rust names as a type of its own: `Arrangement.Absolute` → `AbsoluteArrangement`)
-            ExprKind::Member { receiver, safe: false, name } if is_pascal(&name.name) => {
+            // (a nested object Rust names as a type of its own: `Arrangement.Absolute` → `AbsoluteArrangement`;
+            // (stage 19) Android's lowercase one too, `Manifest.permission` → `ManifestPermission`, where the index
+            // has it)
+            ExprKind::Member { receiver, safe: false, name }
+                if is_pascal(&name.name) || self.lowercase_nested(receiver, &name.name) =>
+            {
                 if let Some(c) = self.user_type_expr(e) {
                     return Some(c.rust);
                 }
@@ -1135,6 +1139,15 @@ impl Gen<'_, '_> {
             }
             _ => None,
         }
+    }
+
+    /// (stage 19) Whether `receiver.name` is a nested object of a lowercase name the index has as a type
+    /// (`Manifest.permission`).
+    fn lowercase_nested(&self, receiver: &Expr, name: &str) -> bool {
+        name.starts_with(|c: char| c.is_ascii_lowercase())
+            && self
+                .qualifier(receiver)
+                .is_some_and(|outer| crate::index::rust_type(&format!("{outer}.{name}")).is_some())
     }
 
     /// `A.B.C`'s text, the outermost a type's name.
@@ -1505,6 +1518,11 @@ impl Gen<'_, '_> {
             // ((stage 17 K8) a type of another crate than the one its name means here — the player's
             // `RepeatMode.ALL`, the prelude's `RepeatMode` the animations' —: by its path)
             let qi = self.crate_qualified(q, item.krate, qspan).unwrap_or(qi);
+            // ((stage 19) a text constant, `Manifest.permission.CAMERA`'s `&'static str`: Kotlin's `String`, taken
+            // as a literal is — made one where a `String` goes)
+            if item.ret == "&'static str" || item.ret == "&str" {
+                return Out { ts: quote_spanned!(span=> #qi::#mi), ty: Ty::String, kind: OutKind::StrLit };
+            }
             return Out::plain(quote_spanned!(span=> #qi::#mi), Ty::from_rust(item.ret));
         }
         if let Some(item) = assoc.iter().find(|i| i.kind == Kind::Function && i.params.is_empty()) {

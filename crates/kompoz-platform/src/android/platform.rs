@@ -138,6 +138,14 @@ impl AndroidPlatform {
     pub(super) fn new(shared: Rc<Shared>) -> AndroidPlatform {
         AndroidPlatform { shared, told: Told::default() }
     }
+
+    /// (stage 19) Another activity's window (the app attached to the activity made again): what the old one was
+    /// told is told to it again (back taken, the screen kept on, its brightness, orientation, bars, picture in
+    /// picture, the refresh rate's vote); the fonts and hints stay the app's.
+    pub(super) fn window_attached(&mut self) {
+        let Told { font, hints, render_thread, .. } = std::mem::take(&mut self.told);
+        self.told = Told { font, hints, render_thread, ..Told::default() };
+    }
 }
 
 /// What the host asks of the platform: the waker, the input method, the pointer's icons, the text toolbar, and the

@@ -392,6 +392,16 @@ pub mod prelude {
         NotificationAction, NotificationActionEvent, NotificationActionHandler, NotificationChannel,
         NotificationImportance, NotificationManager, NotificationProgress,
     };
+    // (stage 19: the app's run-time permissions, Accompanist's rememberPermissionState & co., and the all files access)
+    pub use kompoz_ui::permissions::{
+        LocalPermissions, ManifestPermission, MultiplePermissionsState, PermissionState, PermissionStatus, Permissions,
+        remember_multiple_permissions_state, remember_permission_state,
+    };
+    // (stage 19: the storage volumes, Android's StorageManager's, and their changes)
+    pub use kompoz_ui::storage_volumes::{
+        LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
+        StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
+    };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
     // (stage 19: the clipboard's changes followed — `ClipboardChangedEffect { … }`, what the platform can tell —, and

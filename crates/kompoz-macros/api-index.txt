@@ -165,6 +165,7 @@ kompoz-material3-adaptive/samples lambdas BackButton 3/1:on_click:F0 crates/komp
 * super BackgroundNode - ModifierNode
 * super BackgroundNode - ObserverModifierNode
 * super BackgroundNode - SemanticsModifierNode
+guide-examples/platform kompozable BackupTargets - docs/guide/examples/rs/platform/storage_volumes.rs
 * kompozable Badge dddd crates/kompoz-material3/src/badge.rs
 guide-examples/tools kompozable Badge r docs/guide/examples/rs/tools/preview.rs
 * super BadgeBoundsElement - ModifierNodeElement
@@ -536,6 +537,7 @@ kompoz-runtime/subcomposition lambdas Column 2/1:content:f0 crates/kompoz-runtim
 * super ComposeLifecycleOwner - LifecycleOwner
 * super ComposeNavigationEventDispatcherOwner - NavigationEventDispatcherOwner
 * kompozable ComposeSubtitleLayer rrrrrddd crates/kompoz-media-player/src/subtitle.rs
+* super ComposedListener - RememberObserver
 * super CompositionLocalConsumerModifierNode - KtClassOf
 * super ComputeScaleFactor - KtClassOf
 * super ConstantSpeedProvider - SpeedProvider
@@ -1053,8 +1055,10 @@ kompoz-material3/carousel kompozable FadingHorizontalMultiBrowseCarouselSample -
 * super FakeAudio - AudioDecoder
 * super FakeBackend - FontBackend
 * super FakeFontFamilyResolver - FontFamilyResolver
+* super FakePermissions - PlatformPermissions
 * super FakePlatform - ExportPlatform
 * super FakeSink - MediaSink
+* super FakeStorageVolumes - PlatformStorageVolumes
 * super FakeVideo - VideoDecoder
 kompoz-material3/tabs kompozable FancyAnimatedIndicatorWithModifier rrd crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/tabs kompozable FancyIndicator rd crates/kompoz-material3/tests/tabs.rs
@@ -2289,6 +2293,7 @@ kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/
 * kompozable PermanentNavigationDrawer rdr crates/kompoz-material3/src/navigation_drawer.rs
 * lambdas PermanentNavigationDrawer 3/0:drawer_content:F0,2:content:F0 crates/kompoz-material3/src/navigation_drawer.rs
 kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - crates/kompoz-material3/tests/navigation_drawer.rs
+guide-examples/platform kompozable PhotoButton - docs/guide/examples/rs/platform/permissions.rs
 guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
 * kompozable Picture rrr crates/kompoz-mpv/src/player.rs
 * super Picture - GraphicsContext
@@ -2473,6 +2478,7 @@ kompoz-runtime/no_lambda kompozable Receivers - crates/kompoz-runtime/tests/no_l
 * super ReferenceToken - AutoCloseable
 kompoz-material3/swipe_pull kompozable RefreshItems r crates/kompoz-material3/tests/swipe_pull.rs
 kompoz-material3/swipe_pull kompozable RefreshTopAppBar rr crates/kompoz-material3/tests/swipe_pull.rs
+* super Refresher - RememberObserver
 * super Registry - LifecycleImpl
 * super RelativePixels - RelativeScroll
 * super RelativeX - RelativeScroll
@@ -2896,6 +2902,7 @@ kompoz-material3/navigation_bar kompozable ShortNavigationBarWithHorizontalItems
 * kompozable ShowcaseWindow r examples/showcase/src/lib.rs
 kompoz-platform/webview_display kompozable Shown - crates/kompoz-platform/tests/webview_display.rs
 kompoz-runtime/runtime kompozable Shown r crates/kompoz-runtime/tests/runtime.rs
+* super ShownWindow - RememberObserver
 kompoz-runtime/runtime kompozable ShowsDerived rrr crates/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ShowsShared rrr crates/kompoz-runtime/tests/runtime.rs
 * kompozable SideControlColumn rrrrrr crates/kompoz-material3/src/time_picker.rs
@@ -3058,6 +3065,8 @@ guide-examples/state lambdas Stepper 2/1:on_value_change:F1 docs/guide/examples/
 guide-examples/graphics_animation kompozable Sticker rrrd docs/guide/examples/rs/graphics_animation/sticker.rs
 * super StickyHeaderBringIntoViewSpec - BringIntoViewSpec
 guide-examples/state kompozable Stopwatch - docs/guide/examples/rs/state/effects.rs
+* kompozable StorageVolumeChangeHandler r crates/kompoz-ui/src/storage_volumes.rs
+* lambdas StorageVolumeChangeHandler 1/0:on_change:F1 crates/kompoz-ui/src/storage_volumes.rs
 * super StoreOwner - HasDefaultViewModelProviderFactory
 * super StoreOwner - ViewModelStoreOwner
 * super StretchOverscrollNode - DrawModifierNode
@@ -4530,6 +4539,7 @@ kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/
 * method-lambdas line_model 1/0:block:f1 crates/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
 * method-lambdas line_series 1/0:block:f1 crates/kompoz-vico/src/cartesian/data/producer.rs CartesianChartModelTransaction
 * lambdas list_saver 2/0:save:V1,1:restore:V1 crates/kompoz-runtime/src/saveable.rs
+* lambdas listen_storage_volumes 1/0:listener:F1 crates/kompoz-ui/src/storage_volumes.rs
 * method load_html rdddd crates/kompoz-webview/src/navigator.rs WebViewNavigator
 * method load_html_file rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
 * method load_url rd crates/kompoz-webview/src/navigator.rs WebViewNavigator
@@ -4622,6 +4632,7 @@ kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/
 * method-lambdas new 1/0:release:F0 crates/kompoz-ui/src/layout/pinnable.rs PinnedHandle
 * method-lambdas new 1/0:remember_environment:V0 crates/kompoz-resources/src/environment.rs KompozEnvironment
 * method-lambdas new 1/0:send:F1 crates/kompoz-ui/src/notifications.rs NotificationPermissionAnswer
+* method-lambdas new 1/0:send:F1 crates/kompoz-ui/src/permissions.rs PermissionAnswer
 * method-lambdas new 1/0:start:V1 crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSession
 * method-lambdas new 1/0:transform:F1 crates/kompoz-foundation/src/text/input/input_transformation.rs InputTransformation
 * method-lambdas new 2/0:calc:V0 crates/kompoz-runtime/src/derived.rs DerivedState
@@ -5002,12 +5013,15 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_line_component ddddddd crates/kompoz-vico/src/common/component.rs
 * kompozable remember_list_detail_pane_scaffold_navigator dddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
 * kompozable remember_list_detail_pane_scaffold_navigator_of_any ddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
+* kompozable remember_listener r crates/kompoz-ui/src/storage_volumes.rs
 * kompozable remember_m3_vico_theme dddddd crates/kompoz-vico/src/common/theme.rs
 * kompozable remember_modal_bottom_sheet_state dD crates/kompoz-material3/src/modal_bottom_sheet.rs
 * lambdas remember_modal_bottom_sheet_state 2/1:confirm_value_change:V1 crates/kompoz-material3/src/modal_bottom_sheet.rs
 * kompozable remember_movable_content R crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
 * lambdas remember_movable_content 1/0:content:F0 crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
 * kompozable remember_mpv_player_state d crates/kompoz-mpv/src/state.rs
+* kompozable remember_multiple_permissions_state rd crates/kompoz-ui/src/permissions.rs
+* lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/kompoz-ui/src/permissions.rs
 * kompozable remember_nav_back_stack r crates/kompoz-navigation3/src/runtime/back_stack.rs
 * kompozable remember_nav_back_stack_configured rr crates/kompoz-navigation3/src/runtime/back_stack.rs
 * kompozable remember_nav_controller d crates/kompoz-navigation/src/compose/host.rs
@@ -5027,6 +5041,8 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * lambdas remember_pager_state 3/2:page_count:V0 crates/kompoz-foundation/src/pager/state.rs
 * kompozable remember_pane_expansion_state dddddd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs
 * kompozable remember_pane_expansion_state_of_key_provider rddddd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs
+* kompozable remember_permission_state rd crates/kompoz-ui/src/permissions.rs
+* lambdas remember_permission_state 2/1:on_permission_result:F1 crates/kompoz-ui/src/permissions.rs
 * kompozable remember_pie_chart dddddd crates/kompoz-vico/src/pie/chart.rs
 * kompozable remember_pie_rotation_state dd crates/kompoz-vico/src/pie/host.rs
 * method remember_plain_tooltip_position_provider d crates/kompoz-material3/src/tooltip.rs TooltipDefaults
@@ -5104,6 +5120,8 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * lambdas remember_start_axis 16/12:title:V1 crates/kompoz-vico/src/cartesian/axis/vertical.rs
 * kompozable remember_state_of_items R crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
 * lambdas remember_state_of_items 1/0:content:F1 crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable remember_statuses rr crates/kompoz-ui/src/permissions.rs
+* kompozable remember_storage_volumes - crates/kompoz-ui/src/storage_volumes.rs
 * kompozable remember_supporting_pane_scaffold_navigator dddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
 * kompozable remember_supporting_pane_scaffold_navigator_of_any ddd crates/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs
 * kompozable remember_swipe_to_dismiss_box_state dd crates/kompoz-material3/src/swipe_to_dismiss_box.rs
@@ -5164,6 +5182,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * kompozable remember_web_view_state_with_html_file rd crates/kompoz-webview/src/state.rs
 * kompozable remember_wide_navigation_rail_state d crates/kompoz-material3/src/wide_navigation_rail_state.rs
 * kompozable remember_window_focus - crates/kompoz-ui/src/window/popup.rs
+* kompozable remember_window_info rr crates/kompoz-ui/src/window/popup.rs
 * kompozable remember_window_navigation - crates/kompoz-ui/src/navigationevent.rs
 * kompozable remember_window_state dddd crates/kompoz-ui/src/window/application.rs
 * kompozable remember_with_content rr crates/kompoz-webview/src/state.rs
@@ -5558,6 +5577,7 @@ kompoz-runtime/macros fn top_app_bar_colors dd crates/kompoz-runtime/tests/macro
 * method wait_until ddr crates/kompoz-test/src/lib.rs KompozTestRule
 * method-lambdas wait_until 3/2:condition:v0 crates/kompoz-test/src/lib.rs KompozTestRule
 * method weight rd crates/kompoz-foundation/src/layout/scope.rs Modifier as LayoutScopeModifiers
+* lambdas when_app_resumes 1/0:f:F0 crates/kompoz-ui/src/permissions.rs
 * method-lambdas when_created 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleOwnerExtensions
 * method-lambdas when_created 1/0:block:S1 crates/kompoz-lifecycle/src/pausing.rs Lifecycle
 * lambdas when_node_released 1/0:f:F0 crates/kompoz-ui/src/input/mod.rs

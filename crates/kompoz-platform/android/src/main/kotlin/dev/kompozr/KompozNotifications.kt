@@ -1,7 +1,6 @@
 package dev.kompozr
 
 import android.Manifest
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,7 +13,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
 import android.util.Log
 
@@ -23,16 +21,18 @@ import android.util.Log
  * android::notifications its native side): the framework's NotificationManager with the app's channels, each
  * notification's buttons a broadcast to [Receiver] told back to the app ([nativeOnAction]), the notification itself
  * opening the app (its launch activity; KompozActivity tells the app it was clicked), progress bars, updates in place
- * under the app's ids (only the first alerts), POST_NOTIFICATIONS asked on Android 13+ through [Permission] (a
- * transparent activity of its own), and the long jobs' foreground service ([JobService]).
+ * under the app's ids (only the first alerts), and the long jobs' foreground service ([JobService]). POST_NOTIFICATIONS
+ * is the app's run-time permissions' ([KompozPermissions]: asked there on Android 13+).
  *
  * What the app's manifest declares: POST_NOTIFICATIONS (Android 13+: without it nothing is shown), and for its long
  * jobs FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC (without them a job runs, shown by a plain notification,
  * and may be stopped with the app's process while the user is elsewhere). This module's manifest declares the
- * service, the receiver and the activity.
+ * service and the receiver.
  *
  * Texts cross JNI as UTF-8 byte arrays; a notification's buttons as one, `id \u0000 title \u0000 …`. A button pressed
- * before the app's library is loaded (its process started again for it) waits for it ([attached]).
+ * with the app's UI closed starts KompozR for the process ([KompozRuntime.ensureStarted]) and goes to the app's
+ * background handler where it set one (else it waits for the app's handler to be composed); one pressed before the
+ * library is loaded waits for it ([attached]).
  */
 internal object KompozNotifications {
     private const val TAG = "kompoz"
@@ -68,7 +68,6 @@ internal object KompozNotifications {
     private var foregroundId = 0
 
     @JvmStatic external fun nativeOnAction(id: Int, action: ByteArray)
-    @JvmStatic external fun nativeOnPermission(request: Long, granted: Boolean)
     @JvmStatic external fun nativeOnTimeout()
 
     private fun context(): Context? = KompozFiles.context
@@ -108,24 +107,6 @@ internal object KompozNotifications {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
         return manager(context)?.areNotificationsEnabled() == true
-    }
-
-    /** Asks for POST_NOTIFICATIONS where it isn't granted (Android 13+): the answer to nativeOnPermission. */
-    @JvmStatic
-    fun requestPermission(request: Long) {
-        val activity = KompozFiles.activity.get()
-        if (Build.VERSION.SDK_INT < 33 || enabled() || activity == null) {
-            nativeOnPermission(request, enabled())
-            return
-        }
-        if (!declared(activity, Manifest.permission.POST_NOTIFICATIONS)) {
-            Log.e(TAG, NO_PERMISSION)
-            nativeOnPermission(request, false)
-            return
-        }
-        activity.startActivity(Intent(activity, Permission::class.java).putExtra("request", request))
-        @Suppress("DEPRECATION")
-        activity.overridePendingTransition(0, 0)
     }
 
     private fun declared(context: Context, permission: String): Boolean = try {
@@ -298,6 +279,12 @@ internal object KompozNotifications {
     class JobService : Service() {
         override fun onBind(intent: Intent?): IBinder? = null
 
+        override fun onCreate() {
+            super.onCreate()
+            // (stage 19: the process started again for the service: KompozR's native side with it)
+            KompozRuntime.ensureStarted(this)
+        }
+
         override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
             synchronized(jobs) { service = this }
             foreground()
@@ -328,35 +315,10 @@ internal object KompozNotifications {
     class Receiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != ACTION) return
+            // (stage 19: the process may have been started for the button: KompozR's native side started — the app's
+            // process hook sets its background handler — and the action told to it at once)
+            KompozRuntime.ensureStarted(context)
             action(intent.getIntExtra(EXTRA_ID, 0), intent.getStringExtra(EXTRA_ACTION) ?: return)
-        }
-    }
-
-    /** A transparent activity asking for POST_NOTIFICATIONS, its answer told (finishing at once). */
-    class Permission : Activity() {
-        private var request = 0L
-
-        override fun onCreate(savedInstanceState: Bundle?) {
-            super.onCreate(savedInstanceState)
-            request = intent.getLongExtra("request", 0)
-            if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            }
-        }
-
-        override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            nativeOnPermission(request, granted && enabled())
-            request = 0
-            finish()
-            @Suppress("DEPRECATION")
-            overridePendingTransition(0, 0)
-        }
-
-        override fun onDestroy() {
-            if (request != 0L && isFinishing) nativeOnPermission(request, enabled()) // (gone without an answer)
-            super.onDestroy()
         }
     }
 }

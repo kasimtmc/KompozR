@@ -88,8 +88,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   öykünücü de kalem taklit edemiyor.
 - Vulkan'ı olmayan eski ya da düşük donanımlı aygıtlar (kabaca Android 7 öncesi) desteklenmez: OpenGL ES arka
   ucu yok.
-- Bir açılır pencere ya da iletişim kutusu açıkken `WindowInfo.isWindowFocused` doğru kalır (masaüstündeki gibi
-  ana makine başına tek pencere durumu); Android'deki Compose her açılır pencereye kendi penceresini verir.
+- Her açılır pencerenin ve iletişim kutusunun kendi `WindowInfo`'su vardır (Compose'un kendi pencereleri gibi), ama
+  pencere odağı KompozR'ınkidir: etkinliğin penceresi odaktayken en üstteki odaklanabilir olanı odaktadır; sistemin
+  çizdiği bir iletişim kutusunun (başka bir uygulamanınki, giriş yönteminin seçicisi) üstünde görünen bir açılır
+  pencere ayırt edilmez.
+- Aynı süreçte yeniden yapılan bir etkinlik uygulamanın kompozisyonunu ve tüm durumunu korur; uygulamanın Java ya da
+  Kotlin kodunun etkinliğin kendi nesnelerinde tuttuğu (`KompozActivity` alt sınıfının alanları) etkinliğindir, yeniden
+  yapılır. Sistemin öldürdüğü bir süreç sıfırdan başlar (`rememberSaveable`'ın kaydedilen durumu dışında).
 - Görünenlerin erişilebilirlik ağacı, kardeşlerinin altında kalan düğümleri dışarıda bırakmaz.
 - Sıcak yeniden başlatma (`cargo xtask dev android`) henüz bir aygıtta ya da öykünücüde çalıştırılmadı.
 - Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
@@ -1013,6 +1018,31 @@ Android telefon).
   farenin sürüklemesi metin seçer.
 - Linux ve Windows'ta Shift ile tekerlek, farenin dönüşünde yatay bir pay yoksa dikey dönüşü yana çevirir (aşağı
   dönüş sağa gider); macOS ve tarayıcılar bunu kendileri çevirir.
+
+## Çalışma zamanı izinleri ve depolama birimleri
+
+- Hiçbiri henüz gerçek bir telefonda, Windows bilgisayarda ya da Mac'te elle denenmedi: Android'inki öykünücüde
+  çalışır, Windows'unki GNU hedefinde, macOS'unki çapraz hedefinde derlenir; Linux'unki bu makinenin bağlama
+  tablosundan okunur.
+- `MANAGE_EXTERNAL_STORAGE` (tüm dosyalara erişim) Google Play'de yalnızca asıl işi onu gerektiren uygulamalara
+  (dosya yöneticileri, yedekleme ve geri yükleme, virüs koruması, belge yöneticileri…) Play Console'da bildirilerek
+  verilir; başka uygulamalar reddedilir. Vitrin onu API'yi göstermek için bildirir.
+- Android: bir iznin "kalıcı olarak reddedildi" durumu KompozR'ın sistemin söylediğinden çıkardığıdır (hayır denen bir
+  istekten sonra gerekçe yok); kullanıcının ayarlarda sıfırladığı bir izin, ancak uygulama sürdürülünce sorulmamış
+  okunur. Android 10'da tüm dosyalar sayfası yok: `requestAllFilesAccess` orada depolama izinlerini sorar.
+- Masaüstleri ve web: yalnızca kameranın ve bildirimlerin izinleri platformundur (kamera ve bildirim yöneticisi
+  üzerinden sorulur: macOS'un AVFoundation'ı ve UNUserNotificationCenter'ı, web'in `getUserMedia`'sı ve Notification
+  API'si; kamera ya da bildirim sunucusu yoksa `Unavailable`); öteki her izin (mikrofon, konum, kişiler…) verilmiş
+  okunur, sistem (soruyorsa) kullanıldıkça sorar. macOS'un Tam Disk Erişimi TCC veritabanı açılmaya çalışılarak okunur
+  (korumalı alandaki bir uygulamaya hayır denir). `openAppSettings` platformda böyle bir sayfa varsa kameranın gizlilik
+  ayarlarını açar, yoksa bir şey yapmaz.
+- Depolama birimleri: Linux yalnızca bağlı olanları listeler (bir kullanıcının hangi bağlamaları gördüğü için GIO'nun
+  kuralları; udisks'in bildiği bağlı olmayan bir sürücü listelenmez), bağlamaz ve çıkarmaz. Windows harfi olan
+  sürücüleri listeler (bir klasöre bağlı birimler listelenmez); bir ağ sürücüsünün boyutları paylaşımınkidir. macOS:
+  gizli birimler dışarıda kalır. Web'de birim yok (`isAvailable` yanlış). Hiçbir platform KompozR üzerinden birim
+  çıkarmaz.
+- Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
+  `LocalWindowInfo`'su pencereninkidir.
 
 ## Araçlar ve düzenleyiciler
 

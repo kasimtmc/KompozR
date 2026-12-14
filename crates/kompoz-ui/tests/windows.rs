@@ -1053,6 +1053,59 @@ fn android_popups_take_back_before_their_content() {
     assert_eq!(taken(&log), ["esc", "içeride", "içeride"]);
 }
 
+/// (stage 19) Following Android, each popup and dialog is a window with its own LocalWindowInfo: the topmost
+/// focusable one is focused while the host's window is, the content under it isn't, a non-focusable popup never is;
+/// on the desktop each reads its window's focus.
+fn popups_and_dialogs_have_their_own_window_focus_on_android() {
+    for behavior in [WindowBehavior::Android, WindowBehavior::Desktop] {
+        let seen: Rc<RefCell<std::collections::BTreeMap<&'static str, bool>>> = Rc::default();
+        let (menu, dialog) = (mutable_state_of(false), mutable_state_of(false));
+        let (s, m, d) = (seen.clone(), menu.clone(), dialog.clone());
+        let rule = KompozTestRule::new(kompozable_lambda!(move || {
+            let (s, m, d) = (s.clone(), m.clone(), d.clone());
+            KompozitionLocalProvider(&[LocalWindowBehavior.provides(behavior)], move || {
+                let s0 = s.clone();
+                s0.borrow_mut().insert("main", kompoz_ui::platform::LocalWindowInfo.current().is_window_focused());
+                if m.get() {
+                    let s1 = s.clone();
+                    Popup(
+                        content = move || {
+                            s1.borrow_mut()
+                                .insert("tooltip", kompoz_ui::platform::LocalWindowInfo.current().is_window_focused());
+                        },
+                    );
+                }
+                if d.get() {
+                    let s2 = s.clone();
+                    Dialog(
+                        on_dismiss_request = || {},
+                        content = move || {
+                            s2.borrow_mut()
+                                .insert("dialog", kompoz_ui::platform::LocalWindowInfo.current().is_window_focused());
+                        },
+                    );
+                }
+            });
+        }));
+        let now = |name| seen.borrow().get(name).copied();
+        assert_eq!(now("main"), Some(true));
+        menu.set(true);
+        rule.wait_for_idle();
+        let android = behavior == WindowBehavior::Android;
+        assert_eq!((now("main"), now("tooltip")), (Some(true), Some(!android)), "{behavior:?}: a non-focusable popup");
+        dialog.set(true);
+        rule.wait_for_idle();
+        assert_eq!((now("main"), now("dialog")), (Some(!android), Some(true)), "{behavior:?}: under a dialog");
+        rule.host().set_window_focused(false);
+        rule.wait_for_idle();
+        assert_eq!((now("main"), now("dialog")), (Some(false), Some(false)), "{behavior:?}: the window unfocused");
+        rule.host().set_window_focused(true);
+        dialog.set(false);
+        rule.wait_for_idle();
+        assert_eq!(now("main"), Some(true), "{behavior:?}: the dialog gone");
+    }
+}
+
 /// A dialog and its content's back handler and key node, following `behavior`.
 fn dialog_back_rule(behavior: WindowBehavior, log: &Log, open: &MutableState<bool>) -> KompozTestRule {
     let (l, o) = (log.clone(), open.clone());
@@ -1320,6 +1373,7 @@ tests!(
     a_dialog_dismissed_only_as_it_says,
     popups_nest_above_the_one_they_were_opened_from,
     android_popups_take_back_before_their_content,
+    popups_and_dialogs_have_their_own_window_focus_on_android,
     android_dialogs_close_on_an_unused_escape_without_their_back_handlers,
     a_focusable_popup_not_touch_modal_lets_the_press_outside_through,
     frame_times_fall_on_the_displays_beat,

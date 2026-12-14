@@ -215,6 +215,8 @@ fn every_component_section_composes() {
         ("NotificationsSection", "LocalNotificationManager · bildirimler ve uzun işler"),
         ("MpvSection", "MpvPlayer · rememberMpvPlayerState (libmpv)"),
         ("MouseScrollSection", "DesktopScrollType · LocalDesktopScrollConfig · Modifier.desktopScrollType"),
+        ("PermissionsSection", "İzinler · çalışma zamanı izinleri ve tüm dosyalara erişim"),
+        ("StorageVolumesSection", "StorageManager · depolama birimleri"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

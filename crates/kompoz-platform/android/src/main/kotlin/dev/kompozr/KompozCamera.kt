@@ -2,10 +2,6 @@ package dev.kompozr
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraAccessException
@@ -17,11 +13,8 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
-import android.net.Uri
-import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
-import android.provider.Settings
 import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
@@ -30,22 +23,17 @@ import java.util.concurrent.Executor
 /**
  * The cameras for KompozR's Camera (kompoz-ui's camera, kompoz-platform's android::camera its native side; what
  * kompoz-qr's QrScanner reads): Camera2's device streaming YUV_420_888 frames into an ImageReader on a thread of the
- * camera's own, each frame's planes handed to native code as they are (direct buffers) and closed after; and the
- * camera permission, asked from a transparent activity of this library's ([Permission]) whose answer is its own.
+ * camera's own, each frame's planes handed to native code as they are (direct buffers) and closed after. The camera
+ * permission is the app's run-time permissions' ([KompozPermissions]: read and asked there).
  *
  * android.permission.CAMERA is the app's own manifest's to declare (this module's doesn't); without it there is no
- * camera here, and the log says why. The permission's answers: [GRANTED], [NOT_DETERMINED], [DENIED] (the user may be
- * asked again, the system suggests saying why), [DENIED_PERMANENTLY] (only the settings allow it now),
- * [UNAVAILABLE]. The user's first answer is remembered (a preference) to tell "not asked" from "denied for good",
- * which Android reports alike.
+ * camera here, and the log says why. The permission's codes are KompozPermissions': [GRANTED], [UNAVAILABLE] and those
+ * between.
  */
 @Suppress("unused") // (the app's)
 internal object KompozCamera {
-    private const val GRANTED = 0
-    private const val NOT_DETERMINED = 1
-    private const val DENIED = 2
-    private const val DENIED_PERMANENTLY = 3
-    private const val UNAVAILABLE = 4
+    private const val GRANTED = KompozPermissions.GRANTED
+    private const val UNAVAILABLE = KompozPermissions.UNAVAILABLE
 
     // Errors (kompoz-ui's CameraError, in its order).
     private const val ERROR_NOT_AVAILABLE = 0
@@ -54,92 +42,19 @@ internal object KompozCamera {
     private const val ERROR_DISCONNECTED = 3
     private const val ERROR_FAILED = 4
 
-    private const val PREFERENCES = "dev.kompozr.camera"
-    private const val NO_PERMISSION = "kompoz: the camera needs " +
-        "<uses-permission android:name=\"android.permission.CAMERA\" /> in the app's AndroidManifest.xml"
-
-    private fun declared(context: Context): Boolean {
-        val info = try {
-            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-        } catch (e: PackageManager.NameNotFoundException) {
-            return false
-        }
-        return info.requestedPermissions?.contains(Manifest.permission.CAMERA) == true
-    }
-
     /** [permission], for native code. */
     @JvmStatic
     fun status(): Long = permission().toLong()
 
-    /** Whether the app may use the cameras, as the native side's codes. */
+    /**
+     * Whether the app may use the cameras, as the native side's codes: none without one; else the CAMERA permission
+     * as KompozPermissions reads it (asked through it too: kompoz-platform's android::camera; not declared in the app's
+     * manifest, unavailable and the log says why).
+     */
     private fun permission(): Int {
         val context = KompozFiles.context ?: return UNAVAILABLE
         if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return UNAVAILABLE
-        if (!declared(context)) {
-            Log.e("kompoz", NO_PERMISSION)
-            return UNAVAILABLE
-        }
-        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return GRANTED
-        val activity = KompozFiles.activity.get()
-        if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true) return DENIED
-        val asked = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean("asked", false)
-        return if (asked) DENIED_PERMANENTLY else NOT_DETERMINED
-    }
-
-    /** Asks the user: the answer comes to nativeOnPermission with `request`. */
-    @JvmStatic
-    fun request(request: Long) {
-        val activity = KompozFiles.activity.get()
-        val now = permission()
-        if (activity == null || now == GRANTED || now == UNAVAILABLE) {
-            nativeOnPermission(request, now)
-            return
-        }
-        activity.startActivity(Intent(activity, Permission::class.java).putExtra("request", request))
-        @Suppress("DEPRECATION")
-        activity.overridePendingTransition(0, 0)
-    }
-
-    /** The app's page of the system's settings (where its permissions are changed): whether it opened. */
-    @JvmStatic
-    fun openSettings(): Boolean {
-        val activity = KompozFiles.activity.get() ?: return false
-        return try {
-            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", activity.packageName, null)))
-            true
-        } catch (e: ActivityNotFoundException) {
-            false
-        }
-    }
-
-    /** The transparent activity that asks for the permission, its answer its own. */
-    class Permission : Activity() {
-        private var request = 0L
-
-        override fun onCreate(savedInstanceState: Bundle?) {
-            super.onCreate(savedInstanceState)
-            request = intent.getLongExtra("request", 0)
-            if (savedInstanceState == null) requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
-        }
-
-        override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
-            super.onRequestPermissionsResult(requestCode, permissions, results)
-            // (an empty answer: the request was interrupted, nothing was decided)
-            if (results.isNotEmpty()) {
-                getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply()
-            }
-            val code = when {
-                results.firstOrNull() == PackageManager.PERMISSION_GRANTED -> GRANTED
-                results.isEmpty() -> NOT_DETERMINED
-                shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) -> DENIED
-                else -> DENIED_PERMANENTLY
-            }
-            nativeOnPermission(request, code)
-            finish()
-            @Suppress("DEPRECATION")
-            overridePendingTransition(0, 0)
-        }
+        return KompozPermissions.status(Manifest.permission.CAMERA)
     }
 
     /** A camera streaming: its thread, device, session and reader. */
@@ -327,8 +242,6 @@ internal object KompozCamera {
         if (closed) done.await(2, java.util.concurrent.TimeUnit.SECONDS)
         r.thread.quitSafely()
     }
-
-    @JvmStatic private external fun nativeOnPermission(request: Long, code: Int)
 
     @JvmStatic private external fun nativeOnFrame(id: Long, width: Int, height: Int, y: ByteBuffer, yRowStride: Int,
         u: ByteBuffer, v: ByteBuffer, uvRowStride: Int, uvPixelStride: Int, rotation: Int, mirrored: Boolean,

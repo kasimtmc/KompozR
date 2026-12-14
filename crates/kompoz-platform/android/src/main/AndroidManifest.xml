@@ -20,15 +20,16 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- The camera permission (kompoz-ui's Camera, kompoz-qr's QrScanner): a transparent activity asking for it,
-             the answer its own. (An app that uses the camera declares CAMERA.) -->
+        <!-- (stage 19) The app's run-time permissions (kompoz-ui's Permissions; the camera's, kompoz-qr's QrScanner's,
+             and the notifications' among them): a transparent activity asking for them (the system's dialogs, all
+             files access's settings page), the answers its own. (The app's manifest declares what it asks for.) -->
         <activity
-            android:name="dev.kompozr.KompozCamera$Permission"
+            android:name="dev.kompozr.KompozPermissions$Request"
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- (stage 19) The app's notifications (KompozNotifications): their buttons' broadcasts, the transparent
-             activity asking for POST_NOTIFICATIONS on Android 13+, and the long jobs' foreground service (dataSync;
+        <!-- (stage 19) The app's notifications (KompozNotifications): their buttons' broadcasts and the long jobs'
+             foreground service (dataSync;
              shortService for short ones). The app's own manifest declares the permissions: POST_NOTIFICATIONS, and
              for long jobs FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC. An app that runs no long job may
              take the service out of its merged manifest (tools:node="remove"), so that Google Play doesn't ask it
@@ -36,11 +37,6 @@
         <receiver
             android:name="dev.kompozr.KompozNotifications$Receiver"
             android:exported="false" />
-        <activity
-            android:name="dev.kompozr.KompozNotifications$Permission"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
             android:name="dev.kompozr.KompozNotifications$JobService"
             android:exported="false"

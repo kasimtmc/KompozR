@@ -55,6 +55,7 @@ mod notifications;
 mod services;
 mod software_choice;
 mod sound_output;
+mod storage_volumes;
 mod sys;
 mod text_input;
 mod tray;
@@ -120,6 +121,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     media_control::install_media_control();
     // (stage 19 E: the secret store: the keychain.)
     keychain::install();
+    // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)
+    storage_volumes::install();
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

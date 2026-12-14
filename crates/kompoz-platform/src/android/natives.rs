@@ -50,7 +50,10 @@ fn path(env: &Env<'_>, bytes: JObject) -> Option<PathBuf> {
 /// of KompozActivity and KompozView registered (from this thread, the UI thread loading the library, whose class
 /// loader is the app's). JNI's version, or -1 (the library refused: `System.loadLibrary` throws) if a class or a
 /// method isn't there.
-pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
+///
+/// (stage 19) `process`: the app's process hook (`android_app!`'s `process = …`), run as the process's runtime starts
+/// (KompozRuntime's `ensureStarted`: an activity, the application, a service, a notification's button).
+pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint {
     guard("JNI_OnLoad", -1, || {
         crate::system::set_log_sink(Some(log_line));
         std::panic::set_hook(Box::new(|info| {
@@ -68,6 +71,11 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
                 log_error(&format!("kompoz: the natives of {} couldn't be registered", class.to_string_lossy()));
                 return -1;
             }
+        }
+        // (stage 19: the process's runtime and the app's services: KompozRuntime, KompozService.)
+        if !super::runtime::load(&env, process) {
+            log_error("kompoz: KompozRuntime's natives couldn't be registered");
+            return -1;
         }
         // (HTTP, content:// and BitmapFactory for the worker threads: found here, where the app's classes are.)
         super::network::load(&env);
@@ -88,6 +96,10 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         super::secrets::load(&env);
         // (The vibrator: KompozHaptics.)
         super::haptics::load(&env);
+        // (stage 19: the app's run-time permissions, the camera's and the notifications' among them: KompozPermissions.)
+        super::permissions::load(&env);
+        // (stage 19: the storage volumes: KompozStorageVolumes.)
+        super::storage_volumes::load(&env);
         // (The cameras: KompozCamera.)
         super::camera::load(&env);
         // (stage 19: the app's notifications and long jobs: KompozNotifications.)
@@ -112,7 +124,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                 native(c"nativeConfiguration", c"([F[B[B)V", native_configuration as *mut c_void),
                 native(c"nativeLifecycle", c"(I)V", native_lifecycle as *mut c_void),
                 native(c"nativeSaveState", c"()[B", native_save_state as *mut c_void),
-                native(c"nativeDestroy", c"()V", native_destroy as *mut c_void),
+                native(c"nativeDestroy", c"(Z)V", native_destroy as *mut c_void),
             ],
         ),
         (
@@ -216,12 +228,13 @@ extern "system" fn native_save_state(raw: *mut JNIEnv, activity: JObject) -> JOb
     })
 }
 
-/// `nativeDestroy()`: the activity's app gone.
-extern "system" fn native_destroy(raw: *mut JNIEnv, activity: JObject) {
+/// `nativeDestroy(finishing)`: the activity's app gone (finishing), or (stage 19) kept for the activity made again in
+/// this process.
+extern "system" fn native_destroy(raw: *mut JNIEnv, activity: JObject, finishing: jboolean) {
     guard("nativeDestroy", (), || {
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
-        app::destroy_activity(&env, activity);
+        app::destroy_activity(&env, activity, finishing != 0);
     })
 }
 

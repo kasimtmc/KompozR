@@ -6,7 +6,6 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.Configuration
@@ -18,7 +17,7 @@ import android.os.Looper
 
 /**
  * The activity a KompozR app runs in (C++ Kompoz's KompozActivity): it loads the app's library (the Rust app,
- * whose `android_app!` registers the natives below as it loads), shows a [KompozView] drawn edge to edge
+ * whose `android_app!` registers the natives below as it loads; [KompozRuntime]), shows a [KompozView] drawn edge to edge
  * ([KompozInsets]), and tells the app its lifecycle, its configuration (kept across every configuration change: the
  * manifest's `configChanges`, the density's too), the display's refresh rate and the time zone as they change, the
  * links it is opened with (its launch intent's and each new one's: deep links), back ([KompozBack]), memory running
@@ -31,6 +30,11 @@ import android.os.Looper
  *
  * An app's activity is this class, or one of its own extending it (to add what it needs). The library's name is the
  * manifest's `dev.kompozr.library` meta-data on the activity ([library]), "main" without it.
+ *
+ * (stage 19) Made again while the process lives (a configuration change the manifest's `configChanges` doesn't take,
+ * "Don't keep activities", the system destroying it in the background), the activity gets the same app back: its
+ * composition with every state in it (remembered values, view models, coroutines, the navigation's back stack, the
+ * text fields), drawn into the new window. Only after a process death is the app made again, from the saved state.
  */
 open class KompozActivity : Activity() {
     /** The app's view: its surface drawn into, its input. */
@@ -65,24 +69,12 @@ open class KompozActivity : Activity() {
         return info.metaData?.getString(LIBRARY_META_DATA) ?: "main"
     }
 
-    /**
-     * The app's library: the APK's, or in a debuggable app the one `cargo xtask dev android` pushed into its files
-     * (`files/kompoz-dev/`), a newer build of it — hot restart: the tool then brings the app back through a process
-     * death, its saved state restored. A release build never looks there.
-     */
-    private fun loadLibrary() {
-        val name = library()
-        val pushed = java.io.File(filesDir, "kompoz-dev/lib$name.so")
-        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 && pushed.isFile) {
-            System.load(pushed.path)
-        } else {
-            System.loadLibrary(name)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        loadLibrary()
+        // (stage 19) The app's library loaded (in a debuggable app a build `cargo xtask dev android` pushed into its
+        // files: hot restart, the tool bringing the app back through a process death) and KompozR's process runtime
+        // started, if the application or a service didn't already.
+        KompozRuntime.ensureStarted(this, library())
         KompozContent.context = applicationContext
         KompozWebView.activity = java.lang.ref.WeakReference(this)
         KompozFiles.context = applicationContext
@@ -279,7 +271,10 @@ open class KompozActivity : Activity() {
         windowControls.stop()
         displayListener?.let { getSystemService(DisplayManager::class.java).unregisterDisplayListener(it) }
         timeZoneReceiver?.let { unregisterReceiver(it) }
-        nativeDestroy()
+        // (stage 19) Finishing: the app ends. Not (made again in this process: a configuration change the activity
+        // doesn't take, "Don't keep activities", the system reclaiming it while stopped): the app is kept, its whole
+        // state with it, for the activity made next to attach to.
+        nativeDestroy(isFinishing)
         super.onDestroy()
     }
 
@@ -311,7 +306,7 @@ open class KompozActivity : Activity() {
 
     private external fun nativeSaveState(): ByteArray?
 
-    private external fun nativeDestroy()
+    private external fun nativeDestroy(finishing: Boolean)
 
     companion object {
         /** The activity's meta-data naming the app's library. */

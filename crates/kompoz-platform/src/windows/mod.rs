@@ -97,6 +97,8 @@ mod pointer;
 mod settings;
 pub(crate) mod single_instance;
 mod sound_output;
+// (stage 19) The storage volumes: the logical drives.
+pub mod storage_volumes;
 pub mod sys;
 mod toast_xml;
 mod toasts;
@@ -178,6 +180,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     media_control::install_media_control();
     // (stage 19 E: the secret store: the Credential Manager.)
     credentials::install();
+    // (stage 19: the storage volumes: the logical drives.)
+    storage_volumes::install();
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();

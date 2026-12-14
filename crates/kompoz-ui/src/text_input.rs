@@ -471,6 +471,14 @@ impl TextInputService {
         }
     }
 
+    /// (stage 19) The open session told to the platform again, whole: its input method's view was made again (an
+    /// Android activity made again in the same process) and knows nothing of it.
+    pub fn retell(&self) {
+        if let Some(session) = self.current() {
+            self.tell(&session, true);
+        }
+    }
+
     fn tell(&self, session: &SessionState, active: bool) {
         let state = session.state.borrow().clone();
         self.0.platform.get().text_input(active, session.area.get(), &state, &session.options);

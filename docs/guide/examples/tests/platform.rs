@@ -1,6 +1,7 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
-//! backend of the test's); haptics; QR codes and their scanner; the app's notifications and a long job; the WebView;
+//! backend of the test's); haptics; QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
+//! test's own); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
@@ -32,6 +33,8 @@ mod kotlin {
     kompoz_file!("kt/platform/haptics.kt");
     kompoz_file!("kt/platform/qr.kt");
     kompoz_file!("kt/platform/notifications.kt");
+    kompoz_file!("kt/platform/permissions.kt");
+    kompoz_file!("kt/platform/storage_volumes.kt");
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
@@ -60,6 +63,8 @@ mod media_probe;
 mod mpv;
 #[path = "../rs/platform/notifications.rs"]
 mod notifications;
+#[path = "../rs/platform/permissions.rs"]
+mod permissions;
 #[path = "../rs/platform/qr.rs"]
 mod qr;
 #[path = "../rs/platform/secrets.rs"]
@@ -68,6 +73,8 @@ mod secrets;
 mod single_instance;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
+#[path = "../rs/platform/storage_volumes.rs"]
+mod storage_volumes;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -294,6 +301,83 @@ fn notifications_kotlin() {
 }
 fn notifications_rust() {
     copier(kompozable_lambda!(|| notifications::Copier(300)));
+}
+
+// ---- run-time permissions and storage volumes ----------------------------------------------------------------------
+
+/// The camera asked, refused, refused for good, then granted in the settings as the app comes back; the permissions a
+/// test's own.
+fn photo_button(content: impl Content + 'static) {
+    use kompoz::ui::permissions::{FakePermissions, set_permissions_backend};
+    let fake = std::sync::Arc::new(FakePermissions::new());
+    set_permissions_backend(Some(fake.clone()));
+    fake.answer(ManifestPermission::CAMERA, false);
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("Take a photo").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The camera takes the photo").assert_exists();
+    rule.on_node_with_text("Ask again").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Open settings").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(fake.settings_opened(), 1);
+    fake.set_status(ManifestPermission::CAMERA, PermissionStatus::Granted);
+    rule.host().set_lifecycle_state(kompoz::lifecycle::LifecycleState::Started);
+    rule.host().set_lifecycle_state(kompoz::lifecycle::LifecycleState::Resumed);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Camera ready").assert_exists();
+    set_permissions_backend(None);
+}
+
+fn permissions_kotlin() {
+    photo_button(kompozable_lambda!(|| kotlin::PhotoButton()));
+}
+fn permissions_rust() {
+    photo_button(kompozable_lambda!(|| permissions::PhotoButton()));
+}
+
+fn drive(id: &str, description: &str, removable: bool) -> StorageVolume {
+    StorageVolume {
+        id: id.into(),
+        uuid: None,
+        description: description.into(),
+        directory: Some(format!("/media/{id}")),
+        is_primary: !removable,
+        is_removable: removable,
+        is_emulated: false,
+        state: StorageVolumeState::Mounted,
+        kind: if removable { StorageVolumeKind::Usb } else { StorageVolumeKind::Internal },
+        file_system: "exfat".into(),
+        total_bytes: 64_000_000_000,
+        free_bytes: 12_000_000,
+    }
+}
+
+/// A USB drive plugged in and taken out; the volumes a test's own.
+fn backup_targets(content: impl Content + 'static) {
+    use kompoz::ui::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
+    let disk = drive("disk", "System", false);
+    let fake = std::sync::Arc::new(FakeStorageVolumes::new(vec![disk.clone()]));
+    set_storage_volumes_backend(Some(fake.clone()));
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("Plug in a drive").assert_exists();
+    fake.set(vec![disk.clone(), drive("stick", "Stick", true)]);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Stick: 12 MB free").assert_exists();
+    rule.on_node_with_text("Stick plugged in").assert_exists();
+    fake.set(vec![disk]);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Stick taken out").assert_exists();
+    rule.on_node_with_text("Plug in a drive").assert_exists();
+    drop(rule);
+    set_storage_volumes_backend(None);
+}
+
+fn storage_volumes_kotlin() {
+    backup_targets(kompozable_lambda!(|| kotlin::BackupTargets()));
+}
+fn storage_volumes_rust() {
+    backup_targets(kompozable_lambda!(|| storage_volumes::BackupTargets()));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -808,6 +892,10 @@ guide_examples::checks!(
     qr_rust,
     notifications_kotlin,
     notifications_rust,
+    permissions_kotlin,
+    permissions_rust,
+    storage_volumes_kotlin,
+    storage_volumes_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

@@ -9,6 +9,10 @@
 //!
 //! What the user does with a notification of the app's (a button, or the notification itself clicked) comes to the
 //! [`NotificationActionHandler`] composed last, as a [`NotificationActionEvent`] (waiting there until one is composed).
+//! (stage 19) A button pressed while none is composed — on Android with the app's UI closed, its process started for
+//! the button — goes to the background handler where the app set one
+//! ([`set_background_notification_action_handler`]); the notification itself clicked opens the app and waits for its
+//! handler.
 //!
 //! A long job ([`start_foreground_job`](NotificationManager::start_foreground_job)): work on a thread of its own,
 //! shown by an ongoing notification with its progress and a Cancel button that cancels it; on Android a foreground
@@ -273,14 +277,36 @@ static ACTIONS: Mutex<Actions> =
     Mutex::new(Actions { queue: std::collections::VecDeque::new(), handlers: Vec::new(), wakers: Vec::new() });
 static NEXT_HANDLER: AtomicU64 = AtomicU64::new(1);
 
+/// What handles a notification's button while no [`NotificationActionHandler`] is composed.
+pub type BackgroundNotificationActionHandler = Arc<dyn Fn(NotificationActionEvent) + Send + Sync>;
+
+static BACKGROUND: Mutex<Option<BackgroundNotificationActionHandler>> = Mutex::new(None);
+
+/// (stage 19) What handles a notification's button pressed while no [`NotificationActionHandler`] is composed (none:
+/// it waits for one): on Android, a button pressed with the app's UI closed — its process started for it, the
+/// handler set by the app's process hook (`android_app!`'s `process = …`) — runs it on the main thread without
+/// opening the app (a "Mark as read", a "Snooze"). The notification itself clicked isn't given to it: that opens the
+/// app, whose handler is told. Elsewhere, called on the thread the platform tells the action on.
+pub fn set_background_notification_action_handler(handler: Option<BackgroundNotificationActionHandler>) {
+    *lock(&BACKGROUND) = handler;
+}
+
 /// The user did something with a notification of the app's (a platform's, from any thread): a running job's Cancel
-/// cancels it; the rest goes to the [`NotificationActionHandler`] composed last (or waits for one).
+/// cancels it; the rest goes to the [`NotificationActionHandler`] composed last (or waits for one; a button pressed
+/// while none is composed goes to the background handler where there is one).
 pub fn deliver_notification_action(event: NotificationActionEvent) {
     if event.action_id == FOREGROUND_JOB_CANCEL_ACTION {
         if let Some(job) = running_job(event.notification_id) {
             job.cancel();
         }
         return;
+    }
+    if !event.is_default() && lock(&ACTIONS).handlers.is_empty() {
+        let background = lock(&BACKGROUND).clone();
+        if let Some(handler) = background {
+            handler(event);
+            return;
+        }
     }
     let wakers: Vec<Waker> = {
         let mut a = lock(&ACTIONS);
@@ -845,5 +871,26 @@ impl PlatformNotifications for RecordingNotifications {
     fn stop_foreground(&self, id: i32) {
         self.write(format!("stop {id}"));
         lock(&self.shown).remove(&id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_button_pressed_with_no_handler_composed_goes_to_the_background_handler() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let t = told.clone();
+        set_background_notification_action_handler(Some(Arc::new(move |e: NotificationActionEvent| {
+            lock(&t).push(e.action_id);
+        })));
+        deliver_notification_action(NotificationActionEvent { notification_id: 7, action_id: "read".into() });
+        // (the notification itself clicked opens the app: it waits for the app's handler)
+        deliver_notification_action(NotificationActionEvent { notification_id: 7, action_id: String::new() });
+        set_background_notification_action_handler(None);
+        assert_eq!(*lock(&told), ["read"]);
+        let waiting: Vec<NotificationActionEvent> = lock(&ACTIONS).queue.drain(..).collect();
+        assert_eq!(waiting, [NotificationActionEvent { notification_id: 7, action_id: String::new() }]);
     }
 }
