@@ -43,6 +43,8 @@ pub mod exception;
 pub mod file_dialog;
 pub mod haptics;
 mod keyboard;
+// (stage 19 E) The secret store: the keychain's generic passwords.
+mod keychain;
 pub mod media_control;
 pub mod media_http;
 pub mod media_player;
@@ -115,6 +117,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     media_player::install_media_engine();
     // (stage 17 V6b: the system's media controls: Now Playing and the remote command center.)
     media_control::install_media_control();
+    // (stage 19 E: the secret store: the keychain.)
+    keychain::install();
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

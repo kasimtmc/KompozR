@@ -44,7 +44,7 @@ pub enum SecretStoreError {
     ///
     /// Kotlin: `SecretStoreError.TooLarge(size: Int, max: Int)`
     TooLarge { size: usize, max: usize },
-    /// A key (or a service) the store can't take: empty, or with a NUL in it.
+    /// A key or a service the store can't take: empty, or with a NUL in it (a service with a `/`).
     InvalidKey(String),
     /// What the system said went wrong otherwise, in its words.
     Platform(String),
@@ -467,8 +467,12 @@ impl SecretStore {
     }
 }
 
-/// A service or a key the stores take: not empty, no NUL (C's strings end there).
+/// A service or a key the stores take: not empty, no NUL (C's strings end there); a service without a `/` (an app's
+/// id: Windows' credentials are named `service/key`).
 fn check(what: &str, name: &str) -> Result<(), SecretStoreError> {
+    if what == "service" && name.contains('/') {
+        return Err(SecretStoreError::InvalidKey(format!("the service {name:?} has a '/'")));
+    }
     if name.is_empty() {
         return Err(SecretStoreError::InvalidKey(format!("the {what} is empty")));
     }
@@ -568,6 +572,9 @@ mod tests {
         assert!(matches!(block_on(store.set("a\0b", b"x")), Err(SecretStoreError::InvalidKey(_))));
         let nameless = SecretStore::with_service("").with_backend(Arc::new(MemorySecretBackend::new()));
         assert!(matches!(block_on(nameless.get("k")), Err(SecretStoreError::InvalidKey(_))));
+        let slashed = SecretStore::with_service("a/b").with_backend(Arc::new(MemorySecretBackend::new()));
+        assert!(matches!(block_on(slashed.get("k")), Err(SecretStoreError::InvalidKey(_))));
+        block_on(store.set("a/b", b"x")).unwrap(); // (a key may have one)
         block_on(store.set("bytes", &[0xff, 0xfe])).unwrap();
         assert!(matches!(block_on(store.get_string("bytes")), Err(SecretStoreError::Platform(_))));
     }
