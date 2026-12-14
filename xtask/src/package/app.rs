@@ -90,7 +90,7 @@ pub(crate) fn load(root: &Path, which: &Which, bin: Option<&str>) -> Result<App,
         Which::Package(_) => root.join("Cargo.toml"),
         Which::Manifest(path) => {
             let path = if path.is_dir() { path.join("Cargo.toml") } else { path.clone() };
-            std::fs::canonicalize(&path).map_err(|e| format!("{}: {e}", path.display()))?
+            crate::app_crate::canonical(&path)?
         }
     };
     let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))

@@ -220,13 +220,14 @@ fn workspace_facts(root: &Path) -> Result<(String, String), String> {
 
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let o = parse_options(args)?;
-    let root = std::fs::canonicalize(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    // (without Windows' verbatim prefix: a path dependency written `//?/D:/…` is no URL cargo takes)
+    let root = crate::app_crate::canonical(root)?;
     let parent = match &o.path {
         Some(p) => p.clone(),
         None => std::env::current_dir().map_err(|e| format!("the current folder: {e}"))?,
     };
     std::fs::create_dir_all(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    let parent = std::fs::canonicalize(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let parent = crate::app_crate::canonical(&parent)?;
     let dir = parent.join(&o.name);
     if dir.exists() && !o.force && std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(true) {
         return Err(format!("{}: there already (--force writes over its files)", dir.display()));

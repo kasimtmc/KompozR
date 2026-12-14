@@ -47,6 +47,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - An app whose package name has a `-` (`my-app`) builds for Android: the Gradle build asked cargo for the package
   `my_app` (cargo has none) and an application id with a `-` (Android takes none); the package is asked by its name,
   the library and the id's suffix have a `_`.
+- On Windows, `cargo xtask new` outside KompozR's workspace wrote its KompozR dependencies' paths with the verbatim
+  prefix (`//?/D:/…`), which cargo refuses, and `package --manifest-path` gave cargo such a manifest path: both plain
+  paths now.
 - CI checks every generator's output: `wayland`, `material3-tokens`, `material3-strings`, `adaptive-strings`,
   `compose-ui-strings` and `material-icons` beside the others, on Compose's sources fetched at pinned versions and
   checksums (`.github/compose-sources.sha256`); `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` makes a generator whose sources
