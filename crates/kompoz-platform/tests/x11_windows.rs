@@ -58,22 +58,21 @@ fn TwoWindows() {
     }
 }
 
-/// (stage 19) The activity's picture-in-picture: its parameters (16:9, entered by itself as the window is
-/// minimized) set as it composes; blue, a white square at its top left.
+/// (stage 19) The activity's picture-in-picture, entered by a click (16:9: a window manager isn't needed, as
+/// minimizing's auto-enter would need one); blue, a white square at its top left.
 #[kompozable]
 fn PictureInPicture() {
     let activity = kompoz_lifecycle::LocalActivity.current();
-    SideEffect(move || {
+    let enter = move || {
         if let Some(a) = &activity {
             let params = kompoz_lifecycle::PictureInPictureParamsBuilder()
                 .set_aspect_ratio(Some(kompoz_lifecycle::Rational(16, 9)))
-                .set_auto_enter_enabled(true)
                 .build();
-            a.set_picture_in_picture_params(&params);
+            a.enter_picture_in_picture_mode(&params);
         }
-    });
+    };
     Box(
-        modifier = Modifier.fill_max_size().background(Color::Blue),
+        modifier = Modifier.fill_max_size().background(Color::Blue).clickable(on_click = enter),
         content = || Box(modifier = Modifier.size(40.dp()).background(Color::White)),
     );
 }
@@ -323,16 +322,15 @@ fn extras_on_x11() {
     }
 }
 
-/// (stage 19) Picture-in-picture on X11: the window minimized for real, its parameters take it into
-/// picture-in-picture (logged at its size, 16:9; the shot its content); meanwhile the window manager is told it is
-/// above the others, out of the taskbar and the pager (`xprop`'s `_NET_WM_STATE`), its size hints keeping
-/// 16:9; no X or validation errors.
+/// (stage 19) Picture-in-picture on X11, entered by a click: logged at its size (16:9), the shot its content;
+/// meanwhile, where a window manager runs, it is told the window is above the others, out of the taskbar and the
+/// pager (`xprop`'s `_NET_WM_STATE`), its size hints keeping 16:9; no X or validation errors.
 #[cfg(target_os = "linux")]
 fn pip_on_x11() {
     let dir: PathBuf = std::env::temp_dir().join(format!("kompoz-x11-pip-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let script = "wait 30;window minimize;wait 60;shot pip.png;sleep 3000;quit";
+    let script = "wait 30;click 200 300;wait 60;shot pip.png;sleep 3000;quit";
     let mut child = Command::new(std::env::current_exe().unwrap())
         .current_dir(&dir)
         .env(CHILD, "pip")
@@ -356,9 +354,10 @@ fn pip_on_x11() {
         std::thread::sleep(Duration::from_millis(50));
     }
     std::thread::sleep(Duration::from_millis(200));
+    // (xprop, where there is one: CI's bare Xvfb has neither it nor a window manager to set the states)
     let xprop = |args: &[&str]| {
-        let out = Command::new("xprop").args(args).output().expect("xprop runs");
-        format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+        let out = Command::new("xprop").args(args).output().ok()?;
+        Some(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
     };
     if let Some(status) = child.try_wait().expect("the app's status") {
         let mut log = String::new();
@@ -368,19 +367,21 @@ fn pip_on_x11() {
         }
         panic!("the app quit ({status}) before its picture-in-picture was looked at:\n{log}");
     }
-    // (the app's X window: the window manager's client whose _NET_WM_NAME is its title)
-    let clients = xprop(&["-root", "_NET_CLIENT_LIST"]);
-    let id = clients
-        .split(['#', ','])
-        .skip(1)
-        .map(str::trim)
-        .find(|id| xprop(&["-id", id, "_NET_WM_NAME"]).contains("\"PiP X11\""))
-        .unwrap_or_else(|| panic!("the app's window among {clients:?}"))
-        .to_string();
-    let xprop = |what: &str| xprop(&["-id", &id, what]);
-    let state = xprop("_NET_WM_STATE");
-    let hints = xprop("WM_NORMAL_HINTS");
-    let desktop = xprop("_NET_WM_DESKTOP");
+    // (the app's X window: the window manager's client whose _NET_WM_NAME is its title — where a window manager
+    // says it is one, `_NET_SUPPORTING_WM_CHECK`)
+    let managed = xprop(&["-root", "_NET_SUPPORTING_WM_CHECK"]).filter(|w| w.contains("window id #"));
+    let props = managed.map(|_| {
+        let clients = xprop(&["-root", "_NET_CLIENT_LIST"]).unwrap_or_default();
+        let id = clients
+            .split(['#', ','])
+            .skip(1)
+            .map(str::trim)
+            .find(|id| xprop(&["-id", id, "_NET_WM_NAME"]).is_some_and(|n| n.contains("\"PiP X11\"")))
+            .unwrap_or_else(|| panic!("the app's window among {clients:?}"))
+            .to_string();
+        let of = |what: &str| xprop(&["-id", &id, what]).unwrap_or_default();
+        (of("_NET_WM_STATE"), of("WM_NORMAL_HINTS"), of("_NET_WM_DESKTOP"))
+    });
     let status = child.wait().expect("the app's status");
     let mut log = String::new();
     if let Some(mut e) = child.stderr.take() {
@@ -402,16 +403,21 @@ fn pip_on_x11() {
     assert_eq!((pip.width, pip.height), (w, h), "the window at its picture-in-picture size");
     assert_eq!(pixel(&pip, 10, 10), [255, 255, 255, 255], "its content");
     assert_eq!(pixel(&pip, w - 10, h - 10), [0, 0, 255, 255], "its content");
-    for atom in ["_NET_WM_STATE_ABOVE", "_NET_WM_STATE_SKIP_TASKBAR", "_NET_WM_STATE_SKIP_PAGER"] {
-        assert!(state.contains(atom), "{atom} in {state:?}");
+    match props {
+        Some((state, hints, desktop)) => {
+            for atom in ["_NET_WM_STATE_ABOVE", "_NET_WM_STATE_SKIP_TASKBAR", "_NET_WM_STATE_SKIP_PAGER"] {
+                assert!(state.contains(atom), "{atom} in {state:?}");
+            }
+            // (on every desktop, asked by the sticky state and desktop 0xFFFFFFFF: not checked — KWin's virtual
+            // session of one desktop keeps it on desktop 0 and drops the sticky state)
+            println!("  (its desktop: {}; its state: {})", desktop.trim(), state.trim());
+            assert!(
+                hints.contains("minimum aspect ratio: 16/9") && hints.contains("maximum aspect ratio: 16/9"),
+                "16:9 kept by its hints: {hints:?}"
+            );
+        }
+        None => println!("  (no window manager, or no xprop: its window manager states not checked)"),
     }
-    // (on every desktop, asked by the sticky state and desktop 0xFFFFFFFF: not checked — KWin's virtual session of
-    // one desktop keeps it on desktop 0 and drops the sticky state)
-    println!("  (its desktop: {}; its state: {})", desktop.trim(), state.trim());
-    assert!(
-        hints.contains("minimum aspect ratio: 16/9") && hints.contains("maximum aspect ratio: 16/9"),
-        "16:9 kept by its hints: {hints:?}"
-    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
