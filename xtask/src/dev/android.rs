@@ -296,7 +296,7 @@ mod tests {
         crate::new::run(&root, &["no-android", "--path", &place_text]).unwrap();
         let app_crate = AppCrate::find(&root, None, Some(Path::new("my-app")), &place).unwrap();
         let app = AndroidApp::of_crate(&root, &app_crate).unwrap();
-        let dir = std::fs::canonicalize(place.join("my-app")).unwrap();
+        let dir = crate::app_crate::canonical(&place.join("my-app")).unwrap();
         assert_eq!(app.project, dir.join("android"));
         assert!(!app.showcase);
         assert_eq!(app.id, "com.example.my_app");

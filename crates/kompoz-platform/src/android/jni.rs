@@ -914,7 +914,7 @@ mod tests {
         locals: isize,
     }
 
-    std::thread_local! {
+    kompoz_runtime::tls::thread_local! {
         static HEAP: RefCell<Heap> = RefCell::new(Heap::default());
     }
 

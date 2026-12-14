@@ -83,8 +83,20 @@ impl AppCrate {
     }
 }
 
-fn canonical(path: &Path) -> Result<PathBuf, String> {
-    std::fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))
+/// `path` absolute, its links resolved; on Windows without the verbatim prefix `canonicalize` gives it (`\\?\D:\…`:
+/// cargo given such a manifest can't make its relative dependencies' paths into URLs).
+pub(crate) fn canonical(path: &Path) -> Result<PathBuf, String> {
+    let real = std::fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(plain(real))
+}
+
+fn plain(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        // (a drive's path; a UNC one, `\\?\UNC\…`, is kept as it is)
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
+    }
 }
 
 /// The app crate of `cargo metadata`'s JSON: `package` by name, else the package of `manifest`.
@@ -126,6 +138,13 @@ mod tests {
         {"name":"lib-part","manifest_path":"/a/app/crates/part/Cargo.toml","metadata":null},
         {"name":"my-app","manifest_path":"/a/app/Cargo.toml","metadata":{"kompoz":{"id":"com.example.my_app"}}}],
         "workspace_root":"/a/app","target_directory":"/a/app/target"}"#;
+
+    #[test]
+    fn a_windows_verbatim_path_is_made_plain() {
+        assert_eq!(plain(PathBuf::from(r"\\?\D:\a\my-app\Cargo.toml")), PathBuf::from(r"D:\a\my-app\Cargo.toml"));
+        assert_eq!(plain(PathBuf::from(r"\\?\UNC\server\share")), PathBuf::from(r"\\?\UNC\server\share"));
+        assert_eq!(plain(PathBuf::from("/a/my-app")), PathBuf::from("/a/my-app"));
+    }
 
     #[test]
     fn the_app_of_cargo_metadata() {
