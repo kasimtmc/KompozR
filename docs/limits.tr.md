@@ -822,6 +822,31 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Android 10 ve 11'de pencerenin yüzeyi, güvenli olurken ve güvenliliği biterken yeniden yapılır; bu bir kare
   boyunca görülebilir.
 
+## Gizli bilgi deposu
+
+- Burada sınamanın kendi Secret Service'ine (tamamlanan, kapatılan, iptal edilen istemlerle) ve masaüstünün GNOME
+  Keyring'ine karşı sınandı; anahtar zinciri ve Kimlik Bilgisi Yöneticisi arka uçlarının sınamaları CI'da çalışır;
+  Android'in Keystore dosyaları en çok öykünücüde ve bir telefonda elle denendi.
+- Webde yoktur (`Unavailable`): bir sayfanın, kendi betiklerinin okuyamadığı bir deposu yoktur. Dışarı verilemeyen bir
+  WebCrypto anahtarıyla IndexedDB seçilmedi: o anahtarı kökenin her betiği yine kullanabilir, yalnızca daha güvenli
+  görünürdü.
+- Linux: gizli bilgiler oturum veri yolundan Secret Service'in `plain` oturumuyla geçer (libsecret'in şifreli oturumu
+  Diffie-Hellman ve AES ister, KompozR bu şifrelemeyi taşımaz); veri yolu kullanıcının kendisinindir. İstem
+  uygulamanın hiçbir penceresine bağlı değildir. Secret portalı (`org.freedesktop.portal.Secret`) kullanılmaz: bir
+  Flatpak'ın `--talk-name=org.freedesktop.secrets` izni olmalıdır, yoksa `Unavailable` alır. Varsayılan koleksiyon
+  yoksa yapılan koleksiyonun adı "Login"dir.
+- macOS: öğeler oturum anahtar zincirinindir (veri koruma anahtar zinciri yetkili, imzalı bir program ister). Erişim
+  listeleri onları yapan programdır; bu yüzden başka bir derleme (başka imzalı ya da imzasız) için sistem sorar;
+  reddedilen istem `UserCanceled` yanıtını verir.
+- Windows: bir gizli bilgi en çok 2560 bayttır (`TooLarge`); kimlik bilgileri yalnızca bu bilgisayarda saklanır
+  (`CRED_PERSIST_LOCAL_MACHINE`) ve kullanıcının her programı onları okuyabilir.
+- Android: gizli bilgiler `noBackupFilesDir` içindeki dosyalardır, bilerek yedeklerin dışındadır (Keystore'un anahtarı
+  yedeklenmez). Anahtarın artık açamadığı bir dosya `Platform` yanıtını verir. Anahtar kullanıcı doğrulaması istemez ve
+  StrongBox'ta istenmez.
+- Bir hizmet adında `/` olamaz (Windows'un kimlik bilgileri `service/key` diye adlandırılır). Kotlin bir hatanın
+  `SecretStoreError` değerini değil metnini okur (`exceptionOrNull()`).
+- Başsız çalışmada (sınamalar) sistem deposu yoktur: sınama bir `MemorySecretBackend` koyar.
+
 ## Titreşim
 
 Yalnızca bir Android telefonda hissedildi (motoru hazır ilkelleri değil dalga biçimlerini çalan Xiaomi 14 Ultra): başka

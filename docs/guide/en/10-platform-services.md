@@ -436,6 +436,112 @@ authentication = "Authenticate to show your notes"
 
 On Android, `rememberIsTopResumedActivity()` is false as soon as another app or the recents screen takes over, before the activity is paused: some systems take the recents picture late, and the UI can cover itself by then. In a split screen it is false while the other app has the focus, though the window is still seen: `LocalActivity.current?.isInMultiWindowMode` tells the two apart. `addOnTopResumedActivityChangedListener` is told at once, and `setRecentsScreenshotEnabled(false)` (Android 13) leaves the app out of the recents screen's pictures while screenshots still work. Off Android the activity is always the top one.
 
+## The secret store
+
+`SecretStore` keeps small secrets (a token, an API key, a key of the app's own encryption) in the system's secret store, under the app's id: the login keychain on macOS, the Credential Manager on Windows, the Secret Service on Linux (GNOME Keyring, KWallet, KeePassXC), and on Android a file of the app's sealed by a key the Android Keystore holds and never lets out. `set` and `setString` keep a secret as a key's (replacing what was there), `get` and `getString` read it back (null when nothing is kept), `delete` says whether there was one. They suspend while the system works, on a thread of KompozR's, and may show the system's own prompt: Linux's keyring unlocked with its password, macOS asking whether the program may use its keychain item. Cancelling the coroutine takes Linux's prompt away.
+
+Each call gives a `Result`: in Kotlin `getOrThrow()`, `getOrNull()`, `isSuccess` and `exceptionOrNull()` read it; in Rust it is a `Result<_, SecretStoreError>` whose error says why: `Locked`, `UserCanceled`, `Unavailable` (no Secret Service running, the web), `TooLarge` (Windows keeps at most 2560 bytes a secret), `InvalidKey`, or `Platform` with the system's words. `SecretStore("dev.example.other")` is another service's secrets than the app's.
+
+The values are kept as they are given: an app that wants its own encryption on top does it before `set`, with what it likes.
+
+<!-- example: kt/platform/secrets.kt -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
+// nothing kept reads as null.
+@Kompozable
+fun TokenBox() {
+    val store = remember { SecretStore() }
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    Column {
+        Button(onClick = {
+            scope.launch {
+                val saved = store.setString("token", "abc123")
+                status = if (saved.isSuccess) "Saved" else "Not saved: ${saved.exceptionOrNull()}"
+            }
+        }) { Text("Save") }
+        Button(onClick = {
+            scope.launch {
+                val read = store.getString("token")
+                status = if (read.isSuccess) "Token: ${read.getOrThrow() ?: "none"}" else "Not read: ${read.exceptionOrNull()}"
+            }
+        }) { Text("Read") }
+        Button(onClick = {
+            scope.launch {
+                status = if (store.delete("token").getOrThrow()) "Deleted" else "Nothing to delete"
+            }
+        }) { Text("Delete") }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/secrets.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A token kept in the system's secret store, under the app's id: its calls are async and give a Result, and a key
+// with nothing kept reads as None.
+#[kompozable]
+pub fn TokenBox() {
+    let store = remember(SecretStore::new());
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of(String::new()));
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let store = store.clone();
+                    scope.launch({
+                        status = match store.set_string("token", "abc123").await {
+                            Ok(()) => "Saved".to_string(),
+                            Err(e) => format!("Not saved: {e}"),
+                        };
+                    });
+                },
+                content = { Text("Save") },
+            );
+            Button(
+                on_click = {
+                    let store = store.clone();
+                    scope.launch({
+                        status = match store.get_string("token").await {
+                            Ok(token) => format!("Token: {}", token.as_deref().unwrap_or("none")),
+                            Err(e) => format!("Not read: {e}"),
+                        };
+                    });
+                },
+                content = { Text("Read") },
+            );
+            Button(
+                on_click = {
+                    let store = store.clone();
+                    scope.launch({
+                        status = match store.delete("token").await {
+                            Ok(true) => "Deleted".to_string(),
+                            Ok(false) => "Nothing to delete".to_string(),
+                            Err(e) => format!("Not deleted: {e}"),
+                        };
+                    });
+                },
+                content = { Text("Delete") },
+            );
+            Text(status);
+        },
+    );
+}
+```
+
+The web has no secret store: whatever a page keeps, any script of its origin reads, so `isSupported()` is false there and every call answers `Unavailable`; keep a web app's tokens in the server's session (an `HttpOnly` cookie). A Flatpak reaches the Secret Service with `--talk-name=org.freedesktop.secrets` in its manifest. A test sets a `MemorySecretBackend` (`setSecretBackend`) in place of the system's.
+
 ## Haptics
 
 `LocalHapticFeedback` asks for the system's own feedback by its meaning, as in Compose. `LocalHapticEngine` goes further, as Apple's Core Haptics: `perform` gives ready-made effects (impacts from light to rigid, a selection, success, warning, error), and a `HapticPattern` is the app's own: taps (`HapticTransient`) and vibrations (`HapticContinuous`) with a time, an intensity (0 to 1) and a sharpness (from a dull thump, 0, to a crisp click, 1), and curves that move both over time. A pattern is checked as it is made; `HapticPattern::checked` gives what is wrong as an error, `HapticPattern(…)` throws it.

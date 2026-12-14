@@ -789,6 +789,31 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - On Android 10 and 11 the window's surface is made again as it becomes secure and as it no longer is, which may show
   for a frame.
 
+## The secret store
+
+- Tested here against a Secret Service of the test's own (prompts completed, dismissed, cancelled) and the desktop's
+  GNOME Keyring; the keychain's and the Credential Manager's backends run their tests on CI; Android's Keystore files
+  have been tried on the emulator and by hand on one phone at most.
+- Not available on the web (`Unavailable`): a page has no store its own scripts can't read. IndexedDB with a
+  non-extractable WebCrypto key was left out: any script of the origin can still use that key, so it would only look
+  safer.
+- Linux: the secrets cross the session bus in the Secret Service's `plain` session (libsecret's encrypted session needs
+  Diffie-Hellman and AES, crypto KompozR doesn't carry); the bus is the user's own. The prompt belongs to no window of
+  the app's. The Secret portal (`org.freedesktop.portal.Secret`) isn't used: a Flatpak needs
+  `--talk-name=org.freedesktop.secrets`, else it gets `Unavailable`. A collection made for want of a default one is
+  labelled "Login".
+- macOS: the items are the login keychain's (the data protection keychain needs a signed program with an entitlement).
+  Their access list is the program that made them, so another build (signed otherwise, or not at all) is asked about
+  by the system; a denied prompt answers `UserCanceled`.
+- Windows: at most 2560 bytes a secret (`TooLarge`); the credentials are kept on this computer only
+  (`CRED_PERSIST_LOCAL_MACHINE`) and any program of the user's can read them.
+- Android: the secrets are files of `noBackupFilesDir`, out of backups on purpose (the Keystore's key isn't backed up).
+  A file the key no longer opens answers `Platform`. The key doesn't ask for the user's authentication and isn't
+  requested in StrongBox.
+- A service may not have a `/` (Windows' credentials are named `service/key`). Kotlin reads a failure's text
+  (`exceptionOrNull()`), not its `SecretStoreError` value.
+- Headless (tests) there is no system store: a test sets a `MemorySecretBackend`.
+
 ## Haptics
 
 Felt on one Android phone only (Xiaomi 14 Ultra, whose motor plays waveforms, not primitives): elsewhere the

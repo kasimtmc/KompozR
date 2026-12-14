@@ -3,6 +3,19 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
+### Secret store
+
+- `SecretStore`: small secrets (tokens, keys) kept in the system's secret store under the app's id (or a service of
+  the app's choosing): `set`/`setString`, `get`/`getString` (null when nothing is kept), `delete`, all suspending and
+  giving a `Result` whose `SecretStoreError` says why (`Locked`, `UserCanceled`, `Unavailable`, `TooLarge`,
+  `InvalidKey`, `Platform`). Linux: the Secret Service over KompozR's own D-Bus (the default collection, unlocked or
+  made by the service's prompt; a cancelled coroutine dismisses it). macOS: the login keychain's generic passwords.
+  Windows: the Credential Manager's generic credentials (at most 2560 bytes a secret). Android: files of the no-backup
+  storage sealed with AES-GCM by a non-exportable Android Keystore key. Not on the web (`Unavailable`). Tests set a
+  `MemorySecretBackend`.
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player
