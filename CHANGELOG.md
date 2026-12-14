@@ -127,6 +127,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The components tab ends with a clipboard history section ("Pano"), which also shows the app's later launches. On
   the desktop the showcase runs as a single instance (a scripted run excepted).
 
+### Fixed
+
+- Android: an http(s) subtitle track (`SubtitleTrack(src = "https://…/x.vtt")`) shows: the media modules fetch their
+  side files with KompozContent's HTTP client, as the desktops do with theirs (before, the file read as empty and no
+  cue was drawn).
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

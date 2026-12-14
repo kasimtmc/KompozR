@@ -32,7 +32,7 @@ use super::{log_error, log_line};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoOutput, set_playback_engine_factory, unplayable_sound,
+    UnavailableEngine, VideoOutput, set_media_http_client, set_playback_engine_factory, unplayable_sound,
 };
 use kompoz_media_engine::{
     AndroidEngine, EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType, default_android_engine,
@@ -115,6 +115,9 @@ fn sessions<R>(f: impl FnOnce(&mut HashMap<jlong, Shared>) -> R) -> R {
 pub(super) fn load(env: &Env<'_>) {
     // (HLS, DASH and Smooth Streaming known to the common code, as on every platform; Media3's own modules play them)
     crate::media_streams::register_streaming_formats();
+    // (The media modules fetch their side files — an http(s) subtitle track's file — with the images' HTTP client,
+    // as on the desktops: KompozContent's.)
+    set_media_http_client(Some(crate::image_loader::http_get));
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/media/KompozMediaPlayer")?;
         let m = |name: &CStr, signature: &CStr| env.method(&class, name, signature);
