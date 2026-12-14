@@ -154,6 +154,72 @@ fn Panel() {
     }
 }
 
+/// (stage 19) The activity's picture-in-picture: its parameters (16:9, entered by itself as the window is
+/// minimized) set as it composes; blue, a white square at its top left (what the shot of its window shows).
+#[kompozable]
+fn PictureInPicture() {
+    let activity = kompoz_lifecycle::LocalActivity.current();
+    SideEffect(move || {
+        if let Some(a) = &activity {
+            let params = kompoz_lifecycle::PictureInPictureParamsBuilder()
+                .set_aspect_ratio(Some(kompoz_lifecycle::Rational(16, 9)))
+                .set_auto_enter_enabled(true)
+                .build();
+            a.set_picture_in_picture_params(&params);
+        }
+    });
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::Blue),
+        content = || Box(modifier = Modifier.size(40.dp()).background(Color::White)),
+    );
+}
+
+/// (stage 19) Picture-in-picture's script: the window minimized for real (its parameters take it into
+/// picture-in-picture: a window opened anew), a shot of it, quit.
+fn pip_script(work: &Path) -> String {
+    format!("wait 30;window minimize;wait 60;shot {0}/pip.png;wait 5;quit", work.display())
+}
+
+/// Its run checked: in picture-in-picture at the size it logged (16:9), a layer surface in the overlay layer where
+/// the compositor has wlr-layer-shell (`WAYLAND_DEBUG`'s traffic: its namespace), else a toplevel; the shot its
+/// content (blue, the white square at its top left); nothing wrong logged.
+fn check_pip(work: &Path, out: &str, layer: bool) {
+    for line in ["the connection broke", "GPU validation:", "no window"] {
+        assert!(!out.contains(line), "{line:?} in:\n{out}");
+    }
+    let said = out
+        .lines()
+        .find_map(|l| l.split_once("kompoz: picture-in-picture: ").map(|(_, s)| s.to_string()))
+        .unwrap_or_else(|| panic!("not in picture-in-picture:\n{out}"));
+    let (w, h) = said.trim_end_matches(" points").split_once(" by ").expect("its size");
+    let (w, h): (u32, u32) = (w.trim().parse().unwrap(), h.trim().parse().unwrap());
+    assert_eq!(w * 9 / 16, h, "16:9: {said}");
+    assert_eq!(png_size(&work.join("pip.png")), (w, h));
+    // (where the compositor has wlr-layer-shell: Weston hasn't)
+    let layer = layer && out.contains("\"zwlr_layer_shell_v1\"");
+    assert_eq!(out.contains("\"kompoz-picture-in-picture\""), layer, "a layer surface: {layer}");
+    assert!(near(pixel(&work.join("pip.png"), 10, 10), 0xffffffff), "its content");
+    assert!(near(pixel(&work.join("pip.png"), w as usize - 10, h as usize - 10), 0xff0000ff), "its content");
+}
+
+/// (stage 19) A minimized window's frames go on (the compositor's frame callbacks stop): the Counter minimized for
+/// real, clicked meanwhile (the script's frames run), a shot shows the click; it quits as its script says.
+fn minimized_script(work: &Path) -> String {
+    format!(
+        "wait 30;shot {0}/before.png;window minimize;wait 60;click 70 70;wait 30;shot {0}/minimized.png;quit",
+        work.display()
+    )
+}
+
+fn check_minimized(work: &Path, out: &str) {
+    for line in ["the connection broke", "GPU validation:", "no window"] {
+        assert!(!out.contains(line), "{line:?} in:\n{out}");
+    }
+    let before = std::fs::read(work.join("before.png")).unwrap();
+    let after = std::fs::read(work.join("minimized.png")).expect("a shot while minimized");
+    assert_ne!(before, after, "the click while minimized changed nothing");
+}
+
 /// The panel's script: a shot of it; after its first moments, its focus lost (a shot: there if it stays); an Escape
 /// in it; shots of the main window and of the panel (none: it went).
 fn panel_script(work: &Path) -> String {
@@ -475,6 +541,10 @@ enum Drive {
     /// A transparent window with an icon and a menu bar: drawn (`false`), or the global menu's (`true`).
     #[cfg(target_os = "linux")]
     Extras(bool),
+    /// (stage 19) The Counter minimized for real, its frames going on.
+    Minimized,
+    /// (stage 19) Picture-in-picture entered as the window is minimized: a layer surface (`true`) or a toplevel.
+    Pip(bool),
 }
 
 /// The Counter's script: shots before and after a click on its button (70, 70 dp: in it with a title bar above it
@@ -694,6 +764,9 @@ fn main() -> ExitCode {
         if child == "panel" {
             return App::new("Panel testi").size(360.dp(), 480.dp()).run(Panel);
         }
+        if child == "pip" {
+            return App::new("Resim içinde resim").size(360.dp(), 480.dp()).run(PictureInPicture);
+        }
         return App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter);
     }
     if std::env::var("KOMPOZ_DISPLAY_TESTS").as_deref() != Ok("1") {
@@ -747,6 +820,18 @@ fn main() -> ExitCode {
         runs.push(("extras: lavapipe, the menu bar drawn", Drive::Extras(false), vec![("VK_DRIVER_FILES", lavapipe)]));
         runs.push(("extras: lavapipe, a global menu", Drive::Extras(true), vec![("VK_DRIVER_FILES", lavapipe)]));
     }
+    // (stage 19) A minimized window composing; picture-in-picture on a layer surface, and without layer-shell.
+    runs.push(("counter: lavapipe, minimized for real", Drive::Minimized, vec![("VK_DRIVER_FILES", lavapipe)]));
+    runs.push((
+        "pip: lavapipe, a layer surface",
+        Drive::Pip(true),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
+    ));
+    runs.push((
+        "pip: lavapipe, no layer-shell",
+        Drive::Pip(false),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1"), ("KOMPOZ_WAYLAND_IGNORE", "zwlr_layer_shell_v1")],
+    ));
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -784,6 +869,14 @@ fn main() -> ExitCode {
                 Drive::Windows => {
                     let out = run_app(&compositor, &work, "windows", &windows_script(&work), &env);
                     check_windows(&work, &out);
+                }
+                Drive::Minimized => {
+                    let out = run_counter(&compositor, &work, &env, minimized_script(&work));
+                    check_minimized(&work, &out);
+                }
+                Drive::Pip(layer) => {
+                    let out = run_app(&compositor, &work, "pip", &pip_script(&work), &env);
+                    check_pip(&work, &out, layer);
                 }
                 Drive::Panel(stays) => {
                     let mut env = env.clone();

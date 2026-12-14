@@ -50,6 +50,9 @@ struct Shown {
     added: bool,
     picture: Option<Icon>,
     balloon: Option<Icon>,
+    /// (stage 19) When a single click last was its action (`action_on_single_click`): a double click's second
+    /// click within the double click time does nothing more.
+    clicked_at: Option<std::time::Instant>,
 }
 
 /// An icon put up for a notification sent through no tray icon shown: its id, its picture, the notification's.
@@ -122,8 +125,14 @@ impl Trays {
                 None => {
                     let id = self.next.get();
                     self.next.set(id + 1);
-                    let mut s =
-                        Shown { id, icon: tray.clone(), added: false, picture: self.picture(tray), balloon: None };
+                    let mut s = Shown {
+                        id,
+                        icon: tray.clone(),
+                        added: false,
+                        picture: self.picture(tray),
+                        balloon: None,
+                        clicked_at: None,
+                    };
                     self.show(hwnd, &mut s);
                     shown.push(s);
                 }
@@ -238,15 +247,32 @@ impl Trays {
     pub fn message(&self, hwnd: Hwnd, w: usize, l: isize) -> Vec<Event> {
         let c = Callback::of(w, l);
         if c.icon >= PASSING_FIRST {
-            if matches!(area::reaction(c.event, false), Reaction::NotificationClicked | Reaction::NotificationGone) {
+            if matches!(
+                area::reaction(c.event, false, false),
+                Reaction::NotificationClicked | Reaction::NotificationGone
+            ) {
                 self.passing.borrow_mut().retain(|p| p.id != c.icon);
                 notify_icon(hwnd, c.icon).delete();
             }
             return Vec::new();
         }
-        let found = self.shown.borrow().iter().find(|s| s.id == c.icon).map(|s| (s.icon.id, s.icon.menu.clone()));
-        let Some((tray, menu)) = found else { return Vec::new() };
-        match area::reaction(c.event, !menu.is_empty()) {
+        let mut shown = self.shown.borrow_mut();
+        let Some(s) = shown.iter_mut().find(|s| s.id == c.icon) else { return Vec::new() };
+        let (tray, menu, single_click) = (s.icon.id, s.icon.menu.clone(), s.icon.single_click);
+        let mut reaction = area::reaction(c.event, !menu.is_empty(), single_click);
+        // (a single click's action: a double click's second click nothing more)
+        if single_click && c.event == area::NIN_SELECT && reaction == Reaction::Action {
+            let now = std::time::Instant::now();
+            let since = s.clicked_at.map(|t| now.saturating_duration_since(t).as_millis() as u64);
+            if area::single_click_repeats(since, sys::double_click_time()) {
+                reaction = Reaction::Nothing;
+                s.clicked_at = None;
+            } else {
+                s.clicked_at = Some(now);
+            }
+        }
+        drop(shown);
+        match reaction {
             // (where: version 4's point, the click's — the icon's for the keyboard's —, a panel's anchor; a
             // notification's click says nothing of the icon)
             Reaction::Action => vec![Event::TrayAction { tray, at: Some(IntOffset { x: c.x, y: c.y }) }],

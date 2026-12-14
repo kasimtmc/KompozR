@@ -2266,6 +2266,7 @@ kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/
 kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - crates/kompoz-material3/tests/navigation_drawer.rs
 * super Picture - GraphicsContext
 * kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
+kompoz-platform/wayland_display kompozable PictureInPicture - crates/kompoz-platform/tests/wayland_display.rs
 * fn PieChart rddddd crates/kompoz-vico/src/pie/chart.rs
 * super PieChartDrawingContext - PieChartMeasuringContext
 * kompozable PieChartHost rrdddddd crates/kompoz-vico/src/pie/host.rs
@@ -2284,6 +2285,11 @@ kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - 
 kompoz-material3/top_app_bars kompozable PinnedTopAppBar - crates/kompoz-material3/tests/top_app_bars.rs
 kompoz-material3/top_app_bars kompozable PinnedTopAppBarWithPreScrolledLazyColumn - crates/kompoz-material3/tests/top_app_bars.rs
 kompoz-material3/top_app_bars kompozable PinnedTopAppBarWithReversedLazyGrid - crates/kompoz-material3/tests/top_app_bars.rs
+* kompozable PipActionView rr crates/kompoz-platform/src/app/pip.rs
+* kompozable PipButton rrrrr crates/kompoz-platform/src/app/pip.rs
+* kompozable PipControlsView rr crates/kompoz-platform/src/app/pip.rs
+* kompozable PipEdge rr crates/kompoz-platform/src/app/pip.rs
+* kompozable PipWindowFrame rrrrrr crates/kompoz-platform/src/app/title_bar.rs
 * super PlaceholderElement - ModifierNodeElement
 * super PlaceholderNode - DrawModifierNode
 * super PlaceholderNode - ModifierNode
@@ -3425,8 +3431,8 @@ kompoz-material3/floating_toolbar kompozable TrailingContent - crates/kompoz-mat
 * super TraversablePrefetchStateModifierElement - ModifierNodeElement
 * super TraversablePrefetchStateNode - ModifierNode
 * super TraversablePrefetchStateNode - TraversableNode
-* kompozable Tray rdddd crates/kompoz-ui/src/window/tray.rs
-* lambdas Tray 5/3:on_action:F1,4:menu:F1 crates/kompoz-ui/src/window/tray.rs
+* kompozable Tray rddddd crates/kompoz-ui/src/window/tray.rs
+* lambdas Tray 6/3:on_action:F1,5:menu:F1 crates/kompoz-ui/src/window/tray.rs
 kompoz-platform/macos_display kompozable TrayIcons - crates/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable TrayIcons - crates/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/macos_display kompozable TrayPanel - crates/kompoz-platform/tests/macos_display.rs

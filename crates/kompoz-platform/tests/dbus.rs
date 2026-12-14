@@ -368,6 +368,7 @@ mod linux {
                 item(MenuItemKind::Separator, "", vec![]),
                 item(MenuItemKind::Menu, "More", vec![item(MenuItemKind::Item, "Quit", vec![])]),
             ],
+            single_click: false,
         }
     }
 

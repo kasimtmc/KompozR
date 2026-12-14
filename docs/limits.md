@@ -632,13 +632,29 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Android's external surfaces and a video's window
 
-- `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface`, picture-in-picture and the window's brightness,
-  orientation and system bars are Android's. They build on every platform (an app's code is one), but elsewhere the
-  surfaces lay out and show nothing (`onSurface` is never called), picture-in-picture is never entered
-  (`enterPictureInPictureMode` is false, `rememberIsInPipMode()` stays false) and `screenBrightness`,
-  `screenOrientation` and `hideSystemBars` do nothing. A desktop's full screen is `WindowState.placement`
-  (`WindowPlacement.Fullscreen`), the web's the browser's own; desktops have no window brightness or orientation, and
-  their picture-in-picture (AVKit's, the browser's) is a video element's, not an app window's.
+- `AndroidExternalSurface`, `AndroidEmbeddedExternalSurface` and the window's brightness, orientation and system
+  bars are Android's. They build on every platform (an app's code is one), but elsewhere the surfaces lay out and
+  show nothing (`onSurface` is never called) and `screenBrightness`, `screenOrientation` and `hideSystemBars` do
+  nothing. A desktop's full screen is `WindowState.placement` (`WindowPlacement.Fullscreen`), the web's the browser's
+  own; desktops have no window brightness or orientation.
+- (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
+  - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
+    window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
+    by KompozR within its output, not to another output; without it (GNOME) it is a small frameless toplevel the
+    compositor places, under the others as they are raised. The coming `xx_pip_v1` protocol (KWin 6.8 has it behind
+    `KWIN_WAYLAND_SUPPORT_XX_PIP_V1`) isn't used: its XML isn't in the protocols KompozR carries.
+  - X11's window managers differ: the aspect ratio is a size hint, kept by KWin, Mutter and Xfwm, not by every
+    tiling one; a tiling window manager may tile the window anyway. Being on every desktop is asked (the sticky
+    state and desktop 0xFFFFFFFF) but KWin's virtual test session, of one desktop, kept it on desktop 0.
+  - The web's is Chromium's Document Picture-in-Picture (116+), entered from a user's gesture (a click) or by the
+    media session as a video plays and the tab hides; a refusal reads as entered, then left. Firefox and Safari have
+    none (`maxNumPictureInPictureActions` 0). The video's own (`enterPip`) is the `<video>`'s in Chromium and Safari;
+    Firefox lets no page open one, so a KompozR app has no picture-in-picture there.
+  - macOS's AVKit picture-in-picture plays from a hidden player layer under the window's content when the video is
+    drawn as content; it has not run on a Mac by hand (CI builds it), nor has Windows' window on a real desktop
+    (wine tests the styles, sizes and sizing).
+  - The controls are KompozR's drawing over the app: no system controls (a desktop's PiP has none to give); actions
+    beyond the first three aren't shown.
 - `AndroidExternalSurface` is a `SurfaceView` laid out at the composable's bounds (cut to the part that shows, moved
   out of the window when none does): a rectangle, not drawn with the composable's alpha, transform or shape, as in
   Compose. Behind the content (`Behind`, `MediaOverlay`) the composable leaves a transparent hole in what is drawn

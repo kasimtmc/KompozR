@@ -118,6 +118,7 @@ impl PlaybackEngine for TestEngine {
             skips_silence: Cell::new(false),
             output_level_db: Cell::new(None),
             native: RefCell::new(Vec::new()),
+            picture_in_picture: Cell::new(false),
         });
         self.sessions.borrow_mut().push(session.clone());
         session
@@ -163,6 +164,8 @@ pub struct TestSession {
     output_level_db: Cell<Option<f32>>,
     /// (stage 18) The native surfaces it was told to show its video in, in order.
     native: RefCell<Vec<Option<NativeVideoSurface>>>,
+    /// (stage 19) Whether it has a picture-in-picture of its own (opened and closed at once: told back as asked).
+    picture_in_picture: Cell<bool>,
 }
 
 /// A float as Kotlin writes it (`1.0`, `0.25`): what Nucleus's command logs read.
@@ -227,6 +230,10 @@ impl TestSession {
     }
     pub fn set_stats(&self, stats: PlaybackStats) {
         self.stats.set(stats);
+    }
+    /// (stage 19) It has a picture-in-picture of its own: asked open or closed, recorded (`pip:true`) and told back.
+    pub fn set_picture_in_picture_supported(&self, supported: bool) {
+        self.picture_in_picture.set(supported);
     }
     /// Shows a frame of `width` × `height`, every pixel `rgba` (a session of [`TestEngine::with_video`]).
     pub fn publish_frame(&self, width: i32, height: i32, rgba: [u8; 4]) {
@@ -332,6 +339,13 @@ impl PlaybackSession for TestSession {
     }
     fn loops_natively(&self) -> bool {
         self.loops_natively.get()
+    }
+    fn picture_in_picture_supported(&self) -> bool {
+        self.picture_in_picture.get()
+    }
+    fn set_picture_in_picture(&self, active: bool) {
+        self.record(format!("pip:{active}"));
+        self.listener.on_picture_in_picture(active);
     }
     fn set_looping(&self, looping: bool) {
         self.record(format!("looping:{looping}"));

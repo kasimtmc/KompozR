@@ -18,11 +18,14 @@ use kompoz_gpu::device::{
     PipelineId, Sampler, Surface, Texture, TextureId, TextureUsage,
 };
 use kompoz_graphics::*;
-use kompoz_lifecycle::{LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState};
+use kompoz_lifecycle::{
+    ComponentActivity, LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState, LocalActivity,
+    PictureInPictureParamsBuilder, Rational, remember_is_in_pip_mode,
+};
 use kompoz_platform::headless::{EventQueue, HeadlessPlatform, run_core};
 use kompoz_platform::{
-    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, Platform, TitleBar, WindowAction, WindowButton,
-    WindowSpec,
+    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, TitleBar,
+    WindowAction, WindowButton, WindowSpec,
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
@@ -74,6 +77,18 @@ struct TestPlatform {
     window_actions: Log,
     /// The frames' pixels it is handed, where it shows them itself (a layered window's way).
     presented: Option<Rc<RefCell<Vec<(i32, i32, Vec<u8>)>>>>,
+    /// (stage 19) How it makes its window picture-in-picture, its screen's work area; what it was asked of its
+    /// window (picture-in-picture, minimized, to the front, opened) is logged in `window_actions`.
+    pip: PipChange,
+    screen: Option<(i32, i32, i32, i32)>,
+}
+
+/// A picture-in-picture window as the test's log has it.
+fn pip_text(pip: Option<&PipWindow>) -> String {
+    match pip {
+        Some(p) => format!("{}x{} at {:?} {:?}", p.width, p.height, p.position, p.aspect),
+        None => "none".into(),
+    }
 }
 
 impl TestPlatform {
@@ -92,6 +107,8 @@ impl TestPlatform {
             title_bar: None,
             window_actions: new_log(),
             presented: None,
+            pip: PipChange::Unsupported,
+            screen: None,
         }
     }
 }
@@ -110,7 +127,30 @@ impl Platform for TestPlatform {
         self.inner.backends()
     }
     fn open_window(&mut self, app: &WindowSpec, backend: Backend) -> Result<Surface, String> {
+        if self.pip != PipChange::Unsupported {
+            let size = (app.width.0, app.height.0);
+            let pip = pip_text(app.picture_in_picture.as_ref());
+            push(&self.window_actions, format!("open {size:?} minimized {} pip {pip}", app.minimized));
+        }
         self.inner.open_window(app, backend)
+    }
+    fn picture_in_picture_support(&self) -> PipChange {
+        self.pip
+    }
+    fn set_picture_in_picture(&mut self, pip: Option<&PipWindow>) {
+        push(&self.window_actions, format!("pip {}", pip_text(pip)));
+        if let Some(p) = pip {
+            self.inner.set_window_size(p.width, p.height);
+        }
+    }
+    fn set_minimized(&mut self, minimized: bool) {
+        push(&self.window_actions, format!("minimized {minimized}"));
+    }
+    fn to_front(&mut self) {
+        push(&self.window_actions, "to front");
+    }
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        self.screen
     }
     fn close_window(&mut self) {
         self.inner.close_window();
@@ -886,6 +926,101 @@ fn an_unseen_window_is_not_drawn() {
     }
 }
 
+/// (stage 19) The activity's picture-in-picture on a desktop, Android's API: entered (its window a quarter of the
+/// screen's width at its bottom right, its aspect ratio the parameters'; the activity told, paused as Android's is),
+/// its controls over the content (shown as the pointer comes: the close button minimizes the window — the activity
+/// stopped —, the expand button brings it back to the front), entered by itself as the window is minimized while its
+/// parameters say so; on a platform that changes the window in place and on one that opens it anew (Wayland's).
+fn picture_in_picture_on_a_desktop() {
+    for support in [PipChange::InPlace, PipChange::Reopen] {
+        let mut platform = TestPlatform::new(&[]);
+        platform.pip = support;
+        platform.screen = Some((0, 0, 1920, 1080));
+        let asked = platform.window_actions.clone();
+        let activity: Rc<RefCell<Option<Rc<dyn ComponentActivity>>>> = Rc::default();
+        let in_pip = Rc::new(Cell::new(false));
+        let (a, p) = (activity.clone(), in_pip.clone());
+        let content = kompozable_lambda!(move || {
+            *a.borrow_mut() = LocalActivity.current();
+            p.set(remember_is_in_pip_mode());
+            Box(modifier = Modifier.fill_max_size().background(Color::White));
+        });
+        let mut core = started(platform, 400.0, 300.0, content);
+        core.frame(None);
+        taken(&asked);
+        let state = |core: &AppCore<TestPlatform>| core.host().unwrap().lifecycle_owner().lifecycle().current_state();
+        let activity = activity.borrow().clone().expect("the activity");
+        let frames = |core: &mut AppCore<TestPlatform>| {
+            for _ in 0..3 {
+                core.frame(None);
+                core.read_frame(0, 0, 1, 1);
+            }
+        };
+        let click = |core: &mut AppCore<TestPlatform>, x: f32, y: f32| {
+            let none = KeyModifiers::None;
+            core.handle(&Event::MouseMove { x, y, modifiers: none, time: -1 });
+            frames(core); // (its controls shown as the pointer comes)
+            core.handle(&Event::MouseDown { x, y, button: MouseButton::Left, modifiers: none, time: -1 });
+            core.handle(&Event::MouseUp { x, y, button: MouseButton::Left, modifiers: none, time: -1 });
+            frames(core);
+        };
+        assert_eq!(activity.max_num_picture_in_picture_actions(), 3, "{support:?}");
+        let params = PictureInPictureParamsBuilder()
+            .set_aspect_ratio(Some(Rational(16, 9)))
+            .set_auto_enter_enabled(true)
+            .build();
+        assert!(activity.enter_picture_in_picture_mode(&params));
+        frames(&mut core);
+        core.handle(&Event::Resized);
+        frames(&mut core);
+        assert!(
+            core.in_picture_in_picture() && activity.is_in_picture_in_picture_mode() && in_pip.get(),
+            "{support:?}"
+        );
+        assert_eq!(state(&core), LifecycleState::Started, "paused in it, as Android's activity is");
+        let window = "480x270 at Some((1424, 794)) Some((16, 9))";
+        let entered = match support {
+            PipChange::InPlace => vec![format!("pip {window}")],
+            _ => vec![format!("open (480.0, 270.0) minimized false pip {window}")],
+        };
+        assert_eq!(taken(&asked), entered);
+        assert_eq!(core.platform().pixel_size(), (480, 270));
+        // Closed by its controls' close button (8 + 16 dp from the top right): minimized, stopped.
+        click(&mut core, 480.0 - 20.0, 20.0);
+        assert!(!core.in_picture_in_picture() && !activity.is_in_picture_in_picture_mode() && !in_pip.get());
+        assert_eq!(state(&core), LifecycleState::Created);
+        let closed = match support {
+            PipChange::InPlace => vec!["pip none".to_string(), "minimized true".into()],
+            _ => vec!["open (400.0, 300.0) minimized true pip none".to_string()],
+        };
+        assert_eq!(taken(&asked), closed);
+        // Back; then minimized: in it by itself (its parameters' auto-enter), expanded back by its controls.
+        core.handle(&Event::Restored);
+        core.handle(&Event::Resized);
+        frames(&mut core);
+        assert_eq!(state(&core), LifecycleState::Resumed);
+        core.handle(&Event::Minimized);
+        frames(&mut core);
+        core.handle(&Event::Resized);
+        frames(&mut core);
+        assert!(core.in_picture_in_picture() && in_pip.get(), "auto-entered: {support:?}");
+        assert_eq!(state(&core), LifecycleState::Started);
+        assert_eq!(taken(&asked), entered);
+        click(&mut core, 240.0, 135.0);
+        assert!(!core.in_picture_in_picture() && !in_pip.get());
+        let expanded = match support {
+            PipChange::InPlace => vec!["pip none".to_string(), "to front".into()],
+            _ => vec!["open (400.0, 300.0) minimized false pip none".to_string(), "to front".into()],
+        };
+        assert_eq!(taken(&asked), expanded);
+        assert_eq!(state(&core), LifecycleState::Resumed);
+    }
+    // Where the platform has none: the activity's entering fails, as it does off Android (no window changed).
+    let mut core = started(TestPlatform::new(&[]), 100.0, 100.0, kompozable_lambda!(|| {}));
+    core.frame(None);
+    assert!(!core.in_picture_in_picture());
+}
+
 // ---- The render thread: frames handed over while one is in flight -------------------------------------------------
 
 /// A gate the render thread's device waits at as a frame begins (a long GPU frame: the first frame's pipelines
@@ -1212,6 +1347,7 @@ fn main() {
         ("metrics_are_read_once_before_the_next_input_or_frame", metrics_are_read_once_before_the_next_input_or_frame),
         ("the_kept_frame_reaches_swapchain_images_of_every_age", the_kept_frame_reaches_swapchain_images_of_every_age),
         ("an_unseen_window_is_not_drawn", an_unseen_window_is_not_drawn),
+        ("picture_in_picture_on_a_desktop", picture_in_picture_on_a_desktop),
         ("the_windows_events_move_the_apps_lifecycle", the_windows_events_move_the_apps_lifecycle),
         ("a_resize_during_a_frame_draws_the_next_at_its_size", a_resize_during_a_frame_draws_the_next_at_its_size),
         (

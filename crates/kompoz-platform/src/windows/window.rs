@@ -78,6 +78,17 @@ const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
 /// starts).
 const SC_DRAGMOVE: usize = 0xF012;
 
+/// (stage 19) A window in picture-in-picture: its styles, rectangle, frame and placement before, its aspect ratio.
+#[derive(Clone, Copy, Debug)]
+struct WinPip {
+    style: u32,
+    ex_style: u32,
+    rect: sys::Rect,
+    frame: Frame,
+    maximized: bool,
+    aspect: Option<(i32, i32)>,
+}
+
 // DWM's window attributes (dwmapi.h) and their values.
 const DWMWA_NCRENDERING_POLICY: u32 = 2;
 const DWMNCRP_DISABLED: u32 = 1;
@@ -540,6 +551,9 @@ pub struct WindowState {
     resizable: Cell<bool>,
     /// What full screen left: its styles and its rectangle, to go back to.
     windowed: Cell<Option<(u32, u32, sys::Rect)>>,
+    /// (stage 19) The activity's picture-in-picture: what the window was (to go back to), its aspect ratio (kept as
+    /// the user resizes it).
+    pip: Cell<Option<WinPip>>,
     /// Its icon's picture as the app gave it (none: the program's), and the icons made of it at its DPI: small
     /// (its caption's, Alt+Tab's) and big (its taskbar button's).
     icon: RefCell<Option<TrayImage>>,
@@ -598,6 +612,7 @@ impl WindowState {
             accelerators: RefCell::new(None),
             resizable: Cell::new(true),
             windowed: Cell::new(None),
+            pip: Cell::new(None),
             icon: RefCell::new(None),
             icons: RefCell::new(None),
             position: Cell::new(None),
@@ -965,6 +980,61 @@ impl WindowState {
         *self.icons.borrow_mut() = made; // (those before destroyed once the window shows these)
     }
 
+    /// (stage 19) The window as the activity's picture-in-picture: no frame (resized by its inner edges), above the
+    /// other windows, out of the taskbar and Alt+Tab (a tool window), at `pip`'s place and size (its client area),
+    /// its aspect ratio kept as the user resizes it (WM_SIZING); `None`: back as it was (its styles, rectangle,
+    /// frame; maximized again if it was).
+    fn set_picture_in_picture(&self, hwnd: Hwnd, pip: Option<&crate::app::PipWindow>) {
+        let flags = wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
+        let Some(pip) = pip else {
+            let Some(saved) = self.pip.take() else { return };
+            self.frame.set(saved.frame);
+            // (hidden while its styles change: the taskbar button back as the tool window style goes)
+            hwnd.show(wm::SW_HIDE);
+            hwnd.set_styles(wm::WINDOW_STYLE(saved.style), wm::WINDOW_EX_STYLE(saved.ex_style));
+            hwnd.set_topmost(saved.ex_style & wm::WS_EX_TOPMOST.0 != 0, wm::SWP_NOMOVE | wm::SWP_NOSIZE | flags);
+            let r = saved.rect;
+            hwnd.set_pos(None, r.left, r.top, r.width(), r.height(), wm::SWP_NOZORDER | flags);
+            hwnd.show(if saved.maximized { wm::SW_SHOWMAXIMIZED } else { wm::SW_SHOWNORMAL });
+            self.placement.set(if saved.maximized { WindowPlacement::Maximized } else { WindowPlacement::Floating });
+            self.push(Event::MetricsChanged);
+            return;
+        };
+        let aspect = pip.aspect.filter(|(n, d)| *n > 0 && *d > 0);
+        if let Some(mut saved) = self.pip.get() {
+            saved.aspect = aspect;
+            self.pip.set(Some(saved));
+        } else {
+            self.set_fullscreen(hwnd, false);
+            let maximized = hwnd.is_maximized();
+            if maximized || hwnd.is_minimized() {
+                hwnd.show(wm::SW_RESTORE);
+            }
+            self.pip.set(Some(WinPip {
+                style: hwnd.style().0 & !(wm::WS_VISIBLE.0 | wm::WS_MINIMIZE.0 | wm::WS_MAXIMIZE.0),
+                ex_style: hwnd.ex_style().0,
+                rect: hwnd.window_rect(),
+                frame: self.frame.get(),
+                maximized,
+                aspect,
+            }));
+            self.frame.set(Frame::None);
+            let layered = hwnd.ex_style() & wm::WS_EX_LAYERED;
+            hwnd.show(wm::SW_HIDE);
+            hwnd.set_styles(
+                wm::WS_POPUP | wm::WS_THICKFRAME | wm::WS_SYSMENU,
+                wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered,
+            );
+            self.placement.set(WindowPlacement::Floating);
+        }
+        let r = hwnd.window_rect();
+        let (x, y) = pip.position.unwrap_or((r.left, r.top));
+        hwnd.set_topmost(true, flags);
+        hwnd.set_pos(None, x, y, pip.width.max(1), pip.height.max(1), flags);
+        hwnd.show(wm::SW_SHOWNOACTIVATE);
+        self.push(Event::MetricsChanged);
+    }
+
     /// Full screen (the monitor's whole rectangle, no frame) or back to how it was.
     fn set_fullscreen(&self, hwnd: Hwnd, on: bool) {
         let flags = wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
@@ -1172,6 +1242,14 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             wm::WM_ERASEBKGND => Some(1),
+            // (stage 19) Picture-in-picture resized by the user: its aspect ratio kept.
+            wm::WM_SIZING if self.pip.get().is_some_and(|p| p.aspect.is_some()) => {
+                let (n, d) = self.pip.get().and_then(|p| p.aspect)?;
+                let r = m.sizing_rect()?;
+                let [left, top, right, bottom] = frame::sizing_with_aspect([r.left, r.top, r.right, r.bottom], w, n, d);
+                m.set_sizing_rect(sys::Rect { left, top, right, bottom });
+                Some(1)
+            }
             wm::WM_GETMINMAXINFO => {
                 // (Its size the app's to choose, larger than the screen too, as Compose Desktop's windows can be: a
                 // test's taller window on a small CI screen.)
@@ -1836,6 +1914,17 @@ impl Platform for Win32Window {
                 self.state.push(Event::MouseUp { x: cx, y: cy, button: MouseButton::Left, modifiers, time });
                 hwnd.post(wm::WM_SYSCOMMAND, SC_DRAGMOVE, 0);
             }
+            // (stage 19) Resized by the mouse from an edge (picture-in-picture's): Windows' own sizing loop.
+            WindowAction::Resize(edge) => {
+                if self.state.buttons.replace(0) > 0 {
+                    sys::release_capture();
+                }
+                let (sx, sy) = sys::cursor_position().unwrap_or_default();
+                let (cx, cy) = hwnd.screen_to_client(sx, sy);
+                let (cx, cy, modifiers, time) = self.state.modifiers_event_at(cx, cy);
+                self.state.push(Event::MouseUp { x: cx, y: cy, button: MouseButton::Left, modifiers, time });
+                hwnd.post(wm::WM_SYSCOMMAND, frame::sc_size(edge), 0);
+            }
             WindowAction::Minimize => {
                 hwnd.show(wm::SW_MINIMIZE);
             }
@@ -2091,6 +2180,17 @@ impl Platform for Win32Window {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
             hwnd.set_topmost(on_top, wm::SWP_NOMOVE | wm::SWP_NOSIZE | wm::SWP_NOACTIVATE);
+        }
+    }
+
+    fn picture_in_picture_support(&self) -> crate::app::PipChange {
+        crate::app::PipChange::InPlace
+    }
+
+    fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        let hwnd = self.hwnd();
+        if !hwnd.is_none() {
+            self.state.set_picture_in_picture(hwnd, pip);
         }
     }
 
@@ -2351,6 +2451,44 @@ mod tests {
         assert_eq!(hwnd.window_rect().width(), cw);
         w.close_window();
         assert!(w.state.surface.borrow().is_none());
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 19) Picture-in-picture: the window a frameless tool window kept on top (out of the taskbar), at its
+    /// place and size, no title bar; resized by the user at its aspect ratio (WM_SIZING), from an edge by Windows'
+    /// own sizing (`WindowAction::Resize`); back as it was.
+    #[test]
+    fn picture_in_picture_is_a_topmost_tool_window_keeping_its_aspect() {
+        use crate::app::{PipChange, PipWindow, ResizeEdge};
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open_as(&shared, WindowId::MAIN, "Resim içinde resim", |_| {}, &[]);
+        let hwnd = w.hwnd();
+        let (style, before) = (hwnd.style().0, hwnd.window_rect());
+        assert_eq!(w.picture_in_picture_support(), PipChange::InPlace);
+        let pip = PipWindow { position: Some((40, 30)), width: 320, height: 180, aspect: Some((16, 9)) };
+        w.set_picture_in_picture(Some(&pip));
+        pump();
+        assert_eq!(hwnd.style().0 & (wm::WS_POPUP.0 | wm::WS_CAPTION.0), wm::WS_POPUP.0, "no frame");
+        let ex = hwnd.ex_style().0;
+        assert_ne!(ex & wm::WS_EX_TOOLWINDOW.0, 0, "out of the taskbar and Alt+Tab");
+        assert_ne!(ex & wm::WS_EX_TOPMOST.0, 0, "above the other windows");
+        assert_eq!(hwnd.window_rect(), sys::Rect { left: 40, top: 30, right: 360, bottom: 210 });
+        assert_eq!(hwnd.client_size(), (320, 180));
+        assert!(w.metrics().title_bar.is_none());
+        let mut r = ::windows::Win32::Foundation::RECT { left: 0, top: 0, right: 400, bottom: 100 };
+        hwnd.send(wm::WM_SIZING, frame::WMSZ_RIGHT, &raw mut r as isize);
+        assert_eq!((r.left, r.top, r.right, r.bottom), (0, 0, 400, 225), "16:9 kept");
+        w.window_action(WindowAction::Resize(ResizeEdge::BottomRight), 0.0, 0.0);
+        assert!(sys::take_posted(hwnd, wm::WM_SYSCOMMAND).is_some_and(|m| m.wparam() == 0xF008));
+        // Back: its frame, its place and size; out of the top.
+        w.set_picture_in_picture(None);
+        pump();
+        let mask = wm::WS_OVERLAPPEDWINDOW.0 | wm::WS_POPUP.0;
+        assert_eq!(hwnd.style().0 & mask, style & mask);
+        assert_eq!(hwnd.ex_style().0 & (wm::WS_EX_TOOLWINDOW.0 | wm::WS_EX_TOPMOST.0), 0);
+        assert_eq!(hwnd.window_rect(), before);
+        assert!(w.metrics().title_bar.is_some() || w.state.frame.get() == Frame::System);
         drop(w);
         shared.close();
     }
@@ -2846,7 +2984,8 @@ mod tests {
     fn tray_icon(id: u64, tooltip: &str, menu: Vec<TrayMenuItem>) -> TrayIcon {
         let solid =
             |size: i32| TrayImage { width: size, height: size, rgba: [0, 0, 255, 255].repeat((size * size) as usize) };
-        TrayIcon { id, images: vec![solid(16), solid(24), solid(32), solid(48)], tooltip: tooltip.into(), menu }
+        let images = vec![solid(16), solid(24), solid(32), solid(48)];
+        TrayIcon { id, images, tooltip: tooltip.into(), menu, single_click: false }
     }
 
     fn menu_item(kind: kompoz_ui::window::MenuItemKind, text: &str, items: Vec<TrayMenuItem>) -> TrayMenuItem {
@@ -2887,7 +3026,9 @@ mod tests {
             menu_item(MenuItemKind::Checkbox { checked: true }, "Seçenek", vec![]),
             menu_item(MenuItemKind::Menu, "Alt", vec![menu_item(MenuItemKind::Item, "Bir", vec![])]),
         ];
-        w.sync_trays(&[tray_icon(7, "Kompoz tepsisi", menu.clone()), tray_icon(8, "İkinci", vec![])]);
+        // (the second's action on a single click: `action_on_single_click`)
+        let second = TrayIcon { single_click: true, ..tray_icon(8, "İkinci", vec![]) };
+        w.sync_trays(&[tray_icon(7, "Kompoz tepsisi", menu.clone()), second]);
         // (A taskbar still starting — wine's explorer's, as the wineserver started — refuses them at first: tried
         // again by the retry timer.)
         let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
@@ -2906,6 +3047,14 @@ mod tests {
             [Event::TrayAction { tray: 8, at: Some(IntOffset { x: -30, y: 1060 }) }]
         );
         assert_eq!(tray_callback(&shared, 1, NIN_SELECT, 10, 10), []);
+        // (stage 19) The second's single click is its action; a double click's second click (its NIN_SELECT within
+        // the double click time, its WM_LBUTTONDBLCLK) nothing more.
+        assert_eq!(
+            tray_callback(&shared, 2, NIN_SELECT, 20, 1060),
+            [Event::TrayAction { tray: 8, at: Some(IntOffset { x: 20, y: 1060 }) }]
+        );
+        assert_eq!(tray_callback(&shared, 2, WM_LBUTTONDBLCLK, 20, 1060), []);
+        assert_eq!(tray_callback(&shared, 2, NIN_SELECT, 20, 1060), []);
         // A right click: the menu, as Windows shows it (its items' texts and states), an item of its submenu picked.
         let seen = Rc::new(RefCell::new(Vec::new()));
         let saw = seen.clone();

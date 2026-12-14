@@ -128,8 +128,9 @@ mod macos_tested_here {
 #[cfg(feature = "platform")]
 pub use app::{
     App, AppConfig, AppContent, AppCore, AppWindows, CaptionPart, DISPLAY_PLATFORMS, DisplayPlatform, Event,
-    GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, Platform, TitleBar, TitleBarColors,
-    TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowActions, WindowButton, WindowFrame,
-    WindowSpec, application, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
-    single_window_application,
+    GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, PipChange, PipControlsView, PipFrame,
+    PipOverlay, PipOverlayAction, PipRequest, PipWindow, PipWindowFrame, Platform, ResizeEdge, TitleBar,
+    TitleBarColors, TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowActions, WindowButton,
+    WindowFrame, WindowSpec, application, button_action, button_icon, caption_button_colors, caption_button_icon,
+    caption_part, single_window_application,
 };

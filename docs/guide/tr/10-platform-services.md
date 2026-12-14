@@ -88,7 +88,7 @@ pub fn main() -> ExitCode {
 }
 ```
 
-`singleWindowApplication`, `rememberWindowState` (yerleşim, konum, boyut; sıcak yeniden başlatmada korunur), `MenuBar` (pencerenin menü çubuğu), `Popup` ve `Dialog`, sistemin çizmediği yerde KompozR'ın kendi başlık çubuğu da vardır. Android'de ve webde uygulama tek penceredir: `App::new(…).run(Content)` her platform için programdır.
+`singleWindowApplication`, `rememberWindowState` (yerleşim, konum, boyut; sıcak yeniden başlatmada korunur), `MenuBar` (pencerenin menü çubuğu), `Popup` ve `Dialog`, sistemin çizmediği yerde KompozR'ın kendi başlık çubuğu da vardır. Bir tepsi simgesinin `onAction`'ı Windows'ta, Compose Desktop'takindeki gibi çift tıklamada çalışır; `Tray(actionOnSingleClick = true)` onu orada tek tıklama yapar (çift tıklama yine tek eylemdir, simgedeki Enter de; menü sağ tıklamanın kalır). Linux'ta tek tıklama zaten eylemdir (StatusNotifierItem'ın `Activate`'i: KompozR'ın öğesi yalnızca bir menü olduğunu söylemediğinden KDE Plasma ve öteki konaklar onu sol tıklamada gönderir; menü sağ tıklamanındır), macOS'ta da tıklamalar Compose Desktop'taki gibi tektir (sol tıklama menüyü açar, sağ tıklama eylemdir; menü yoksa sol tıklama da eylemdir): parametre ikisinde de bir şey değiştirmez. Android'de ve webde uygulama tek penceredir: `App::new(…).run(Content)` her platform için programdır.
 
 ## Uygulamanın kimliği
 
@@ -720,7 +720,21 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 }
 ```
 
-Bunlar Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, resim içinde resme girilmez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Bkz. docs/limits.tr.md.
+Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Resim içinde resim öyle değil: sonraki bölüm. Bkz. docs/limits.tr.md.
+
+## Masaüstünde ve web'de resim içinde resim
+
+Aynı API bir masaüstünün ya da web'in penceresini resim içinde resme alır: etkinliğin `enterPictureInPictureMode(params)` ve `setPictureInPictureParams(params)`'ı, `rememberIsInPipMode()`, `isInPictureInPictureMode`, `LocalActivity.current?.maxNumPictureInPictureActions` (platformda varsa 0'dan büyük: bir düğme göstermeden önce sorulacak yer), içindeyken yaşam döngüsü `STARTED` (duraklatılmış), penceresi kapatılınca `ON_STOP`, `framesPaused` ve `lifecycleState` Android'deki gibi. Uygulamanın kendi penceresi küçük pencere olur: ötekilerin üstünde, görev çubuğunun dışında, parametrelerin en-boy oranında, ekranın genişliğinin dörtte biri (240 ile 560 dp arası), sağ alt köşesinde; uygulamanın orada oluşturduğu Android'dekiyle aynıdır (`rememberIsInPipMode()`: yalnızca video). İşaretçi üstüne gelince KompozR denetimlerini üstüne çizer: kapat (pencere geri döner ve simge durumuna küçülür, etkinlik durur), uygulamaya dön (pencere eskisi gibi, önde) ve parametrelerin `RemoteAction`'ları (ilk üçü, simgeleriyle: bir kaynağın kodlanmış resmi ya da KompozR'ın çizdiği sistemin `ic_media_play`, `ic_media_pause`, `ic_media_next`, `ic_media_previous`'ı); sürüklenerek taşınır, kenarlarından ve köşelerinden en-boy oranı korunarak boyutlanır. `setAutoEnterEnabled(true)` ile pencere simge durumuna küçültülünce kendiliğinden girer (Android'inki kullanıcı uygulamadan çıkınca girdiği gibi); kapatıldıktan sonra pencere geri getirilene dek yeniden girilmez.
+
+- Windows: çerçevesiz bir `WS_EX_TOPMOST` araç penceresi (görev çubuğunun ve Alt+Tab'ın dışında); en-boy oranını Windows'un kendi boyutlandırması korur.
+- macOS: yüzen düzeyde, her Space'te ve tam ekran uygulamaların üstünde kenarlıksız bir pencere, içeriğinin en-boy oranı ayarlı; önce tam ekran pencereden çıkılır.
+- Linux X11: `_NET_WM_STATE_ABOVE`, her masaüstünde olması istenir (yapışkan, `_NET_WM_DESKTOP` hepsi), görev çubuğunun ve sayfalayıcının dışında, süslemesiz, en-boy oranı boyut ipuçlarında; pencere yöneticisi taşır ve boyutlar (`_NET_WM_MOVERESIZE`).
+- Linux Wayland: bir istemci bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. Bileşikleştiricide wlr-layer-shell varsa (KDE Plasma, Sway, Hyprland) pencere, çıkışın sağ alt köşesinde bir kaplama katman yüzeyi olarak yeniden açılır (o çıkış içinde KompozR taşır ve boyutlar); başka yerlerde (GNOME) bileşikleştiricinin yerleştirdiği küçük, çerçevesiz bir pencere olur. Bir resim içinde resim protokolü (`xx_pip_v1`) hazırlanıyor; KWin'de bir anahtarın arkasında deneysel bir sürümü var, henüz kullanılmıyor.
+- Web: Document Picture-in-Picture API'si (Chromium 116+): uygulamanın tuvali tarayıcının kendi resim içinde resim penceresine gider, o kapanınca geri gelir. Tarayıcı bir kullanıcı hareketi ister: bir tıklamadan (bir düğme) girilir; kendiliğinden girme ortam oturumunun `enterpictureinpicture`'ıdır (Chromium, bir video oynarken ve sekme gizlenince). Firefox'ta ve Safari'de Document Picture-in-Picture yok: orada `maxNumPictureInPictureActions` 0'dır. Safari bir videonun kendi resim içinde resmini (aşağıda) sunar; Firefox ise bir sayfaya hiçbirini açma yolu vermez (onun resim içinde resmi, sayfanın gösterdiği bir `<video>` üzerindeki kullanıcının düğmesidir ve KompozR videolarını tuvalinde çizer), bu yüzden orada ikisi de desteklenmez ve uygulama iki düğmeyi de göstermemelidir — video sekmesinde oynamayı sürdürür.
+
+Bir video oynatıcının kendisininki de var: ortam oynatıcısının `isPipSupported`, `isPipEnabled` (uygulamanın izni, başta kapalı), `isPipActive` ve `enterPip()`'i (Nucleus'unki, bir `PipResult`). Platformda varsa video öğesininkidir — macOS'ta AVKit'in `AVPictureInPictureController`'ı, tarayıcının `<video>` resim içinde resmi (Chromium'unki, Safari'ninki; hiçbir sayfanın açamadığı Firefox'unki değil) —: videoyu kendi denetimleriyle tek başına gösteren sistem penceresi; başka yerlerde (Windows, Linux, Android) videonun en-boy oranıyla etkinliğinki.
+
+Simge durumundaki bir pencere her masaüstünde olduğu gibi oluşturmayı sürdürür (kareler duraklatılmış, efektleri ve yaşam döngüsü `STARTED`); bileşikleştiricinin gizli bir pencerenin kare geri çağrılarını durdurduğu Wayland'de de.
 
 ## Video ve HDR
 

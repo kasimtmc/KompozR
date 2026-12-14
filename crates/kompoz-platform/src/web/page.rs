@@ -23,6 +23,8 @@ pub struct PageState {
     pub focused: bool,
     pub visible: bool,
     pub fullscreen: bool,
+    /// (stage 19) The app in the browser's picture-in-picture window (or asked into it).
+    pub pip: bool,
     /// The address's fragment (without its `#`).
     pub hash: String,
     /// The screen's safe area's insets, CSS pixels: left, top, right, bottom.
@@ -49,6 +51,7 @@ impl Default for PageState {
             focused: true,
             visible: true,
             fullscreen: false,
+            pip: false,
             hash: String::new(),
             safe: [0.0; 4],
             screen: (0, 0),
@@ -80,6 +83,7 @@ impl PageState {
                 "focused" => s.focused = flag,
                 "visible" => s.visible = flag,
                 "fullscreen" => s.fullscreen = flag,
+                "pip" => s.pip = flag,
                 "hash" => s.hash = super::events::decoded(value),
                 "safe" => {
                     let v: Vec<f64> = value.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -130,6 +134,10 @@ impl PageState {
         }
         if self.fullscreen != before.fullscreen {
             events.push(if self.fullscreen { Event::Maximized } else { Event::Restored });
+        }
+        // (stage 19: the browser's picture-in-picture window opened by itself — the media session's —, or closed)
+        if self.pip != before.pip {
+            events.push(Event::PictureInPictureModeChanged { in_picture_in_picture: self.pip });
         }
         events
     }

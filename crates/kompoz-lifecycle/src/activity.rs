@@ -338,7 +338,8 @@ pub static LocalActivity: KompozitionLocal<Option<Rc<dyn ComponentActivity>>> =
 
 /// Whether the activity the composition is shown in is in picture-in-picture (Android's Compose guidance's
 /// `rememberIsInPipMode`): read by the UI to show the content alone there (a player's controls hidden), the
-/// reader recomposed as it enters and leaves. False outside an activity and where there is none (off Android).
+/// reader recomposed as it enters and leaves (Android's, and a desktop's or the web's window in it). False outside an
+/// activity.
 #[kompozable]
 pub fn remember_is_in_pip_mode() -> bool {
     LocalActivity.current().is_some_and(|a| a.is_in_picture_in_picture_mode())

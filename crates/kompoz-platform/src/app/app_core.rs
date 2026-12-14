@@ -18,13 +18,17 @@
 //! - `KOMPOZ_LAYOUT_DIRECTION=rtl|ltr`, `KOMPOZ_LANGUAGE=tr|en`: instead of the system language's.
 
 use super::menu_bar::MenuBarFrame;
+use super::pip::{PIP_MAX_ACTIONS, PipOverlay, PipRequest, pip_window, pip_window_resized};
 use super::profile::{DrawCounts, FramePhases, FrameTimes, Profile};
 use super::regions::drawn_area;
 use super::render_thread::{FrameJob, FrameReport, GpuOptions, Mail, Mailbox, RenderThread, ThreadBitmaps, UiFrame};
 use super::script::{Command, Script, WindowEvent, parse_command};
-use super::title_bar::{WindowActions, WindowFrame};
+use super::title_bar::{PipWindowFrame, WindowActions};
 use super::windows::menu_item;
-use super::{AppConfig, Event, MenuBarShown, MouseButton, Platform, TitleBar, TrayImage, WindowAction, WindowSpec};
+use super::{
+    AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
+    WindowSpec,
+};
 use crate::image_loader::{self, load_image_async, load_image_file, start_image_disk_cache, stop_image_loader};
 use crate::system::{app_cache_directory, log, read_file};
 use kompoz_coroutines::CoroutineContext;
@@ -286,6 +290,38 @@ pub struct AppCore<P: Platform> {
     dev_control: bool,
     /// (stage 16 T1) The main window shows what is behind it where nothing is drawn (a preview's PNG).
     transparent_main: bool,
+    /// (stage 19) How the platform makes the window picture-in-picture (asked as the core starts).
+    pip_support: PipChange,
+    /// The activity in picture-in-picture: its window and the parameters it shows.
+    pip: Option<PipActive>,
+    /// What the activity (its `enter_picture_in_picture_mode`) and the window's controls asked, done between frames.
+    pip_requests: Rc<RefCell<Vec<PipRequest>>>,
+    /// The controls KompozR draws over the content while in picture-in-picture (none: not in it).
+    pip_overlay: MutableState<Option<PipOverlay>>,
+    /// The window as a `Reopen` platform opens it next: picture-in-picture's, or back from it.
+    pip_reopen: Option<PipReopen>,
+    /// The size the platform enters picture-in-picture at by itself, as last told it (`set_picture_in_picture_auto`).
+    pip_auto: Option<PipWindow>,
+    /// Picture-in-picture closed, the window minimized by it: not entered again by itself until the window is back.
+    pip_closed: bool,
+    /// A window opened again takes the app's bitmaps over (the root's, made anew for picture-in-picture).
+    retake_bitmaps: bool,
+}
+
+/// (stage 19) The activity in picture-in-picture on a desktop.
+#[derive(Clone, Debug)]
+struct PipActive {
+    window: PipWindow,
+    params: kompoz_lifecycle::PictureInPictureParams,
+    /// The window's size before it (dp): what a `Reopen` platform's window opens at again.
+    restore: (Dp, Dp),
+}
+
+/// (stage 19) How a `Reopen` platform's window opens next.
+#[derive(Clone, Copy, Debug)]
+enum PipReopen {
+    Into(PipWindow),
+    Back { size: (Dp, Dp), minimized: bool },
 }
 
 impl<P: Platform> AppCore<P> {
@@ -365,6 +401,14 @@ impl<P: Platform> AppCore<P> {
             traced: RecompositionStats::default(),
             device_factory: None,
             render_device_factory: None,
+            pip_support: PipChange::Unsupported,
+            pip: None,
+            pip_requests: Rc::default(),
+            pip_overlay: mutable_state_of(None),
+            pip_reopen: None,
+            pip_auto: None,
+            pip_closed: false,
+            retake_bitmaps: false,
         }
     }
 
@@ -506,6 +550,224 @@ impl<P: Platform> AppCore<P> {
         for (action, at) in asked {
             self.window_action(action, at);
         }
+        // (stage 19) Picture-in-picture's requests, then its parameters followed while in it.
+        let requests = std::mem::take(&mut *self.pip_requests.borrow_mut());
+        for r in requests {
+            self.pip_request(r);
+        }
+        if self.pip.is_some() {
+            self.follow_pip_params();
+        }
+        self.tell_pip_auto();
+    }
+
+    /// The platform told the size it enters picture-in-picture at by itself while the activity's parameters say it
+    /// enters it so (the web's media session; none otherwise), as they change.
+    fn tell_pip_auto(&mut self) {
+        if self.pip_support == PipChange::Unsupported {
+            return;
+        }
+        let auto = self
+            .host
+            .as_ref()
+            .and_then(|h| h.picture_in_picture_params())
+            .filter(|p| p.is_auto_enter_enabled() && self.pip.is_none())
+            .map(|p| pip_window(self.platform.screen_area(), p.aspect_ratio(), self.point_to_px / self.scale));
+        if auto != self.pip_auto {
+            self.platform.set_picture_in_picture_auto(auto.as_ref());
+            self.pip_auto = auto;
+        }
+    }
+
+    /// The platform entered picture-in-picture by itself (the web's media session): the core's state with it, the
+    /// activity's parameters' controls over the content.
+    fn pip_entered_by_platform(&mut self) {
+        if self.pip.is_some() || self.pip_support == PipChange::Unsupported {
+            return;
+        }
+        let Some(params) = self.host.as_ref().and_then(|h| h.picture_in_picture_params()) else { return };
+        let k = self.point_to_px / self.scale;
+        let window = pip_window(self.platform.screen_area(), params.aspect_ratio(), k);
+        let m = self.platform.metrics();
+        let restore = (Dp(m.point_width as f32 * k), Dp(m.point_height as f32 * k));
+        self.pip_overlay.set(Some(PipOverlay::of(&params)));
+        self.pip = Some(PipActive { window, params, restore });
+        self.metrics_changed = true;
+        self.update_lifecycle();
+        if let Some(host) = &self.host {
+            host.request_redraw();
+        }
+    }
+
+    // ---- (stage 19) Picture-in-picture on desktops (see `pip`) ----
+
+    /// Whether the activity is in picture-in-picture (the core's, on a desktop).
+    pub fn in_picture_in_picture(&self) -> bool {
+        self.pip.is_some()
+    }
+
+    /// What the activity or the window's controls asked.
+    fn pip_request(&mut self, request: PipRequest) {
+        match request {
+            PipRequest::Enter(params) => {
+                self.enter_pip(*params);
+            }
+            PipRequest::Expand => self.leave_pip(false),
+            PipRequest::Close => self.leave_pip(true),
+            PipRequest::Action(id) => {
+                if let Some(host) = &self.host
+                    && !host.picture_in_picture_action(id)
+                {
+                    self.logf(&format!("kompoz: a picture-in-picture action of no parameters now ({id})"));
+                }
+            }
+            PipRequest::Window(action, at) => self.window_action(action, at),
+        }
+    }
+
+    /// The window into picture-in-picture with `params` (again while in it: its new parameters — a new aspect ratio
+    /// a new size, its bottom right corner kept): whether it is.
+    fn enter_pip(&mut self, params: kompoz_lifecycle::PictureInPictureParams) -> bool {
+        if self.pip_support == PipChange::Unsupported || self.host.is_none() || !self.shown {
+            return false;
+        }
+        if let Some(active) = &self.pip {
+            let mut active = active.clone();
+            if active.params.aspect_ratio() != params.aspect_ratio() {
+                active.window = pip_window_resized(active.window, params.aspect_ratio());
+                self.platform.set_picture_in_picture(Some(&active.window));
+            }
+            self.pip_overlay.set(Some(PipOverlay::of(&params)));
+            active.params = params;
+            self.pip = Some(active);
+            return true;
+        }
+        let k = self.point_to_px / self.scale; // (dp per point)
+        let window = pip_window(self.platform.screen_area(), params.aspect_ratio(), k);
+        let m = self.platform.metrics();
+        let restore = (Dp(m.point_width as f32 * k), Dp(m.point_height as f32 * k));
+        match self.pip_support {
+            PipChange::InPlace => self.platform.set_picture_in_picture(Some(&window)),
+            PipChange::Reopen => {
+                if !self.reopen_window(PipReopen::Into(window)) {
+                    // (back as it was)
+                    self.reopen_window(PipReopen::Back { size: restore, minimized: self.minimized });
+                    return false;
+                }
+            }
+            PipChange::Unsupported => return false,
+        }
+        self.logf(&format!("kompoz: picture-in-picture: {} by {} points", window.width, window.height));
+        self.minimized = false;
+        self.hidden = false;
+        self.minimized_by_user(false);
+        self.pip_overlay.set(Some(PipOverlay::of(&params)));
+        self.pip = Some(PipActive { window, params, restore });
+        self.metrics_changed = true;
+        self.update_lifecycle();
+        if let Some(host) = &self.host {
+            host.set_in_picture_in_picture_mode(true);
+            host.request_redraw();
+        }
+        true
+    }
+
+    /// Out of picture-in-picture: the window back as it was, to the front — or, closed (`minimize`), minimized
+    /// (Android's activity stopped as its picture-in-picture window is closed: a player hears it and pauses).
+    fn leave_pip(&mut self, minimize: bool) {
+        let Some(active) = self.pip.take() else { return };
+        self.pip_overlay.set(None);
+        match self.pip_support {
+            PipChange::InPlace => self.platform.set_picture_in_picture(None),
+            PipChange::Reopen => {
+                self.reopen_window(PipReopen::Back { size: active.restore, minimized: minimize });
+            }
+            PipChange::Unsupported => {}
+        }
+        self.pip_closed = minimize;
+        if minimize {
+            if self.pip_support == PipChange::InPlace {
+                self.platform.set_minimized(true);
+            }
+            self.minimized = true;
+            self.minimized_by_user(true);
+        } else {
+            self.platform.to_front();
+        }
+        self.metrics_changed = true;
+        self.update_lifecycle();
+        if let Some(host) = &self.host {
+            host.set_in_picture_in_picture_mode(false);
+            host.request_redraw();
+        }
+    }
+
+    /// The platform left picture-in-picture by itself (the web's picture-in-picture window closed by the user, or one
+    /// it couldn't open): the core's state with it.
+    fn pip_left_by_platform(&mut self) {
+        if self.pip.is_none() {
+            return;
+        }
+        // (a window opened anew for it — Wayland's layer surface, its output gone —: opened again as it was)
+        if self.pip_support == PipChange::Reopen {
+            self.leave_pip(false);
+            return;
+        }
+        self.pip = None;
+        self.pip_overlay.set(None);
+        self.metrics_changed = true;
+    }
+
+    /// While in picture-in-picture: the activity's parameters as they change (its controls' actions; a new aspect
+    /// ratio, a new size).
+    fn follow_pip_params(&mut self) {
+        let Some(params) = self.host.as_ref().and_then(|h| h.picture_in_picture_params()) else { return };
+        if self.pip.as_ref().is_some_and(|a| a.params != params) {
+            self.enter_pip(params);
+        }
+    }
+
+    /// The parameters `event` takes the window into picture-in-picture with, by itself: minimized (on Wayland, which
+    /// tells a client nothing of its minimizing, hidden: suspended by the compositor) while the activity's parameters
+    /// say so (Android's `setAutoEnterEnabled`, the user leaving the app).
+    fn auto_enter_params(&self, event: &Event) -> Option<kompoz_lifecycle::PictureInPictureParams> {
+        if PHONE || self.pip.is_some() || self.pip_support == PipChange::Unsupported || !self.shown || self.pip_closed {
+            return None;
+        }
+        if !matches!(event, Event::Minimized | Event::Hidden) {
+            return None;
+        }
+        self.host.as_ref()?.picture_in_picture_params().filter(|p| p.is_auto_enter_enabled())
+    }
+
+    /// The window closed and opened again (a `Reopen` platform's picture-in-picture, or back from it): its GPU device
+    /// made afresh (the app's bitmaps taken over again where it had them), all of it drawn. False if it couldn't be
+    /// (logged).
+    fn reopen_window(&mut self, how: PipReopen) -> bool {
+        self.pip_reopen = Some(how);
+        self.applied.menu_bar = None; // (told again as it opens)
+        let owner = self.bitmaps_owner;
+        self.release_gpu();
+        self.retake_bitmaps = owner;
+        let choice = self.platform.option("KOMPOZ_GPU").unwrap_or_default();
+        let backends = self.gpu_order(choice.split_whitespace().next().unwrap_or(""));
+        let opened = backends.iter().any(|&b| self.start_gpu(b));
+        self.retake_bitmaps = false;
+        self.pip_reopen = None;
+        if !opened {
+            self.logf("kompoz: picture-in-picture: the window couldn't be opened again: no GPU device");
+            return false;
+        }
+        if owner {
+            self.own_bitmaps();
+        }
+        self.display.invalidate();
+        self.show_frame = true;
+        self.metrics_changed = true;
+        if let Some(host) = &self.host {
+            host.request_redraw();
+        }
+        true
     }
 
     fn logf(&self, message: &str) {
@@ -622,16 +884,10 @@ impl<P: Platform> AppCore<P> {
             return false;
         }
         if self.draws_bitmaps() {
-            // (The app's bitmaps drawn by its root's renderer, which lives as long as the app: a window's draws them
-            // read back from it. On the render thread, that renderer is set there; the UI thread's draws go to it.)
-            let link = self.gpu.as_ref().expect("a renderer").link.clone();
-            if link.thread.threaded() {
-                let proxy = ThreadBitmaps { thread: link.thread.clone(), window: link.id };
-                kompoz_ui::draw::set_bitmap_renderer(Some(Rc::new(proxy)));
-            }
-            self.bitmaps_owner = true;
-            WEB_BITMAPS_TAKEN.with(|t| t.set(true));
+            self.own_bitmaps();
         }
+        self.pip_support =
+            if self.is_application() { PipChange::Unsupported } else { self.platform.picture_in_picture_support() };
         // The app's content in the window's frame: below KompozR's title bar while the platform reports one, what
         // the bar asks of the window queued for the core to do once the host is done. (The app's composition
         // without a window: as it is.)
@@ -646,8 +902,13 @@ impl<P: Platform> AppCore<P> {
             }
             _ => None,
         };
+        // (stage 19) In picture-in-picture: no bars, its controls over the content (what they ask done between
+        // frames).
+        let (pip_overlay, pip_queue) = (self.pip_overlay.clone(), self.pip_requests.clone());
+        let pip_act: Rc<dyn Fn(PipRequest)> = Rc::new(move |r| pip_queue.borrow_mut().push(r));
         let framed = kompozable_lambda!(move || {
-            WindowFrame(title_bar.get(), title.get(), act.clone(), menu_bar.clone(), content.clone());
+            let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
+            PipWindowFrame(title_bar.get(), title.get(), act.clone(), menu_bar.clone(), pip, content.clone());
         });
         // (The system's word on animations' durations, where it has one: the effects' coroutine context's.)
         let effects = self.platform.motion_duration_scale().map(CoroutineContext::from).unwrap_or_default();
@@ -675,6 +936,7 @@ impl<P: Platform> AppCore<P> {
             gpu: self.gpu_slot.clone(),
             images: self.images.clone(),
             own_drag: self.own_drag.clone(),
+            pip: (self.pip_support != PipChange::Unsupported).then(|| self.pip_requests.clone()),
         };
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
@@ -773,6 +1035,22 @@ impl<P: Platform> AppCore<P> {
             (spec.width, spec.height) = (Dp(g.size.0), Dp(g.size.1));
             spec.position = g.position.map(|(x, y)| (Dp(x), Dp(y))).or(spec.position);
             spec.placement = g.placement;
+        }
+        // (stage 19) Opened again as picture-in-picture, or back from it.
+        let k = self.point_to_px / self.scale; // (dp per point)
+        match self.pip_reopen {
+            Some(PipReopen::Into(pip)) => {
+                spec.picture_in_picture = Some(pip);
+                (spec.width, spec.height) = (Dp(pip.width as f32 * k), Dp(pip.height as f32 * k));
+                spec.position = pip.position.map(|(x, y)| (Dp(x as f32 * k), Dp(y as f32 * k)));
+                (spec.placement, spec.minimized, spec.undecorated, spec.always_on_top) =
+                    (WindowPlacement::Floating, false, true, true);
+            }
+            Some(PipReopen::Back { size, minimized }) => {
+                (spec.width, spec.height) = size;
+                spec.minimized = minimized;
+            }
+            None => {}
         }
         spec
     }
@@ -900,7 +1178,7 @@ impl<P: Platform> AppCore<P> {
             profile: self.flags.profile,
             warm_list,
             // (As the core starts — no host yet —; a window shown again doesn't take the app's bitmaps over.)
-            draws_bitmaps: self.draws_bitmaps() && self.host.is_none(),
+            draws_bitmaps: self.draws_bitmaps() && (self.host.is_none() || self.retake_bitmaps),
         };
         // (The drawable's size stays here, asked as each frame is recorded; the device, made where the frames are
         // drawn, is given that.)
@@ -939,6 +1217,18 @@ impl<P: Platform> AppCore<P> {
                 false
             }
         }
+    }
+
+    /// The app's bitmaps drawn by this core's renderer (the root's, which lives as long as the app: a window's draws
+    /// them read back from it). On the render thread, that renderer is set there; the UI thread's draws go to it.
+    fn own_bitmaps(&mut self) {
+        let link = self.gpu.as_ref().expect("a renderer").link.clone();
+        if link.thread.threaded() {
+            let proxy = ThreadBitmaps { thread: link.thread.clone(), window: link.id };
+            kompoz_ui::draw::set_bitmap_renderer(Some(Rc::new(proxy)));
+        }
+        self.bitmaps_owner = true;
+        WEB_BITMAPS_TAKEN.with(|t| t.set(true));
     }
 
     /// The GPU device let go (its frames done), then the window (a `Window` hidden; the core going).
@@ -1118,7 +1408,18 @@ impl<P: Platform> AppCore<P> {
     /// An event (C++'s `handle`), then the platform's own after it.
     pub fn handle(&mut self, event: &Event) {
         let start = if self.timing() { self.now() } else { 0 };
-        self.handle_event(event);
+        // (stage 19) Minimized while the activity's picture-in-picture enters by itself: into it instead (not
+        // again once its window closed it, until the window is back).
+        if matches!(event, Event::Restored | Event::Shown) {
+            self.pip_closed = false;
+        }
+        let entered = match self.auto_enter_params(event) {
+            Some(params) => self.enter_pip(params),
+            None => false,
+        };
+        if !entered {
+            self.handle_event(event);
+        }
         self.do_window_actions();
         if let Some(host) = &self.host {
             self.platform.handled(host, event);
@@ -1444,6 +1745,11 @@ impl<P: Platform> AppCore<P> {
             // Picture-in-picture (Android's): the activity's state and its listeners, an action's `on_click`.
             &Event::PictureInPictureModeChanged { in_picture_in_picture } => {
                 host.set_in_picture_in_picture_mode(in_picture_in_picture);
+                if in_picture_in_picture {
+                    self.pip_entered_by_platform();
+                } else {
+                    self.pip_left_by_platform();
+                }
             }
             &Event::TopResumedActivityChanged { is_top_resumed, is_in_multi_window_mode } => {
                 host.set_top_resumed_activity(is_top_resumed, is_in_multi_window_mode);
@@ -1466,8 +1772,13 @@ impl<P: Platform> AppCore<P> {
         if PHONE {
             return;
         }
+        // (stage 19: in picture-in-picture, paused — Android's activity is, its window focused or not)
         if let Some(host) = &self.host {
-            host.set_lifecycle_state(lifecycle_state_of(self.focused, self.minimized, self.hidden));
+            host.set_lifecycle_state(lifecycle_state_of(
+                self.focused && self.pip.is_none(),
+                self.minimized,
+                self.hidden,
+            ));
         }
     }
 
@@ -1606,7 +1917,7 @@ impl<P: Platform> AppCore<P> {
         let wanted = (redraw || shot.is_some() || self.show_frame || self.draw_pending)
             && self.window_open
             && self.gpu.is_some();
-        let unseen = (self.minimized || self.hidden)
+        let unseen = (self.minimized || self.hidden || self.platform.out_of_sight())
             && shot.is_none()
             && self.resize_frames == 0
             && self.gpu.as_ref().is_some_and(|g| g.kept_size.is_some()) // (a window's first frame may be what maps it)
@@ -2035,6 +2346,10 @@ impl<P: Platform> AppCore<P> {
                         Some(WindowEvent::Minimized) => Some(Event::Minimized),
                         Some(WindowEvent::Restored) => Some(Event::Restored),
                         Some(WindowEvent::Close) => Some(Event::CloseRequest),
+                        Some(WindowEvent::Minimize) => {
+                            self.platform.set_minimized(true);
+                            None
+                        }
                         None => None,
                     };
                     if let Some(e) = e {
@@ -2455,6 +2770,9 @@ struct AppCallbacks {
     images: Rc<RefCell<HashMap<u64, Box<dyn FnOnce(Option<ImageBitmap>)>>>>,
     /// The MIME types of the app's own drag the platform took, until it ends (`Event::OwnDragEnded`).
     own_drag: Rc<RefCell<Option<Vec<String>>>>,
+    /// (stage 19) Where the activity's picture-in-picture is the core's (a desktop's): its requests (none: the
+    /// platform's own, Android's).
+    pip: Option<Rc<RefCell<Vec<PipRequest>>>>,
 }
 
 /// Offscreen images' request numbers.
@@ -2687,10 +3005,17 @@ impl PlatformCallbacks for AppCallbacks {
         self.platform.set_recents_screenshot_enabled(enabled);
     }
     fn enter_picture_in_picture(&self, params: &kompoz_lifecycle::PictureInPictureParams) -> bool {
-        self.platform.enter_picture_in_picture(params)
+        match &self.pip {
+            // (a desktop's: the core's, between frames — the activity's state told as the window has changed)
+            Some(requests) => {
+                requests.borrow_mut().push(PipRequest::Enter(Box::new(params.clone())));
+                true
+            }
+            None => self.platform.enter_picture_in_picture(params),
+        }
     }
     fn max_picture_in_picture_actions(&self) -> i32 {
-        self.platform.max_picture_in_picture_actions()
+        if self.pip.is_some() { PIP_MAX_ACTIONS } else { self.platform.max_picture_in_picture_actions() }
     }
     fn requested_orientation(&self) -> i32 {
         self.platform.requested_orientation()

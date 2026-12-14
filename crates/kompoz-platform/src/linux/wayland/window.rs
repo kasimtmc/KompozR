@@ -117,6 +117,21 @@ pub(super) fn pixels(points: i32, scale: f64) -> i32 {
 }
 
 /// The refresh rate of the outputs the window is on, the fastest (or of the first that says, before it is on any);
+/// (stage 19) xdg-shell's resize edge for `edge`.
+fn xdg_resize_edge(edge: crate::app::ResizeEdge) -> XdgToplevelResizeEdge {
+    use crate::app::ResizeEdge as E;
+    match edge {
+        E::Top => XdgToplevelResizeEdge::TOP,
+        E::Bottom => XdgToplevelResizeEdge::BOTTOM,
+        E::Left => XdgToplevelResizeEdge::LEFT,
+        E::Right => XdgToplevelResizeEdge::RIGHT,
+        E::TopLeft => XdgToplevelResizeEdge::TOP_LEFT,
+        E::TopRight => XdgToplevelResizeEdge::TOP_RIGHT,
+        E::BottomLeft => XdgToplevelResizeEdge::BOTTOM_LEFT,
+        E::BottomRight => XdgToplevelResizeEdge::BOTTOM_RIGHT,
+    }
+}
+
 /// 60 if none says.
 pub(super) fn refresh_rate(outputs: &[Output]) -> f32 {
     let mut best = 0;
@@ -143,10 +158,19 @@ impl WaylandPlatform {
         self.win.width = (app.width.0.round() as i32).max(1);
         self.win.height = (app.height.0.round() as i32).max(1);
         self.win.popup = app.popup;
-        self.win.undecorated = app.undecorated || app.popup.is_some();
+        self.win.pip = app.picture_in_picture;
+        self.win.layer_drag = None;
+        self.win.minimized = false; // (stage 19: a window opened again — picture-in-picture's — as it is asked)
+        self.win.undecorated = app.undecorated || app.popup.is_some() || app.picture_in_picture.is_some();
         self.win.configured = false;
         self.win.state = WindowState::default();
         self.win.pending_state = WindowState::default();
+        if let Some(pip) = app.picture_in_picture {
+            (self.win.width, self.win.height) = (pip.width.max(1), pip.height.max(1));
+            if self.globals.layer_shell.is_some() {
+                return self.make_layer_surface();
+            }
+        }
         if app.popup.is_some() && self.globals.layer_shell.is_some() {
             return self.make_layer_surface();
         }
@@ -220,6 +244,7 @@ impl WaylandPlatform {
             && let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel)
         {
             toplevel.set_minimized();
+            self.win.minimized = true;
             self.win.events.push_back(Event::Minimized);
         }
         Ok(())
@@ -230,12 +255,19 @@ impl WaylandPlatform {
     /// exclusive zone), along it at the anchor; the keyboard's on demand (the compositor takes it away as the user
     /// clicks elsewhere: FocusLost, which closes it unless it stays), all of it before version 4, which knows only
     /// all or none; configured before anything is drawn.
+    ///
+    /// (stage 19) Or the activity's picture-in-picture: in the overlay layer (above the windows, full screen ones
+    /// too), on the compositor's choice of output, at its bottom right 16 points from its edges (the compositor
+    /// keeps it off the panels' exclusive zones), the keyboard never its; moved and resized by the pointer
+    /// ([`LayerDrag`](super::LayerDrag)).
     fn make_layer_surface(&mut self) -> Result<(), String> {
         let id = self.win.id;
         let _ = self.roundtrip_for(id); // (the outputs' places, xdg-output's)
         let anchor = self.win.popup.and_then(|p| p.anchor);
         let on = anchor.and_then(|a| self.outputs.iter().find(|o| o.place.logical(o.info.scale).contains(a)));
         self.win.layer_output = on.map(|o| o.name);
+        let pip = self.win.pip.is_some();
+        self.win.pip_margins = (16, 16);
         let g = &self.globals;
         let compositor = g.compositor.as_ref().ok_or("no wl_compositor")?;
         let shell = g.layer_shell.as_ref().ok_or("no zwlr_layer_shell_v1")?;
@@ -245,11 +277,16 @@ impl WaylandPlatform {
             (Some(manager), Some(_)) => manager.get_fractional_scale(&surface),
             _ => None,
         };
-        let layer = shell
-            .get_layer_surface(&surface, on.map(|o| &o.output), ZwlrLayerShellV1Layer::TOP, "kompoz-popup")
-            .ok_or("no layer surface")?;
+        let (level, namespace) = match pip {
+            true => (ZwlrLayerShellV1Layer::OVERLAY, "kompoz-picture-in-picture"),
+            false => (ZwlrLayerShellV1Layer::TOP, "kompoz-popup"),
+        };
+        let layer =
+            shell.get_layer_surface(&surface, on.map(|o| &o.output), level, namespace).ok_or("no layer surface")?;
         layer.set_exclusive_zone(0);
-        layer.set_keyboard_interactivity(if layer.version() >= 4 {
+        layer.set_keyboard_interactivity(if pip {
+            ZwlrLayerSurfaceV1KeyboardInteractivity::NONE
+        } else if layer.version() >= 4 {
             ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND
         } else {
             ZwlrLayerSurfaceV1KeyboardInteractivity::EXCLUSIVE
@@ -289,6 +326,13 @@ impl WaylandPlatform {
     pub(super) fn place_layer_surface(&self) {
         let Some(layer) = self.win.window.as_ref().and_then(Window::layer) else { return };
         layer.set_size(self.win.width.max(1) as u32, self.win.height.max(1) as u32);
+        // (stage 19) Picture-in-picture's: at the bottom right, its margins from those edges.
+        if self.win.pip.is_some() {
+            let anchor = ZwlrLayerSurfaceV1Anchor::BOTTOM.0 | ZwlrLayerSurfaceV1Anchor::RIGHT.0;
+            layer.set_anchor(ZwlrLayerSurfaceV1Anchor(anchor));
+            layer.set_margin(0, self.win.pip_margins.0, self.win.pip_margins.1, 0);
+            return;
+        }
         let anchor = self.win.popup.and_then(|p| p.anchor);
         let output = self.outputs.iter().find(|o| Some(o.name) == self.win.layer_output);
         let (Some(anchor), Some(output)) = (anchor, output) else {
@@ -338,7 +382,56 @@ impl WaylandPlatform {
                     self.win.events.push_back(Event::Resized);
                 }
             }
+            // (A picture-in-picture's, its output gone: out of it — the window opened again as it was.)
+            ZwlrLayerSurfaceV1Event::Closed if self.win.pip.is_some() => {
+                self.win.events.push_back(Event::PictureInPictureModeChanged { in_picture_in_picture: false });
+            }
             ZwlrLayerSurfaceV1Event::Closed => self.win.events.push_back(Event::CloseRequest),
+        }
+    }
+
+    /// (stage 19) Picture-in-picture's new size while the window is one (`None`: nothing — the window is opened
+    /// anew as it was), its bottom right corner kept.
+    pub(super) fn resize_pip(&mut self, pip: Option<&crate::app::PipWindow>) {
+        let Some(pip) = pip.copied() else { return };
+        if self.win.pip.is_none() || self.win.window.is_none() {
+            return;
+        }
+        self.win.pip = Some(pip);
+        if self.win.window.as_ref().and_then(Window::layer).is_some() {
+            (self.win.width, self.win.height) = (pip.width.max(1), pip.height.max(1));
+            self.place_layer_surface();
+            if let Some(w) = &self.win.window {
+                w.surface.commit();
+            }
+            self.apply_size();
+            self.win.events.push_back(Event::Resized);
+        } else {
+            crate::app::Platform::set_window_size(self, pip.width, pip.height);
+        }
+    }
+
+    /// (stage 19) A picture-in-picture layer surface following the pointer at `at` (its points): its size and
+    /// margins as the drag says, committed.
+    pub(super) fn follow_layer_drag(&mut self, at: (f64, f64)) {
+        let Some(mut drag) = self.win.layer_drag else { return };
+        let aspect = self.win.pip.and_then(|p| p.aspect);
+        let (size, margins, moved) = super::layer_dragged(&drag, at, aspect);
+        drag.moved = moved;
+        self.win.layer_drag = Some(drag);
+        let resized = size != (self.win.width, self.win.height);
+        if !resized && margins == self.win.pip_margins {
+            return;
+        }
+        (self.win.width, self.win.height) = size;
+        self.win.pip_margins = margins;
+        self.place_layer_surface();
+        if let Some(w) = &self.win.window {
+            w.surface.commit();
+        }
+        if resized {
+            self.apply_size();
+            self.win.events.push_back(Event::Resized);
         }
     }
 
@@ -584,12 +677,37 @@ impl WaylandPlatform {
     /// What KompozR's title bar asks of the window (C++'s windowAction): moved by the press it was dragged with,
     /// minimized, maximized or restored, closed, its menu.
     pub(super) fn act(&mut self, action: WindowAction, x: f32, y: f32) {
+        // (stage 19) A picture-in-picture layer surface: moved and resized by the pointer here (a mouse's).
+        if self.win.pip.is_some()
+            && self.win.window.as_ref().and_then(Window::layer).is_some()
+            && matches!(action, WindowAction::Move | WindowAction::Resize(_))
+            && self.press_touch.is_none()
+        {
+            let edge = match action {
+                WindowAction::Resize(edge) => Some(edge),
+                _ => None,
+            };
+            self.win.layer_drag = Some(super::LayerDrag {
+                edge,
+                start: (self.pointer_x, self.pointer_y),
+                size: (self.win.width, self.win.height),
+                margins: self.win.pip_margins,
+                moved: (0, 0),
+            });
+            self.let_go(); // (the press the app's own: its gesture over, the pointer the drag's until released)
+            return;
+        }
         let Some(toplevel) = self.win.window.as_ref().and_then(Window::toplevel) else { return };
         let seat = self.globals.seat.as_ref();
         match action {
             WindowAction::Move => {
                 let Some(seat) = seat else { return };
                 toplevel.r#move(seat, self.press_serial);
+                self.let_go();
+            }
+            WindowAction::Resize(edge) => {
+                let Some(seat) = seat else { return };
+                toplevel.resize(seat, self.press_serial, xdg_resize_edge(edge));
                 self.let_go();
             }
             WindowAction::Minimize => {

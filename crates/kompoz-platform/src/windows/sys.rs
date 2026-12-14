@@ -486,6 +486,25 @@ impl WindowMessage {
         info.ptMaxTrackSize = POINT { x: width, y: height };
     }
 
+    /// (stage 19) WM_SIZING's rectangle (the window's as the user drags its edge, on the screen).
+    pub fn sizing_rect(&self) -> Option<Rect> {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_SIZING || self.l == 0 {
+            return None;
+        }
+        // SAFETY: WM_SIZING's lParam points to a RECT the window may change while the message is handled (see
+        // `setting_name`).
+        Some(Rect::of(unsafe { *(self.l as *const RECT) }))
+    }
+
+    /// WM_SIZING answered: the window's rectangle `r` instead.
+    pub fn set_sizing_rect(&self, r: Rect) {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_SIZING || self.l == 0 {
+            return;
+        }
+        // SAFETY: see `sizing_rect`.
+        unsafe { *(self.l as *mut RECT) = r.raw() };
+    }
+
     /// WM_DPICHANGED's suggested rectangle for the window at its new DPI.
     pub fn suggested_rect(&self) -> Option<Rect> {
         if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_DPICHANGED || self.l == 0 {
@@ -2055,6 +2074,13 @@ impl Icon {
             w::CopyIcon(shared).ok().map(Icon)
         }
     }
+}
+
+/// (stage 19) The system's double click time, ms (`GetDoubleClickTime`; 500 where it says none).
+pub fn double_click_time() -> u32 {
+    // SAFETY: a query of the user's setting.
+    let ms = unsafe { ::windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() };
+    if ms > 0 { ms } else { 500 }
 }
 
 /// The primary monitor's DPI (where the taskbar's notification area is); the system's where it isn't told.

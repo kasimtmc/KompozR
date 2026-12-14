@@ -564,7 +564,64 @@ pub(crate) struct WindowData {
     callback_done: bool,
     frame_asked_at: i64,
     wake_at: Option<i64>,
+    /// (stage 19) Out of sight: its frame callback overdue ([`CALLBACK_OVERDUE`]: a compositor sends none for a
+    /// window it doesn't show — minimized, on another workspace, behind others —, xdg-shell telling a client nothing
+    /// of its minimizing) or the toplevel suspended. Its frames go on, paced by the outputs' beat on a timer of the
+    /// loop's, composed but not drawn ([`Platform::out_of_sight`]), until the callback comes: a player's position,
+    /// a picture-in-picture's state, the app's coroutines keep up while nothing shows it.
+    out_of_sight: bool,
+    /// When the last frame out of sight was (monotonic ns).
+    unseen_frame_at: i64,
+    /// (stage 19) Opened as the activity's picture-in-picture (`WindowSpec::picture_in_picture`): a layer surface
+    /// above the windows at the bottom right of its output where the compositor has layer-shell — its margins from the
+    /// output's right and bottom edges —, else a small undecorated toplevel.
+    pip: Option<crate::app::PipWindow>,
+    pip_margins: (i32, i32),
+    /// A picture-in-picture layer surface moved or resized by the pointer (the compositor's moves and resizes are a
+    /// toplevel's alone).
+    layer_drag: Option<LayerDrag>,
 }
+
+/// (stage 19) A picture-in-picture layer surface followed by the pointer: from an edge (resized) or not (moved); the
+/// pointer's place where the press was (the surface's points then), the surface's size and margins then, how far its
+/// top left corner has moved since (what turns the pointer's place on the surface into one that doesn't move with it).
+#[derive(Clone, Copy, Debug)]
+struct LayerDrag {
+    edge: Option<crate::app::ResizeEdge>,
+    start: (f64, f64),
+    size: (i32, i32),
+    margins: (i32, i32),
+    moved: (i32, i32),
+}
+
+/// (stage 19) A picture-in-picture layer surface's size and margins (from its output's right and bottom edges) for
+/// the pointer at `at` (its surface's points) in `drag`: moved with it, or resized from its edge (the aspect ratio
+/// `aspect` kept, no shorter side under 96 points), never past the output's right or bottom edge; and how far the
+/// surface's top left corner has moved from where it was at the press.
+fn layer_dragged(drag: &LayerDrag, at: (f64, f64), aspect: Option<(i32, i32)>) -> ((i32, i32), (i32, i32), (i32, i32)) {
+    // (where the pointer is, in the space of the surface as it was at the press)
+    let global = (at.0 + drag.moved.0 as f64, at.1 + drag.moved.1 as f64);
+    let delta = ((global.0 - drag.start.0).round() as i32, (global.1 - drag.start.1).round() as i32);
+    match drag.edge {
+        None => {
+            let margins = ((drag.margins.0 - delta.0).max(0), (drag.margins.1 - delta.1).max(0));
+            let moved = (drag.margins.0 - margins.0, drag.margins.1 - margins.1);
+            (drag.size, margins, moved)
+        }
+        Some(edge) => {
+            let (size, shift) = crate::app::resized(drag.size, edge, delta, aspect, 96);
+            // (its right and bottom edges where the resize leaves them)
+            let right = shift.0 + size.0 - drag.size.0;
+            let bottom = shift.1 + size.1 - drag.size.1;
+            let margins = ((drag.margins.0 - right).max(0), (drag.margins.1 - bottom).max(0));
+            (size, margins, shift)
+        }
+    }
+}
+
+/// (stage 19) How long a frame callback may take before the window is taken to be out of sight (a compositor at
+/// work sends one within a few refresh periods; one it doesn't show, none).
+const CALLBACK_OVERDUE: i64 = 400_000_000;
 
 impl WindowData {
     fn new(id: WindowId) -> WindowData {
@@ -602,7 +659,25 @@ impl WindowData {
             callback_done: false,
             frame_asked_at: 0,
             wake_at: None,
+            out_of_sight: false,
+            unseen_frame_at: 0,
+            pip: None,
+            pip_margins: (0, 0),
+            layer_drag: None,
         }
+    }
+
+    /// (stage 19) Whether its frame callback, awaited, is overdue at `now` or the compositor suspended it: out of
+    /// sight from then on (until the callback comes).
+    fn note_out_of_sight(&mut self, now: i64) -> bool {
+        if self.awaiting_callback
+            && !self.out_of_sight
+            && (self.state.suspended || now - self.frame_asked_at >= CALLBACK_OVERDUE)
+        {
+            self.out_of_sight = true;
+            self.unseen_frame_at = 0;
+        }
+        self.out_of_sight
     }
 
     /// Whether the window has this object (its surface, an edge's, its xdg surface, toplevel, decoration, fractional
@@ -887,6 +962,15 @@ impl WaylandPlatform {
             *need |= w.busy || w.wake_at.is_some_and(|t| t <= sys::monotonic_now());
             return *need;
         }
+        // (stage 19) Out of sight: a frame on the outputs' beat while it is busy, or as something asks for one.
+        let now = sys::monotonic_now();
+        if w.configured && w.note_out_of_sight(now) {
+            let period = self.frame_period();
+            let w = &mut self.win;
+            let due = now >= w.unseen_frame_at + period;
+            *need |= w.busy && due;
+            return *need && due;
+        }
         *need && !w.awaiting_callback && w.configured
     }
 
@@ -895,7 +979,7 @@ impl WaylandPlatform {
         std::iter::once(&self.win)
             .chain(self.parked.iter())
             .find(|w| w.id == id)
-            .is_some_and(|w| w.window.is_none() || (!w.awaiting_callback && w.configured))
+            .is_some_and(|w| w.window.is_none() || (w.configured && (!w.awaiting_callback || w.out_of_sight)))
     }
 
     /// When the earliest window awaiting its frame callback is due on the outputs' beat, if any is and the display
@@ -908,7 +992,7 @@ impl WaylandPlatform {
         std::iter::once(&self.win)
             .chain(self.parked.iter())
             .filter(|w| w.awaiting_callback)
-            .map(|w| w.frame_asked_at + period)
+            .map(|w| if w.out_of_sight { w.unseen_frame_at + period } else { w.frame_asked_at + period })
             .min()
     }
 
@@ -991,7 +1075,17 @@ impl WaylandPlatform {
         let cursor = self.shared.cursor.borrow().next_frame_at();
         let tools = self.shared.tablet.borrow().next_frame_at();
         let wakes = std::iter::once(&self.win).chain(self.parked.iter()).filter_map(|w| w.wake_at);
-        wakes.chain([cursor, tools].into_iter().flatten()).min()
+        // (stage 19) A frame callback awaited: woken as it would be overdue (the window then out of sight); out of
+        // sight and busy, on the outputs' beat.
+        let period = self.frame_period();
+        let unseen = std::iter::once(&self.win).chain(self.parked.iter()).filter(|w| w.awaiting_callback).filter_map(
+            |w| match w.out_of_sight {
+                false => Some(w.frame_asked_at + CALLBACK_OVERDUE),
+                true if w.busy => Some(w.unseen_frame_at + period),
+                true => None,
+            },
+        );
+        wakes.chain(unseen).chain([cursor, tools].into_iter().flatten()).min()
     }
 
     /// A repeat timer's change, done.
@@ -1008,6 +1102,11 @@ impl WaylandPlatform {
     /// given with it.
     fn before_frame(&mut self, id: WindowId) {
         self.select(id);
+        // (stage 19) Out of sight: its callback still awaited (it comes as the window is shown again), none more.
+        if self.win.out_of_sight {
+            self.win.unseen_frame_at = sys::monotonic_now();
+            return;
+        }
         let Some(w) = &mut self.win.window else { return };
         w.frame_callback = w.surface.frame();
         self.win.awaiting_callback = w.frame_callback.is_some();
@@ -1152,6 +1251,10 @@ impl WaylandPlatform {
                     w.frame_callback = None; // (destroyed: the compositor is done with it)
                     self.win.awaiting_callback = false;
                     self.win.callback_done = true;
+                    // (stage 19) Back in sight: what changed meanwhile, composed but not drawn, drawn now.
+                    if std::mem::take(&mut self.win.out_of_sight) {
+                        self.win.events.push_back(Event::Exposed);
+                    }
                 }
             }
             E::WlSeat(e) => self.on_seat(e),
@@ -1758,6 +1861,28 @@ impl Drop for WaylandWindow {
 }
 
 impl Platform for WaylandWindow {
+    fn out_of_sight(&self) -> bool {
+        self.on().win.out_of_sight
+    }
+    /// (stage 19) The output the window is on (the first one it entered, else the first), its logical size: the
+    /// compositor's space has no work area a client is told of.
+    fn screen_size(&self) -> Option<(i32, i32)> {
+        self.screen_area().map(|(_, _, w, h)| (w, h))
+    }
+    fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
+        let p = self.on();
+        let o = p.outputs.iter().find(|o| o.info.entered).or_else(|| p.outputs.first())?;
+        let r = o.place.logical(o.info.scale);
+        (r.width() > 0 && r.height() > 0).then(|| (r.left, r.top, r.width(), r.height()))
+    }
+    /// (stage 19) The window opened anew as picture-in-picture: a toplevel can't become a layer surface, nor be
+    /// restored from minimized by the app.
+    fn picture_in_picture_support(&self) -> crate::app::PipChange {
+        crate::app::PipChange::Reopen
+    }
+    fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        self.on().resize_pip(pip);
+    }
     fn option(&self, name: &str) -> Option<String> {
         std::env::var(name).ok()
     }

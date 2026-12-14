@@ -55,6 +55,16 @@ const TICK_STALL_NS: i64 = 50_000_000;
 /// A pen's pointer ids: its device's id above the mouse's and the fingers'.
 const STYLUS_POINTER: i64 = 1 << 32;
 
+/// (stage 19) A window in picture-in-picture: its style, frame, level, collection behaviour and zoom before.
+#[derive(Clone, Debug)]
+pub(super) struct MacPip {
+    style: NSWindowStyleMask,
+    frame: NSRect,
+    level: isize,
+    behavior: NSWindowCollectionBehavior,
+    zoomed: bool,
+}
+
 /// What an event of the mouse's was.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MouseKind {
@@ -127,6 +137,12 @@ pub struct WindowState {
     /// The primary button's last press: what a window drag (`WindowDraggableArea`) is handed to the Window Server
     /// with.
     last_press: RefCell<Option<Retained<NSEvent>>>,
+    /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
+    /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
+    /// the frame and the pointer on the screen at its press).
+    pip: RefCell<Option<MacPip>>,
+    pip_pending: Cell<Option<crate::app::PipWindow>>,
+    resize_drag: Cell<Option<(crate::app::ResizeEdge, NSRect, NSPoint)>>,
     /// The drag coming over the window is the app's own.
     drop_own: Cell<bool>,
     /// What a drop from another app brought, read as it dropped (the core takes it: `take_drop_entry`).
@@ -173,6 +189,9 @@ impl WindowState {
             rotating: Cell::new(false),
             last_mouse: RefCell::new(None),
             last_press: RefCell::new(None),
+            pip: RefCell::new(None),
+            pip_pending: Cell::new(None),
+            resize_drag: Cell::new(None),
             drop_own: Cell::new(false),
             drop_entry: RefCell::new(None),
             own_drag: RefCell::new(None),
@@ -343,6 +362,15 @@ impl WindowState {
 
     /// A mouse's event (a pen's as the mouse: the tablet's).
     pub fn mouse(&self, event: &NSEvent, (x, y): (f64, f64), kind: MouseKind) {
+        // (stage 19) A picture-in-picture window resized from its edge: the mouse's alone until its release.
+        if self.resize_drag.get().is_some() {
+            match kind {
+                MouseKind::Drag => self.follow_resize(),
+                MouseKind::Up(MouseButton::Left) => self.resize_drag.set(None),
+                _ => {}
+            }
+            return;
+        }
         if event.subtype() == NSEventSubtype::TabletPoint {
             let down = match kind {
                 MouseKind::Down(MouseButton::Left) | MouseKind::Drag => Some(true),
@@ -762,6 +790,105 @@ impl WindowState {
         self.placement.set(if full { WindowPlacement::Fullscreen } else { WindowPlacement::Floating });
         self.push(Event::MetricsChanged);
         self.placement_changed();
+        // (stage 19) Picture-in-picture asked while full screen: now, out of it.
+        if !full && let Some(pip) = self.pip_pending.take() {
+            self.picture_in_picture(Some(&pip));
+        }
+    }
+
+    /// (stage 19) The window as the activity's picture-in-picture: borderless and resizable (its edges AppKit's,
+    /// KompozR's controls' edge bands too), above the other windows (the floating level), on every space and over
+    /// full screen apps, out of the window cycling; its content's aspect ratio kept as the user resizes it; at
+    /// `pip`'s place and size (points, from the first screen's top left, down). Full screen: out of it first (the
+    /// rest as AppKit says it is out). `None`: back as it was.
+    pub(super) fn picture_in_picture(&self, pip: Option<&crate::app::PipWindow>) {
+        let Some(window) = self.window() else { return };
+        let Some(pip) = pip else {
+            self.pip_pending.set(None);
+            let Some(saved) = self.pip.borrow_mut().take() else { return };
+            window.setStyleMask(saved.style);
+            window.setLevel(saved.level);
+            window.setCollectionBehavior(saved.behavior);
+            window.setContentResizeIncrements(NSSize::new(1.0, 1.0));
+            window.setFrame_display(saved.frame, true);
+            if saved.zoomed && !window.isZoomed() {
+                window.zoom(None);
+            }
+            self.push(Event::MetricsChanged);
+            return;
+        };
+        if self.pip.borrow().is_none() {
+            if self.placement.get() == WindowPlacement::Fullscreen {
+                self.pip_pending.set(Some(*pip));
+                window.toggleFullScreen(None);
+                return;
+            }
+            if window.isMiniaturized() {
+                window.deminiaturize(None);
+            }
+            let zoomed = window.isZoomed();
+            if zoomed {
+                window.zoom(None);
+            }
+            *self.pip.borrow_mut() = Some(MacPip {
+                style: window.styleMask(),
+                frame: window.frame(),
+                level: window.level(),
+                behavior: window.collectionBehavior(),
+                zoomed,
+            });
+            window.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::Resizable);
+            window.setLevel(NSFloatingWindowLevel);
+            window.setCollectionBehavior(
+                NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | NSWindowCollectionBehavior::FullScreenAuxiliary
+                    | NSWindowCollectionBehavior::IgnoresCycle,
+            );
+        }
+        match pip.aspect.filter(|(n, d)| *n > 0 && *d > 0) {
+            Some((n, d)) => window.setContentAspectRatio(NSSize::new(n as f64, d as f64)),
+            None => window.setContentResizeIncrements(NSSize::new(1.0, 1.0)),
+        }
+        let (w, h) = (pip.width.max(1) as f64, pip.height.max(1) as f64);
+        let frame = window.frame();
+        let top_screen = self.shared().map_or(0.0, |s| services::primary_screen_height(s.mtm));
+        let origin = match pip.position {
+            Some((x, y)) => NSPoint::new(x as f64, top_screen - y as f64 - h),
+            // (its top left kept)
+            None => NSPoint::new(frame.origin.x, frame.origin.y + frame.size.height - h),
+        };
+        window.setFrame_display(NSRect::new(origin, NSSize::new(w, h)), true);
+        window.orderFrontRegardless();
+        self.push(Event::MetricsChanged);
+    }
+
+    /// (stage 19) The window resized from `edge` by the mouse whose primary button is down (picture-in-picture's
+    /// edge bands): followed from here until its release.
+    pub(super) fn start_resize(&self, edge: crate::app::ResizeEdge) {
+        let Some(window) = self.window() else { return };
+        let mut held = self.held.get();
+        held.let_go();
+        self.held.set(held);
+        self.resize_drag.set(Some((edge, window.frame(), NSEvent::mouseLocation())));
+    }
+
+    /// The window's frame as the mouse has moved since the resize's press (its aspect ratio kept, the edge across
+    /// from the one dragged held).
+    fn follow_resize(&self) {
+        let (Some(window), Some((edge, start, from))) = (self.window(), self.resize_drag.get()) else { return };
+        let at = NSEvent::mouseLocation();
+        // (the screen's y goes up; `resized`'s down)
+        let delta = ((at.x - from.x).round() as i32, (from.y - at.y).round() as i32);
+        let size = (start.size.width.round() as i32, start.size.height.round() as i32);
+        let aspect = self.pip.borrow().as_ref().map(|_| window.contentAspectRatio());
+        let aspect = aspect
+            .filter(|a| a.width > 0.0 && a.height > 0.0)
+            .map(|a| (a.width.round() as i32, a.height.round() as i32));
+        let ((w, h), (dx, dy)) = crate::app::resized(size, edge, delta, aspect, 96);
+        let top = start.origin.y + start.size.height - dy as f64;
+        let frame =
+            NSRect::new(NSPoint::new(start.origin.x + dx as f64, top - h as f64), NSSize::new(w as f64, h as f64));
+        window.setFrame_display(frame, true);
     }
 
     // ---- Drops ----
@@ -1435,6 +1562,13 @@ impl Platform for MacWindow {
                 let (modifiers, time) = (modifiers_of(&event), time_of(&event));
                 self.state.push(Event::MouseUp { x, y, button: MouseButton::Left, modifiers, time });
             }
+            WindowAction::Resize(edge) => {
+                self.state.start_resize(edge);
+                let (x, y) = self.state.last_point.get();
+                let Some(event) = self.state.last_press.borrow().clone() else { return };
+                let (modifiers, time) = (modifiers_of(&event), time_of(&event));
+                self.state.push(Event::MouseUp { x, y, button: MouseButton::Left, modifiers, time });
+            }
             WindowAction::Minimize => window.miniaturize(None),
             WindowAction::ToggleMaximize => window.zoom(None),
             WindowAction::Close => self.state.push(Event::CloseRequest),
@@ -1472,6 +1606,14 @@ impl Platform for MacWindow {
         if let Some(window) = self.window() {
             window.setLevel(if on_top { NSFloatingWindowLevel } else { NSNormalWindowLevel });
         }
+    }
+
+    fn picture_in_picture_support(&self) -> crate::app::PipChange {
+        crate::app::PipChange::InPlace
+    }
+
+    fn set_picture_in_picture(&mut self, pip: Option<&crate::app::PipWindow>) {
+        self.state.picture_in_picture(pip);
     }
 
     /// The app's icon in the Dock (a Mac's windows show none of their own): the root window's, else the first

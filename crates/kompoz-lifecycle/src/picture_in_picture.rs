@@ -11,8 +11,10 @@
 //! An action in the window ([`RemoteAction`]: an icon, a title and what it does) is Android's RemoteAction, whose
 //! `PendingIntent` the platform makes: a press comes back to the app as its `on_click`, on the UI thread.
 //!
-//! Android's alone (KompozActivity's): elsewhere entering it fails (false), the activity is never in it and its
-//! orientation is the window's (unspecified). The manifest's `android:supportsPictureInPicture="true"` on the
+//! Android's (KompozActivity's), and (stage 19) a desktop's and the web's where the platform has it: the app's own
+//! window made a small one above the others, KompozR's controls drawn over it (kompoz-platform's `pip`); where there
+//! is none entering it fails (false), the activity is never in it (`max_num_picture_in_picture_actions` 0). The
+//! requested orientation is Android's alone (elsewhere the window's: unspecified). The manifest's `android:supportsPictureInPicture="true"` on the
 //! activity is the app's (Android refuses picture-in-picture without it).
 
 use kompoz_graphics::IntRect;
@@ -539,8 +541,8 @@ impl TopResumedActivityChangedInfo {
     }
 }
 
-/// What an activity's window does for it (the host's, over its platform: Android's KompozActivity; elsewhere
-/// nothing). Set on the activity's base part ([`ComponentActivityImpl::set_window`](crate::ComponentActivityImpl::set_window)).
+/// What an activity's window does for it (the host's, over its platform: Android's KompozActivity, a desktop's or
+/// the web's window). Set on the activity's base part ([`ComponentActivityImpl::set_window`](crate::ComponentActivityImpl::set_window)).
 pub trait ActivityWindow {
     /// Enters picture-in-picture with these parameters: whether the system did.
     fn enter_picture_in_picture_mode(&self, params: &PictureInPictureParams) -> bool;

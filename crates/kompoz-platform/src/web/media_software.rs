@@ -1323,7 +1323,7 @@ mod page {
                 }
                 R::Cues(cues) => self.listener.on_cues(cues),
                 R::Metadata(m) => self.listener.on_timed_metadata(m),
-                R::Ready(_) | R::Seeked(_) | R::Resize(..) | R::Tracks(_) | R::Done => {}
+                R::Ready(_) | R::Seeked(_) | R::Resize(..) | R::Tracks(_) | R::PictureInPicture(_) | R::Done => {}
             }
         }
 

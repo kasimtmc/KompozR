@@ -428,6 +428,10 @@ pub struct DefaultVideoPlayerState(Rc<DefaultData>);
 
 struct DefaultData {
     playback: MediaPlaybackState,
+    /// (stage 19) Picture-in-picture allowed on this player (Nucleus's `isPipEnabled`); the activity the player is
+    /// composed in (its picture-in-picture where the video has none of its own: Android's, a desktop's).
+    pip_enabled: MutableState<bool>,
+    activity: RefCell<Option<Rc<dyn kompoz_lifecycle::ComponentActivity>>>,
     is_fullscreen: MutableState<bool>,
     subtitles_enabled: MutableState<bool>,
     current_subtitle_track: MutableState<Option<SubtitleTrack>>,
@@ -441,6 +445,8 @@ impl DefaultVideoPlayerState {
     pub fn new(playback: MediaPlaybackState) -> DefaultVideoPlayerState {
         DefaultVideoPlayerState(Rc::new(DefaultData {
             playback,
+            pip_enabled: mutable_state_of(false),
+            activity: RefCell::new(None),
             is_fullscreen: mutable_state_of(false),
             subtitles_enabled: mutable_state_of(false),
             current_subtitle_track: mutable_state_of(None),
@@ -448,6 +454,44 @@ impl DefaultVideoPlayerState {
             subtitle_text_style: mutable_confined_state_of(default_subtitle_style()),
             subtitle_background_color: mutable_state_of(default_subtitle_background()),
         }))
+    }
+
+    /// (stage 19) The activity the player is shown in ([`remember_video_player_state`] sets it from
+    /// `LocalActivity`): its picture-in-picture is the player's where the video has none of its own.
+    pub fn set_activity(&self, activity: Option<Rc<dyn kompoz_lifecycle::ComponentActivity>>) {
+        *self.0.activity.borrow_mut() = activity;
+    }
+
+    /// The activity, where it has picture-in-picture (on a platform that has none, it shows no action).
+    fn pip_activity(&self) -> Option<Rc<dyn kompoz_lifecycle::ComponentActivity>> {
+        self.0.activity.borrow().clone().filter(|a| a.max_num_picture_in_picture_actions() > 0)
+    }
+
+    /// The activity's picture-in-picture parameters for the video: its aspect ratio (none outside Android's bounds,
+    /// 1 : 2.39 to 2.39 : 1).
+    fn pip_params(&self) -> kompoz_lifecycle::PictureInPictureParams {
+        let (w, h) = (self.0.playback.video_width(), self.0.playback.video_height());
+        let ratio = (w > 0 && h > 0).then(|| kompoz_lifecycle::Rational(w, h));
+        let ratio = ratio.filter(|r| (1.0 / 2.39..=2.39).contains(&r.float_value()));
+        kompoz_lifecycle::PictureInPictureParamsBuilder().set_aspect_ratio(ratio).build()
+    }
+
+    /// Into picture-in-picture: the video's own (the system's window showing it alone: macOS's AVKit, a browser's),
+    /// else the activity's (the app's window, its UI showing the video alone there: `remember_is_in_pip_mode`).
+    fn start_pip(&self) -> PipResult {
+        if !self.is_pip_supported() {
+            return PipResult::NotSupported;
+        }
+        if !self.0.pip_enabled.get() {
+            return PipResult::NotEnabled;
+        }
+        if self.0.playback.set_picture_in_picture(true) {
+            return PipResult::Success;
+        }
+        match self.pip_activity() {
+            Some(a) if a.enter_picture_in_picture_mode(&self.pip_params()) => PipResult::Success,
+            _ => PipResult::NotPossible,
+        }
     }
 }
 
@@ -536,6 +580,33 @@ impl VideoPlayerState for DefaultVideoPlayerState {
     fn aspect_ratio(&self) -> f32 {
         let (w, h) = (self.0.playback.video_width(), self.0.playback.video_height());
         if w > 0 && h > 0 { w as f32 / h as f32 } else { DEFAULT_ASPECT_RATIO }
+    }
+    /// (stage 19) The video's own picture-in-picture (macOS's AVKit, a browser's), or the activity's.
+    fn is_pip_supported(&self) -> bool {
+        self.0.playback.picture_in_picture_supported() || self.pip_activity().is_some()
+    }
+    fn is_pip_active(&self) -> bool {
+        self.0.playback.is_in_picture_in_picture()
+            || self.0.activity.borrow().as_ref().is_some_and(|a| a.is_in_picture_in_picture_mode())
+    }
+    /// True: into picture-in-picture (as [`enter_pip`](VideoPlayerState::enter_pip)); false: the video's own closed
+    /// (the activity's is left by the user, as Android's).
+    fn set_is_pip_active(&self, value: bool) {
+        if value {
+            self.start_pip();
+        } else if self.0.playback.is_in_picture_in_picture() {
+            self.0.playback.set_picture_in_picture(false);
+        }
+    }
+    fn is_pip_enabled(&self) -> bool {
+        self.0.pip_enabled.get()
+    }
+    fn set_is_pip_enabled(&self, value: bool) {
+        self.0.pip_enabled.set(value);
+    }
+    fn enter_pip(&self) -> Pin<Box<dyn Future<Output = PipResult> + '_>> {
+        let result = self.start_pip();
+        Box::pin(async move { result })
     }
     fn play(&self) {
         self.0.playback.play();
@@ -705,30 +776,34 @@ pub fn remember_video_player_state(
     #[default(AudioMode::default())] audio_mode: AudioMode,
     #[default(CacheConfig::default())] cache_config: CacheConfig,
 ) -> Rc<dyn VideoPlayerState> {
-    let made: Rc<RefCell<Option<((AudioMode, CacheConfig), Rc<dyn VideoPlayerState>)>>> =
-        remember(|| Rc::new(RefCell::new(None)));
+    type Made = ((AudioMode, CacheConfig), DefaultVideoPlayerState, Rc<dyn VideoPlayerState>);
+    let made: Rc<RefCell<Option<Made>>> = remember(|| Rc::new(RefCell::new(None)));
     let key = (audio_mode, cache_config);
-    let state = {
+    let (default, state) = {
         let mut slot = made.borrow_mut();
         match slot.as_ref() {
-            Some((k, state)) if *k == key => state.clone(),
+            Some((k, default, state)) if *k == key => (default.clone(), state.clone()),
             _ => {
-                if let Some((_, old)) = slot.take() {
+                if let Some((_, _, old)) = slot.take() {
                     old.dispose();
                 }
-                let state = kompoz_runtime::named_args!(create_video_player_state(
+                let playback = kompoz_runtime::named_args!(create_media_playback_state(
                     audio_mode = audio_mode,
                     cache_config = cache_config
                 ));
-                *slot = Some((key, state.clone()));
-                state
+                let default = DefaultVideoPlayerState::new(playback);
+                let state: Rc<dyn VideoPlayerState> = Rc::new(default.clone());
+                *slot = Some((key, default.clone(), state.clone()));
+                (default, state)
             }
         }
     };
+    // (stage 19: its picture-in-picture the activity's where the video has none of its own)
+    default.set_activity(kompoz_lifecycle::LocalActivity.current());
     let made = made.clone();
     DisposableEffect(Rc::as_ptr(&made) as usize, move || {
         on_dispose(move || {
-            if let Some((_, state)) = made.borrow_mut().take() {
+            if let Some((_, _, state)) = made.borrow_mut().take() {
                 state.dispose();
             }
         })
