@@ -1,5 +1,5 @@
 // The components screen: every component KompozR has beyond Material's, in groups (state, layout, scrolling,
-// graphics, drawing, input, text, platform, the libraries, security, haptics, charts, QR codes, the clipboard, notifications, picture-in-picture), each group under a header that stays at
+// graphics, drawing, input, text, platform, the libraries, security, haptics, charts, QR codes, the clipboard, notifications, picture-in-picture, smooth scaling), each group under a header that stays at
 // the top while its sections pass; the chips above jump to a group.
 
 // A group of sections: its title, and its sections' names (each section composed by its name: ComponentSection).
@@ -26,6 +26,8 @@ val componentGroups: List<ComponentGroup> = listOf(
     ComponentGroup("Bildirimler", listOf("NotificationsSection")),
     // (stage 19: last, the sections before it shot as they were)
     ComponentGroup("Resim içinde resim", listOf("PictureInPictureSection")),
+    // (stage 19 WP-N: last, the sections before it shot as they were)
+    ComponentGroup("Akıcı ölçekleme", listOf("SmoothScalingSection")),
 )
 
 // A section by its name.
@@ -120,6 +122,7 @@ fun ComponentSection(name: String) {
         "ClipboardHistorySection" -> ClipboardHistorySection()
         "NotificationsSection" -> NotificationsSection()
         "PictureInPictureSection" -> PictureInPictureSection()
+        "SmoothScalingSection" -> SmoothScalingSection()
     }
 }
 
