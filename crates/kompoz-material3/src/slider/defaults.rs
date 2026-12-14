@@ -223,6 +223,7 @@ impl SliderDefaults {
                 track_inside_corner_size,
                 false,
                 false,
+                None,
             );
         })
     }
@@ -259,6 +260,7 @@ impl SliderDefaults {
                 track_inside_corner_size,
                 true,
                 false,
+                None,
             );
         })
     }
@@ -292,6 +294,7 @@ impl SliderDefaults {
                 track_inside_corner_size,
                 true,
                 true,
+                None,
             );
         })
     }
@@ -325,6 +328,7 @@ impl SliderDefaults {
                 draw_tick,
                 thumb_track_gap_size,
                 track_inside_corner_size,
+                None,
             );
         })
     }
@@ -358,6 +362,7 @@ impl SliderDefaults {
                 draw_tick,
                 thumb_track_gap_size,
                 track_inside_corner_size,
+                None,
             );
         })
     }
@@ -380,8 +385,92 @@ impl SliderDefaults {
     pub const TickSize: Dp = SliderTokens::StopIndicatorSize;
 }
 
+/// (KompozR's own marked tracks' defaults: the track's gap round the thumb and its corners there, as
+/// [`SliderDefaults::Track`]'s.)
+#[doc(hidden)]
+pub const MARKED_TRACK_THUMB_TRACK_GAP_SIZE: Dp = ThumbTrackGapSize;
+#[doc(hidden)]
+pub const MARKED_TRACK_INSIDE_CORNER_SIZE: Dp = TrackInsideCornerSize;
+
+/// (Not Compose's: KompozR's own, what kompoz-motion's marked tracks draw with.) Marks on a slider's track that
+/// don't hold its value to steps: at these fractions of its range, each drawn by `draw_mark` in the active or the
+/// inactive tick color.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct TrackMarks {
+    pub fractions: Rc<[f32]>,
+    pub draw_mark: DrawTick,
+}
+
+/// (Not Compose's: KompozR's own, kompoz-motion's `SliderDefaults.MarkedTrack`.) A slider's track as
+/// [`SliderDefaults::Track`] (with a corner size, [`SliderDefaults::CornerSizeTrack`]; `centered`,
+/// [`SliderDefaults::CenteredTrack`]) with `marks` on it.
+#[doc(hidden)]
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+pub fn MarkedTrackImpl(
+    slider_state: SliderState,
+    marks: TrackMarks,
+    track_corner_size: Dp,
+    centered: bool,
+    modifier: Modifier,
+    enabled: bool,
+    colors: SliderColors,
+    draw_stop_indicator: Option<Option<DrawStopIndicator>>,
+    draw_tick: DrawTick,
+    thumb_track_gap_size: Dp,
+    track_inside_corner_size: Dp,
+) {
+    TrackImpl(
+        slider_state,
+        track_corner_size,
+        modifier,
+        enabled,
+        colors,
+        resolve_draw_stop_indicator(draw_stop_indicator, colors, enabled),
+        draw_tick,
+        thumb_track_gap_size,
+        track_inside_corner_size,
+        centered || !track_corner_size.is_unspecified(),
+        centered,
+        Some(marks),
+    );
+}
+
+/// (Not Compose's: KompozR's own, kompoz-motion's `SliderDefaults.MarkedTrack` of a range slider.) A range slider's
+/// track as [`SliderDefaults::RangeTrack`] with `marks` on it.
+#[doc(hidden)]
+#[kompozable]
+#[allow(clippy::too_many_arguments)]
+pub fn MarkedRangeTrackImpl(
+    range_slider_state: RangeSliderState,
+    marks: TrackMarks,
+    track_corner_size: Dp,
+    modifier: Modifier,
+    enabled: bool,
+    colors: SliderColors,
+    draw_stop_indicator: Option<Option<DrawStopIndicator>>,
+    draw_tick: DrawTick,
+    thumb_track_gap_size: Dp,
+    track_inside_corner_size: Dp,
+) {
+    RangeTrackImpl(
+        range_slider_state,
+        track_corner_size,
+        modifier,
+        enabled,
+        colors,
+        resolve_draw_stop_indicator(draw_stop_indicator, colors, enabled),
+        draw_tick,
+        thumb_track_gap_size,
+        track_inside_corner_size,
+        Some(marks),
+    );
+}
+
 /// The default tick drawing (Compose's default `drawTick`: a stop indicator of [`SliderDefaults::TickSize`]).
-pub(crate) fn default_draw_tick() -> DrawTick {
+#[doc(hidden)]
+pub fn default_draw_tick() -> DrawTick {
     Rc::new(|d: &mut DrawScope, offset: Offset, color: Color| {
         SliderDefaults.draw_stop_indicator(d, offset, SliderDefaults::TickSize, color)
     })
@@ -458,6 +547,7 @@ fn TrackImpl(
     track_inside_corner_size: Dp,
     enable_corner_shrinking: bool,
     is_centered: bool,
+    marks: Option<TrackMarks>,
 ) {
     let inactive_track_color = colors.track_color(enabled, false);
     let active_track_color = colors.track_color(enabled, true);
@@ -533,6 +623,7 @@ fn TrackImpl(
                 enable_corner_shrinking,
                 orientation: slider_state.orientation(),
                 is_centered,
+                marks: marks.as_ref(),
             };
             draw_track(d, &track);
         },
@@ -552,6 +643,7 @@ fn RangeTrackImpl(
     draw_tick: DrawTick,
     thumb_track_gap_size: Dp,
     track_inside_corner_size: Dp,
+    marks: Option<TrackMarks>,
 ) {
     let inactive_track_color = colors.track_color(enabled, false);
     let active_track_color = colors.track_color(enabled, true);
@@ -600,6 +692,7 @@ fn RangeTrackImpl(
                 enable_corner_shrinking: false,
                 orientation: Orientation::Horizontal,
                 is_centered: false,
+                marks: marks.as_ref(),
             };
             draw_track(d, &track);
         },
@@ -629,6 +722,7 @@ struct TrackDrawing<'a> {
     enable_corner_shrinking: bool,
     orientation: Orientation,
     is_centered: bool,
+    marks: Option<&'a TrackMarks>,
 }
 
 /// Whether `value` is in `start..=end` (Kotlin's `in` of a float range).
@@ -856,6 +950,37 @@ fn draw_track(d: &mut DrawScope, t: &TrackDrawing) {
             t.inactive_tick_color
         };
         (t.draw_tick)(d, offset, color);
+    }
+    // (KompozR's own: marks where the value isn't held to steps, kompoz-motion's MarkedTrack; each where the thumb's
+    // middle is at its value — the ends' at their corners' middles, as the first and the last ticks —, none in a gap)
+    if let Some(marks) = t.marks {
+        for &mark in marks.fractions.iter() {
+            let along = if tick_fractions.is_empty() {
+                slider_start + (slider_end - slider_start) * mark
+            } else {
+                lerp(start, end, mark)
+            };
+            let along = along.clamp(start, end.max(start));
+            if (t.is_centered && contains(tick_center_gap.0, tick_center_gap.1, along))
+                || (t.is_range_slider && contains(tick_start_gap.0, tick_start_gap.1, along))
+                || contains(tick_end_gap.0, tick_end_gap.1, along)
+            {
+                continue;
+            }
+            let offset = if is_vertical {
+                Offset::new(center.x, along)
+            } else if is_rtl {
+                Offset::new(size.width - along, center.y)
+            } else {
+                Offset::new(along, center.y)
+            };
+            let color = if contains(active_track.0, active_track.1, along) {
+                t.active_tick_color
+            } else {
+                t.inactive_tick_color
+            };
+            (marks.draw_mark)(d, offset, color);
+        }
     }
 }
 

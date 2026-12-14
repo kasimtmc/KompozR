@@ -341,6 +341,12 @@ pub use slider::{
     DrawStopIndicator, DrawTick, RangeSlider, RangeSliderState, Slider, SliderColors, SliderDefaults, SliderState,
     StateRangeSlider, StateSlider, VerticalSlider, remember_range_slider_state, remember_slider_state,
 };
+// (KompozR's own marked tracks' drawing, kompoz-motion's: not Compose's API)
+#[doc(hidden)]
+pub use slider::{
+    MARKED_TRACK_INSIDE_CORNER_SIZE, MARKED_TRACK_THUMB_TRACK_GAP_SIZE, MarkedRangeTrackImpl, MarkedTrackImpl,
+    TrackMarks, default_draw_tick as slider_default_draw_tick,
+};
 pub use surface::{ClickableSurface, LocalAbsoluteTonalElevation, SelectableSurface, Surface, ToggleableSurface};
 // (WP5: swipe to dismiss)
 pub use swipe_to_dismiss_box::{

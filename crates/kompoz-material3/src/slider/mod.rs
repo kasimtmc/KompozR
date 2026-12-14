@@ -19,6 +19,11 @@ mod state;
 
 #[allow(deprecated)]
 pub use defaults::{DrawStopIndicator, DrawTick, SliderColors, SliderDefaults};
+#[doc(hidden)]
+pub use defaults::{
+    MARKED_TRACK_INSIDE_CORNER_SIZE, MARKED_TRACK_THUMB_TRACK_GAP_SIZE, MarkedRangeTrackImpl, MarkedTrackImpl,
+    TrackMarks, default_draw_tick,
+};
 #[allow(deprecated)]
 pub use state::SliderPositions;
 pub use state::{RangeSliderState, SliderState, remember_range_slider_state, remember_slider_state};
