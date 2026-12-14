@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 331 oluşturulabilirler, 251 değiştiriciler, 175 durum ve etkiler.
+Toplam: 331 oluşturulabilirler, 252 değiştiriciler, 175 durum ve etkiler.
 
 ## runtime
 
@@ -91,7 +91,7 @@ Toplam: 331 oluşturulabilirler, 251 değiştiriciler, 175 durum ve etkiler.
 - *draganddrop*: `dragAndDropSource`, `dragAndDropTarget`
 - *focusable*: `focusGroup`, `focusable`, `focusableWith`
 - *focused_bounds*: `onFocusedBoundsChanged`
-- *gestures*: `anchoredDraggable`, `draggable`, `draggable2D`, `onDrag`, `onDragWith`, `scrollable`, `scrollable2D`, `transformable`
+- *gestures*: `anchoredDraggable`, `desktopScrollType`, `draggable`, `draggable2D`, `onDrag`, `onDragWith`, `scrollable`, `scrollable2D`, `transformable`
 - *hoverable*: `hoverable`, `hoverableWith`
 - *indication*: `indication`
 - *layout*: `absoluteOffset`, `absoluteOffsetWith`, `absolutePadding`, `absolutePaddingWith`, `align`, `alignBy`, `alignByBaseline`, `aspectRatio`, `aspectRatioWith`, `captionBarPadding`, `consumeWindowInsets`, `defaultMinSize`, `defaultMinSizeWith`, `displayCutoutPadding`, `fillMaxColumnWidth`, `fillMaxHeight`, `fillMaxHeightWith`, `fillMaxRowHeight`, `fillMaxSize`, `fillMaxSizeWith`, `fillMaxWidth`, `fillMaxWidthWith`, `flex`, `gridItem`, `gridItemAreaWith`, `gridItemRangesWith`, `gridItemWith`, `height`, `heightIn`, `heightInWith`, `imePadding`, `mandatorySystemGesturesPadding`, `matchParentSize`, `navigationBarsPadding`, `offset`, `offsetWith`, `onConsumedWindowInsetsChanged`, `padding`, `paddingFrom`, `paddingFromBaseline`, `paddingFromBaselineSp`, `paddingFromBaselineSpWith`, `paddingFromBaselineWith`, `paddingFromSp`, `paddingFromSpWith`, `paddingFromWith`, `paddingHvWith`, `paddingSidesWith`, `recalculateWindowInsets`, `requiredHeight`, `requiredHeightIn`, `requiredHeightInWith`, `requiredSize`, `requiredSizeIn`, `requiredSizeInWith`, `requiredWidth`, `requiredWidthIn`, `requiredWidthInWith`, `safeContentPadding`, `safeDrawingPadding`, `safeGesturesPadding`, `size`, `sizeIn`, `sizeInWith`, `statusBarsPadding`, `systemBarsPadding`, `systemGesturesPadding`, `waterfallPadding`, `weight`, `weightWith`, `width`, `widthIn`, `widthInWith`, `windowInsetsBottomHeight`, `windowInsetsEndWidth`, `windowInsetsPadding`, `windowInsetsStartWidth`, `windowInsetsTopHeight`, `wrapContentHeight`, `wrapContentHeightWith`, `wrapContentSize`, `wrapContentSizeWith`, `wrapContentWidth`, `wrapContentWidthWith`

@@ -7,8 +7,8 @@ use super::modifiers::layout_utils::round_to_int;
 use super::text_layout_result_proxy::TextLayoutResultProxy;
 use super::validating_offset_mapping::filter_with_validation;
 use crate::gestures::{
-    DefaultScrollableState, LocalFuture, Orientation, ScrollBlock, ScrollIndicatorState, ScrollableModifiers,
-    ScrollableState, remember_scrollable_state,
+    DefaultScrollableState, LocalFuture, Orientation, ScrollBlock, ScrollIndicatorState, ScrollableState,
+    remember_scrollable_state,
 };
 use crate::interaction::MutableInteractionSource;
 use crate::overscroll::{OverscrollEffect, OverscrollModifiers};
@@ -268,13 +268,14 @@ pub fn text_field_scrollable(
             });
             let orientation = scroller_position.orientation();
             let has_maximum = scroller_position.maximum() != 0.0;
-            modifier.scrollable(
-                state = wrapped,
-                orientation = orientation,
-                overscroll_effect = overscroll_effect,
-                reverse_direction = reverse_direction,
-                interaction_source = interaction_source,
-                enabled = enabled && has_maximum,
+            crate::gestures::scrollable::text_field_scrollable(
+                modifier,
+                Rc::new(wrapped),
+                orientation,
+                overscroll_effect,
+                enabled && has_maximum,
+                reverse_direction,
+                interaction_source,
             )
         })
     })

@@ -10,6 +10,7 @@
 use super::Orientation;
 use super::bring_into_view_spec::{BringIntoViewSpec, same_spec};
 use super::content_in_view::{ContentInViewCore, ContentInViewNode};
+use super::desktop_scroll::{DesktopScrollType, resolve_desktop_scroll_type};
 use super::draggable::{DragGestureCore, DragGestureOwner, DragStopped, ForEachDelta};
 use super::fling::{
     DefaultFlingBehavior, FlingBehavior, ScrollableDefaultFlingBehavior, platform_scrollable_default_fling_behavior,
@@ -30,7 +31,7 @@ use kompoz_ui::input::{
     NestedScrollConnection, NestedScrollDispatcher, NestedScrollSource, PointerEvent, PointerEventPass,
     PointerEventType, PointerInputModifierNode, PointerType, nested_scroll_modifier_node,
 };
-use kompoz_ui::modifier::DelegatedNode;
+use kompoz_ui::modifier::{DelegatedNode, TraversableNode};
 use kompoz_ui::semantics::{SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::unit::Velocity;
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
@@ -52,8 +53,11 @@ impl Modifier {
     /// `bring_into_view_spec`, else [`LocalBringIntoViewSpec`](super::LocalBringIntoViewSpec)'s) (Compose's
     /// `Modifier.scrollable`). Each delta is in the finger's direction (positive: down or right), the other way
     /// with `reverse_direction`; through the nested scroll chain, what the chain and the state leave goes to
-    /// `overscroll_effect` (none: no overscroll; drawn where `Modifier.overscroll` puts it). A mouse doesn't drag
-    /// it. Drags are emitted to `interaction_source`. Not `enabled`: no user scrolling (the state still scrolls
+    /// `overscroll_effect` (none: no overscroll; drawn where `Modifier.overscroll` puts it). A mouse scrolls it as
+    /// [`LocalDesktopScrollConfig`](super::LocalDesktopScrollConfig) and
+    /// [`desktop_scroll_type`](super::DesktopScrollModifiers::desktop_scroll_type) say (KompozR's: by default a
+    /// horizontal one by the wheel and a drag, a vertical one by the wheel; Compose's: the wheel only). Drags are
+    /// emitted to `interaction_source`. Not `enabled`: no user scrolling (the state still scrolls
     /// from code and bring-into-view).
     fn scrollable(
         self,
@@ -75,8 +79,34 @@ impl Modifier {
             fling_behavior,
             interaction_source,
             bring_into_view_spec,
+            desktop_scroll: true,
         })
     }
+}
+
+/// A text field's `scrollable`: Compose's mouse, the wheel only (a mouse's drags select its text), whatever the
+/// desktop scroll configuration says.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn text_field_scrollable(
+    m: Modifier,
+    state: Rc<dyn ScrollableState>,
+    orientation: Orientation,
+    overscroll_effect: Option<Rc<dyn OverscrollEffect>>,
+    enabled: bool,
+    reverse_direction: bool,
+    interaction_source: Option<MutableInteractionSource>,
+) -> Modifier {
+    m.then_element(ScrollableElement {
+        state,
+        orientation,
+        overscroll_effect,
+        enabled,
+        reverse_direction,
+        fling_behavior: None,
+        interaction_source,
+        bring_into_view_spec: None,
+        desktop_scroll: false,
+    })
 }
 
 pub(crate) struct ScrollableElement {
@@ -88,6 +118,9 @@ pub(crate) struct ScrollableElement {
     pub(crate) fling_behavior: Option<Rc<dyn FlingBehavior>>,
     pub(crate) interaction_source: Option<MutableInteractionSource>,
     pub(crate) bring_into_view_spec: Option<Rc<dyn BringIntoViewSpec>>,
+    /// KompozR's: whether a mouse scrolls it as the desktop scroll configuration says (a text field's: no, the
+    /// wheel only).
+    pub(crate) desktop_scroll: bool,
 }
 
 impl PartialEq for ScrollableElement {
@@ -100,6 +133,7 @@ impl PartialEq for ScrollableElement {
             && same_fling_behavior(&self.fling_behavior, &o.fling_behavior)
             && self.interaction_source == o.interaction_source
             && same_spec(&self.bring_into_view_spec, &o.bring_into_view_spec)
+            && self.desktop_scroll == o.desktop_scroll
     }
 }
 
@@ -644,6 +678,17 @@ pub(crate) fn can_drag_calculation(pointer_type: PointerType) -> bool {
     pointer_type != PointerType::Mouse
 }
 
+/// KompozR's: which pointers drag this scrollable — Compose's, and a mouse where its press found the desktop scroll
+/// configuration letting it ([`ScrollableCore::mouse_swipe`]).
+fn can_drag_of(core: Weak<ScrollableCore>) -> Rc<dyn Fn(PointerType) -> bool> {
+    Rc::new(move |pointer_type| {
+        can_drag_calculation(pointer_type) || core.upgrade().is_some_and(|c| c.mouse_swipe.get())
+    })
+}
+
+/// What the scrollables are found by (KompozR's: a horizontal one asks whether one around it scrolls vertically).
+static ScrollableTraverseKey: &str = "dev.kompozr.foundation.Scrollable";
+
 // ---------------------------------------------------------------------------------------------------------------
 // The node
 
@@ -673,17 +718,28 @@ pub(crate) struct ScrollableCore {
     mouse_wheel_scrolling_logic: RefCell<Option<Rc<MouseWheelScrollingLogic>>>,
     trackpad_scrolling_logic: RefCell<Option<Rc<TrackpadScrollingLogic>>>,
     handle: RefCell<Option<NodeHandle>>,
+    /// KompozR's: whether a mouse scrolls it as the desktop scroll configuration says (its element's).
+    desktop_scroll: Cell<bool>,
+    /// KompozR's: whether the mouse's last press may drag it (worked out at the press).
+    mouse_swipe: Cell<bool>,
+    /// KompozR's: whether the wheel scrolls it (worked out at each wheel event).
+    mouse_wheel: Cell<bool>,
+    /// KompozR's: whether (which way) a vertical wheel's turn scrolls it (worked out at each wheel event; see
+    /// `MouseWheelScrollingLogic::set_vertical_to_horizontal`).
+    wheel_way: Cell<f32>,
 }
 
 impl ScrollableNode {
     pub(crate) fn new(e: &ScrollableElement) -> ScrollableNode {
         let core = Rc::new_cyclic(|me: &Weak<ScrollableCore>| {
             let drag = DragGestureCore::new(
-                Rc::new(can_drag_calculation),
+                can_drag_of(me.clone()),
                 e.enabled,
                 e.interaction_source.clone(),
                 Some(e.orientation),
             );
+            // (a mouse's drag scrolls past a finger's slop, not a mouse's: a click with a little move still clicks)
+            drag.mouse_touch_slop.set(true);
             let default_fling_behavior = platform_scrollable_default_fling_behavior();
             let nested_scroll_dispatcher = NestedScrollDispatcher::new();
             let (on_changed, attached) = (me.clone(), me.clone());
@@ -727,6 +783,10 @@ impl ScrollableNode {
                 mouse_wheel_scrolling_logic: RefCell::new(None),
                 trackpad_scrolling_logic: RefCell::new(None),
                 handle: RefCell::new(None),
+                desktop_scroll: Cell::new(e.desktop_scroll),
+                mouse_swipe: Cell::new(false),
+                mouse_wheel: Cell::new(true),
+                wheel_way: Cell::new(0.0),
             }
         });
         let owner: Rc<dyn DragGestureOwner> = core.clone();
@@ -778,6 +838,7 @@ impl ScrollableCore {
         cx.delegate(nested_scroll_modifier_node(connection, Some(self.nested_scroll_dispatcher.clone())));
         let responder: Rc<dyn BringIntoViewResponder> = core;
         cx.delegate(BringIntoViewResponderNode::new(responder));
+        cx.delegate(ScrollableMarkerNode(self.me.clone()));
     }
 
     /// Compose's AbstractScrollableNode `onAttach`.
@@ -844,8 +905,9 @@ impl ScrollableCore {
             c.update(e.orientation, e.reverse_direction, e.bring_into_view_spec.clone());
         }
         let orientation = if self.scroll_logic.is_vertical() { Orientation::Vertical } else { Orientation::Horizontal };
+        self.desktop_scroll.set(e.desktop_scroll);
         self.drag.update(
-            Rc::new(can_drag_calculation),
+            can_drag_of(self.me.clone()),
             e.enabled,
             e.interaction_source.clone(),
             Some(orientation),
@@ -914,18 +976,79 @@ impl ScrollableCore {
         });
     }
 
-    /// Compose's AbstractScrollableNode `onPointerEvent`.
+    fn orientation(&self) -> Orientation {
+        if self.scroll_logic.is_vertical() { Orientation::Vertical } else { Orientation::Horizontal }
+    }
+
+    /// KompozR's: how a mouse scrolls it here ([`resolve_desktop_scroll_type`]); a text field's: by the wheel.
+    fn desktop_scroll_type(&self) -> DesktopScrollType {
+        match self.cx().filter(|c| c.is_attached()) {
+            Some(cx) if self.desktop_scroll.get() => resolve_desktop_scroll_type(&cx, self.orientation()),
+            _ => DesktopScrollType::Wheel,
+        }
+    }
+
+    /// KompozR's: whether a vertical scrollable around this one can scroll (then a vertical wheel's turn is its).
+    fn vertical_scrollable_around_scrolls(&self, cx: &NodeCx) -> bool {
+        let mut scrolls = false;
+        cx.traverse_ancestors(&ScrollableTraverseKey, &mut |node| {
+            if let Some(core) = node.with(|n: &mut ScrollableMarkerNode| n.0.upgrade()).flatten() {
+                let state = core.scroll_logic.state();
+                scrolls = core.enabled()
+                    && core.scroll_logic.is_vertical()
+                    && (state.can_scroll_forward() || state.can_scroll_backward());
+            }
+            !scrolls
+        });
+        scrolls
+    }
+
+    /// KompozR's: at a mouse's press, whether its drag may scroll this; at a wheel's event, whether the wheel scrolls
+    /// it, and whether (which way) a vertical turn does where it is horizontal.
+    fn resolve_mouse_input(&self, event: &PointerEvent) {
+        match event.r#type {
+            PointerEventType::Press => {
+                self.mouse_swipe.set(self.enabled() && self.desktop_scroll_type().scrolls_by_swipe());
+            }
+            PointerEventType::Scroll => {
+                let wheel = self.desktop_scroll_type().scrolls_by_wheel();
+                self.mouse_wheel.set(wheel);
+                let way = match self.cx().filter(|c| c.is_attached()) {
+                    Some(cx)
+                        if wheel
+                            && self.desktop_scroll.get()
+                            && !self.scroll_logic.is_vertical()
+                            && !self.vertical_scrollable_around_scrolls(&cx) =>
+                    {
+                        // (the content moves left for a turn down, right to left the other way)
+                        if cx.layout_direction() == LayoutDirection::Rtl { 1.0 } else { -1.0 }
+                    }
+                    _ => 0.0,
+                };
+                self.wheel_way.set(way);
+            }
+            _ => {}
+        }
+    }
+
+    /// Compose's AbstractScrollableNode `onPointerEvent` (KompozR's: a mouse's as the desktop scroll configuration
+    /// says).
     fn on_pointer_event(&self, event: &PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        let mouse = !event.changes.is_empty() && event.changes.iter().all(|c| c.r#type == PointerType::Mouse);
+        if mouse && pass == PointerEventPass::Initial {
+            self.resolve_mouse_input(event);
+        }
         if event.changes.iter().any(|c| self.drag.can_drag(c.r#type)) {
             self.drag.on_pointer_event(event, pass, bounds);
         }
         if self.enabled() {
             self.drag.initialize_pointer_input_gesture_coordination();
-            if pass == PointerEventPass::Initial && event.r#type == PointerEventType::Scroll {
+            if pass == PointerEventPass::Initial && event.r#type == PointerEventType::Scroll && self.mouse_wheel.get() {
                 self.initialize_mouse_wheel_scrolling_logic();
             }
             let wheel = self.mouse_wheel_scrolling_logic.borrow().clone();
-            if let Some(w) = wheel {
+            if let Some(w) = wheel.filter(|_| self.mouse_wheel.get()) {
+                w.set_vertical_to_horizontal(self.wheel_way.get());
                 w.on_pointer_event(event, pass, bounds);
             }
             if pass == PointerEventPass::Initial
@@ -1061,6 +1184,20 @@ impl ModifierNode for ScrollableNode {
 
     fn on_detach(&mut self, _cx: &NodeCx) {
         self.core.drag.on_detach();
+    }
+}
+
+/// KompozR's: what a scrollable is found by, delegated (were the scrollable's node traversable itself, its
+/// delegated nested scroll node, traversable too, wouldn't be found by the chain any more).
+struct ScrollableMarkerNode(Weak<ScrollableCore>);
+
+impl ModifierNode for ScrollableMarkerNode {
+    node_capabilities!(traversable);
+}
+
+impl TraversableNode for ScrollableMarkerNode {
+    fn traverse_key(&self) -> &dyn std::any::Any {
+        &ScrollableTraverseKey
     }
 }
 

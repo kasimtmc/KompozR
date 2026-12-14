@@ -216,6 +216,7 @@ impl ScrollableAreaNode {
             fling_behavior: self.fling_behavior.clone(),
             interaction_source: self.interaction_source.clone(),
             bring_into_view_spec: self.bring_into_view_spec.clone(),
+            desktop_scroll: true,
         }
     }
 

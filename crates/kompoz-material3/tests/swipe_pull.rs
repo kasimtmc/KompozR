@@ -58,6 +58,7 @@ tests!(
     pull_to_refresh_loading_indicator_morphs_with_the_pull_and_turns_past_it,
     pull_to_refresh_box_takes_an_indicator_of_its_own,
     pull_to_refresh_defaults_follow_the_tokens,
+    pull_to_refresh_takes_a_mouse_drag_not_the_wheel,
     // (M15's pull-to-refresh samples)
     pull_to_refresh_sample,
     pull_to_refresh_with_loading_indicator_sample,
@@ -693,6 +694,78 @@ fn pull_to_refresh_refreshes_past_the_threshold() {
     slow_drag20(&rule, at(200.0, 200.0), at(200.0, 350.0));
     rule.wait_for_idle();
     assert!(list.first_visible_item_index() < index && fraction() == 0.0 && refreshes.get() == 1);
+}
+
+/// KompozR's: a mouse pulls by its press-and-drag, as a finger does (the list inside takes a mouse's drags); the
+/// wheel pulls nothing — Compose's showed the indicator past the list's start and left it there (a wheel has no
+/// release).
+fn pull_to_refresh_takes_a_mouse_drag_not_the_wheel() {
+    let refreshing = mutable_state_of(false);
+    let refreshes = Rc::new(Cell::new(0));
+    let list = LazyListState::new(0, 0);
+    let state = slot::<Rc<dyn PullToRefreshState>>();
+    let rule = {
+        let (r, refreshes) = (refreshing.clone(), refreshes.clone());
+        pulled_box(refreshing.clone(), list.clone(), state.clone(), move || {
+            refreshes.set(refreshes.get() + 1);
+            r.set(true);
+        })
+    };
+    let fraction = || get(&state).distance_fraction();
+    let h = rule.host();
+    // At the top, the wheel up: nothing pulled, nothing shown.
+    for _ in 0..5 {
+        h.scroll(at(200.0, 300.0), at(0.0, -1.0));
+        rule.advance_frame();
+        assert_eq!(fraction(), 0.0);
+    }
+    rule.wait_for_idle();
+    assert!(fraction() == 0.0 && refreshes.get() == 0);
+    // Scrolled down by the wheel, then up past the top in a hurry: the list back at its start, nothing pulled.
+    for _ in 0..4 {
+        h.scroll(at(200.0, 300.0), at(0.0, 1.0));
+        rule.advance_frame();
+    }
+    rule.wait_for_idle();
+    assert!(list.first_visible_item_index() > 0);
+    for _ in 0..12 {
+        h.scroll(at(200.0, 300.0), at(0.0, -1.0));
+        rule.advance_frame();
+        assert_eq!(fraction(), 0.0);
+    }
+    rule.wait_for_idle();
+    assert!(list.first_visible_item_index() == 0 && fraction() == 0.0 && refreshes.get() == 0);
+    // A mouse's drag down, short of the threshold: the indicator follows it, then goes back in.
+    h.pointer_move(at(200.0, 100.0), -1, 0);
+    h.pointer_down(at(200.0, 100.0), -1, 0, PointerType::Mouse);
+    for i in 1..=20 {
+        rule.advance_frame();
+        h.pointer_move(at(200.0, 100.0 + 5.0 * i as f32), -1, 0);
+    }
+    rule.main_clock().run_current();
+    assert!(near(fraction(), pulled_fraction(100.0 - Slop, 80.0)), "{}", fraction());
+    let_go(&rule, at(200.0, 200.0));
+    assert!(fraction() == 0.0 && refreshes.get() == 0);
+    // Past it: a refresh, as a finger's.
+    h.pointer_down(at(200.0, 100.0), -1, 0, PointerType::Mouse);
+    for i in 1..=20 {
+        rule.advance_frame();
+        h.pointer_move(at(200.0, 100.0 + 15.0 * i as f32), -1, 0);
+    }
+    rule.main_clock().run_current();
+    assert!(fraction() > 1.0, "{}", fraction());
+    let_go(&rule, at(200.0, 400.0));
+    assert!(refreshes.get() == 1 && refreshing.peek());
+    refreshing.set(false);
+    rule.wait_for_idle();
+    // A mouse's drag up scrolls the list inside (it takes a mouse's drags there).
+    h.pointer_down(at(200.0, 600.0), -1, 0, PointerType::Mouse);
+    for i in 1..=20 {
+        rule.advance_frame();
+        h.pointer_move(at(200.0, 600.0 - 20.0 * i as f32), -1, 0);
+    }
+    let_go(&rule, at(200.0, 200.0));
+    assert!(list.first_visible_item_index() >= 7, "{}", list.first_visible_item_index());
 }
 
 /// A state that counts its hiding animations, the rest the default state's (a custom PullToRefreshState, which

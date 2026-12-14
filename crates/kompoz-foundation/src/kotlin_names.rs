@@ -53,6 +53,19 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::gestures::desktop_scroll::DesktopScrollType;
+    impl ::kompoz_runtime::kt::KtToString for DesktopScrollType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Wheel => "Wheel",
+                Self::Swipe => "Swipe",
+                Self::WheelAndSwipe => "WheelAndSwipe",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::text::context_menu::TextContextMenuItems;
     impl ::kompoz_runtime::kt::KtToString for TextContextMenuItems {
         fn kt_write(&self, out: &mut String) {

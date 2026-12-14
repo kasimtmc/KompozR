@@ -16,7 +16,10 @@ use kompoz_coroutines::{
 use kompoz_graphics::{Density, Dp, IntSize, Offset};
 use kompoz_runtime::{KompozitionLocal, named_args};
 use kompoz_ui::NodeCx;
-use kompoz_ui::input::{NestedScrollSource, PointerEvent, PointerEventPass, PointerEventType, VelocityTracker1D};
+use kompoz_ui::input::{
+    NestedScrollInput, NestedScrollSource, PointerEvent, PointerEventPass, PointerEventType, VelocityTracker1D,
+    with_nested_scroll_input,
+};
 use kompoz_ui::platform::{LocalViewConfiguration, WheelScrollAmount};
 use kompoz_ui::unit::Velocity;
 use std::cell::{Cell, RefCell};
@@ -258,6 +261,10 @@ pub(crate) struct MouseWheelScrollingLogic {
     mouse_wheel_scroll_config: Rc<dyn ScrollConfig>,
     channel: Channel<MouseWheelScrollDelta>,
     receiving_mouse_wheel_events_job: RefCell<Option<Job>>,
+    /// KompozR's: where a vertical wheel's turn scrolls this horizontal scrollable (nothing around it scrolls
+    /// vertically: [`desktop_scroll`](super::desktop_scroll)), the way its content moves for a turn down: -1 to the
+    /// left (left to right), 1 to the right (right to left); 0 where it doesn't.
+    vertical_to_horizontal: Cell<f32>,
     me: std::rc::Weak<MouseWheelScrollingLogic>,
 }
 
@@ -273,14 +280,27 @@ impl MouseWheelScrollingLogic {
             mouse_wheel_scroll_config,
             channel: Channel::unlimited(),
             receiving_mouse_wheel_events_job: RefCell::new(None),
+            vertical_to_horizontal: Cell::new(0.0),
             me: me.clone(),
         })
     }
 
+    /// KompozR's: whether (and which way) a vertical wheel's turn scrolls this horizontal scrollable, as its node
+    /// worked out for the event coming (see the field).
+    pub(crate) fn set_vertical_to_horizontal(&self, way: f32) {
+        self.vertical_to_horizontal.set(way);
+    }
+
     /// Compose's `onMouseWheel`: the event sent to the coroutine if the scrollable can take it; whether it took it.
-    fn on_mouse_wheel(&self, event: &PointerEvent, bounds: IntSize) -> bool {
-        let scroll_delta =
+    /// (KompozR's: `vertical_to_horizontal`, a mostly vertical turn as a horizontal one.)
+    fn on_mouse_wheel(&self, event: &PointerEvent, bounds: IntSize, vertical_to_horizontal: bool) -> bool {
+        let mut scroll_delta =
             self.mouse_wheel_scroll_config.calculate_mouse_wheel_scroll(self.base.density.get(), event, bounds);
+        let way = self.vertical_to_horizontal.get();
+        if vertical_to_horizontal && way != 0.0 && scroll_delta.y.abs() > scroll_delta.x.abs() {
+            // (a turn down moves the content up, -y: here as far, `way` along x)
+            scroll_delta = Offset::new(-scroll_delta.y * way, 0.0);
+        }
         if self.can_consume_delta(scroll_delta) {
             let should_apply_immediately = !self.mouse_wheel_scroll_config.is_smooth_scrolling_enabled()
                 // (a free-spinning wheel or a trackpad: at once, no delay)
@@ -495,7 +515,10 @@ impl MouseWheelScrollingLogic {
     fn dispatch_scroll(&self, scope: &dyn NestedScrollScope, delta: f32) -> f32 {
         let logic = &self.base.scrolling_logic;
         let offset = logic.float_to_offset(logic.reverse_float_if_needed(delta));
-        let consumed = scope.scroll_by(offset, NestedScrollSource::UserInput);
+        // (KompozR's: the chain told it is a wheel's, which a pull to refresh leaves alone)
+        let consumed = with_nested_scroll_input(NestedScrollInput::MouseWheel, || {
+            scope.scroll_by(offset, NestedScrollSource::UserInput)
+        });
         logic.offset_to_float(logic.reverse_offset_if_needed(consumed))
     }
 }
@@ -512,11 +535,20 @@ impl NonTouchScrollingLogic for MouseWheelScrollingLogic {
         }
         // Scrolling already: taken at once, it keeps priority.
         if pass == PointerEventPass::Initial && self.base.is_scrolling.get() {
-            self.on_mouse_wheel(event, bounds);
+            self.on_mouse_wheel(event, bounds, true);
             consume(event);
         }
         // Not scrolling: taken in the Main pass if it can take it.
-        if pass == PointerEventPass::Main && !self.base.is_scrolling.get() && self.on_mouse_wheel(event, bounds) {
+        if pass == PointerEventPass::Main && !self.base.is_scrolling.get() && self.on_mouse_wheel(event, bounds, false)
+        {
+            consume(event);
+        }
+        // KompozR's: a vertical turn nothing took (nothing around scrolls vertically), a horizontal one's.
+        if pass == PointerEventPass::Final
+            && !self.base.is_scrolling.get()
+            && self.vertical_to_horizontal.get() != 0.0
+            && self.on_mouse_wheel(event, bounds, true)
+        {
             consume(event);
         }
     }
@@ -689,7 +721,9 @@ impl TrackpadScrollingLogic {
     fn dispatch_scroll(&self, scope: &dyn NestedScrollScope, delta: f32) -> f32 {
         let logic = &self.base.scrolling_logic;
         let offset = logic.float_to_offset(logic.reverse_float_if_needed(delta));
-        let consumed = scope.scroll_by_with_overscroll(offset, NestedScrollSource::UserInput);
+        let consumed = with_nested_scroll_input(NestedScrollInput::Trackpad, || {
+            scope.scroll_by_with_overscroll(offset, NestedScrollSource::UserInput)
+        });
         logic.offset_to_float(logic.reverse_offset_if_needed(consumed))
     }
 }

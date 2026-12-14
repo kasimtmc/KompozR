@@ -16,7 +16,7 @@ use kompoz_animation::{
     Animatable, AnimationSpec, AnimationVector1D, Crossfade, VectorConverter, animate_float_as_state,
 };
 use kompoz_foundation::Canvas;
-use kompoz_foundation::gestures::LocalFuture;
+use kompoz_foundation::gestures::{DesktopScrollModifiers, DesktopScrollType, LocalFuture, Orientation};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{
     CircleShape, Color, Density, Dp, Offset, Path, PathFillType, Rect, Shape, StrokeCap, StrokeJoin,
@@ -95,7 +95,10 @@ impl Modifier {
     /// it counts, slowing past `threshold`, at most twice past it) and giving it back first when pushed up again,
     /// into `state`'s distance fraction; let go past `threshold`, `on_refresh` is called. Not `enabled`, or while
     /// `state` animates, it takes nothing. `is_refreshing` says where the state goes once no gesture is going on:
-    /// the threshold (1) while refreshing, else hidden (0).
+    /// the threshold (1) while refreshing, else hidden (0). KompozR's: a mouse pulls by its press-and-drag (the
+    /// vertical scrollables inside take a mouse's drags, as
+    /// [`desktop_scroll_type`](kompoz_foundation::gestures::DesktopScrollModifiers::desktop_scroll_type) of
+    /// `WheelAndSwipe` makes them), not by the wheel (its scrolls pull nothing).
     fn pull_to_refresh(
         self,
         is_refreshing: bool,
@@ -106,7 +109,17 @@ impl Modifier {
     ) -> Modifier {
         let on_refresh_id = on_refresh.id();
         let on_refresh: Rc<dyn Fn()> = Rc::new(on_refresh.into_value());
-        self.then_element(PullToRefreshElement { is_refreshing, on_refresh, on_refresh_id, enabled, state, threshold })
+        let pull = self.then_element(PullToRefreshElement {
+            is_refreshing,
+            on_refresh,
+            on_refresh_id,
+            enabled,
+            state,
+            threshold,
+        });
+        named_args!(
+            pull.desktop_scroll_type(DesktopScrollType::WheelAndSwipe, orientation = Some(Orientation::Vertical))
+        )
     }
 }
 
@@ -375,9 +388,16 @@ impl PullToRefreshCore {
     }
 }
 
+/// KompozR's: whether the scroll is a mouse wheel's, which pulls nothing (Compose's would show the indicator past the
+/// content's start and leave it there: a wheel has no release to refresh or hide it on). A mouse pulls by its drag
+/// (the scrollables inside take a mouse's drags vertically: [`PullToRefreshModifiers::pull_to_refresh`]).
+fn is_mouse_wheel() -> bool {
+    kompoz_ui::input::current_nested_scroll_input() == kompoz_ui::input::NestedScrollInput::MouseWheel
+}
+
 impl NestedScrollConnection for PullToRefreshCore {
     fn on_pre_scroll(&self, available: Offset, source: NestedScrollSource) -> Offset {
-        if self.state().is_animating() || !self.enabled.get() {
+        if self.state().is_animating() || !self.enabled.get() || is_mouse_wheel() {
             Offset::Zero
         } else if source == NestedScrollSource::UserInput && available.y < 0.0 {
             // Swiping up
@@ -388,7 +408,7 @@ impl NestedScrollConnection for PullToRefreshCore {
     }
 
     fn on_post_scroll(&self, _consumed: Offset, available: Offset, source: NestedScrollSource) -> Offset {
-        if self.state().is_animating() || !self.enabled.get() {
+        if self.state().is_animating() || !self.enabled.get() || is_mouse_wheel() {
             Offset::Zero
         } else if source == NestedScrollSource::UserInput {
             // Swiping down

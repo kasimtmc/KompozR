@@ -19,6 +19,7 @@
 mod anchored_draggable;
 pub(crate) mod bring_into_view_spec;
 mod content_in_view;
+pub(crate) mod desktop_scroll;
 mod drag;
 mod drag_matcher;
 pub(crate) mod draggable;
@@ -48,6 +49,9 @@ pub use anchored_draggable::{
 pub use bring_into_view_spec::{
     BringIntoViewSpec, BringIntoViewSpecEq, DefaultBringIntoViewSpec, LocalBringIntoViewSpec,
     default_calculate_scroll_distance,
+};
+pub use desktop_scroll::{
+    DesktopScrollConfig, DesktopScrollModifiers, DesktopScrollType, DesktopScrollTypeNode, LocalDesktopScrollConfig,
 };
 pub use drag::{DetectAxisDragGestures, DetectDragGestures, DetectDragGesturesAfterLongPress};
 pub(crate) use drag::{await_all_pointers_up_with_slop_detection, pointer_slop};

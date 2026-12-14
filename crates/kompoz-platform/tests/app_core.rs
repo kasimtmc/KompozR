@@ -484,6 +484,12 @@ fn the_platforms_events_are_the_hosts_input() {
     core.handle(&Event::Wheel { x: 10.0, y: 20.0, dx: 0.0, dy: 1.0, modifiers: none, time: -1 });
     core.handle(&Event::Wheel { x: 10.0, y: 20.0, dx: 0.5, dy: -0.25, modifiers: none, time: -1 });
     assert_eq!(taken(&log), ["scroll 15,30 d0,-1", "scroll 15,30 d0.5,0.25"]);
+    // Shift turns a vertical turn sideways, down to the right (Compose for desktop's); a turn with a horizontal part
+    // (macOS's and the browsers', turned already) as it comes.
+    let shift = KeyModifiers::Shift;
+    core.handle(&Event::Wheel { x: 10.0, y: 20.0, dx: 0.0, dy: -1.0, modifiers: shift, time: -1 });
+    core.handle(&Event::Wheel { x: 10.0, y: 20.0, dx: -2.0, dy: 0.0, modifiers: shift, time: -1 });
+    assert_eq!(taken(&log), ["scroll 15,30 d1,-0", "scroll 15,30 d-2,-0"]);
     // Ctrl+wheel zooms (1.1 a notch), Ctrl+Shift+wheel turns (15° a notch); a touchpad pinches.
     core.handle(&Event::Wheel { x: 10.0, y: 20.0, dx: 0.0, dy: 2.0, modifiers: ctrl, time: -1 });
     core.handle(&Event::Wheel { x: 10.0, y: 20.0, dx: 0.0, dy: 1.0, modifiers: ctrl | KeyModifiers::Shift, time: -1 });

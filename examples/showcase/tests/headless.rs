@@ -214,6 +214,7 @@ fn every_component_section_composes() {
         ("ClipboardHistorySection", "Pano geçmişi · ClipboardChangedEffect · tek örnek"),
         ("NotificationsSection", "LocalNotificationManager · bildirimler ve uzun işler"),
         ("MpvSection", "MpvPlayer · rememberMpvPlayerState (libmpv)"),
+        ("MouseScrollSection", "DesktopScrollType · LocalDesktopScrollConfig · Modifier.desktopScrollType"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

@@ -118,6 +118,13 @@ mod notifications {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/notifications.kt");
 }
+// (stage 19: how a mouse scrolls, by the wheel or by a drag)
+mod mouse_scroll {
+    use super::*;
+    use kompoz::prelude::*;
+    use kompoz::ui::window::Dialog;
+    kompoz::kompoz_file!("src/components/mouse_scroll.kt");
+}
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
@@ -217,6 +224,7 @@ pub use list::*;
 pub use main::*;
 pub use material::*;
 pub use media::*;
+pub use mouse_scroll::*;
 pub use mpv::*;
 pub use navigation::*;
 pub use notifications::*;

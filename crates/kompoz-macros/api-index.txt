@@ -749,6 +749,10 @@ kompoz-material3/date_picker kompozable DateRangePickerSample - crates/kompoz-ma
 kompoz-platform/desktop_windows kompozable Desktop - crates/kompoz-platform/tests/desktop_windows.rs
 * kompozable DesktopLayerHole rrr crates/kompoz-media-player/src/surface.rs
 * super DesktopMediaSession - PlatformMediaSession
+* fn DesktopScrollConfig dd crates/kompoz-foundation/src/gestures/desktop_scroll.rs
+* super DesktopScrollTypeElement - ModifierNodeElement
+* super DesktopScrollTypeNode - ModifierNode
+* super DesktopScrollTypeNode - TraversableNode
 * kompozable DesktopVideoLayer rrr crates/kompoz-media-player/src/surface.rs
 * super DestinationBuilder - KtClassOf
 kompoz-material3-adaptive/samples kompozable DetailPaneContent rrrdddr crates/kompoz-material3-adaptive/tests/samples.rs
@@ -1487,6 +1491,8 @@ kompoz-foundation/lazy kompozable KeyedItem r crates/kompoz-foundation/tests/laz
 * super KeylineSnapPositionCalculator - SnapPositionCalculator
 kompoz-runtime/macros kompozable KeywordNamed rr crates/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros lambdas KeywordNamed 2/1:move:F1 crates/kompoz-runtime/tests/macros.rs
+guide-examples/layout kompozable KioskScrolling r docs/guide/examples/rs/layout/mouse_scroll.rs
+guide-examples/layout lambdas KioskScrolling 1/0:content:F0 docs/guide/examples/rs/layout/mouse_scroll.rs
 * super KompozNavGraphNavigator - Navigator
 * super KompozNavigator - Navigator
 * super KompozNavigatorDestination - NavDestination
@@ -2283,6 +2289,7 @@ kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/
 * kompozable PermanentNavigationDrawer rdr crates/kompoz-material3/src/navigation_drawer.rs
 * lambdas PermanentNavigationDrawer 3/0:drawer_content:F0,2:content:F0 crates/kompoz-material3/src/navigation_drawer.rs
 kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - crates/kompoz-material3/tests/navigation_drawer.rs
+guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
 * kompozable Picture rrr crates/kompoz-mpv/src/player.rs
 * super Picture - GraphicsContext
 * kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
@@ -2700,6 +2707,8 @@ kompoz-platform/uia_windows kompozable Screen - crates/kompoz-platform/tests/uia
 * super ScrollableAreaNode - ObserverModifierNode
 * super ScrollableElement - ModifierNodeElement
 kompoz-material3/floating_toolbar kompozable ScrollableHorizontalFloatingToolbarSample - crates/kompoz-material3/tests/floating_toolbar.rs
+* super ScrollableMarkerNode - ModifierNode
+* super ScrollableMarkerNode - TraversableNode
 * super ScrollableNestedScrollConnection - NestedScrollConnection
 * super ScrollableNode - IndirectPointerInputModifierNode
 * super ScrollableNode - KeyInputModifierNode
@@ -3071,6 +3080,8 @@ kompoz-foundation/text_field_value kompozable StringField rr crates/kompoz-found
 * lambdas StringSearchBar 17/1:on_query_change:F1,2:on_search:F1,4:on_active_change:F1,16:content:F0 crates/kompoz-material3/src/search_bar.rs
 * kompozable StringTextField rrdddddddddddddddddddddd crates/kompoz-material3/src/text_field.rs
 * lambdas StringTextField 24/1:on_value_change:F1 crates/kompoz-material3/src/text_field.rs
+guide-examples/layout kompozable StripOverList r docs/guide/examples/tests/layout.rs
+guide-examples/layout lambdas StripOverList 1/0:strip:F0 docs/guide/examples/tests/layout.rs
 * fn Stroke ddddd crates/kompoz-graphics/src/draw_style.rs
 * method Stroke ddd crates/kompoz-ratingbar/src/lib.rs RatingBarStyle
 * kompozable StrokedCheckbox rrrrdddd crates/kompoz-material3/src/checkbox.rs
@@ -4145,6 +4156,7 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * lambdas derived_state_of 1/0:calc:V0 crates/kompoz-runtime/src/derived.rs
 * lambdas derived_state_of_with_policy 2/1:calc:V0 crates/kompoz-runtime/src/derived.rs
 * kompozable desktop_layer r crates/kompoz-media-player/src/surface.rs
+* method desktop_scroll_type rd crates/kompoz-foundation/src/gestures/desktop_scroll.rs Modifier as DesktopScrollModifiers
 * method-lambdas detect_drag_gestures 1/0:on_drag:F2 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
 * method-lambdas detect_drag_gestures_after_long_press 1/0:on_drag:F2 crates/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
 * method-lambdas detect_drag_gestures_with_matcher 2/1:on_drag:F1 crates/kompoz-foundation/src/gestures/drag_matcher.rs PointerInputScopeMatchedDrags
@@ -5596,6 +5608,7 @@ kompoz-runtime/macros fn top_app_bar_colors dd crates/kompoz-runtime/tests/macro
 * method-lambdas with_lock 2/1:action:S0 crates/kompoz-coroutines/src/sync.rs Mutex
 * method-lambdas with_motion_frame_of_reference_placement 1/0:block:f1 crates/kompoz-ui/src/layout/measure.rs PlacementScope
 * method-lambdas with_mutable_snapshot 1/0:block:v0 crates/kompoz-runtime/src/snapshot.rs Snapshot
+* lambdas with_nested_scroll_input 2/1:block:v0 crates/kompoz-ui/src/input/nested_scroll.rs
 * method-lambdas with_no_observations 1/0:block:v0 crates/kompoz-runtime/src/state_observer.rs SnapshotStateObserver
 * method-lambdas with_on_back 1/0:on_back:F0 crates/kompoz-navigation3/src/scene/scene.rs SceneDecoratorStrategyScope
 * method-lambdas with_on_back 1/0:on_back:F0 crates/kompoz-navigation3/src/scene/scene.rs SceneStrategyScope

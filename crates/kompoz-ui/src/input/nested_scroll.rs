@@ -39,6 +39,45 @@ impl NestedScrollSource {
     pub const Wheel: NestedScrollSource = NestedScrollSource::UserInput;
 }
 
+/// KompozR's: the input behind the scroll a nested scroll chain is dispatching, for a connection that treats them
+/// apart ([`current_nested_scroll_input`]); Compose's [`NestedScrollSource`] only says whether it is the user's.
+/// Material's pull to refresh leaves a mouse wheel's scrolls alone: a wheel has no release to refresh or hide its
+/// indicator on.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum NestedScrollInput {
+    /// Anything else: a drag (a finger's, a pen's, a mouse's), a fling, a key, accessibility, an animation.
+    #[default]
+    Other,
+    /// A mouse wheel's turn (a free-spinning wheel's, and a trackpad's scroll where the system gives it as a wheel's).
+    MouseWheel,
+    /// A trackpad's two-finger pan (where the system tells one).
+    Trackpad,
+}
+
+kompoz_runtime::tls::thread_local! {
+    static NESTED_SCROLL_INPUT: std::cell::Cell<NestedScrollInput> =
+        const { std::cell::Cell::new(NestedScrollInput::Other) };
+}
+
+/// KompozR's: the input behind the scroll being dispatched now (in a connection's `on_pre_scroll` and
+/// `on_post_scroll`, and in what a scrollable's state does with it); [`NestedScrollInput::Other`] outside one.
+pub fn current_nested_scroll_input() -> NestedScrollInput {
+    NESTED_SCROLL_INPUT.with(|c| c.get())
+}
+
+/// KompozR's: `block` run as a scroll of `input` (what [`current_nested_scroll_input`] says meanwhile): the wheel's
+/// and the trackpad's scrolling, or a gesture of one's own dispatching through a [`NestedScrollDispatcher`].
+pub fn with_nested_scroll_input<R>(input: NestedScrollInput, block: impl FnOnce() -> R) -> R {
+    struct Restore(NestedScrollInput);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            NESTED_SCROLL_INPUT.with(|c| c.set(self.0));
+        }
+    }
+    let _restore = Restore(NESTED_SCROLL_INPUT.with(|c| c.replace(input)));
+    block()
+}
+
 /// A link of the nested scroll chain (Compose's NestedScrollConnection): it may take part of a scroll before what
 /// is under it does (`on_pre_scroll`), and of what that left (`on_post_scroll`); the same for flings, which take
 /// time (`on_pre_fling`, `on_post_fling` give futures). Each gives back what it used. Nothing, by default.
