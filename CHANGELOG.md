@@ -133,6 +133,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Android: an http(s) subtitle track (`SubtitleTrack(src = "https://…/x.vtt")`) shows: the media modules fetch their
   side files with KompozContent's HTTP client, as the desktops do with theirs (before, the file read as empty and no
   cue was drawn).
+- A filled path's nearly upright side covers the pixels right of it wholly on every GPU: the path renderer's
+  coverage of an edge across a pixel no longer divides the two nearly equal differences it made of the edge's ends
+  (the pixel wholly right of the edge is covered, wholly left of it not, without them; an edge nearly upright across
+  the pixel by its middle). A driver that rearranges that arithmetic (Vulkan lets it) made the ratio far from 1: on an
+  Android phone (an Adreno 750) `Modifier.background(color, MaterialShapes.Sunny.toShape())` at 26 dp showed a darker
+  row from the shape's middle to its first point.
 
 ### Notifications and long jobs
 

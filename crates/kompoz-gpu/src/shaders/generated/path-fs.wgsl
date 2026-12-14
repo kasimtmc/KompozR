@@ -108,19 +108,34 @@ fn fs( _S2 : pixelInput_0, @builtin(position) position_0 : vec4<f32>) -> pixelOu
     {
         from_0 = _S2.edge_0.xy;
     }
-    var _S14 : f32 = from_0.x;
-    var _S15 : f32 = from_0.y;
-    var _S16 : f32 = cell_0.x;
-    var xa_0 : f32 = _S14 + (_S11 - _S15) * dxdy_0 - _S16;
-    var xb_0 : f32 = _S14 + (_S12 - _S15) * dxdy_0 - _S16;
-    var _S17 : f32 = xb_0 - xa_0;
-    if(((abs(_S17)) < 9.9999997473787516e-06f))
+    var near_0 : f32 = from_0.x - cell_0.x;
+    var _S14 : f32 = from_0.y;
+    var xa_0 : f32 = near_0 + (_S11 - _S14) * dxdy_0;
+    var xb_0 : f32 = near_0 + (_S12 - _S14) * dxdy_0;
+    var _S15 : f32 = min(xa_0, xb_0);
+    var _S16 : f32 = max(xa_0, xb_0);
+    if((_S16 <= 0.0f))
     {
-        crossing_0 = saturate(1.0f - xa_0);
+        crossing_0 = 1.0f;
     }
     else
     {
-        crossing_0 = (rampIntegral_0(xb_0) - rampIntegral_0(xa_0)) / _S17;
+        if((_S15 >= 1.0f))
+        {
+            crossing_0 = 0.0f;
+        }
+        else
+        {
+            var _S17 : f32 = _S16 - _S15;
+            if((_S17 < 0.00390625f))
+            {
+                crossing_0 = saturate(1.0f - 0.5f * (xa_0 + xb_0));
+            }
+            else
+            {
+                crossing_0 = (rampIntegral_0(_S16) - rampIntegral_0(_S15)) / _S17;
+            }
+        }
     }
     var _S18 : pixelOutput_0 = pixelOutput_0( vec4<f32>(sign_0 * height_0 * crossing_0, 0.0f, 0.0f, 0.0f) );
     return _S18;
