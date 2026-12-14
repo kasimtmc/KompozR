@@ -65,6 +65,7 @@
 //! comes over it with `focus_on_hover`.
 
 mod authentication;
+mod camera;
 mod clipboard;
 mod desktop;
 mod event_loop;

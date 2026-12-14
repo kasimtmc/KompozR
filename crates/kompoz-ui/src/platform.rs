@@ -580,6 +580,11 @@ pub trait PlatformCallbacks {
         answer.give(crate::authentication::AuthenticationResult::failed(reason, ""));
         None
     }
+    /// (stage 19) The device's cameras ([`Camera`](crate::camera::Camera)'s); none: the platform has none for the
+    /// app.
+    fn camera(&self) -> Option<Rc<dyn crate::camera::PlatformCamera>> {
+        None
+    }
 }
 
 /// The callbacks of a headless host: nothing.

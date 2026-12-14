@@ -8,6 +8,7 @@
 
 pub mod atspi;
 pub mod authentication;
+pub mod camera;
 pub mod curl;
 pub mod dbus;
 pub mod desktop;

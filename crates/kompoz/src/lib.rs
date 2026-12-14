@@ -65,6 +65,8 @@ pub use kompoz_fluent as fluent;
 pub use kompoz_kotstep as kotstep;
 pub use kompoz_ratingbar as ratingbar;
 pub use kompoz_zoomable as zoomable;
+// (stage 19: alexzhirkevich's qrose: QR code painters; QrScanner)
+pub use kompoz_qr as qr;
 // (WP4b: icons)
 pub use kompoz_material_icons_extended as material_icons_extended;
 pub use kompoz_material_ripple as material_ripple;
@@ -240,6 +242,8 @@ pub mod prelude {
     pub use kompoz_kotstep::prelude::*;
     pub use kompoz_ratingbar::prelude::*;
     pub use kompoz_zoomable::prelude::*;
+    // (stage 19: io.github.alexzhirkevich.qrose{,.options,.options.dsl})
+    pub use kompoz_qr::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
     pub use kompoz_material3_adaptive::prelude::*;

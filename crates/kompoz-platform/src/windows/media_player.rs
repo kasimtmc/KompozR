@@ -144,7 +144,7 @@ pub(super) fn media_log(what: impl FnOnce() -> String) {
 
 /// Media Foundation started (and every thread without COM of its own in the process's multithreaded apartment: the
 /// engine's callbacks, the render and reader threads, a test's main thread), or why not.
-fn media_foundation() -> Result<(), &'static str> {
+pub(super) fn media_foundation() -> Result<(), &'static str> {
     static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
     let started = STARTED.get_or_init(|| {
         // SAFETY: plain calls; the MTA's usage cookie is kept for the process's life (never decremented).

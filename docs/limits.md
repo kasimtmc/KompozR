@@ -810,6 +810,32 @@ patterns' translation to each platform's form is tested, how they feel is not.
 - Linux: through feedbackd (phones with Phosh or Plasma Mobile), never run against a real one; nothing on a desktop.
 - Windows: not available. Its `VibrationDevice` is for phones; PCs' haptic touchpads are not reached through it.
 
+## QR codes and the camera
+
+The encoder and the decoder are tested against ISO 18004's example, every version and level, and pictures drawn
+(turned, under perspective, mirrored, light on dark, with a logo over the middle); the camera layer and `QrScanner`'s
+permission flow on a camera of the tests'. No platform's camera code was run against a real camera before this release
+(the Android phone is the first).
+
+- The decoder reads QR codes, not Micro QR or rMQR codes; structured append's parts are read each alone, and FNC1's
+  GS1 data as plain text. Kanji segments are given as bytes (Shift JIS), not decoded.
+- A code needs about 3 px a module in the frame (the least tested; a version 10 code: some 200 px wide); blur and
+  glare are read as far as the local thresholds allow, without the deblurring that ML Kit does.
+- `QrScanner` reads one frame at a time off the UI thread: frames that come meanwhile are shown, not read. It reports
+  the first code a frame has (`decodeQrCodes` gives them all).
+- The cameras: one at a time per app; no torch, zoom, focus or exposure controls; the frames' size is the nearest the
+  camera has to 1280 × 720.
+- Android: the app's manifest has to declare `android.permission.CAMERA`; the permission's rationale is the scanner's
+  own text, after a first no (Android's `shouldShowRequestPermissionRationale`).
+- macOS: an app bundle without `NSCameraUsageDescription` in its Info.plist gets no camera (asking would end it); a
+  program run from a terminal is the terminal's to allow.
+- Linux: V4L2's devices that give YUYV or Motion JPEG (every UVC webcam); the PipeWire camera portal isn't used, so a
+  Flatpak needs `--device=all`. Permission is the device file's: there is no prompt, and `DeniedPermanently` means the
+  user isn't in the `video` group (or the seat's ACL).
+- Windows: Media Foundation's sources; the privacy setting refused reads as `DeniedPermanently`, its page opened by
+  the scanner's button.
+- The web and headless runs: no camera (`LocalCamera.current.isAvailable()` is false; the scanner says so).
+
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;

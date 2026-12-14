@@ -842,6 +842,34 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 - Linux: feedbackd aracılığıyla (Phosh ya da Plasma Mobile telefonlar); gerçeğiyle hiç çalıştırılmadı. Masaüstünde yok.
 - Windows: yok. `VibrationDevice` telefonlar içindir; bilgisayarların titreşimli dokunmatik yüzeylerine ulaşmaz.
 
+## QR kodları ve kamera
+
+Kodlayıcı ve çözücü ISO 18004'ün örneğiyle, her sürüm ve düzeyle ve çizilmiş resimlerle (döndürülmüş, perspektif
+altında, aynalanmış, koyu üstünde açık, ortasında bir logo olan) sınanıyor; kamera katmanı ve `QrScanner`'ın izin akışı
+testlerin kendi kamerasıyla. Hiçbir platformun kamera kodu bu sürümden önce gerçek bir kamerayla çalıştırılmadı (ilki
+Android telefon).
+
+- Çözücü QR kodlarını okur, Micro QR kodlarını okumaz; rMQR, yapılandırılmış eklemenin parçaları (her biri tek başına
+  okunur) ve FNC1'in GS1 anlamı (metin olarak okunur) yoktur. Kanji bölümleri çözülmez, bayt olarak verilir (Shift
+  JIS).
+- Bir kod karede modül başına yaklaşık 3 piksel ister (sınanan en azı; sürüm 10 bir kod: 200 piksel kadar
+  genişlik); bulanıklık ve parlama yerel eşiklerin izin verdiği kadar okunur, ML Kit'in yaptığı bulanıklık gidermesi
+  yoktur.
+- `QrScanner` UI iş parçacığının dışında bir seferde bir kare okur: arada gelen kareler gösterilir, okunmaz. Bir karedeki
+  ilk kodu bildirir (`decodeQrCodes` hepsini verir).
+- Kameralar: uygulama başına bir seferde bir tane; fener, yakınlaştırma, odak ya da pozlama denetimi yoktur; karelerin
+  boyutu kameranın 1280 × 720'ye en yakın olanıdır.
+- Android: `android.permission.CAMERA` iznini uygulamanın kendi bildirim dosyası istemelidir; iznin gerekçesi, ilk
+  "hayır"dan sonra tarayıcının kendi metnidir (Android'in `shouldShowRequestPermissionRationale`'ı).
+- macOS: Info.plist'inde `NSCameraUsageDescription` olmayan bir uygulama paketi kamera alamaz (sormak uygulamayı
+  kapatırdı); uçbirimden çalıştırılan bir programa izni uçbirim verir.
+- Linux: YUYV ya da Motion JPEG veren V4L2 aygıtları (her UVC web kamerası); PipeWire kamera portalı kullanılmaz, bu
+  yüzden bir Flatpak `--device=all` ister. İzin aygıt dosyasınındır: sorulmaz; `DeniedPermanently` kullanıcının `video`
+  grubunda (ya da oturum yerinin ACL'sinde) olmadığı anlamına gelir.
+- Windows: Media Foundation kaynakları; reddeden gizlilik ayarı `DeniedPermanently` olarak görünür, sayfası tarayıcının
+  düğmesiyle açılır.
+- Web ve ekransız çalışma: kamera yok (`LocalCamera.current.isAvailable()` yanlıştır; tarayıcı bunu söyler).
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç

@@ -1577,6 +1577,11 @@ impl PlatformCallbacks for Win32Callbacks {
         super::authentication::authenticate(self.state.hwnd.get().value(), request, answer)
     }
 
+    /// Media Foundation's video capture sources.
+    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
+        super::camera::camera()
+    }
+
     /// The common item dialogs, on a thread of their own, owned by the window (C++'s `showWin32FileDialog`).
     fn file_dialog(
         &self,

@@ -93,6 +93,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_richtext", "Compose Rich Editor"),
             ("kompoz_markdown", "multiplatform-markdown-renderer"),
             ("kompoz_colorpicker", "colorpicker-compose"),
+            ("kompoz_qr", "qrose"),
             ("kompoz_reorderable", "Reorderable"),
             ("kompoz_splitpane", "Compose Multiplatform's SplitPane"),
             ("kompoz_jewel", "Jewel's LazyTree"),

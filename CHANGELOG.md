@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### QR codes and the camera
+
+- `kompoz-qr` (in the facade's prelude; Kotlin's `io.github.alexzhirkevich.qrose` and `plyg.kompozr.qr`): qrose's
+  `rememberQrCodePainter(data) { … }` and `QrCodePainter`, with `QrOptions` and its builders (`shapes`, `colors`,
+  `logo`, `background`), the pixel, ball, frame, logo and code shapes (`QrPixelShape.roundCorners()`,
+  `QrBallShape.circle()`, `QrCodeShape.hexagon()` …), solid, built, random and image brushes, logo paddings, `Auto`'s
+  error correction level; KompozR adds a quiet zone (`quietZone`, 4 modules).
+- A QR encoder and decoder of KompozR's own in pure Rust (ISO/IEC 18004: versions 1–40, levels L/M/Q/H, numeric,
+  alphanumeric, byte and ECI segments, the mask of least penalty; finder and alignment patterns under perspective,
+  Reed–Solomon's correction, UTF-8 and Latin-1 text, light-on-dark and mirrored codes): `QrCode.encodeText`,
+  `decodeQrCode(bitmap)`, `decodeQrCodes`, `decodeQrCodesLuminance`.
+- `QrScanner(onResult, onCancel)`: the camera's preview under a viewfinder, each frame read off the UI thread, each
+  code reported once while it stays in view; the camera's permission asked inside (the rationale after a no, the
+  system's settings after a no for good, looked at again as the app resumes), no camera said, close and back cancel;
+  English and Turkish texts (`QrScannerStrings`). No Play services or ML Kit.
+- kompoz-ui's `LocalCamera` (`Camera`: `permission`, `requestPermission`, `openSettings`, `start`): Camera2 on
+  Android (the permission asked from a transparent activity of KompozR's), AVFoundation on macOS, Media Foundation on
+  Windows, V4L2 on Linux (YUYV and Motion JPEG); frames as luminance and a picture, with their turn and mirroring.
+- The showcase's "QR kodları" section (the code of what is typed; a scan button where there is a camera) and the
+  guide's "QR codes and the camera" (platform services).
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player
