@@ -45,6 +45,38 @@ jobs:
       - run: cargo xtask components-list --check
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
+      # The other generators' output as their sources make it: the Wayland protocols' bindings (from the XML in the
+      # repository) and what is converted from Compose's published sources — material3's tokens and texts, the
+      # adaptive layout's texts, Compose ui's accessibility texts, the material icons. Those sources (pinned
+      # versions, their checksums checked) are fetched from Google's Maven and Maven Central into
+      # ~/.cache/compose-src/ci/, where the generators look (xtask/src/jar.rs); KOMPOZ_COMPOSE_SOURCES_REQUIRED makes
+      # one not found there a failure instead of a skip.
+      - run: cargo xtask wayland --check
+      - name: Compose's sources for the generators, cached
+        id: compose-sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/compose-src/ci
+          key: compose-sources-${{ hashFiles('.github/compose-sources.sha256') }}
+      - name: Compose's sources for the generators (pinned, their checksums checked)
+        if: steps.compose-sources.outputs.cache-hit != 'true'
+        run: |
+          dir="$HOME/.cache/compose-src/ci"
+          mkdir -p "$dir"
+          while read -r sum url; do
+            case "$sum" in '#'* | '') continue ;; esac
+            curl -fsSL --retry 3 -o "$dir/${url##*/}" "$url"
+            echo "$sum  $dir/${url##*/}" | sha256sum -c -
+          done < .github/compose-sources.sha256
+      - name: The generators' --check
+        env:
+          KOMPOZ_COMPOSE_SOURCES_REQUIRED: "1"
+        run: |
+          cargo xtask material3-tokens --check
+          cargo xtask material3-strings --check
+          cargo xtask adaptive-strings --check
+          cargo xtask compose-ui-strings --check
+          cargo xtask material-icons --check
       - run: cargo clippy --workspace --all-targets
       - run: cargo test --workspace
         env:

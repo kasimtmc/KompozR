@@ -43,7 +43,7 @@ Per platform:
 
 ## The xtask commands
 
-`cargo xtask <task>` (`xtask/src/main.rs` lists them all). Those that write committed files have a `--check` (CI runs those of `kotlin-index`, `docs`, `components-list`, `tzdata` and `shaders`); run the writing form when you change what they read:
+`cargo xtask <task>` (`xtask/src/main.rs` lists them all). Those that write committed files have a `--check` (CI runs them all; the Compose sources the Material generators read are fetched there at the versions and checksums of `.github/compose-sources.sha256`, which a generator moved to another version updates); run the writing form when you change what they read:
 
 | Command | Writes | From |
 | --- | --- | --- |

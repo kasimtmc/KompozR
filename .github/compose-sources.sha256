@@ -1,0 +1,9 @@
+# Compose's published sources the generators convert (xtask/src/jar.rs), as CI fetches them: SHA-256, URL. A
+# generator moved to another version changes its line here (the sum of the file it was run on).
+7c9929f2c76f4f9bc9464275e78863c00f6ae5171957e67d86c1fb74b245e40b https://dl.google.com/android/maven2/androidx/compose/material3/material3-android/1.6.0-alpha01/material3-android-1.6.0-alpha01-sources.jar
+3d32c41fffc3e96260099248ab4c297150428af62324717db492bd96bc84e562 https://dl.google.com/android/maven2/androidx/compose/material3/material3-android/1.6.0-alpha01/material3-android-1.6.0-alpha01.aar
+3dadd34754f8b6f43b74b1d320c4941b8defcdacfa6040976d1273efc6682dab https://dl.google.com/android/maven2/androidx/compose/ui/ui-android/1.14.0-alpha01/ui-android-1.14.0-alpha01.aar
+14db888d2f698178799a4c18a58bb134b3e98063c6748c443b339044e0145432 https://dl.google.com/android/maven2/androidx/compose/material/material-icons-core-android/1.7.8/material-icons-core-android-1.7.8-sources.jar
+77b7e782a519a3e074fc91e09d59334ac1b815edd87d2e89c0c9ca7c95678e93 https://dl.google.com/android/maven2/androidx/compose/material/material-icons-extended-android/1.7.8/material-icons-extended-android-1.7.8-sources.jar
+52da606a6304b398122cc255e5d4e50ee229fe88a88d21e515118a6724633d82 https://repo1.maven.org/maven2/org/jetbrains/compose/material3/material3-desktop/1.11.0-alpha07/material3-desktop-1.11.0-alpha07-sources.jar
+865bbf9b1b4eecba36c5e6f604ffcba3b59a2096cd88f3de11fc0fe2cfb3e01a https://repo1.maven.org/maven2/org/jetbrains/compose/material3/adaptive/adaptive-layout-desktop/1.2.0/adaptive-layout-desktop-1.2.0-sources.jar

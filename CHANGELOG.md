@@ -5,6 +5,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Tools
+
+- CI checks every generator's output: `wayland`, `material3-tokens`, `material3-strings`, `adaptive-strings`,
+  `compose-ui-strings` and `material-icons` beside the others, on Compose's sources fetched at pinned versions and
+  checksums (`.github/compose-sources.sha256`); `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` makes a generator whose sources
+  aren't there fail its `--check` instead of skipping.
+
 ### Documentation
 
 - The known limits name Android 14's own dynamic scheme colors as not read (every version takes Android 12's

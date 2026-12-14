@@ -43,7 +43,7 @@ Platformlara göre:
 
 ## xtask komutları
 
-`cargo xtask <görev>` (hepsi `xtask/src/main.rs`'te sayılır). Depoya işlenen dosyalar yazanların bir `--check`'i vardır (sürekli tümleştirme `kotlin-index`, `docs`, `components-list`, `tzdata` ve `shaders` için olanları çalıştırır); okudukları şeyi değiştirdiğinizde yazan biçimi çalıştırın:
+`cargo xtask <görev>` (hepsi `xtask/src/main.rs`'te sayılır). Depoya işlenen dosyalar yazanların bir `--check`'i vardır (sürekli tümleştirme hepsini çalıştırır; Material üreteçlerinin okuduğu Compose kaynakları orada `.github/compose-sources.sha256`'daki sürümler ve sağlama toplamlarıyla indirilir, bir üreteci başka sürüme geçiren o dosyayı da günceller); okudukları şeyi değiştirdiğinizde yazan biçimi çalıştırın:
 
 | Komut | Yazdığı | Kaynağı |
 | --- | --- | --- |
