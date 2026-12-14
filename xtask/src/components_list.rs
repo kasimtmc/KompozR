@@ -111,6 +111,8 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_unstyled", "Compose Unstyled"),
         ],
     ),
+    // (KompozR's own, no port's: their library is none, "")
+    ("motion", &[("kompoz_motion", "")]),
 ];
 
 /// An item of the index, the fields the list needs.
@@ -134,6 +136,8 @@ struct Words {
     state: &'static str,
     follows: &'static str,
     root: &'static str,
+    /// A crate that is KompozR's own, following no library.
+    own: &'static str,
     elsewhere: &'static str,
 }
 
@@ -150,6 +154,7 @@ const EN: Words = Words {
     state: "State and effects",
     follows: "follows",
     root: "(root)",
+    own: "KompozR's own",
     elsewhere: "Besides these, in no index: `kompoz-gpu` (the renderer: Vulkan, Metal, WebGPU), `kompoz-platform`'s \
                 platforms (Wayland, X11, Win32, AppKit, Android, web, headless), `kompoz-preview` (`#[preview]`, \
                 `@Preview`), `kompoz-material-icons-extended` (the extended icons, `Icons.Filled.Tune`), the \
@@ -169,6 +174,7 @@ const TR: Words = Words {
     state: "Durum ve etkiler",
     follows: "karşılığı",
     root: "(kök)",
+    own: "KompozR'ın kendi",
     elsewhere: "Bunların dışında, dizinde olmayanlar: `kompoz-gpu` (çizici: Vulkan, Metal, WebGPU), \
                 `kompoz-platform`'un platformları (Wayland, X11, Win32, AppKit, Android, web, başsız), \
                 `kompoz-preview` (`#[preview]`, `@Preview`), `kompoz-material-icons-extended` (geniş simge takımı, \
@@ -320,7 +326,11 @@ fn render(items: &[Item], words: &Words) -> Result<String, String> {
             if let Some(group) = heading.take() {
                 let _ = writeln!(w, "## {group}\n");
             }
-            let _ = writeln!(w, "### {} — {} {}\n", krate.replace('_', "-"), words.follows, follows);
+            if follows.is_empty() {
+                let _ = writeln!(w, "### {} — {}\n", krate.replace('_', "-"), words.own);
+            } else {
+                let _ = writeln!(w, "### {} — {} {}\n", krate.replace('_', "-"), words.follows, follows);
+            }
             for (title, by_module) in
                 [(words.composables, &list.composables), (words.modifiers, &list.modifiers), (words.state, &list.state)]
             {

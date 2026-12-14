@@ -546,8 +546,8 @@ pub fn GradientCircularProgressIndicator(
 }
 
 /// An indeterminate gradient ring (KompozR's own, a comet): an arc of `sweep_angle` degrees fading from `color` at its
-/// head to `tail_color` at its tail, going round every `rotation_duration_millis` over its `track_color` ring
-/// (transparent by default). It tells accessibility an indeterminate progress.
+/// head to `tail_color` at its tail (`color` faded out by default), going round every `rotation_duration_millis`
+/// over its `track_color` ring (transparent by default). It tells accessibility an indeterminate progress.
 ///
 /// Kotlin: `GradientCircularProgressIndicator(modifier: Modifier, sweepAngle: Float)`
 #[kompozable]
@@ -555,7 +555,7 @@ pub fn GradientCircularProgressIndicator(
 pub fn IndeterminateGradientCircularProgressIndicator(
     #[default(Modifier)] modifier: Modifier,
     #[default(MotionIndicatorDefaults.color())] color: Color,
-    #[default(Color::Transparent)] tail_color: Color,
+    #[default(named_args!(color.copy(alpha = 0.0)))] tail_color: Color,
     #[default(Color::Transparent)] track_color: Color,
     #[default(MotionIndicatorDefaults::CircularStrokeWidth)] stroke_width: Dp,
     #[default(StrokeCap::Round)] stroke_cap: StrokeCap,

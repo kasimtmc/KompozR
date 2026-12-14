@@ -27,6 +27,7 @@ val componentGroups: List<ComponentGroup> = listOf(
     // (stage 19: the last groups, the sections before them shot as they were)
     ComponentGroup("Resim içinde resim", listOf("PictureInPictureSection")),
     ComponentGroup("mpv", listOf("MpvSection")),
+    ComponentGroup("Hareket", listOf("MotionIndicatorsSection", "MotionThumbsSection", "TrackMarksSection")),
 )
 
 // A section by its name.
@@ -122,6 +123,9 @@ fun ComponentSection(name: String) {
         "NotificationsSection" -> NotificationsSection()
         "PictureInPictureSection" -> PictureInPictureSection()
         "MpvSection" -> MpvSection()
+        "MotionIndicatorsSection" -> MotionIndicatorsSection()
+        "MotionThumbsSection" -> MotionThumbsSection()
+        "TrackMarksSection" -> TrackMarksSection()
     }
 }
 

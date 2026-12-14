@@ -3536,6 +3536,7 @@ kompoz-foundation/text_input kompozable UndoStatus r crates/kompoz-foundation/te
 * kompozable UnstyledDisclosureButton ddddddr crates/kompoz-unstyled/src/disclosure.rs
 * lambdas UnstyledDisclosureButton 7/6:content:F0 crates/kompoz-unstyled/src/disclosure.rs
 kompoz-runtime/runtime kompozable UpdatedReader rr crates/kompoz-runtime/tests/runtime.rs
+guide-examples/material3 kompozable UploadScreen r docs/guide/examples/rs/material3/motion.rs
 * super UriDeepLinkMatcher - DeepLinkMatcher
 * super UriMatchResult - MatchResultOf
 * super UseMinConstraints - MeasurePolicy
