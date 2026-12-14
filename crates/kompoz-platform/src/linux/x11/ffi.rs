@@ -905,6 +905,24 @@ struct ShapeFunctions {
     combine_rectangles: unsafe extern "C" fn(D, Window, c_int, c_int, c_int, *mut XRectangle, c_int, c_int, c_int),
 }
 
+/// (stage 19 WP-N) libXext's sync counters (the X Synchronization extension): what `_NET_WM_SYNC_REQUEST` sets.
+struct SyncFunctions {
+    query_extension: unsafe extern "C" fn(D, *mut c_int, *mut c_int) -> Bool,
+    initialize: unsafe extern "C" fn(D, *mut c_int, *mut c_int) -> Status,
+    create_counter: unsafe extern "C" fn(D, XSyncValue) -> Xid,
+    set_counter: unsafe extern "C" fn(D, Xid, XSyncValue) -> Status,
+    destroy_counter: unsafe extern "C" fn(D, Xid) -> Status,
+    query_counter: unsafe extern "C" fn(D, Xid, *mut XSyncValue) -> Status,
+}
+
+/// A sync counter's value (sync.h's `XSyncValue`: its high half signed, its low half not).
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct XSyncValue {
+    hi: c_int,
+    lo: c_uint,
+}
+
 /// (stage 19) libXfixes' selections followed.
 struct FixesFunctions {
     query_extension: unsafe extern "C" fn(D, *mut c_int, *mut c_int) -> Bool,
@@ -932,6 +950,8 @@ struct Xlib {
     fixes: Option<FixesFunctions>,
     /// libXext's shapes.
     shape: Option<ShapeFunctions>,
+    /// (stage 19 WP-N) libXext's sync counters.
+    sync: Option<SyncFunctions>,
     /// libX11-xcb's `XGetXCBConnection` (the keyboard's keymap through xkbcommon-x11).
     xcb_connection: Option<unsafe extern "C" fn(D) -> *mut c_void>,
     _libraries: Vec<Library>,
@@ -1090,6 +1110,19 @@ impl Xlib {
                 })
             }
         });
+        let sync = xext.as_ref().and_then(|l| {
+            // SAFETY: as above, sync.h's signatures (an XSyncValue passed by value, as its C functions take it).
+            unsafe {
+                Some(SyncFunctions {
+                    query_extension: function(l, c"XSyncQueryExtension").ok()?,
+                    initialize: function(l, c"XSyncInitialize").ok()?,
+                    create_counter: function(l, c"XSyncCreateCounter").ok()?,
+                    set_counter: function(l, c"XSyncSetCounter").ok()?,
+                    destroy_counter: function(l, c"XSyncDestroyCounter").ok()?,
+                    query_counter: function(l, c"XSyncQueryCounter").ok()?,
+                })
+            }
+        });
         let xcb = Library::open(&["libX11-xcb.so.1", "libX11-xcb.so"]).ok();
         // SAFETY: Xlib-xcb.h's signature (an xcb_connection_t* as a pointer).
         let xcb_connection = xcb.as_ref().and_then(|l| unsafe { function(l, c"XGetXCBConnection") }.ok());
@@ -1099,7 +1132,7 @@ impl Xlib {
         if unsafe { (x.init_threads)() } == 0 {
             return Err("Xlib can't be used from several threads".into());
         }
-        Ok(Xlib { x, xi: xi_functions, xcursor_load, randr, fixes, shape, xcb_connection, _libraries: libraries })
+        Ok(Xlib { x, xi: xi_functions, xcursor_load, randr, fixes, shape, sync, xcb_connection, _libraries: libraries })
     }
 }
 
@@ -2361,6 +2394,47 @@ impl Display {
             (self.x.x.clear_window)(self.raw, w.window);
         }
         drop(data);
+    }
+
+    /// (stage 19 WP-N) A new sync counter at 0 (`_NET_WM_SYNC_REQUEST_COUNTER`'s), if the library and the server have
+    /// the X Synchronization extension.
+    pub fn create_sync_counter(&self) -> Option<Xid> {
+        let sync = self.x.sync.as_ref()?;
+        let (mut event, mut error, mut major, mut minor) = (0, 0, 0, 0);
+        // SAFETY: the display is open; the out pointers are valid locals; the value is passed by value.
+        unsafe {
+            if (sync.query_extension)(self.raw, &mut event, &mut error) == 0
+                || (sync.initialize)(self.raw, &mut major, &mut minor) == 0
+            {
+                return None;
+            }
+            let counter = (sync.create_counter)(self.raw, XSyncValue { hi: 0, lo: 0 });
+            (counter != 0).then_some(counter)
+        }
+    }
+
+    /// Sets `counter` to `value` (the window manager waiting on it told the frame it asked for is drawn).
+    pub fn set_sync_counter(&self, counter: Xid, value: i64) {
+        let Some(sync) = self.x.sync.as_ref() else { return };
+        let value = XSyncValue { hi: (value >> 32) as c_int, lo: value as u32 as c_uint };
+        // SAFETY: the display is open; `counter` is one of ours (an X error is ignored if it isn't).
+        unsafe { (sync.set_counter)(self.raw, counter, value) };
+    }
+
+    /// `counter`'s value (none: no such counter, or no sync extension).
+    pub fn query_sync_counter(&self, counter: Xid) -> Option<i64> {
+        let sync = self.x.sync.as_ref()?;
+        let mut value = XSyncValue { hi: 0, lo: 0 };
+        // SAFETY: the display is open; `value` is a valid local the call fills.
+        let ok = unsafe { (sync.query_counter)(self.raw, counter, &mut value) } != 0;
+        ok.then(|| (i64::from(value.hi) << 32) | i64::from(value.lo))
+    }
+
+    /// Destroys `counter`.
+    pub fn destroy_sync_counter(&self, counter: Xid) {
+        let Some(sync) = self.x.sync.as_ref() else { return };
+        // SAFETY: as above.
+        unsafe { (sync.destroy_counter)(self.raw, counter) };
     }
 
     /// Whether libXext's shapes can be set (the library and the server's extension).

@@ -486,6 +486,17 @@ impl WindowMessage {
         info.ptMaxTrackSize = POINT { x: width, y: height };
     }
 
+    /// (stage 19) WM_GETMINMAXINFO answered: the window's least size as the user drags it, `width` × `height` (its
+    /// frame's).
+    pub fn set_min_track_size(&self, width: i32, height: i32) {
+        if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_GETMINMAXINFO || self.l == 0 {
+            return;
+        }
+        // SAFETY: as `set_max_track_size`'s.
+        let info = unsafe { &mut *(self.l as *mut ::windows::Win32::UI::WindowsAndMessaging::MINMAXINFO) };
+        info.ptMinTrackSize = POINT { x: width.max(info.ptMinTrackSize.x), y: height.max(info.ptMinTrackSize.y) };
+    }
+
     /// (stage 19) WM_SIZING's rectangle (the window's as the user drags its edge, on the screen).
     pub fn sizing_rect(&self) -> Option<Rect> {
         if self.id != ::windows::Win32::UI::WindowsAndMessaging::WM_SIZING || self.l == 0 {

@@ -557,6 +557,8 @@ pub struct WindowState {
     menu: RefCell<Option<(Menu, MenuModel)>>,
     accelerators: RefCell<Option<Accelerators>>,
     resizable: Cell<bool>,
+    /// (stage 19) The least size its content needs, client px (none: none of the app's): its least track size.
+    min_size: Cell<Option<(i32, i32)>>,
     /// What full screen left: its styles and its rectangle, to go back to.
     windowed: Cell<Option<(u32, u32, sys::Rect)>>,
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to), its aspect ratio (kept as
@@ -619,6 +621,7 @@ impl WindowState {
             menu: RefCell::new(None),
             accelerators: RefCell::new(None),
             resizable: Cell::new(true),
+            min_size: Cell::new(None),
             windowed: Cell::new(None),
             pip: Cell::new(None),
             icon: RefCell::new(None),
@@ -1262,6 +1265,15 @@ impl WindowHandler for WindowState {
                 // (Its size the app's to choose, larger than the screen too, as Compose Desktop's windows can be: a
                 // test's taller window on a small CI screen.)
                 m.set_max_track_size(MAX_SIZE, MAX_SIZE);
+                // (stage 19) The least size its content needs, its frame added (not full screen, nor
+                // picture-in-picture: their sizes are their own).
+                if let Some((w, h)) = self.min_size.get()
+                    && self.windowed.get().is_none()
+                    && self.pip.get().is_none()
+                {
+                    let (fw, fh) = self.outer_size(hwnd, w, h);
+                    m.set_min_track_size(fw, fh);
+                }
                 // (A popup maximized over its monitor's work area, not over the taskbar too.)
                 if self.popup()
                     && self.windowed.get().is_none()
@@ -2211,6 +2223,11 @@ impl Platform for Win32Window {
         if self.state.frame.get() == Frame::Own {
             self.state.push(Event::MetricsChanged); // (the title bar's Maximize there or not)
         }
+    }
+
+    /// (stage 19) Its least track size (WM_GETMINMAXINFO's: Windows' points are its pixels), the frame added there.
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        self.state.min_size.set(size);
     }
 
     fn set_always_on_top(&mut self, on_top: bool) {

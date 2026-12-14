@@ -97,6 +97,12 @@ define_class!(
             let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
             if let Some(state) = self.state() {
                 state.frame_changed(self);
+                // (stage 19 WP-N) While the user drags the window's edge, the frame of the new size drawn before
+                // AppKit shows the window at it (the frames are waited for while it is resized): never the last one
+                // at the old size, stretched or cut. Not stepped from inside a step (the stepper skips it).
+                if self.inLiveResize() {
+                    state.step_frame();
+                }
             }
         }
 
@@ -555,6 +561,18 @@ impl KompozView {
             metal.setFrame(root.bounds());
             root.addSublayer(&metal);
         }
+        // (stage 19 WP-N) A drawable of another size than the layer (the frame of a resize not drawn yet) shown at its
+        // size from the window's top left, as the app lays out, not stretched to the layer (CALayer's default): the
+        // window's background in what it doesn't cover for that moment. (Top and bottom swap in flipped content.)
+        // SAFETY: Core Animation's constant strings, valid for the process.
+        let gravity = unsafe {
+            if metal.contentsAreFlipped() {
+                objc2_quartz_core::kCAGravityBottomLeft
+            } else {
+                objc2_quartz_core::kCAGravityTopLeft
+            }
+        };
+        metal.setContentsGravity(gravity);
         view
     }
 

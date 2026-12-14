@@ -536,6 +536,13 @@ pub trait PlatformCallbacks {
     fn set_recents_screenshot_enabled(&self, enabled: bool) {
         let _ = enabled;
     }
+    /// (stage 19, KompozR's own) The least size the content of `owner` (a `SmoothScaling`'s layout: its number) needs
+    /// the window to be, px of the window's content, title bar and all; none: it asks no longer (it left the tree).
+    /// A desktop keeps the largest its owners ask as the window's minimum size (the size the user can't drag it
+    /// under); a platform whose windows the system sizes keeps none.
+    fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
+        let _ = (owner, size);
+    }
     /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
     /// macOS and the web); none for a headless host.
     fn native_window(&self) -> Option<NativeWindow> {

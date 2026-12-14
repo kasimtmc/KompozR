@@ -1348,10 +1348,18 @@ impl MeasurePolicy for SubcomposeMeasurePolicy {
         }))
     }
 
-    fn min_intrinsic_width(&self, _: &IntrinsicMeasureScope, _: &[&dyn IntrinsicMeasurable], _: i32) -> i32 {
+    // (stage 19) Asked for a content's needs (a window's minimum: `with_content_needs`), its composed children's
+    // sizes as a box's; else Compose's panic.
+    fn min_intrinsic_width(&self, _: &IntrinsicMeasureScope, children: &[&dyn IntrinsicMeasurable], h: i32) -> i32 {
+        if super::asking_content_needs() {
+            return children.iter().map(|c| c.min_intrinsic_width(h)).max().unwrap_or(0);
+        }
         panic!("{NoIntrinsicsMessage}")
     }
-    fn min_intrinsic_height(&self, _: &IntrinsicMeasureScope, _: &[&dyn IntrinsicMeasurable], _: i32) -> i32 {
+    fn min_intrinsic_height(&self, _: &IntrinsicMeasureScope, children: &[&dyn IntrinsicMeasurable], w: i32) -> i32 {
+        if super::asking_content_needs() {
+            return children.iter().map(|c| c.min_intrinsic_height(w)).max().unwrap_or(0);
+        }
         panic!("{NoIntrinsicsMessage}")
     }
     fn max_intrinsic_width(&self, _: &IntrinsicMeasureScope, _: &[&dyn IntrinsicMeasurable], _: i32) -> i32 {
