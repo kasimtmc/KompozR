@@ -770,6 +770,34 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - `MediaControlService` olaylarını türleriyle (`MediaControlEvent`) iletir, Nucleus'un yerel köprülerinin JNI'dan
   geçirdiği JSON olarak değil.
 
+## mpv
+
+- libmpv KompozR ile gelmez: uygulamanın kullanıcıları onu kurar (Linux'un `mpv`/`libmpv` paketi; Windows'ta
+  uygulamanın yanında ya da `PATH`'te `libmpv-2.dll`; macOS'ta Homebrew'un `mpv`'si), ya da uygulama kendi kopyasını
+  getirip onu `KOMPOZ_MPV_LIBRARY` ile adlandırır. Yalnızca libmpv 2 (istemci API'si 2.x) yüklenir.
+- Android'de ve web'de mpv yoktur: oradaki `MpvPlayerState` kullanılamaz (`error`'ı nedenini söyler), `MpvPlayer` bunu
+  kendi yerinde gösterir. Onlarda KompozR'ın kendi medya motoru oynatır.
+- Windows ve macOS: burada yalnızca derlendi ve sahte mpv ile denendi (onlarda gerçek bir libmpv'ye karşı henüz
+  çalıştırılmadı). Resmi mpv'nin yazılım çizicisi (işlemcinin) çizer, büyük videolarda yavaştır; mpv'nin Direct3D 11
+  render API'si ve bir OpenGL/Metal yolu kullanılmaz, `MpvSurfaceType.NativeLayer` orada `Texture`'dır (mpv o
+  platformların katmanlarına çizemez).
+- Linux, `Texture`: kareler KompozR'ın çizicisine, mpv'nin EGL aygıtı çizicinin GPU'su olduğunda ve çizici sürücünün
+  biçimini ve değiştiricisini içe aldığında (her boyut için denetlenir) dmabuf olarak gider; yoksa her kare belleğe geri
+  okunup yüklenir (her yönde bir kopya). mpv resmi gösterildiği boyutta çizer, bir kenarı en çok 8192 piksel.
+- Linux, `NativeLayer`: X11'de katmanın penceresinde mpv'nin kendi `gpu` çıkışıdır: KompozR'ın kırpmaları, dönüşümleri
+  ve saydamlığı ona ulaşmaz, uygulamanın üzerine çizdiği onu keser (X11'in şekli), kareleri KompozR değil mpv
+  zamanlar. Wayland'de alt yüzey KompozR'ın hiçbir şeyiyle eşzamanlanmaz (desync): bir boyut değişiminde bir an eski
+  boyutta bir kare görünebilir. Katman yapılamadığında ya da Wayland'de EGL başarısız olduğunda `Texture`'a döner.
+- Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); bu arada kompoze edilen
+  ikincisi hiçbir şey göstermez.
+- Durumun özellikleri mpv'nin iş parçacığından UI iş parçacığının olay pompasıyla gelir: bir kompozisyon onları mpv'den
+  bir kare kadar sonra görür. `property(name)` bir özelliği durum yaşadıkça izler (hiçbir kompozisyon artık okumadığında
+  mpv'nin gözlemcileri kaldırılmaz).
+- Donanım çözme açıkken (varsayılan, `hwdec=auto-safe`) mpv'nin render API'si oynatıcının bağlamı yapılırken
+  donanım çözücülerinin birlikte çalışma katmanlarını yükler: uyuyan bir GPU'da (bir dizüstünün NVIDIA'sı, CUDA'nınki)
+  bu ilk resimden önce saniyeler sürebilir (mpv bu arada oynamayı sürdürür). `hwdec=no` hiçbirini yüklemez (onunla
+  `gpu-hwdec-interop=no`); sonradan çalışırken açılan `hwdec` o zaman belleğe çözer (`*-copy`).
+
 ## Çizelgeler
 
 `kompoz-vico`'da Vico 3.x'in çizgi, sütun ve mum çizelgeleri ile pastaları; kaydırma, yakınlaştırma, işaretleyiciler,

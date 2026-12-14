@@ -1121,3 +1121,126 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
 
 The export runs on Android (MediaCodec and MediaMuxer); other platforms tell the listener's `on_error` it isn't
 supported there yet (see the limits).
+
+## mpv in the window
+
+`kompoz::mpv` plays with [mpv](https://mpv.io) instead of KompozR's own media engine: every format, filter, subtitle
+renderer and option mpv has, its picture inside the app's window. libmpv isn't linked: it is loaded as the app runs
+(`libmpv.so.2`; `libmpv-2.dll` on Windows; `libmpv.2.dylib` on macOS, Homebrew's places too), so an app builds and
+runs where it isn't installed, and says so there. `KOMPOZ_MPV_LIBRARY=<file>` loads another file (a copy beside the
+app), `KOMPOZ_NO_MPV=1` none.
+
+`rememberMpvPlayerState(options)` makes an mpv instance for as long as the composition holds it (its options set
+before it starts, over KompozR's defaults), `MpvPlayer(state)` shows its video. The state follows mpv's properties as
+states a composition reads (`timePos`, `duration`, `progress`, `isPaused`, `isPlaying`, `eofReached`, `isIdle`,
+`isBuffering`, `isSeekable`, `volume`, `isMuted`, `speed`, `videoWidth`, `videoHeight`, `mediaTitle`, `path`), and
+`property(name)` any other one, observed from its first read. Its controls are mpv's commands: `load`, `append`,
+`play`, `pause`, `togglePause`, `stop`, `seekTo`, `seekBy`, `seekToPercent`, `next`, `previous`, and setting `volume`,
+`isMuted`, `speed`, `isPaused`. For the rest, mpv's own API: `command(listOf(…))` and `setProperty(name, value)`
+(values are `MpvNode`s: strings, flags, numbers, lists and maps), `commandAsync` awaiting a command's result,
+`events` (a flow of mpv's events: file loaded, end of file and why, seeks, log messages…), and `state.mpv` for the
+instance itself. A command mpv refuses, or a file it can't play, is the state's `error`.
+
+<!-- example: kt/platform/mpv.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.mpv.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
+// position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
+// loaded the player says why in its place.
+@Kompozable
+fun MpvScreen(url: String) {
+    val mpv = rememberMpvPlayerState(mapOf("hwdec" to "auto-safe", "sub-auto" to "fuzzy"))
+    LaunchedEffect(url) { mpv.load(url) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
+        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        Row {
+            Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
+            Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }
+            Text("${mpv.timePos.toInt()} / ${mpv.duration.toInt()} s · ${mpv.property("video-codec").asStr() ?: ""}")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/mpv.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
+// position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
+// loaded the player says why in its place.
+#[kompozable]
+pub fn MpvScreen(url: String) {
+    let options = [("hwdec", "auto-safe"), ("sub-auto", "fuzzy")].map(|(k, v)| (k.to_string(), v.to_string()));
+    let mpv = remember_mpv_player_state(options.into_iter().collect());
+    LaunchedEffect(url.clone(), {
+        let (mpv, url) = (mpv.clone(), url.clone());
+        async move { mpv.load(url) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            MpvPlayer(
+                mpv.clone(),
+                modifier = Modifier.fill_max_width().weight(1.0),
+                surface_type = MpvSurfaceType::Texture,
+            );
+            let m = mpv.clone();
+            Slider(
+                value = mpv.progress(),
+                on_value_change = move |p: f32| m.seek_to_percent(f64::from(p) * 100.0),
+                enabled = mpv.is_seekable(),
+            );
+            Row(content = || {
+                let m = mpv.clone();
+                Button(
+                    on_click = move || m.toggle_pause(),
+                    content = || {
+                        Text(if mpv.is_paused() { "Play" } else { "Pause" });
+                    },
+                );
+                let m = mpv.clone();
+                Button(
+                    on_click = move || {
+                        m.command(vec!["cycle", "sub"]);
+                    },
+                    content = || Text("Subtitles"),
+                );
+                let codec = mpv.property("video-codec");
+                Text(format!(
+                    "{} / {} s · {}",
+                    mpv.time_pos() as i32,
+                    mpv.duration() as i32,
+                    codec.as_str().unwrap_or_default()
+                ));
+            });
+        },
+    );
+}
+```
+
+How the picture is shown is `surfaceType`, as `VideoPlayerSurface`'s:
+
+- **`MpvSurfaceType.Texture`** (the default): mpv's render API draws each frame at the size it is shown at, into a
+  picture KompozR draws as its content — clipped, faded, transformed and drawn over like anything else. On Linux it
+  draws with OpenGL into dmabufs KompozR's Vulkan renderer imports (no copy; on the renderer's GPU), else into a
+  texture read back into memory; on Windows and macOS mpv's software renderer draws it (the CPU's: fine for small
+  videos, slow for large ones). `state.videoOutput` says which.
+- **`MpvSurfaceType.NativeLayer`**: the picture in a native layer of the window's, composited by the system, the
+  composable a hole over it (what the app draws over it shows over the picture; KompozR's clips, transforms and alpha
+  don't reach it). On X11 it is mpv's own window inside the layer (mpv's `wid`: its own video output, its own
+  timing and hardware decoding); on Wayland a subsurface of the layer's that mpv's render API draws into through EGL.
+  Elsewhere, or where the layer can't be made, it is `Texture`.
+
+One `MpvPlayer` shows a state's video at a time (mpv has one video output); while none shows it, mpv plays on
+without a picture (`vo=null`). Hardware decoding is mpv's (`hwdec=auto-safe` by default); mpv's own keyboard and mouse
+bindings and on-screen controller are off: the app's UI drives it. mpv is a desktop player: on Android and the web
+`load` fails, `isMpvAvailable()` is `false` and `mpvUnavailableReason()` says why (KompozR's own engine plays there).

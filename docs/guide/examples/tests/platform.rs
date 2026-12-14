@@ -30,6 +30,7 @@ mod kotlin {
     kompoz_file!("kt/platform/media_engine.kt");
     kompoz_file!("kt/platform/media_probe.kt");
     kompoz_file!("kt/platform/software_decoders.kt");
+    kompoz_file!("kt/platform/mpv.kt");
 }
 
 #[path = "../rs/platform/authentication.rs"]
@@ -46,6 +47,8 @@ mod haptics;
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
 mod media_probe;
+#[path = "../rs/platform/mpv.rs"]
+mod mpv;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
 #[path = "../rs/platform/video.rs"]
@@ -527,6 +530,37 @@ fn authentication_rust() {
     locked_note(kompozable_lambda!(|| authentication::LockedNote("the secret".to_string())));
 }
 
+/// (stage 19) mpv's player: its controls there; where libmpv loads, a test source played (no sound: lavfi's
+/// pattern), its length shown as mpv tells it; where it doesn't, the player saying why in its place.
+fn mpv_plays(content: impl kompoz::runtime::Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("Subtitles").assert_exists();
+    match kompoz::mpv::mpv_unavailable_reason() {
+        Some(why) => {
+            rule.on_node_with_text(&why).assert_exists();
+        }
+        None => {
+            // (mpv's events read on the UI thread, the length shown as they come; lavfi's 3 s are 2.96: shown as 2)
+            let shown = || named_args!(rule.on_all_nodes_with_text("/ 2 s", substring = true)).len() == 1;
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            while !shown() && std::time::Instant::now() < end {
+                rule.wait_for_idle();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert!(shown(), "the length isn't shown: {:?}", rule.drawn_texts());
+        }
+    }
+}
+
+const TEST_SOURCE: &str = "av://lavfi:testsrc2=size=320x180:rate=25:duration=3";
+
+fn mpv_kotlin() {
+    mpv_plays(kompozable_lambda!(|| kotlin::MpvScreen(TEST_SOURCE.to_string())));
+}
+fn mpv_rust() {
+    mpv_plays(kompozable_lambda!(|| mpv::MpvScreen(TEST_SOURCE.to_string())));
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -550,4 +584,6 @@ guide_examples::checks!(
     media_probe_rust,
     software_decoders_kotlin,
     software_decoders_rust,
+    mpv_kotlin,
+    mpv_rust,
 );

@@ -1129,3 +1129,128 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
 
 Dışa aktarma Android'de çalışır (MediaCodec ve MediaMuxer); öteki platformlar dinleyicinin `on_error`'ına orada henüz
 desteklenmediğini söyler (sınırlara bakın).
+
+## Pencerenin içinde mpv
+
+`kompoz::mpv`, KompozR'ın kendi medya motoru yerine [mpv](https://mpv.io) ile oynatır: mpv'nin bütün biçimleri,
+süzgeçleri, altyazı çizicisi ve seçenekleri, resmi uygulamanın penceresinin içinde. libmpv bağlanmaz: uygulama
+çalışırken yüklenir (`libmpv.so.2`; Windows'ta `libmpv-2.dll`; macOS'ta `libmpv.2.dylib`, Homebrew'un yerleri de),
+böylece bir uygulama kurulu olmadığı yerde de derlenir ve çalışır, orada bunu söyler. `KOMPOZ_MPV_LIBRARY=<dosya>`
+başka bir dosyayı yükler (uygulamanın yanındaki bir kopya), `KOMPOZ_NO_MPV=1` hiçbirini.
+
+`rememberMpvPlayerState(options)` kompozisyon onu tuttukça yaşayan bir mpv örneği yapar (seçenekleri o başlamadan,
+KompozR'ın varsayılanlarının üzerine konur), `MpvPlayer(state)` videosunu gösterir. Durum, mpv'nin özelliklerini bir
+kompozisyonun okuduğu durumlar olarak izler (`timePos`, `duration`, `progress`, `isPaused`, `isPlaying`, `eofReached`,
+`isIdle`, `isBuffering`, `isSeekable`, `volume`, `isMuted`, `speed`, `videoWidth`, `videoHeight`, `mediaTitle`,
+`path`), `property(name)` de herhangi bir başkasını, ilk okunuşundan başlayarak. Denetimleri mpv'nin komutlarıdır:
+`load`, `append`, `play`, `pause`, `togglePause`, `stop`, `seekTo`, `seekBy`, `seekToPercent`, `next`, `previous`;
+`volume`, `isMuted`, `speed`, `isPaused` atanabilir. Gerisi için mpv'nin kendi API'si: `command(listOf(…))` ve
+`setProperty(name, value)` (değerler `MpvNode`'dur: metinler, bayraklar, sayılar, listeler ve eşlemler), bir komutun
+sonucunu bekleyen `commandAsync`, `events` (mpv'nin olaylarının akışı: dosya yüklendi, dosyanın sonu ve nedeni,
+atlamalar, günlük iletileri…) ve örneğin kendisi için `state.mpv`. mpv'nin reddettiği bir komut ya da oynatamadığı bir
+dosya durumun `error`'ıdır.
+
+<!-- example: kt/platform/mpv.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.mpv.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
+// position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
+// loaded the player says why in its place.
+@Kompozable
+fun MpvScreen(url: String) {
+    val mpv = rememberMpvPlayerState(mapOf("hwdec" to "auto-safe", "sub-auto" to "fuzzy"))
+    LaunchedEffect(url) { mpv.load(url) }
+    Column(modifier = Modifier.fillMaxSize()) {
+        MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
+        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        Row {
+            Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
+            Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }
+            Text("${mpv.timePos.toInt()} / ${mpv.duration.toInt()} s · ${mpv.property("video-codec").asStr() ?: ""}")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/mpv.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A video played by mpv in the window: libmpv loaded as the app runs, the picture drawn as the app's content, the
+// position and the pause followed as states, a property and a command of mpv's own at hand. Where libmpv can't be
+// loaded the player says why in its place.
+#[kompozable]
+pub fn MpvScreen(url: String) {
+    let options = [("hwdec", "auto-safe"), ("sub-auto", "fuzzy")].map(|(k, v)| (k.to_string(), v.to_string()));
+    let mpv = remember_mpv_player_state(options.into_iter().collect());
+    LaunchedEffect(url.clone(), {
+        let (mpv, url) = (mpv.clone(), url.clone());
+        async move { mpv.load(url) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            MpvPlayer(
+                mpv.clone(),
+                modifier = Modifier.fill_max_width().weight(1.0),
+                surface_type = MpvSurfaceType::Texture,
+            );
+            let m = mpv.clone();
+            Slider(
+                value = mpv.progress(),
+                on_value_change = move |p: f32| m.seek_to_percent(f64::from(p) * 100.0),
+                enabled = mpv.is_seekable(),
+            );
+            Row(content = || {
+                let m = mpv.clone();
+                Button(
+                    on_click = move || m.toggle_pause(),
+                    content = || {
+                        Text(if mpv.is_paused() { "Play" } else { "Pause" });
+                    },
+                );
+                let m = mpv.clone();
+                Button(
+                    on_click = move || {
+                        m.command(vec!["cycle", "sub"]);
+                    },
+                    content = || Text("Subtitles"),
+                );
+                let codec = mpv.property("video-codec");
+                Text(format!(
+                    "{} / {} s · {}",
+                    mpv.time_pos() as i32,
+                    mpv.duration() as i32,
+                    codec.as_str().unwrap_or_default()
+                ));
+            });
+        },
+    );
+}
+```
+
+Resmin nasıl gösterildiğini `VideoPlayerSurface`'inki gibi `surfaceType` söyler:
+
+- **`MpvSurfaceType.Texture`** (varsayılan): mpv'nin render API'si her kareyi gösterildiği boyutta, KompozR'ın içerik
+  olarak çizdiği bir resme çizer — başka her şey gibi kırpılır, soldurulur, dönüştürülür, üzerine çizilir. Linux'ta
+  OpenGL ile KompozR'ın Vulkan çizicisinin içe aldığı dmabuf'lara çizer (kopyasız; çizicinin GPU'sunda), olmazsa belleğe
+  geri okunan bir dokuya; Windows ve macOS'ta mpv'nin yazılım çizicisi çizer (işlemcinin: küçük videolara yeter,
+  büyüklerde yavaştır). Hangisi olduğunu `state.videoOutput` söyler.
+- **`MpvSurfaceType.NativeLayer`**: resim pencerenin yerel bir katmanında, sistemin birleştirdiği; composable onun
+  üzerinde bir deliktir (uygulamanın üzerine çizdiği resmin üzerinde görünür; KompozR'ın kırpmaları, dönüşümleri ve
+  saydamlığı ona ulaşmaz). X11'de katmanın içinde mpv'nin kendi penceresidir (mpv'nin `wid`'i: kendi video çıkışı,
+  kendi zamanlaması ve donanım çözmesi); Wayland'de katmanın, mpv'nin render API'sinin EGL ile içine çizdiği bir alt
+  yüzeyi. Başka yerlerde ya da katman yapılamadığında `Texture`'dır.
+
+Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); hiçbiri göstermezken mpv
+resimsiz oynamayı sürdürür (`vo=null`). Donanımla çözme mpv'nindir (varsayılan `hwdec=auto-safe`); mpv'nin kendi klavye
+ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. mpv bir masaüstü oynatıcısıdır:
+Android'de ve web'de `load` başarısız olur, `isMpvAvailable()` `false`'tur, `mpvUnavailableReason()` nedenini söyler
+(orada KompozR'ın kendi motoru oynatır).
