@@ -209,6 +209,7 @@ fn every_component_section_composes() {
         ("ScrollingChartSection", "Vico · kaydırma, yakınlaştırma, işaretçi"),
         ("CandlestickChartSection", "Vico · CandlestickCartesianLayer"),
         ("PieChartSection", "Vico · PieChart"),
+        ("MpvSection", "MpvPlayer · rememberMpvPlayerState (libmpv)"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

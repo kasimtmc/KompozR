@@ -235,6 +235,8 @@ pub fn run(
         .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
         .env("KOMPOZ_LANGUAGE", "tr")
         .env("KOMPOZ_LAYOUT_DIRECTION", "ltr")
+        // (libmpv not loaded: the mpv section's picture the same where it is installed and where it isn't)
+        .env("KOMPOZ_NO_MPV", "1")
         // (the showcase's text in fontconfig's configuration of the fonts; in those fonts alone on every system,
         // whose font services — CoreText's, DirectWrite's — no configuration narrows)
         .env("FONTCONFIG_FILE", fontconfig)
