@@ -109,13 +109,19 @@ pub(crate) fn claim_abstract(app_id: &str, launch: &SecondInstance) -> Claim {
 #[cfg(target_os = "macos")]
 pub(crate) fn claim_path(app_id: &str, launch: &SecondInstance) -> Claim {
     use std::os::fd::AsRawFd;
-    // (A socket's path is at most 104 bytes: the id shortened, its hash kept.)
+    // (A socket's path is at most 104 bytes with its NUL, and the temporary directory's is some 50 (more on CI's
+    // runners): the name is the id's hash alone; a temporary directory too long for even that gives /tmp, the
+    // name the user's too there — the socket's peers are checked to be the user's either way.)
     let id = channel_name(app_id);
     let hash = id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    let short: String = id.chars().take(32).collect();
-    let dir = std::env::temp_dir();
-    let socket = dir.join(format!("kompoz-{short}-{hash:016x}.sock"));
-    let lock_path = dir.join(format!("kompoz-{short}-{hash:016x}.lock"));
+    let mut dir = std::env::temp_dir();
+    let mut name = format!("kompoz-{hash:016x}");
+    if dir.as_os_str().len() + name.len() + ".sock".len() + 2 > 104 {
+        dir = std::path::PathBuf::from("/tmp");
+        name = format!("kompoz-{}-{hash:016x}", uid());
+    }
+    let socket = dir.join(format!("{name}.sock"));
+    let lock_path = dir.join(format!("{name}.lock"));
     let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&lock_path);
     let lock = match lock {
         Ok(f) => f,
