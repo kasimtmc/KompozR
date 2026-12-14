@@ -861,28 +861,44 @@ fun WindowsPreview() {
     }
 }
 
+// The clipboard's texts and the app's later launches, followed for as long as the app runs (ShowcaseApp's
+// ClipboardHistoryEffects, provided as LocalClipboardHistory): not only while the section is on the screen.
+class ClipboardHistory {
+    val texts = mutableStateListOf<String>()
+    var launched by mutableStateOf("")
+}
+
+val LocalClipboardHistory = staticCompositionLocalOf { ClipboardHistory() }
+
 // The clipboard followed (ClipboardChangedEffect: KompozR's, Android's OnPrimaryClipChangedListener as a composable):
-// the texts copied while the showcase runs, newest first, in this app or another; and the app's later launches (on
+// each text copied while the showcase runs, in this app or another, newest first; and the app's later launches (on
 // the desktop the showcase runs as a single instance: started again, it comes to the front, its address opened).
+@Kompozable
+fun ClipboardHistoryEffects(history: ClipboardHistory) {
+    val board = LocalClipboard.current
+    ClipboardChangedEffect {
+        val text = board.getClipEntryNow()?.readPlainText()
+        if (text != null && text.isNotBlank()) {
+            history.texts.remove(text)
+            history.texts.add(0, text)
+            while (history.texts.size > 6) history.texts.removeAt(history.texts.size - 1)
+        }
+    }
+    SecondInstanceHandler { launch ->
+        val args = launch.args.drop(1).joinToString(" ")
+        history.launched = "Yeniden açıldı: ${if (args.isEmpty()) "argümansız" else args}" + (if (launch.cwd.isEmpty()) "" else " · ${launch.cwd}")
+    }
+}
+
+// What ClipboardHistoryEffects followed: the texts copied, the latest later launch.
 @Kompozable
 fun ClipboardHistorySection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val board = LocalClipboard.current
-    val history = remember { mutableStateListOf<String>() }
-    var launched by remember { mutableStateOf("") }
-    ClipboardChangedEffect {
-        val text = board.getClipEntryNow()?.readPlainText()
-        if (text != null && text.isNotBlank()) {
-            history.remove(text)
-            history.add(0, text)
-            while (history.size > 6) history.removeAt(history.size - 1)
-        }
-    }
-    SecondInstanceHandler { launch ->
-        val args = launch.args.drop(1).joinToString(" ")
-        launched = "Yeniden açıldı: ${if (args.isEmpty()) "argümansız" else args}" + (if (launch.cwd.isEmpty()) "" else " · ${launch.cwd}")
-    }
+    val clips = LocalClipboardHistory.current
+    val history = clips.texts
+    val launched = clips.launched
     Section("Pano geçmişi · ClipboardChangedEffect · tek örnek") {
         Text("ClipboardChangedEffect panonun her değişikliğinde çağrılır: bu uygulama ya da bir başkası bir şey kopyalayınca " +
                  "metni aşağıya eklenir (en yenisi üstte).",

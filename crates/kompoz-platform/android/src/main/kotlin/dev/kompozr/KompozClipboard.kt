@@ -41,8 +41,16 @@ internal class KompozClipboard(private val context: Context) {
         listener?.let { c.removePrimaryClipChangedListener(it) }
         listener = null
         if (on) {
-            listener = ClipboardManager.OnPrimaryClipChangedListener { nativeClipboardChanged(context) }
-                .also { c.addPrimaryClipChangedListener(it) }
+            // (Some systems — Xiaomi's HyperOS — call the listener twice for one copy: a clip whose description's
+            // timestamp was told already isn't told again.)
+            var told = Long.MIN_VALUE
+            listener = ClipboardManager.OnPrimaryClipChangedListener {
+                val stamp = c.primaryClipDescription?.timestamp ?: Long.MIN_VALUE
+                if (stamp == Long.MIN_VALUE || stamp != told) {
+                    told = stamp
+                    nativeClipboardChanged(context)
+                }
+            }.also { c.addPrimaryClipChangedListener(it) }
         }
     }
 

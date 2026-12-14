@@ -74,6 +74,10 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
     val pipVideo = remember { PipVideoHolder() }
     val appState = rememberSaveableStateHolder()
     PauseWhenPipClosed(inPip, pipVideo)
+    // The clipboard's texts and later launches, followed while the app runs (the components tab's Pano section shows
+    // them).
+    val clipboardHistory = remember { ClipboardHistory() }
+    ClipboardHistoryEffects(clipboardHistory)
 
     // On a desktop (and the web), the window's menus and their shortcuts (Compose Desktop's MenuBar): drawn across the
     // window's top on Linux, Windows' and macOS's own menus there, a global menu where the desktop has one.
@@ -301,6 +305,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
             LocalShowRekompozitions provides showRekompozitions,
             LocalLayoutDirection provides (if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr),
             LocalPipVideo provides pipVideo,
+            LocalClipboardHistory provides clipboardHistory,
         ) {
             // (read in picture-in-picture alone: the section setting it doesn't compose the shell again)
             val video = if (inPip) pipVideo.playerState else null
