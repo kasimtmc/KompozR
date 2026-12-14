@@ -1917,12 +1917,14 @@ impl<P: Platform> AppCore<P> {
         let wanted = (redraw || shot.is_some() || self.show_frame || self.draw_pending)
             && self.window_open
             && self.gpu.is_some();
-        let unseen = (self.minimized || self.hidden || self.platform.out_of_sight())
+        // (stage 19) A window the platform knows is out of sight (Wayland's: its frame callbacks stopped) isn't drawn
+        // for a script either — a present there may wait on the compositor for as long as it stays hidden —, a
+        // shot's frame alone.
+        let unseen = ((self.minimized || self.hidden) && !self.script.enabled() && self.virtual_clock.is_none()
+            || self.platform.out_of_sight())
             && shot.is_none()
             && self.resize_frames == 0
-            && self.gpu.as_ref().is_some_and(|g| g.kept_size.is_some()) // (a window's first frame may be what maps it)
-            && !self.script.enabled()
-            && self.virtual_clock.is_none();
+            && self.gpu.as_ref().is_some_and(|g| g.kept_size.is_some()); // (a window's first frame may be what maps it)
         let drawn = wanted && !unseen && (self.holds_script() || !self.render_behind());
         let pending = std::mem::replace(&mut self.draw_pending, wanted && !drawn);
         if drawn {

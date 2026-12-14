@@ -161,6 +161,8 @@ impl WaylandPlatform {
         self.win.pip = app.picture_in_picture;
         self.win.layer_drag = None;
         self.win.minimized = false; // (stage 19: a window opened again — picture-in-picture's — as it is asked)
+        self.win.out_of_sight = false; // (its new surface's callbacks awaited anew)
+        self.win.awaiting_callback = false;
         self.win.undecorated = app.undecorated || app.popup.is_some() || app.picture_in_picture.is_some();
         self.win.configured = false;
         self.win.state = WindowState::default();
