@@ -1990,6 +1990,16 @@ pub fn window_of_class_exists(class: &str) -> bool {
 }
 
 impl Hwnd {
+    /// (stage 19) The window among the clipboard's format listeners (`on`: each change a WM_CLIPBOARDUPDATE) or no
+    /// longer; whether it is as asked.
+    pub fn listen_to_clipboard(self, on: bool) -> bool {
+        use ::windows::Win32::System::DataExchange::{AddClipboardFormatListener, RemoveClipboardFormatListener};
+        // SAFETY: see the module's notes on handles.
+        unsafe {
+            if on { AddClipboardFormatListener(self.raw()) } else { RemoveClipboardFormatListener(self.raw()) }.is_ok()
+        }
+    }
+
     /// Message `message` let in from processes of lower integrity too (an elevated app's window still hears the
     /// shell's "TaskbarCreated"); where Windows has no such filter (wine), nothing.
     pub fn allow_message(self, message: u32) {

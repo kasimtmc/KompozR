@@ -375,6 +375,10 @@ pub mod prelude {
     };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
+    // (stage 19: the clipboard's changes followed — `ClipboardChangedEffect { … }`, what the platform can tell —, and
+    // an app of a single instance: its later launches)
+    pub use kompoz_ui::clipboard_watch::{ClipboardChangedEffect, ClipboardWatchSupport};
+    pub use kompoz_ui::single_instance::{LocalSecondInstances, SecondInstance, SecondInstanceHandler};
     // (stage 18 H: haptic patterns, their players, the ready-made effects)
     pub use kompoz_ui::haptics::{
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,

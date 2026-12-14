@@ -473,6 +473,9 @@ kompoz-runtime/macros kompozable Clicker rr crates/kompoz-runtime/tests/macros.r
 kompoz-runtime/macros lambdas Clicker 2/1:on_click:f0 crates/kompoz-runtime/tests/macros.rs
 * super ClipDataReader - KtClassOf
 * super ClipShape - Shape
+* kompozable ClipboardChangedEffect r crates/kompoz-ui/src/clipboard_watch.rs
+* lambdas ClipboardChangedEffect 1/0:on_change:F0 crates/kompoz-ui/src/clipboard_watch.rs
+kompoz-platform/wayland_display kompozable ClipboardWatcher - crates/kompoz-platform/tests/wayland_display.rs
 * super ClockDialModifier - ModifierNodeElement
 * super ClockDialNode - LayoutAwareModifierNode
 * super ClockDialNode - ModifierNode
@@ -578,6 +581,7 @@ kompoz-runtime/runtime kompozable ContextUser - crates/kompoz-runtime/tests/runt
 * lambdas ContextualFlowRow 9/8:content:F2 crates/kompoz-foundation/src/layout/contextual_flow_layout.rs
 * super ControllerNavigatorState - NavigatorStateImpl
 * fn Cookie rrdddddddd crates/kompoz-webview/src/types.rs
+guide-examples/platform kompozable CopiedTexts - docs/guide/examples/rs/platform/clipboard_watch.rs
 * super CopyDisabledToolbar - TextToolbar
 * super CoreSemanticsModifierNode - ModifierNode
 * super CoreSemanticsModifierNode - SemanticsModifierNode
@@ -2119,6 +2123,7 @@ kompoz-material3/lists kompozable OneLineListItem - crates/kompoz-material3/test
 * kompozable OneRowChildren rrrrrrr crates/kompoz-material3/src/snackbar.rs
 * kompozable OneRowSnackbar rrrrrr crates/kompoz-material3/src/snackbar.rs
 guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/files.rs
+guide-examples/platform kompozable OpenedFiles - docs/guide/examples/rs/platform/single_instance.rs
 * super Option - MemoryCacheKey
 * super Option - RouteValue
 * super Option - Saveable
@@ -2420,6 +2425,7 @@ kompoz-runtime/no_lambda kompozable Receivers - crates/kompoz-runtime/tests/no_l
 * super RecomposeHighlighterNode - ModifierNode
 * super RecordedOutline - Shape
 * super Recorder - GraphicsContext
+* super Recorder - PlatformCallbacks
 * super Recording - Listener
 * super RecordingCanvas - GraphicsContext
 * super RectangleShape - Shape
@@ -2695,6 +2701,8 @@ kompoz-material3/tabs kompozable ScrollingTextTabs - crates/kompoz-material3/tes
 * kompozable SearchBarWithContent rrrddddddr crates/kompoz-material3/src/search_bar.rs
 * lambdas SearchBarWithContent 10/0:input_field:F0,2:on_expanded_change:F1,9:content:F0 crates/kompoz-material3/src/search_bar.rs
 kompoz-platform/windows kompozable Second r crates/kompoz-platform/tests/windows.rs
+* kompozable SecondInstanceHandler dr crates/kompoz-ui/src/single_instance.rs
+* lambdas SecondInstanceHandler 2/1:on_second_instance:F1 crates/kompoz-ui/src/single_instance.rs
 kompoz-material3/tabs kompozable SecondaryIconTabs - crates/kompoz-material3/tests/tabs.rs
 * method SecondaryIndicator ddd crates/kompoz-material3/src/tab_row.rs TabRowDefaults
 * kompozable SecondaryScrollableTabRow rddddddddr crates/kompoz-material3/src/tab_row.rs
@@ -3782,8 +3790,8 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method-lambdas any 1/0:predicate:v1 crates/kompoz-ui/src/modifier/mod.rs Modifier
 * method app_bar_with_search_colors dddddd crates/kompoz-material3/src/search_bar_defaults.rs SearchBarDefaults
 * method append_inline_content rd crates/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
-* fn application dr crates/kompoz-platform/src/app/entry.rs
-* lambdas application 2/1:content:F1 crates/kompoz-platform/src/app/entry.rs
+* fn application ddr crates/kompoz-platform/src/app/entry.rs
+* lambdas application 3/2:content:F1 crates/kompoz-platform/src/app/entry.rs
 * method approach_layout rdr crates/kompoz-ui/src/layout/lookahead.rs Modifier
 * method-lambdas approach_layout 3/0:is_measurement_approach_in_progress:V1,2:approach_measure:V3 crates/kompoz-ui/src/layout/lookahead.rs Modifier
 * lambdas arc_easing 1/0:easing:v1 crates/kompoz-animation/src/easing.rs
@@ -5273,8 +5281,8 @@ kompoz-runtime/macros fn shown d crates/kompoz-runtime/tests/macros.rs
 * lambdas single_area_fill 2/1:split_y:V1 crates/kompoz-vico/src/cartesian/layer/fill.rs
 * fn single_line_fill r crates/kompoz-vico/src/cartesian/layer/fill.rs
 * fn single_point_provider r crates/kompoz-vico/src/cartesian/layer/line.rs
-* fn single_window_application dddddddddddddr crates/kompoz-platform/src/app/entry.rs
-* lambdas single_window_application 14/10:on_preview_key_event:V1,11:on_key_event:V1,13:content:F1 crates/kompoz-platform/src/app/entry.rs
+* fn single_window_application ddddddddddddddr crates/kompoz-platform/src/app/entry.rs
+* lambdas single_window_application 15/10:on_preview_key_event:V1,11:on_key_event:V1,14:content:F1 crates/kompoz-platform/src/app/entry.rs
 kompoz-runtime/macros method size d crates/kompoz-runtime/tests/macros.rs Modifier as OtherModifiers
 kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modifier as LayoutModifiers
 * method size_in dddd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers

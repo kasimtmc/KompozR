@@ -1676,9 +1676,9 @@ impl<P: Platform> AppCore<P> {
     }
 
     /// (stage 19) The app's later launches heard since ([`single_instance`](crate::single_instance)): each one's
-    /// addresses opened as deep links (as the first launch's are), its activation token given to the platform (for the
-    /// next `to_front`), the launch given to the app's handlers — with none, the app's window brought to the front
-    /// (the main window; an app of windows' first one shown).
+    /// addresses opened as deep links (as the first launch's are), the app's window brought to the front with its
+    /// activation token (the main window; an app of windows' first one shown: the token is good only now, the user
+    /// having just asked for the app), the launch given to the app's handlers.
     fn take_second_instances(&mut self) {
         let launches = crate::single_instance::take();
         let Some(host) = self.host.as_ref() else {
@@ -1694,9 +1694,6 @@ impl<P: Platform> AppCore<P> {
             if let Some(token) = &launch.activation_token {
                 self.platform.set_activation_token(token);
             }
-            if host.second_instance(&launch) {
-                continue;
-            }
             match &self.kind {
                 Kind::Main => self.platform.to_front(),
                 _ => {
@@ -1706,6 +1703,7 @@ impl<P: Platform> AppCore<P> {
                     }
                 }
             }
+            host.second_instance(&launch);
         }
     }
 
@@ -2610,6 +2608,12 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         self.platform.set_clip_entry(entry);
+    }
+    fn watch_clipboard(&self, watching: bool) {
+        self.platform.watch_clipboard(watching);
+    }
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        self.platform.clipboard_watch_support()
     }
     fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
         self.platform.system_bars_appearance(light_status_bars, light_navigation_bars);

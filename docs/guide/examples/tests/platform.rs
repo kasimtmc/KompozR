@@ -1,4 +1,4 @@
-//! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
+//! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single instance's later launches; drag and drop; the file
 //! dialog; the authentication prompt; haptics; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
@@ -21,6 +21,8 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kt/platform/windows.kt");
     kompoz_file!("kt/platform/clipboard.kt");
+    kompoz_file!("kt/platform/clipboard_watch.kt");
+    kompoz_file!("kt/platform/single_instance.kt");
     kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/authentication.kt");
@@ -36,6 +38,8 @@ mod kotlin {
 mod authentication;
 #[path = "../rs/platform/clipboard.rs"]
 mod clipboard;
+#[path = "../rs/platform/clipboard_watch.rs"]
+mod clipboard_watch;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
 #[path = "../rs/platform/files.rs"]
@@ -46,6 +50,8 @@ mod haptics;
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
 mod media_probe;
+#[path = "../rs/platform/single_instance.rs"]
+mod single_instance;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
 #[path = "../rs/platform/video.rs"]
@@ -179,6 +185,71 @@ fn copies(content: impl Content + 'static) {
     rule.on_node_with_text("Paste").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Pasted: 4711").assert_exists();
+}
+
+/// The clipboard followed: the test's platform says it tells changes in the background; another app's copy (the
+/// test's clipboard set behind the app's back), then the app's own, each told.
+#[derive(Default)]
+struct WatchedClipboard(Clipboard);
+
+impl PlatformCallbacks for WatchedClipboard {
+    fn get_clip_entry(&self) -> Option<ClipEntry> {
+        self.0.get_clip_entry()
+    }
+    fn set_clip_entry(&self, entry: Option<ClipEntry>) {
+        self.0.set_clip_entry(entry);
+        kompoz::ui::clipboard_watch::primary_clip_changed();
+    }
+    fn clipboard_watch_support(&self) -> ClipboardWatchSupport {
+        ClipboardWatchSupport::InBackground
+    }
+}
+
+fn copied(content: impl Content + 'static) {
+    let rule = KompozTestRule::empty();
+    let system = Rc::new(WatchedClipboard::default());
+    rule.host().set_callbacks(system.clone()); // (the platform's, before the content: as an app's host has it)
+    rule.set_content(content);
+    rule.wait_for_idle();
+    rule.on_node_with_text("This platform doesn't tell").assert_does_not_exist();
+    *system.0.0.borrow_mut() = Some(ClipEntry::with_plain_text("from another app"));
+    kompoz::ui::clipboard_watch::primary_clip_changed();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Copied: from another app").assert_exists();
+    // (the app's own copy, as its clipboard sets it through the platform)
+    system.set_clip_entry(Some(ClipEntry::with_plain_text("ours")));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Copied: ours").assert_exists();
+}
+
+fn clipboard_watch_kotlin() {
+    copied(kompozable_lambda!(|| kotlin::CopiedTexts()));
+}
+fn clipboard_watch_rust() {
+    copied(kompozable_lambda!(|| clipboard_watch::CopiedTexts()));
+}
+
+// ---- a single instance ----------------------------------------------------------------------------------------------
+
+fn launched_again(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.wait_for_idle();
+    let launch = SecondInstance {
+        args: vec!["editor".into(), "notes.txt".into(), "todo.md".into()],
+        cwd: "/home/user".into(),
+        activation_token: None,
+    };
+    assert!(rule.host().second_instance(&launch));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Opened: notes.txt").assert_exists();
+    rule.on_node_with_text("Opened: todo.md").assert_exists();
+}
+
+fn single_instance_kotlin() {
+    launched_again(kompozable_lambda!(|| kotlin::OpenedFiles()));
+}
+fn single_instance_rust() {
+    launched_again(kompozable_lambda!(|| single_instance::OpenedFiles()));
 }
 
 fn clipboard_kotlin() {
@@ -532,6 +603,10 @@ guide_examples::checks!(
     windows_rust,
     clipboard_kotlin,
     clipboard_rust,
+    clipboard_watch_kotlin,
+    clipboard_watch_rust,
+    single_instance_kotlin,
+    single_instance_rust,
     haptics_kotlin,
     haptics_rust,
     dragdrop_kotlin,

@@ -4,9 +4,10 @@
 //! directory it was started in, and what lets the running app come to the front (the activation token of the
 //! launch: Wayland's xdg-activation, X11's startup notification).
 //!
-//! With no handler composed, the app's window comes to the front by itself; a handler decides (it brings a window
-//! forward with `WindowState::to_front` or `window.to_front()`, which use the launch's token). An address among the
-//! arguments (`scheme://…`) is also opened as a deep link, as the first launch's are.
+//! The app's window comes to the front first (the main window; an app of windows' first one shown), with the launch's
+//! token — good only now, as the user just asked for the app —, then the handlers hear it (another window brought
+//! forward, a file opened, …). An address among the arguments (`scheme://…`) is also opened as a deep link, as the
+//! first launch's are.
 //!
 //! How the launches find each other: on Linux a name on the session bus (the app's id, with the
 //! `org.freedesktop.Application` interface, so that the desktop can activate it too), else an abstract Unix socket;
@@ -49,7 +50,7 @@ impl SecondInstances {
         SecondInstances(Rc::new(Handlers { next: Cell::new(1), list: RefCell::new(Vec::new()) }))
     }
 
-    /// `instance` to every handler: whether there was one (none: the app comes to the front by itself).
+    /// `instance` to every handler: whether there was one.
     pub fn deliver(&self, instance: &SecondInstance) -> bool {
         let handlers: Vec<_> = self.0.list.borrow().iter().map(|(_, h)| h.clone()).collect();
         for h in &handlers {
@@ -93,19 +94,17 @@ pub static LocalSecondInstances: KompozitionLocal<SecondInstances> = Kompozition
 
 /// Runs `on_second_instance` each time the app is launched again while it runs, while `enabled` (KompozR's: the app
 /// asked to be a single instance as it started — `App::single_instance(true)`, `application(single_instance =
-/// true)`; on Android each new intent of the activity). The latest `on_second_instance` given. While one is composed
-/// and enabled, the app doesn't come to the front by itself: bring a window forward with its state's `to_front` (the
-/// launch's activation token is used for it).
+/// true)`; on Android each new intent of the activity; on macOS the app opened again, or with URLs). The latest
+/// `on_second_instance` given. The app's window has come to the front already (with the launch's activation token);
+/// another window brought forward with its state's `to_front` right then is the desktop's to allow.
 ///
 /// ```no_run
 /// # use kompoz_ui::single_instance::{SecondInstance, SecondInstanceHandler};
-/// # use kompoz_ui::window::WindowState;
 /// # use kompoz_runtime::kompozable;
 /// #[kompozable]
-/// fn OpenFiles(state: WindowState, open: impl Fn(&[String]) + 'static) {
+/// fn OpenFiles(open: impl Fn(&[String]) + 'static) {
 ///     SecondInstanceHandler(on_second_instance = move |instance: SecondInstance| {
 ///         open(&instance.args[1..]);
-///         state.to_front();
 ///     });
 /// }
 /// ```

@@ -41,6 +41,19 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::clipboard_watch::ClipboardWatchSupport;
+    impl ::kompoz_runtime::kt::KtToString for ClipboardWatchSupport {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::InBackground => "InBackground",
+                Self::WhileFocused => "WhileFocused",
+                Self::Unsupported => "Unsupported",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::draw::modifiers::BlurType;
     impl ::kompoz_runtime::kt::KtToString for BlurType {
         fn kt_write(&self, out: &mut String) {

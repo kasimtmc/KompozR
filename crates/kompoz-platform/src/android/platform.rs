@@ -69,6 +69,8 @@ pub(super) struct Shared {
     pub insets: RefCell<Option<SystemInsets>>,
     /// Links the app was opened with before its host was there.
     pub deep_links: RefCell<Vec<String>>,
+    /// (stage 19) Whether the app follows the clipboard (KompozClipboard told as its services come).
+    pub watching_clipboard: Cell<bool>,
     /// The animator duration scale as the system last said (what the motion duration scale reads).
     pub animator_scale: Rc<Cell<f32>>,
     /// The drop being taken: what it carries (read from its ClipData as a target asks), and whether a target took
@@ -231,6 +233,17 @@ impl PlatformCallbacks for AndroidCallbacks {
         if let Some(s) = self.shared.services() {
             s.set_clip_entry(entry.as_ref());
         }
+    }
+    /// (stage 19) ClipboardManager's OnPrimaryClipChangedListener added or removed (Android 10 and later call it
+    /// only while the app is in the foreground: it has the focus, or is the input method).
+    fn watch_clipboard(&self, watching: bool) {
+        self.shared.watching_clipboard.set(watching);
+        if let Some(s) = self.shared.services() {
+            s.watch_clipboard(watching);
+        }
+    }
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        kompoz_ui::clipboard_watch::ClipboardWatchSupport::WhileFocused
     }
     fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
         if let Some(s) = self.shared.services() {

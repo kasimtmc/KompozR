@@ -1045,6 +1045,15 @@ impl PlatformCallbacks for MacCallbacks {
         self.shared.clipboard.set(entry);
     }
 
+    /// (stage 19) The pasteboard's change count read at a modest interval while the app follows it.
+    fn watch_clipboard(&self, watching: bool) {
+        self.shared.watch_clipboard(watching);
+    }
+
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
+    }
+
     /// A Force Touch trackpad's feedback.
     fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
         super::haptics::haptics()

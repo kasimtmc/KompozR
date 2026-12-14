@@ -71,6 +71,85 @@ fn Counter() {
     );
 }
 
+/// (stage 19) The clipboard followed: each change logged with how the platform tells them and the text the clipboard
+/// holds (read as it is told: through data-control while the window has no keyboard, or wl_data_device).
+#[kompozable]
+fn ClipboardWatcher() {
+    let clipboard = kompoz_ui::platform::LocalClipboard.current();
+    let c = clipboard.clone();
+    kompoz_ui::clipboard_watch::ClipboardChangedEffect(
+        on_change = move || {
+            let text = c.get_clip_entry_now().and_then(|e| e.read_text()).unwrap_or_default();
+            eprintln!("kompoz-test: clipboard changed ({:?}): {text}", c.watch_support());
+        },
+    );
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+}
+
+/// (stage 19) Another app copying (a client of the test's own, not KompozR's: the data-control protocol sets the
+/// selection without a window or the keyboard), its text sent as it is asked for, for `seconds`.
+#[cfg(target_os = "linux")]
+fn copy_as_another_app(text: &str, seconds: u64) {
+    use kompoz_platform::linux::wayland::ffi::{Connection, Object};
+    use kompoz_platform::linux::wayland::generated::{self as wl, Event as E};
+    use std::io::Write as _;
+    let connection = Connection::connect().expect("the compositor");
+    let registry = connection.display().get_registry().expect("the registry");
+    connection.roundtrip().unwrap();
+    let (mut ext, mut wlr, mut seat) = (None, None, None);
+    while let Some(raw) = connection.take_event() {
+        if let Some((_, E::WlRegistry(wl::WlRegistryEvent::Global { name, interface, .. }))) = wl::Event::decode(raw) {
+            match interface.as_str() {
+                "ext_data_control_manager_v1" => ext = registry.bind::<wl::ExtDataControlManagerV1>(name, 1),
+                "zwlr_data_control_manager_v1" => wlr = registry.bind::<wl::ZwlrDataControlManagerV1>(name, 1),
+                "wl_seat" if seat.is_none() => seat = registry.bind::<wl::WlSeat>(name, 1),
+                _ => {}
+            }
+        }
+    }
+    let seat = seat.expect("a seat");
+    // (Kept until the end: the selection is the source's while it lives.)
+    let mut kept: Vec<Box<dyn std::any::Any>> = Vec::new();
+    let source_id = if let Some(m) = &ext {
+        let (device, source) = (m.get_data_device(&seat).unwrap(), m.create_data_source().unwrap());
+        source.offer("text/plain;charset=utf-8");
+        device.set_selection(Some(&source));
+        let id = source.id();
+        kept.push(Box::new(device));
+        kept.push(Box::new(source));
+        id
+    } else if let Some(m) = &wlr {
+        let (device, source) = (m.get_data_device(&seat).unwrap(), m.create_data_source().unwrap());
+        source.offer("text/plain;charset=utf-8");
+        device.set_selection(Some(&source));
+        let id = source.id();
+        kept.push(Box::new(device));
+        kept.push(Box::new(source));
+        id
+    } else {
+        eprintln!("kompoz-test: no data-control on this compositor");
+        return;
+    };
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(seconds) {
+        connection.roundtrip().unwrap();
+        while let Some(raw) = connection.take_event() {
+            let fd = match wl::Event::decode(raw) {
+                Some((id, E::ExtDataControlSourceV1(wl::ExtDataControlSourceV1Event::Send { fd, .. })))
+                | Some((id, E::ZwlrDataControlSourceV1(wl::ZwlrDataControlSourceV1Event::Send { fd, .. })))
+                    if id == source_id =>
+                {
+                    fd
+                }
+                _ => continue,
+            };
+            let _ = std::fs::File::from(fd).write_all(text.as_bytes());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    drop(kept);
+}
+
 /// Two windows: the main one white, a click on it opening "İkinci" (200 by 150 dp, red), whose close request takes it
 /// out.
 #[kompozable]
@@ -472,6 +551,9 @@ enum Drive {
     Windows,
     /// A tray icon's panel: staying as its focus goes (`true`), or not.
     Panel(bool),
+    /// (stage 19) The clipboard followed while another app copies.
+    #[cfg(target_os = "linux")]
+    Clipboard,
     /// A transparent window with an icon and a menu bar: drawn (`false`), or the global menu's (`true`).
     #[cfg(target_os = "linux")]
     Extras(bool),
@@ -496,6 +578,38 @@ fn title_bar_script(work: &Path) -> String {
          4;click 120 20;wait 60;shot {0}/restored.png;click 338 20;wait 60;shot {0}/not-closed.png;quit",
         work.display()
     )
+}
+
+/// (stage 19) The clipboard watcher on `compositor` with `env`, another app copying while it runs: what it logged.
+#[cfg(target_os = "linux")]
+fn run_with_copier(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -> String {
+    let socket = compositor.socket.clone();
+    let copier = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(3)); // (the watcher up, its window shown)
+        let status = Command::new(std::env::current_exe().unwrap())
+            .env(CHILD, "copier")
+            .env("WAYLAND_DISPLAY", socket)
+            .stdout(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "the copier failed");
+    });
+    let out = run_app(compositor, work, "clipboard", "wait 600;quit", env);
+    copier.join().unwrap();
+    out
+}
+
+/// (stage 19) The change told, the other app's text read: in the background with data-control, else as the window
+/// has the keyboard.
+#[cfg(target_os = "linux")]
+fn check_clipboard(out: &str, without_data_control: bool) {
+    if out.contains("no data-control on this compositor") {
+        println!("  (no data-control on this compositor: skipped)");
+        return;
+    }
+    let support = if without_data_control { "WhileFocused" } else { "InBackground" };
+    let line = format!("kompoz-test: clipboard changed ({support}): kompoz-pano");
+    assert!(out.lines().any(|l| l.contains(&line)), "{line} not logged:\n{out}");
 }
 
 /// The Counter on `compositor` with `env`, driven by `script`: what it logged.
@@ -694,6 +808,14 @@ fn main() -> ExitCode {
         if child == "panel" {
             return App::new("Panel testi").size(360.dp(), 480.dp()).run(Panel);
         }
+        if child == "clipboard" {
+            return App::new("Pano").size(360.dp(), 480.dp()).run(ClipboardWatcher);
+        }
+        #[cfg(target_os = "linux")]
+        if child == "copier" {
+            copy_as_another_app("kompoz-pano", 4);
+            return ExitCode::SUCCESS;
+        }
         return App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter);
     }
     if std::env::var("KOMPOZ_DISPLAY_TESTS").as_deref() != Ok("1") {
@@ -747,6 +869,20 @@ fn main() -> ExitCode {
         runs.push(("extras: lavapipe, the menu bar drawn", Drive::Extras(false), vec![("VK_DRIVER_FILES", lavapipe)]));
         runs.push(("extras: lavapipe, a global menu", Drive::Extras(true), vec![("VK_DRIVER_FILES", lavapipe)]));
     }
+    // (stage 19) The clipboard followed through data-control, and without it (wl_data_device as the window has the
+    // keyboard).
+    #[cfg(target_os = "linux")]
+    {
+        runs.push(("clipboard: lavapipe, data-control", Drive::Clipboard, vec![("VK_DRIVER_FILES", lavapipe)]));
+        runs.push((
+            "clipboard: lavapipe, the window's selection",
+            Drive::Clipboard,
+            vec![
+                ("VK_DRIVER_FILES", lavapipe),
+                ("KOMPOZ_WAYLAND_IGNORE", "ext_data_control_manager_v1,zwlr_data_control_manager_v1"),
+            ],
+        ));
+    }
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -784,6 +920,11 @@ fn main() -> ExitCode {
                 Drive::Windows => {
                     let out = run_app(&compositor, &work, "windows", &windows_script(&work), &env);
                     check_windows(&work, &out);
+                }
+                #[cfg(target_os = "linux")]
+                Drive::Clipboard => {
+                    let out = run_with_copier(&compositor, &work, &env);
+                    check_clipboard(&out, env.iter().any(|(k, _)| *k == "KOMPOZ_WAYLAND_IGNORE"));
                 }
                 Drive::Panel(stays) => {
                     let mut env = env.clone();

@@ -54,6 +54,7 @@ fn started(slot: &Slot, scale: ContentScale) -> AppCore<HeadlessPlatform> {
         height: Dp(720.0),
         image_disk_cache_bytes: 0,
         args: vec!["test".into()],
+        single_instance: false,
         gpu_priority: GpuPriority::Auto,
     };
     let (slot, scale) = (slot.clone(), scale.clone());

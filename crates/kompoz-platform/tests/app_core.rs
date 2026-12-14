@@ -171,6 +171,7 @@ fn config(width: f32, height: f32) -> AppConfig {
         height: Dp(height),
         image_disk_cache_bytes: 0,
         args: vec!["test".into(), "kompoz://item/1".into()],
+        single_instance: false,
         gpu_priority: GpuPriority::Auto,
     }
 }

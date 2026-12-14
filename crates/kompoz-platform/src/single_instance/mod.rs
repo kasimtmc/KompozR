@@ -3,7 +3,7 @@
 //! started in and its activation token to the first and ends. What the first hears is queued here from any thread
 //! ([`deliver`]: its listener's, Android's new intents, macOS's reopen and URLs), the root host woken; the app core
 //! takes it at its next frame ([`take`]) and gives it to the app (`KompozHost::second_instance`), the window brought to
-//! the front where no handler is composed, an address among the arguments opened as a deep link.
+//! the front first, an address among the arguments opened as a deep link.
 //!
 //! How the launches find each other, by platform:
 //! - Linux: the session bus — the app's id as a well-known name (`org.freedesktop.Application`'s `Activate` and
@@ -32,6 +32,7 @@ use std::sync::Mutex;
 /// What the wire's message starts with.
 const MAGIC: &[u8; 8] = b"KOMPOZI1";
 /// The longest message read (a command line is far shorter).
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", windows)), allow(dead_code))]
 pub(crate) const MAX_MESSAGE: usize = 1 << 20;
 
 /// The launches heard, until the app core takes them.
@@ -136,6 +137,7 @@ fn field<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
 
 /// The name an app's id gives a launch's channel (a pipe's, a socket's): its characters other than letters, digits,
 /// `.`, `-` and `_` as `_`, at most 100 of them.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", windows)), allow(dead_code))]
 pub(crate) fn channel_name(app_id: &str) -> String {
     let name: String = app_id
         .chars()

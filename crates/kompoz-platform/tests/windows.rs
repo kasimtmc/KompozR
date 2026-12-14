@@ -33,6 +33,7 @@ fn config() -> AppConfig {
         height: Dp(200.0),
         image_disk_cache_bytes: 0,
         args: vec!["test".into()],
+        single_instance: false,
         gpu_priority: GpuPriority::Auto,
     }
 }

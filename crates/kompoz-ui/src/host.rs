@@ -1860,7 +1860,7 @@ impl KompozHost {
 
     /// (stage 19) The app was launched again while it runs (a single instance's): `instance` to the
     /// [`SecondInstanceHandler`](crate::single_instance::SecondInstanceHandler)s composed; whether there was one
-    /// (none: the platform's app core brings the app to the front itself).
+    /// (the platform's app core has brought the app to the front already).
     pub fn second_instance(&self, instance: &crate::single_instance::SecondInstance) -> bool {
         self.second_instances.deliver(instance)
     }

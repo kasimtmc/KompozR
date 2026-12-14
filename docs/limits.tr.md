@@ -842,6 +842,31 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 - Linux: feedbackd aracılığıyla (Phosh ya da Plasma Mobile telefonlar); gerçeğiyle hiç çalıştırılmadı. Masaüstünde yok.
 - Windows: yok. `VibrationDevice` telefonlar içindir; bilgisayarların titreşimli dokunmatik yüzeylerine ulaşmaz.
 
+## Panoyu izlemek ve tek örnek
+
+- Pano değişiklikleri her platformun bildirme yoluna bağlıdır, ama her platform bildirmez:
+  - ext-data-control ya da wlr-data-control'ü olmayan Wayland bileşikleri (GNOME'un Mutter'ı) yalnız odaktaki
+    istemciye bildirir: `watchSupport()` `WhileFocused` döner; uygulamanın klavye odağı yokken yapılan bir değişiklik,
+    odak geri gelince tek bir değişiklik olarak görünür (metin aynıysa hiç görünmez).
+  - X11 yalnız CLIPBOARD'u izler, PRIMARY'yi izlemez: KompozR'ın birincil seçim için bir API'si yok.
+  - macOS bildirmez: dinleyen varken panonun değişiklik sayacı yarım saniyede bir okunur.
+  - Android 10 ve sonrası yalnız öndeki uygulamaya (ya da giriş yöntemine) bildirir.
+  - Web'de olay yok; panoyu bir hareket olmadan okumak kullanıcıya sorar: `Unsupported`.
+- Pano değişiklikleri testlerde X11'de, Wayland'de (data-control ile ve onsuz) ve başsız çalıştı; Windows'unki ve
+  macOS'unki CI için derlenir ama henüz bir masaüstünde denenmedi, Android'inki henüz bir telefonda denenmedi.
+- `watchSupport()` içerik oluşturulurken okunur: platformun geri çağrıları sonradan değişirse onu izlemez.
+- Tek örneğin sonraki bir başlatması testlerde Linux'ta (oturum veri yolu, yoksa soyut bir soket) duyuldu; Windows'un
+  adlı borusu ile macOS'un soketi, yeniden açılması ve açılan URL'leri yalnız CI için derlenir; Android'in yeni
+  niyetleri (intent) henüz bir telefonda denenmedi.
+- macOS'ta yeniden açılan (Dock simgesi, Finder) ya da URL'lerle açılan bir uygulama, tek örnek istese de istemese de
+  hep sonraki bir başlatma olarak bildirilir: sistem bir paketin tek örneğini tutar. Bir terminalden birden çok kez
+  çalıştırılan bir program yeniden açılan bir paket değildir: yalnız isterse tek örnektir.
+- Windows'ta muteks ve boru oturumundur: başka bir kullanıcı, ya da aynı kullanıcı başka bir oturumda, kendi örneğini
+  çalıştırır. Sonraki başlatma ilkinin onu işleyip işlemediğini bilemez: boru komut satırını alınca biter.
+- X11'de sonraki başlatmanın başlatma kimliği pencereye konur ve `_TIME`'ı isteğin zamanıdır; uygulamalardan gelen
+  `_NET_ACTIVE_WINDOW`'u yok sayan pencere yöneticileri pencereyi öne getirmez.
+- Web'de yoktur (her sekme kendi uygulamasıdır), başsız da yoktur (her çalıştırma kendinindir).
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç

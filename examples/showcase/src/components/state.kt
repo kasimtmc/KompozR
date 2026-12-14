@@ -820,3 +820,51 @@ fun WindowsPreview() {
         Surface(modifier = Modifier.fillMaxSize()) { Column(modifier = Modifier.padding(16.dp)) { WindowsSection() } }
     }
 }
+
+// The clipboard followed (ClipboardChangedEffect: KompozR's, Android's OnPrimaryClipChangedListener as a composable):
+// the texts copied while the showcase runs, newest first, in this app or another; and the app's later launches (on
+// the desktop the showcase runs as a single instance: started again, it comes to the front, its address opened).
+@Kompozable
+fun ClipboardHistorySection() {
+    val cs = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val board = LocalClipboard.current
+    val history = remember { mutableStateListOf<String>() }
+    var launched by remember { mutableStateOf("") }
+    ClipboardChangedEffect {
+        val text = board.getClipEntryNow()?.readPlainText()
+        if (text != null && text.isNotBlank()) {
+            history.remove(text)
+            history.add(0, text)
+            while (history.size > 6) history.removeAt(history.size - 1)
+        }
+    }
+    SecondInstanceHandler { launch ->
+        val args = launch.args.drop(1).joinToString(" ")
+        launched = "Yeniden açıldı: ${if (args.isEmpty()) "argümansız" else args}" + (if (launch.cwd.isEmpty()) "" else " · ${launch.cwd}")
+    }
+    Section("Pano geçmişi · ClipboardChangedEffect · tek örnek") {
+        Text("ClipboardChangedEffect panonun her değişikliğinde çağrılır: bu uygulama ya da bir başkası bir şey kopyalayınca " +
+                 "metni aşağıya eklenir (en yenisi üstte).",
+             color = cs.onSurfaceVariant, style = typography.bodyMedium)
+        Text(when (board.watchSupport()) {
+                 ClipboardWatchSupport.InBackground -> "Bu platform her değişikliği bildirir, uygulama arka plandayken de."
+                 ClipboardWatchSupport.WhileFocused -> "Bu platform değişiklikleri yalnız uygulama öndeyken bildirir."
+                 else -> "Bu platform pano değişikliklerini bildirmez (web): geçmiş boş kalır."
+             },
+             color = cs.primary, style = typography.bodyMedium)
+        if (history.isEmpty()) {
+            Text("Henüz bir şey kopyalanmadı.", color = cs.onSurfaceVariant, style = typography.bodySmall)
+        } else {
+            for (text in history) {
+                Text(text.lines().first(), modifier = Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                     style = typography.bodyMedium)
+            }
+            TextButton(onClick = { history.clear() }) { Text("Geçmişi temizle") }
+        }
+        Text("Tek örnek: masaüstünde vitrin ikinci kez başlatılınca yeni süreç argümanlarını çalışana verip kapanır; " +
+                 "pencere öne gelir, kompoz:// adresi açılır, SecondInstanceHandler burada gösterir.",
+             color = cs.onSurfaceVariant, style = typography.bodySmall)
+        if (launched.isNotEmpty()) Text(launched, color = cs.primary, style = typography.bodySmall)
+    }
+}

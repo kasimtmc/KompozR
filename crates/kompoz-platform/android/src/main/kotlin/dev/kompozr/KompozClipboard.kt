@@ -22,10 +22,31 @@ import java.nio.ByteOrder
  * Clips cross as one byte array each (kompoz-platform's android::clip, little-endian); the reading of a clip and
  * the making of one are KompozDragAndDrop's too.
  *
- * Its methods `description`, `read` and `set` are the app's to call (by name, from the native side, on this thread).
+ * Its changes are followed while the app asks ([watch]: Compose's OnPrimaryClipChangedListener; Android 10 and later
+ * call it only while the app is in the foreground — it has the focus — or is the input method).
+ *
+ * Its methods `description`, `read`, `set` and `watch` are the app's to call (by name, from the native side, on this
+ * thread).
  */
 internal class KompozClipboard(private val context: Context) {
     private val clipboard get() = context.getSystemService(ClipboardManager::class.java)
+
+    /** The listener added while the app follows the clipboard. */
+    private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
+
+    /** The clipboard's changes followed (each told to the app) or no longer. */
+    @Suppress("unused") // (the app's)
+    fun watch(on: Boolean) {
+        val c = clipboard ?: return
+        listener?.let { c.removePrimaryClipChangedListener(it) }
+        listener = null
+        if (on) {
+            listener = ClipboardManager.OnPrimaryClipChangedListener { nativeClipboardChanged(context) }
+                .also { c.addPrimaryClipChangedListener(it) }
+        }
+    }
+
+    private external fun nativeClipboardChanged(activity: Context)
 
     /** What the clipboard holds, described (null: nothing). */
     @Suppress("unused") // (the app's)

@@ -194,8 +194,8 @@ impl App {
     /// (stage 19) Runs as a single instance (Electron's `requestSingleInstanceLock`): launched again while it runs,
     /// the new process hands its arguments, the directory it was started in and its activation token to this one and
     /// ends (exit code 0) before opening a window; this one hears it through
-    /// [`SecondInstanceHandler`](kompoz_ui::single_instance::SecondInstanceHandler) — with none composed, its window
-    /// comes to the front. The app is known by its [`id`](App::id) (one per user and session). Not on the headless
+    /// [`SecondInstanceHandler`](kompoz_ui::single_instance::SecondInstanceHandler), its window brought to the front
+    /// first. The app is known by its [`id`](App::id) (one per user and session). Not on the headless
     /// platform (each run its own), nor on the web; on Android the activity's `launchMode` decides (each new intent
     /// is a second instance). See [`single_instance`](crate::single_instance).
     pub fn single_instance(mut self, single_instance: bool) -> App {

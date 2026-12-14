@@ -101,6 +101,8 @@ pub struct Shared {
     /// The platform's own hidden window: it owns the clipboard and hears the system's broadcasts.
     helper: Cell<Hwnd>,
     clipboard: Clipboard,
+    /// (stage 19) The helper on the clipboard's listeners (WM_CLIPBOARDUPDATE) while the app follows its changes.
+    watching_clipboard: Cell<bool>,
     /// OLE initialized on the thread (drags in and out; none without it).
     ole: Cell<bool>,
     /// A drag of the app's own a window's host handed to the platform, to run once the step that asked is over.
@@ -146,6 +148,7 @@ impl Shared {
             event_loop,
             helper: Cell::new(Hwnd::NONE),
             clipboard: Clipboard::new(),
+            watching_clipboard: Cell::new(false),
             ole: Cell::new(ole::initialize()),
             drag_request: RefCell::new(None),
             outgoing: RefCell::new(None),
@@ -415,6 +418,11 @@ impl WindowHandler for Helper {
             }
             wm::WM_DESTROYCLIPBOARD => {
                 shared.clipboard.lost(hwnd);
+                Some(0)
+            }
+            // (stage 19) The clipboard changed (the app follows it).
+            wm::WM_CLIPBOARDUPDATE => {
+                shared.push(Route::App, Event::ClipboardChanged);
                 Some(0)
             }
             // (The theme's "ImmersiveColorSet", the language's "intl", a system parameter's SPI_SET… among them.)
@@ -1509,6 +1517,25 @@ impl PlatformCallbacks for Win32Callbacks {
 
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         self.shared.clipboard.set(self.shared.helper.get(), entry);
+    }
+
+    /// (stage 19) The helper among the clipboard's listeners or not (`AddClipboardFormatListener`: each change, the
+    /// app's own too, a WM_CLIPBOARDUPDATE, in the background as well).
+    fn watch_clipboard(&self, watching: bool) {
+        let s = &self.shared;
+        if s.watching_clipboard.get() == watching {
+            return;
+        }
+        let helper = s.helper.get();
+        if !helper.is_none() && helper.listen_to_clipboard(watching) {
+            s.watching_clipboard.set(watching);
+        } else if watching {
+            log(&format!("kompoz: the clipboard's changes can't be followed ({})", sys::last_error()));
+        }
+    }
+
+    fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
+        kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
     }
 
     /// A drag within the app began: its icon drawn now, off the UI thread where the renderer is on the render

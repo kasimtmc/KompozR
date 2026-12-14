@@ -142,20 +142,27 @@ pub(crate) fn claim_path(app_id: &str, launch: &SecondInstance) -> Claim {
 mod tests {
     use super::*;
 
+    /// The claim of the platform's socket (Linux's abstract one, macOS's in the temporary directory).
+    fn claim_here(id: &str, launch: &SecondInstance) -> Claim {
+        #[cfg(target_os = "linux")]
+        return claim_abstract(id, launch);
+        #[cfg(target_os = "macos")]
+        return claim_path(id, launch);
+    }
+
     /// The first launch hears a later one over the socket (an id of the test's own: no app's).
-    #[cfg(target_os = "linux")]
     #[test]
-    fn a_later_launch_is_heard_over_the_abstract_socket() {
+    fn a_later_launch_is_heard_over_the_socket() {
         let _serial = super::super::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let id = format!("dev.kompozr.test.instance{}", std::process::id());
         let first = SecondInstance { args: vec!["app".into()], ..Default::default() };
-        assert_eq!(claim_abstract(&id, &first), Claim::First);
+        assert_eq!(claim_here(&id, &first), Claim::First);
         let later = SecondInstance {
             args: vec!["app".into(), "file.txt".into()],
             cwd: "/tmp".into(),
             activation_token: Some("token".into()),
         };
-        assert_eq!(claim_abstract(&id, &later), Claim::HandedOver);
+        assert_eq!(claim_here(&id, &later), Claim::HandedOver);
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         let mut heard = Vec::new();
         while heard.is_empty() && std::time::Instant::now() < deadline {

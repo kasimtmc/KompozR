@@ -46,7 +46,7 @@ struct Watch {
     count: u64,
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     static WATCH: RefCell<Watch> = RefCell::new(Watch::default());
 }
 
