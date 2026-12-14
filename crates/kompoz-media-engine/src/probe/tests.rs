@@ -384,3 +384,53 @@ fn a_dynamic_range_is_told_as_kotlin_does() {
     assert_eq!(as_dolby.map(|d| (d.profile(), d.compatibility_id())), Some((8, 1)));
     assert!(dolby.is_hdr() && !DynamicRange::Sdr.is_hdr());
 }
+
+#[test]
+fn other_containers_are_what_ffprobe_says() {
+    // (stage 19: make-containers.sh's; sw-sound.ogg is make-software.sh's)
+    #[rustfmt::skip]
+    let expected: [(&str, &str, i64, Option<(i32, i32, &str)>, Option<(&str, i32, i32)>); 8] = [
+        ("avi.avi", "video/x-msvideo", 1600, Some((64, 48, "video/mp4v-es")), Some(("audio/mpeg", 1, 44_100))),
+        ("ps.mpg", "video/mp2p", 1515, Some((64, 48, "video/mpeg2")), Some(("audio/mpeg-L2", 1, 44_100))),
+        ("flv.flv", "video/x-flv", 1525, Some((64, 48, "video/x-flv")), Some(("audio/mpeg", 1, 44_100))),
+        ("asf.wmv", "video/x-ms-asf", 1546, Some((64, 48, "video/x-ms-wmv")), Some(("audio/x-ms-wma", 1, 44_100))),
+        ("tone.flac", "audio/flac", 1500, None, Some(("audio/flac", 1, 44_100))),
+        ("tone.mp3", "audio/mpeg", 1500, None, Some(("audio/mpeg", 1, 44_100))),
+        ("tone.wav", "audio/wav", 1500, None, Some(("audio/raw", 1, 8_000))),
+        ("sw-sound.ogg", "audio/ogg", 2000, None, Some(("audio/vorbis", 1, 48_000))),
+    ];
+    for (name, container, ms, video, audio) in expected {
+        let probe = of(name);
+        assert_eq!((probe.mime_type.as_deref(), probe.duration_ms), (Some(container), Some(ms)), "{name}");
+        let v = probe.video.as_ref().map(|v| (v.width, v.height, v.mime_type.as_deref().unwrap_or("")));
+        assert_eq!(v, video, "{name}");
+        // (FFmpeg's ASF says no time per frame: it writes no extended stream properties)
+        if video.is_some() && name != "asf.wmv" {
+            assert!(probe.video.as_ref().and_then(|v| v.frame_rate).is_some_and(|r| (r - 10.0).abs() < 0.01), "{name}");
+        }
+        let a = probe
+            .audio_tracks
+            .first()
+            .map(|a| (a.mime_type.as_deref().unwrap_or(""), a.channels.unwrap_or(0), a.sample_rate.unwrap_or(0)));
+        assert_eq!(a, audio, "{name}");
+    }
+    // Cut short anywhere, and damaged, they are read without harm.
+    for name in ["avi.avi", "ps.mpg", "flv.flv", "asf.wmv"] {
+        let data = bytes(name);
+        for n in cuts(data.len()) {
+            let _ = probe_source(&mut Bytes(&data[..n]), Budget::LOCAL);
+        }
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        for _ in 0..200 {
+            let mut damaged = data.clone();
+            for _ in 0..8 {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let at = (seed % damaged.len() as u64) as usize;
+                damaged[at] = (seed >> 32) as u8;
+            }
+            let _ = probe_source(&mut Bytes(&damaged), Budget::LOCAL);
+        }
+    }
+}

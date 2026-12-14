@@ -34,9 +34,20 @@ pub fn probe_uri(uri: &str, headers: &BTreeMap<String, String>) -> ProbeOutcome 
         return ProbeOutcome::Unreadable;
     }
     match std::fs::File::open(&path) {
-        Ok(mut file) => probe_source(&mut file, Budget::LOCAL),
+        Ok(mut file) => match probe_source(&mut file, Budget::LOCAL) {
+            // (stage 19) What KompozR's own demuxer reads: Ogg, FLAC, MP3, WAV, IVF.
+            ProbeOutcome::Unknown => demuxed(file).unwrap_or(ProbeOutcome::Unknown),
+            found => found,
+        },
         Err(_) => ProbeOutcome::Unreadable,
     }
+}
+
+/// (stage 19) A file as KompozR's own demuxer reads it (its players' containers: Ogg, FLAC, MP3, WAV, IVF too).
+fn demuxed(file: std::fs::File) -> Option<ProbeOutcome> {
+    use crate::software_video::demux::VideoDemuxer;
+    let demuxer = VideoDemuxer::open(Box::new(file))?;
+    Some(ProbeOutcome::Known(super::of_demuxed(demuxer.info())))
 }
 
 /// Looks into the http(s) URL `uri` by `client`'s range requests, `headers` on each (off the UI thread: it blocks).
