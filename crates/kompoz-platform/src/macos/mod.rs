@@ -53,6 +53,7 @@ mod media_tap;
 mod native_layer;
 mod notifications;
 mod services;
+mod shell;
 mod software_choice;
 mod sound_output;
 mod sys;
@@ -120,6 +121,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     media_control::install_media_control();
     // (stage 19 E: the secret store: the keychain.)
     keychain::install();
+    // (stage 19: folders watched, the user's folders, Finder and the handlers with their answer.)
+    shell::install();
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

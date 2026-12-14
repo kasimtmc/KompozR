@@ -77,6 +77,8 @@ mod notifications;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod run;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod shell;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod sys;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod webview;

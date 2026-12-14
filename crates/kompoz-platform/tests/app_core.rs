@@ -35,6 +35,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, TextEditState};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
+use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowPlacement};
 use kompoz_ui::{Alignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -145,6 +146,13 @@ impl Platform for TestPlatform {
     }
     fn set_minimized(&mut self, minimized: bool) {
         push(&self.window_actions, format!("minimized {minimized}"));
+    }
+    fn set_placement(&mut self, placement: WindowPlacement) {
+        push(&self.window_actions, format!("placement {placement:?}"));
+        self.inner.set_placement(placement);
+    }
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        self.inner.window_placement()
     }
     fn to_front(&mut self) {
         push(&self.window_actions, "to front");
@@ -1373,6 +1381,57 @@ fn a_scripts_mouse_holds_its_modifiers() {
     );
 }
 
+/// (stage 19) The content takes its own window full screen and back (`LocalWindowFullscreen`), and holds it there
+/// while a `FullscreenEffect` is composed: the main window's placement given to the platform between frames, the
+/// state the content reads following it.
+fn the_content_takes_its_main_window_full_screen() {
+    #[kompozable]
+    fn Content(log: Log) {
+        let fullscreen = LocalWindowFullscreen.current();
+        let effect = remember(|| mutable_state_of(false));
+        let shown = fullscreen.is_fullscreen();
+        let l = log.clone();
+        SideEffect(move || push(&l, format!("content {shown}")));
+        let f = fullscreen.clone();
+        Row(
+            modifier = Modifier.fill_max_size(),
+            content = move || {
+                let f = f.clone();
+                Box(
+                    modifier = Modifier.weight(1.0).fill_max_height().clickable(on_click = move || f.toggle()),
+                    content = || {},
+                );
+                let e = effect.clone();
+                Box(
+                    modifier = Modifier.weight(1.0).fill_max_height().clickable(on_click = move || e.set(!e.get())),
+                    content = || {},
+                );
+                if effect.get() {
+                    FullscreenEffect();
+                }
+            },
+        );
+    }
+    let log = new_log();
+    let l = log.clone();
+    let content = kompozable_lambda!(move || Content(l.clone()));
+    let script = "wait 3;click 40 100;wait 3;click 40 100;wait 3;click 160 100;wait 3;click 160 100;wait 3;quit";
+    let platform = TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]);
+    let actions = platform.window_actions.clone();
+    let mut core = started(platform, 200.0, 200.0, content);
+    run(&mut core);
+    drop(core);
+    let placements: Vec<String> = taken(&actions).into_iter().filter(|a| a.starts_with("placement")).collect();
+    assert_eq!(
+        placements,
+        ["placement Fullscreen", "placement Floating", "placement Fullscreen", "placement Floating"],
+        "toggled twice, then held by the effect while composed"
+    );
+    let mut seen = taken(&log);
+    seen.dedup();
+    assert_eq!(seen, ["content false", "content true", "content false", "content true", "content false"]);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1387,6 +1446,7 @@ fn main() {
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
+        ("the_content_takes_its_main_window_full_screen", the_content_takes_its_main_window_full_screen),
         (
             "a_platform_presenting_pixels_is_handed_each_changed_frame",
             a_platform_presenting_pixels_is_handed_each_changed_frame,

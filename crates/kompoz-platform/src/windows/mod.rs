@@ -95,6 +95,7 @@ mod notification_area;
 mod ole;
 mod pointer;
 mod settings;
+mod shell;
 pub(crate) mod single_instance;
 mod sound_output;
 pub mod sys;
@@ -178,6 +179,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     media_control::install_media_control();
     // (stage 19 E: the secret store: the Credential Manager.)
     credentials::install();
+    // (stage 19: folders watched, the Known Folders, Explorer and the handlers with their answer.)
+    shell::install();
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();

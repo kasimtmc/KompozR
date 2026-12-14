@@ -1,8 +1,8 @@
 //! What the Linux platforms need of the kernel and the C library besides what Android shares with them
 //! ([`crate::unix::sys`], re-exported here: eventfds, timerfds, `poll`, the monotonic clock, pipes, `dlopen`), as safe
 //! functions over libc (with that one, the only modules of the crate with `unsafe` code besides the FFI modules):
-//! memfds and mappings (shared memory for the compositor, a keymap handed over), inotify (the desktop's settings files
-//! followed), V4L2's capability query (a camera looked for), SIGINT and SIGTERM turned into a quit.
+//! memfds and mappings (shared memory for the compositor, a keymap handed over), V4L2's capability query (a camera
+//! looked for), SIGINT and SIGTERM turned into a quit. (inotify, which Android shares, is `unix::sys`'s.)
 //!
 //! Every `unsafe` block says why it holds.
 
@@ -82,23 +82,6 @@ impl Drop for Mmap {
         // SAFETY: the mapping made by `map`, not unmapped before; no slice of it outlives `self`.
         unsafe { libc::munmap(self.ptr, self.len) };
     }
-}
-
-// ---- inotify ------------------------------------------------------------------------------------------------------
-
-/// An inotify instance (non-blocking, closed on exec): reading it gives the events of what it watches
-/// (`inotify_event`s: wd, mask, cookie, the name's length, the name).
-pub fn inotify() -> io::Result<OwnedFd> {
-    // SAFETY: plain call; the flags are inotify_init1's.
-    owned(unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) })
-}
-
-/// Watches `path` for the events in `mask` (`libc::IN_CLOSE_WRITE` …); the watch's descriptor.
-pub fn inotify_add_watch(fd: BorrowedFd<'_>, path: &std::path::Path, mask: u32) -> io::Result<i32> {
-    use std::os::unix::ffi::OsStrExt;
-    let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
-    // SAFETY: an open inotify fd (borrowed) and a valid C string.
-    check(unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), mask) })
 }
 
 // ---- V4L2 ---------------------------------------------------------------------------------------------------------

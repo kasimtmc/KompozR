@@ -37,7 +37,9 @@ use kompoz_gpu::device::{self, Backend, Device, IRect, Surface};
 use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Offset, Rect, Size};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::clock::Instant;
-use kompoz_runtime::{Content, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of};
+use kompoz_runtime::{
+    Content, KompozitionLocalProvider, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of,
+};
 use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
 use kompoz_ui::draganddrop::DragAndDropTransferData;
 use kompoz_ui::draw::Picture;
@@ -52,8 +54,8 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, WindowPlacement, WindowPopup, WindowPosition, WindowProperties,
-    WindowRequest,
+    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowFullscreen, WindowFullscreen, WindowPlacement,
+    WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -308,6 +310,9 @@ pub struct AppCore<P: Platform> {
     pip_closed: bool,
     /// A window opened again takes the app's bitmaps over (the root's, made anew for picture-in-picture).
     retake_bitmaps: bool,
+    /// (stage 19) The window's full screen as its content asks for it (`LocalWindowFullscreen`): a `Window`'s over its
+    /// state; the main window's over a state of the core's, whose placement it keeps ([`sync_main_placement`]).
+    fullscreen: WindowFullscreen,
 }
 
 /// (stage 19) The activity in picture-in-picture on a desktop.
@@ -411,6 +416,7 @@ impl<P: Platform> AppCore<P> {
             pip_auto: None,
             pip_closed: false,
             retake_bitmaps: false,
+            fullscreen: WindowFullscreen::new(WindowState::default(), true),
         }
     }
 
@@ -433,6 +439,7 @@ impl<P: Platform> AppCore<P> {
         let content: Rc<dyn Content> = Rc::new(kompozable_lambda!(move || content(&scope)));
         let mut core = AppCore::new(platform, config, content);
         core.kind = Kind::Application;
+        core.fullscreen = WindowFullscreen::default(); // (no window of its own)
         core.exit = exit;
         core.exit_wake = exit_wake;
         core
@@ -460,6 +467,7 @@ impl<P: Platform> AppCore<P> {
         core.title.set(request.title());
         core.applied.title = request.title();
         core.shown = request.visible();
+        core.fullscreen = WindowFullscreen::new(request.state(), true);
         core.kind = Kind::Window(request);
         core
     }
@@ -908,9 +916,15 @@ impl<P: Platform> AppCore<P> {
         // frames).
         let (pip_overlay, pip_queue) = (self.pip_overlay.clone(), self.pip_requests.clone());
         let pip_act: Rc<dyn Fn(PipRequest)> = Rc::new(move |r| pip_queue.borrow_mut().push(r));
+        // (stage 19) The window's full screen, the content's to ask for (no title bar of KompozR's while in it).
+        let fullscreen = self.fullscreen.clone();
         let framed = kompozable_lambda!(move || {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
-            PipWindowFrame(title_bar.get(), title.get(), act.clone(), menu_bar.clone(), pip, content.clone());
+            let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
+            let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
+            KompozitionLocalProvider(&[LocalWindowFullscreen.provides(fullscreen.clone())], move || {
+                PipWindowFrame(bar.clone(), title.clone(), act.clone(), menu_bar.clone(), pip.clone(), content.clone());
+            });
         });
         // (The system's word on animations' durations, where it has one: the effects' coroutine context's.)
         let effects = self.platform.motion_duration_scale().map(CoroutineContext::from).unwrap_or_default();
@@ -973,6 +987,12 @@ impl<P: Platform> AppCore<P> {
         self.host = Some(host);
         if self.is_root() {
             self.script = Script::parse(&self.platform.option("KOMPOZ_SCRIPT").unwrap_or_default());
+        }
+        if matches!(self.kind, Kind::Main) {
+            // (the main window's placement as the platform opened it: what its content's full screen starts from)
+            let placed = self.platform.window_placement().unwrap_or_default();
+            self.applied.placement = placed;
+            self.fullscreen.window_state().set_placement(placed);
         }
         if let Kind::Window(request) = &self.kind {
             let state = request.state();
@@ -1877,6 +1897,7 @@ impl<P: Platform> AppCore<P> {
         let t0 = if timing { self.now() } else { 0 };
         let redraw = host.frame(now);
         self.do_window_actions();
+        self.sync_main_placement();
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
         let t1 = if timing { self.now() } else { 0 };
         // (before this frame is drawn)
@@ -2591,6 +2612,30 @@ impl<P: Platform> AppCore<P> {
         {
             self.applied.minimized = minimized;
             r.state().set_is_minimized(minimized);
+        }
+    }
+
+    /// (stage 19) The main window's placement as its content asks for it (full screen and back:
+    /// `LocalWindowFullscreen`), given to the platform where it changed (between frames); how the window manager
+    /// placed it read back into it first (the user's F11, the browser's Escape). A `Window`'s is its state's
+    /// ([`sync_window`](Self::sync_window)).
+    fn sync_main_placement(&mut self) {
+        if !matches!(self.kind, Kind::Main) || !self.window_open {
+            return;
+        }
+        let state = self.fullscreen.window_state();
+        let asked = state.peek().0;
+        if let Some(placed) = self.platform.window_placement()
+            && placed != self.applied.placement
+            && asked == self.applied.placement
+        {
+            self.applied.placement = placed;
+            state.set_placement(placed);
+            return;
+        }
+        if asked != self.applied.placement {
+            self.applied.placement = asked;
+            self.platform.set_placement(asked);
         }
     }
 

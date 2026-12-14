@@ -132,11 +132,14 @@ struct Told {
 pub struct AndroidPlatform {
     pub(super) shared: Rc<Shared>,
     told: Told,
+    /// (stage 19) Full screen as the content asks (`LocalWindowFullscreen`): every system bar hidden, a swipe from an
+    /// edge showing them for a while (immersive), over what a layout's `hide_system_bars` asks.
+    fullscreen: bool,
 }
 
 impl AndroidPlatform {
     pub(super) fn new(shared: Rc<Shared>) -> AndroidPlatform {
-        AndroidPlatform { shared, told: Told::default() }
+        AndroidPlatform { shared, told: Told::default(), fullscreen: false }
     }
 }
 
@@ -252,7 +255,7 @@ impl PlatformCallbacks for AndroidCallbacks {
     }
     fn open_uri(&self, uri: &str) {
         if let Some(s) = self.shared.services() {
-            s.open_uri(uri);
+            let _ = s.open_uri(uri);
         }
     }
     /// The system's document picker (or photo picker) over the activity: KompozFiles'.
@@ -355,6 +358,20 @@ impl AndroidPlatform {
 impl Platform for AndroidPlatform {
     fn option(&self, name: &str) -> Option<String> {
         self.read_option(name)
+    }
+
+    /// (stage 19) Full screen: the system bars hidden (immersive) at the next frame; maximized and floating are the
+    /// activity's own (it fills its window).
+    fn set_placement(&mut self, placement: kompoz_ui::window::WindowPlacement) {
+        self.fullscreen = placement == kompoz_ui::window::WindowPlacement::Fullscreen;
+    }
+
+    fn window_placement(&self) -> Option<kompoz_ui::window::WindowPlacement> {
+        Some(if self.fullscreen {
+            kompoz_ui::window::WindowPlacement::Fullscreen
+        } else {
+            kompoz_ui::window::WindowPlacement::Maximized
+        })
     }
 
     fn log(&self, message: &str) {
@@ -619,7 +636,15 @@ impl AndroidPlatform {
             }
             told.orientation = Some(orientation);
         }
-        let bars = super::window::system_bars_codes(host.hidden_system_bars());
+        let hidden = if self.fullscreen {
+            Some((
+                kompoz_ui::activity_window::SystemBarsType::SystemBars,
+                kompoz_ui::activity_window::SystemBarsBehavior::ShowTransientBarsBySwipe,
+            ))
+        } else {
+            host.hidden_system_bars()
+        };
+        let bars = super::window::system_bars_codes(hidden);
         if told.system_bars != Some(bars) {
             if told.system_bars.is_some() || bars != (0, 0) {
                 s.set_system_bars_hidden(bars);

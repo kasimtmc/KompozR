@@ -654,6 +654,72 @@ mod linux {
         side.join().unwrap();
     }
 
+    /// (stage 19) "Show in folder": the file manager's ShowItems on the bus (the tests play the file manager), its
+    /// URIs percent-encoded; without one, the folder opened by the opener (a test's script in place of xdg-open: no
+    /// file manager of the desktop's is touched), whose exit says whether it did.
+    pub fn the_file_manager_shows_items() {
+        use kompoz_platform::linux::shell::DesktopShell;
+        use kompoz_ui::shell::ShellError;
+        let Some(bus) = TestBus::start() else { return };
+        drop(bus.connect()); // (once it listens)
+        let dir = std::env::temp_dir().join(format!("kompoz-shell-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Görüntü 1.png");
+        std::fs::write(&file, b"x").unwrap();
+        let opened = dir.join("opened.txt");
+        // (the opener: `sh -c <script> sh x <what it opens>`, which writes it down and ends with `code`)
+        let shell = |code: &str| {
+            let script = format!("printf '%s' \"$2\" > '{}'; exit {code}", opened.display());
+            DesktopShell::at(bus.address.clone(), &["sh", "-c", script.as_str(), "sh", "x"])
+        };
+        // No file manager on the bus: the folder opened.
+        assert_eq!(shell("0").show_items(std::slice::from_ref(&file)), Ok(()));
+        assert_eq!(std::fs::read_to_string(&opened).unwrap(), dir.display().to_string());
+        assert!(matches!(shell("3").show_items(std::slice::from_ref(&file)), Err(ShellError::NoHandler(_))));
+        assert!(matches!(shell("1").open("https://example.org"), Err(ShellError::Failed(_))));
+        assert_eq!(shell("0").open("https://example.org"), Ok(()));
+        assert_eq!(std::fs::read_to_string(&opened).unwrap(), "https://example.org");
+        let nothing = DesktopShell::at(bus.address.clone(), &["kompoz-no-such-opener"]);
+        assert!(matches!(nothing.open("https://example.org"), Err(ShellError::NoHandler(_))));
+        // The file manager on the bus: asked to show them, selected.
+        let mut manager = bus.connect();
+        assert_eq!(manager.request_name("org.freedesktop.FileManager1", 4).unwrap(), 1);
+        let (heard, hear) = mpsc::channel();
+        let side = std::thread::spawn(move || {
+            while let Ok(Some(m)) = manager.read(Some(TIMEOUT), None) {
+                if m.kind != MessageType::MethodCall || manager.answer_peer(&m).unwrap() {
+                    continue;
+                }
+                if m.member.as_deref() == Some("ShowItems") {
+                    manager.reply(&m, vec![]).unwrap();
+                    let uris: Vec<String> = m
+                        .arg(0)
+                        .and_then(Value::items)
+                        .unwrap()
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect();
+                    heard.send((m.path.clone(), m.interface.clone(), m.signature(), uris)).unwrap();
+                    return;
+                }
+            }
+        });
+        std::fs::remove_file(&opened).unwrap();
+        let other = dir.join("b.txt");
+        std::fs::write(&other, b"y").unwrap();
+        assert_eq!(shell("0").show_items(&[file.clone(), other.clone()]), Ok(()));
+        let (path, interface, signature, uris) = hear.recv_timeout(TIMEOUT).unwrap();
+        assert_eq!(path.as_deref(), Some("/org/freedesktop/FileManager1"));
+        assert_eq!(interface.as_deref(), Some("org.freedesktop.FileManager1"));
+        assert_eq!(signature, "ass");
+        let base = kompoz_ui::clipboard::file_uri(&dir.to_string_lossy());
+        assert_eq!(uris, [format!("{base}/G%C3%B6r%C3%BCnt%C3%BC%201.png"), format!("{base}/b.txt")]);
+        assert!(!opened.exists(), "the opener wasn't run");
+        side.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     // ---- The app's own notifications (stage 19) ----
 
     /// The notification server's side (`way` Server) or the portal's (Portal), answering on the test's bus as the user
@@ -2594,6 +2660,7 @@ fn main() {
             ("the_desktops_secret_service", linux::the_desktops_secret_service),
             ("a_single_instance_hears_later_launches", linux::a_single_instance_hears_later_launches),
             ("app_notifications_on_the_bus", linux::app_notifications_on_the_bus),
+            ("the_file_manager_shows_items", linux::the_file_manager_shows_items),
         ];
         let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
         let mut failed = 0;

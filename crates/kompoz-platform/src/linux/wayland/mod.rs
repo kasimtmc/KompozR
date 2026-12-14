@@ -119,6 +119,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     crate::linux::media_control::install_media_control();
     // (stage 19 E: the secret store, the session's Secret Service)
     crate::linux::secret_service::install();
+    // (stage 19: the file manager and handlers with their answer, folders watched)
+    crate::linux::shell::install();
     let root = content.core(WaylandWindow::new(&wayland, app_id), config);
     let make = {
         let wayland = wayland.clone();

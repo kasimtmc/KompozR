@@ -45,5 +45,12 @@
             android:name="dev.kompozr.KompozNotifications$JobService"
             android:exported="false"
             android:foregroundServiceType="dataSync|shortService" />
+        <!-- (stage 19) Local files opened in other apps (KompozServices.openUri): content:// URIs of the app's own,
+             each granted to the app it is opened in. -->
+        <provider
+            android:name="dev.kompozr.KompozFileProvider"
+            android:authorities="${applicationId}.kompozr.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
