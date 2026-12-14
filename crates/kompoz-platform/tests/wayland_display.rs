@@ -87,9 +87,11 @@ fn ClipboardWatcher() {
 }
 
 /// (stage 19) Another app copying (a client of the test's own, not KompozR's: the data-control protocol sets the
-/// selection without a window or the keyboard), its text sent as it is asked for, for `seconds`.
+/// selection without a window or the keyboard), its text sent as it is asked for, for `seconds`; false where the
+/// compositor has no seat or no data-control (Weston's headless backend: nothing to copy with, nor a keyboard to give
+/// the watcher's window).
 #[cfg(target_os = "linux")]
-fn copy_as_another_app(text: &str, seconds: u64) {
+fn copy_as_another_app(text: &str, seconds: u64) -> bool {
     use kompoz_platform::linux::wayland::ffi::{Connection, Object};
     use kompoz_platform::linux::wayland::generated::{self as wl, Event as E};
     use std::io::Write as _;
@@ -107,7 +109,7 @@ fn copy_as_another_app(text: &str, seconds: u64) {
             }
         }
     }
-    let seat = seat.expect("a seat");
+    let Some(seat) = seat else { return false };
     // (Kept until the end: the selection is the source's while it lives.)
     let mut kept: Vec<Box<dyn std::any::Any>> = Vec::new();
     let source_id = if let Some(m) = &ext {
@@ -127,8 +129,7 @@ fn copy_as_another_app(text: &str, seconds: u64) {
         kept.push(Box::new(source));
         id
     } else {
-        eprintln!("kompoz-test: no data-control on this compositor");
-        return;
+        return false;
     };
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(seconds) {
@@ -148,6 +149,7 @@ fn copy_as_another_app(text: &str, seconds: u64) {
         std::thread::sleep(Duration::from_millis(20));
     }
     drop(kept);
+    true
 }
 
 /// Two windows: the main one white, a click on it opening "İkinci" (200 by 150 dp, red), whose close request takes it
@@ -580,9 +582,10 @@ fn title_bar_script(work: &Path) -> String {
     )
 }
 
-/// (stage 19) The clipboard watcher on `compositor` with `env`, another app copying while it runs: what it logged.
+/// (stage 19) The clipboard watcher on `compositor` with `env`, another app copying while it runs: what it logged;
+/// none where the copier can't copy (exit code 3).
 #[cfg(target_os = "linux")]
-fn run_with_copier(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -> String {
+fn run_with_copier(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -> Option<String> {
     let socket = compositor.socket.clone();
     let copier = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(3)); // (the watcher up, its window shown)
@@ -592,21 +595,21 @@ fn run_with_copier(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -
             .stdout(Stdio::null())
             .status()
             .unwrap();
-        assert!(status.success(), "the copier failed");
+        assert!(status.success() || status.code() == Some(3), "the copier failed ({status})");
+        status.success()
     });
     let out = run_app(compositor, work, "clipboard", "wait 600;quit", env);
-    copier.join().unwrap();
-    out
+    copier.join().unwrap().then_some(out)
 }
 
 /// (stage 19) The change told, the other app's text read: in the background with data-control, else as the window
 /// has the keyboard.
 #[cfg(target_os = "linux")]
-fn check_clipboard(out: &str, without_data_control: bool) {
-    if out.contains("no data-control on this compositor") {
-        println!("  (no data-control on this compositor: skipped)");
+fn check_clipboard(out: Option<String>, without_data_control: bool) {
+    let Some(out) = out else {
+        println!("  (no seat or no data-control on this compositor: skipped)");
         return;
-    }
+    };
     let support = if without_data_control { "WhileFocused" } else { "InBackground" };
     let line = format!("kompoz-test: clipboard changed ({support}): kompoz-pano");
     assert!(out.lines().any(|l| l.contains(&line)), "{line} not logged:\n{out}");
@@ -813,8 +816,7 @@ fn main() -> ExitCode {
         }
         #[cfg(target_os = "linux")]
         if child == "copier" {
-            copy_as_another_app("kompoz-pano", 4);
-            return ExitCode::SUCCESS;
+            return if copy_as_another_app("kompoz-pano", 4) { ExitCode::SUCCESS } else { ExitCode::from(3) };
         }
         return App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter);
     }
@@ -924,7 +926,7 @@ fn main() -> ExitCode {
                 #[cfg(target_os = "linux")]
                 Drive::Clipboard => {
                     let out = run_with_copier(&compositor, &work, &env);
-                    check_clipboard(&out, env.iter().any(|(k, _)| *k == "KOMPOZ_WAYLAND_IGNORE"));
+                    check_clipboard(out, env.iter().any(|(k, _)| *k == "KOMPOZ_WAYLAND_IGNORE"));
                 }
                 Drive::Panel(stays) => {
                     let mut env = env.clone();
