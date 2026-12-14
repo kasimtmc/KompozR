@@ -96,7 +96,7 @@ pub fn PasteImages(received: impl ::core::ops::Fn(i32, i32) + 'static) {
                         return ::core::option::Option::Some(transferable_content.clone());
                     }
                     transferable_content.consume(|item| {
-                        let image = item.image();
+                        let image = item.r#image();
                         if let ::core::option::Option::Some(image) = image.clone() {
                             received(image.width(), image.height());
                             true

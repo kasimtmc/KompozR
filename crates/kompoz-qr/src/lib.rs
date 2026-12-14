@@ -26,6 +26,7 @@ mod gf;
 mod kotlin_names;
 mod options;
 mod painter;
+mod scanner;
 mod tables;
 
 pub use decode::{QrScanResult, decode_qr_code, decode_qr_codes, decode_qr_codes_luminance, luminance_of_rgba};
@@ -35,12 +36,17 @@ pub use painter::{
     QrCodePainter, remember_qr_code_painter, remember_qr_code_painter_flat, remember_qr_code_painter_options,
     remember_qr_code_painter_parts,
 };
+pub use scanner::{QrScanner, QrScannerStrings};
 
 pub mod prelude {
     pub use crate::{
-        Neighbors, QrBackground, QrBallShape, QrBrush, QrBrushMode, QrCodePainter, QrCodeShape, QrColors,
-        QrErrorCorrectionLevel, QrFrameShape, QrLogo, QrLogoPadding, QrLogoShape, QrOptions, QrPixelShape, QrShapes,
-        decode_qr_code, decode_qr_codes, remember_qr_code_painter, remember_qr_code_painter_flat,
-        remember_qr_code_painter_options, remember_qr_code_painter_parts,
+        Neighbors, QrBackground, QrBackgroundBuilderScope, QrBallShape, QrBrush, QrBrushMode, QrCodePainter,
+        QrCodeShape, QrColors, QrColorsBuilderScope, QrErrorCorrectionLevel, QrFrameShape, QrLogo, QrLogoBuilderScope,
+        QrLogoPadding, QrLogoShape, QrOptions, QrOptionsBuilderScope, QrPixelShape, QrScanResult, QrScanner,
+        QrScannerStrings, QrShapes, QrShapesBuilderScope, decode_qr_code, decode_qr_codes, qr_options,
+        remember_qr_code_painter, remember_qr_code_painter_flat, remember_qr_code_painter_options,
+        remember_qr_code_painter_parts,
     };
+    // (QrScanner's camera: whether there is one, which one)
+    pub use kompoz_ui::camera::{CameraFacing, LocalCamera};
 }

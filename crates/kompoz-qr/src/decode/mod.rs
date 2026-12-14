@@ -15,7 +15,7 @@ use kompoz_graphics::{ImageBitmap, Offset};
 use transform::Point;
 
 /// A QR code read from a picture.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, kompoz_runtime::KotlinProperties)]
 pub struct QrScanResult {
     /// What it says: its byte segments as UTF-8 where they are (or as their ECI says), else ISO 8859-1.
     pub text: String,

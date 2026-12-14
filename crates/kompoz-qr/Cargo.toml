@@ -14,6 +14,7 @@ kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
 kompoz-material3 = { path = "../kompoz-material3" }
 kompoz-navigationevent = { path = "../kompoz-navigationevent" }
 kompoz-runtime = { path = "../kompoz-runtime" }

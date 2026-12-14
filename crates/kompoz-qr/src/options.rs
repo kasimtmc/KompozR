@@ -488,14 +488,14 @@ shape_type!(
 impl QrPixelShape {
     /// Squares `size` of a pixel wide (qrose's `QrPixelShape.square`).
     ///
-    /// Kotlin: `QrPixelShape.square(size: Float = 1f): QrPixelShape`
+    /// Kotlin: `square(size: Float = 1f): QrPixelShape`
     pub fn square(&self, #[default(1.0)] size: f32) -> QrPixelShape {
         QrPixelShape { kind: ShapeKind::Square(size) }
     }
 
     /// Circles `size` of a pixel wide (qrose's `QrPixelShape.circle`).
     ///
-    /// Kotlin: `QrPixelShape.circle(size: Float = 1f): QrPixelShape`
+    /// Kotlin: `circle(size: Float = 1f): QrPixelShape`
     pub fn circle(&self, #[default(1.0)] size: f32) -> QrPixelShape {
         QrPixelShape { kind: ShapeKind::Circle(size) }
     }
@@ -503,7 +503,7 @@ impl QrPixelShape {
     /// Squares whose corners are rounded by `radius` of a pixel where no neighbor joins them (qrose's
     /// `QrPixelShape.roundCorners`).
     ///
-    /// Kotlin: `QrPixelShape.roundCorners(radius: Float = 0.5f): QrPixelShape`
+    /// Kotlin: `roundCorners(radius: Float = 0.5f): QrPixelShape`
     pub fn round_corners(&self, #[default(0.5)] radius: f32) -> QrPixelShape {
         QrPixelShape { kind: ShapeKind::RoundCorners { radius, with_neighbors: true, corners: [true; 4] } }
     }
@@ -511,7 +511,7 @@ impl QrPixelShape {
     /// Vertical lines `width` of a pixel wide, joined up and down, round at their ends (qrose's
     /// `QrPixelShape.verticalLines`).
     ///
-    /// Kotlin: `QrPixelShape.verticalLines(width: Float = 1f): QrPixelShape`
+    /// Kotlin: `verticalLines(width: Float = 1f): QrPixelShape`
     pub fn vertical_lines(&self, #[default(1.0)] width: f32) -> QrPixelShape {
         QrPixelShape { kind: ShapeKind::VerticalLines(width) }
     }
@@ -519,7 +519,7 @@ impl QrPixelShape {
     /// Horizontal lines `width` of a pixel high, joined left and right, round at their ends (qrose's
     /// `QrPixelShape.horizontalLines`).
     ///
-    /// Kotlin: `QrPixelShape.horizontalLines(width: Float = 1f): QrPixelShape`
+    /// Kotlin: `horizontalLines(width: Float = 1f): QrPixelShape`
     pub fn horizontal_lines(&self, #[default(1.0)] width: f32) -> QrPixelShape {
         QrPixelShape { kind: ShapeKind::HorizontalLines(width) }
     }
@@ -529,21 +529,21 @@ impl QrPixelShape {
 impl QrBallShape {
     /// A square `size` of the ball wide (qrose's `QrBallShape.square`).
     ///
-    /// Kotlin: `QrBallShape.square(size: Float = 1f): QrBallShape`
+    /// Kotlin: `square(size: Float = 1f): QrBallShape`
     pub fn square(&self, #[default(1.0)] size: f32) -> QrBallShape {
         QrBallShape { kind: ShapeKind::Square(size) }
     }
 
     /// A circle `size` of the ball wide (qrose's `QrBallShape.circle`).
     ///
-    /// Kotlin: `QrBallShape.circle(size: Float = 1f): QrBallShape`
+    /// Kotlin: `circle(size: Float = 1f): QrBallShape`
     pub fn circle(&self, #[default(1.0)] size: f32) -> QrBallShape {
         QrBallShape { kind: ShapeKind::Circle(size) }
     }
 
     /// A square whose corners asked for are rounded by `radius` of it (qrose's `QrBallShape.roundCorners`).
     ///
-    /// Kotlin: `QrBallShape.roundCorners(radius: Float, topLeft: Boolean = true, bottomLeft: Boolean = true, topRight: Boolean = true, bottomRight: Boolean = true): QrBallShape`
+    /// Kotlin: `roundCorners(radius: Float, topLeft: Boolean = true, bottomLeft: Boolean = true, topRight: Boolean = true, bottomRight: Boolean = true): QrBallShape`
     pub fn round_corners(
         &self,
         radius: f32,
@@ -558,7 +558,7 @@ impl QrBallShape {
 
     /// 3 × 3 pixels of `pixel_shape` (qrose's `QrBallShape.asPixel`).
     ///
-    /// Kotlin: `QrBallShape.asPixel(pixelShape: QrPixelShape): QrBallShape`
+    /// Kotlin: `asPixel(pixelShape: QrPixelShape): QrBallShape`
     pub fn as_pixel(&self, pixel_shape: QrPixelShape) -> QrBallShape {
         QrBallShape { kind: ShapeKind::BallOfPixels(Rc::new(pixel_shape.kind)) }
     }
@@ -568,14 +568,14 @@ impl QrBallShape {
 impl QrFrameShape {
     /// A square ring `size` pixels wide (qrose's `QrFrameShape.square`).
     ///
-    /// Kotlin: `QrFrameShape.square(size: Float = 1f): QrFrameShape`
+    /// Kotlin: `square(size: Float = 1f): QrFrameShape`
     pub fn square(&self, #[default(1.0)] size: f32) -> QrFrameShape {
         QrFrameShape { kind: ShapeKind::SquareFrame(size) }
     }
 
     /// A round ring `size` pixels wide (qrose's `QrFrameShape.circle`).
     ///
-    /// Kotlin: `QrFrameShape.circle(size: Float = 1f): QrFrameShape`
+    /// Kotlin: `circle(size: Float = 1f): QrFrameShape`
     pub fn circle(&self, #[default(1.0)] size: f32) -> QrFrameShape {
         QrFrameShape { kind: ShapeKind::CircleFrame(size) }
     }
@@ -583,7 +583,7 @@ impl QrFrameShape {
     /// A square ring `width` pixels wide whose corners asked for are rounded by `corner` of it (qrose's
     /// `QrFrameShape.roundCorners`).
     ///
-    /// Kotlin: `QrFrameShape.roundCorners(corner: Float, width: Float = 1f, topLeft: Boolean = true, bottomLeft: Boolean = true, topRight: Boolean = true, bottomRight: Boolean = true): QrFrameShape`
+    /// Kotlin: `roundCorners(corner: Float, width: Float = 1f, topLeft: Boolean = true, bottomLeft: Boolean = true, topRight: Boolean = true, bottomRight: Boolean = true): QrFrameShape`
     pub fn round_corners(
         &self,
         corner: f32,
@@ -599,7 +599,7 @@ impl QrFrameShape {
 
     /// The ring of 7 × 7 pixels of `pixel_shape` (qrose's `QrFrameShape.asPixel`).
     ///
-    /// Kotlin: `QrFrameShape.asPixel(pixelShape: QrPixelShape): QrFrameShape`
+    /// Kotlin: `asPixel(pixelShape: QrPixelShape): QrFrameShape`
     pub fn as_pixel(&self, pixel_shape: QrPixelShape) -> QrFrameShape {
         QrFrameShape { kind: ShapeKind::FrameOfPixels(Rc::new(pixel_shape.kind)) }
     }
@@ -609,28 +609,28 @@ impl QrFrameShape {
 impl QrLogoShape {
     /// A circle (qrose's `QrLogoShape.circle`).
     ///
-    /// Kotlin: `QrLogoShape.circle(): QrLogoShape`
+    /// Kotlin: `circle(): QrLogoShape`
     pub fn circle(&self) -> QrLogoShape {
         QrLogoShape { kind: ShapeKind::Circle(1.0) }
     }
 
     /// A rectangle of `aspect_ratio`, its corners rounded by `corner_radius` of it (qrose's `QrLogoShape.rect`).
     ///
-    /// Kotlin: `QrLogoShape.rect(aspectRatio: Float, cornerRadius: Float = 0f): QrLogoShape`
+    /// Kotlin: `rect(aspectRatio: Float, cornerRadius: Float = 0f): QrLogoShape`
     pub fn rect(&self, aspect_ratio: f32, #[default(0.0)] corner_radius: f32) -> QrLogoShape {
         QrLogoShape { kind: ShapeKind::Rectangle { size: 1.0, aspect_ratio, corner_radius } }
     }
 
     /// An oval of `aspect_ratio` (qrose's `QrLogoShape.oval`).
     ///
-    /// Kotlin: `QrLogoShape.oval(aspectRatio: Float): QrLogoShape`
+    /// Kotlin: `oval(aspectRatio: Float): QrLogoShape`
     pub fn oval(&self, aspect_ratio: f32) -> QrLogoShape {
         QrLogoShape { kind: ShapeKind::Oval { size: 1.0, aspect_ratio } }
     }
 
     /// A square whose corners are rounded by `radius` of it (qrose's `QrLogoShape.roundCorners`).
     ///
-    /// Kotlin: `QrLogoShape.roundCorners(radius: Float): QrLogoShape`
+    /// Kotlin: `roundCorners(radius: Float): QrLogoShape`
     pub fn round_corners(&self, radius: f32) -> QrLogoShape {
         QrLogoShape { kind: ShapeKind::RoundCorners { radius, with_neighbors: false, corners: [true; 4] } }
     }
@@ -736,7 +736,7 @@ impl QrCodeShape {
     /// The code in a circle `padding` times its diagonal, of random pixels (qrose's `QrCodeShape.circle`): `precise`,
     /// the circle's edge whole. The random's next number seeds the pixels, so equal randoms make equal shapes.
     ///
-    /// Kotlin: `QrCodeShape.circle(padding: Float = 1.1f, precise: Boolean = true, random: Random = Random(233)): QrCodeShape`
+    /// Kotlin: `circle(padding: Float = 1.1f, precise: Boolean = true, random: Random = Random(233)): QrCodeShape`
     pub fn circle(
         &self,
         #[default(1.1)] padding: f32,
@@ -748,7 +748,7 @@ impl QrCodeShape {
 
     /// The code in a hexagon turned `rotation` degrees, of random pixels (qrose's `QrCodeShape.hexagon`).
     ///
-    /// Kotlin: `QrCodeShape.hexagon(rotation: Float = 30f, precise: Boolean = true, random: Random = Random(233)): QrCodeShape`
+    /// Kotlin: `hexagon(rotation: Float = 30f, precise: Boolean = true, random: Random = Random(233)): QrCodeShape`
     pub fn hexagon(
         &self,
         #[default(30.0)] rotation: f32,
@@ -992,7 +992,7 @@ fn picture_of(painter: &dyn Painter, side: i32, alpha: f32, color_filter: Option
 impl QrBrush {
     /// One color (qrose's `QrBrush.solid`).
     ///
-    /// Kotlin: `QrBrush.solid(color: Color): QrBrush`
+    /// Kotlin: `solid(color: Color): QrBrush`
     pub fn solid(&self, color: Color) -> QrBrush {
         QrBrush { mode: QrBrushMode::Join, kind: BrushKind::Solid(color) }
     }
@@ -1000,7 +1000,7 @@ impl QrBrush {
     /// A brush made for the size it paints (the code's, joined; a pixel's, separate) (qrose's `QrBrush.brush`).
     /// Equal only to itself.
     ///
-    /// Kotlin: `QrBrush.brush(mode: QrBrushMode = QrBrushMode.Join, builder: (Float) -> Brush): QrBrush`
+    /// Kotlin: `brush(mode: QrBrushMode = QrBrushMode.Join, builder: (Float) -> Brush): QrBrush`
     pub fn brush(
         &self,
         #[default(QrBrushMode::Join)] mode: QrBrushMode,
@@ -1012,7 +1012,7 @@ impl QrBrush {
     /// A color a pixel, each of `probabilities`' colors as likely as its share (qrose's `QrBrush.random`); the
     /// random's next number seeds them, so equal randoms paint alike. Panics with none (qrose throws).
     ///
-    /// Kotlin: `QrBrush.random(vararg probabilities: Pair<Float, Color>, random: Random = Random(13)): QrBrush`
+    /// Kotlin: `random(vararg probabilities: Pair<Float, Color>, random: Random = Random(13)): QrBrush`
     #[track_caller]
     pub fn random(&self, probabilities: Vec<(f32, Color)>, #[default(Random(13))] random: Random) -> QrBrush {
         assert!(!probabilities.is_empty(), "kompoz: Random color list can't be empty");
@@ -1025,7 +1025,7 @@ impl QrBrush {
 
     /// `painter`'s picture over the code (qrose's `QrBrush.image`), faded by `alpha`, through `color_filter`.
     ///
-    /// Kotlin: `QrBrush.image(painter: Painter, alpha: Float = 1f, colorFilter: ColorFilter? = null): QrBrush`
+    /// Kotlin: `image(painter: Painter, alpha: Float = 1f, colorFilter: ColorFilter? = null): QrBrush`
     pub fn image(
         &self,
         painter: Rc<dyn Painter>,
@@ -1087,14 +1087,14 @@ pub const QrLogoPadding: QrLogoPadding = QrLogoPadding::Empty;
 impl QrLogoPadding {
     /// The logo's shape `size` of it larger, cleared exactly (qrose's `QrLogoPadding.Accurate`).
     ///
-    /// Kotlin: `QrLogoPadding.Accurate(size: Float): QrLogoPadding`
+    /// Kotlin: `Accurate(size: Float): QrLogoPadding`
     pub fn Accurate(&self, size: f32) -> QrLogoPadding {
         QrLogoPadding { kind: PaddingKind::Accurate(size) }
     }
 
     /// The pixels the logo's shape `size` of it larger touches left out (qrose's `QrLogoPadding.Natural`).
     ///
-    /// Kotlin: `QrLogoPadding.Natural(size: Float): QrLogoPadding`
+    /// Kotlin: `Natural(size: Float): QrLogoPadding`
     pub fn Natural(&self, size: f32) -> QrLogoPadding {
         QrLogoPadding { kind: PaddingKind::Natural(size) }
     }
@@ -1410,7 +1410,7 @@ impl QrOptionsBuilderScope {
 
     /// The shapes (qrose's `shapes(centralSymmetry) { … }`).
     ///
-    /// Kotlin: `QrOptionsBuilderScope.shapes(centralSymmetry: Boolean = true, block: QrShapesBuilderScope.() -> Unit)`
+    /// Kotlin: `shapes(centralSymmetry: Boolean = true, block: QrShapesBuilderScope.() -> Unit)`
     pub fn shapes(&mut self, #[default(true)] central_symmetry: bool, block: impl Fn(&mut QrShapesBuilderScope)) {
         self.options.shapes.central_symmetry = central_symmetry;
         let mut scope = QrShapesBuilderScope { shapes: self.options.shapes.clone() };
@@ -1420,7 +1420,7 @@ impl QrOptionsBuilderScope {
 
     /// The brushes (qrose's `colors { … }`).
     ///
-    /// Kotlin: `QrOptionsBuilderScope.colors(block: QrColorsBuilderScope.() -> Unit)`
+    /// Kotlin: `colors(block: QrColorsBuilderScope.() -> Unit)`
     pub fn colors(&mut self, block: impl Fn(&mut QrColorsBuilderScope)) {
         let mut scope = QrColorsBuilderScope { colors: self.options.colors.clone() };
         block(&mut scope);
@@ -1429,7 +1429,7 @@ impl QrOptionsBuilderScope {
 
     /// The logo (qrose's `logo { … }`).
     ///
-    /// Kotlin: `QrOptionsBuilderScope.logo(block: QrLogoBuilderScope.() -> Unit)`
+    /// Kotlin: `logo(block: QrLogoBuilderScope.() -> Unit)`
     pub fn logo(&mut self, block: impl Fn(&mut QrLogoBuilderScope)) {
         let mut scope = QrLogoBuilderScope { logo: self.options.logo.clone() };
         block(&mut scope);
@@ -1438,7 +1438,7 @@ impl QrOptionsBuilderScope {
 
     /// The background (qrose's `background { … }`).
     ///
-    /// Kotlin: `QrOptionsBuilderScope.background(block: QrBackgroundBuilderScope.() -> Unit)`
+    /// Kotlin: `background(block: QrBackgroundBuilderScope.() -> Unit)`
     pub fn background(&mut self, block: impl Fn(&mut QrBackgroundBuilderScope)) {
         let mut scope = QrBackgroundBuilderScope { background: self.options.background.clone() };
         block(&mut scope);

@@ -2220,6 +2220,7 @@ kompoz-platform/webview_display kompozable Pages - crates/kompoz-platform/tests/
 * super Pair - Saveable
 kompoz-runtime/no_lambda kompozable Pair r crates/kompoz-runtime/tests/no_lambda.rs
 kompoz-runtime/no_lambda lambdas Pair 1/0:on_pair:F2 crates/kompoz-runtime/tests/no_lambda.rs
+guide-examples/platform kompozable Pairing r docs/guide/examples/rs/platform/qr.rs
 kompoz-material3-adaptive/samples kompozable PaneExpansionDragHandleSample rd crates/kompoz-material3-adaptive/tests/samples.rs
 * super PaneExpansionDraggableState - DraggableState
 * fn PaneExpansionStateData dddd crates/kompoz-material3-adaptive/src/layout/pane_expansion_state.rs
@@ -2389,6 +2390,8 @@ kompoz-material3/swipe_pull kompozable PullToRefreshWithLoadingIndicatorSample -
 * fn QrColors dddd crates/kompoz-qr/src/options.rs
 * fn QrLogo dddd crates/kompoz-qr/src/options.rs
 * fn QrOptions dddddddd crates/kompoz-qr/src/options.rs
+* kompozable QrScanner rrddd crates/kompoz-qr/src/scanner.rs
+* lambdas QrScanner 5/0:on_result:F1,1:on_cancel:F0 crates/kompoz-qr/src/scanner.rs
 * fn QrShapes dddddd crates/kompoz-qr/src/options.rs
 * kompozable RadioButton rrdddd crates/kompoz-material3/src/radio_button.rs
 * fn RadioButtonColors rrrr crates/kompoz-material3/src/radio_button.rs

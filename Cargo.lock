@@ -1306,6 +1306,7 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-lifecycle",
+ "kompoz-material-icons-core",
  "kompoz-material3",
  "kompoz-navigationevent",
  "kompoz-runtime",
