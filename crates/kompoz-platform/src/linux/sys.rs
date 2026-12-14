@@ -186,3 +186,35 @@ pub fn raise(signal: libc::c_int) -> io::Result<()> {
     check(unsafe { libc::raise(signal) })?;
     Ok(())
 }
+
+// ---- File systems -----------------------------------------------------------------------------------------------
+
+/// (stage 19) A file system's size and the space free for the app (not root's reserve), bytes (`statvfs`).
+// (`fsblkcnt_t` and `c_ulong` are 32 bits on 32-bit targets: the conversions are no-ops only on 64-bit ones.)
+#[allow(clippy::useless_conversion)]
+pub fn file_system_space(path: &str) -> io::Result<(u64, u64)> {
+    let path = CString::new(path).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    // SAFETY: a zeroed statvfs is a valid one to fill.
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `path` is a valid C string, `s` a statvfs to write.
+    check(unsafe { libc::statvfs(path.as_ptr(), &mut s) })?;
+    let unit = u64::from(s.f_frsize).max(1);
+    Ok((u64::from(s.f_blocks) * unit, u64::from(s.f_bavail) * unit))
+}
+
+/// (stage 19) Waits until `fd` has an exceptional condition (`POLLPRI`, `POLLERR`: what the kernel raises on
+/// `/proc/self/mountinfo` as the mounts change) or `wake` is readable: whether `fd`'s came. A signal ends the wait early
+/// (false).
+pub fn wait_priority(fd: BorrowedFd<'_>, wake: BorrowedFd<'_>) -> io::Result<bool> {
+    let mut raw = [
+        libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLPRI | libc::POLLERR, revents: 0 },
+        libc::pollfd { fd: wake.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+    ];
+    // SAFETY: `raw` is two valid pollfd structs; poll writes only their revents.
+    let n = unsafe { libc::poll(raw.as_mut_ptr(), 2, -1) };
+    if n < 0 {
+        let e = io::Error::last_os_error();
+        return if e.kind() == io::ErrorKind::Interrupted { Ok(false) } else { Err(e) };
+    }
+    Ok(raw[0].revents & (libc::POLLPRI | libc::POLLERR) != 0)
+}

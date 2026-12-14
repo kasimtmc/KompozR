@@ -561,6 +561,8 @@ impl KompozHost {
                 crate::camera::LocalCamera.provides(crate::camera::Camera(platform.clone())),
                 crate::notifications::LocalNotificationManager
                     .provides(crate::notifications::NotificationManager(platform.clone())),
+                crate::permissions::LocalPermissions.provides(crate::permissions::Permissions::new(platform.clone())),
+                crate::storage_volumes::LocalStorageManager.provides(crate::storage_volumes::StorageManager::default()),
                 LocalClipboardManager.provides(ClipboardManager(platform.clone())),
                 LocalUriHandler.provides(UriHandler(platform.clone(), deep_links.clone())),
                 LocalDeepLinks.provides(deep_links.clone()),
@@ -629,8 +631,13 @@ impl KompozHost {
     /// # Panics
     /// Out of `DESTROYED` (as Compose's LifecycleRegistry).
     pub fn set_lifecycle_state(&self, state: LifecycleState) {
+        let resumed = state == LifecycleState::Resumed && self.lifecycle_state() != LifecycleState::Resumed;
         self.architecture.peek().set_lifecycle_state(state);
         self.stop_haptics_if_hidden(state);
+        if resumed {
+            // (stage 19: back from the system's settings: what waited for it told, the permissions read again)
+            crate::permissions::app_resumed();
+        }
     }
 
     /// The app's lifecycle state now.

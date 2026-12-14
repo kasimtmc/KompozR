@@ -31,7 +31,8 @@ use std::cell::{Cell, RefCell};
 /// KompozView's methods KompozR calls (looked up as the app is made: the view's class is the app's).
 struct ViewCalls {
     vm: Vm,
-    view: Global,
+    /// The view (none: its activity gone while the process stays; another attached later: stage 19).
+    view: RefCell<Option<Global>>,
     ime_show: MethodId,
     ime_update: MethodId,
     ime_hide: MethodId,
@@ -51,7 +52,7 @@ impl ViewCalls {
         let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.method(&class, name, signature);
         Some(ViewCalls {
             vm: env.vm()?,
-            view: env.new_global(view)?,
+            view: RefCell::new(Some(env.new_global(view)?)),
             ime_show: m(c"imeShow", c"(ILjava/lang/String;[IIILjava/lang/String;[Ljava/lang/String;I)V")?,
             ime_update: m(c"imeUpdate", c"(ILjava/lang/String;[IZ)V")?,
             ime_hide: m(c"imeHide", c"(I)V")?,
@@ -69,8 +70,9 @@ impl ViewCalls {
     /// `f` with the UI thread's env and the view (the host calls its callbacks there): it makes the call's
     /// arguments (its local references deleted as they go) and calls.
     fn with(&self, f: impl FnOnce(&Env<'static>, JObject) -> Option<()>) {
-        if let Some(env) = self.vm.env() {
-            let _ = f(&env, self.view.object());
+        let view = self.view.borrow().as_ref().map(Global::object);
+        if let (Some(env), Some(view)) = (self.vm.env(), view) {
+            let _ = f(&env, view);
         }
     }
 
@@ -147,6 +149,24 @@ impl TextInput {
             told_layout: RefCell::new(None),
         })
         .inspect(|_| register_ime_natives(env))
+    }
+
+    /// (stage 19) The view gone with its activity (the process stays): the session forgotten (the input method's
+    /// connection went with the view); nothing told until a view is attached.
+    pub fn detach(&self) {
+        self.session.set(0);
+        *self.known.borrow_mut() = None;
+        *self.options.borrow_mut() = None;
+        self.told_cursor.set(None);
+        *self.layout.borrow_mut() = None;
+        *self.told_layout.borrow_mut() = None;
+        *self.calls.view.borrow_mut() = None;
+    }
+
+    /// (stage 19) The view of the activity made again: what is told from now on goes to it (its class is the same,
+    /// so are its methods).
+    pub fn attach(&self, env: &Env<'_>, view: JObject) {
+        *self.calls.view.borrow_mut() = env.new_global(view);
     }
 
     /// The host's `text_input`: a session opened (shown, the keyboard with it as its options say), shown again (the

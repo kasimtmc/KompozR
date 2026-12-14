@@ -10,6 +10,9 @@
 //! window.
 //!
 //! Each popup and dialog has its own focus, as each of Compose's windows has its owner (see [`crate::focus`]).
+//! (stage 19) Following Android, each has its own `LocalWindowInfo` too: `is_window_focused` true only in the topmost
+//! focusable popup or dialog (false under it, and in a non-focusable popup) while the host's window has the focus; on
+//! the desktops a popup or a dialog is a layer of its window, whose focus its content reads.
 //! Where Compose's platforms differ, a popup or a dialog follows the one [`LocalWindowBehavior`] says (Android's on
 //! Android, the desktop's elsewhere): on Android a focusable popup takes Back and Escape before its content (its
 //! window's `dispatchKeyEvent`, dismissed on the key's release) and back (its window's overlay back callback), its
@@ -74,6 +77,8 @@ pub(crate) struct PopupSpec {
     /// Its window's focus (Compose's owner per window): what its content focuses, kept apart from the windows
     /// below; remembered while it is composed.
     pub(crate) focus: Rc<crate::focus::FocusOwner>,
+    /// (stage 19) What its content reads as LocalWindowInfo (its own window's following Android).
+    pub(crate) window_info: crate::platform::WindowInfo,
 }
 
 pub(crate) enum PopupKind {

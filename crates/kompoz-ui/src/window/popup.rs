@@ -9,13 +9,15 @@ use crate::layout::{Measurable, MeasurePolicy, MeasureResult, MeasureScope, Plac
 use crate::modifier::Modifier;
 use crate::navigationevent::{WindowBackHandler, remember_window_navigation};
 use crate::node::LayoutNode;
-use crate::platform::{LocalDensity, LocalFocusManager, LocalLayoutDirection};
+use crate::platform::{
+    LocalDensity, LocalFocusManager, LocalLayoutDirection, LocalWindowInfo, WindowInfo, WindowStack,
+};
 use crate::unit::Constraints;
 use kompoz_graphics::{IntOffset, IntRect, IntSize, LayoutDirection};
 use kompoz_navigationevent::LocalNavigationEventDispatcherOwner;
 use kompoz_runtime::{
-    KompozitionLocalProvider, current_composite_key_hash, current_kompozition_local_map, emit, kompozable,
-    kompozable_block, remember,
+    KompozitionLocalProvider, RememberObserver, SideEffect, current_composite_key_hash, current_kompozition_local_map,
+    emit, kompozable, kompozable_block, remember, remember_observer,
 };
 use std::rc::Rc;
 
@@ -154,6 +156,7 @@ pub fn Popup(
         navigation,
         layout_direction: LocalLayoutDirection.current(),
         focus: remember_window_focus(),
+        window_info: remember_window_info(behavior, properties.focusable),
     });
     emit_popup_root(
         spec,
@@ -163,6 +166,38 @@ pub fn Popup(
         (on_preview_key_event, on_key_event),
         content,
     );
+}
+
+/// (stage 19) A popup's or a dialog's window among the host's, while it is composed: shown above the windows there
+/// (the one composed later above), gone as it leaves.
+struct ShownWindow {
+    windows: Rc<WindowStack>,
+    id: u64,
+}
+
+impl RememberObserver for ShownWindow {
+    fn on_forgotten(&self) {
+        self.windows.gone(self.id);
+    }
+    fn on_abandoned(&self) {
+        self.windows.gone(self.id);
+    }
+}
+
+/// (stage 19) The WindowInfo a popup's or a dialog's content reads: following Android, its own window's (focused
+/// while it is the topmost focusable one and the host's window has the focus; a non-focusable popup never is);
+/// following the desktop, the window's it is a layer of.
+#[kompozable]
+pub(crate) fn remember_window_info(behavior: WindowBehavior, focusable: bool) -> WindowInfo {
+    let below = LocalWindowInfo.current();
+    if behavior != WindowBehavior::Android {
+        return below;
+    }
+    let windows = below.windows.clone();
+    let shown = remember_observer(move || ShownWindow { id: windows.next_window(), windows });
+    let s = shown.clone();
+    SideEffect(move || s.windows.shown(s.id, focusable));
+    WindowInfo { window: shown.id, ..below }
 }
 
 /// A popup's or a dialog's own focus (its window's owner), remembered while it is composed.
@@ -192,6 +227,7 @@ pub(crate) fn emit_popup_root(
     let key = current_composite_key_hash();
     let owner = spec.navigation.as_ref().filter(|_| content_navigation).map(|n| n.owner());
     let focus_manager = FocusManager { owner: Some(Rc::downgrade(&spec.focus)) };
+    let window_info = spec.window_info.clone();
     emit(
         LayoutNode::new,
         move |node: &LayoutNode| {
@@ -205,7 +241,7 @@ pub(crate) fn emit_popup_root(
             node.note_composed();
         },
         move || {
-            let mut values = vec![LocalFocusManager.provides(focus_manager)];
+            let mut values = vec![LocalFocusManager.provides(focus_manager), LocalWindowInfo.provides(window_info)];
             if let Some(owner) = owner {
                 values.push(LocalNavigationEventDispatcherOwner.provides(owner));
             }

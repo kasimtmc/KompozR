@@ -1,6 +1,6 @@
 //! (stage 19) The cameras on Android: KompozCamera (a Kotlin object of this crate's `android/` module) streams Camera2's
-//! YUV_420_888 frames from its own thread and asks for the CAMERA permission from a transparent activity; each frame's
-//! planes become here its luminance and an RGBA picture. What its codes mean is plain Rust, tested on every host.
+//! YUV_420_888 frames from its own thread; the CAMERA permission is the app's run-time permissions' (`permissions`:
+//! KompozPermissions asks for it); each frame's planes become here its luminance and an RGBA picture. What its codes mean is plain Rust, tested on every host.
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
@@ -64,8 +64,6 @@ mod java {
     struct Java {
         class: Global,
         permission: MethodId,
-        request: MethodId,
-        open_settings: MethodId,
         start: MethodId,
         stop: MethodId,
     }
@@ -90,14 +88,11 @@ mod java {
             let class = env.find_class(c"dev/kompozr/KompozCamera")?;
             let java = Java {
                 permission: env.static_method(&class, c"status", c"()J")?,
-                request: env.static_method(&class, c"request", c"(J)V")?,
-                open_settings: env.static_method(&class, c"openSettings", c"()Z")?,
                 start: env.static_method(&class, c"start", c"(JIII)Z")?,
                 stop: env.static_method(&class, c"stop", c"(J)V")?,
                 class: env.new_global(class.object())?,
             };
             let natives = [
-                native(c"nativeOnPermission", c"(JI)V", native_on_permission as *mut c_void),
                 native(
                     c"nativeOnFrame",
                     c"(JIILjava/nio/ByteBuffer;ILjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;IIIZJ)V",
@@ -131,22 +126,26 @@ mod java {
                 .map_or(CameraPermission::Unavailable, |c| permission_of(c as i32))
         }
 
+        /// Asked as the app's other run-time permissions are (KompozPermissions' dialog), the answer on the UI thread
+        /// (where KompozPermissions' answers come); not asked where there is no camera or it is granted.
         fn request_permission(&self, done: Box<dyn FnOnce(CameraPermission)>) {
+            let now = self.permission();
+            if matches!(now, CameraPermission::Granted | CameraPermission::Unavailable) {
+                return done(now);
+            }
             let id = NEXT.with(|n| n.replace(n.get() + 1));
             PENDING.with(|p| p.borrow_mut().insert(id, done));
-            let asked = with_java(|env, java| {
-                env.call_static_void(java.class.object(), java.request, &[jvalue::from(id)]).then_some(())
+            let camera = kompoz_ui::permissions::ManifestPermission::CAMERA.to_string();
+            crate::android::permissions::request_on_ui(vec![camera], move |statuses| {
+                let status = statuses.first().copied().unwrap_or_default();
+                if let Some(done) = PENDING.with(|p| p.borrow_mut().remove(&id)) {
+                    done(kompoz_ui::permissions::camera_permission(status));
+                }
             });
-            if asked.is_none()
-                && let Some(done) = PENDING.with(|p| p.borrow_mut().remove(&id))
-            {
-                done(self.permission());
-            }
         }
 
         fn open_settings(&self) -> bool {
-            with_java(|env, java| Some(env.call_static_boolean(java.class.object(), java.open_settings, &[])))
-                .unwrap_or(false)
+            kompoz_ui::permissions::permissions_backend().is_some_and(|p| p.open_app_settings(Box::new(|| {})))
         }
 
         fn start(&self, request: &CameraRequest, sink: CameraSink) -> Result<Box<dyn CameraSession>, CameraError> {
@@ -186,14 +185,6 @@ mod java {
             });
             remove(id);
         }
-    }
-
-    extern "system" fn native_on_permission(_: *mut JNIEnv, _: JObject, request: jlong, code: jint) {
-        guard("KompozCamera.nativeOnPermission", (), || {
-            if let Some(done) = PENDING.with(|p| p.borrow_mut().remove(&request)) {
-                done(permission_of(code));
-            }
-        });
     }
 
     extern "system" fn native_on_error(raw: *mut JNIEnv, _: JObject, id: jlong, code: jint, message: JObject) {

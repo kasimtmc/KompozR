@@ -57,10 +57,16 @@ pub mod media3;
 pub mod media_library;
 pub mod ndk_media;
 pub mod notifications;
+// (stage 19) The app's run-time permissions: KompozPermissions.
+pub mod permissions;
+// (stage 19) The process's runtime: the main thread's queue, the app's services.
+pub mod runtime;
 mod saved_state;
 // (stage 19 E) The secret store: KompozSecrets' files under the Android Keystore's key.
 pub mod secrets;
 pub mod semantics;
+// (stage 19) The storage volumes: KompozStorageVolumes.
+pub mod storage_volumes;
 pub mod system;
 pub mod video_layer_plan;
 pub mod window;
@@ -171,13 +177,29 @@ pub(crate) fn log_error(message: &str) {
 ///
 /// The library's name is the activity's to load: the manifest's `dev.kompozr.library` meta-data (KompozActivity's
 /// `library()`), "main" without it.
+///
+/// (stage 19) `process = f` names a `fn()` run once per process as KompozR's runtime starts there — before the first
+/// activity, or with none (`KompozRuntime.ensureStarted(context)`: the app's `KompozApplication`, a `KompozService`,
+/// a notification's button pressed with the app closed) — on the main thread: where the app registers its services
+/// ([`runtime::register_service`]) and its notifications' background action handler.
+///
+/// ```text
+/// kompoz::android_app!(App::new("Sync"), SyncApp, process = sync::on_process_start);
+/// ```
 #[macro_export]
 macro_rules! android_app {
     ($app:expr, $content:expr $(,)?) => {
         #[cfg(target_os = "android")]
         #[unsafe(no_mangle)]
         pub extern "system" fn JNI_OnLoad(vm: $crate::android::jni::Vm, _reserved: *mut ::std::ffi::c_void) -> i32 {
-            $crate::android::on_load(vm, || $crate::android::AndroidApp::new($app, $content))
+            $crate::android::on_load(vm, || $crate::android::AndroidApp::new($app, $content), None)
+        }
+    };
+    ($app:expr, $content:expr, process = $process:expr $(,)?) => {
+        #[cfg(target_os = "android")]
+        #[unsafe(no_mangle)]
+        pub extern "system" fn JNI_OnLoad(vm: $crate::android::jni::Vm, _reserved: *mut ::std::ffi::c_void) -> i32 {
+            $crate::android::on_load(vm, || $crate::android::AndroidApp::new($app, $content), Some($process))
         }
     };
 }

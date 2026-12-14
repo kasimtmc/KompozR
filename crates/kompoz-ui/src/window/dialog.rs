@@ -80,6 +80,7 @@ pub fn Dialog(
         navigation: Some(navigation),
         layout_direction: LocalLayoutDirection.current(),
         focus: super::popup::remember_window_focus(),
+        window_info: super::popup::remember_window_info(super::LocalWindowBehavior.current(), true),
     });
     let mut margins = Insets::Zero;
     if properties.use_platform_default_width {

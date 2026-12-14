@@ -16,7 +16,7 @@ use super::configuration::Configuration;
 use super::drag::{self, DragEvent};
 use super::input::{Motion, MotionDecoder, key_events};
 use super::jni::{Env, Global, JObject, MethodId, Vm};
-use super::ndk::{Assets, Looper, NativeWindow, api_level, post_frame_callback};
+use super::ndk::{Looper, NativeWindow, api_level, post_frame_callback};
 use super::platform::{AndroidPlatform, Shared};
 use super::saved_state;
 use super::services::Services;
@@ -24,7 +24,6 @@ use super::system::BackPhase;
 use super::text_input::TextInput;
 use super::{AndroidApp, log_error, log_line};
 use crate::app::{AppCore, Event};
-use crate::system::{set_asset_reader, set_cache_directory};
 use crate::unix::sys;
 use crate::unix::waker::Waker;
 use kompoz_ui::platform::SystemInsets;
@@ -83,10 +82,9 @@ pub(super) struct Running {
     _looper: Looper,
     shared: Rc<Shared>,
     timer: OwnedFd,
-    activity: Global,
-    view: Global,
-    /// (The asset manager the asset reader reads, kept alive while it does.)
-    _assets: Option<Global>,
+    /// The activity and its view (none: detached, the activity gone while the process stays).
+    activity: Option<Global>,
+    view: Option<Global>,
     finish: Option<MethodId>,
     generation: usize,
     /// The core started (the view's first surface came).
@@ -100,41 +98,24 @@ pub(super) struct Running {
     pending: Vec<Event>,
 }
 
-impl Drop for Running {
-    fn drop(&mut self) {
-        // (Before the asset manager's reference goes.)
-        set_asset_reader(None);
-    }
-}
-
 impl Running {
-    /// The app of a new activity (an earlier one's is gone first: the activity was made again), not started.
+    /// The app of a new activity, not started — or (stage 19) the app of an activity gone while the process stayed,
+    /// attached to this one with all its state ([`attach`](Self::attach)). An app attached to another activity is
+    /// gone first.
     pub fn create(c: Created<'_>) -> Option<()> {
         let entry = ENTRY.get()?;
+        // (stage 19) The process's runtime (KompozRuntime started it already: an activity of an older Kotlin side
+        // starts it here): the assets, the cache, the files, the media engines' context, the main thread's queue.
+        super::runtime::start(&c.env, c.activity, c.assets, c.files_dir.clone(), c.cache_dir.clone());
+        if is_detached() {
+            return with_app(|app| app.attach(&c)).flatten();
+        }
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
         destroy();
         let env = c.env;
         let activity = env.new_global(c.activity)?;
         let view = env.new_global(c.view)?;
         let finish = env.class_of(c.activity).and_then(|class| env.method(&class, c"finish", c"()V"));
-        // The APK's assets, where a path isn't a file (a `content://` URI's bytes from its provider); the app's
-        // cache directory; relative paths (a script's shots) in the app's files.
-        let assets_ref = env.new_global(c.assets);
-        // (the MediaCodec engine's `asset:///` media: read through the same manager)
-        super::mediacodec::set_assets(&env, c.assets);
-        if let Some(assets) = Assets::from_java(&env, c.assets) {
-            set_asset_reader(Some(Box::new(move |path| {
-                if path.starts_with("content://") { super::network::read_content(path) } else { assets.read(path) }
-            })));
-        }
-        set_cache_directory(Some(c.cache_dir.clone()));
-        // (temporary files in the app's cache: a resource written out for its URI, a video's)
-        kompoz_runtime::environment::set_temp_dir(Some(c.cache_dir.clone()));
-        // (the media players' context: the activity's application)
-        super::media_player::attach(&env, c.activity);
-        super::media_session::attach(&env, c.activity);
-        let _ = std::fs::create_dir_all(&c.files_dir);
-        let _ = std::env::set_current_dir(&c.files_dir);
         // Work from other threads and a coroutine's delay wake the UI thread's looper.
         let wake = Arc::new(sys::eventfd().ok()?);
         let timer = sys::timerfd().ok()?;
@@ -188,9 +169,8 @@ impl Running {
             _looper: looper,
             shared,
             timer,
-            activity,
-            view,
-            _assets: assets_ref,
+            activity: Some(activity),
+            view: Some(view),
             finish,
             generation,
             started: false,
@@ -204,11 +184,57 @@ impl Running {
     }
 
     fn is_activity(&self, env: &Env<'_>, object: JObject) -> bool {
-        env.same(self.activity.object(), object)
+        self.activity.as_ref().is_some_and(|a| env.same(a.object(), object))
     }
 
     fn is_view(&self, env: &Env<'_>, object: JObject) -> bool {
-        env.same(self.view.object(), object)
+        self.view.as_ref().is_some_and(|v| env.same(v.object(), object))
+    }
+
+    /// (stage 19) The activity gone while the process stays (made again for a configuration change it doesn't
+    /// take, "Don't keep activities", the system reclaiming a stopped activity, `recreate()`): the app kept — its
+    /// composition, its state, its coroutines — without a window, for the next activity to attach to.
+    fn detach(&mut self) {
+        log_line("kompoz: the activity went while the process stays: the app waits for the next one");
+        self.activity = None;
+        self.view = None;
+        self.finish = None;
+        if let Some(t) = &self.shared.text_input {
+            t.detach();
+        }
+        *self.shared.services.borrow_mut() = None;
+        super::delegate::detach();
+        if self.window.is_some() {
+            // (its surface went before onDestroy; if not, let go now)
+            self.shared.window.store(0, Ordering::Release);
+            if self.started {
+                self.core.surface_changed();
+            }
+            self.window = None;
+            self.deliver(Event::Hidden);
+        }
+    }
+
+    /// (stage 19) The kept app attached to a new activity: its view, its input method, its accessibility; the state
+    /// the new activity was given (a process death's) not needed — the app's own is live.
+    fn attach(&mut self, c: &Created<'_>) -> Option<()> {
+        let env = &c.env;
+        self.activity = Some(env.new_global(c.activity)?);
+        self.view = Some(env.new_global(c.view)?);
+        self.finish = env.class_of(c.activity).and_then(|class| env.method(&class, c"finish", c"()V"));
+        if let Some(t) = &self.shared.text_input {
+            t.attach(env, c.view);
+        }
+        super::delegate::attach(env, c.view);
+        MOTION.with(|m| *m.borrow_mut() = MotionDecoder::default());
+        super::vulkan::TRANSLUCENT.store(false, Ordering::Release);
+        self.core.platform_mut().window_attached();
+        log_line("kompoz: the app attached to the activity made again (its state kept)");
+        if let Some(host) = self.host() {
+            // (the focused field's session told to the new view's input method)
+            host.text_input_service().retell();
+        }
+        Some(())
     }
 
     /// An event for the core: handled now (a frame asked for after it), or kept until the core starts.
@@ -568,8 +594,8 @@ impl Running {
             return;
         }
         log_line("kompoz: the app ended: the activity finishes");
-        if let Some(finish) = self.finish {
-            env.call_void(self.activity.object(), finish, &[]);
+        if let (Some(finish), Some(activity)) = (self.finish, &self.activity) {
+            env.call_void(activity.object(), finish, &[]);
         }
     }
 }
@@ -648,9 +674,22 @@ pub(super) fn destroy() {
     }
 }
 
-/// The activity `activity`'s app gone, if it is the app now.
-pub(super) fn destroy_activity(env: &Env<'_>, activity: JObject) {
-    if with_activity(env, activity, |_| ()).is_some() {
+/// Whether the app now is detached (its activity gone while the process stays).
+fn is_detached() -> bool {
+    APP.with(|cell| cell.try_borrow().ok().is_some_and(|slot| slot.as_ref().is_some_and(|a| a.activity.is_none())))
+}
+
+/// The activity `activity` destroyed: its app gone if the activity is finishing (or the app ended, or never
+/// started); (stage 19) else kept, detached, for the activity made again in this process.
+pub(super) fn destroy_activity(env: &Env<'_>, activity: JObject, finishing: bool) {
+    let keep = with_activity(env, activity, |app| {
+        let keep = !finishing && !app.ended && app.started;
+        if keep {
+            app.detach();
+        }
+        keep
+    });
+    if keep == Some(false) {
         destroy();
     }
 }

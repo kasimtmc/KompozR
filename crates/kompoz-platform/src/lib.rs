@@ -109,6 +109,7 @@ mod windows_tested_here {
     mod notification_area;
     mod pointer;
     mod settings;
+    mod storage_volumes;
     mod toast_xml;
     mod uia;
 }

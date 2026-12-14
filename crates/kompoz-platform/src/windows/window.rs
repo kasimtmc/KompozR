@@ -487,8 +487,15 @@ impl WindowHandler for Helper {
             }
             wm::WM_DEVICECHANGE => {
                 const DBT_DEVNODES_CHANGED: usize = 0x0007;
+                const DBT_DEVICEARRIVAL: usize = 0x8000;
+                const DBT_DEVICEREMOVECOMPLETE: usize = 0x8004;
                 if w == DBT_DEVNODES_CHANGED {
                     shared.push(Route::All, Event::DevicesChanged);
+                }
+                // (stage 19: a volume arrived or went — a USB drive, a disc, a mapped share: the storage volumes'
+                // watches told)
+                if w == DBT_DEVICEARRIVAL || w == DBT_DEVICEREMOVECOMPLETE {
+                    super::storage_volumes::device_changed();
                 }
                 None
             }

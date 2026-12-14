@@ -1,6 +1,6 @@
 //! (stage 19) The app's own notifications on Android: KompozNotifications (a Kotlin object of this crate's `android/`
-//! module) shows them through the framework's NotificationManager, runs the long jobs' foreground service and asks for
-//! POST_NOTIFICATIONS; what a notification is as it crosses JNI (its flags, its buttons in one byte array) is plain
+//! module) shows them through the framework's NotificationManager and runs the long jobs' foreground service;
+//! POST_NOTIFICATIONS is asked as the app's other run-time permissions are (`permissions`); what a notification is as it crosses JNI (its flags, its buttons in one byte array) is plain
 //! Rust, tested on every host. Its calls come from any thread (a job's updates from its own: attached to the VM).
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
@@ -56,7 +56,7 @@ pub(super) use java::{load, notifications};
 #[cfg(target_os = "android")]
 mod java {
     use super::{encoded, importance_code};
-    use crate::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jboolean, jint, jlong, jvalue, native};
+    use crate::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jvalue, native};
     use crate::android::log_error;
     use crate::android::natives::{env, guard};
     use crate::android::network::thread_env;
@@ -64,16 +64,15 @@ mod java {
         ForegroundServiceType, NotificationActionEvent, NotificationChannel, NotificationPermissionAnswer,
         PlatformNotifications,
     };
+    use kompoz_ui::permissions::PermissionAnswer;
     use kompoz_ui::window::Notification;
     use std::ffi::c_void;
-    use std::sync::atomic::{AtomicI64, Ordering};
-    use std::sync::{Arc, Mutex, OnceLock};
+    use std::sync::{Arc, OnceLock};
 
     /// KompozNotifications' class and its static methods.
     struct Java {
         class: Global,
         enabled: MethodId,
-        request_permission: MethodId,
         create_channel: MethodId,
         notify: MethodId,
         cancel: MethodId,
@@ -89,9 +88,6 @@ mod java {
     unsafe impl Sync for Java {}
 
     static JAVA: OnceLock<Java> = OnceLock::new();
-    /// The permission's answers waited for, by request.
-    static ASKED: Mutex<Vec<(jlong, NotificationPermissionAnswer)>> = Mutex::new(Vec::new());
-    static NEXT: AtomicI64 = AtomicI64::new(1);
 
     /// KompozNotifications found and its natives registered (JNI_OnLoad, on the UI thread); what waited for the
     /// app (a button pressed before its library was loaded) told. Logged if it isn't there (no notifications then).
@@ -101,7 +97,6 @@ mod java {
             let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
             let java = Java {
                 enabled: m(c"enabled", c"()Z")?,
-                request_permission: m(c"requestPermission", c"(J)V")?,
                 create_channel: m(c"createChannel", c"([B[BI[B)V")?,
                 notify: m(c"notify", c"(I[B[B[B[BIII)V")?,
                 cancel: m(c"cancel", c"(I)V")?,
@@ -111,7 +106,6 @@ mod java {
             };
             let natives = [
                 native(c"nativeOnAction", c"(I[B)V", native_on_action as *mut c_void),
-                native(c"nativeOnPermission", c"(JZ)V", native_on_permission as *mut c_void),
                 native(c"nativeOnTimeout", c"()V", native_on_timeout as *mut c_void),
             ];
             let attached = m(c"attached", c"()V")?;
@@ -194,16 +188,17 @@ mod java {
                 .unwrap_or(false)
         }
 
+        /// POST_NOTIFICATIONS asked as the app's other run-time permissions are (KompozPermissions' dialog, on
+        /// Android 13+); the answer whether the app may notify then.
         fn request_permission(&self, answer: NotificationPermissionAnswer) {
-            let request = NEXT.fetch_add(1, Ordering::Relaxed);
-            ASKED.lock().unwrap_or_else(|e| e.into_inner()).push((request, answer));
-            let asked = with_java(|env, java| {
-                env.call_static_void(java.class.object(), java.request_permission, &[jvalue::from(request)])
-                    .then_some(())
-            });
-            if asked.is_none() {
-                drop(take(request)); // (answers no)
-            }
+            let Some(permissions) = kompoz_ui::permissions::permissions_backend() else {
+                return answer.give(self.are_notifications_enabled());
+            };
+            let asked = vec![kompoz_ui::permissions::ManifestPermission::POST_NOTIFICATIONS.to_string()];
+            permissions.request(
+                &asked,
+                PermissionAnswer::new(move |_| answer.give(AndroidNotifications.are_notifications_enabled())),
+            );
         }
 
         fn start_foreground(&self, id: i32, notification: &Notification, service_type: ForegroundServiceType) {
@@ -221,12 +216,6 @@ mod java {
         }
     }
 
-    fn take(request: jlong) -> Option<NotificationPermissionAnswer> {
-        let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
-        let at = asked.iter().position(|(r, _)| *r == request)?;
-        Some(asked.remove(at).1)
-    }
-
     /// A notification's button pressed, or the notification clicked (`action` empty).
     extern "system" fn native_on_action(raw: *mut JNIEnv, _: JObject, id: jint, action: JObject) {
         guard("KompozNotifications.nativeOnAction", (), || {
@@ -237,15 +226,6 @@ mod java {
                 notification_id: id,
                 action_id,
             });
-        });
-    }
-
-    /// The permission's answer.
-    extern "system" fn native_on_permission(_: *mut JNIEnv, _: JObject, request: jlong, granted: jboolean) {
-        guard("KompozNotifications.nativeOnPermission", (), || {
-            if let Some(answer) = take(request) {
-                answer.give(granted != 0);
-            }
         });
     }
 

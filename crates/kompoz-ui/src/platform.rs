@@ -716,17 +716,77 @@ impl ViewConfiguration {
 /// The window the UI is in (Compose's WindowInfo): whether it has the focus, its size, the keyboard modifiers
 /// held. Read through states: what reads them is told when they change. And where the last pointer event was (Compose
 /// for desktop's scene's `lastKnownPointerPosition`: not a state, read when wanted).
+///
+/// (stage 19) Following Android ([`LocalWindowBehavior`](crate::window::LocalWindowBehavior)), each popup and dialog
+/// is a window of its own here, as each is one of Android's: the focused one is the topmost focusable popup or dialog
+/// (else the main content) while the host's window has the focus — the content under a dialog isn't focused, a
+/// non-focusable popup never is. On the desktops a popup or a dialog is a layer of the window it is in (Compose for
+/// desktop's), so its content reads that window's focus.
 #[derive(Clone)]
 pub struct WindowInfo {
     pub(crate) is_window_focused: MutableState<bool>,
     pub(crate) container_size: MutableState<IntSize>,
     pub(crate) keyboard_modifiers: MutableState<u32>,
     pub(crate) last_known_pointer_position: Rc<Cell<Option<Offset>>>,
+    /// (stage 19) Which of the host's windows this is: 0 the main one, else a popup's or a dialog's own number.
+    pub(crate) window: u64,
+    /// The host's windows that can take the focus, shared by its WindowInfos.
+    pub(crate) windows: Rc<WindowStack>,
+}
+
+/// The windows of a host that can have the focus, bottom first (the main one is 0, always at the bottom), and the
+/// top one as a state.
+pub(crate) struct WindowStack {
+    stack: std::cell::RefCell<Vec<(u64, bool)>>,
+    top: MutableState<u64>,
+    next: Cell<u64>,
+}
+
+impl Default for WindowStack {
+    fn default() -> Self {
+        WindowStack { stack: std::cell::RefCell::new(Vec::new()), top: mutable_state_of(0), next: Cell::new(1) }
+    }
+}
+
+impl WindowStack {
+    /// A new window's number.
+    pub(crate) fn next_window(&self) -> u64 {
+        let id = self.next.get();
+        self.next.set(id + 1);
+        id
+    }
+
+    /// Window `id` shown above the others (or its focusability changed in place).
+    pub(crate) fn shown(&self, id: u64, focusable: bool) {
+        {
+            let mut stack = self.stack.borrow_mut();
+            match stack.iter_mut().find(|(w, _)| *w == id) {
+                Some(entry) => entry.1 = focusable,
+                None => stack.push((id, focusable)),
+            }
+        }
+        self.retop();
+    }
+
+    /// Window `id` gone.
+    pub(crate) fn gone(&self, id: u64) {
+        self.stack.borrow_mut().retain(|(w, _)| *w != id);
+        self.retop();
+    }
+
+    fn retop(&self) {
+        let top = self.stack.borrow().iter().rev().find(|(_, focusable)| *focusable).map_or(0, |(w, _)| *w);
+        if self.top.peek() != top {
+            self.top.set(top);
+        }
+    }
 }
 
 impl PartialEq for WindowInfo {
     fn eq(&self, other: &Self) -> bool {
         self.is_window_focused == other.is_window_focused
+            && self.window == other.window
+            && Rc::ptr_eq(&self.windows, &other.windows)
             && self.container_size == other.container_size
             && self.keyboard_modifiers == other.keyboard_modifiers
             && Rc::ptr_eq(&self.last_known_pointer_position, &other.last_known_pointer_position)
@@ -740,13 +800,17 @@ impl Default for WindowInfo {
             container_size: mutable_state_of(IntSize::Zero),
             keyboard_modifiers: mutable_state_of(0),
             last_known_pointer_position: Rc::new(Cell::new(None)),
+            window: 0,
+            windows: Rc::new(WindowStack::default()),
         }
     }
 }
 
 impl WindowInfo {
+    /// Whether this window has the focus: the host's window has it and (stage 19, Android's behavior) no focusable
+    /// popup or dialog is above this one.
     pub fn is_window_focused(&self) -> bool {
-        self.is_window_focused.get()
+        self.is_window_focused.get() && self.windows.top.get() == self.window
     }
     /// The window's size in px.
     pub fn container_size(&self) -> IntSize {
