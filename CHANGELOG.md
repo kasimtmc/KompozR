@@ -3,6 +3,13 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
+### Documentation
+
+- The known limits name Android 14's own dynamic scheme colors as not read (every version takes Android 12's
+  mapping); the API docs that still pointed open Android work at a past stage say what is there now.
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

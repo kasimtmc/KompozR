@@ -6,8 +6,8 @@
 //! rotation the edge is drawn with.
 //!
 //! The glow type (before Android 12) is not here: KompozR's overscroll is the stretch (stage 10's decision D6).
-//! Android's "animations off" (ValueAnimator.areAnimatorsEnabled false: no effect) is Android's system setting,
-//! stage 15's. The time is the host's clock ([`kompoz_ui::NodeCx::dispatcher`]), what
+//! Android's "animations off" (ValueAnimator.areAnimatorsEnabled false: no effect) isn't followed: the stretch runs
+//! whatever the system's setting (docs/limits.md, Android). The time is the host's clock ([`kompoz_ui::NodeCx::dispatcher`]), what
 //! `AnimationUtils.currentAnimationTimeMillis` is to a view.
 
 use kompoz_ui::draw::GraphicsLayer;

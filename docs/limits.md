@@ -91,6 +91,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   input devices aren't listened to, so it stays off as on the desktop.
 - Android TV's pivot (`PivotBringIntoViewSpec`) isn't there: scrollables bring things into view as on the desktop.
 - The stretch overscroll doesn't follow Android's "remove animations" setting: it still stretches.
+- Dynamic colors take Android 12's mapping on every version: Android 14's own scheme colors (`system_primary_light`
+  and the rest, Compose's `dynamicLightColorScheme34`) aren't read.
 
 ## Web
 

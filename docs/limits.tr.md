@@ -99,6 +99,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Android TV'nin eksen kaydırması (`PivotBringIntoViewSpec`) yok: kaydırılabilirler öğeleri masaüstündeki gibi görünüme
   getirir.
 - Esneyen kaydırma taşması Android'in "animasyonları kaldır" ayarına uymaz: yine esner.
+- Dinamik renkler her sürümde Android 12'nin eşlemesini alır: Android 14'ün kendi şema renkleri
+  (`system_primary_light` ve ötekiler, Compose'un `dynamicLightColorScheme34`'ü) okunmaz.
 
 ## Web
 

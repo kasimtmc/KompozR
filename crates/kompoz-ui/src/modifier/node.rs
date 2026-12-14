@@ -461,9 +461,9 @@ impl NodeCx {
     }
 
     /// Tells the platform its layout scrolled by `delta`, what a scrollable consumed (Compose's
-    /// `DelegatableNode.dispatchOnScrollChanged`, which calls the owner's): Android's owner tells its view tree's
-    /// scroll observers (stage 15's); a desktop owner, as Compose's default `Owner.dispatchOnScrollChanged`, has none
-    /// to tell.
+    /// `DelegatableNode.dispatchOnScrollChanged`, which calls the owner's): Compose's Android owner tells its view tree's
+    /// scroll observers, KompozR's Android host doesn't (nothing is told on any platform); a desktop owner, as
+    /// Compose's default `Owner.dispatchOnScrollChanged`, has none to tell.
     pub fn dispatch_on_scroll_changed(&self, delta: kompoz_graphics::Offset) {
         let _ = delta;
     }
