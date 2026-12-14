@@ -1,5 +1,5 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard; drag and drop; the file
-//! dialog; the authentication prompt; haptics; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! dialog; the authentication prompt; haptics; QR codes and their scanner; the WebView; a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's.
@@ -25,6 +25,7 @@ mod kotlin {
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/authentication.kt");
     kompoz_file!("kt/platform/haptics.kt");
+    kompoz_file!("kt/platform/qr.kt");
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
@@ -46,6 +47,8 @@ mod haptics;
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
 mod media_probe;
+#[path = "../rs/platform/qr.rs"]
+mod qr;
 #[path = "../rs/platform/software_decoders.rs"]
 mod software_decoders;
 #[path = "../rs/platform/video.rs"]
@@ -152,6 +155,82 @@ fn haptics_kotlin() {
 }
 fn haptics_rust() {
     heart(kompozable_lambda!(|| haptics::Heart()));
+}
+
+// ---- QR codes -------------------------------------------------------------------------------------------------------
+
+/// A camera the user allows when asked, its frames the test's.
+#[derive(Default)]
+struct FakeCamera(RefCell<Option<kompoz::ui::camera::CameraSink>>);
+
+impl kompoz::ui::camera::PlatformCamera for FakeCamera {
+    fn permission(&self) -> kompoz::ui::camera::CameraPermission {
+        kompoz::ui::camera::CameraPermission::Granted
+    }
+    fn start(
+        &self,
+        _: &kompoz::ui::camera::CameraRequest,
+        sink: kompoz::ui::camera::CameraSink,
+    ) -> Result<Box<dyn kompoz::ui::camera::CameraSession>, kompoz::ui::camera::CameraError> {
+        *self.0.borrow_mut() = Some(sink.clone());
+        Ok(Box::new(kompoz::ui::camera::CameraFeed::new(sink)))
+    }
+}
+
+struct WithCamera(Rc<FakeCamera>);
+
+impl PlatformCallbacks for WithCamera {
+    fn camera(&self) -> Option<Rc<dyn kompoz::ui::camera::PlatformCamera>> {
+        Some(self.0.clone())
+    }
+}
+
+/// A camera's frame of `text`'s QR code, 4 px a module on white.
+fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
+    let code = kompoz::qr::QrCode::encode_text(text, kompoz::qr::QrErrorCorrection::M).expect("a code");
+    let (n, side) = (code.size(), 240usize);
+    let mut luminance = vec![255u8; side * side];
+    let offset = (side - n * 4) / 2;
+    for y in 0..n * 4 {
+        for x in 0..n * 4 {
+            if code.get(x / 4, y / 4) {
+                luminance[(offset + y) * side + offset + x] = 0;
+            }
+        }
+    }
+    kompoz::ui::camera::CameraEvent::Frame(kompoz::ui::camera::CameraFrame {
+        width: side as i32,
+        height: side as i32,
+        rotation_degrees: 0,
+        mirrored: false,
+        luminance: luminance.into(),
+        image: None,
+        timestamp_nanos: 0,
+    })
+}
+
+fn pairs(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let camera = Rc::new(FakeCamera::default());
+    rule.host().set_callbacks(Rc::new(WithCamera(camera.clone())));
+    // The link's code is shown.
+    rule.on_node_with_content_description("Pairing code").assert_exists();
+    // Scanning: the camera's frame of the other device's code.
+    rule.on_node_with_text("Scan").perform_click();
+    rule.wait_for_idle();
+    let sink = camera.0.borrow().clone().expect("the camera started");
+    sink(frame_of("kompoz://pair/9"));
+    rule.wait_for_idle();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Paired with kompoz://pair/9").assert_exists();
+    rule.on_node_with_text("Scan").assert_exists();
+}
+
+fn qr_kotlin() {
+    pairs(kompozable_lambda!(|| kotlin::Pairing("kompoz://pair/7".to_string())));
+}
+fn qr_rust() {
+    pairs(kompozable_lambda!(|| qr::Pairing("kompoz://pair/7".to_string())));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -534,6 +613,8 @@ guide_examples::checks!(
     clipboard_rust,
     haptics_kotlin,
     haptics_rust,
+    qr_kotlin,
+    qr_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

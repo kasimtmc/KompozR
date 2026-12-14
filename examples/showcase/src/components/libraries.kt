@@ -1,7 +1,7 @@
 // Components screen: the libraries KompozR brings with the same APIs as their Compose originals — chips typed in a
 // field (dokar3's ChipTextField), accordions (Compose Unstyled), placeholders and shimmer, toasts (compose-sonner),
 // zooming (telephoto), rating bars, steppers (KotStep), breadcrumbs (compose-fluent-ui), color pickers
-// (colorpicker-compose) and web pages (compose-webview-multiplatform).
+// (colorpicker-compose), web pages (compose-webview-multiplatform) and QR codes (qrose, and KompozR's scanner).
 
 // A tag of one's own: a chip with a color of its own, the dot before it.
 class TagChip(text: String, val tint: Color) : Chip(text)
@@ -260,6 +260,43 @@ fun ColorPickerSection() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { controller.selectByColor(Color(0xFF0B57D0), fromUser = false) }) { Text("Mavi") }
             OutlinedButton(onClick = { controller.selectByColor(Color(0xFF146C2E), fromUser = false) }) { Text("Yeşil") }
+        }
+    }
+}
+
+// QR codes (qrose's painter, KompozR's scanner): the code of what is typed, in qrose's rounded pixels, round balls
+// and the theme's color; where there is a camera, a button that scans one in a dialog of its own (the camera's
+// permission asked there), what it read shown.
+@Kompozable
+fun QrCodeSection() {
+    var text by remember { mutableStateOf("KompozR ile QR kodu") }
+    var scanning by remember { mutableStateOf(false) }
+    var read by remember { mutableStateOf("") }
+    val ink = MaterialTheme.colorScheme.primary
+    val painter = rememberQrCodePainter(text) {
+        shapes {
+            darkPixel = QrPixelShape.roundCorners()
+            ball = QrBallShape.circle()
+            frame = QrFrameShape.roundCorners(0.25f)
+        }
+        colors {
+            dark = QrBrush.solid(ink)
+        }
+    }
+    Section("rememberQrCodePainter (qrose) · QrScanner") {
+        OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                          label = { Text("Metin") })
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(painter, contentDescription = "QR kodu", modifier = Modifier.size(180.dp))
+        }
+        if (LocalCamera.current.isAvailable()) {
+            Button(onClick = { scanning = true }) { Text("QR kodu tara") }
+        }
+        if (read.isNotEmpty()) Text("Okunan: $read", style = MaterialTheme.typography.bodyMedium)
+    }
+    if (scanning) {
+        Dialog(onDismissRequest = { scanning = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            QrScanner(onResult = { read = it.text; scanning = false }, onCancel = { scanning = false }, modifier = Modifier.fillMaxSize())
         }
     }
 }

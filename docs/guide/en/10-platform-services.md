@@ -530,6 +530,98 @@ On Android the app's own manifest declares the permission (a normal one: the use
 <uses-permission android:name="android.permission.VIBRATE" />
 ```
 
+## QR codes and the camera
+
+`kompoz-qr` draws QR codes as alexzhirkevich's qrose does (Compose has none of its own): `rememberQrCodePainter(data) { … }` is a `Painter` of the code, its options built as qrose builds them — `shapes { }` (the dark and light pixels, the eyes' balls and frames, the code's own outline), `colors { }` (solid, built, random and image brushes), `logo { }` (a painter in the middle, its padding cleared or left out), `background { }`, the error correction level (`Auto` raises it for a logo) and four eyes. KompozR adds a quiet zone around it (`quietZone`, 4 modules by default, as the standard asks) so that any scanner reads it on any background.
+
+`QrScanner(onResult, onCancel)` reads codes from the device's camera: it fills its space with the camera's picture under a viewfinder, reads each frame off the UI thread as it comes, and gives `onResult` each code read once while it stays in view. It asks for the camera's permission itself: at once where the user wasn't asked, after a no it says why with a button to ask again, after a no for good a button to the system's settings (and looks again when the app comes back); where there is no camera it says so. Its close button and the system's back call `onCancel`; the camera runs only while the app is in front. The encoder and the decoder are KompozR's own, in pure Rust, with no Play services or ML Kit: `decodeQrCode(bitmap)` reads a picture too.
+
+<!-- example: kt/platform/qr.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.qr.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A pairing screen: this device's link as a QR code (qrose's rounded pixels and round eyes, in green), and a button
+// that scans the other device's code instead; the scanner asks for the camera itself.
+@Kompozable
+fun Pairing(link: String) {
+    var scanning by remember { mutableStateOf(false) }
+    var paired by remember { mutableStateOf("") }
+    val code = rememberQrCodePainter(link) {
+        shapes {
+            darkPixel = QrPixelShape.roundCorners()
+            ball = QrBallShape.circle()
+        }
+        colors {
+            dark = QrBrush.solid(Color(0xFF1B5E20))
+        }
+    }
+    Column {
+        if (scanning) {
+            QrScanner(onResult = { paired = it.text; scanning = false }, onCancel = { scanning = false },
+                      modifier = Modifier.size(300.dp))
+        } else {
+            Image(code, contentDescription = "Pairing code", modifier = Modifier.size(200.dp))
+            Button(onClick = { scanning = true }) { Text("Scan") }
+        }
+        if (paired.isNotEmpty()) Text("Paired with $paired")
+    }
+}
+```
+
+<!-- example: rs/platform/qr.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// A pairing screen: this device's link as a QR code (qrose's rounded pixels and round eyes, in green), and a button
+// that scans the other device's code instead; the scanner asks for the camera itself.
+#[kompozable]
+pub fn Pairing(link: String) {
+    let mut scanning = remember(mutable_state_of(false));
+    let mut paired = remember(mutable_state_of(String::new()));
+    let code = remember_qr_code_painter(link, |o: &mut QrOptionsBuilderScope| {
+        o.shapes(|s| {
+            s.set_dark_pixel(QrPixelShape.round_corners());
+            s.set_ball(QrBallShape.circle());
+        });
+        o.colors(|c| c.set_dark(QrBrush.solid(Color::from_argb(0xFF1B_5E20))));
+    });
+    Column(
+        content = {
+            if scanning {
+                QrScanner(
+                    on_result = |result: QrScanResult| {
+                        paired = result.text;
+                        scanning = false;
+                    },
+                    on_cancel = { scanning = false },
+                    modifier = Modifier.size(300.dp()),
+                );
+            } else {
+                Image(Rc::new(code.clone()), Some("Pairing code".into()), modifier = Modifier.size(200.dp()));
+                Button(on_click = { scanning = true }, content = { Text("Scan") });
+            }
+            if !paired.is_empty() {
+                Text(format!("Paired with {paired}"));
+            }
+        },
+    );
+}
+```
+
+The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. On Android the app's manifest declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-feature android:name="android.hardware.camera.any" android:required="false" />
+```
+
 ## WebView
 
 `kompoz-webview` is compose-webview-multiplatform's API over each platform's own engine: WPE WebKit on Linux and Android's `WebView` (both drawn into KompozR's own content), WebView2 on Windows (drawn into the content too, so other content can be drawn over it), WKWebView on macOS and an `iframe` on the web (both placed over the window, cut to the part of them that shows and where the app draws over them, but not rotated, scaled or shaped).

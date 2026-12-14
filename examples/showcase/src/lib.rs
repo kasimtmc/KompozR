@@ -116,6 +116,7 @@ mod libraries {
     use super::*;
     use kompoz::prelude::*;
     use kompoz::ui::focus::FocusRequester;
+    use kompoz::ui::window::{Dialog, DialogProperties};
     kompoz::kompoz_file!("src/components/libraries.kt");
 }
 mod media {
