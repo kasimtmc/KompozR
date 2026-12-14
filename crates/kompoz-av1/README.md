@@ -21,6 +21,10 @@ It is a port of [rav1d](https://github.com/memorysafety/rav1d), itself a Rust po
     `src/to_method.rs`, `raw-cpuid` by `std::arch`'s `cpuid`, and `assert_matches` by `matches!`. zerocopy 0.7 became
     0.8.
   - The assembly's symbols are `kompoz_av1_*`, not `dav1d_*`, so the crate links beside a dav1d in the same process.
+  - The tables the assembly reads that are Rust statics (`src/tables.rs`) are declared hidden where the assembly
+    names them (x86inc.asm's `cextern` on ELF, `src/arm/asm.S`), so the crate links into a shared library (Android's
+    app library, a cdylib): exported from it they would be preemptible, and the linker refuses the assembly's
+    PC-relative relocations against them.
   - The build never fails for want of an assembler. Without nasm (x86), or a C compiler able to assemble (Arm), or
     with `KOMPOZ_AV1_NO_ASM=1` or the `asm` feature off, it builds the Rust code alone. wasm32 always uses the Rust
     code and decodes on the calling thread.

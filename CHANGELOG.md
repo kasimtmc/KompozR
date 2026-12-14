@@ -5,6 +5,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Android
+
+- An app built for x86_64 (the emulator, Chromebooks) or 32-bit Arm with nasm installed links: the AV1 decoder's
+  assembly referred to Rust tables a shared library exports, which the linker refused ("relocation R_X86_64_PC32
+  cannot be used against symbol"); they are hidden from the library now, so `KOMPOZ_AV1_NO_ASM` isn't needed.
+
 ### Tools
 
 - CI checks every generator's output: `wayland`, `material3-tokens`, `material3-strings`, `adaptive-strings`,

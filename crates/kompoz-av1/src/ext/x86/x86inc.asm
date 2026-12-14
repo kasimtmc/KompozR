@@ -862,10 +862,19 @@ BRANCH_INSTR jz, je, jnz, jne, jl, jle, jnl, jnle, jg, jge, jng, jnge, ja, jae, 
     %1:
 %endmacro
 
+; (KompozR) On ELF a cextern is declared hidden: every one is the decoder's own (another file's cglobal or const, or a
+; table that is a Rust static, src/tables.rs). Hidden, a shared library's (Android's app library) references to one
+; bind within it; a Rust static exported by a cdylib would otherwise be preemptible, and the linker refuses the
+; assembly's PC-relative relocations against it. (EXTERN's ELF specials are NASM 2.15's; an older one declares it as
+; before.)
 %macro cextern 1
     %xdefine %1 mangle(private_prefix %+ _ %+ %1)
     CAT_XDEFINE cglobaled_, %1, 2
-    extern %1
+    %if FORMAT_ELF && __NASM_VERSION_ID__ >= 0x020f0000
+        extern %1:hidden
+    %else
+        extern %1
+    %endif
 %endmacro
 
 ; Like cextern, but without the prefix. This should be used for symbols from external libraries.
