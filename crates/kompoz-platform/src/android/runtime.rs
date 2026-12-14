@@ -604,8 +604,11 @@ mod tests {
         assert_eq!(queue.run(), 0);
     }
 
+    // (a service's handle holds its Java object on Android: made here only where there is none)
+    #[cfg(not(target_os = "android"))]
     struct Counting(Arc<Mutex<Vec<String>>>);
 
+    #[cfg(not(target_os = "android"))]
     impl BackgroundService for Counting {
         fn on_create(&mut self, service: &ServiceHandle) {
             lock(&self.0).push(format!("created {}", service.class_name()));
@@ -620,6 +623,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "android"))]
     fn a_service_runs_from_its_creation_to_its_destruction() {
         let log = Arc::new(Mutex::new(Vec::new()));
         let l = log.clone();
