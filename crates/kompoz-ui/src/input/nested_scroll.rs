@@ -54,7 +54,7 @@ pub enum NestedScrollInput {
     Trackpad,
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     static NESTED_SCROLL_INPUT: std::cell::Cell<NestedScrollInput> =
         const { std::cell::Cell::new(NestedScrollInput::Other) };
 }
