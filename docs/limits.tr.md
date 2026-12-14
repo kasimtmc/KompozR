@@ -842,6 +842,32 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 - Linux: feedbackd aracılığıyla (Phosh ya da Plasma Mobile telefonlar); gerçeğiyle hiç çalıştırılmadı. Masaüstünde yok.
 - Windows: yok. `VibrationDevice` telefonlar içindir; bilgisayarların titreşimli dokunmatik yüzeylerine ulaşmaz.
 
+## Bildirimler ve uzun işler
+
+- Hiçbiri henüz gerçek bir Android telefonda, Windows bilgisayarda ya da Mac'te elle denenmedi: Android'inki bir
+  öykünücüde denetlendi, Windows'unki GNU hedefinde, macOS'unki çapraz hedefinde derleniyor; Linux'unki KDE Plasma 6'ya
+  ve testlerdeki sahte bir sunucuya karşı.
+- Linux: `value` ipucunu ilerleme çubuğu olarak çizdiği bilinen yalnızca dunst ve SwayNC'dir; başka yerlerde (KDE
+  Plasma, GNOME, mako) yüzde metnin altına yazılır. KDE'nin iş ilerlemesi (JobView) kullanılmaz. Eylemleri olmayan
+  bir sunucu (`notify-osd`, kimi küçük sunucular) düğme göstermez. Flatpak'te portalın bildirimleri her masaüstünde
+  yeniden uyarmadan güncellenemez ve ilerlemeleri yoktur.
+- Windows: uygulama kapandıktan sonra tıklanan bir toast onu yeniden başlatmaz (bunun için uygulamaya kayıtlı bir COM
+  etkinleştiricisi gerekir); uygulama çalışırken düğmeler ve tıklamalar ona ulaşır. Paketlenmemiş bir uygulama
+  AppUserModelID'sini ilk bildirimde kullanıcının `Software\Classes\AppUserModelId` anahtarına kaydeder (Windows App
+  SDK'nın yaptığı gibi); orada kalır. Bir toast'un düğmeleri değişince yerinde değil, yeniden (açılır pencere
+  olmadan) gösterilir.
+- macOS: ilerleme çubuğu yok (Bildirim Merkezi'nde yoktur): yüzde metnin altına yazılır. Bir uygulama paketi dışında
+  çalışan bir program bildirimleri `osascript` ile gösterir (Script Editor'ünkü olarak): düğme yok, tıklama geri
+  gelmez, güncelleme ve kaldırma yok. Bir düğmenin tıklanması uygulamayı öne getirmez.
+- Android: çerçevenin `Notification.Builder`'ı (AndroidX yok); gruplama, büyük resimler, satır içi yanıtlar, kişiler
+  ve mesajlaşma biçemleri sunulmaz. Bir `DataSync` işinin Android 15'te günde altı saati vardır; `ShortService`'in üç
+  dakika kadar; sonra işler iptal edilir. Uygulamanın süreci öldürülürse işleri biter (süreçteki iş parçacıklarıdır,
+  WorkManager'ın işi değil: hiçbiri sürdürülmez).
+- Web: düğme yok (bir sayfanın bildirimlerinin yoktur; yalnızca bir service worker'ınkilerin vardır), ilerleme çubuğu
+  yok (yüzde metinde), kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Uzun
+  bir iş sayfanın iş parçacığında çalışır: orada `sleep` hemen döner, bu yüzden iş kısa adımlar olmalıdır.
+- Headless ve testlerde: test kendininkini vermedikçe (`RecordingNotifications`) bildirim yok.
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
