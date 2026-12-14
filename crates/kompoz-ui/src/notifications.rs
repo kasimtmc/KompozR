@@ -1,0 +1,849 @@
+//! (stage 19) The app's own notifications, as Android's `NotificationManagerCompat` has them, on every platform:
+//! [`LocalNotificationManager`]'s [`NotificationManager`] shows a [`Notification`] under an id of the app's
+//! ([`notify`](NotificationManager::notify): a second one under the same id updates it in place), takes it away
+//! ([`cancel`](NotificationManager::cancel)), makes the app's channels ([`NotificationChannel`]), tells whether the
+//! user lets the app notify and asks them ([`request_permission`](NotificationManager::request_permission),
+//! suspending). A notification is Compose Desktop's (its title, its text, its type) with what Android's has besides:
+//! buttons ([`NotificationAction`]), a progress bar ([`NotificationProgress`]), a channel, and whether the user can
+//! swipe it away (`ongoing`).
+//!
+//! What the user does with a notification of the app's (a button, or the notification itself clicked) comes to the
+//! [`NotificationActionHandler`] composed last, as a [`NotificationActionEvent`] (waiting there until one is composed).
+//!
+//! A long job ([`start_foreground_job`](NotificationManager::start_foreground_job)): work on a thread of its own,
+//! shown by an ongoing notification with its progress and a Cancel button that cancels it; on Android a foreground
+//! service (`dataSync`, or `shortService`) for as long as it runs, so that the system lets the app's process run while
+//! the user is elsewhere.
+//!
+//! What a platform does is its [`PlatformNotifications`] (thread-safe: a job's thread updates its notification).
+//! Linux: `org.freedesktop.Notifications` (the desktop's server: actions, `value` for progress where the server draws
+//! it, the text says it elsewhere), the portal's `org.freedesktop.portal.Notification` inside Flatpak. Windows:
+//! toasts with the app's AppUserModelID (buttons, a progress bar updated by its data). Android: the framework's
+//! `NotificationManager` (channels, actions back to the app, progress, `POST_NOTIFICATIONS` asked on Android 13+), the
+//! foreground service `dev.kompozr.KompozNotifications$JobService`. macOS: UNUserNotificationCenter (actions through categories,
+//! an update replacing a notification by its identifier). The web: the Notification API where the user allowed it
+//! (no buttons, no progress bar). Headless: none (a test gives its own). See docs/limits.md.
+
+use crate::platform::PlatformHandle;
+use crate::window::Notification;
+use kompoz_runtime::{KompozitionLocal, KotlinProperties, SideEffect, kompozable, named, remember};
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::task::{Context, Poll, Waker};
+use std::time::Duration;
+
+/// The action id of a job's Cancel button (a [`NotificationActionEvent`] with it cancels the job, and isn't handed to
+/// the app).
+pub const FOREGROUND_JOB_CANCEL_ACTION: &str = "dev.kompozr.cancel";
+
+/// The channel of a notification that names none (on Android: the app's name, the default importance).
+pub const DEFAULT_CHANNEL_ID: &str = "dev.kompozr.default";
+
+/// How often a job's notification is updated at most, in nanoseconds (Android drops a quicker app's updates; the
+/// desktops' servers redraw each).
+const JOB_UPDATE_INTERVAL: i64 = 250_000_000;
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How much a channel's notifications interrupt (Android's `NotificationManager.IMPORTANCE_*`).
+///
+/// Kotlin: `NotificationImportance`
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum NotificationImportance {
+    /// In the shade alone, folded (`IMPORTANCE_MIN`).
+    Min,
+    /// Shown everywhere, without a sound (`IMPORTANCE_LOW`): progress, what runs.
+    Low,
+    /// With the system's sound (`IMPORTANCE_DEFAULT`).
+    #[default]
+    Default,
+    /// With a sound, over what is on screen (`IMPORTANCE_HIGH`): what the user waits for.
+    High,
+}
+
+/// A channel of the app's notifications (Android's `NotificationChannelCompat`): what the user can turn off or quieten
+/// in the system's settings, by its name. Android alone has them; elsewhere a channel's importance is its
+/// notifications' urgency.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, KotlinProperties)]
+pub struct NotificationChannel {
+    pub id: String,
+    /// What the system's settings call it.
+    pub name: String,
+    pub importance: NotificationImportance,
+    /// What the system's settings say of it (empty: nothing).
+    pub description: String,
+}
+
+/// `NotificationChannel(id, name, importance = NotificationImportance.Default, description = "")`.
+#[named(type)]
+pub fn NotificationChannel(
+    id: impl Into<String>,
+    name: impl Into<String>,
+    #[default(NotificationImportance::Default)] importance: NotificationImportance,
+    #[default(String::new())] description: String,
+) -> NotificationChannel {
+    NotificationChannel { id: id.into(), name: name.into(), importance, description }
+}
+
+/// A button of a notification (Android's `NotificationCompat.Action`): its id, told back as the user presses it
+/// ([`NotificationActionEvent::action_id`]), and its text.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, KotlinProperties)]
+pub struct NotificationAction {
+    pub id: String,
+    pub title: String,
+}
+
+/// `NotificationAction(id, title)`.
+#[named(type)]
+pub fn NotificationAction(id: impl Into<String>, title: impl Into<String>) -> NotificationAction {
+    NotificationAction { id: id.into(), title: title.into() }
+}
+
+/// A notification's progress bar (Android's `setProgress(max, progress, indeterminate)`): `progress` of `max`, or
+/// running without an end known.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, KotlinProperties)]
+pub struct NotificationProgress {
+    pub progress: i32,
+    pub max: i32,
+    pub indeterminate: bool,
+}
+
+/// `NotificationProgress(progress, max = 100, indeterminate = false)`.
+#[named(type)]
+pub fn NotificationProgress(
+    progress: i32,
+    #[default(100)] max: i32,
+    #[default(false)] indeterminate: bool,
+) -> NotificationProgress {
+    NotificationProgress { progress, max, indeterminate }
+}
+
+impl NotificationProgress {
+    /// How far it is, 0 to 1 (none: indeterminate, or no `max`).
+    pub fn fraction(&self) -> Option<f32> {
+        (!self.indeterminate && self.max > 0).then(|| (self.progress as f32 / self.max as f32).clamp(0.0, 1.0))
+    }
+
+    /// How far it is in percent, 0 to 100 (none: indeterminate).
+    pub fn percent(&self) -> Option<i32> {
+        self.fraction().map(|f| (f * 100.0).floor() as i32)
+    }
+
+    /// What a platform without a progress bar writes of it under the text: `40%`, or `…` while indeterminate.
+    pub fn text(&self) -> String {
+        self.percent().map_or_else(|| "…".to_string(), |p| format!("{p}%"))
+    }
+}
+
+/// What the user did with a notification of the app's: pressed its button `action_id`, or clicked the notification
+/// itself (`action_id` empty).
+#[derive(Clone, PartialEq, Eq, Hash, Debug, KotlinProperties)]
+pub struct NotificationActionEvent {
+    /// The id it was shown under ([`NotificationManager::notify`]'s).
+    pub notification_id: i32,
+    /// The button's [`NotificationAction::id`]; empty: the notification itself.
+    pub action_id: String,
+}
+
+impl NotificationActionEvent {
+    /// Whether the notification itself was clicked (not one of its buttons).
+    pub fn is_default(&self) -> bool {
+        self.action_id.is_empty()
+    }
+}
+
+/// Which kind of foreground service a long job is on Android (`ServiceInfo.FOREGROUND_SERVICE_TYPE_*`, what the
+/// system lets each run for): elsewhere the same.
+///
+/// Kotlin: `ForegroundServiceType`
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum ForegroundServiceType {
+    /// Data moved or processed: files copied, uploaded, backed up (`dataSync`; on Android 15 up to 6 hours a day,
+    /// then the job is cancelled).
+    #[default]
+    DataSync,
+    /// Something short that must not be cut off (`shortService`, Android 14: about 3 minutes, then the job is
+    /// cancelled; before Android 14, `dataSync`).
+    ShortService,
+}
+
+/// Where a long job is.
+///
+/// Kotlin: `ForegroundJobState`
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum ForegroundJobState {
+    #[default]
+    Running,
+    /// Its work returned.
+    Completed,
+    /// It was cancelled (its Cancel button, [`ForegroundJob::cancel`], the system's time limit) and its work returned.
+    Cancelled,
+    /// Its work panicked.
+    Failed,
+}
+
+impl ForegroundJobState {
+    fn from_u8(v: u8) -> ForegroundJobState {
+        match v {
+            1 => ForegroundJobState::Completed,
+            2 => ForegroundJobState::Cancelled,
+            3 => ForegroundJobState::Failed,
+            _ => ForegroundJobState::Running,
+        }
+    }
+}
+
+/// Where a platform's answer to the notification permission goes: given once, from any thread; dropped without one,
+/// "not allowed" is given.
+pub struct NotificationPermissionAnswer(Option<Box<dyn FnOnce(bool) + Send>>);
+
+impl NotificationPermissionAnswer {
+    pub fn new(send: impl FnOnce(bool) + Send + 'static) -> NotificationPermissionAnswer {
+        NotificationPermissionAnswer(Some(Box::new(send)))
+    }
+
+    /// Whether the user lets the app notify.
+    pub fn give(mut self, allowed: bool) {
+        if let Some(send) = self.0.take() {
+            send(allowed);
+        }
+    }
+}
+
+impl Drop for NotificationPermissionAnswer {
+    fn drop(&mut self) {
+        if let Some(send) = self.0.take() {
+            send(false);
+        }
+    }
+}
+
+/// A platform's notifications: one for the process, called from any thread (a job's updates come from its own).
+pub trait PlatformNotifications: Send + Sync {
+    /// `notification` shown under `id`, in place of the one shown under it (updated where it is still there:
+    /// without a new sound or banner).
+    fn notify(&self, id: i32, notification: &Notification);
+    /// The one shown under `id` taken away.
+    fn cancel(&self, id: i32);
+    /// A channel made (Android's; done again, its name and description change).
+    fn create_channel(&self, channel: &NotificationChannel) {
+        let _ = channel;
+    }
+    /// Whether the user lets the app notify (on Android 13+, its `POST_NOTIFICATIONS` granted; macOS, the web: their
+    /// authorization).
+    fn are_notifications_enabled(&self) -> bool {
+        true
+    }
+    /// The user asked to let the app notify where the system asks (Android 13+, macOS, the web), the answer given
+    /// (at once where it isn't asked).
+    fn request_permission(&self, answer: NotificationPermissionAnswer) {
+        answer.give(self.are_notifications_enabled());
+    }
+    /// A long job starts, shown by `notification` under `id` (Android: its foreground service).
+    fn start_foreground(&self, id: i32, notification: &Notification, service_type: ForegroundServiceType) {
+        let _ = service_type;
+        self.notify(id, notification);
+    }
+    /// The long job shown under `id` ended: its notification taken away (Android: the service stopped with the last).
+    fn stop_foreground(&self, id: i32) {
+        self.cancel(id);
+    }
+}
+
+// ---- Actions, from any thread to the handlers composed ----
+
+/// What the platforms told and no handler took yet, the handlers composed (the last is told), and who waits.
+#[derive(Default)]
+struct Actions {
+    queue: std::collections::VecDeque<NotificationActionEvent>,
+    /// The handlers by when they were composed (the last takes what comes).
+    handlers: Vec<u64>,
+    wakers: Vec<(u64, Waker)>,
+}
+
+static ACTIONS: Mutex<Actions> =
+    Mutex::new(Actions { queue: std::collections::VecDeque::new(), handlers: Vec::new(), wakers: Vec::new() });
+static NEXT_HANDLER: AtomicU64 = AtomicU64::new(1);
+
+/// The user did something with a notification of the app's (a platform's, from any thread): a running job's Cancel
+/// cancels it; the rest goes to the [`NotificationActionHandler`] composed last (or waits for one).
+pub fn deliver_notification_action(event: NotificationActionEvent) {
+    if event.action_id == FOREGROUND_JOB_CANCEL_ACTION {
+        if let Some(job) = running_job(event.notification_id) {
+            job.cancel();
+        }
+        return;
+    }
+    let wakers: Vec<Waker> = {
+        let mut a = lock(&ACTIONS);
+        a.queue.push_back(event);
+        a.wakers.drain(..).map(|(_, w)| w).collect()
+    };
+    for w in wakers {
+        w.wake();
+    }
+}
+
+/// A handler's place among the handlers composed, until dropped.
+struct HandlerSlot(u64);
+
+impl HandlerSlot {
+    fn new() -> HandlerSlot {
+        let id = NEXT_HANDLER.fetch_add(1, Ordering::Relaxed);
+        let wakers: Vec<Waker> = {
+            let mut a = lock(&ACTIONS);
+            a.handlers.push(id);
+            a.wakers.drain(..).map(|(_, w)| w).collect()
+        };
+        // (the one below it no longer takes what comes)
+        wakers.into_iter().for_each(Waker::wake);
+        HandlerSlot(id)
+    }
+}
+
+impl Drop for HandlerSlot {
+    fn drop(&mut self) {
+        let wakers: Vec<Waker> = {
+            let mut a = lock(&ACTIONS);
+            a.handlers.retain(|h| *h != self.0);
+            a.wakers.drain(..).map(|(_, w)| w).collect()
+        };
+        // (the one below it takes what comes now)
+        wakers.into_iter().for_each(Waker::wake);
+    }
+}
+
+/// The next event for handler `slot`, when it is the last composed.
+struct NextAction<'a>(&'a HandlerSlot);
+
+impl Future for NextAction<'_> {
+    type Output = NotificationActionEvent;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<NotificationActionEvent> {
+        let mut a = lock(&ACTIONS);
+        if a.handlers.last() == Some(&self.0.0)
+            && let Some(e) = a.queue.pop_front()
+        {
+            return Poll::Ready(e);
+        }
+        let id = self.0.0;
+        a.wakers.retain(|(h, _)| *h != id);
+        a.wakers.push((id, cx.waker().clone()));
+        Poll::Pending
+    }
+}
+
+/// What the user does with the app's notifications, while this is composed: `on_action` given each
+/// [`NotificationActionEvent`] (a button pressed, the notification clicked) on the UI thread. Where several are
+/// composed, the one composed last is told (as `BackHandler`s are); what comes while none is waits for one (on Android
+/// a notification's button pressed after the app was closed: as it opens again). A long job's Cancel isn't told: it
+/// cancels the job.
+#[kompozable]
+pub fn NotificationActionHandler(
+    #[default(true)] enabled: bool,
+    on_action: impl Fn(NotificationActionEvent) + 'static,
+) {
+    let current: Rc<RefCell<Rc<dyn Fn(NotificationActionEvent)>>> = remember(|| {
+        let none: Rc<dyn Fn(NotificationActionEvent)> = Rc::new(|_| {});
+        Rc::new(RefCell::new(none))
+    });
+    let c = current.clone();
+    let f: Rc<dyn Fn(NotificationActionEvent)> = Rc::new(on_action);
+    SideEffect(move || *c.borrow_mut() = f.clone());
+    let c = current.clone();
+    kompoz_coroutines::LaunchedEffect(enabled, async move {
+        if !enabled {
+            return;
+        }
+        let slot = HandlerSlot::new();
+        loop {
+            let event = NextAction(&slot).await;
+            let f = c.borrow().clone();
+            f(event);
+        }
+    });
+}
+
+// ---- The manager ----
+
+/// The ids the app shows notifications under (what `cancel_all` takes away), the jobs among them.
+static SHOWN: Mutex<BTreeSet<i32>> = Mutex::new(BTreeSet::new());
+static JOBS: Mutex<Vec<(i32, Weak<JobShared>)>> = Mutex::new(Vec::new());
+
+fn running_job(id: i32) -> Option<ForegroundJob> {
+    lock(&JOBS)
+        .iter()
+        .filter(|(i, _)| *i == id)
+        .find_map(|(_, j)| j.upgrade())
+        .filter(|j| j.state.load(Ordering::Acquire) == 0)
+        .map(ForegroundJob)
+}
+
+/// The app's notifications ([`LocalNotificationManager`]'s; Android's `NotificationManagerCompat`). From the UI
+/// thread; where the platform has none (headless, outside a host), what it is asked does nothing.
+#[derive(Clone, Default, PartialEq)]
+pub struct NotificationManager(pub(crate) PlatformHandle);
+
+impl fmt::Debug for NotificationManager {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.debug_struct("NotificationManager").field("available", &self.is_available()).finish()
+    }
+}
+
+impl NotificationManager {
+    fn backend(&self) -> Option<Arc<dyn PlatformNotifications>> {
+        self.0.get().notifications()
+    }
+
+    /// Whether the platform has notifications for the app.
+    pub fn is_available(&self) -> bool {
+        self.backend().is_some()
+    }
+
+    /// `notification` shown under `id` (the app's own number): a notification already shown under it is updated in
+    /// place, without a new sound or banner (a progress moved, a text changed).
+    pub fn notify(&self, id: i32, notification: Notification) {
+        if let Some(b) = self.backend() {
+            lock(&SHOWN).insert(id);
+            b.notify(id, &notification);
+        }
+    }
+
+    /// The notification shown under `id` taken away (a job's: the job goes on, without its notification until it
+    /// updates it).
+    pub fn cancel(&self, id: i32) {
+        if let Some(b) = self.backend() {
+            lock(&SHOWN).remove(&id);
+            b.cancel(id);
+        }
+    }
+
+    /// Every notification the app showed taken away, but its running jobs'.
+    pub fn cancel_all(&self) {
+        let Some(b) = self.backend() else { return };
+        let ids: Vec<i32> = std::mem::take(&mut *lock(&SHOWN)).into_iter().collect();
+        for id in ids {
+            if running_job(id).is_some() {
+                lock(&SHOWN).insert(id);
+            } else {
+                b.cancel(id);
+            }
+        }
+    }
+
+    /// A channel of the app's made (Android's; elsewhere its importance is kept for the notifications naming it).
+    pub fn create_notification_channel(&self, channel: NotificationChannel) {
+        if let Some(b) = self.backend() {
+            b.create_channel(&channel);
+        }
+    }
+
+    /// Whether the user lets the app notify (Android 13+: `POST_NOTIFICATIONS` granted and the app's notifications
+    /// on; macOS, the web: allowed).
+    pub fn are_notifications_enabled(&self) -> bool {
+        self.backend().is_some_and(|b| b.are_notifications_enabled())
+    }
+
+    /// Asks the user to let the app notify, where the system asks (Android 13+: `POST_NOTIFICATIONS`, its own
+    /// dialog; macOS: the Notification Center's; the web: the browser's), and waits for the answer: whether they do.
+    /// Where it isn't asked, at once: whether the app may.
+    pub async fn request_permission(&self) -> bool {
+        let Some(b) = self.backend() else { return false };
+        let shared: Arc<Mutex<(Option<bool>, Option<Waker>)>> = Arc::new(Mutex::new((None, None)));
+        let s = shared.clone();
+        b.request_permission(NotificationPermissionAnswer::new(move |allowed| {
+            let waker = {
+                let mut s = lock(&s);
+                s.0 = Some(allowed);
+                s.1.take()
+            };
+            if let Some(w) = waker {
+                w.wake();
+            }
+        }));
+        std::future::poll_fn(move |cx| {
+            let mut s = lock(&shared);
+            match s.0 {
+                Some(a) => Poll::Ready(a),
+                None => {
+                    s.1 = Some(cx.waker().clone());
+                    Poll::Pending
+                }
+            }
+        })
+        .await
+    }
+}
+
+#[named]
+impl NotificationManager {
+    /// Runs `work` as a long job: on a thread of its own (on the web, the page's), shown under `id` by `notification`
+    /// made ongoing, with a Cancel button (`cancel_title`; empty: Android's own word, elsewhere "Cancel") that cancels
+    /// it; its progress and text follow what `work` sets ([`ForegroundJobScope`]), its notification taken away as it
+    /// ends. On Android the app's foreground service runs it (`service_type`), so that it goes on while the app is
+    /// away (the app's manifest declares the service's permissions: see the guide). Cancelling only asks: `work` looks
+    /// at [`is_cancelled`](ForegroundJobScope::is_cancelled) and returns.
+    pub fn start_foreground_job(
+        &self,
+        id: i32,
+        notification: Notification,
+        #[default(String::new())] cancel_title: String,
+        #[default(ForegroundServiceType::DataSync)] service_type: ForegroundServiceType,
+        work: impl FnOnce(&ForegroundJobScope) + Send + 'static,
+    ) -> ForegroundJob {
+        if let Some(old) = running_job(id) {
+            old.cancel();
+        }
+        let mut notification = notification;
+        notification.ongoing = true;
+        notification.actions.retain(|a| a.id != FOREGROUND_JOB_CANCEL_ACTION);
+        notification.actions.push(NotificationAction { id: FOREGROUND_JOB_CANCEL_ACTION.into(), title: cancel_title });
+        let backend = self.backend();
+        let shared = Arc::new(JobShared {
+            id,
+            backend: backend.clone(),
+            cancelled: AtomicBool::new(false),
+            state: AtomicU8::new(0),
+            shown: Mutex::new(Shown { notification: notification.clone(), posted_at: i64::MIN, dirty: false }),
+            wake: Condvar::new(),
+            waiters: Mutex::new(Vec::new()),
+        });
+        {
+            let mut jobs = lock(&JOBS);
+            jobs.retain(|(_, j)| j.strong_count() > 0);
+            jobs.push((id, Arc::downgrade(&shared)));
+        }
+        if let Some(b) = &backend {
+            lock(&SHOWN).insert(id);
+            b.start_foreground(id, &notification, service_type);
+        }
+        let s = shared.clone();
+        let run = move || {
+            let scope = ForegroundJobScope { shared: s.clone() };
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&scope)));
+            s.end(match outcome {
+                Ok(()) if s.cancelled.load(Ordering::Acquire) => ForegroundJobState::Cancelled,
+                Ok(()) => ForegroundJobState::Completed,
+                Err(_) => ForegroundJobState::Failed,
+            });
+        };
+        #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+        if std::thread::Builder::new().name(format!("kompoz-job-{id}")).spawn(run).is_err() {
+            shared.end(ForegroundJobState::Failed);
+        }
+        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+        kompoz_coroutines::run_in_background(run);
+        ForegroundJob(shared)
+    }
+}
+
+/// The app's notifications: the host's platform's.
+pub static LocalNotificationManager: KompozitionLocal<NotificationManager> =
+    KompozitionLocal::new_static(NotificationManager::default);
+
+// ---- Long jobs ----
+
+/// A job's notification as it is now, and when it was last shown.
+struct Shown {
+    notification: Notification,
+    /// Monotonic nanoseconds.
+    posted_at: i64,
+    /// Changed since it was shown.
+    dirty: bool,
+}
+
+struct JobShared {
+    id: i32,
+    backend: Option<Arc<dyn PlatformNotifications>>,
+    cancelled: AtomicBool,
+    /// [`ForegroundJobState`]'s number (0: running).
+    state: AtomicU8,
+    shown: Mutex<Shown>,
+    /// What a sleeping job waits on (cancelling wakes it).
+    wake: Condvar,
+    /// Who waits for it to end.
+    waiters: Mutex<Vec<Waker>>,
+}
+
+impl JobShared {
+    fn cancel(&self) {
+        if !self.cancelled.swap(true, Ordering::AcqRel) {
+            let _guard = lock(&self.shown);
+            self.wake.notify_all();
+        }
+    }
+
+    /// Its notification changed: shown now, unless it was shown less than [`JOB_UPDATE_INTERVAL`] ago (then as it
+    /// next changes after that).
+    fn changed(&self, change: impl FnOnce(&mut Notification)) {
+        let mut shown = lock(&self.shown);
+        change(&mut shown.notification);
+        shown.dirty = true;
+        let now = kompoz_runtime::clock::monotonic_nanos();
+        if self.state.load(Ordering::Acquire) != 0 || now.saturating_sub(shown.posted_at) < JOB_UPDATE_INTERVAL {
+            return;
+        }
+        shown.posted_at = now;
+        shown.dirty = false;
+        let n = shown.notification.clone();
+        drop(shown);
+        if let Some(b) = &self.backend {
+            b.notify(self.id, &n);
+        }
+    }
+
+    fn end(&self, state: ForegroundJobState) {
+        {
+            let _shown = lock(&self.shown);
+            self.state.store(state as u8, Ordering::Release);
+        }
+        if let Some(b) = &self.backend {
+            lock(&SHOWN).remove(&self.id);
+            b.stop_foreground(self.id);
+        }
+        lock(&JOBS).retain(|(i, j)| !(*i == self.id && std::ptr::eq(j.as_ptr(), self)));
+        let waiters = std::mem::take(&mut *lock(&self.waiters));
+        waiters.into_iter().for_each(Waker::wake);
+    }
+}
+
+/// A long job ([`NotificationManager::start_foreground_job`]'s): to cancel it, see where it is, wait for its end.
+#[derive(Clone)]
+pub struct ForegroundJob(Arc<JobShared>);
+
+impl PartialEq for ForegroundJob {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl fmt::Debug for ForegroundJob {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.debug_struct("ForegroundJob").field("id", &self.0.id).field("state", &self.state()).finish()
+    }
+}
+
+impl ForegroundJob {
+    /// The id its notification is shown under.
+    pub fn id(&self) -> i32 {
+        self.0.id
+    }
+
+    /// Asks it to stop (its work sees [`is_cancelled`](ForegroundJobScope::is_cancelled), a sleep of its ends).
+    pub fn cancel(&self) {
+        self.0.cancel();
+    }
+
+    pub fn state(&self) -> ForegroundJobState {
+        ForegroundJobState::from_u8(self.0.state.load(Ordering::Acquire))
+    }
+
+    /// Whether its work still runs.
+    pub fn is_active(&self) -> bool {
+        self.state() == ForegroundJobState::Running
+    }
+
+    /// Whether it was asked to stop.
+    pub fn is_cancelled(&self) -> bool {
+        self.0.cancelled.load(Ordering::Acquire)
+    }
+
+    /// Waits for its work to end: how it ended.
+    pub async fn join(&self) -> ForegroundJobState {
+        let shared = self.0.clone();
+        std::future::poll_fn(move |cx| {
+            let mut waiters = lock(&shared.waiters);
+            let state = ForegroundJobState::from_u8(shared.state.load(Ordering::Acquire));
+            if state != ForegroundJobState::Running {
+                return Poll::Ready(state);
+            }
+            waiters.push(cx.waker().clone());
+            Poll::Pending
+        })
+        .await
+    }
+}
+
+/// What a long job's work has of it, on its thread: its notification's progress and text, whether it was cancelled.
+pub struct ForegroundJobScope {
+    shared: Arc<JobShared>,
+}
+
+impl fmt::Debug for ForegroundJobScope {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.debug_struct("ForegroundJobScope").field("id", &self.shared.id).finish()
+    }
+}
+
+impl ForegroundJobScope {
+    /// The id its notification is shown under.
+    pub fn id(&self) -> i32 {
+        self.shared.id
+    }
+
+    /// Whether the job was asked to stop: the work returns as soon as it can.
+    pub fn is_cancelled(&self) -> bool {
+        self.shared.cancelled.load(Ordering::Acquire)
+    }
+
+    /// Its progress bar at `progress` of `max` (updated at most four times a second).
+    pub fn set_progress(&self, progress: i32, max: i32) {
+        self.shared.changed(|n| n.progress = Some(NotificationProgress { progress, max, indeterminate: false }));
+    }
+
+    /// Its progress bar running without an end known.
+    pub fn set_indeterminate(&self) {
+        self.shared.changed(|n| n.progress = Some(NotificationProgress { progress: 0, max: 0, indeterminate: true }));
+    }
+
+    /// Its notification's text.
+    pub fn set_message(&self, message: impl Into<String>) {
+        let message = message.into();
+        self.shared.changed(|n| n.message = message);
+    }
+
+    /// Its notification's title.
+    pub fn set_title(&self, title: impl Into<String>) {
+        let title = title.into();
+        self.shared.changed(|n| n.title = title);
+    }
+
+    /// Waits `millis` milliseconds, or until the job is cancelled: whether it wasn't (on the web, where the page's
+    /// thread can't wait: at once).
+    pub fn sleep(&self, millis: i64) -> bool {
+        #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+        {
+            let until =
+                kompoz_runtime::clock::monotonic_nanos().saturating_add(millis.max(0).saturating_mul(1_000_000));
+            let mut guard = lock(&self.shared.shown);
+            while !self.is_cancelled() {
+                let left = until - kompoz_runtime::clock::monotonic_nanos();
+                if left <= 0 {
+                    break;
+                }
+                guard = match self.shared.wake.wait_timeout(guard, Duration::from_nanos(left as u64)) {
+                    Ok((g, _)) => g,
+                    Err(e) => e.into_inner().0,
+                };
+            }
+        }
+        #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+        let _ = (millis, Duration::ZERO);
+        !self.is_cancelled()
+    }
+
+    /// Its notification shown now as it is (what changed less than a quarter of a second ago included).
+    pub fn flush(&self) {
+        let n = {
+            let mut shown = lock(&self.shared.shown);
+            if !shown.dirty {
+                return;
+            }
+            shown.dirty = false;
+            shown.posted_at = kompoz_runtime::clock::monotonic_nanos();
+            shown.notification.clone()
+        };
+        if let Some(b) = &self.shared.backend {
+            b.notify(self.shared.id, &n);
+        }
+    }
+}
+
+/// Cancels every running job (Android: the system stopped the foreground service, its time limit reached).
+pub fn cancel_all_foreground_jobs() {
+    let jobs: Vec<Arc<JobShared>> = lock(&JOBS).iter().filter_map(|(_, j)| j.upgrade()).collect();
+    for j in jobs {
+        j.cancel();
+    }
+}
+
+/// Notifications that are written down, not shown: the headless platform's, and a test's.
+#[derive(Default)]
+pub struct RecordingNotifications {
+    shown: Mutex<std::collections::BTreeMap<i32, Notification>>,
+    channels: Mutex<Vec<NotificationChannel>>,
+    log: Mutex<Vec<String>>,
+    /// The user doesn't let the app notify (until asked: then they do, unless `refuses`).
+    denied: AtomicBool,
+    refuses: AtomicBool,
+}
+
+impl fmt::Debug for RecordingNotifications {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.debug_struct("RecordingNotifications").field("shown", &*lock(&self.shown)).finish()
+    }
+}
+
+impl RecordingNotifications {
+    pub fn new() -> RecordingNotifications {
+        RecordingNotifications::default()
+    }
+
+    /// What is shown now, by id.
+    pub fn shown(&self) -> std::collections::BTreeMap<i32, Notification> {
+        lock(&self.shown).clone()
+    }
+
+    /// The channels made.
+    pub fn channels(&self) -> Vec<NotificationChannel> {
+        lock(&self.channels).clone()
+    }
+
+    /// What it was asked since, a line each (`notify 3 Title`, `cancel 3`, `start 7 DataSync`, `stop 7`,
+    /// `channel id`, `permission`), taken.
+    pub fn take_log(&self) -> Vec<String> {
+        std::mem::take(&mut *lock(&self.log))
+    }
+
+    /// The user doesn't let the app notify until asked (`refuses`: and says no then).
+    pub fn set_denied(&self, denied: bool, refuses: bool) {
+        self.denied.store(denied, Ordering::Release);
+        self.refuses.store(refuses, Ordering::Release);
+    }
+
+    fn write(&self, line: String) {
+        lock(&self.log).push(line);
+    }
+}
+
+impl PlatformNotifications for RecordingNotifications {
+    fn notify(&self, id: i32, notification: &Notification) {
+        self.write(format!("notify {id} {}", notification.title));
+        lock(&self.shown).insert(id, notification.clone());
+    }
+    fn cancel(&self, id: i32) {
+        self.write(format!("cancel {id}"));
+        lock(&self.shown).remove(&id);
+    }
+    fn create_channel(&self, channel: &NotificationChannel) {
+        self.write(format!("channel {}", channel.id));
+        let mut channels = lock(&self.channels);
+        channels.retain(|c| c.id != channel.id);
+        channels.push(channel.clone());
+    }
+    fn are_notifications_enabled(&self) -> bool {
+        !self.denied.load(Ordering::Acquire)
+    }
+    fn request_permission(&self, answer: NotificationPermissionAnswer) {
+        self.write("permission".into());
+        if !self.refuses.load(Ordering::Acquire) {
+            self.denied.store(false, Ordering::Release);
+        }
+        answer.give(self.are_notifications_enabled());
+    }
+    fn start_foreground(&self, id: i32, notification: &Notification, service_type: ForegroundServiceType) {
+        self.write(format!("start {id} {service_type:?}"));
+        lock(&self.shown).insert(id, notification.clone());
+    }
+    fn stop_foreground(&self, id: i32) {
+        self.write(format!("stop {id}"));
+        lock(&self.shown).remove(&id);
+    }
+}

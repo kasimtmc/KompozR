@@ -580,6 +580,11 @@ pub trait PlatformCallbacks {
         answer.give(crate::authentication::AuthenticationResult::failed(reason, ""));
         None
     }
+    /// (stage 19) The app's notifications ([`NotificationManager`](crate::notifications::NotificationManager)'s):
+    /// the process's, the same each time; none: the platform has none for the app.
+    fn notifications(&self) -> Option<Arc<dyn crate::notifications::PlatformNotifications>> {
+        None
+    }
 }
 
 /// The callbacks of a headless host: nothing.

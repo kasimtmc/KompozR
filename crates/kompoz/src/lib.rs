@@ -373,6 +373,12 @@ pub mod prelude {
         AllowedAuthenticators, AuthenticationAvailability, AuthenticationFailure, AuthenticationRequest,
         AuthenticationResult, AuthenticationResultFailed, Authenticator, LocalAuthenticator,
     };
+    // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs)
+    pub use kompoz_ui::notifications::{
+        ForegroundJob, ForegroundJobScope, ForegroundJobState, ForegroundServiceType, LocalNotificationManager,
+        NotificationAction, NotificationActionEvent, NotificationActionHandler, NotificationChannel,
+        NotificationImportance, NotificationManager, NotificationProgress,
+    };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
     // (stage 18 H: haptic patterns, their players, the ready-made effects)
