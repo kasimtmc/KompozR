@@ -1533,6 +1533,7 @@ kompoz-platform/windows kompozable LastWindow r crates/kompoz-platform/tests/win
 * super LayerBlockNode - LayoutModifierNode
 * super LayerBlockNode - ModifierNode
 * super LayerBlockNode - SemanticsModifierNode
+* kompozable LayerHole rrr crates/kompoz-mpv/src/player.rs
 * super LayerStyleScope - AlphaScope
 * super LayerStyleScope - ClipScope
 * super LayerStyleScope - ColorFilterScope
@@ -1845,6 +1846,7 @@ kompoz-material3/top_app_bars kompozable MenuButton - crates/kompoz-material3/te
 kompoz-material3/split_buttons kompozable MenuSample r crates/kompoz-material3/tests/split_buttons.rs
 * kompozable MenuSeparator r crates/kompoz-foundation/src/context_menu.rs
 * kompozable MenuTitle rr crates/kompoz-platform/src/app/menu_bar.rs
+* kompozable Message rr crates/kompoz-mpv/src/player.rs
 * kompozable MessageSlot r crates/kompoz-sonner/src/state.rs
 guide-examples/platform kompozable Messenger r docs/guide/examples/rs/platform/windows.rs
 kompoz-runtime/runtime kompozable Middle - crates/kompoz-runtime/tests/runtime.rs
@@ -1891,6 +1893,8 @@ kompoz-foundation/text_input kompozable ModelField rr crates/kompoz-foundation/t
 * super MotionSchemeSpecs - KtClassOf
 * super MouseInjectionScope - InjectionScope
 * super MouseObserver - MouseSelectionObserver
+* kompozable MpvPlayer rddd crates/kompoz-mpv/src/player.rs
+guide-examples/platform kompozable MpvScreen r docs/guide/examples/rs/platform/mpv.rs
 * super MsacContext - MsacAsmContext
 kompoz-material3/carousel kompozable MultiAspectCarouselRowSample - crates/kompoz-material3/tests/carousel.rs
 * kompozable MultiChoiceSegmentedButtonRow ddr crates/kompoz-material3/src/segmented_button.rs
@@ -2264,8 +2268,10 @@ kompoz-platform/wayland_display kompozable Panel - crates/kompoz-platform/tests/
 * kompozable PermanentNavigationDrawer rdr crates/kompoz-material3/src/navigation_drawer.rs
 * lambdas PermanentNavigationDrawer 3/0:drawer_content:F0,2:content:F0 crates/kompoz-material3/src/navigation_drawer.rs
 kompoz-material3/navigation_drawer kompozable PermanentNavigationDrawerSample - crates/kompoz-material3/tests/navigation_drawer.rs
+* kompozable Picture rrr crates/kompoz-mpv/src/player.rs
 * super Picture - GraphicsContext
 * kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
+* kompozable PictureBox rrr crates/kompoz-mpv/src/player.rs
 * fn PieChart rddddd crates/kompoz-vico/src/pie/chart.rs
 * super PieChartDrawingContext - PieChartMeasuringContext
 * kompozable PieChartHost rrdddddd crates/kompoz-vico/src/pie/host.rs
@@ -2303,6 +2309,7 @@ kompoz-material3/snackbars_tooltips kompozable PlainTooltipWithManualInvocationS
 * super PlatformTextToolbar - TextToolbar
 * fn PlaybackStats ddd crates/kompoz-media-engine/src/types.rs
 * kompozable Player - examples/videowindow/src/lib.rs
+kompoz-mpv/display kompozable Player - crates/kompoz-mpv/tests/display.rs
 kompoz-platform/video_surface kompozable Player rr crates/kompoz-platform/tests/video_surface.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 * super PointTransformer - KtClassOf
@@ -4045,6 +4052,7 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * method-lambdas create_graph 3/2:builder:f1 crates/kompoz-navigation/src/builder.rs NavController
 * method-lambdas create_graph_typed 4/3:builder:f1 crates/kompoz-navigation/src/builder.rs NavController
 * fn create_media_playback_state ddddd crates/kompoz-media-engine/src/state.rs
+* fn create_mpv_player_state d crates/kompoz-mpv/src/state.rs
 * method-lambdas create_paused_precomposition 2/1:content:F0 crates/kompoz-ui/src/layout/subcompose.rs SubcomposeLayoutState
 * lambdas create_ripple_modifier_node 2/1:ripple_node_configuration:V0 crates/kompoz-material3-ripple/src/ripple.rs
 * lambdas create_ripple_modifier_node 5/4:ripple_alpha:V0 crates/kompoz-material-ripple/src/ripple.rs
@@ -4506,6 +4514,7 @@ kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/
 * method-lambdas mutate 2/1:block:A crates/kompoz-animation/src/mutator.rs MutatorMutex
 * method mutate_with rdr crates/kompoz-animation/src/mutator.rs MutatorMutex
 * method-lambdas mutate_with 3/2:block:S1 crates/kompoz-animation/src/mutator.rs MutatorMutex
+* kompozable native_layer r crates/kompoz-mpv/src/player.rs
 * lambdas nav_argument 2/1:builder:f1 crates/kompoz-navigation/src/argument.rs
 * lambdas nav_deep_link 1/0:deep_link_builder:f1 crates/kompoz-navigation/src/deep_link.rs
 * lambdas nav_deep_link_of_with 3/2:deep_link_builder:f1 crates/kompoz-navigation/src/deep_link.rs
@@ -4931,6 +4940,7 @@ kompoz-material3-adaptive/samples kompozable reflow_adapt_strategy_sample - crat
 * lambdas remember_modal_bottom_sheet_state 2/1:confirm_value_change:V1 crates/kompoz-material3/src/modal_bottom_sheet.rs
 * kompozable remember_movable_content R crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
 * lambdas remember_movable_content 1/0:content:F0 crates/kompoz-material3-adaptive-navigation-suite/src/navigation_suite_scaffold.rs
+* kompozable remember_mpv_player_state d crates/kompoz-mpv/src/state.rs
 * kompozable remember_nav_back_stack r crates/kompoz-navigation3/src/runtime/back_stack.rs
 * kompozable remember_nav_back_stack_configured rr crates/kompoz-navigation3/src/runtime/back_stack.rs
 * kompozable remember_nav_controller d crates/kompoz-navigation/src/compose/host.rs

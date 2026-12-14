@@ -630,6 +630,7 @@ dependencies = [
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
+ "kompoz-mpv",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
@@ -1167,6 +1168,22 @@ dependencies = [
 [[package]]
 name = "kompoz-mp3"
 version = "0.2.0"
+
+[[package]]
+name = "kompoz-mpv"
+version = "0.2.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-text",
+ "kompoz-ui",
+ "libc",
+ "parking_lot",
+]
 
 [[package]]
 name = "kompoz-navigation"
