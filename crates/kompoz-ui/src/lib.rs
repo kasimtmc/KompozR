@@ -47,6 +47,7 @@ pub mod modifier;
 pub mod motion_duration_scale;
 pub(crate) mod navigationevent;
 pub mod node;
+pub mod notifications;
 pub mod platform;
 pub mod platform_text_input;
 pub mod platform_text_layout;

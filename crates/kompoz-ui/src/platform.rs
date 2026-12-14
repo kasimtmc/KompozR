@@ -596,6 +596,12 @@ pub trait PlatformCallbacks {
     fn camera(&self) -> Option<Rc<dyn crate::camera::PlatformCamera>> {
         None
     }
+
+    /// (stage 19) The app's notifications ([`NotificationManager`](crate::notifications::NotificationManager)'s):
+    /// the process's, the same each time; none: the platform has none for the app.
+    fn notifications(&self) -> Option<Arc<dyn crate::notifications::PlatformNotifications>> {
+        None
+    }
 }
 
 /// The callbacks of a headless host: nothing.

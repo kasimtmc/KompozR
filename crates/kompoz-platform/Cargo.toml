@@ -113,6 +113,9 @@ features = [
     "Media",
     # (stage 18 D) The authentication prompt: Windows Hello's UserConsentVerifier.
     "Security_Credentials_UI",
+    # (stage 19) The app's notifications: toasts (Windows.UI.Notifications), their XML (Windows.Data.Xml.Dom).
+    "Data_Xml_Dom",
+    "UI_Notifications",
     "Storage",
     "Storage_Streams",
     "Win32_Storage_EnhancedStorage",

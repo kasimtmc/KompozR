@@ -18,6 +18,7 @@ pub mod haptics;
 pub mod media;
 pub mod media_control;
 pub mod media_player;
+pub mod notifications;
 pub mod portal;
 // (stage 19 E) The secret store: the Secret Service over D-Bus.
 pub mod secret_service;

@@ -2633,6 +2633,9 @@ impl PlatformCallbacks for AppCallbacks {
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
         self.platform.camera()
     }
+    fn notifications(&self) -> Option<Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
+        self.platform.notifications()
+    }
     fn hide_software_keyboard(&self) {
         self.platform.hide_software_keyboard();
     }

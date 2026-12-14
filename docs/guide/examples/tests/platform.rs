@@ -1,10 +1,10 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
-//! backend of the test's); haptics; QR codes and their scanner; the WebView; a video's window on Android. Each in
-//! Kotlin's syntax and in Rust, composed headless: the
+//! backend of the test's); haptics; QR codes and their scanner; the app's notifications and a long job; the WebView;
+//! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
-//! test's own, picture-in-picture a platform of the test's.
+//! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
 
 #![allow(non_snake_case)]
 
@@ -31,6 +31,7 @@ mod kotlin {
     kompoz_file!("kt/platform/secrets.kt");
     kompoz_file!("kt/platform/haptics.kt");
     kompoz_file!("kt/platform/qr.kt");
+    kompoz_file!("kt/platform/notifications.kt");
     kompoz_file!("kt/platform/webview.kt");
     kompoz_file!("kt/platform/video.kt");
     kompoz_file!("kt/platform/media_engine.kt");
@@ -54,6 +55,8 @@ mod haptics;
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
 mod media_probe;
+#[path = "../rs/platform/notifications.rs"]
+mod notifications;
 #[path = "../rs/platform/qr.rs"]
 mod qr;
 #[path = "../rs/platform/secrets.rs"]
@@ -196,6 +199,17 @@ impl PlatformCallbacks for WithCamera {
     }
 }
 
+// ---- notifications ---------------------------------------------------------------------------------------------------
+
+/// The test's platform: its notifications written down, not shown.
+struct Notifier(std::sync::Arc<kompoz::ui::notifications::RecordingNotifications>);
+
+impl PlatformCallbacks for Notifier {
+    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz::ui::notifications::PlatformNotifications>> {
+        Some(self.0.clone())
+    }
+}
+
 /// A camera's frame of `text`'s QR code, 4 px a module on white.
 fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
     let code = kompoz::qr::QrCode::encode_text(text, kompoz::qr::QrErrorCorrection::M).expect("a code");
@@ -242,6 +256,41 @@ fn qr_kotlin() {
 }
 fn qr_rust() {
     pairs(kompozable_lambda!(|| qr::Pairing("kompoz://pair/7".to_string())));
+}
+
+fn copier(content: impl Content + 'static) {
+    let device = std::sync::Arc::new(kompoz::ui::notifications::RecordingNotifications::new());
+    let rule = KompozTestRule::new(content);
+    rule.host().set_callbacks(Rc::new(Notifier(device.clone())));
+    rule.host().invalidate();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Copy").perform_click();
+    // (the job's thread copies meanwhile)
+    let start = std::time::Instant::now();
+    while rule.on_all_nodes_with_text("Copied").fetch_semantics_nodes().is_empty() {
+        assert!(start.elapsed() < std::time::Duration::from_secs(60), "{:?}", device.take_log());
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        rule.wait_for_idle();
+    }
+    let log = device.take_log();
+    assert_eq!(log[..2], ["permission", "start 1 DataSync"]);
+    assert_eq!(log[log.len() - 2..], ["stop 1", "notify 2 Copied"]);
+    let done = device.shown()[&2].clone();
+    assert_eq!(done.actions.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Open", "Undo"]);
+    // The user presses Undo: the app is told.
+    kompoz::ui::notifications::deliver_notification_action(NotificationActionEvent {
+        notification_id: 2,
+        action_id: "undo".into(),
+    });
+    rule.wait_for_idle();
+    rule.on_node_with_text("Pressed undo").assert_exists();
+}
+
+fn notifications_kotlin() {
+    copier(kompozable_lambda!(|| kotlin::Copier(300)));
+}
+fn notifications_rust() {
+    copier(kompozable_lambda!(|| notifications::Copier(300)));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -723,6 +772,8 @@ guide_examples::checks!(
     haptics_rust,
     qr_kotlin,
     qr_rust,
+    notifications_kotlin,
+    notifications_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

@@ -63,6 +63,7 @@
 use super::application::LocalWindowRegistry;
 use super::menu::{MenuItem, MenuScope, same_items};
 use crate::draw::Painter;
+use crate::notifications::{NotificationAction, NotificationProgress};
 use kompoz_graphics::IntOffset;
 use kompoz_runtime::{DisposableEffect, SideEffect, kompozable, on_dispose, remember};
 use std::cell::{Cell, RefCell};
@@ -84,17 +85,47 @@ pub enum NotificationType {
     Error,
 }
 
-/// A notification of the desktop's (Compose Desktop's Notification): its title, its text, its kind.
+/// A notification of the desktop's (Compose Desktop's Notification): its title, its text, its kind; and (stage 19)
+/// what Android's has besides, for [`NotificationManager`](crate::notifications::NotificationManager): its buttons,
+/// its progress bar, its channel, whether the user can swipe it away. A tray icon's state sends its title, text and
+/// type alone.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Notification {
     pub title: String,
     pub message: String,
     pub r#type: NotificationType,
+    /// Its buttons (Android shows three at most, Windows five, the web none).
+    pub actions: Vec<NotificationAction>,
+    /// Its progress bar (where the platform draws none, the text says it).
+    pub progress: Option<NotificationProgress>,
+    /// The channel it goes in (Android's; empty: the app's default, [`DEFAULT_CHANNEL_ID`]).
+    ///
+    /// [`DEFAULT_CHANNEL_ID`]: crate::notifications::DEFAULT_CHANNEL_ID
+    pub channel_id: String,
+    /// The user can't swipe it away (Android's `setOngoing`; the desktops keep it until it is cancelled).
+    pub ongoing: bool,
 }
 
 impl Notification {
     pub fn new(title: impl Into<String>, message: impl Into<String>, r#type: NotificationType) -> Notification {
-        Notification { title: title.into(), message: message.into(), r#type }
+        Notification {
+            title: title.into(),
+            message: message.into(),
+            r#type,
+            actions: Vec::new(),
+            progress: None,
+            channel_id: String::new(),
+            ongoing: false,
+        }
+    }
+
+    /// Its text where the platform draws no progress bar: the progress written under it (`40%`).
+    pub fn message_with_progress(&self) -> String {
+        match &self.progress {
+            Some(p) if self.message.is_empty() => p.text(),
+            Some(p) => format!("{}\n{}", self.message, p.text()),
+            None => self.message.clone(),
+        }
     }
 
     /// A copy with what is given instead (Compose's `copy`).
@@ -108,18 +139,24 @@ impl Notification {
             title: title.unwrap_or_else(|| self.title.clone()),
             message: message.unwrap_or_else(|| self.message.clone()),
             r#type: r#type.unwrap_or(self.r#type),
+            ..self.clone()
         }
     }
 }
 
-/// Compose Desktop's `Notification(title, message, type = Notification.Type.None)`.
+/// Compose Desktop's `Notification(title, message, type = Notification.Type.None)`, with Android's (stage 19):
+/// `actions = listOf()`, `progress = null`, `channelId = ""`, `ongoing = false`.
 #[kompoz_runtime::named(type)]
 pub fn Notification(
     title: impl Into<String>,
     message: impl Into<String>,
     #[default(NotificationType::None)] r#type: NotificationType,
+    #[default(Vec::new())] actions: Vec<NotificationAction>,
+    #[default(None)] progress: Option<NotificationProgress>,
+    #[default(String::new())] channel_id: String,
+    #[default(false)] ongoing: bool,
 ) -> Notification {
-    Notification::new(title, message, r#type)
+    Notification { actions, progress, channel_id, ongoing, ..Notification::new(title, message, r#type) }
 }
 
 /// A notification made once where it is called (Compose Desktop's `rememberNotification`).

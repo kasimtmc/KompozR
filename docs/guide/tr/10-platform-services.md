@@ -857,6 +857,135 @@ Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermiss
 <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 ```
 
+## Uygulamanın bildirimleri ve uzun işler
+
+`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si ve `ongoing`'i (kullanıcı onu kaydırıp atamaz) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
+
+Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActionHandler`'a bir `NotificationActionEvent` olarak gelir: bildirimin kimliği ve düğmenin `actionId`'si (bildirimin kendisi tıklandıysa boş: `isDefault()`). Hiçbiri oluşturulmamışken gelen olaylar birini bekler; platform hangi iş parçacığında söylerse oradan gelirler.
+
+`startForegroundJob(id, notification, cancelTitle = …, serviceType = …) { … }` uzun bir işi (bir kopyalama, bir yükleme) kendi iş parçacığında çalıştırır; onu İptal düğmeli, süren bir bildirim gösterir. Lambdasında `setProgress(progress, max)`, `setIndeterminate()`, `setMessage(…)` ve `setTitle(…)` bildirimi günceller (saniyede en çok birkaç kez), `isCancelled()` kullanıcının (ya da uygulamanın: `job.cancel()`) onu iptal edip etmediğini söyler, `sleep(ms)` bekler, iptal edilince erken uyanır. Verdiği `ForegroundJob` durumunu söyler (`state()`) ve bitişini bekler (`join()`: `Completed`, `Cancelled` ya da lambda paniklediyse `Failed`); bildirim iş bitince kaldırılır.
+
+<!-- example: kt/platform/notifications.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// Copies files as a long job: its progress in an ongoing notification (on Android a foreground service), with a
+// Cancel button there. When it is done, a notification with two buttons; what the user presses comes back here.
+@Kompozable
+fun Copier(files: Int) {
+    val notifications = LocalNotificationManager.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("Idle") }
+    NotificationActionHandler { event ->
+        status = if (event.isDefault()) "Opened" else "Pressed ${event.actionId}"
+    }
+    Column {
+        Text(status)
+        Button(onClick = {
+            scope.launch {
+                notifications.requestPermission()
+                val job = notifications.startForegroundJob(1, Notification("Copying", "$files files"), cancelTitle = "Cancel") {
+                    var i = 0
+                    while (i < files && !isCancelled()) {
+                        setProgress(i, files)
+                        setMessage("File ${i + 1} of $files")
+                        sleep(2) // (the copying of a file)
+                        i++
+                    }
+                }
+                status = "Copying"
+                status = if (job.join() == ForegroundJobState.Completed) {
+                    notifications.notify(2, Notification("Copied", "$files files",
+                        actions = listOf(NotificationAction("open", "Open"), NotificationAction("undo", "Undo"))))
+                    "Copied"
+                } else "Cancelled"
+            }
+        }) { Text("Copy") }
+    }
+}
+```
+
+<!-- example: rs/platform/notifications.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The job's work, on its own thread: its progress and text in the notification, stopped where it is cancelled.
+fn copy(job: &ForegroundJobScope, files: i32) {
+    let mut i = 0;
+    while i < files && !job.is_cancelled() {
+        job.set_progress(i, files);
+        job.set_message(format!("File {} of {files}", i + 1));
+        job.sleep(2); // (the copying of a file)
+        i += 1;
+    }
+}
+
+// Copies files as a long job: its progress in an ongoing notification (on Android a foreground service), with a
+// Cancel button there. When it is done, a notification with two buttons; what the user presses comes back here.
+#[kompozable]
+pub fn Copier(files: i32) {
+    let notifications = LocalNotificationManager.current();
+    let scope = remember_coroutine_scope();
+    let mut status = remember(mutable_state_of("Idle".to_string()));
+    NotificationActionHandler(|event| {
+        status = if event.is_default() { "Opened".to_string() } else { format!("Pressed {}", event.action_id) };
+    });
+    Column(
+        content = {
+            Text(status);
+            Button(
+                on_click = {
+                    let notifications = notifications.clone();
+                    scope.launch({
+                        notifications.request_permission().await;
+                        let job = notifications.start_foreground_job(
+                            1,
+                            Notification("Copying", format!("{files} files")),
+                            cancel_title = "Cancel".to_string(),
+                            work = move |job| copy(job, files),
+                        );
+                        status = "Copying".to_string();
+                        status = if job.join().await == ForegroundJobState::Completed {
+                            let actions = vec![NotificationAction("open", "Open"), NotificationAction("undo", "Undo")];
+                            notifications
+                                .notify(2, Notification("Copied", format!("{files} files"), actions = actions));
+                            "Copied".to_string()
+                        } else {
+                            "Cancelled".to_string()
+                        };
+                    });
+                },
+                content = { Text("Copy") },
+            );
+        },
+    );
+}
+```
+
+Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı başka yerdeyken sistem uygulamanın sürecini çalıştırmayı sürdürür: `ForegroundServiceType.DataSync` (varsayılan: aktarımlar için; Android 15 bu hizmetlere günde altı saat verir) ya da `ShortService` (birkaç dakika, kısa sürede bitmesi gereken işler için; kendi izni yoktur). Sistem hizmeti durdurursa (süresi dolduysa) işler iptal edilir. Bildirimler Android 13+'ta `POST_NOTIFICATIONS` ister; `requestPermission()` onu sorar (daha eskilerde verilmiştir). İzinleri uygulamanın manifest'i bildirir; hizmet, yayınları ve iznin etkinliği KompozR'ın kendi manifest'inde gelir:
+
+```xml
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<!-- startForegroundJob için: -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+```
+
+Google Play, ön plan hizmeti bildiren uygulamalara nedenini sorar (Play Console'un ön plan hizmeti beyanı). Uzun iş çalıştırmayan bir uygulama hizmeti birleşik manifest'inden çıkarabilir:
+
+```xml
+<service android:name="dev.kompozr.KompozNotifications$JobService" tools:node="remove" />
+```
+
+Bildirimlerin küçük simgesi beyaz bir zildir; bir uygulama kendininkini `<application>`'ının `dev.kompozr.notification_icon` meta-data'sıyla (bir drawable) verir. Bir bildirime tıklamak uygulamayı açar ve işleyiciye söylenir; düğmeleri uygulamayı açmadan söylenir.
+
+Linux'ta onları masaüstünün bildirim sunucusu gösterir (`org.freedesktop.Notifications`: eylemleri varsa düğmeler, `value` ipucunu çiziyorsa ilerleme çubuğu, yoksa metinde yüzde); Flatpak içinde portalınki (`org.freedesktop.portal.Notification`). Windows'ta uygulamanın AppUserModelID'siyle toast'lardır (paketlenmemiş bir uygulamanınki ilk bildirimde kullanıcı için kaydedilir), ilerleme çubukları yerinde güncellenir. macOS'ta Bildirim Merkezi'nindir, uygulamanın paketinden (düğmeler kategorilerle; ilerleme metinde); paketsiz bir program onları `osascript` ile gösterir, düğmesiz ve güncellemesiz. Web'de kullanıcı izin verdiyse Notification API'ninkidir: düğme ve ilerleme çubuğu yoktur, uzun bir iş sayfanın iş parçacığında çalışır. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
 ## WebView
 
 `kompoz-webview`, compose-webview-multiplatform'un API'sidir; her platformun kendi motoruyla çalışır: Linux'ta WPE WebKit ve Android'in `WebView`'ı (ikisi de KompozR'ın kendi içeriğine çizilir), Windows'ta WebView2 (o da içeriğe çizilir; başka içerik üstüne çizilebilir), macOS'ta WKWebView ve webde bir `iframe` (ikisi de pencerenin üstüne konur; görünen kısımlarına ve uygulamanın üstlerine çizdiği yerlere göre kırpılırlar, ama döndürülemez, ölçeklenemez, biçimlendirilemezler).

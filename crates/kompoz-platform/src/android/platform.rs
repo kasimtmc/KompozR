@@ -289,6 +289,9 @@ impl PlatformCallbacks for AndroidCallbacks {
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
         super::camera::camera()
     }
+    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
+        super::notifications::notifications()
+    }
     fn can_control_ime(&self) -> bool {
         self.shared.services().is_some_and(|s| s.can_control_ime())
     }

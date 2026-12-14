@@ -1058,6 +1058,10 @@ impl PlatformCallbacks for MacCallbacks {
     fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
         super::haptics::haptics()
     }
+    /// The Notification Center's (from a bundle), else osascript's.
+    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
+        super::notifications::notifications()
+    }
 
     /// AVFoundation's cameras.
     fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {

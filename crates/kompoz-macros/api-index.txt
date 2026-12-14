@@ -582,6 +582,7 @@ kompoz-runtime/runtime kompozable ContextUser - crates/kompoz-runtime/tests/runt
 * super ControllerNavigatorState - NavigatorStateImpl
 * fn Cookie rrdddddddd crates/kompoz-webview/src/types.rs
 guide-examples/platform kompozable CopiedTexts - docs/guide/examples/rs/platform/clipboard_watch.rs
+guide-examples/platform kompozable Copier r docs/guide/examples/rs/platform/notifications.rs
 * super CopyDisabledToolbar - TextToolbar
 * super CoreSemanticsModifierNode - ModifierNode
 * super CoreSemanticsModifierNode - SemanticsModifierNode
@@ -2066,7 +2067,12 @@ kompoz-material3/scrollbar kompozable NonInteractiveScrollbarWithVerticalScrollS
 guide-examples/modifiers kompozable Note rr docs/guide/examples/rs/modifiers/custom.rs
 guide-examples/material3 kompozable NotesScreen - docs/guide/examples/rs/material3/scaffold.rs
 * super NothingNode - ModifierNode
-* fn Notification rrd crates/kompoz-ui/src/window/tray.rs
+* fn Notification rrddddd crates/kompoz-ui/src/window/tray.rs
+* fn NotificationAction rr crates/kompoz-ui/src/notifications.rs
+* kompozable NotificationActionHandler dr crates/kompoz-ui/src/notifications.rs
+* lambdas NotificationActionHandler 2/1:on_action:F1 crates/kompoz-ui/src/notifications.rs
+* fn NotificationChannel rrdd crates/kompoz-ui/src/notifications.rs
+* fn NotificationProgress rdd crates/kompoz-ui/src/notifications.rs
 * super NullDevice - SoundDevice
 * kompozable NumberField rrdddddddddddddddddd crates/kompoz-material3/src/number_field.rs
 * lambdas NumberField 20/1:on_value_change:F1 crates/kompoz-material3/src/number_field.rs
@@ -2441,6 +2447,7 @@ kompoz-runtime/no_lambda kompozable Receivers - crates/kompoz-runtime/tests/no_l
 * super Recorder - PlatformCallbacks
 * super Recording - Listener
 * super RecordingCanvas - GraphicsContext
+* super RecordingNotifications - PlatformNotifications
 * super RectangleShape - Shape
 * super ReferenceToken - AutoCloseable
 kompoz-material3/swipe_pull kompozable RefreshItems r crates/kompoz-material3/tests/swipe_pull.rs
@@ -4586,6 +4593,7 @@ kompoz-material3-adaptive/samples kompozable levitate_as_dialog_sample - crates/
 * method-lambdas new 1/0:provide:V0 crates/kompoz-foundation/src/text/selection/handles.rs OffsetProvider
 * method-lambdas new 1/0:release:F0 crates/kompoz-ui/src/layout/pinnable.rs PinnedHandle
 * method-lambdas new 1/0:remember_environment:V0 crates/kompoz-resources/src/environment.rs KompozEnvironment
+* method-lambdas new 1/0:send:F1 crates/kompoz-ui/src/notifications.rs NotificationPermissionAnswer
 * method-lambdas new 1/0:start:V1 crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSession
 * method-lambdas new 1/0:transform:F1 crates/kompoz-foundation/src/text/input/input_transformation.rs InputTransformation
 * method-lambdas new 2/0:calc:V0 crates/kompoz-runtime/src/derived.rs DerivedState
@@ -5360,6 +5368,8 @@ kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modif
 * method square d crates/kompoz-qr/src/options.rs QrPixelShape
 * method standard_floating_toolbar_colors dddd crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * method-lambdas start 2/1:handler:F1 crates/kompoz-media-control/src/queue.rs UiQueue
+* method start_foreground_job rrddr crates/kompoz-ui/src/notifications.rs NotificationManager
+* method-lambdas start_foreground_job 5/4:work:F1 crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas start_input 4/2:on_edit_command:F1,3:on_ime_action:F1 crates/kompoz-ui/src/text_input.rs TextInputService
 * method-lambdas state_key 2/1:block:f0 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
 * method-lambdas state_of 3/1:block:f0,2:active:v2 crates/kompoz-foundation/src/style/scope.rs StyleStateScopeExt

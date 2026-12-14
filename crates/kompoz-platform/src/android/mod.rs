@@ -56,6 +56,7 @@ pub mod insets;
 pub mod media3;
 pub mod media_library;
 pub mod ndk_media;
+pub mod notifications;
 mod saved_state;
 // (stage 19 E) The secret store: KompozSecrets' files under the Android Keystore's key.
 pub mod secrets;

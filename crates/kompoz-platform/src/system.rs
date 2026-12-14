@@ -44,6 +44,24 @@ pub fn set_app_id(id: Option<&str>) {
     *APP_ID.write().unwrap_or_else(|e| e.into_inner()) = Some(resolved_app_id(id));
 }
 
+/// The app's name as [`set_app_name`] made it.
+static APP_NAME: RwLock<Option<String>> = RwLock::new(None);
+
+/// (stage 19) The app's name as people see it (its title: what the desktop's notifications are signed with); before
+/// an app ran, the program's name.
+pub fn app_name() -> String {
+    if let Some(name) = &*APP_NAME.read().unwrap_or_else(|e| e.into_inner()) {
+        return name.clone();
+    }
+    program_name().unwrap_or_else(|| "KompozR".to_string())
+}
+
+/// The app's name from now on (empty: the program's).
+pub fn set_app_name(name: &str) {
+    let name = Some(name.trim().to_string()).filter(|n| !n.is_empty());
+    *APP_NAME.write().unwrap_or_else(|e| e.into_inner()) = name;
+}
+
 fn resolved_app_id(id: Option<&str>) -> String {
     let set = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
     set("FLATPAK_ID")

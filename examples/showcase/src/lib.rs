@@ -112,6 +112,12 @@ mod charts {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/charts.kt");
 }
+// (stage 19: the app's notifications and long jobs)
+mod notifications {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/notifications.kt");
+}
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
@@ -206,6 +212,7 @@ pub use main::*;
 pub use material::*;
 pub use media::*;
 pub use navigation::*;
+pub use notifications::*;
 pub use places::*;
 pub use scroll::*;
 pub use sections::*;

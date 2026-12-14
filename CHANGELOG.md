@@ -133,6 +133,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   side files with KompozContent's HTTP client, as the desktops do with theirs (before, the file read as empty and no
   cue was drawn).
 
+### Notifications and long jobs
+
+- `LocalNotificationManager` (Android's `NotificationManager`): `notify(id, Notification)` shows the app's own
+  notification or updates the one shown under its id in place, `cancel(id)` / `cancelAll()` take them away,
+  `createNotificationChannel`, `areNotificationsEnabled`, `requestPermission()` (suspends for the user's answer).
+  `Notification` gains `actions` (`NotificationAction`), `progress` (`NotificationProgress`: determinate or
+  indeterminate), `channelId` and `ongoing`. What the user presses (a button, or the notification itself) comes to
+  `NotificationActionHandler` as a `NotificationActionEvent`, from any thread.
+- `startForegroundJob(id, notification, cancelTitle, serviceType) { … }`: long work on a thread of its own with an
+  ongoing progress notification (`setProgress`, `setIndeterminate`, `setMessage`, `setTitle`, throttled) and a
+  Cancel button that cancels it (`isCancelled`, `sleep`); `ForegroundJob` gives its `state()` and `join()`. On
+  Android it runs in KompozR's foreground service (`dataSync`, or `shortService`), cancelled where the system's time
+  limit stops the service.
+- Linux: `org.freedesktop.Notifications` over KompozR's own D-Bus (actions, the `value` hint where the server draws
+  it, `replaces_id`, `CloseNotification`), the portal's `org.freedesktop.portal.Notification` inside Flatpak.
+  Windows: WinRT toasts with the app's AppUserModelID (buttons, a bound progress bar updated through
+  `NotificationData`, removal from the history). Android: channels, buttons through broadcasts back to Rust,
+  progress, `POST_NOTIFICATIONS` asked on Android 13+, the foreground service declared in KompozR's manifest (the
+  app's manifest declares the permissions). macOS: UNUserNotificationCenter (authorization, buttons through
+  categories, update and removal by identifier). The web: the Notification API (no buttons, no progress bar).
+- The showcase's new last group, "Bildirimler", shows a notification with two buttons, a progress updated in place
+  and removed, and a long job with its Cancel; the guide's platform services chapter and docs/limits.md describe it.
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

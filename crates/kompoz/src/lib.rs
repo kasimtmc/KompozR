@@ -379,6 +379,12 @@ pub mod prelude {
     };
     // (stage 19 E: the system's secret store)
     pub use kompoz_ui::secret_store::{SecretStore, SecretStoreError};
+    // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs)
+    pub use kompoz_ui::notifications::{
+        ForegroundJob, ForegroundJobScope, ForegroundJobState, ForegroundServiceType, LocalNotificationManager,
+        NotificationAction, NotificationActionEvent, NotificationActionHandler, NotificationChannel,
+        NotificationImportance, NotificationManager, NotificationProgress,
+    };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};
     // (stage 19: the clipboard's changes followed — `ClipboardChangedEffect { … }`, what the platform can tell —, and

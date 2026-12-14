@@ -893,6 +893,31 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
 - Not on the web (each tab is its own app) nor headless (each run its own).
 
+## Notifications and long jobs
+
+- None of it has been tried by hand yet on a real Android phone, Windows PC or Mac: Android's is checked in an
+  emulator, Windows' compiles under the GNU target, macOS's under its cross target; Linux's against KDE Plasma 6 and a
+  fake server in the tests.
+- Linux: only dunst and SwayNC are known to draw the `value` hint as a progress bar; elsewhere (KDE Plasma, GNOME,
+  mako) the percent is written under the text. KDE's job progress (its JobView) isn't used. A server without actions
+  (`notify-osd`, some minimal ones) shows no buttons. In Flatpak the portal's notifications can't be updated without
+  alerting on every desktop, and have no progress.
+- Windows: a toast clicked after the app has quit doesn't start it again (that needs a COM activator registered for
+  the app); while it runs, buttons and clicks reach it. An unpackaged app registers its AppUserModelID under the
+  user's `Software\Classes\AppUserModelId` as it first notifies (as the Windows App SDK does); it is left there.
+  A change of a toast's buttons shows it anew (without a popup) rather than in place.
+- macOS: no progress bar (the Notification Center has none): the percent is written under the text. A program run
+  outside an app bundle shows notifications through `osascript` (as Script Editor's): no buttons, no click back, no
+  update, no removal. A button's click doesn't bring the app to the front.
+- Android: the framework's `Notification.Builder` (no AndroidX); grouping, big pictures, inline replies, people and
+  messaging styles aren't offered. A `DataSync` job has Android 15's six hours a day; `ShortService` about three
+  minutes; then the jobs are cancelled. The app's process killed ends its jobs (they are threads of the process,
+  not WorkManager's work: nothing is resumed).
+- Web: no buttons (a page's notifications have none; only a service worker's), no progress bar (the percent in the
+  text), no channels; none on Chrome for Android (it shows only a service worker's). A long job runs on the page's
+  thread: `sleep` returns at once there, so the work should be short steps.
+- Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
+
 ## Tools and editors
 
 - JetBrains: the plugin is built and checked by `verifyPlugin` (RustRover, CLion), but `runIde` has never run;
