@@ -419,6 +419,21 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::permissions::PermissionStatus;
+    impl ::kompoz_runtime::kt::KtToString for PermissionStatus {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Granted => "Granted",
+                Self::NotDetermined => "NotDetermined",
+                Self::Denied => "Denied",
+                Self::DeniedPermanently => "DeniedPermanently",
+                Self::Unavailable => "Unavailable",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::platform::KeyboardType;
     impl ::kompoz_runtime::kt::KtToString for KeyboardType {
         fn kt_write(&self, out: &mut String) {
@@ -635,6 +650,41 @@ const _: () = {
                 Self::On => "On",
                 Self::Off => "Off",
                 Self::Indeterminate => "Indeterminate",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::storage_volumes::StorageVolumeState;
+    impl ::kompoz_runtime::kt::KtToString for StorageVolumeState {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Mounted => "Mounted",
+                Self::MountedReadOnly => "MountedReadOnly",
+                Self::Unmounted => "Unmounted",
+                Self::Checking => "Checking",
+                Self::Ejecting => "Ejecting",
+                Self::Removed => "Removed",
+                Self::BadRemoval => "BadRemoval",
+                Self::Unmountable => "Unmountable",
+                Self::Unknown => "Unknown",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::storage_volumes::StorageVolumeKind;
+    impl ::kompoz_runtime::kt::KtToString for StorageVolumeKind {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Internal => "Internal",
+                Self::SdCard => "SdCard",
+                Self::Usb => "Usb",
+                Self::Network => "Network",
+                Self::Optical => "Optical",
+                Self::Other => "Other",
             });
         }
     }

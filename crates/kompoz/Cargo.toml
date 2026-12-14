@@ -496,6 +496,11 @@ harness = false
 name = "kotlin_notifications"
 harness = false
 
+# (stage 19) The run-time permissions, all files access and the storage volumes in Kotlin's syntax.
+[[test]]
+name = "kotlin_permissions"
+harness = false
+
 # (stage 17) The video player in Kotlin's syntax, as Nucleus's media-player is written (rememberVideoPlayerState,
 # VideoPlayerSurface with an overlay of controls, a playlist with previous / next, repeat and shuffle, tracks,
 # subtitles, errors), over the media engine's test engine.
