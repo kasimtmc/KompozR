@@ -3271,6 +3271,44 @@ class WebPlatform {
         }
     }
 
+    // (stage 19) The app's notifications: the Notification API's, by the app's id (each under the tag `kompoz-<id>`: shown
+    // again in place of the one there). A click focuses the page and is told to the app. No buttons (only a service
+    // worker's notifications have actions) and no progress bar: the progress is the text's.
+    notifyPermission() {
+        if (typeof Notification === "undefined") return 3;
+        if (Notification.permission === "granted") return 1;
+        if (Notification.permission === "denied") return 2;
+        return 0;
+    }
+
+    notify(id, title, body, silent) {
+        if (this.notifyPermission() !== 1) return;
+        this.notifications = this.notifications || new Map();
+        try {
+            const n = new Notification(title, { body, tag: `kompoz-${id}`, silent: !!silent });
+            n.onclick = () => {
+                window.focus();
+                this.record("notification", id);
+            };
+            n.onclose = () => {
+                if (this.notifications.get(id) === n) this.notifications.delete(id);
+            };
+            this.notifications.set(id, n);
+        } catch (e) {
+            // (a browser that shows them only through a service worker: Chrome on Android)
+            if (!this.notifyWarned) console.warn("kompoz: notifications:", e);
+            this.notifyWarned = true;
+        }
+    }
+
+    notifyClose(id) {
+        const n = this.notifications && this.notifications.get(id);
+        if (n) {
+            this.notifications.delete(id);
+            n.close();
+        }
+    }
+
     sessionListen() {
         const handlers = {};
         for (const a of ["play", "pause", "stop", "nexttrack", "previoustrack", "seekto", "seekforward", "seekbackward"]) {
@@ -4160,6 +4198,20 @@ class WebPlatform {
                 return navigator.vibrate && navigator.vibrate(numbers) ? 1 : 0;
             },
             web_keep_awake: (on) => this.keepAwake(on),
+            web_notify: (id, tp, tl, bp, bl, silent) => this.notify(id, s(tp, tl), s(bp, bl), silent),
+            web_notify_close: (id) => this.notifyClose(id),
+            web_notify_permission: () => this.notifyPermission(),
+            web_notify_request: (request) => {
+                const answer = (p) => this.record("notifypermission", request, p === "granted" ? 1 : 0);
+                if (this.notifyPermission() === 3) return answer("denied");
+                try {
+                    // (a promise in today's browsers, a callback in Safari's older ones)
+                    const p = Notification.requestPermission(answer);
+                    if (p && p.then) p.then(answer, () => answer("denied"));
+                } catch (e) {
+                    answer("denied");
+                }
+            },
             web_location_set: (p, l) => {
                 const h = `#${s(p, l)}`;
                 this.hash = h;

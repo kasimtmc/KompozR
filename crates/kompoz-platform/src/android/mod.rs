@@ -55,6 +55,7 @@ pub mod insets;
 pub mod media3;
 pub mod media_library;
 pub mod ndk_media;
+pub mod notifications;
 mod saved_state;
 pub mod semantics;
 pub mod system;

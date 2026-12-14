@@ -1,20 +1,29 @@
-//! The desktop's notifications on macOS (`Platform::send_notification`; Compose Desktop's `TrayState.sendNotification`,
-//! which AWT shows through the Notification Center).
+//! The desktop's notifications on macOS: a tray icon's (`Platform::send_notification`; Compose Desktop's
+//! `TrayState.sendNotification`, which AWT shows through the Notification Center), and (stage 19) the app's own
+//! (kompoz-ui's `PlatformNotifications`: [`notifications`]).
 //!
 //! An app run from its bundle (`*.app` whose Info.plist names a bundle identifier: what the Notification Center knows
-//! apps by) sends them through UserNotifications' UNUserNotificationCenter: permission asked as the first is sent
-//! (alerts and sounds; those sent meanwhile wait for the answer; refused: none shown, said once in the log — the user
-//! allows them in System Settings > Notifications), then each a request of its own — its title and text, a sound
-//! for a warning or an error (the system's own icon for the app: the Notification Center shows the app's icon,
-//! whatever the type), its tray icon's id in its user info. Shown while the app is in front too (the center's
-//! delegate asks for the banner, else macOS shows only those of apps in the background); clicked, it is its tray
-//! icon's `on_action` ([`Event::TrayAction`], as AWT's TrayIcon tells a message's click) — on the main thread as the
-//! loop next wakes, from whichever thread the center tells it.
+//! apps by) sends them through UserNotifications' UNUserNotificationCenter: permission asked as the first is sent, or
+//! as the app asks (alerts and sounds; those sent meanwhile wait for the answer; refused: none shown, said once in the
+//! log — the user allows them in System Settings > Notifications), then each a request of its own — its title and
+//! text, a sound for a warning or an error (the system's own icon for the app: the Notification Center shows the
+//! app's icon, whatever the type). Shown while the app is in front too (the center's delegate asks for the banner,
+//! else macOS shows only those of apps in the background); a tray icon's clicked is its tray icon's `on_action`
+//! ([`Event::TrayAction`], as AWT's TrayIcon tells a message's click) — on the main thread as the loop next wakes,
+//! from whichever thread the center tells it.
+//!
+//! The app's own: each requested under `kompoz.<id>` (its id of the app's: a request under the same identifier
+//! replaces the one delivered, an update or an ongoing one without a banner on macOS 12: the passive interruption
+//! level), its buttons a category's actions (`kompoz.actions.<ids>`, the categories registered as they come), its
+//! progress written under its text (the Notification Center draws no bar), taken away from the center by its
+//! identifier; a button or the notification itself clicked told to the app (`deliver_notification_action`, from the
+//! center's thread).
 //!
 //! A bare program (`cargo run`, the tests, CI) has no bundle, and UNUserNotificationCenter refuses one (it raises an
 //! Objective-C exception): there the notification is shown by AppleScript's `display notification` (an `osascript` of
-//! its own, the Notification Center showing it as Script Editor's), with no click back to the app. The framework is
-//! loaded only when it is used (it isn't on macOS before 10.14, which Rust's Intel target still runs on).
+//! its own, the Notification Center showing it as Script Editor's), with no click back to the app, no buttons, no
+//! update (an app's notification is shown once, as it is first notified) and no taking away. The framework is loaded
+//! only when it is used (it isn't on macOS before 10.14, which Rust's Intel target still runs on).
 
 #![allow(unsafe_code)]
 
@@ -22,22 +31,29 @@ use super::app::wake_loop;
 use super::{desktop, services};
 use crate::system::log;
 use block2::RcBlock;
+use kompoz_ui::notifications::{
+    FOREGROUND_JOB_CANCEL_ACTION, NotificationActionEvent, NotificationPermissionAnswer, PlatformNotifications,
+};
 use kompoz_ui::window::{Notification, NotificationType};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
-use objc2::{AnyThread, define_class, msg_send};
-use objc2_foundation::{NSDictionary, NSNumber, NSObjectProtocol, NSString, NSUUID};
-use std::cell::{Cell, RefCell};
+use objc2::{AnyThread, define_class, msg_send, sel};
+use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSObjectProtocol, NSSet, NSString, NSUUID};
+use std::collections::BTreeSet;
 use std::ffi::CStr;
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 /// The key of a notification's user info that names its tray icon.
 const TRAY_KEY: &str = "kompoz.tray";
+/// The key of an app's notification's user info that names its id.
+const APP_KEY: &str = "kompoz.id";
 
 /// UNNotificationDefaultActionIdentifier's value: the notification itself clicked (not one of its buttons, not
 /// dismissed).
 const DEFAULT_ACTION: &str = "com.apple.UNNotificationDefaultActionIdentifier";
+/// UNNotificationDismissActionIdentifier's value: dismissed (told only for a category that asks).
+const DISMISS_ACTION: &str = "com.apple.UNNotificationDismissActionIdentifier";
 
 /// UNAuthorizationOptions: Sound (1 << 1) | Alert (1 << 2).
 const AUTHORIZATION: usize = (1 << 1) | (1 << 2);
@@ -46,18 +62,26 @@ const AUTHORIZATION: usize = (1 << 1) | (1 << 2);
 /// Banner (1 << 4) on macOS 11; Alert (1 << 2), what those two were before it, besides.
 const PRESENTATION: usize = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4);
 
+/// UNNotificationInterruptionLevel's passive (macOS 12): in the list, without a banner or a sound.
+const PASSIVE: usize = 0;
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The tray icons whose notifications were clicked, from whichever thread the center tells it, for the loop
 /// (`take_clicked`).
 static CLICKED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 /// The tray icons whose notifications were clicked since (as the loop wakes: each an `Event::TrayAction`).
 pub fn take_clicked() -> Vec<u64> {
-    std::mem::take(&mut *CLICKED.lock().unwrap_or_else(|e| e.into_inner()))
+    std::mem::take(&mut *lock(&CLICKED))
 }
 
 define_class!(
     // SAFETY: NSObject has no subclassing requirements; the delegate has no state and implements no Drop. The
-    // center calls it on a queue of its own: what it does is thread-safe (a lock, the loop's wake).
+    // center calls it on a queue of its own: what it does is thread-safe (a lock, the loop's wake, kompoz-ui's
+    // delivery).
     #[unsafe(super(NSObject))]
     #[name = "KompozNotificationDelegate"]
     struct NotificationDelegate;
@@ -75,12 +99,16 @@ define_class!(
             handler.call((PRESENTATION,));
         }
 
-        /// One of the app's notifications answered: clicked, its tray icon's action.
+        /// One of the app's notifications answered: a tray icon's clicked, its action; the app's own, told.
         #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
         fn did_receive(&self, _center: &AnyObject, response: &AnyObject, handler: &block2::DynBlock<dyn Fn()>) {
-            if let Some(tray) = clicked_tray(response) {
-                CLICKED.lock().unwrap_or_else(|e| e.into_inner()).push(tray);
-                wake_loop();
+            match answered(response) {
+                Some(Answer::Tray(tray)) => {
+                    lock(&CLICKED).push(tray);
+                    wake_loop();
+                }
+                Some(Answer::App(event)) => kompoz_ui::notifications::deliver_notification_action(event),
+                None => {}
             }
             handler.call(());
         }
@@ -98,23 +126,42 @@ impl NotificationDelegate {
     }
 }
 
-/// The tray icon named by the user info of the notification a response answers, if it was clicked.
-fn clicked_tray(response: &AnyObject) -> Option<u64> {
+/// What a response answers.
+enum Answer {
+    /// A tray icon's notification clicked.
+    Tray(u64),
+    /// The app's own notification: a button pressed, or it clicked.
+    App(NotificationActionEvent),
+}
+
+/// What the user did, as the user info of the notification a response answers says.
+fn answered(response: &AnyObject) -> Option<Answer> {
     // SAFETY: UNNotificationResponse's `actionIdentifier` (an NSString) and `notification` (a UNNotification), its
     // request (a UNNotificationRequest), its content (a UNNotificationContent) and its user info (an NSDictionary).
-    unsafe {
+    let (action, info) = unsafe {
         let action: Retained<NSString> = msg_send![response, actionIdentifier];
-        if action.to_string() != DEFAULT_ACTION {
-            return None;
-        }
         let notification: Retained<AnyObject> = msg_send![response, notification];
         let request: Retained<AnyObject> = msg_send![&notification, request];
         let content: Retained<AnyObject> = msg_send![&request, content];
         let info: Retained<NSDictionary<AnyObject, AnyObject>> = msg_send![&content, userInfo];
-        let key = NSString::from_str(TRAY_KEY);
-        let value: Option<Retained<AnyObject>> = msg_send![&info, objectForKey: &*key];
-        value?.downcast_ref::<NSNumber>().map(|n| n.as_u64())
+        (action.to_string(), info)
+    };
+    let number = |key: &str| {
+        let key = NSString::from_str(key);
+        // SAFETY: NSDictionary's `objectForKey:` (an object or nil).
+        let value: Option<Retained<AnyObject>> = unsafe { msg_send![&info, objectForKey: &*key] };
+        value?.downcast_ref::<NSNumber>().map(|n| n.as_i64())
+    };
+    if let Some(id) = number(APP_KEY) {
+        return match action.as_str() {
+            DISMISS_ACTION => None,
+            DEFAULT_ACTION => {
+                Some(Answer::App(NotificationActionEvent { notification_id: id as i32, action_id: String::new() }))
+            }
+            _ => Some(Answer::App(NotificationActionEvent { notification_id: id as i32, action_id: action })),
+        };
     }
+    (action == DEFAULT_ACTION).then(|| number(TRAY_KEY).map(|t| Answer::Tray(t as u64))).flatten()
 }
 
 /// How notifications are shown here: through the Notification Center (from a bundle), or by `osascript`.
@@ -135,61 +182,54 @@ enum Permission {
 
 /// A notification to send (plain data: it may be sent from the thread the permission's answer comes on).
 #[derive(Clone, Debug)]
-struct Pending {
-    tray: u64,
-    notification: Notification,
+enum Pending {
+    /// A tray icon's.
+    Tray { tray: u64, notification: Notification },
+    /// The app's own, under `id`; `update`: one was shown under it.
+    App { id: i32, notification: Notification, update: bool },
 }
 
 /// The permission, and what waits for it (any thread).
 struct Asked {
     permission: Permission,
     waiting: Vec<Pending>,
+    /// The app's answers waited for.
+    answers: Vec<NotificationPermissionAnswer>,
     /// The answer last said in the log (each said once, until it changes).
     told: Option<bool>,
 }
 
-/// The platform's notifications (on the main thread; the permission's state shared with the center's threads).
-pub struct Notifications {
-    way: Cell<Option<Way>>,
-    asked: Arc<Mutex<Asked>>,
-    /// The center's delegate (the center keeps it weakly).
-    delegate: RefCell<Option<Retained<NotificationDelegate>>>,
-}
+static ASKED: Mutex<Asked> =
+    Mutex::new(Asked { permission: Permission::NotAsked, waiting: Vec::new(), answers: Vec::new(), told: None });
 
-impl Default for Notifications {
-    fn default() -> Self {
-        Notifications {
-            way: Cell::new(None),
-            asked: Arc::new(Mutex::new(Asked { permission: Permission::NotAsked, waiting: Vec::new(), told: None })),
-            delegate: RefCell::new(None),
-        }
-    }
-}
+/// The platform's notifications (a tray icon's).
+#[derive(Default)]
+pub struct Notifications;
 
 impl Notifications {
     /// Ready from the start where the app runs from its bundle: the center's delegate set, so that a click on one of
     /// its notifications still in the Notification Center from before reaches it.
     pub fn prepare(&self) {
         if services::bundle_identifier().is_some() {
-            self.way();
+            way();
         }
     }
 
     /// `notification`, sent through tray icon `tray`.
     pub fn send(&self, tray: &crate::app::TrayIcon, notification: &Notification) {
-        let pending = Pending { tray: tray.id, notification: notification.clone() };
-        match self.way() {
-            Way::Script => show_by_script(&pending.notification),
-            Way::Center => self.send_through_center(pending),
+        let pending = Pending::Tray { tray: tray.id, notification: notification.clone() };
+        match way() {
+            Way::Script => show_by_script(notification),
+            Way::Center => send_through_center(pending),
         }
     }
+}
 
-    /// The way, found as the first is sent (and said in the log): the center where there is a bundle and the
-    /// framework loads, its delegate set.
-    fn way(&self) -> Way {
-        if let Some(way) = self.way.get() {
-            return way;
-        }
+/// The way, found as the first is sent (and said in the log): the center where there is a bundle and the framework
+/// loads, its delegate set (kept for the process's life: the center keeps it weakly).
+fn way() -> Way {
+    static WAY: OnceLock<Way> = OnceLock::new();
+    *WAY.get_or_init(|| {
         let way = match services::bundle_identifier() {
             Some(id) if !services::bundle_registered(&id) => {
                 log(&format!(
@@ -216,40 +256,39 @@ impl Notifications {
         {
             let delegate = NotificationDelegate::new();
             // SAFETY: UNUserNotificationCenter's delegate (an object answering its delegate's methods, kept weakly:
-            // ours is kept by `self.delegate` for as long as the platform lives).
+            // ours is kept for the process's life, its reference let go of below).
             let _: () = unsafe { msg_send![&center, setDelegate: &*delegate] };
-            *self.delegate.borrow_mut() = Some(delegate);
+            std::mem::forget(delegate);
         }
-        self.way.set(Some(way));
         way
-    }
+    })
+}
 
-    /// Sent at once where the user allowed them, kept for the answer where it is being asked; asked otherwise (the
-    /// first time, the user asked; after a refusal, the center answers at once — the user may have allowed them in
-    /// System Settings since).
-    fn send_through_center(&self, pending: Pending) {
-        let ask = {
-            let mut asked = self.asked.lock().unwrap_or_else(|e| e.into_inner());
-            match asked.permission {
-                Permission::Allowed => {
-                    drop(asked);
-                    add_request(&pending);
-                    return;
-                }
-                Permission::Asking => {
-                    asked.waiting.push(pending);
-                    false
-                }
-                Permission::NotAsked | Permission::Refused => {
-                    asked.permission = Permission::Asking;
-                    asked.waiting.push(pending);
-                    true
-                }
+/// Sent at once where the user allowed them, kept for the answer where it is being asked; asked otherwise (the
+/// first time, the user asked; after a refusal, the center answers at once — the user may have allowed them in
+/// System Settings since).
+fn send_through_center(pending: Pending) {
+    let ask = {
+        let mut asked = lock(&ASKED);
+        match asked.permission {
+            Permission::Allowed => {
+                drop(asked);
+                add_request(&pending);
+                return;
             }
-        };
-        if ask {
-            ask_permission(self.asked.clone());
+            Permission::Asking => {
+                asked.waiting.push(pending);
+                false
+            }
+            Permission::NotAsked | Permission::Refused => {
+                asked.permission = Permission::Asking;
+                asked.waiting.push(pending);
+                true
+            }
         }
+    };
+    if ask {
+        ask_permission();
     }
 }
 
@@ -281,19 +320,28 @@ fn center() -> Option<Retained<AnyObject>> {
 }
 
 /// The user asked (the first time; later answers come at once): what waits sent where they allowed it, dropped
-/// where they didn't; the answer said in the log (a refusal once, until they are allowed).
-fn ask_permission(asked: Arc<Mutex<Asked>>) {
-    let Some(center) = center() else { return };
+/// where they didn't, the app's answers given; the answer said in the log (a refusal once, until they are allowed).
+fn ask_permission() {
+    let Some(center) = center() else {
+        let answers = {
+            let mut a = lock(&ASKED);
+            a.permission = Permission::Refused;
+            a.waiting.clear();
+            std::mem::take(&mut a.answers)
+        };
+        answers.into_iter().for_each(|a| a.give(false));
+        return;
+    };
     let answered = RcBlock::new(move |granted: Bool, error: *mut AnyObject| {
-        let (waiting, tell) = {
-            let mut a = asked.lock().unwrap_or_else(|e| e.into_inner());
-            let granted = granted.as_bool();
+        let granted = granted.as_bool();
+        let (waiting, answers, tell) = {
+            let mut a = lock(&ASKED);
             let tell = a.told != Some(granted);
             a.permission = if granted { Permission::Allowed } else { Permission::Refused };
             a.told = Some(granted);
-            (std::mem::take(&mut a.waiting), tell)
+            (std::mem::take(&mut a.waiting), std::mem::take(&mut a.answers), tell)
         };
-        if granted.as_bool() {
+        if granted {
             if tell {
                 log("kompoz: macOS: notifications allowed");
             }
@@ -308,6 +356,7 @@ fn ask_permission(asked: Arc<Mutex<Asked>>) {
                 waiting.len()
             ));
         }
+        answers.into_iter().for_each(|a| a.give(granted));
     });
     // SAFETY: UNUserNotificationCenter's request for permission: its options, and a block taking (BOOL, NSError *)
     // that the center calls once, on a queue of its own (the block is copied by the center).
@@ -322,6 +371,71 @@ fn describe(error: &AnyObject) -> String {
     format!(": {text}")
 }
 
+/// The identifier of the app's notification `id`.
+fn identifier(id: i32) -> String {
+    format!("kompoz.{id}")
+}
+
+/// A category's identifier for these buttons (none: no buttons).
+pub fn category_identifier(actions: &[(String, String)]) -> Option<String> {
+    if actions.is_empty() {
+        return None;
+    }
+    let mut id = "kompoz.actions".to_string();
+    for (action, title) in actions {
+        id.push('.');
+        id.extend(action.chars().chain(['=']).chain(title.chars()).map(|c| if c == '.' { '_' } else { c }));
+    }
+    Some(id)
+}
+
+/// The categories registered with the center (each set's buttons), by identifier.
+static CATEGORIES: Mutex<BTreeSet<(String, Vec<(String, String)>)>> = Mutex::new(BTreeSet::new());
+
+/// `actions`' category registered with the center (with every one registered before: the center takes them all at
+/// once); its identifier.
+fn category(center: &AnyObject, actions: &[(String, String)]) -> Option<String> {
+    let identifier = category_identifier(actions)?;
+    let all: Vec<(String, Vec<(String, String)>)> = {
+        let mut categories = lock(&CATEGORIES);
+        if !categories.insert((identifier.clone(), actions.to_vec())) {
+            return Some(identifier);
+        }
+        categories.iter().cloned().collect()
+    };
+    let (Some(action_class), Some(category_class)) =
+        (AnyClass::get(c"UNNotificationAction"), AnyClass::get(c"UNNotificationCategory"))
+    else {
+        return None;
+    };
+    // SAFETY: UNNotificationAction's `actionWithIdentifier:title:options:` (NSStrings, UNNotificationActionOptions:
+    // none, the app told in the background), UNNotificationCategory's
+    // `categoryWithIdentifier:actions:intentIdentifiers:options:` (an NSString, NSArrays, UNNotificationCategoryOptions:
+    // none) and the center's `setNotificationCategories:` (an NSSet of them).
+    unsafe {
+        let made: Vec<Retained<AnyObject>> = all
+            .iter()
+            .map(|(id, actions)| {
+                let buttons: Vec<Retained<AnyObject>> = actions
+                    .iter()
+                    .map(|(action, title)| {
+                        let (a, t) = (NSString::from_str(action), NSString::from_str(title));
+                        msg_send![action_class, actionWithIdentifier: &*a, title: &*t, options: 0usize]
+                    })
+                    .collect();
+                let buttons = NSArray::from_retained_slice(&buttons);
+                let intents = NSArray::<NSString>::new();
+                let id = NSString::from_str(id);
+                msg_send![category_class, categoryWithIdentifier: &*id, actions: &*buttons,
+                          intentIdentifiers: &*intents, options: 0usize]
+            })
+            .collect();
+        let set = NSSet::from_retained_slice(&made);
+        let _: () = msg_send![center, setNotificationCategories: &*set];
+    }
+    Some(identifier)
+}
+
 /// A notification request of its own added to the center (any thread: the center is thread-safe).
 fn add_request(pending: &Pending) {
     let (Some(center), Some(content_class), Some(request_class)) =
@@ -329,11 +443,31 @@ fn add_request(pending: &Pending) {
     else {
         return;
     };
-    let n = &pending.notification;
-    let key = NSString::from_str(TRAY_KEY);
-    let tray = NSNumber::new_u64(pending.tray);
-    let info = NSDictionary::<NSString, AnyObject>::from_slices(&[&*key], &[tray.as_ref()]);
-    let identifier = NSUUID::UUID().UUIDString();
+    let (n, key, value, identifier) = match pending {
+        Pending::Tray { tray, notification } => {
+            (notification, TRAY_KEY, NSNumber::new_u64(*tray), NSUUID::UUID().UUIDString())
+        }
+        Pending::App { id, notification, .. } => {
+            (notification, APP_KEY, NSNumber::new_i32(*id), NSString::from_str(&identifier(*id)))
+        }
+    };
+    let key = NSString::from_str(key);
+    let info = NSDictionary::<NSString, AnyObject>::from_slices(&[&*key], &[value.as_ref()]);
+    let (body, category, quiet) = match pending {
+        Pending::Tray { .. } => (n.message.clone(), None, false),
+        Pending::App { update, .. } => {
+            let buttons: Vec<(String, String)> = n
+                .actions
+                .iter()
+                .map(|a| {
+                    let title =
+                        if a.title.is_empty() && a.id == FOREGROUND_JOB_CANCEL_ACTION { "Cancel" } else { &a.title };
+                    (a.id.clone(), title.to_string())
+                })
+                .collect();
+            (n.message_with_progress(), category(&center, &buttons), *update || n.ongoing)
+        }
+    };
     let failed = RcBlock::new(|error: *mut AnyObject| {
         // SAFETY: an NSError or null, as the center's completion handler is given.
         if let Some(error) = unsafe { error.as_ref() } {
@@ -341,14 +475,23 @@ fn add_request(pending: &Pending) {
         }
     });
     // SAFETY: UNMutableNotificationContent's setters (NSStrings, a UNNotificationSound, an NSDictionary of property
-    // list values), UNNotificationRequest's constructor (an identifier, the content, no trigger: at once) and the
-    // center's `addNotificationRequest:withCompletionHandler:` (a block taking an NSError *, called once).
+    // list values, macOS 12's interruption level where it answers it), UNNotificationRequest's constructor (an
+    // identifier, the content, no trigger: at once) and the center's `addNotificationRequest:withCompletionHandler:`
+    // (a block taking an NSError *, called once).
     unsafe {
         let content: Retained<AnyObject> = msg_send![content_class, new];
         let _: () = msg_send![&content, setTitle: &*NSString::from_str(&n.title)];
-        let _: () = msg_send![&content, setBody: &*NSString::from_str(&n.message)];
+        let _: () = msg_send![&content, setBody: &*NSString::from_str(&body)];
         let _: () = msg_send![&content, setUserInfo: &*info];
-        if matches!(n.r#type, NotificationType::Warning | NotificationType::Error)
+        if let Some(category) = &category {
+            let _: () = msg_send![&content, setCategoryIdentifier: &*NSString::from_str(category)];
+        }
+        let level: bool = msg_send![&content, respondsToSelector: sel!(setInterruptionLevel:)];
+        if quiet && level {
+            let _: () = msg_send![&content, setInterruptionLevel: PASSIVE];
+        }
+        if !quiet
+            && matches!(n.r#type, NotificationType::Warning | NotificationType::Error)
             && let Some(sounds) = AnyClass::get(c"UNNotificationSound")
         {
             let sound: Retained<AnyObject> = msg_send![sounds, defaultSound];
@@ -384,5 +527,87 @@ fn show_by_script(notification: &Notification) {
             });
         }
         Err(e) => log(&format!("kompoz: macOS: osascript couldn't run: {e}")),
+    }
+}
+
+// ---- The app's own (stage 19) ----
+
+/// The app's notifications on macOS.
+struct MacNotifications {
+    /// The ids shown (an update is one of them: no banner; by osascript: not shown again).
+    shown: Mutex<BTreeSet<i32>>,
+}
+
+/// The process's.
+pub fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
+    static ONE: OnceLock<Arc<MacNotifications>> = OnceLock::new();
+    Some(ONE.get_or_init(|| Arc::new(MacNotifications { shown: Mutex::new(BTreeSet::new()) })).clone())
+}
+
+impl PlatformNotifications for MacNotifications {
+    fn notify(&self, id: i32, notification: &Notification) {
+        let update = !lock(&self.shown).insert(id);
+        match way() {
+            Way::Script if !update => {
+                let mut shown = notification.clone();
+                shown.message = notification.message_with_progress();
+                show_by_script(&shown);
+            }
+            Way::Script => {}
+            Way::Center => send_through_center(Pending::App { id, notification: notification.clone(), update }),
+        }
+    }
+
+    fn cancel(&self, id: i32) {
+        lock(&self.shown).remove(&id);
+        if way() != Way::Center {
+            return;
+        }
+        let Some(center) = center() else { return };
+        lock(&ASKED).waiting.retain(|p| !matches!(p, Pending::App { id: i, .. } if *i == id));
+        let ids = NSArray::from_retained_slice(&[NSString::from_str(&identifier(id))]);
+        // SAFETY: the center's `removeDeliveredNotificationsWithIdentifiers:` and
+        // `removePendingNotificationRequestsWithIdentifiers:` (an NSArray of NSStrings).
+        unsafe {
+            let _: () = msg_send![&center, removeDeliveredNotificationsWithIdentifiers: &*ids];
+            let _: () = msg_send![&center, removePendingNotificationRequestsWithIdentifiers: &*ids];
+        }
+    }
+
+    /// Whether the user allowed them, as the center last said (from a bare program: osascript's, always).
+    fn are_notifications_enabled(&self) -> bool {
+        way() == Way::Script || lock(&ASKED).permission == Permission::Allowed
+    }
+
+    /// The center's question (asked once; later its answer at once).
+    fn request_permission(&self, answer: NotificationPermissionAnswer) {
+        if way() == Way::Script {
+            answer.give(true);
+            return;
+        }
+        let ask = {
+            let mut asked = lock(&ASKED);
+            asked.answers.push(answer);
+            let ask = asked.permission != Permission::Asking;
+            if ask {
+                asked.permission = Permission::Asking;
+            }
+            ask
+        };
+        if ask {
+            ask_permission();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_are_named_by_their_buttons() {
+        assert_eq!(category_identifier(&[]), None);
+        let buttons = [("open".to_string(), "Aç".to_string()), ("dev.kompozr.cancel".to_string(), "İptal".to_string())];
+        assert_eq!(category_identifier(&buttons).as_deref(), Some("kompoz.actions.open=Aç.dev_kompozr_cancel=İptal"));
     }
 }

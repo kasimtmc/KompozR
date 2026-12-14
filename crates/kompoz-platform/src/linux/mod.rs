@@ -17,6 +17,7 @@ pub mod haptics;
 pub mod media;
 pub mod media_control;
 pub mod media_player;
+pub mod notifications;
 pub mod portal;
 pub mod status_notifier;
 pub mod sys;

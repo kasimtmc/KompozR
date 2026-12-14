@@ -270,7 +270,7 @@ impl Shared {
             icons: RefCell::new(Vec::new()),
             dock_icon: RefCell::new(None),
             trays: Trays::default(),
-            notifications: Notifications::default(),
+            notifications: Notifications,
         });
         app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
         // (Each window a window of its own: not merged into another's tabs where the user's setting prefers tabs.)

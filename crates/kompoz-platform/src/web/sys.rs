@@ -43,6 +43,17 @@ mod imports {
         pub(super) fn web_can_vibrate() -> u32;
         pub(super) fn web_vibrate_pattern(numbers: *const u8, length: usize) -> u32;
         pub(super) fn web_keep_awake(on: u32);
+        pub(super) fn web_notify(
+            id: i32,
+            title: *const u8,
+            title_length: usize,
+            body: *const u8,
+            length: usize,
+            silent: u32,
+        );
+        pub(super) fn web_notify_close(id: i32);
+        pub(super) fn web_notify_permission() -> u32;
+        pub(super) fn web_notify_request(request: u32);
         pub(super) fn web_location_set(path: *const u8, length: usize);
         pub(super) fn web_storage_get(key: *const u8, length: usize) -> i32;
         pub(super) fn web_storage_set(key: *const u8, key_length: usize, data: *const u8, length: usize);
@@ -1168,6 +1179,32 @@ pub fn vibrate_pattern(numbers: &[i32]) -> bool {
     let text = numbers.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
     // SAFETY: the import reads `text.len()` bytes at its pointer, which are the string's.
     unsafe { imports::web_vibrate_pattern(text.as_ptr(), text.len()) != 0 }
+}
+
+/// The app's notification `id` shown by the Notification API (where the user allowed it; in place of the one shown
+/// under the same id, without a sound where `silent`); clicked, it is a `notification` record.
+pub fn notify(id: i32, title: &str, body: &str, silent: bool) {
+    // SAFETY: a number, each string's bytes at its pointer, a number.
+    unsafe { imports::web_notify(id, title.as_ptr(), title.len(), body.as_ptr(), body.len(), silent as u32) }
+}
+
+/// The app's notification `id` closed.
+pub fn notify_close(id: i32) {
+    // SAFETY: a number.
+    unsafe { imports::web_notify_close(id) }
+}
+
+/// The Notification API's permission: 0 not asked, 1 granted, 2 denied, 3 no API (or none for pages: Chrome on
+/// Android shows them only through a service worker).
+pub fn notify_permission() -> u32 {
+    // SAFETY: no arguments.
+    unsafe { imports::web_notify_permission() }
+}
+
+/// The user asked for the permission (request `request`'s answer comes as a `notifypermission` record).
+pub fn notify_request(request: u32) {
+    // SAFETY: a number.
+    unsafe { imports::web_notify_request(request) }
 }
 
 /// The screen kept on (the Screen Wake Lock API, asked again as the page is shown), or not.

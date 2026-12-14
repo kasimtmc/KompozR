@@ -460,6 +460,11 @@ impl PlatformCallbacks for WaylandCallbacks {
         super::haptics::haptics()
     }
 
+    /// The desktop's notification server's (the portal's inside Flatpak).
+    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
+        crate::linux::notifications::notifications()
+    }
+
     fn open_uri(&self, uri: &str) {
         super::desktop::open_uri(uri);
     }

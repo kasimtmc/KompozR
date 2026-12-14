@@ -345,6 +345,16 @@ impl Loop {
                     self.perform(node, SemanticsAction::SetSelection { start, end, relative_to_original_text: true });
                 }
             }
+            Record::NotificationClick { id } => {
+                kompoz_ui::notifications::deliver_notification_action(
+                    kompoz_ui::notifications::NotificationActionEvent { notification_id: id, action_id: String::new() },
+                );
+                self.need_frame = true; // (a handler waiting for it: a frame looks)
+            }
+            Record::NotificationPermission { request, granted } => {
+                super::notifications::answered(request, granted);
+                self.need_frame = true;
+            }
             Record::FilePick { id, transfer, error } => {
                 super::filekit::picked(id, transfer, &error);
                 self.need_frame = true; // (a coroutine waiting for it, a launcher's block: a frame looks)

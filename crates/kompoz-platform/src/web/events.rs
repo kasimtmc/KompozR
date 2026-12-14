@@ -152,6 +152,15 @@ pub enum Record {
         action: String,
         value: f64,
     },
+    /// (stage 19) The app's notification `id` clicked.
+    NotificationClick {
+        id: i32,
+    },
+    /// (stage 19) The notification permission's request `request` answered.
+    NotificationPermission {
+        request: u32,
+        granted: bool,
+    },
     /// A file dialog answered (web/filekit.rs reads it): its id, the transfer of what was picked (0: nothing), why
     /// it failed (empty: it didn't).
     FilePick {
@@ -277,6 +286,10 @@ pub fn parse(line: &str) -> Option<Record> {
             },
         },
         "select" => Record::Select { start: int(1)? as u32, end: int(2)? as u32 },
+        "notification" => Record::NotificationClick { id: int(1)?.try_into().ok()? },
+        "notifypermission" => {
+            Record::NotificationPermission { request: int(1)?.try_into().ok()?, granted: int(2)? != 0 }
+        }
         "filepick" => Record::FilePick {
             id: int(1)?.try_into().ok()?,
             transfer: int(2)?.try_into().ok()?,
@@ -531,6 +544,16 @@ mod tests {
             p.events(&pointer(Phase::Cancel, PointerKind::Pen, -1, 0)),
             [Event::TouchCancel, Event::StylusLeft { pointer: 7 }]
         );
+    }
+
+    #[test]
+    fn notification_records() {
+        assert!(matches!(parse("notification\t-3"), Some(Record::NotificationClick { id: -3 })));
+        assert!(matches!(
+            parse("notifypermission\t4\t1"),
+            Some(Record::NotificationPermission { request: 4, granted: true })
+        ));
+        assert!(parse("notification").is_none());
     }
 
     #[test]

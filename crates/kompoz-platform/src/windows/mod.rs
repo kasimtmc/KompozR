@@ -94,6 +94,8 @@ mod pointer;
 mod settings;
 mod sound_output;
 pub mod sys;
+mod toast_xml;
+mod toasts;
 mod tray;
 mod tsf;
 mod uia;

@@ -19,5 +19,24 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- (stage 19) The app's notifications (KompozNotifications): their buttons' broadcasts, the transparent
+             activity asking for POST_NOTIFICATIONS on Android 13+, and the long jobs' foreground service (dataSync;
+             shortService for short ones). The app's own manifest declares the permissions: POST_NOTIFICATIONS, and
+             for long jobs FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC. An app that runs no long job may
+             take the service out of its merged manifest (tools:node="remove"), so that Google Play doesn't ask it
+             about foreground services. -->
+        <receiver
+            android:name="dev.kompozr.KompozNotifications$Receiver"
+            android:exported="false" />
+        <activity
+            android:name="dev.kompozr.KompozNotifications$Permission"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name="dev.kompozr.KompozNotifications$JobService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|shortService" />
     </application>
 </manifest>

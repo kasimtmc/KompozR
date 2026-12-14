@@ -112,6 +112,8 @@ open class KompozActivity : Activity() {
         // (The launch intent's link once: an activity made again after a process death was there already, as
         // Navigation's saved `deepLinkHandled` says.)
         if (savedInstanceState == null) deepLink(intent)
+        // (A notification of the app's clicked, which opened it: told once, as its link is.)
+        if (savedInstanceState == null) KompozNotifications.opened(intent)
         // The refresh rate changes without a configuration change (a display's mode, a phone's adaptive rate).
         val displays = getSystemService(DisplayManager::class.java)
         displayListener = object : DisplayManager.DisplayListener {
@@ -159,6 +161,7 @@ open class KompozActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         deepLink(intent)
+        KompozNotifications.opened(intent)
     }
 
     /** An intent's link (a VIEW intent's data: `kompoz://…`, an http link the app's filters take) for the app. */
