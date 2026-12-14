@@ -259,7 +259,7 @@ tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca te
 **Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
 seçimiyle; GStreamer parça parça, WPE WebKit üç yapıda), kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
 akış kaynağı ve Media Foundation altında HTTP'den VP9 HDR10+ da onunla), AAC-LC'nin patent durumunun doğrulanması ve
-kendi AAC-LC çözücümüz, kaçınılabilir `unsafe`'in denetimi. *Öneri (onaylanmadı):* kendi medya motorumuz
+kendi AAC-LC çözücümüz, kaçınılabilir `unsafe`'in denetimi. Kayan yüzeyler (kullanıcının fikri, 2026-12-14): resim içinde resmin bir video özelliği olmaktan çıkıp genel bir "Floating Surface" API'sine dönüşmesi — video oynatıcının PiP penceresi, müzik çaların küçük oynatıcısı, indirmelerin ilerleme penceresi, görüntülü görüşmenin katılımcı penceresi, sistem izleyicisi aynı pencere altyapısını kullanır, içeriği ve etkileşimi uygulama yönetir; aynı anda birden çok kayan yüzey, uygulamaya göre denetimler, birbirini ve önemli içeriği örtmeyen akıllı yerleşim, kullanıcının sabitlemesi, boyutlandırması ve arkaya göndermesi. Platformların sınırları belgelenir (Android'de uygulama başına tek PiP, web'de tek Document PiP, GNOME Wayland'de "her zaman üstte" yok); Wayland'de `xx_pip_v1` kararlı ve varsayılan olunca kullanılır. *Öneri (onaylanmadı):* kendi medya motorumuz
 (GStreamer'sız).
 
 ## 5. C++'tan devralınmayacak borçlar
