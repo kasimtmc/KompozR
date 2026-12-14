@@ -548,6 +548,7 @@ impl KompozHost {
                 LocalClipboard.provides(Clipboard(platform.clone())),
                 crate::authentication::LocalAuthenticator
                     .provides(crate::authentication::Authenticator(platform.clone())),
+                crate::camera::LocalCamera.provides(crate::camera::Camera(platform.clone())),
                 LocalClipboardManager.provides(ClipboardManager(platform.clone())),
                 LocalUriHandler.provides(UriHandler(platform.clone(), deep_links.clone())),
                 LocalDeepLinks.provides(deep_links.clone()),

@@ -2585,6 +2585,9 @@ impl PlatformCallbacks for AppCallbacks {
     fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
         self.platform.haptics()
     }
+    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
+        self.platform.camera()
+    }
     fn hide_software_keyboard(&self) {
         self.platform.hide_software_keyboard();
     }

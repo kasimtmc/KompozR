@@ -796,6 +796,11 @@ impl PlatformCallbacks for X11Callbacks {
         crate::linux::haptics::haptics()
     }
 
+    /// V4L2's capture devices.
+    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
+        crate::linux::camera::camera()
+    }
+
     fn open_uri(&self, uri: &str) {
         open_uri(uri);
     }

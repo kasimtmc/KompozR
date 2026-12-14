@@ -86,6 +86,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp) -> jint {
         super::authentication::load(&env);
         // (The vibrator: KompozHaptics.)
         super::haptics::load(&env);
+        // (The cameras: KompozCamera.)
+        super::camera::load(&env);
         // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)
         super::external_surface::load(&env);
         JNI_VERSION_1_6

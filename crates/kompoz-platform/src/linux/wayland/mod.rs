@@ -460,6 +460,11 @@ impl PlatformCallbacks for WaylandCallbacks {
         super::haptics::haptics()
     }
 
+    /// V4L2's capture devices.
+    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
+        super::camera::camera()
+    }
+
     fn open_uri(&self, uri: &str) {
         super::desktop::open_uri(uri);
     }
