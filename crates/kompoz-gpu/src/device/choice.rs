@@ -118,6 +118,25 @@ pub fn gpu_plan(choice: GpuBackend, fallback: GpuFallback, auto: &[Backend]) -> 
     plan
 }
 
+/// Why `choice` can't be had on a platform whose automatic order is `auto` (a backend it hasn't: Direct3D 11 off
+/// Windows, Metal off Apple's; on the CPU where it has no CPU driver), for the log; none if it can. Such a choice is
+/// never tried: [`gpu_plan`] goes on per the fallback (Auto's order, or nothing).
+pub fn not_here(choice: GpuBackend, auto: &[Backend]) -> Option<String> {
+    let has = || auto.iter().map(|b| b.name()).collect::<Vec<_>>().join(", ");
+    match choice {
+        GpuBackend::Auto => None,
+        GpuBackend::Software if !auto.iter().any(|b| matches!(b, Backend::D3D11 | Backend::Vulkan)) => {
+            Some(format!("this platform has no renderer on the CPU (it has {})", has()))
+        }
+        GpuBackend::Software => None,
+        other => match other.backend() {
+            Some(b) if auto.contains(&b) && super::has_backend(b) => None,
+            Some(b) => Some(format!("this platform has no {} (it has {})", b.display_name(), has())),
+            None => Some(format!("{} isn't known here", other.name())),
+        },
+    }
+}
+
 /// Windows' automatic order: Vulkan first where a GPU has a Vulkan driver (`vulkan_on_a_gpu`), then Direct3D 11 (a
 /// GPU's, else WARP); else Direct3D 11 first — WARP draws before lavapipe, faster — then Vulkan (lavapipe).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -125,7 +144,8 @@ pub(crate) fn windows_order(vulkan_on_a_gpu: bool) -> Vec<Backend> {
     if vulkan_on_a_gpu { vec![Backend::Vulkan, Backend::D3D11] } else { vec![Backend::D3D11, Backend::Vulkan] }
 }
 
-/// The backends this platform tries, in its own order (the app's `GpuBackend::Auto`). Asked once (on Windows it
+/// The backends this platform tries, in its own order (the app's `GpuBackend::Auto`): the one place each platform's
+/// order is set (a backend added later, OpenGL ES say, takes its place here). Asked once (on Windows it
 /// looks for a GPU with a Vulkan driver: a throwaway instance).
 pub fn platform_auto_order() -> Vec<Backend> {
     #[cfg(windows)]
@@ -239,6 +259,37 @@ mod tests {
         // (Direct3D 11 asked for on Linux.)
         assert_eq!(backends(&gpu_plan(GpuBackend::Direct3D11, GpuFallback::Auto, LINUX)), [(Backend::Vulkan, false)]);
         assert!(gpu_plan(GpuBackend::Direct3D11, GpuFallback::Fail, LINUX).is_empty());
+    }
+
+    #[test]
+    fn a_choice_the_platform_hasnt_is_said_why_and_never_tried() {
+        let why = not_here(GpuBackend::Direct3D11, LINUX).expect("Linux has no Direct3D 11");
+        assert!(why.contains("Direct3D 11") && why.contains("vulkan"), "{why}");
+        assert!(not_here(GpuBackend::Software, &[Backend::Metal]).is_some());
+        assert!(not_here(GpuBackend::Vulkan, &[Backend::Metal]).is_some());
+        assert!(not_here(GpuBackend::Auto, LINUX).is_none());
+        assert!(not_here(GpuBackend::Software, LINUX).is_none());
+        // (Never in a plan, whichever the fallback.)
+        for fallback in [GpuFallback::Auto, GpuFallback::Fail] {
+            let plan = gpu_plan(GpuBackend::Vulkan, fallback, &[Backend::Metal]);
+            assert!(plan.iter().all(|a| a.backend == Backend::Metal), "{plan:?}");
+        }
+    }
+
+    #[test]
+    fn this_platforms_order_is_its_own_backends() {
+        let order = platform_auto_order();
+        assert!(!order.is_empty());
+        assert!(order.iter().all(|&b| super::super::has_backend(b)), "{order:?}");
+        if !cfg!(windows) {
+            assert!(!order.contains(&Backend::D3D11));
+            assert!(gpu_plan(GpuBackend::Direct3D11, GpuFallback::Fail, &order).is_empty());
+            assert_eq!(
+                gpu_plan(GpuBackend::Direct3D11, GpuFallback::Auto, &order),
+                gpu_plan(GpuBackend::Auto, GpuFallback::Auto, &order)
+            );
+            assert!(not_here(GpuBackend::Direct3D11, &order).is_some());
+        }
     }
 
     #[test]

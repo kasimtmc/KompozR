@@ -809,7 +809,8 @@ pub fn gpu_priority() -> GpuPriority {
 
 pub mod choice;
 pub use choice::{
-    DriverBlock, GpuAttempt, GpuBackend, GpuFallback, blocked, gpu_plan, platform_auto_order, set_software, software,
+    DriverBlock, GpuAttempt, GpuBackend, GpuFallback, blocked, gpu_plan, not_here, platform_auto_order, set_software,
+    software,
 };
 
 /// The hardware layer: one per window (or none, drawing only into textures), used from the thread that made it.

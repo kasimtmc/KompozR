@@ -177,7 +177,7 @@ KompozR'ın çizicisi Windows'ta Vulkan ya da Direct3D 11 ile çizer; iki yolda 
 - `GpuBackend.Direct3D11`: Direct3D 11 (GPU, yoksa WARP).
 - `GpuBackend.Software`: işlemcide: önce WARP, sonra lavapipe.
 
-`gpuFallback`, seçilen arka uç bulunamazsa ne olacağını söyler: `GpuFallback.Auto` (varsayılan) sırada `Auto`'nun sırasını dener; uygulama çalışır, günlüğü neyin çizdiğini yazar. `GpuFallback.Fail` uygulamayı başlatmaz (hiç GPU yokken olduğu gibi bir hata gösterilir). Öteki platformlarda tek bir arayüz vardır (Linux'ta ve Android'de Vulkan, Apple'ın sistemlerinde Metal, web'de WebGPU): orada olmayan bir seçim `Auto` olur, `Fail` ile uygulama başlamaz.
+`gpuFallback`, seçilen arka uç bulunamazsa ne olacağını söyler: `GpuFallback.Auto` (varsayılan) sırada `Auto`'nun sırasını dener; uygulama çalışır, günlüğü neyin çizdiğini yazar. `GpuFallback.Fail` uygulamayı başlatmaz (hiç GPU yokken olduğu gibi bir hata gösterilir). Öteki platformlarda tek bir arayüz vardır (Linux'ta ve Android'de Vulkan, Apple'ın sistemlerinde Metal, web'de WebGPU): orada olmayan bir seçim hiç denenmez: `Auto` olur ya da `Fail` ile uygulama başlamaz, günlük nedenini yazar. İki GPU olan yerde hangisinin çizeceği (`App::gpu_priority`, `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`: ekranınki, tümleşik olan, ayrık olan) ayrı bir seçimdir, iki arka uçta da aynıdır.
 
 <!-- example: kt/platform/gpu_backend.kt -->
 ```kotlin

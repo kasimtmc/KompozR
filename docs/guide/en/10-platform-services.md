@@ -177,7 +177,7 @@ KompozR's renderer draws with Vulkan or with Direct3D 11 on Windows, the same pi
 - `GpuBackend.Direct3D11`: Direct3D 11 (the GPU, else WARP).
 - `GpuBackend.Software`: on the CPU: WARP, then lavapipe.
 
-`gpuFallback` says what happens when the chosen backend can't be had: `GpuFallback.Auto` (the default) tries `Auto`'s order next, so the app runs and its log says what drew; `GpuFallback.Fail` doesn't start the app (an error is shown, as when there is no GPU at all). On the other platforms there is one API (Vulkan on Linux and Android, Metal on Apple's systems, WebGPU on the web): a choice it hasn't is `Auto` there, or no start with `Fail`.
+`gpuFallback` says what happens when the chosen backend can't be had: `GpuFallback.Auto` (the default) tries `Auto`'s order next, so the app runs and its log says what drew; `GpuFallback.Fail` doesn't start the app (an error is shown, as when there is no GPU at all). On the other platforms there is one API (Vulkan on Linux and Android, Metal on Apple's systems, WebGPU on the web): a choice it hasn't is never tried: it is `Auto` there, or no start with `Fail`, the log saying why. Which GPU draws where there are two (`App::gpu_priority`, `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`: the screen's, an integrated one, a discrete one) is its own choice, the same with either backend.
 
 <!-- example: kt/platform/gpu_backend.kt -->
 ```kotlin

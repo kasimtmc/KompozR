@@ -1152,9 +1152,17 @@ impl<P: Platform> AppCore<P> {
         let env = self.platform.option("KOMPOZ_GPU").unwrap_or_default();
         let env = env.split_whitespace().next().unwrap_or("").to_string();
         if !env.is_empty() {
-            if let Some(backend) = Backend::from_name(&env) {
-                // (A backend by name, whether or not the platform lists it: its own failure if it can't.)
-                return (vec![GpuAttempt { backend, software: false }], format!("KOMPOZ_GPU={env}"));
+            match Backend::from_name(&env) {
+                // (A backend by name, the only one tried: its own failure if it can't start.)
+                Some(backend) if device::has_backend(backend) => {
+                    return (vec![GpuAttempt { backend, software: false }], format!("KOMPOZ_GPU={env}"));
+                }
+                // (One this platform hasn't is never tried.)
+                Some(backend) => self.logf(&format!(
+                    "kompoz: KOMPOZ_GPU={env}: this platform has no {}: the app's choice",
+                    backend.display_name()
+                )),
+                None => {}
             }
             match GpuBackend::from_name(&env) {
                 Some(choice) => {
@@ -1170,8 +1178,13 @@ impl<P: Platform> AppCore<P> {
             Some(choice) if choice != GpuBackend::Auto => (choice, "the package's"),
             _ => (self.config.gpu_backend, "the app's"),
         };
-        let plan = device::gpu_plan(choice, self.config.gpu_fallback, &auto);
-        (plan, format!("{by} gpu_backend {}, fallback {:?}", choice.name(), self.config.gpu_fallback))
+        let fallback = self.config.gpu_fallback;
+        if let Some(why) = device::not_here(choice, &auto) {
+            let then = if fallback == GpuFallback::Fail { "no GPU (fallback Fail)" } else { "the automatic order" };
+            self.logf(&format!("kompoz: GPU: {by} gpu_backend {}: {why}: {then}", choice.name()));
+        }
+        let plan = device::gpu_plan(choice, fallback, &auto);
+        (plan, format!("{by} gpu_backend {}, fallback {fallback:?}", choice.name()))
     }
 
     /// The renderer started on the first of [`gpu_plan`](Self::gpu_plan)'s devices that starts (each tried on a
