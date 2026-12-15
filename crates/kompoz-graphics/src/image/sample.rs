@@ -20,6 +20,11 @@ use super::bitmap::ImageBitmap;
 ///
 /// `allow_animation` (false by default): an animated GIF or WebP keeps its other frames too
 /// ([`ImageBitmap::animation`]), as its file.
+///
+/// `exact` (false by default; Coil's `Precision.EXACT`): the image comes out at exactly the size that meets the one
+/// wanted ([`exact_image_size`]: its own scaled by one factor, to fit in it or fill it, up too), rather than at the
+/// power of two at or above it: decoded smaller by a power of two first, as without it, then resampled (an area
+/// average down, bilinear up, weighted by alpha as [`scale_down`] is).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
@@ -30,6 +35,7 @@ pub struct ImageRequestSize {
     pub jpeg_dct_scaling: bool,
     pub allow_hdr: bool,
     pub allow_animation: bool,
+    pub exact: bool,
 }
 
 /// Any size, at most [`MAX_IMAGE_DIMENSION`] each way.
@@ -51,6 +57,7 @@ impl ImageRequestSize {
             jpeg_dct_scaling: false,
             allow_hdr: false,
             allow_animation: false,
+            exact: false,
         }
     }
 
@@ -79,6 +86,12 @@ impl ImageRequestSize {
     /// The same with an animated picture's other frames, or without.
     pub const fn with_allow_animation(self, enable: bool) -> ImageRequestSize {
         ImageRequestSize { allow_animation: enable, ..self }
+    }
+
+    /// The same at exactly the size asked for (Coil's `Precision.EXACT`), or at a power of two at or above it
+    /// (`Precision.INEXACT`, the default).
+    pub const fn with_exact(self, enable: bool) -> ImageRequestSize {
+        ImageRequestSize { exact: enable, ..self }
     }
 
     /// No size: the whole image wanted.
@@ -138,6 +151,24 @@ pub fn image_sample_size(width: i32, height: i32, size: ImageRequestSize) -> i32
     sample
 }
 
+/// The size a `width` x `height` image (as shown) comes out at for an [`exact`](ImageRequestSize::exact) `size`
+/// (Coil's `DecodeUtils.computeDstSize`): scaled by one factor so that it fits in the size asked for, or fills it
+/// (`fill`; a side of 0 or less left out), up too; then down again where that is past its `max_width` x `max_height`
+/// or what a bitmap holds. Each side rounded, at least 1. None where nothing is asked for (any size: the image's
+/// own, or a power of two below it for its maximum) or for an empty image.
+pub fn exact_image_size(width: i32, height: i32, size: ImageRequestSize) -> Option<(i32, i32)> {
+    if width <= 0 || height <= 0 || size.any() {
+        return None;
+    }
+    let (w, h) = (width as f64, height as f64);
+    let mut scale = scale_for(width, height, size);
+    let cap = |max: i32| if max > 0 { max.min(MAX_BITMAP_DIMENSION) } else { MAX_BITMAP_DIMENSION } as f64;
+    scale = scale.min(cap(size.max_width) / w).min(cap(size.max_height) / h);
+    scale = scale.min((MAX_BITMAP_PIXELS as f64 / (w * h)).sqrt());
+    let side = |n: f64| ((n * scale).round() as i64).clamp(1, MAX_BITMAP_DIMENSION as i64) as i32;
+    Some((side(w), side(h)))
+}
+
 /// Whether a `width` x `height` image is big enough for `size` (never for any size: that one wants the whole
 /// image).
 pub fn image_covers(width: i32, height: i32, size: ImageRequestSize) -> bool {
@@ -195,4 +226,339 @@ pub(super) fn scale_down_rgba(w: usize, h: usize, input: &[u8], sample: usize) -
         }
     }
     Some((ow, oh, out))
+}
+
+// ---- Decoded rows scaled down as they come ----------------------------------------------------------------------
+
+/// Where a decoder that makes its pixels a row (or a part of one) at a time puts them, `width` x `height` straight
+/// RGBA in all, to come out 1/`sample` the size as [`scale_down_rgba`] makes it, to the bit: a whole image is never
+/// held, only the output and, while a band of `sample` rows is under way, a sum for each of its columns. Rows in
+/// order ([`row`](Shrink::row)), or in any order, as an interlaced PNG's passes bring them ([`scattered`](Shrink::scattered):
+/// a sum for each output pixel then).
+pub(super) struct Shrink {
+    width: usize,
+    height: usize,
+    sample: usize,
+    out_width: usize,
+    out_height: usize,
+    out: Vec<u8>,
+    /// Per output column of the band under way (rows in order), or per output pixel (scattered): its color sums
+    /// weighted by alpha, then its alpha's.
+    sums: Sums,
+    scattered: bool,
+    /// The next row expected (rows in order).
+    next: usize,
+}
+
+/// Sums of a pixel's channels: 32 bits each while they can't overflow (a box of up to 256 x 256 pixels), else 64.
+enum Sums {
+    None,
+    Narrow(Vec<u32>),
+    Wide(Vec<u64>),
+}
+
+impl Sums {
+    fn new(n: usize, sample: usize) -> Option<Sums> {
+        let mut v = Vec::new();
+        Some(if sample <= 1 {
+            Sums::None
+        } else if sample <= 256 {
+            v.try_reserve_exact(n * 4).ok()?;
+            v.resize(n * 4, 0u32);
+            Sums::Narrow(v)
+        } else {
+            let mut w = Vec::new();
+            w.try_reserve_exact(n * 4).ok()?;
+            w.resize(n * 4, 0u64);
+            Sums::Wide(w)
+        })
+    }
+
+    #[inline]
+    fn add(&mut self, i: usize, p: &[u8]) {
+        let a = p[3] as u32;
+        match self {
+            Sums::Narrow(s) => {
+                let s = &mut s[i * 4..i * 4 + 4];
+                s[0] += p[0] as u32 * a;
+                s[1] += p[1] as u32 * a;
+                s[2] += p[2] as u32 * a;
+                s[3] += a;
+            }
+            Sums::Wide(s) => {
+                let s = &mut s[i * 4..i * 4 + 4];
+                s[0] += (p[0] as u32 * a) as u64;
+                s[1] += (p[1] as u32 * a) as u64;
+                s[2] += (p[2] as u32 * a) as u64;
+                s[3] += a as u64;
+            }
+            Sums::None => {}
+        }
+    }
+
+    /// A run of `pixels` from column `x` of a row added to the sums of output pixels `base`, `base + 1`, … (each of
+    /// `s` columns).
+    fn add_row(&mut self, base: usize, x: usize, pixels: &[u8], s: usize) {
+        match self {
+            Sums::Narrow(v) => add_row_in(v, base, x, pixels, s),
+            Sums::Wide(v) => add_row_in(v, base, x, pixels, s),
+            Sums::None => {}
+        }
+    }
+
+    /// Pixel `i`'s average of `n` pixels as [`scale_down_rgba`] makes it; its sums back to 0.
+    #[inline]
+    fn take(&mut self, i: usize, n: u64, q: &mut [u8]) {
+        let mut s = [0u64; 4];
+        match self {
+            Sums::Narrow(v) => {
+                for (d, c) in s.iter_mut().zip(&mut v[i * 4..i * 4 + 4]) {
+                    *d = std::mem::take(c) as u64;
+                }
+            }
+            Sums::Wide(v) => {
+                for (d, c) in s.iter_mut().zip(&mut v[i * 4..i * 4 + 4]) {
+                    *d = std::mem::take(c);
+                }
+            }
+            Sums::None => return,
+        }
+        let a = s[3];
+        let color = |c: u64| (c + a / 2).checked_div(a).unwrap_or(0) as u8;
+        q[0] = color(s[0]);
+        q[1] = color(s[1]);
+        q[2] = color(s[2]);
+        q[3] = ((a + n / 2) / n) as u8;
+    }
+}
+
+/// [`Sums::add_row`] of sums of one width.
+fn add_row_in<T: Copy + std::ops::AddAssign + From<u32>>(
+    sums: &mut [T],
+    base: usize,
+    x: usize,
+    pixels: &[u8],
+    s: usize,
+) {
+    let (mut column, mut left) = (base + x / s, s - x % s);
+    for p in pixels.as_chunks::<4>().0 {
+        let a = p[3] as u32;
+        let q = &mut sums[column * 4..column * 4 + 4];
+        q[0] += T::from(p[0] as u32 * a);
+        q[1] += T::from(p[1] as u32 * a);
+        q[2] += T::from(p[2] as u32 * a);
+        q[3] += T::from(a);
+        left -= 1;
+        if left == 0 {
+            column += 1;
+            left = s;
+        }
+    }
+}
+
+impl Shrink {
+    /// For rows in order; none if the output can't be allocated (or a side is 0).
+    pub(super) fn new(width: usize, height: usize, sample: usize) -> Option<Shrink> {
+        Shrink::make(width, height, sample, false)
+    }
+
+    /// For pixels in any order (each given once).
+    pub(super) fn scattered(width: usize, height: usize, sample: usize) -> Option<Shrink> {
+        Shrink::make(width, height, sample, true)
+    }
+
+    fn make(width: usize, height: usize, sample: usize, scattered: bool) -> Option<Shrink> {
+        let sample = sample.max(1);
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let (out_width, out_height) = (width.div_ceil(sample), height.div_ceil(sample));
+        let n = out_width.checked_mul(out_height)?.checked_mul(4)?;
+        let mut out = Vec::new();
+        out.try_reserve_exact(n).ok()?;
+        out.resize(n, 0);
+        let sums = Sums::new(if scattered { out_width * out_height } else { out_width }, sample)?;
+        Some(Shrink { width, height, sample, out_width, out_height, out, sums, scattered, next: 0 })
+    }
+
+    /// How many pixels output pixel (`ox`, `oy`) covers.
+    fn covered(&self, ox: usize, oy: usize) -> u64 {
+        let s = self.sample;
+        let rows = self.height.min((oy + 1) * s) - oy * s;
+        let columns = self.width.min((ox + 1) * s) - ox * s;
+        (rows * columns) as u64
+    }
+
+    /// Row `y` (the next one: rows come in order) of `width` pixels, or of `pixels.len() / 4` from column `x`:
+    /// a row may come in parts, left to right, the row done with its last pixel.
+    pub(super) fn row_part(&mut self, x: usize, pixels: &[u8]) {
+        debug_assert!(!self.scattered);
+        let y = self.next;
+        if y >= self.height {
+            return;
+        }
+        let n = (pixels.len() / 4).min(self.width.saturating_sub(x));
+        let s = self.sample;
+        if s == 1 {
+            let at = (y * self.width + x) * 4;
+            self.out[at..at + n * 4].copy_from_slice(&pixels[..n * 4]);
+        } else {
+            self.sums.add_row(0, x, &pixels[..n * 4], s);
+        }
+        if x + n < self.width {
+            return;
+        }
+        self.next += 1;
+        // The band's last row: its output row.
+        if s > 1 && (self.next.is_multiple_of(s) || self.next == self.height) {
+            let oy = y / s;
+            for ox in 0..self.out_width {
+                let n = self.covered(ox, oy);
+                let at = (oy * self.out_width + ox) * 4;
+                self.sums.take(ox, n, &mut self.out[at..at + 4]);
+            }
+        }
+    }
+
+    /// The next row, whole.
+    pub(super) fn row(&mut self, pixels: &[u8]) {
+        self.row_part(0, pixels);
+    }
+
+    /// Pixel (`x`, `y`) given out of order.
+    #[inline]
+    pub(super) fn pixel(&mut self, x: usize, y: usize, p: &[u8]) {
+        debug_assert!(self.scattered);
+        if x >= self.width || y >= self.height {
+            return;
+        }
+        let s = self.sample;
+        if s == 1 {
+            let at = (y * self.width + x) * 4;
+            self.out[at..at + 4].copy_from_slice(&p[..4]);
+        } else {
+            self.sums.add((y / s) * self.out_width + x / s, p);
+        }
+    }
+
+    /// Whether every row came (in order).
+    pub(super) fn complete(&self) -> bool {
+        self.scattered || self.next >= self.height
+    }
+
+    /// The output (rows still to come: none, the picture cut short).
+    pub(super) fn finish(mut self) -> Option<super::codec::RgbaImage> {
+        if !self.complete() {
+            return None;
+        }
+        if self.scattered && self.sample > 1 {
+            for oy in 0..self.out_height {
+                for ox in 0..self.out_width {
+                    let n = self.covered(ox, oy);
+                    let i = oy * self.out_width + ox;
+                    self.sums.take(i, n, &mut self.out[i * 4..i * 4 + 4]);
+                }
+            }
+        }
+        Some(super::codec::RgbaImage { width: self.out_width as i32, height: self.out_height as i32, rgba: self.out })
+    }
+}
+
+// ---- An exact size --------------------------------------------------------------------------------------------------
+
+/// Which input pixels (from `.0`) make an output one along an axis of `n_in` made `n_out`, and how much each: down,
+/// how much of each the output pixel covers (an area average); up, the two nearest its center (bilinear), as
+/// Android's `inScaled` filter does.
+fn taps(n_in: usize, n_out: usize) -> Vec<(usize, Vec<f32>)> {
+    let ratio = n_in as f64 / n_out as f64;
+    (0..n_out)
+        .map(|i| {
+            if n_out <= n_in {
+                let (from, to) = (i as f64 * ratio, (i + 1) as f64 * ratio);
+                let first = from.floor() as usize;
+                let last = (to.ceil() as usize).min(n_in);
+                let weights =
+                    (first..last).map(|j| ((to.min(j as f64 + 1.0) - from.max(j as f64)).max(0.0)) as f32).collect();
+                (first, weights)
+            } else {
+                let center = ((i as f64 + 0.5) * ratio - 0.5).clamp(0.0, (n_in - 1) as f64);
+                let first = (center.floor() as usize).min(n_in - 1);
+                let f = (center - first as f64) as f32;
+                if first + 1 < n_in { (first, vec![1.0 - f, f]) } else { (first, vec![1.0]) }
+            }
+        })
+        .collect()
+}
+
+/// `w` x `h` straight RGBA pixels resampled to exactly `ow` x `oh` (a Coil request's `Precision.EXACT`): an area
+/// average down, bilinear up, each axis by itself; colors weighted by alpha (a transparent pixel adds none), in the
+/// values the pixels have (the same as [`scale_down`]'s). None for an empty size or too few pixels.
+pub(super) fn resize_rgba(w: usize, h: usize, input: &[u8], ow: usize, oh: usize) -> Option<Vec<u8>> {
+    if w == 0 || h == 0 || ow == 0 || oh == 0 || input.len() < w * h * 4 {
+        return None;
+    }
+    if (w, h) == (ow, oh) {
+        return Some(input[..w * h * 4].to_vec());
+    }
+    let (across, down) = (taps(w, ow), taps(h, oh));
+    // Across first, alpha-weighted (premultiplied) sums each output column of each input row, made a weighted mean.
+    let mut middle = vec![0f32; ow * h * 4];
+    for y in 0..h {
+        let row = &input[y * w * 4..(y + 1) * w * 4];
+        for (ox, (first, weights)) in across.iter().enumerate() {
+            let (mut sum, mut total) = ([0f32; 4], 0f32);
+            for (k, wt) in weights.iter().enumerate() {
+                let p = &row[(first + k) * 4..(first + k) * 4 + 4];
+                let a = p[3] as f32 * wt;
+                sum[0] += p[0] as f32 * a;
+                sum[1] += p[1] as f32 * a;
+                sum[2] += p[2] as f32 * a;
+                sum[3] += a;
+                total += wt;
+            }
+            let m = &mut middle[(y * ow + ox) * 4..(y * ow + ox) * 4 + 4];
+            for (m, s) in m.iter_mut().zip(sum) {
+                *m = if total > 0.0 { s / total } else { 0.0 };
+            }
+        }
+    }
+    let mut out = vec![0u8; ow * oh * 4];
+    for (oy, (first, weights)) in down.iter().enumerate() {
+        for ox in 0..ow {
+            let (mut sum, mut total) = ([0f32; 4], 0f32);
+            for (k, wt) in weights.iter().enumerate() {
+                let m = &middle[((first + k) * ow + ox) * 4..((first + k) * ow + ox) * 4 + 4];
+                for (s, m) in sum.iter_mut().zip(m) {
+                    *s += m * wt;
+                }
+                total += wt;
+            }
+            let a = if total > 0.0 { sum[3] / total } else { 0.0 };
+            let q = &mut out[(oy * ow + ox) * 4..(oy * ow + ox) * 4 + 4];
+            for c in 0..3 {
+                // (No alpha at all: no color.)
+                q[c] = if sum[3] > 0.0 { (sum[c] / sum[3]).round().clamp(0.0, 255.0) as u8 } else { 0 };
+            }
+            q[3] = a.round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    Some(out)
+}
+
+/// A bitmap resampled to exactly `width` x `height` as [`resize_rgba`] does, in the colors it is in; itself where it
+/// is that size already (or can't be).
+pub fn resize_exact(image: &ImageBitmap, width: i32, height: i32) -> ImageBitmap {
+    if width <= 0 || height <= 0 || (image.width(), image.height()) == (width, height) {
+        return image.clone();
+    }
+    let (pixels, colors) = match image.cpu_copy() {
+        (_, rgba, _, Some(colors)) => (rgba, Some(colors)),
+        _ => (image.pixels(), None),
+    };
+    let (w, h) = (image.width() as usize, image.height() as usize);
+    resize_rgba(w, h, &pixels, width as usize, height as usize)
+        .and_then(|out| ImageBitmap::from_pixels_in(width, height, out, colors))
+        .inspect(|resized| resized.set_gainmap(image.gainmap()))
+        .inspect(|resized| resized.set_animation(image.animation().map(|a| a.resized(width, height))))
+        .unwrap_or_else(|| image.clone())
 }
