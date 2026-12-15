@@ -627,3 +627,30 @@ fn real_mpv_events_reach_the_ui_thread_by_themselves() {
     assert!(s.duration() > 2.9, "duration {} (mpv's events not read on the UI thread)", s.duration());
     s.dispose();
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_libraries_shipped_with_libmpv_are_the_ones_loaded() {
+    // (a library the tests don't load, with only libc's beneath it: zlib, its copy shipped "with libmpv")
+    let dirs =
+        ["/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/lib/x86_64-linux-gnu"];
+    let Some(system) = dirs.iter().map(|d| std::path::Path::new(d).join("libz.so.1")).find(|p| p.exists()) else {
+        eprintln!("skipped: no libz.so.1");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("kompoz-mpv-shipped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(&system, dir.join("libz.so.1")).unwrap();
+    std::fs::write(dir.join(crate::ffi::SHIPPED_LIST), "# shipped\nlibz.so.1\n").unwrap();
+    assert!(crate::ffi::open_shipped(&dir.join("libmpv.so.2")).is_empty());
+    // (a library asking for libz.so.1 by name now gets the shipped one: the name is taken)
+    let by_name = crate::ffi::library::Library::open("libz.so.1");
+    assert!(by_name.is_ok());
+    let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+    let shipped = dir.join("libz.so.1").to_string_lossy().into_owned();
+    assert!(maps.lines().any(|l| l.ends_with(&shipped)), "the shipped copy is mapped");
+    assert!(!maps.lines().any(|l| l.ends_with(&*system.to_string_lossy())), "not the system's");
+    assert!(crate::ffi::open_shipped(&dir.join("nothing-here/libmpv.so.2")).is_empty(), "no list: nothing");
+    let _ = std::fs::remove_dir_all(&dir);
+}

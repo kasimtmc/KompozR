@@ -1,8 +1,10 @@
 //! libmpv's C API (client.h, render.h, render_gl.h of mpv's client API 2.x), loaded at run time — `dlopen` of
 //! `libmpv.so.2` (Linux, the BSDs), `libmpv.2.dylib` (macOS), `LoadLibrary` of `libmpv-2.dll` / `mpv-2.dll`
 //! (Windows) —, never linked: an app built with KompozR's mpv runs where mpv isn't installed, its player saying so
-//! ([`load`]'s error). `KOMPOZ_MPV_LIBRARY` names another file to load (an app's own copy beside it);
-//! `KOMPOZ_NO_MPV=1` loads none (the showcase's shots: the same pictures with mpv installed or not).
+//! ([`load`]'s error). An app's own copy is loaded where it ships one (Linux: `mpv/libmpv.so.2` beside its program,
+//! with the libraries it needs, [`open_shipped`]: `cargo xtask package linux`'s AppImage and Flatpak);
+//! `KOMPOZ_MPV_LIBRARY` names another file to load; `KOMPOZ_NO_MPV=1` loads none (the showcase's shots: the same
+//! pictures with mpv installed or not).
 //!
 //! The functions are a table ([`Api`]) the safe layer ([`crate::client`]) calls through — the library's, or a test's
 //! own fake mpv. Every `unsafe` block of the crate says why it holds.
@@ -278,12 +280,16 @@ fn load_now() -> Result<Api, String> {
     if std::env::var_os("KOMPOZ_NO_MPV").is_some_and(|v| !v.is_empty() && v != "0") {
         return Err("libmpv isn't loaded: KOMPOZ_NO_MPV is set".into());
     }
-    let own = std::env::var("KOMPOZ_MPV_LIBRARY").ok().filter(|p| !p.is_empty());
+    // (the one named, else the app's own beside its program, else the system's)
+    let own = std::env::var("KOMPOZ_MPV_LIBRARY").ok().filter(|p| !p.is_empty()).or_else(shipped_beside);
     let names: Vec<String> = match &own {
         Some(path) => vec![path.clone()],
         None => library_names().iter().map(|s| s.to_string()).collect(),
     };
     let mut failures = Vec::new();
+    if let Some(path) = &own {
+        failures.extend(open_shipped(std::path::Path::new(path)));
+    }
     for name in &names {
         match library::Library::open(name) {
             Ok(lib) => return table(lib, name),
@@ -291,6 +297,43 @@ fn load_now() -> Result<Api, String> {
         }
     }
     Err(format!("libmpv isn't installed ({}): {}", names.join(", "), failures.join("; ")))
+}
+
+/// The folder an app's own libmpv is shipped in, beside its program (`cargo xtask package linux`'s AppImage and
+/// Flatpak: `lib/<package>/mpv/`).
+pub const SHIPPED_FOLDER: &str = "mpv";
+
+/// The app's own libmpv beside its program, if it ships one (Linux's: elsewhere the system's loader looks beside the
+/// program by itself).
+fn shipped_beside() -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.parent()?.join(SHIPPED_FOLDER).join(library_names().first()?);
+    path.is_file().then(|| path.to_string_lossy().into_owned())
+}
+
+/// The file listing the libraries shipped with an app's libmpv, beside it (`cargo xtask package linux` writes it).
+pub const SHIPPED_LIST: &str = "kompoz-mpv-libraries.txt";
+
+/// The libraries an app ships with its own libmpv (an AppImage's, a Flatpak's: `cargo xtask package linux`), opened
+/// before it: [`SHIPPED_LIST`] beside `libmpv`, a file name a line, those a library needs before it (as the package
+/// wrote them). Each opened stays open (as libmpv does), so as libmpv is opened its libraries are these — the
+/// dynamic linker takes a library already loaded for a name it needs — not the system's, and none is looked for on
+/// LD_LIBRARY_PATH (which the programs the app starts would inherit). Why those that didn't open didn't (none: all
+/// did, or there is no list).
+pub(crate) fn open_shipped(libmpv: &std::path::Path) -> Vec<String> {
+    let Some(dir) = libmpv.parent() else { return Vec::new() };
+    let Ok(list) = std::fs::read_to_string(dir.join(SHIPPED_LIST)) else { return Vec::new() };
+    let mut failures = Vec::new();
+    for name in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let path = dir.join(name);
+        if let Err(why) = library::Library::open(&path.to_string_lossy()) {
+            failures.push(why);
+        }
+    }
+    failures
 }
 
 /// The table of an opened library (kept open for the process: its functions are called until it ends).

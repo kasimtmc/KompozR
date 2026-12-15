@@ -30,8 +30,9 @@
 //!
 //! libmpv is loaded at run time (`libmpv.so.2`, `libmpv-2.dll`/`mpv-2.dll`, `libmpv.2.dylib`), never linked: an
 //! app runs where mpv isn't installed, its player saying so ([`MpvPlayerState::error`], [`is_mpv_available`]).
-//! `KOMPOZ_MPV_LIBRARY` names the file to load (an app's own copy); `KOMPOZ_NO_MPV=1` loads none. Android and the
-//! web have no mpv player (the state says so).
+//! On Linux an app's own copy is loaded where its package ships one (`mpv/libmpv.so.2` beside the program, with the
+//! libraries it needs: `cargo xtask package linux`'s AppImage and Flatpak); `KOMPOZ_MPV_LIBRARY` names the file to
+//! load; `KOMPOZ_NO_MPV=1` loads none. Android and the web have no mpv player (the state says so).
 
 #![allow(non_snake_case)]
 

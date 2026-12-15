@@ -5,11 +5,13 @@
 //! `<target dir>/package/` (or `--out`), named `<package>-<version>-<platform>-<arch>.<ext>`.
 //!
 //! ```text
-//! cargo xtask package linux   [common] [--no-appimage] [--no-flatpak | --flatpak]
+//! cargo xtask package linux   [common] [--no-appimage] [--no-flatpak | --flatpak] [--no-deb | --deb]
+//!                             [--no-rpm | --rpm] [--no-aur | --aur]
 //!     a .tar.gz (a prefix: bin/, lib/<package>/, share/ with the desktop entry, AppStream metadata, hicolor
-//!     icons, licenses), an AppImage (appimagetool and its runtime downloaded once, pinned, checksums checked) and a
+//!     icons, licenses), an AppImage (appimagetool and its runtime downloaded once, pinned, checksums checked), a
 //!     Flatpak bundle (flatpak-builder on org.freedesktop.Platform; built where flatpak-builder is, said where it
-//!     isn't, required with --flatpak) (linux.rs)
+//!     isn't, required with --flatpak), a .deb, an .rpm and an AUR package (dpkg-deb, rpmbuild, makepkg: likewise;
+//!     the AUR's PKGBUILD always written) (linux.rs, system.rs)
 //! cargo xtask package windows [common] [--lavapipe <dir>] [--vulkan-loader <dll>] [--no-software-driver]
 //!     windows-dist's folder (the program, lavapipe, the Vulkan loader, the licenses) as a .zip (windows.rs)
 //! cargo xtask package macos   [common] [--no-dmg]
@@ -36,8 +38,10 @@ pub(crate) mod app;
 pub(crate) mod archive;
 mod desktop;
 pub(crate) mod json;
+mod libraries;
 mod linux;
 mod macos;
+mod system;
 mod web;
 mod windows;
 
@@ -47,7 +51,8 @@ use std::process::{Command, Stdio};
 
 const USAGE: &str = "usage: cargo xtask package linux|windows|macos|android|web [--package <crate> | --manifest-path \
                      <Cargo.toml>] [--bin <name>] [--target <triple>] [--profile <name>] [--out <dir>] [--no-build] \
-                     [--check] | linux: [--no-appimage] [--no-flatpak | --flatpak] | windows: [--lavapipe <dir>] \
+                     [--check] | linux: [--no-appimage] [--no-flatpak | --flatpak] [--no-deb | --deb] [--no-rpm | \
+                     --rpm] [--no-aur | --aur] | windows: [--lavapipe <dir>] \
                      [--vulkan-loader <dll>] [--no-software-driver] | macos: [--no-dmg] | android: [--abi <abi>]… \
                      [--online] | web: [--firefox | --webkit]";
 
@@ -55,6 +60,15 @@ const USAGE: &str = "usage: cargo xtask package linux|windows|macos|android|web 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Flatpak {
     /// Where flatpak-builder is (said where it isn't).
+    WhereThere,
+    Required,
+    No,
+}
+
+/// Whether a package made by a tool of the system's is made (the .deb, the .rpm, the AUR's).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Made {
+    /// Where its tool is (said where it isn't).
     WhereThere,
     Required,
     No,
@@ -72,6 +86,9 @@ pub(crate) struct Options {
     pub check: bool,
     pub appimage: bool,
     pub flatpak: Flatpak,
+    pub deb: Made,
+    pub rpm: Made,
+    pub aur: Made,
     pub no_dmg: bool,
     /// windows-dist's own options, passed on.
     pub windows: Vec<String>,
@@ -97,6 +114,9 @@ pub(crate) fn parse_options(args: &[&str]) -> Result<Options, String> {
         check: false,
         appimage: true,
         flatpak: Flatpak::WhereThere,
+        deb: Made::WhereThere,
+        rpm: Made::WhereThere,
+        aur: Made::WhereThere,
         no_dmg: false,
         windows: Vec::new(),
         abis: Vec::new(),
@@ -118,6 +138,12 @@ pub(crate) fn parse_options(args: &[&str]) -> Result<Options, String> {
             "--no-appimage" if o.platform == "linux" => o.appimage = false,
             "--no-flatpak" if o.platform == "linux" => o.flatpak = Flatpak::No,
             "--flatpak" if o.platform == "linux" => o.flatpak = Flatpak::Required,
+            "--no-deb" if o.platform == "linux" => o.deb = Made::No,
+            "--deb" if o.platform == "linux" => o.deb = Made::Required,
+            "--no-rpm" if o.platform == "linux" => o.rpm = Made::No,
+            "--rpm" if o.platform == "linux" => o.rpm = Made::Required,
+            "--no-aur" if o.platform == "linux" => o.aur = Made::No,
+            "--aur" if o.platform == "linux" => o.aur = Made::Required,
             "--no-dmg" if o.platform == "macos" => o.no_dmg = true,
             "--lavapipe" | "--vulkan-loader" if o.platform == "windows" => {
                 let v = value()?;
@@ -426,6 +452,10 @@ mod tests {
         assert_eq!(o.which, Which::Package("counter".into()));
         assert!(o.check && o.build && o.appimage);
         assert_eq!(o.flatpak, Flatpak::No);
+        assert_eq!((o.deb, o.rpm, o.aur), (Made::WhereThere, Made::WhereThere, Made::WhereThere));
+        let o = parse_options(&["linux", "--deb", "--no-rpm", "--aur"]).unwrap();
+        assert_eq!((o.deb, o.rpm, o.aur), (Made::Required, Made::No, Made::Required));
+        assert!(parse_options(&["windows", "--deb"]).is_err());
         let o = parse_options(&["windows", "--lavapipe", "mesa", "--no-software-driver"]).unwrap();
         assert_eq!(o.windows, ["--lavapipe", "mesa", "--no-software-driver"]);
         assert_eq!(o.which, Which::Package("showcase".into()));
