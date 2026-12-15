@@ -32,7 +32,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 const fn code(s: ShaderSource) -> ShaderCode {
-    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, entry: s.entry }
+    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, hlsl: s.hlsl, entry: s.entry }
 }
 
 static VIDEO_VERTEX: ShaderCode = code(VIDEO_VS);

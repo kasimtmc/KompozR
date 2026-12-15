@@ -346,7 +346,7 @@ jobs:
             target/tmp/showcase-shots/*/*.png
           if-no-files-found: ignore
 
-  # The shaders' generated SPIR-V, MSL and WGSL are what the .slang sources compile to (cargo xtask shaders --check),
+  # The shaders' generated SPIR-V, MSL, WGSL and HLSL are what the .slang sources compile to (cargo xtask shaders --check),
   # with Slang's pinned release (the same as C++ Kompoz's scripts/shaders.py: its URL and SHA-256), cached, and
   # SPIRV-Tools' spirv-val.
   shaders:
@@ -751,7 +751,10 @@ jobs:
   # with it. Then the showcase packaged as an app ships (`cargo xtask windows-dist`: release, the C runtime linked in,
   # mesa-dist-win's lavapipe and the SDK's vulkan-1.dll beside it, the licenses) and run from its folder on the
   # lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is handed to the loader directly through
-  # VK_LUNARG_direct_driver_loading), its folder kept as an artifact.
+  # VK_LUNARG_direct_driver_loading), its folder kept as an artifact. (stage 19) The job draws with Vulkan
+  # (KOMPOZ_GPU=vulkan: on lavapipe, which the platform's automatic order would put after Direct3D 11's WARP here);
+  # Direct3D 11 has its own steps: kompoz-gpu's tests on WARP against the same goldens, and the showcase packaged for
+  # Direct3D 11 alone (`--gpu-backend d3d11`: no lavapipe, no loader) run from its folder on WARP.
   windows:
     runs-on: windows-latest
     defaults:
@@ -762,6 +765,8 @@ jobs:
       VULKAN_SDK: "1.4.341.1"
       # (Vulkan's validation layer on everything drawn: what it finds fails the tests, as on Linux.)
       KOMPOZ_GPU_VALIDATION: "1"
+      # (Vulkan on lavapipe for the steps that don't say otherwise.)
+      KOMPOZ_GPU: vulkan
       # (The main thread's stack as Linux's, 8 MiB: .cargo/config.toml's, which the workflow's RUSTFLAGS replaces.)
       RUSTFLAGS: -D warnings -Clink-arg=/STACK:8388608
     steps:
@@ -837,6 +842,16 @@ jobs:
           cargo test --workspace --no-fail-fast --exclude showcase
           cargo test -p showcase --lib
           cargo test -p showcase --test headless
+      # (stage 19) The renderer on Direct3D 11's WARP (Windows' own, on the CPU), its shaders' HLSL compiled by the
+      # system's d3dcompiler_47.dll: every test and scene against tests/golden, as on lavapipe; the debug layer where
+      # the runner has it (its errors fail the tests).
+      - name: kompoz-gpu's tests on Direct3D 11 (WARP)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU: d3d11
+          KOMPOZ_GPU_SOFTWARE: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-gpu --test gpu
       - name: The Counters, the showcase and the app's windows in real windows (lavapipe)
         if: success() || failure()
         env:
@@ -995,6 +1010,26 @@ jobs:
           if grep -q -e "refused lavapipe" -e "couldn't be loaded" -e "can't be used" -e "GPU validation" \
             -e "kompoz: vulkan:" -e "there is no VK_LAYER_KHRONOS_validation" shots/dist/showcase.log; then exit 1; fi
           test -s shots/dist/showcase.png || { echo "no shot"; exit 1; }
+      # (stage 19) Packaged for Direct3D 11 alone: no software Vulkan in the folder, drawn on WARP (the runner has no
+      # GPU), KOMPOZ_GPU left to the package.
+      - name: The showcase packaged for Direct3D 11 and run from its folder on WARP
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU: ""
+        run: |
+          cargo xtask windows-dist showcase --gpu-backend d3d11 --license fonts/OFL.txt --out dist/showcase-d3d11
+          for f in vulkan_lvp.dll vulkan-1.dll; do
+            test ! -e "dist/showcase-d3d11/$f" || { echo "$f shipped for Direct3D 11"; exit 1; }
+          done
+          mkdir -p shots/dist
+          (cd dist/showcase-d3d11 && KOMPOZ_SCALE=1 \
+            KOMPOZ_SCRIPT="wait 60;shot ../../shots/dist/showcase-d3d11.png;quit" ./showcase.exe 2>&1) \
+            | tee shots/dist/showcase-d3d11.log
+          grep -q "kompoz: renderer: KompozR on d3d11 (WARP" shots/dist/showcase-d3d11.log || { echo "not WARP"; exit 1; }
+          if grep -q -e "GPU validation" -e "didn't compile" -e "Direct3D 11 error" shots/dist/showcase-d3d11.log; then
+            exit 1
+          fi
+          test -s shots/dist/showcase-d3d11.png || { echo "no shot"; exit 1; }
       - name: The packaged showcase
         if: success() || failure()
         uses: actions/upload-artifact@v4

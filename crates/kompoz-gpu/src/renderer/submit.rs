@@ -22,7 +22,7 @@ use std::thread::JoinHandle;
 
 /// An entry point's code as the device takes it.
 const fn code(s: ShaderSource) -> ShaderCode {
-    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, entry: s.entry }
+    ShaderCode { spirv: s.spirv, msl: s.msl, wgsl: s.wgsl, hlsl: s.hlsl, entry: s.entry }
 }
 
 static VERTEX: ShaderCode = code(PRIMITIVES_VS);

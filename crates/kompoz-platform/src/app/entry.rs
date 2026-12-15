@@ -10,7 +10,7 @@
 //!
 //! Kotlin: `fun main() = singleWindowApplication(title = "KompozR") { App() }`.
 
-use super::{App, single_window_content};
+use super::{App, GpuBackend, GpuFallback, single_window_content};
 use kompoz_ui::draw::Painter;
 use kompoz_ui::input::KeyEvent;
 use kompoz_ui::window::{ApplicationScope, SingleWindowApplicationScope, WindowState};
@@ -42,7 +42,9 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 /// the call doesn't run, Compose's); else what the program returns. The app's title (its caches') and its id (what
 /// the desktop knows its windows by) are the program's name; `App::new(title).id(…)….application(content)` gives
 /// others and the rest of its configuration. With `single_instance` (KompozR's) the app runs once: launched again,
-/// the new process hands its command line to this one and ends ([`App::single_instance`]).
+/// the new process hands its command line to this one and ends ([`App::single_instance`]). (stage 19) `gpu_backend`
+/// and `gpu_fallback` (KompozR's): the graphics API it draws with where the platform has several, and what happens
+/// if it can't be had ([`App::gpu_backend`]: Windows' Vulkan or Direct3D 11).
 ///
 /// ```text
 /// fn main() -> ExitCode {
@@ -56,16 +58,20 @@ fn ended(code: ExitCode, exit_process_on_exit: bool) -> ExitCode {
 pub fn application(
     #[default(true)] exit_process_on_exit: bool,
     #[default(false)] single_instance: bool,
+    #[default(GpuBackend::Auto)] gpu_backend: GpuBackend,
+    #[default(GpuFallback::Auto)] gpu_fallback: GpuFallback,
     content: impl Fn(&ApplicationScope) + 'static,
 ) -> ExitCode {
-    ended(App::new(program_name()).single_instance(single_instance).application(content), exit_process_on_exit)
+    let app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
+    ended(app.application(content), exit_process_on_exit)
 }
 
 /// Compose Desktop's `singleWindowApplication`: an app of one window (`application { Window(…) }`), its close request
 /// `exitApplication`, `content` given the window's and the app's scopes together ([`SingleWindowApplicationScope`]:
 /// its `window`, its `MenuBar`, `exit_application`). The window's parameters are [`Window`]'s; `state` isn't
 /// remembered (made once by the caller: Compose's `WindowState()`). With `exit_process_on_exit` the process ends as
-/// the app does; with `single_instance` (KompozR's) it runs once ([`App::single_instance`]).
+/// the app does; with `single_instance` (KompozR's) it runs once ([`App::single_instance`]); `gpu_backend` and
+/// `gpu_fallback` (KompozR's) as [`App::gpu_backend`]'s.
 #[allow(clippy::too_many_arguments)]
 #[kompoz_runtime::named]
 pub fn single_window_application(
@@ -83,9 +89,11 @@ pub fn single_window_application(
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(true)] exit_process_on_exit: bool,
     #[default(false)] single_instance: bool,
+    #[default(GpuBackend::Auto)] gpu_backend: GpuBackend,
+    #[default(GpuFallback::Auto)] gpu_fallback: GpuFallback,
     content: impl Fn(&SingleWindowApplicationScope) + 'static,
 ) -> ExitCode {
-    let app = App::new(program_name()).single_instance(single_instance);
+    let app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
     let content = single_window_content(
         state,
         visible,
@@ -102,4 +110,10 @@ pub fn single_window_application(
         Rc::new(content),
     );
     ended(app.application(content), exit_process_on_exit)
+}
+
+/// (stage 19) What draws the app, for people: its graphics API and device ("Direct3D 11 · AMD Radeon RX 6600, feature
+/// level 11_1"; [`active_gpu`](super::active_gpu) as values); empty before the first window's renderer starts.
+pub fn active_gpu_name() -> String {
+    super::active_gpu().map(|(api, device)| format!("{} · {device}", api.display_name())).unwrap_or_default()
 }

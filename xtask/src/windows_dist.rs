@@ -19,6 +19,11 @@
 //! The program finds the software Vulkan itself (kompoz-gpu's device/vulkan/loader.rs): the system's loader and
 //! drivers first; lavapipe only where they have no device, for its own process only.
 //!
+//! (stage 19) `--gpu-backend auto|vulkan|d3d11|software` builds the program for one graphics API (kompoz-gpu's
+//! `GpuBackend`, by name: the build's `KOMPOZ_PACKAGED_GPU_BACKEND`, which the app's own choice gives way to;
+//! `KOMPOZ_GPU` still overrides both). `d3d11` ships no software Vulkan (no lavapipe, no vulkan-1.dll): Direct3D 11
+//! is Windows' own, and WARP draws where no GPU does.
+//!
 //! Nothing is downloaded: mesa-dist-win's archive (`mesa3d-<version>-release-msvc.7z`, extracted) and a loader
 //! (`vulkan-1.dll`, from LunarG's Vulkan SDK or its runtime) are given by path (`--lavapipe`/`KOMPOZ_LAVAPIPE`,
 //! `--vulkan-loader`/`KOMPOZ_VULKAN_LOADER`); CI downloads and caches them. `--no-software-driver` makes a folder
@@ -36,7 +41,11 @@ use std::process::Command;
 
 const USAGE: &str = "usage: cargo xtask windows-dist <package> [--manifest-path <Cargo.toml>] [--target <triple>] [--profile <name>] [--bin <name>]… \
                      [--include <path>]… [--license <path>]… [--lavapipe <mesa-dist-win dir>] [--vulkan-loader \
-                     <vulkan-1.dll or dir>] [--no-software-driver] [--no-build] [--out <dir>]";
+                     <vulkan-1.dll or dir>] [--no-software-driver] [--gpu-backend auto|vulkan|d3d11|software] \
+                     [--no-build] [--out <dir>]";
+
+/// The graphics APIs a package can be built for (kompoz-gpu's `GpuBackend` names; a later one — d3d12 — is another).
+const GPU_BACKENDS: &[&str] = &["auto", "vulkan", "d3d11", "software"];
 
 /// The licenses of what is shipped beside the program.
 const APACHE_2_0: &str = include_str!("../windows-dist/Apache-2.0.txt");
@@ -60,12 +69,28 @@ struct Options {
     lavapipe: Option<PathBuf>,
     vulkan_loader: Option<PathBuf>,
     software_driver: bool,
+    /// The graphics API the program is built for (`GPU_BACKENDS`' name).
+    gpu_backend: String,
     build: bool,
     out: Option<PathBuf>,
 }
 
+impl Options {
+    /// Whether the package ships the software Vulkan (lavapipe and the loader): asked for, and Vulkan in the
+    /// program's choice (a Direct3D 11 program draws on WARP where no GPU does).
+    fn ships_software_vulkan(&self) -> bool {
+        self.software_driver && self.gpu_backend != "d3d11"
+    }
+}
+
 fn parse_options(args: &[&str]) -> Result<Options, String> {
-    let mut o = Options { profile: "release".into(), software_driver: true, build: true, ..Default::default() };
+    let mut o = Options {
+        profile: "release".into(),
+        software_driver: true,
+        gpu_backend: "auto".into(),
+        build: true,
+        ..Default::default()
+    };
     let mut i = 0;
     while i < args.len() {
         let value = |i: usize| args.get(i + 1).map(|s| s.to_string()).ok_or_else(|| format!("{}: a value", args[i]));
@@ -79,6 +104,14 @@ fn parse_options(args: &[&str]) -> Result<Options, String> {
             "--lavapipe" => o.lavapipe = Some(value(i)?.into()),
             "--vulkan-loader" => o.vulkan_loader = Some(value(i)?.into()),
             "--out" => o.out = Some(value(i)?.into()),
+            "--gpu-backend" => {
+                let name = value(i)?.to_ascii_lowercase();
+                let name = if name == "direct3d11" { "d3d11".to_string() } else { name };
+                if !GPU_BACKENDS.contains(&name.as_str()) {
+                    return Err(format!("--gpu-backend {name}: not one of {}", GPU_BACKENDS.join(", ")));
+                }
+                o.gpu_backend = name;
+            }
             "--no-software-driver" => {
                 o.software_driver = false;
                 i += 1;
@@ -135,7 +168,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let manifest = o.manifest.as_deref();
     let (package_dir, version) = package_of(&cargo, root, manifest, &o.package)?;
 
-    if o.software_driver && (o.lavapipe.is_none() || o.vulkan_loader.is_none()) {
+    if o.ships_software_vulkan() && (o.lavapipe.is_none() || o.vulkan_loader.is_none()) {
         return Err(format!(
             "the software Vulkan to ship: --lavapipe <dir> (mesa-dist-win's mesa3d-<version>-release-msvc.7z, \
              extracted: https://github.com/pal1000/mesa-dist-win/releases) and --vulkan-loader <vulkan-1.dll> (LunarG's \
@@ -195,7 +228,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
 
     // The software Vulkan.
     let mut shipped_driver = None;
-    if o.software_driver {
+    if o.ships_software_vulkan() {
         let (lavapipe, loader) = (o.lavapipe.as_deref().unwrap_or(Path::new("")), o.vulkan_loader.as_deref());
         let library = find_dll(lavapipe, "vulkan_lvp.dll", &arch)?;
         let icd = icd_json(&library)?;
@@ -355,6 +388,8 @@ fn target_dir(cargo: &std::ffi::OsStr, root: &Path, manifest: Option<&Path>) -> 
 fn build(cargo: &std::ffi::OsStr, root: &Path, o: &Options, target: &str, msvc: bool) -> Result<(), String> {
     let mut command = cargo_for(cargo, root, o.manifest.as_deref(), "build");
     command.args(["--target", target, "--profile", &o.profile, "-p", &o.package]);
+    // (stage 19) The graphics API it is built for (kompoz-platform reads it as it is compiled).
+    command.env("KOMPOZ_PACKAGED_GPU_BACKEND", &o.gpu_backend);
     for bin in &o.bins {
         command.args(["--bin", bin]);
     }
@@ -638,7 +673,13 @@ fn readme_text(o: &Options, version: &str, software_driver: bool) -> String {
     let exe = format!("{}.exe", o.bins[0]);
     let mut t =
         format!("{} {version} for Windows 10 and later.\n\nRun {exe}. Keep the files beside it together.\n", o.package);
-    if software_driver {
+    if o.gpu_backend == "d3d11" {
+        t.push_str(
+            "\nIt draws with Direct3D 11: the computer's GPU (feature level 11_0 or later), else WARP, Windows' own \
+             renderer on the CPU. KOMPOZ_GPU=vulkan in the environment draws with Vulkan instead, where the computer \
+             has a Vulkan driver.\n",
+        );
+    } else if software_driver {
         t.push_str(
             "\nIt draws with Vulkan: the computer's own driver where it has one. Where it has none (a virtual machine, \
              a remote session, an old GPU), it draws on the CPU with Mesa's lavapipe shipped here (vulkan_lvp.dll), \
@@ -665,6 +706,11 @@ mod tests {
         assert_eq!(o.bins, vec!["showcase".to_string()]);
         assert_eq!(o.includes, vec!["images".to_string()]);
         assert!(!o.software_driver && o.build);
+        assert_eq!(o.gpu_backend, "auto");
+        let d3d = parse_options(&["showcase", "--gpu-backend", "Direct3D11"]).unwrap();
+        assert_eq!(d3d.gpu_backend, "d3d11");
+        assert!(d3d.software_driver && !d3d.ships_software_vulkan());
+        assert!(parse_options(&["showcase", "--gpu-backend", "opengl"]).is_err());
         assert!(parse_options(&[]).is_err());
         assert!(parse_options(&["a", "b"]).is_err());
         assert!(parse_options(&["a", "--bin"]).is_err());

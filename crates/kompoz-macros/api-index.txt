@@ -902,6 +902,7 @@ kompoz-platform/drag_display kompozable DragApp - crates/kompoz-platform/tests/d
 * lambdas DrawerState 2/1:confirm_state_change:V1 crates/kompoz-material3/src/navigation_drawer.rs
 * super DrawerValue - Saveable
 * super DrawingContext - MeasuringContext
+guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/gpu_backend.rs
 * super DropTargetElement - ModifierNodeElement
 * kompozable DropdownMenu rrdddddddddr crates/kompoz-material3/src/menu_desktop.rs
 * lambdas DropdownMenu 12/1:on_dismiss_request:F0,11:content:F0 crates/kompoz-material3/src/menu_desktop.rs
@@ -3907,8 +3908,8 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method-lambdas any 1/0:predicate:v1 crates/kompoz-ui/src/modifier/mod.rs Modifier
 * method app_bar_with_search_colors dddddd crates/kompoz-material3/src/search_bar_defaults.rs SearchBarDefaults
 * method append_inline_content rd crates/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
-* fn application ddr crates/kompoz-platform/src/app/entry.rs
-* lambdas application 3/2:content:F1 crates/kompoz-platform/src/app/entry.rs
+* fn application ddddr crates/kompoz-platform/src/app/entry.rs
+* lambdas application 5/4:content:F1 crates/kompoz-platform/src/app/entry.rs
 * method approach_layout rdr crates/kompoz-ui/src/layout/lookahead.rs Modifier
 * method-lambdas approach_layout 3/0:is_measurement_approach_in_progress:V1,2:approach_measure:V3 crates/kompoz-ui/src/layout/lookahead.rs Modifier
 * lambdas arc_easing 1/0:easing:v1 crates/kompoz-animation/src/easing.rs
@@ -5447,8 +5448,8 @@ kompoz-runtime/macros fn shown d crates/kompoz-runtime/tests/macros.rs
 * lambdas single_area_fill 2/1:split_y:V1 crates/kompoz-vico/src/cartesian/layer/fill.rs
 * fn single_line_fill r crates/kompoz-vico/src/cartesian/layer/fill.rs
 * fn single_point_provider r crates/kompoz-vico/src/cartesian/layer/line.rs
-* fn single_window_application ddddddddddddddr crates/kompoz-platform/src/app/entry.rs
-* lambdas single_window_application 15/10:on_preview_key_event:V1,11:on_key_event:V1,14:content:F1 crates/kompoz-platform/src/app/entry.rs
+* fn single_window_application ddddddddddddddddr crates/kompoz-platform/src/app/entry.rs
+* lambdas single_window_application 17/10:on_preview_key_event:V1,11:on_key_event:V1,16:content:F1 crates/kompoz-platform/src/app/entry.rs
 kompoz-runtime/macros method size d crates/kompoz-runtime/tests/macros.rs Modifier as OtherModifiers
 kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modifier as LayoutModifiers
 * method size_in dddd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers

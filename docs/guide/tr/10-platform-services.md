@@ -168,6 +168,64 @@ pub fn OpenedFiles() {
 
 Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (bildirimin `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır; başsız platformda da yoktur, her çalıştırma kendinindir. Bkz. [sınırlar](../../limits.tr.md).
 
+## Windows'ta GPU arka ucunu seçmek
+
+KompozR'ın çizicisi Windows'ta Vulkan ya da Direct3D 11 ile çizer; iki yolda da resimler aynıdır. Uygulama seçimini başlarken yapar: Kotlin sözdiziminde `application(gpuBackend = GpuBackend.Direct3D11)`, Rust'ta `App::new("Araç").gpu_backend(GpuBackend::Direct3D11, GpuFallback::Auto)`. Seçenekler:
+
+- `GpuBackend.Auto` (varsayılan): bir GPU'nun Vulkan sürücüsü varsa Vulkan; yoksa GPU'da Direct3D 11, Direct3D 11 çizebilen GPU yoksa (özellik düzeyi 11_0 ya da üstü; 10_x donanım WARP'ta çizer) WARP'ta (Windows'un işlemcide çizen kendi çizicisi); ardından uygulama getiriyorsa lavapipe üzerinde Vulkan.
+- `GpuBackend.Vulkan`: Vulkan (GPU'nun sürücüsü, yoksa uygulamayla gelen lavapipe).
+- `GpuBackend.Direct3D11`: Direct3D 11 (GPU, yoksa WARP).
+- `GpuBackend.Software`: işlemcide: önce WARP, sonra lavapipe.
+
+`gpuFallback`, seçilen arka uç bulunamazsa ne olacağını söyler: `GpuFallback.Auto` (varsayılan) sırada `Auto`'nun sırasını dener; uygulama çalışır, günlüğü neyin çizdiğini yazar. `GpuFallback.Fail` uygulamayı başlatmaz (hiç GPU yokken olduğu gibi bir hata gösterilir). Öteki platformlarda tek bir arayüz vardır (Linux'ta ve Android'de Vulkan, Apple'ın sistemlerinde Metal, web'de WebGPU): orada olmayan bir seçim hiç denenmez: `Auto` olur ya da `Fail` ile uygulama başlamaz, günlük nedenini yazar. İki GPU olan yerde hangisinin çizeceği (`App::gpu_priority`, `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`: ekranınki, tümleşik olan, ayrık olan) ayrı bir seçimdir, iki arka uçta da aynıdır.
+
+<!-- example: kt/platform/gpu_backend.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
+fun toolMain() = application(gpuBackend = GpuBackend.Direct3D11, gpuFallback = GpuFallback.Auto) { Tool() }
+
+// Its window.
+@Kompozable
+fun ApplicationScope.Tool() {
+    Window(onCloseRequest = ::exitApplication, title = "Tool") { DrawnWith() }
+}
+
+// What draws it, for its about box.
+@Kompozable
+fun DrawnWith() {
+    Text("Drawn with: " + activeGpuName())
+}
+```
+
+<!-- example: rs/platform/gpu_backend.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
+#[allow(dead_code)]
+pub fn tool_main() -> ExitCode {
+    App::new("Tool").id(kompoz::app_id!()).gpu_backend(GpuBackend::Direct3D11, GpuFallback::Auto).run(DrawnWith)
+}
+
+// What draws it, for its about box.
+#[kompozable]
+pub fn DrawnWith() {
+    Text(format!("Drawn with: {}", active_gpu_name()));
+}
+```
+
+`activeGpuName()` (`active_gpu_name()`) neyin çizdiğini adıyla verir: "Direct3D 11 · AMD Radeon RX 6600, feature level 11_1"; `active_gpu()` arayüzü ve aygıtın adını değer olarak verir. Pencere açılırken günlük de yazar: `kompoz: renderer: KompozR on d3d11 (…)`.
+
+Bir paket tek bir arka uç için derlenebilir: `cargo xtask windows-dist uygulamam --gpu-backend d3d11` (ya da `vulkan`, `software`, `auto`) programı bu seçimle derler; bu seçim uygulamanın kendi seçiminin önüne geçer. Direct3D 11 paketi yazılım Vulkan'ı getirmez (lavapipe ve `vulkan-1.dll` yok): Direct3D 11 de WARP da Windows'un parçasıdır. Ortam ikisinin de önüne geçer, kullanıcılar ve hata ayıklama için: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` ya da `auto` (orada adı verilen arka uç tek denenendir), `KOMPOZ_GPU_SOFTWARE=1` (işlemcide: Direct3D 11 için WARP, Vulkan için lavapipe), `KOMPOZ_GPU_DEVICE=<adın bir parçası>` (hangi GPU), `KOMPOZ_GPU_VALIDATION=1` (Windows'un isteğe bağlı Grafik Araçları kuruluysa Direct3D'nin hata ayıklama katmanı). KompozR yanlış çizdiğini bildiği sürücüleri atlar (henüz listede sürücü yok; `KOMPOZ_GPU_BLOCK=<adın bir parçası>` bu yolu dener).
+
+Direct3D 11'de uygulama Vulkan'da aldığı her şeyi alır: yollar, kırpmalar, katmanlar, efektler ve gölgeler, yazılar ve renkli glifler, kendi renk uzaylarında resimler, Windows'un çözücüleriyle kopyasız paylaşılan video kareleri (NV12, P010), HDR pencereler (Windows'un HDR'ı açıkken HDR10 ve scRGB), yerel video katmanlarının altında DirectComposition, pikselleri geri okumak. Windows'un kaldırdığı bir aygıt (sürücünün sıfırlanması, güncellenmesi ya da çökmesi) yeniden yapılır, pencere onda yeniden çizilir. Bkz. [sınırlar](../../limits.tr.md).
+
 ## Pano
 
 `LocalClipboard` sistemin panosudur; Compose'daki gibi okuması ve yazması askıya alınır (suspend), bu yüzden bir eşyordamda çalışırlar. Metin, HTML, resimler ve dosyalar her platformun biçimlerinden geçer.

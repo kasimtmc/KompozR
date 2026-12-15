@@ -45,8 +45,10 @@ fragment float4 kompoz_clear_fs(constant float4& color [[buffer(0)]]) { return c
 ";
 
 /// The clear pipeline's shaders (no SPIR-V or WGSL: Metal's only).
-const CLEAR_VERTEX: ShaderCode = ShaderCode { spirv: &[], msl: CLEAR_MSL, wgsl: "", entry: "kompoz_clear_vs" };
-const CLEAR_FRAGMENT: ShaderCode = ShaderCode { spirv: &[], msl: CLEAR_MSL, wgsl: "", entry: "kompoz_clear_fs" };
+const CLEAR_VERTEX: ShaderCode =
+    ShaderCode { spirv: &[], msl: CLEAR_MSL, wgsl: "", hlsl: "", entry: "kompoz_clear_vs" };
+const CLEAR_FRAGMENT: ShaderCode =
+    ShaderCode { spirv: &[], msl: CLEAR_MSL, wgsl: "", hlsl: "", entry: "kompoz_clear_fs" };
 
 fn mtl_vertex_format(format: VertexFormat) -> MTLVertexFormat {
     match format {
