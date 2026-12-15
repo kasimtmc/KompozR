@@ -242,7 +242,10 @@ macOS'ta sistemin kendi PiP'i, web'de tarayıcının, Windows ve X11'de köşede
 Wayland'de KDE'de layer-shell ile köşede, GNOME'da yeri compositor'ın. *Doğrulama:* her platformda testler, telefonda ve Windows bilgisayarda deneme.
 
 **Aşama 20 — Hafiflik, hız ve sağlamlık.** İlk ve ana iş: gerçek bir çekirdek ve eklenebilir kütüphaneler
-(kullanıcının kararı, 2026-12-15; SDK/NDK sahibi platform hedefinin ön koşulu). Bugünkü kod, çekirdeğin ayrı olarak
+(kullanıcının kararı, 2026-12-15; SDK/NDK sahibi platform hedefinin ön koşulu). İlke (kullanıcı): hiçbir geliştirici projesine
+eklemediği bir bağımlılığın derlenmesini beklemez, onu taşımaz ve uygulamasının boyutuna katlanmaz; KompozR'ı projeye
+katmak, yazmak, derlemek, çalıştırmak ve başarımı hiçbir adımda darboğaz olmaz. Gereken yerde arayüzü olan araçlar
+yazılır: bağımlılık ekleme ve çıkarma, projeye katma, arayüzün görsel testi, önizlemesi ve düzenlenmesi. Bugünkü kod, çekirdeğin ayrı olarak
 var olabileceği biçime getirilir; daha kolay bir yola (yalnız özellik kapıları, "şimdilik yeter" ara çözümleri)
 sapılmaz. Çekirdek: çalışma zamanı, eşyordamlar, grafik, metin, arayüz, foundation, animasyon, yaşam döngüsü ve
 platformun yalnız temeli (pencere, olaylar, GPU, giriş, erişilebilirlik, pano). Medya (motor, çözücüler,
