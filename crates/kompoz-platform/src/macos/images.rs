@@ -254,6 +254,21 @@ mod tests {
     const THUMB_AVIF: &[u8] = include_bytes!("../../../kompoz-graphics/tests/data/heif/thumb.avif");
     const GRADIENT: &[u8] = include_bytes!("../../tests/data/images/gradient.tiff");
 
+    /// What a test is doing, written to the process's stderr itself (not libtest's capture, lost where the process
+    /// ends at a trap: an assertion of ImageIO's, a panic that can't unwind), with any panic, so the log says where.
+    fn step(text: &str) {
+        use std::io::Write;
+        static HOOK: std::sync::Once = std::sync::Once::new();
+        HOOK.call_once(|| {
+            let previous = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                let _ = writeln!(std::io::stderr().lock(), "macos::images: panic: {info}");
+                previous(info);
+            }));
+        });
+        let _ = writeln!(std::io::stderr().lock(), "macos::images: {text}");
+    }
+
     fn box_size(side: i32) -> ImageRequestSize {
         ImageRequestSize { width: side, height: side, ..Default::default() }
     }
@@ -270,6 +285,7 @@ mod tests {
             ("gradient.tiff", GRADIENT, (301, 203), &tiff_sizes[..]),
         ] {
             for &(side, expected) in sizes {
+                step(&format!("{name} box {side}"));
                 let (image, got_full) = decode(bytes, box_size(side)).unwrap_or_else(|| panic!("{name}"));
                 assert_eq!(got_full, full, "{name}");
                 assert_eq!((image.width(), image.height()), expected, "{name} box {side}");
@@ -290,6 +306,7 @@ mod tests {
                 bytes[at + 4] = value;
                 let kind = std::str::from_utf8(kind).unwrap();
                 for (side, expected) in [(0, (120, 80)), (60, (60, 40)), (30, (30, 20))] {
+                    step(&format!("{name} {kind} {value} box {side}"));
                     let (image, full) = decode(&bytes, box_size(side)).unwrap_or_else(|| panic!("{name}"));
                     assert_eq!(full, (120, 80), "{name} {kind} {value}: the stored size");
                     assert_eq!((image.width(), image.height()), expected, "{name} {kind} {value} box {side}");
@@ -309,7 +326,10 @@ mod tests {
     /// What nothing decodes is none.
     #[test]
     fn what_imageio_doesnt_read_is_none() {
+        step("not a picture");
         assert!(decode(b"not a picture at all", box_size(10)).is_none());
+        step("no bytes");
         assert!(decode(&[], ImageRequestSize::default()).is_none());
+        step("none: done");
     }
 }

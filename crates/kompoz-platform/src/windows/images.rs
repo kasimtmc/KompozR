@@ -390,7 +390,7 @@ fn pixels(factory: &IWICImagingFactory, source: &IWICBitmapSource, width: u32, h
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ::windows::Win32::Foundation::WINCODEC_ERR_COMPONENTNOTFOUND;
+    use ::windows::Win32::Foundation::{WINCODEC_ERR_COMPONENTINITIALIZEFAILURE, WINCODEC_ERR_COMPONENTNOTFOUND};
 
     const GRADIENT: &[u8] = include_bytes!("../../tests/data/images/gradient.tiff");
     const TURNED_HEIC: &[u8] = include_bytes!("../../tests/data/images/turned.heic");
@@ -403,13 +403,14 @@ mod tests {
     }
 
     /// `bytes` decoded for `size` in an apartment of the test thread's; none (said so) where Windows has no codec
-    /// of it.
+    /// of it that works.
     fn decoded(name: &str, bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, (i32, i32))> {
         let _apartment = Apartment::enter();
         match decode_wic(bytes, size) {
             Ok(decoded) => Some(decoded.expect("a picture")),
-            Err(e) if e.code() == WINCODEC_ERR_COMPONENTNOTFOUND => {
-                println!("{name}: no codec of it on this Windows (WINCODEC_ERR_COMPONENTNOTFOUND): skipped");
+            // (none, or one whose own decoder is missing: Windows' HEIF codec without the HEVC extension, as on CI)
+            Err(e) if [WINCODEC_ERR_COMPONENTNOTFOUND, WINCODEC_ERR_COMPONENTINITIALIZEFAILURE].contains(&e.code()) => {
+                println!("{name}: no codec of it on this Windows ({e:?}): skipped");
                 None
             }
             Err(e) => panic!("{name}: {e:?}"),
