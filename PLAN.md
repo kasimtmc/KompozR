@@ -11,7 +11,7 @@ davranışla yapmak; C++'ta bilinen eksikler (aşağıda "C++'tan devralınmayac
 |---|---|
 | Yazım | İki yazım. Temel: Rust ve `#[kompozable]` yordamsal makrosu (Compose derleyici eklentisinin işini yapar). Üstünde: Kotlin/Compose sözdizimi, `kompoz! { … }` makrosu içinde (C++'taki `kompozc`'nin karşılığı) |
 | Platform | Hepsi bizim: Wayland, X11, Win32, AppKit, Android, web katmanları ve GPU arka uçları. Pencere soyutlaması ya da hazır çizim kütüphanesi (winit, wgpu, SDL) yok |
-| GPU | Vulkan, Metal, WebGPU (`yapılacaklar` notuna göre OpenGL ES / WebGL 2 yok) |
+| GPU | Vulkan, Metal, WebGPU; Windows'ta seçilebilir Direct3D 11 (19. aşama); eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 (20. aşama; kullanıcının kararı 2026-12-15, eski "OpenGL ES / WebGL 2 yok" kararının yerine) |
 | Metin | Saf Rust: `skrifa`/`swash` (yazı tipi okuma, glif çizimi), `harfrust` (şekillendirme), `fontique` (sistem yazı tipleri, yedek yazı tipleri) |
 | Lisans | Apache 2.0 (C++ sürümüyle aynı) |
 | Dil sürümü | Rust 2024 baskısı, kararlı derleyici; en düşük sürüm ilk yayında sabitlenir |
@@ -262,7 +262,7 @@ izinler, dosya türleri, sürüm, imzalama), üçüncü taraf bileşen paketi i�
 donanım açıkları: Windows'ta TSF ile Japonca, Çince, Korece IME, NVDA ve Ekran Okuyucusu ile UIA; Android'de
 kardeşlerinin örttüğü öğelerin erişilebilirlik ağacından çıkarılması; `dev android` ve `dev web`'in gerçek cihazda ve
 tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca testleri; Mac, Apple silicon ve VoiceOver
-(bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. *Doğrulama:* derleme süresi ve paket boyutu
+(bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. Eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 arka ucu (kullanıcının kararı, 2026-12-15): tek arka uç, Android'de ve Linux'ta EGL ile OpenGL ES 3.0, web'de WebGL 2 (masaüstü OpenGL yok); gölgelendiriciler Slang'den GLSL ES 3.00'e (Direct3D 11'in HLSL yolu gibi); 19. aşamanın arka uç seçicisine yeni bir seçenek olarak girer, geliştirici kendisi de seçebilir. Otomatik seçim yalnız o platformda olan arka uçlar arasından yapılır (Linux: Vulkan → OpenGL ES 3 → lavapipe; Android: Vulkan → OpenGL ES 3; web: WebGPU → WebGL 2; Windows: Vulkan → Direct3D 11 → WARP → lavapipe; Apple: Metal) ve bozuk sürücü listesindeki aygıtları atlar. Sıra: önce web (WebGPU'suz tarayıcılarda uygulama bugün hiç açılmıyor), sonra Android (Vulkan'ı olmayan ya da sürücüsü sorunlu eski cihazlar), sonra Linux (eski Intel, eski sürücülü kartlar, virgl'li sanal makineler). Zayıf kalanlar belgelenir (HDR, web'de kopyasız video yok); başvuru resimleri her ortamda doğrulanır. *Doğrulama:* derleme süresi ve paket boyutu
 ölçümü önce ve sonra, profil ölçümleri, fuzz ve Miri işlerinin CI'da temiz koşması, cihazlarda deneme.
 
 **Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
