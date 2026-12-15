@@ -18,7 +18,6 @@
 //! managers take no selection): [`ShellError::Unsupported`]. The web opens a link in a new tab (refused by the
 //! browser's popup blocker: [`ShellError::Failed`]) and has no folders. See docs/limits.md.
 
-use kompoz_runtime::tls::thread_local;
 use std::cell::RefCell;
 use std::fmt;
 use std::future::Future;
@@ -116,7 +115,7 @@ pub trait ShellBackend {
     fn open(&self, uri: &str, answer: ShellAnswer);
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     static BACKEND: RefCell<Option<Rc<dyn ShellBackend>>> = const { RefCell::new(None) };
 }
 
