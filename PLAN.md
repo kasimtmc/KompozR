@@ -241,10 +241,28 @@ etmesi; resim içinde resmin masaüstünde ve web'de de aynı API'yle
 macOS'ta sistemin kendi PiP'i, web'de tarayıcının, Windows ve X11'de köşede hep üstte duran çerçevesiz pencere,
 Wayland'de KDE'de layer-shell ile köşede, GNOME'da yeri compositor'ın. *Doğrulama:* her platformda testler, telefonda ve Windows bilgisayarda deneme.
 
-**Aşama 20 — Hafiflik, hız ve sağlamlık.** `kompoz` paketine özellik bayrakları: ince bir varsayılan ve `full`
-(Kotlin, Material 3, ikonların temaları, gezinme, WebView, Markdown, zengin metin, tablo, Vico, medya, Coil, FileKit
-ayrı ayrı seçilebilir; ikon temaları `default-features = false` ile iletilir), sayaç örneğinin 166 paket yerine
-gerekenleri derlemesi. İlk karelerin takılmaları (40–58 ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
+**Aşama 20 — Hafiflik, hız ve sağlamlık.** İlk ve ana iş: gerçek bir çekirdek ve eklenebilir kütüphaneler
+(kullanıcının kararı, 2026-12-15; SDK/NDK sahibi platform hedefinin ön koşulu). Bugünkü kod, çekirdeğin ayrı olarak
+var olabileceği biçime getirilir; daha kolay bir yola (yalnız özellik kapıları, "şimdilik yeter" ara çözümleri)
+sapılmaz. Çekirdek: çalışma zamanı, eşyordamlar, grafik, metin, arayüz, foundation, animasyon, yaşam döngüsü ve
+platformun yalnız temeli (pencere, olaylar, GPU, giriş, erişilebilirlik, pano). Medya (motor, çözücüler,
+HLS/DASH/Smooth Streaming, denetim ve oturum, mpv), WebView, FileKit, önizleme, Material 3 ve uyarlanabilir düzen,
+ikon setleri, gezinme, kaynaklar, Coil, Vico, Markdown, zengin metin, tablo ve küçük bileşen paketleri çekirdeğin
+dışındadır. Bağımlılığın yönü tersine çevrilir: `kompoz-platform` bugün medyayı, çözücüleri ve WebView'ı koşulsuz
+çekiyor; bundan sonra her kütüphane kendi platform arka uçlarını (Media Foundation, GStreamer, Android Media3 köprüsü,
+WebView sunucuları …) kendisi taşır ve çekirdeğe kaydolur, çekirdek onların varlığını bilmez ve hiçbir yapılandırmada
+onları derlemez. Android'de her kütüphanenin Kotlin/Java sınıfları ve izinleri ayrı Gradle modülündedir (androidx'in
+ayrı bileşenleri gibi); paketleme yalnız eklenen kütüphanelerin çalışma zamanı parçalarını (libmpv, GStreamer,
+lavapipe …) koyar. Yayın: her kütüphane crates.io'da kendi paketi, `kompoz` şemsiyesi aynı kütüphaneleri özellik
+olarak da sunar (ince varsayılan = çekirdek, `full` = hepsi; ikon temaları ve medya çözücüleri — AV1'in ayrı lisansı
+ve nasm yükü dahil — tek tek seçilir); `prelude` ve `Icons` özelliğe göre açılır, ad çakışma kuralları her birleşimde
+tutarlı kalır. `kompoz add <kütüphane>` / `kompoz remove` (Maven Central / Gradle bağımlılığı gibi): `Cargo.toml`,
+Android modülü ve izinleri, gerekiyorsa hazır paket deposundan Rust dışı parçalar tek adımda. Makrolar ve Kotlin ön
+ucu, eksik kütüphane için "bu bileşen `media` kütüphanesini gerektirir" der (API dizininde kaynak paket ve özellik).
+CI: özellik birleşimleri matrisi (çekirdek yalnız, varsayılan, tek tek kütüphaneler, `full`) ve sayaç örneği için
+boyut ve süre bütçesi (aşılırsa CI kırılır). Ölçüm önce ve sonra, `-p counter` ile tek başına: derlenen paket sayısı
+(bugün 166), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
+ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
 hinter süreleri ayrı ayrı, nedenin bulunup giderilmesi, ilk açılış için hazır boru hattı listesi. kompoz-lsp ve Kotlin
 yazımı: uyarıların da Kotlin satırına eşlenmesi, imzaların Kotlin tipleriyle gösterilmesi, alakaya göre sıralanan
 tamamlama (400 sınırı yerine), çok paketli çalışma alanında doğru `target` dizini, `.kt` satırına eşlenen hatalarla bir
