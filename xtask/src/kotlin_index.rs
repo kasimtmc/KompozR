@@ -93,10 +93,11 @@ const API_CRATES: &[&str] = &[
     "kompoz-kotstep",
     "kompoz-fluent",
     "kompoz-colorpicker",
-    // (stage 19: qrose's QR code painters, QrScanner)
+    // (stage 19: qrose's QR code painters, QrScanner; KompozR's own motion components, Kotlin's dev.kompozr.motion)
     "kompoz-qr",
     // (stage 19 WP-N: smooth scaling, KompozR's own)
     "kompoz-scaling",
+    "kompoz-motion",
     // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
     "kompoz-filekit",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
@@ -2885,7 +2886,7 @@ fn render_packages(
     }
     let mut out = String::from(
         "\n/// (stage 16 KN) The names an import of KompozR's packages names, sorted: (Kotlin's name, the crate whose \
-         package has it; `kompoz_material3` is `plyg.kompozr.material3`).\n",
+         package has it; `kompoz_material3` is `plyg.kompozr.material3`, `kompoz_motion` `dev.kompozr.motion`).\n",
     );
     out.push_str("pub static PACKAGES: &[(&str, &str)] = &[\n");
     for (name, krate) in &names {

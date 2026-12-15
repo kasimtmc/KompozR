@@ -83,9 +83,28 @@ float4 fs(Varyings v) : SV_Target {
     // From the end nearer the row (the same whichever way the edge goes: one cut where it passes
     // behind the eye can be very far away).
     float2 from = abs(e.w - top) < abs(e.y - top) ? e.zw : e.xy;
-    float xa = from.x + (top - from.y) * dxdy - cell.x, xb = from.x + (bottom - from.y) * dxdy - cell.x;
+    // Where it is at the row's part's top and bottom, from the pixel's left side (the pixel taken off first: the
+    // difference of two near numbers is exact, what is added to it small).
+    float near = from.x - cell.x;
+    float xa = near + (top - from.y) * dxdy, xb = near + (bottom - from.y) * dxdy;
+    float lo = min(xa, xb), hi = max(xa, xb);
     // How much of the row's part of the pixel lies right of the edge: the average of
-    // clamp(1 - x, 0, 1) along it.
-    float covered = abs(xb - xa) < 1e-5 ? saturate(1 - xa) : (rampIntegral(xb) - rampIntegral(xa)) / (xb - xa);
+    // clamp(1 - x, 0, 1) along it. All of it where the edge is left of the pixel, none where it is
+    // right of it, without a division: the integral's difference over the edge's width is (x - x)
+    // over (x - x) there, which a driver may work out two ways (Vulkan lets it rearrange what isn't
+    // `precise`): for a nearly upright edge, a width of 1e-5 px against xa's rounding tens of pixels
+    // on, far from 1 — a row of a filled shape left darker right of its nearly upright side (what
+    // MaterialShapes.Sunny's row through its tips showed on an Adreno 750, from the middle on). Nearly
+    // upright across the pixel: the ramp at the middle (exact where both ends are in the pixel).
+    float covered;
+    if (hi <= 0) {
+        covered = 1;
+    } else if (lo >= 1) {
+        covered = 0;
+    } else if (hi - lo < 1.0 / 256) {
+        covered = saturate(1 - 0.5 * (xa + xb));
+    } else {
+        covered = (rampIntegral(hi) - rampIntegral(lo)) / (hi - lo);
+    }
     return float4(sign * height * covered, 0, 0, 0);
 }

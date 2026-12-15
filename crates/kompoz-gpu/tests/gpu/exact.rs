@@ -1276,3 +1276,37 @@ pub fn aliased_drawing_is_skias(g: &mut Gpu) {
     let gaps = (5..59).filter(|&x| !(0..n).any(|y| painted(back.at(x, y)))).count();
     check!(gaps == 0, "  a hairline turning back: {gaps} columns empty");
 }
+
+/// A filled shape's nearly upright sides cover every pixel right of them wholly, however far: a side a hundred
+/// thousandth of a pixel off upright along a row, placed far into the target, where a coordinate's rounding is
+/// bigger than that — MaterialShapes.Sunny's through its tips, 26 dp at 2.75 px a dp (a phone drew it with a darker
+/// row from its middle to its tip) — is covered as its polygon is.
+pub fn nearly_upright_sides_cover_wholly(g: &mut Gpu) {
+    use kompoz_graphics::{LayoutDirection, Outline, Shape, Size, material_shapes::MaterialShapes};
+    let (w, h) = (1100, 120);
+    let sunny = MaterialShapes::Sunny().to_shape(0).create_outline(
+        Size::new(72.0, 72.0),
+        LayoutDirection::Ltr,
+        &Density::new(2.75, 1.0),
+    );
+    let Outline::Generic(sunny) = sunny else { unreachable!("a polygon's outline is its path") };
+    // A side 6e-5 px off upright over 2.6 rows (its ends a float's step apart at x = 700).
+    let mut thin = Path::new();
+    thin.move_to(700.817, 37.28297);
+    thin.line_to(700.8171, 34.717026);
+    thin.line_to(780.0, 20.0);
+    thin.line_to(780.0, 50.0);
+    thin.close();
+    let mut cases: Vec<(Path, Offset)> = vec![(thin, Offset::new(0.0, 10.0))];
+    for at in [(4.0, 4.0), (300.0, 30.0), (517.0, 21.0), (700.0, 40.0), (1000.0, 10.0), (640.25, 33.5)] {
+        cases.push((sunny.clone(), Offset::new(at.0, at.1)));
+    }
+    for (path, at) in cases {
+        let mut placed = path.clone();
+        placed.translate(at);
+        let p = g.render(w, h, |c| c.draw_path(&path, at, &Brush::from(RED), Rect::Zero, &fill()));
+        let want = coverage_of(&flatten(&placed, &PathPlacement::default()), w, h);
+        let (worst, x, y) = worst_from(&p, &want);
+        check!(worst <= 2, "  at {at:?}: off by {worst} at ({x}, {y})");
+    }
+}

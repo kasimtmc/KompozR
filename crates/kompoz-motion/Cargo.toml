@@ -1,0 +1,21 @@
+[package]
+name = "kompoz-motion"
+description = "KompozR's own animated progress indicators (striped, segmented, pulsing, gradient ring, dots), animated slider thumbs (a sun with rays, a halo, a morphing shape) and marks on a slider's track without steps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-animation = { path = "../kompoz-animation" }
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-material3 = { path = "../kompoz-material3" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+kompoz-ui = { path = "../kompoz-ui" }
+
+[dev-dependencies]
+kompoz-test = { path = "../kompoz-test" }

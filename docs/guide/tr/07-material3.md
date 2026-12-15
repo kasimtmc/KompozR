@@ -180,3 +180,80 @@ pub fn ThemedButton() {
 ```
 
 `dynamicLightColorScheme`/`dynamicDarkColorScheme`, platformun bir vurgu rengi varsa onu alır (Android 12'nin duvar kâğıdı renkleri, masaüstünün vurgu rengi); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` aynı yolla duvar kâğıdının kendi renklerinden yapılır, platform onları okuyorsa (Android, Linux, Windows). Platform bu renkleri vermiyorsa her biri Material'ın temel şemasıdır. `expressiveLightColorScheme` ve `MaterialExpressiveTheme` Expressive görünümü verir. Material'ın simgelerinin hepsi vardır: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), geniş takım da dahil.
+
+## KompozR'ın kendi hareketli bileşenleri
+
+`kompoz-motion`, Compose'un değil KompozR'ın kendi hareketli bileşenlerini ekler. Kotlin onları kendi paketlerinden, `dev.kompozr.motion`'dan içe aktarır; Rust'ta prelude'dadırlar. Temanın renkleriyle çizilirler. Sistemin animasyonları kapalıyken (Android'in animasyon süresi ölçeği 0 iken) her biri dinlenme duruşunda durur.
+
+- İlerleme göstergeleri: `StripedLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `PulsingLinearProgressIndicator`, `GradientCircularProgressIndicator` ve `DotsProgressIndicator`. Her biri `progress = { … }` ile belirli, onsuz belirsizdir (Rust: `Indeterminate…`). Varsayılanları `MotionIndicatorDefaults`'tadır.
+- `thumb` yuvası için slider imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.
+- Adımsız bir izde işaretler: `SliderDefaults.MarkedTrack(state, SliderMarks.evenly(3))`, ya da kesirlerde (`SliderMarks.at(…)`) veya değerlerde (`SliderMarks.values(…)`) işaretler. Değer yine serbestçe kayar. Compose'un kendi `SliderDefaults.Track`'i değişmez.
+
+<!-- example: kt/material3/motion.kt -->
+```kotlin
+package guide.material
+
+import dev.kompozr.motion.*
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+
+// An upload: KompozR's own striped bar while it is under way, a sun for the slider's thumb, and marks at its
+// quarters without holding the value to them.
+@Kompozable
+fun UploadScreen(sent: Float) {
+    val volume = rememberSliderState(value = 40f, trackRange = 0f..100f)
+    val source = remember { MutableInteractionSource() }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Uploading")
+        StripedLinearProgressIndicator(progress = { sent }, modifier = Modifier.fillMaxWidth())
+        DotsProgressIndicator()
+        Slider(
+            state = volume,
+            onValueChange = { volume.value = it },
+            interactionSource = source,
+            thumb = { SunThumb(source, rayCount = 10, rayMotion = SunRayMotion.Rotate) },
+            track = { SliderDefaults.MarkedTrack(it, SliderMarks.evenly(3)) },
+        )
+    }
+}
+```
+
+Rust'ta belirsiz noktalar `IndeterminateDotsProgressIndicator()`'dır; slider'ın yuvaları `Some(Rc::new(…))` alır.
+
+<!-- example: rs/material3/motion.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// An upload: KompozR's own striped bar while it is under way, a sun for the slider's thumb, and marks at its
+// quarters without holding the value to them.
+#[kompozable]
+pub fn UploadScreen(sent: f32) {
+    let volume = remember_slider_state(40.0, 0, 0.0..=100.0);
+    let source = remember(MutableInteractionSource::new);
+    Column(
+        vertical_arrangement = Arrangement::spaced_by(12.dp()),
+        content = {
+            Text("Uploading");
+            StripedLinearProgressIndicator(move || sent, modifier = Modifier.fill_max_width());
+            IndeterminateDotsProgressIndicator();
+            let thumb_source = source.clone();
+            StateSlider(
+                volume.clone(),
+                {
+                    let volume = volume.clone();
+                    move |v| volume.set_value(v)
+                },
+                interaction_source = Some(source.clone()),
+                thumb = Some(Rc::new(move |_| {
+                    SunThumb(thumb_source.clone(), ray_count = 10, ray_motion = SunRayMotion::Rotate)
+                })),
+                track = Some(Rc::new(|s| SliderDefaults.MarkedTrack(s, SliderMarks.evenly(3)))),
+            );
+        },
+    );
+}
+```

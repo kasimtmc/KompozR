@@ -112,7 +112,7 @@ pub const PATH_FS_NAMES: InterfaceNames = InterfaceNames {
 
 /// What path.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their SPIR-V,
 /// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a cache) aren't these.
-pub const PATH_VERSION: u64 = 0x38ef798bb9fdaa20;
+pub const PATH_VERSION: u64 = 0x1f289889b4f51da4;
 
 /// primitives.slang's vertex entry point `vs`.
 pub const PRIMITIVES_VS: ShaderSource = ShaderSource {

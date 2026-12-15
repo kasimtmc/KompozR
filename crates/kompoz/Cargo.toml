@@ -53,6 +53,8 @@ kompoz-zoomable = { path = "../kompoz-zoomable" }
 kompoz-qr = { path = "../kompoz-qr" }
 # (stage 19 WP-N: smooth scaling, KompozR's own)
 kompoz-scaling = { path = "../kompoz-scaling" }
+# (stage 19: KompozR's own motion components)
+kompoz-motion = { path = "../kompoz-motion" }
 kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
 # (WP4b: icons)
 kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
@@ -312,6 +314,12 @@ harness = false
 # material3's ProgressIndicatorSamples from a .kt file; the deprecated forms and the defaults by name).
 [[test]]
 name = "kotlin_progress"
+harness = false
+
+# (stage 19) KompozR's own motion components (kompoz-motion, Kotlin's dev.kompozr.motion) in Kotlin's syntax: the
+# animated indicators, the animated slider thumbs, the marks on a track without steps.
+[[test]]
+name = "kotlin_motion"
 harness = false
 
 # (WP6: pickers) Material's date and time pickers in Kotlin's syntax: the C++ Kompoz's picker tests written as a

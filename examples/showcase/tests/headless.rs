@@ -218,6 +218,9 @@ fn every_component_section_composes() {
         ("PermissionsSection", "İzinler · çalışma zamanı izinleri ve tüm dosyalara erişim"),
         ("StorageVolumesSection", "StorageManager · depolama birimleri"),
         ("SmoothScalingSection", "Akıcı ölçekleme"),
+        ("MotionIndicatorsSection", "Hareketli göstergeler · KompozR'ın kendi"),
+        ("MotionThumbsSection", "Hareketli slider imleçleri · SunThumb, HaloThumb, MorphThumb"),
+        ("TrackMarksSection", "İzde işaretler · SliderDefaults.MarkedTrack"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

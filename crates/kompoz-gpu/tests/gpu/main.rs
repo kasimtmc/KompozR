@@ -110,6 +110,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("transformed_edges_are_exact", exact::transformed_edges_are_exact),
     ("clips_cut_as_their_shapes", exact::clips_cut_as_their_shapes),
     ("conics_are_exact", exact::conics_are_exact),
+    ("nearly_upright_sides_cover_wholly", exact::nearly_upright_sides_cover_wholly),
     ("images_are_sampled_as_asked", images::images_are_sampled_as_asked),
     ("shaders_paint_as_they_are", images::shaders_paint_as_they_are),
     ("meshes_draw_as_skia_does", images::meshes_draw_as_skia_does),

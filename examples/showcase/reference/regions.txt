@@ -3,3 +3,12 @@
 # height causes…` (dp in the part; config `light-1x` … or `*`; part `menubar`, `top`, `bottom`, `home`, `list`,
 # `item`, `material-s00` …, `components-s00` …, `places-top`, `places-map`, `places-sheet`, `places-bottom`, or
 # `*`), or `config part height causes…` where the part's height may differ.
+# (stage 19 P) KompozR's motion indicators and thumbs run forever: their phase is the time since the section came
+# into the list, which moves whenever a section before it changes height; the rest of each picture is compared.
+* components-s115 30 210 380 40 the striped bars' stripes, moving
+* components-s115 30 282 380 34 the segmented bars' moving light
+* components-s115 30 348 380 32 the pulsing bars, breathing
+* components-s115 30 418 380 92 the gradient rings turning and the dots' wave
+* components-s116 178 182 52 46 the sun thumb's rays, turning and pulsing
+* components-s116 126 500 52 46 the halo thumb's rippling halo
+* components-s116 116 598 194 36 the morphing thumbs, turning

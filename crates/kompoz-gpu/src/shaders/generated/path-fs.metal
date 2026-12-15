@@ -110,19 +110,34 @@ struct pixelInput_0
     {
         from_0 = _S2.edge_0.xy;
     }
-    float _S14 = from_0.x;
-    float _S15 = from_0.y;
-    float _S16 = cell_0.x;
-    float xa_0 = _S14 + (_S11 - _S15) * dxdy_0 - _S16;
-    float xb_0 = _S14 + (_S12 - _S15) * dxdy_0 - _S16;
-    float _S17 = xb_0 - xa_0;
-    if((abs(_S17)) < 9.9999997473787516e-06f)
+    float near_0 = from_0.x - cell_0.x;
+    float _S14 = from_0.y;
+    float xa_0 = near_0 + (_S11 - _S14) * dxdy_0;
+    float xb_0 = near_0 + (_S12 - _S14) * dxdy_0;
+    float _S15 = min(xa_0, xb_0);
+    float _S16 = max(xa_0, xb_0);
+    if(_S16 <= 0.0f)
     {
-        crossing_0 = saturate(1.0f - xa_0);
+        crossing_0 = 1.0f;
     }
     else
     {
-        crossing_0 = (rampIntegral_0(xb_0) - rampIntegral_0(xa_0)) / _S17;
+        if(_S15 >= 1.0f)
+        {
+            crossing_0 = 0.0f;
+        }
+        else
+        {
+            float _S17 = _S16 - _S15;
+            if(_S17 < 0.00390625f)
+            {
+                crossing_0 = saturate(1.0f - 0.5f * (xa_0 + xb_0));
+            }
+            else
+            {
+                crossing_0 = (rampIntegral_0(_S16) - rampIntegral_0(_S15)) / _S17;
+            }
+        }
     }
     pixelOutput_0 _S18 = { float4(sign_0 * height_0 * crossing_0, 0.0f, 0.0f, 0.0f) };
     return _S18;

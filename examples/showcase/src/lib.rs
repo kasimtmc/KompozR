@@ -157,6 +157,12 @@ mod mpv {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/mpv.kt");
 }
+// (stage 19: KompozR's own motion components, dev.kompozr.motion)
+mod motion {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/motion.kt");
+}
 mod state {
     use super::*;
     use kompoz::prelude::*;
@@ -236,6 +242,7 @@ pub use list::*;
 pub use main::*;
 pub use material::*;
 pub use media::*;
+pub use motion::*;
 pub use mouse_scroll::*;
 pub use mpv::*;
 pub use navigation::*;

@@ -140,6 +140,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - On Android each new intent of the activity is a later launch.
 - `AppConfig` has a new field, `single_instance`: code that builds an `AppConfig` literal adds it.
 
+### Motion components
+
+- `kompoz-motion` (in the facade's prelude; Kotlin's `dev.kompozr.motion`, the first of KompozR's own APIs under
+  `dev.kompozr` rather than `plyg.kompozr`): animated components that are KompozR's own, not Compose's.
+- Progress indicators, each determinate (`progress: () -> Float`) and indeterminate (Kotlin's overload without
+  `progress`; Rust's `Indeterminate…`), in the theme's colors by default (`MotionIndicatorDefaults`):
+  `StripedLinearProgressIndicator` (stripes running along the bar; a barber pole), `SegmentedLinearProgressIndicator`
+  (`segments` pieces; a light going along them), `PulsingLinearProgressIndicator` (breathing, its head a swelling dot;
+  growing from the middle), `GradientCircularProgressIndicator` (a sweep gradient ring; a turning comet) and
+  `DotsProgressIndicator` (dots filling; a wave of rising dots). They tell accessibility their progress as Compose's.
+- Slider thumbs for a slider's `thumb` slot (`MotionThumbDefaults`): `SunThumb` (a disc with rays: `rayCount`,
+  `rayLength`, `rayWidth`, `rayGap`; `SunRayMotion.Static`, `Rotate`, `Pulse` or `RotateAndPulse`), `HaloThumb` (a
+  halo rippling out) and `MorphThumb` (a Material shape turning slowly, morphing into `pressedShape` while held). Each
+  grows while it is pressed or dragged (the sun's rays reach further), is drawn in the slider colors' thumb color and
+  shows a hand pointer.
+- Marks on a track without steps: `SliderDefaults.MarkedTrack(sliderState, marks)` and its range slider overload, with
+  `SliderMarks.evenly(count)`, `SliderMarks.at(vararg fractions)` and `SliderMarks.values(values, valueRange)`. The
+  value still moves freely; a mark in the thumb's gap is left out. Compose's `SliderDefaults.Track` is unchanged.
+- Where the system's animations are off (a `MotionDurationScale` of 0, Android's animator duration scale 0), each of
+  them stands still in its resting pose.
+- The showcase's last group of components, "Hareket", has their three sections; the guide has them under "KompozR's
+  own motion components".
+
 ### Showcase
 
 - The components tab ends with a clipboard history section ("Pano"), which also shows the app's later launches. On
@@ -150,6 +173,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Android: an http(s) subtitle track (`SubtitleTrack(src = "https://…/x.vtt")`) shows: the media modules fetch their
   side files with KompozContent's HTTP client, as the desktops do with theirs (before, the file read as empty and no
   cue was drawn).
+- A filled path's nearly upright side covers the pixels right of it wholly on every GPU: the path renderer's
+  coverage of an edge across a pixel no longer divides the two nearly equal differences it made of the edge's ends
+  (the pixel wholly right of the edge is covered, wholly left of it not, without them; an edge nearly upright across
+  the pixel by its middle). A driver that rearranges that arithmetic (Vulkan lets it) made the ratio far from 1: on an
+  Android phone (an Adreno 750) `Modifier.background(color, MaterialShapes.Sunny.toShape())` at 26 dp showed a darker
+  row from the shape's middle to its first point.
 
 ### Notifications and long jobs
 

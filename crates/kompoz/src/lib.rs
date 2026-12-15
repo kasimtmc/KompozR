@@ -69,6 +69,8 @@ pub use kompoz_zoomable as zoomable;
 pub use kompoz_qr as qr;
 // (stage 19 WP-N: smooth scaling, KompozR's own)
 pub use kompoz_scaling as scaling;
+// (stage 19: KompozR's own motion components: animated indicators, slider thumbs, marked tracks)
+pub use kompoz_motion as motion;
 // (WP4b: icons)
 pub use kompoz_material_icons_extended as material_icons_extended;
 pub use kompoz_material_ripple as material_ripple;
@@ -251,6 +253,8 @@ pub mod prelude {
     pub use kompoz_qr::prelude::*;
     // (stage 19 WP-N: plyg.kompozr.scaling — SmoothScaling, fluid, AdaptiveRow…)
     pub use kompoz_scaling::prelude::*;
+    // (stage 19: dev.kompozr.motion, KompozR's own)
+    pub use kompoz_motion::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
     pub use kompoz_material3_adaptive::prelude::*;

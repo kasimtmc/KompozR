@@ -120,3 +120,38 @@ fun B() { createComposeRule() }
         ]
     );
 }
+
+#[test]
+fn kompozrs_own_apis_are_under_their_own_root() {
+    // (stage 19) KompozR's own APIs, no port's, are under `dev.kompozr`: kompoz-motion's `dev.kompozr.motion`, its
+    // names imported from there only.
+    use kompoz_kotlin::names::crate_of;
+    assert_eq!(package_of("kompoz_motion"), "dev.kompozr.motion");
+    assert_eq!(package_of("kompoz-motion"), "dev.kompozr.motion");
+    assert_eq!(crate_of("dev.kompozr.motion"), Some("kompoz_motion"));
+    assert_eq!(crate_of("plyg.kompozr.motion"), None);
+    assert!(crates().contains(&"kompoz_motion"));
+    let text = "\
+import dev.kompozr.motion.*
+import dev.kompozr.motion.SunThumb
+import dev.kompozr.motion.MarkedTrack
+fun f() {}
+";
+    assert_eq!(diagnose(text), Vec::<String>::new());
+    let text = "\
+import plyg.kompozr.motion.SunThumb
+import plyg.kompozr.material3.SunThumb
+import dev.kompozr.motion.Text
+import dev.kompozr.nothing.Thing
+fun f() {}
+";
+    assert_eq!(
+        diagnose(text),
+        [
+            "1:1: `import plyg.kompozr.motion.SunThumb`: no such package of KompozR's: use `import dev.kompozr.motion.SunThumb`",
+            "2:1: `SunThumb` isn't in `plyg.kompozr.material3`: use `import dev.kompozr.motion.SunThumb`",
+            "3:1: `Text` isn't in `dev.kompozr.motion`: use `import plyg.kompozr.material3.Text`",
+            "4:1: `import dev.kompozr.nothing.Thing`: no such package of KompozR's",
+        ]
+    );
+}
