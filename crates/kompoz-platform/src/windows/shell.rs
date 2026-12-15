@@ -377,9 +377,15 @@ impl ShellBackend for WindowsShell {
 
 /// Sets Windows' desktop services (on the UI thread).
 pub fn install() {
+    install_files();
+    kompoz_ui::shell::set_shell_backend(Some(Rc::new(WindowsShell)));
+}
+
+/// Sets Windows' folder watching and user folders alone: the files are the machine's, headless too (which opens no
+/// Explorer).
+pub(crate) fn install_files() {
     kompoz_ui::folder_watch::set_folder_watch_backend(Some(Arc::new(DirectoryChanges)));
     kompoz_ui::user_dirs::set_user_dirs_backend(Some(Arc::new(KnownFolders)));
-    kompoz_ui::shell::set_shell_backend(Some(Rc::new(WindowsShell)));
 }
 
 #[cfg(test)]

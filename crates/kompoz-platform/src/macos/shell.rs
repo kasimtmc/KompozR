@@ -310,9 +310,15 @@ impl ShellBackend for Workspace {
 
 /// Sets macOS's desktop services (on the main thread).
 pub fn install() {
+    install_files();
+    kompoz_ui::shell::set_shell_backend(Some(Rc::new(Workspace)));
+}
+
+/// Sets macOS's folder watching and user folders alone: the files are the machine's, headless too (which opens no
+/// Finder).
+pub(crate) fn install_files() {
     kompoz_ui::folder_watch::set_folder_watch_backend(Some(Arc::new(FsEvents)));
     kompoz_ui::user_dirs::set_user_dirs_backend(Some(Arc::new(SearchPaths)));
-    kompoz_ui::shell::set_shell_backend(Some(Rc::new(Workspace)));
 }
 
 #[cfg(test)]

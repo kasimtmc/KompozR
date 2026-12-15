@@ -95,7 +95,7 @@ mod notification_area;
 mod ole;
 mod pointer;
 mod settings;
-mod shell;
+pub(crate) mod shell;
 pub(crate) mod single_instance;
 mod sound_output;
 pub mod sys;

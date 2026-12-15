@@ -643,6 +643,10 @@ pub fn run_headless(config: &AppConfig, content: AppContent) -> ExitCode {
     // (stage 19: folders watched as on the platform: the files are the machine's)
     #[cfg(any(target_os = "linux", target_os = "android"))]
     crate::unix::folder_watch::install();
+    #[cfg(target_os = "macos")]
+    crate::macos::shell::install_files();
+    #[cfg(windows)]
+    crate::windows::shell::install_files();
     let platform = HeadlessPlatform::new();
     let queue = platform.queue();
     let mut windows = headless_windows(platform, config, &content);

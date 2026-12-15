@@ -53,7 +53,7 @@ mod media_tap;
 mod native_layer;
 mod notifications;
 mod services;
-mod shell;
+pub(crate) mod shell;
 mod software_choice;
 mod sound_output;
 mod sys;
