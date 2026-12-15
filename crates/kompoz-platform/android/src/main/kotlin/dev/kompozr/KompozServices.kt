@@ -8,6 +8,7 @@ import android.database.ContentObserver
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -15,6 +16,7 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
+import java.io.File
 
 /**
  * The system's services for a KompozR app (C++'s KompozActivity and KompozInput services, Compose's
@@ -25,7 +27,7 @@ import android.view.WindowManager
  * they change.
  *
  * Its methods `haptic`, `openUri`, `setKeepScreenOn`, `setContentSensitive`, `setFrameRate`, `setGestureExclusion`,
- * `dynamicColors`, `wallpaperColors` and `animatorScale` are the app's to call (by name, from the native side, on
+ * `dynamicColors`, `wallpaperColors`, `animatorScale` and `userDirectories` are the app's to call (by name, from the native side, on
  * this thread).
  */
 internal class KompozServices(private val activity: KompozActivity, private val view: KompozView) {
@@ -71,16 +73,61 @@ internal class KompozServices(private val activity: KompozActivity, private val 
 
     /** The browser, or the app for the URI's scheme; false if nothing takes it. */
     @Suppress("unused") // (the app's)
-    fun openUri(uri: ByteArray): Boolean {
+    /**
+     * Opens a URI (or a local file: an absolute path or a `file://` URI, handed over as KompozFileProvider's) with
+     * what the system has for it: 0 opened, 1 nothing opens it, 2 the file isn't there, 3 it failed (logged).
+     */
+    fun openUri(uri: ByteArray): Int {
         val text = uri.toString(Charsets.UTF_8)
         return try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(text)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
+            val parsed = Uri.parse(text)
+            val local = when {
+                text.startsWith("/") -> File(text)
+                parsed.scheme == "file" -> File(parsed.path ?: "")
+                else -> null
+            }
+            val intent = if (local != null) {
+                if (!local.exists()) return 2
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(KompozFileProvider.uriOf(activity, local), KompozFileProvider.typeOf(local))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                Intent(Intent.ACTION_VIEW, parsed)
+            }
+            activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            0
         } catch (e: ActivityNotFoundException) {
             Log.w("kompoz", "nothing opens $text")
-            false
+            1
+        } catch (e: RuntimeException) {
+            Log.w("kompoz", "$text didn't open", e)
+            3
         }
     }
+
+    /**
+     * (stage 19) The user's folders, in kompoz-ui's `UserDirectory::ALL` order (home, desktop, documents, downloads,
+     * music, pictures, videos, templates, public): the shared storage's and its public folders; "" for those Android
+     * hasn't (desktop, templates, public).
+     */
+    fun userDirectories(): Array<String> {
+        @Suppress("DEPRECATION")
+        fun public(type: String): String = Environment.getExternalStoragePublicDirectory(type).absolutePath
+        @Suppress("DEPRECATION")
+        val home = Environment.getExternalStorageDirectory().absolutePath
+        return arrayOf(
+            home,
+            "",
+            public(Environment.DIRECTORY_DOCUMENTS),
+            public(Environment.DIRECTORY_DOWNLOADS),
+            public(Environment.DIRECTORY_MUSIC),
+            public(Environment.DIRECTORY_PICTURES),
+            public(Environment.DIRECTORY_MOVIES),
+            "",
+            "",
+        )
+    }
+
 
     /** The screen kept on while the app has a `keep_screen_on` laid out. */
     @Suppress("unused") // (the app's)

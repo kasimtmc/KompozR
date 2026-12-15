@@ -370,6 +370,8 @@ impl Running {
         if self.shared.watching_clipboard.get() {
             services.watch_clipboard(true);
         }
+        // (stage 19: the user's folders and links and files opened with their answer.)
+        super::shell::install(&services);
         *self.shared.services.borrow_mut() = Some(services);
     }
 

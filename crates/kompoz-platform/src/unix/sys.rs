@@ -126,6 +126,30 @@ pub fn timerfd_read(fd: BorrowedFd<'_>) -> io::Result<u64> {
     read_u64(fd)
 }
 
+// ---- inotify ------------------------------------------------------------------------------------------------------
+
+/// An inotify instance (non-blocking, closed on exec): reading it gives the events of what it watches
+/// (`inotify_event`s: wd, mask, cookie, the name's length, the name). Linux's desktop settings followed, folders
+/// watched (Linux's and Android's: Android's `FileObserver` is inotify).
+pub fn inotify() -> io::Result<OwnedFd> {
+    // SAFETY: plain call; the flags are inotify_init1's.
+    owned(unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) })
+}
+
+/// Watches `path` for the events in `mask` (`libc::IN_CLOSE_WRITE` …); the watch's descriptor.
+pub fn inotify_add_watch(fd: BorrowedFd<'_>, path: &std::path::Path, mask: u32) -> io::Result<i32> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    // SAFETY: an open inotify fd (borrowed) and a valid C string.
+    check(unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), mask) })
+}
+
+/// Stops the watch `wd` (an `IN_IGNORED` event follows for it).
+pub fn inotify_rm_watch(fd: BorrowedFd<'_>, wd: i32) -> io::Result<()> {
+    // SAFETY: an open inotify fd (borrowed); an unknown wd is an error, not undefined behaviour.
+    check(unsafe { libc::inotify_rm_watch(fd.as_raw_fd(), wd as _) }).map(|_| ())
+}
+
 // ---- poll -------------------------------------------------------------------------------------------------------
 
 /// A file descriptor to `poll`, what to wait for on it, and what came.

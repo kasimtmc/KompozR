@@ -703,6 +703,25 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::user_dirs::UserDirectory;
+    impl ::kompoz_runtime::kt::KtToString for UserDirectory {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Home => "Home",
+                Self::Desktop => "Desktop",
+                Self::Documents => "Documents",
+                Self::Downloads => "Downloads",
+                Self::Music => "Music",
+                Self::Pictures => "Pictures",
+                Self::Videos => "Videos",
+                Self::Templates => "Templates",
+                Self::Public => "Public",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::window::WindowBehavior;
     impl ::kompoz_runtime::kt::KtToString for WindowBehavior {
         fn kt_write(&self, out: &mut String) {

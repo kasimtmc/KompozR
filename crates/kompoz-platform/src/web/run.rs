@@ -68,6 +68,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     super::media_session::install();
     // (FileKit's picked files and downloads: the page's.)
     super::filekit::install();
+    // (stage 19: links opened with their answer: window.open.)
+    super::shell::install();
     let canvas = kompoz_web::page_object("kompoz.canvas");
     let gpu = kompoz_web::page_object("gpu.device");
     let shared = Shared::new(canvas, gpu);

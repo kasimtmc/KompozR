@@ -4,11 +4,15 @@
 //! reads (Matroska/WebM, MP4, Ogg, IVF; FLAC, MP3, WAV) and whose video is AV1, VP9, VP8 or Theora or whose sound
 //! is Opus, Vorbis, FLAC, MPEG audio or PCM, on kompoz-media-engine's own engine (`software_video::SoftwareEngine`:
 //! KompozR's demuxers and decoders; the sound decoded and not heard — headless has no output —, on a clock at real
-//! time), as the app's extension renderer mode allows. Any other media fails to open
-//! with the framework's text for it ([`Strings::video_player_unavailable`](kompoz_ui::strings::Strings), in the
-//! app's language) — rather than an engine pretending to play.
+//! time), as the app's extension renderer mode allows. Since stage 19 the other local media (H.264, HEVC, AAC, …: what
+//! only a platform decodes) play on the clock (`clocked::ClockedEngine`): their length, picture size and tracks read
+//! from their headers, their position moving with the frames, a dark picture of their shape — what an app's headless
+//! runs and scripts lay out and step through as on a device. What can't be read (a URL, a missing file, no media)
+//! fails to open with the framework's text for it ([`Strings::video_player_unavailable`](kompoz_ui::strings::Strings),
+//! in the app's language).
 
 use kompoz_media_engine::ExtensionRendererMode;
+use kompoz_media_engine::clocked::ClockedEngine;
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionListener, UnavailableEngine,
     set_playback_engine_factory,
@@ -17,9 +21,10 @@ use kompoz_media_engine::software_video::SoftwareEngine;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-/// KompozR's own engine for the media it plays, the unavailable one for the others.
+/// KompozR's own engine for the media it plays, the clock for the other local ones, the unavailable one for the rest.
 struct HeadlessEngine {
     software: Option<SoftwareEngine>,
+    clocked: Rc<ClockedEngine>,
 }
 
 impl HeadlessEngine {
@@ -43,9 +48,13 @@ impl PlaybackEngine for HeadlessEngine {
         listener: SessionListener,
         headers: &BTreeMap<String, String>,
     ) -> Rc<dyn PlaybackSession> {
-        match self.ours(uri) {
-            Some(software) => software.open(uri, listener, headers),
-            None => HeadlessEngine::unavailable().open(uri, listener, headers),
+        if let Some(software) = self.ours(uri) {
+            return software.open(uri, listener, headers);
+        }
+        if self.clocked.knows(uri, headers) {
+            self.clocked.open(uri, listener, headers)
+        } else {
+            HeadlessEngine::unavailable().open(uri, listener, headers)
         }
     }
 
@@ -59,13 +68,20 @@ impl PlaybackEngine for HeadlessEngine {
     }
 }
 
+/// The engine on the clock, decoding its pictures where KompozR's own decoders may.
+fn clocked(ours: bool) -> Rc<ClockedEngine> {
+    let engine = ClockedEngine::new();
+    engine.set_plain_frames(!ours);
+    engine
+}
+
 /// Sets the engine maker (on the UI thread, as the platform starts). The unavailable engine's text is taken at each
 /// open, so it follows `KOMPOZ_LANGUAGE` as the app's texts do.
 pub(crate) fn install() {
     set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
         let ours = config.extension_renderer_mode != ExtensionRendererMode::OFF;
         let software = ours.then(|| SoftwareEngine::new(config));
-        Rc::new(HeadlessEngine { software }) as Rc<dyn PlaybackEngine>
+        Rc::new(HeadlessEngine { software, clocked: clocked(ours) }) as Rc<dyn PlaybackEngine>
     })));
 }
 
@@ -85,7 +101,10 @@ mod tests {
         let config = EngineConfig { extension_renderer_mode: mode, ..EngineConfig::default() };
         let software = (mode != ExtensionRendererMode::OFF).then(|| SoftwareEngine::new(&config));
         let dispatcher = Dispatcher::new();
-        let p = MediaPlaybackState::with_engine(Rc::new(HeadlessEngine { software }), &dispatcher);
+        let p = MediaPlaybackState::with_engine(
+            Rc::new(HeadlessEngine { software, clocked: clocked(mode != ExtensionRendererMode::OFF) }),
+            &dispatcher,
+        );
         kompoz_runtime::named_args!(p.open_uri(uri, initializeplayer_state = InitialPlayerState::PAUSE));
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(20) && !p.has_media() && p.error().is_none() {
@@ -96,8 +115,9 @@ mod tests {
     }
 
     /// (stage 18) The headless platform plays what KompozR decodes itself — AV1, VP9, VP8, Theora, and Vorbis
-    /// (Theora's sound here) in the containers it reads — the same on every machine; other media (H.264 here) and every media with the mode OFF fail with
-    /// the framework's text, as before; thumbnails of its media are decoded.
+    /// (Theora's sound here) in the containers it reads — the same on every machine; (stage 19) other local media
+    /// (H.264 here), and every media with the mode OFF, on the clock: ready, their size and length known; what is no
+    /// media fails with the framework's text; thumbnails of its media are decoded.
     #[test]
     fn kompozr_plays_its_own_codecs_headless() {
         kompoz_runtime::set_ui_thread();
@@ -113,14 +133,23 @@ mod tests {
             p.dispose();
         }
         let (_d, p) = opened(ExtensionRendererMode::ON, &media("clip.mp4"));
-        let unavailable = crate::system::app_strings().video_player_unavailable;
-        assert!(format!("{:?}", p.error()).contains(unavailable.as_str()), "H.264: {:?}", p.error());
-        assert!(!p.has_media());
+        assert_eq!(p.error(), None, "H.264");
+        assert!(p.has_media() && p.video_width() > 0 && p.duration_ms() > 0, "H.264: on the clock");
         p.dispose();
         let (_d, p) = opened(ExtensionRendererMode::OFF, &media("sw-vp9.webm"));
-        assert!(p.error().is_some() && !p.has_media(), "OFF: not played");
+        assert!(p.error().is_none() && p.has_media(), "OFF: on the clock");
+        assert_eq!((p.video_width(), p.video_height()), (160, 96));
         p.dispose();
-        let engine = HeadlessEngine { software: Some(SoftwareEngine::new(&EngineConfig::default())) };
+        let text = std::env::temp_dir().join(format!("kompoz-not-media-{}.mp4", std::process::id()));
+        std::fs::write(&text, "this is not a media").expect("a file");
+        let (_d, p) = opened(ExtensionRendererMode::ON, &text.display().to_string());
+        let _ = std::fs::remove_file(&text);
+        let unavailable = crate::system::app_strings().video_player_unavailable;
+        assert!(format!("{:?}", p.error()).contains(unavailable.as_str()), "no media: {:?}", p.error());
+        assert!(!p.has_media());
+        p.dispose();
+        let engine =
+            HeadlessEngine { software: Some(SoftwareEngine::new(&EngineConfig::default())), clocked: clocked(true) };
         let decode = engine.frame_decoder().expect("thumbnails");
         let frame = decode(&media("sw-vp9.webm"), 1_000, &BTreeMap::new()).expect("a thumbnail");
         assert_eq!((frame.width, frame.height), (160, 96));

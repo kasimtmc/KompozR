@@ -29,6 +29,7 @@
 pub mod application;
 mod desktop_popup;
 mod dialog;
+pub mod fullscreen;
 pub mod menu;
 mod popup;
 pub mod tray;
@@ -52,6 +53,7 @@ pub use desktop_popup::{
     remember_popup_position_provider_at_position,
 };
 pub use dialog::{Dialog, DialogProperties};
+pub use fullscreen::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
 pub use popup::{AlignmentOffsetPositionProvider, Popup, PopupPositionProvider, PopupProperties};
 
 use crate::graphics_context::GraphicsContext;

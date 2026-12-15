@@ -104,12 +104,22 @@ Sunucuyu KompozR'ın kopyasında `cargo install --path crates/kompoz-lsp` ile de
 `cargo xtask package <platform>`, uygulamanın `[package.metadata.kompoz]` bilgisinden (adı, kimliği, simgeleri, menü kategorileri) dağıtacağınız paketleri yapar; `--check` her paketi bir kullanıcının alacağı biçimde çalıştırır:
 
 ```bash
-cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak
+cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak, .deb, .rpm, bir AUR paketi
 cargo xtask package windows --package my-app   # .zip (program, dosyaları, GPU sürücüsü olmayan bilgisayarlar için Vulkan yükleyicisi ve lavapipe)
 cargo xtask package macos --package my-app     # .app, geçici (ad hoc) imzalı; .zip ve .dmg olarak
 cargo xtask package android --package my-app   # hata ayıklama anahtarıyla imzalı bir APK
 cargo xtask package web --package my-app       # sayfa ve dosyaları, .zip olarak
 ```
+
+Linux'ta .deb (dpkg-deb), .rpm (rpmbuild) ve AUR paketi (PKGBUILD'i ile .SRCINFO'su, Arch'ta makepkg ile yapılır) uygulamayı /usr altına kurar ve sistemden neye gerek duyduğunu söyler: Vulkan yükleyicisi, ekranın kitaplıkları, mpv ile oynatıyorsa libmpv. Her biri aracının olduğu yerde yapılır (`--deb`, `--rpm`, `--aur` onu şart koşar; `--no-deb` … dışarıda bırakır). Masaüstü girdisi uygulamanın neyi açtığını ve birkaç dosyanın ona bir kerede nasıl verildiğini ("Birlikte aç") bildirimden söyler:
+
+```toml
+[package.metadata.kompoz]
+mime_types = ["image/png", "image/jpeg", "x-scheme-handler/myapp"]
+opens = "uris"   # Exec=my-app %U; "files": %F (türler arasında bir şema yoksa varsayılan)
+```
+
+libmpv ile oynatan bir uygulama (`kompoz::mpv`) onu AppImage'ında ve Flatpak'ında, masaüstünde olmayan gereksinimleriyle birlikte programının yanında taşır (`lib/<paket>/mpv/`, KompozR önce onu yükler); .deb, .rpm ve AUR paketi sistemin libmpv'sine bağlıdır (bildirimdeki `mpv = true` ya da `false` programın söylediğinin yerine geçer).
 
 Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz: bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın.
 

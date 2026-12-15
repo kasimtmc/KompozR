@@ -4413,7 +4413,12 @@ class WebPlatform {
                 this.dragImage = { canvas, x: x / ratio, y: y / ratio };
             },
             web_open_uri: (p, l) => {
-                window.open(s(p, l), "_blank", "noopener");
+                // (not "noopener": window.open then answers null whether it opened or not; the opener is let go
+                // here instead)
+                const opened = window.open(s(p, l), "_blank");
+                if (!opened) return 0;
+                opened.opener = null;
+                return 1;
             },
             web_vibrate: (ms) => {
                 if (navigator.vibrate) navigator.vibrate(ms);

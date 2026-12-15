@@ -41,6 +41,7 @@ mod kotlin {
     kompoz_file!("kt/platform/media_probe.kt");
     kompoz_file!("kt/platform/software_decoders.kt");
     kompoz_file!("kt/platform/mpv.kt");
+    kompoz_file!("kt/platform/desktop_services.kt");
 }
 
 #[path = "../rs/platform/authentication.rs"]
@@ -49,6 +50,8 @@ mod authentication;
 mod clipboard;
 #[path = "../rs/platform/clipboard_watch.rs"]
 mod clipboard_watch;
+#[path = "../rs/platform/desktop_services.rs"]
+mod desktop_services;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
 #[path = "../rs/platform/files.rs"]
@@ -877,6 +880,119 @@ fn mpv_rust() {
     mpv_plays(kompozable_lambda!(|| mpv::MpvScreen(TEST_SOURCE.to_string())));
 }
 
+/// (stage 19) A folder's events, a file shown in its folder, the user's Downloads: the test's own backends (what a
+/// platform gives); the window's full screen: a window state of the test's.
+mod desktop {
+    use kompoz::ui::folder_watch::{FolderEventSink, FolderWatchBackend, FolderWatchError, FolderWatchHandle};
+    use kompoz::ui::shell::{ShellAnswer, ShellBackend};
+    use kompoz::ui::user_dirs::{UserDirectory, UserDirsBackend};
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    pub struct Folders(pub Mutex<Vec<FolderEventSink>>);
+    struct Watch;
+    impl FolderWatchHandle for Watch {}
+    impl FolderWatchBackend for Folders {
+        fn watch(
+            &self,
+            _: &Path,
+            _: bool,
+            sink: FolderEventSink,
+        ) -> Result<Box<dyn FolderWatchHandle>, FolderWatchError> {
+            self.0.lock().unwrap().push(sink);
+            Ok(Box::new(Watch))
+        }
+    }
+
+    pub struct Dirs;
+    impl UserDirsBackend for Dirs {
+        fn directory(&self, dir: UserDirectory) -> Option<PathBuf> {
+            (dir == UserDirectory::Downloads).then(|| PathBuf::from("/home/test/Downloads"))
+        }
+    }
+
+    #[derive(Default)]
+    pub struct Shell(pub std::cell::RefCell<Vec<PathBuf>>);
+    impl ShellBackend for Shell {
+        fn show_in_folder(&self, paths: &[PathBuf], answer: ShellAnswer) {
+            self.0.borrow_mut().extend(paths.iter().cloned());
+            answer.give(Ok(()));
+        }
+        fn open(&self, _: &str, answer: ShellAnswer) {
+            answer.give(Ok(()));
+        }
+    }
+}
+
+fn inbox(kotlin: bool) {
+    use kompoz::ui::folder_watch::{FolderEvent, set_folder_watch_backend};
+    use kompoz::ui::window::{WindowFullscreen, WindowPlacement, WindowState};
+    let folders = std::sync::Arc::new(desktop::Folders::default());
+    set_folder_watch_backend(Some(folders.clone()));
+    kompoz::ui::user_dirs::set_user_dirs_backend(Some(std::sync::Arc::new(desktop::Dirs)));
+    let shell = Rc::new(desktop::Shell::default());
+    kompoz::ui::shell::set_shell_backend(Some(shell.clone()));
+    let state = WindowState::default();
+    let fullscreen = WindowFullscreen::new(state.clone(), true);
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        KompozitionLocalProvider(&[LocalWindowFullscreen.provides(fullscreen.clone())], move || {
+            if kotlin {
+                kotlin::Inbox("/inbox".to_string());
+            } else {
+                desktop_services::Inbox("/inbox".to_string());
+            }
+        });
+    }));
+    // (a text drawn on several lines (a long temporary path: Windows') read whole, spaces aside; a slow machine given
+    // five of the rule's waits; what was drawn told if it never shows)
+    let squeezed = |t: &str| t.split_whitespace().collect::<String>();
+    let drawn = || squeezed(&rule.drawn_texts().concat());
+    let shows = |text: &str| {
+        for _ in 0..5 {
+            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.wait_until(|| drawn().contains(&squeezed(text)))
+            }));
+            if waited.is_ok() {
+                return;
+            }
+        }
+        panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+    };
+    shows("Downloads: /home/test/Downloads");
+    let sink = folders.0.lock().unwrap().first().cloned().expect("the folder watched");
+    // (a file that is there: one shown in its folder must be)
+    let dir = std::env::temp_dir().join(format!("kompozr-guide-inbox-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("a.txt");
+    std::fs::write(&file, "a").unwrap();
+    sink.send(FolderEvent::Created(file.clone()));
+    sink.send(FolderEvent::Modified(file.clone()));
+    shows(&format!("Added {}", file.display()));
+    assert!(!rule.drawn_texts().iter().any(|t| t.starts_with("Changed")), "a burst's events joined");
+    rule.on_node_with_text("Show the newest").perform_click();
+    shows("Shown");
+    assert_eq!(*shell.0.borrow(), [file]);
+    rule.on_node_with_text("Full screen").perform_click();
+    shows("Leave full screen");
+    assert_eq!(state.placement(), WindowPlacement::Fullscreen);
+    rule.on_node_with_text("Leave full screen").perform_click();
+    shows("Full screen");
+    assert_eq!(state.placement(), WindowPlacement::Floating);
+    drop(rule);
+    let _ = std::fs::remove_dir_all(&dir);
+    set_folder_watch_backend(None);
+    kompoz::ui::user_dirs::set_user_dirs_backend(None);
+    kompoz::ui::shell::set_shell_backend(None);
+}
+
+fn desktop_services_kotlin() {
+    inbox(true);
+}
+fn desktop_services_rust() {
+    inbox(false);
+}
+
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
@@ -916,4 +1032,6 @@ guide_examples::checks!(
     software_decoders_rust,
     mpv_kotlin,
     mpv_rust,
+    desktop_services_kotlin,
+    desktop_services_rust,
 );

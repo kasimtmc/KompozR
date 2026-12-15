@@ -53,6 +53,7 @@ mod media_tap;
 mod native_layer;
 mod notifications;
 mod services;
+pub(crate) mod shell;
 mod software_choice;
 mod sound_output;
 mod storage_volumes;
@@ -123,6 +124,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     keychain::install();
     // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)
     storage_volumes::install();
+    // (stage 19: folders watched, the user's folders, Finder and the handlers with their answer.)
+    shell::install();
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

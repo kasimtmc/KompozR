@@ -842,9 +842,91 @@ fn subtitle_tracks_are_values() {
     assert!(text.contains("English") && text.contains("en") && text.contains("subtitles/en.vtt"));
 }
 
+// ---- (stage 19) The engine on the clock ----
+
+/// A player of the clocked engine's (no platform engine: a test rule's thread), its frames shown in a surface.
+fn clocked_rule() -> (KompozTestRule, Slot) {
+    let slot: Slot = Rc::default();
+    let s = slot.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let state = remember_video_player_state();
+        *s.borrow_mut() = Some(state.clone());
+        VideoPlayerSurface(state.clone(), modifier = Modifier.size_wh(200.dp(), 100.dp()).test_tag("yüzey"));
+    }));
+    (rule, slot)
+}
+
+/// With no platform engine, a test's media play on its clock: an H.264 file (what no KompozR decoder reads) is ready
+/// with its length and size from its header, its position follows the rule's clock at the rate asked, a pause keeps
+/// it, a seek lands where asked, its end is reported once reached; a URL it can't read fails, one it was given plays.
+fn with_no_engine_media_play_on_the_test_clock() {
+    set_playback_engine_factory(None);
+    let (rule, slot) = clocked_rule();
+    let p = state_of(&slot);
+    let clip = format!("{}/../kompoz-platform/tests/media/clip.mp4", env!("CARGO_MANIFEST_DIR"));
+    let ended = Rc::new(std::cell::Cell::new(0));
+    let e = ended.clone();
+    p.set_on_playback_ended(Some(Rc::new(move || e.set(e.get() + 1))));
+    rule.main_clock().set_auto_advance(false);
+    open(&p, &clip);
+    rule.main_clock().advance_time_by(100);
+    assert!(p.has_media() && p.error().is_none(), "{:?}", p.error());
+    assert_eq!(p.duration(), 3.0);
+    assert_eq!(p.aspect_ratio(), 320.0 / 240.0);
+    assert!(
+        p.tracks().iter().any(|t| t.r#type == TrackType::VIDEO && t.width == 320 && t.selected),
+        "{:?}",
+        p.tracks()
+    );
+    assert_eq!(p.tracks().iter().filter(|t| t.r#type == TrackType::AUDIO).count(), 2);
+    assert!(p.is_playing(), "a media opened plays");
+    let before = p.current_time();
+    rule.main_clock().advance_time_by(1000);
+    let moved = p.current_time() - before;
+    assert!((0.85..=1.15).contains(&moved), "a second of the clock: {moved}");
+    p.pause();
+    rule.main_clock().advance_time_by(500);
+    let paused = p.current_time();
+    rule.main_clock().advance_time_by(500);
+    assert_eq!(p.current_time(), paused, "paused");
+    p.seek_to(500.0); // (of the slider's 1000: half way)
+    rule.main_clock().advance_time_by(100);
+    assert!((p.current_time() - 1.5).abs() < 0.05, "seeked: {}", p.current_time());
+    p.set_playback_speed(2.0);
+    p.play();
+    rule.main_clock().advance_time_by(500);
+    assert!((p.current_time() - 2.5).abs() < 0.15, "twice as fast: {}", p.current_time());
+    rule.main_clock().advance_time_by(1000);
+    assert!(!p.is_playing() && ended.get() == 1, "ended: {} {}", p.is_playing(), ended.get());
+    // A dark picture of its shape (4:3, fitted in the 200 × 100 surface) is drawn.
+    rule.main_clock().set_auto_advance(true);
+    assert!(wait_until(&rule, || !rule.draw().drawn_images.is_empty()), "a picture is drawn");
+    let canvas = rule.draw();
+    assert_eq!(canvas.drawn_images[0].pixels()[..4], [16, 16, 16, 255]);
+    let d = canvas.image_destinations[0];
+    assert!((d.width() / d.height() - 4.0 / 3.0).abs() < 0.01 && d.height() == 100.0, "{d:?}");
+    // What it can't read fails; a URL given to an engine installed plays.
+    open(&p, "https://example.org/a.mp4");
+    rule.wait_for_idle();
+    assert!(p.error().is_some() && !p.has_media());
+    drop(rule);
+    let engine = kompoz_media_engine::clocked::ClockedEngine::new();
+    engine
+        .with_media("https://example.org/a.mp4", kompoz_media_engine::clocked::ClockedMedia::video(90_000, 1920, 1080));
+    engine.install();
+    let (rule, slot) = clocked_rule();
+    let p = state_of(&slot);
+    open(&p, "https://example.org/a.mp4");
+    rule.wait_for_idle();
+    assert!(p.has_media() && p.duration() == 90.0 && p.aspect_ratio() == 16.0 / 9.0, "{:?}", p.error());
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
+        ("with_no_engine_media_play_on_the_test_clock", with_no_engine_media_play_on_the_test_clock),
         ("a_new_state_says_nothing_is_open", a_new_state_says_nothing_is_open),
         ("volume_loop_and_fullscreen", volume_loop_and_fullscreen),
         ("an_error_is_kept_until_cleared", an_error_is_kept_until_cleared),

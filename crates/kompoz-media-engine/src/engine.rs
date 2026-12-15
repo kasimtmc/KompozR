@@ -868,8 +868,8 @@ kompoz_runtime::tls::thread_local! {
     static FACTORY: RefCell<Option<PlaybackEngineFactory>> = const { RefCell::new(None) };
 }
 
-/// Sets the platform's engine maker (the platform as it starts; a test's own), on the UI thread; none: opening a
-/// media fails, saying there is no engine.
+/// Sets the platform's engine maker (the platform as it starts; a test's own), on the UI thread; none: the media
+/// play on the clock ([`ClockedEngine`](crate::clocked::ClockedEngine), stage 19: a test rule's thread).
 pub fn set_playback_engine_factory(factory: Option<PlaybackEngineFactory>) {
     FACTORY.with(|f| *f.borrow_mut() = factory);
 }
@@ -885,12 +885,19 @@ pub fn has_playback_engine() -> bool {
     has_playback_engine_factory() && make_playback_engine(&EngineConfig::default()).plays()
 }
 
-/// An engine of the platform's maker for `config`, or one saying there is none.
+/// An engine of the platform's maker for `config`; without one (stage 19: a test rule's thread, no platform started),
+/// the engine on the clock ([`ClockedEngine`](crate::clocked::ClockedEngine)): the media an app's headless tests
+/// open play — their length and picture read from their headers, their position moving with the test's clock —
+/// rather than failing.
 pub fn make_playback_engine(config: &EngineConfig) -> Rc<dyn PlaybackEngine> {
     let factory = FACTORY.with(|f| f.borrow().clone());
     match factory {
         Some(make) => make(config),
-        None => Rc::new(UnavailableEngine::new("no media engine was set for this platform")),
+        None => {
+            let engine = crate::clocked::ClockedEngine::new();
+            engine.set_plain_frames(config.extension_renderer_mode == crate::types::ExtensionRendererMode::OFF);
+            engine
+        }
     }
 }
 

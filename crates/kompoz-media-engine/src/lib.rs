@@ -17,13 +17,15 @@
 //! The platform's engine only plays (the [`engine`] module's contract, set by kompoz-platform: GStreamer on Linux,
 //! loaded at run time; Media Foundation's media engine on Windows; AVFoundation on macOS; Media3's ExoPlayer or
 //! KompozR's own MediaCodec engine on Android; an HTML `<video>` on the web). [`test_engine`] is a scripted engine for
-//! tests.
+//! tests; [`clocked`] plays on the UI thread's clock without a device (stage 19: a thread with no platform engine's,
+//! an app's headless tests).
 
 #![allow(non_snake_case)]
 
 pub mod audio;
 #[cfg(not(target_family = "wasm"))]
 pub mod bridge;
+pub mod clocked;
 pub mod codec_mime;
 pub mod downloads;
 pub mod engine;

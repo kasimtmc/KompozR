@@ -60,7 +60,7 @@ pub fn likes_are_counted() {
 Kuralın verdikleri:
 
 - **Bulucular**: `on_node_with_text`, `on_node_with_tag` (`Modifier.testTag`), `on_node_with_content_description`, eşleyicilerle `on_node(matcher)` (`has_text`, `is_toggleable`, `is_heading`, `has_click_action`…), `on_all_nodes_…`.
-- **Eylemler**: `perform_click`, `perform_text_input`, `perform_scroll_to`, `perform_touch_input`, `perform_mouse_input`, `perform_key_input`, anlam eylemleri.
+- **Eylemler**: `perform_click`, `perform_text_input`, `perform_scroll_to`, `perform_touch_input`, `perform_mouse_input`, `perform_key_input`, anlam eylemleri. Farenin tıklamaları ve tekerlek dönüşleri kendi kapsamında basılı tutulan değiştirici tuşları alır (`key_down(Key::CtrlLeft)`, `with_key_down(Key::ShiftLeft, |m| m.scroll(…))`: bir Ctrl+tıklama, bir Shift+tekerlek), tuş kapsamı da `=`, `+`, `-` ve öteki noktalama tuşlarını adlandırır (Ctrl+= ve Ctrl+- yakınlaştırma).
 - **Doğrulamalar**: `assert_exists`, `assert_is_displayed`, `assert_text_equals`, `assert_is_on`/`assert_is_off`, `assert_is_enabled`, sınırlar (`get_unclipped_bounds_in_root`).
 - **Saat**: her bulucu arayüz boşa çıkana dek bekler, bu sırada kare saati kendiliğinden ilerler. Bir animasyonu yarı yolda denetlemek için bunu kapatın (`main_clock().set_auto_advance(false)`) ve saati elle ilerletin (`main_clock().advance_time_by(150)`).
 - **Çizilenler**: `rule.draw()` kareyi GPU'suz kaydeder: metinleri, renkleri, şekilleri, resimleri.
@@ -68,4 +68,6 @@ Kuralın verdikleri:
 
 Oluşturma tek iş parçacığında çalışır; bu yüzden bir sınama dosyası sınamalarını art arda çalıştırır: `Cargo.toml`'da ona `harness = false` verin ve onları çağıran bir `main` yazın (önce `set_ui_thread()`), bu rehberin örneklerinin yaptığı gibi (`docs/guide/examples/src/lib.rs`).
 
-Bütün programlar için `KOMPOZ_HEADLESS=1` bir uygulamayı ekransız çalıştırır, `KOMPOZ_SCRIPT` onu yönetir (`wait 30; click 70 70; shot after.png; quit`): görüntüler gerçek çiziciyle çizilir (sürekli tümleştirmede lavapipe) ve onaylanmış resimlerle karşılaştırılır.
+Bütün programlar için `KOMPOZ_HEADLESS=1` bir uygulamayı ekransız çalıştırır, `KOMPOZ_SCRIPT` onu yönetir (`wait 30; click 70 70; shot after.png; quit`; farenin bir komutu önce değiştirici tuşları alır, `click ctrl 70 70`, `wheel shift 70 70 0 -3`, `key ctrl+=` de bir kısayola basar): görüntüler gerçek çiziciyle çizilir (sürekli tümleştirmede lavapipe) ve onaylanmış resimlerle karşılaştırılır.
+
+Medyalar testlerde de oynar: hiçbir platform motorunun oynatmadığı yerde (başsız çalışma, bir testin kuralı) bir video ya da ses testin saatiyle oynar (`kompoz_media_engine::clocked`): süresi, resim boyutu ve izleri KompozR'ca okunur, konumu saatle ilerler (bir oynatıcı gibi duraklar, atlar, başka bir hızda oynar, biter), kareleri KompozR'ın çözdüğü yerde (VP8, VP9, AV1, Theora) kendi çözümüdür, yoksa biçiminde koyu bir resimdir. Bir test saati ilerletir ve denetimleri sınar; `ClockedEngine::with_media` arkasında dosya olmayan bir adresi tanımlar.

@@ -364,7 +364,7 @@ impl PlatformCallbacks for WebCallbacks {
     }
 
     fn open_uri(&self, uri: &str) {
-        sys::open_uri(uri);
+        let _ = sys::open_uri(uri);
     }
 
     /// The app's drag began: its icon drawn and read back now (WebGPU reads back a turn later), for the page's drag a

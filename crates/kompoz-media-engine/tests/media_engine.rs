@@ -1231,16 +1231,22 @@ fn video_metadata() {
     assert!(original.to_string().starts_with("VideoMetadata(title=Original Video, duration=180000"));
 }
 
-/// (KompozR's own) Without a platform engine, opening fails with an error saying so; a test engine installed is
-/// what `create_media_playback_state` opens through.
-fn the_platforms_engine_or_an_error_saying_there_is_none() {
+/// (KompozR's own) Without a platform engine, media play on the clock (stage 19: `clocked`): a file there plays, one
+/// that isn't fails with a source error; a test engine installed is what `create_media_playback_state` opens through.
+fn the_platforms_engine_or_the_clock() {
     let dispatcher = Dispatcher::new();
     dispatcher.make_main();
     set_playback_engine_factory(None);
     let p = kompoz_runtime::named_args!(create_media_playback_state());
     open(&p, "a.mp4", PLAY);
     dispatcher.run_ready();
-    assert!(matches!(p.error(), Some(VideoPlayerError::UnknownError { .. })), "{:?}", p.error());
+    assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "{:?}", p.error());
+    p.dispose();
+    let p = kompoz_runtime::named_args!(create_media_playback_state());
+    open(&p, &format!("{}/../kompoz-platform/tests/media/tone.flac", env!("CARGO_MANIFEST_DIR")), PLAY);
+    dispatcher.run_ready();
+    assert!(p.error().is_none() && p.has_media() && p.duration_ms() == 1500, "{:?}", p.error());
+    assert_eq!(p.video_width(), 0, "a sound");
     p.dispose();
     let engine = TestEngine::new();
     engine.install();
@@ -1346,10 +1352,7 @@ fn main() {
         ),
         ("video_player_errors", video_player_errors),
         ("video_metadata", video_metadata),
-        (
-            "the_platforms_engine_or_an_error_saying_there_is_none",
-            the_platforms_engine_or_an_error_saying_there_is_none,
-        ),
+        ("the_platforms_engine_or_the_clock", the_platforms_engine_or_the_clock),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();

@@ -34,6 +34,7 @@ pub mod authentication;
 pub mod camera;
 pub mod file_dialog;
 pub mod focus;
+pub mod folder_watch;
 pub mod graphics_context;
 // (stage 18 H) Haptic patterns, their players, ready-made effects, the platform's contract.
 pub mod haptics;
@@ -55,6 +56,7 @@ pub mod platform_text_layout;
 // (stage 19 E) The system's secret store: SecretStore, the platform's SecretBackend.
 pub mod secret_store;
 pub mod semantics;
+pub mod shell;
 pub mod single_instance;
 pub mod spatial;
 pub mod state;
@@ -65,6 +67,7 @@ pub mod text_input;
 // (WP4a: tooling preview)
 pub mod tooling;
 pub mod unit;
+pub mod user_dirs;
 pub mod util;
 pub mod window;
 

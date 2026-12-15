@@ -45,7 +45,7 @@ mod imports {
         pub(super) fn web_transfer_data(transfer: u32, item: u32) -> i32;
         pub(super) fn web_drag_out(actions: u32) -> u32;
         pub(super) fn web_drag_image(rgba: *const u8, length: usize, width: u32, height: u32, x: f64, y: f64);
-        pub(super) fn web_open_uri(uri: *const u8, length: usize);
+        pub(super) fn web_open_uri(uri: *const u8, length: usize) -> u32;
         pub(super) fn web_vibrate(ms: u32);
         pub(super) fn web_can_vibrate() -> u32;
         pub(super) fn web_vibrate_pattern(numbers: *const u8, length: usize) -> u32;
@@ -1206,9 +1206,10 @@ pub fn drag_out(actions: u32) -> bool {
     unsafe { imports::web_drag_out(actions) != 0 }
 }
 
-pub fn open_uri(uri: &str) {
+/// `uri` opened in a new tab; whether the browser opened it (not: a pop-up blocked).
+pub fn open_uri(uri: &str) -> bool {
     // SAFETY: the import reads `uri.len()` bytes at its pointer, which are the string's.
-    unsafe { imports::web_open_uri(uri.as_ptr(), uri.len()) }
+    unsafe { imports::web_open_uri(uri.as_ptr(), uri.len()) != 0 }
 }
 
 pub fn vibrate(ms: u32) {

@@ -6,7 +6,7 @@
 //! Files may be damaged or hostile: nothing here panics, every loop moves on through the file, every step reads a
 //! bounded part of it, and no size a file says is allocated unchecked.
 
-mod frames;
+pub(crate) mod frames;
 pub(crate) mod matroska;
 pub(crate) mod ts;
 

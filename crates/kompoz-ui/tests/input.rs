@@ -882,6 +882,49 @@ fn mouse_input_injected_on_a_node_hovers_presses_and_scrolls_it() {
     );
 }
 
+/// (stage 19) Modifier keys held in a mouse gesture (KompozR's `key_down` / `with_key_down` in the mouse's scope), or
+/// left down by a `perform_key_input`: its presses and the wheel's turns carry them, none after they are let go.
+fn mouse_input_injected_with_modifier_keys_carries_them() {
+    let log = new_log();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let record = |label: &'static str, log: &Log| {
+            let log = log.clone();
+            move |_: &AwaitPointerEventScope, e: &PointerEvent| {
+                let m = e.keyboard_modifiers;
+                let held: String =
+                    [("ctrl", m.is_ctrl_pressed()), ("shift", m.is_shift_pressed()), ("alt", m.is_alt_pressed())]
+                        .iter()
+                        .filter(|(_, on)| *on)
+                        .map(|(n, _)| format!(" {n}"))
+                        .collect();
+                push(&log, format!("{label}{held}"));
+            }
+        };
+        Box(modifier = Modifier
+            .size(100.dp())
+            .test_tag("hedef")
+            .on_pointer_event(PointerEventType::Press, on_event = record("basış", &l))
+            .on_pointer_event(PointerEventType::Scroll, on_event = record("kaydırma", &l)));
+    }));
+    let node = rule.on_node_with_tag("hedef");
+    node.perform_mouse_input(|m| {
+        m.with_key_down(Key::CtrlLeft, |m| m.click());
+        m.with_keys_down(&[Key::ShiftLeft, Key::AltLeft], |m| m.click());
+        m.key_down(Key::CtrlLeft);
+        m.scroll(1.0);
+        assert!(m.is_key_down(Key::CtrlLeft));
+        m.key_up(Key::CtrlLeft);
+        m.click();
+    });
+    // Held by a key scope, then a mouse scope's click: Ctrl too (Compose's way, the keys left down carry over).
+    node.perform_key_input(|k| k.key_down(Key::CtrlRight));
+    node.perform_mouse_input(|m| m.click());
+    node.perform_key_input(|k| k.key_up(Key::CtrlRight));
+    node.perform_mouse_input(|m| m.click());
+    assert_eq!(taken(&log), ["basış ctrl", "basış shift alt", "kaydırma ctrl", "basış", "basış ctrl", "basış"]);
+}
+
 /// A platform that writes down the cursors it is told.
 struct Cursors(Rc<RefCell<Vec<PointerIcon>>>);
 
@@ -1429,6 +1472,7 @@ tests!(
     pointer_events_enter_move_exit_press_release_and_scroll,
     a_mouse_pressed_where_it_did_not_move_goes_where_it_is_pressed,
     mouse_input_injected_on_a_node_hovers_presses_and_scrolls_it,
+    mouse_input_injected_with_modifier_keys_carries_them,
     pointer_hover_icon_picks_the_innermost_say_unless_overridden,
     a_stylus_hovers_touches_with_pressure_and_goes,
     velocity_tracker_measures_the_last_stretch,

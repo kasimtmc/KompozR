@@ -164,6 +164,8 @@ pub(crate) static RENAMED: &[(&str, &str, &str)] = &[
     ("kompoz_ui", "StorageVolumeChange", "StorageVolumeChange"),
     ("kompoz_ui", "StorageVolumeKind", "StorageVolumeKind"),
     ("kompoz_ui", "StorageVolumeState", "StorageVolumeState"),
+    ("kompoz_ui", "UserDirectory", "UserDirectory"),
+    ("kompoz_ui", "WindowFullscreen", "WindowFullscreen"),
     ("kompoz_ui", "WindowManagerLayoutParams", "WindowManager.LayoutParams"),
     ("kompoz_vico", "AbsoluteScroll", "Scroll.Absolute"),
     ("kompoz_vico", "AreaFill", "LineCartesianLayer.AreaFill"),

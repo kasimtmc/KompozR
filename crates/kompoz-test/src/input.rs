@@ -734,11 +734,15 @@ const SINGLE_CLICK_DELAY_MILLIS: i64 = 60;
 const DEFAULT_MOUSE_GESTURE_DURATION_MILLIS: i64 = 300;
 
 /// Where `perform_mouse_input` injects mouse input (Compose's MouseInjectionScope): positions local to the node.
+/// (stage 19) Modifier keys pressed in it ([`key_down`](Self::key_down), [`with_key_down`](Self::with_key_down)) are
+/// held for the clicks and the wheel's turns after them — Ctrl+click, Shift+click, Ctrl+wheel — as keys a
+/// `perform_key_input` left down are.
 pub struct MouseInjectionScope {
     base: ScopeBase,
     cursor: Offset,
     cursor_in: bool,
     buttons: PointerButtons,
+    keys: KeysHeld,
 }
 
 impl InjectionScope for MouseInjectionScope {
@@ -974,6 +978,43 @@ impl MouseInjectionScope {
     }
 }
 
+/// (stage 19) The modifier keys a mouse gesture is made with (KompozR's: Compose's mouse scope has none): pressed and
+/// let go as key events between the mouse's, so the clicks and the wheel's turns in between carry them.
+impl MouseInjectionScope {
+    /// Presses `key` (a modifier: [`Key::CtrlLeft`], [`Key::ShiftLeft`], …); panics if it is down already.
+    #[track_caller]
+    pub fn key_down(&mut self, key: Key) {
+        self.keys.down(&mut self.base, key);
+    }
+
+    /// Lets go of `key`; panics if it isn't down.
+    #[track_caller]
+    pub fn key_up(&mut self, key: Key) {
+        self.keys.up(&mut self.base, key);
+    }
+
+    /// Whether `key` is held (pressed here, or left down by a `perform_key_input` before).
+    pub fn is_key_down(&self, key: Key) -> bool {
+        self.keys.is_key_down(key)
+    }
+
+    /// Runs `block` with `key` held: `with_key_down(Key::CtrlLeft, |m| m.click(…))` is a Ctrl+click.
+    pub fn with_key_down(&mut self, key: Key, block: impl FnOnce(&mut MouseInjectionScope)) {
+        self.with_keys_down(&[key], block);
+    }
+
+    /// Runs `block` with `keys` held (Ctrl and Shift: a Ctrl+Shift+click).
+    pub fn with_keys_down(&mut self, keys: &[Key], block: impl FnOnce(&mut MouseInjectionScope)) {
+        for k in keys {
+            self.key_down(*k);
+        }
+        block(self);
+        for k in keys {
+            self.key_up(*k);
+        }
+    }
+}
+
 /// The mouse input with Compose's defaults, named in a kompozable body; plain code calls them for the defaults and
 /// the `…_with` ones for the rest.
 #[named]
@@ -1095,12 +1136,21 @@ impl SemanticsNodeInteraction<'_> {
     /// Injects mouse input on the node (Compose's `performMouseInput`).
     #[track_caller]
     pub fn perform_mouse_input(&self, block: impl FnOnce(&mut MouseInjectionScope)) -> &Self {
-        let (base, state) = ScopeBase::new(self);
-        let mut scope =
-            MouseInjectionScope { base, cursor: state.cursor, cursor_in: state.cursor_in, buttons: state.buttons };
+        let (base, mut state) = ScopeBase::new(self);
+        let mut scope = MouseInjectionScope {
+            base,
+            cursor: state.cursor,
+            cursor_in: state.cursor_in,
+            buttons: state.buttons,
+            keys: KeysHeld::of(&mut state),
+        };
         block(&mut scope);
-        let state =
-            InjectionState { cursor: scope.cursor, cursor_in: scope.cursor_in, buttons: scope.buttons, ..state };
+        let state = InjectionState {
+            cursor: scope.cursor,
+            cursor_in: scope.cursor_in,
+            buttons: scope.buttons,
+            ..scope.keys.into_state(state)
+        };
         flush(self.rule, scope.base.events, state);
         self
     }
@@ -1110,21 +1160,9 @@ impl SemanticsNodeInteraction<'_> {
     #[track_caller]
     pub fn perform_key_input(&self, block: impl FnOnce(&mut KeyInjectionScope)) -> &Self {
         let (base, mut state) = ScopeBase::new(self);
-        let mut scope = KeyInjectionScope {
-            base,
-            keys_down: std::mem::take(&mut state.keys_down),
-            caps_lock: state.caps_lock,
-            num_lock: state.num_lock,
-            scroll_lock: state.scroll_lock,
-        };
+        let mut scope = KeyInjectionScope { keys: KeysHeld::of(&mut state), base };
         block(&mut scope);
-        let state = InjectionState {
-            keys_down: scope.keys_down,
-            caps_lock: scope.caps_lock,
-            num_lock: scope.num_lock,
-            scroll_lock: scope.scroll_lock,
-            ..state
-        };
+        let state = scope.keys.into_state(state);
         flush(self.rule, scope.base.events, state);
         self.rule.wait_for_idle();
         self
@@ -1148,14 +1186,100 @@ const KEY_PRESS_MILLIS: i64 = 50;
 /// The pause between two presses, ms (Compose's DefaultPauseDurationBetweenKeyPressesMillis).
 const KEY_PAUSE_MILLIS: i64 = 50;
 
-/// Where `perform_key_input` injects keys (Compose's KeyInjectionScope): keys pressed and let go at the event
-/// clock's times, the modifier keys held and the lock keys toggled carried in each event.
-pub struct KeyInjectionScope {
-    base: ScopeBase,
+/// The keys held and the lock keys toggled, as a scope has them (a key scope's; a mouse scope's modifier keys).
+struct KeysHeld {
     keys_down: Vec<Key>,
     caps_lock: bool,
     num_lock: bool,
     scroll_lock: bool,
+}
+
+impl KeysHeld {
+    /// What the last scope left.
+    fn of(state: &mut InjectionState) -> KeysHeld {
+        KeysHeld {
+            keys_down: std::mem::take(&mut state.keys_down),
+            caps_lock: state.caps_lock,
+            num_lock: state.num_lock,
+            scroll_lock: state.scroll_lock,
+        }
+    }
+
+    /// Kept for the next scope.
+    fn into_state(self, state: InjectionState) -> InjectionState {
+        InjectionState {
+            keys_down: self.keys_down,
+            caps_lock: self.caps_lock,
+            num_lock: self.num_lock,
+            scroll_lock: self.scroll_lock,
+            ..state
+        }
+    }
+
+    fn is_key_down(&self, key: Key) -> bool {
+        self.keys_down.contains(&key)
+    }
+
+    fn is_shift_down(&self) -> bool {
+        self.is_key_down(Key::ShiftLeft) || self.is_key_down(Key::ShiftRight)
+    }
+
+    fn modifiers(&self) -> KeyModifiers {
+        let mut m = KeyModifiers::None;
+        let any = |a, b| self.is_key_down(a) || self.is_key_down(b);
+        if self.is_shift_down() {
+            m = m | KeyModifiers::Shift;
+        }
+        if any(Key::CtrlLeft, Key::CtrlRight) {
+            m = m | KeyModifiers::Ctrl;
+        }
+        if any(Key::AltLeft, Key::AltRight) {
+            m = m | KeyModifiers::Alt;
+        }
+        if any(Key::MetaLeft, Key::MetaRight) {
+            m = m | KeyModifiers::Meta;
+        }
+        m
+    }
+
+    fn event(&self, key: Key, r#type: KeyEventType) -> KeyEvent {
+        let modifiers = self.modifiers();
+        let letter = (Key::A.0..=Key::Z.0).contains(&key.0);
+        let shifted = self.is_shift_down() != (self.caps_lock && letter);
+        KeyEvent::with_code_point(key, r#type, key.typed_code_point(shifted), modifiers)
+    }
+
+    /// `key` pressed (a lock key toggles its lock): its event queued on `base` at its time.
+    #[track_caller]
+    fn down(&mut self, base: &mut ScopeBase, key: Key) {
+        assert!(!self.is_key_down(key), "Cannot send key down event, Key({}) is already pressed down.", key.0 as i64);
+        self.keys_down.push(key);
+        match key {
+            Key::CapsLock => self.caps_lock = !self.caps_lock,
+            Key::NumLock => self.num_lock = !self.num_lock,
+            Key::ScrollLock => self.scroll_lock = !self.scroll_lock,
+            _ => {}
+        }
+        let event = self.event(key, KeyEventType::KeyDown);
+        base.events.push(InjectedEvent::Key { time: base.current_time, event });
+    }
+
+    /// `key` let go.
+    #[track_caller]
+    fn up(&mut self, base: &mut ScopeBase, key: Key) {
+        assert!(self.is_key_down(key), "Cannot send key up event, Key({}) is not pressed down.", key.0 as i64);
+        // (its event carries the modifiers still held, as Android's and AWT's do: a Ctrl let go is no longer down)
+        self.keys_down.retain(|k| *k != key);
+        let event = self.event(key, KeyEventType::KeyUp);
+        base.events.push(InjectedEvent::Key { time: base.current_time, event });
+    }
+}
+
+/// Where `perform_key_input` injects keys (Compose's KeyInjectionScope): keys pressed and let go at the event
+/// clock's times, the modifier keys held and the lock keys toggled carried in each event.
+pub struct KeyInjectionScope {
+    base: ScopeBase,
+    keys: KeysHeld,
 }
 
 impl InjectionScope for KeyInjectionScope {
@@ -1175,65 +1299,29 @@ impl InjectionScope for KeyInjectionScope {
 
 impl KeyInjectionScope {
     pub fn is_caps_lock_on(&self) -> bool {
-        self.caps_lock
+        self.keys.caps_lock
     }
     pub fn is_num_lock_on(&self) -> bool {
-        self.num_lock
+        self.keys.num_lock
     }
     pub fn is_scroll_lock_on(&self) -> bool {
-        self.scroll_lock
+        self.keys.scroll_lock
     }
 
     pub fn is_key_down(&self, key: Key) -> bool {
-        self.keys_down.contains(&key)
-    }
-
-    fn modifiers(&self) -> KeyModifiers {
-        let mut m = KeyModifiers::None;
-        if self.is_shift_down() {
-            m = m | KeyModifiers::Shift;
-        }
-        if self.is_ctrl_down() {
-            m = m | KeyModifiers::Ctrl;
-        }
-        if self.is_alt_down() {
-            m = m | KeyModifiers::Alt;
-        }
-        if self.is_meta_down() {
-            m = m | KeyModifiers::Meta;
-        }
-        m
-    }
-
-    fn event(&self, key: Key, r#type: KeyEventType) -> KeyEvent {
-        let modifiers = self.modifiers();
-        let letter = (Key::A.0..=Key::Z.0).contains(&key.0);
-        let shifted = self.is_shift_down() != (self.caps_lock && letter);
-        KeyEvent::with_code_point(key, r#type, key.typed_code_point(shifted), modifiers)
+        self.keys.is_key_down(key)
     }
 
     /// Presses `key` (Compose's `keyDown`); panics if it is down already. A lock key toggles its lock.
     #[track_caller]
     pub fn key_down(&mut self, key: Key) {
-        assert!(!self.is_key_down(key), "Cannot send key down event, Key({}) is already pressed down.", key.0 as i64);
-        self.keys_down.push(key);
-        match key {
-            Key::CapsLock => self.caps_lock = !self.caps_lock,
-            Key::NumLock => self.num_lock = !self.num_lock,
-            Key::ScrollLock => self.scroll_lock = !self.scroll_lock,
-            _ => {}
-        }
-        let event = self.event(key, KeyEventType::KeyDown);
-        self.base.events.push(InjectedEvent::Key { time: self.base.current_time, event });
+        self.keys.down(&mut self.base, key);
     }
 
     /// Lets go of `key` (Compose's `keyUp`); panics if it isn't down.
     #[track_caller]
     pub fn key_up(&mut self, key: Key) {
-        assert!(self.is_key_down(key), "Cannot send key up event, Key({}) is not pressed down.", key.0 as i64);
-        let event = self.event(key, KeyEventType::KeyUp);
-        self.keys_down.retain(|k| *k != key);
-        self.base.events.push(InjectedEvent::Key { time: self.base.current_time, event });
+        self.keys.up(&mut self.base, key);
     }
 
     /// Presses `key`, holds it `press_duration_millis`, lets go (Compose's `pressKey`).

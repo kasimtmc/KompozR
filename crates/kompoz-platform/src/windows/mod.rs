@@ -95,6 +95,7 @@ mod notification_area;
 mod ole;
 mod pointer;
 mod settings;
+pub(crate) mod shell;
 pub(crate) mod single_instance;
 mod sound_output;
 // (stage 19) The storage volumes: the logical drives.
@@ -182,6 +183,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     credentials::install();
     // (stage 19: the storage volumes: the logical drives.)
     storage_volumes::install();
+    // (stage 19: folders watched, the Known Folders, Explorer and the handlers with their answer.)
+    shell::install();
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();

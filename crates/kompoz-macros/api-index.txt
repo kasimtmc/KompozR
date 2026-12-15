@@ -491,6 +491,8 @@ kompoz-platform/wayland_display kompozable ClipboardWatcher - crates/kompoz-plat
 * super ClockFaceSizeModifier - ModifierNode
 * super ClockFaceSizeModifier - ModifierNodeElement
 * kompozable ClockText rrrrrr crates/kompoz-material3/src/time_picker.rs
+* super ClockedEngine - PlaybackEngine
+* super ClockedSession - PlaybackSession
 * kompozable CloseButton rr crates/kompoz-chiptextfield/src/field.rs
 * super CloseableCoroutineScope - AutoCloseable
 * super CodepointTransformation - KtClassOf
@@ -559,6 +561,7 @@ guide-examples/layout lambdas ContactList 2/1:on_open:F1 docs/guide/examples/rs/
 * method ContainerBox rrrdddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults
 * method ContainerBox rrrrd crates/kompoz-material3/src/text_field_defaults.rs TextFieldDefaults
 * super Content - LazyLayoutIntervalContent
+kompoz-platform/app_core kompozable Content r crates/kompoz-platform/tests/app_core.rs
 * kompozable ContentColorDecoration rr crates/kompoz-material3/src/internal/text_field_impl.rs
 * kompozable ContentDecorator rrr crates/kompoz-material3/src/list_item.rs
 * super ContentDrawScope - DrawScope
@@ -1059,6 +1062,8 @@ kompoz-material3/navigation_transitions kompozable FadeThroughTransitionSample -
 kompoz-material3/carousel kompozable FadingHorizontalMultiBrowseCarouselSample - crates/kompoz-material3/tests/carousel.rs
 * super FailedSession - PlaybackSession
 * super Failing - SecretBackend
+* super Fake - FolderWatchBackend
+* super Fake - ShellBackend
 * super FakeAudio - AudioDecoder
 * super FakeBackend - FontBackend
 * super FakeFontFamilyResolver - FontFamilyResolver
@@ -1219,6 +1224,8 @@ kompoz-platform/win32_windows kompozable Focus rr crates/kompoz-platform/tests/w
 * super FocusedBoundsObserverNode - ModifierNode
 * super FocusedBoundsObserverNode - TraversableNode
 kompoz-material3-adaptive/pane_scaffolds kompozable FocusingScaffold rrr crates/kompoz-material3-adaptive/tests/pane_scaffolds.rs
+* kompozable FolderWatchEffect rdddr crates/kompoz-ui/src/folder_watch.rs
+* lambdas FolderWatchEffect 5/3:on_error:F1,4:on_events:F1 crates/kompoz-ui/src/folder_watch.rs
 * fn Font rdddd crates/kompoz-text/src/font/font.rs
 * super FontFamilyResolver - KtClassOf
 * super FontFamilyResolverImpl - FontFamilyResolver
@@ -1235,6 +1242,7 @@ guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform
 * kompozable FullScreenLayout rrr crates/kompoz-media-player/src/surface.rs
 * kompozable FullScreenSearchBarLayout rrrrrrrrrrrr crates/kompoz-material3/src/search_bar.rs
 kompoz-material3/search_bar kompozable FullScreenSearchBarScaffoldSample - crates/kompoz-material3/tests/search_bar.rs
+* kompozable FullscreenEffect d crates/kompoz-ui/src/window/fullscreen.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 kompoz-ui/tree kompozable GapLeaf - crates/kompoz-ui/tests/tree.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
@@ -1398,6 +1406,7 @@ kompoz-runtime/macros kompozable Iconed rdd crates/kompoz-runtime/tests/macros.r
 * super ImeNestedScrollElement - ModifierNodeElement
 * super ImeNestedScrollNode - ModifierNode
 * super InWindow - PopupPositionProvider
+guide-examples/platform kompozable Inbox r docs/guide/examples/rs/platform/desktop_services.rs
 guide-examples/resources kompozable Inbox rr docs/guide/examples/rs/resources/greeting.rs
 * kompozable IndeterminateCircularProgressIndicator dddddd crates/kompoz-material3/src/progress_indicator.rs
 * kompozable IndeterminateCircularWavyProgressIndicator ddddddddd crates/kompoz-material3/src/wavy_progress_indicator.rs
@@ -2509,6 +2518,7 @@ kompoz-runtime/no_lambda kompozable Receivers - crates/kompoz-runtime/tests/no_l
 * super RecordedOutline - Shape
 * super Recorder - GraphicsContext
 * super Recorder - PlatformCallbacks
+kompoz-platform/app_core kompozable Recorder r crates/kompoz-platform/tests/app_core.rs
 * super Recording - Listener
 * super RecordingCanvas - GraphicsContext
 * super RecordingNotifications - PlatformNotifications
@@ -5475,6 +5485,7 @@ kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modif
 * method square d crates/kompoz-qr/src/options.rs QrPixelShape
 * method standard_floating_toolbar_colors dddd crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * method-lambdas start 2/1:handler:F1 crates/kompoz-media-control/src/queue.rs UiQueue
+* method-lambdas start 3/2:on_events:F1 crates/kompoz-ui/src/folder_watch.rs FolderWatcher
 * method start_foreground_job rrddr crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas start_foreground_job 5/4:work:F1 crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas start_input 4/2:on_edit_command:F1,3:on_ime_action:F1 crates/kompoz-ui/src/text_input.rs TextInputService
@@ -5682,8 +5693,10 @@ kompoz-runtime/macros fn top_app_bar_colors dd crates/kompoz-runtime/tests/macro
 * method-lambdas with_interaction_processor 2/1:processor:S2 crates/kompoz-foundation/src/style/state.rs StyleStateKey
 * method-lambdas with_interval 2/1:block:v2 crates/kompoz-foundation/src/lazy/layout/interval.rs LazyLayoutIntervalContent
 * method-lambdas with_key_down 2/1:block:f1 crates/kompoz-test/src/input.rs KeyInjectionScope
+* method-lambdas with_key_down 2/1:block:f1 crates/kompoz-test/src/input.rs MouseInjectionScope
 * method-lambdas with_key_toggled 2/1:block:f1 crates/kompoz-test/src/input.rs KeyInjectionScope
 * method-lambdas with_keys_down 2/1:block:f1 crates/kompoz-test/src/input.rs KeyInjectionScope
+* method-lambdas with_keys_down 2/1:block:f1 crates/kompoz-test/src/input.rs MouseInjectionScope
 * method-lambdas with_keys_toggled 2/1:block:f1 crates/kompoz-test/src/input.rs KeyInjectionScope
 * method-lambdas with_link 2/1:block:v1 crates/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
 * method-lambdas with_lock 2/1:action:S0 crates/kompoz-coroutines/src/sync.rs Mutex

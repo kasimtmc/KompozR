@@ -1,16 +1,23 @@
 //! What a media is, without playing it ([`probe_media`]): its length, its container, its picture's size, codec and
 //! colours, its audio and subtitle tracks — what a gallery or a file list shows of each file.
 //!
-//! One reader of KompozR's own for MP4/QuickTime, Matroska/WebM and MPEG-TS, the same on every platform
-//! ([`probe_source`]): it reads the containers' headers (a transport stream's start and end), little of the file (over
-//! HTTP every read is a range request). What it doesn't know (Ogg, MP3, AVI, an adaptive stream…) is asked of the platform: Android's MediaExtractor,
-//! elsewhere a paused, silent session of the platform's engine.
+//! One reader of KompozR's own for MP4/QuickTime, Matroska/WebM, MPEG-TS and (stage 19) AVI, MPEG program streams,
+//! FLV and ASF, the same on every platform ([`probe_source`]): it reads the containers' headers (a transport or program
+//! stream's start and end), little of the file (over HTTP every read is a range request). A local Ogg, FLAC, MP3, WAV
+//! or IVF file is read by KompozR's own demuxer (stage 19: [`probe_uri`]). What it doesn't know (an adaptive stream,
+//! those over HTTP…) is asked of the platform: Android's MediaExtractor, elsewhere a paused, silent session of the
+//! platform's engine.
 
+mod asf;
+mod avi;
 mod codec;
+mod flv;
+mod fourcc;
 mod input;
 mod language;
 pub(crate) mod matroska;
 pub(crate) mod mp4;
+mod ps;
 mod session;
 mod sources;
 mod ts;
@@ -213,10 +220,11 @@ pub enum ProbeOutcome {
 /// `headers` go with its HTTP requests (Kotlin's map). It takes what a player opens: a path, a `file:` URI, an
 /// http(s) URL; on Android a `content://` URI, `fd:N` and `asset:///` too, whichever engine plays there.
 ///
-/// The UI thread never waits for it. MP4/QuickTime, Matroska/WebM and MPEG-TS files are read by KompozR itself, the same
-/// on every platform, their headers alone (a transport stream's start and end); other media (Ogg, MP3, AVI, adaptive
-/// streams…) are asked of the platform, which may tell less: Android's MediaExtractor, elsewhere a paused, silent session of the platform's
-/// engine (one at a time, given up after 15 seconds).
+/// The UI thread never waits for it. MP4/QuickTime, Matroska/WebM, MPEG-TS, AVI, MPEG program stream, FLV and ASF files
+/// are read by KompozR itself, the same on every platform, their headers alone (a transport or program stream's start
+/// and end); local Ogg, FLAC, MP3, WAV and IVF files by KompozR's own demuxer; other media (adaptive streams, those over
+/// HTTP…) are asked of the platform, which may tell less: Android's MediaExtractor, elsewhere a paused, silent session
+/// of the platform's engine (one at a time, given up after 15 seconds).
 ///
 /// Kotlin: `probeMedia(uri: String, headers: Map<String, String> = emptyMap()): MediaProbe?`
 #[kompoz_runtime::named]
@@ -255,12 +263,13 @@ pub async fn probe_media(
     }
 }
 
-/// Whether an MPEG-TS file doesn't say what the platform may know: its picture's size (a codec not read here), how long
-/// it lasts (a server without ranges).
+/// Whether an MPEG-TS or program stream file (stage 19: an AVI, FLV or ASF one too) doesn't say what the platform may
+/// know: its picture's size (a codec not read here), how long it lasts (a server without ranges).
 #[doc(hidden)]
 pub fn lacks(probe: &MediaProbe) -> bool {
     let unsized_picture = probe.video.as_ref().is_some_and(|v| v.width <= 0);
-    probe.mime_type.as_deref() == Some(ts::MIME) && (unsized_picture || probe.duration_ms.is_none())
+    let partial = [ts::MIME, ps::MIME, avi::MIME, flv::MIME, asf::MIME];
+    probe.mime_type.as_deref().is_some_and(|m| partial.contains(&m)) && (unsized_picture || probe.duration_ms.is_none())
 }
 
 /// `probe` with what only the `platform` knew.
@@ -290,17 +299,103 @@ pub(crate) fn container(input: &mut Input) -> Option<SoundContainer> {
     crate::sound::ts::layout(&input.read(0, 1020)).map(|_| SoundContainer::MpegTs)
 }
 
-/// Looks into an MP4/QuickTime, Matroska/WebM or MPEG-TS file, spending no more than `budget` ([`ProbeOutcome::Unknown`] for
-/// other files).
+/// Looks into an MP4/QuickTime, Matroska/WebM, MPEG-TS, AVI, MPEG program stream, FLV or ASF file, spending no more
+/// than `budget` ([`ProbeOutcome::Unknown`] for other files).
 pub fn probe_source(source: &mut dyn ByteSource, budget: Budget) -> ProbeOutcome {
     let mut input = Input::new(source, budget);
     match container(&mut input) {
         Some(SoundContainer::Matroska) => matroska::read(&mut input),
         Some(SoundContainer::Mp4) => mp4::read(&mut input),
         Some(SoundContainer::MpegTs) => ts::read(&mut input, &budget),
-        None if input.read(0, 8).len() < 8 => ProbeOutcome::Unreadable,
-        None => ProbeOutcome::Unknown,
+        None => {
+            let head = input.read(0, 16);
+            match head.as_slice() {
+                h if h.len() < 8 => ProbeOutcome::Unreadable,
+                [b'R', b'I', b'F', b'F', _, _, _, _, b'A', b'V', b'I', b' ', ..] => avi::read(&mut input),
+                [0, 0, 1, 0xBA, ..] => ps::read(&mut input),
+                [b'F', b'L', b'V', 1, ..] => flv::read(&mut input),
+                h if h == asf::HEADER => asf::read(&mut input),
+                _ => ProbeOutcome::Unknown,
+            }
+        }
     }
+}
+
+/// (stage 19) What KompozR's own demuxer read of a file, as a probe tells it.
+pub(crate) fn of_demuxed(d: &crate::software_video::demux::Demuxed) -> MediaProbe {
+    use crate::types::TrackType;
+    let listed = |id: u64| d.tracks.iter().find(|t| t.id == id);
+    let video = d.video.as_ref().map(|v| {
+        let (width, height) = v.display_size();
+        let mime = listed(v.id).and_then(|t| t.mime.clone()).or_else(|| v.codec.map(|c| c.mime().to_string()));
+        ProbedVideo {
+            width,
+            height,
+            rotation: v.hints.quarter_turns.rem_euclid(4) * 90,
+            frame_rate: v.frame_rate,
+            mime_type: mime,
+            ..ProbedVideo::default()
+        }
+    });
+    let audio_tracks = d
+        .tracks
+        .iter()
+        .filter(|t| t.kind == TrackType::AUDIO)
+        .map(|t| {
+            let sound = d.sound.iter().find(|s| s.id == t.id);
+            ProbedAudioTrack {
+                mime_type: t.mime.clone(),
+                channels: sound.map(|s| s.channels as i32).filter(|c| *c > 0),
+                sample_rate: sound.and_then(|s| i32::try_from(s.rate).ok()).filter(|r| *r > 0),
+                language: t.language.clone(),
+                label: t.label.clone(),
+                is_default: t.default,
+            }
+        })
+        .collect();
+    let subtitle_tracks = d
+        .tracks
+        .iter()
+        .filter(|t| t.kind == TrackType::TEXT)
+        .map(|t| ProbedSubtitleTrack {
+            mime_type: t.mime.clone(),
+            language: t.language.clone(),
+            label: t.label.clone(),
+            is_default: t.default,
+        })
+        .collect();
+    let mime = if video.is_some() { d.container.mime(d.webm) } else { d.container.sound_mime(d.webm) };
+    MediaProbe {
+        duration_ms: (d.duration_us > 0).then_some((d.duration_us + 500) / 1000),
+        mime_type: Some(mime.into()),
+        video,
+        audio_tracks,
+        subtitle_tracks,
+    }
+}
+
+/// (stage 19) A picture of which a container says only its codec, size and frame rate (AVI's, a program stream's,
+/// FLV's, ASF's): its colours as players take them by its height.
+fn plain_video(input: &mut Input, mime: Option<&str>, width: i32, height: i32, frame_rate: Option<f32>) -> ProbedVideo {
+    let found = FoundVideo {
+        mime: mime.map(Into::into),
+        codec: None,
+        config: VideoConfig::default(),
+        width,
+        height,
+        rotation: 0,
+        pixel_aspect: None,
+        frame_rate: frame_rate.filter(|r| r.is_finite() && *r > 0.0),
+        bitrate: None,
+        codes: Codes::default(),
+        hdr: None,
+        dolby_vision: None,
+        dolby_vision_entry: None,
+        log: None,
+        samples: Samples::new(),
+        hdr10plus: false,
+    };
+    finish_video(input, found)
 }
 
 impl DynamicRange {

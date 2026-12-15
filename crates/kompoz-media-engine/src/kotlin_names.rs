@@ -76,6 +76,21 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::sound::frames::Coding;
+    impl ::kompoz_runtime::kt::KtToString for Coding {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Ac3 => "Ac3",
+                Self::Dts => "Dts",
+                Self::Aac => "Aac",
+                Self::Mpeg => "Mpeg",
+                Self::TrueHd => "TrueHd",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::sound::ts::Kind;
     impl ::kompoz_runtime::kt::KtToString for Kind {
         fn kt_write(&self, out: &mut String) {

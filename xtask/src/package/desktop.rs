@@ -15,20 +15,38 @@ fn entry_value(text: &str) -> String {
 }
 
 /// `<id>.desktop`: the app in the desktop's menus, launched as `exec` (the program's name, found on PATH; a path in
-/// an AppImage's or Flatpak's). StartupWMClass is the app's id, as the entry's name: what KompozR gives its windows
+/// an AppImage's or Flatpak's) with what it opens (its MIME types: the desktop's "Open with", several files given
+/// at once by `%F`, or as URIs by `%U`). StartupWMClass is the app's id, as the entry's name: what KompozR gives its windows
 /// (Wayland's app_id, X11's WM_CLASS class: `App::id(kompoz::app_id!())`, the manifest's id; a Flatpak's sandbox
 /// gives it to every app), so the desktop shows the entry's name and icon for them.
 pub(crate) fn desktop_entry(app: &App, exec: &str) -> String {
     let mut categories = app.categories.join(";");
     categories.push(';');
+    let mime_types =
+        if app.mime_types.is_empty() { String::new() } else { format!("MimeType={};\n", app.mime_types.join(";")) };
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.5\nName={}\nComment={}\nExec={exec}\nIcon={}\nTerminal=false\n\
-         Categories={categories}\nStartupWMClass={}\nStartupNotify=true\n",
+        "[Desktop Entry]\nType=Application\nVersion=1.5\nName={}\nComment={}\nExec={}{}\nIcon={}\nTerminal=false\n\
+         Categories={categories}\n{mime_types}StartupWMClass={}\nStartupNotify=true\n",
         entry_value(&app.name),
         entry_value(&app.summary),
+        exec_value(exec),
+        app.opens.field_code(),
         app.id,
         app.id,
     )
+}
+
+/// The Exec key's program (quoted where it has what the spec reserves; `%` doubled).
+fn exec_value(program: &str) -> String {
+    let reserved = |c: char| c.is_whitespace() || "\"'\\><~|&;$*?#()`".contains(c);
+    let program = program.replace('%', "%%");
+    if program.contains(reserved) {
+        let quoted = program.replace('\\', "\\\\").replace('"', "\\\"").replace('`', "\\`").replace('$', "\\$");
+        // (and the string's own escape of the backslash: a desktop entry's value is unescaped first)
+        format!("\"{}\"", quoted.replace('\\', "\\\\"))
+    } else {
+        program
+    }
 }
 
 /// The date of today (UTC) as `YYYY-MM-DD` (`SOURCE_DATE_EPOCH`'s where it is set).
@@ -116,6 +134,10 @@ pub(crate) mod tests {
             includes: vec![],
             licenses: vec![],
             authentication: None,
+            mime_types: vec![],
+            opens: crate::package::app::Opens::Nothing,
+            mpv: Some(false),
+            maintainer: None,
         }
     }
 
@@ -127,6 +149,22 @@ pub(crate) mod tests {
         assert!(entry.contains("\nIcon=dev.kompozr.showcase\n"));
         assert!(entry.contains("\nCategories=Development;GUIDesigner;\n"));
         assert!(entry.contains("\nStartupWMClass=dev.kompozr.showcase\n"));
+        assert!(entry.contains("\nExec=showcase\n") && !entry.contains("MimeType"));
+    }
+
+    #[test]
+    fn the_desktop_entry_says_what_it_opens() {
+        let mut app = sample_app();
+        app.mime_types = vec!["image/png".into(), "image/jpeg".into()];
+        app.opens = crate::package::app::Opens::Files;
+        let entry = desktop_entry(&app, "/app/bin/showcase");
+        assert!(entry.contains("\nExec=/app/bin/showcase %F\n"), "{entry}");
+        assert!(entry.contains("\nMimeType=image/png;image/jpeg;\n"));
+        app.opens = crate::package::app::Opens::Uris;
+        assert!(desktop_entry(&app, "showcase").contains("\nExec=showcase %U\n"));
+        // (a path with a space quoted, its backslashes the value's and the quoting's)
+        assert_eq!(exec_value("/opt/my app/run"), "\"/opt/my app/run\"");
+        assert_eq!(exec_value("50%"), "50%%");
     }
 
     #[test]

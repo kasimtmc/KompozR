@@ -221,6 +221,7 @@ fn every_component_section_composes() {
         ("MotionIndicatorsSection", "Hareketli göstergeler · KompozR'ın kendi"),
         ("MotionThumbsSection", "Hareketli slider imleçleri · SunThumb, HaloThumb, MorphThumb"),
         ("TrackMarksSection", "İzde işaretler · SliderDefaults.MarkedTrack"),
+        ("DesktopServicesSection", "FolderWatchEffect · userDirectory · showInFolder · tam ekran"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

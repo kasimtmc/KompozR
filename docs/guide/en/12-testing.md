@@ -60,7 +60,7 @@ pub fn likes_are_counted() {
 What the rule gives:
 
 - **Finders**: `on_node_with_text`, `on_node_with_tag` (`Modifier.testTag`), `on_node_with_content_description`, `on_node(matcher)` with matchers (`has_text`, `is_toggleable`, `is_heading`, `has_click_action`…), `on_all_nodes_…`.
-- **Actions**: `perform_click`, `perform_text_input`, `perform_scroll_to`, `perform_touch_input`, `perform_mouse_input`, `perform_key_input`, semantics actions.
+- **Actions**: `perform_click`, `perform_text_input`, `perform_scroll_to`, `perform_touch_input`, `perform_mouse_input`, `perform_key_input`, semantics actions. A mouse's clicks and wheel turns take modifier keys held in its own scope (`key_down(Key::CtrlLeft)`, `with_key_down(Key::ShiftLeft, |m| m.scroll(…))`: a Ctrl+click, a Shift+wheel), and the keys' scope names `=`, `+`, `-` and the other punctuation keys (Ctrl+= and Ctrl+- zooming).
 - **Assertions**: `assert_exists`, `assert_is_displayed`, `assert_text_equals`, `assert_is_on`/`assert_is_off`, `assert_is_enabled`, bounds (`get_unclipped_bounds_in_root`).
 - **The clock**: every finder waits until the UI is idle, the frame clock advancing on its own. To check an animation half way, turn that off (`main_clock().set_auto_advance(false)`) and step it (`main_clock().advance_time_by(150)`).
 - **What was drawn**: `rule.draw()` records the frame without a GPU: its texts, colors, shapes, images.
@@ -68,4 +68,6 @@ What the rule gives:
 
 Composition runs on one thread, so a test file runs its tests one after the other: give it `harness = false` in `Cargo.toml` and a `main` that calls them (`set_ui_thread()` first), as this guide's examples do (`docs/guide/examples/src/lib.rs`).
 
-For whole programs, `KOMPOZ_HEADLESS=1` runs an app without a display, and `KOMPOZ_SCRIPT` drives it (`wait 30; click 70 70; shot after.png; quit`): the shots are drawn by the real renderer (lavapipe in CI) and compared with approved pictures.
+For whole programs, `KOMPOZ_HEADLESS=1` runs an app without a display, and `KOMPOZ_SCRIPT` drives it (`wait 30; click 70 70; shot after.png; quit`; a mouse's command takes modifier keys first, `click ctrl 70 70`, `wheel shift 70 70 0 -3`, and `key ctrl+=` presses a shortcut): the shots are drawn by the real renderer (lavapipe in CI) and compared with approved pictures.
+
+Media play in tests too: where no platform engine plays one (headless, a test's rule), a video or a sound plays on the test's clock (`kompoz_media_engine::clocked`): its length, picture size and tracks read by KompozR, its position moving as the clock does (paused, sought, at another rate, ended as a player is), its frames KompozR's own decoding where it has one (VP8, VP9, AV1, Theora), else a dark picture of its shape. A test steps the clock and checks the controls; `ClockedEngine::with_media` describes a URL no file is behind.

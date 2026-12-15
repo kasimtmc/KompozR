@@ -14,6 +14,12 @@
 //! authentication = "Show your notes" # what Linux's authentication prompt says (LocalAuthenticator: polkit's action,
 //!                                    # installed with the app; none: no prompt there)
 //! licenses = ["fonts/OFL.txt"]       # the app's own license files shipped with it (besides its crates')
+//! mime_types = ["image/png", "x-scheme-handler/myapp"]  # what it opens: the desktop entry's MimeType ("Open with")
+//! opens = "files"                    # how it is given them: "files" (%F, paths) or "uris" (%U, links too); default:
+//!                                    # "uris" when a scheme is among the types, "files" otherwise, none without types
+//! mpv = true                         # libmpv shipped with it (AppImage, Flatpak) and needed by its packages (deb,
+//!                                    # rpm, AUR); default: whether its program loads libmpv (kompoz-mpv's player)
+//! maintainer = "Name <mail@example.com>"  # the deb's and rpm's packager (default: the developer)
 //! ```
 //!
 //! The same table is what `cargo xtask new` writes, so a new app packages as the showcase does. The running app takes
@@ -66,6 +72,36 @@ pub(crate) struct App {
     pub licenses: Vec<String>,
     /// What the polkit prompt says (none: the app has none).
     pub authentication: Option<String>,
+    /// The MIME types it opens (the desktop entry's MimeType).
+    pub mime_types: Vec<String>,
+    /// How its desktop entry gives it what it opens.
+    pub opens: Opens,
+    /// Whether it ships and needs libmpv (none: as its program says).
+    pub mpv: Option<bool>,
+    /// The packager of its deb and rpm (none: the developer).
+    pub maintainer: Option<String>,
+}
+
+/// What the desktop gives the program as it opens files with it: the desktop entry's Exec field code.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Opens {
+    /// Nothing (no field code).
+    Nothing,
+    /// The files' paths, several at once (`%F`).
+    Files,
+    /// Their URIs, several at once (`%U`: links and files a desktop has as URIs).
+    Uris,
+}
+
+impl Opens {
+    /// The Exec field code.
+    pub fn field_code(self) -> &'static str {
+        match self {
+            Opens::Nothing => "",
+            Opens::Files => " %F",
+            Opens::Uris => " %U",
+        }
+    }
 }
 
 impl App {
@@ -192,6 +228,29 @@ fn from_metadata(p: &Json, target_dir: PathBuf, in_kompozr: bool, bin: Option<&s
     if categories.is_empty() {
         categories.push("Utility".into());
     }
+    let mime_types = kompoz.get("mime_types").strings();
+    for mime in &mime_types {
+        let ok = mime.split_once('/').is_some_and(|(a, b)| !a.is_empty() && !b.is_empty())
+            && !mime.contains([';', ' ', '\n']);
+        if !ok {
+            return Err(format!("{package}: {mime:?} isn't a MIME type ([package.metadata.kompoz] mime_types)"));
+        }
+    }
+    let opens = match meta("opens").as_deref() {
+        Some("files") => Opens::Files,
+        Some("uris") => Opens::Uris,
+        Some("nothing") => Opens::Nothing,
+        Some(other) => {
+            return Err(format!("{package}: opens = {other:?}? (\"files\", \"uris\" or \"nothing\")"));
+        }
+        None if mime_types.iter().any(|m| m.starts_with("x-scheme-handler/")) => Opens::Uris,
+        None if !mime_types.is_empty() => Opens::Files,
+        None => Opens::Nothing,
+    };
+    let mpv = match kompoz.get("mpv") {
+        Json::Bool(b) => Some(*b),
+        _ => None,
+    };
     Ok(App {
         version: text("version"),
         license: text("license"),
@@ -212,6 +271,10 @@ fn from_metadata(p: &Json, target_dir: PathBuf, in_kompozr: bool, bin: Option<&s
         includes: kompoz.get("include").strings(),
         licenses: kompoz.get("licenses").strings(),
         authentication: meta("authentication"),
+        mime_types,
+        opens,
+        mpv,
+        maintainer: meta("maintainer"),
         package,
     })
 }
@@ -319,13 +382,21 @@ mod tests {
             r#"{{"name": "my-app", "version": "1.2.3", "description": "Mine. Really.", "license": "MIT",
                "repository": null, "manifest_path": "{manifest}",
                "targets": [{{"kind": ["lib"], "name": "my_app"}}, {{"kind": ["bin"], "name": "my-app"}}],
-               "metadata": {{"kompoz": {{"id": "org.example.my_app", "categories": ["Game"]}}}}}}"#
+               "metadata": {{"kompoz": {{"id": "org.example.my_app", "categories": ["Game"],
+                   "mime_types": ["text/plain", "x-scheme-handler/myapp"], "mpv": false}}}}}}"#
         );
         let app = from_metadata(&json::parse(&text).unwrap(), dir.join("target"), false, None).unwrap();
         assert_eq!((app.bin.as_str(), app.name.as_str(), app.summary.as_str()), ("my-app", "My App", "Mine"));
         assert_eq!(app.id, "org.example.my_app");
         assert_eq!(app.icons, vec![Icon { size: 32, path: dir.join("icons/icon-32.png") }]);
         assert_eq!(app.categories, vec!["Game".to_string()]);
+        assert_eq!(app.mime_types, ["text/plain", "x-scheme-handler/myapp"]);
+        assert_eq!((app.opens, app.mpv), (Opens::Uris, Some(false)), "a scheme among them: URIs");
+        let files = text.replace(", \"x-scheme-handler/myapp\"", "");
+        let app = from_metadata(&json::parse(&files).unwrap(), dir.join("target"), false, None).unwrap();
+        assert_eq!(app.opens, Opens::Files);
+        let wrong = text.replace("\"text/plain\"", "\"plain\"");
+        assert!(from_metadata(&json::parse(&wrong).unwrap(), dir.join("target"), false, None).is_err());
         assert!(from_metadata(&json::parse(&text).unwrap(), dir.join("target"), false, Some("other")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

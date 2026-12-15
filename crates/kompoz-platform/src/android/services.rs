@@ -47,6 +47,7 @@ pub(super) struct Services {
     back_leave: MethodId,
     haptic: MethodId,
     open_uri: MethodId,
+    user_directories: MethodId,
     keep_screen_on: MethodId,
     content_sensitive: MethodId,
     frame_rate: MethodId,
@@ -97,7 +98,8 @@ impl Services {
             back_enabled: m(&cb, c"setEnabled", c"(Z)V")?,
             back_leave: m(&cb, c"leave", c"()V")?,
             haptic: m(&cs, c"haptic", c"(I)V")?,
-            open_uri: m(&cs, c"openUri", c"([B)Z")?,
+            open_uri: m(&cs, c"openUri", c"([B)I")?,
+            user_directories: m(&cs, c"userDirectories", c"()[Ljava/lang/String;")?,
             keep_screen_on: m(&cs, c"setKeepScreenOn", c"(Z)V")?,
             content_sensitive: m(&cs, c"setContentSensitive", c"(Z)V")?,
             frame_rate: m(&cs, c"setFrameRate", c"(FI)V")?,
@@ -188,14 +190,22 @@ impl Services {
         self.call(&self.services, self.haptic, &[jvalue::from(haptic_index(kind))]);
     }
 
-    pub fn open_uri(&self, uri: &str) {
+    /// `uri` (or a local file's path) opened by what the system has for it: KompozServices' answer (0 opened, 1
+    /// nothing opens it, 2 the file isn't there, 3 failed; none: not called).
+    pub fn open_uri(&self, uri: &str) -> Option<i32> {
         let opened = self.with(|env| {
-            let uri = env.new_bytes(uri.as_bytes())?;
-            Some(env.call_boolean(self.services.object(), self.open_uri, &[jvalue::from(uri.object())]))
+            let bytes = env.new_bytes(uri.as_bytes())?;
+            env.call_int(self.services.object(), self.open_uri, &[jvalue::from(bytes.object())])
         });
-        if opened != Some(true) {
-            super::log_line(&format!("kompoz: nothing opens {uri}"));
+        if opened != Some(0) {
+            super::log_line(&format!("kompoz: {uri} didn't open ({opened:?})"));
         }
+        opened
+    }
+
+    /// (stage 19) The user's folders in `UserDirectory::ALL`'s order ("": none).
+    pub fn user_directories(&self) -> Option<Vec<String>> {
+        self.with(|env| env.strings(env.call_object(self.services.object(), self.user_directories, &[])?.object()))
     }
 
     pub fn keep_screen_on(&self, on: bool) {

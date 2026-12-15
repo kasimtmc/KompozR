@@ -22,6 +22,7 @@ pub mod notifications;
 pub mod portal;
 // (stage 19 E) The secret store: the Secret Service over D-Bus.
 pub mod secret_service;
+pub mod shell;
 pub mod status_notifier;
 // (stage 19) The storage volumes: the mount table's.
 pub mod storage_volumes;

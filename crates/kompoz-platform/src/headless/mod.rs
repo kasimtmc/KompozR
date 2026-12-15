@@ -634,11 +634,19 @@ pub fn headless_windows(
 /// The app on the headless platform, until it quits: what the program returns.
 pub fn run_headless(config: &AppConfig, content: AppContent) -> ExitCode {
     // (No platform media engine here: the same pictures on every machine, whatever it has installed — since stage 18
-    // KompozR's own engine plays the AV1, VP9, VP8 and Theora files it reads, the rest fail as unavailable. A test
-    // that plays sets its own engine, kompoz_media_engine::test_engine's, which this leaves alone.)
+    // KompozR's own engine plays the AV1, VP9, VP8 and Theora files it reads, since stage 19 the other local media
+    // play on the clock. A test that plays sets its own engine, kompoz_media_engine::test_engine's, which this leaves
+    // alone.)
     if !kompoz_media_engine::engine::has_playback_engine_factory() {
         crate::media_pending::install();
     }
+    // (stage 19: folders watched as on the platform: the files are the machine's)
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    crate::unix::folder_watch::install();
+    #[cfg(target_os = "macos")]
+    crate::macos::shell::install_files();
+    #[cfg(windows)]
+    crate::windows::shell::install_files();
     let platform = HeadlessPlatform::new();
     let queue = platform.queue();
     let mut windows = headless_windows(platform, config, &content);

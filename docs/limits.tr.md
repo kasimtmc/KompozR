@@ -624,8 +624,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   oynatıcılar sesi kapatır) ve ilk ses hoparlöre biraz hızlı ulaşabilir; Windows da efektinin konumdan ötesini
   görmediği yerde aynısını yapar. 3 sn sessizlikli 8 sn Linux, Android ve webde yaklaşık 5,8 sn'de, macOS'ta 6,2
   sn'de çalar.
-- `probeMedia` MP4/QuickTime, Matroska/WebM ve MPEG-TS'i (188 ve 192 baytlık paketler) her platformda kendisi okur,
-  başlıklarını bir okuma bütçesi içinde. Bir MPEG-TS dosyasının izleri PMT'sindekilerdir (tanımlayıcısı olmayan özel bir
+- `probeMedia` MP4/QuickTime, Matroska/WebM, MPEG-TS (188 ve 192 baytlık paketler), AVI, MPEG program akışı, FLV ve
+  ASF/WMV dosyalarını her platformda kendisi okur, başlıklarını bir okuma bütçesi içinde; yereldeki Ogg, FLAC, MP3,
+  WAV ve IVF dosyalarını da KompozR'ın kendi ayrıştırıcısıyla. Bir AVI'nin süresi ana başlığındaki kare sayısıdır
+  (OpenDML dosyasında, varsa genişletilmiş sayı), bir program akışınınki ilk ve son zaman damgaları arasıdır, bir
+  FLV'ninki `onMetaData`'sındakidir (yoksa son etiketinin zamanı), bir ASF'ninki dosya özelliklerindeki oynatma süresi
+  eksi ön yüklemesidir. Bir MPEG-TS dosyasının izleri PMT'sindekilerdir (tanımlayıcısı olmayan özel bir
   akış listelenmez); bulamadığı resim boyutu ya da süre platforma sorulur. Ne
   süresi ne dizini olan parçalı bir MP4 yalnızca dosyadan ölçülür (HTTP üzerinden `durationMs`'i null'dır), bir Matroska
   izinin `bitrate`'i yalnızca onu yazanın istatistik etiketlerinden bilinir, HDR10+ ilk üç resimde aranır. Öteki ortamları
@@ -641,6 +645,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Linux'ta duraklatılmışken seçilen bir ses ya da altyazı izi oynatma sürünce değişir (GStreamer'ın `playbin3`'ü
   duraklatılmış bir akışı değiştiremez).
 - Tam ekran uygulamanın penceresini kaplar (üstünde bir iletişim kutusu), ekranı değil.
+- Başsız çalışmada (`KOMPOZ_HEADLESS=1`, kompoz-test) orada hiçbir platform motorunun oynatmadığı medyalar dağıtıcının
+  saatiyle oynar (`kompoz_media_engine::clocked`): süreleri, resim boyutları ve izleri KompozR'ın başlık okuyucusundan,
+  konum testin saatiyle ilerler, kareleri KompozR'ın çözdüğü yerde (VP8, VP9, AV1, Theora) kendileridir, yoksa
+  resmin biçiminde koyu bir karedir. Orada ses duyulmaz; H.264, HEVC ve AAC çözülmez.
 
 ## Video düzenleme ve dışa aktarma
 
@@ -1067,6 +1075,29 @@ Android telefon).
   bu yüzden kendi tuttukları durum (yukarı taşınmamış olan) orada sıfırdan başlar. Menü Material 3'ün `DropdownMenu`,
   `IconButton` ve `MoreVert` simgesini, `LocalStrings`'in "More options" yazısıyla kullanır.
 
+## Masaüstü hizmetleri: izlenen klasörler, kullanıcının klasörleri, gösterilen dosyalar, tam ekran
+
+- İzlenen klasörler: Linux ve Android'de inotify, Windows'ta `ReadDirectoryChangesW`, macOS'ta FSEvents; webde yok
+  (`FolderWatchError.Unsupported`). inotify'ın izleme sayısı kullanıcı başınadır (`fs.inotify.max_user_watches`):
+  bunu aşan büyük bir ağacın alt klasörlerle izlenmesi `Overflowed` bildirir ve izleyebildiğini izler. İzlenen
+  klasörün sınırını aşan bir ad değiştirme silme ya da oluşturma olarak gelir. FSEvents her zaman bütün ağacı izler
+  (alt klasörsüz bir izleme gerisini dışarıda bırakır) ve bir yola iki toplu bildirim arasında olanları birleştirir:
+  hızla yapılıp silinen bir dosya tek bir olay olarak ya da hiç gelmeyebilir. Ağ paylaşımında Windows hiçbir şey
+  bildirmeyebilir. Windows ve macOS izleyicileri yalnızca wine'da ve sürekli tümleştirmede çalıştı.
+- Kullanıcının klasörleri: Linux `user-dirs.dirs`'ü kendisi okur (`xdg-user-dirs-update` yazar: adlar kullanıcının
+  dilinde); Android'dekiler paylaşılan depolamanın ortak klasörleridir, uygulama onları depolama izinleriyle ya da
+  medya deposuyla okur (masaüstü, şablonlar ve ortak klasör yok); macOS'ta şablonlar klasörü yok; webde hiçbiri yok.
+- Klasöründe göster: Linux dosya yöneticisine D-Bus'tan sorar (`org.freedesktop.FileManager1`; Dolphin, Nautilus,
+  Nemo, Thunar, Caja, PCManFM-Qt'de var), yoksa üst klasörü açar (`xdg-open`); Android ve web bunu yapamaz
+  (`ShellError.Unsupported`). Explorer ve Finder elle denenmedi.
+- `openUriForResult` bağlantıyı bir şeyin açıp açmadığını söyler: Linux'ta `xdg-open`'ın yanıtı (bir portalın
+  seçicisi kendi işidir), webde yalnızca tarayıcının sekmeyi açmaya izin verip vermediği (sayfanın yüklenip
+  yüklenmediği değil). Android yereldeki bir dosyayı KompozR'ın `KompozFileProvider`'ıyla açar (açan uygulamaya izin
+  verilen bir `content://` adresi).
+- İçerikten tam ekran: masaüstü penceresi ve web (Fullscreen API: tarayıcının istediği gibi bir basıştan; sayfa
+  Esc ile kendisi çıkar); Android'de sistem çubukları gizlenir (kaydırınca bir anlığına gelir). Telefon ve Windows
+  elle denenmedi.
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç
@@ -1087,5 +1118,14 @@ Android telefon).
 
 - Windows, macOS ve Android paketleri yalnızca sürekli tümleştirmede (yayın iş akışında) oluşturulup denetlenir;
   Linux ve web paketleri yerelde de denetlendi.
+- .deb, .rpm ve AUR paketleri dpkg-deb, rpmbuild ve makepkg'nin olduğu yerde yapılır (sürekli tümleştirme .deb ile
+  .rpm'yi yapar; AUR paketi yalnızca Arch'ta yapılır, PKGBUILD'i her yerde yazılır) ve apt, dnf ya da pacman ile
+  kurularak değil, açılıp programı çalıştırılarak denetlenir. Bağımlılıkları Debian'ın, RPM'in kitaplık adlarıyla ve
+  Arch'ın adlarıyladır: başka dağıtımların paket adları farklıdır. AUR'un PKGBUILD'i yanındaki .tar.gz'yi adlandırır:
+  yayımlamadan önce onu `source`'un söylediği yere (bir sürümün adresine) koyun.
+- libmpv ile oynatan bir uygulama onu AppImage'ında ve Flatpak'ında, masaüstünde olmayan gereksinimleriyle birlikte
+  taşır (yüz megabayt ya da daha fazla); derlemesinin yoluyla adlandırdığı bir kitaplık (Arch'ın mujs'u) taşınamaz,
+  sistemin olmalıdır. libmpv'li AppImage yalnızca sürekli tümleştirmede yapıldı (appimagetool geliştirme makinesinde
+  çalıştırılmadı).
 - `scripts/install.ps1` gözden geçirildi ama çalıştırılmadı (geliştirme makinesinde PowerShell yok).
 - İmzalama ve yayımlama için "Dağıtım ve imzalama" bölümüne bakın.

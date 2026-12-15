@@ -108,6 +108,8 @@ mod platform;
 #[cfg(target_os = "android")]
 mod services;
 #[cfg(target_os = "android")]
+mod shell;
+#[cfg(target_os = "android")]
 mod text_input;
 #[cfg(target_os = "android")]
 mod vulkan;

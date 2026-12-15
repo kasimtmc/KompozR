@@ -27,9 +27,10 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  # Linux: the .tar.gz, the AppImage (appimagetool and its runtime downloaded by xtask, pinned and checked) and the
+  # Linux: the .tar.gz, the AppImage (appimagetool and its runtime downloaded by xtask, pinned and checked), the
   # Flatpak bundle (flatpak-builder from Ubuntu; org.freedesktop.Platform and its SDK installed for the user from
-  # Flathub as it builds, cached). Lavapipe runs the checks; desktop-file-validate and appstreamcli validate the
+  # Flathub as it builds, cached), the .deb and the .rpm (libmpv, which the showcase plays with, shipped in the
+  # AppImage and the Flatpak). Lavapipe runs the checks; desktop-file-validate and appstreamcli validate the
   # desktop entry and the AppStream metadata.
   linux:
     runs-on: ubuntu-latest
@@ -37,18 +38,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Vulkan on lavapipe, fonts, Flatpak's tools, the desktop files' validators
+      - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
-            libfontconfig1 flatpak flatpak-builder elfutils desktop-file-utils appstream
+            libfontconfig1 flatpak flatpak-builder elfutils desktop-file-utils appstream rpm libarchive-tools \
+            libmpv2
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: actions/cache@v4
         with:
           path: ~/.local/share/flatpak
           key: flatpak-freedesktop-26.08
-      - name: cargo xtask package linux --flatpak --check
-        run: cargo xtask package linux --flatpak --check --out dist
+      - name: cargo xtask package linux --flatpak --deb --rpm --check
+        run: cargo xtask package linux --flatpak --deb --rpm --check --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: package-linux
@@ -56,6 +58,8 @@ jobs:
             dist/*.tar.gz
             dist/*.AppImage
             dist/*.flatpak
+            dist/*.deb
+            dist/*.rpm
           if-no-files-found: error
 
   # Windows: windows-dist's folder (the program, Mesa's lavapipe, the Vulkan loader, the licenses) zipped; checked by
