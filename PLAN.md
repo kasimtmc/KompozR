@@ -288,6 +288,26 @@ tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca te
 (bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. Eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 arka ucu (kullanıcının kararı, 2026-12-15): tek arka uç, Android'de ve Linux'ta EGL ile OpenGL ES 3.0, web'de WebGL 2 (masaüstü OpenGL yok); gölgelendiriciler Slang'den GLSL ES 3.00'e (Direct3D 11'in HLSL yolu gibi); 19. aşamanın arka uç seçicisine yeni bir seçenek olarak girer, geliştirici kendisi de seçebilir. Otomatik seçim yalnız o platformda olan arka uçlar arasından yapılır (Linux: Vulkan → OpenGL ES 3 → lavapipe; Android: Vulkan → OpenGL ES 3; web: WebGPU → WebGL 2; Windows: Vulkan → Direct3D 11 → WARP → lavapipe; Apple: Metal) ve bozuk sürücü listesindeki aygıtları atlar. Sıra: önce web (WebGPU'suz tarayıcılarda uygulama bugün hiç açılmıyor), sonra Android (Vulkan'ı olmayan ya da sürücüsü sorunlu eski cihazlar), sonra Linux (eski Intel, eski sürücülü kartlar, virgl'li sanal makineler). Zayıf kalanlar belgelenir (HDR, web'de kopyasız video yok); başvuru resimleri her ortamda doğrulanır. *Doğrulama:* derleme süresi ve paket boyutu
 ölçümü önce ve sonra, profil ölçümleri, fuzz ve Miri işlerinin CI'da temiz koşması, cihazlarda deneme.
 
+**Aşama 21 — Dosya ve ses eklentileri** (kullanıcının kararı, 2026-12-15; Raf'ın ve Player'ın istekleri). 20. aşamanın
+çekirdeği üzerine ayrı eklenti kütüphaneleri olarak yazılır; yalnız ekleyen derler ve taşır. Sıra: önce Raf'ın ilk
+aşamasının istedikleri, sonra Player'ın en önemlileri, sonra kalanlar. *Dosya sistemi ve masaüstü kabuğu:* Linux'ta
+dosya türü tespiti (shared-mime-info glob ve magic; her platformda aynı API), UDisks2 ile bağlama, ayırma ve çıkarma,
+`org.freedesktop.FileManager1` hizmetini sunma (tek örnekle birlikte), freedesktop Çöp kutusu ve Windows Geri dönüşüm
+kutusu, mimeapps listesiyle "birlikte aç" (belirli uygulamayla, varsayılan uygulama), simge teması araması, ortak küçük
+resim önbelleği, panoda kes/kopyala ayrımı (`x-special/gnome-copied-files`), polkit ile yetkili yardımcı süreç.
+Android'de SAF'ta dosya tanıtıcısıyla ve akışla okuma/yazma, yeniden adlandırma, kopyalama ve taşıma, çoklu paylaşım
+(`ACTION_SEND_MULTIPLE`), tür seçimli ve seçicili "birlikte aç", `MediaScannerConnection.scanFile`, uzun işlerde
+`PARTIAL_WAKE_LOCK`, APK bilgisi, simgesi ve kurulumu, `GET_CONTENT`/`OPEN_DOCUMENT` isteklerine yanıt, ana ekran
+kısayolu. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
+`mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
+Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
+iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; ses etiketi okuyucusu (ID3v2/v1, Vorbis yorumu, MP4
+atomları, APE; ReplayGain; gömülü kapak); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den (DSF, DFF) PCM'e dönüştürme;
+yeniden örneklemesiz hi-res çıkış (AAudio dosyanın hızında ve bit derinliğinde, PipeWire'a dosyanın hızı; isteğe bağlı
+USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; çalan sesin spektrum verisi; WavPack ve APE
+çözücüleri. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve
+masaüstlerinde (GNOME, KDE) deneme.
+
 **Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
 seçimiyle; GStreamer parça parça, WPE WebKit üç yapıda), kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
 akış kaynağı ve Media Foundation altında HTTP'den VP9 HDR10+ da onunla), AAC-LC'nin patent durumunun doğrulanması ve
