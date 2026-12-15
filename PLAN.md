@@ -5,6 +5,10 @@ oluşturma, değiştiriciler), aynı adlar, Compose'unkiler gibi görünen ve da
 Windows, macOS, Android ve web tek kod tabanından. Hedef, C++ sürümünün bugün yaptığı her şeyi Rust'ta aynı
 davranışla yapmak; C++'ta bilinen eksikler (aşağıda "C++'tan devralınmayacak borçlar") baştan doğru kurulur.
 
+**Amaç (kullanıcı, 2026-12-15):** KompozR'ı en kolay projeye katılan, en kolay derlenen, en geliştirici dostu uygulama
+geliştirme platformu yapmak. Her tasarım kararı buna göre ölçülür: geliştirici eklemediği hiçbir şeyi derlemez, beklemez,
+taşımaz; katmak, yazmak, derlemek, çalıştırmak hiçbir adımda darboğaz olmaz (ayrıntı: 20. aşama).
+
 ## 1. Kararlar (2026-11-14)
 
 | Konu | Karar |
