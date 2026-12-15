@@ -232,6 +232,64 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   take a mouse's drag by the local, and opens a dialog where the wheel scrolls rows; the guide's layout chapter
   describes it.
 
+### Desktop services from content
+
+- Folders watched: `FolderWatchEffect(path, recursive, debounceMs, onError) { events -> … }` and `FolderWatcher`
+  (Rust: `FolderWatchEffect`, `FolderWatcher::start`) tell what is created, removed, modified and renamed in a folder
+  (`FolderEvent.Created`, `Removed`, `Modified`, `Renamed(from, to)`, `Overflowed`), a burst at once after a quiet
+  moment with a file's events joined: KompozR's own inotify watcher on Linux and Android (new subfolders of a
+  recursive watch followed, a rename's halves paired), `ReadDirectoryChangesW` on Windows, FSEvents with file events
+  on macOS; the web has none (`FolderWatchError.Unsupported`).
+- The user's folders: `userDirectory(UserDirectory.Pictures)` (Rust: `user_directory`) — Linux's `user-dirs.dirs`
+  read by KompozR (names in the user's language; `$HOME` alone means none), Windows' Known Folders, macOS's
+  `NSFileManager` folders, Android's shared public folders.
+- `showInFolder(paths)` shows files selected in the file manager: Linux's `org.freedesktop.FileManager1.ShowItems`
+  over KompozR's own D-Bus (else the parent folder opened), Explorer's `SHOpenFolderAndSelectItems` (a window per
+  folder), Finder. `openUriForResult(uri)` opens a link or a file and says whether it opened: `xdg-open`'s answer,
+  `ShellExecuteExW`'s error, `NSWorkspace`, an Android intent (a local file as a `content://` URI of KompozR's new
+  `KompozFileProvider`, granted to the app that opens it), `window.open` (a blocked pop-up told). Both suspend and give
+  a `Result` with a `ShellError` (`NotFound`, `NoHandler`, `Unsupported`, `Failed`).
+- Full screen from content: `LocalWindowFullscreen.current` (`isFullscreen`, `toggle()`, back to the placement before)
+  and `FullscreenEffect()` (full screen while composed), on every desktop's windows, the web (the Fullscreen API) and
+  Android (the system bars hidden, immersive). The main window's full screen follows the user's own too.
+- The facade's prelude has them; the showcase's new last group, "Masaüstü hizmetleri", tries each; the guide's
+  platform-services chapter has "Folders watched, the user's folders, files shown, full screen".
+
+### Linux packages
+
+- `cargo xtask package linux` makes a .deb (dpkg-deb), an .rpm (rpmbuild) and an AUR package (`<package>-bin`: its
+  PKGBUILD and .SRCINFO beside the .tar.gz, built by makepkg on Arch) besides the .tar.gz, AppImage and Flatpak, each
+  where its tool is (`--deb`, `--rpm`, `--aur` require it; `--no-deb`, `--no-rpm`, `--no-aur` leave it out), checked
+  with `--check` by unpacking it and running the program. They install under /usr and name what the app needs of
+  the system (the Vulkan loader, the display's libraries, libmpv for an app that plays with it; libcurl, a Vulkan
+  driver and polkit recommended), the glibc version from the program's own symbols; their description starts with the
+  app's name.
+- The desktop entry says what the app opens: `mime_types` in `[package.metadata.kompoz]` (its `MimeType`), and
+  `opens = "files" | "uris"` the Exec field code (`%F`, `%U`: several files at once from "Open with"); an Exec path
+  with spaces is quoted.
+- An app that plays with libmpv (found in its program, or `mpv = true`) ships it in its AppImage and Flatpak with the
+  libraries it needs that a desktop doesn't have (`lib/<package>/mpv/`, each after those it needs); kompoz-mpv loads
+  an app's own libmpv beside its program first, those libraries before it, so the system's are not mixed in.
+- CI's Linux package job builds the .deb and the .rpm too.
+
+### Headless tests
+
+- kompoz-test's mouse scope presses modifier keys (`key_down`, `key_up`, `with_key_down`, `with_keys_down`): a
+  Ctrl+click, a Shift+wheel; a key let go is no longer in its own event's modifiers. A script's mouse commands take
+  modifiers first (`click ctrl 70 70`, `wheel shift …`, `mdrag meta …`), and its keys name `=`, `+`, `-`, the other
+  punctuation keys and `meta+` (`key ctrl+=`).
+- Media play headless: where no platform engine plays one (a test's rule, `KOMPOZ_HEADLESS=1`), a video or a sound
+  plays on the UI dispatcher's clock (`kompoz_media_engine::clocked::ClockedEngine`): length, picture size and tracks
+  from KompozR's header reader, the position moving with the test's clock (pauses, seeks, rates and the end as a
+  player has them), KompozR's own decoded frames where it decodes the codec, else a dark frame of the picture's
+  shape; `ClockedEngine::with_media` describes a URL no file is behind.
+
+### What a media is
+
+- `probeMedia` reads AVI (OpenDML's extended frame count too), MPEG program streams (their first and last time
+  stamps), FLV (`onMetaData`, else its last tag) and ASF/WMV itself, and local Ogg, FLAC, MP3, WAV and IVF files
+  through KompozR's own demuxer, rather than asking the platform: a gallery has their lengths on every platform.
+
 ## [0.2.0] - 2026-12-14
 
 ### Video player

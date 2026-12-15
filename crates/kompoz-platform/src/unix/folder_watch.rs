@@ -309,7 +309,9 @@ mod tests {
         std::fs::rename(root.join("c.txt"), &outside).unwrap(); // (moved out: removed)
         let has = |s: &[FolderEvent], e: &FolderEvent| s.contains(e);
         let removed_c = FolderEvent::Removed(root.join("c.txt"));
-        told(&sink, &mut seen, |s| has(s, &removed_c) && s.iter().any(|e| e.path() == Some(&root.join("new/d.txt"))));
+        told(&sink, &mut seen, |s| {
+            has(s, &removed_c) && s.iter().any(|e| e.path_ref() == Some(&root.join("new/d.txt")))
+        });
         let _ = std::fs::remove_file(&outside);
         assert!(has(&seen, &FolderEvent::Created(root.join("a.txt"))), "{seen:?}");
         assert!(has(&seen, &FolderEvent::Modified(root.join("a.txt"))), "{seen:?}");

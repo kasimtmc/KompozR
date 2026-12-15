@@ -134,9 +134,10 @@ fn backend() -> Option<Rc<dyn ShellBackend>> {
 /// the file manager was asked. Paths are made absolute; one that isn't there is [`ShellError::NotFound`].
 ///
 /// Kotlin: `showInFolder(paths: List<String>): Result<Unit>`
-pub async fn show_in_folder(paths: Vec<PathBuf>) -> Result<(), ShellError> {
-    let mut absolute = Vec::with_capacity(paths.len());
+pub async fn show_in_folder<P: Into<PathBuf>>(paths: impl IntoIterator<Item = P>) -> Result<(), ShellError> {
+    let mut absolute = Vec::new();
     for p in paths {
+        let p: PathBuf = p.into();
         let full = std::path::absolute(&p).unwrap_or(p);
         if !full.exists() {
             return Err(ShellError::NotFound(full));

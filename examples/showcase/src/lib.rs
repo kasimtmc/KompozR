@@ -125,6 +125,13 @@ mod mouse_scroll {
     use kompoz::ui::window::Dialog;
     kompoz::kompoz_file!("src/components/mouse_scroll.kt");
 }
+// (stage 19: the desktop's services from content: a folder watched, the user's folders, a file shown in its folder,
+// a link opened with its answer, the window full screen)
+mod desktop_services {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/desktop_services.kt");
+}
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
@@ -214,6 +221,7 @@ pub use common::*;
 pub use components::*;
 pub use containers::*;
 pub use controls::*;
+pub use desktop_services::*;
 pub use drawing::*;
 pub use graphics::*;
 pub use home::*;
@@ -430,6 +438,75 @@ fn plays_mp4() -> bool {
 /// headless platform play the VP8/Vorbis Matroska ones.
 pub fn clip_extension() -> &'static str {
     if plays_mp4() { "mp4" } else { "mkv" }
+}
+
+/// (stage 19) The folder the desktop services section watches: `kompozr-vitrin` in the temporary folder, made.
+pub fn watched_folder() -> String {
+    let dir = kompoz::runtime::environment::temp_dir().join("kompozr-vitrin");
+    let _ = std::fs::create_dir_all(&dir);
+    dir.to_string_lossy().into_owned()
+}
+
+/// The section's `n`th file, as it is now (renamed or not).
+pub fn watched_file_path(n: i32) -> std::path::PathBuf {
+    let dir = std::path::PathBuf::from(watched_folder());
+    let renamed = dir.join(format!("not-{n}-yeni.txt"));
+    if renamed.exists() { renamed } else { dir.join(format!("not-{n}.txt")) }
+}
+
+/// Writes the section's `n`th file.
+pub fn make_watched_file(n: i32) {
+    let _ = std::fs::write(watched_file_path(n), format!("KompozR vitrini, {n}. not\n"));
+}
+
+/// Renames the section's `n`th file (`not-n.txt` → `not-n-yeni.txt`).
+pub fn rename_watched_file(n: i32) {
+    let from = watched_file_path(n);
+    let _ = std::fs::rename(&from, from.with_file_name(format!("not-{n}-yeni.txt")));
+}
+
+/// Removes the section's files.
+pub fn remove_watched_files() {
+    if let Ok(entries) = std::fs::read_dir(watched_folder()) {
+        for e in entries.flatten() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// What a folder's events say, a line each (the files' names: the folder is the section's).
+pub fn describe_folder_events(events: Vec<kompoz::ui::folder_watch::FolderEvent>) -> Vec<String> {
+    use kompoz::ui::folder_watch::FolderEvent;
+    let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    events
+        .iter()
+        .map(|e| match e {
+            FolderEvent::Created(p) => format!("Yapıldı: {}", name(p)),
+            FolderEvent::Removed(p) => format!("Silindi: {}", name(p)),
+            FolderEvent::Modified(p) => format!("Değişti: {}", name(p)),
+            FolderEvent::Renamed { from, to } => format!("Adı değişti: {} → {}", name(from), name(to)),
+            FolderEvent::Overflowed => "Çok şey oldu: klasöre yeniden bakın".to_string(),
+        })
+        .collect()
+}
+
+/// The user's folders, a line each (`Resimler: /home/…`; those the platform hasn't left out).
+pub fn user_folder_lines() -> Vec<String> {
+    use kompoz::ui::user_dirs::{UserDirectory, user_directory};
+    let names = [
+        (UserDirectory::Home, "Ev"),
+        (UserDirectory::Desktop, "Masaüstü"),
+        (UserDirectory::Documents, "Belgeler"),
+        (UserDirectory::Downloads, "İndirilenler"),
+        (UserDirectory::Music, "Müzik"),
+        (UserDirectory::Pictures, "Resimler"),
+        (UserDirectory::Videos, "Videolar"),
+        (UserDirectory::Templates, "Şablonlar"),
+        (UserDirectory::Public, "Ortak"),
+    ];
+    let lines: Vec<String> =
+        names.iter().filter_map(|(dir, name)| user_directory(*dir).map(|p| format!("{name}: {p}"))).collect();
+    if lines.is_empty() { vec!["Bu platform kullanıcı klasörlerini söylemiyor".to_string()] } else { lines }
 }
 
 /// (stage 17 V6b) The bundled tune's container where the app runs (files/audio/ezgi.{ogg,m4a}, made with ffmpeg): AAC

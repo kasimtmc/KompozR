@@ -1597,8 +1597,9 @@ supported there yet (see the limits).
 `kompoz::mpv` plays with [mpv](https://mpv.io) instead of KompozR's own media engine: every format, filter, subtitle
 renderer and option mpv has, its picture inside the app's window. libmpv isn't linked: it is loaded as the app runs
 (`libmpv.so.2`; `libmpv-2.dll` on Windows; `libmpv.2.dylib` on macOS, Homebrew's places too), so an app builds and
-runs where it isn't installed, and says so there. `KOMPOZ_MPV_LIBRARY=<file>` loads another file (a copy beside the
-app), `KOMPOZ_NO_MPV=1` none.
+runs where it isn't installed, and says so there. On Linux an app's AppImage and Flatpak ship their own libmpv
+beside the program (`cargo xtask package linux`), loaded first. `KOMPOZ_MPV_LIBRARY=<file>` loads another file,
+`KOMPOZ_NO_MPV=1` none.
 
 `rememberMpvPlayerState(options)` makes an mpv instance for as long as the composition holds it (its options set
 before it starts, over KompozR's defaults), `MpvPlayer(state)` shows its video. The state follows mpv's properties as
@@ -1714,3 +1715,154 @@ One `MpvPlayer` shows a state's video at a time (mpv has one video output); whil
 without a picture (`vo=null`). Hardware decoding is mpv's (`hwdec=auto-safe` by default); mpv's own keyboard and mouse
 bindings and on-screen controller are off: the app's UI drives it. mpv is a desktop player: on Android and the web
 `load` fails, `isMpvAvailable()` is `false` and `mpvUnavailableReason()` says why (KompozR's own engine plays there).
+
+## Folders watched, the user's folders, files shown, full screen
+
+`FolderWatchEffect(path) { events -> … }` follows a folder while the composition holds it: files and folders created,
+removed, modified and renamed in it (`recursive = true`: in its subfolders too), as the system tells them — inotify on
+Linux and Android, `ReadDirectoryChangesW` on Windows, FSEvents on macOS. A burst is told at once after a quiet moment
+(`debounceMs`, 100 by default), a file's events joined (made then written: made; made then removed: nothing), a
+rename's two names paired (`FolderEvent.Renamed(from, to)`). `FolderEvent.Overflowed` says the system lost count: look
+at the folder again. A folder that can't be watched (not there, not allowed, not on this platform: the web) is
+`onError`'s. `FolderWatcher(folder, options, onEvents)` is the same outside a composition, stopped by `stop()`.
+
+`userDirectory(UserDirectory.Pictures)` names one of the user's folders (`Home`, `Desktop`, `Documents`, `Downloads`,
+`Music`, `Pictures`, `Videos`, `Templates`, `Public`), null where the platform has none: on Linux `user-dirs.dirs`'s
+(in the user's language: `~/Resimler`), on Windows the Known Folders (where the user moved them), macOS's, and
+Android's shared public folders.
+
+`showInFolder(paths)` opens the file manager with the files selected — `org.freedesktop.FileManager1` over D-Bus on
+Linux (else the folder opened), Explorer, Finder — and `openUriForResult(uri)` opens a link or a file with what the
+system has for it; both suspend until the system answers and give a `Result`: `ShellError.NotFound`, `NoHandler`
+(nothing opens it), `Unsupported` (Android and the web can't show a file in its folder), `Failed`.
+
+`LocalWindowFullscreen.current` takes the window full screen from its content (`isFullscreen = true`, `toggle()`;
+back as it was placed before), and `FullscreenEffect()` holds it full screen while it is composed (a video's page). On
+the web it is the Fullscreen API (from a press, as browsers ask), on Android the system bars hidden (immersive: a
+swipe shows them a moment).
+
+<!-- example: kt/platform/desktop_services.kt -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import plyg.kompozr.foundation.*
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// An inbox folder followed as files come and go (the system's own notifications, a burst told at once), its newest
+// file shown selected in the file manager, the user's Downloads folder named, and the window taken full screen.
+@Kompozable
+fun Inbox(folder: String) {
+    val scope = rememberCoroutineScope()
+    var seen by remember { mutableStateOf(listOf<String>()) }
+    var newest by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf("") }
+    val fullscreen: WindowFullscreen = LocalWindowFullscreen.current
+    FolderWatchEffect(folder, recursive = true, onError = { e -> status = "Can't watch: $e" }) { events ->
+        seen = seen + events.map { event ->
+            when (event) {
+                is FolderEvent.Created -> {
+                    newest = event.path
+                    "Added ${event.path}"
+                }
+                is FolderEvent.Removed -> "Removed ${event.path}"
+                is FolderEvent.Modified -> "Changed ${event.path}"
+                is FolderEvent.Renamed -> "Renamed ${event.from} to ${event.to}"
+                else -> "Too much at once: look again"
+            }
+        }
+    }
+    Column {
+        Text("Downloads: ${userDirectory(UserDirectory.Downloads) ?: "none"}")
+        for (line in seen) Text(line)
+        Button(onClick = {
+            val file = newest
+            if (file != null) {
+                scope.launch {
+                    val shown = showInFolder(listOf(file))
+                    status = if (shown.isSuccess) "Shown" else "Not shown: ${shown.exceptionOrNull()}"
+                }
+            }
+        }) { Text("Show the newest") }
+        Button(onClick = { fullscreen.isFullscreen = !fullscreen.isFullscreen }, enabled = fullscreen.isSupported()) {
+            Text(if (fullscreen.isFullscreen) "Leave full screen" else "Full screen")
+        }
+        Text(status)
+    }
+}
+```
+
+<!-- example: rs/platform/desktop_services.rs -->
+```rust
+use kompoz::prelude::*;
+use std::path::PathBuf;
+
+// An inbox folder followed as files come and go (the system's own notifications, a burst told at once), its newest
+// file shown selected in the file manager, the user's Downloads folder named, and the window taken full screen.
+#[kompozable]
+pub fn Inbox(folder: String) {
+    let scope = remember_coroutine_scope();
+    let mut seen = remember(mutable_state_of(Vec::<String>::new()));
+    let mut newest = remember(mutable_state_of(None::<PathBuf>));
+    let mut status = remember(mutable_state_of(String::new()));
+    let fullscreen = LocalWindowFullscreen.current();
+    FolderWatchEffect(
+        folder,
+        recursive = true,
+        on_error = |e: FolderWatchError| status = format!("Can't watch: {e}"),
+        on_events = |events: Vec<FolderEvent>| {
+            let mut lines = seen.clone();
+            for event in events {
+                let line = match &event {
+                    FolderEvent::Created(path) => {
+                        newest = Some(path.clone());
+                        format!("Added {}", path.display())
+                    }
+                    FolderEvent::Removed(path) => format!("Removed {}", path.display()),
+                    FolderEvent::Modified(path) => format!("Changed {}", path.display()),
+                    FolderEvent::Renamed { from, to } => format!("Renamed {} to {}", from.display(), to.display()),
+                    FolderEvent::Overflowed => "Too much at once: look again".to_string(),
+                };
+                lines.push(line);
+            }
+            seen = lines;
+        },
+    );
+    Column(
+        content = {
+            let downloads = user_directory(UserDirectory::Downloads);
+            Text(format!("Downloads: {}", downloads.unwrap_or("none".into())));
+            for line in seen.iter() {
+                Text(line.clone());
+            }
+            Button(
+                on_click = {
+                    let newest = newest.clone();
+                    scope.launch({
+                        if let Some(file) = newest {
+                            status = match show_in_folder(vec![file]).await {
+                                Ok(()) => "Shown".to_string(),
+                                Err(e) => format!("Not shown: {e}"),
+                            };
+                        }
+                    });
+                },
+                content = { Text("Show the newest") },
+            );
+            Button(
+                on_click = { fullscreen.toggle() },
+                enabled = fullscreen.is_supported(),
+                content = { Text(if fullscreen.is_fullscreen() { "Leave full screen" } else { "Full screen" }) },
+            );
+            Text(status);
+        },
+    );
+}
+```
+
+Rust's names: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (its variants hold `PathBuf`s; `path()`,
+`from()` and `to()` are Kotlin's text), `user_directory` (`user_directory_path`: a `PathBuf`), `show_in_folder`,
+`open_uri_for_result`, `LocalWindowFullscreen`, `FullscreenEffect`. A platform of your own gives its backends with
+`set_folder_watch_backend`, `set_user_dirs_backend` and `set_shell_backend`.

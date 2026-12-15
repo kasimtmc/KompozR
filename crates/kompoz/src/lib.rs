@@ -398,6 +398,14 @@ pub mod prelude {
     // an app of a single instance: its later launches)
     pub use kompoz_ui::clipboard_watch::{ClipboardChangedEffect, ClipboardWatchSupport};
     pub use kompoz_ui::single_instance::{LocalSecondInstances, SecondInstance, SecondInstanceHandler};
+    // (stage 19: the desktop's services from content: folders watched, the user's folders, a file shown in its
+    // folder and a link opened with its answer, the window full screen)
+    pub use kompoz_ui::folder_watch::{
+        FolderEvent, FolderWatchEffect, FolderWatchError, FolderWatchOptions, FolderWatcher,
+    };
+    pub use kompoz_ui::shell::{ShellError, open_uri_for_result, show_in_folder};
+    pub use kompoz_ui::user_dirs::{UserDirectory, user_directory, user_directory_path};
+    pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
     // (stage 18 H: haptic patterns, their players, the ready-made effects)
     pub use kompoz_ui::haptics::{
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,

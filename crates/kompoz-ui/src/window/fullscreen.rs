@@ -77,7 +77,7 @@ impl WindowFullscreen {
 
     /// Takes the window full screen, or back to how it was placed before (maximized, floating).
     ///
-    /// Kotlin: `isFullscreen` (its setter)
+    /// Kotlin: `setFullscreen(fullscreen: Boolean)`
     pub fn set_fullscreen(&self, fullscreen: bool) {
         let now = self.0.state.placement();
         if fullscreen && now != WindowPlacement::Fullscreen {
@@ -86,6 +86,13 @@ impl WindowFullscreen {
         } else if !fullscreen && now == WindowPlacement::Fullscreen {
             self.0.state.set_placement(self.0.restore.get());
         }
+    }
+
+    /// [`set_fullscreen`](Self::set_fullscreen) as Kotlin's property is set (`fullscreen.isFullscreen = true`).
+    ///
+    /// Kotlin: `isFullscreen` (its setter)
+    pub fn set_is_fullscreen(&self, fullscreen: bool) {
+        self.set_fullscreen(fullscreen);
     }
 
     /// Full screen if it isn't, back if it is.

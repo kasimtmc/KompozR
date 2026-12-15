@@ -104,12 +104,22 @@ Build the server with `cargo install --path crates/kompoz-lsp` in KompozR's chec
 `cargo xtask package <platform>` makes what you ship, from the app's `[package.metadata.kompoz]` (its name, id, icons, menu categories), and `--check` runs each package as a user would get it:
 
 ```bash
-cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak
+cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak, .deb, .rpm, an AUR package
 cargo xtask package windows --package my-app   # .zip (the program, its files, the Vulkan loader and lavapipe for computers without a GPU driver)
 cargo xtask package macos --package my-app     # .app, ad hoc signed, as .zip and .dmg
 cargo xtask package android --package my-app   # an APK signed with the debug key
 cargo xtask package web --package my-app       # the page and its files, as .zip
 ```
+
+On Linux the .deb (dpkg-deb), the .rpm (rpmbuild) and the AUR's package (its PKGBUILD and .SRCINFO, built by makepkg on Arch) install the app under /usr and say what it needs of the system: the Vulkan loader, the display's libraries, libmpv where it plays with mpv. Each is made where its tool is (`--deb`, `--rpm`, `--aur` require it; `--no-deb` … leave it out). The desktop entry says what the app opens and how it is given several files at once ("Open with"), from the manifest:
+
+```toml
+[package.metadata.kompoz]
+mime_types = ["image/png", "image/jpeg", "x-scheme-handler/myapp"]
+opens = "uris"   # Exec=my-app %U; "files": %F (the default without a scheme among the types)
+```
+
+An app that plays with libmpv (`kompoz::mpv`) ships it in its AppImage and Flatpak, with the libraries it needs that a desktop doesn't have, beside its program (`lib/<package>/mpv/`, which KompozR loads first); the .deb, .rpm and AUR package depend on the system's (`mpv = true` or `false` in the manifest overrides what the program says).
 
 No package is signed with a developer's identity: sign them with yours before publishing them in a store.
 

@@ -63,12 +63,36 @@ pub enum FolderEvent {
 
 impl FolderEvent {
     /// The path it is about (a rename's new one; none for an overflow).
-    pub fn path(&self) -> Option<&Path> {
+    pub fn path_ref(&self) -> Option<&Path> {
         match self {
             FolderEvent::Created(p) | FolderEvent::Removed(p) | FolderEvent::Modified(p) => Some(p),
             FolderEvent::Renamed { to, .. } => Some(to),
             FolderEvent::Overflowed => None,
         }
+    }
+
+    /// The path it is about as text, as Kotlin's `event.path` reads it (a rename's new one; empty for an overflow).
+    ///
+    /// Kotlin: `path`
+    pub fn path(&self) -> String {
+        self.path_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+
+    /// Where a rename came from, as text (Kotlin's `event.from`; another event's path).
+    ///
+    /// Kotlin: `from`
+    pub fn from(&self) -> String {
+        match self {
+            FolderEvent::Renamed { from, .. } => from.to_string_lossy().into_owned(),
+            _ => self.path(),
+        }
+    }
+
+    /// Where a rename went, as text (Kotlin's `event.to`; another event's path).
+    ///
+    /// Kotlin: `to`
+    pub fn to(&self) -> String {
+        self.path()
     }
 }
 
@@ -391,7 +415,7 @@ impl Drop for FolderWatcher {
 
 /// Watches `path` while it is composed (the folders inside too if `recursive`), `on_events` (the latest given) run on
 /// the UI thread with each burst of what happened in it; another `path` or `recursive` watches anew. A folder that
-/// can't be watched is told to `on_error` (none: written to the log).
+/// can't be watched is told to `on_error` (by default written to the log).
 ///
 /// ```no_run
 /// # use kompoz_ui::folder_watch::{FolderWatchEffect, FolderEvent};
@@ -402,18 +426,19 @@ impl Drop for FolderWatcher {
 /// }
 /// ```
 ///
-/// Kotlin: `FolderWatchEffect(path: String, recursive: Boolean = false, debounceMs: Long = 100, onError: ((FolderWatchError) -> Unit)? = null, onEvents: (List<FolderEvent>) -> Unit)`
+/// Kotlin: `FolderWatchEffect(path: String, recursive: Boolean = false, debounceMs: Long = 100, onError: (FolderWatchError) -> Unit = { }, onEvents: (List<FolderEvent>) -> Unit)`
 #[kompozable]
 pub fn FolderWatchEffect(
     path: impl Into<PathBuf>,
     #[default(false)] recursive: bool,
     #[default(100)] debounce_ms: u64,
-    #[default(None)] on_error: Option<Rc<dyn Fn(FolderWatchError)>>,
+    #[default(|e: FolderWatchError| eprintln!("kompoz: {e}"))] on_error: impl Fn(FolderWatchError) + 'static,
     on_events: impl Fn(Vec<FolderEvent>) + 'static,
 ) {
     let current: State<Rc<dyn Fn(Vec<FolderEvent>)>> =
         remember_updated_state!(Rc::new(on_events) as Rc<dyn Fn(Vec<FolderEvent>)>);
-    let failed: State<Option<Rc<dyn Fn(FolderWatchError)>>> = remember_updated_state!(on_error);
+    let failed: State<Rc<dyn Fn(FolderWatchError)>> =
+        remember_updated_state!(Rc::new(on_error) as Rc<dyn Fn(FolderWatchError)>);
     let key = (path.clone(), recursive, debounce_ms);
     DisposableEffect(key, move || {
         let options = FolderWatchOptions { recursive, debounce_ms };
@@ -421,10 +446,7 @@ pub fn FolderWatchEffect(
         let watcher = Rc::new(RefCell::new(match watcher {
             Ok(w) => Some(w),
             Err(e) => {
-                match failed.get() {
-                    Some(f) => f(e),
-                    None => eprintln!("kompoz: {} can't be watched: {e}", path.display()),
-                }
+                (failed.get())(e);
                 None
             }
         }));

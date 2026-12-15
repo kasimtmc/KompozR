@@ -88,7 +88,14 @@ pub fn set_user_dirs_backend(backend: Option<Arc<dyn UserDirsBackend>>) {
 /// time (the user may move them).
 ///
 /// Kotlin: `userDirectory(dir: UserDirectory): String?`
-pub fn user_directory(dir: UserDirectory) -> Option<PathBuf> {
+pub fn user_directory(dir: UserDirectory) -> Option<String> {
+    user_directory_path(dir).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// [`user_directory`] as a path (one that isn't UTF-8 kept as it is).
+///
+/// Kotlin: `userDirectoryPath(dir: UserDirectory)`
+pub fn user_directory_path(dir: UserDirectory) -> Option<PathBuf> {
     let backend = BACKEND.read().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some(b) = backend {
         return b.directory(dir);
