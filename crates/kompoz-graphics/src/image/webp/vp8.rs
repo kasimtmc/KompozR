@@ -97,10 +97,10 @@ enum IntraMode {
 type Prob = u8;
 
 #[derive(Clone, Copy)]
-pub(crate) struct TreeNode {
-    pub left: u8,
+pub(super) struct TreeNode {
+    pub(super) left: u8,
     pub right: u8,
-    pub prob: Prob,
+    pub(super) prob: Prob,
     pub index: u8,
 }
 
@@ -116,7 +116,7 @@ impl TreeNode {
         }
     }
 
-    pub(crate) const fn value_from_branch(t: u8) -> i8 {
+    pub(super) const fn value_from_branch(t: u8) -> i8 {
         (t & !0x80) as i8
     }
 }
@@ -755,7 +755,7 @@ struct MacroBlock {
 
 /// A Representation of the last decoded video frame
 #[derive(Default, Debug, Clone)]
-pub struct Frame {
+pub(super) struct Frame {
     /// The width of the luma plane
     pub width: u16,
 
@@ -763,16 +763,16 @@ pub struct Frame {
     pub height: u16,
 
     /// The luma plane of the frame
-    pub ybuf: Vec<u8>,
+    pub(super) ybuf: Vec<u8>,
 
     /// The blue plane of the frame
-    pub ubuf: Vec<u8>,
+    pub(super) ubuf: Vec<u8>,
 
     /// The red plane of the frame
-    pub vbuf: Vec<u8>,
+    pub(super) vbuf: Vec<u8>,
 
     /// Indicates whether this frame is a keyframe
-    pub keyframe: bool,
+    pub(super) keyframe: bool,
 
     version: u8,
 
@@ -810,7 +810,7 @@ struct Segment {
 /// VP8 Decoder
 ///
 /// Only decodes keyframes
-pub struct Vp8Decoder<R> {
+pub(super) struct Vp8Decoder<R> {
     r: R,
     b: ArithmeticDecoder,
 
@@ -1827,7 +1827,7 @@ impl<R: Read> Vp8Decoder<R> {
     }
 
     /// (KompozR) A decoder of the key frame `r` holds, its header read (its size: [`size`](Self::size)).
-    pub(crate) fn with_header(r: R) -> Result<Self, DecodingError> {
+    pub(super) fn with_header(r: R) -> Result<Self, DecodingError> {
         let mut decoder = Self::new(r);
         decoder.read_frame_header()?;
         if !decoder.frame.keyframe {
@@ -1837,7 +1837,7 @@ impl<R: Read> Vp8Decoder<R> {
     }
 
     /// (KompozR) Its width and height.
-    pub(crate) fn size(&self) -> (usize, usize) {
+    pub(super) fn size(&self) -> (usize, usize) {
         (usize::from(self.frame.width), usize::from(self.frame.height))
     }
 
@@ -1845,7 +1845,7 @@ impl<R: Read> Vp8Decoder<R> {
     /// `row` to set), as soon as the loop filter and the chroma upsampling are done with it: three rows of
     /// macroblocks are held, not the frame (what libwebp's incremental decoder does). Fancy (bilinear) upsampling,
     /// libwebp's default.
-    pub(crate) fn decode_rows(&mut self, row: &mut dyn FnMut(usize, &mut [u8])) -> Result<(), DecodingError> {
+    pub(super) fn decode_rows(&mut self, row: &mut dyn FnMut(usize, &mut [u8])) -> Result<(), DecodingError> {
         while self.rows_left() {
             self.decode_next_rows(row)?;
         }
@@ -1853,13 +1853,13 @@ impl<R: Read> Vp8Decoder<R> {
     }
 
     /// (KompozR) Whether rows of macroblocks are still to be decoded.
-    pub(crate) fn rows_left(&self) -> bool {
+    pub(super) fn rows_left(&self) -> bool {
         self.next_mby < usize::from(self.mbheight)
     }
 
     /// (KompozR) The next row of macroblocks decoded, the rows that are done since given to `row` (as
     /// [`decode_rows`](Self::decode_rows) gives them; all that are left after the last).
-    pub(crate) fn decode_next_rows(&mut self, row: &mut dyn FnMut(usize, &mut [u8])) -> Result<(), DecodingError> {
+    pub(super) fn decode_next_rows(&mut self, row: &mut dyn FnMut(usize, &mut [u8])) -> Result<(), DecodingError> {
         let (width, height) = self.size();
         let luma_w = usize::from(self.mbwidth) * 16;
         let chroma_w = usize::from(self.mbwidth) * 8;

@@ -49,7 +49,7 @@ type HuffmanCodeGroup = [HuffmanTree; HUFFMAN_CODES_PER_META_CODE];
 const ALPHABET_SIZE: [u16; HUFFMAN_CODES_PER_META_CODE] = [256 + 24, 256, 256, 256, 40];
 
 #[inline]
-pub(crate) fn subsample_size(size: u16, bits: u8) -> u16 {
+pub(super) fn subsample_size(size: u16, bits: u8) -> u16 {
     ((u32::from(size) + (1u32 << bits) - 1) >> bits).try_into().unwrap()
 }
 
@@ -57,7 +57,7 @@ const NUM_TRANSFORM_TYPES: usize = 4;
 
 //Decodes lossless WebP images
 #[derive(Debug)]
-pub(crate) struct LosslessDecoder<R> {
+pub(super) struct LosslessDecoder<R> {
     bit_reader: BitReader<R>,
     transforms: [Option<TransformType>; NUM_TRANSFORM_TYPES],
     transform_order: Vec<u8>,
@@ -67,7 +67,7 @@ pub(crate) struct LosslessDecoder<R> {
 
 impl<R: BufRead> LosslessDecoder<R> {
     /// Create a new decoder
-    pub(crate) const fn new(r: R) -> Self {
+    pub(super) const fn new(r: R) -> Self {
         Self {
             bit_reader: BitReader::new(r),
             transforms: [None, None, None, None],
@@ -82,7 +82,7 @@ impl<R: BufRead> LosslessDecoder<R> {
     /// inverse transforms are done: the whole image is never held, only what its backward references can reach
     /// (at most 2^20 pixels back, as the format bounds them; an image smaller than that whole), and a row of each
     /// predictor's output. `width` and `height`: what it must be.
-    pub(crate) fn decode_rows(
+    pub(super) fn decode_rows(
         &mut self,
         width: u32,
         height: u32,
@@ -710,7 +710,7 @@ impl ColorCache {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct BitReader<R> {
+pub(super) struct BitReader<R> {
     reader: R,
     buffer: u64,
     nbits: u8,
@@ -725,7 +725,7 @@ impl<R: BufRead> BitReader<R> {
     ///
     /// After this function, the internal buffer will contain 64-bits or have reached the end of
     /// the input stream.
-    pub(crate) fn fill(&mut self) -> Result<(), DecodingError> {
+    pub(super) fn fill(&mut self) -> Result<(), DecodingError> {
         debug_assert!(self.nbits < 64);
 
         let mut buf = self.reader.fill_buf()?;
@@ -747,17 +747,17 @@ impl<R: BufRead> BitReader<R> {
     }
 
     /// Peeks at the next `num` bits in the buffer.
-    pub(crate) const fn peek(&self, num: u8) -> u64 {
+    pub(super) const fn peek(&self, num: u8) -> u64 {
         self.buffer & ((1 << num) - 1)
     }
 
     /// Peeks at the full buffer.
-    pub(crate) const fn peek_full(&self) -> u64 {
+    pub(super) const fn peek_full(&self) -> u64 {
         self.buffer
     }
 
     /// Consumes `num` bits from the buffer returning an error if there are not enough bits.
-    pub(crate) fn consume(&mut self, num: u8) -> Result<(), DecodingError> {
+    pub(super) fn consume(&mut self, num: u8) -> Result<(), DecodingError> {
         if self.nbits < num {
             return Err(DecodingError::BitStreamError);
         }
@@ -768,7 +768,7 @@ impl<R: BufRead> BitReader<R> {
     }
 
     /// Convenience function to read a number of bits and convert them to a type.
-    pub(crate) fn read_bits<T: TryFrom<u32>>(&mut self, num: u8) -> Result<T, DecodingError> {
+    pub(super) fn read_bits<T: TryFrom<u32>>(&mut self, num: u8) -> Result<T, DecodingError> {
         debug_assert!(num as usize <= 8 * mem::size_of::<T>());
         debug_assert!(num <= 32);
 

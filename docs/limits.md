@@ -131,16 +131,25 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   filtering rounds per texture: at up to a sixth of the pixels on SwiftShader). A backdrop effect (a blur of what is
   under it) reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap
   scaled down to one tile.
-- Images are decoded whole before they are scaled down: a 100 MP photo decoded for a thumbnail takes 400 MB on the
-  way. JPEGs are scaled down as they are decoded where a request or its loader says so (`allowJpegDctScaling(true)`; a
-  progressive one still keeps the coefficients it needs: at 1/2, about 70 MB for 37 MP); on the web that does nothing
-  to http(s) URLs (the browser decodes them), nor on Android to what BitmapFactory decodes (HEIF, AVIF). Images
-  to show are decoded at most 4096 px each way by default (Coil's `maxBitmapSize`), by powers of two;
+- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too) and WebP (lossy,
+  lossless, with alpha, an animated one's first frame) a row at a time, their pixels those of the whole image averaged
+  to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.7 to 2.2 MB at most instead of 24 MB). JPEGs are where a
+  request or its loader says so (`allowJpegDctScaling(true)`; a progressive one still keeps the coefficients it needs:
+  at 1/2, about 70 MB for 37 MP); else a JPEG, a GIF and a BMP are decoded whole first. An animated WebP's or GIF's
+  canvas is held whole while it plays (its frames scaled as they are shown). HEIC and AVIF are decoded smaller by the
+  system's decoder (Windows' own scaling, macOS' thumbnails, Android's `inSampleSize`), but HEVC and AV1 decoders
+  decode the whole frame inside, so they hold it meanwhile (a 4000 x 3000 HEIC: 158 MiB at most on Windows, whatever
+  the size asked): a HEIC's or AVIF's thumbnail at least as big as asked is decoded in its place. A grid HEIC isn't
+  decoded a tile at a time. On the web http(s) URLs are decoded whole by the browser, then drawn smaller. Images to
+  show are decoded at most 4096 px each way by default (Coil's `maxBitmapSize`), by powers of two, then resampled to
+  the exact size asked for where the request is exact (Coil's `Precision.EXACT`: an area average down, bilinear up);
   `ImageRequestSize::original()` or `maxBitmapSize(Size.ORIGINAL)` gives the full size, up to 32768 px each way and
   2^28 pixels.
 - KompozR decodes PNG, JPEG, WebP, GIF and BMP on every platform, from files, URLs and bytes alike. HEIC and AVIF are
   decoded by the system, where there is one that does: on Android by BitmapFactory (HEIC from Android 9, AVIF from
-  Android 12), on the web by the browser (AVIF; HEIC in Safari); on Linux, Windows and macOS they don't load. That is
+  Android 12), on Windows by WIC with Microsoft's HEIF and AV1 extensions installed (their colors not converted to
+  sRGB), on macOS by ImageIO, on the web by the browser (AVIF; HEIC in Safari); on Linux they don't load (KompozR has
+  no HEVC decoder; AV1 stills aren't decoded by kompoz-av1 yet). That is
   for images a Coil request or the platform loads; `decode_image` (`decodeToImageBitmap`, resources) has KompozR's
   decoders alone.
 - Animated pictures: GIF and WebP are played; an animated PNG, AVIF or HEIC shows its first picture. So does one whose

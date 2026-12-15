@@ -32,7 +32,7 @@ use std::io::Cursor;
 /// Why a WebP couldn't be decoded (image-webp's errors, those its decoders give).
 #[derive(Debug)]
 #[allow(dead_code)]
-pub(crate) enum DecodingError {
+pub(super) enum DecodingError {
     IoError(std::io::Error),
     LosslessSignatureInvalid(u8),
     VersionNumberInvalid(u8),

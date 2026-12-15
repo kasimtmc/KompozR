@@ -124,7 +124,7 @@ fn high_edge_variance_horizontal(threshold: u8, pixels: &[u8]) -> bool {
 /// Part of the simple filter described in 15.2 in the specification
 ///
 /// Affects 4 pixels on an edge(2 each side)
-pub(crate) fn simple_segment_vertical(edge_limit: u8, pixels: &mut [u8], point: usize, stride: usize) {
+pub(super) fn simple_segment_vertical(edge_limit: u8, pixels: &mut [u8], point: usize, stride: usize) {
     if simple_threshold_vertical(i32::from(edge_limit), pixels, point, stride) {
         common_adjust_vertical(true, pixels, point, stride);
     }
@@ -133,7 +133,7 @@ pub(crate) fn simple_segment_vertical(edge_limit: u8, pixels: &mut [u8], point: 
 /// Part of the simple filter described in 15.2 in the specification
 ///
 /// Affects 4 pixels on an edge(2 each side)
-pub(crate) fn simple_segment_horizontal(edge_limit: u8, pixels: &mut [u8]) {
+pub(super) fn simple_segment_horizontal(edge_limit: u8, pixels: &mut [u8]) {
     if simple_threshold_horizontal(i32::from(edge_limit), pixels) {
         common_adjust_horizontal(true, pixels);
     }
@@ -142,7 +142,7 @@ pub(crate) fn simple_segment_horizontal(edge_limit: u8, pixels: &mut [u8]) {
 /// Part of the normal filter described in 15.3 in the specification
 ///
 /// Filters on the 8 pixels on the edges between subblocks inside a macroblock
-pub(crate) fn subblock_filter_vertical(
+pub(super) fn subblock_filter_vertical(
     hev_threshold: u8,
     interior_limit: u8,
     edge_limit: u8,
@@ -165,7 +165,7 @@ pub(crate) fn subblock_filter_vertical(
 /// Part of the normal filter described in 15.3 in the specification
 ///
 /// Filters on the 8 pixels on the edges between subblocks inside a macroblock
-pub(crate) fn subblock_filter_horizontal(hev_threshold: u8, interior_limit: u8, edge_limit: u8, pixels: &mut [u8]) {
+pub(super) fn subblock_filter_horizontal(hev_threshold: u8, interior_limit: u8, edge_limit: u8, pixels: &mut [u8]) {
     if should_filter_horizontal(interior_limit, edge_limit, pixels) {
         let hv = high_edge_variance_horizontal(hev_threshold, pixels);
 
@@ -182,7 +182,7 @@ pub(crate) fn subblock_filter_horizontal(hev_threshold: u8, interior_limit: u8, 
 ///
 /// Filters on the 8 pixels on the vertical edges between macroblocks\
 /// The point passed in must be the first vertical pixel on the bottom macroblock
-pub(crate) fn macroblock_filter_vertical(
+pub(super) fn macroblock_filter_vertical(
     hev_threshold: u8,
     interior_limit: u8,
     edge_limit: u8,
@@ -227,7 +227,7 @@ pub(crate) fn macroblock_filter_vertical(
 ///
 /// Filters on the 8 pixels on the horizontal edges between macroblocks\
 /// The pixels passed in must be a slice containing the 4 pixels on each macroblock
-pub(crate) fn macroblock_filter_horizontal(hev_threshold: u8, interior_limit: u8, edge_limit: u8, pixels: &mut [u8]) {
+pub(super) fn macroblock_filter_horizontal(hev_threshold: u8, interior_limit: u8, edge_limit: u8, pixels: &mut [u8]) {
     assert!(pixels.len() >= 8);
     if should_filter_horizontal(interior_limit, edge_limit, pixels) {
         if !high_edge_variance_horizontal(hev_threshold, pixels) {

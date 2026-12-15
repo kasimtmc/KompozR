@@ -4,12 +4,12 @@ use super::vp8::TreeNode;
 
 #[must_use]
 #[repr(transparent)]
-pub(crate) struct BitResult<T> {
+pub(super) struct BitResult<T> {
     value_if_not_past_eof: T,
 }
 
 #[must_use]
-pub(crate) struct BitResultAccumulator;
+pub(super) struct BitResultAccumulator;
 
 impl<T> BitResult<T> {
     const fn ok(value: T) -> Self {
@@ -19,7 +19,7 @@ impl<T> BitResult<T> {
     /// Instead of checking this result now, accumulate the burden of checking
     /// into an accumulator. This accumulator must be checked in the end.
     #[inline(always)]
-    pub(crate) fn or_accumulate(self, acc: &mut BitResultAccumulator) -> T {
+    pub(super) fn or_accumulate(self, acc: &mut BitResultAccumulator) -> T {
         let _ = acc;
         self.value_if_not_past_eof
     }
@@ -32,7 +32,7 @@ impl<T: Default> BitResult<T> {
 }
 
 #[cfg_attr(test, derive(Debug))]
-pub(crate) struct ArithmeticDecoder {
+pub(super) struct ArithmeticDecoder {
     chunks: Box<[[u8; 4]]>,
     state: State,
     final_bytes: [u8; 3],
@@ -56,7 +56,7 @@ struct FastDecoder<'a> {
 }
 
 impl ArithmeticDecoder {
-    pub(crate) fn new() -> ArithmeticDecoder {
+    pub(super) fn new() -> ArithmeticDecoder {
         let state = State { chunk_index: 0, value: 0, range: 255, bit_count: -8 };
         ArithmeticDecoder {
             chunks: Box::new([]),
@@ -66,7 +66,7 @@ impl ArithmeticDecoder {
         }
     }
 
-    pub(crate) fn init(&mut self, mut buf: Vec<[u8; 4]>, len: usize) -> Result<(), DecodingError> {
+    pub(super) fn init(&mut self, mut buf: Vec<[u8; 4]>, len: usize) -> Result<(), DecodingError> {
         let mut final_bytes = [0; 3];
         let final_bytes_remaining = if len == 4 * buf.len() {
             0
@@ -100,13 +100,13 @@ impl ArithmeticDecoder {
     /// Each call to `start_accumulated_result` must be followed by a call to
     /// `check` on the *same* `ArithmeticDecoder`.
     #[inline(always)]
-    pub(crate) fn start_accumulated_result(&mut self) -> BitResultAccumulator {
+    pub(super) fn start_accumulated_result(&mut self) -> BitResultAccumulator {
         BitResultAccumulator
     }
 
     /// Check that the read operations done so far were all valid.
     #[inline(always)]
-    pub(crate) fn check<T>(&self, acc: BitResultAccumulator, value_if_not_past_eof: T) -> Result<T, DecodingError> {
+    pub(super) fn check<T>(&self, acc: BitResultAccumulator, value_if_not_past_eof: T) -> Result<T, DecodingError> {
         // The accumulator does not store any state because doing so is
         // too computationally expensive. Passing it around is a bit of
         // formality (that is optimized out) to ensure we call `check` .
@@ -126,7 +126,7 @@ impl ArithmeticDecoder {
 
     // Do not inline this because inlining seems to worsen performance.
     #[inline(never)]
-    pub(crate) fn read_bool(&mut self, probability: u8) -> BitResult<bool> {
+    pub(super) fn read_bool(&mut self, probability: u8) -> BitResult<bool> {
         if let Some(b) = self.fast().read_bool(probability) {
             return BitResult::ok(b);
         }
@@ -136,7 +136,7 @@ impl ArithmeticDecoder {
 
     // Do not inline this because inlining seems to worsen performance.
     #[inline(never)]
-    pub(crate) fn read_flag(&mut self) -> BitResult<bool> {
+    pub(super) fn read_flag(&mut self) -> BitResult<bool> {
         if let Some(b) = self.fast().read_flag() {
             return BitResult::ok(b);
         }
@@ -146,7 +146,7 @@ impl ArithmeticDecoder {
 
     // Do not inline this because inlining seems to worsen performance.
     #[inline(never)]
-    pub(crate) fn read_literal(&mut self, n: u8) -> BitResult<u8> {
+    pub(super) fn read_literal(&mut self, n: u8) -> BitResult<u8> {
         if let Some(v) = self.fast().read_literal(n) {
             return BitResult::ok(v);
         }
@@ -156,7 +156,7 @@ impl ArithmeticDecoder {
 
     // Do not inline this because inlining seems to worsen performance.
     #[inline(never)]
-    pub(crate) fn read_optional_signed_value(&mut self, n: u8) -> BitResult<i32> {
+    pub(super) fn read_optional_signed_value(&mut self, n: u8) -> BitResult<i32> {
         if let Some(v) = self.fast().read_optional_signed_value(n) {
             return BitResult::ok(v);
         }
@@ -166,14 +166,14 @@ impl ArithmeticDecoder {
 
     // This is generic and inlined just to skip the first bounds check.
     #[inline]
-    pub(crate) fn read_with_tree<const N: usize>(&mut self, tree: &[TreeNode; N]) -> BitResult<i8> {
+    pub(super) fn read_with_tree<const N: usize>(&mut self, tree: &[TreeNode; N]) -> BitResult<i8> {
         let first_node = tree[0];
         self.read_with_tree_with_first_node(tree, first_node)
     }
 
     // Do not inline this because inlining significantly worsens performance.
     #[inline(never)]
-    pub(crate) fn read_with_tree_with_first_node(&mut self, tree: &[TreeNode], first_node: TreeNode) -> BitResult<i8> {
+    pub(super) fn read_with_tree_with_first_node(&mut self, tree: &[TreeNode], first_node: TreeNode) -> BitResult<i8> {
         if let Some(v) = self.fast().read_with_tree(tree, first_node) {
             return BitResult::ok(v);
         }

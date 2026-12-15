@@ -25,7 +25,7 @@ enum HuffmanTreeInner {
 
 /// Huffman tree
 #[derive(Clone, Debug)]
-pub(crate) struct HuffmanTree(HuffmanTreeInner);
+pub(super) struct HuffmanTree(HuffmanTreeInner);
 
 impl Default for HuffmanTree {
     fn default() -> Self {
@@ -35,7 +35,7 @@ impl Default for HuffmanTree {
 
 impl HuffmanTree {
     /// Builds a tree implicitly, just from code lengths
-    pub(crate) fn build_implicit(code_lengths: Vec<u16>) -> Result<Self, DecodingError> {
+    pub(super) fn build_implicit(code_lengths: Vec<u16>) -> Result<Self, DecodingError> {
         // Count symbols and build histogram
         let mut num_symbols = 0;
         let mut code_length_hist = [0; MAX_ALLOWED_CODE_LENGTH + 1];
@@ -139,11 +139,11 @@ impl HuffmanTree {
         Ok(Self(HuffmanTreeInner::Tree { tree, table, table_mask }))
     }
 
-    pub(crate) const fn build_single_node(symbol: u16) -> Self {
+    pub(super) const fn build_single_node(symbol: u16) -> Self {
         Self(HuffmanTreeInner::Single(symbol))
     }
 
-    pub(crate) fn build_two_node(zero: u16, one: u16) -> Self {
+    pub(super) fn build_two_node(zero: u16, one: u16) -> Self {
         Self(HuffmanTreeInner::Tree {
             tree: vec![HuffmanTreeNode::Leaf(zero), HuffmanTreeNode::Leaf(one), HuffmanTreeNode::Empty],
             table: vec![(1 << 16) | u32::from(zero), (1 << 16) | u32::from(one)],
@@ -151,7 +151,7 @@ impl HuffmanTree {
         })
     }
 
-    pub(crate) const fn is_single_node(&self) -> bool {
+    pub(super) const fn is_single_node(&self) -> bool {
         matches!(self.0, HuffmanTreeInner::Single(_))
     }
 
@@ -184,7 +184,7 @@ impl HuffmanTree {
     ///
     /// You must call call `bit_reader.fill()` before calling this function or it may erroroneosly
     /// detect the end of the stream and return a bitstream error.
-    pub(crate) fn read_symbol<R: BufRead>(&self, bit_reader: &mut BitReader<R>) -> Result<u16, DecodingError> {
+    pub(super) fn read_symbol<R: BufRead>(&self, bit_reader: &mut BitReader<R>) -> Result<u16, DecodingError> {
         match &self.0 {
             HuffmanTreeInner::Tree { tree, table, table_mask } => {
                 let v = bit_reader.peek_full() as u16;
@@ -209,7 +209,7 @@ impl HuffmanTree {
     ///
     /// Returns a tuple of the codelength and symbol value. This function may return wrong
     /// information if there aren't enough bits in the bit reader to read the next symbol.
-    pub(crate) fn peek_symbol<R: BufRead>(&self, bit_reader: &BitReader<R>) -> Option<(u8, u16)> {
+    pub(super) fn peek_symbol<R: BufRead>(&self, bit_reader: &BitReader<R>) -> Option<(u8, u16)> {
         match &self.0 {
             HuffmanTreeInner::Tree { table, table_mask, .. } => {
                 let v = bit_reader.peek_full() as u16;

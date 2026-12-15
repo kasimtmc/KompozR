@@ -3,14 +3,14 @@ use std::ops::Range;
 use super::lossless::subsample_size;
 
 #[derive(Debug, Clone)]
-pub(crate) enum TransformType {
+pub(super) enum TransformType {
     PredictorTransform { size_bits: u8, predictor_data: Vec<u8> },
     ColorTransform { size_bits: u8, transform_data: Vec<u8> },
     SubtractGreen,
     ColorIndexingTransform { table_size: u16, table_data: Vec<u8> },
 }
 
-pub fn apply_predictor_transform_0(image_data: &mut [u8], range: Range<usize>, _width: usize) {
+pub(super) fn apply_predictor_transform_0(image_data: &mut [u8], range: Range<usize>, _width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start + 3;
     while i < range.end {
@@ -18,7 +18,7 @@ pub fn apply_predictor_transform_0(image_data: &mut [u8], range: Range<usize>, _
         i += 4;
     }
 }
-pub fn apply_predictor_transform_1(image_data: &mut [u8], range: Range<usize>, _width: usize) {
+pub(super) fn apply_predictor_transform_1(image_data: &mut [u8], range: Range<usize>, _width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -26,7 +26,7 @@ pub fn apply_predictor_transform_1(image_data: &mut [u8], range: Range<usize>, _
         i += 1;
     }
 }
-pub fn apply_predictor_transform_2(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_2(image_data: &mut [u8], range: Range<usize>, width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -34,7 +34,7 @@ pub fn apply_predictor_transform_2(image_data: &mut [u8], range: Range<usize>, w
         i += 1;
     }
 }
-pub fn apply_predictor_transform_3(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_3(image_data: &mut [u8], range: Range<usize>, width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -42,7 +42,7 @@ pub fn apply_predictor_transform_3(image_data: &mut [u8], range: Range<usize>, w
         i += 1;
     }
 }
-pub fn apply_predictor_transform_4(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_4(image_data: &mut [u8], range: Range<usize>, width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -50,7 +50,7 @@ pub fn apply_predictor_transform_4(image_data: &mut [u8], range: Range<usize>, w
         i += 1;
     }
 }
-pub fn apply_predictor_transform_5(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_5(image_data: &mut [u8], range: Range<usize>, width: usize) {
     let (old, current) = image_data[..range.end].split_at_mut(range.start);
 
     let mut prev: [u8; 4] = old[range.start - 4..][..4].try_into().unwrap();
@@ -67,7 +67,7 @@ pub fn apply_predictor_transform_5(image_data: &mut [u8], range: Range<usize>, w
         chunk.copy_from_slice(&prev);
     }
 }
-pub fn apply_predictor_transform_6(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_6(image_data: &mut [u8], range: Range<usize>, width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -75,7 +75,7 @@ pub fn apply_predictor_transform_6(image_data: &mut [u8], range: Range<usize>, w
         i += 1;
     }
 }
-pub fn apply_predictor_transform_7(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_7(image_data: &mut [u8], range: Range<usize>, width: usize) {
     let (old, current) = image_data[..range.end].split_at_mut(range.start);
 
     let mut prev: [u8; 4] = old[range.start - 4..][..4].try_into().unwrap();
@@ -105,7 +105,7 @@ pub fn apply_predictor_transform_7(image_data: &mut [u8], range: Range<usize>, w
         chunk.copy_from_slice(&prev);
     }
 }
-pub fn apply_predictor_transform_8(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_8(image_data: &mut [u8], range: Range<usize>, width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -113,7 +113,7 @@ pub fn apply_predictor_transform_8(image_data: &mut [u8], range: Range<usize>, w
         i += 1;
     }
 }
-pub fn apply_predictor_transform_9(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_9(image_data: &mut [u8], range: Range<usize>, width: usize) {
     assert!(range.end <= image_data.len());
     let mut i = range.start;
     while i < range.end {
@@ -121,7 +121,7 @@ pub fn apply_predictor_transform_9(image_data: &mut [u8], range: Range<usize>, w
         i += 1;
     }
 }
-pub fn apply_predictor_transform_10(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_10(image_data: &mut [u8], range: Range<usize>, width: usize) {
     let (old, current) = image_data[..range.end].split_at_mut(range.start);
     let mut prev: [u8; 4] = old[range.start - 4..][..4].try_into().unwrap();
 
@@ -144,7 +144,7 @@ pub fn apply_predictor_transform_10(image_data: &mut [u8], range: Range<usize>, 
         chunk.copy_from_slice(&prev);
     }
 }
-pub fn apply_predictor_transform_11(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_11(image_data: &mut [u8], range: Range<usize>, width: usize) {
     let (old, current) = image_data[..range.end].split_at_mut(range.start);
     let top = &old[range.start - width * 4..];
 
@@ -192,7 +192,7 @@ pub fn apply_predictor_transform_11(image_data: &mut [u8], range: Range<usize>, 
         l = [i16::from(chunk[0]), i16::from(chunk[1]), i16::from(chunk[2]), i16::from(chunk[3])];
     }
 }
-pub fn apply_predictor_transform_12(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_12(image_data: &mut [u8], range: Range<usize>, width: usize) {
     let (old, current) = image_data[..range.end].split_at_mut(range.start);
     let mut prev: [u8; 4] = old[range.start - 4..][..4].try_into().unwrap();
 
@@ -209,7 +209,7 @@ pub fn apply_predictor_transform_12(image_data: &mut [u8], range: Range<usize>, 
         chunk.copy_from_slice(&prev);
     }
 }
-pub fn apply_predictor_transform_13(image_data: &mut [u8], range: Range<usize>, width: usize) {
+pub(super) fn apply_predictor_transform_13(image_data: &mut [u8], range: Range<usize>, width: usize) {
     let (old, current) = image_data[..range.end].split_at_mut(range.start);
     let mut prev: [u8; 4] = old[range.start - 4..][..4].try_into().unwrap();
 
@@ -231,7 +231,7 @@ pub fn apply_predictor_transform_13(image_data: &mut [u8], range: Range<usize>, 
     }
 }
 
-pub(crate) fn apply_color_transform(image_data: &mut [u8], width: u16, size_bits: u8, transform_data: &[u8]) {
+pub(super) fn apply_color_transform(image_data: &mut [u8], width: u16, size_bits: u8, transform_data: &[u8]) {
     let block_xsize = usize::from(subsample_size(width, size_bits));
     let width = usize::from(width);
 
@@ -263,14 +263,14 @@ pub(crate) fn apply_color_transform(image_data: &mut [u8], width: u16, size_bits
     }
 }
 
-pub(crate) fn apply_subtract_green_transform(image_data: &mut [u8]) {
+pub(super) fn apply_subtract_green_transform(image_data: &mut [u8]) {
     for pixel in image_data.chunks_exact_mut(4) {
         pixel[0] = pixel[0].wrapping_add(pixel[1]);
         pixel[2] = pixel[2].wrapping_add(pixel[1]);
     }
 }
 
-pub(crate) fn apply_color_indexing_transform(
+pub(super) fn apply_color_indexing_transform(
     image_data: &mut [u8],
     width: u16,
     height: u16,
@@ -470,7 +470,7 @@ fn color_transform_delta(t: i8, c: i8) -> u32 {
 /// (KompozR) Row `y` of a predictor transform's output made from its residuals: `two` holds the row above's output
 /// (its first half, unused for row 0) and this row's residuals (its second half), which become its pixels; rows
 /// `width` pixels long. What [`apply_predictor_transform`]'s whole-image loop does for one row.
-pub(crate) fn predictor_row(two: &mut [u8], width: u16, y: usize, size_bits: u8, predictor_data: &[u8]) {
+pub(super) fn predictor_row(two: &mut [u8], width: u16, y: usize, size_bits: u8, predictor_data: &[u8]) {
     let w = usize::from(width);
     if y == 0 {
         // The top row: black (alpha 255) to the first pixel, each other one from its left.
