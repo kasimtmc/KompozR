@@ -13,7 +13,7 @@
 //! }).unwrap();
 //! ```
 //!
-//! Threads: on the UI thread (the one the hosts run on, [`set_ui_thread`]) states are read without a lock.
+//! Threads: on the UI thread (the one the hosts run on, [`set_ui_thread`]; one, always) states are read without a lock.
 //! Any other thread may write them (each write applied at once, or with others in `with_mutable_snapshot`) and
 //! reads them under the lock, or in a snapshot of its own.
 //!
@@ -509,12 +509,18 @@ fn load_view(order: std::sync::atomic::Ordering) -> &'static GlobalView {
     if v.is_null() { first_view() } else { unsafe { &*v } }
 }
 
+/// Whether this is the UI thread: the one [`set_ui_thread`] made it (a host does, as it is made), or else the first
+/// thread that asked. Never none: what the UI thread alone does without the lock — reading, writing in place,
+/// freeing what no one reads — would race on two threads (states read by one as another frees them).
 fn on_ui_thread() -> bool {
-    UI_THREAD.get().is_none_or(|t| *t == std::thread::current().id())
+    let me = std::thread::current().id();
+    *UI_THREAD.get_or_init(|| me) == me
 }
 
-/// Makes this thread the UI thread: the one the hosts run on, which reads states without the lock and frees
-/// what no one reads. The first call decides; later ones do nothing.
+/// Makes this thread the UI thread: the one the hosts run on (a host makes the thread it is made on the UI thread),
+/// which reads states without the lock and frees what no one reads. The first call decides — or the first thread
+/// that read or wrote a state outside a snapshot, or applied the global snapshot, if that was before — later ones
+/// do nothing.
 pub fn set_ui_thread() {
     let _g = lock();
     let _ = UI_THREAD.set(std::thread::current().id());

@@ -371,6 +371,8 @@ impl KompozHost {
         effect_coroutine_context: CoroutineContext,
         parent_locals: Option<MutableState<KompozitionLocalContext>>,
     ) -> KompozHost {
+        // (the thread hosts run on reads states without the lock; the first that asked if it wasn't this one)
+        kompoz_runtime::set_ui_thread();
         let dispatcher = Dispatcher::new();
         let main = parent_locals.is_none();
         // (what a lifecycle's or a ViewModel's scope launches on: Kotlin's Dispatchers.Main)
