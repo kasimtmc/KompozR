@@ -317,6 +317,31 @@ impl MouseWheelScrollingLogic {
         }
     }
 
+    /// KompozR's: whether the turn has nothing along its axis (by its angle: a vertical one for a horizontal
+    /// scrollable).
+    fn is_off_its_axis(&self, event: &PointerEvent, bounds: IntSize) -> bool {
+        let delta = self.mouse_wheel_scroll_config.calculate_mouse_wheel_scroll(self.base.density.get(), event, bounds);
+        let logic = &self.base.scrolling_logic;
+        logic.to_single_axis_delta_from_angle(logic.reverse_offset_if_needed(delta)) == 0.0
+    }
+
+    /// KompozR's: a turn along its axis that no scrollable could take, offered to the nested scroll chain around it
+    /// at once (an app bar scrolling away takes it, a pull to refresh doesn't: a wheel's); whether some of it was
+    /// taken. (Compose's wheel goes only to a scrollable that can scroll that way: a page that fitted once its app bar
+    /// had scrolled away scrolled neither way, and the bar never came back.)
+    fn offer_to_nested_scroll(&self, event: &PointerEvent, bounds: IntSize) -> bool {
+        let delta = self.mouse_wheel_scroll_config.calculate_mouse_wheel_scroll(self.base.density.get(), event, bounds);
+        let logic = &self.base.scrolling_logic;
+        let along = logic.to_single_axis_delta_from_angle(delta);
+        if along == 0.0 {
+            return false;
+        }
+        let consumed = with_nested_scroll_input(NestedScrollInput::MouseWheel, || {
+            logic.dispatch_to_nested_scroll_chain(logic.float_to_offset(along))
+        });
+        consumed != Offset::Zero
+    }
+
     /// What is waiting, added up (Compose's `sumOrNull`).
     fn sum_or_null(&self) -> Option<MouseWheelScrollDelta> {
         let mut sum: Option<MouseWheelScrollDelta> = None;
@@ -533,8 +558,11 @@ impl NonTouchScrollingLogic for MouseWheelScrollingLogic {
         if event.r#type != PointerEventType::Scroll || is_consumed(event) {
             return;
         }
-        // Scrolling already: taken at once, it keeps priority.
-        if pass == PointerEventPass::Initial && self.base.is_scrolling.get() {
+        // KompozR's: a turn it would take only as a vertical one made horizontal (see the Final pass).
+        let only_converted = self.vertical_to_horizontal.get() != 0.0 && self.is_off_its_axis(event, bounds);
+        // Scrolling already: taken at once, it keeps priority (KompozR's: not a vertical turn it took as a
+        // horizontal one: a vertical scrollable that came under the pointer meanwhile takes it, in the Main pass).
+        if pass == PointerEventPass::Initial && self.base.is_scrolling.get() && !only_converted {
             self.on_mouse_wheel(event, bounds, true);
             consume(event);
         }
@@ -543,9 +571,19 @@ impl NonTouchScrollingLogic for MouseWheelScrollingLogic {
         {
             consume(event);
         }
-        // KompozR's: a vertical turn nothing took (nothing around scrolls vertically), a horizontal one's.
+        // KompozR's: a turn no scrollable took (none could scroll that way), the nested scroll chain's around the one
+        // under the pointer: an app bar that scrolls away comes back, by the wheel, over a page that fits without it.
         if pass == PointerEventPass::Final
+            && !is_consumed(event)
             && !self.base.is_scrolling.get()
+            && self.offer_to_nested_scroll(event, bounds)
+        {
+            consume(event);
+        }
+        // KompozR's: a vertical turn nothing took (no vertical scrollable under the pointer scrolls), a horizontal
+        // one's.
+        if pass == PointerEventPass::Final
+            && !is_consumed(event)
             && self.vertical_to_horizontal.get() != 0.0
             && self.on_mouse_wheel(event, bounds, true)
         {

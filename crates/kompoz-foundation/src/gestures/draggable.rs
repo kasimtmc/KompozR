@@ -448,6 +448,12 @@ pub(crate) trait DragGestureOwner {
     fn on_drag_started(&self, started_position: Offset);
     fn on_drag_stopped(&self, event: DragStopped);
     fn start_drag_immediately(&self) -> bool;
+
+    /// KompozR's: whether a drag that went `moved` (a finger's way: positive down, right) so far would move it — a
+    /// scrollable's: whether it can scroll that way along its axis. Yes, by default.
+    fn can_drag_toward(&self, _moved: Offset) -> bool {
+        true
+    }
 }
 
 /// Whether a drag waits for the touch slop (Compose's DragDetectionState.AwaitDown.AwaitTouchSlop).
@@ -485,6 +491,9 @@ pub(crate) struct DragGestureCore {
     pub(crate) can_drag: RefCell<Rc<dyn Fn(PointerType) -> bool>>,
     /// KompozR's: a mouse's drag starts past a finger's slop (a scrollable's), not a mouse's (Compose's).
     pub(crate) mouse_touch_slop: Cell<bool>,
+    /// KompozR's: the largest slop a drag below waits for, for which pointer, told in the move's Main pass
+    /// ([`DraggableGestureConnection::descendant_awaits_slop`]); taken as this one's Main pass sees the move.
+    descendant_slop: Cell<Option<(PointerId, f32)>>,
     pub(crate) enabled: Cell<bool>,
     pub(crate) interaction_source: RefCell<Option<MutableInteractionSource>>,
     pub(crate) orientation: Cell<Option<Orientation>>,
@@ -514,6 +523,7 @@ impl DragGestureCore {
             owner: RefCell::new(None),
             can_drag: RefCell::new(can_drag),
             mouse_touch_slop: Cell::new(false),
+            descendant_slop: Cell::new(None),
             enabled: Cell::new(enabled),
             interaction_source: RefCell::new(interaction_source),
             orientation: Cell::new(orientation),
@@ -843,6 +853,7 @@ impl DragGestureCore {
                 }
             }
         }
+        self.descendant_slop.set(None);
         *self.current_drag_state.borrow_mut() =
             Some(DragDetectionState::AwaitTouchSlop { initial_down, pointer_id, verify_consumption_in_final_pass });
     }
@@ -853,6 +864,7 @@ impl DragGestureCore {
 
     fn move_to_await_down_state(&self) {
         self.drag_accumulator.set(Offset::Zero);
+        self.descendant_slop.set(None);
         *self.current_drag_state.borrow_mut() = Some(DragDetectionState::await_down());
     }
 
@@ -943,6 +955,12 @@ impl DragGestureCore {
             pointer_id,
             verify_consumption_in_final_pass,
         };
+        // (KompozR's: what a drag below told of this move, before this pass came here)
+        let descendant_slop = if pass == PointerEventPass::Main {
+            self.descendant_slop.take().filter(|(p, _)| *p == drag_event.id).map(|(_, slop)| slop)
+        } else {
+            None
+        };
         if pass == PointerEventPass::Main {
             if !drag_event.is_consumed() {
                 if drag_event.changed_to_up_ignore_consumed() {
@@ -967,13 +985,19 @@ impl DragGestureCore {
                     );
                     let touch_slop =
                         if self.mouse_touch_slop.get() { vc.touch_slop } else { pointer_slop(&vc, drag_event.r#type) };
-                    let post_slop_offset = self
-                        .touch_slop_detector
-                        .borrow_mut()
-                        .as_mut()
-                        .expect("Touch slop detector not initialized.")
-                        .get_post_slop_offset(drag_event.position_change_ignore_consumed(), touch_slop);
-                    if post_slop_offset.is_specified() {
+                    let (post_slop_offset, in_direction) = {
+                        let mut detector = self.touch_slop_detector.borrow_mut();
+                        let detector = detector.as_mut().expect("Touch slop detector not initialized.");
+                        let post =
+                            detector.get_post_slop_offset(drag_event.position_change_ignore_consumed(), touch_slop);
+                        (post, detector.distance_in_direction())
+                    };
+                    // KompozR's: a drag below waiting for a larger slop (a scrollable a mouse drags) that can take
+                    // the way the moves go: this one waits until it has moved as far along its axis, as with a
+                    // finger's slop both would (else a drawer, a sheet or a pager around a row would take every
+                    // mouse drag on it at its first pixel).
+                    let yields_to_descendant = descendant_slop.is_some_and(|slop| in_direction < slop);
+                    if post_slop_offset.is_specified() && !yields_to_descendant {
                         let delta = drag_event.position_change();
                         self.drag_accumulator.set(self.drag_accumulator.get() + delta);
                         let acc = self.drag_accumulator.get();
@@ -1016,6 +1040,9 @@ impl DragGestureCore {
                         // The touch slop isn't crossed: the deltas before it add up.
                         self.drag_accumulator
                             .set(self.drag_accumulator.get() + drag_event.position_change_ignore_consumed());
+                        if !post_slop_offset.is_specified() {
+                            self.tell_ancestors_awaiting_slop(&drag_event, touch_slop);
+                        }
                         self.set_state(DragDetectionState::AwaitTouchSlop {
                             initial_down: initial_down.clone(),
                             pointer_id,
@@ -1042,6 +1069,25 @@ impl DragGestureCore {
                 });
             }
         }
+    }
+
+    /// KompozR's: short of its slop, a mouse's moves on a scrollable that waits for a finger's slop and can take
+    /// the way they went (its owner says): the drags around it, past their smaller mouse slop, are told to wait
+    /// ([`DraggableGestureConnection::descendant_awaits_slop`]). A finger's, a pen's: as Compose's, nothing (every
+    /// drag's slop the same, the one below, seeing each move first, gets it where it goes its way).
+    fn tell_ancestors_awaiting_slop(&self, drag_event: &PointerInputChange, slop: f32) {
+        if !self.mouse_touch_slop.get() || drag_event.r#type != PointerType::Mouse {
+            return;
+        }
+        let moved = self.drag_accumulator.get();
+        if !self.owner().is_some_and(|o| o.can_drag_toward(moved)) {
+            return;
+        }
+        let Some(cx) = self.cx() else { return };
+        traverse_parent_draggable_gestures(&cx, &mut |parent| {
+            parent.descendant_awaits_slop(drag_event.id, slop);
+            true
+        });
     }
 
     /// Compose's `processAwaitGesturePickup`.
@@ -1234,6 +1280,14 @@ impl GestureConnection for DragGestureCore {
 impl DraggableGestureConnection for DragGestureCore {
     fn orientation(&self) -> Option<Orientation> {
         self.orientation.get()
+    }
+
+    fn descendant_awaits_slop(&self, pointer: PointerId, slop: f32) {
+        let largest = match self.descendant_slop.get() {
+            Some((p, s)) if p == pointer => s.max(slop),
+            _ => slop,
+        };
+        self.descendant_slop.set(Some((pointer, largest)));
     }
 }
 

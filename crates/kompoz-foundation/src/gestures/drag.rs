@@ -56,15 +56,19 @@ impl TouchSlopDetector {
     /// (Compose's `getPostSlopOffset`).
     pub(crate) fn get_post_slop_offset(&mut self, position_change: Offset, touch_slop: f32) -> Offset {
         self.total_position_change = self.total_position_change + position_change;
-        let final_change = self.total_position_change;
-        let in_direction = match self.orientation {
-            None => final_change.get_distance(),
-            Some(_) => self.main_axis(final_change).abs(),
-        };
+        let in_direction = self.distance_in_direction();
         if in_direction > 0.0 && in_direction >= touch_slop {
             self.calculate_post_slop_offset(touch_slop)
         } else {
             Offset::Unspecified
+        }
+    }
+
+    /// How far the moves went along its axis (any way where it has none), as the slop is measured.
+    pub(crate) fn distance_in_direction(&self) -> f32 {
+        match self.orientation {
+            None => self.total_position_change.get_distance(),
+            Some(_) => self.main_axis(self.total_position_change).abs(),
         }
     }
 

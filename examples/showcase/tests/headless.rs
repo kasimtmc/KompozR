@@ -13,7 +13,7 @@
 use kompoz::gpu::device::{self, NATIVE_BACKEND, Surface};
 use kompoz::prelude::*;
 use kompoz::test::{InjectionScope, KompozTestRule};
-use kompoz::ui::input::{Key, KeyModifiers};
+use kompoz::ui::input::{Key, KeyModifiers, PointerType};
 use kompoz::ui::strings::{LocalStrings, Strings};
 use showcase::shots::{self, APP_TOP, Config};
 use showcase::*;
@@ -569,6 +569,89 @@ fn random_flings_break_nothing() {
     }
 }
 
+/// The vertical scroll (value, max) of the scrollable node holding `text`.
+fn page_scroll(rule: &KompozTestRule, text: &str) -> (f32, f32) {
+    use kompoz::test::{has_any_descendant, has_scroll_action, has_text};
+    use kompoz::ui::semantics::SemanticsProperties;
+    let node = rule
+        .on_node_with(has_scroll_action().and(has_any_descendant(has_text(text, false, false))), true)
+        .fetch_semantics_node();
+    let range = node.config().get(SemanticsProperties::VerticalScrollAxisRange).expect("a vertical scroll");
+    ((range.value)(), (range.max_value)())
+}
+
+/// The user's Windows test, in a narrow window (400 × 900, the showcase's phone layout): the home screen scrolled
+/// down to its end by the wheel, a notch at a time at a hand's pace, and back up to its start. The app bar scrolls
+/// away, and the page, a little taller than its room, fitted once it had: the page could scroll neither way, so the
+/// wheel's turns went nowhere and the bar never came back (the page stuck).
+fn the_wheel_scrolls_the_home_screen_down_and_back() {
+    for size in [IntSize::new(400, 800), IntSize::new(400, 900)] {
+        let rule = KompozTestRule::with_viewport(showcase::ShowcaseOnPhone, size);
+        rule.wait_for_idle();
+        let p = Offset::new(205.0, 300.0);
+        rule.host().pointer_move(p, -1, 0);
+        let (_, max) = page_scroll(&rule, HOME);
+        let bar = rule.on_node_with_content_description("Menü").get_bounds_in_root();
+        assert!(max > 0.0, "{size:?}: the home screen scrolls ({max})");
+        for _ in 0..30 {
+            rule.host().scroll(p, Offset::new(0.0, 1.0));
+            rule.advance_time_by(40);
+        }
+        rule.wait_for_idle();
+        let (value, end) = page_scroll(&rule, HOME);
+        assert_eq!(value, end, "{size:?}: at its end");
+        for _ in 0..30 {
+            rule.host().scroll(p, Offset::new(0.0, -1.0));
+            rule.advance_time_by(40);
+        }
+        rule.wait_for_idle();
+        assert_eq!(page_scroll(&rule, HOME), (0.0, max), "{size:?}: back at its start, the bar back");
+        assert_eq!(rule.on_node_with_content_description("Menü").get_bounds_in_root(), bar, "{size:?}");
+    }
+}
+
+/// The user's Windows test, in a narrow window (the showcase's phone layout, its screens in a ModalNavigationDrawer's
+/// content): the components screen's mouse scrolling section's LazyRow dragged by the mouse, a pixel at a time,
+/// scrolls; the drawer (which took the drag at its first pixel) stays shut.
+fn a_mouse_drags_the_mouse_scrolling_row_not_the_drawer() {
+    let rule = KompozTestRule::with_viewport(showcase::ShowcaseOnPhone, IntSize::new(400, 800));
+    rule.host().open_deep_link("kompoz://components");
+    rule.wait_for_idle();
+    {
+        // (the screen's row of chips, one for each group: the mouse scrolling one's jumps to it)
+        use kompoz::test::{SemanticsMatcher, has_scroll_action, has_text};
+        use kompoz::ui::semantics::SemanticsProperties;
+        let chips = SemanticsMatcher::new("the screen's chips", |n| {
+            n.config().contains(SemanticsProperties::HorizontalScrollAxisRange) && n.bounds_in_root().width() == 400.0
+        });
+        rule.on_node_with(has_scroll_action().and(chips), false).perform_scroll_to_node(has_text(
+            "Fareyle kaydırma",
+            false,
+            false,
+        ));
+        rule.on_node_with_text("Fareyle kaydırma").perform_click();
+    }
+    rule.wait_for_idle();
+    let card = rule.on_node_with_text("Kart 2").get_bounds_in_root();
+    let (from, to) = (Offset::new(card.right - 4.0, card.center().y), Offset::new(card.right - 154.0, card.center().y));
+    let h = rule.host();
+    h.pointer_move(from, -1, 0);
+    h.pointer_down(from, -1, 0, PointerType::Mouse);
+    for i in 1..=150 {
+        h.pointer_move(Offset::new(from.x - i as f32, from.y), -1, 0);
+        if i % 3 == 0 {
+            rule.advance_frame();
+        }
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(to, -1, 0);
+    rule.wait_for_idle();
+    let moved = card.left - rule.on_node_with_text("Kart 2").get_unclipped_bounds_in_root().left;
+    assert!(moved > 140.0, "the row scrolled by {moved}");
+    rule.on_node_with_text("Hakkında").assert_is_not_displayed();
+    rule.on_node_with_text("Henüz tıklanmadı").assert_exists();
+}
+
 fn main() {
     kompoz::runtime::set_ui_thread();
     let mut tests: Vec<(&str, fn())> = vec![
@@ -582,6 +665,8 @@ fn main() {
         ("closing_picture_in_picture_pauses_the_video", closing_picture_in_picture_pauses_the_video),
         ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
         ("random_flings_break_nothing", random_flings_break_nothing),
+        ("the_wheel_scrolls_the_home_screen_down_and_back", the_wheel_scrolls_the_home_screen_down_and_back),
+        ("a_mouse_drags_the_mouse_scrolling_row_not_the_drawer", a_mouse_drags_the_mouse_scrolling_row_not_the_drawer),
     ];
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
     match device::create(NATIVE_BACKEND, Surface::default()) {

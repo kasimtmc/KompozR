@@ -17,7 +17,7 @@ use kompoz_graphics::*;
 use kompoz_runtime::*;
 use kompoz_test::*;
 use kompoz_ui::input::*;
-use kompoz_ui::platform::{LocalLayoutDirection, PlatformCallbacks};
+use kompoz_ui::platform::{LocalLayoutDirection, PlatformCallbacks, ViewConfiguration};
 use kompoz_ui::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -32,6 +32,10 @@ tests!(
     a_vertical_wheel_follows_the_reading_direction,
     a_text_selection_keeps_its_mouse_drags,
     a_drag_and_drop_source_keeps_its_mouse_drags,
+    a_mouse_drag_on_a_row_is_the_rows_not_a_draggable_around_it,
+    a_wheel_brings_back_an_app_bar_the_page_fits_without,
+    a_vertical_wheel_is_a_vertical_pages_in_a_horizontal_pager,
+    a_row_scrolling_by_a_vertical_turn_leaves_the_next_to_a_vertical_card,
 );
 
 fn at(x: f32, y: f32) -> Offset {
@@ -58,6 +62,26 @@ fn mouse_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     for i in 1..=frames {
         rule.advance_frame();
         h.pointer_move(from + (to - from) * (i as f32 / frames as f32), -1, 0);
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(to, -1, 0);
+    rule.wait_for_idle();
+}
+
+/// A mouse moved as a real one is: pressed at `from`, a pixel at a time along the way to `to` (a step on both axes
+/// where the way slants), `per_frame` moves between two frames, held there, let go.
+fn mouse_drag_by_pixels(rule: &KompozTestRule, from: Offset, to: Offset, per_frame: i32) {
+    let h = rule.host();
+    h.pointer_move(from, -1, 0);
+    h.pointer_down(from, -1, 0, PointerType::Mouse);
+    let steps = (to.x - from.x).abs().max((to.y - from.y).abs()).round() as i32;
+    for i in 1..=steps {
+        let t = i as f32 / steps as f32;
+        let p = from + (to - from) * t;
+        h.pointer_move(Offset::new(p.x.round(), p.y.round()), -1, 0);
+        if i % per_frame == 0 {
+            rule.advance_frame();
+        }
     }
     rule.advance_time_by(200);
     h.pointer_up(to, -1, 0);
@@ -518,4 +542,269 @@ fn a_drag_and_drop_source_keeps_its_mouse_drags() {
     assert_eq!(scrolled(&state), 0);
     mouse_drag(&rule, at(300.0, 75.0), at(100.0, 75.0), 20);
     assert!(starts.get() == 1 && scrolled(&state) > 100, "{}", scrolled(&state));
+}
+
+/// A row of clickable boxes (a LazyRow) at the top of a 400 × 400 box that is `draggable` along `orientation` (a
+/// drawer, a sheet, a pager around it), telling how far it was dragged.
+fn row_in_draggable_rule(
+    state: LazyListState,
+    orientation: Orientation,
+    dragged: Rc<Cell<f32>>,
+    clicks: Rc<Cell<i32>>,
+) -> KompozTestRule {
+    KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (state, dragged, clicks) = (state.clone(), dragged.clone(), clicks.clone());
+            let drag = remember_draggable_state(move |d| dragged.set(dragged.get() + d));
+            Box(
+                modifier = Modifier.fill_max_size().draggable(drag, orientation),
+                content = move || {
+                    let clicks = clicks.clone();
+                    LazyRow(
+                        modifier = Modifier.fill_max_width().height(100.dp()),
+                        state = Some(state.clone()),
+                        content = move |this: &mut LazyListScope| {
+                            let clicks = clicks.clone();
+                            this.items(20, move |_| {
+                                let clicks = clicks.clone();
+                                Box(modifier = Modifier.size(100.dp()).clickable(move || clicks.set(clicks.get() + 1)));
+                            });
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    )
+}
+
+/// The user's Windows test (the showcase's narrow window, its rows in a ModalNavigationDrawer's content): a mouse
+/// drags a row past a finger's slop, a draggable around it past a mouse's own (a 36th of a pixel), so on the first
+/// pixel the drawer took every drag on the row. A draggable around waits while the row, waiting for its slop, can
+/// scroll the way the mouse goes (as with a finger both wait for the same slop, the row seeing each move first);
+/// where it can't (at its start, dragged towards it), the draggable takes the drag at once. Touch as Compose's.
+fn a_mouse_drag_on_a_row_is_the_rows_not_a_draggable_around_it() {
+    let state = LazyListState::new(0, 0);
+    let (dragged, clicks) = (Rc::new(Cell::new(0.0f32)), Rc::new(Cell::new(0)));
+    let rule = row_in_draggable_rule(state.clone(), Orientation::Horizontal, dragged.clone(), clicks.clone());
+    // A pixel at a time, three moves a frame: the row's, as far as the mouse went past the slop.
+    mouse_drag_by_pixels(&rule, at(300.0, 50.0), at(200.0, 50.0), 3);
+    let row = scrolled(&state);
+    assert!((90..=100).contains(&row) && dragged.get() == 0.0, "row {row}, around {}", dragged.get());
+    // A click with a pixel's jitter (short of the row's slop): a click, nothing dragged.
+    let h = rule.host();
+    h.pointer_down(at(150.0, 50.0), -1, 0, PointerType::Mouse);
+    h.pointer_move(at(149.0, 50.0), -1, 0);
+    rule.advance_frame();
+    h.pointer_move(at(148.0, 51.0), -1, 0);
+    rule.advance_frame();
+    h.pointer_up(at(148.0, 51.0), -1, 0);
+    rule.wait_for_idle();
+    assert_eq!((clicks.get(), scrolled(&state), dragged.get()), (1, row, 0.0));
+    // Back to its start by the mouse (the row can scroll back): still the row's. (Just to it: past it, its overscroll
+    // would still be going back as the next press comes, which a scrollable takes at once.)
+    let slop = ViewConfiguration::default().touch_slop;
+    mouse_drag_by_pixels(&rule, at(100.0, 50.0), at(100.0 + row as f32 + slop, 50.0), 3);
+    assert_eq!((scrolled(&state), dragged.get()), (0, 0.0));
+    // At its start, dragged on to the right: the row can't, the draggable around takes it at once.
+    mouse_drag_by_pixels(&rule, at(100.0, 50.0), at(200.0, 50.0), 3);
+    assert!(scrolled(&state) == 0 && dragged.get() > 99.0, "around {}", dragged.get());
+    // A finger: as Compose's (the row's).
+    dragged.set(0.0);
+    h.pointer_down(at(300.0, 50.0), -1, 0, PointerType::Touch);
+    for i in 1..=20 {
+        rule.advance_frame();
+        h.pointer_move(at(300.0 - 5.0 * i as f32, 50.0), -1, 0);
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(at(200.0, 50.0), -1, 0);
+    rule.wait_for_idle();
+    assert!(scrolled(&state) > 90 && dragged.get() == 0.0, "{} {}", scrolled(&state), dragged.get());
+
+    // Around it a vertical draggable (a sheet): a sideways drag whose first pixel slants is the row's too.
+    let state = LazyListState::new(0, 0);
+    let dragged = Rc::new(Cell::new(0.0f32));
+    let rule = row_in_draggable_rule(state.clone(), Orientation::Vertical, dragged.clone(), Rc::new(Cell::new(0)));
+    let h = rule.host();
+    h.pointer_move(at(300.0, 50.0), -1, 0);
+    h.pointer_down(at(300.0, 50.0), -1, 0, PointerType::Mouse);
+    h.pointer_move(at(299.0, 51.0), -1, 0);
+    rule.advance_frame();
+    for x in (200..299).rev() {
+        h.pointer_move(at(x as f32, 51.0), -1, 0);
+        if x % 3 == 0 {
+            rule.advance_frame();
+        }
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(at(200.0, 51.0), -1, 0);
+    rule.wait_for_idle();
+    assert!(scrolled(&state) > 90 && dragged.get() == 0.0, "{} {}", scrolled(&state), dragged.get());
+    // Up and down: the sheet's.
+    mouse_drag_by_pixels(&rule, at(200.0, 50.0), at(200.0, 150.0), 3);
+    assert!(dragged.get() > 99.0, "{}", dragged.get());
+}
+
+/// What an app bar that scrolls away does (Material's `enterAlwaysScrollBehavior`): its height offset, -`64` to 0,
+/// takes the scrolls before the content does, both ways.
+struct EnterAlwaysBar(MutableState<f32>);
+
+impl NestedScrollConnection for EnterAlwaysBar {
+    fn on_pre_scroll(&self, available: Offset, _: NestedScrollSource) -> Offset {
+        let before = self.0.peek();
+        let after = (before + available.y).clamp(-64.0, 0.0);
+        self.0.set(after);
+        Offset::new(0.0, after - before)
+    }
+}
+
+/// A wheel's notch at `p` (down positive), 40 ms on (a hand's pace: the next one comes while it still scrolls).
+fn notch(rule: &KompozTestRule, p: Offset, down: f32) {
+    rule.host().scroll(p, Offset::new(0.0, down));
+    rule.advance_time_by(40);
+}
+
+/// The user's Windows test (the showcase's home screen in a narrow window): under an app bar that scrolls away a
+/// page a little taller than its room (44 px), which fits once the bar has gone. Scrolled down by the wheel, the bar
+/// went and the page fitted; Compose's wheel goes only to a scrollable that can scroll that way, so the page,
+/// unable to either way, let every turn by and the bar never came back (the page stuck: by the wheel, a drag, its
+/// scrollbar). A turn no scrollable takes goes to the nested scroll chain around the one under the pointer.
+fn a_wheel_brings_back_an_app_bar_the_page_fits_without() {
+    let bar = mutable_state_of(0.0f32);
+    let page = ScrollState::new(0);
+    let (b, p) = (bar.clone(), page.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (b, p) = (b.clone(), p.clone());
+            let connection: Rc<dyn NestedScrollConnection> = remember(|| Rc::new(EnterAlwaysBar(b.clone())));
+            Column(
+                modifier = Modifier.fill_max_size().nested_scroll(connection),
+                content = move || {
+                    Box(modifier = Modifier.fill_max_width().height((64.0 + b.get()).dp()));
+                    let p = p.clone();
+                    Column(
+                        modifier = Modifier.fill_max_width().weight(1.0).vertical_scroll(&p),
+                        content = || Box(modifier = Modifier.fill_max_width().height(380.dp())),
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    let at_page = at(200.0, 200.0);
+    rule.host().pointer_move(at_page, -1, 0);
+    assert_eq!((bar.peek(), page.value(), page.max_value()), (0.0, 0, 44));
+    for _ in 0..6 {
+        notch(&rule, at_page, 1.0);
+    }
+    rule.wait_for_idle();
+    assert_eq!((bar.peek(), page.value(), page.max_value()), (-64.0, 0, 0), "the bar gone, the page fits");
+    for _ in 0..6 {
+        notch(&rule, at_page, -1.0);
+    }
+    rule.wait_for_idle();
+    assert_eq!((bar.peek(), page.value(), page.max_value()), (0.0, 0, 44), "the bar back");
+    // Down and up again, notch by notch, settled between.
+    wheel(&rule, at_page, at(0.0, 1.0));
+    assert_eq!(bar.peek(), -64.0);
+    wheel(&rule, at_page, at(0.0, -1.0));
+    assert_eq!((bar.peek(), page.max_value()), (0.0, 44));
+}
+
+/// A 400 × 400 HorizontalPager of 3 pages, each a vertical scroll of `heights[page]` px, telling its page and each
+/// page's scroll.
+fn pager_of_pages_rule(
+    heights: [i32; 3],
+    page: Rc<Cell<i32>>,
+    scrolls: Rc<RefCell<Vec<ScrollState>>>,
+) -> KompozTestRule {
+    KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let state = remember_pager_state(page_count = || 3);
+            page.set(state.current_page());
+            let scrolls = scrolls.clone();
+            HorizontalPager(
+                state = state.clone(),
+                modifier = Modifier.fill_max_size(),
+                page_content = move |p| {
+                    let scroll = remember_scroll_state();
+                    {
+                        let mut s = scrolls.borrow_mut();
+                        if s.len() <= p as usize {
+                            s.resize(p as usize + 1, scroll.clone());
+                        }
+                        s[p as usize] = scroll.clone();
+                    }
+                    Column(
+                        modifier = Modifier.fill_max_size().vertical_scroll(&scroll),
+                        content = move || Box(modifier = Modifier.fill_max_width().height(heights[p as usize].dp())),
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    )
+}
+
+/// The user's Windows test: a vertical wheel's turn went to a horizontal scrollable where no vertical one around it
+/// (above it) scrolled, so a HorizontalPager of pages that scroll vertically turned its page at a page's end, and,
+/// scrolling then, took every turn after it. A vertical turn isn't a horizontal one's where a vertical scrollable
+/// under the pointer, around it or inside it, can scroll; one it took doesn't keep the turns from a vertical one
+/// that can take them.
+fn a_vertical_wheel_is_a_vertical_pages_in_a_horizontal_pager() {
+    let page = Rc::new(Cell::new(0));
+    let scrolls = Rc::new(RefCell::new(Vec::new()));
+    let rule = pager_of_pages_rule([800, 800, 800], page.clone(), scrolls.clone());
+    let p = at(200.0, 200.0);
+    rule.host().pointer_move(p, -1, 0);
+    // Down past the page's end, notch by notch at a hand's pace: the page's, the pager staying.
+    for _ in 0..12 {
+        notch(&rule, p, 1.0);
+    }
+    rule.wait_for_idle();
+    assert_eq!((page.get(), scrolls.borrow()[0].value()), (0, 400));
+    // And back up.
+    for _ in 0..12 {
+        notch(&rule, p, -1.0);
+    }
+    rule.wait_for_idle();
+    assert_eq!((page.get(), scrolls.borrow()[0].value()), (0, 0));
+}
+
+/// A vertical turn a horizontal row took (over a card that fits, nothing scrolling vertically there) doesn't keep the
+/// next turns, coming while it still scrolls, from the card that came under the pointer and scrolls vertically.
+fn a_row_scrolling_by_a_vertical_turn_leaves_the_next_to_a_vertical_card() {
+    let row = LazyListState::new(0, 0);
+    let card = ScrollState::new(0);
+    let (r, c) = (row.clone(), card.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let c = c.clone();
+            LazyRow(
+                modifier = Modifier.fill_max_width().height(100.dp()),
+                state = Some(r.clone()),
+                content = move |this: &mut LazyListScope| {
+                    let c = c.clone();
+                    this.items(20, move |i| {
+                        let scroll = if i == 1 { c.clone() } else { remember_scroll_state() };
+                        let tall = if i == 0 { 100 } else { 300 };
+                        Column(
+                            modifier = Modifier.size(100.dp()).vertical_scroll(&scroll),
+                            content = move || Box(modifier = Modifier.fill_max_width().height(tall.dp())),
+                        );
+                    });
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    let p = at(95.0, 50.0);
+    rule.host().pointer_move(p, -1, 0);
+    notch(&rule, p, 1.0);
+    for _ in 0..3 {
+        notch(&rule, p, 1.0);
+    }
+    rule.wait_for_idle();
+    assert_eq!(scrolled(&row), 64);
+    assert!(card.value() > 0, "{}", card.value());
 }

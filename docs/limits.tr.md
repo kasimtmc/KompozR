@@ -1012,8 +1012,16 @@ Android telefon).
   listeler ve ızgaralar, `horizontalScroll`/`verticalScroll`, pager'lar, karuseller). `Modifier.scrollable2D`
   Compose for desktop'taki gibi yalnızca tekerleği alır; fare onu `Modifier.draggable2D` ya da kendi
   `pointerInput`'u ile sürükler.
-- Tekerleğin dikey dönüşü yatay bir kaydırılanı yalnızca çevresinde kayabilen dikey bir kaydırılan yoksa kaydırır:
-  kayan dikey bir sayfada satırlar Shift ile tekerleği, yatay tekerleği, dokunmatik yüzeyi ya da sürüklemeyi alır.
+- Tekerleğin dikey dönüşü yatay bir kaydırılanı yalnızca imlecin altında (çevresinde ya da içinde: bir pager'ın
+  sayfaları) kayabilen dikey bir kaydırılan yoksa kaydırır: kayan dikey bir sayfada satırlar Shift ile tekerleği,
+  yatay tekerleği, dokunmatik yüzeyi ya da sürüklemeyi alır.
+- Hiçbir kaydırılanın alamadığı bir tekerlek dönüşü iç içe kaydırma zincirine yumuşak değil, bir anda gider
+  (Compose'un tekerleği yalnızca o yöne kayabilen bir kaydırılana gider): kaybolan bir uygulama çubuğu, onsuz sığan
+  bir sayfanın üstünde bir çentiklik sıçramayla geri gelir.
+- Farenin sürüklediği bir kaydırılanın çevresindeki sürüklenebilir (çekmece, alt sayfa, kaydırıp kapatma, pager),
+  kaydırılan dokunma eşiğini beklerken ve farenin gittiği yöne kayabilirken, fare kendi ekseninde o kadar ilerleyene
+  dek bekler; çok daha küçük fare eşiği ancak ondan sonra sayılır. Kaydırılan o yöne kayamıyorsa (başındaki bir
+  satır başına doğru sürüklenirse) sürüklenebilir sürüklemeyi Compose'daki gibi ilk pikselde alır.
 - Metin alanının kendi kaydırması (tek satırlı alanın yana kayması) Compose'unki gibi yalnızca tekerleği alır:
   farenin sürüklemesi metin seçer.
 - Linux ve Windows'ta Shift ile tekerlek, farenin dönüşünde yatay bir pay yoksa dikey dönüşü yana çevirir (aşağı
