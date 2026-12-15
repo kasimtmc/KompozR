@@ -127,6 +127,9 @@ struct Flags {
     full_redraw: bool,
     /// `KOMPOZ_RENDER_SYNC`: every frame waited for (drawn on the render thread while the UI thread waits).
     render_sync: bool,
+    /// (stage 19 WP-N) `KOMPOZ_RESIZE_LOG`: each resize's first frame logged — how long after the platform told
+    /// it, whether it was drawn at the window's size.
+    resize_log: bool,
 }
 
 /// Whether the app's lifecycle follows the app going to the background and back (phones) rather than its window.
@@ -239,6 +242,8 @@ pub struct AppCore<P: Platform> {
     show_frame: bool,
     /// Frames still to draw whole and show after the window was resized.
     resize_frames: i32,
+    /// (stage 19 WP-N) When the last resize was told (`KOMPOZ_RESIZE_LOG`), until a frame was drawn for it.
+    resized_at: Option<i64>,
     /// (stage 17 V7) The window still in HDR with its HDR content gone: frames until it is back in SDR.
     hdr_lingering: bool,
     /// The window is in HDR; `KOMPOZ_HDR`, read with the metrics.
@@ -296,6 +301,8 @@ pub struct AppCore<P: Platform> {
     pip: Option<PipActive>,
     /// What the activity (its `enter_picture_in_picture_mode`) and the window's controls asked, done between frames.
     pip_requests: Rc<RefCell<Vec<PipRequest>>>,
+    /// (stage 19) The window's least size from what its content needs (`SmoothScaling`'s), applied between frames.
+    content_min: Rc<RefCell<super::content_min::ContentMin>>,
     /// The controls KompozR draws over the content while in picture-in-picture (none: not in it).
     pip_overlay: MutableState<Option<PipOverlay>>,
     /// The window as a `Reopen` platform opens it next: picture-in-picture's, or back from it.
@@ -371,6 +378,7 @@ impl<P: Platform> AppCore<P> {
             frame_times: FrameTimes::default(),
             show_frame: true,
             resize_frames: 0,
+            resized_at: None,
             hdr_lingering: false,
             hdr_on: false,
             hdr_option: None,
@@ -404,6 +412,7 @@ impl<P: Platform> AppCore<P> {
             pip_support: PipChange::Unsupported,
             pip: None,
             pip_requests: Rc::default(),
+            content_min: Rc::default(),
             pip_overlay: mutable_state_of(None),
             pip_reopen: None,
             pip_auto: None,
@@ -559,6 +568,22 @@ impl<P: Platform> AppCore<P> {
             self.follow_pip_params();
         }
         self.tell_pip_auto();
+        self.apply_content_min();
+    }
+
+    /// (stage 19) The window's least size, as its content needs it now (`SmoothScaling`'s), given to the platform
+    /// when it changed: in its points, kept under nine tenths of the screen. Not while the window is the activity's
+    /// picture-in-picture (its own small size), nor for the app's composition of windows.
+    fn apply_content_min(&mut self) {
+        if !self.window_open || self.pip.is_some() || self.is_application() {
+            return;
+        }
+        let point_to_px = self.point_to_px;
+        let screen = self.platform.screen_size();
+        let change = self.content_min.borrow_mut().take_change(point_to_px, screen);
+        if let Some(size) = change {
+            self.platform.set_min_size(size);
+        }
     }
 
     /// The platform told the size it enters picture-in-picture at by itself while the activity's parameters say it
@@ -846,6 +871,7 @@ impl<P: Platform> AppCore<P> {
             damage_show: self.flag("KOMPOZ_DAMAGE_SHOW"),
             full_redraw: self.flag("KOMPOZ_FULL_REDRAW"),
             render_sync: self.platform.option("KOMPOZ_RENDER_SYNC").is_some_and(|v| v == "1"),
+            resize_log: self.flag("KOMPOZ_RESIZE_LOG"),
         };
         // Where the GPU work runs: the app's render thread (`KOMPOZ_RENDER_THREAD=0`: the UI thread, as it was), or
         // the calling thread where a device of the app's own is given (a test's: its state can't go to a thread).
@@ -937,6 +963,7 @@ impl<P: Platform> AppCore<P> {
             images: self.images.clone(),
             own_drag: self.own_drag.clone(),
             pip: (self.pip_support != PipChange::Unsupported).then(|| self.pip_requests.clone()),
+            content_min: self.content_min.clone(),
         };
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
@@ -1154,6 +1181,7 @@ impl<P: Platform> AppCore<P> {
         surface.transparent = spec.transparent && !self.is_application();
         self.window_open = !self.is_application();
         (self.secure.told, self.secure.until) = (false, None); // (a new window)
+        self.content_min.borrow_mut().reapply(); // (its least size given again: a new platform window knows none)
         self.opened_at = self.now();
         // The compiled pipelines beside the downloaded images, a file for each backend and build of the shaders;
         // another's goes (a driver keeps what it was given: an older build's pipelines would stay in it, read at
@@ -1512,6 +1540,9 @@ impl<P: Platform> AppCore<P> {
             Event::DevicesChanged => self.refresh_media(),
             Event::Resized => {
                 self.resize_frames = 4;
+                if self.flags.resize_log {
+                    self.resized_at.get_or_insert(self.platform.now());
+                }
                 self.metrics_changed = true;
             }
             Event::MetricsChanged => self.metrics_changed = true,
@@ -1963,6 +1994,10 @@ impl<P: Platform> AppCore<P> {
                 self.profile.frame(&log, self.frame_period_ns as u64, t0, t1, 0, told, told, false, 0.0, counts);
             }
         }
+        if self.window_open {
+            self.platform.frame_done(drawn);
+            self.log_resize(drawn);
+        }
         // Waiting for the next event when there is nothing to animate or compose, or until the next coroutine
         // delay is due.
         let Some(host) = &self.host else { return Next { quit: true, ..Next::default() } };
@@ -1989,6 +2024,25 @@ impl<P: Platform> AppCore<P> {
             self.drain_render();
         }
         Next { busy, wake_at, quit }
+    }
+
+    /// (stage 19 WP-N) `KOMPOZ_RESIZE_LOG`: a resize's first frame drawn, logged — its size against the window's
+    /// (a mismatch: a frame of another size shown, stretched or cut by the compositor), how long after the platform
+    /// told the resize (the latency a drag of its edge sees), whether the frame was waited for.
+    fn log_resize(&mut self, drawn: bool) {
+        if !drawn {
+            return;
+        }
+        let Some(at) = self.resized_at.take() else { return };
+        let window = self.platform.pixel_size();
+        let frame = self.gpu.as_ref().and_then(|g| g.kept_size);
+        let ms = (self.platform.now() - at) as f64 / 1e6;
+        let state = if frame == Some(window) { "match" } else { "MISMATCH" };
+        let waited = if self.waits_for_frames() { "waited" } else { "async" };
+        self.logf(&format!(
+            "kompoz: resize {}x{} frame {:?} {state} after {ms:.1} ms ({waited})",
+            window.0, window.1, frame
+        ));
     }
 
     /// (stage 19) The app's later launches heard since ([`single_instance`](crate::single_instance)): each one's
@@ -2817,6 +2871,8 @@ struct AppCallbacks {
     /// (stage 19) Where the activity's picture-in-picture is the core's (a desktop's): its requests (none: the
     /// platform's own, Android's).
     pip: Option<Rc<RefCell<Vec<PipRequest>>>>,
+    /// (stage 19) What the content's `SmoothScaling`s need the window to be at least.
+    content_min: Rc<RefCell<super::content_min::ContentMin>>,
 }
 
 /// Offscreen images' request numbers.
@@ -3075,6 +3131,9 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn requested_orientation(&self) -> i32 {
         self.platform.requested_orientation()
+    }
+    fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
+        self.content_min.borrow_mut().set(owner, size);
     }
 }
 

@@ -558,6 +558,11 @@ pub(crate) struct WindowData {
     /// configure leaves the size to it on the way back from one of those (Weston's 0 by 0; KWin tells the size).
     floating_width: i32,
     floating_height: i32,
+    /// (stage 19) The least size its content needs (points; none: none of the app's), what the compositor keeps it
+    /// over while it is resizable.
+    min_size: Option<(i32, i32)>,
+    /// Whether the user can resize it (its bounds otherwise its size).
+    resizable: bool,
     configured: bool,
     /// fractional-scale's scale, in 120ths (0: none told).
     scale120: u32,
@@ -672,6 +677,8 @@ impl WindowData {
             pending_height: 0,
             floating_width: 0,
             floating_height: 0,
+            min_size: None,
+            resizable: true,
             configured: false,
             scale120: 0,
             buffer_scale: 1,
@@ -1803,7 +1810,17 @@ impl Platform for WaylandPlatform {
 
     /// The compositor keeps the size between the bounds: none (resizable), or the window's own.
     fn set_resizable(&mut self, resizable: bool) {
+        self.win.resizable = resizable;
         self.apply_resizable(resizable);
+    }
+
+    /// (stage 19) xdg-toplevel's least size (the window's geometry, its title bar KompozR draws included: what the
+    /// content's needs were measured with), while it is resizable.
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        self.win.min_size = size;
+        if self.win.resizable {
+            self.apply_resizable(true);
+        }
     }
 
     fn window_placement(&self) -> Option<WindowPlacement> {
@@ -1916,7 +1933,9 @@ impl WaylandPlatform {
         let Some(w) = &self.win.window else { return };
         let Some(toplevel) = w.toplevel() else { return }; // (a panel's size is the app's alone)
         if resizable {
-            toplevel.set_min_size(0, 0);
+            // (the least size its content needs, if it told one: stage 19)
+            let (w, h) = self.win.min_size.unwrap_or((0, 0));
+            toplevel.set_min_size(w, h);
             toplevel.set_max_size(0, 0);
         } else {
             toplevel.set_min_size(self.win.width, self.win.height);
@@ -2055,6 +2074,9 @@ impl Platform for WaylandWindow {
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);
+    }
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        self.on().set_min_size(size);
     }
     fn window_placement(&self) -> Option<WindowPlacement> {
         self.on().window_placement()

@@ -142,6 +142,8 @@ pub struct WindowState {
     /// the frame and the pointer on the screen at its press).
     pip: RefCell<Option<MacPip>>,
     pip_pending: Cell<Option<crate::app::PipWindow>>,
+    /// (stage 19) The least size its content needs (points; none: none of the app's): AppKit's `contentMinSize`.
+    min_size: Cell<Option<(i32, i32)>>,
     resize_drag: Cell<Option<(crate::app::ResizeEdge, NSRect, NSPoint)>>,
     /// The drag coming over the window is the app's own.
     drop_own: Cell<bool>,
@@ -191,6 +193,7 @@ impl WindowState {
             last_press: RefCell::new(None),
             pip: RefCell::new(None),
             pip_pending: Cell::new(None),
+            min_size: Cell::new(None),
             resize_drag: Cell::new(None),
             drop_own: Cell::new(false),
             drop_entry: RefCell::new(None),
@@ -350,6 +353,13 @@ impl WindowState {
 
     pub fn exposed(&self) {
         self.push(Event::Exposed);
+    }
+
+    /// (stage 19 WP-N) The app stepped now, a frame drawn for what was just pushed (a live resize's new size).
+    pub fn step_frame(&self) {
+        if let Some(shared) = self.shared() {
+            shared.step(StepKind::Frame);
+        }
     }
 
     pub fn appearance_changed(&self) {
@@ -810,6 +820,9 @@ impl WindowState {
             window.setLevel(saved.level);
             window.setCollectionBehavior(saved.behavior);
             window.setContentResizeIncrements(NSSize::new(1.0, 1.0));
+            // (stage 19) the least size its content needs, back
+            let (mw, mh) = self.min_size.get().unwrap_or((0, 0));
+            window.setContentMinSize(NSSize::new(mw as f64, mh as f64));
             window.setFrame_display(saved.frame, true);
             if saved.zoomed && !window.isZoomed() {
                 window.zoom(None);
@@ -838,6 +851,7 @@ impl WindowState {
                 zoomed,
             });
             window.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::Resizable);
+            window.setContentMinSize(NSSize::new(0.0, 0.0)); // (its own small size: stage 19)
             window.setLevel(NSFloatingWindowLevel);
             window.setCollectionBehavior(
                 NSWindowCollectionBehavior::CanJoinAllSpaces
@@ -1618,6 +1632,18 @@ impl Platform for MacWindow {
         let mut style = window.styleMask();
         style.set(NSWindowStyleMask::Resizable, resizable);
         window.setStyleMask(style);
+    }
+
+    /// (stage 19) AppKit's `contentMinSize` (points), kept for a window made again and while picture-in-picture is
+    /// left.
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        self.state.min_size.set(size);
+        if let Some(window) = self.window()
+            && self.state.pip.borrow().is_none()
+        {
+            let (w, h) = size.unwrap_or((0, 0));
+            window.setContentMinSize(NSSize::new(w as f64, h as f64));
+        }
     }
 
     fn set_always_on_top(&mut self, on_top: bool) {

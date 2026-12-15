@@ -4351,6 +4351,17 @@ class WebPlatform {
                 else this.fill(true);
                 this.record("page", "resize");
             },
+            // (stage 19) The least size the app's content needs: the canvas kept at it, the page scrolling where the
+            // browser's window is smaller (a canvas filling the page: the page's overflow no longer hidden then).
+            web_set_canvas_min_size: (w, h) => {
+                const some = w > 0 && h > 0;
+                Object.assign(this.canvas.style, {
+                    minWidth: some ? `${w}px` : "",
+                    minHeight: some ? `${h}px` : "",
+                });
+                if (this.canvas.style.width === "100vw") document.body.style.overflow = some ? "auto" : "hidden";
+                this.record("page", "resize");
+            },
             web_set_title: (p, l) => {
                 document.title = s(p, l);
             },

@@ -254,6 +254,8 @@ atoms! {
     _MOTIF_WM_HINTS = c"_MOTIF_WM_HINTS",
     WM_DELETE_WINDOW = c"WM_DELETE_WINDOW",
     _NET_WM_PING = c"_NET_WM_PING",
+    _NET_WM_SYNC_REQUEST = c"_NET_WM_SYNC_REQUEST",
+    _NET_WM_SYNC_REQUEST_COUNTER = c"_NET_WM_SYNC_REQUEST_COUNTER",
     _NET_WM_NAME = c"_NET_WM_NAME",
     _NET_WM_PID = c"_NET_WM_PID",
     _NET_WM_WINDOW_TYPE = c"_NET_WM_WINDOW_TYPE",
@@ -917,6 +919,15 @@ struct XWindowData {
     popup: Option<WindowPopup>,
     /// (stage 19) The window as it was before it became picture-in-picture (none: it isn't).
     pip_saved: Option<PipSaved>,
+    /// Whether the user can resize it (its size hints otherwise its size).
+    resizable: bool,
+    /// (stage 19) The least size its content needs, its pixels (none: none of the app's).
+    min_size: Option<(i32, i32)>,
+    /// (stage 19 WP-N) Its `_NET_WM_SYNC_REQUEST_COUNTER` (none: the server has no sync extension), and the value the
+    /// window manager asked it to be set to once the frame after its request is drawn: a resize the window manager
+    /// paces by the app's frames, never showing the window at a size its content wasn't drawn for.
+    sync_counter: Option<ffi::Xid>,
+    sync_value: Option<i64>,
 }
 
 /// (stage 19) What picture-in-picture changes of a window, as it was: its place, size and placement, its Motif hints,
@@ -949,6 +960,10 @@ impl XWindowData {
             colormap: NONE,
             popup: None,
             pip_saved: None,
+            resizable: true,
+            min_size: None,
+            sync_counter: None,
+            sync_value: None,
         }
     }
 }
@@ -1410,6 +1425,12 @@ impl X11Platform {
             let what = data[0] as Atom;
             if what == a.WM_DELETE_WINDOW {
                 self.win.events.push_back(Event::CloseRequest);
+            } else if what == a._NET_WM_SYNC_REQUEST && self.win.sync_counter.is_some() {
+                // (the value the counter is set to after the next frame: its low half, then its high half)
+                // (a message's longs are 32-bit items: each half's own bits, whatever a C long's size)
+                let value = i64::from(data[2] as u32) | (i64::from(data[3] as i32) << 32);
+                self.win.sync_value = Some(value);
+                self.win.events.push_back(Event::Exposed); // (a frame for it, even at the same size)
             } else if what == a._NET_WM_PING {
                 let root = d.root();
                 d.send_client_message(
@@ -1727,7 +1748,8 @@ impl X11Platform {
         self.to_front();
     }
 
-    /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or none (resizable).
+    /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
+    /// needs where it told one (stage 19), else none.
     fn size_hints(&self, resizable: bool) {
         let (w, h) = self.win.size.get();
         // (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
@@ -1738,6 +1760,10 @@ impl X11Platform {
             hints[6] = h as c_long;
             hints[7] = w as c_long;
             hints[8] = h as c_long;
+        } else if let Some((mw, mh)) = self.win.min_size {
+            hints[0] = 16; // (PMinSize)
+            hints[5] = mw as c_long;
+            hints[6] = mh as c_long;
         }
         self.display().set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
         self.display().flush();
@@ -1811,7 +1837,7 @@ impl Platform for X11Platform {
         let c_string = |s: String| std::ffi::CString::new(s.replace('\0', "")).unwrap_or_default();
         d.set_class_hint(window, &c_string(instance), &c_string(crate::system::app_id()));
         d.set_property_32(window, a._NET_WM_PID, ffi::XA_CARDINAL, &[std::process::id() as c_long]);
-        d.set_wm_protocols(window, &[a.WM_DELETE_WINDOW, a._NET_WM_PING]);
+        self.enable_sync_request(window);
         // (a tray icon's panel: a utility window, which window managers keep out of the task switcher)
         let kind = if app.popup.is_some() { a._NET_WM_WINDOW_TYPE_UTILITY } else { a._NET_WM_WINDOW_TYPE_NORMAL };
         d.set_property_32(window, a._NET_WM_WINDOW_TYPE, ffi::XA_ATOM, &[kind as c_long]);
@@ -1847,8 +1873,9 @@ impl Platform for X11Platform {
         if !states.is_empty() {
             d.set_property_32(window, a._NET_WM_STATE, ffi::XA_ATOM, &states);
         }
-        if !app.resizable {
-            self.size_hints(false);
+        self.win.resizable = app.resizable;
+        if !app.resizable || self.win.min_size.is_some() {
+            self.size_hints(app.resizable);
         }
         let mut pointer = vec![
             ffi::XI_MOTION,
@@ -1909,6 +1936,10 @@ impl Platform for X11Platform {
             }
             self.shared.cursors.borrow_mut().icons.remove(&window);
             self.display().destroy_window(window);
+            if let Some(counter) = self.win.sync_counter.take() {
+                self.display().destroy_sync_counter(counter);
+            }
+            self.win.sync_value = None;
             let colormap = std::mem::replace(&mut self.win.colormap, NONE);
             self.display().free_colormap(colormap);
             self.display().flush();
@@ -2024,7 +2055,17 @@ impl Platform for X11Platform {
     }
 
     fn wants_frames(&self) -> bool {
-        self.win.x.get() != NONE && self.desktop.wants_frames(self.win.id)
+        self.win.x.get() != NONE && (self.desktop.wants_frames(self.win.id) || self.win.sync_value.is_some())
+    }
+
+    fn frame_done(&mut self, _drawn: bool) {
+        // (stage 19 WP-N) The frame the window manager waits for is drawn (or there was nothing new to draw: what the
+        // window shows is current): its counter set, the next resize step let through.
+        if let (Some(counter), Some(value)) = (self.win.sync_counter, self.win.sync_value.take()) {
+            let d = self.display();
+            d.set_sync_counter(counter, value);
+            d.flush();
+        }
     }
 
     fn set_title(&mut self, title: &str) {
@@ -2118,8 +2159,18 @@ impl Platform for X11Platform {
     }
 
     fn set_resizable(&mut self, resizable: bool) {
+        self.win.resizable = resizable;
         if self.window() != NONE {
             self.size_hints(resizable);
+        }
+    }
+
+    /// (stage 19) WM_NORMAL_HINTS' least size (X11's points are its pixels), while it is resizable and not
+    /// picture-in-picture (whose hints are its own until it is back).
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        self.win.min_size = size;
+        if self.window() != NONE && self.win.resizable && self.win.pip_saved.is_none() {
+            self.size_hints(true);
         }
     }
 
@@ -2244,6 +2295,26 @@ impl X11Platform {
         d.flush();
     }
 
+    /// (stage 19 WP-N) `window`'s protocols, with the window manager's resizes synchronized with the app's frames
+    /// where the server can (`_NET_WM_SYNC_REQUEST`, as GTK's and Qt's windows do: the window manager waits for the
+    /// frame of each size before it goes on, so the window is never shown at a size its content wasn't drawn for).
+    /// Its counter, if it has one.
+    fn enable_sync_request(&mut self, window: Window) -> Option<ffi::Xid> {
+        let a = self.shared.atoms;
+        let d = self.shared.display.clone();
+        let counter = d.create_sync_counter();
+        self.win.sync_counter = counter;
+        self.win.sync_value = None;
+        match counter {
+            Some(counter) => {
+                d.set_property_32(window, a._NET_WM_SYNC_REQUEST_COUNTER, ffi::XA_CARDINAL, &[counter as c_long]);
+                d.set_wm_protocols(window, &[a.WM_DELETE_WINDOW, a._NET_WM_PING, a._NET_WM_SYNC_REQUEST]);
+            }
+            None => d.set_wm_protocols(window, &[a.WM_DELETE_WINDOW, a._NET_WM_PING]),
+        }
+        counter
+    }
+
     /// A window made by a test, not shown, as the platform's own (the clipboard's and drops' tests).
     #[cfg(test)]
     fn adopt(&mut self, window: Window) {
@@ -2349,6 +2420,9 @@ impl Platform for X11Window {
     fn wants_frames(&self) -> bool {
         self.on().wants_frames()
     }
+    fn frame_done(&mut self, drawn: bool) {
+        self.on().frame_done(drawn);
+    }
     fn set_title(&mut self, title: &str) {
         self.on().set_title(title);
     }
@@ -2372,6 +2446,9 @@ impl Platform for X11Window {
     }
     fn set_resizable(&mut self, resizable: bool) {
         self.on().set_resizable(resizable);
+    }
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        self.on().set_min_size(size);
     }
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);

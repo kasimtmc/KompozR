@@ -10,6 +10,7 @@
 //! ```
 
 mod app_core;
+mod content_min;
 // (stage 16 T1: hot restart's side in the app, `cargo xtask dev`)
 mod dev;
 pub mod entry;

@@ -4,7 +4,7 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 332 composables, 252 modifiers, 178 state and effects.
+In all: 334 composables, 256 modifiers, 181 state and effects.
 
 ## runtime
 
@@ -288,6 +288,23 @@ In all: 332 composables, 252 modifiers, 178 state and effects.
 **State and effects**
 
 - *navigation_suite_scaffold*: `rememberNavigationSuiteScaffoldState`
+
+### kompoz-scaling — follows KompozR's own smooth scaling
+
+**Composables**
+
+- *adaptive_row*: `AdaptiveRow`
+- *scaling*: `SmoothScaling`
+
+**Modifiers**
+
+- *reflow*: `smoothReflow`
+- *targets*: `minimumTargetSize`, `overflowPriority`, `readableWidth`
+
+**State and effects**
+
+- *fluid_values*: `fluid`
+- *hysteresis*: `currentSmoothWindowSizeClass`, `rememberBreakpointIndex`
 
 ## navigation
 

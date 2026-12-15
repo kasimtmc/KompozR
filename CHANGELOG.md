@@ -5,6 +5,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Smooth scaling
+
+- `kompoz-scaling` (in the facade's prelude; Kotlin's `plyg.kompozr.scaling`), KompozR's own, beside Compose's APIs:
+  `SmoothScaling(policy) { … }` with `SmoothScalingPolicy` and the `standard`, `phone`, `desktop` and `dense`
+  profiles; `fluid(min, max)` for dp and sp (CSS `clamp()` by the window's width; text never under the policy's floor,
+  the font scale on top); `currentSmoothWindowSizeClass()` and `rememberBreakpointIndex` with hysteresis;
+  `Modifier.smoothReflow()` (an element moved by a layout change glides there through `LookaheadScope`; the window's
+  own resizing isn't animated); `AdaptiveRow` with `Overflow.Wrap`, `Menu`, `Scroll` and `HideByPriority`
+  (`Modifier.overflowPriority`); `Modifier.minimumTargetSize()` (48 dp under a finger, 24 dp under a mouse) and
+  `Modifier.readableWidth(maxCharacters)`. Content larger than the window scrolls instead of being cut off.
+- The window's minimum size from its content's min intrinsics (`WindowMinSize.FromContent`, `Fixed`, `Unset`), set
+  on Wayland, X11, Windows and macOS.
+- Live resizing: X11 windows take part in `_NET_WM_SYNC_REQUEST` (the window manager waits for each size's frame);
+  macOS draws a frame during a live resize and no longer stretches the previous one; `KOMPOZ_RESIZE_LOG=1` logs how
+  long each resize took to be drawn.
+- The showcase's "Akıcı ölçekleme" section and the guide's "Smooth scaling" (layout).
+
 ### QR codes and the camera
 
 - `kompoz-qr` (in the facade's prelude; Kotlin's `io.github.alexzhirkevich.qrose` and `plyg.kompozr.qr`): qrose's

@@ -1,5 +1,6 @@
 //! The layout part: rows, columns and boxes with weights, a lazy list with keys, a layout of one's own, how a mouse
-//! scrolls; each in Kotlin's syntax and in Rust, composed headless and measured.
+//! scrolls, a page that scales smoothly (at two window widths); each in Kotlin's syntax and in Rust, composed
+//! headless and measured.
 
 #![allow(non_snake_case)]
 
@@ -14,6 +15,7 @@ mod kotlin {
     kompoz_file!("kt/layout/list.kt");
     kompoz_file!("kt/layout/staircase.kt");
     kompoz_file!("kt/layout/mouse_scroll.kt");
+    kompoz_file!("kt/layout/article.kt");
 
     // (the test's side, in Kotlin too: a hundred contacts, the opened one's name handed out)
     kompoz! {
@@ -24,6 +26,8 @@ mod kotlin {
     }
 }
 
+#[path = "../rs/layout/article.rs"]
+mod article;
 #[path = "../rs/layout/list.rs"]
 mod list;
 #[path = "../rs/layout/mouse_scroll.rs"]
@@ -177,6 +181,62 @@ fn mouse_scroll_rust() {
     ));
 }
 
+const BODY: &str = "Smooth scaling keeps every part of a page within reach at any width: values between a floor and a \
+                    ceiling, rows that wrap or hide by priority, lines that stay readable.";
+
+/// Whether the node with `text` is laid out (one hidden by its row isn't placed).
+fn placed(rule: &KompozTestRule, text: &str) -> bool {
+    rule.on_node_with_text(text).fetch_semantics_node().is_placed()
+}
+
+fn article(shared: Rc<RefCell<u32>>, content: impl Content + 'static) {
+    let rule = KompozTestRule::with_viewport(content, IntSize::new(1000, 700));
+    assert!(placed(&rule, "Share") && placed(&rule, "Print") && placed(&rule, "Export"));
+    // (60 characters: far narrower than the wide window)
+    let body = rule.on_node_with_text(BODY).get_unclipped_bounds_in_root();
+    assert!(body.width() < 700.0, "{body:?}");
+    rule.on_node_with_text("Share").perform_click();
+    assert_eq!(*shared.borrow(), 1);
+    // A narrow window: the lowest priorities hidden first, the first action stays.
+    rule.host().set_viewport_size(IntSize::new(160, 700));
+    rule.wait_for_idle();
+    assert!(placed(&rule, "Share"));
+    assert!(!placed(&rule, "Print") && !placed(&rule, "Export"));
+}
+
+fn article_kotlin() {
+    let shared = Rc::new(RefCell::new(0));
+    let s = shared.clone();
+    article(
+        shared,
+        kompozable_lambda!(move || {
+            let s = s.clone();
+            MaterialTheme(
+                content = move || {
+                    let s = s.clone();
+                    kotlin::ArticlePage(BODY.to_string(), move || *s.borrow_mut() += 1)
+                },
+            )
+        }),
+    );
+}
+fn article_rust() {
+    let shared = Rc::new(RefCell::new(0));
+    let s = shared.clone();
+    article(
+        shared,
+        kompozable_lambda!(move || {
+            let s = s.clone();
+            MaterialTheme(
+                content = move || {
+                    let s = s.clone();
+                    article::ArticlePage(BODY.to_string(), move || *s.borrow_mut() += 1)
+                },
+            )
+        }),
+    );
+}
+
 guide_examples::checks!(
     profile_kotlin,
     profile_rust,
@@ -185,5 +245,7 @@ guide_examples::checks!(
     staircase_kotlin,
     staircase_rust,
     mouse_scroll_kotlin,
-    mouse_scroll_rust
+    mouse_scroll_rust,
+    article_kotlin,
+    article_rust
 );

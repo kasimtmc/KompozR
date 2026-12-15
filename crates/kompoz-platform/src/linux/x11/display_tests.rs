@@ -434,3 +434,43 @@ fn a_startup_ids_time_is_read() {
     assert_eq!(super::startup_time("no-time-here"), None);
     assert_eq!(super::startup_time("x_TIME0"), None);
 }
+
+#[test]
+fn a_resize_the_window_manager_paces_waits_for_the_apps_frame() {
+    if !enabled() {
+        return;
+    }
+    let mut p = platform();
+    let window = p.window();
+    let Some(counter) = p.enable_sync_request(window) else {
+        return; // (a server without the X Synchronization extension: nothing to pace by)
+    };
+    p.display().flush();
+    // The window manager: another client, reading the window's counter and asking for a frame.
+    let d = Display::open().unwrap();
+    let [protocols, sync, counter_property] = d
+        .intern_atoms(&[c"WM_PROTOCOLS", c"_NET_WM_SYNC_REQUEST", c"_NET_WM_SYNC_REQUEST_COUNTER"])
+        .try_into()
+        .unwrap();
+    let advertised = d.property(window, counter_property, false).map(|p| p.longs()).unwrap_or_default();
+    assert_eq!(advertised, [counter as c_long]);
+    assert_eq!(d.query_sync_counter(counter), Some(0));
+    // A value past 32 bits: its low half, then its high half.
+    let value: i64 = (3 << 32) | 7;
+    d.send_client_message(window, window, protocols, [sync as c_long, 0, 7, 3, 0], ffi::NO_EVENT_MASK);
+    d.flush();
+    let deadline = sys::monotonic_now() + 5_000_000_000;
+    while p.win.sync_value.is_none() && sys::monotonic_now() < deadline {
+        p.pump();
+        p.wait(Some(Duration::from_millis(5)));
+    }
+    assert_eq!(p.win.sync_value, Some(value));
+    assert!(p.wants_frames(), "a frame wanted for it");
+    assert_eq!(d.query_sync_counter(counter), Some(0), "not before the frame is done");
+    p.frame_done(true);
+    assert_eq!(d.query_sync_counter(counter), Some(value));
+    assert_eq!(p.win.sync_value, None);
+    // Another frame tells nothing more (none asked for).
+    p.frame_done(true);
+    assert_eq!(d.query_sync_counter(counter), Some(value));
+}

@@ -210,9 +210,12 @@ impl WaylandPlatform {
             WindowPlacement::Fullscreen => toplevel.set_fullscreen(None),
             WindowPlacement::Floating => {}
         }
+        self.win.resizable = app.resizable;
         if !app.resizable {
             toplevel.set_min_size(self.win.width, self.win.height);
             toplevel.set_max_size(self.win.width, self.win.height);
+        } else if let Some((w, h)) = self.win.min_size {
+            toplevel.set_min_size(w, h); // (stage 19: told before it opened again)
         }
         // Exported (xdg-foreign) for the desktop portal's dialogs to be this window's own: over it, modal.
         let exported = g.exporter.as_ref().and_then(|e| e.export_toplevel(&surface));

@@ -131,6 +131,12 @@ mod storage {
     use kompoz::prelude::*;
     kompoz::kompoz_file!("src/components/storage.kt");
 }
+// (stage 19 WP-N: smooth scaling)
+mod scaling {
+    use super::*;
+    use kompoz::prelude::*;
+    kompoz::kompoz_file!("src/components/scaling.kt");
+}
 mod libraries {
     use super::*;
     use kompoz::prelude::*;
@@ -235,6 +241,7 @@ pub use mpv::*;
 pub use navigation::*;
 pub use notifications::*;
 pub use places::*;
+pub use scaling::*;
 pub use scroll::*;
 pub use sections::*;
 pub use state::*;

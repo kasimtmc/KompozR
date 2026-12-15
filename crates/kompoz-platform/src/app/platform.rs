@@ -374,6 +374,13 @@ pub trait Platform {
         false
     }
     /// A frame more wanted for the platform's own sake (a semantics tree still to publish).
+    /// (stage 19 WP-N) A frame is done: `drawn` (presented, if the frames are waited for, as while the window is
+    /// resized) or nothing new to draw. X11's tells a window manager pacing a resize by the app's frames
+    /// (`_NET_WM_SYNC_REQUEST`).
+    fn frame_done(&mut self, drawn: bool) {
+        let _ = drawn;
+    }
+
     fn wants_frames(&self) -> bool {
         false
     }
@@ -470,6 +477,12 @@ pub trait Platform {
     /// Whether the user can resize it.
     fn set_resizable(&mut self, resizable: bool) {
         let _ = resizable;
+    }
+    /// (stage 19) The least size the user can resize it to, in points, its content's (the window's frame added by
+    /// the platform where it has one): what its content needs (`SmoothScaling`'s); none: no least size of the app's.
+    /// A window that isn't resizable keeps its size. Nothing where the system sizes the window (Android).
+    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
+        let _ = size;
     }
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {

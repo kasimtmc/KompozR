@@ -285,4 +285,110 @@ pub fn Staircase(step: Dp, #[default(Modifier)] modifier: Modifier, content: imp
 }
 ```
 
+## Smooth scaling
+
+KompozR's own `plyg.kompozr.scaling` (`kompoz::scaling` in Rust, in the prelude) makes one layout fit a phone and a
+wide desktop window without jumps and without cutting anything off. Compose's own APIs stay as they are; these are
+added beside them.
+
+<!-- example: kt/layout/article.kt -->
+```kotlin
+package guide.layout
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.graphics.sp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.scaling.*
+import plyg.kompozr.ui.Modifier
+
+// A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
+// priority as the window narrows, lines no wider than reads well.
+@Kompozable
+fun ArticlePage(body: String, onShare: () -> Unit) {
+    SmoothScaling {
+        Column(
+            modifier = Modifier.padding(fluid(8.dp, 24.dp)),
+            verticalArrangement = Arrangement.spacedBy(fluid(8.dp, 16.dp)),
+        ) {
+            Text("Smooth scaling", fontSize = fluid(20.sp, 32.sp))
+            AdaptiveRow(overflow = Overflow.HideByPriority) {
+                Button(onClick = onShare, modifier = Modifier.overflowPriority(2)) { Text("Share") }
+                OutlinedButton(onClick = {}, modifier = Modifier.overflowPriority(1)) { Text("Print") }
+                TextButton(onClick = {}) { Text("Export") }
+            }
+            Text(body, modifier = Modifier.readableWidth(maxCharacters = 60))
+        }
+    }
+}
+```
+
+<!-- example: rs/layout/article.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A page that scales with its window: padding and title between a floor and a ceiling, actions hidden by
+// priority as the window narrows, lines no wider than reads well.
+#[kompozable]
+pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
+    SmoothScaling(
+        content = move || {
+            Column(
+                modifier = Modifier.padding(fluid(8.dp(), 24.dp())),
+                vertical_arrangement = Arrangement::spaced_by(fluid(8.dp(), 16.dp())),
+                content = || {
+                    Text("Smooth scaling", font_size = fluid_sp(20.sp(), 32.sp()));
+                    AdaptiveRow(
+                        overflow = Overflow::HideByPriority,
+                        content = || {
+                            Button(
+                                on_click = on_share.clone(),
+                                modifier = Modifier.overflow_priority(2),
+                                content = || {
+                                    Text("Share");
+                                },
+                            );
+                            OutlinedButton(
+                                on_click = || {},
+                                modifier = Modifier.overflow_priority(1),
+                                content = || {
+                                    Text("Print");
+                                },
+                            );
+                            TextButton(on_click = || {}, content = || Text("Export"));
+                        },
+                    );
+                    Text(body.clone(), modifier = Modifier.readable_width(max_characters = 60));
+                },
+            );
+        },
+    );
+}
+```
+
+- `SmoothScaling(policy) { … }` wraps a screen. It gives what is inside it its policy (`SmoothScalingDefaults.standard()`,
+  `.phone()`, `.desktop()`, `.dense()`, or `SmoothScalingPolicy(minWidth = …, …)` for each setting), and it never cuts
+  its content off: when the window is smaller than the content needs, the content scrolls inside it.
+- `fluid(18.sp, 28.sp)` and `fluid(8.dp, 24.dp)`: a value between a floor and a ceiling, interpolated by the window's
+  width between the policy's `minWidth` and `maxWidth`, as CSS's `clamp()`. Text never goes under the policy's
+  `minTextSize`, and the user's font scale is applied on top of it. Spacing follows `spacingScale` (0.8 in `dense`).
+- `currentSmoothWindowSizeClass()` is Compose's `WindowSizeClass` with hysteresis: a breakpoint crossed one way is only
+  crossed back `hysteresis` (8 dp) past it, so a window dragged across 600 dp doesn't flip its layout back and forth.
+  `rememberBreakpointIndex(value, breakpoints)` does the same for breakpoints of your own.
+- `Modifier.smoothReflow()`: when a layout change (a row becoming a column, a pane appearing) moves an element, it
+  glides to its new place (a spring, through `LookaheadScope`) instead of jumping. A move that only follows the
+  window's own resizing isn't animated. The policy's `reflow = false` turns it off.
+- `AdaptiveRow(overflow = …)`: a row whose items never disappear: `Overflow.Wrap` (onto more lines), `Overflow.Menu`
+  (the ones that don't fit move into a "more" menu), `Overflow.Scroll` (it scrolls sideways) or
+  `Overflow.HideByPriority` (the lowest `Modifier.overflowPriority(…)` goes first).
+- The window's minimum size comes from the content: the smallest width its min intrinsics allow, and the height that
+  needs at that width, are given to the window (on Wayland, X11, Windows, macOS; the browser has none).
+  `windowMinSize = WindowMinSize.Fixed(DpSize(…))` sets one, `WindowMinSize.Unset` leaves it alone.
+- `Modifier.minimumTargetSize()`: at least 48 dp under a finger and 24 dp under a mouse (the last pointer seen decides,
+  or the policy's `input`). `Modifier.readableWidth(maxCharacters = 75)`: no wider than that many characters.
+- While a window is resized by hand the frames keep up: on Wayland each size's frame is drawn before it is shown, on
+  X11 the window manager waits for it (`_NET_WM_SYNC_REQUEST`), on macOS a frame is drawn during the live resize and
+  the old one isn't stretched, on Windows a frame is drawn for each size inside the resize loop.
+
 Also there, with Compose's behaviour: `FlowRow`/`FlowColumn`, `FlexBox`, `Grid`, `BoxWithConstraints`, `SubcomposeLayout`, intrinsic measurements, alignment lines, `LookaheadScope`, window insets, right-to-left layouts, scrolling with Android's fling and stretch overscroll, nested scrolling, snapping.

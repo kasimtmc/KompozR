@@ -7,6 +7,7 @@
 
 mod alignment_line;
 mod composables;
+mod content_needs;
 mod coordinates;
 mod layer;
 mod lookahead;
@@ -23,6 +24,8 @@ pub(crate) use composables::VirtualLayoutNode;
 pub use composables::{
     Layout, MultiContentLayout, MultiContentMeasurePolicy, MultiMeasureLayout, layout_into, measure_policy,
 };
+#[doc(hidden)]
+pub use content_needs::{asking_content_needs, content_needs_scroll_axis, with_content_needs};
 pub use coordinates::LayoutCoordinates;
 #[doc(hidden)]
 pub use layer::LayerGeometry;

@@ -51,6 +51,8 @@ kompoz-ratingbar = { path = "../kompoz-ratingbar" }
 kompoz-zoomable = { path = "../kompoz-zoomable" }
 # (stage 19: alexzhirkevich's qrose (QR code painters), QrScanner and a QR decoder of its own)
 kompoz-qr = { path = "../kompoz-qr" }
+# (stage 19 WP-N: smooth scaling, KompozR's own)
+kompoz-scaling = { path = "../kompoz-scaling" }
 kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
 # (WP4b: icons)
 kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }

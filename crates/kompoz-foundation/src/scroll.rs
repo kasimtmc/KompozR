@@ -16,7 +16,7 @@ use kompoz_runtime::{
     DerivedState, MutableState, SavedValue, Saver, derived_state_of, kompozable, mutable_state_of, named,
     remember_saveable_with, without_read_observation,
 };
-use kompoz_ui::layout::{GraphicsLayerScope, LayerBlock, LayoutModifierNode};
+use kompoz_ui::layout::{GraphicsLayerScope, LayerBlock, LayoutModifierNode, content_needs_scroll_axis};
 use kompoz_ui::semantics::{ScrollAxisRange, SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::{
     Constraints, IntrinsicMeasurable, IntrinsicMeasureScope, Measurable, MeasureResult, MeasureScope, Modifier,
@@ -452,11 +452,18 @@ impl LayoutModifierNode for ScrollNode {
         })
     }
 
+    // (stage 19: asked for a content's needs, nothing along the axis it scrolls — `with_content_needs`)
     fn min_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
-        m.min_intrinsic_width(if self.is_vertical { Constraints::Infinity } else { height })
+        if !self.is_vertical {
+            return content_needs_scroll_axis(|| m.min_intrinsic_width(height));
+        }
+        m.min_intrinsic_width(Constraints::Infinity)
     }
     fn min_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
-        m.min_intrinsic_height(if self.is_vertical { width } else { Constraints::Infinity })
+        if self.is_vertical {
+            return content_needs_scroll_axis(|| m.min_intrinsic_height(width));
+        }
+        m.min_intrinsic_height(Constraints::Infinity)
     }
     fn max_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
         m.max_intrinsic_width(if self.is_vertical { Constraints::Infinity } else { height })

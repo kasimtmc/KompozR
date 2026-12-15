@@ -217,6 +217,7 @@ fn every_component_section_composes() {
         ("MouseScrollSection", "DesktopScrollType · LocalDesktopScrollConfig · Modifier.desktopScrollType"),
         ("PermissionsSection", "İzinler · çalışma zamanı izinleri ve tüm dosyalara erişim"),
         ("StorageVolumesSection", "StorageManager · depolama birimleri"),
+        ("SmoothScalingSection", "Akıcı ölçekleme"),
     ];
     for (name, title) in sections {
         // (the clock stepped by hand, as Compose's tests do with `mainClock.autoAdvance = false`: the drawing

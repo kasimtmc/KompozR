@@ -1044,6 +1044,21 @@ Android telefon).
 - Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
   `LocalWindowInfo`'su pencereninkidir.
 
+## Akıcı ölçekleme
+
+- Canlı boyutlandırma yalnızca Linux'ta ölçüldü: iç içe bir KWin'de (Wayland ve Xwayland'i, 16 ms arayla 230
+  boyutlandırma) her kare pencerenin aldığı boyuttaydı (hiçbiri gerilmedi ya da kesilmedi), istendikten 12–14 ms sonra
+  (ortanca). Windows ve macOS derleniyor (çapraz hedefleriyle) ama henüz elle sürüklenmedi; GNOME'un Mutter'ı ve
+  `_NET_WM_SYNC_REQUEST`'e uymayan diğer X11 pencere yöneticileri, önceki gibi, eski kareyi bir sonrakine kadar gösterir.
+- Pencerenin en küçük yüksekliği içeriğin pencerenin o anki genişliğindeki yüksekliğidir; daha dar bir pencere daha
+  fazla yükseklik isteyebilir, bu da genişlik küçüldükçe verilir. Tarayıcıda en küçük pencere boyutu yoktur: orada
+  içerik kayar.
+- `smoothReflow` bir yerleşimin kendi kaymasını pencerenin boyutlanmasından son 50 ms'nin kap boyutlarıyla ayırır:
+  ani bir boyutlanmayı 50 ms içinde izleyen bir yerleşim değişikliği boyutlanmanın parçası sayılır, canlandırılmaz.
+- `AdaptiveRow`'da ağırlık (`Modifier.weight`) yoktur; `Overflow.Menu` gizlenen öğeleri menünün içinde yeniden oluşturur,
+  bu yüzden kendi tuttukları durum (yukarı taşınmamış olan) orada sıfırdan başlar. Menü Material 3'ün `DropdownMenu`,
+  `IconButton` ve `MoreVert` simgesini, `LocalStrings`'in "More options" yazısıyla kullanır.
+
 ## Araçlar ve düzenleyiciler
 
 - JetBrains: eklenti derlenir ve `verifyPlugin` (RustRover, CLion) ile denetlenir, ama `runIde` hiç

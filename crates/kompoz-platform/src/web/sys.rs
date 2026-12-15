@@ -18,6 +18,7 @@ mod imports {
         pub(super) fn web_wake_in(ms: f64);
         pub(super) fn web_ended(code: u32);
         pub(super) fn web_set_canvas_size(width: f64, height: f64);
+        pub(super) fn web_set_canvas_min_size(width: f64, height: f64);
         pub(super) fn web_set_title(title: *const u8, length: usize);
         pub(super) fn web_set_cursor(name: *const u8, length: usize);
         pub(super) fn web_fullscreen(on: u32);
@@ -1095,6 +1096,12 @@ pub fn ended(code: u32) {
 pub fn set_canvas_size(width: f64, height: f64) {
     // SAFETY: numbers.
     unsafe { imports::web_set_canvas_size(width, height) }
+}
+
+/// (stage 19) The canvas's least size on the page, CSS pixels (0 by 0: none): a page smaller than it scrolls.
+pub fn set_canvas_min_size(width: f64, height: f64) {
+    // SAFETY: numbers.
+    unsafe { imports::web_set_canvas_min_size(width, height) }
 }
 
 /// The document's title.
