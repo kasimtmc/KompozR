@@ -335,12 +335,12 @@ mod tests {
         let mut seen = Vec::new();
         let c = root.join("inner").join("c.txt");
         let end = Instant::now() + Duration::from_secs(10);
-        while !seen.iter().any(|e: &FolderEvent| e.path() == Some(&c)) && Instant::now() < end {
+        while !seen.iter().any(|e: &FolderEvent| e.path_ref() == Some(&c)) && Instant::now() < end {
             std::thread::sleep(Duration::from_millis(50));
             seen.extend(sink.take());
         }
         drop(watch);
-        assert!(seen.iter().any(|e| e.path() == Some(&c)), "{seen:?}");
+        assert!(seen.iter().any(|e| e.path_ref() == Some(&c)), "{seen:?}");
         let _ = std::fs::remove_dir_all(&base);
         assert!(SearchPaths.directory(UserDirectory::Home).is_some_and(|p| p.is_absolute()));
         assert!(SearchPaths.directory(UserDirectory::Pictures).is_some_and(|p| p.ends_with("Pictures")));

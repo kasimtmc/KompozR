@@ -4,7 +4,7 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 331 composables, 252 modifiers, 175 state and effects.
+In all: 333 composables, 252 modifiers, 175 state and effects.
 
 ## runtime
 
@@ -36,11 +36,12 @@ In all: 331 composables, 252 modifiers, 175 state and effects.
 - *back*: `BackHandler`, `PredictiveBackHandler`
 - *clipboard_watch*: `ClipboardChangedEffect`
 - *draw*: `Group`, `Path`, `RenderVectorGroup`
+- *folder_watch*: `FolderWatchEffect`
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
 - *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *window*: `Dialog`, `Popup`, `Tray`, `Window`
+- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
 
 **Modifiers**
 

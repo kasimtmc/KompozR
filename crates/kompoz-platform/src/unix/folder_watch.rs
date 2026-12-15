@@ -347,7 +347,7 @@ mod tests {
         let g = FolderEvent::Created(root.join("g.txt"));
         let mut seen = Vec::new();
         told(&flat, &mut seen, |s| has(s, &g));
-        assert!(!seen.iter().any(|e| e.path() == Some(&root.join("renamed/f.txt"))), "{seen:?}");
+        assert!(!seen.iter().any(|e| e.path_ref() == Some(&root.join("renamed/f.txt"))), "{seen:?}");
         drop(watch);
         let file = InotifyBackend.watch(&root.join("g.txt"), false, FolderEventSink::detached());
         assert!(matches!(file.err(), Some(FolderWatchError::NotFound(_))));
