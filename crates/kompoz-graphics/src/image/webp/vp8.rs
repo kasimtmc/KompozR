@@ -959,7 +959,7 @@ impl<R: Read> Vp8Decoder<R> {
 
                 let size = size as usize;
                 let mut buf = vec![[0; 4]; size.div_ceil(4)];
-                let bytes: &mut [u8] = buf.as_mut_slice().as_flattened_mut();
+                let bytes: &mut [u8] = buf.as_flattened_mut();
                 self.r.read_exact(&mut bytes[..size])?;
                 self.partitions[i].init(buf, size)?;
             }
@@ -969,7 +969,7 @@ impl<R: Read> Vp8Decoder<R> {
         self.r.read_to_end(&mut buf)?;
         let size = buf.len();
         let mut chunks = vec![[0; 4]; size.div_ceil(4)];
-        chunks.as_mut_slice().as_flattened_mut()[..size].copy_from_slice(&buf);
+        chunks.as_flattened_mut()[..size].copy_from_slice(&buf);
         self.partitions[n - 1].init(chunks, size)?;
 
         Ok(())
@@ -1053,8 +1053,8 @@ impl<R: Read> Vp8Decoder<R> {
         if update_segment_feature_data {
             let segment_feature_mode = self.b.read_flag().or_accumulate(&mut res);
 
-            for i in 0usize..MAX_SEGMENTS {
-                self.segment[i].delta_values = !segment_feature_mode;
+            for segment in &mut self.segment {
+                segment.delta_values = !segment_feature_mode;
             }
 
             for i in 0usize..MAX_SEGMENTS {
@@ -1132,7 +1132,7 @@ impl<R: Read> Vp8Decoder<R> {
 
         let size = first_partition_size as usize;
         let mut buf = vec![[0; 4]; size.div_ceil(4)];
-        let bytes: &mut [u8] = buf.as_mut_slice().as_flattened_mut();
+        let bytes: &mut [u8] = buf.as_flattened_mut();
         self.r.read_exact(&mut bytes[..size])?;
 
         // initialise binary decoder
