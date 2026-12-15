@@ -1,9 +1,10 @@
 # KompozR planı
 
-KompozR, Kompoz'un (C++20) Rust sürümü: aynı zihinsel model (oluşturulabilir işlevler, durum, akıllı yeniden
-oluşturma, değiştiriciler), aynı adlar, Compose'unkiler gibi görünen ve davranan Material 3 bileşenleri; Linux,
-Windows, macOS, Android ve web tek kod tabanından. Hedef, C++ sürümünün bugün yaptığı her şeyi Rust'ta aynı
-davranışla yapmak; C++'ta bilinen eksikler (aşağıda "C++'tan devralınmayacak borçlar") baştan doğru kurulur.
+KompozR, Rust için kendi başına bir uygulama geliştirme platformu: Jetpack Compose / Compose Multiplatform'un
+zihinsel modeli (oluşturulabilir işlevler, durum, akıllı yeniden oluşturma, değiştiriciler) ve adları, Compose'unkiler
+gibi görünen ve davranan Material 3 bileşenleri; Linux, Windows, macOS, Android ve web tek kod tabanından, Rust ve
+Kotlin yazımıyla. Kararlarını kendi amacına göre verir; davranışta başvuru, Compose'un ve taşınan kütüphanelerin
+özgün davranışıdır.
 
 **Amaç (kullanıcı, 2026-12-15):** KompozR'ı en kolay projeye katılan, en kolay derlenen, en geliştirici dostu uygulama
 geliştirme platformu yapmak. Her tasarım kararı buna göre ölçülür: geliştirici eklemediği hiçbir şeyi derlemez, beklemez,
@@ -13,25 +14,25 @@ taşımaz; katmak, yazmak, derlemek, çalıştırmak hiçbir adımda darboğaz o
 
 | Konu | Karar |
 |---|---|
-| Yazım | İki yazım. Temel: Rust ve `#[kompozable]` yordamsal makrosu (Compose derleyici eklentisinin işini yapar). Üstünde: Kotlin/Compose sözdizimi, `kompoz! { … }` makrosu içinde (C++'taki `kompozc`'nin karşılığı) |
+| Yazım | İki yazım. Temel: Rust ve `#[kompozable]` yordamsal makrosu (Compose derleyici eklentisinin işini yapar). Üstünde: Kotlin/Compose sözdizimi, `kompoz! { … }` makrosu içinde |
 | Platform | Hepsi bizim: Wayland, X11, Win32, AppKit, Android, web katmanları ve GPU arka uçları. Pencere soyutlaması ya da hazır çizim kütüphanesi (winit, wgpu, SDL) yok |
 | GPU | Vulkan, Metal, WebGPU; Windows'ta seçilebilir Direct3D 11 (19. aşama); eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 (20. aşama; kullanıcının kararı 2026-12-15, eski "OpenGL ES / WebGL 2 yok" kararının yerine) |
 | Metin | Saf Rust: `skrifa`/`swash` (yazı tipi okuma, glif çizimi), `harfrust` (şekillendirme), `fontique` (sistem yazı tipleri, yedek yazı tipleri) |
-| Lisans | Apache 2.0 (C++ sürümüyle aynı) |
+| Lisans | Apache 2.0 |
 | Dil sürümü | Rust 2024 baskısı, kararlı derleyici; en düşük sürüm ilk yayında sabitlenir |
 | Rust yazımında çağrılar | A biçimi (Aşama 0 prototipinden): `#[kompozable]` gövdesinde Kotlin'deki gibi adlı bağımsız değişkenler (`ad = değer`), varsayılanlar ve sondaki kapanış; büyük harfli çağrılar her zaman, küçük harfli işlev ve yöntem çağrıları adlı bir değişken olduğunda kurucuya çevrilir |
 | Rust yazımında adlar | İşlevler Compose'daki gibi (`Column`, `Text`), parametre ve yöntemler Rust'taki gibi (`vertical_arrangement`, `fill_max_width()`) |
 | Gönderme | Her aşama bitince `main`'e gönderilir, sürekli tümleştirme yeşil olmalı |
 | Kapanışların yakaladığı (Aşama 3) | `#[kompozable]` gövdesinde oluşturulabilir ve adlı çağrılara verilen kapanışlar ve `async` blokları, kullandıkları yerel değişkenlerin kopyasını alır (Kotlin'deki paylaşımın karşılığı; durumlar ve `Rc`'ler paylaşır). Başka bir kapanışın içindeki `move` kapanışları da kopyalar. Gövdenin en üstünde açıkça `move` yazılan kapanış, düz Rust'taki gibi taşır |
-| Birimler (Aşama 4) | Compose'unki: yerleşim ve çizim piksel (kısıtlar ve ölçüler tam sayı piksel), `Dp`, `Sp`, `DpOffset`, `DpSize` ayrı türler, `Rect` sol/üst/sağ/alt. (C++'ta her şey dp idi.) |
-| Arayüz çekirdeğinin yapısı (Aşama 5) | Compose'unki: düğüm temelli değiştiriciler (`Modifier.Node`, zincir karşılaştırılarak düğümler yeniden kullanılır), ölçme ve yerleştirme ayrı geçişler, gerçek iç boyutlar, sağdan sola `place_relative` ile, tıklama/kaydırma/odak değiştirici düğümleri, testler anlam ağacını sorgular. Davranış ve testler C++'tan. (C++'ta değiştiriciler düz bir öğe listesiydi, ölçme ile yerleştirme tek geçişti, tıklama ve kaydırmayı ana makine yürütüyordu.) |
+| Birimler (Aşama 4) | Compose'unki: yerleşim ve çizim piksel (kısıtlar ve ölçüler tam sayı piksel), `Dp`, `Sp`, `DpOffset`, `DpSize` ayrı türler, `Rect` sol/üst/sağ/alt. |
+| Arayüz çekirdeğinin yapısı (Aşama 5) | Compose'unki: düğüm temelli değiştiriciler (`Modifier.Node`, zincir karşılaştırılarak düğümler yeniden kullanılır), ölçme ve yerleştirme ayrı geçişler, gerçek iç boyutlar, sağdan sola `place_relative` ile, tıklama/kaydırma/odak değiştirici düğümleri, testler anlam ağacını sorgular. Davranışta başvuru Compose. |
 | Foundation'ın bir kısmı (Aşama 5) | `kompoz-foundation` Aşama 5'te açılır: Box, Row, Column, Spacer, dizilim, dolgu ve boyut değiştiricileri, clickable, focusable, selectable, toggleable (Compose'daki gibi eksiksiz). Kaydırma, tembel listeler ve geri kalanı Aşama 10'da |
-| Metinden önceki testler (Aşama 5) | `kompoz-test`'te C++'taki `FakeTextMeasurer` formülüyle ölçülen tek satırlık bir sınama `Text`'i; satır kırma isteyen testler Aşama 6'ya kalır, Aşama 6'da gerçek `Text`'e geçilir |
+| Metinden önceki testler (Aşama 5) | `kompoz-test`'te sabit bir formülle ölçülen tek satırlık bir sınama `Text`'i; satır kırma isteyen testler Aşama 6'ya kalır, Aşama 6'da gerçek `Text`'e geçilir |
 | Oluşturulabilir türleri (Aşama 3) | Hiçbir şey döndürmeyen `#[kompozable]` yeniden başlatılabilir; bütün parametreleri `PartialEq` ise atlanabilir. `#[kompozable(inline)]` ve değer döndüren oluşturulabilir, çağıranın kapsamında çalışır (Compose'un satır içi oluşturulabilirleri gibi). Oluşturulabilirler yalnızca oluşturulabilir gövdelerinden (`#[kompozable]`, `kompozable_lambda!`, `kompozable_block!`) çağrılır; kimlik çağrı yerinden gelir |
 
 "Hepsi bizim" çizgisi: işletim sisteminin kendi arayüzüne erişmek için yalnızca ince bağlama paketleri kullanılır
 (`wayland-client` + `wayland-protocols`, `x11rb`, `windows`, `objc2-*`, `jni`/`ndk-sys`, `web-sys`, `ash`). Bunlar
-C++'taki sistem başlık dosyalarının karşılığıdır; pencere, olay döngüsü, giriş yöntemi, çizim, erişilebilirlik
+yalnızca sistemin başlık dosyalarının karşılığıdır; pencere, olay döngüsü, giriş yöntemi, çizim, erişilebilirlik
 köprüleri kendi kodumuzdur.
 
 Depo ve dağıtım (2026-12-14): kod tek depoda kalır (androidx gibi); yayın paket paket olur (crates.io'da her
@@ -79,7 +80,7 @@ kompoz-platform         uygulama çekirdeği (kare döngüsü, olaylar, kendi ba
                         wayland, x11, win32, appkit, android (Java tarafıyla), web, headless
 kompoz-test             KompozTestRule (başsız arayüz testleri), altın görüntü karşılaştırması
 xtask                   geliştirme komutları: paketleme, gölgelendirici üretimi, belgeler, ekran görüntüleri
-examples/showcase       C++ vitrininin tamamı
+examples/showcase       vitrin: platformun bütün bileşenleri ve özellikleri
 editors/                dil sunucusu ve düzenleyici eklentileri (Kotlin yazımı için)
 docs/guide/{en,tr}      rehber, iki dilde
 ```
@@ -87,17 +88,15 @@ docs/guide/{en,tr}      rehber, iki dilde
 ## 3. Rust'a özgü tasarım
 
 - **Kimlik.** Her oluşturulabilir işlev `#[track_caller]` olur; çağrı yeri (`Location::caller()`) ve üst
-  öğedeki sıra kimliktir. C++'taki `CallSite::current()` (`std::source_location`) ile aynı fikir, ama elle
-  parametre eklemek yok: makro ekler.
+  öğedeki sıra kimliktir; elle parametre eklemek yok: makro ekler.
 - **Yeniden başlatma ve atlama.** `#[kompozable]` gövdeyi bir kapsama sarar; kapsam okuduğu durum değişince tek
   başına yeniden çalışır. Bağımsız değişkenleri `PartialEq` olan işlev, değişkenleri öncekine eşitse atlanır;
   karşılaştırılamayan bir değişken (kapanış vb.) işlevi yeniden başlatılabilir ama atlanamaz yapar (makro bunu
   derleme zamanında seçer).
 - **Sahiplik.** `MutableState<T>` kopyalanabilir küçük bir tanıtıcıdır (anlık görüntü deposundaki kayda bir
-  kimlik). Kapanışlar `move` ile yakalar; C++'ta `[&]` ile yakalamanın yol açtığı sarkan başvuru hataları
-  (vitrinin Android'de açılışta çökmesi gibi) Rust'ta derlenmez bile.
+  kimlik). Kapanışlar `move` ile yakalar; sarkan başvuru hataları derlenmez bile.
 - **İş parçacıkları.** Oluşturma arayüz iş parçacığında; anlık görüntüler sayesinde arka plandan durum yazmak
-  güvenli (C++'ta 6. adımda kurulan MVCC'nin karşılığı, `Send`/`Sync` sınırlarıyla derleyicinin denetiminde).
+  güvenli (MVCC, `Send`/`Sync` sınırlarıyla derleyicinin denetiminde).
 - **Eşyordamlar.** Rust'ın `async`/`await`'i; kendi tek iş parçacıklı yürütücümüz kare saatine bağlı
   (`delay`, `withFrameNanos`). İptal, geleceği (future) bırakarak ve yapılandırılmış kapsamlarla.
 - **Birimler.** Rust yazımında `16.dp()`, Kotlin yazımında `16.dp`.
@@ -120,12 +119,12 @@ docs/guide/{en,tr}      rehber, iki dilde
 içinde durur. Makro, içeriğin özgün metnini (`Span::source_text`) kendi Kotlin sözcük çözümleyicisiyle yeniden
 okur; böylece `"${if (a) "x" else "y"}"` gibi iç içe dizgi şablonları da doğru çözülür, hatalar Kotlin satırlarını
 gösterir. Bilinen tek sınır: Rust'ın sözcük çözümleyicisinin hiç kabul etmediği karakterler (Kotlin'in ters tırnaklı
-adları, `` `fun name` ``) makronun içine yazılamaz. Düzenleyici desteği için C++'taki `kompozc --lsp`'nin karşılığı
-bir dil sunucusu, `rust-analyzer`'ın önünde durur.
+adları, `` `fun name` ``) makronun içine yazılamaz. Düzenleyici desteği için bir dil
+sunucusu, `rust-analyzer`'ın önünde durur.
 
 ## 4. Aşamalar
 
-Her aşama: C++ sürümündeki karşılık gelen testler Rust'a taşınır ve geçer, `cargo clippy` ve `cargo fmt` temiz,
+Her aşama: davranışı Compose'unkiyle (ya da taşınan kütüphanenin özgün davranışıyla) karşılaştıran testler yazılır ve geçer, `cargo clippy` ve `cargo fmt` temiz,
 güvensiz (`unsafe`) kod Miri'den geçer, iş parça parça ve her parça derlenip test edilerek işlenir. Bir aşama
 bitmeden sonrakine geçilmez.
 
@@ -141,29 +140,28 @@ politikaları, `rememberSaveable` ve `Saver`. *Doğrulama:* `kompoz_tests.cpp`'n
 **Aşama 2 — Eşyordamlar ve akışlar.** Yürütücü, kare saati, `delay`, `awaitFrame`, `Job`, `async`/`Deferred`,
 `coroutineScope`/`supervisorScope`, `withTimeout(OrNull)`, `LaunchedEffect`, `rememberCoroutineScope`,
 `produceState`, `snapshotFlow`, `Flow`/`StateFlow`/`SharedFlow`/`Channel`, `collectAsState`.
-*Doğrulama:* C++'taki eşyordam ve akış testleri.
+*Doğrulama:* kotlinx.coroutines davranışını karşılaştıran eşyordam ve akış testleri.
 
 **Aşama 3 — `#[kompozable]`.** Kimlik, yeniden başlatma, atlama, Aşama 0'da seçilen parametre biçimi.
-*Doğrulama:* `kompozable_tests.cpp`'nin karşılıkları + derleme hatası testleri (`trybuild`).
+*Doğrulama:* kimlik, yeniden başlatma ve atlama testleri + derleme hatası testleri (`trybuild`).
 
 **Aşama 4 — Grafik temelleri.** Renk uzayları, HCT, tonal paletler, dinamik renk şemaları, geometri, `Path` ve
 yol işlemleri, yol efektleri, `Brush`, `Shape` (Material şekilleri dahil), `ImageVector` (vektör çizim XML'i),
-`ImageBitmap`, PNG/JPEG/WebP çözme (`png`, `image-webp`; JPEG kendi çözücümüz). *Doğrulama:* C++ testlerinin karşılıkları;
-HCT ve renk sonuçları C++ sürümüyle birebir.
+`ImageBitmap`, PNG/JPEG/WebP çözme (`png`, `image-webp`; JPEG kendi çözücümüz). *Doğrulama:* birim testleri;
+HCT ve renk sonuçları Material Color Utilities ile birebir.
 
 **Aşama 5 — Arayüz çekirdeği.** Yerleşim düğümleri, kısıtlar, artımlı ölçme ve yerleştirme, iç boyutlar,
 `DrawScope`, `graphicsLayer`, görüntü listesi (yalnızca değişeni yeniden çizme), işaretçi girişi (düğüm başına
 eşyordam), hareketler, odak ve tuşlar, anlam ağacı, `KompozHost`, açılır katman, iç içe kaydırma, kenar
-boşlukları, sağdan sola. Başsız `KompozTestRule`. *Doğrulama:* C++'taki yerleşim, hareket, odak, anlam testleri.
+boşlukları, sağdan sola. Başsız `KompozTestRule`. *Doğrulama:* yerleşim, hareket, odak, anlam testleri (Compose davranışı).
 
 **Aşama 6 — Metin.** Sistem yazı tipleri ve yedek yazı tipleri, emoji, `harfrust` ile şekillendirme, tam Unicode
-çift yön algoritması (C++'taki basitleştirilmiş sürüm yerine), satır kırma ve sözcük sınırları, `AnnotatedString`,
-`TextMeasurer`, seçim, otomatik boyut, taşma. *Doğrulama:* C++ metin testleri + Arapça, Hintçe, emoji dizileri.
+çift yön algoritması (UAX #9'un tamamı), satır kırma ve sözcük sınırları, `AnnotatedString`,
+`TextMeasurer`, seçim, otomatik boyut, taşma. *Doğrulama:* metin testleri + Arapça, Hintçe, emoji dizileri.
 
-**Aşama 7 — GPU çizici.** Aygıt katmanı (C++'taki `device.hpp`'nin karşılığı) ve çizici çekirdeği; önce Vulkan.
-Slang gölgelendiricileri olduğu gibi taşınır, `xtask shaders` SPIR-V / MSL / WGSL üretir (C++'taki `shaders.py`
-gibi, üretilenler depoya işlenir). Glif atlası, yol geometrisi, bulanık gölgeler, katmanlar.
-*Doğrulama:* `gpu_tests.cpp`'nin karşılıkları; çıktılar C++'ın `tests/golden` görüntüleriyle piksel piksel
+**Aşama 7 — GPU çizici.** Aygıt katmanı ve çizici çekirdeği; önce Vulkan.
+Slang gölgelendiricileri, `xtask shaders` SPIR-V / MSL / WGSL üretir (üretilenler depoya işlenir). Glif atlası, yol geometrisi, bulanık gölgeler, katmanlar.
+*Doğrulama:* GPU testleri; çıktılar onaylı altın görüntülerle piksel piksel
 karşılaştırılır (lavapipe ve gerçek GPU).
 
 **Aşama 8 — İlk platform: Linux.** Uygulama çekirdeği, Wayland (xdg-shell, metin girişi v3, işaretçi hareketleri,
@@ -173,33 +171,33 @@ testleri.
 
 **Aşama 9 — Kotlin yazımının çekirdeği.** `kompoz! { }`: sözcük çözümleyici, ayrıştırıcı, Rust üretici; Counter ve
 ilk bileşenler Kotlin yazımıyla. Bundan sonra her yeni bileşen iki yazımla da test edilir.
-*Doğrulama:* C++'taki `kompozc` testlerinin karşılıkları.
+*Doğrulama:* Kotlin yazımı testleri (her yapı Rust karşılığıyla aynı sonucu verir).
 
 **Aşama 10 — Foundation.** Bütün yerleşimler, `SubkompozLayout` (gerçek alt oluşturma, baştan), tembel listeler,
 ızgaralar, kademeli ızgaralar, sayfalayıcılar, döngüler, Android'in savurma eğrisi ve esneyen aşırı kaydırma,
 yapışma, metin alanı ve yazılım klavyesi, tıklanabilirlik ve dalga efekti, etkileşim kaynakları, çapalı
-sürükleme, sürükle-bırak. *Doğrulama:* C++ testleri.
+sürükleme, sürükle-bırak. *Doğrulama:* Compose davranışını karşılaştıran testler.
 
-**Aşama 11 — Animasyon.** Hepsi (bkz. paket yapısı). *Doğrulama:* C++ testleri.
+**Aşama 11 — Animasyon.** Hepsi (bkz. paket yapısı). *Doğrulama:* Compose davranışını karşılaştıran testler.
 
 **Aşama 12 — Material 3.** `docs/components.md`'deki her bileşen, Compose Material 3 1.4 ve Expressive
-bileşenleriyle aynı ölçüler ve davranış. *Doğrulama:* C++ testleri + vitrin ekran görüntüleri C++ sürümünün
-ekran görüntüleriyle karşılaştırılır.
+bileşenleriyle aynı ölçüler ve davranış. *Doğrulama:* testler + vitrinin onaylı başvuru
+ekran görüntüleriyle karşılaştırma.
 
 **Aşama 13 — Navigasyon, yaşam döngüsü, ViewModel.** Türlü rotalar (`#[derive(Route)]`), derin bağlantılar, iç
 içe grafikler, `SavedStateHandle`, süreç bitip geri gelince durumun korunması.
 
-**Aşama 14 — Kotlin yazımının tamamı.** C++'taki `kompozc`'nin kapsadığı her şey: veri, enum, mühürlü ve iç
+**Aşama 14 — Kotlin yazımının tamamı.** Kotlin dilinin uygulama yazarken kullanılan her yapısı: veri, enum, mühürlü ve iç
 sınıflar, arayüzler, nesneler, eşlik eden nesneler, soysal türler, `suspend fun`, `try`/`throw`, işleçler, uzantı
 işlevleri ve özellikleri, devredilen özellikler, aşırı yüklemeler. Dil sunucusu ve düzenleyici eklentileri
 (CLion, VS Code, Kate).
 
-**Aşama 15 — Diğer platformlar.** Android (C++'taki Java tarafı taşınır: giriş bağlantısı, erişilebilirlik,
+**Aşama 15 — Diğer platformlar.** Android (kendi Java/Kotlin tarafımız: giriş bağlantısı, erişilebilirlik,
 kenar boşlukları, dinamik renk, geri hareketi; `cargo-ndk`; telefonda deneme), Windows (Win32, UI Automation,
 Vulkan), web (wasm32, WebGPU), macOS (AppKit, Metal; sürekli tümleştirmede).
 *Doğrulama:* her platformda vitrin; sürekli tümleştirme matrisi.
 
-**Aşama 16 — Vitrin, araçlar, belgeler.** Vitrinin tamamı (C++'taki bütün ekranlar), kaydedince yeniden derleyip
+**Aşama 16 — Vitrin, araçlar, belgeler.** Vitrinin tamamı (bütün bileşenler ve özellikler), kaydedince yeniden derleyip
 durumu koruyarak yeniden başlatma, önizlemeler, betikli ekran görüntüleri, kare profilleme (`KOMPOZ_PROFILE`,
 `KOMPOZ_TRACE`), her platform için paketleme, README ve rehber iki dilde, değişiklik günlüğü.
 
@@ -296,11 +294,11 @@ akış kaynağı ve Media Foundation altında HTTP'den VP9 HDR10+ da onunla), AA
 kendi AAC-LC çözücümüz, kaçınılabilir `unsafe`'in denetimi. Kayan yüzeyler (kullanıcının fikri, 2026-12-14): resim içinde resmin bir video özelliği olmaktan çıkıp genel bir "Floating Surface" API'sine dönüşmesi — video oynatıcının PiP penceresi, müzik çaların küçük oynatıcısı, indirmelerin ilerleme penceresi, görüntülü görüşmenin katılımcı penceresi, sistem izleyicisi aynı pencere altyapısını kullanır, içeriği ve etkileşimi uygulama yönetir; aynı anda birden çok kayan yüzey, uygulamaya göre denetimler, birbirini ve önemli içeriği örtmeyen akıllı yerleşim, kullanıcının sabitlemesi, boyutlandırması ve arkaya göndermesi. Platformların sınırları belgelenir (Android'de uygulama başına tek PiP, web'de tek Document PiP, GNOME Wayland'de "her zaman üstte" yok); Wayland'de `xx_pip_v1` kararlı ve varsayılan olunca kullanılır. Direct3D 12 (kullanıcının kararı, 2026-12-15): 19. aşamada Windows'a Direct3D 11 arka ucu geliştiricinin seçebileceği bir seçenek olarak eklenir (varsayılan otomatik seçim); Direct3D 12 ileride bunun yanına ayrı bir seçenek olarak konabilir — Xbox gibi yalnız Direct3D 12 sunan bir hedef ya da yalnız onda olan bir özellik gerektiğinde; seçim arayüzü buna şimdiden uygun kurulur. *Öneri (onaylanmadı):* kendi medya motorumuz
 (GStreamer'sız).
 
-## 5. C++'tan devralınmayacak borçlar
+## 5. Baştan doğru kurulanlar
 
-C++ sürümünün "bilinen sınırlamaları"ndan Rust'ta baştan doğru kurulacak olanlar:
+Ara çözüm olmadan baştan tam kurulan noktalar:
 
-- Gerçek alt oluşturma (C++'ta tembel listeler ve `BoxWithConstraints` kare başına sınırlı geçişle çalışıyordu).
+- Gerçek alt oluşturma (tembel listeler ve `BoxWithConstraints` Compose'daki gibi).
 - Tembel listelerde `contentType`'a göre oluşturma havuzu.
 - Tam Unicode çift yön algoritması (gömme ve geçersiz kılmalar dahil).
 - İç içe kaydırmada `onPreFling`/`onPostFling`'in Compose'daki gibi askıya alınması.
@@ -310,6 +308,6 @@ C++ sürümünün "bilinen sınırlamaları"ndan Rust'ta baştan doğru kurulaca
 
 1. Bu aşama sırası (çekirdekten yukarı; ekranda ilk görüntü Aşama 8'de, Kotlin yazımı Aşama 9'da başlıyor).
 2. "Hepsi bizim" çizgisi: sistem arayüzleri için ince bağlama paketleri kullanmak (2. bölümdeki liste).
-3. OpenGL ES olmadığı için: Vulkan'sız eski Android cihazlar (kabaca Android 7 öncesi ve bazı ucuz cihazlar) ve
-   WebGPU'su olmayan tarayıcılar desteklenmeyecek.
-4. Kotlin yazımının `.rs` dosyalarında `kompoz! { }` içinde durması (C++'taki gibi kaynak dosyanın içinde).
+3. GPU arka uçları: Vulkan, Metal, WebGPU; Windows'ta seçilebilir Direct3D 11; eski ve sınırlı donanım için
+   OpenGL ES 3 / WebGL 2 (20. aşama; 2026-12-15 kararı ilk "OpenGL ES yok" kararının yerini aldı).
+4. Kotlin yazımının `.rs` dosyalarında `kompoz! { }` içinde (ve `.kt` dosyalarında) durması.
