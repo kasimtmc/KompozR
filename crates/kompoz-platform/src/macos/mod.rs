@@ -43,6 +43,7 @@ mod display_link;
 pub mod exception;
 pub mod file_dialog;
 pub mod haptics;
+mod images;
 mod keyboard;
 // (stage 19 E) The secret store: the keychain's generic passwords.
 mod keychain;
@@ -126,6 +127,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     storage_volumes::install();
     // (stage 19: folders watched, the user's folders, Finder and the handlers with their answer.)
     shell::install();
+    // (stage 19: the pictures our decoders lack decoded by ImageIO, smaller as they decode.)
+    crate::image_loader::set_fallback_decoder(Some(images::decode));
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
     let root = content.core(MacWindow::new(&shared, app_id), config);

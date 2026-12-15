@@ -484,3 +484,34 @@ fn a_lossy_webps_raw_alpha_is_unfiltered_by_each_filter() {
         same_as_scaled_down(&webp, &format!("raw alpha, filter {filter}"));
     }
 }
+
+// ---- HEIF and AVIF: the thumbnail a platform's decoder decodes in the picture's place -------------------------------
+
+/// `tests/data/heif`: an 800 x 600 gradient written by libheif's heif-enc 1.23 (`-q 40`, with `-t 200`: a 200 x 150
+/// thumbnail; HEVC, and AV1 with `-A`), and without a thumbnail.
+#[test]
+fn a_heifs_thumbnail_stands_in_for_it_where_it_is_big_enough() {
+    for name in ["thumb.heic", "thumb.avif"] {
+        let bytes = data(&format!("heif/{name}"));
+        // 100 x 75 fits in 200 x 150: the thumbnail; the file the same but for its primary item and its reference.
+        let t = heif_thumbnail(&bytes, ImageRequestSize::new(100, 100, false)).expect("the thumbnail");
+        assert_eq!((t.width, t.height, t.full_width, t.full_height), (200, 150, 800, 600), "{name}");
+        let changed: Vec<usize> = (0..bytes.len()).filter(|&i| bytes[i] != t.file[i]).collect();
+        let pitm = bytes.windows(4).position(|w| w == b"pitm").expect("pitm") + 4;
+        let thmb = bytes.windows(4).position(|w| w == b"thmb").expect("thmb");
+        assert_eq!(t.file.len(), bytes.len());
+        assert!(changed.iter().all(|&i| i == pitm + 5 || (thmb..thmb + 4).contains(&i)), "{name}: {changed:?}");
+        assert_eq!(&t.file[thmb..thmb + 4], b"kzth");
+        assert_eq!(u16::from_be_bytes([t.file[pitm + 4], t.file[pitm + 5]]), 2, "{name}: the thumbnail's item");
+        // Its EXIF orientation still the picture's (none here), read from the file as it is.
+        // Covering 200 x 100: the thumbnail is (200 x 150); 300 wide, or 160 high, it isn't.
+        assert!(heif_thumbnail(&bytes, ImageRequestSize::new(200, 100, true)).is_some());
+        assert!(heif_thumbnail(&bytes, ImageRequestSize::new(300, 0, false)).is_none());
+        assert!(heif_thumbnail(&bytes, ImageRequestSize::new(0, 160, false)).is_none());
+        // The whole picture asked for, none; nor of the file made (its primary item has no thumbnail).
+        assert!(heif_thumbnail(&bytes, ImageRequestSize::original()).is_none());
+        assert!(heif_thumbnail(&t.file, ImageRequestSize::new(10, 10, false)).is_none());
+    }
+    assert!(heif_thumbnail(&data("heif/plain.heic"), ImageRequestSize::new(10, 10, false)).is_none());
+    assert!(heif_thumbnail(&data("webp/lossy_odd.webp"), ImageRequestSize::new(10, 10, false)).is_none());
+}

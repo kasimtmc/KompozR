@@ -6,8 +6,8 @@
 
 use crate::system::{app_cache_directory, file_stamp, log, read_file};
 use kompoz_graphics::{
-    ImageBitmap, ImageRequestSize as DecodeSize, RgbaImage, apply_exif_orientation, decode_image_oriented,
-    exif_orientation, save_png,
+    ImageBitmap, ImageRequestSize as DecodeSize, RgbaImage, apply_exif_orientation, decode_exact_size,
+    decode_image_oriented, exif_orientation, heif_thumbnail, save_png,
 };
 use kompoz_ui::platform::ImageRequestSize;
 use std::collections::HashMap;
@@ -330,8 +330,12 @@ fn decode_size(size: ImageRequestSize) -> DecodeSize {
 }
 
 /// What decodes a picture of a format KompozR's decoders don't have (Android's BitmapFactory: HEIF, AVIF), for
-/// `size` as [`decode`] is; none if it can't either. Called from the loader's threads.
-pub type FallbackDecoder = fn(&[u8], ImageRequestSize) -> Option<ImageBitmap>;
+/// `size` as [`decode`] is; none if it can't either. Called from the loader's threads. It gives the picture as stored
+/// (its EXIF orientation, a HEIF's `irot` and `imir`, not applied: [`decode`] turns it) decoded for `size` (the box as
+/// stored; never `exact`) at least that big where the picture is, by a power of two at most as KompozR's decoders do
+/// ([`image_sample_size`](kompoz_graphics::image_sample_size)) — or more exactly, if the platform scales so —, and
+/// the stored picture's own width and height.
+pub type FallbackDecoder = fn(&[u8], ImageRequestSize) -> Option<(ImageBitmap, (i32, i32))>;
 
 static FALLBACK: RwLock<Option<FallbackDecoder>> = RwLock::new(None);
 
@@ -343,26 +347,36 @@ pub fn set_fallback_decoder(decoder: Option<FallbackDecoder>) {
 
 /// An image file's bytes decoded for `size` (C++'s `decodeImage`): scaled down as the request allows, turned
 /// upright as its EXIF orientation says where the request's `exif_orientation` reads it; a format our decoders lack
-/// by the platform's ([`set_fallback_decoder`]: its stored pixels, turned here the same way).
+/// by the platform's ([`set_fallback_decoder`]: its stored pixels, turned here the same way; a HEIF's or AVIF's
+/// thumbnail in its place where that is big enough, [`heif_thumbnail`]), made exactly the size asked for here where
+/// the request says `exact`.
 pub fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
     decode_image_oriented(bytes, decode_size(size), size.exif_orientation).or_else(|| {
         let fallback = (*FALLBACK.read().unwrap_or_else(|e| e.into_inner()))?;
         let orientation = exif_orientation(bytes, size.exif_orientation);
-        if !orientation.changes() {
-            return fallback(bytes, size);
-        }
         // (the stored picture's box: the request's turned back)
-        let (width, height) =
-            if orientation.swaps_sides() { (size.height, size.width) } else { (size.width, size.height) };
-        let stored = fallback(bytes, ImageRequestSize { width, height, ..size })?;
-        // (Its pixels as they are, in colors of their own if they are: turned, they still are.)
-        let (_, rgba, _, colors) = stored.cpu_copy();
-        let image = RgbaImage { width: stored.width(), height: stored.height(), rgba: rgba.as_ref().clone() };
-        let image = apply_exif_orientation(image, orientation);
-        ImageBitmap::from_pixels_in(image.width, image.height, image.rgba, colors)
+        let swaps = orientation.swaps_sides();
+        let (width, height) = if swaps { (size.height, size.width) } else { (size.width, size.height) };
+        let stored_size = ImageRequestSize { width, height, exact: false, ..size };
+        let thumbnail = heif_thumbnail(bytes, decode_size(stored_size));
+        let decoded = thumbnail.and_then(|t| {
+            let (image, _) = fallback(&t.file, stored_size)?;
+            Some((image, (t.full_width, t.full_height)))
+        });
+        let (stored, (full_width, full_height)) = decoded.or_else(|| fallback(bytes, stored_size))?;
+        let image = if orientation.changes() {
+            // (Its pixels as they are, in colors of their own if they are: turned, they still are.)
+            let (_, rgba, _, colors) = stored.cpu_copy();
+            let image = RgbaImage { width: stored.width(), height: stored.height(), rgba: rgba.as_ref().clone() };
+            let image = apply_exif_orientation(image, orientation);
+            ImageBitmap::from_pixels_in(image.width, image.height, image.rgba, colors)?
+        } else {
+            stored
+        };
+        let full = if swaps { (full_height, full_width) } else { (full_width, full_height) };
+        Some(decode_exact_size(image, full, decode_size(size)))
     })
 }
-
 /// A platform's decoder that answers later (the web's: the browser's `createImageBitmap`).
 pub type LaterDecoder = fn(&[u8], ImageRequestSize, Done);
 
@@ -653,20 +667,29 @@ mod tests {
         d
     }
 
-    /// A format only the platform decodes loads from bytes as from a file; what nobody does, from neither.
+    /// (The tests that set the fallback decoder, the process's, one at a time.)
+    static FALLBACK_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// A format only the platform decodes loads from bytes as from a file (its platform's size, or exactly the size
+    /// asked for); what nobody does, from neither.
     #[test]
     fn bytes_are_decoded_as_files_are() {
+        let _one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         const MAGIC: &[u8] = b"a format of the platform's";
+        // (a decoder that can't scale)
         set_fallback_decoder(Some(|bytes, size| {
-            let width = if size.width > 0 { size.width } else { 8 };
-            ImageBitmap::from_pixels(width, 2, vec![9; width as usize * 8]).filter(|_| bytes == MAGIC)
+            assert!(!size.exact, "exact sizes are made here");
+            let image = ImageBitmap::from_pixels(8, 2, vec![9; 64]).filter(|_| bytes == MAGIC)?;
+            Some((image, (8, 2)))
         }));
         let dir = temp_dir("bytes");
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.heic");
-        for (bytes, expected) in [(MAGIC, Some((4, 2))), (b"nothing at all", None)] {
+        for (bytes, exact, expected) in
+            [(MAGIC, false, Some((8, 2))), (MAGIC, true, Some((4, 1))), (b"nothing at all", false, None)]
+        {
             fs::write(&path, bytes).unwrap();
-            let size = ImageRequestSize { width: 4, ..Default::default() };
+            let size = ImageRequestSize { width: 4, exact, ..Default::default() };
             let (sender, images) = std::sync::mpsc::channel();
             let s = sender.clone();
             decode_image_async(bytes.into(), size, Box::new(move |image| s.send(image).unwrap()));
@@ -678,6 +701,34 @@ mod tests {
         }
         set_fallback_decoder(None);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A HEIF's thumbnail is what the platform decodes where it is big enough, the picture made exactly the size
+    /// asked for from it, or by the power of two the platform's decoder takes; the picture itself where it isn't.
+    #[test]
+    fn a_heifs_thumbnail_is_decoded_where_it_will_do() {
+        let _one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let bytes = include_bytes!("../../kompoz-graphics/tests/data/heif/thumb.heic");
+        // (a decoder that decodes the primary item at a power of two, as BitmapFactory does: 800 x 600, or the
+        // thumbnail's 200 x 150 where the file names it)
+        set_fallback_decoder(Some(|bytes, size| {
+            let thumbnail = bytes.windows(4).any(|w| w == b"kzth");
+            let (w, h) = if thumbnail { (200, 150) } else { (800, 600) };
+            let sample = kompoz_graphics::image_sample_size(w, h, size.decode_size());
+            let (sw, sh) = ((w + sample - 1) / sample, (h + sample - 1) / sample);
+            Some((ImageBitmap::from_pixels(sw, sh, vec![7; (sw * sh * 4) as usize])?, (w, h)))
+        }));
+        let decoded = |width: i32, exact: bool| {
+            let size = ImageRequestSize { width, height: width, exact, ..Default::default() };
+            decode(bytes, size).map(|i| (i.width(), i.height()))
+        };
+        assert_eq!(decoded(100, false), Some((100, 75)), "the thumbnail halved");
+        assert_eq!(decoded(120, false), Some((200, 150)), "the thumbnail");
+        assert_eq!(decoded(120, true), Some((120, 90)), "from the thumbnail");
+        assert_eq!(decoded(300, false), Some((400, 300)), "the picture halved");
+        assert_eq!(decoded(300, true), Some((300, 225)));
+        assert_eq!(decoded(0, false), Some((800, 600)));
+        set_fallback_decoder(None);
     }
 
     /// A file's stamp is another once it is changed (its time or its size), the same as a path and a `file://` URI; none

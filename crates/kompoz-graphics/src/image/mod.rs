@@ -14,6 +14,7 @@ mod content_scale;
 mod exif;
 mod gainmap;
 mod gif;
+mod heif;
 mod icc;
 mod jpeg;
 mod jpeg_encoder;
@@ -32,9 +33,11 @@ pub use codec::{
 pub use colors::ImageColors;
 pub use content_scale::{ComputeScaleFactor, ContentScale, ScaleFactor, lerp_scale_factor};
 pub use exif::{
-    ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation, read_exif,
+    ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation,
+    heif_transformation, read_exif,
 };
 pub use gainmap::{Gainmap, GainmapPrimaries, decode_gainmap};
+pub use heif::{HeifThumbnail, heif_thumbnail};
 pub use icc::read_icc_profile;
 pub use jpeg_encoder::{ChromaSubsampling, JpegOptions, encode_jpeg, encode_jpeg_with, save_jpeg};
 pub use png_decoder::decode_png;

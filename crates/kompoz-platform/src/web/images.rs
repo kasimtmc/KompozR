@@ -10,7 +10,7 @@
 
 use super::sys;
 use crate::image_loader::{UrlLoadDone, set_later_decoder, set_url_loader};
-use kompoz_graphics::ImageBitmap;
+use kompoz_graphics::{ImageBitmap, decode_exact_size};
 use kompoz_ui::platform::ImageRequestSize;
 use std::cell::RefCell;
 
@@ -64,14 +64,16 @@ pub(super) fn finish() {
                 Some(result) => {
                     let (_, size, done) = loads.remove(i);
                     let image = match result {
-                        Some((0, 0, bytes)) => match crate::image_loader::decode(&bytes, size) {
+                        Some((0, 0, _, bytes)) => match crate::image_loader::decode(&bytes, size) {
                             None => {
                                 broken.push((bytes, size, done));
                                 continue;
                             }
                             image => image,
                         },
-                        Some((w, h, pixels)) => ImageBitmap::from_pixels(w as i32, h as i32, pixels),
+                        // (exactly the size asked for, where it is, from the picture's own)
+                        Some((w, h, (full_w, full_h), pixels)) => ImageBitmap::from_pixels(w as i32, h as i32, pixels)
+                            .map(|image| decode_exact_size(image, (full_w as i32, full_h as i32), size.decode_size())),
                         None => None,
                     };
                     finished.push((done, image));

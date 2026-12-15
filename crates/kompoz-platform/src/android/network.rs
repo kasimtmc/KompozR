@@ -120,7 +120,7 @@ pub fn content_stamp(uri: &str) -> Option<String> {
 
 /// A picture BitmapFactory decodes (the formats ours lack), for `size` as the loader asks (scaled down by a power of
 /// two as far as it allows, and as far as its most each way says).
-fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
+fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, (i32, i32))> {
     let ints = with_java(|env, content| {
         let data = env.new_bytes(bytes)?;
         let args = [
@@ -137,21 +137,23 @@ fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap> {
     image_of_ints(&ints)
 }
 
-/// BitmapFactory's answer as a bitmap: `[width, height, colors]`, then its straight pixels, sRGB as ARGB (colors 0) or
-/// Display P3 as the bitmap has them in memory (1: R, G, B, A bytes).
-fn image_of_ints(ints: &[i32]) -> Option<ImageBitmap> {
-    let (&width, &height, &colors) = (ints.first()?, ints.get(1)?, ints.get(2)?);
-    let pixels = ints.get(3..)?;
+/// BitmapFactory's answer as a bitmap and the picture's own size: `[width, height, colors, full width, full height]`,
+/// then its straight pixels, sRGB as ARGB (colors 0) or Display P3 as the bitmap has them in memory (1: R, G, B, A
+/// bytes).
+fn image_of_ints(ints: &[i32]) -> Option<(ImageBitmap, (i32, i32))> {
+    let [width, height, colors, full_width, full_height] = *ints.first_chunk::<5>()?;
+    let pixels = &ints[5..];
     if width <= 0 || height <= 0 || pixels.len() < width as usize * height as usize {
         return None;
     }
+    let full = (full_width.max(width), full_height.max(height));
     if colors == 1 {
         let rgba = pixels.iter().flat_map(|p| p.to_ne_bytes()).collect();
-        return ImageBitmap::from_pixels_in(width, height, rgba, Some(ImageColors::display_p3()));
+        return Some((ImageBitmap::from_pixels_in(width, height, rgba, Some(ImageColors::display_p3()))?, full));
     }
     let rgba = pixels.iter().flat_map(|&p| {
         let [a, r, g, b] = (p as u32).to_be_bytes();
         [r, g, b, a]
     });
-    ImageBitmap::from_pixels(width, height, rgba.collect())
+    Some((ImageBitmap::from_pixels(width, height, rgba.collect())?, full))
 }
