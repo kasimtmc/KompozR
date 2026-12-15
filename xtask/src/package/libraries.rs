@@ -277,8 +277,9 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "linux")]
     fn a_libraries_names_are_read() {
-        // (this test's own program: an executable, linked to libc)
+        // (this test's own program: a Linux executable, linked to libc)
         let exe = std::env::current_exe().unwrap();
         let (_, needed) = dynamic(&std::fs::read(&exe).unwrap()).unwrap();
         assert!(needed.iter().any(|n| n.starts_with("libc.so")), "{needed:?}");

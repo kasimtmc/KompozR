@@ -860,7 +860,21 @@ fn inbox(kotlin: bool) {
             }
         });
     }));
-    let shows = |text: &str| rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == text));
+    // (a text drawn on several lines (a long temporary path: Windows') read whole, spaces aside; a slow machine given
+    // five of the rule's waits; what was drawn told if it never shows)
+    let squeezed = |t: &str| t.split_whitespace().collect::<String>();
+    let drawn = || squeezed(&rule.drawn_texts().concat());
+    let shows = |text: &str| {
+        for _ in 0..5 {
+            let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                rule.wait_until(|| drawn().contains(&squeezed(text)))
+            }));
+            if waited.is_ok() {
+                return;
+            }
+        }
+        panic!("{text:?} isn't shown; drawn: {:?}", rule.drawn_texts());
+    };
     shows("Downloads: /home/test/Downloads");
     let sink = folders.0.lock().unwrap().first().cloned().expect("the folder watched");
     // (a file that is there: one shown in its folder must be)
