@@ -114,8 +114,8 @@ pub fn read(input: &mut Input) -> ProbeOutcome {
     let video = video.map(|v| {
         let (width, height, fourcc) = bitmap_info(&v.format).unwrap_or((size.0, size.1, v.handler));
         let mime = video_mime(fourcc).or_else(|| video_mime(v.handler));
-        let frame_rate = (v.scale > 0 && v.rate > 0).then(|| v.rate as f32 / v.scale as f32);
-        let frame_rate = frame_rate.or_else(|| (micros_per_frame > 0).then(|| 1e6 / micros_per_frame as f32));
+        let frame_rate = (v.scale > 0 && v.rate > 0).then_some(v.rate as f32 / v.scale as f32);
+        let frame_rate = frame_rate.or_else(|| (micros_per_frame > 0).then_some(1e6 / micros_per_frame as f32));
         plain_video(input, mime, width, height, frame_rate)
     });
     let audio_tracks = audio

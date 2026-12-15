@@ -366,7 +366,7 @@ pub(crate) fn of_demuxed(d: &crate::software_video::demux::Demuxed) -> MediaProb
         .collect();
     let mime = if video.is_some() { d.container.mime(d.webm) } else { d.container.sound_mime(d.webm) };
     MediaProbe {
-        duration_ms: (d.duration_us > 0).then(|| (d.duration_us + 500) / 1000),
+        duration_ms: (d.duration_us > 0).then_some((d.duration_us + 500) / 1000),
         mime_type: Some(mime.into()),
         video,
         audio_tracks,
