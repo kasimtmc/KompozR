@@ -2,7 +2,7 @@
 
 ## Drawing
 
-`Canvas` (and `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) gives a `DrawScope`: lines, rectangles, circles, arcs, paths, images, text, gradients, in pixels of the element's size. KompozR's GPU renderer draws them with Vulkan, Metal or WebGPU, with anti-aliased paths, blurred shadows, layers and blend modes.
+`Canvas` (and `Modifier.drawBehind`, `drawWithContent`, `drawWithCache`) gives a `DrawScope`: lines, rectangles, circles, arcs, paths, images, text, gradients, in pixels of the element's size. KompozR's GPU renderer draws them with Vulkan, Metal, WebGPU or (on Windows) Direct3D 11, with anti-aliased paths, blurred shadows, layers and blend modes.
 
 <!-- example: kt/graphics_animation/gauge.kt -->
 ```kotlin

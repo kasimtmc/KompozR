@@ -1738,8 +1738,10 @@ impl Platform for Win32Window {
         now()
     }
 
+    /// (stage 19) Vulkan and Direct3D 11, in the order measured best: Vulkan first where a GPU has a Vulkan driver,
+    /// else Direct3D 11 (WARP before lavapipe).
     fn backends(&self) -> Vec<Backend> {
-        vec![Backend::Vulkan]
+        kompoz_gpu::device::platform_auto_order()
     }
 
     /// The window (C++'s `openWindow`): made at its place (Windows' own, or the one asked for: there first, so
@@ -1747,7 +1749,7 @@ impl Platform for Win32Window {
     /// theme, its refresh rate read; then shown as it is to be (maximized, full screen, minimized, without taking
     /// the focus).
     fn open_window(&mut self, spec: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != Backend::Vulkan {
+        if !matches!(backend, Backend::Vulkan | Backend::D3D11) {
             return Err(format!("no {} on Windows", backend.name()));
         }
         let state = &self.state;
@@ -1847,10 +1849,16 @@ impl Platform for Win32Window {
             // (A layered window shows the frames' pixels the core hands it: `present_pixels`. Windows' Vulkan drivers
             // present win32 swapchains opaque only — composite alpha OPAQUE —, so a swapchain can't be transparent.)
             // (stage 17 V7) Shown through DirectComposition while a native layer is under the content.
-            vulkan: (!spec.transparent).then(|| {
+            vulkan: (!spec.transparent && backend == Backend::Vulkan).then(|| {
                 let mut surface = super::vulkan::surface(hwnd);
                 surface.frame_sink = Some(state.composition.sink());
                 surface
+            }),
+            // (stage 19) Direct3D 11's flip-model swapchain is opaque too: a transparent window's frames are its
+            // pixels, as Vulkan's.
+            d3d11: (!spec.transparent && backend == Backend::D3D11).then(|| kompoz_gpu::device::d3d11::D3D11Surface {
+                hwnd: hwnd.value(),
+                frame_sink: Some(state.composition.sink()),
             }),
             drawable_size: Some(Box::new(move || size.get())),
             pipeline_cache: None,

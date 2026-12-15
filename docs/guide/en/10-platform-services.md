@@ -168,6 +168,64 @@ pub fn OpenedFiles() {
 
 The app is known by its id (above): one instance per user and session. On Linux the id is a name on the session bus, with the desktop's `org.freedesktop.Application` interface (so a desktop entry with `DBusActivatable` can activate it too), else an abstract Unix socket; on Windows a named mutex and a named pipe of the session; on macOS a Unix socket in the user's temporary directory, and the system's own: a bundle opened again (its Dock icon, the Finder, `open`) or with URLs comes to the running app as a later launch, whether or not it asked. Android keeps one activity (the manifest's `launchMode`, `singleTask` or `singleTop`): each new intent is a later launch, its VIEW data among the arguments. The web has none, each tab an app of its own; the headless platform has none, each run its own. See [the limits](../../limits.md).
 
+## Choosing the GPU backend on Windows
+
+KompozR's renderer draws with Vulkan or with Direct3D 11 on Windows, the same pictures either way. An app chooses as it starts: `application(gpuBackend = GpuBackend.Direct3D11)` in Kotlin's syntax, or `App::new("Tool").gpu_backend(GpuBackend::Direct3D11, GpuFallback::Auto)` in Rust. The choices:
+
+- `GpuBackend.Auto` (the default): Vulkan where a GPU has a Vulkan driver; else Direct3D 11 on the GPU, or on WARP (Windows' own renderer on the CPU) where there is none that does Direct3D 11 (feature level 11_0 or later; 10_x hardware draws on WARP); then Vulkan on lavapipe where the app ships it.
+- `GpuBackend.Vulkan`: Vulkan (the GPU's driver, else the shipped lavapipe).
+- `GpuBackend.Direct3D11`: Direct3D 11 (the GPU, else WARP).
+- `GpuBackend.Software`: on the CPU: WARP, then lavapipe.
+
+`gpuFallback` says what happens when the chosen backend can't be had: `GpuFallback.Auto` (the default) tries `Auto`'s order next, so the app runs and its log says what drew; `GpuFallback.Fail` doesn't start the app (an error is shown, as when there is no GPU at all). On the other platforms there is one API (Vulkan on Linux and Android, Metal on Apple's systems, WebGPU on the web): a choice it hasn't is `Auto` there, or no start with `Fail`.
+
+<!-- example: kt/platform/gpu_backend.kt -->
+```kotlin
+package guide.platform
+
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.*
+
+// A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
+fun toolMain() = application(gpuBackend = GpuBackend.Direct3D11, gpuFallback = GpuFallback.Auto) { Tool() }
+
+// Its window.
+@Kompozable
+fun ApplicationScope.Tool() {
+    Window(onCloseRequest = ::exitApplication, title = "Tool") { DrawnWith() }
+}
+
+// What draws it, for its about box.
+@Kompozable
+fun DrawnWith() {
+    Text("Drawn with: " + activeGpuName())
+}
+```
+
+<!-- example: rs/platform/gpu_backend.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A tool that draws with Direct3D 11 on Windows (elsewhere, and where it can't be had, the platform's own order).
+#[allow(dead_code)]
+pub fn tool_main() -> ExitCode {
+    App::new("Tool").id(kompoz::app_id!()).gpu_backend(GpuBackend::Direct3D11, GpuFallback::Auto).run(DrawnWith)
+}
+
+// What draws it, for its about box.
+#[kompozable]
+pub fn DrawnWith() {
+    Text(format!("Drawn with: {}", active_gpu_name()));
+}
+```
+
+`activeGpuName()` (`active_gpu_name()`) names what draws, "Direct3D 11 · AMD Radeon RX 6600, feature level 11_1"; `active_gpu()` gives the API and the device's name as values. The log says it too as the window opens: `kompoz: renderer: KompozR on d3d11 (…)`.
+
+A package can be built for one backend: `cargo xtask windows-dist my-app --gpu-backend d3d11` (or `vulkan`, `software`, `auto`) builds the program with that choice, which then wins over the app's own. A Direct3D 11 package ships no software Vulkan (no lavapipe, no `vulkan-1.dll`): Direct3D 11 and WARP are part of Windows. The environment overrides both, for users and for debugging: `KOMPOZ_GPU=vulkan`, `d3d11`, `software` or `auto` (a backend named there is the only one tried), `KOMPOZ_GPU_SOFTWARE=1` (on the CPU: WARP for Direct3D 11, lavapipe for Vulkan), `KOMPOZ_GPU_DEVICE=<part of a name>` (which GPU), `KOMPOZ_GPU_VALIDATION=1` (Direct3D's debug layer, where Windows' optional Graphics Tools are installed). KompozR passes over drivers it knows draw wrongly (none are listed yet; `KOMPOZ_GPU_BLOCK=<part of a name>` tries that path).
+
+On Direct3D 11 the app gets everything it gets on Vulkan: paths, clips, layers, effects and shadows, text and colour glyphs, images in their colour spaces, video frames shared with Windows' decoders without a copy (NV12, P010), HDR windows (HDR10 and scRGB while Windows' HDR is on), DirectComposition under native video layers, reading pixels back. A device Windows removes (a driver's reset, update or crash) is made again, and the window drawn again on it. See [the limits](../../limits.md).
+
 ## The clipboard
 
 `LocalClipboard` is the system's clipboard; reading and writing it suspend, as in Compose, so they run in a coroutine. Text, HTML, images and files go through each platform's formats.

@@ -258,7 +258,8 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
                     Text("Rust ile Jetpack Compose tarzı, çok platformlu bir uygulama platformu: Linux, Windows, macOS, " +
                              "Android ve web; arayüzü Kotlin'in sözdizimiyle de yazılır. Apache 2.0 lisanslı.\n\n" +
                              "İçindekiler: Noto Sans fontları (SIL OFL 1.1), resimler (assets/images/NOTICE.txt). " +
-                             "Lisans metinleri uygulamanın licenses klasöründe.")
+                             "Lisans metinleri uygulamanın licenses klasöründe.\n\n" +
+                             "Çizen: " + activeGpuName())
                 })
         }
     }

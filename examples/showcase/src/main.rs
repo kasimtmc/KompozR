@@ -6,7 +6,10 @@
 //! cargo run -p showcase
 //! KOMPOZ_HEADLESS=1 KOMPOZ_SCRIPT="wait 10; shot shot.png; quit" cargo run -p showcase
 //! KOMPOZ_MEDIA_CHECK=1 cargo run -p showcase   # the media engine's check (media_check.rs)
+//! showcase --gpu-backend d3d11                  # (stage 19) Windows: Direct3D 11 (vulkan, software, auto)
 //! ```
+//!
+//! The graphics API drawing it is named in its about dialog (F1).
 
 use kompoz::platform::app::single_window_content;
 use kompoz::prelude::*;
@@ -36,7 +39,13 @@ fn main() -> ExitCode {
     // components tab's clipboard section showing the launch) — except a scripted run (KOMPOZ_SCRIPT: a test's), which
     // is always its own.
     let single_instance = std::env::var_os("KOMPOZ_SCRIPT").is_none();
-    App::new(showcase::TITLE).id(kompoz::app_id!()).single_instance(single_instance).application(single_window_content(
+    // (stage 19) `--gpu-backend <name>`: the graphics API asked for (Windows': vulkan, d3d11, software; auto), the
+    // platform's order if it can't be had.
+    let args: Vec<String> = std::env::args().collect();
+    let gpu = args.iter().position(|a| a == "--gpu-backend").and_then(|i| args.get(i + 1));
+    let gpu_backend = gpu.and_then(|name| GpuBackend::from_name(name)).unwrap_or_default();
+    let app = App::new(showcase::TITLE).id(kompoz::app_id!()).single_instance(single_instance);
+    app.gpu_backend(gpu_backend, GpuFallback::Auto).application(single_window_content(
         state,
         true,
         showcase::TITLE.to_string(),

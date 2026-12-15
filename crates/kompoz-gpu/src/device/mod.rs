@@ -1,12 +1,13 @@
 //! The GPU renderer's hardware layer, as the C++ Kompoz's `platform/gpu/device.hpp`: the little of a graphics API
 //! the renderer needs, implemented once for each native API (Vulkan on Linux, Windows and Android; Metal on Apple's
-//! systems and WebGPU on the web, each the only one there: [`NATIVE_BACKEND`]). It is explicit like those APIs and
+//! systems and WebGPU on the web, each the only one there: [`NATIVE_BACKEND`]; (stage 19) Direct3D 11 on Windows
+//! too, beside Vulkan: [`GpuBackend`] and [`gpu_plan`] say which is tried first). It is explicit like those APIs and
 //! small: textures, pipelines made up front, render passes that say which textures they read, and per-frame memory
 //! for what the CPU hands the GPU once. The renderer does the rest.
 //!
 //! Which backends a build has is the target's: [`vulkan`] (and `ash`) where Vulkan is the API, nowhere else (not on
 //! Apple's systems, where Metal is, nor on the web, which has no Vulkan loader); `metal` on Apple's systems; `webgpu`
-//! on the web. [`create`] asked for a backend the build hasn't says it has no such backend. What presenting needs
+//! on the web; `d3d11` on Windows. [`create`] asked for a backend the build hasn't says it has no such backend. What presenting needs
 //! from each window system is in [`Surface`]; reading pixels back is synchronous where the API can wait
 //! ([`Device::read_pixels`]) and through a callback everywhere ([`Device::read_pixels_async`]: WebGPU can only map a
 //! buffer asynchronously).
@@ -36,6 +37,8 @@
 //!   integrated one (it saves power), else a discrete one, else any.
 //! - `KOMPOZ_GPU_REQUIRED=1` ([`gpu_required`]): no device is a failure (CI), not a reason to skip, for the tests.
 
+#[cfg(windows)]
+pub mod d3d11;
 #[cfg(target_vendor = "apple")]
 pub mod metal;
 mod pipeline_cache;
@@ -55,12 +58,16 @@ use std::ops::BitOr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 
-/// The graphics APIs a device is made on.
+/// The graphics APIs a device is made on. (More may come — Direct3D 12 beside Direct3D 11, say —: matches on it
+/// have a catch-all arm.)
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum Backend {
     Vulkan,
     Metal,
     WebGpu,
+    /// (stage 19) Windows' Direct3D 11 (feature level 11_0 or later, else WARP: Windows' own on the CPU).
+    D3D11,
 }
 
 /// The graphics API this target draws with: Metal on Apple's systems, WebGPU on the web, Vulkan elsewhere.
@@ -79,6 +86,7 @@ pub const fn has_backend(backend: Backend) -> bool {
         Backend::Vulkan => cfg!(not(any(target_family = "wasm", target_vendor = "apple"))),
         Backend::Metal => cfg!(target_vendor = "apple"),
         Backend::WebGpu => cfg!(target_family = "wasm"),
+        Backend::D3D11 => cfg!(windows),
     }
 }
 
@@ -89,6 +97,28 @@ impl Backend {
             Backend::Vulkan => "vulkan",
             Backend::Metal => "metal",
             Backend::WebGpu => "webgpu",
+            Backend::D3D11 => "d3d11",
+        }
+    }
+
+    /// The backend of a name ([`name`](Backend::name)'s; "direct3d11" too).
+    pub fn from_name(name: &str) -> Option<Backend> {
+        Some(match name.trim().to_ascii_lowercase().as_str() {
+            "vulkan" => Backend::Vulkan,
+            "metal" => Backend::Metal,
+            "webgpu" => Backend::WebGpu,
+            "d3d11" | "direct3d11" => Backend::D3D11,
+            _ => return None,
+        })
+    }
+
+    /// Its name for people ("Vulkan", "Direct3D 11").
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Backend::Vulkan => "Vulkan",
+            Backend::Metal => "Metal",
+            Backend::WebGpu => "WebGPU",
+            Backend::D3D11 => "Direct3D 11",
         }
     }
 }
@@ -181,12 +211,15 @@ pub struct Sampler {
     pub mipmaps: bool,
 }
 
-/// An entry point's code for each backend (generated from the Slang shaders): SPIR-V, MSL source, WGSL source.
+/// An entry point's code for each backend (generated from the Slang shaders): SPIR-V, MSL source, WGSL source, HLSL
+/// source (Direct3D 11's: its specialization constants the macros `KOMPOZ_CONSTANT_<id>`, its vertex inputs at
+/// semantics `KZ<location>`, its uniforms at constant buffer 0, texture and sampler i at registers i).
 #[derive(Clone, Copy, Debug)]
 pub struct ShaderCode {
     pub spirv: &'static [u8],
     pub msl: &'static str,
     pub wgsl: &'static str,
+    pub hlsl: &'static str,
     pub entry: &'static str,
 }
 
@@ -565,6 +598,9 @@ pub struct Surface {
     /// asynchronously, before the app starts: a WebGPU device can't be made without it).
     #[cfg(target_family = "wasm")]
     pub webgpu: Option<WebGpuSurface>,
+    /// (stage 19) Direct3D 11: the window presented to; none to draw only into textures.
+    #[cfg(windows)]
+    pub d3d11: Option<d3d11::D3D11Surface>,
     /// The drawable's size in pixels (asked on the thread the device draws on: the render thread's).
     pub drawable_size: Option<Box<dyn Fn() -> (i32, i32) + Send>>,
     /// A file where the pipelines' compiled shaders are kept between runs, read when the device is made and written
@@ -771,6 +807,11 @@ pub fn gpu_priority() -> GpuPriority {
     }
 }
 
+pub mod choice;
+pub use choice::{
+    DriverBlock, GpuAttempt, GpuBackend, GpuFallback, blocked, gpu_plan, platform_auto_order, set_software, software,
+};
+
 /// The hardware layer: one per window (or none, drawing only into textures), used from the thread that made it.
 pub trait Device {
     fn backend(&self) -> Backend;
@@ -781,6 +822,11 @@ pub trait Device {
     }
     /// In clip space y goes up (Metal, WebGPU) or down (Vulkan): the renderer flips its projection for the second.
     fn clip_y_down(&self) -> bool;
+    /// (stage 19) The device is gone for good (Direct3D's device removed: a driver's reset — TDR —, update or
+    /// crash): the app makes another (and everything it had on this one). Asked after each frame.
+    fn device_lost(&self) -> bool {
+        false
+    }
 
     /// A texture (its texels undefined until uploaded or drawn); none if there is no memory for it.
     fn create_texture(&mut self, width: i32, height: i32, format: Format, usage: TextureUsage) -> Option<Texture>;
@@ -996,6 +1042,10 @@ pub fn create(backend: Backend, surface: Surface) -> Result<Box<dyn Device>, Str
     #[cfg(target_family = "wasm")]
     if backend == Backend::WebGpu {
         return Ok(Box::new(webgpu::WebGpuDevice::new(surface)?));
+    }
+    #[cfg(windows)]
+    if backend == Backend::D3D11 {
+        return Ok(Box::new(d3d11::D3D11Device::new(surface)?));
     }
     drop(surface);
     Err(format!("this build of KompozR has no {} backend", backend.name()))

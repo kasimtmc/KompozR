@@ -3,8 +3,8 @@
 //! (crates/kompoz-gpu/src/shaders/generated/): building KompozR needs none of the tools, only changing a shader does.
 //!
 //! Each entry point of each shader is compiled by Slang to SPIR-V 1.3 (Vulkan 1.1), checked by spirv-val, to MSL
-//! (Metal) and to WGSL (WebGPU, rebound as the WebGPU backend binds it), as `{stem}-{entry}.{spv,metal,wgsl}`; a
-//! generated `mod.rs` includes them, with each shader's version (what all its entry points compiled to, in eight
+//! (Metal), to WGSL (WebGPU, rebound as the WebGPU backend binds it) and to HLSL (Direct3D 11, rewritten as its
+//! backend compiles it: [`rewrite_hlsl`]), as `{stem}-{entry}.{spv,metal,wgsl,hlsl}`; a generated `mod.rs` includes them, with each shader's version (what all its entry points compiled to, in eight
 //! bytes). `--check` compiles them elsewhere and fails if what is committed differs (CI).
 //!
 //! Nothing is downloaded: Slang 2026.20's slangc is `KOMPOZ_SLANGC`, or where C++ Kompoz's script put it
@@ -33,6 +33,7 @@ struct Compiled {
     member_names: Vec<(u32, u32, String)>,
     msl: Vec<u8>,
     wgsl: Vec<u8>,
+    hlsl: Vec<u8>,
 }
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
@@ -64,19 +65,26 @@ fn generate(root: &Path, slangc: &Path, spirv_val: &Path, work: &Path, check: bo
         let stem = source.file_stem().and_then(|s| s.to_str()).ok_or("a shader's name isn't UTF-8")?.to_string();
         let text = fs::read_to_string(source).map_err(|e| format!("{}: {e}", source.display()))?;
         let entries = entry_points(&text);
+        let constants = constants(&text);
+        let bindings = bindings(&text);
         if entries.is_empty() {
             continue;
         }
         let mut compiled = Vec::new();
         let mut everything = Sha256::new();
         for (stage, entry) in entries {
-            let c = compile(slangc, spirv_val, source, &stem, &stage, &entry, work)?;
-            for data in [&c.spirv, &c.msl, &c.wgsl] {
+            let mut c = compile(slangc, spirv_val, source, &stem, &stage, &entry, work)?;
+            let hlsl = String::from_utf8(std::mem::take(&mut c.hlsl)).map_err(|_| "HLSL that isn't UTF-8")?;
+            c.hlsl = rewrite_hlsl(&hlsl, &stage, &entry, &constants, &bindings)
+                .map_err(|e| format!("{stem}.slang ({entry}): {e}"))?
+                .into_bytes();
+            for data in [&c.spirv, &c.msl, &c.wgsl, &c.hlsl] {
                 everything.update(data);
             }
             files.push((format!("{stem}-{entry}.spv"), c.spirv.clone()));
             files.push((format!("{stem}-{entry}.metal"), c.msl.clone()));
             files.push((format!("{stem}-{entry}.wgsl"), c.wgsl.clone()));
+            files.push((format!("{stem}-{entry}.hlsl"), c.hlsl.clone()));
             compiled.push(c);
         }
         let digest = everything.digest();
@@ -249,6 +257,7 @@ fn compile(
     let msl = slang("metal", "metal", &[])?;
     let wgsl = rebind_wgsl(&String::from_utf8(slang("wgsl", "wgsl", &[])?).map_err(|_| "WGSL that isn't UTF-8")?)
         .map_err(|e| format!("{stem}.slang ({entry}): {e}"))?;
+    let hlsl = slang("hlsl", "hlsl", &[])?;
     Ok(Compiled {
         stage: stage.to_string(),
         entry: entry.to_string(),
@@ -257,6 +266,7 @@ fn compile(
         member_names,
         msl,
         wgsl: wgsl.into_bytes(),
+        hlsl,
     })
 }
 
@@ -469,6 +479,158 @@ fn rebind_wgsl(text: &str) -> Result<String, String> {
     Ok(format!("diagnostic(off, derivative_uniformity);\n{out}"))
 }
 
+/// A Slang file's specialization constants: (id, name, default) of each `[vk::constant_id(id)] const int NAME = v;`.
+fn constants(text: &str) -> Vec<(u32, String, String)> {
+    const MARK: &str = "[vk::constant_id(";
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some(rest) = line.trim_start().strip_prefix(MARK) else { continue };
+        let Some((id, rest)) = rest.split_once(")]") else { continue };
+        let Some(rest) = rest.trim_start().strip_prefix("const int ") else { continue };
+        let Some((name, rest)) = rest.split_once('=') else { continue };
+        let Some((value, _)) = rest.split_once(';') else { continue };
+        if let Ok(id) = id.trim().parse() {
+            out.push((id, name.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    out
+}
+
+/// A Slang file's textures: (name, binding) of each `[[vk::binding(binding, 0)]] Sampler2D name;`.
+fn bindings(text: &str) -> Vec<(String, u32)> {
+    const MARK: &str = "[[vk::binding(";
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some(rest) = line.trim_start().strip_prefix(MARK) else { continue };
+        let Some((binding, rest)) = rest.split_once(',') else { continue };
+        let Some(rest) = rest.split_once(")]]").map(|(_, r)| r.trim_start()) else { continue };
+        let Some(rest) = rest.strip_prefix("Sampler2D ") else { continue };
+        let Some((name, _)) = rest.split_once(';') else { continue };
+        if let Ok(binding) = binding.trim().parse() {
+            out.push((name.trim().to_string(), binding));
+        }
+    }
+    out
+}
+
+/// The HLSL Slang writes made what the Direct3D 11 backend compiles (with D3DCompile, at run time):
+/// - the specialization constants (Slang's `globalParams` constant buffer: HLSL has none) are macros,
+///   `KOMPOZ_CONSTANT_<id>`, their defaults the Slang source's: a pipeline's values are given as D3DCompile's macros;
+/// - the uniforms (Vulkan's push constants) are constant buffer 0 in every stage;
+/// - a combined sampler's `Load` and `GetDimensions` take no sampler (Slang passes it as the first argument, which
+///   no HLSL compiler takes);
+/// - array sizes and indices `[int(N)]` are `[N]` (what every HLSL compiler takes as a constant);
+/// - a vertex shader's inputs' semantics are `KZ<location>` (the input layout binds attribute `location` there);
+/// - each texture and its sampler are at register `binding - 1` (the slot), checked.
+fn rewrite_hlsl(
+    text: &str,
+    stage: &str,
+    entry: &str,
+    constants: &[(u32, String, String)],
+    bindings: &[(String, u32)],
+) -> Result<String, String> {
+    let mut s = text.replace("\r\n", "\n");
+    // The constants.
+    if let Some(start) = s.find("struct GlobalParams_0\n{") {
+        let cbuffer = s[start..].find("cbuffer globalParams_0 : register(b").map(|i| start + i);
+        let end = cbuffer.and_then(|c| s[c..].find("}\n").map(|i| c + i + 2));
+        let Some(end) = end else { return Err("HLSL: globalParams_0 isn't as Slang writes it".into()) };
+        s.replace_range(start..end, "");
+    }
+    for (id, name, _) in constants {
+        s = s.replace(&format!("globalParams_0.{name}_0"), &format!("KOMPOZ_CONSTANT_{id}"));
+    }
+    if s.contains("globalParams_0") {
+        return Err("HLSL: a specialization constant left in globalParams_0".into());
+    }
+    let mut head = String::new();
+    for (id, _, value) in constants.iter().filter(|(id, ..)| s.contains(&format!("KOMPOZ_CONSTANT_{id}"))) {
+        head.push_str(&format!("#ifndef KOMPOZ_CONSTANT_{id}\n#define KOMPOZ_CONSTANT_{id} int({value})\n#endif\n"));
+    }
+    // The uniforms at b0.
+    if let Some(at) = s.find("cbuffer uniforms_0 : register(b") {
+        let digits = at + "cbuffer uniforms_0 : register(b".len();
+        let end = s[digits..].find(')').map(|i| digits + i).ok_or("HLSL: a broken register")?;
+        s.replace_range(digits..end, "0");
+    }
+    // A combined sampler's Load and GetDimensions without the sampler.
+    for call in [".Load(", ".GetDimensions("] {
+        let mut out = String::with_capacity(s.len());
+        let mut rest = s.as_str();
+        while let Some(at) = rest.find(call) {
+            let after = &rest[at + call.len()..];
+            out.push_str(&rest[..at + call.len()]);
+            let len = after.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(after.len());
+            let ident = &after[..len];
+            let sampler = ident
+                .rfind("_sampler_")
+                .is_some_and(|i| i > 0 && ident.len() > i + 9 && ident[i + 9..].chars().all(|c| c.is_ascii_digit()));
+            rest = if sampler && after[len..].starts_with(", ") { &after[len + 2..] } else { after };
+        }
+        out.push_str(rest);
+        s = out;
+    }
+    // `[int(N)]` as `[N]`.
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s.as_str();
+    while let Some(at) = rest.find("[int(") {
+        let after = &rest[at + 5..];
+        let len = after.find(|c: char| !c.is_ascii_digit()).unwrap_or(after.len());
+        if len > 0 && after[len..].starts_with(")]") {
+            out.push_str(&rest[..at]);
+            out.push('[');
+            out.push_str(&after[..len]);
+            out.push(']');
+            rest = &after[len + 2..];
+        } else {
+            out.push_str(&rest[..at + 5]);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    s = out;
+    // A vertex shader's inputs at KZ<location> (their declaration order: Slang's locations).
+    if stage == "vertex" {
+        let signature = format!(" {entry}(");
+        let at = s.find(&signature).ok_or("HLSL: no entry point")?;
+        let params = &s[at + signature.len()..];
+        let ty = params.split_whitespace().next().unwrap_or("").to_string();
+        let header = format!("struct {ty}\n{{\n");
+        if let Some(start) = s.find(&header) {
+            let body = start + header.len();
+            let end = s[body..].find("};").map(|i| body + i).ok_or("HLSL: a struct not closed")?;
+            let mut location = 0;
+            let members: Vec<String> = s[body..end]
+                .split_inclusive('\n')
+                .map(|line| match line.rsplit_once(" : ") {
+                    Some((decl, semantic)) if !semantic.trim_start().starts_with("SV_") => {
+                        let made = format!("{decl} : KZ{location};\n");
+                        location += 1;
+                        made
+                    }
+                    _ => line.to_string(),
+                })
+                .collect();
+            s.replace_range(body..end, &members.concat());
+        }
+    }
+    // Each texture and its sampler at its slot.
+    for (name, binding) in bindings {
+        for (kind, register) in [("Texture2D<float4 > ", 't'), ("SamplerState ", 's')] {
+            let suffix = if register == 't' { "texture" } else { "sampler" };
+            let decl = format!("{kind}{name}_{suffix}_0 : register({register}");
+            if let Some(at) = s.find(&decl) {
+                let digits = &s[at + decl.len()..];
+                let n: String = digits.chars().take_while(char::is_ascii_digit).collect();
+                if n.parse::<u32>().ok() != Some(binding - 1) {
+                    return Err(format!("HLSL: {name} at {register}{n}, not {}", binding - 1));
+                }
+            }
+        }
+    }
+    Ok(format!("// Rewritten for Direct3D 11 by `cargo xtask shaders` (see its rewrite_hlsl).\n{head}{s}"))
+}
+
 /// The generated `mod.rs`: each entry point's code (a [`ShaderSource`] of the files), and each shader's version.
 fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
     let mut s = String::from(
@@ -488,6 +650,7 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
                  spirv: include_bytes!(\"{file}.spv\"),\n    \
                  msl: include_str!(\"{file}.metal\"),\n    \
                  wgsl: include_str!(\"{file}.wgsl\"),\n    \
+                 hlsl: include_str!(\"{file}.hlsl\"),\n    \
                  entry: \"{entry}\",\n\
                  }};\n",
                 stage = c.stage,
@@ -510,7 +673,7 @@ fn module(shaders: &[(String, Vec<Compiled>, u64)]) -> String {
         }
         s.push_str(&format!(
             "\n/// What {stem}.slang's entry points all compiled to, in eight bytes (the first of the SHA-256 of their \
-             SPIR-V,\n/// MSL and WGSL, little-endian): pipelines made from other code (an older build's, kept in a \
+             SPIR-V,\n/// MSL, WGSL and HLSL, little-endian): pipelines made from other code (an older build's, kept in a \
              cache) aren't these.\n\
              pub const {}_VERSION: u64 = 0x{version:016x};\n",
             stem.to_uppercase()
@@ -533,7 +696,41 @@ fn screaming(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{entry_points, interface_names, rebind_wgsl, screaming, spirv_words, strip_debug};
+    use super::{
+        bindings, constants, entry_points, interface_names, rebind_wgsl, rewrite_hlsl, screaming, spirv_words,
+        strip_debug,
+    };
+
+    #[test]
+    fn hlsl_is_rewritten_as_the_d3d11_backend_compiles_it() {
+        let slang = "[vk::constant_id(0)] const int KINDS = 0x7ff;  // what\n\
+                     [vk::constant_id(4)] const int HOW = -1;\n\
+                     [[vk::binding(1, 0)]] Sampler2D table;\n";
+        let consts = constants(slang);
+        assert_eq!(consts, [(0, "KINDS".into(), "0x7ff".into()), (4, "HOW".into(), "-1".into())]);
+        assert_eq!(bindings(slang), [("table".to_string(), 1)]);
+        let hlsl = "cbuffer uniforms_0 : register(b1)\n{\n    U_0 uniforms_0;\n}\n\
+                    Texture2D<float4 > table_texture_0 : register(t0);\n\
+                    SamplerState table_sampler_0 : register(s0);\n\
+                    struct GlobalParams_0\n{\n    int KINDS_0;\n    int HOW_0;\n};\n\n\
+                    cbuffer globalParams_0 : register(b0)\n{\n    GlobalParams_0 globalParams_0;\n}\n\
+                    struct Instance_0\n{\n    float4 rect_0 : RECT;\n    float4 color_0 : COLOR;\n};\n\
+                    float4 f(int2 at) { float4 a[int(5)]; uint w; uint h;\n\
+                    table_texture_0.GetDimensions(table_sampler_0, w, h);\n\
+                    return table_texture_0.Load(table_sampler_0, int3(at, int(0))) * globalParams_0.KINDS_0 * a[int(2)]; }\n\
+                    V_0 vs(Instance_0 instance_0, uint vertex_0 : SV_VertexID) {}\n";
+        let out = rewrite_hlsl(hlsl, "vertex", "vs", &consts, &bindings(slang)).unwrap();
+        assert!(out.contains("#ifndef KOMPOZ_CONSTANT_0\n#define KOMPOZ_CONSTANT_0 int(0x7ff)\n#endif\n"));
+        assert!(!out.contains("KOMPOZ_CONSTANT_4") && !out.contains("globalParams"), "{out}");
+        assert!(out.contains("cbuffer uniforms_0 : register(b0)"));
+        assert!(out.contains("table_texture_0.GetDimensions(w, h);"));
+        assert!(out.contains("table_texture_0.Load(int3(at, int(0))) * KOMPOZ_CONSTANT_0 * a[2]"));
+        assert!(out.contains("float4 a[5];"));
+        assert!(out.contains("float4 rect_0 : KZ0;\n    float4 color_0 : KZ1;\n"));
+        // A texture at another register than its slot: an error.
+        let wrong = hlsl.replace("register(t0)", "register(t3)");
+        assert!(rewrite_hlsl(&wrong, "vertex", "vs", &consts, &bindings(slang)).is_err());
+    }
 
     /// A literal string's words (nul-terminated, padded).
     fn string(s: &str) -> Vec<u32> {
