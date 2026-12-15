@@ -31,7 +31,7 @@ use kompoz_ui::input::{
     NestedScrollConnection, NestedScrollDispatcher, NestedScrollSource, PointerEvent, PointerEventPass,
     PointerEventType, PointerInputModifierNode, PointerType, nested_scroll_modifier_node,
 };
-use kompoz_ui::modifier::{DelegatedNode, TraversableNode};
+use kompoz_ui::modifier::{DelegatedNode, TraversableNode, TraversalDecision};
 use kompoz_ui::semantics::{SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::unit::Velocity;
 use kompoz_ui::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
@@ -400,6 +400,29 @@ impl ScrollingLogic {
 
     pub(crate) fn is_vertical(&self) -> bool {
         self.orientation.get() == Orientation::Vertical
+    }
+
+    /// KompozR's: `delta` (a finger's way) offered to the nested scroll chain around it alone, before and after
+    /// (as if it took none of it itself); what the chain took.
+    pub(crate) fn dispatch_to_nested_scroll_chain(&self, delta: Offset) -> Offset {
+        let dispatcher = self.nested_scroll_dispatcher.borrow().clone();
+        let pre = dispatcher.dispatch_pre_scroll(delta, NestedScrollSource::UserInput);
+        let post = dispatcher.dispatch_post_scroll(Offset::Zero, delta - pre, NestedScrollSource::UserInput);
+        pre + post
+    }
+
+    /// KompozR's: whether its state can scroll the way a finger's (or a wheel's content) move of `moved` goes along
+    /// its axis (none along it: no).
+    pub(crate) fn can_scroll_toward(&self, moved: Offset) -> bool {
+        let delta = self.offset_to_float(self.reverse_offset_if_needed(self.single_axis_offset(moved)));
+        let state = self.state();
+        if delta > 0.0 {
+            state.can_scroll_forward()
+        } else if delta < 0.0 {
+            state.can_scroll_backward()
+        } else {
+            false
+        }
     }
 
     /// The nested scroll chain, the state (on its axis, reversed as it says), the chain again (Compose's
@@ -1003,6 +1026,34 @@ impl ScrollableCore {
         scrolls
     }
 
+    /// KompozR's: whether a vertical scrollable inside this one, under the wheel's pointer, takes the wheel and can
+    /// scroll (a horizontal pager of pages that scroll vertically: a vertical turn is a page's, at its end too).
+    fn vertical_scrollable_inside_scrolls(&self, event: &PointerEvent) -> bool {
+        let Some(cx) = self.cx().filter(|c| c.is_attached()) else { return false };
+        let Some(coordinates) = cx.coordinates().filter(|c| c.is_attached()) else { return false };
+        let Some(change) = event.changes.first() else { return false };
+        let pointer = coordinates.local_to_root(change.position);
+        let mut scrolls = false;
+        cx.traverse_descendants(&ScrollableTraverseKey, &mut |node| {
+            let Some(core) = node.with(|n: &mut ScrollableMarkerNode| n.0.upgrade()).flatten() else {
+                return TraversalDecision::ContinueTraversal;
+            };
+            let under_pointer =
+                node.coordinates().filter(|c| c.is_attached()).is_some_and(|c| c.bounds_in_root().contains(pointer));
+            if !under_pointer {
+                // (looked inside still: what it holds may lie outside its bounds)
+                return TraversalDecision::ContinueTraversal;
+            }
+            let state = core.scroll_logic.state();
+            scrolls = core.enabled()
+                && core.scroll_logic.is_vertical()
+                && (state.can_scroll_forward() || state.can_scroll_backward())
+                && core.desktop_scroll_type().scrolls_by_wheel();
+            if scrolls { TraversalDecision::CancelTraversal } else { TraversalDecision::ContinueTraversal }
+        });
+        scrolls
+    }
+
     /// KompozR's: at a mouse's press, whether its drag may scroll this; at a wheel's event, whether the wheel scrolls
     /// it, and whether (which way) a vertical turn does where it is horizontal.
     fn resolve_mouse_input(&self, event: &PointerEvent) {
@@ -1048,6 +1099,13 @@ impl ScrollableCore {
             }
             let wheel = self.mouse_wheel_scrolling_logic.borrow().clone();
             if let Some(w) = wheel.filter(|_| self.mouse_wheel.get()) {
+                if pass == PointerEventPass::Final
+                    && event.r#type == PointerEventType::Scroll
+                    && self.wheel_way.get() != 0.0
+                    && self.vertical_scrollable_inside_scrolls(event)
+                {
+                    self.wheel_way.set(0.0);
+                }
                 w.set_vertical_to_horizontal(self.wheel_way.get());
                 w.on_pointer_event(event, pass, bounds);
             }
@@ -1168,6 +1226,11 @@ impl DragGestureOwner for ScrollableCore {
 
     fn start_drag_immediately(&self) -> bool {
         self.scroll_logic.should_scroll_immediately()
+    }
+
+    /// KompozR's: whether it can scroll the way a drag went along its axis.
+    fn can_drag_toward(&self, moved: Offset) -> bool {
+        self.scroll_logic.can_scroll_toward(moved)
     }
 }
 

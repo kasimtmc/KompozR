@@ -273,9 +273,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   keys scroll as before. Rust: `desktop_scroll_type`, `DesktopScrollModifiers`.
 - A mouse's drag starts past the touch slop: a click without a move still clicks an item inside, a drag cancels it;
   a text's selection, a text field and a drag-and-drop source inside keep their own mouse drags.
-- A horizontal scrollable taking the wheel scrolls by a vertical turn where nothing around it scrolls vertically (a
-  dialog, a screen that fits), the content moving as the reading direction goes; inside a vertical page that scrolls,
-  the page keeps the wheel. Shift and the wheel scroll sideways on Windows and Linux (macOS and the browsers turn it
+- A horizontal scrollable taking the wheel scrolls by a vertical turn where nothing under the pointer scrolls
+  vertically (a dialog, a screen that fits), the content moving as the reading direction goes; inside a vertical page
+  that scrolls, and over a pager's page that scrolls, the page keeps the wheel. Shift and the wheel scroll sideways on Windows and Linux (macOS and the browsers turn it
   themselves). `Scrollable2D` is unchanged.
 - `NestedScrollInput` with `currentNestedScrollInput()` (KompozR's own) tells a nested scroll connection whether a
   `UserInput` scroll is a mouse wheel's, a trackpad's or another's.
@@ -285,6 +285,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The showcase's new last group, "Fareyle kaydırma", chooses the type for a row and a pager, lets a vertical list
   take a mouse's drag by the local, and opens a dialog where the wheel scrolls rows; the guide's layout chapter
   describes it.
+- Fixed (the user's Windows test, the showcase in a narrow window): a mouse's drag on a row inside a modal drawer's
+  content opened the drawer: the row waits for the touch slop, the drawer for a mouse's (a 36th of a pixel). A
+  draggable around a scrollable a mouse drags (a drawer, a sheet, a swipe to dismiss, a pager) now waits while the
+  scrollable waits for its slop and can scroll that way (`DraggableGestureConnection.descendantAwaitsSlop`); at the
+  row's start, dragged towards it, the drawer still opens. Touch is as Compose's.
+- Fixed: a page under an app bar that scrolls away (`enterAlwaysScrollBehavior`) got stuck once scrolled down by the
+  wheel where it fitted without the bar: it could scroll neither way, so no turn reached the bar. A turn no
+  scrollable can take now goes to the nested scroll chain.
+- Fixed: a vertical turn went to a horizontal scrollable (a `HorizontalPager`) over a vertical one inside it that
+  could scroll (the pager turned its page at a page's end), and a horizontal scrollable scrolling by a vertical turn
+  kept the next turns from a vertical one that came under the pointer.
 
 ## [0.2.0] - 2026-12-14
 

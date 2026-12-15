@@ -31,6 +31,15 @@ pub trait GestureConnection {
 /// a drag below it can tell whether the gesture is the parent's.
 pub trait DraggableGestureConnection: GestureConnection {
     fn orientation(&self) -> Option<crate::gestures::Orientation>;
+
+    /// KompozR's: a drag below it waits for `slop` of `pointer`'s moves (a scrollable a mouse drags, past a finger's
+    /// slop where a mouse's is far smaller) and can take the way they went so far: told in the move's Main pass,
+    /// before this one sees it. A drag that would start sooner waits until it has moved as far along its own axis,
+    /// as both would with a finger's slop (the one below, seeing the event first, then gets it where it goes its
+    /// way). Nothing, by default.
+    fn descendant_awaits_slop(&self, pointer: kompoz_ui::input::PointerId, slop: f32) {
+        let _ = (pointer, slop);
+    }
 }
 
 /// Calls `block` with the drag connections above `cx`'s node, nearest first, until it says false (Compose's

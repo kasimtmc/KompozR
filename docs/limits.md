@@ -971,8 +971,16 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - `DesktopScrollType` reaches the one-axis scrollables (`Modifier.scrollable` and all built on it: the lazy lists and
   grids, `horizontalScroll`/`verticalScroll`, the pagers, the carousels). `Modifier.scrollable2D` takes the wheel
   only, as in Compose for desktop; a mouse drags it through `Modifier.draggable2D` or `pointerInput` of its own.
-- A vertical wheel's turn scrolls a horizontal scrollable only where no vertical scrollable around it can scroll: in
-  a vertical page that scrolls, rows take Shift and the wheel, a horizontal wheel, a trackpad or a drag.
+- A vertical wheel's turn scrolls a horizontal scrollable only where no vertical scrollable under the pointer (around
+  it or inside it: a pager's pages) can scroll: in a vertical page that scrolls, rows take Shift and the wheel, a
+  horizontal wheel, a trackpad or a drag.
+- A wheel's turn no scrollable can take goes to the nested scroll chain at once, not smoothly (Compose's wheel goes
+  only to a scrollable that can scroll that way): an app bar that scrolled away comes back by a notch's jump over a
+  page that fits without it.
+- A draggable around a scrollable a mouse drags (a drawer, a sheet, a swipe to dismiss, a pager) waits, while the
+  scrollable waits for its touch slop and can scroll the way the mouse goes, until the mouse has moved as far along
+  its own axis; only then does its far smaller mouse slop count. Where the scrollable can't scroll that way (a row
+  at its start dragged towards it) the draggable takes the drag at its first pixel, as Compose's.
 - A text field's own scrolling (a single-line field sideways) takes the wheel only, as Compose's: its mouse drags
   select text.
 - On Linux and Windows, Shift and the wheel turn a vertical turn sideways (a turn down goes right) when the mouse's

@@ -45,6 +45,7 @@ tests!(
     a_bouncy_opening_stretches_the_sheet_and_keeps_its_content,
     navigation_drawer_items_take_their_colors_icon_and_badge,
     drawer_defaults_follow_the_tokens,
+    a_mouse_drag_on_a_row_in_a_modal_drawers_content_is_the_rows,
     // (M15's DrawerSamples)
     modal_navigation_drawer_sample,
     permanent_navigation_drawer_sample,
@@ -1340,4 +1341,69 @@ fn dismissible_navigation_drawer_sample() {
     swipe(&rule, Offset::new(20.0, 300.0), Offset::new(400.0, 300.0), 12);
     rule.wait_for_idle();
     rule.on_node_with_text("Favorite").assert_is_selected();
+}
+
+/// A mouse moved as a real one is: pressed at `from`, a pixel at a time to `to`, three moves between two frames,
+/// held there, let go.
+fn mouse_drag_by_pixels(rule: &KompozTestRule, from: Offset, to: Offset) {
+    let h = rule.host();
+    h.pointer_move(from, -1, 0);
+    h.pointer_down(from, -1, 0, PointerType::Mouse);
+    let steps = (to.x - from.x).abs().max((to.y - from.y).abs()).round() as i32;
+    for i in 1..=steps {
+        let p = from + (to - from) * (i as f32 / steps as f32);
+        h.pointer_move(Offset::new(p.x.round(), p.y.round()), -1, 0);
+        if i % 3 == 0 {
+            rule.advance_frame();
+        }
+    }
+    rule.advance_time_by(200);
+    h.pointer_up(to, -1, 0);
+    finish_animations(rule);
+}
+
+/// The user's Windows test (KompozR's showcase in a narrow window): a mouse's drag on a row in a modal drawer's
+/// content scrolls the row (it waits for a finger's slop, the drawer for a mouse's: the drawer took every drag on
+/// the row at its first pixel), the drawer staying shut; at the row's start, a drag to the right opens the drawer.
+fn a_mouse_drag_on_a_row_in_a_modal_drawers_content_is_the_rows() {
+    let row = kompoz_foundation::lazy::LazyListState::new(0, 0);
+    let drawer = slot::<DrawerState>();
+    let rule = {
+        let (row, drawer) = (row.clone(), drawer.clone());
+        KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                let state = remember(|| DrawerState(DrawerValue::Closed));
+                *drawer.borrow_mut() = Some(state.clone());
+                let row = row.clone();
+                ModalNavigationDrawer(
+                    || ModalDrawerSheet(content = || Text("Gelen", modifier = Modifier.fill_max_width())),
+                    drawer_state = Some(state),
+                    content = move || {
+                        LazyRow(
+                            modifier = Modifier.fill_max_width().height(100.dp()),
+                            state = Some(row.clone()),
+                            content = |this: &mut LazyListScope| {
+                                this.items(20, |_| Box(modifier = Modifier.size(100.dp()).clickable(|| {})));
+                            },
+                        );
+                    },
+                );
+            }),
+            IntSize::new(400, 800),
+        )
+    };
+    let state = get(&drawer);
+    let scrolled = || row.first_visible_item_index() * 100 + row.first_visible_item_scroll_offset();
+    mouse_drag_by_pixels(&rule, Offset::new(300.0, 50.0), Offset::new(150.0, 50.0));
+    assert!(scrolled() > 140 && !state.is_open(), "row {}, drawer at {}", scrolled(), state.current_offset());
+    assert!(near(open_fraction(&state, 360.0), 0.0), "{}", state.current_offset());
+    // Back to the start: still the row's (just to it: past it, its overscroll would still be going back as the next
+    // press comes, which a scrollable takes at once).
+    let slop = kompoz_ui::platform::ViewConfiguration::default().touch_slop;
+    let back = scrolled() as f32 + slop;
+    mouse_drag_by_pixels(&rule, Offset::new(100.0, 50.0), Offset::new(100.0 + back, 50.0));
+    assert!(scrolled() == 0 && near(open_fraction(&state, 360.0), 0.0), "{} {}", scrolled(), state.current_offset());
+    // At its start, on to the right: the drawer's.
+    mouse_drag_by_pixels(&rule, Offset::new(50.0, 50.0), Offset::new(330.0, 50.0));
+    assert!(scrolled() == 0 && state.is_open(), "{} {}", scrolled(), state.current_offset());
 }
