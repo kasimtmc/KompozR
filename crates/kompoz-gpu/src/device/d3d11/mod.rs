@@ -101,7 +101,8 @@ fn adapter_info(adapter: &IDXGIAdapter1) -> Option<AdapterInfo> {
         vendor: d.VendorId,
         device: d.DeviceId,
         luid,
-        software: d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0,
+        // (Microsoft's Basic Render Driver, 0x1414:0x8c, is WARP behind an adapter not flagged software: a VM's, CI's.)
+        software: d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 || (d.VendorId == 0x1414 && d.DeviceId == 0x8c),
     })
 }
 
