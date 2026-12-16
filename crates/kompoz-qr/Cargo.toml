@@ -21,5 +21,10 @@ kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
 
+# QrScanner composed, its tests one after the other on one thread (the UI thread), as the UI runs.
+[[test]]
+name = "scanner"
+harness = false
+
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }

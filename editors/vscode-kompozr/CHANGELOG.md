@@ -33,7 +33,7 @@
 
 ## 0.1.0
 
-- `.kt` files as Kotlin, with a grammar of their own (`source.kotlin.kompozr`, from the C++ Kompoz's).
+- `.kt` files as Kotlin, with a grammar of their own (`source.kotlin.kompozr`).
 - The Kotlin inside `kompoz! { … }`, `kompoz!( … )` and `kompoz![ … ]` in Rust sources highlighted as Kotlin (a
   grammar injected into Rust's), nested delimiters balanced, the Rust after the block Rust again.
 - `kompoz-lsp` started for `.kt` files and Rust sources with `kompoz!`: found in the `kompozr.server.path` setting,

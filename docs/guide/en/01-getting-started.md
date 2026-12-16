@@ -154,4 +154,4 @@ tasks take it by its manifest: run there, `cargo kompoz dev`, `cargo kompoz dev 
 made with `cargo kompoz package linux --manifest-path Cargo.toml`. Hot restart watches the app's own workspace, and
 `dev android` builds its own Android project (the `android/` folder `new --android` makes).
 
-Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU.
+Each platform is KompozR's own: Wayland and X11 (with the XDG portals and AT-SPI), Win32 (with UI Automation), AppKit (with NSAccessibility), Android (its activity, input connection and accessibility) and the web (WebGPU, the DOM's input and accessibility). The renderer draws with Vulkan, Metal or WebGPU, and on Windows with Direct3D 11 too (part 10).

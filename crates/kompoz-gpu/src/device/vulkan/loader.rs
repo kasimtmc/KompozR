@@ -176,20 +176,20 @@ pub(super) fn direct_driver() -> Option<vk::PFN_vkGetInstanceProcAddrLUNARG> {
 /// [`direct_driver`].
 #[cfg(windows)]
 pub(super) fn software_driver(extensions: &[&'static CStr]) {
-    use crate::device::{env_is_one, log};
+    use crate::device::log;
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
         let users = ["VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_ADD_DRIVER_FILES", "KOMPOZ_GPU_DEVICE"];
         let facts = DriverFacts {
             user_chose: users.iter().any(|n| set(n)),
-            forced: env_is_one("KOMPOZ_GPU_SOFTWARE"),
+            forced: crate::device::software(),
             shipped: program_directory().and_then(|dir| lavapipe_beside(&dir)),
             system_has_device: &|| system_has_device(extensions),
             elevated: elevated(),
             loader_loads_directly: &loader_loads_directly,
         };
-        let why = if facts.forced { "KOMPOZ_GPU_SOFTWARE=1" } else { "no Vulkan device here" };
+        let why = if facts.forced { "software asked for" } else { "no Vulkan device here" };
         match choose_driver(&facts) {
             DriverChoice::System => {}
             DriverChoice::Environment(icd) => {
@@ -260,6 +260,30 @@ fn system_has_device(extensions: &[&'static CStr]) -> bool {
         let devices = instance.enumerate_physical_devices().unwrap_or_default();
         let found =
             devices.iter().any(|&d| instance.get_physical_device_properties(d).api_version >= vk::API_VERSION_1_1);
+        instance.destroy_instance(None);
+        found
+    }
+}
+
+/// (stage 19) Whether the system's drivers have a Vulkan 1.1 device on a GPU (not the CPU's, nor a
+/// [`blocked`](crate::device::blocked) one): the backends' automatic order's question (Vulkan first if so, else
+/// Direct3D 11). A throwaway instance's answer.
+#[cfg(windows)]
+pub(crate) fn has_hardware_device() -> bool {
+    let Ok(entry) = entry() else { return false };
+    // SAFETY: an instance made without extensions on the loader just loaded, queried, destroyed before it goes.
+    unsafe {
+        let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_1);
+        let info = vk::InstanceCreateInfo::default().application_info(&app);
+        let Ok(instance) = entry.create_instance(&info, None) else { return false };
+        let devices = instance.enumerate_physical_devices().unwrap_or_default();
+        let found = devices.iter().any(|&d| {
+            let p = instance.get_physical_device_properties(d);
+            let name = p.device_name_as_c_str().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            p.api_version >= vk::API_VERSION_1_1
+                && p.device_type != vk::PhysicalDeviceType::CPU
+                && crate::device::blocked(crate::device::Backend::Vulkan, p.vendor_id, p.device_id, &name).is_none()
+        });
         instance.destroy_instance(None);
         found
     }

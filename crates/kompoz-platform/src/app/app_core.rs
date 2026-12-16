@@ -33,7 +33,7 @@ use crate::image_loader::{self, load_image_async, load_image_file, start_image_d
 use crate::system::{app_cache_directory, log, read_file};
 use kompoz_coroutines::CoroutineContext;
 use kompoz_gpu::Renderer;
-use kompoz_gpu::device::{self, Backend, Device, IRect, Surface};
+use kompoz_gpu::device::{self, Backend, Device, GpuAttempt, GpuBackend, GpuFallback, IRect, Surface};
 use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Offset, Rect, Size};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::clock::Instant;
@@ -317,6 +317,10 @@ pub struct AppCore<P: Platform> {
     pip_closed: bool,
     /// A window opened again takes the app's bitmaps over (the root's, made anew for picture-in-picture).
     retake_bitmaps: bool,
+    /// (stage 19) The GPU plan's attempt the device was started by, and when; the attempts passed over (a device lost
+    /// again soon after it was made: the next attempt instead).
+    gpu_started: Option<(usize, Instant)>,
+    gpu_skipped: usize,
     /// (stage 19) The window's full screen as its content asks for it (`LocalWindowFullscreen`): a `Window`'s over its
     /// state; the main window's over a state of the core's, whose placement it keeps ([`sync_main_placement`]).
     fullscreen: WindowFullscreen,
@@ -425,6 +429,8 @@ impl<P: Platform> AppCore<P> {
             pip_auto: None,
             pip_closed: false,
             retake_bitmaps: false,
+            gpu_started: None,
+            gpu_skipped: 0,
             fullscreen: WindowFullscreen::new(WindowState::default(), true),
         }
     }
@@ -797,9 +803,7 @@ impl<P: Platform> AppCore<P> {
         let owner = self.bitmaps_owner;
         self.release_gpu();
         self.retake_bitmaps = owner;
-        let choice = self.platform.option("KOMPOZ_GPU").unwrap_or_default();
-        let backends = self.gpu_order(choice.split_whitespace().next().unwrap_or(""));
-        let opened = backends.iter().any(|&b| self.start_gpu(b));
+        let opened = self.start_planned_gpu();
         self.retake_bitmaps = false;
         self.pip_reopen = None;
         if !opened {
@@ -911,24 +915,12 @@ impl<P: Platform> AppCore<P> {
             (self.scale, self.point_to_px) = (if m.scale > 0.0 { m.scale } else { 1.0 }, m.point_to_px.max(1e-3));
         }
         let scripted = self.flag("KOMPOZ_SCRIPT"); // (an error is logged, not shown in a box to close)
-        // KOMPOZ_GPU's first word.
-        let choice = self.platform.option("KOMPOZ_GPU").unwrap_or_default();
-        let choice = choice.split_whitespace().next().unwrap_or("").to_string();
-        // The backends asked for, each tried on a window of its own: the first that starts draws. Asked for by
-        // name, one that doesn't start is the app's failure; "auto" goes on to the next.
-        let order = self.gpu_order(&choice);
-        for &backend in &order {
-            if self.start_gpu(backend) || order.len() == 1 {
-                break;
-            }
-        }
-        if self.gpu.is_none() {
-            self.logf(&format!(
-                "kompoz: no GPU renderer started (KOMPOZ_GPU={})",
-                if choice.is_empty() { "auto" } else { &choice }
-            ));
+        if !self.start_planned_gpu() {
+            let (_, asked) = self.gpu_plan();
+            self.logf(&format!("kompoz: no GPU renderer started ({asked})"));
             if !scripted {
-                self.platform.show_error("No graphics device could be started (Vulkan, Metal or WebGPU).");
+                let error = "No graphics device could be started (Vulkan, Direct3D 11, Metal or WebGPU).";
+                self.platform.show_error(error);
             }
             return false;
         }
@@ -1164,19 +1156,74 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// KOMPOZ_GPU's backends, in the order they are tried: a name is that one; "auto" (or nothing) the platform's
-    /// own order.
-    fn gpu_order(&self, choice: &str) -> Vec<Backend> {
-        match choice {
-            "vulkan" => vec![Backend::Vulkan],
-            "metal" => vec![Backend::Metal],
-            "webgpu" => vec![Backend::WebGpu],
-            "" | "auto" => self.platform.backends(),
-            other => {
-                self.logf(&format!("kompoz: KOMPOZ_GPU={other}: not vulkan, metal, webgpu or auto: auto"));
-                self.platform.backends()
+    /// (stage 19) The devices tried, in turn, and what asked for them: `KOMPOZ_GPU` (a backend's name — vulkan,
+    /// d3d11, metal, webgpu — or software: that one only, the app's failure if it doesn't start; auto: the
+    /// platform's order), else the backend the package was built for (`cargo xtask windows-dist --gpu-backend`),
+    /// else the app's [`AppConfig::gpu_backend`], with its [`AppConfig::gpu_fallback`].
+    pub(crate) fn gpu_plan(&self) -> (Vec<GpuAttempt>, String) {
+        let auto = self.platform.backends();
+        let env = self.platform.option("KOMPOZ_GPU").unwrap_or_default();
+        let env = env.split_whitespace().next().unwrap_or("").to_string();
+        if !env.is_empty() {
+            match Backend::from_name(&env) {
+                // (A backend by name, the only one tried: its own failure if it can't start.)
+                Some(backend) if device::has_backend(backend) => {
+                    return (vec![GpuAttempt { backend, software: false }], format!("KOMPOZ_GPU={env}"));
+                }
+                // (One this platform hasn't is never tried.)
+                Some(backend) => self.logf(&format!(
+                    "kompoz: KOMPOZ_GPU={env}: this platform has no {}: the app's choice",
+                    backend.display_name()
+                )),
+                None => {}
+            }
+            match GpuBackend::from_name(&env) {
+                Some(choice) => {
+                    return (device::gpu_plan(choice, GpuFallback::Fail, &auto), format!("KOMPOZ_GPU={env}"));
+                }
+                None => self.logf(&format!(
+                    "kompoz: KOMPOZ_GPU={env}: not vulkan, d3d11, metal, webgpu, software or auto: the app's choice"
+                )),
             }
         }
+        let packaged = option_env!("KOMPOZ_PACKAGED_GPU_BACKEND").and_then(GpuBackend::from_name);
+        let (choice, by) = match packaged {
+            Some(choice) if choice != GpuBackend::Auto => (choice, "the package's"),
+            _ => (self.config.gpu_backend, "the app's"),
+        };
+        let fallback = self.config.gpu_fallback;
+        if let Some(why) = device::not_here(choice, &auto) {
+            let then = if fallback == GpuFallback::Fail { "no GPU (fallback Fail)" } else { "the automatic order" };
+            self.logf(&format!("kompoz: GPU: {by} gpu_backend {}: {why}: {then}", choice.name()));
+        }
+        let plan = device::gpu_plan(choice, fallback, &auto);
+        (plan, format!("{by} gpu_backend {}, fallback {fallback:?}", choice.name()))
+    }
+
+    /// The renderer started on the first of [`gpu_plan`](Self::gpu_plan)'s devices that starts (each tried on a
+    /// window of its own); false if none does.
+    fn start_planned_gpu(&mut self) -> bool {
+        let (plan, _) = self.gpu_plan();
+        let mut before: Option<GpuAttempt> = None;
+        for (index, attempt) in plan.into_iter().enumerate().skip(self.gpu_skipped) {
+            if let Some(b) = before {
+                self.logf(&format!(
+                    "kompoz: GPU: {}{} didn't start: {}{} next",
+                    b.backend.name(),
+                    if b.software { " (on the CPU)" } else { "" },
+                    attempt.backend.name(),
+                    if attempt.software { " (on the CPU)" } else { "" }
+                ));
+            }
+            device::set_software(attempt.software);
+            if self.start_gpu(attempt.backend) {
+                self.gpu_started = Some((index, Instant::now()));
+                return true;
+            }
+            before = Some(attempt);
+        }
+        device::set_software(false);
+        false
     }
 
     /// Whether its renderer draws the app's bitmaps: the root's, which lives as long as the app — but on the web,
@@ -1257,6 +1304,7 @@ impl<P: Platform> AppCore<P> {
         match made {
             Ok(started) => {
                 self.logf(&format!("kompoz: renderer: KompozR on {} ({})", backend.name(), started.device_name));
+                super::set_active_gpu(backend, started.device_name.clone());
                 if self.flags.profile && !started.timed {
                     self.logf("kompoz: profile: this GPU's time can't be measured here");
                 }
@@ -1336,9 +1384,7 @@ impl<P: Platform> AppCore<P> {
             self.update_lifecycle();
             return true;
         }
-        let choice = self.platform.option("KOMPOZ_GPU").unwrap_or_default();
-        let backends = self.gpu_order(choice.split_whitespace().next().unwrap_or(""));
-        if !backends.iter().any(|&b| self.start_gpu(b)) {
+        if !self.start_planned_gpu() {
             self.logf("kompoz: the window couldn't be shown again: no GPU device");
             return false;
         }
@@ -2275,6 +2321,35 @@ impl<P: Platform> AppCore<P> {
             self.platform.set_window_hdr(on, wide);
         }
         self.hdr_lingering = report.hdr_lingering;
+        if report.device_lost {
+            // (stage 19) The device removed (a driver's reset, update or crash): a device made again, everything
+            // drawn again on it.
+            self.logf("kompoz: GPU: the device was lost: made again");
+            // (Lost within a minute of being made, a hang it can't get out of, say: the plan's next attempt.)
+            if let Some((index, at)) = self.gpu_started
+                && at.elapsed() < std::time::Duration::from_secs(60)
+            {
+                self.gpu_skipped = index + 1;
+            }
+            let owner = self.bitmaps_owner;
+            self.release_gpu();
+            self.retake_bitmaps = owner;
+            let started = self.start_planned_gpu();
+            self.retake_bitmaps = false;
+            if !started {
+                self.logf("kompoz: GPU: no device after the loss");
+                return;
+            }
+            if owner {
+                self.own_bitmaps();
+            }
+            self.display.invalidate();
+            self.show_frame = true;
+            if let Some(host) = &self.host {
+                host.request_redraw();
+            }
+            return;
+        }
         if report.redraw_all
             && let Some(gpu) = &mut self.gpu
         {

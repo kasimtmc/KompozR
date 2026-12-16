@@ -113,10 +113,22 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## GPU and rendering
 
-- Backends: Vulkan, Metal and WebGPU only; no OpenGL ES or WebGL 2 (see Android and Web).
+- Backends: Vulkan, Metal, WebGPU and (on Windows) Direct3D 11 only; no OpenGL ES, WebGL 2 or Direct3D 12 (see
+  Android and Web). Direct3D 11 needs feature level 11_0: 10_x hardware draws on WARP instead.
+- Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
+  compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
+  the app's cache directory after. It is compiled unoptimized (the driver optimizes it as it makes its own code):
+  optimized by `d3dcompiler_47.dll`, its branches drew wrongly on AMD's driver. Its swapchain is FLIP_DISCARD: every frame copies the kept frame whole into it (Vulkan's reuses what an image still holds). A
+  removed device (TDR) is made again and everything drawn again; Vulkan doesn't recover from a lost device yet.
+  Three-plane shared video textures (I420) aren't imported (Windows' decoders give NV12 and P010).
 - Metal has run only on CI's virtual Macs, never on Apple silicon or an AMD/Intel Mac GPU.
 - Windows has run on lavapipe (software Vulkan) in CI and under wine, and on one real GPU driver (AMD's, a Radeon
-  RX 6600 with the Ryzen's iGPU); NVIDIA's and Intel's Windows drivers have not been tried.
+  RX 6600 with the Ryzen's iGPU); NVIDIA's and Intel's Windows drivers have not been tried. Direct3D 11 has run
+  under wine (wined3d), on WARP in CI and on that PC (the RX 6600, its iGPU and WARP); its HDR output, device-loss
+  recovery and several monitors have been checked only as the test plan's manual steps say. A window drawn by
+  Direct3D 11 on the RX 6600 while the screen is on the iGPU (`KOMPOZ_GPU_DEVICE` naming the other GPU) hung in the
+  driver there, its process left unkillable until a restart; not yet understood. The automatic choice draws on the
+  screen's GPU, and a GPU that doesn't finish in 10 s is now taken as lost (the plan's next choice drawing).
 - Rare single frames of 40–58 ms with first-time content (new glyphs, paths, pipelines) were seen while profiling
   and have not been investigated; a font's first use by the hinter takes about 34 ms of one frame.
 - On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another

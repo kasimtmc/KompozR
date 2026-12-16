@@ -66,7 +66,7 @@ What the rule gives:
 - **What was drawn**: `rule.draw()` records the frame without a GPU: its texts, colors, shapes, images.
 - **The platform**: `rule.host()` sets the system's dark theme, font scale, language, the clipboard, file dialogs and other platform callbacks your test gives.
 
-Composition runs on one thread, so a test file runs its tests one after the other: give it `harness = false` in `Cargo.toml` and a `main` that calls them (`set_ui_thread()` first), as this guide's examples do (`docs/guide/examples/src/lib.rs`).
+Composition runs on one thread, so a test file runs its tests one after the other: give it `harness = false` in `Cargo.toml` and a `main` that calls them (`set_ui_thread()` first), as this guide's examples do (`docs/guide/examples/src/lib.rs`). The UI thread is one: the first to call `set_ui_thread()` (an app's main thread as it starts; a host makes the thread it is made on the UI thread too). Another thread that tries, a host made there, is refused: KompozR warns, naming both threads, and in debug builds panics — which is what Rust's default test harness, running the tests on threads side by side, would do with a host in each. On that harness, give each test's body to `kompoz_test::on_the_ui_thread(|| …)`: one thread of its own, made the UI thread, runs them one after the other.
 
 For whole programs, `KOMPOZ_HEADLESS=1` runs an app without a display, and `KOMPOZ_SCRIPT` drives it (`wait 30; click 70 70; shot after.png; quit`; a mouse's command takes modifier keys first, `click ctrl 70 70`, `wheel shift 70 70 0 -3`, and `key ctrl+=` presses a shortcut): the shots are drawn by the real renderer (lavapipe in CI) and compared with approved pictures.
 

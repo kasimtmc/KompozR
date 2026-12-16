@@ -35,6 +35,8 @@ fn config() -> AppConfig {
         args: vec!["test".into()],
         single_instance: false,
         gpu_priority: GpuPriority::Auto,
+        gpu_backend: Default::default(),
+        gpu_fallback: Default::default(),
     }
 }
 
