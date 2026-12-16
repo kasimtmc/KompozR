@@ -3118,8 +3118,10 @@ mod tests {
 
     #[test]
     fn search_bar_internals() {
-        kompoz_runtime::set_ui_thread();
-        full_screen_layout_follows_the_predictive_back();
-        float_specs_cast_to_offset_specs();
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            full_screen_layout_follows_the_predictive_back();
+            float_specs_cast_to_offset_specs();
+        });
     }
 }

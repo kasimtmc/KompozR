@@ -271,8 +271,10 @@ mod tests {
 
     #[test]
     fn horizontal_center_optically_and_animated_shapes() {
-        kompoz_runtime::set_ui_thread();
-        horizontal_center_optically_moves_content_toward_the_rounder_side();
-        animated_shapes_animate_their_corners_and_optical_offset();
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            horizontal_center_optically_moves_content_toward_the_rounder_side();
+            animated_shapes_animate_their_corners_and_optical_offset();
+        });
     }
 }

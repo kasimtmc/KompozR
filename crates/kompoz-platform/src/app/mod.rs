@@ -175,7 +175,10 @@ pub struct App {
 
 impl App {
     /// An app titled `title` (its window's, its cache directory's name).
+    /// Made on the program's main thread, it makes that thread the UI thread (the one states are read on without
+    /// the lock: [`set_ui_thread`](kompoz_runtime::set_ui_thread)) before anything of the app's runs.
     pub fn new(title: impl Into<String>) -> App {
+        kompoz_runtime::set_ui_thread();
         App { config: AppConfig::new(title) }
     }
 
@@ -264,6 +267,8 @@ impl App {
     /// Runs `content` as [`run`](App::run) does (headless, or on the first display platform that can); a preview
     /// instead where `KOMPOZ_PREVIEW` names one ([`preview`]).
     pub fn run_content(self, content: AppContent) -> ExitCode {
+        // (the thread the app runs on is the UI thread: `App::new`'s already, unless the app was made elsewhere)
+        kompoz_runtime::set_ui_thread();
         // (the app's id first: a preview shows as its app does)
         crate::system::set_app_id(self.config.id.as_deref());
         crate::system::set_app_name(&self.config.title);

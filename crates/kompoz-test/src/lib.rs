@@ -147,6 +147,44 @@ pub fn create_kompoz_rule() -> KompozTestRule {
     KompozTestRule::empty()
 }
 
+/// Runs `test` on the tests' UI thread — one thread of its own, made the UI thread as it starts — and waits for it,
+/// a panic in it this test's (KompozR's): for tests on Rust's default harness, which runs them on threads side by
+/// side, each a UI thread of its own were it to compose there — which KompozR refuses (a warning; a panic in debug
+/// builds: there is one UI thread). The tests given to it run one after the other, as the UI runs; a test file of
+/// `harness = false` whose `main` calls `set_ui_thread()` needs none of it.
+///
+/// ```
+/// // (a `#[test]`'s body)
+/// kompoz_test::on_the_ui_thread(|| {
+///     let rule = kompoz_test::KompozTestRule::empty();
+///     rule.wait_for_idle();
+/// });
+/// ```
+pub fn on_the_ui_thread(test: fn()) {
+    use std::sync::mpsc::{Sender, channel};
+    use std::sync::{Mutex, OnceLock};
+    type Job = (fn(), Sender<std::thread::Result<()>>);
+    static UI: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
+    let jobs = UI.get_or_init(|| {
+        let (jobs, received) = channel::<Job>();
+        std::thread::Builder::new()
+            .name("kompoz-tests-ui".into())
+            .spawn(move || {
+                kompoz_runtime::set_ui_thread();
+                for (test, done) in received {
+                    let _ = done.send(std::panic::catch_unwind(test));
+                }
+            })
+            .expect("kompoz: the tests' UI thread");
+        Mutex::new(jobs)
+    });
+    let (done, ended) = channel();
+    jobs.lock().unwrap_or_else(|e| e.into_inner()).send((test, done)).expect("kompoz: the tests' UI thread");
+    if let Err(panic) = ended.recv().expect("kompoz: the test's end") {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 /// Composes content in a headless host and drives it (Compose's ComposeContentTestRule, C++'s KompozTestRule): its
 /// viewport (C++'s default 400 by 800 px), a virtual clock of 16 ms frames, finders over the semantics tree. The
 /// layout check (every settled layout measured again from scratch, which must come out the same) and the keep check
