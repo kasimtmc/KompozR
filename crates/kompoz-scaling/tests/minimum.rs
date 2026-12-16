@@ -27,6 +27,7 @@ tests!(
     a_scroller_shows_its_content_whole,
     the_floating_button_doesnt_cover_the_content,
     what_scrolls_by_nature_asks_nothing,
+    what_fits_any_width_needs_none,
     the_navigation_takes_the_form_that_fits,
     the_least_size_is_the_bars_whatever_the_form,
     a_change_of_form_glides,
@@ -206,6 +207,39 @@ fn what_scrolls_by_nature_asks_nothing() {
         }),
     );
     assert_eq!(sizes.least().height, 200 + 100);
+}
+
+/// What fits any width it is given needs none of it: a flow row's items wrap (a column asks each child's width with
+/// all the height it wants), a picture scales, a text field scrolls its text, a required size overflows its parent
+/// (one following the window would else grow the window): the least width is the widest of what can't shrink.
+fn what_fits_any_width_needs_none() {
+    let photo = ImageBitmap::from_pixels(640, 4, vec![255; 640 * 4 * 4]).unwrap();
+    let (_rule, sizes) = rule_with(
+        1600,
+        800,
+        kompozable_lambda!(move || {
+            let photo = photo.clone();
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                let photo = photo.clone();
+                Column(
+                    content = move || {
+                        Drawn(200.0, 20.0, "widest");
+                        FlowRow(
+                            content = || {
+                                for _ in 0..6 {
+                                    Drawn(150.0, 20.0, "chip");
+                                }
+                            },
+                        );
+                        BitmapImage(photo.clone(), None);
+                        BasicTextField(TextFieldState::new(&"a".repeat(300)));
+                        Box(modifier = Modifier.required_width(Dp(900.0)), content = || Drawn(100.0, 20.0, "inside"));
+                    },
+                );
+            });
+        }),
+    );
+    assert_eq!(sizes.least().width, 200);
 }
 
 /// A shell: a navigation suite of three items whose type `smooth_navigation_suite_type` picks (`seen`), and a

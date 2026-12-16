@@ -332,6 +332,9 @@ impl CrossfadePainter {
 }
 
 impl Painter for CrossfadePainter {
+    fn is_picture(&self) -> bool {
+        true
+    }
     fn intrinsic_size(&self) -> Size {
         self.intrinsic_size
     }
@@ -590,6 +593,9 @@ fn request_uses_existing(painter: &AsyncImagePainter) -> bool {
 }
 
 impl Painter for AsyncImagePainter {
+    fn is_picture(&self) -> bool {
+        true
+    }
     fn intrinsic_size(&self) -> Size {
         self.painter.get().map_or(Size::Unspecified, |p| p.intrinsic_size())
     }
@@ -989,6 +995,10 @@ macro_rules! content_painter_node {
                 self.core.measure(scope, measurable, c)
             }
             fn min_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, h: i32) -> i32 {
+                // (a content's needs: a picture needs no room of its own, it scales — `Painter::is_picture`)
+                if kompoz_ui::layout::asking_content_needs() {
+                    return m.min_intrinsic_width(h);
+                }
                 let c = Constraints::new(0, Constraints::Infinity, 0, h);
                 self.core.intrinsic(c, m.min_intrinsic_width(h), true)
             }
@@ -997,6 +1007,9 @@ macro_rules! content_painter_node {
                 self.core.intrinsic(c, m.max_intrinsic_width(h), true)
             }
             fn min_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, w: i32) -> i32 {
+                if kompoz_ui::layout::asking_content_needs() {
+                    return m.min_intrinsic_height(w);
+                }
                 let c = Constraints::new(0, w, 0, Constraints::Infinity);
                 self.core.intrinsic(c, m.min_intrinsic_height(w), false)
             }

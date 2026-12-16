@@ -1100,6 +1100,16 @@ Android telefon).
   yapar. Sözcüklerin alt satıra geçebildiği yerde (yerleşimin en küçük boyutu, ondan küçük bir pencerenin kaydırdığı) varsayılan
   bir en küçük boyut (`defaultMinSize`: bir metin alanının 280 dp'si) hiç sayılmaz, çünkü üst yerleşime boyun eğer;
   pencerenin en küçük genişliği onu tutar.
+- En küçük boyut, bir içeriğin neye ihtiyacı olduğunu söyledikleri yerde Compose'un doğal boyutlarıdır, fazla
+  söyledikleri yerde KompozR'ınkiler: bir sütun çocuklarının genişliğini istedikleri bütün yükseklikle sorar (bir akış
+  satırının öğeleri alt satıra geçer), bir resim (bir bitmap, Coil'in resimleri) ölçeklendiği için kendine yer istemez
+  (bir simge boyutunu korur), bir metin alanı metni için yer istemez (onu kaydırır), bir Vico grafiği de istemez
+  (genişliğine sığar), bir düğme grubu taşma göstergesininkini, bir çip metin alanı en geniş çipininkini, gerekli bir
+  boyut (`requiredWidth`) içeriğininkini ister (yerleşiminde olduğu gibi daha dar bir üst yerleşimden taşar) ve bir "en
+  az" sınırı (`widthIn(min = …)`) sözcüklerin alt satıra geçebildiği yerde hiçbir şey istemez. Bir uygulamanın doğal
+  boyutlarına ihtiyacından fazlasıyla yanıt veren kendi yerleşimi (sınırsız bir genişliğin hepsini alan biri, kendine
+  özgü bir akış) en küçük boyutu büyütür: ondan küçük bir pencere o boyutta yerleşir ve yana kayar, gezinme çubuğu da.
+  Dar bir telefonun sahip olduğundan gerçekten fazlasını isteyen (onay işaretiyle dört bölümlü düğme) de öyle yapar.
 - Yeni en küçük boyutunun altındaki yüzen bir pencere ona büyütülür (Wayland, X11, Windows, macOS). Android'de bir
   uygulamanın koyabileceği en küçük pencere boyutu yoktur (oradaki pencere, bölünmüş ekran ve serbest pencere de,
   sistemindir): pencere küçükken içerik kayar. Tarayıcıda da yoktur: tuval sayfayı doldurur, içerik kayar.

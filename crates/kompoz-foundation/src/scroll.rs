@@ -17,7 +17,8 @@ use kompoz_runtime::{
     remember_saveable_with, without_read_observation,
 };
 use kompoz_ui::layout::{
-    ContentRole, GraphicsLayerScope, LayerBlock, LayoutModifierNode, content_needs_scroll_axis, set_content_role,
+    ContentRole, GraphicsLayerScope, LayerBlock, LayoutModifierNode, asking_content_needs, content_needs_scroll_axis,
+    set_content_role,
 };
 use kompoz_ui::semantics::{ScrollAxisRange, SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::{
@@ -408,16 +409,22 @@ impl LayoutModifierNode for ScrollsAlongNode {
         let placeable = measurable.measure(constraints);
         scope.layout(placeable.width(), placeable.height(), move |p| p.place(&placeable, 0, 0))
     }
+    // (across its axis its items are asked as a scroller's content is: with all the room along it, as
+    // `verticalScroll` asks — what the window's height would allow them is no bound on items that scroll)
     fn min_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
-        if self.vertical {
-            m.min_intrinsic_width(height)
-        } else {
+        if !self.vertical {
             content_needs_scroll_axis(|| m.min_intrinsic_width(height))
+        } else if asking_content_needs() {
+            m.min_intrinsic_width(Constraints::Infinity)
+        } else {
+            m.min_intrinsic_width(height)
         }
     }
     fn min_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
         if self.vertical {
             content_needs_scroll_axis(|| m.min_intrinsic_height(width))
+        } else if asking_content_needs() {
+            m.min_intrinsic_height(Constraints::Infinity)
         } else {
             m.min_intrinsic_height(width)
         }

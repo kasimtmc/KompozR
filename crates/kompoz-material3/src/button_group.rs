@@ -565,6 +565,20 @@ impl MultiContentMeasurePolicy for ButtonGroupMeasurePolicy {
         let [content_measurables, overflow_measurables] = measurables else {
             panic!("ButtonGroup: two contents");
         };
+        // (stage 19, KompozR's) Asked for a content's needs (a window's least size), its least width is its overflow
+        // indicator's: every item can go into the menu. (Compose's default intrinsics measure it with all the width
+        // it wants, every item in the row.)
+        if scope.is_intrinsic()
+            && kompoz_ui::layout::asking_content_needs()
+            && constraints.max_width == Constraints::Infinity
+            && !content_measurables.is_empty()
+        {
+            let indicator: Vec<Placeable> =
+                overflow_measurables.iter().map(|m| m.measure(named_args!(constraints.copy(min_width = 0)))).collect();
+            let width = indicator.iter().map(Placeable::width).max().unwrap_or(0);
+            let height = indicator.iter().map(Placeable::height).max().unwrap_or(0);
+            return MeasureResult::new(width, constraints.constrain_height(height), Vec::new(), |_| {});
+        }
         self.overflow_state.set_total_item_count(content_measurables.len() as i32);
         let arrangement_spacing_int = scope.round_to_px(self.horizontal_arrangement.spacing());
         let size = content_measurables.len();

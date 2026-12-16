@@ -6,7 +6,7 @@ use super::arrangement::{HorizontalArrangement, VerticalArrangement};
 use super::{coerce_in, round};
 use kompoz_graphics::LayoutDirection;
 use kompoz_runtime::{kompozable, remember_keyed};
-use kompoz_ui::layout::{AlignmentLine, layout_into};
+use kompoz_ui::layout::{AlignmentLine, asking_content_needs, layout_into};
 use kompoz_ui::{
     Alignment, Constraints, HorizontalAlignment, IntrinsicMeasurable, IntrinsicMeasureScope, Measurable, MeasurePolicy,
     MeasureResult, MeasureScope, Modifier, Placeable, VerticalAlignment,
@@ -692,6 +692,12 @@ impl MeasurePolicy for ColumnMeasurePolicy {
         measurables: &[&dyn IntrinsicMeasurable],
         height: i32,
     ) -> i32 {
+        // (stage 19, KompozR's) Asked for a content's needs (a window's least size: its width first, its height at
+        // that width), each child's least width is its own with all the height it wants: Compose's asks it at its
+        // max intrinsic height, where a flow row's items are all in one row and a wrapping text's on one line.
+        if asking_content_needs() {
+            return measurables.iter().map(|m| m.min_intrinsic_width(Constraints::Infinity)).max().unwrap_or(0);
+        }
         let spacing = scope.round_to_px(self.vertical_arrangement.spacing());
         intrinsic_cross_axis_size(
             measurables,

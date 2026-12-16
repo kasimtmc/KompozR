@@ -49,7 +49,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   measure for it is discarded (`TabRow`, `Slider`, `RangeSlider` and text fields also keep their state and caches
   to their real measure), lazy lists and pagers need nothing along the axis they scroll, a default minimum size
   (`defaultMinSize`) yields where words may wrap, and the least size follows a change of the content once it has
-  settled (at most five times a second), not at every frame of an animation or a scroll.
+  settled (at most five times a second), not at every frame of an animation or a scroll. What fits any width needs
+  none of it there: a column asks its children's widths with all the height they want (a flow row's items wrap), a
+  picture scales (a bitmap, Coil's images; an icon keeps its size), a text field scrolls its
+  text, a chart (Vico) fits its width, a button group can put its items in its menu, a chip text field wraps its
+  chips, and a required size (`requiredWidth`) overflows its parent as in its layout; an "at least" bound
+  (`widthIn(min = …)`) yields where words may wrap.
 - Live resizing: X11 windows take part in `_NET_WM_SYNC_REQUEST` (the window manager waits for each size's frame);
   macOS draws a frame during a live resize and no longer stretches the previous one; `KOMPOZ_RESIZE_LOG=1` logs how
   long each resize took to be drawn.

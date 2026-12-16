@@ -211,6 +211,9 @@ impl AnimatedImagePainter {
 }
 
 impl Painter for AnimatedImagePainter {
+    fn is_picture(&self) -> bool {
+        true
+    }
     fn intrinsic_size(&self) -> Size {
         self.size
     }

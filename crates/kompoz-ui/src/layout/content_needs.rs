@@ -6,7 +6,18 @@
 //!   box would, instead of panicking (Compose's `NoIntrinsicsMessage`): what it has composed now is what it shows;
 //! - a scroller needs nothing along the axis it scrolls ([`content_needs_scroll_axis`]): it can be as short as you
 //!   like, its content scrolls;
-//! - a default minimum size (`defaultMinSize`) needs nothing where words may wrap: it yields to its parent;
+//! - a default minimum size (`defaultMinSize`) needs nothing where words may wrap: it yields to its parent; so does
+//!   an "at least" bound (`widthIn(min = …)`, a search bar's 360 dp);
+//! - a required size (`requiredWidth`, `requiredSize`) makes no room in its parent, as in its layout, where it
+//!   overflows a narrower one: its content's need is its need (one following the window would else make the window's
+//!   least size grow with the window);
+//! - its width comes first, its height at that width: a column asks each child's least width with all the height it
+//!   wants (Compose's asks it at its max intrinsic height, where a flow row's items all go in one row), and a lazy
+//!   list asks its items as a scroller asks its content;
+//! - a picture (`Painter::is_picture`: a bitmap, a decoded image) needs no room of its own: it scales; an icon's
+//!   vector keeps its size;
+//! - a text field needs no width for its text, which it scrolls;
+//! - a button group needs its overflow indicator's width: every item can go into its menu;
 //! - what a layout writes as it measures for an intrinsic size is discarded (a mutable snapshot never applied): the
 //!   question changes nothing the real layout reads.
 //!

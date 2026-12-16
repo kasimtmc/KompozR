@@ -248,7 +248,15 @@ fn chips_area(o: Options, style: ChipStyle, inner_text_field: &dyn Fn(), padding
                 measure_policy(move |scope: &MeasureScope, children: &[&dyn Measurable], c: Constraints| {
                     let (h, v) = (scope.round_to_px(horizontal), scope.round_to_px(vertical));
                     let min_text = scope.round_to_px(MinTextWidth);
-                    let max_width = if c.has_bounded_width() { c.max_width } else { scope.round_to_px(Dp(480.0)) };
+                    let max_width = if c.has_bounded_width() {
+                        c.max_width
+                    } else if kompoz_ui::layout::asking_content_needs() {
+                        // (stage 19: asked what a content needs — a window's least size — its chips wrap: its
+                        // widest chip, or what is typed's least room)
+                        children.iter().map(|m| m.min_intrinsic_width(Constraints::Infinity)).fold(min_text, i32::max)
+                    } else {
+                        scope.round_to_px(Dp(480.0))
+                    };
                     let mut items = Vec::new();
                     let mut line_heights = vec![0];
                     let mut x = 0;

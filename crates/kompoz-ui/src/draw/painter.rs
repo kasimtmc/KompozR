@@ -47,6 +47,13 @@ pub trait Painter: kompoz_runtime::kt::KtClassOf + Any {
     fn applies_color_filter(&self) -> bool {
         false
     }
+    /// (stage 19, KompozR's) Whether its intrinsic size is a picture's pixels (a bitmap's, a decoded image's), not a
+    /// size meant for a layout (an icon's): asked for a content's needs (a window's least size) it needs no room of
+    /// its own then, as it scales to what it is given.
+    #[doc(hidden)]
+    fn is_picture(&self) -> bool {
+        false
+    }
     /// Draws it into the top left `size` of `scope` (Compose's member extension `DrawScope.draw` of Painter, the
     /// scope its first parameter): faded by `alpha` and through `color_filter`, by itself where it applies them,
     /// else through a layer of them; nothing for an alpha of 0 or an empty size.
@@ -147,6 +154,9 @@ impl BitmapPainter {
 }
 
 impl Painter for BitmapPainter {
+    fn is_picture(&self) -> bool {
+        true
+    }
     fn intrinsic_size(&self) -> Size {
         self.src_size.to_size()
     }
@@ -710,7 +720,7 @@ impl LayoutModifierNode for PainterNode {
     }
 
     fn min_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
-        if self.use_intrinsic_size() {
+        if self.use_intrinsic_size() && !(crate::layout::asking_content_needs() && self.painter.is_picture()) {
             let c = self.modify_constraints(Constraints::new(0, Constraints::Infinity, 0, height));
             c.min_width.max(m.min_intrinsic_width(height))
         } else {
@@ -726,7 +736,7 @@ impl LayoutModifierNode for PainterNode {
         }
     }
     fn min_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
-        if self.use_intrinsic_size() {
+        if self.use_intrinsic_size() && !(crate::layout::asking_content_needs() && self.painter.is_picture()) {
             let c = self.modify_constraints(Constraints::new(0, width, 0, Constraints::Infinity));
             c.min_height.max(m.min_intrinsic_height(width))
         } else {

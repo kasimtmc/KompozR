@@ -144,7 +144,10 @@ impl LayoutModifierNode for TextFieldTextLayoutModifierNode {
             let result =
                 self.text_layout_state.layout_for_intrinsics(density, scope.layout_direction(), resolver, constraints);
             let (width, height) = (result.size.width, result.size.height);
+            // (asked for a content's needs — a window's least size —, across it fills what it is given: a field
+            // scrolls its text, so an unbounded width, the question's, reads as no need of its own)
             let placeable = measurable.measure(Constraints::fit_prioritizing_width(width, width, height, height));
+            let width = if kompoz_ui::layout::asking_content_needs() { constraints.max_width } else { width };
             return MeasureResult::new(width, height, Vec::new(), move |p| p.place(&placeable, 0, 0));
         }
         let result = self.text_layout_state.layout_with_new_measure_inputs(

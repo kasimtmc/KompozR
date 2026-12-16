@@ -1052,6 +1052,15 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   (`MeasureScope.isIntrinsic`), as Material 3's tab rows, sliders and text fields do. Where the content may wrap (the
   layout's least size, what a window smaller than it scrolls by), a default minimum size (`defaultMinSize`: a text
   field's 280 dp) counts for nothing, as it yields to its parent; the window's least width keeps it.
+- The least size is Compose's intrinsics where they tell what a content needs, KompozR's own where they overstate
+  it: a column asks its children's widths with all the height they want (a flow row's items wrap), a picture (a
+  bitmap, Coil's images) needs no room of its own as it scales (an icon keeps its size), a text field none for its
+  text (it scrolls it), a Vico chart none (it fits its width), a button group its overflow indicator's, a chip text
+  field its widest chip's, a required size (`requiredWidth`) its content's (it overflows a narrower parent, as in its
+  layout), and an "at least" bound (`widthIn(min = …)`) nothing where words may wrap. A layout of an app's own that
+  answers its intrinsics with more than it needs (one taking all of an unbounded width, a custom flow) makes the
+  least size larger: a window under it is laid out at it and scrolls sideways, the navigation bar too. What really
+  needs more than a narrow phone has (four segmented buttons with their check mark) does the same.
 - A floating window under its new least size is grown to it (Wayland, X11, Windows, macOS). Android has no least
   window size an app can set (a window there is the system's, split-screen and freeform included): the content
   scrolls when the window is smaller. The browser has none either: the canvas fills the page and the content scrolls.
