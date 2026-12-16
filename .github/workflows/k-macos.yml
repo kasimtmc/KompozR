@@ -1,0 +1,37 @@
+# (WP-K, temporary: macOS' image decoder's tests alone, to find a trap; removed before the branch is merged)
+name: k-macos
+
+on:
+  push:
+    branches: [s19-downscale]
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  macos-images:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the platform's unit tests
+        run: cargo test -p kompoz-platform --lib --no-run 2>&1 | tee build.log
+      - name: The image tests, one at a time, said as they run
+        run: cargo test -p kompoz-platform --lib macos::images -- --test-threads=1 --nocapture
+      - name: Where it traps (lldb's backtrace)
+        if: failure()
+        run: |
+          exe=$(ls -t target/debug/deps/kompoz_platform-* target/debug/build/kompoz-platform/*/out/kompoz_platform-* 2>/dev/null | grep -v '\.d$' | head -1)
+          echo "binary: $exe"
+          lldb --batch -o "run macos::images --test-threads=1 --nocapture" -o "bt all" -o "quit" -- "$exe" 2>&1 | tail -150
+      - name: The crash reports
+        if: failure()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports/ || true
+          for f in ~/Library/Logs/DiagnosticReports/*kompoz*; do echo "== $f"; head -c 20000 "$f"; done || true
+      - name: The macOS platform's unit tests, all of them
+        if: success() || failure()
+        run: cargo test -p kompoz-platform --lib macos -- --test-threads=1
