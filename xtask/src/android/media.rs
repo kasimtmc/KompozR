@@ -26,8 +26,8 @@
 //! `kompoz-media-engine` in the app's files says it), `--engine exoplayer` on ExoPlayer's; CI runs both.
 
 use super::{Options, adb, adb_output, quoted};
-use std::io::{BufRead, BufReader, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -276,14 +276,27 @@ fn range(header: &str, len: u64) -> Option<(u64, u64)> {
     (start <= end && end < len).then_some((start, end))
 }
 
-/// One connection: its request read, the file's bytes (or the range asked for) sent if it has the header; a folder's
-/// server stops on `/__stop`.
-fn serve(mut stream: TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
+/// One connection: answered, then ended the way a peer expects: the answer's end said (`shutdown(Write)`: a FIN) and
+/// what the peer still sends read away before the socket closes.
+///
+/// (Windows: std's `accept` gives an inheritable socket, so a process another thread starts meanwhile — a parallel
+/// test's command — holds it too; closing ours then sent nothing, and that process' exit closed it abortively, a reset
+/// instead of the answer's end, `os error 10054`. Unread bytes at close reset it as well. The shutdown ends the
+/// connection whoever else holds the handle.)
+fn serve(stream: TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let mut reader = BufReader::new(match stream.try_clone() {
-        Ok(s) => s,
-        Err(_) => return,
-    });
+    answer(&stream, files, seen, stop);
+    let _ = (&stream).flush();
+    let _ = stream.shutdown(Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = std::io::copy(&mut (&stream).take(1 << 20), &mut std::io::sink());
+}
+
+/// A connection's request read, the file's bytes (or the range asked for) sent if it has the header; a folder's
+/// server stops on `/__stop`.
+fn answer(stream: &TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
+    let mut reader = BufReader::new(stream);
+    let mut stream = stream;
     let mut line = String::new();
     if reader.read_line(&mut line).is_err() || line.is_empty() {
         return;
