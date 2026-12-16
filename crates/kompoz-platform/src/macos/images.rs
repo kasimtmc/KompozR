@@ -74,6 +74,8 @@ unsafe extern "C" {
     static kCGImageSourceCreateThumbnailWithTransform: *const c_void;
     static kCGImageSourceShouldCacheImmediately: *const c_void;
     fn CGImageSourceCreateWithData(data: *const c_void, options: *const c_void) -> *const c_void;
+    fn CGImageSourceGetType(source: *const c_void) -> *const c_void;
+    fn CGImageSourceGetCount(source: *const c_void) -> usize;
     fn CGImageSourceCopyPropertiesAtIndex(source: *const c_void, index: usize, options: *const c_void)
     -> *const c_void;
     fn CGImageSourceCreateImageAtIndex(source: *const c_void, index: usize, options: *const c_void) -> *mut CGImage;
@@ -149,13 +151,18 @@ pub(super) fn decode(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitma
 }
 
 fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, (i32, i32))> {
-    let length = isize::try_from(bytes.len()).ok()?;
+    let length = isize::try_from(bytes.len()).ok().filter(|&n| n > 0)?;
     // SAFETY: CFData over `bytes` without a copy (kCFAllocatorNull: never freed by it), alive until the source and
     // every image of it are released at this function's end.
     let data = Cf::made(unsafe { CFDataCreateWithBytesNoCopy(null(), bytes.as_ptr(), length, kCFAllocatorNull) })?;
     trace("CGImageSourceCreateWithData");
     // SAFETY: a source of the data (no options).
     let source = Cf::made(unsafe { CGImageSourceCreateWithData(data.0, null()) })?;
+    // (Asked of a source of no format it knows, an image's properties trap in ImageIO: its type and its images first.)
+    // SAFETY: the source's type (a borrowed UTI, null for none it reads) and how many images it has.
+    if unsafe { CGImageSourceGetType(source.0).is_null() || CGImageSourceGetCount(source.0) == 0 } {
+        return None;
+    }
     trace("CGImageSourceCopyPropertiesAtIndex");
     // SAFETY: the first image's properties (a +1 dictionary or null).
     let properties = Cf::made(unsafe { CGImageSourceCopyPropertiesAtIndex(source.0, 0, null()) })?;
