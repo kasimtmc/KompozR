@@ -110,12 +110,6 @@ const RGBA_BITMAP: u32 = 1 | (4 << 12);
 /// `kCGInterpolationHigh`.
 const INTERPOLATION_HIGH: i32 = 3;
 
-/// (Tests: each call to ImageIO and Core Graphics said as it is made, where CI's macOS traps.)
-#[cfg(test)]
-use tests::step as trace;
-#[cfg(not(test))]
-fn trace(_: &str) {}
-
 /// A Core Foundation object of ours (a +1 reference), released as it goes.
 struct Cf(*const c_void);
 
@@ -155,7 +149,6 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
     // SAFETY: CFData over `bytes` without a copy (kCFAllocatorNull: never freed by it), alive until the source and
     // every image of it are released at this function's end.
     let data = Cf::made(unsafe { CFDataCreateWithBytesNoCopy(null(), bytes.as_ptr(), length, kCFAllocatorNull) })?;
-    trace("CGImageSourceCreateWithData");
     // SAFETY: a source of the data (no options).
     let source = Cf::made(unsafe { CGImageSourceCreateWithData(data.0, null()) })?;
     // (Asked of a source of no format it knows, an image's properties trap in ImageIO: its type and its images first.)
@@ -163,7 +156,6 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
     if unsafe { CGImageSourceGetType(source.0).is_null() || CGImageSourceGetCount(source.0) == 0 } {
         return None;
     }
-    trace("CGImageSourceCopyPropertiesAtIndex");
     // SAFETY: the first image's properties (a +1 dictionary or null).
     let properties = Cf::made(unsafe { CGImageSourceCopyPropertiesAtIndex(source.0, 0, null()) })?;
     let side = |key: *const c_void| -> Option<i32> {
@@ -183,7 +175,6 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
         ((w + sample - 1) / sample, (h + sample - 1) / sample)
     };
     let (mut width, mut height) = target(full_width, full_height);
-    trace(&format!("{full_width} x {full_height} to {width} x {height}"));
     let image = if (width, height) == (full_width, full_height) {
         // SAFETY: the first image as stored (a +1 CGImage or null).
         unsafe { CGImageSourceCreateImageAtIndex(source.0, 0, null()) }
@@ -213,7 +204,6 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
         // SAFETY: the first image scaled down, as stored (no transform), decoded now (a +1 CGImage or null).
         unsafe { CGImageSourceCreateThumbnailAtIndex(source.0, 0, options.0) }
     };
-    trace(if image.is_null() { "no image" } else { "an image" });
     if image.is_null() {
         return None;
     }
@@ -226,7 +216,6 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
         (width, height) = target(full_width, full_height);
     }
     let rgba = drawn(&image, width as usize, height as usize)?;
-    trace("drawn");
     Some((ImageBitmap::from_pixels(width, height, rgba)?, (full_width, full_height)))
 }
 
@@ -247,7 +236,6 @@ fn drawn(image: &Image, width: usize, height: usize) -> Option<Vec<u8>> {
             return None;
         }
         CGContextSetInterpolationQuality(context, INTERPOLATION_HIGH);
-        trace("CGContextDrawImage");
         CGContextDrawImage(context, CGRect { x: 0.0, y: 0.0, width: width as f64, height: height as f64 }, image.0);
         CGContextRelease(context);
     }
@@ -275,7 +263,7 @@ mod tests {
 
     /// What a test is doing, written to the process's stderr itself (not libtest's capture, lost where the process
     /// ends at a trap: an assertion of ImageIO's, a panic that can't unwind), with any panic, so the log says where.
-    pub(super) fn step(text: &str) {
+    fn step(text: &str) {
         use std::io::Write;
         static HOOK: std::sync::Once = std::sync::Once::new();
         HOOK.call_once(|| {
