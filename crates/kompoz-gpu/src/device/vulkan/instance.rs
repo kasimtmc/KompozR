@@ -276,6 +276,14 @@ pub(super) fn pick_physical_device(instance: &Instance) -> Option<Choice> {
             if properties.api_version < vk::API_VERSION_1_1 {
                 continue;
             }
+            // (stage 19) A driver known to draw wrongly passed over.
+            let device_name = properties.device_name_as_c_str().map(CStr::to_string_lossy).unwrap_or_default();
+            let backend = crate::device::Backend::Vulkan;
+            if let Some(why) = crate::device::blocked(backend, properties.vendor_id, properties.device_id, &device_name)
+            {
+                log(&format!("kompoz: Vulkan: {device_name} passed over: {why}"));
+                continue;
+            }
             if surface.is_some() {
                 let extensions = instance.instance.enumerate_device_extension_properties(physical).unwrap_or_default();
                 if !extensions.iter().any(|e| e.extension_name_as_c_str() == Ok(ash::khr::swapchain::NAME)) {
@@ -296,7 +304,10 @@ pub(super) fn pick_physical_device(instance: &Instance) -> Option<Choice> {
                 let name = properties.device_name_as_c_str().map(CStr::to_string_lossy).unwrap_or_default();
                 let integrated = properties.device_type == vk::PhysicalDeviceType::INTEGRATED_GPU;
                 let discrete = properties.device_type == vk::PhysicalDeviceType::DISCRETE_GPU;
-                let rank = if wanted.as_deref().is_some_and(|w| name.contains(w)) {
+                let cpu = properties.device_type == vk::PhysicalDeviceType::CPU;
+                let rank = if crate::device::software() && cpu {
+                    20 // (stage 19: on the CPU asked for)
+                } else if wanted.as_deref().is_some_and(|w| name.contains(w)) {
                     10
                 } else if screen_vendor != 0 && properties.vendor_id == screen_vendor && (integrated || discrete) {
                     5 // (Auto: the screen's)

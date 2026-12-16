@@ -265,7 +265,12 @@ tutarlı kalır. `kompoz add <kütüphane>` / `kompoz remove` (Maven Central / G
 Android modülü ve izinleri, gerekiyorsa hazır paket deposundan Rust dışı parçalar tek adımda. Makrolar ve Kotlin ön
 ucu, eksik kütüphane için "bu bileşen `media` kütüphanesini gerektirir" der (API dizininde kaynak paket ve özellik).
 CI: özellik birleşimleri matrisi (çekirdek yalnız, varsayılan, tek tek kütüphaneler, `full`) ve sayaç örneği için
-boyut ve süre bütçesi (aşılırsa CI kırılır). Ölçüm önce ve sonra, `-p counter` ile tek başına: derlenen paket sayısı
+boyut ve süre bütçesi (aşılırsa CI kırılır). Değişikliğe göre iş seçen CI (kullanıcının kararı, 2026-12-16): değişen
+dosyalardan paketler, paketlerden bağımlılık grafiği üzerinden etkilenenler bulunur; yalnız onlar derlenip sınanır,
+platform işleri de (macOS, Windows, Android emülatörü, web) yalnız etkilenen paketler o platformun kodunu taşıyorsa
+koşar. Çekirdeğe dokunan değişiklik her şeyi sınar; bir kütüphanenin değişikliği yalnız onu ve ona bağlı olanları.
+Ana dala ve etikete giden her şeyde tam CI yine koşar. Süreler önce ve sonra ölçülür, hedefler yazılır (çekirdek
+değişikliği, kütüphane değişikliği, belge değişikliği için ayrı ayrı) ve bütçe gibi denetlenir. Ölçüm önce ve sonra, `-p counter` ile tek başına: derlenen paket sayısı
 (bugün 166), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
 ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
 hinter süreleri ayrı ayrı, nedenin bulunup giderilmesi, ilk açılış için hazır boru hattı listesi. kompoz-lsp ve Kotlin

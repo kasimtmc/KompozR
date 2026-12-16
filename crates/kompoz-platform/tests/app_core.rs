@@ -221,6 +221,8 @@ fn config(width: f32, height: f32) -> AppConfig {
         args: vec!["test".into(), "kompoz://item/1".into()],
         single_instance: false,
         gpu_priority: GpuPriority::Auto,
+        gpu_backend: Default::default(),
+        gpu_fallback: Default::default(),
     }
 }
 

@@ -122,11 +122,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## GPU ve çizim
 
-- Arka uçlar: yalnızca Vulkan, Metal ve WebGPU; OpenGL ES ya da WebGL 2 yok (Android ve Web'e bakın).
+- Arka uçlar: yalnızca Vulkan, Metal, WebGPU ve (Windows'ta) Direct3D 11; OpenGL ES, WebGL 2 ya da Direct3D 12 yok
+  (Android ve Web'e bakın). Direct3D 11 özellik düzeyi 11_0 ister: 10_x donanımda WARP çizer.
+- Direct3D 11'in gölgelendiricileri uygulama çalışırken Windows'un kendi `d3dcompiler_47.dll`'i ile derlenir (DXBC
+  getirilmez: derleyicisi yalnızca Windows'ta çalışır): bir boru hattının uygulamanın ilk çalışmasındaki ilk
+  kullanımı daha uzun sürer; bayt kodu sonra uygulamanın önbellek dizininde tutulur. Eniyilenmeden derlenir (sürücü
+  kendi kodunu yaparken eniyiler): `d3dcompiler_47.dll` eniyilediğinde dalları AMD'nin sürücüsünde yanlış çizdi. Takas zinciri FLIP_DISCARD'dır: her kare tutulan kareyi bütünüyle ona kopyalar
+  (Vulkan'ınki bir görüntünün hâlâ tuttuğunu yeniden kullanır). Kaldırılan bir aygıt (TDR) yeniden yapılır ve her şey
+  yeniden çizilir; Vulkan kaybedilen bir aygıttan henüz dönmez. Üç düzlemli paylaşılan video dokuları (I420) alınmaz
+  (Windows'un çözücüleri NV12 ve P010 verir).
 - Metal yalnızca sürekli tümleştirmenin sanal Mac'lerinde çalıştı; Apple işlemcili ya da AMD/Intel GPU'lu bir
   Mac'te hiç çalışmadı.
 - Windows, sürekli tümleştirmede lavapipe (yazılımla Vulkan) üzerinde, wine altında ve gerçek bir GPU sürücüsünde
   (AMD'ninki: Radeon RX 6600 ve Ryzen'in tümleşik GPU'su) çalıştı; NVIDIA'nın ve Intel'in Windows sürücüleri denenmedi.
+  Direct3D 11 wine altında (wined3d), sürekli tümleştirmede WARP'ta ve o bilgisayarda (RX 6600, tümleşik GPU'su ve
+  WARP) çalıştı; HDR çıkışı, aygıt kaybından dönüş ve birden çok ekran yalnızca test planının elle yapılan
+  adımlarının dediği kadar denendi. Ekran tümleşik GPU'dayken RX 6600'de Direct3D 11 ile çizilen bir pencere
+  (`KOMPOZ_GPU_DEVICE` öteki GPU'yu adlandırarak) orada sürücüde takıldı, süreci yeniden başlatmaya dek
+  sonlandırılamadı; nedeni henüz anlaşılmadı. Otomatik seçim ekranın GPU'sunda çizer; 10 s'de bitirmeyen bir GPU
+  artık kaybedilmiş sayılır (planın sonraki seçimi çizer).
 - Profil çıkarırken ilk kez çizilen içerikte (yeni glifler, yollar, boru hatları) seyrek olarak 40–58 ms'lik tek
   kareler görüldü; araştırılmadı. Bir yazı tipinin ipuçlayıcıdaki ilk kullanımı bir karenin yaklaşık 34 ms'sini alır.
 - Bir NVIDIA RTX GPU'da çizgiyle çizilmiş bir yolun son pikselinin saydamlığı çizicinin bir durumunda 18, ötekinde 17

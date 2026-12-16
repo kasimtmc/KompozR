@@ -17,9 +17,14 @@ pub fn temp_path(name: &str) -> PathBuf {
     }
 }
 
-/// Where the crate's own files are (tests/golden, tests/fonts): its directory natively; on the web the same path,
-/// which names the files built in.
+/// Where the crate's own files are (tests/golden, tests/fonts): `KOMPOZ_GPU_TEST_DIR` (a copy of the crate's tests'
+/// folder's parent, for a test program run on another machine), else its directory natively; on the web the same
+/// path, which names the files built in.
 pub fn crate_dir() -> PathBuf {
+    #[cfg(not(target_family = "wasm"))]
+    if let Some(dir) = kompoz_runtime::environment::var_os("KOMPOZ_GPU_TEST_DIR") {
+        return PathBuf::from(dir);
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 

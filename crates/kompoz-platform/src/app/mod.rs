@@ -28,11 +28,11 @@ mod title_bar;
 mod windows;
 
 pub use app_core::{AppCore, DeviceFactory, Next, RenderDeviceFactory, lifecycle_state_of, paint_image};
-pub use entry::{application, single_window_application};
+pub use entry::{active_gpu_name, application, single_window_application};
 #[cfg_attr(not(all(feature = "platform", any(target_os = "linux", target_os = "macos"))), allow(unused_imports))]
 pub(crate) use event::HeldButtons;
 pub use event::{Event, MouseButton};
-pub use kompoz_gpu::device::GpuPriority;
+pub use kompoz_gpu::device::{Backend as GpuApi, GpuBackend, GpuFallback, GpuPriority};
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
 pub use pip::{
     PIP_MAX_ACTIONS, PipControlsView, PipOverlay, PipOverlayAction, PipRequest, named_icon, pip_window,
@@ -59,6 +59,19 @@ use kompoz_ui::window::{ApplicationScope, FrameWindowScope, SingleWindowApplicat
 use std::process::ExitCode;
 use std::rc::Rc;
 
+static ACTIVE_GPU: std::sync::Mutex<Option<(GpuApi, String)>> = std::sync::Mutex::new(None);
+
+/// (stage 19) What draws the app now: the graphics API and the device's name (`(GpuApi::D3D11, "AMD Radeon RX 6600,
+/// feature level 11_1")`) — the last window's renderer started —; none before the first starts. For an app's "about"
+/// or diagnostics; `GpuApi::display_name` names the API for people.
+pub fn active_gpu() -> Option<(GpuApi, String)> {
+    ACTIVE_GPU.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+pub(crate) fn set_active_gpu(api: GpuApi, device: String) {
+    *ACTIVE_GPU.lock().unwrap_or_else(|e| e.into_inner()) = Some((api, device));
+}
+
 /// What the app is (C++'s Application): its title, its id, its window's first size (dp, desktops only), how much of
 /// what it downloads it keeps, the command line it was started with.
 #[derive(Clone, PartialEq, Debug)]
@@ -76,6 +89,12 @@ pub struct AppConfig {
     pub args: Vec<String>,
     /// Which GPU draws where there are two (C++'s Application `gpuPriority`; `KOMPOZ_GPU_PRIORITY` instead).
     pub gpu_priority: GpuPriority,
+    /// (stage 19) The graphics API it draws with where the platform has several (Windows: Vulkan or Direct3D 11;
+    /// Auto, the platform's order). `KOMPOZ_GPU` overrides it, a package built for one backend sets it.
+    pub gpu_backend: GpuBackend,
+    /// (stage 19) What happens when that backend can't be had: the platform's order instead (Auto), or the app
+    /// doesn't start (Fail).
+    pub gpu_fallback: GpuFallback,
     /// (stage 19) A single instance: launched again while it runs, the new process hands its command line to this
     /// one and ends ([`single_instance`](crate::single_instance)).
     pub single_instance: bool,
@@ -92,6 +111,8 @@ impl AppConfig {
             image_disk_cache_bytes: 64 << 20,
             args: std::env::args().collect(),
             gpu_priority: GpuPriority::Auto,
+            gpu_backend: GpuBackend::Auto,
+            gpu_fallback: GpuFallback::Auto,
             single_instance: false,
         }
     }
@@ -194,6 +215,19 @@ impl App {
     /// overrides it, `KOMPOZ_GPU_DEVICE` both.
     pub fn gpu_priority(mut self, priority: GpuPriority) -> App {
         self.config.gpu_priority = priority;
+        self
+    }
+
+    /// (stage 19) The graphics API the app draws with where its platform has several — Windows: `Vulkan`,
+    /// `Direct3D11`, `Software` (WARP, then lavapipe) or `Auto` (the default: Vulkan on a GPU with a Vulkan driver,
+    /// else Direct3D 11, on a GPU or else WARP, then lavapipe) — and what happens if it can't be had: the platform's
+    /// order instead (`GpuFallback::Auto`, the default) or the app doesn't start (`GpuFallback::Fail`). Elsewhere the
+    /// platform's one API draws whatever is asked (`Software`: its CPU driver, where it has one). `KOMPOZ_GPU`
+    /// (`vulkan`, `d3d11`, `software`, `auto`) overrides it; a package built with `cargo xtask windows-dist
+    /// --gpu-backend` sets it.
+    pub fn gpu_backend(mut self, backend: GpuBackend, fallback: GpuFallback) -> App {
+        self.config.gpu_backend = backend;
+        self.config.gpu_fallback = fallback;
         self
     }
 

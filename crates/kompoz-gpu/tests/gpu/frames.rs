@@ -348,10 +348,14 @@ pub fn text_is_drawn_from_the_atlas(g: &mut Gpu) {
     let draw = |c: &mut Renderer| {
         c.draw_text(&text_at("Kompoz ağaç", Offset::new(4.0, 30.0), Font::new(20.0), 1.0), Color::Black);
     };
+    // (The same pixels; within a 255th on WARP, whose texture coordinates' precision samples a glyph at another place
+    // in the atlas a 255th apart.)
+    let tolerance = if g.device.device_name().starts_with("WARP") { 1 } else { 0 };
     let first = g.render(160, 40, draw);
     let mut renderer = Renderer::new(Box::new(g.device.clone())).expect("a renderer");
     let before = crate::harness::render_by(&mut renderer, 160, 40, draw, ClearColor::WHITE);
-    check!(before.rgba == first.rgba, "  off by {}", worst_against(&before, |x, y| first.at(x, y), none).0);
+    let worst = worst_against(&before, |x, y| first.at(x, y), none).0;
+    check!(worst <= tolerance, "  off by {worst}");
     // Many sizes of many glyphs, a frame each: pages fill and the oldest (the text's first) are cleared for reuse.
     let alphabet: String = ('A'..='Z').chain('a'..='z').chain('0'..='9').collect();
     for size in 40..140 {
@@ -364,7 +368,8 @@ pub fn text_is_drawn_from_the_atlas(g: &mut Gpu) {
         );
     }
     let again = crate::harness::render_by(&mut renderer, 160, 40, draw, ClearColor::WHITE);
-    check!(again.rgba == first.rgba, "  off by {}", worst_against(&again, |x, y| first.at(x, y), none).0);
+    let worst = worst_against(&again, |x, y| first.at(x, y), none).0;
+    check!(worst <= tolerance, "  off by {worst}");
     // A brush over text: where a glyph covers a pixel fully, the brush's color there.
     let brushed = g.render(160, 40, |c| {
         let t = text_at("HHHH", Offset::new(4.0, 34.0), Font::bold(36.0), 1.0);

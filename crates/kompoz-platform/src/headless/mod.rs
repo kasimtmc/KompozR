@@ -341,16 +341,17 @@ impl Platform for HeadlessPlatform {
         }
     }
 
-    /// The target's own: Vulkan, Metal on Apple's systems (as C++'s headless Metal runs), WebGPU on the web.
+    /// The target's own: Vulkan, Metal on Apple's systems (as C++'s headless Metal runs), WebGPU on the web;
+    /// (stage 19) on Windows Vulkan and Direct3D 11, in the platform's order.
     fn backends(&self) -> Vec<Backend> {
-        vec![NATIVE_BACKEND]
+        kompoz_gpu::device::platform_auto_order()
     }
 
     /// The window is its size (a dp a pixel, as C++'s), given the focus (the one that had it told it lost it), at
     /// its place if it says; what the device needs: nothing (it draws only into textures), or on Vulkan a headless
     /// surface to present to (`KOMPOZ_HEADLESS_SWAPCHAIN=1`).
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
-        if backend != NATIVE_BACKEND {
+        if backend != NATIVE_BACKEND && !(cfg!(windows) && backend == Backend::D3D11) {
             return Err(format!("the headless platform has no {} backend", backend.name()));
         }
         let size = (window.width.0.round().max(1.0) as i32, window.height.0.round().max(1.0) as i32);

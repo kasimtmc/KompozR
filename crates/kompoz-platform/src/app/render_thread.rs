@@ -644,6 +644,9 @@ pub(super) struct FrameReport {
     pub present_ns: u64,
     pub counts: DrawCounts,
     pub gpu_times: Vec<GpuFrameTime>,
+    /// (stage 19) The device is gone for good (Direct3D's device removed): the core makes the window's device
+    /// again.
+    pub device_lost: bool,
 }
 
 impl RenderThread {
@@ -688,6 +691,7 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
         present_ns: 0,
         counts: DrawCounts::default(),
         gpu_times: Vec::new(),
+        device_lost: false,
     };
     let wake;
     {
@@ -726,11 +730,16 @@ fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) 
         if state.timed {
             report.gpu_times = r.device_mut().take_gpu_times();
         }
+        report.device_lost = r.device().device_lost();
         // (The core acts on a report now only where something is left to do: else it reads it with its next frame.)
         // (Into HDR or out of it, or waiting to go out: a still picture has no next frame by itself.)
         let hdr_turned = report.redraw_all || report.hdr_lingering != state.hdr_lingering;
         state.hdr_lingering = report.hdr_lingering;
-        wake = report.show_frame_kept || report.no_kept_frame || hdr_turned || (shown && !state.shown_once);
+        wake = report.show_frame_kept
+            || report.no_kept_frame
+            || hdr_turned
+            || report.device_lost
+            || (shown && !state.shown_once);
         state.shown_once |= shown;
     }
     mail.send_and(Mail::Frame(Box::new(report)), wake);
