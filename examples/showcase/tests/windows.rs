@@ -15,12 +15,19 @@ mod on_windows {
     /// The pages shot: the Material tab's first, and the next as the test drags it up.
     const PAGES: usize = 2;
 
+    /// The frames from the drag's end to the next page's shot: the page settled, and the Material screen's pager,
+    /// which moves on by itself every 2.5 s (its timer on the frames' clock), between two of its moves. A window's
+    /// run and the headless one may be a few frames apart there (the window's own frames as it opens and resizes);
+    /// 60 frames shot the pager in the middle of a move, where four frames change thousands of pixels; at 150 it
+    /// rests (140 to 160 the same pixels).
+    const SETTLE: i32 = 150;
+
     /// The headless test's script (shots::script) for the Material tab's first pages, in a desktop window the showcase
     /// allows (`size`: its least window is wider than the headless shots' 440): the window made that size, the
     /// theme switched for a dark run, the tab opened, each page shot (the app at the window's top: the platform's own
     /// menu bar is outside it).
     fn script(config: Config, size: (i32, i32)) -> String {
-        shots::script_sized(config, Screen::Material, 0, PAGES, size, true)
+        shots::script_sized(config, Screen::Material, 0, PAGES, size, true, SETTLE)
     }
 
     /// The window's size for `config`'s run: the desktop one, or larger where the least window its screens need (a
@@ -110,6 +117,11 @@ mod on_windows {
             println!("{log}");
             assert!(log.contains("kompoz: renderer: KompozR on vulkan"), "no renderer:\n{log}");
             assert!(!log.contains("GPU validation"), "validation errors:\n{log}");
+            // (the home screen's least window, the first told, in Windows' own fonts (Segoe UI): near the user's
+            // screenshot's 565 dp wide; the height the screen's own, smaller screens showing less of it whole)
+            let home = log.lines().find_map(|l| l.split("kompoz: least window: ").nth(1)?.split_once('x'));
+            let width = home.and_then(|(w, _)| w.trim().parse::<i32>().ok());
+            assert!(width.is_some_and(|w| (w - 565).abs() <= 10), "{width:?}: not near the screenshot's 565 dp");
             for page in 0..PAGES {
                 let name = format!("{page:02}.png");
                 let w = Picture::load(&window.join(&name)).unwrap_or_else(|| panic!("{name} in the window's run"));

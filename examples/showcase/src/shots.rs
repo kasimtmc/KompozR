@@ -178,11 +178,11 @@ pub fn script(config: Config, screen: Screen, app_top: i32) -> String {
 
 /// The same with `pages` of a paged screen shot (its first ones).
 pub fn script_with(config: Config, screen: Screen, app_top: i32, pages: usize) -> String {
-    script_sized(config, screen, app_top, pages, (WINDOW_WIDTH, WINDOW_HEIGHT), false)
+    script_sized(config, screen, app_top, pages, (WINDOW_WIDTH, WINDOW_HEIGHT), false, 60)
 }
 
 /// The same in a window of `size` (dp: the real-window tests' [`desktop_size`]), the navigation the bar or (`rail`)
-/// the collapsed rail.
+/// the collapsed rail, each page after the first shot `settle` frames after the drag's end.
 pub fn script_sized(
     config: Config,
     screen: Screen,
@@ -190,6 +190,7 @@ pub fn script_sized(
     pages: usize,
     size: (i32, i32),
     rail: bool,
+    settle: i32,
 ) -> String {
     let (width, height) = size;
     // (the navigation's item `i`, and where a drag of the page starts: in its margin, past a rail)
@@ -223,7 +224,7 @@ pub fn script_sized(
                 for k in 1..=DRAG / 50 {
                     let _ = write!(s, "move {drag_x} {}; wait 1; ", from - 50 * k);
                 }
-                let _ = write!(s, "wait 6; up {drag_x} {}; wait 60; shot {page:02}.png; ", from - DRAG);
+                let _ = write!(s, "wait 6; up {drag_x} {}; wait {settle}; shot {page:02}.png; ", from - DRAG);
             }
         }
     }

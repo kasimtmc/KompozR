@@ -682,12 +682,11 @@ impl MinSizes {
 /// short as its cards shown whole above the bottom bar with the "Bildir" button not over them; the same width from a
 /// wide window (a rail then), whose least size is worked out for the bar.
 ///
-/// The numbers are the fonts': Windows' Segoe UI gives the screenshot's 565 × 841 (the media line, 437 dp on one
-/// line, is the widest label), checked there within 4 dp (a Segoe UI of another Windows build may differ by a pixel
-/// or two at the media line's 82 characters, the rounding of a dp to a pixel at each of its sums the rest). Other
-/// systems' sans-serif (Linux's Noto Sans: the media line 499 dp, past a readable line of 75 "0"s, so a paragraph
-/// that may wrap) give their own: what holds everywhere is checked at the size found — the cards' labels on one line,
-/// the to-do list above the button, the bar of four tabs at the bottom.
+/// The numbers are the fonts': the test rule measures text in its own fonts (kompoz-text's fake backend, the same on
+/// every system), which give 445 × 852, checked within 4 dp; Windows' Segoe UI gives the screenshot's 565 × 841 (the
+/// media line, 437 dp on one line, is the widest label), checked in a real window by the Windows test (windows.rs),
+/// whose runs use the system's fonts. What holds in any fonts is checked at the size found — the cards' labels on
+/// one line, the to-do list above the button, the bar of four tabs at the bottom.
 fn the_home_screen_finds_its_least_window() {
     use kompoz::ui::media_query::{MediaInfo, PointerPrecision, ViewingDistance};
     let rule = KompozTestRule::empty_with_viewport(IntSize::new(1280, 900));
@@ -716,14 +715,11 @@ fn the_home_screen_finds_its_least_window() {
     assert_eq!(found.width, wide.width, "the least width is the bar's in either form");
     assert!(wide.height <= found.height, "{wide:?} {found:?}");
     println!("the home screen's least window: {found:?} (dp: the headless density is 1)");
-    // (Windows' fonts: the screenshot's window, dragged near its least size by hand, was 565 × 841; the showcase on a
-    // Windows PC at scale 1 holds at 559 × 832, its longest label on one line, the list above the button)
-    if cfg!(windows) {
-        assert!(
-            (found.width - 565).abs() <= 10 && (found.height - 841).abs() <= 10,
-            "{found:?}, not near the screenshot's 565 × 841"
-        );
-    }
+    // (the test rule's fonts, the same on every system: Windows' own give the screenshot's 565 × 841, windows.rs)
+    assert!(
+        (found.width - 445).abs() <= 4 && (found.height - 852).abs() <= 4,
+        "{found:?}, not near the test fonts' 445 × 852"
+    );
     // At the size found: the labels on one line, the list above the button, the bar of four along the bottom.
     rule.host().set_viewport_size(found);
     rule.wait_for_idle();
