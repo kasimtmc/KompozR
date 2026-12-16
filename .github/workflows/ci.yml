@@ -31,7 +31,7 @@ jobs:
       # (KOMPOZ_GSTREAMER_REQUIRED); gst-libav for the adaptive stream fixtures' H.264 (tests/media/streams/).
       - name: xkbcommon and its data, dbus-daemon, libcurl, GStreamer
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libxkbcommon0 libxkbcommon-x11-0 xkb-data libx11-data dbus \
             curl gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-libav
@@ -127,7 +127,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Weston, Xvfb, dbus, Vulkan on lavapipe with the validation layers, the platforms' libraries, a font
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends weston xvfb xauth dbus mesa-vulkan-drivers libvulkan1 \
             vulkan-validationlayers libwayland-client0 libwayland-cursor0 libxkbcommon0 libxkbcommon-x11-0 xkb-data \
             libx11-6 libxi6 libxcursor1 libxrandr2 libx11-xcb1 libxext6 libxtst6 fonts-dejavu-core
@@ -260,7 +260,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan (the loader, Mesa's lavapipe, the validation layers)
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers \
             fonts-dejavu-core libfontconfig1
       - name: kompoz-gpu's tests (Vulkan on lavapipe, validated, against tests/golden)
@@ -360,7 +360,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: SPIRV-Tools (spirv-val)
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends spirv-tools
       - name: Slang, cached
         id: slang
@@ -405,7 +405,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: ksyntaxhighlighter6
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libkf6syntaxhighlighting-tools libvulkan1 mesa-vulkan-drivers
       # (the shadow project's test checks a crate offline: the workspace's dependencies fetched first)
       - run: cargo fetch
@@ -432,7 +432,7 @@ jobs:
       # (The examples' Windows resources are compiled by their build scripts: MinGW-w64's windres.)
       - name: MinGW-w64's binutils (windres)
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends binutils-mingw-w64-x86-64
       - name: Windows (x86_64-pc-windows-gnu)
         run: cargo clippy --workspace --all-targets --target x86_64-pc-windows-gnu
@@ -700,7 +700,7 @@ jobs:
       # clips played, a fixture made with ffmpeg and an HTTP server of the xtask's own beside them, its log's verdict)
       - name: ffmpeg (the media check's fixture)
         if: success() || failure()
-        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+        run: command -v ffmpeg || { sudo apt-get update -q || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"; sudo apt-get install -y -q ffmpeg; }
       - name: cargo xtask android media-check
         if: success() || failure()
         uses: reactivecircus/android-emulator-runner@v2
@@ -1276,7 +1276,7 @@ jobs:
       # (Firefox's WebGPU, and the apps' native runs the web's shots are compared with)
       - name: Vulkan (the loader, Mesa's lavapipe)
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       # (stage 17 V6a) FFmpeg's libraries: Firefox on Linux decodes H.264 and AAC (the adaptive stream fixtures'
       # codecs) through the system's libavcodec, as a user's Firefox does with it installed.
@@ -1337,7 +1337,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
             libfontconfig1 flatpak flatpak-builder elfutils desktop-file-utils appstream rpm libarchive-tools \
             libmpv2
