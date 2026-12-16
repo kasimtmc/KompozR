@@ -7,7 +7,7 @@
 
 mod alignment_line;
 mod composables;
-mod content_needs;
+pub(crate) mod content_needs;
 mod coordinates;
 mod layer;
 mod lookahead;
@@ -25,7 +25,11 @@ pub use composables::{
     Layout, MultiContentLayout, MultiContentMeasurePolicy, MultiMeasureLayout, layout_into, measure_policy,
 };
 #[doc(hidden)]
-pub use content_needs::{asking_content_needs, content_needs_scroll_axis, with_content_needs};
+pub use content_needs::{
+    ContentRole, FixedContentRole, LayoutNeeds, after_layout, asking_content_needs, content_needs_label_limit,
+    content_needs_scroll_axis, content_needs_text_width, layout_needs, set_content_role, with_content_needs,
+    with_unwrapped_labels,
+};
 pub use coordinates::LayoutCoordinates;
 #[doc(hidden)]
 pub use layer::LayerGeometry;
@@ -115,15 +119,16 @@ fn measuring_intrinsic<N: LayoutModifierNode + ?Sized>(
     size: i32,
 ) -> i32 {
     let wrapped = DefaultIntrinsicMeasurable { measurable, min_max, side };
+    let unbounded = content_needs::content_needs_unbounded();
     let constraints = match side {
-        Side::Width => Constraints::new(0, Constraints::Infinity, 0, size),
-        Side::Height => Constraints::new(0, size, 0, Constraints::Infinity),
+        Side::Width => Constraints::new(0, unbounded, 0, size),
+        Side::Height => Constraints::new(0, size, 0, unbounded),
     };
     let result = node.measure(&scope.for_intrinsics(), &wrapped, constraints);
-    match side {
+    content_needs::content_needs_measured(match side {
         Side::Width => result.width,
         Side::Height => result.height,
-    }
+    })
 }
 
 /// A node that tells the parent layout something about its child (Compose's ParentDataModifierNode): given what

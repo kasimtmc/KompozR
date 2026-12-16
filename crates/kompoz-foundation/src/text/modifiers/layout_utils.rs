@@ -59,3 +59,24 @@ pub(crate) fn ceil_to_int_px(v: f32) -> i32 {
 pub(crate) fn round_to_int(v: f32) -> i32 {
     (v + 0.5).floor() as i32
 }
+
+/// The width of a "0" in `style` (px; CSS's `ch`): what a readable line's characters are counted in, for a window's
+/// minimum (stage 19: a label of at most a readable line is kept on one line, `kompoz_ui::layout::with_unwrapped_labels`).
+pub(crate) fn zero_width(
+    style: &kompoz_text::TextStyle,
+    layout_direction: kompoz_graphics::LayoutDirection,
+    density: kompoz_graphics::Density,
+    font_family_resolver: &std::rc::Rc<dyn kompoz_text::FontFamilyResolver>,
+) -> f32 {
+    // (ten of them: the width of one to a tenth of a pixel)
+    let intrinsics = kompoz_text::ParagraphIntrinsics::new(
+        "0000000000",
+        &style.resolve_defaults(layout_direction),
+        &[],
+        &[],
+        density,
+        font_family_resolver,
+        false,
+    );
+    intrinsics.max_intrinsic_width() / 10.0
+}

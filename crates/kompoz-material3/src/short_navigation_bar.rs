@@ -301,7 +301,9 @@ impl MeasurePolicy for EqualWeightContentMeasurePolicy {
         measurables: &[&dyn Measurable],
         constraints: Constraints,
     ) -> MeasureResult {
-        let width = constraints.max_width;
+        // (an unbounded width — an intrinsic measurement's — is worked out from the items below: KompozR's, where
+        // Compose's layout would be out of range)
+        let width = if constraints.has_bounded_width() { constraints.max_width } else { constraints.min_width };
         let mut item_height = constraints.min_height;
         let items_count = measurables.len() as i32;
         // If there are no items, bar will be empty.
@@ -332,6 +334,12 @@ impl MeasurePolicy for EqualWeightContentMeasurePolicy {
                 .collect()
         };
 
+        let width = if constraints.has_bounded_width() {
+            width
+        } else {
+            let widest = items_placeables.iter().map(Placeable::width).max().unwrap_or(0);
+            constraints.constrain_width(widest * items_count)
+        };
         scope.layout(width, item_height, move |p| {
             let mut x = 0;
             let y = 0;
@@ -357,7 +365,9 @@ impl MeasurePolicy for CenteredContentMeasurePolicy {
         measurables: &[&dyn Measurable],
         constraints: Constraints,
     ) -> MeasureResult {
-        let width = constraints.max_width;
+        // (an unbounded width — an intrinsic measurement's — is worked out from the items below: KompozR's, where
+        // Compose's layout would be out of range)
+        let width = if constraints.has_bounded_width() { constraints.max_width } else { constraints.min_width };
         let mut item_height = constraints.min_height;
         let items_count = measurables.len() as i32;
         // If there are no items, bar will be empty.
@@ -403,6 +413,11 @@ impl MeasurePolicy for CenteredContentMeasurePolicy {
                 .collect()
         };
 
+        let width = if constraints.has_bounded_width() {
+            width
+        } else {
+            constraints.constrain_width(items_placeables.iter().map(Placeable::width).sum())
+        };
         scope.layout(width, item_height, move |p| {
             let mut x = bar_horizontal_padding;
             let y = 0;

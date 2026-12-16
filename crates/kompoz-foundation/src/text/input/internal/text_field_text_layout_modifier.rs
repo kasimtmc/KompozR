@@ -138,6 +138,15 @@ impl LayoutModifierNode for TextFieldTextLayoutModifierNode {
             .map(|h| h.current_value_of(&LocalFontFamilyResolver))
             .unwrap_or_else(|| LocalFontFamilyResolver.default_value());
         let density = Density::new(scope.density, scope.font_scale);
+        // (an intrinsic measurement — its parent asking a size at another width — changes nothing the real layout
+        // reads: Compose asks a field's intrinsics rarely, a SmoothScaling's least size at every change)
+        if scope.is_intrinsic() {
+            let result =
+                self.text_layout_state.layout_for_intrinsics(density, scope.layout_direction(), resolver, constraints);
+            let (width, height) = (result.size.width, result.size.height);
+            let placeable = measurable.measure(Constraints::fit_prioritizing_width(width, width, height, height));
+            return MeasureResult::new(width, height, Vec::new(), move |p| p.place(&placeable, 0, 0));
+        }
         let result = self.text_layout_state.layout_with_new_measure_inputs(
             density,
             scope.layout_direction(),

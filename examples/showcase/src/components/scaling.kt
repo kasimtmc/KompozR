@@ -1,5 +1,6 @@
-// Components screen: smooth scaling (stage 19 WP-N) — values between a floor and a ceiling by the window's width,
-// a row's overflow (wrap, a menu, scrolling, hiding by priority) and lines kept readable.
+// Components screen: smooth scaling (stage 19 WP-N, WP-N2) — values between a floor and a ceiling by the window's
+// width, a row's overflow (wrap, a menu, scrolling, hiding by priority), lines kept readable, the window's least size
+// the app found by itself and a navigation that glides as it changes form.
 
 // A row of actions in a box whose width the slider sets: what doesn't fit wraps, goes into a menu, scrolls or is
 // hidden (the lowest priority first); nothing is cut. The text above it grows with the window (fluid), never under
@@ -34,6 +35,44 @@ fun SmoothScalingSection() {
                 OutlinedButton(onClick = {}, modifier = Modifier.overflowPriority(1)) { Text("Kopyala") }
                 TextButton(onClick = {}) { Text("Yazdır") }
                 TextButton(onClick = {}) { Text("Dışa aktar") }
+            }
+        }
+        // The window's least size the app's SmoothScaling found for the screen shown (this one: its widest label;
+        // the home screen's: its cards whole, the button not over them).
+        val minimum = LocalSmoothScaling.current?.minimumSize()
+        Text(if (minimum != null) "Bu ekranın en küçük penceresi: %.0f × %.0f dp".format(minimum.width.value, minimum.height.value)
+             else "En küçük pencere henüz bulunmadı",
+             color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        SmoothNavigationDemo()
+    }
+}
+
+// A navigation that changes form (here by the switch; in the app's shell by the window's width) glides from one form
+// to the other under SmoothScaling: the bar slides in from the bottom as the rail's room eases out, and back.
+@Kompozable
+fun SmoothNavigationDemo() {
+    val cs = MaterialTheme.colorScheme
+    var rail by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(0) }
+    val pages = listOf("Ana sayfa" to Icons.Filled.Home, "Liste" to Icons.AutoMirrored.Filled.List, "Ayarlar" to Icons.Filled.Settings)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Switch(checked = rail, onCheckedChange = { rail = it }, modifier = Modifier.testTag("scaling-rail"))
+        Text(if (rail) "Ray (geniş pencere)" else "Alt çubuk (dar pencere)", style = MaterialTheme.typography.bodyMedium)
+    }
+    Box(modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)).background(cs.surfaceContainerHigh)) {
+        val type = if (rail) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
+        NavigationSuiteScaffold(
+            navigationSuiteType = type,
+            navigationItems = {
+                pages.forEachIndexed { i, (label, icon) ->
+                    NavigationSuiteItem(selected = page == i, onClick = { page = i }, icon = { Icon(icon, contentDescription = null) },
+                                        label = { Text(label) }, navigationSuiteType = type)
+                }
+            },
+            containerColor = cs.surfaceContainerHigh,
+        ) {
+            Box(modifier = Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+                Text(pages[page].first, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

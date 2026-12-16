@@ -382,13 +382,162 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
 - `AdaptiveRow(overflow = …)`: a row whose items never disappear: `Overflow.Wrap` (onto more lines), `Overflow.Menu`
   (the ones that don't fit move into a "more" menu), `Overflow.Scroll` (it scrolls sideways) or
   `Overflow.HideByPriority` (the lowest `Modifier.overflowPriority(…)` goes first).
-- The window's minimum size comes from the content: the smallest width its min intrinsics allow, and the height that
-  needs at that width, are given to the window (on Wayland, X11, Windows, macOS; the browser has none).
-  `windowMinSize = WindowMinSize.Fixed(DpSize(…))` sets one, `WindowMinSize.Unset` leaves it alone.
+- The window's minimum size comes from the screen shown (`windowMinSize = WindowMinSize.FromContent`, the default):
+  the smallest width at which none of its labels wraps (a text up to `maxLineLength` characters is a label and stays
+  on one line; a longer one is a paragraph and may wrap between words), and the smallest height at which each
+  scroller's content shows whole and no floating action button covers it. It is given to the window on Wayland, X11,
+  Windows and macOS (a window smaller than it grows to it); Android and the browser have none, the content scrolls
+  there. `LocalSmoothScaling.current?.minimumSize()` reads it. `WindowMinSize.Fixed(DpSize(…))` sets one,
+  `WindowMinSize.Unset` leaves it alone.
 - `Modifier.minimumTargetSize()`: at least 48 dp under a finger and 24 dp under a mouse (the last pointer seen decides,
   or the policy's `input`). `Modifier.readableWidth(maxCharacters = 75)`: no wider than that many characters.
 - While a window is resized by hand the frames keep up: on Wayland each size's frame is drawn before it is shown, on
   X11 the window manager waits for it (`_NET_WM_SYNC_REQUEST`), on macOS a frame is drawn during the live resize and
   the old one isn't stretched, on Windows a frame is drawn for each size inside the resize loop.
+
+An app's shell scales the same way: `smoothNavigationSuiteType()` gives a `NavigationSuiteScaffold` its form, and the
+change from one form to another glides.
+
+<!-- example: kt/layout/smooth_shell.kt -->
+```kotlin
+package guide.layout
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.Add
+import plyg.kompozr.material.icons.core.Email
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material.icons.core.Settings
+import plyg.kompozr.material.icons.core.Star
+import plyg.kompozr.material3.*
+import plyg.kompozr.material3.adaptive.navigation.suite.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.scaling.*
+import plyg.kompozr.ui.Modifier
+
+// An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
+// it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards
+// whole, the button not over them).
+@Kompozable
+fun SmoothShell(onAdd: () -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    val tabs = listOf("Inbox" to Icons.Filled.Email, "Starred" to Icons.Filled.Star, "Settings" to Icons.Filled.Settings)
+    SmoothScaling {
+        // (the items take the same type: the suite's bar items or rail items)
+        val type = smoothNavigationSuiteType()
+        NavigationSuiteScaffold(
+            navigationSuiteType = type,
+            navigationItems = {
+                tabs.forEachIndexed { i, (label, icon) ->
+                    NavigationSuiteItem(selected = tab == i, onClick = { tab = i },
+                                        icon = { Icon(icon, contentDescription = null) }, label = { Text(label) },
+                                        navigationSuiteType = type)
+                }
+            },
+        ) {
+            Scaffold(floatingActionButton = { FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Add") } }) { padding ->
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text("Three messages, one of them starred and two unread", style = MaterialTheme.typography.titleMedium)
+                    for (n in 1..3) {
+                        Card(modifier = Modifier.fillMaxWidth().height(120.dp)) { Text("Message $n", modifier = Modifier.padding(16.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/layout/smooth_shell.rs -->
+```rust
+use kompoz::Icons;
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
+// it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards
+// whole, the button not over them).
+#[kompozable]
+pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
+    let mut tab = remember(mutable_state_of(0));
+    SmoothScaling(
+        content = {
+            // (the items take the same type: the suite's bar items or rail items)
+            let kind = smooth_navigation_suite_type();
+            NavigationSuiteScaffold(
+                navigation_suite_type = kind,
+                navigation_items = {
+                    let tabs = [
+                        ("Inbox", Icons::Filled::Email()),
+                        ("Starred", Icons::Filled::Star()),
+                        ("Settings", Icons::Filled::Settings()),
+                    ];
+                    for (i, (label, icon)) in tabs.into_iter().enumerate() {
+                        NavigationSuiteItem(
+                            selected = tab == i,
+                            on_click = {
+                                tab = i;
+                            },
+                            icon = { VectorIcon(icon.clone(), None) },
+                            label = Some(Rc::new(move || Text(label)) as Rc<dyn Fn()>),
+                            navigation_suite_type = kind,
+                        );
+                    }
+                },
+                content = {
+                    Scaffold(
+                        floating_action_button = {
+                            FloatingActionButton(
+                                on_click = on_add.clone(),
+                                content = { VectorIcon(Icons::Filled::Add(), Some("Add".to_string())) },
+                            );
+                        },
+                        content = |padding: PaddingValues| {
+                            Column(
+                                modifier = Modifier
+                                    .fill_max_size()
+                                    .vertical_scroll(&remember_scroll_state())
+                                    .padding_values(padding)
+                                    .padding(16.dp()),
+                                vertical_arrangement = Arrangement::spaced_by(16.dp()),
+                                content = {
+                                    Text(
+                                        "Three messages, one of them starred and two unread",
+                                        style = MaterialTheme::typography().title_medium,
+                                    );
+                                    for n in 1..=3 {
+                                        Card(
+                                            modifier = Modifier.fill_max_width().height(120.dp()),
+                                            content =
+                                                { Text(format!("Message {n}"), modifier = Modifier.padding(16.dp())) },
+                                        );
+                                    }
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+- `smoothNavigationSuiteType()`: a short bar on a compact width (its labels beside the icons where the height is
+  compact or the device is half-folded), a collapsed wide rail on a medium width, an expanded one from 840 dp — with
+  the size classes' hysteresis, and a rail only where the screen fits beside it with its labels whole (else the bar
+  stays). The window's least size is worked out for the bar, so a wide window with a rail can still be made as narrow
+  as the bar allows.
+- Under `SmoothScaling` a `NavigationSuiteScaffold` that changes form eases the room of the old form into the new
+  one's (the content's width or height follows) as the new bar or rail slides in from its edge, on Material's
+  spatial spring; the animator duration scale (reduced motion: 0) is respected. The window's size class changes
+  only past the hysteresis, so a drag across a breakpoint starts one transition, not one per pixel.
+- How the least size is found: once after each layout pass, a walk of the laid-out tree (no measuring) — each
+  vertical scroller's content as if scrolled to its start, floating buttons, the navigation's room; the width from
+  the min intrinsics with labels unwrapped, worked out again only when the window shrinks under it or the content
+  changes. Lazy lists and screens taller than 90% of the display scroll by nature and ask nothing.
 
 Also there, with Compose's behaviour: `FlowRow`/`FlowColumn`, `FlexBox`, `Grid`, `BoxWithConstraints`, `SubcomposeLayout`, intrinsic measurements, alignment lines, `LookaheadScope`, window insets, right-to-left layouts, scrolling with Android's fling and stretch overscroll, nested scrolling, snapping.

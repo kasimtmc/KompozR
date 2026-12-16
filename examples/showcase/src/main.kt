@@ -265,14 +265,18 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
 
     val app: @Kompozable () -> Unit = {
         ModalNavigationDrawer(drawerContent = drawerContent, drawerState = drawer) {
-            // The tabs where they suit the window (currentWindowAdaptiveInfo), as M3 Expressive's: a short bar
-            // on a phone (its labels beside the icons when it lies on its side), a wide rail on a wider window.
+            // The tabs where they suit the window, as M3 Expressive's: a short bar on a phone (its labels beside the
+            // icons when it lies on its side), a wide rail on a wider window, expanded on a wide one —
+            // smoothNavigationSuiteType: with the size classes' margin, and a rail only where the screen fits beside
+            // it; the change of form glides (SmoothScaling).
+            val navType = smoothNavigationSuiteType()
             NavigationSuiteScaffold(
+                navigationSuiteType = navType,
                 navigationItems = {
                     for (i in 0 until 4) {
                         val (label, icon) = destinations[i]
                         NavigationSuiteItem(selected = tab == i, onClick = { goTab(i) }, icon = { Icon(icon, contentDescription = null) },
-                                            label = { Text(label) })
+                                            label = { Text(label) }, navigationSuiteType = navType)
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -312,7 +316,13 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
             if (video != null) {
                 PipVideo(video)
             } else {
-                appState.SaveableStateProvider("app") { app() }
+                // The whole app scales smoothly (SmoothScaling): the window can't be made smaller than its screen
+                // needs — no label wrapping, the home screen's cards whole, the button not over them —, the
+                // navigation changing form glides. (No reflows of its own: its screens are laid out once, without a
+                // lookahead pass.)
+                appState.SaveableStateProvider("app") {
+                    SmoothScaling(policy = SmoothScalingPolicy(reflow = false)) { app() }
+                }
             }
         }
     }

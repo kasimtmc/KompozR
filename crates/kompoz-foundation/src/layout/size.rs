@@ -684,6 +684,12 @@ impl LayoutModifierNode for UnspecifiedConstraintsNode {
         measurable: &dyn IntrinsicMeasurable,
         height: i32,
     ) -> i32 {
+        // (KompozR's: asked what a content needs at least — a window's least size, its words allowed to wrap — a
+        // default minimum is none: it yields to any width its parent gives, as a weighted text field's 280 dp does
+        // in a narrow row. With its labels kept whole, a window's least width keeps it.)
+        if kompoz_ui::layout::asking_content_needs() && kompoz_ui::layout::content_needs_label_limit().is_none() {
+            return measurable.min_intrinsic_width(height);
+        }
         measurable.min_intrinsic_width(height).max(self.min_width_px(scope))
     }
     fn max_intrinsic_width(

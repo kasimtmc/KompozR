@@ -11,6 +11,7 @@ use crate::window_size_class_helper::{HeightSizeClasses, WidthSizeClasses, Windo
 use kompoz_animation::{
     Animatable, AnimationSpec, AnimationVector1D, SpringSpec, VectorConverter, animate_float_as_state, spring,
 };
+use kompoz_coroutines::LaunchedEffect;
 use kompoz_foundation::gestures::LocalFuture;
 use kompoz_foundation::interaction::MutableInteractionSource;
 use kompoz_foundation::layout::{Arrangement, VerticalArrangement, WindowInsets, WindowInsetsSides};
@@ -33,9 +34,10 @@ use kompoz_runtime::{
     kompozable, kompozable_block, movable_content_of, named, named_args, never_equal_policy, remember,
     remember_saveable_with, remember_updated_state,
 };
-use kompoz_ui::layout::{Layout, measure_policy};
+use kompoz_ui::Constraints;
+use kompoz_ui::layout::{Layout, MeasurePolicy};
 use kompoz_ui::{Alignment, HorizontalAlignment, Modifier};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -462,89 +464,271 @@ pub fn NavigationSuiteScaffoldLayout(
         if state.current_value() == NavigationSuiteScaffoldValue::Hidden { 0.0 } else { 1.0 },
         animation_spec = AnimationSpec(),
     );
+    // (stage 19, KompozR's own) A change of form — a bar for a rail, a rail for a wider one — glides under a
+    // SmoothScaling (`LocalNavigationSuiteFormTransition`): the room the old form took eases into the new one's on
+    // the scaffold's spring, the new component sliding in from its edge with it.
+    let form = remember(|| Rc::new(FormTransition::new(navigation_suite_type)));
+    let settled = LocalNavigationSuiteFormTransition.current();
+    let smooth = settled.is_some();
+    form.on_type(navigation_suite_type, smooth);
+    *form.settled.borrow_mut() = settled;
+    {
+        let form = form.clone();
+        LaunchedEffect((navigation_suite_type, form.serial.get()), async move { form.run().await });
+    }
 
     Layout(
         content = move || {
             // Wrap the navigation suite and content composables each in a Box to not propagate the parent's
             // (Surface) min constraints to its children (see b/312664933).
-            Box(modifier = Modifier.layout_id(NavigationSuiteLayoutIdTag), content = || navigation_suite());
-            Box(modifier = Modifier.layout_id(PrimaryActionContentLayoutIdTag), content = || primary_action_content());
+            Box(
+                modifier = Modifier
+                    .layout_id(NavigationSuiteLayoutIdTag)
+                    .content_role(kompoz_ui::layout::FixedContentRole::Navigation),
+                content = || navigation_suite(),
+            );
+            Box(
+                modifier = Modifier
+                    .layout_id(PrimaryActionContentLayoutIdTag)
+                    .content_role(kompoz_ui::layout::FixedContentRole::Floating),
+                content = || primary_action_content(),
+            );
             Box(modifier = Modifier.layout_id(ContentLayoutIdTag), content = || content());
         },
-        measure_policy = measure_policy(move |scope, measurables, constraints| {
-            let animation_progress = animation_progress.value();
-            let by_tag = |tag: &'static str| {
-                *measurables
-                    .iter()
-                    .find(|m| m.layout_id().is_some_and(|id| id.is(&tag)))
-                    .expect("Collection contains no element matching the predicate.")
-            };
-            let loose_constraints = named_args!(constraints.copy(min_width = 0, min_height = 0));
-            // Find the navigation suite composable through it's layoutId tag
-            let navigation_placeable = by_tag(NavigationSuiteLayoutIdTag).measure(loose_constraints);
-            let primary_action_content_placeable = by_tag(PrimaryActionContentLayoutIdTag).measure(loose_constraints);
-            let is_navigation_bar = navigation_suite_type.is_navigation_bar();
-            let layout_height = constraints.max_height;
-            let layout_width = constraints.max_width;
-            // Find the content composable through it's layoutId tag.
-            let content_placeable = by_tag(ContentLayoutIdTag).measure(if is_navigation_bar {
-                let height = layout_height - (navigation_placeable.height() as f32 * animation_progress) as i32;
-                named_args!(constraints.copy(min_height = height, max_height = height))
-            } else {
-                let width = layout_width - (navigation_placeable.width() as f32 * animation_progress) as i32;
-                named_args!(constraints.copy(min_width = width, max_width = width))
-            });
-
-            let padding = scope.round_to_px(PrimaryActionContentPadding);
-            let alignment = primary_action_content_horizontal_alignment.clone();
-            named_args!(scope.layout(
-                layout_width,
-                layout_height,
-                placement_block = move |p| {
-                    if is_navigation_bar {
-                        // Place content above the navigation component.
-                        p.place_relative(&content_placeable, 0, 0);
-                        // Place the navigation component at the bottom of the screen.
-                        p.place_relative(
-                            &navigation_placeable,
-                            0,
-                            layout_height - (navigation_placeable.height() as f32 * animation_progress) as i32,
-                        );
-                        // Place the primary action content above the navigation component.
-                        let position_x = if alignment == Alignment::Start {
-                            padding
-                        } else if alignment == Alignment::CenterHorizontally {
-                            (layout_width - primary_action_content_placeable.width()) / 2
-                        } else {
-                            layout_width - primary_action_content_placeable.width() - padding
-                        };
-                        p.place_relative(
-                            &primary_action_content_placeable,
-                            position_x,
-                            layout_height
-                                - primary_action_content_placeable.height()
-                                - padding
-                                - (navigation_placeable.height() as f32 * animation_progress) as i32,
-                        );
-                    } else {
-                        // Place the navigation component at the start of the screen.
-                        p.place_relative(
-                            &navigation_placeable,
-                            (0.0 - navigation_placeable.width() as f32 * (1.0 - animation_progress)) as i32,
-                            0,
-                        );
-                        // Place content to the side of the navigation component.
-                        p.place_relative(
-                            &content_placeable,
-                            (navigation_placeable.width() as f32 * animation_progress) as i32,
-                            0,
-                        );
-                    }
-                }
-            ))
-        }),
+        measure_policy = ScaffoldLayoutPolicy {
+            animation_progress,
+            navigation_suite_type,
+            alignment: primary_action_content_horizontal_alignment,
+            form,
+            smooth,
+        },
     );
 }
+
+/// What makes a navigation suite scaffold's change of form glide (KompozR's own): the room the navigation component
+/// took before (px, at the start and along the bottom: what was shown) and how far the new form has come in.
+struct FormTransition {
+    /// The type it shows; whether it is a bar.
+    shown_type: Cell<NavigationSuiteType>,
+    /// The room the component takes as last placed (start, bottom), px.
+    shown_room: Cell<(f32, f32)>,
+    /// The room it took when the form changed.
+    from_room: Cell<(f32, f32)>,
+    /// 0 as the form changes, to 1 as it has come in (1 at rest).
+    progress: Animatable<f32, AnimationVector1D>,
+    /// A change waits for its animation to start (its layout then shows the old room).
+    pending: kompoz_runtime::MutableState<bool>,
+    /// Each change's number (the animation's key).
+    serial: Cell<u64>,
+    /// What is told once a change has settled (the provider's).
+    settled: RefCell<Option<Rc<dyn Fn()>>>,
+}
+
+impl FormTransition {
+    fn new(initial: NavigationSuiteType) -> FormTransition {
+        FormTransition {
+            shown_type: Cell::new(initial),
+            shown_room: Cell::new((0.0, 0.0)),
+            from_room: Cell::new((0.0, 0.0)),
+            progress: Animatable((1.0f32, f32::VectorConverter)),
+            pending: kompoz_runtime::mutable_state_of(false),
+            serial: Cell::new(0),
+            settled: RefCell::new(None),
+        }
+    }
+
+    /// The type composed now: another one starts a transition from the room shown, where forms animate.
+    fn on_type(&self, new: NavigationSuiteType, animate: bool) {
+        if self.shown_type.get() == new {
+            return;
+        }
+        self.shown_type.set(new);
+        if animate {
+            self.from_room.set(self.shown_room.get());
+            self.pending.set(true);
+            self.serial.set(self.serial.get() + 1);
+        }
+    }
+
+    /// The transition of the last change, if one waits: from the old room to the new one (the motion duration scale
+    /// applies: none when animations are off).
+    async fn run(&self) {
+        if !self.pending.peek() {
+            return;
+        }
+        self.progress.snap_to(0.0).await;
+        self.pending.set(false);
+        named_args!(self.progress.animate_to(1.0, animation_spec = AnimationSpec())).await;
+        let settled = self.settled.borrow().clone();
+        if let Some(settled) = settled {
+            settled();
+        }
+    }
+
+    /// How far the new form has come in.
+    fn fraction(&self) -> f32 {
+        if self.pending.get() { 0.0 } else { self.progress.value().clamp(0.0, 1.0) }
+    }
+}
+
+/// The measure policy of a [`NavigationSuiteScaffoldLayout`] (Compose's lambda), with intrinsic sizes (KompozR's
+/// own, for a window's minimum: a bar's above the content, a rail's beside it).
+struct ScaffoldLayoutPolicy {
+    animation_progress: State<f32>,
+    navigation_suite_type: NavigationSuiteType,
+    alignment: HorizontalAlignment,
+    form: Rc<FormTransition>,
+    /// Under a `SmoothScaling`: asked for a window's least width, the content's alone (the least size is the
+    /// narrowest form's, which the `SmoothScaling` adds).
+    smooth: bool,
+}
+
+fn by_tag<'a, M: ?Sized + kompoz_ui::IntrinsicMeasurable>(measurables: &[&'a M], tag: &'static str) -> &'a M {
+    measurables
+        .iter()
+        .find(|m| m.layout_id().is_some_and(|id| id.is(&tag)))
+        .expect("Collection contains no element matching the predicate.")
+}
+
+impl MeasurePolicy for ScaffoldLayoutPolicy {
+    fn measure(
+        &self,
+        scope: &kompoz_ui::layout::MeasureScope,
+        measurables: &[&dyn kompoz_ui::Measurable],
+        constraints: kompoz_ui::Constraints,
+    ) -> kompoz_ui::MeasureResult {
+        let animation_progress = self.animation_progress.value();
+        let loose_constraints = named_args!(constraints.copy(min_width = 0, min_height = 0));
+        // Find the navigation suite composable through it's layoutId tag
+        let navigation_placeable = by_tag(measurables, NavigationSuiteLayoutIdTag).measure(loose_constraints);
+        let primary_action_content_placeable =
+            by_tag(measurables, PrimaryActionContentLayoutIdTag).measure(loose_constraints);
+        let is_navigation_bar = self.navigation_suite_type.is_navigation_bar();
+        let layout_height = constraints.max_height;
+        let layout_width = constraints.max_width;
+        // (stage 19) The room the component takes: its own, shown as far as it is, eased from the old form's while
+        // the form changes.
+        let p = self.form.fraction();
+        let (from_start, from_bottom) = self.form.from_room.get();
+        let lerp = |a: f32, b: f32| a + (b - a) * p;
+        let (start, bottom) = if is_navigation_bar {
+            (lerp(from_start, 0.0), lerp(from_bottom, navigation_placeable.height() as f32 * animation_progress))
+        } else {
+            (lerp(from_start, navigation_placeable.width() as f32 * animation_progress), lerp(from_bottom, 0.0))
+        };
+        self.form.shown_room.set((start, bottom));
+        let (start, bottom) = (start as i32, bottom as i32);
+        // Find the content composable through it's layoutId tag.
+        let content_placeable = by_tag(measurables, ContentLayoutIdTag).measure({
+            let height = (layout_height - bottom).max(0);
+            let width = (layout_width - start).max(0);
+            named_args!(constraints.copy(
+                min_width = width,
+                max_width = width,
+                min_height = height,
+                max_height = height
+            ))
+        });
+
+        let padding = scope.round_to_px(PrimaryActionContentPadding);
+        let alignment = self.alignment.clone();
+        named_args!(scope.layout(
+            layout_width,
+            layout_height,
+            placement_block = move |p| {
+                // Place content beside and above the navigation component.
+                p.place_relative(&content_placeable, start, 0);
+                if is_navigation_bar {
+                    // Place the navigation component at the bottom of the screen.
+                    p.place_relative(&navigation_placeable, 0, layout_height - bottom);
+                    // Place the primary action content above the navigation component.
+                    let position_x = if alignment == Alignment::Start {
+                        padding
+                    } else if alignment == Alignment::CenterHorizontally {
+                        (layout_width - primary_action_content_placeable.width()) / 2
+                    } else {
+                        layout_width - primary_action_content_placeable.width() - padding
+                    };
+                    p.place_relative(
+                        &primary_action_content_placeable,
+                        position_x,
+                        layout_height - primary_action_content_placeable.height() - padding - bottom,
+                    );
+                } else {
+                    // Place the navigation component at the start of the screen.
+                    p.place_relative(&navigation_placeable, start - navigation_placeable.width(), 0);
+                }
+            }
+        ))
+    }
+
+    fn min_intrinsic_width(
+        &self,
+        _: &kompoz_ui::IntrinsicMeasureScope,
+        measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
+        height: i32,
+    ) -> i32 {
+        let content = by_tag(measurables, ContentLayoutIdTag).min_intrinsic_width(height);
+        if self.smooth && kompoz_ui::layout::asking_content_needs() {
+            return content;
+        }
+        let navigation = by_tag(measurables, NavigationSuiteLayoutIdTag).min_intrinsic_width(height);
+        if self.navigation_suite_type.is_navigation_bar() { navigation.max(content) } else { navigation + content }
+    }
+
+    fn max_intrinsic_width(
+        &self,
+        _: &kompoz_ui::IntrinsicMeasureScope,
+        measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
+        height: i32,
+    ) -> i32 {
+        let content = by_tag(measurables, ContentLayoutIdTag).max_intrinsic_width(height);
+        if self.smooth && kompoz_ui::layout::asking_content_needs() {
+            return content;
+        }
+        let navigation = by_tag(measurables, NavigationSuiteLayoutIdTag).max_intrinsic_width(height);
+        if self.navigation_suite_type.is_navigation_bar() { navigation.max(content) } else { navigation + content }
+    }
+
+    fn min_intrinsic_height(
+        &self,
+        _: &kompoz_ui::IntrinsicMeasureScope,
+        measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
+        width: i32,
+    ) -> i32 {
+        let nav = by_tag(measurables, NavigationSuiteLayoutIdTag);
+        let content = by_tag(measurables, ContentLayoutIdTag);
+        if self.navigation_suite_type.is_navigation_bar() {
+            nav.min_intrinsic_height(width) + content.min_intrinsic_height(width)
+        } else {
+            let rail = nav.min_intrinsic_width(Constraints::Infinity);
+            nav.min_intrinsic_height(rail).max(content.min_intrinsic_height((width - rail).max(0)))
+        }
+    }
+
+    fn max_intrinsic_height(
+        &self,
+        _: &kompoz_ui::IntrinsicMeasureScope,
+        measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
+        width: i32,
+    ) -> i32 {
+        let nav = by_tag(measurables, NavigationSuiteLayoutIdTag);
+        let content = by_tag(measurables, ContentLayoutIdTag);
+        if self.navigation_suite_type.is_navigation_bar() {
+            nav.max_intrinsic_height(width) + content.max_intrinsic_height(width)
+        } else {
+            let rail = nav.min_intrinsic_width(Constraints::Infinity);
+            nav.max_intrinsic_height(rail).max(content.max_intrinsic_height((width - rail).max(0)))
+        }
+    }
+}
+
+/// (stage 19, KompozR's own; hidden from Kotlin) Whether a [`NavigationSuiteScaffoldLayout`] under it animates a
+/// change of form (a bar for a rail…), and what it tells once a change has settled: what kompoz-scaling's
+/// `SmoothScaling` provides (its window's least size is read again then); none: Compose's, switching at once.
+#[doc(hidden)]
+pub static LocalNavigationSuiteFormTransition: kompoz_runtime::KompozitionLocal<Option<Rc<dyn Fn()>>> =
+    kompoz_runtime::KompozitionLocal::new_static(|| None);
 
 /// The layout of a navigation suite scaffold's navigation component and content by a layout type (Compose's
 /// `NavigationSuiteScaffoldLayout` with `layoutType`; Compose recommends the one with `navigationSuiteType`,

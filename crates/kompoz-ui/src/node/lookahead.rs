@@ -597,7 +597,8 @@ impl LookaheadPassDelegate {
 
     fn on_intrinsics_queried(&self) {
         let node = self.node();
-        node.request_lookahead_remeasure(false, true);
+        // (asked for a content's needs, its intrinsics users aren't told, as the main pass's)
+        node.request_lookahead_remeasure(false, !crate::layout::asking_content_needs());
         if let Some(parent) = node.parent()
             && node.intrinsics_usage_by_parent.get() == UsageByParent::NotUsed
         {
@@ -755,19 +756,31 @@ impl IntrinsicMeasurable for LookaheadPassDelegate {
     }
     fn min_intrinsic_width(&self, height: i32) -> i32 {
         self.on_intrinsics_queried();
-        self.outer_lookahead().min_intrinsic_width(height)
+        let node = self as *const LookaheadPassDelegate as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 4, height, || {
+            self.outer_lookahead().min_intrinsic_width(height)
+        })
     }
     fn max_intrinsic_width(&self, height: i32) -> i32 {
         self.on_intrinsics_queried();
-        self.outer_lookahead().max_intrinsic_width(height)
+        let node = self as *const LookaheadPassDelegate as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 5, height, || {
+            self.outer_lookahead().max_intrinsic_width(height)
+        })
     }
     fn min_intrinsic_height(&self, width: i32) -> i32 {
         self.on_intrinsics_queried();
-        self.outer_lookahead().min_intrinsic_height(width)
+        let node = self as *const LookaheadPassDelegate as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 6, width, || {
+            self.outer_lookahead().min_intrinsic_height(width)
+        })
     }
     fn max_intrinsic_height(&self, width: i32) -> i32 {
         self.on_intrinsics_queried();
-        self.outer_lookahead().max_intrinsic_height(width)
+        let node = self as *const LookaheadPassDelegate as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 7, width, || {
+            self.outer_lookahead().max_intrinsic_height(width)
+        })
     }
 }
 

@@ -35,6 +35,7 @@ mod fluid_values;
 mod hysteresis;
 // (Kotlin's toString() of its enums: `cargo xtask kotlin-index` writes it)
 mod kotlin_names;
+mod navigation;
 mod policy;
 mod reflow;
 mod scaling;
@@ -43,6 +44,7 @@ mod targets;
 pub use adaptive_row::{AdaptiveRow, Overflow, items_to_hide, wrap_lines};
 pub use fluid_values::{fluid, fluid_dp_at, fluid_fraction, fluid_sp, fluid_sp_at, fluid_value};
 pub use hysteresis::{BreakpointHysteresis, current_smooth_window_size_class, remember_breakpoint_index};
+pub use navigation::smooth_navigation_suite_type;
 pub use policy::{SmoothScalingDefaults, SmoothScalingPolicy, TargetInput, WindowMinSize};
 pub use reflow::{ReflowModifiers, is_reflow_jump};
 pub use scaling::{LocalSmoothScaling, SmoothScaling, SmoothScalingInfo};
@@ -53,6 +55,6 @@ pub mod prelude {
     pub use crate::{
         AdaptiveRow, LocalSmoothScaling, Overflow, ReflowModifiers, SmoothScaling, SmoothScalingDefaults,
         SmoothScalingPolicy, TargetInput, TargetModifiers, WindowMinSize, current_smooth_window_size_class, fluid,
-        fluid_sp, remember_breakpoint_index,
+        fluid_sp, remember_breakpoint_index, smooth_navigation_suite_type,
     };
 }

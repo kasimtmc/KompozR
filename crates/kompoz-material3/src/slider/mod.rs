@@ -545,7 +545,11 @@ fn SliderImpl(
                 track_offset_y = (slider_height - track_placeable.height()) / 2;
             }
 
-            state.update_dimensions(slider_width, slider_height);
+            // (KompozR's: the real measure's alone — an intrinsic one, a parent asking a size, changes no state the
+            // slider's layout reads, which would measure it again)
+            if !scope.is_intrinsic() {
+                state.update_dimensions(slider_width, slider_height);
+            }
 
             let state = state.clone();
             scope.layout(slider_width, slider_height, move |p| {
@@ -722,9 +726,11 @@ fn RangeSliderImpl(
                 .max(start_thumb_placeable.height() - 2 * start_track_padding)
                 .max(end_thumb_placeable.height() - 2 * end_track_padding);
 
-            state.set_total_width(slider_width);
-
-            state.update_min_max_px();
+            // (KompozR's: the real measure's alone, as the slider's)
+            if !scope.is_intrinsic() {
+                state.set_total_width(slider_width);
+                state.update_min_max_px();
+            }
 
             let track_offset_x = start_thumb_placeable.width() / 2 - start_track_padding;
             let track_corner_size = track_corner_size_of(&track_placeable);

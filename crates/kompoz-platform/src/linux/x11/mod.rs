@@ -2176,6 +2176,10 @@ impl Platform for X11Platform {
         }
     }
 
+    fn grows_to_min_size(&self) -> bool {
+        true
+    }
+
     fn set_always_on_top(&mut self, on_top: bool) {
         if self.window() != NONE {
             self.ask_wm_state(on_top, self.shared.atoms._NET_WM_STATE_ABOVE, NONE);
@@ -2451,6 +2455,9 @@ impl Platform for X11Window {
     }
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.on().set_min_size(size);
+    }
+    fn grows_to_min_size(&self) -> bool {
+        true
     }
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);

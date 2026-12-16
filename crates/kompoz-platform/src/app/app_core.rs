@@ -590,9 +590,22 @@ impl<P: Platform> AppCore<P> {
         }
         let point_to_px = self.point_to_px;
         let screen = self.platform.screen_size();
+        self.content_min.borrow_mut().set_screen(screen, point_to_px);
         let change = self.content_min.borrow_mut().take_change(point_to_px, screen);
         if let Some(size) = change {
             self.platform.set_min_size(size);
+            // (a floating window under its new least size grows to it: the size the user can't drag it under)
+            if let Some((w, h)) = size
+                && self.platform.grows_to_min_size()
+                && self.platform.window_placement() == Some(WindowPlacement::Floating)
+            {
+                let (pw, ph) = self.platform.pixel_size();
+                let scale = if point_to_px > 0.0 { point_to_px } else { 1.0 };
+                let (cw, ch) = ((pw as f32 / scale).round() as i32, (ph as f32 / scale).round() as i32);
+                if cw < w || ch < h {
+                    self.platform.set_window_size(cw.max(w), ch.max(h));
+                }
+            }
         }
     }
 
@@ -3203,6 +3216,9 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         self.content_min.borrow_mut().set(owner, size);
+    }
+    fn screen_size(&self) -> Option<IntSize> {
+        self.content_min.borrow().screen_px()
     }
 }
 

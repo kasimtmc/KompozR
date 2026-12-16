@@ -293,25 +293,28 @@ fn TabRowImpl(
                     let tab_row_height =
                         tab_measurables.iter().fold(0, |max, curr| curr.max_intrinsic_height(tab_width).max(max));
 
-                    scope.set_tab_positions(
-                        tab_measurables
-                            .iter()
-                            .enumerate()
-                            .map(|(index, measurable)| {
-                                let mut content_width =
-                                    m.to_dp(measurable.max_intrinsic_width(tab_row_height).min(tab_width) as f32);
-                                content_width = content_width - HorizontalTextPadding * 2.0;
-                                // Enforce minimum touch target of 24.dp
-                                let indicator_width = max_dp(content_width, Dp(24.0));
+                    // (KompozR's: an intrinsic measurement — a window's least size asked — measures with what it
+                    // is asked, maybe unbounded: the indicator follows the real layout's positions alone)
+                    let positions: Vec<TabPosition> = tab_measurables
+                        .iter()
+                        .enumerate()
+                        .map(|(index, measurable)| {
+                            let mut content_width =
+                                m.to_dp(measurable.max_intrinsic_width(tab_row_height).min(tab_width) as f32);
+                            content_width = content_width - HorizontalTextPadding * 2.0;
+                            // Enforce minimum touch target of 24.dp
+                            let indicator_width = max_dp(content_width, Dp(24.0));
 
-                                TabPosition::new(
-                                    m.to_dp(tab_width as f32) * index as f32,
-                                    m.to_dp(tab_width as f32),
-                                    indicator_width,
-                                )
-                            })
-                            .collect(),
-                    );
+                            TabPosition::new(
+                                m.to_dp(tab_width as f32) * index as f32,
+                                m.to_dp(tab_width as f32),
+                                indicator_width,
+                            )
+                        })
+                        .collect();
+                    if !m.is_intrinsic() {
+                        scope.set_tab_positions(positions);
+                    }
 
                     let tab_placeables: Vec<Placeable> = tab_measurables
                         .iter()
@@ -486,7 +489,10 @@ fn scrollable_tab_row_policy(key: ScrollableTabRowKey) -> Rc<dyn MultiContentMea
                 tab_position
             })
             .collect();
-        scope.set_tab_positions(positions.clone());
+        // (KompozR's: not from an intrinsic measurement, as above)
+        if !m.is_intrinsic() {
+            scope.set_tab_positions(positions.clone());
+        }
 
         let selected = &positions[selected_tab_index as usize];
         let indicator_placeables: Vec<Placeable> = indicator_measurables
@@ -609,7 +615,12 @@ impl LayoutModifierNode for TabIndicatorOffsetNode {
         constraints: Constraints,
     ) -> MeasureResult {
         let tab_positions = self.tab_positions_state.value();
-        if tab_positions.is_empty() {
+        if tab_positions.is_empty() || scope.is_intrinsic() {
+            // (KompozR's: asked for an intrinsic size, it measures what it holds, its animations left alone)
+            if scope.is_intrinsic() {
+                let placeable = measurable.measure(constraints);
+                return scope.layout(placeable.width(), placeable.height(), move |p| p.place(&placeable, 0, 0));
+            }
             return scope.layout(0, 0, |_| {});
         }
         let selected = tab_positions[self.selected_tab_index as usize];

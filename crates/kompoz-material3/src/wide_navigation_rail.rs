@@ -199,7 +199,10 @@ fn WideNavigationRailLayout(
                     content();
                 },
                 measure_policy = measure_policy(move |scope, measurables, constraints| {
-                    let height = constraints.max_height;
+                    // (an unbounded height — an intrinsic measurement's — is worked out from the items below:
+                    // KompozR's, where Compose's layout would be out of range)
+                    let bounded = constraints.has_bounded_height();
+                    let height = if bounded { constraints.max_height } else { constraints.min_height };
                     let mut items_count = measurables.len();
                     let mut actual_expanded_min_width = constraints.min_width;
                     let actual_min_width = if constraints.min_width == 0 {
@@ -293,6 +296,19 @@ fn WideNavigationRailLayout(
                     let arrangement = arrangement.clone();
                     let top_padding = scope.round_to_px(content_padding.calculate_top_padding());
                     let bottom_padding = scope.round_to_px(content_padding.calculate_bottom_padding());
+                    let height = if bounded {
+                        height
+                    } else {
+                        let header = header_placeable
+                            .as_ref()
+                            .filter(|h| h.height() > 0)
+                            .map_or(0, |h| h.height() + header_padding);
+                        let items = items_placeables.as_ref().map_or(0, |items| {
+                            items.iter().map(Placeable::height).sum::<i32>()
+                                + spaced_by * (items.len() as i32 - 1).max(0)
+                        });
+                        constraints.constrain_height(header + items)
+                    };
                     scope.layout(width, height, move |p| {
                         let mut header_offset = 0;
                         if let Some(header_placeable) = header_placeable.as_ref().filter(|h| h.height() > 0) {

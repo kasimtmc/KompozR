@@ -1646,6 +1646,10 @@ impl Platform for MacWindow {
         }
     }
 
+    fn grows_to_min_size(&self) -> bool {
+        true
+    }
+
     fn set_always_on_top(&mut self, on_top: bool) {
         if let Some(window) = self.window() {
             window.setLevel(if on_top { NSFloatingWindowLevel } else { NSNormalWindowLevel });

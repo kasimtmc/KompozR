@@ -17,6 +17,8 @@ pub(crate) struct ContentMin {
     changed: bool,
     /// What the platform was given last (points; none: no least size).
     applied: Option<(i32, i32)>,
+    /// The screen's size, px, as last told (what a `SmoothScaling` shows whole only what fits on).
+    screen_px: Option<IntSize>,
 }
 
 impl ContentMin {
@@ -61,6 +63,19 @@ impl ContentMin {
         Some(wanted)
     }
 
+    /// The screen is `screen` points (none: not told), `point_to_px` px a point.
+    pub fn set_screen(&mut self, screen: Option<(i32, i32)>, point_to_px: f32) {
+        let scale = if point_to_px > 0.0 { point_to_px } else { 1.0 };
+        self.screen_px = screen
+            .filter(|(w, h)| *w > 0 && *h > 0)
+            .map(|(w, h)| IntSize::new((w as f32 * scale).round() as i32, (h as f32 * scale).round() as i32));
+    }
+
+    /// The screen's size, px (none: not told).
+    pub fn screen_px(&self) -> Option<IntSize> {
+        self.screen_px
+    }
+
     /// Given again at the next chance (a window opened anew: its platform window knows none).
     pub fn reapply(&mut self) {
         self.applied = None;
@@ -93,5 +108,8 @@ mod tests {
         m.take_change(1.0, None);
         m.reapply();
         assert_eq!(m.take_change(1.0, None), Some(Some((10, 10))), "a new window given it again");
+        assert_eq!(m.screen_px(), None);
+        m.set_screen(Some((1280, 800)), 1.5);
+        assert_eq!(m.screen_px(), Some(IntSize::new(1920, 1200)), "the screen in px");
     }
 }

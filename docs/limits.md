@@ -1022,8 +1022,31 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   every frame came at the size the window was given (none stretched or cut), 12–14 ms after it was asked for (median).
   Windows and macOS compile (their cross targets) but haven't been dragged by hand yet; GNOME's Mutter and other X11
   window managers that don't honour `_NET_WM_SYNC_REQUEST` keep showing the old frame until the next one, as before.
-- The window's minimum height is the content's at the window's current width; a narrower window can need more
-  height, which is given as the width shrinks. The browser has no minimum window size: there the content scrolls.
+- The window's least size is worked out from the screen shown, once after each layout pass (a walk of the laid-out
+  tree, no measuring): its width as the min intrinsic width with labels on one line, its height so that each
+  vertical scroller's content shows whole as if scrolled to its start, no floating button covering it. What it can't
+  read is taken by its min intrinsics alone: lazy lists (they scroll by nature), content outside any scroller, a
+  scroller whose content would need more than 90% of the screen's height (it scrolls by nature too), and what a
+  `SubcomposeLayout` other than the Scaffold's and the navigation suite's composes. The height is the one needed at the
+  window's current width (a narrower window can need more, which is given as the width shrinks: the window's least
+  height follows its width as it is dragged). The least size is found for the screen shown: another screen of the app finds its own when it is shown.
+- The least size follows a change of the content once it has settled: a node it asked asking to be measured again
+  (an animation, a lazy list scrolling, another screen shown) has it worked out again 200 ms (of frame time) later,
+  at most five times a second, never at every frame; a new window size has it at once. The content's intrinsics
+  are asked then, each node once (its cost grows with the screen's node count; not yet measured in a release build).
+- The content's intrinsics asked for the least size change nothing: what a layout writes as it measures for one (a
+  tab row's positions, a slider's width) is discarded, in a snapshot never applied. A layout with other side effects
+  in its measure (a coroutine launched, a cache of its own) must leave them to the real measure
+  (`MeasureScope.isIntrinsic`), as Material 3's tab rows, sliders and text fields do. Where the content may wrap (the
+  layout's least size, what a window smaller than it scrolls by), a default minimum size (`defaultMinSize`: a text
+  field's 280 dp) counts for nothing, as it yields to its parent; the window's least width keeps it.
+- A floating window under its new least size is grown to it (Wayland, X11, Windows, macOS). Android has no least
+  window size an app can set (a window there is the system's, split-screen and freeform included): the content
+  scrolls when the window is smaller. The browser has none either: the canvas fills the page and the content scrolls.
+- The navigation's change of form glides only in `NavigationSuiteScaffold` under a `SmoothScaling`; Material 3's
+  `NavigationBar`, `NavigationRail` and the drawers switched by an app's own `if` change at once (wrap the change in
+  `Modifier.smoothReflow()` for their content to glide). `smoothNavigationSuiteType` knows a navigation suite's own
+  sizes (a 64 dp bar, a 96 dp collapsed and a 220 dp expanded rail); its labels may make an expanded rail wider.
 - `smoothReflow` tells a layout's own move from the window's resizing by the container sizes of the last 50 ms: an
   instant resize followed within 50 ms by a toggle of the layout is taken as part of the resize and not animated.
 - `AdaptiveRow` has no weights (`Modifier.weight`); its `Overflow.Menu` composes the hidden items again inside the

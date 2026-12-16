@@ -987,6 +987,8 @@ impl KompozHost {
                 self.owner.measure_and_layout();
                 laid_out = true;
                 self.owner.dispatch_on_positioned_callbacks();
+                // (what waited for the pass to end: a SmoothScaling reading where its content was laid out)
+                self.owner.run_layout_completed_listeners();
                 self.process_focus_invalidations();
                 for focus in self.owner.focus_owners() {
                     focus.prune();

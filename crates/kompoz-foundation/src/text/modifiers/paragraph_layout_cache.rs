@@ -334,6 +334,22 @@ impl ParagraphLayoutCache {
         ceil_to_int_px(self.set_layout_direction(layout_direction).min_intrinsic_width())
     }
 
+    /// Its min intrinsic width as a content's needs (stage 19, `kompoz_ui::layout::content_needs_text_width`): its
+    /// whole line where it is a label (at most a readable line long) and labels are asked unwrapped, else as
+    /// Compose's.
+    pub(crate) fn content_needs_min_width(&mut self, layout_direction: LayoutDirection) -> i32 {
+        let min = self.min_intrinsic_width(layout_direction);
+        if kompoz_ui::layout::content_needs_label_limit().is_none() {
+            return min;
+        }
+        let max = self.max_intrinsic_width(layout_direction);
+        let density = self.density.expect("kompoz: a density to lay text out in");
+        let (style, resolver) = (self.style.clone(), self.font_family_resolver.clone());
+        kompoz_ui::layout::content_needs_text_width(min, max, || {
+            super::layout_utils::zero_width(&style, layout_direction, density, &resolver)
+        })
+    }
+
     /// The width past which the text gets no shorter (Compose's maxIntrinsicWidth).
     pub(crate) fn max_intrinsic_width(&mut self, layout_direction: LayoutDirection) -> i32 {
         ceil_to_int_px(self.set_layout_direction(layout_direction).max_intrinsic_width())

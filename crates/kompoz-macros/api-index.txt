@@ -573,6 +573,8 @@ kompoz-platform/app_core kompozable Content r crates/kompoz-platform/tests/app_c
 * super ContentPaddingScopeExt - ContentPaddingScope
 * super ContentPainterElement - ModifierNodeElement
 * super ContentPainterNode - ModifierNode
+* super ContentRoleElement - ModifierNodeElement
+* super ContentRoleNode - ModifierNode
 * kompozable ContentSegmentedListItem rddddddddddr crates/kompoz-material3/src/list_item.rs
 * lambdas ContentSegmentedListItem 12/11:content:F0 crates/kompoz-material3/src/list_item.rs
 * fn ContentTransform rrdd crates/kompoz-animation/src/animated_content.rs
@@ -902,6 +904,7 @@ kompoz-platform/drag_display kompozable DragApp - crates/kompoz-platform/tests/d
 * lambdas DrawerState 2/1:confirm_state_change:V1 crates/kompoz-material3/src/navigation_drawer.rs
 * super DrawerValue - Saveable
 * super DrawingContext - MeasuringContext
+kompoz-scaling/minimum kompozable Drawn rrr crates/kompoz-scaling/tests/minimum.rs
 * super DropTargetElement - ModifierNodeElement
 * kompozable DropdownMenu rrdddddddddr crates/kompoz-material3/src/menu_desktop.rs
 * lambdas DropdownMenu 12/1:on_dismiss_request:F0,11:content:F0 crates/kompoz-material3/src/menu_desktop.rs
@@ -2701,6 +2704,7 @@ kompoz-runtime/macros lambdas Scaffold 4/0:top_bar:f0,1:bottom_bar:f0,2:floating
 kompoz-runtime/macros kompozable ScaffoldExample - crates/kompoz-runtime/tests/macros.rs
 * kompozable ScaffoldLayout rrrrrrr crates/kompoz-material3/src/scaffold.rs
 * lambdas ScaffoldLayout 7/1:top_bar:F0,2:content:F1,3:snackbar:F0,4:fab:F0,6:bottom_bar:F0 crates/kompoz-material3/src/scaffold.rs
+* super ScaffoldLayoutPolicy - MeasurePolicy
 kompoz-material3/search_bar kompozable ScaffoldOfList rrrrr crates/kompoz-material3/tests/search_bar.rs
 kompoz-material3/snackbars_tooltips kompozable ScaffoldWithCoroutinesSnackbar r crates/kompoz-material3/tests/snackbars_tooltips.rs
 kompoz-material3/snackbars_tooltips kompozable ScaffoldWithCustomSnackbar - crates/kompoz-material3/tests/snackbars_tooltips.rs
@@ -2787,6 +2791,9 @@ kompoz-material3/tabs kompozable ScrollingFancyIndicatorContainerTabs - crates/k
 kompoz-material3/tabs kompozable ScrollingPrimaryTextTabs - crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/tabs kompozable ScrollingSecondaryTextTabs - crates/kompoz-material3/tests/tabs.rs
 kompoz-material3/tabs kompozable ScrollingTextTabs - crates/kompoz-material3/tests/tabs.rs
+* super ScrollsAlongElement - ModifierNodeElement
+* super ScrollsAlongNode - LayoutModifierNode
+* super ScrollsAlongNode - ModifierNode
 * kompozable SearchBar rrddddd crates/kompoz-material3/src/search_bar.rs
 * lambdas SearchBar 7/1:input_field:F0 crates/kompoz-material3/src/search_bar.rs
 * super SearchBarAnimatedShape - Shape
@@ -2935,6 +2942,7 @@ kompoz-navigation3/navigation3 kompozable SharedCats r crates/kompoz-navigation3
 * lambdas SheetStateSkipping 6/1:positional_threshold:V0,2:velocity_threshold:V0,4:confirm_value_change:V1 crates/kompoz-material3/src/sheet_defaults.rs
 * super SheetValue - Saveable
 * super SheetWindowInsets - CustomWindowInsets
+kompoz-scaling/minimum kompozable Shell rrr crates/kompoz-scaling/tests/minimum.rs
 * super ShimmerElement - ModifierNodeElement
 * super ShimmerNode - DrawModifierNode
 * super ShimmerNode - GlobalPositionAwareModifierNode
@@ -3036,6 +3044,8 @@ kompoz-runtime/macros lambdas Slotted 3/1:top:f0,2:bottom:f0 crates/kompoz-runti
 * kompozable SmoothScaling ddr crates/kompoz-scaling/src/scaling.rs
 * lambdas SmoothScaling 3/2:content:F0 crates/kompoz-scaling/src/scaling.rs
 * fn SmoothScalingPolicy dddddddddddd crates/kompoz-scaling/src/policy.rs
+guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs
+guide-examples/layout lambdas SmoothShell 1/0:on_add:F0 docs/guide/examples/rs/layout/smooth_shell.rs
 * kompozable Snackbar dddddddddr crates/kompoz-material3/src/snackbar.rs
 * lambdas Snackbar 10/9:content:F0 crates/kompoz-material3/src/snackbar.rs
 * super SnackbarData - KtClassOf
@@ -3804,6 +3814,7 @@ kompoz-runtime/macros method add rd crates/kompoz-runtime/tests/macros.rs Steps
 * method advance_time_until dr crates/kompoz-test/src/lib.rs MainClock
 * method-lambdas advance_time_until 2/1:condition:v0 crates/kompoz-test/src/lib.rs MainClock
 * kompozable affix_opacity rr crates/kompoz-material3/src/internal/text_field_impl.rs
+* lambdas after_layout 2/1:f:F0 crates/kompoz-ui/src/layout/content_needs.rs
 * method-lambdas align_by 1/0:line:v1 crates/kompoz-foundation/src/layout/scope.rs Modifier as LayoutScopeModifiers
 * method-lambdas align_items_by 1/0:alignment_line_block:V1 crates/kompoz-foundation/src/layout/flex_box.rs FlexBoxConfigScope
 * method-lambdas align_self_by 1/0:alignment_line_block:V1 crates/kompoz-foundation/src/layout/flex_box.rs FlexConfigScope
@@ -4087,6 +4098,7 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * kompozable container_dp_size - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
 * method container_size_of rd crates/kompoz-material3/src/floating_action_button_menu.rs ToggleFloatingActionButtonDefaults
 * lambdas content_needs_scroll_axis 1/0:child:v0 crates/kompoz-ui/src/layout/content_needs.rs
+* lambdas content_needs_text_width 3/2:zero:v0 crates/kompoz-ui/src/layout/content_needs.rs
 * method content_padding dddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults
 * method content_padding_for rdd crates/kompoz-material3/src/button.rs ButtonDefaults
 * method content_padding_for rdd crates/kompoz-material3/src/toggle_button.rs ElevatedToggleButtonDefaults
@@ -5472,6 +5484,7 @@ kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modif
 * fn slide_out_vertically dd crates/kompoz-animation/src/enter_exit.rs
 * lambdas slide_out_vertically 2/1:target_offset_y:V1 crates/kompoz-animation/src/enter_exit.rs
 * method small_container_size d crates/kompoz-material3/src/icon_button_defaults.rs IconButtonDefaults
+* kompozable smooth_navigation_suite_type d crates/kompoz-scaling/src/navigation.rs
 * method smooth_reflow d crates/kompoz-scaling/src/reflow.rs Modifier as ReflowModifiers
 * method smooth_scroll rdd crates/kompoz-test/src/input.rs MouseInjectionScope
 * fn snap d crates/kompoz-animation/src/spec.rs
@@ -5721,8 +5734,10 @@ kompoz-runtime/macros fn top_app_bar_colors dd crates/kompoz-runtime/tests/macro
 * lambdas with_timeout_or_null 2/1:block:s1 crates/kompoz-coroutines/src/scope.rs
 * method-lambdas with_timeout_or_null 2/1:block:s1 crates/kompoz-ui/src/input/suspending.rs AwaitPointerEventScope
 * method-lambdas with_tts_annotation 2/1:block:v1 crates/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
+* lambdas with_unwrapped_labels 2/1:f:v0 crates/kompoz-ui/src/layout/content_needs.rs
 * method-lambdas with_url_annotation 2/1:block:v1 crates/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
 * method-lambdas with_viewport 2/0:content:F0 crates/kompoz-test/src/lib.rs KompozTestRule
+* method-lambdas with_writes_discarded 1/0:block:v0 crates/kompoz-runtime/src/snapshot.rs Snapshot
 * lambdas without_read_observation 1/0:f:v0 crates/kompoz-runtime/src/read.rs
 * method-lambdas without_read_observation 1/0:block:v0 crates/kompoz-runtime/src/snapshot.rs Snapshot
 * method wrap_content_height dd crates/kompoz-foundation/src/layout/size.rs Modifier as SizeModifiers

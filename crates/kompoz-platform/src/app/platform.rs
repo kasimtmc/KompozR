@@ -484,6 +484,12 @@ pub trait Platform {
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         let _ = size;
     }
+    /// (stage 19) Whether a floating window smaller than the least size just given is grown to it by the app core
+    /// (`set_window_size`): a desktop's (no system grows a window by its minimum alone); not a headless one, whose
+    /// size its tests and scripts set, nor the web's (the page scrolls its canvas).
+    fn grows_to_min_size(&self) -> bool {
+        false
+    }
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;

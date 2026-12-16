@@ -304,6 +304,9 @@ impl MeasureResult {
         alignment_lines: Vec<(AlignmentLine, i32)>,
         placement_block: impl Fn(&PlacementScope) + 'static,
     ) -> MeasureResult {
+        // (stage 19: asked for a content's needs, a layout taking all of an unbounded side is held within range)
+        let width = super::content_needs::content_needs_size(width).unwrap_or(width);
+        let height = super::content_needs::content_needs_size(height).unwrap_or(height);
         assert!(
             width & !0xFF_FFFF == 0 && height & !0xFF_FFFF == 0,
             "kompoz: Size({width} x {height}) is out of range. Each dimension must be between 0 and 16777215."
@@ -690,13 +693,14 @@ fn default_intrinsic<P: MeasurePolicy + ?Sized>(
     let mapped: Vec<DefaultIntrinsicMeasurable> =
         measurables.iter().map(|m| DefaultIntrinsicMeasurable { measurable: *m, min_max, side }).collect();
     let refs: Vec<&dyn Measurable> = mapped.iter().map(|m| m as &dyn Measurable).collect();
+    let unbounded = super::content_needs::content_needs_unbounded();
     let constraints = match side {
-        Side::Width => Constraints::new(0, Constraints::Infinity, 0, size),
-        Side::Height => Constraints::new(0, size, 0, Constraints::Infinity),
+        Side::Width => Constraints::new(0, unbounded, 0, size),
+        Side::Height => Constraints::new(0, size, 0, unbounded),
     };
     let result = policy.measure(&scope.for_intrinsics(), &refs, constraints);
-    match side {
+    super::content_needs::content_needs_measured(match side {
         Side::Width => result.width,
         Side::Height => result.height,
-    }
+    })
 }
