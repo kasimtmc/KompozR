@@ -599,6 +599,14 @@ impl<P: Platform> AppCore<P> {
         self.content_min.borrow_mut().set_screen(screen, point_to_px);
         let change = self.content_min.borrow_mut().take_change(point_to_px, screen);
         if let Some(size) = change {
+            // (`KOMPOZ_LEAST_WINDOW_LOG=1`: each least size told, in points — what a test opening a real window reads
+            // to ask for one the platform allows)
+            if std::env::var_os("KOMPOZ_LEAST_WINDOW_LOG").is_some_and(|v| v == "1") {
+                match size {
+                    Some((w, h)) => eprintln!("kompoz: least window: {w}x{h}"),
+                    None => eprintln!("kompoz: least window: none"),
+                }
+            }
             self.platform.set_min_size(size);
             // (a floating window under its new least size grows to it: the size the user can't drag it under)
             if let Some((w, h)) = size

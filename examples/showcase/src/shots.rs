@@ -27,11 +27,42 @@ use std::time::{Duration, Instant};
 /// The window's size in dp (the program's first size: `WINDOW_WIDTH` × `WINDOW_HEIGHT`).
 pub const WINDOW_WIDTH: i32 = 440;
 pub const WINDOW_HEIGHT: i32 = 900;
-/// The real-window tests' window (dp): a desktop window the showcase lets the user make. Its least window (from its
-/// content: about 559 × 832 on Windows, 556 wide on macOS) is a desktop window's floor, the 440 of the headless shots
-/// (a phone's screen, which has none) under it; still compact, so the navigation is the bar.
-pub const DESKTOP_WIDTH: i32 = 580;
+/// The real-window tests' window at least (dp): a desktop window the showcase lets the user make, the navigation a
+/// collapsed rail on each screen they shoot. Its least window (from its content: the home screen's about 559 × 832 on
+/// Windows, the Material screen's 640 wide — its long labels on one line, up to the readable line's 75 characters —
+/// and taller) is a desktop window's floor, the 440 of the headless shots (a phone's screen, which has none) under it.
+/// Between the two (a medium window under 760) the navigation is a rail beside the home screen and a bar under the
+/// Material screen: the tests take a window the rail fits in beside both ([`desktop_size`]).
+pub const DESKTOP_WIDTH: i32 = 800;
 pub const DESKTOP_HEIGHT: i32 = 900;
+/// The room a collapsed rail takes beside the content, with the size classes' margin (dp): what a window needs past
+/// the content's least width for the rail (`smoothNavigationSuiteType`'s 96 + 24).
+pub const RAIL_ROOM: i32 = 96 + 24;
+/// The collapsed rail's width (dp), and the middle of its items' icons (x; y from the app's top, 68 dp apart).
+pub const RAIL_WIDTH: i32 = 96;
+pub const RAIL_TAB_X: i32 = 48;
+pub const RAIL_TAB_TOP: i32 = 65;
+pub const RAIL_TAB_STEP: i32 = 68;
+
+/// The largest least window a run's log told (points; `KOMPOZ_LEAST_WINDOW_LOG=1`'s "kompoz: least window: W×H"
+/// lines): the size its window grew to.
+pub fn least_window(log: &str) -> Option<(i32, i32)> {
+    log.lines()
+        .filter_map(|l| l.split("kompoz: least window: ").nth(1))
+        .filter_map(|s| {
+            let (w, h) = s.trim().split_once('x')?;
+            Some((w.parse().ok()?, h.parse().ok()?))
+        })
+        .reduce(|a: (i32, i32), b| (a.0.max(b.0), a.1.max(b.1)))
+}
+
+/// The real-window tests' window (dp): [`DESKTOP_WIDTH`] × [`DESKTOP_HEIGHT`], or larger where the least window the
+/// screens shot need (`least`, from a headless run of the same script: [`least_window`]) asks: as tall (the window
+/// would grow to it), wide enough for the rail beside the content ([`RAIL_ROOM`]).
+pub fn desktop_size(least: Option<(i32, i32)>) -> (i32, i32) {
+    let (w, h) = least.unwrap_or((0, 0));
+    (DESKTOP_WIDTH.max(w + RAIL_ROOM), DESKTOP_HEIGHT.max(h))
+}
 /// The window's menu bar as KompozR draws it (kompoz-platform's MENU_BAR_HEIGHT, dp): headless and on Linux it is
 /// drawn across the window's top, the app below it. Where the platform shows its own menu (Windows', macOS's) the
 /// headless run it is compared with is told so (`KOMPOZ_HEADLESS_MENU_BAR=native`): [`APP_TOP`] 0 there.
@@ -147,12 +178,29 @@ pub fn script(config: Config, screen: Screen, app_top: i32) -> String {
 
 /// The same with `pages` of a paged screen shot (its first ones).
 pub fn script_with(config: Config, screen: Screen, app_top: i32, pages: usize) -> String {
-    script_sized(config, screen, app_top, pages, (WINDOW_WIDTH, WINDOW_HEIGHT))
+    script_sized(config, screen, app_top, pages, (WINDOW_WIDTH, WINDOW_HEIGHT), false)
 }
 
-/// The same in a window of `size` (dp: the real-window tests' [`DESKTOP_WIDTH`] × [`DESKTOP_HEIGHT`]).
-pub fn script_sized(config: Config, screen: Screen, app_top: i32, pages: usize, size: (i32, i32)) -> String {
+/// The same in a window of `size` (dp: the real-window tests' [`desktop_size`]), the navigation the bar or (`rail`)
+/// the collapsed rail.
+pub fn script_sized(
+    config: Config,
+    screen: Screen,
+    app_top: i32,
+    pages: usize,
+    size: (i32, i32),
+    rail: bool,
+) -> String {
     let (width, height) = size;
+    // (the navigation's item `i`, and where a drag of the page starts: in its margin, past a rail)
+    let tab = |i: i32| {
+        if rail {
+            (RAIL_TAB_X, app_top + RAIL_TAB_TOP + RAIL_TAB_STEP * i)
+        } else {
+            (tab_x(i, width), height - TAB_FROM_BOTTOM)
+        }
+    };
+    let drag_x = DRAG_X + if rail { RAIL_WIDTH } else { 0 };
     let mut s = String::new();
     // (Headless, a window's points are its pixels: at scale 2 it is made twice as many, to hold the same dp.)
     let k = config.scale as i32;
@@ -160,22 +208,22 @@ pub fn script_sized(config: Config, screen: Screen, app_top: i32, pages: usize, 
     if config.dark {
         let _ = write!(s, "click {} {}; wait 40; ", MOON.0 + width - WINDOW_WIDTH, MOON.1 + app_top);
     }
-    let tab_y = height - TAB_FROM_BOTTOM;
     match screen {
         Screen::Home => {
-            let _ = write!(s, "wait 30; shot 00.png; click {} {tab_y}; wait 60; shot list.png; ", tab_x(1, width));
+            let (x, y) = tab(1);
+            let _ = write!(s, "wait 30; shot 00.png; click {x} {y}; wait 60; shot list.png; ");
         }
         Screen::Item | Screen::Places => s.push_str("wait 60; shot 00.png; "),
         Screen::Material | Screen::Components => {
-            let tab = tab_x(if screen == Screen::Material { 3 } else { 2 }, width);
-            let _ = write!(s, "click {tab} {tab_y}; wait 60; shot 00.png; ");
+            let (x, y) = tab(if screen == Screen::Material { 3 } else { 2 });
+            let _ = write!(s, "click {x} {y}; wait 60; shot 00.png; ");
             for page in 1..pages {
                 let from = DRAG_FROM + app_top;
-                let _ = write!(s, "down {DRAG_X} {from}; wait 1; ");
+                let _ = write!(s, "down {drag_x} {from}; wait 1; ");
                 for k in 1..=DRAG / 50 {
-                    let _ = write!(s, "move {DRAG_X} {}; wait 1; ", from - 50 * k);
+                    let _ = write!(s, "move {drag_x} {}; wait 1; ", from - 50 * k);
                 }
-                let _ = write!(s, "wait 6; up {DRAG_X} {}; wait 60; shot {page:02}.png; ", from - DRAG);
+                let _ = write!(s, "wait 6; up {drag_x} {}; wait 60; shot {page:02}.png; ", from - DRAG);
             }
         }
     }

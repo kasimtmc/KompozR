@@ -15,11 +15,30 @@ mod on_macos {
     const PAGES: usize = 2;
 
     /// The headless test's script (shots::script) for the Material tab's first pages, in a desktop window the showcase
-    /// allows (`DESKTOP_WIDTH`: its least window is wider than the headless shots' 440): the window made its size, the
+    /// allows (`size`: its least window is wider than the headless shots' 440): the window made that size, the
     /// theme switched for a dark run, the tab opened, each page shot (the app at the window's top: the platform's own
     /// menu bar is outside it).
-    fn script(config: Config) -> String {
-        shots::script_sized(config, Screen::Material, 0, PAGES, (DESKTOP_WIDTH, DESKTOP_HEIGHT))
+    fn script(config: Config, size: (i32, i32)) -> String {
+        shots::script_sized(config, Screen::Material, 0, PAGES, size, true)
+    }
+
+    /// The window's size for `config`'s run: the desktop one, or larger where the least window its screens need (a
+    /// headless run of the script telling it, at that size: the least height follows the width) asks.
+    fn size(config: Config) -> (i32, i32) {
+        let probe = dir(&format!("{}-least", config.name()));
+        let mut size = (DESKTOP_WIDTH, DESKTOP_HEIGHT);
+        for _ in 0..3 {
+            let least = shots::least_window(&run(&probe, &script(config, size), true));
+            let next = shots::desktop_size(least);
+            println!("{}: the least window {least:?} at {size:?}", config.name());
+            if next == size {
+                break;
+            }
+            size = next;
+        }
+        // (a medium window: from 840 the rail is the expanded one)
+        assert!(size.0 < 840 - 24, "{size:?}: no collapsed rail there");
+        size
     }
 
     /// The showcase run by `script` in `dir`, headless or in its window; its stderr.
@@ -36,6 +55,7 @@ mod on_macos {
         let mut child = command
             .current_dir(dir)
             .env("KOMPOZ_SCRIPT", script)
+            .env("KOMPOZ_LEAST_WINDOW_LOG", "1")
             .env("KOMPOZ_SCALE", "1")
             .env("KOMPOZ_LANGUAGE", "tr")
             .env("KOMPOZ_LAYOUT_DIRECTION", "ltr")
@@ -80,7 +100,8 @@ mod on_macos {
 
     pub fn the_showcase_runs_in_a_window() {
         for config in [Config { dark: false, scale: 1 }, Config { dark: true, scale: 1 }] {
-            let script = script(config);
+            let size = size(config);
+            let script = script(config, size);
             let (window, headless) = (dir(&format!("{}-window", config.name())), dir(&config.name()));
             let log = run(&headless, &script, true);
             assert!(!log.contains("GPU validation"), "validation errors:\n{log}");
@@ -92,12 +113,7 @@ mod on_macos {
                 let name = format!("{page:02}.png");
                 let w = Picture::load(&window.join(&name)).unwrap_or_else(|| panic!("{name} in the window's run"));
                 let h = Picture::load(&headless.join(&name)).unwrap_or_else(|| panic!("{name} in the headless run"));
-                assert_eq!(
-                    (w.width, w.height),
-                    (DESKTOP_WIDTH, DESKTOP_HEIGHT),
-                    "{}: {name}: the window's size",
-                    config.name()
-                );
+                assert_eq!((w.width, w.height), size, "{}: {name}: the window's size", config.name());
                 assert_eq!((w.width, w.height), (h.width, h.height), "{name}");
                 let differ = w.rgba.chunks(4).zip(h.rgba.chunks(4)).filter(|(a, b)| a != b).count();
                 assert_eq!(differ, 0, "{}: {name}: {differ} pixels differ ({})", config.name(), window.display());
