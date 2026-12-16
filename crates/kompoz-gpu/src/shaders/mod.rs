@@ -1,5 +1,5 @@
 //! The renderer's shaders (`shaders/*.slang`, C++ Kompoz's as they are, hwui's stretch, and video's), compiled by `cargo xtask shaders` for every
-//! backend: SPIR-V 1.3 (Vulkan 1.1; without its debug instructions), MSL (Metal) and WGSL (WebGPU), committed in
+//! backend: SPIR-V 1.3 (Vulkan 1.1; without its debug instructions), MSL (Metal), WGSL (WebGPU) and HLSL (Direct3D 11), committed in
 //! `generated/` with what the generated module includes of them ([`ShaderSource`]s and each shader's version); and
 //! what the shaders read, laid out as they read it ([`layout`]'s instances, uniforms and constants).
 
@@ -15,12 +15,13 @@ pub use layout::*;
 use std::fmt;
 
 /// One entry point's code on every backend (what a device's shader code is made from): SPIR-V as Slang wrote it
-/// (less its debug instructions), MSL and WGSL source, and its entry point's name (the same on every backend).
+/// (less its debug instructions), MSL, WGSL and HLSL source (Direct3D 11's, compiled at run time), and its entry point's name (the same on every backend).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ShaderSource {
     pub spirv: &'static [u8],
     pub msl: &'static str,
     pub wgsl: &'static str,
+    pub hlsl: &'static str,
     pub entry: &'static str,
 }
 
@@ -53,11 +54,12 @@ impl fmt::Debug for ShaderSource {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "ShaderSource({}: {} B SPIR-V, {} B MSL, {} B WGSL)",
+            "ShaderSource({}: {} B SPIR-V, {} B MSL, {} B WGSL, {} B HLSL)",
             self.entry,
             self.spirv.len(),
             self.msl.len(),
-            self.wgsl.len()
+            self.wgsl.len(),
+            self.hlsl.len()
         )
     }
 }
@@ -99,6 +101,11 @@ mod tests {
             assert!(s.msl.contains(s.entry) && s.wgsl.contains(&format!("fn {}(", s.entry)), "{s:?}");
             // WGSL bound as the WebGPU backend binds it.
             assert!(s.wgsl.starts_with("diagnostic(off, derivative_uniformity);\n"), "{s:?}");
+            // HLSL as the Direct3D 11 backend compiles it: its uniforms at b0, no constant buffer of Slang's for the
+            // specialization constants, no sampler handed to Load.
+            assert!(s.hlsl.contains(&format!(" {}(", s.entry)) && !s.hlsl.contains("globalParams"), "{s:?}");
+            assert!(!s.hlsl.contains("_sampler_0, int3("), "{s:?}");
+            assert!(!s.hlsl.contains("cbuffer uniforms_0 : register(b1)"), "{s:?}");
             // No debug instructions (OpSource…OpLine, OpNoLine, OpModuleProcessed) nor NonSemantic sets.
             let mut at = 5;
             while at < words.len() {
@@ -111,6 +118,9 @@ mod tests {
         assert!(PRIMITIVES_FS.wgsl.contains("@binding(0) @group(0) var<uniform> "));
         assert!(PRIMITIVES_FS.wgsl.contains("@binding(11) @group(0) var texture5_texture_0 : texture_2d<f32>;"));
         assert!(PRIMITIVES_FS.wgsl.contains("@binding(12) @group(0) var texture5_sampler_0 : sampler;"));
+        assert!(PRIMITIVES_FS.hlsl.contains("#define KOMPOZ_CONSTANT_5 int(0x1ff)"));
+        assert!(PRIMITIVES_FS.hlsl.contains("Texture2D<float4 > texture5_texture_0 : register(t5);"));
+        assert!(PRIMITIVES_VS.hlsl.contains(" : KZ11;") && !PRIMITIVES_VS.hlsl.contains(" : KZ12;"));
         assert_eq!([PRIMITIVES_VS.entry, PRIMITIVES_VS_MESH.entry, PRIMITIVES_FS.entry], ["vs", "vsMesh", "fs"]);
         let versions = [PRIMITIVES_VERSION, PATH_VERSION, EFFECTS_VERSION, STRETCH_VERSION, VIDEO_VERSION, VERSION];
         assert!(versions.iter().enumerate().all(|(i, v)| !versions[..i].contains(v)));

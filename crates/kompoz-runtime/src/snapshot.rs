@@ -13,7 +13,7 @@
 //! }).unwrap();
 //! ```
 //!
-//! Threads: on the UI thread (the one the hosts run on, [`set_ui_thread`]) states are read without a lock.
+//! Threads: on the UI thread (the one the hosts run on, [`set_ui_thread`]: one at most) states are read without a lock.
 //! Any other thread may write them (each write applied at once, or with others in `with_mutable_snapshot`) and
 //! reads them under the lock, or in a snapshot of its own.
 //!
@@ -482,7 +482,8 @@ static TELLING: ReentrantMutex<()> = ReentrantMutex::new(());
 
 static VIEW: AtomicPtr<GlobalView> = AtomicPtr::new(ptr::null_mut()); // null: first_view()
 static GLOBAL_DIRTY: AtomicBool = AtomicBool::new(false);
-static UI_THREAD: OnceLock<ThreadId> = OnceLock::new();
+/// The UI thread, and its name for a warning ([`set_ui_thread`]).
+static UI_THREAD: OnceLock<(ThreadId, String)> = OnceLock::new();
 
 fn global_write_observer() -> &'static Mutex<Option<Arc<dyn Fn() + Send + Sync>>> {
     static O: Mutex<Option<Arc<dyn Fn() + Send + Sync>>> = Mutex::new(None);
@@ -509,15 +510,41 @@ fn load_view(order: std::sync::atomic::Ordering) -> &'static GlobalView {
     if v.is_null() { first_view() } else { unsafe { &*v } }
 }
 
+/// Whether this is the UI thread: the one [`set_ui_thread`] made it. None before it is called: every thread reads
+/// under the lock then, and nothing is freed — what the UI thread alone does without the lock (reading, writing in
+/// place, freeing what no one reads) would race on two threads (states read by one as another frees them).
 fn on_ui_thread() -> bool {
-    UI_THREAD.get().is_none_or(|t| *t == std::thread::current().id())
+    UI_THREAD.get().is_some_and(|(t, _)| *t == std::thread::current().id())
 }
 
-/// Makes this thread the UI thread: the one the hosts run on, which reads states without the lock and frees
-/// what no one reads. The first call decides; later ones do nothing.
+/// A thread as a warning names it: its name and id.
+fn thread_label(thread: &std::thread::Thread) -> String {
+    format!("\"{}\" ({:?})", thread.name().unwrap_or("unnamed"), thread.id())
+}
+
+/// Makes this thread the UI thread: the one the hosts run on, which reads states without the lock and frees what no
+/// one reads. The platforms make their main thread it as the app starts, before the app's code runs (`App::new`, the
+/// Android library's load, the web's start), and a host the thread it is made on; a test runner calls it first.
+/// Until it is called there is none (every thread reads under the lock). The first call decides: called again on
+/// the same thread it does nothing; on another (a second UI thread: a host made on a worker, say) it is ignored —
+/// that thread reads under the lock — with a warning the first time, naming both threads, and a panic in debug builds.
 pub fn set_ui_thread() {
     let _g = lock();
-    let _ = UI_THREAD.set(std::thread::current().id());
+    let me = std::thread::current();
+    let (owner, owner_label) = UI_THREAD.get_or_init(|| (me.id(), thread_label(&me)));
+    if *owner == me.id() {
+        return;
+    }
+    let message = format!(
+        "kompoz: set_ui_thread on thread {} ignored: {owner_label} is the UI thread (the first call decides; this \
+         thread reads states under the lock)",
+        thread_label(&me)
+    );
+    static WARNED: AtomicBool = AtomicBool::new(false);
+    if !WARNED.swap(true, Relaxed) {
+        eprintln!("{message}");
+    }
+    debug_assert!(false, "{message}");
 }
 
 /// Whether the global snapshot has writes not applied yet (a frame is wanted to tell them).

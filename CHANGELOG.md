@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Direct3D 11 on Windows
+
+- A Direct3D 11 backend in `kompoz-gpu` beside Vulkan, with everything Vulkan draws (paths, clips, layers, effects,
+  shadows, stretch, text and colour glyphs, images in their colour spaces and HDR, meshes, read-backs), the same
+  goldens passing: feature level 11_0 or later on a GPU, else WARP; a DXGI flip-model swapchain (HDR10 and scRGB
+  while Windows' HDR is on, the content's HDR10 metadata told), DirectComposition under native video layers (its
+  shared textures drawn into directly), video frames from Windows' decoders shared without a copy (NV12, P010 and
+  RGB), GPU timing, the debug layer (`KOMPOZ_GPU_VALIDATION=1`), and a device Windows removes (TDR, a driver update)
+  made again with the window drawn again. Its shaders are HLSL that `cargo xtask shaders` writes from the Slang
+  sources (committed, checked by `--check`), compiled at run time by Windows' `d3dcompiler_47.dll` and kept in the
+  app's pipeline cache.
+- Choosing the GPU backend: `App::gpu_backend(GpuBackend, GpuFallback)` and Kotlin's `application(gpuBackend =
+  GpuBackend.Direct3D11, gpuFallback = GpuFallback.Fail)` (also `singleWindowApplication`): `Auto` (Vulkan on a GPU
+  with a Vulkan driver, else Direct3D 11 on the GPU or WARP, then lavapipe), `Vulkan`, `Direct3D11`, `Software` (WARP,
+  then lavapipe); `GpuFallback.Auto` (the default) or `Fail` when the choice can't be had. `active_gpu()` and
+  `active_gpu_name()` (Kotlin's `activeGpuName()`) say what draws. `KOMPOZ_GPU=d3d11|vulkan|software|auto` overrides,
+  `KOMPOZ_GPU_BLOCK` tries the known-bad-driver list's path.
+- `cargo xtask windows-dist … --gpu-backend auto|vulkan|d3d11|software`: a package built for one backend; a Direct3D
+  11 one ships no lavapipe or Vulkan loader.
+- The showcase: `--gpu-backend <name>`, and what draws it in its about dialog (F1).
+
 ### Smooth scaling
 
 - `kompoz-scaling` (in the facade's prelude; Kotlin's `plyg.kompozr.scaling`), KompozR's own, beside Compose's APIs:

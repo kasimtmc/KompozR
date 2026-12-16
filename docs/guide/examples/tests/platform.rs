@@ -26,6 +26,7 @@ mod kotlin {
     kompoz_file!("kt/platform/clipboard.kt");
     kompoz_file!("kt/platform/clipboard_watch.kt");
     kompoz_file!("kt/platform/single_instance.kt");
+    kompoz_file!("kt/platform/gpu_backend.kt");
     kompoz_file!("kt/platform/dragdrop.kt");
     kompoz_file!("kt/platform/files.kt");
     kompoz_file!("kt/platform/authentication.kt");
@@ -56,6 +57,8 @@ mod desktop_services;
 mod dragdrop;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/gpu_backend.rs"]
+mod gpu_backend;
 #[path = "../rs/platform/haptics.rs"]
 mod haptics;
 #[path = "../rs/platform/media_engine.rs"]
@@ -473,6 +476,20 @@ fn single_instance_kotlin() {
 }
 fn single_instance_rust() {
     launched_again(kompozable_lambda!(|| single_instance::OpenedFiles()));
+}
+
+/// What draws the app, named (in a test: nothing has started a window's renderer, so the name is empty).
+fn drawn_with(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.wait_for_idle();
+    rule.on_node_with(kompoz::test::has_text("Drawn with:", true, false), false).assert_exists();
+}
+
+fn gpu_backend_kotlin() {
+    drawn_with(kompozable_lambda!(|| kotlin::DrawnWith()));
+}
+fn gpu_backend_rust() {
+    drawn_with(kompozable_lambda!(|| gpu_backend::DrawnWith()));
 }
 
 fn clipboard_kotlin() {
@@ -1002,6 +1019,8 @@ guide_examples::checks!(
     clipboard_watch_rust,
     single_instance_kotlin,
     single_instance_rust,
+    gpu_backend_kotlin,
+    gpu_backend_rust,
     haptics_kotlin,
     haptics_rust,
     qr_kotlin,

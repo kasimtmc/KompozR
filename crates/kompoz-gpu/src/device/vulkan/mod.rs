@@ -27,6 +27,8 @@ mod texture;
 mod timing;
 
 pub use ash;
+#[cfg(windows)]
+pub(crate) use loader::has_hardware_device;
 
 use self::alloc::GpuAllocator;
 use self::frame::{FRAMES_IN_FLIGHT, Frame};
@@ -178,7 +180,7 @@ impl VulkanDevice {
     /// system can't have one. `KOMPOZ_GPU_VALIDATION=1` turns the validation layer on, `KOMPOZ_GPU_DEVICE=<part of a
     /// name>` picks the GPU.
     pub fn new(surface: Surface) -> Result<VulkanDevice, String> {
-        let Surface { mut vulkan, drawable_size, pipeline_cache, transparent } = surface;
+        let Surface { mut vulkan, drawable_size, pipeline_cache, transparent, .. } = surface;
         let sink = vulkan.as_mut().and_then(|v| v.frame_sink.take());
         let instance = Instance::new(vulkan)?;
         let presents = instance.surface_fn.is_some();

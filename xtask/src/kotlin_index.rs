@@ -120,8 +120,9 @@ const API_CRATES: &[&str] = &[
 ];
 
 /// Crates of which only some modules are Kotlin's (by crate, the modules' paths): kompoz-platform's app entry
-/// (stage 15: `application`, `singleWindowApplication`), not the platforms under it.
-const API_MODULES: &[(&str, &[&str])] = &[("kompoz-platform", &["app::entry"])];
+/// (stage 15: `application`, `singleWindowApplication`), not the platforms under it; (stage 19) kompoz-gpu's choice
+/// of graphics API (`GpuBackend`, `GpuFallback`), not the renderer.
+const API_MODULES: &[(&str, &[&str])] = &[("kompoz-platform", &["app::entry"]), ("kompoz-gpu", &["device::choice"])];
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
     let packages = packages(root)?;

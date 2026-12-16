@@ -56,6 +56,8 @@ fn started(slot: &Slot, scale: ContentScale) -> AppCore<HeadlessPlatform> {
         args: vec!["test".into()],
         single_instance: false,
         gpu_priority: GpuPriority::Auto,
+        gpu_backend: Default::default(),
+        gpu_fallback: Default::default(),
     };
     let (slot, scale) = (slot.clone(), scale.clone());
     let content = kompozable_lambda!(move || Player(slot.clone(), scale.clone()));

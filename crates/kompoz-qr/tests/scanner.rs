@@ -1,5 +1,6 @@
 //! QrScanner on a camera of the test's: the permission asked, the rationale and the settings, the camera started
-//! while resumed, each code read once while it stays in view, cancel.
+//! while resumed, each code read once while it stays in view, cancel. One after the other on one thread, made the UI
+//! thread (`harness = false`), as the UI runs.
 
 use kompoz_graphics::colorspace::ColorSpaces;
 use kompoz_graphics::{ImageBitmap, ImageBitmapConfig};
@@ -139,7 +140,6 @@ impl Screen {
     }
 }
 
-#[test]
 fn it_asks_and_reads_each_code_once_while_in_view() {
     let s = screen(CameraPermission::NotDetermined, CameraPermission::Granted);
     assert_eq!(s.camera.asked.get(), 1);
@@ -158,7 +158,6 @@ fn it_asks_and_reads_each_code_once_while_in_view() {
     assert_eq!(*s.results.borrow(), ["airlink://pair?k=42", "airlink://pair?k=42", "second"]);
 }
 
-#[test]
 fn the_camera_runs_while_resumed() {
     let s = screen(CameraPermission::Granted, CameraPermission::Granted);
     assert_eq!(s.camera.asked.get(), 0);
@@ -172,7 +171,6 @@ fn the_camera_runs_while_resumed() {
     assert_eq!(s.camera.started.get(), 2);
 }
 
-#[test]
 fn after_a_no_it_says_why_and_asks_again() {
     let s = screen(CameraPermission::Denied, CameraPermission::Granted);
     assert_eq!(s.camera.asked.get(), 0);
@@ -184,7 +182,6 @@ fn after_a_no_it_says_why_and_asks_again() {
     assert!(s.camera.running.get());
 }
 
-#[test]
 fn after_a_no_for_good_it_opens_the_settings_and_looks_again_on_resume() {
     let s = screen(CameraPermission::DeniedPermanently, CameraPermission::DeniedPermanently);
     s.rule.on_node_with_text("Open settings").perform_click();
@@ -197,7 +194,6 @@ fn after_a_no_for_good_it_opens_the_settings_and_looks_again_on_resume() {
     assert!(s.camera.running.get());
 }
 
-#[test]
 fn cancel_and_close_call_on_cancel() {
     let s = screen(CameraPermission::Denied, CameraPermission::Denied);
     s.rule.on_node_with_text("Cancel").perform_click();
@@ -206,7 +202,6 @@ fn cancel_and_close_call_on_cancel() {
     assert_eq!(s.cancels.get(), 2);
 }
 
-#[test]
 fn without_a_camera_it_says_so() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         QrScanner(|_: QrScanResult| {}, || {}, strings = QrScannerStrings::english());
@@ -214,7 +209,6 @@ fn without_a_camera_it_says_so() {
     rule.on_node_with_text("There is no camera to scan with.").assert_exists();
 }
 
-#[test]
 fn a_camera_refused_at_its_start_is_a_no_for_good_until_the_app_resumes() {
     let (rule, camera) = {
         let rule = KompozTestRule::new(kompozable_lambda!(|| {}));
@@ -236,4 +230,40 @@ fn a_camera_refused_at_its_start_is_a_no_for_good_until_the_app_resumes() {
     rule.set_lifecycle_state(LifecycleState::Resumed);
     rule.wait_for_idle();
     assert!(camera.running.get());
+}
+
+fn main() {
+    set_ui_thread();
+    let tests: &[(&str, fn())] = &[
+        ("it_asks_and_reads_each_code_once_while_in_view", it_asks_and_reads_each_code_once_while_in_view),
+        ("the_camera_runs_while_resumed", the_camera_runs_while_resumed),
+        ("after_a_no_it_says_why_and_asks_again", after_a_no_it_says_why_and_asks_again),
+        (
+            "after_a_no_for_good_it_opens_the_settings_and_looks_again_on_resume",
+            after_a_no_for_good_it_opens_the_settings_and_looks_again_on_resume,
+        ),
+        ("cancel_and_close_call_on_cancel", cancel_and_close_call_on_cancel),
+        ("without_a_camera_it_says_so", without_a_camera_it_says_so),
+        (
+            "a_camera_refused_at_its_start_is_a_no_for_good_until_the_app_resumes",
+            a_camera_refused_at_its_start_is_a_no_for_good_until_the_app_resumes,
+        ),
+    ];
+    let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    let mut failed = Vec::new();
+    for (name, test) in tests {
+        if !filters.is_empty() && !filters.iter().any(|f| name.contains(f.as_str())) {
+            continue;
+        }
+        if std::panic::catch_unwind(test).is_err() {
+            failed.push(*name);
+            println!("FAILED {name}");
+        } else {
+            println!("ok     {name}");
+        }
+    }
+    println!("\n{} failed", failed.len());
+    if !failed.is_empty() {
+        std::process::exit(1);
+    }
 }

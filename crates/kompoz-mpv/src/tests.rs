@@ -311,90 +311,106 @@ mod composable {
 
     #[test]
     fn mpvs_frames_are_drawn_as_content_at_the_pictures_size() {
-        let (rule, s) = fake_state();
-        fake::fake(handle(&s)).props.insert("fake-color".into(), MpvNode::Int64(0x00ff00));
-        player(&rule, s.clone(), ContentScale::Fit, MpvSurfaceType::Texture);
-        rule.wait_for_idle();
-        assert!(rule.draw().drawn_images.is_empty(), "nothing before a video");
-        s.load("/videos/clip.mkv");
-        assert!(settle(&rule, || !rule.draw().drawn_images.is_empty()), "the frame is drawn");
-        let canvas = rule.draw();
-        // 640 × 360 fitted in 200 × 100: 178 × 100, centred — mpv drew at that size.
-        let image = &canvas.drawn_images[0];
-        assert_eq!((image.width(), image.height()), (178, 100));
-        // (mpv's frame itself in the bitmap: the renderer uploads and draws it)
-        let frame = image.video_frame().expect("mpv's frame");
-        assert_eq!(first_pixel(&frame), [0, 255, 0, 255], "mpv's pixels");
-        assert_eq!(canvas.image_destinations[0], Rect::new(11.0, 0.0, 189.0, 100.0));
-        assert_eq!(s.video_output(), "mpv's software renderer");
-        assert_eq!(fake::fake(handle(&s)).props.get("vo"), Some(&MpvNode::String("libmpv".into())));
-        // Gone: no output (mpv plays on). Then Crop: the picture filling the box, drawn past it (clipped).
-        rule.set_content(kompozable_lambda!(|| {}));
-        rule.wait_for_idle();
-        assert_eq!(fake::fake(handle(&s)).props.get("vo"), Some(&MpvNode::String("null".into())), "no output after");
-        assert_eq!(s.video_output(), "");
-        player(&rule, s.clone(), ContentScale::Crop, MpvSurfaceType::Texture);
-        assert!(settle(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.width() == 200)));
-        let canvas = rule.draw();
-        // (200 × 113 centred in 100: half of the 13 past it above, rounded as the layout rounds)
-        assert_eq!(canvas.image_destinations[0], Rect::new(0.0, -6.0, 200.0, 107.0));
-        drop(rule);
-        s.dispose();
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            let (rule, s) = fake_state();
+            fake::fake(handle(&s)).props.insert("fake-color".into(), MpvNode::Int64(0x00ff00));
+            player(&rule, s.clone(), ContentScale::Fit, MpvSurfaceType::Texture);
+            rule.wait_for_idle();
+            assert!(rule.draw().drawn_images.is_empty(), "nothing before a video");
+            s.load("/videos/clip.mkv");
+            assert!(settle(&rule, || !rule.draw().drawn_images.is_empty()), "the frame is drawn");
+            let canvas = rule.draw();
+            // 640 × 360 fitted in 200 × 100: 178 × 100, centred — mpv drew at that size.
+            let image = &canvas.drawn_images[0];
+            assert_eq!((image.width(), image.height()), (178, 100));
+            // (mpv's frame itself in the bitmap: the renderer uploads and draws it)
+            let frame = image.video_frame().expect("mpv's frame");
+            assert_eq!(first_pixel(&frame), [0, 255, 0, 255], "mpv's pixels");
+            assert_eq!(canvas.image_destinations[0], Rect::new(11.0, 0.0, 189.0, 100.0));
+            assert_eq!(s.video_output(), "mpv's software renderer");
+            assert_eq!(fake::fake(handle(&s)).props.get("vo"), Some(&MpvNode::String("libmpv".into())));
+            // Gone: no output (mpv plays on). Then Crop: the picture filling the box, drawn past it (clipped).
+            rule.set_content(kompozable_lambda!(|| {}));
+            rule.wait_for_idle();
+            assert_eq!(
+                fake::fake(handle(&s)).props.get("vo"),
+                Some(&MpvNode::String("null".into())),
+                "no output after"
+            );
+            assert_eq!(s.video_output(), "");
+            player(&rule, s.clone(), ContentScale::Crop, MpvSurfaceType::Texture);
+            assert!(settle(&rule, || rule.draw().drawn_images.first().is_some_and(|i| i.width() == 200)));
+            let canvas = rule.draw();
+            // (200 × 113 centred in 100: half of the 13 past it above, rounded as the layout rounds)
+            assert_eq!(canvas.image_destinations[0], Rect::new(0.0, -6.0, 200.0, 107.0));
+            drop(rule);
+            s.dispose();
+        });
     }
 
     #[test]
     fn a_native_layer_where_there_is_none_is_content() {
-        let (rule, s) = fake_state();
-        player(&rule, s.clone(), ContentScale::Fit, MpvSurfaceType::NativeLayer);
-        s.load("/videos/clip.mkv");
-        assert!(settle(&rule, || !rule.draw().drawn_images.is_empty()), "drawn as content: no layer headless");
-        drop(rule);
-        s.dispose();
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            let (rule, s) = fake_state();
+            player(&rule, s.clone(), ContentScale::Fit, MpvSurfaceType::NativeLayer);
+            s.load("/videos/clip.mkv");
+            assert!(settle(&rule, || !rule.draw().drawn_images.is_empty()), "drawn as content: no layer headless");
+            drop(rule);
+            s.dispose();
+        });
     }
 
     #[test]
     fn one_player_at_a_time_shows_a_states_video() {
-        let (rule, s) = fake_state();
-        let (a, b) = (s.clone(), s.clone());
-        rule.set_content(kompozable_lambda!(move || {
-            Row(content = {
-                let (a, b) = (a.clone(), b.clone());
-                move || {
-                    MpvPlayer(a.clone(), modifier = Modifier.size_wh(100.dp(), 100.dp()));
-                    MpvPlayer(b.clone(), modifier = Modifier.size_wh(100.dp(), 100.dp()));
-                }
-            });
-        }));
-        s.load("/videos/clip.mkv");
-        assert!(settle(&rule, || !rule.draw().drawn_images.is_empty()));
-        std::thread::sleep(Duration::from_millis(100));
-        rule.wait_for_idle();
-        assert_eq!(rule.draw().drawn_images.len(), 1, "the first only");
-        drop(rule);
-        s.dispose();
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            let (rule, s) = fake_state();
+            let (a, b) = (s.clone(), s.clone());
+            rule.set_content(kompozable_lambda!(move || {
+                Row(content = {
+                    let (a, b) = (a.clone(), b.clone());
+                    move || {
+                        MpvPlayer(a.clone(), modifier = Modifier.size_wh(100.dp(), 100.dp()));
+                        MpvPlayer(b.clone(), modifier = Modifier.size_wh(100.dp(), 100.dp()));
+                    }
+                });
+            }));
+            s.load("/videos/clip.mkv");
+            assert!(settle(&rule, || !rule.draw().drawn_images.is_empty()));
+            std::thread::sleep(Duration::from_millis(100));
+            rule.wait_for_idle();
+            assert_eq!(rule.draw().drawn_images.len(), 1, "the first only");
+            drop(rule);
+            s.dispose();
+        });
     }
 
     #[test]
     fn where_mpv_isnt_its_place_says_why_and_a_preview_what_it_is() {
-        let s = MpvPlayerState::unavailable(MpvError::Unavailable { message: "libmpv isn't installed".into() });
-        let rule = KompozTestRule::empty();
-        player(&rule, s, ContentScale::Fit, MpvSurfaceType::Texture);
-        rule.wait_for_idle();
-        assert_eq!(rule.drawn_texts(), ["libmpv isn't installed"]);
-        drop(rule);
-        let (rule, s) = fake_state();
-        let s2 = s.clone();
-        rule.set_content(kompozable_lambda!(move || {
-            let s = s2.clone();
-            kompoz_runtime::KompozitionLocalProvider(&[LocalInspectionMode.provides(true)], move || {
-                MpvPlayer(s.clone());
-            });
-        }));
-        rule.wait_for_idle();
-        assert_eq!(rule.drawn_texts(), ["MpvPlayer (preview)"]);
-        assert!(fake::fake(handle(&s)).render.is_none(), "nothing drawn by mpv in a preview");
-        drop(rule);
-        s.dispose();
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            let s = MpvPlayerState::unavailable(MpvError::Unavailable { message: "libmpv isn't installed".into() });
+            let rule = KompozTestRule::empty();
+            player(&rule, s, ContentScale::Fit, MpvSurfaceType::Texture);
+            rule.wait_for_idle();
+            assert_eq!(rule.drawn_texts(), ["libmpv isn't installed"]);
+            drop(rule);
+            let (rule, s) = fake_state();
+            let s2 = s.clone();
+            rule.set_content(kompozable_lambda!(move || {
+                let s = s2.clone();
+                kompoz_runtime::KompozitionLocalProvider(&[LocalInspectionMode.provides(true)], move || {
+                    MpvPlayer(s.clone());
+                });
+            }));
+            rule.wait_for_idle();
+            assert_eq!(rule.drawn_texts(), ["MpvPlayer (preview)"]);
+            assert!(fake::fake(handle(&s)).render.is_none(), "nothing drawn by mpv in a preview");
+            drop(rule);
+            s.dispose();
+        });
     }
 }
 
@@ -610,22 +626,25 @@ fn real_mpv_draws_into_dmabufs_the_renderer_imports() {
 
 #[test]
 fn real_mpv_events_reach_the_ui_thread_by_themselves() {
-    let Some(_one) = real() else {
-        return;
-    };
-    let rule = kompoz_test::KompozTestRule::empty();
-    let api = crate::ffi::load().unwrap();
-    let options: BTreeMap<String, String> =
-        [("ao", "null")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    let s = MpvPlayerState::with_api(api, &options, Dispatcher::try_main().as_ref());
-    s.load("av://lavfi:testsrc2=size=320x180:rate=25:duration=3");
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while s.duration() < 2.9 && Instant::now() < deadline {
-        rule.wait_for_idle();
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(s.duration() > 2.9, "duration {} (mpv's events not read on the UI thread)", s.duration());
-    s.dispose();
+    // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+    kompoz_test::on_the_ui_thread(|| {
+        let Some(_one) = real() else {
+            return;
+        };
+        let rule = kompoz_test::KompozTestRule::empty();
+        let api = crate::ffi::load().unwrap();
+        let options: BTreeMap<String, String> =
+            [("ao", "null")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let s = MpvPlayerState::with_api(api, &options, Dispatcher::try_main().as_ref());
+        s.load("av://lavfi:testsrc2=size=320x180:rate=25:duration=3");
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while s.duration() < 2.9 && Instant::now() < deadline {
+            rule.wait_for_idle();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(s.duration() > 2.9, "duration {} (mpv's events not read on the UI thread)", s.duration());
+        s.dispose();
+    });
 }
 
 #[cfg(target_os = "linux")]

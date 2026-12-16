@@ -44,18 +44,21 @@ pub static QUAD_VERTEX: ShaderCode = ShaderCode {
     spirv: include_bytes!("shaders/quad.vert.spv"),
     msl: include_str!("shaders/quad.vert.metal"),
     wgsl: include_str!("shaders/quad.wgsl"),
+    hlsl: include_str!("shaders/quad.hlsl"),
     entry: if MSL { "quad_vertex" } else { "main" },
 };
 pub static COLOR_FRAGMENT: ShaderCode = ShaderCode {
     spirv: include_bytes!("shaders/color.frag.spv"),
     msl: include_str!("shaders/color.frag.metal"),
     wgsl: include_str!("shaders/color.wgsl"),
+    hlsl: include_str!("shaders/color.hlsl"),
     entry: if MSL { "color_fragment" } else { "main" },
 };
 pub static TEXTURE_FRAGMENT: ShaderCode = ShaderCode {
     spirv: include_bytes!("shaders/texture.frag.spv"),
     msl: include_str!("shaders/texture.frag.metal"),
     wgsl: include_str!("shaders/texture.wgsl"),
+    hlsl: include_str!("shaders/texture.hlsl"),
     entry: if MSL { "texture_fragment" } else { "main" },
 };
 
@@ -393,6 +396,12 @@ pub fn render_by(
     Pixels { width: w, height: h, rgba }
 }
 
+/// The backend the tests draw with: `KOMPOZ_GPU`'s (`d3d11` on Windows: Direct3D 11, `KOMPOZ_GPU_SOFTWARE=1` its
+/// WARP), else the target's own.
+pub fn backend() -> device::Backend {
+    std::env::var("KOMPOZ_GPU").ok().and_then(|n| device::Backend::from_name(&n)).unwrap_or(device::NATIVE_BACKEND)
+}
+
 /// A device (one per process: the tests run in sequence on it), a renderer on it, and what the device tests draw
 /// with.
 pub struct Gpu {
@@ -406,7 +415,7 @@ impl Gpu {
     /// not if this system has none.
     pub fn start(pipeline_cache: Option<PathBuf>) -> Result<Gpu, String> {
         let surface = Surface { drawable_size: Some(Box::new(|| (64, 64))), pipeline_cache, ..Surface::default() };
-        let mut device = SharedDevice(Rc::new(RefCell::new(device::create(device::NATIVE_BACKEND, surface)?)));
+        let mut device = SharedDevice(Rc::new(RefCell::new(device::create(backend(), surface)?)));
         let pipelines = Pipelines::new(&mut device).ok_or("the test pipelines couldn't be made")?;
         let renderer = Renderer::new(Box::new(device.clone())).ok_or("the renderer couldn't be made")?;
         Ok(Gpu { pipelines, device, renderer })
