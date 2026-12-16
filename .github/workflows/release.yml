@@ -40,7 +40,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Vulkan on lavapipe, fonts, Flatpak's tools, rpmbuild, libmpv, the desktop files' validators
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers fonts-dejavu-core \
             libfontconfig1 flatpak flatpak-builder elfutils desktop-file-utils appstream rpm libarchive-tools \
             libmpv2
@@ -192,7 +192,7 @@ jobs:
       # (Chrome's WebGPU on SwiftShader goes through ANGLE's Vulkan: the loader, as the web-gpu job installs it)
       - name: Vulkan's loader for headless Chrome
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed in part (a runner's third-party list); installing from what it fetched"
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       - name: cargo xtask package web --check
         run: cargo xtask package web --check --out dist
