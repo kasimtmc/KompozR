@@ -108,6 +108,12 @@ const RGBA_BITMAP: u32 = 1 | (4 << 12);
 /// `kCGInterpolationHigh`.
 const INTERPOLATION_HIGH: i32 = 3;
 
+/// (Tests: each call to ImageIO and Core Graphics said as it is made, where CI's macOS traps.)
+#[cfg(test)]
+use tests::step as trace;
+#[cfg(not(test))]
+fn trace(_: &str) {}
+
 /// A Core Foundation object of ours (a +1 reference), released as it goes.
 struct Cf(*const c_void);
 
@@ -147,8 +153,10 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
     // SAFETY: CFData over `bytes` without a copy (kCFAllocatorNull: never freed by it), alive until the source and
     // every image of it are released at this function's end.
     let data = Cf::made(unsafe { CFDataCreateWithBytesNoCopy(null(), bytes.as_ptr(), length, kCFAllocatorNull) })?;
+    trace("CGImageSourceCreateWithData");
     // SAFETY: a source of the data (no options).
     let source = Cf::made(unsafe { CGImageSourceCreateWithData(data.0, null()) })?;
+    trace("CGImageSourceCopyPropertiesAtIndex");
     // SAFETY: the first image's properties (a +1 dictionary or null).
     let properties = Cf::made(unsafe { CGImageSourceCopyPropertiesAtIndex(source.0, 0, null()) })?;
     let side = |key: *const c_void| -> Option<i32> {
@@ -168,6 +176,7 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
         ((w + sample - 1) / sample, (h + sample - 1) / sample)
     };
     let (mut width, mut height) = target(full_width, full_height);
+    trace(&format!("{full_width} x {full_height} to {width} x {height}"));
     let image = if (width, height) == (full_width, full_height) {
         // SAFETY: the first image as stored (a +1 CGImage or null).
         unsafe { CGImageSourceCreateImageAtIndex(source.0, 0, null()) }
@@ -197,6 +206,7 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
         // SAFETY: the first image scaled down, as stored (no transform), decoded now (a +1 CGImage or null).
         unsafe { CGImageSourceCreateThumbnailAtIndex(source.0, 0, options.0) }
     };
+    trace(if image.is_null() { "no image" } else { "an image" });
     if image.is_null() {
         return None;
     }
@@ -209,6 +219,7 @@ fn decode_in_pool(bytes: &[u8], size: ImageRequestSize) -> Option<(ImageBitmap, 
         (width, height) = target(full_width, full_height);
     }
     let rgba = drawn(&image, width as usize, height as usize)?;
+    trace("drawn");
     Some((ImageBitmap::from_pixels(width, height, rgba)?, (full_width, full_height)))
 }
 
@@ -229,6 +240,7 @@ fn drawn(image: &Image, width: usize, height: usize) -> Option<Vec<u8>> {
             return None;
         }
         CGContextSetInterpolationQuality(context, INTERPOLATION_HIGH);
+        trace("CGContextDrawImage");
         CGContextDrawImage(context, CGRect { x: 0.0, y: 0.0, width: width as f64, height: height as f64 }, image.0);
         CGContextRelease(context);
     }
@@ -256,7 +268,7 @@ mod tests {
 
     /// What a test is doing, written to the process's stderr itself (not libtest's capture, lost where the process
     /// ends at a trap: an assertion of ImageIO's, a panic that can't unwind), with any panic, so the log says where.
-    fn step(text: &str) {
+    pub(super) fn step(text: &str) {
         use std::io::Write;
         static HOOK: std::sync::Once = std::sync::Once::new();
         HOOK.call_once(|| {
@@ -269,6 +281,9 @@ mod tests {
         let _ = writeln!(std::io::stderr().lock(), "macos::images: {text}");
     }
 
+    /// (One test at a time: the log's steps in order.)
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     fn box_size(side: i32) -> ImageRequestSize {
         ImageRequestSize { width: side, height: side, ..Default::default() }
     }
@@ -277,12 +292,13 @@ mod tests {
     /// whole and smaller, each side rounded up.
     #[test]
     fn pictures_are_decoded_smaller() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let heif_sizes = [(0, (800, 600)), (400, (400, 300)), (300, (400, 300)), (100, (100, 75))];
         let tiff_sizes = [(0, (301, 203)), (150, (151, 102)), (75, (76, 51))];
         for (name, bytes, full, sizes) in [
-            ("thumb.heic", THUMB_HEIC, (800, 600), &heif_sizes[..]),
-            ("thumb.avif", THUMB_AVIF, (800, 600), &heif_sizes[..]),
             ("gradient.tiff", GRADIENT, (301, 203), &tiff_sizes[..]),
+            ("thumb.avif", THUMB_AVIF, (800, 600), &heif_sizes[..]),
+            ("thumb.heic", THUMB_HEIC, (800, 600), &heif_sizes[..]),
         ] {
             for &(side, expected) in sizes {
                 step(&format!("{name} box {side}"));
@@ -297,7 +313,8 @@ mod tests {
     /// corner top left; and decoded smaller.
     #[test]
     fn a_turned_heif_is_decoded_as_stored() {
-        for (name, file) in [("turned.heic", TURNED_HEIC), ("turned.avif", TURNED_AVIF)] {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        for (name, file) in [("turned.avif", TURNED_AVIF), ("turned.heic", TURNED_HEIC)] {
             let variants = [(b"irot", 0), (b"irot", 1), (b"irot", 2), (b"irot", 3), (b"imir", 0), (b"imir", 1)];
             for (kind, value) in variants {
                 let mut bytes = file.to_vec();
@@ -326,6 +343,7 @@ mod tests {
     /// What nothing decodes is none.
     #[test]
     fn what_imageio_doesnt_read_is_none() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         step("not a picture");
         assert!(decode(b"not a picture at all", box_size(10)).is_none());
         step("no bytes");
