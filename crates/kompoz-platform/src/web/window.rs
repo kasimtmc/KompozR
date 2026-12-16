@@ -547,15 +547,6 @@ impl Platform for WebWindow {
         sys::set_canvas_size(width as f64, height as f64);
     }
 
-    /// (stage 19) The canvas's least size (CSS pixels, the web's points): the page scrolls where it is smaller.
-    fn set_min_size(&mut self, size: Option<(i32, i32)>) {
-        if !self.owns_canvas() {
-            return;
-        }
-        let (w, h) = size.unwrap_or((0, 0));
-        sys::set_canvas_min_size(w as f64, h as f64);
-    }
-
     /// The page's pointer as its media queries tell it (a fine one: a mouse or a touchpad, and a keyboard with it,
     /// as C++'s); a microphone and a camera as the page's devices list them.
     fn media(&mut self, probe: bool) -> MediaInfo {

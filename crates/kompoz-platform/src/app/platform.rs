@@ -480,7 +480,10 @@ pub trait Platform {
     }
     /// (stage 19) The least size the user can resize it to, in points, its content's (the window's frame added by
     /// the platform where it has one): what its content needs (`SmoothScaling`'s); none: no least size of the app's.
-    /// A window that isn't resizable keeps its size. Nothing where the system sizes the window (Android).
+    /// A window that isn't resizable keeps its size. Nothing where the system sizes the window (Android) or the
+    /// user's browser does (the web: the canvas fills the page whatever its size, and a `SmoothScaling` lays its
+    /// content out at what it needs and scrolls it where the page is smaller — a canvas kept wider than a phone's
+    /// page would scroll the whole page sideways).
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         let _ = size;
     }
