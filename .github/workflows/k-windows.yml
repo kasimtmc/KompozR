@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: The commit before the fix
         if: matrix.rev == 'before'
-        run: git fetch --depth=3 origin ${{ github.sha }} && git checkout HEAD~2 -- xtask/src/android/media.rs && git diff --stat HEAD
+        run: git fetch --depth=1 origin dce85fc883f65656e67420cbaf2e6d45591e1188 && git checkout FETCH_HEAD -- xtask/src && git diff --stat HEAD
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build xtask's tests
