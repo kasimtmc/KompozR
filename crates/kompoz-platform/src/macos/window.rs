@@ -769,6 +769,11 @@ impl WindowState {
         }
     }
 
+    /// Minimized (in the Dock): no frames until it is restored.
+    pub fn is_minimized(&self) -> bool {
+        self.minimized.get()
+    }
+
     pub fn minimized_changed(&self, minimized: bool) {
         if self.minimized.replace(minimized) != minimized {
             self.push(if minimized { Event::Minimized } else { Event::Restored });

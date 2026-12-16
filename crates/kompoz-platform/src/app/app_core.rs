@@ -2720,6 +2720,18 @@ impl<P: Platform> AppCore<P> {
         self.script.running() || self.virtual_clock.is_some()
     }
 
+    /// A window following the app's script in virtual time ([`set_virtual_clock`](Self::set_virtual_clock)).
+    pub fn follows_virtual_clock(&self) -> bool {
+        self.virtual_clock.is_some()
+    }
+
+    /// A window following the app's script in virtual time that hasn't had its frame at the time it was last given
+    /// yet: where windows frame at their display's pace, the root's next frame waits for it (one frame of the
+    /// window's each of the root's, as headless).
+    pub fn behind_virtual_clock(&self) -> bool {
+        self.virtual_clock.is_some_and(|t| self.last_frame_time != Some(t))
+    }
+
     /// Whether its script has commands it was handed and hasn't run yet (another core's "@Title: command"s).
     pub fn script_pending(&self) -> bool {
         self.script.next < self.script.commands.len()
