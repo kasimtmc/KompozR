@@ -55,6 +55,9 @@ fn path(env: &Env<'_>, bytes: JObject) -> Option<PathBuf> {
 /// (KompozRuntime's `ensureStarted`: an activity, the application, a service, a notification's button).
 pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint {
     guard("JNI_OnLoad", -1, || {
+        // (the thread loading the library is Android's UI thread: the one states are read on without the lock, made
+        // it before the app's code runs — its process hook, its services, its activity)
+        kompoz_runtime::set_ui_thread();
         crate::system::set_log_sink(Some(log_line));
         std::panic::set_hook(Box::new(|info| {
             log_error(&format!("kompoz: {info}\n{}", std::backtrace::Backtrace::force_capture()));

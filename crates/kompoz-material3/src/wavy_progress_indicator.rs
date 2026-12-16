@@ -440,55 +440,59 @@ mod tests {
 
     #[test]
     fn the_indeterminate_cycle_follows_the_motion_duration_scale() {
-        // A unit a millisecond while indeterminate; with animations off (a scale of 0) the cycle's infinite
-        // animation ends at once and the clock waits for them to be on again; it returns once not indeterminate.
-        let scale = mutable_state_of(1.0f32);
-        let indeterminate = mutable_state_of(true);
-        let clock = named_args!(float_animation_state(0.0));
-        let (frames, done) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(false)));
-        let (sc, ind, c, f, d) = (scale.clone(), indeterminate.clone(), clock.clone(), frames.clone(), done.clone());
-        let rule = KompozTestRule::empty();
-        rule.main_clock().set_auto_advance(false);
-        rule.set_content(kompozable_lambda!(move || {
-            let sc = sc.clone();
-            let context =
-                current_effect_coroutine_context().plus_element(MotionDurationScale::from_fn(move || sc.get()));
-            let (ind, c, f, d) = (ind.clone(), c.clone(), f.clone(), d.clone());
-            KompozitionLocalProvider(&[LocalEffectCoroutineContext.provides_unequal(context)], move || {
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            // A unit a millisecond while indeterminate; with animations off (a scale of 0) the cycle's infinite
+            // animation ends at once and the clock waits for them to be on again; it returns once not indeterminate.
+            let scale = mutable_state_of(1.0f32);
+            let indeterminate = mutable_state_of(true);
+            let clock = named_args!(float_animation_state(0.0));
+            let (frames, done) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(false)));
+            let (sc, ind, c, f, d) =
+                (scale.clone(), indeterminate.clone(), clock.clone(), frames.clone(), done.clone());
+            let rule = KompozTestRule::empty();
+            rule.main_clock().set_auto_advance(false);
+            rule.set_content(kompozable_lambda!(move || {
+                let sc = sc.clone();
+                let context =
+                    current_effect_coroutine_context().plus_element(MotionDurationScale::from_fn(move || sc.get()));
                 let (ind, c, f, d) = (ind.clone(), c.clone(), f.clone(), d.clone());
-                LaunchedEffect((), async move {
-                    animate_indeterminate_cycle(
-                        &c,
-                        1000,
-                        Rc::new(move || ind.get()),
-                        Rc::new(move |_: &AnimationScope<f32, AnimationVector1D>| f.set(f.get() + 1)),
-                    )
-                    .await;
-                    d.set(true);
+                KompozitionLocalProvider(&[LocalEffectCoroutineContext.provides_unequal(context)], move || {
+                    let (ind, c, f, d) = (ind.clone(), c.clone(), f.clone(), d.clone());
+                    LaunchedEffect((), async move {
+                        animate_indeterminate_cycle(
+                            &c,
+                            1000,
+                            Rc::new(move || ind.get()),
+                            Rc::new(move |_: &AnimationScope<f32, AnimationVector1D>| f.set(f.get() + 1)),
+                        )
+                        .await;
+                        d.set(true);
+                    });
                 });
-            });
-        }));
-        rule.main_clock().advance_time_by(1500); // (on, past a whole cycle: the clock repeats it, from 0 to 1000)
-        let on = clock.peek();
-        assert!(on > 400.0 && on <= 500.0, "{on}");
+            }));
+            rule.main_clock().advance_time_by(1500); // (on, past a whole cycle: the clock repeats it, from 0 to 1000)
+            let on = clock.peek();
+            assert!(on > 400.0 && on <= 500.0, "{on}");
 
-        scale.set(0.0);
-        rule.main_clock().advance_time_by(100);
-        let off = clock.peek();
-        let frames_off = frames.get();
-        rule.main_clock().advance_time_by(500);
-        assert!(clock.peek() == off && frames.get() == frames_off && !done.get(), "{off} {}", clock.peek());
+            scale.set(0.0);
+            rule.main_clock().advance_time_by(100);
+            let off = clock.peek();
+            let frames_off = frames.get();
+            rule.main_clock().advance_time_by(500);
+            assert!(clock.peek() == off && frames.get() == frames_off && !done.get(), "{off} {}", clock.peek());
 
-        scale.set(1.0);
-        rule.main_clock().advance_time_by(300);
-        let again = clock.peek() - off;
-        assert!(again > 200.0 && again <= 300.0, "{again}");
+            scale.set(1.0);
+            rule.main_clock().advance_time_by(300);
+            let again = clock.peek() - off;
+            assert!(again > 200.0 && again <= 300.0, "{again}");
 
-        indeterminate.set(false);
-        rule.main_clock().advance_time_by(50);
-        assert!(done.get());
-        let end = clock.peek();
-        rule.main_clock().advance_time_by(100);
-        assert_eq!(clock.peek(), end);
+            indeterminate.set(false);
+            rule.main_clock().advance_time_by(50);
+            assert!(done.get());
+            let end = clock.peek();
+            rule.main_clock().advance_time_by(100);
+            assert_eq!(clock.peek(), end);
+        });
     }
 }

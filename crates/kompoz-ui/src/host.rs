@@ -371,7 +371,8 @@ impl KompozHost {
         effect_coroutine_context: CoroutineContext,
         parent_locals: Option<MutableState<KompozitionLocalContext>>,
     ) -> KompozHost {
-        // (the thread hosts run on reads states without the lock; the first that asked if it wasn't this one)
+        // (the thread hosts run on is the UI thread, which reads states without the lock: the platform's main thread,
+        // made it as the app started, or a test's; a host made on another thread warns, and panics in debug builds)
         kompoz_runtime::set_ui_thread();
         let dispatcher = Dispatcher::new();
         let main = parent_locals.is_none();

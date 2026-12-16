@@ -945,10 +945,12 @@ mod tests {
 
     #[test]
     fn the_default_state_saves_its_fraction() {
-        kompoz_runtime::set_ui_thread();
-        let saver = PullToRefreshStateImpl::Saver();
-        let state = Rc::new(PullToRefreshStateImpl { anim: Animatable((0.6, f32::VectorConverter)) });
-        let restored = saver.restore(&saver.save(&state)).expect("restored");
-        assert!(!Rc::ptr_eq(&state, &restored) && restored.distance_fraction() == 0.6 && !restored.is_animating());
+        // (on the tests' one UI thread: libtest runs the tests on threads side by side)
+        kompoz_test::on_the_ui_thread(|| {
+            let saver = PullToRefreshStateImpl::Saver();
+            let state = Rc::new(PullToRefreshStateImpl { anim: Animatable((0.6, f32::VectorConverter)) });
+            let restored = saver.restore(&saver.save(&state)).expect("restored");
+            assert!(!Rc::ptr_eq(&state, &restored) && restored.distance_fraction() == 0.6 && !restored.is_animating());
+        });
     }
 }
