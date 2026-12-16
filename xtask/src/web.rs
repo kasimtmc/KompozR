@@ -579,18 +579,16 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                     web: Some((web, drive)),
                     fonts: workspace.join("examples/showcase/fonts"),
                     shots: vec!["00.png", "01.png", "02.png"],
-                    // (Roles, names, places and states; the places after the page was dragged up as it moved.
-                    // The Material page needs about 473 wide, so at 440 smooth scaling lays it out at its least
-                    // width and the bars reach past the window, natively and on the web alike.)
+                    // (Roles, names, places and states; the places after the page was dragged up as it moved.)
                     aria: vec![
                         (
                             "00.aria.txt",
                             vec![
-                                "button \"Koyu tema\" @329,40 40x40",
+                                "button \"Koyu tema\" @296,40 40x40",
                                 "textbox \"Arama Ara Şehir ara\" @36,152 368x56",
                                 "checkbox \"Üst\" @36,504 56x32 aria-checked=true",
                                 "combobox \"Meyve\" @36,720 368x57",
-                                "tab \"Material\" @354,795 86x65 aria-posinset=4 aria-selected=true aria-setsize=4",
+                                "tab \"Material\" @330,795 110x65 aria-posinset=4 aria-selected=true aria-setsize=4",
                                 "radio \"Öğle\" … aria-checked=true aria-posinset=2 aria-setsize=3",
                                 "switch \"Hatırlatmalar\" … aria-checked=true",
                                 "slider \"Aralık başlangıcı\" … aria-valuemax=800 aria-valuemin=0 aria-valuenow=200",
@@ -608,10 +606,13 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                                 "combobox \"Meyve\" @36,156 368x57",
                                 "button \"Tarih seç\" @36,401 126x40",
                                 "checkbox \"12 saat\" @170,569 81x32 aria-checked=false",
-                                "tab \"Material\" @354,795 86x65 aria-posinset=4 aria-selected=true",
+                                "tab \"Material\" @330,795 110x65 aria-posinset=4 aria-selected=true",
                             ],
                         ),
-                        ("02.aria.txt", vec!["button \"Tarih seç\" @36,401 126x40", "tab \"Material\" @354,795 86x65"]),
+                        (
+                            "02.aria.txt",
+                            vec!["button \"Tarih seç\" @36,401 126x40", "tab \"Material\" @330,795 110x65"],
+                        ),
                         (
                             "03.aria.txt",
                             vec![

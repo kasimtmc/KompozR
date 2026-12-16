@@ -6,7 +6,7 @@ use crate::policy::{SmoothScalingDefaults, SmoothScalingPolicy, TargetInput};
 use kompoz_coroutines::{CoroutineScope, remember_coroutine_scope, with_frame_nanos};
 use kompoz_foundation::gestures::{Orientation, remember_scrollable_state};
 use kompoz_foundation::prelude::ScrollableModifiers;
-use kompoz_graphics::{Dp, DpSize, IntSize};
+use kompoz_graphics::{Dp, DpSize, IntOffset, IntSize};
 use kompoz_material3_adaptive_navigation_suite::LocalNavigationSuiteFormTransition;
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalProvider, MutableState, SideEffect, kompozable,
@@ -14,8 +14,8 @@ use kompoz_runtime::{
 };
 use kompoz_ui::input::{PointerEvent, PointerEventPass, PointerInputModifierNode, PointerType};
 use kompoz_ui::layout::{
-    LookaheadScope, Measurable, MeasurePolicy, MeasureResult, MeasureScope, after_layout, layout_into, layout_needs,
-    with_content_needs, with_unwrapped_labels,
+    LocalShownArea, LookaheadScope, Measurable, MeasurePolicy, MeasureResult, MeasureScope, ShownArea, ShownAreaRef,
+    after_layout, layout_into, layout_needs, with_content_needs, with_unwrapped_labels,
 };
 use kompoz_ui::platform::{LocalDensity, LocalPlatform, LocalWindowInfo, PlatformHandle, WindowInfo};
 use kompoz_ui::{Constraints, Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, node_capabilities};
@@ -257,6 +257,11 @@ pub fn SmoothScaling(
         remember_scrollable_state(move |delta| s.y.consume(delta))
     };
     let needs = remember(|| Rc::new(Cell::new(None)));
+    // (what of its content the window shows, as it overflows: the bars that belong to the window keep to it)
+    let shown: Rc<FallbackShown> = {
+        let scroll = scroll.clone();
+        remember(move || Rc::new(FallbackShown { size: Cell::new(IntSize::new(i32::MAX / 2, i32::MAX / 2)), scroll }))
+    };
     let measure = MeasureState {
         info: info.clone(),
         platform,
@@ -265,6 +270,7 @@ pub fn SmoothScaling(
         scroll: scroll.clone(),
         needs,
         from_content: Cell::new(false),
+        shown: shown.clone(),
     };
     let provided = info.clone();
     let modifier = modifier
@@ -301,6 +307,7 @@ pub fn SmoothScaling(
         &[
             LocalSmoothScaling.provides(Some(provided)),
             LocalNavigationSuiteFormTransition.provides_unequal(Some(settled.clone())),
+            LocalShownArea.provides(Some(ShownAreaRef(shown as Rc<dyn ShownArea>))),
         ],
         move || {
             let (info, content) = (info.clone(), content.clone());
@@ -380,6 +387,22 @@ impl Axis {
     }
 }
 
+/// What of its content the container shows (`kompoz_ui::layout::ShownArea`): its room (set as it measures, before
+/// its content) at the fallback's scroll offsets.
+struct FallbackShown {
+    size: Cell<IntSize>,
+    scroll: FallbackScroll,
+}
+
+impl ShownArea for FallbackShown {
+    fn size(&self) -> IntSize {
+        self.size.get()
+    }
+    fn offset(&self) -> IntOffset {
+        IntOffset::new(self.scroll.x.shown.get().round() as i32, self.scroll.y.shown.get().round() as i32)
+    }
+}
+
 #[derive(Default, Clone)]
 struct FallbackScroll {
     x: Rc<Axis>,
@@ -398,6 +421,8 @@ struct MeasureState {
     needs: Rc<Cell<Option<(Needs, Constraints)>>>,
     /// Whether the window's least size it last told was its content's (else the app's own, or none).
     from_content: Cell<bool>,
+    /// What of its content the window shows.
+    shown: Rc<FallbackShown>,
 }
 
 /// How long a content's change settles before its needs are worked out again (ns of frame time): its least size
@@ -435,6 +460,12 @@ impl MeasurePolicy for MeasureState {
             if over_y { needs.height } else { constraints.min_height },
             if over_y { needs.height } else { constraints.max_height },
         );
+        // (the room shown, told before the content is measured: what keeps to it is laid out at most as large)
+        let unbounded = i32::MAX / 2;
+        self.shown.size.set(IntSize::new(
+            if constraints.has_bounded_width() { constraints.max_width } else { unbounded },
+            if constraints.has_bounded_height() { constraints.max_height } else { unbounded },
+        ));
         let placeables: Vec<_> = measurables.iter().map(|m| m.measure(child)).collect();
         let content = IntSize::new(
             placeables.iter().map(|p| p.width()).max().unwrap_or(0),

@@ -6,7 +6,7 @@
 
 #[cfg(target_os = "macos")]
 mod on_macos {
-    use showcase::shots::{self, Config, Picture, Screen, WINDOW_HEIGHT, WINDOW_WIDTH};
+    use showcase::shots::{self, Config, DESKTOP_HEIGHT, DESKTOP_WIDTH, Picture, Screen};
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
@@ -14,11 +14,12 @@ mod on_macos {
     /// The pages shot: the Material tab's first, and the next as the test drags it up.
     const PAGES: usize = 2;
 
-    /// The headless test's script (shots::script) for the Material tab's first pages: the window made its size, the
+    /// The headless test's script (shots::script) for the Material tab's first pages, in a desktop window the showcase
+    /// allows (`DESKTOP_WIDTH`: its least window is wider than the headless shots' 440): the window made its size, the
     /// theme switched for a dark run, the tab opened, each page shot (the app at the window's top: the platform's own
     /// menu bar is outside it).
     fn script(config: Config) -> String {
-        shots::script_with(config, Screen::Material, 0, PAGES)
+        shots::script_sized(config, Screen::Material, 0, PAGES, (DESKTOP_WIDTH, DESKTOP_HEIGHT))
     }
 
     /// The showcase run by `script` in `dir`, headless or in its window; its stderr.
@@ -93,7 +94,7 @@ mod on_macos {
                 let h = Picture::load(&headless.join(&name)).unwrap_or_else(|| panic!("{name} in the headless run"));
                 assert_eq!(
                     (w.width, w.height),
-                    (WINDOW_WIDTH, WINDOW_HEIGHT),
+                    (DESKTOP_WIDTH, DESKTOP_HEIGHT),
                     "{}: {name}: the window's size",
                     config.name()
                 );

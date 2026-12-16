@@ -1060,8 +1060,13 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   field its widest chip's, a required size (`requiredWidth`) its content's (it overflows a narrower parent, as in its
   layout), and an "at least" bound (`widthIn(min = …)`) nothing where words may wrap. A layout of an app's own that
   answers its intrinsics with more than it needs (one taking all of an unbounded width, a custom flow) makes the
-  least size larger: a window under it is laid out at it and scrolls sideways, the navigation bar too. What really
+  least size larger: a window under it is laid out at it and scrolls sideways. What really
   needs more than a narrow phone has (four segmented buttons with their check mark) does the same.
+- What belongs to the window stays in it as the content scrolls sideways or down under it: a `Scaffold`'s bars,
+  button and snackbar and a `NavigationSuiteScaffold`'s bar or rail and primary action are laid out at most as large
+  as the window and placed in the part of it shown (`LocalShownArea`). Only layouts larger than the window move so,
+  as if they started where the scrolled content does (a scaffold under a `SmoothScaling`, anywhere at its start); an
+  app's own bars elsewhere scroll with the content.
 - A floating window under its new least size is grown to it (Wayland, X11, Windows, macOS). Android has no least
   window size an app can set (a window there is the system's, split-screen and freeform included): the content
   scrolls when the window is smaller. The browser has none either: the canvas fills the page and the content scrolls.

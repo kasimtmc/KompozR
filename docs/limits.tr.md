@@ -1109,8 +1109,13 @@ Android telefon).
   boyut (`requiredWidth`) içeriğininkini ister (yerleşiminde olduğu gibi daha dar bir üst yerleşimden taşar) ve bir "en
   az" sınırı (`widthIn(min = …)`) sözcüklerin alt satıra geçebildiği yerde hiçbir şey istemez. Bir uygulamanın doğal
   boyutlarına ihtiyacından fazlasıyla yanıt veren kendi yerleşimi (sınırsız bir genişliğin hepsini alan biri, kendine
-  özgü bir akış) en küçük boyutu büyütür: ondan küçük bir pencere o boyutta yerleşir ve yana kayar, gezinme çubuğu da.
+  özgü bir akış) en küçük boyutu büyütür: ondan küçük bir pencere o boyutta yerleşir ve yana kayar.
   Dar bir telefonun sahip olduğundan gerçekten fazlasını isteyen (onay işaretiyle dört bölümlü düğme) de öyle yapar.
+- Pencereye ait olan, içerik altında yana ya da aşağı kayarken pencerede kalır: bir `Scaffold`'un çubukları, düğmesi
+  ve bildirim çubuğu (snackbar) ile bir `NavigationSuiteScaffold`'un çubuğu ya da rayı ve ana eylemi en çok pencere
+  kadar büyük yerleşir ve pencerenin gösterilen kısmına konur (`LocalShownArea`). Böyle yalnızca pencereden büyük
+  yerleşimler kayar, kaydırılan içeriğin başladığı yerde başlıyormuş gibi (bir `SmoothScaling` altındaki, başlangıcında
+  duran bir iskele); bir uygulamanın başka yerdeki kendi çubukları içerikle birlikte kayar.
 - Yeni en küçük boyutunun altındaki yüzen bir pencere ona büyütülür (Wayland, X11, Windows, macOS). Android'de bir
   uygulamanın koyabileceği en küçük pencere boyutu yoktur (oradaki pencere, bölünmüş ekran ve serbest pencere de,
   sistemindir): pencere küçükken içerik kayar. Tarayıcıda da yoktur: tuval sayfayı doldurur, içerik kayar.

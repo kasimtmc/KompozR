@@ -27,6 +27,11 @@ use std::time::{Duration, Instant};
 /// The window's size in dp (the program's first size: `WINDOW_WIDTH` × `WINDOW_HEIGHT`).
 pub const WINDOW_WIDTH: i32 = 440;
 pub const WINDOW_HEIGHT: i32 = 900;
+/// The real-window tests' window (dp): a desktop window the showcase lets the user make. Its least window (from its
+/// content: about 559 × 832 on Windows, 556 wide on macOS) is a desktop window's floor, the 440 of the headless shots
+/// (a phone's screen, which has none) under it; still compact, so the navigation is the bar.
+pub const DESKTOP_WIDTH: i32 = 580;
+pub const DESKTOP_HEIGHT: i32 = 900;
 /// The window's menu bar as KompozR draws it (kompoz-platform's MENU_BAR_HEIGHT, dp): headless and on Linux it is
 /// drawn across the window's top, the app below it. Where the platform shows its own menu (Windows', macOS's) the
 /// headless run it is compared with is told so (`KOMPOZ_HEADLESS_MENU_BAR=native`): [`APP_TOP`] 0 there.
@@ -39,14 +44,20 @@ pub const DRAG: i32 = 600;
 pub const DRAG_X: i32 = 10;
 pub const DRAG_FROM: i32 = 700;
 
-/// The navigation bar's items (x in dp; y: its middle, from the window's bottom).
-pub const TAB_HOME: i32 = 55;
-pub const TAB_LIST: i32 = 165;
-pub const TAB_COMPONENTS: i32 = 275;
-pub const TAB_MATERIAL: i32 = 385;
+/// The navigation bar's items (x in dp at the window's width; y: its middle, from the window's bottom): four sharing
+/// its width.
+pub const TAB_HOME: i32 = tab_x(0, WINDOW_WIDTH);
+pub const TAB_LIST: i32 = tab_x(1, WINDOW_WIDTH);
+pub const TAB_COMPONENTS: i32 = tab_x(2, WINDOW_WIDTH);
+pub const TAB_MATERIAL: i32 = tab_x(3, WINDOW_WIDTH);
 pub const TAB_FROM_BOTTOM: i32 = 30;
-/// The app bar's moon (the dark theme's switch), in the app.
+/// The app bar's moon (the dark theme's switch), in the app at the window's width (its actions at its end).
 pub const MOON: (i32, i32) = (316, 32);
+
+/// The middle of the navigation bar's item `i` (of four) in a window `width` dp wide.
+pub const fn tab_x(i: i32, width: i32) -> i32 {
+    width * (2 * i + 1) / 8
+}
 
 /// One run of the showcase: a theme at a scale.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -134,23 +145,29 @@ pub fn script(config: Config, screen: Screen, app_top: i32) -> String {
     script_with(config, screen, app_top, screen.pages())
 }
 
-/// The same with `pages` of a paged screen shot (its first ones: the real-window tests').
+/// The same with `pages` of a paged screen shot (its first ones).
 pub fn script_with(config: Config, screen: Screen, app_top: i32, pages: usize) -> String {
+    script_sized(config, screen, app_top, pages, (WINDOW_WIDTH, WINDOW_HEIGHT))
+}
+
+/// The same in a window of `size` (dp: the real-window tests' [`DESKTOP_WIDTH`] × [`DESKTOP_HEIGHT`]).
+pub fn script_sized(config: Config, screen: Screen, app_top: i32, pages: usize, size: (i32, i32)) -> String {
+    let (width, height) = size;
     let mut s = String::new();
     // (Headless, a window's points are its pixels: at scale 2 it is made twice as many, to hold the same dp.)
     let k = config.scale as i32;
-    let _ = write!(s, "resize {} {}; wait 10; ", WINDOW_WIDTH * k, WINDOW_HEIGHT * k);
+    let _ = write!(s, "resize {} {}; wait 10; ", width * k, height * k);
     if config.dark {
-        let _ = write!(s, "click {} {}; wait 40; ", MOON.0, MOON.1 + app_top);
+        let _ = write!(s, "click {} {}; wait 40; ", MOON.0 + width - WINDOW_WIDTH, MOON.1 + app_top);
     }
-    let tab_y = WINDOW_HEIGHT - TAB_FROM_BOTTOM;
+    let tab_y = height - TAB_FROM_BOTTOM;
     match screen {
         Screen::Home => {
-            let _ = write!(s, "wait 30; shot 00.png; click {TAB_LIST} {tab_y}; wait 60; shot list.png; ");
+            let _ = write!(s, "wait 30; shot 00.png; click {} {tab_y}; wait 60; shot list.png; ", tab_x(1, width));
         }
         Screen::Item | Screen::Places => s.push_str("wait 60; shot 00.png; "),
         Screen::Material | Screen::Components => {
-            let tab = if screen == Screen::Material { TAB_MATERIAL } else { TAB_COMPONENTS };
+            let tab = tab_x(if screen == Screen::Material { 3 } else { 2 }, width);
             let _ = write!(s, "click {tab} {tab_y}; wait 60; shot 00.png; ");
             for page in 1..pages {
                 let from = DRAG_FROM + app_top;

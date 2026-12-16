@@ -35,7 +35,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Modifier.smoothReflow()` (an element moved by a layout change glides there through `LookaheadScope`; the window's
   own resizing isn't animated); `AdaptiveRow` with `Overflow.Wrap`, `Menu`, `Scroll` and `HideByPriority`
   (`Modifier.overflowPriority`); `Modifier.minimumTargetSize()` (48 dp under a finger, 24 dp under a mouse) and
-  `Modifier.readableWidth(maxCharacters)`. Content larger than the window scrolls instead of being cut off.
+  `Modifier.readableWidth(maxCharacters)`. Content larger than the window scrolls instead of being cut off; what
+  belongs to the window stays in it as the content scrolls under it (a `Scaffold`'s bars, button and snackbar, a
+  `NavigationSuiteScaffold`'s bar or rail and primary action: `LocalShownArea`), so a phone narrower than a screen
+  needs still shows every tab.
 - The window's minimum size from its content (`WindowMinSize.FromContent`, `Fixed`, `Unset`), set on Wayland, X11,
   Windows and macOS: the smallest width at which no label wraps and the smallest height at which each scroller's
   content shows whole and no floating action button covers it (worked out once after each layout pass, a walk of the

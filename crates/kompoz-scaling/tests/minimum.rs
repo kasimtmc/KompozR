@@ -32,6 +32,7 @@ tests!(
     the_least_size_is_the_bars_whatever_the_form,
     a_change_of_form_glides,
     a_change_of_form_is_instant_without_animations,
+    the_window_keeps_its_bars_as_the_content_scrolls,
 );
 
 /// The platform's side: what each owner asks of the window (px), on a screen of 1920 × 1080.
@@ -365,4 +366,66 @@ fn a_change_of_form_is_instant_without_animations() {
     rule.main_clock().advance_time_by_frame();
     rule.main_clock().advance_time_by_frame();
     assert_eq!(bounds(&rule, "screen").left, 96.0);
+}
+
+/// A screen wider than a phone (the window under its least size, which a phone can't be made larger than): the
+/// content scrolls sideways under the window's bars, which stay in it — the navigation bar no wider than the window,
+/// its four items on the screen, the scaffold's top bar and button too, wherever the content is scrolled to.
+fn the_window_keeps_its_bars_as_the_content_scrolls() {
+    let (rule, _) = rule_with(
+        320,
+        700,
+        kompozable_lambda!(move || {
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                let kind = NavigationSuiteType::ShortNavigationBarCompact;
+                NavigationSuiteScaffold(
+                    navigation_suite_type = kind,
+                    navigation_items = move || {
+                        for (i, label) in ["One", "Two", "Three", "Four"].into_iter().enumerate() {
+                            NavigationSuiteItem(
+                                selected = i == 3,
+                                on_click = || {},
+                                icon = || Box(modifier = Modifier.size(Dp(24.0))),
+                                label =
+                                    Some(Rc::new(move || Text(label, modifier = Modifier.test_tag(label)))
+                                        as Rc<dyn Fn()>),
+                                navigation_suite_type = kind,
+                            );
+                        }
+                    },
+                    content = move || {
+                        Scaffold(
+                            top_bar = || {
+                                Box(modifier = Modifier.fill_max_width().height(Dp(56.0)).test_tag("top"));
+                            },
+                            floating_action_button = || Drawn(56.0, 56.0, "button"),
+                            content = |_| Drawn(500.0, 300.0, "content"),
+                        );
+                    },
+                );
+            });
+        }),
+    );
+    let on_screen = |rule: &KompozTestRule| {
+        let top = bounds(rule, "top");
+        assert_eq!((top.left, top.width()), (0.0, 320.0), "the top bar: {top:?}");
+        let button = bounds(rule, "button");
+        assert!(button.left >= 0.0 && button.right <= 320.0, "the button: {button:?}");
+        for label in ["One", "Two", "Three", "Four"] {
+            // (an item's label, merged into the item's node)
+            let item =
+                named_args!(rule.on_node_with_tag(label, use_unmerged_tree = true)).get_unclipped_bounds_in_root();
+            assert!(item.left >= 0.0 && item.right <= 320.0 && item.bottom <= 700.0, "{label}: {item:?}");
+        }
+    };
+    // Laid out at what it needs (500 wide), the window showing its start.
+    assert_eq!(bounds(&rule, "content").width(), 500.0);
+    on_screen(&rule);
+    // Scrolled sideways to its end: the content under the bars moved, the bars where they were.
+    let before = bounds(&rule, "content").left;
+    rule.on_node_with_tag("content").perform_touch_input(|t| t.swipe_left_with(300.0, 20.0, 300));
+    rule.wait_for_idle();
+    let after = bounds(&rule, "content").left;
+    assert!(after < before - 100.0, "the content scrolled: {before} → {after}");
+    on_screen(&rule);
 }

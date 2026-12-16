@@ -16,7 +16,7 @@ use kompoz_foundation::gestures::LocalFuture;
 use kompoz_foundation::interaction::MutableInteractionSource;
 use kompoz_foundation::layout::{Arrangement, VerticalArrangement, WindowInsets, WindowInsetsSides};
 use kompoz_foundation::prelude::*;
-use kompoz_graphics::{Color, Dp};
+use kompoz_graphics::{Color, Dp, IntSize};
 use kompoz_material3::{
     BadgedBox, DrawerDefaults, MaterialTheme, NavigationBar, NavigationBarDefaults, NavigationBarItem,
     NavigationBarItemColors, NavigationBarItemDefaults, NavigationDrawerItem, NavigationDrawerItemColors,
@@ -30,12 +30,15 @@ use kompoz_material3::{
 use kompoz_material3_adaptive::{WindowAdaptiveInfo, current_window_adaptive_info};
 use kompoz_runtime::kt::KtToString;
 use kompoz_runtime::{
-    DerivedState, MovableContent, Saveable, SavedValue, Saver, State, derived_state_of, derived_state_of_with_policy,
-    kompozable, kompozable_block, movable_content_of, named, named_args, never_equal_policy, remember,
-    remember_saveable_with, remember_updated_state,
+    DerivedState, KompozitionLocalProvider, MovableContent, Saveable, SavedValue, Saver, State, derived_state_of,
+    derived_state_of_with_policy, kompozable, kompozable_block, movable_content_of, named, named_args,
+    never_equal_policy, remember, remember_keyed, remember_saveable_with, remember_updated_state,
 };
 use kompoz_ui::Constraints;
-use kompoz_ui::layout::{Layout, MeasurePolicy};
+use kompoz_ui::layout::{
+    Layout, LocalShownArea, MeasurePolicy, Placeable, PlacementScope, ShownArea, ShownAreaMoved, ShownAreaRef,
+    keep_in_shown_area, shown_room,
+};
 use kompoz_ui::{Alignment, HorizontalAlignment, Modifier};
 use std::cell::{Cell, RefCell};
 use std::fmt;
@@ -476,6 +479,20 @@ pub fn NavigationSuiteScaffoldLayout(
         let form = form.clone();
         LaunchedEffect((navigation_suite_type, form.serial.get()), async move { form.run().await });
     }
+    // (stage 19, KompozR's own) Where a container shows only part of it (a SmoothScaling's content larger than the
+    // window: `LocalShownArea`), the navigation component and the primary action keep to that part — the component
+    // laid out at most as large, both placed in it as the content scrolls under them —, the content seeing the area
+    // from where it is placed.
+    let area: Option<Rc<dyn ShownArea>> = LocalShownArea.current().map(|a| a.0);
+    let moved: Option<Rc<ShownAreaMoved>> = {
+        let area = area.clone();
+        remember_keyed(area.as_ref().map(|a| Rc::as_ptr(a) as *const () as usize), move || {
+            area.clone()
+                .map(|parent| Rc::new(ShownAreaMoved { parent, at: Cell::new(kompoz_graphics::IntOffset::new(0, 0)) }))
+        })
+    };
+    let content: Rc<dyn Fn()> = Rc::new(content);
+    let content_area = moved.clone();
 
     Layout(
         content = move || {
@@ -493,7 +510,20 @@ pub fn NavigationSuiteScaffoldLayout(
                     .content_role(kompoz_ui::layout::FixedContentRole::Floating),
                 content = || primary_action_content(),
             );
-            Box(modifier = Modifier.layout_id(ContentLayoutIdTag), content = || content());
+            let (content, content_area) = (content.clone(), content_area.clone());
+            Box(
+                modifier = Modifier.layout_id(ContentLayoutIdTag),
+                content = move || {
+                    let content = content.clone();
+                    match &content_area {
+                        Some(moved) => KompozitionLocalProvider(
+                            &[LocalShownArea.provides(Some(ShownAreaRef(moved.clone() as Rc<dyn ShownArea>)))],
+                            move || content(),
+                        ),
+                        None => content(),
+                    }
+                },
+            );
         },
         measure_policy = ScaffoldLayoutPolicy {
             animation_progress,
@@ -501,6 +531,8 @@ pub fn NavigationSuiteScaffoldLayout(
             alignment: primary_action_content_horizontal_alignment,
             form,
             smooth,
+            area,
+            moved,
         },
     );
 }
@@ -581,6 +613,10 @@ struct ScaffoldLayoutPolicy {
     /// Under a `SmoothScaling`: asked for a window's least width, the content's alone (the least size is the
     /// narrowest form's, which the `SmoothScaling` adds).
     smooth: bool,
+    /// The part of it shown, where a container shows only part (none: all of it).
+    area: Option<Rc<dyn ShownArea>>,
+    /// That part as its content sees it (from where the content is placed).
+    moved: Option<Rc<ShownAreaMoved>>,
 }
 
 fn by_tag<'a, M: ?Sized + kompoz_ui::IntrinsicMeasurable>(measurables: &[&'a M], tag: &'static str) -> &'a M {
@@ -599,13 +635,21 @@ impl MeasurePolicy for ScaffoldLayoutPolicy {
     ) -> kompoz_ui::MeasureResult {
         let animation_progress = self.animation_progress.value();
         let loose_constraints = named_args!(constraints.copy(min_width = 0, min_height = 0));
-        // Find the navigation suite composable through it's layoutId tag
-        let navigation_placeable = by_tag(measurables, NavigationSuiteLayoutIdTag).measure(loose_constraints);
-        let primary_action_content_placeable =
-            by_tag(measurables, PrimaryActionContentLayoutIdTag).measure(loose_constraints);
         let is_navigation_bar = self.navigation_suite_type.is_navigation_bar();
         let layout_height = constraints.max_height;
         let layout_width = constraints.max_width;
+        // (KompozR's own: no larger than the part shown, where only part of it is)
+        let area = self.area.clone();
+        let room = shown_room(area.as_deref(), IntSize::new(layout_width, layout_height));
+        let shown_constraints = if is_navigation_bar {
+            named_args!(loose_constraints.copy(max_width = room.width.min(loose_constraints.max_width)))
+        } else {
+            named_args!(loose_constraints.copy(max_height = room.height.min(loose_constraints.max_height)))
+        };
+        // Find the navigation suite composable through it's layoutId tag
+        let navigation_placeable = by_tag(measurables, NavigationSuiteLayoutIdTag).measure(shown_constraints);
+        let primary_action_content_placeable =
+            by_tag(measurables, PrimaryActionContentLayoutIdTag).measure(shown_constraints);
         // (stage 19) The room the component takes: its own, shown as far as it is, eased from the old form's while
         // the form changes.
         let p = self.form.fraction();
@@ -632,15 +676,28 @@ impl MeasurePolicy for ScaffoldLayoutPolicy {
 
         let padding = scope.round_to_px(PrimaryActionContentPadding);
         let alignment = self.alignment.clone();
+        let rtl = scope.layout_direction() == kompoz_graphics::LayoutDirection::Rtl;
+        if let Some(moved) = &self.moved {
+            moved.at.set(kompoz_graphics::IntOffset::new(if rtl { 0 } else { start }, 0));
+        }
         named_args!(scope.layout(
             layout_width,
             layout_height,
             placement_block = move |p| {
+                // (KompozR's own: what belongs to the window placed in the part of it shown — the place a relative
+                // placement would give, kept there)
+                let layout = IntSize::new(layout_width, layout_height);
+                let place_shown = |p: &PlacementScope, placeable: &Placeable, x: i32, y: i32| {
+                    let size = IntSize::new(placeable.width(), placeable.height());
+                    let x = if rtl { layout_width - x - size.width } else { x };
+                    let at = keep_in_shown_area(area.as_deref(), layout, size, kompoz_graphics::IntOffset::new(x, y));
+                    p.place(placeable, at.x, at.y);
+                };
                 // Place content beside and above the navigation component.
                 p.place_relative(&content_placeable, start, 0);
                 if is_navigation_bar {
                     // Place the navigation component at the bottom of the screen.
-                    p.place_relative(&navigation_placeable, 0, layout_height - bottom);
+                    place_shown(p, &navigation_placeable, 0, layout_height - bottom);
                     // Place the primary action content above the navigation component.
                     let position_x = if alignment == Alignment::Start {
                         padding
@@ -649,14 +706,15 @@ impl MeasurePolicy for ScaffoldLayoutPolicy {
                     } else {
                         layout_width - primary_action_content_placeable.width() - padding
                     };
-                    p.place_relative(
+                    place_shown(
+                        p,
                         &primary_action_content_placeable,
                         position_x,
                         layout_height - primary_action_content_placeable.height() - padding - bottom,
                     );
                 } else {
                     // Place the navigation component at the start of the screen.
-                    p.place_relative(&navigation_placeable, start - navigation_placeable.width(), 0);
+                    place_shown(p, &navigation_placeable, start - navigation_placeable.width(), 0);
                 }
             }
         ))

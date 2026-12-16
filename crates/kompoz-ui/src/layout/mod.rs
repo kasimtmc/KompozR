@@ -15,6 +15,7 @@ mod measure;
 mod modifiers;
 mod pinnable;
 mod ruler;
+mod shown_area;
 pub(crate) mod subcompose;
 mod visibility;
 mod window_insets_rulers;
@@ -55,6 +56,8 @@ pub use ruler::{
     HorizontalRuler, IsRulerProvided, RectRulers, Ruler, RulerCalculation, RulerProvider, RulerScope, RulersBlock,
     VerticalRuler,
 };
+#[doc(hidden)]
+pub use shown_area::{LocalShownArea, ShownArea, ShownAreaMoved, ShownAreaRef, keep_in_shown_area, shown_room};
 pub use subcompose::{
     NoIntrinsicsMessage, PausedPrecomposition, PrecomposedSlotHandle, SlotId, SlotIdsSet, SlotKey, SubcomposeLayout,
     SubcomposeLayoutState, SubcomposeMeasureBlock, SubcomposeMeasureScope, SubcomposeSlotReusePolicy,
