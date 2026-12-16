@@ -15,14 +15,14 @@ use std::rc::Rc;
 
 /// Whether a type is one of the bars.
 trait IsBar {
-    fn is_bar(self) -> bool;
+    fn is_bar(&self) -> bool;
 }
 
 impl IsBar for NavigationSuiteType {
-    fn is_bar(self) -> bool {
-        self == NavigationSuiteType::ShortNavigationBarCompact
-            || self == NavigationSuiteType::ShortNavigationBarMedium
-            || self == NavigationSuiteType::NavigationBar
+    fn is_bar(&self) -> bool {
+        *self == NavigationSuiteType::ShortNavigationBarCompact
+            || *self == NavigationSuiteType::ShortNavigationBarMedium
+            || *self == NavigationSuiteType::NavigationBar
     }
 }
 
