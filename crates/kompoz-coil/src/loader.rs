@@ -12,9 +12,11 @@
 
 use crate::request::{
     CoilSize, DataSource, Dimension, ErrorResult, ExifOrientationStrategy, Image, ImageData, ImageError, ImageRequest,
-    ImageResult, PlatformContext, Scale, SuccessResult,
+    ImageResult, PlatformContext, Precision, Scale, SuccessResult,
 };
-use kompoz_graphics::{ExifOrientationPolicy, ImageBitmap, MAX_IMAGE_DIMENSION, image_covers};
+use kompoz_graphics::{
+    ExifOrientationPolicy, ImageBitmap, MAX_IMAGE_DIMENSION, exact_image_size, image_covers, resize_exact,
+};
 use kompoz_ui::platform::ImageRequestSize;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -79,6 +81,7 @@ struct Decoding {
     exif: ExifOrientationStrategy,
     max: CoilSize,
     jpeg_dct_scaling: bool,
+    precision: Precision,
     hdr: bool,
     animation: bool,
 }
@@ -97,6 +100,7 @@ fn to_platform_size(size: CoilSize, scale: Scale, decoding: Decoding) -> ImageRe
         max_width: px(decoding.max.width),
         max_height: px(decoding.max.height),
         jpeg_dct_scaling: decoding.jpeg_dct_scaling,
+        exact: decoding.precision == Precision::Exact && (width > 0 || height > 0),
         allow_hdr: decoding.hdr,
         allow_animation: decoding.animation,
     }
@@ -135,6 +139,19 @@ fn graphics_size(s: ImageRequestSize) -> kompoz_graphics::ImageRequestSize {
 
 fn any(s: ImageRequestSize) -> bool {
     s.width <= 0 && s.height <= 0
+}
+
+/// `image` as an exact request takes it (Coil's `Precision.EXACT`): the size [`exact_image_size`] gives for it, within
+/// a pixel each way as Coil's memory cache allows, else resampled to it (an image cached bigger, or whole and smaller,
+/// made that size as a decoder would make it). Anything else as it is.
+fn exactly(image: ImageBitmap, size: ImageRequestSize) -> ImageBitmap {
+    if !size.exact {
+        return image;
+    }
+    match exact_image_size(image.width(), image.height(), graphics_size(size)) {
+        Some((w, h)) if (w - image.width()).abs() > 1 || (h - image.height()).abs() > 1 => resize_exact(&image, w, h),
+        _ => image,
+    }
 }
 
 impl MemoryCache {
@@ -365,7 +382,7 @@ async fn request_image(
                         && shown != Some(image.id())
                     {
                         shown = Some(image.id());
-                        on_cached(image.clone(), source);
+                        on_cached(exactly(image.clone(), size), source);
                     }
                     let current = current.await;
                     if current.is_some() && current != stamp {
@@ -373,7 +390,10 @@ async fn request_image(
                         continue;
                     }
                 }
-                return if shown == Some(image.id()) { Requested::Shown } else { Requested::Image(image, source) };
+                if shown == Some(image.id()) {
+                    return Requested::Shown;
+                }
+                return Requested::Image(exactly(image, size), source);
             }
             Next::Wait(slot) => {
                 // (another request's load: its image if it is big enough, else another load)
@@ -401,7 +421,7 @@ async fn request_image(
                 // (failures are tried again next time)
                 loading.ended = loaded.clone().map_or(Ended::Failed, Ended::Loaded);
                 drop(loading);
-                return loaded.map_or(Requested::Failed, |i| Requested::Image(i, source_of(data)));
+                return loaded.map_or(Requested::Failed, |i| Requested::Image(exactly(i, size), source_of(data)));
             }
         }
     }
@@ -431,6 +451,7 @@ struct RealImageLoader {
     exif_orientation_strategy: ExifOrientationStrategy,
     max_bitmap_size: CoilSize,
     allow_jpeg_dct_scaling: bool,
+    precision: Precision,
     allow_hdr: bool,
     allow_animation: bool,
 }
@@ -469,6 +490,7 @@ impl ImageLoader {
             exif_orientation_strategy: ExifOrientationStrategy::default(),
             max_bitmap_size: DEFAULT_MAX_BITMAP_SIZE,
             allow_jpeg_dct_scaling: false,
+            precision: Precision::Exact,
             allow_hdr: false,
             allow_animation: true,
         }
@@ -508,6 +530,7 @@ impl ImageLoader {
             exif: request.exif_orientation_strategy.unwrap_or(self.0.exif_orientation_strategy),
             max: request.max_bitmap_size.unwrap_or(self.0.max_bitmap_size),
             jpeg_dct_scaling: request.allow_jpeg_dct_scaling.unwrap_or(self.0.allow_jpeg_dct_scaling),
+            precision: request.precision.unwrap_or(self.0.precision),
             hdr: request.allow_hdr.unwrap_or(self.0.allow_hdr),
             animation: request.allow_animation.unwrap_or(self.0.allow_animation),
         };
@@ -558,6 +581,7 @@ pub struct ImageLoaderBuilder {
     exif_orientation_strategy: ExifOrientationStrategy,
     max_bitmap_size: CoilSize,
     allow_jpeg_dct_scaling: bool,
+    precision: Precision,
     allow_hdr: bool,
     allow_animation: bool,
 }
@@ -591,6 +615,12 @@ impl ImageLoaderBuilder {
         self.allow_jpeg_dct_scaling = enable;
         self
     }
+    /// Whether its requests' images are made exactly the size resolved unless they say (Coil's `precision`; `EXACT` by
+    /// default; `AsyncImage`'s requests of no precision of their own are `INEXACT`, see [`Precision`]).
+    pub fn precision(mut self, precision: Precision) -> Self {
+        self.precision = precision;
+        self
+    }
     /// Whether its requests' Ultra HDR pictures are shown in HDR unless they say (no by default; see
     /// [`ImageRequestBuilder::allow_hdr`](crate::ImageRequestBuilder::allow_hdr)).
     pub fn allow_hdr(mut self, enable: bool) -> Self {
@@ -610,6 +640,7 @@ impl ImageLoaderBuilder {
             exif_orientation_strategy: self.exif_orientation_strategy,
             max_bitmap_size: self.max_bitmap_size,
             allow_jpeg_dct_scaling: self.allow_jpeg_dct_scaling,
+            precision: self.precision,
             allow_hdr: self.allow_hdr,
             allow_animation: self.allow_animation,
         }))

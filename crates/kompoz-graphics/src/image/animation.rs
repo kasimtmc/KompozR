@@ -2,12 +2,13 @@
 //! that comes back after it, and the frame given out are all that is in memory), with the durations browsers show them
 //! for.
 
-use super::codec::{RgbaImage, decode_webp, guarded, size_ok};
+use super::codec::{RgbaImage, guarded, size_ok};
 use super::colors::{Conversion, ImageColors};
 use super::exif::{ExifOrientation, apply_exif_orientation};
 use super::gif::Gif;
 use super::icc::webp_colors;
-use super::sample::scale_down_rgba;
+use super::sample::{Shrink, resize_rgba, scale_down_rgba};
+use super::webp::Picture;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -112,64 +113,63 @@ impl WebP {
         (!webp.frames.is_empty()).then_some(webp)
     }
 
-    /// Frame `i` decoded: cut out as a WebP file of its own.
-    fn decode(&self, b: &[u8], i: usize) -> Option<RgbaImage> {
+    /// Frame `i`'s picture in the file: its chunks, as big as its header says.
+    fn picture<'b>(&self, b: &'b [u8], i: usize) -> Option<Picture<'b>> {
         let frame = self.frames.get(i)?;
         let data = b.get(frame.start..frame.end)?;
-        let (mut alpha, mut picture) = (None, None);
-        let mut at = 0;
-        while let Some((kind, _, end, next)) = chunk(data, at) {
-            match kind {
-                b"ALPH" if alpha.is_none() => alpha = Some(&data[at..end]),
-                b"VP8 " | b"VP8L" => {
-                    picture = Some(&data[at..end]);
-                    break;
-                }
-                _ => {}
-            }
-            at = next;
-        }
-        let picture = picture?;
-        let (w, h) = (frame.info.width, frame.info.height);
-        let mut file = Vec::with_capacity(picture.len() + alpha.map_or(0, <[u8]>::len) + 40);
-        file.extend_from_slice(b"RIFF\0\0\0\0WEBP");
-        let mut put = |chunk: &[u8]| {
-            file.extend_from_slice(chunk);
-            if !chunk.len().is_multiple_of(2) {
-                file.push(0);
-            }
-        };
-        if let Some(alpha) = alpha.filter(|_| picture.starts_with(b"VP8 ")) {
-            let ([wl, wm, wh, _], [hl, hm, hh, _]) = ((w - 1).to_le_bytes(), (h - 1).to_le_bytes());
-            put(&[b'V', b'P', b'8', b'X', 10, 0, 0, 0, 0x10, 0, 0, 0, wl, wm, wh, hl, hm, hh]);
-            put(alpha);
-        }
-        put(picture);
-        let size = (file.len() - 8) as u32;
-        file[4..8].copy_from_slice(&size.to_le_bytes());
-        // (Its own size checked first: the pixels of one that says another aren't made.)
-        decode_webp(&file, Some((w, h)))
+        Picture::frame(data, frame.info.width as usize, frame.info.height as usize)
     }
 
+    /// Frame `i` drawn onto `canvas` (the whole picture's, straight RGBA) a row at a time as it is decoded, blended
+    /// or put in place; false where it can't be decoded (the rows before that drawn).
     fn draw(&self, b: &[u8], i: usize, canvas: &mut [u8]) -> bool {
-        let Some(image) = self.decode(b, i) else { return false };
+        let Some(picture) = self.picture(b, i) else { return false };
         let frame = &self.frames[i];
         let width = frame.info.width as usize * 4;
-        for (y, row) in image.rgba.chunks_exact(width).enumerate() {
-            let at = ((frame.info.y as usize + y) * self.width as usize + frame.info.x as usize) * 4;
-            let under = &mut canvas[at..at + width];
-            if frame.blend {
-                for (d, s) in under.as_chunks_mut::<4>().0.iter_mut().zip(row.as_chunks::<4>().0) {
-                    *d = blend(*s, *d);
-                }
-            } else {
-                under.copy_from_slice(row);
-            }
+        let canvas_width = self.width as usize;
+        picture
+            .decode_rows(&mut |y, row| {
+                let at = ((frame.info.y as usize + y) * canvas_width + frame.info.x as usize) * 4;
+                put_row(&mut canvas[at..at + width], &row[..width], frame.blend);
+            })
+            .is_some()
+    }
+
+    /// The first frame's rows over transparent (the canvas as it is after it, without the canvas): each canvas row,
+    /// from the top, into `row`; false where it can't be decoded.
+    fn first_frame_rows(&self, b: &[u8], row: &mut dyn FnMut(&[u8])) -> bool {
+        let Some(picture) = self.picture(b, 0) else { return false };
+        let frame = &self.frames[0];
+        let (x, y, w) = (frame.info.x as usize, frame.info.y as usize, frame.info.width as usize);
+        let mut line = vec![0u8; self.width as usize * 4];
+        for _ in 0..y {
+            row(&line);
         }
-        true
+        let drawn = picture
+            .decode_rows(&mut |_, pixels| {
+                line[x * 4..(x + w) * 4].fill(0);
+                put_row(&mut line[x * 4..(x + w) * 4], &pixels[..w * 4], frame.blend);
+                row(&line);
+            })
+            .is_some();
+        line.fill(0);
+        for _ in y + frame.info.height as usize..self.height as usize {
+            row(&line);
+        }
+        drawn
     }
 }
 
+/// A frame's row onto what is under it: blended over it by its alpha, or in its place.
+fn put_row(under: &mut [u8], row: &[u8], blend_it: bool) {
+    if blend_it {
+        for (d, s) in under.as_chunks_mut::<4>().0.iter_mut().zip(row.as_chunks::<4>().0) {
+            *d = blend(*s, *d);
+        }
+    } else {
+        under.copy_from_slice(row);
+    }
+}
 /// `s` over `d`, both straight.
 fn blend(s: [u8; 4], d: [u8; 4]) -> [u8; 4] {
     match s[3] {
@@ -247,6 +247,17 @@ pub(super) fn decode_first_frame(b: &[u8]) -> Option<RgbaImage> {
     Some(RgbaImage { width: width as i32, height: height as i32, rgba: canvas })
 }
 
+/// An animated WebP's first frame over transparent, 1/`sample` the size (asked of its canvas's width and height), as
+/// [`decode_first_frame`] then [`scale_down`](super::scale_down) make it, to the bit; but its rows scaled down as
+/// they are decoded, the canvas never in memory. None for another file, or a broken one.
+pub(super) fn webp_first_frame_sampled(b: &[u8], sample: &mut dyn FnMut(i32, i32) -> i32) -> Option<RgbaImage> {
+    let webp = WebP::parse(b, true)?;
+    let (w, h) = (webp.width as usize, webp.height as usize);
+    let mut out = Shrink::new(w, h, sample(w as i32, h as i32).max(1) as usize)?;
+    guarded(|| webp.first_frame_rows(b, &mut |row| out.row(row)).then_some(()))?;
+    out.finish()
+}
+
 struct Animation {
     bytes: Arc<[u8]>,
     source: Source,
@@ -259,9 +270,10 @@ struct Animation {
 /// An animated picture: its file (a GIF's or a WebP's), from which its frames are made as they are needed
 /// ([`frames`](ImageAnimation::frames)), at the size and the way up its bitmap was decoded at. What a bitmap decoded from
 /// one has where [`ImageRequestSize::allow_animation`](super::ImageRequestSize) says so
-/// ([`ImageBitmap::animation`](super::ImageBitmap::animation)). Clones are the same one.
+/// ([`ImageBitmap::animation`](super::ImageBitmap::animation)). Clones are the same one. (Its frames resampled to
+/// the size its bitmap was resampled to, where a request wanted an exact size.)
 #[derive(Clone)]
-pub struct ImageAnimation(Arc<Animation>);
+pub struct ImageAnimation(Arc<Animation>, Option<(i32, i32)>);
 
 impl std::fmt::Debug for ImageAnimation {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -281,7 +293,13 @@ impl ImageAnimation {
         let colors = if matches!(source, Source::WebP(_)) { webp_colors(b) } else { None };
         let (conversion, colors) = colors.map_or((Conversion::None, None), |c| c.conversion(256));
         let bytes = b.into();
-        Some(ImageAnimation(Arc::new(Animation { bytes, source, sample, orientation, conversion, colors })))
+        Some(ImageAnimation(Arc::new(Animation { bytes, source, sample, orientation, conversion, colors }), None))
+    }
+
+    /// The same, its frames resampled to `width` x `height` (as [`resize_exact`](super::resize_exact) makes its
+    /// bitmap).
+    pub(super) fn resized(&self, width: i32, height: i32) -> ImageAnimation {
+        ImageAnimation(self.0.clone(), Some((width, height)))
     }
 
     /// How many frames its file has (2 or more; fewer are shown where the rest turn out broken).
@@ -344,7 +362,15 @@ impl ImageAnimationFrames {
         };
         let mut image = RgbaImage { width: width as i32, height: height as i32, rgba };
         a.conversion.convert(&mut image.rgba);
-        Some(apply_exif_orientation(image, a.orientation))
+        let image = apply_exif_orientation(image, a.orientation);
+        match self.animation.1 {
+            Some((w, h)) if (w, h) != (image.width, image.height) => {
+                let rgba =
+                    resize_rgba(image.width as usize, image.height as usize, &image.rgba, w as usize, h as usize)?;
+                Some(RgbaImage { width: w, height: h, rgba })
+            }
+            _ => Some(image),
+        }
     }
 
     /// Past the next frame, without its pixels given out; false where there is none.

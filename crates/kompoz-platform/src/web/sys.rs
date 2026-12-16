@@ -1346,23 +1346,22 @@ pub fn image_decode(bytes: &[u8], width: u32, height: u32, fill: bool, exif: u32
     unsafe { imports::web_image_decode(bytes.as_ptr(), bytes.len(), width, height, fill as u32, exif, max.0, max.1) }
 }
 
-/// What load `image` gave: none while it is under way; `Some(None)` if it failed; else its width, height and RGBA
-/// pixels (the load forgotten once taken).
-pub fn image_result(image: u32) -> Option<Option<(u32, u32, Vec<u8>)>> {
-    // SAFETY: the import holds a finished load's answer as the result: the width and height (u32, little-endian)
-    // then the pixels; -2 while it is under way, -1 for a failure.
+/// What load `image` gave: none while it is under way; `Some(None)` if it failed; else its width, height, the
+/// picture's own (upright: before it was scaled) and RGBA pixels (the load forgotten once taken).
+pub fn image_result(image: u32) -> Option<Option<(u32, u32, (u32, u32), Vec<u8>)>> {
+    // SAFETY: the import holds a finished load's answer as the result: the width and height, the picture's own (u32,
+    // little-endian) then the pixels; -2 while it is under way, -1 for a failure.
     let length = unsafe { imports::web_image_result(image) };
     match length {
         -2 => None,
         n if n < 0 => Some(None),
         n => {
             let bytes = take_result(n)?;
-            if bytes.len() < 8 {
+            if bytes.len() < 16 {
                 return Some(None);
             }
-            let w = u32::from_le_bytes(bytes[0..4].try_into().ok()?);
-            let h = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
-            Some(Some((w, h, bytes[8..].to_vec())))
+            let at = |i: usize| u32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+            Some(Some((at(0), at(4), (at(8), at(12)), bytes[16..].to_vec())))
         }
     }
 }

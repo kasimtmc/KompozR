@@ -301,10 +301,14 @@ pub(crate) fn serve_isolated(
         let (dist, out, messages, dev) = (dist.clone(), out.clone(), messages.clone(), dev.clone());
         let threaded = dev.is_some() || isolated;
         let run = move || {
+            let end = stream.try_clone().ok();
             if let Err(why) = answer(stream, &dist, &out, &messages, dev.as_deref(), isolated)
                 && !matches!(why.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset)
             {
                 let _ = messages.send(Message::Line(format!("web: a request failed: {why}")));
+            }
+            if let Some(end) = end {
+                end_connection(&end);
             }
         };
         if threaded {
@@ -313,6 +317,21 @@ pub(crate) fn serve_isolated(
             run();
         }
     }
+}
+
+/// A connection answered, ended the way a peer expects: the answer's end said (`shutdown(Write)`: a FIN) and what the
+/// peer still sends read away (for a second at most) before the socket closes.
+///
+/// (Windows: std's `accept` gives an inheritable socket, so a process another thread starts meanwhile, a parallel
+/// test's command, holds it too; closing ours then sent nothing, and that process' exit closed it abortively: a reset
+/// instead of the answer's end, `os error 10054`. Unread bytes at close reset it as well. The shutdown ends the
+/// connection whoever else holds the socket.)
+pub(crate) fn end_connection(stream: &TcpStream) {
+    let mut stream = stream;
+    let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+    let _ = std::io::copy(&mut stream.take(1 << 20), &mut std::io::sink());
 }
 
 /// (stage 16 T1) What `cargo xtask dev web` has built: the page reloads when the number changes (the app's state
@@ -1250,7 +1269,13 @@ fn serve_other_origin(listener: TcpListener) {
     // (each request on a thread of its own: a media element's long answer, read as it buffers, holds up no other)
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
-        std::thread::spawn(move || answer_other_origin(stream));
+        std::thread::spawn(move || {
+            let end = stream.try_clone().ok();
+            answer_other_origin(stream);
+            if let Some(end) = end {
+                end_connection(&end);
+            }
+        });
     }
 }
 

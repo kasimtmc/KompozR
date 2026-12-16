@@ -156,16 +156,25 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   birine kadarında). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px
   öteye okur; bir resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak
   örnekler.
-- Resimler küçültülmeden önce bütünüyle çözülür: bir küçük resim için çözülen 100 MP'lik bir fotoğraf yolda 400 MB
-  tutar. JPEG'ler, bir istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) çözülürken küçültülür (aşamalı
-  olanın gereken katsayıları yine tutulur: 37 MP için 1/2'de yaklaşık 70 MB); bunun web'de http(s) adreslerine (onları
-  tarayıcı çözer), Android'de de BitmapFactory'nin çözdüklerine (HEIF, AVIF) etkisi yoktur. Gösterilecek resimler
-  varsayılan olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
-  `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her yönde 32768 px'e ve 2^28
-  piksele kadar.
+- Daha küçük istenen bir resim çözülürken küçültülür, hiçbir zaman bütünüyle tutulmaz: PNG (geçmeli olan da) ve WebP
+  (kayıplı, kayıpsız, alfalı, animasyonlu olanın ilk karesi) satır satır; pikselleri, bütün resmin ortalamasıyla
+  bitine kadar aynıdır (1/8'e çözülen 3000 x 2000'lik biri 24 MB yerine en çok 0,7 ile 2,2 MB tutar). JPEG'ler, bir
+  istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) küçültülür (aşamalı olanın gereken katsayıları yine
+  tutulur: 37 MP için 1/2'de yaklaşık 70 MB); yoksa JPEG, GIF ve BMP önce bütünüyle çözülür. Animasyonlu bir WebP'nin
+  ya da GIF'in tuvali oynarken bütünüyle tutulur (kareleri gösterilirken küçültülür). HEIC ve AVIF'i sistemin çözücüsü
+  küçük çözer (Windows'un kendi küçültmesi, macOS'un küçük resimleri, Android'in `inSampleSize`'ı), ama HEVC ve AV1
+  çözücüleri içeride bütün kareyi çözer, o arada onu tutarlar (4000 x 3000'lik bir HEIC: Windows'ta, istenen boyut ne
+  olursa olsun en çok 158 MiB): istenenden küçük olmayan bir HEIC ya da AVIF küçük resmi onun yerine çözülür. Izgara
+  bir HEIC karo karo çözülmez. Web'de http(s) adreslerini tarayıcı bütünüyle çözer, sonra küçük çizer. Gösterilecek
+  resimler varsayılan olarak her yönde en çok 4096 px'e (Coil'in `maxBitmapSize`'ı), ikinin kuvvetleriyle çözülür;
+  istek kesinse (Coil'in `Precision.EXACT`'i) sonra tam istenen boyuta örneklenir (küçültürken alan ortalaması,
+  büyütürken çift doğrusal); `ImageRequestSize::original()` ya da `maxBitmapSize(Size.ORIGINAL)` tam boyutu verir: her
+  yönde 32768 px'e ve 2^28 piksele kadar.
 - KompozR PNG, JPEG, WebP, GIF ve BMP'yi her platformda, dosyadan, adresten ve bayttan aynı biçimde çözer. HEIC ve
-  AVIF'i, çözebiliyorsa sistem çözer: Android'de BitmapFactory (HEIC Android 9'dan, AVIF Android 12'den beri), web'de
-  tarayıcı (AVIF; HEIC Safari'de); Linux'ta, Windows'ta ve macOS'ta yüklenmezler. Bu, bir Coil isteğinin ya da
+  AVIF'i, çözebiliyorsa sistem çözer: Android'de BitmapFactory (HEIC Android 9'dan, AVIF Android 12'den beri),
+  Windows'ta Microsoft'un HEIF ve AV1 uzantıları kuruluysa WIC (renkleri sRGB'ye çevrilmez), macOS'ta ImageIO, web'de
+  tarayıcı (AVIF; HEIC Safari'de); Linux'ta yüklenmezler (KompozR'ın HEVC çözücüsü yok; AV1 durağan resimlerini
+  kompoz-av1 henüz çözmüyor). Bu, bir Coil isteğinin ya da
   platformun yüklediği resimler içindir; `decode_image`'da (`decodeToImageBitmap`, kaynaklar) yalnız KompozR'ın
   çözücüleri vardır.
 - Animasyonlu resimler: GIF ve WebP oynatılır; animasyonlu bir PNG, AVIF ya da HEIC ilk resmini gösterir. Tuvali 2^24

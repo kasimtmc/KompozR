@@ -14,29 +14,34 @@ mod content_scale;
 mod exif;
 mod gainmap;
 mod gif;
+mod heif;
 mod icc;
 mod jpeg;
 mod jpeg_encoder;
 mod png_decoder;
 mod sample;
+mod webp;
 
 pub use animation::{ImageAnimation, ImageAnimationFrames};
 pub use bitmap::{ImageBitmap, ImageBitmapConfig, PixelMap, PixelWriter, WeakImageBitmap, set_bitmap_read_back};
 pub use bmp_decoder::decode_bmp;
 pub use codec::{
-    CompressFormat, RgbaImage, decode_image, decode_image_oriented, decode_to_image_bitmap, encode_png, save_png,
+    CompressFormat, RgbaImage, decode_exact_size, decode_image, decode_image_oriented, decode_to_image_bitmap,
+    encode_png, save_png,
 };
 #[doc(hidden)]
 pub use colors::ImageColors;
 pub use content_scale::{ComputeScaleFactor, ContentScale, ScaleFactor, lerp_scale_factor};
 pub use exif::{
-    ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation, read_exif,
+    ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation,
+    heif_transformation, read_exif,
 };
 pub use gainmap::{Gainmap, GainmapPrimaries, decode_gainmap};
+pub use heif::{HeifThumbnail, heif_thumbnail};
 pub use icc::read_icc_profile;
 pub use jpeg_encoder::{ChromaSubsampling, JpegOptions, encode_jpeg, encode_jpeg_with, save_jpeg};
 pub use png_decoder::decode_png;
 pub use sample::{
-    ImageRequestSize, MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS, MAX_IMAGE_DIMENSION, image_covers, image_sample_size,
-    scale_down,
+    ImageRequestSize, MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS, MAX_IMAGE_DIMENSION, exact_image_size, image_covers,
+    image_sample_size, resize_exact, scale_down,
 };

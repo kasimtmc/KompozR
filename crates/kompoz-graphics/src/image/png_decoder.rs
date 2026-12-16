@@ -7,6 +7,7 @@
 use super::codec::{RgbaImage, guarded, size_ok};
 use super::colors::{Conversion, FileColors, ImageColors};
 use super::icc;
+use super::sample::Shrink;
 use std::io::Cursor;
 
 /// libpng's PNG_GAMMA_sRGB: the screen's gamma, 2.2 (times 100000).
@@ -29,6 +30,17 @@ pub fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
 
 /// The same with its 8 bits as the file has them, and what it says they are (none: sRGB).
 pub(super) fn decode(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
+    decode_sampled(bytes, |_, _| 1)
+}
+
+/// The same 1/`sample` the size (asked of its width and height once they are known), as
+/// [`scale_down`](super::scale_down) makes it from the whole image, to the bit; but the rows are scaled down as they
+/// are decoded, the whole image never in memory (only a row of the file's, and the output; an interlaced one's
+/// passes summed into the output's pixels as they come).
+pub(super) fn decode_sampled(
+    bytes: &[u8],
+    sample: impl FnOnce(i32, i32) -> i32,
+) -> Option<(RgbaImage, Option<FileColors>)> {
     guarded(|| {
         let mut decoder = png::Decoder::new(Cursor::new(bytes));
         decoder.set_transformations(png::Transformations::EXPAND);
@@ -42,13 +54,14 @@ pub(super) fn decode(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
             return None;
         }
         let mut reader = decoder.read_info().ok()?;
-        let mut buffer = vec![0u8; reader.output_buffer_size()?];
-        let frame = reader.next_frame(&mut buffer).ok()?;
-        let info = reader.info();
-        let (w, h) = (frame.width as usize, frame.height as usize);
-        let channels = frame.color_type.samples();
-        let sixteen = frame.bit_depth == png::BitDepth::Sixteen;
-        let (color, alpha): (u8, _) = match frame.color_type {
+        let (w, h, interlaced) = {
+            let info = reader.info();
+            (info.width as usize, info.height as usize, info.interlaced)
+        };
+        let (color_type, depth) = reader.output_color_type();
+        let channels = color_type.samples();
+        let sixteen = depth == png::BitDepth::Sixteen;
+        let (color, alpha): (u8, _) = match color_type {
             png::ColorType::Grayscale => (1, None),
             png::ColorType::GrayscaleAlpha => (1, Some(1)),
             png::ColorType::Rgb => (3, None),
@@ -56,7 +69,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
             // (Expanded: none comes indexed.)
             png::ColorType::Indexed => return None,
         };
-        let bytes_per_sample = if sixteen { 2 } else { 1 };
+        let info = reader.info();
         // (16 bits are converted here, before they are cut to 8; 8 bits later, scaled down first.)
         let (gamma, wide, left) = match file_colors(info, bytes, color) {
             Some(colors) if sixteen => {
@@ -66,45 +79,90 @@ pub(super) fn decode(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
             Some(colors) => (Gamma::none(), Conversion::None, Some(colors)),
             None => (Gamma::of(info), Conversion::None, chromaticities(info, color).map(FileColors::of_colors)),
         };
-        let mut rgba = vec![0u8; w * h * 4];
-        let line = frame.line_size;
-        for y in 0..h {
-            let row = buffer.get(y * line..y * line + w * channels * bytes_per_sample)?;
-            for x in 0..w {
-                let px = &row[x * channels * bytes_per_sample..(x + 1) * channels * bytes_per_sample];
-                let sample = |i: usize| -> (u8, Option<u16>) {
-                    if sixteen {
-                        let (hi, lo) = (px[i * 2], px[i * 2 + 1]);
-                        (scale_16(hi, lo), Some(u16::from_be_bytes([hi, lo])))
-                    } else {
-                        (px[i], None)
-                    }
-                };
-                let o = &mut rgba[(y * w + x) * 4..(y * w + x) * 4 + 4];
-                if !matches!(wide, Conversion::None) {
-                    let value = |c: usize| {
-                        let i = if color == 1 { 0 } else { c * 2 };
-                        u16::from_be_bytes([px[i], px[i + 1]]) as usize
-                    };
-                    o[..3].copy_from_slice(&wide.pixel([value(0), value(1), value(2)])?);
-                    o[3] = alpha.map_or(255, |a| sample(a).0);
+        let pixel = Pixel { channels, sixteen, color, alpha, gamma, wide };
+        let sample = sample(w as i32, h as i32).max(1) as usize;
+        let mut out = if interlaced { Shrink::scattered(w, h, sample)? } else { Shrink::new(w, h, sample)? };
+        let mut rgba = vec![0u8; w * 4];
+        if !interlaced {
+            for _ in 0..h {
+                let row = reader.next_row().ok().flatten()?;
+                pixel.row(row.data(), &mut rgba[..])?;
+                out.row(&rgba);
+            }
+        } else {
+            // Adam7's passes in order (those of no pixels left out, as the decoder does): where each one's pixels go.
+            const PASSES: [(usize, usize, usize, usize); 7] =
+                [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
+            for (x0, y0, dx, dy) in PASSES {
+                let (columns, lines) = (w.saturating_sub(x0).div_ceil(dx), h.saturating_sub(y0).div_ceil(dy));
+                if columns == 0 || lines == 0 {
                     continue;
                 }
-                for (c, out) in o[..3].iter_mut().enumerate() {
-                    let (byte, wide) = sample(if color == 1 { 0 } else { c });
-                    *out = match wide {
-                        Some(v) => gamma.correct_16(v, byte),
-                        None => gamma.correct_8(byte),
-                    };
+                for line in 0..lines {
+                    let row = reader.next_row().ok().flatten()?;
+                    pixel.row(row.data(), &mut rgba[..columns * 4])?;
+                    let y = y0 + line * dy;
+                    for (i, p) in rgba[..columns * 4].as_chunks::<4>().0.iter().enumerate() {
+                        out.pixel(x0 + i * dx, y, p);
+                    }
                 }
-                o[3] = match alpha {
-                    Some(a) => sample(a).0,
-                    None => 255,
-                };
             }
         }
-        Some((RgbaImage { width: w as i32, height: h as i32, rgba }, left))
+        Some((out.finish()?, left))
     })
+}
+
+/// How a row of the file's pixels (expanded: 8 or 16 bits, 1 to 4 channels) is made 8-bit RGBA, as libpng's
+/// simplified API makes it.
+struct Pixel {
+    channels: usize,
+    sixteen: bool,
+    color: u8,
+    alpha: Option<usize>,
+    gamma: Gamma,
+    wide: Conversion,
+}
+
+impl Pixel {
+    /// `row`'s first `out.len() / 4` pixels into `out`; none if it is short of them.
+    fn row(&self, row: &[u8], out: &mut [u8]) -> Option<()> {
+        let bytes_per_sample = if self.sixteen { 2 } else { 1 };
+        let size = self.channels * bytes_per_sample;
+        let n = out.len() / 4;
+        let row = row.get(..n * size)?;
+        let (color, alpha) = (self.color, self.alpha);
+        for (px, o) in row.chunks_exact(size).zip(out.as_chunks_mut::<4>().0) {
+            let sample = |i: usize| -> (u8, Option<u16>) {
+                if self.sixteen {
+                    let (hi, lo) = (px[i * 2], px[i * 2 + 1]);
+                    (scale_16(hi, lo), Some(u16::from_be_bytes([hi, lo])))
+                } else {
+                    (px[i], None)
+                }
+            };
+            if !matches!(self.wide, Conversion::None) {
+                let value = |c: usize| {
+                    let i = if color == 1 { 0 } else { c * 2 };
+                    u16::from_be_bytes([px[i], px[i + 1]]) as usize
+                };
+                o[..3].copy_from_slice(&self.wide.pixel([value(0), value(1), value(2)])?);
+                o[3] = alpha.map_or(255, |a| sample(a).0);
+                continue;
+            }
+            for (c, out) in o[..3].iter_mut().enumerate() {
+                let (byte, wide) = sample(if color == 1 { 0 } else { c });
+                *out = match wide {
+                    Some(v) => self.gamma.correct_16(v, byte),
+                    None => self.gamma.correct_8(byte),
+                };
+            }
+            o[3] = match alpha {
+                Some(a) => sample(a).0,
+                None => 255,
+            };
+        }
+        Some(())
+    }
 }
 
 /// What a cICP chunk, or else an iCCP one, says the samples are (of `color` channels: 1 gray, 3 color).

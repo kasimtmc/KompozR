@@ -276,14 +276,18 @@ fn range(header: &str, len: u64) -> Option<(u64, u64)> {
     (start <= end && end < len).then_some((start, end))
 }
 
-/// One connection: its request read, the file's bytes (or the range asked for) sent if it has the header; a folder's
-/// server stops on `/__stop`.
-fn serve(mut stream: TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
+/// One connection: answered, then ended the way a peer expects ([`crate::web::end_connection`]).
+fn serve(stream: TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let mut reader = BufReader::new(match stream.try_clone() {
-        Ok(s) => s,
-        Err(_) => return,
-    });
+    answer(&stream, files, seen, stop);
+    crate::web::end_connection(&stream);
+}
+
+/// A connection's request read, the file's bytes (or the range asked for) sent if it has the header; a folder's
+/// server stops on `/__stop`.
+fn answer(stream: &TcpStream, files: &Files, seen: &Seen, stop: &AtomicBool) {
+    let mut reader = BufReader::new(stream);
+    let mut stream = stream;
     let mut line = String::new();
     if reader.read_line(&mut line).is_err() || line.is_empty() {
         return;

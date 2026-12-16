@@ -43,6 +43,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   long each resize took to be drawn.
 - The showcase's "Akıcı ölçekleme" section and the guide's "Smooth scaling" (layout).
 
+### Images decoded smaller
+
+- A PNG (interlaced, 16-bit, palette, transparency and gamma as before) or a WebP (lossy, lossless, with alpha, an
+  animated one's first frame and its frames) asked for smaller is scaled down a row at a time as it is decoded, never
+  held whole: a 3000 x 2000 one decoded to 1/8 holds 0.7 to 2.2 MB at most instead of 24 MB, its pixels those of the
+  whole picture averaged, to the bit. WebP is decoded by KompozR's own decoders, made from image-webp's.
+- Coil's `precision`: `Precision.EXACT` (a request's default; `ImageLoader.Builder.precision`) makes the image exactly
+  the size resolved, `FIT` or `FILL`, scaled up too; `Precision.INEXACT` (`AsyncImage`'s when its request says
+  nothing) keeps the power of two. `ImageRequestSize::with_exact`, `exact_image_size`, `resize_exact`,
+  `decode_exact_size` without Coil. `Precision`'s entries are `EXACT` and `INEXACT` in Kotlin.
+- HEIC and AVIF load on Windows (WIC, with Microsoft's HEIF and AV1 extensions) and macOS (ImageIO), decoded smaller by
+  the system's own scaling; on every platform a HEIF's thumbnail at least as big as asked is decoded in its place
+  (`heif_thumbnail`): a 4000 x 3000 HEIC shown at 250 px, 65 ms and 36 MiB instead of 254 ms and 158 MiB on one PC.
+  The web scales a browser-decoded image with high smoothing quality.
+
 ### QR codes and the camera
 
 - `kompoz-qr` (in the facade's prelude; Kotlin's `io.github.alexzhirkevich.qrose` and `plyg.kompozr.qr`): qrose's

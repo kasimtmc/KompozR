@@ -369,10 +369,14 @@ fn serve(listener: TcpListener, files: Files, messages: mpsc::Sender<Message>) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         // (A browser may close a connection it no longer wants the answer of: not the run's failure.)
+        let end = stream.try_clone().ok();
         if let Err(why) = answer(stream, &files, &messages)
             && !matches!(why.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset)
         {
             let _ = messages.send(Message::Line(format!("web-gpu-test: a request failed: {why}")));
+        }
+        if let Some(end) = end {
+            crate::web::end_connection(&end);
         }
     }
 }

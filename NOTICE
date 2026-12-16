@@ -41,6 +41,11 @@ stb_image's, its upsampling and its color conversion: https://github.com/etemesi
 zune-image developers, licensed under the MIT License, the Apache License, Version 2.0, or the zlib License, at your
 option; KompozR uses it under the Apache License, Version 2.0.
 
+crates/kompoz-graphics/src/image/webp is derived from image-webp 0.2.4's decoders (its VP8 and VP8L decoders, loop
+filter, transforms, Huffman codes and YUV conversion: https://github.com/image-rs/image-webp), Copyright the
+image-webp developers, licensed under the MIT License or the Apache License, Version 2.0, at your option; KompozR
+uses it under the Apache License, Version 2.0, changed to decode a row at a time as its mod.rs says.
+
 crates/kompoz-vico follows the API and the arithmetic of Vico 3.4 (its ranges, item placers, interpolators and layout:
 https://github.com/patrykandpatrick/vico), Copyright Patryk Goworowski and Patrick Michalik, licensed under the Apache
 License, Version 2.0; written anew in Rust, changed as its documentation says.

@@ -1,5 +1,5 @@
 //! Image files decoded into bitmaps (JPEG, PNG, WebP, GIF, BMP), scaled down for the size they are wanted at (or
-//! whole), and PNG and JPEG written. Pure Rust everywhere: the `png` and `image-webp` crates, JPEG read and written,
+//! whole), and PNG and JPEG written. Pure Rust everywhere: the `png` crate, WebP (image-webp's decoders, a row at a time), JPEG read and written,
 //! GIF, BMP and WebP's animations read here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
 //! libjpeg-turbo, libwebp).
 
@@ -11,8 +11,7 @@ use super::gainmap::{FoundGainmap, GainmapPrimaries};
 use super::gif::is_gif;
 use super::icc::{jpeg_colors, profile_colors, webp_colors};
 use super::jpeg_encoder::{JpegOptions, encode_jpeg, encode_jpeg_with};
-use super::sample::{ImageRequestSize, image_sample_size, scale_down_rgba};
-use std::io::Cursor;
+use super::sample::{ImageRequestSize, Shrink, exact_image_size, image_sample_size, resize_exact, scale_down_rgba};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// Pixels as straight RGBA bytes, the top row first.
@@ -82,8 +81,11 @@ pub fn decode_image_oriented(
     policy: ExifOrientationPolicy,
 ) -> Option<ImageBitmap> {
     let orientation = exif_orientation(bytes, policy);
+    // (The image's own size as shown, once it is known: what an exact size is worked out from.)
+    let shown = std::cell::Cell::new((0, 0));
     let sample_size = |width: i32, height: i32| {
         let (w, h) = orientation.shown_size(width, height);
+        shown.set((w, h));
         image_sample_size(w, h, size)
     };
     let mut sampled = 1;
@@ -99,6 +101,12 @@ pub fn decode_image_oriented(
             })
         })?;
         (image.scaled_down(rest), jpeg_colors(bytes))
+    } else if let Some(decoded) = decode_streamed(bytes, &mut |width, height| {
+        sampled = sample_size(width, height);
+        sampled
+    }) {
+        // (PNG, WebP: scaled down as their rows are decoded.)
+        decoded?
     } else {
         let (image, colors) = decode_rgba(bytes)?;
         sampled = sample_size(image.width, image.height);
@@ -118,7 +126,36 @@ pub fn decode_image_oriented(
     if size.allow_animation && !is_jpeg(bytes) {
         bitmap.set_animation(ImageAnimation::of(bytes, sampled, orientation));
     }
-    Some(bitmap)
+    Some(decode_exact_size(bitmap, shown.get(), size))
+}
+
+/// A bitmap decoded for `size` (by a power of two, as it is shown) resampled to the exact size it asks for, where it
+/// does ([`ImageRequestSize::exact`]): the size [`exact_image_size`] gives for the image's `original` size (as shown);
+/// for platform decoders' bitmaps as for KompozR's.
+pub fn decode_exact_size(bitmap: ImageBitmap, original: (i32, i32), size: ImageRequestSize) -> ImageBitmap {
+    if !size.exact {
+        return bitmap;
+    }
+    match exact_image_size(original.0, original.1, size) {
+        Some((w, h)) => resize_exact(&bitmap, w, h),
+        None => bitmap,
+    }
+}
+
+/// A PNG or a WebP decoded and scaled down as its rows come, by what `sample` says for its size (stored, as the
+/// file has it); none for other files (outer none), or none for one that can't be decoded (inner).
+#[allow(clippy::type_complexity)]
+fn decode_streamed(
+    bytes: &[u8],
+    sample: &mut dyn FnMut(i32, i32) -> i32,
+) -> Option<Option<(RgbaImage, Option<FileColors>)>> {
+    if bytes.starts_with(PNG_SIGNATURE) {
+        Some(super::png_decoder::decode_sampled(bytes, sample))
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some(decode_webp_sampled(bytes, sample).map(|image| (image, webp_colors(bytes))))
+    } else {
+        None
+    }
 }
 
 pub(super) fn is_jpeg(bytes: &[u8]) -> bool {
@@ -152,32 +189,32 @@ pub fn decode_to_image_bitmap(bytes: &[u8]) -> Option<ImageBitmap> {
 
 pub(super) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-/// A WebP (lossy, lossless, with alpha) as RGBA; none if it isn't `expected` big, where that is said.
+/// A WebP (lossy, lossless, with alpha; an animated one's first frame is [`decode_first_frame`]'s) as RGBA; none if
+/// it isn't `expected` big, where that is said.
 pub(super) fn decode_webp(bytes: &[u8], expected: Option<(u32, u32)>) -> Option<RgbaImage> {
-    use image_webp::WebPDecoder;
-    guarded(|| {
-        let mut decoder = WebPDecoder::new(Cursor::new(bytes)).ok()?;
-        let (w, h) = decoder.dimensions();
-        if !size_ok(w as u64, h as u64) || expected.is_some_and(|size| size != (w, h)) {
-            return None;
-        }
-        let n = w as usize * h as usize;
-        let size = decoder.output_buffer_size()?;
-        let alpha = decoder.has_alpha();
-        if size != if alpha { n * 4 } else { n * 3 } {
-            return None;
-        }
-        // (Without alpha: RGB into the buffer's first three quarters, spread out in place from the end.)
-        let mut rgba = vec![0u8; n * 4];
-        decoder.read_image(&mut rgba[..size]).ok()?;
-        if !alpha {
-            for i in (0..n).rev() {
-                let (r, g, b) = (rgba[i * 3], rgba[i * 3 + 1], rgba[i * 3 + 2]);
-                rgba[i * 4..i * 4 + 4].copy_from_slice(&[r, g, b, 255]);
-            }
-        }
-        Some(RgbaImage { width: w as i32, height: h as i32, rgba })
-    })
+    let picture = super::webp::Picture::of_file(bytes)?;
+    let (w, h) = (picture.width, picture.height);
+    if !size_ok(w as u64, h as u64) || expected.is_some_and(|size| size != (w as u32, h as u32)) {
+        return None;
+    }
+    let mut out = Shrink::new(w, h, 1)?;
+    guarded(|| picture.decode_rows(&mut |_, row| out.row(row)))?;
+    out.finish()
+}
+
+/// A still WebP decoded 1/`sample` the size (asked of its width and height) as its rows come: as [`decode_webp`]
+/// then [`scale_down`](super::scale_down) make it, to the bit. An animated one's first frame the same way.
+fn decode_webp_sampled(bytes: &[u8], sample: &mut dyn FnMut(i32, i32) -> i32) -> Option<RgbaImage> {
+    let Some(picture) = super::webp::Picture::of_file(bytes) else {
+        return super::animation::webp_first_frame_sampled(bytes, sample);
+    };
+    let (w, h) = (picture.width, picture.height);
+    if !size_ok(w as u64, h as u64) {
+        return None;
+    }
+    let mut out = Shrink::new(w, h, sample(w as i32, h as i32).max(1) as usize)?;
+    guarded(|| picture.decode_rows(&mut |_, row| out.row(row)))?;
+    out.finish()
 }
 
 /// Straight RGBA pixels (`width` x `height`, the top row first) as a PNG file's bytes; none for a size of 0 or too

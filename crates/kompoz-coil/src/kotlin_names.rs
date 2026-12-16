@@ -19,8 +19,8 @@ const _: () = {
     impl ::kompoz_runtime::kt::KtToString for Precision {
         fn kt_write(&self, out: &mut String) {
             out.push_str(match self {
-                Self::Exact => "Exact",
-                Self::Inexact => "Inexact",
+                Self::Exact => "EXACT",
+                Self::Inexact => "INEXACT",
             });
         }
     }

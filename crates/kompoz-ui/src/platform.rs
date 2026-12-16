@@ -223,7 +223,8 @@ pub enum HapticFeedbackType {
 /// [`MAX_IMAGE_DIMENSION`](kompoz_graphics::MAX_IMAGE_DIMENSION); 0 or less: none that way, the image at its full
 /// size — see [`original`](ImageRequestSize::original)). `jpeg_dct_scaling`: a JPEG decoded smaller is scaled down as it
 /// is decoded ([`kompoz_graphics::ImageRequestSize`]'s; false by default; nothing to the browser's decoder, which
-/// decodes the web's URLs).
+/// decodes the web's URLs). `exact`: the image made exactly the size asked for (Coil's `Precision.EXACT`: fit in the
+/// box, or cover it, to the pixel, scaled up too), not the power of two nearest above it as by default.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ImageRequestSize {
     pub width: i32,
@@ -233,6 +234,7 @@ pub struct ImageRequestSize {
     pub max_width: i32,
     pub max_height: i32,
     pub jpeg_dct_scaling: bool,
+    pub exact: bool,
     /// An Ultra HDR picture's gain map kept with it (shown in HDR).
     pub allow_hdr: bool,
     /// An animated GIF's or WebP's other frames kept with its first
@@ -251,6 +253,7 @@ impl Default for ImageRequestSize {
             max_width: kompoz_graphics::MAX_IMAGE_DIMENSION,
             max_height: kompoz_graphics::MAX_IMAGE_DIMENSION,
             jpeg_dct_scaling: false,
+            exact: false,
             allow_hdr: false,
             allow_animation: false,
         }
@@ -270,6 +273,7 @@ impl ImageRequestSize {
         kompoz_graphics::ImageRequestSize::new(self.width, self.height, self.fill)
             .with_max_size(self.max_width, self.max_height)
             .with_jpeg_dct_scaling(self.jpeg_dct_scaling)
+            .with_exact(self.exact)
             .with_allow_hdr(self.allow_hdr)
             .with_allow_animation(self.allow_animation)
     }
