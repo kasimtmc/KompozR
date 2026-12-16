@@ -716,10 +716,12 @@ fn the_home_screen_finds_its_least_window() {
     assert_eq!(found.width, wide.width, "the least width is the bar's in either form");
     assert!(wide.height <= found.height, "{wide:?} {found:?}");
     println!("the home screen's least window: {found:?} (dp: the headless density is 1)");
+    // (Windows' fonts: the screenshot's window, dragged near its least size by hand, was 565 × 841; the showcase on a
+    // Windows PC at scale 1 holds at 559 × 832, its longest label on one line, the list above the button)
     if cfg!(windows) {
         assert!(
-            (found.width - 565).abs() <= 4 && (found.height - 841).abs() <= 4,
-            "{found:?}, not the screenshot's 565 × 841"
+            (found.width - 565).abs() <= 10 && (found.height - 841).abs() <= 10,
+            "{found:?}, not near the screenshot's 565 × 841"
         );
     }
     // At the size found: the labels on one line, the list above the button, the bar of four along the bottom.

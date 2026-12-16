@@ -1087,7 +1087,8 @@ Android telefon).
   ekran yüksekliğinin %90'ından fazlasını isteyecek bir kaydırıcı (o da doğası gereği kayar) ve Scaffold'unki ile
   gezinme takımınınki dışındaki bir `SubcomposeLayout`'un oluşturduğu. Yükseklik pencerenin o anki genişliğinde gerekendir
   (daha dar bir pencere daha fazlasını isteyebilir, bu da genişlik küçüldükçe verilir: pencerenin en küçük yüksekliği
-  sürüklenirken genişliğini izler). En küçük boyut
+  sürüklenirken genişliğini izler). Çizilen, mürekkebiyle değil yerleşiminin sınırlarıyla okunur: genişliğini dolduran
+  ortalanmış bir metin, yanındaki yüzen bir düğmece örtülmüş sayılır (onu metni kadar geniş yapın). En küçük boyut
   gösterilen ekran için bulunur: uygulamanın başka bir ekranı gösterildiğinde kendininkini bulur.
 - En küçük boyut içeriğin bir değişimini o durulduğunda izler: sorduğu bir düğümün yeniden ölçülmek istemesi (bir
   animasyon, kayan bir tembel liste, gösterilen başka bir ekran) onu 200 ms (kare zamanıyla) sonra yeniden buldurur,

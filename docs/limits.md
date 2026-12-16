@@ -1041,7 +1041,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   scroller whose content would need more than 90% of the screen's height (it scrolls by nature too), and what a
   `SubcomposeLayout` other than the Scaffold's and the navigation suite's composes. The height is the one needed at the
   window's current width (a narrower window can need more, which is given as the width shrinks: the window's least
-  height follows its width as it is dragged). The least size is found for the screen shown: another screen of the app finds its own when it is shown.
+  height follows its width as it is dragged). What draws is read by its layout's bounds, not its ink: a centred text
+  filling its width counts as covered by a floating button beside it (make it as wide as its text). The least size is found for the screen shown: another screen of the app finds its own when it is shown.
 - The least size follows a change of the content once it has settled: a node it asked asking to be measured again
   (an animation, a lazy list scrolling, another screen shown) has it worked out again 200 ms (of frame time) later,
   at most five times a second, never at every frame; a new window size has it at once. The content's intrinsics

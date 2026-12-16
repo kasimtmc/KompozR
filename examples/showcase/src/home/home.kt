@@ -128,8 +128,10 @@ fun HomeScreen(modifier: Modifier) {
         }
         CounterCard()
         TodoCard()
-        Text("KompozR · Rust", modifier = Modifier.fillMaxWidth(),
-             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        // (as wide as its text, centred: a floating button beside it covers none of it — the window's least height
+        // isn't raised to keep a full-width line's empty ends clear of the button)
+        Text("KompozR · Rust", modifier = Modifier.align(Alignment.CenterHorizontally),
+             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
