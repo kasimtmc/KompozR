@@ -76,6 +76,7 @@ mod file_filters;
 mod formats;
 mod frame;
 pub mod http;
+mod images;
 mod ime;
 mod imm;
 mod input_method;
@@ -185,6 +186,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     storage_volumes::install();
     // (stage 19: folders watched, the Known Folders, Explorer and the handlers with their answer.)
     shell::install();
+    // (stage 19: the pictures our decoders lack decoded by WIC, smaller as they decode.)
+    crate::image_loader::set_fallback_decoder(Some(images::decode));
     let root = content.core(Win32Window::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();

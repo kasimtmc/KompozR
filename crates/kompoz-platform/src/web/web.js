@@ -1341,8 +1341,8 @@ class WebPlatform {
 
     // `url` fetched and decoded by the browser, scaled down to fit `w` by `h` (to cover it with `fill`; 0: as it
     // is), its EXIF orientation applied as `exif` says (0: none; 1: not a PNG's; 2: any), and further to fit `maxW`
-    // by `maxH` (Coil's maxBitmapSize; 0: no limit that way): its pixels, after the width and height, kept for the
-    // module (web_image_result). With `exif` + 4 a JPEG with a gain map (Ultra HDR) comes as its file's bytes, after a
+    // by `maxH` (Coil's maxBitmapSize; 0: no limit that way): its pixels, after the width and height and the picture's
+    // own (upright), kept for the module (web_image_result). With `exif` + 4 a JPEG with a gain map (Ultra HDR) comes as its file's bytes, after a
     // width and height of 0: KompozR decodes it (the browser's pixels have no gain map). With `exif` + 8 so does a GIF or
     // an animated WebP (the browser gives its first frame).
     loadImage(url, w, h, fill, exif, maxW, maxH) {
@@ -1365,8 +1365,8 @@ class WebPlatform {
         const work = (async () => {
             const blob = await load();
             const whole = async () => {
-                const bytes = new Uint8Array(8 + blob.size);
-                bytes.set(new Uint8Array(await blob.arrayBuffer()), 8);
+                const bytes = new Uint8Array(16 + blob.size);
+                bytes.set(new Uint8Array(await blob.arrayBuffer()), 16);
                 entry.bytes = bytes;
             };
             const magic = new Uint8Array(await blob.slice(0, 21).arrayBuffer());
@@ -1398,14 +1398,19 @@ class WebPlatform {
             canvas.width = tw;
             canvas.height = th;
             const g = canvas.getContext("2d", { willReadFrequently: true });
+            // (scaled down as an area average does it, not by its nearest pixels)
+            g.imageSmoothingQuality = "high";
             g.drawImage(bitmap, 0, 0, tw, th);
+            const [fullW, fullH] = [bitmap.width, bitmap.height];
             bitmap.close();
             const pixels = g.getImageData(0, 0, tw, th).data;
-            const bytes = new Uint8Array(8 + pixels.length);
+            const bytes = new Uint8Array(16 + pixels.length);
             const head = new DataView(bytes.buffer);
             head.setUint32(0, tw, true);
             head.setUint32(4, th, true);
-            bytes.set(pixels, 8);
+            head.setUint32(8, fullW, true);
+            head.setUint32(12, fullH, true);
+            bytes.set(pixels, 16);
             entry.bytes = bytes;
         })()
             .catch((e) => this.glue.log(1, `kompoz: can't load ${name}: ${(e && e.message) || e}`))

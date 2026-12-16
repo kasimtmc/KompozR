@@ -711,6 +711,52 @@ fn hdr_is_the_requests_and_its_loaders() {
     assert_eq!(image_cache_size() - before, (60 * 40 + 10 * 10) * 4, "its gain map counted");
 }
 
+/// A painter's request of no precision of its own is inexact (Coil's `updateRequest`): the platform's image as it
+/// came; an exact one's is exactly the size resolved (Coil's `computeDstSize`), the platform told: one cached bigger
+/// made that size, one smaller than it scaled up.
+fn precision_is_the_requests() {
+    clear_image_cache();
+    let images: Rc<RefCell<Vec<(&'static str, ImageBitmap)>>> = Rc::new(RefCell::new(Vec::new()));
+    let shown = mutable_state_of(false);
+    let (sh, im) = (shown.clone(), images.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if !sh.get() {
+                return;
+            }
+            let context = PlatformContext::default();
+            let uri = |model: &str| ImageRequest::Builder(&context).data(model).size(40, 40);
+            for (tag, request) in [
+                ("inexact", uri("photo.jpg").build()),
+                ("exact, cached", uri("photo.jpg").precision(Precision::Exact).build()),
+                ("exact, small", uri("small.jpg").precision(Precision::Exact).build()),
+            ] {
+                let painter = remember_async_image_painter(request);
+                if let AsyncImagePainterState::Success { result, .. } = painter.state() {
+                    im.borrow_mut().push((tag, result.image.bitmap.clone()));
+                }
+                Image(painter, Some(tag.into()), modifier = Modifier.test_tag(tag));
+            }
+        }),
+        IntSize::new(400, 800),
+    );
+    let loads = install(&rule);
+    shown.set(true);
+    rule.wait_for_idle();
+    let asked: Vec<(String, bool)> = (0..loads.len()).map(|i| (loads.model(i), loads.size(i).exact)).collect();
+    assert_eq!(asked, [("photo.jpg".to_string(), false), ("small.jpg".to_string(), true)], "one load of each model");
+    (loads.done(0))(Some(photo(80, 40)));
+    (loads.done(1))(Some(photo(20, 10)));
+    rule.wait_for_idle();
+    let size = |t: &str| {
+        let found = images.borrow().iter().rev().find(|(tag, _)| *tag == t).map(|(_, image)| image.clone());
+        found.map(|image| (image.width(), image.height()))
+    };
+    assert_eq!(size("inexact"), Some((80, 40)));
+    assert_eq!(size("exact, cached"), Some((40, 20)));
+    assert_eq!(size("exact, small"), Some((40, 20)));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -723,6 +769,7 @@ fn main() {
         ("max_bitmap_size_is_the_requests_and_its_loaders", max_bitmap_size_is_the_requests_and_its_loaders),
         ("hdr_is_the_requests_and_its_loaders", hdr_is_the_requests_and_its_loaders),
         ("jpeg_dct_scaling_is_the_requests_and_its_loaders", jpeg_dct_scaling_is_the_requests_and_its_loaders),
+        ("precision_is_the_requests", precision_is_the_requests),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();

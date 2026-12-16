@@ -116,11 +116,17 @@ pub enum Scale {
     Fit,
 }
 
-/// Whether the size must be met exactly (Coil's `Precision`): `Inexact` lets a bigger or smaller image do (what
-/// the compose layer asks: the painter scales it as it draws).
+/// Whether the size must be met exactly (Coil's `Precision`; `Exact` unless the request or its loader says, but
+/// for `AsyncImage`'s and the painter's requests of no precision of their own, which are `Inexact`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Precision {
+    /// The image exactly the size resolved: fitted in it, or covering it, to the pixel (Coil's `computeDstSize`),
+    /// scaled down or up (a picture decoded smaller by a power of two first, then resampled).
+    /// Kotlin: `EXACT`
     Exact,
+    /// A bigger or smaller image may do (the painter scales it as it draws): a picture decoded smaller by the power of
+    /// two that keeps it at least that big; one smaller than the size as it is.
+    /// Kotlin: `INEXACT`
     Inexact,
 }
 

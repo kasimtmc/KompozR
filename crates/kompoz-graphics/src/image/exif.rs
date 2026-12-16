@@ -85,11 +85,11 @@ pub fn exif_orientation(bytes: &[u8], policy: ExifOrientationPolicy) -> ExifOrie
 
 // ---- Reading it ----------------------------------------------------------------------------------------------------
 
-fn be16(b: &[u8], at: usize) -> Option<u16> {
+pub(super) fn be16(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?))
 }
 
-fn be32(b: &[u8], at: usize) -> Option<u32> {
+pub(super) fn be32(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
@@ -318,7 +318,7 @@ fn iso_box(b: &[u8], at: usize, end: usize) -> Option<([u8; 4], usize, usize)> {
 }
 
 /// The boxes directly in `b[start..end]`.
-fn iso_children(b: &[u8], start: usize, end: usize) -> Vec<([u8; 4], usize, usize)> {
+pub(super) fn iso_children(b: &[u8], start: usize, end: usize) -> Vec<([u8; 4], usize, usize)> {
     let mut boxes = Vec::new();
     let mut at = start;
     while at + 8 <= end {
@@ -332,7 +332,7 @@ fn iso_children(b: &[u8], start: usize, end: usize) -> Vec<([u8; 4], usize, usiz
     boxes
 }
 
-fn child(boxes: &[([u8; 4], usize, usize)], kind: &[u8; 4]) -> Option<(usize, usize)> {
+pub(super) fn child(boxes: &[([u8; 4], usize, usize)], kind: &[u8; 4]) -> Option<(usize, usize)> {
     boxes.iter().find(|(k, _, _)| k == kind).map(|&(_, s, e)| (s, e))
 }
 
@@ -348,6 +348,21 @@ fn heif_orientation(b: &[u8]) -> Option<ExifOrientation> {
         return Some(o);
     }
     exif_block_orientation(heif_exif_in(b, &meta)?)
+}
+
+/// A HEIF's (or AVIF's) primary item's `irot` and `imir` as the EXIF orientation that shows its stored picture
+/// upright; none for another file, or one with neither (its EXIF item's orientation not looked at: no decoder applies
+/// that). For a platform's decoder that applies them itself, to give back the stored picture.
+pub fn heif_transformation(b: &[u8]) -> Option<ExifOrientation> {
+    if !(b.len() >= 12 && &b[4..8] == b"ftyp" && is_heif_brand(&b[8..12])) {
+        return None;
+    }
+    let top = iso_children(b, 0, b.len());
+    let (meta_start, meta_end) = child(&top, b"meta")?;
+    let meta = iso_children(b, meta_start + 4, meta_end);
+    let primary = child(&meta, b"pitm")
+        .and_then(|(s, _)| if b[s] == 0 { be16(b, s + 4).map(u32::from) } else { be32(b, s + 4) })?;
+    heif_transform(b, &meta, primary)
 }
 
 /// A HEIF's (or AVIF's) `Exif` item's block.

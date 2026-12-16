@@ -116,8 +116,9 @@ internal object KompozContent {
      * allows (`width` by `height` px, 0 for any that way; `fill`: covering that box rather than fitting in it), and
      * further while it is past `maxWidth` by `maxHeight` px (Coil's `maxBitmapSize`; 0: no limit that way) or what a
      * bitmap of KompozR's holds, as its own decoders do (kompoz-graphics' `image_sample_size`):
-     * `[width, height, 0]` then its pixels as ARGB in sRGB; a picture in wider colors (a profile's: a phone's HEIF
-     * photo) `[width, height, 1]` then its pixels in Display P3, straight, as they are in memory; or null.
+     * `[width, height, 0, full width, full height]` (the picture's own size after) then its pixels as ARGB in sRGB; a
+     * picture in wider colors (a profile's: a phone's HEIF photo) `[width, height, 1, full width, full height]` then
+     * its pixels in Display P3, straight, as they are in memory; or null.
      */
     @JvmStatic
     fun decodeImage(data: ByteArray, width: Int, height: Int, fill: Boolean, maxWidth: Int, maxHeight: Int): IntArray? {
@@ -155,16 +156,18 @@ internal object KompozContent {
         val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size, options) ?: return null
         val w = bitmap.width
         val h = bitmap.height
-        val out = IntArray(3 + w * h)
+        val out = IntArray(5 + w * h)
         out[0] = w
         out[1] = h
+        out[3] = bounds.outWidth
+        out[4] = bounds.outHeight
         val asTheyAre = bitmap.colorSpace == displayP3 && !bitmap.isPremultiplied &&
             bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.rowBytes == w * 4
         if (asTheyAre) {
             out[2] = 1
-            bitmap.copyPixelsToBuffer(IntBuffer.wrap(out, 3, w * h))
+            bitmap.copyPixelsToBuffer(IntBuffer.wrap(out, 5, w * h))
         } else {
-            bitmap.getPixels(out, 3, w, 0, 0, w, h) // (these in sRGB, whatever the bitmap's)
+            bitmap.getPixels(out, 5, w, 0, 0, w, h) // (these in sRGB, whatever the bitmap's)
         }
         bitmap.recycle()
         return out
