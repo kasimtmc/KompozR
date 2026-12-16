@@ -1,6 +1,8 @@
 # Temporary: only the windows and macos jobs of ci.yml, for a fix round. Removed before the merge.
 name: N2 windows+macos (temporary)
 'on':
+  push:
+    branches: [s19-scaling2]
   workflow_dispatch: null
 env:
   CARGO_TERM_COLOR: always
