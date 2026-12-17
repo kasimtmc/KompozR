@@ -26,7 +26,7 @@ pub fn output_transformation(transform: impl Fn(&mut TextFieldBuffer) + 'static)
     Rc::new(transform)
 }
 
-/// A mask's output transformation (KompozR's own, as the C++ Kompoz's: Compose has none): the field's text shown in
+/// A mask's output transformation (KompozR's own: Compose has none): the field's text shown in
 /// `mask`'s places — each `mask_char` in it a place for one character typed — with the mask's own characters inserted
 /// between them as far as the text goes, the state's text kept as typed. The value-based fields' twin is
 /// [`MaskVisualTransformation`](kompoz_text::input::MaskVisualTransformation).

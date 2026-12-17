@@ -1,6 +1,6 @@
-//! Material's navigation rails as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp), Compose's behaviour (the item's layouts with and without labels, the header, the insets,
-//! the override, the colors, accessibility), and the M15 samples of NavigationRailSamples.kt.
+//! Material's navigation rails as Compose's material3 (1.5.0-alpha17) has them: the rail, its items and the window
+//! size, Compose's behaviour (the item's layouts with and without labels, the header, the insets, the override, the
+//! colors, accessibility), and the M15 samples of NavigationRailSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -95,7 +95,7 @@ fn tap(rule: &KompozTestRule, at: Offset) {
 
 type Log = Rc<RefCell<Vec<String>>>;
 
-/// C++'s LogInteractions: what `source` emits (presses and releases by name), logged while it is composed.
+/// What `source` emits (presses and releases by name), logged while it is composed.
 #[kompozable(inline)]
 fn LogInteractions(source: MutableInteractionSource, log: Log) {
     let flow = source.interactions();
@@ -116,11 +116,10 @@ fn LogInteractions(source: MutableInteractionSource, log: Log) {
     });
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- The rail, its items and the window size -------------------------------------------------------------------
 
 fn navigation_rail_as_compose_1_4() {
-    // (M15's values are the C++'s here: 80 dp wide, 56 dp items 4 dp apart, the 56 × 32 pill, the label 36 dp
-    // down.)
+    // (M15's values: 80 dp wide, 56 dp items 4 dp apart, the 56 × 32 pill, the label 36 dp down.)
     let tab = mutable_state_of(0);
     let scheme = Rc::new(Cell::new(light_color_scheme()));
     let (t, sc) = (tab.clone(), scheme.clone());
@@ -196,8 +195,8 @@ fn navigation_rail_as_compose_1_4() {
 }
 
 fn window_size_local_and_navigation_rail() {
-    // C++'s LocalWindowSize is Compose's LocalWindowInfo.containerSize (px; density 1 here). The window-size half
-    // (the content following the window's size) was ported nowhere else: the whole test is here.
+    // The window's size is Compose's LocalWindowInfo.containerSize (px; density 1 here). The window-size half (the
+    // content following the window's size) is tested nowhere else: the whole test is here.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             let window = LocalWindowInfo.current().container_size();
@@ -275,8 +274,7 @@ fn navigation_rail_items_take_their_options() {
         IntSize::new(400, 600),
     );
     let cs = scheme.get();
-    // The icon 4 dp down the item; disabled: on-surface-variant at 38% (M15; the C++ said on-surface: the same
-    // alpha), and a tap does nothing.
+    // The icon 4 dp down the item; disabled: on-surface-variant at 38% (M15), and a tap does nothing.
     let off = bounds(&rule, "kapalı");
     assert!(near(part_bounds(&rule, "simge").top, off.top + 4.0, 0.01));
     let label = color_of(&rule.draw(), "Kapalı").expect("the label");
@@ -529,7 +527,7 @@ fn wide_navigation_rail_widens_and_puts_the_labels_after_the_icons() {
     let cs = light_color_scheme();
     let at = |tag: &str| bounds(&rule, tag);
     // Collapsed: 96 dp, 44 dp down the header, each icon above its label. (M15 places the header at the rail's
-    // start, x 0: the C++ centered it, at 28.)
+    // start, x 0.)
     assert!(same_rect(at("ray"), 0.0, 0.0, 96.0, 600.0), "{:?}", at("ray"));
     assert!(same_rect(part_bounds(&rule, "başlık"), 0.0, 44.0, 40.0, 40.0), "{:?}", part_bounds(&rule, "başlık"));
     assert!(same_rect(at("Gelen"), 0.0, 124.0, 96.0, 64.0), "{:?}", at("Gelen"));
@@ -554,8 +552,7 @@ fn wide_navigation_rail_widens_and_puts_the_labels_after_the_icons() {
     assert_eq!(state.target_value(), WideNavigationRailValue::Expanded);
     finish_animations(&rule);
     // Expanded: 220 dp, items 56 dp tall from 20 dp in, the label after the icon and the indicator round both.
-    // (M15's expanded item is as wide as its indicator and 20 dp, 120 here — `widthStartIcon`; the C++'s items
-    // took the rail's whole width.)
+    // (M15's expanded item is as wide as its indicator and 20 dp, 120 here — `widthStartIcon`.)
     assert!(same_rect(at("ray"), 0.0, 0.0, 220.0, 600.0), "{:?}", at("ray"));
     assert!(near(part_bounds(&rule, "başlık").left, 0.0, 0.5));
     assert!(same_rect(at("Gelen"), 0.0, 124.0, 120.0, 56.0), "{:?}", at("Gelen"));
@@ -621,7 +618,7 @@ fn modal_wide_navigation_rail_opens_over_the_content_with_a_scrim() {
         }),
         IntSize::new(400, 600),
     );
-    // (M15's expanded modal rail is rounded all round, the theme's large corners: the C++ rounded its end only.)
+    // (M15's expanded modal rail is rounded all round, the theme's large corners.)
     let cs = light_color_scheme();
     let items = || -> Vec<Rect> {
         rule.on_all_nodes_with_tag("gelen")
@@ -1123,11 +1120,10 @@ fn modal_wide_navigation_rail_samples() {
 // ---- Composing the three navigation components ------------------------------------------------------------------
 
 fn navigation_items_animate_composing_nothing_around_them() {
-    // The C++ test with M15's components: a short navigation bar, a navigation bar and a wide navigation rail of
-    // three items each, a tab change composing their caller once, not again as the items animate. (M15's short
-    // navigation bar item takes its new label color at once — NavigationItem's StyledLabel doesn't animate it, as
-    // the C++'s did —; the navigation bar item's label fades, as the C++'s short bar's did: its colors are checked
-    // on their way.)
+    // With M15's components: a short navigation bar, a navigation bar and a wide navigation rail of three items
+    // each, a tab change composing their caller once, not again as the items animate. (M15's short navigation bar
+    // item takes its new label color at once — NavigationItem's StyledLabel doesn't animate it —; the navigation bar
+    // item's label fades: its colors are checked on their way.)
     let tab = mutable_state_of(0usize);
     let composed = Rc::new(Cell::new(0));
     let short_labels = Rc::new(RefCell::new([Color::Unspecified; 3]));

@@ -1,5 +1,5 @@
-//! Shared elements in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's kompozable_tests.cpp
-//! 2466-2470 (`SharedTransitionLayout(modifier = …) { AnimatedContent(…) { o -> Box(modifier = Modifier…
+//! Shared elements in Kotlin's syntax, as a Compose user writes them: a photo shared
+//! between two contents (`SharedTransitionLayout(modifier = …) { AnimatedContent(…) { o -> Box(modifier = Modifier…
 //! .sharedElement(rememberSharedContentState(key = "photo"), animatedVisibilityScope = this@AnimatedContent)) } }`) and
 //! Compose's samples: shared bounds with a resize mode and a placeholder size (SharedElementInAnimatedContentSample),
 //! a scope handed down and its member extensions reached by `with(sharedTransitionScope) { }` (the navigation
@@ -45,7 +45,7 @@ fn frames(rule: &KompozTestRule, n: usize) -> RecordingCanvas {
     c
 }
 
-// ---- kompozable_tests.cpp 2466-2470 -----------------------------------------------------------------------------
+// ---- A photo shared between two contents ------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable

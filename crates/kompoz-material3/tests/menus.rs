@@ -1,7 +1,7 @@
 //! Material's menus as Compose's material3 has them (Menu.kt, MenuDefaults.kt, ExposedDropdownMenu.kt,
-//! internal/MenuPosition.kt, Compose for desktop's SkikoMenu/Menu/ExposedDropdownMenu actuals): the C++ Kompoz's
-//! menu tests by name (kompoz_tests.cpp, Compose's numbers where the two differ — said in each test), and Compose's
-//! behaviour where the C++ tests don't reach.
+//! internal/MenuPosition.kt, Compose for desktop's SkikoMenu/Menu/ExposedDropdownMenu actuals): opening, closing,
+//! right to left, Expressive groups and exposed dropdown menus with Compose's numbers, and more of Compose's
+//! behaviour.
 //!
 //! In a MaterialTheme (Compose's menus take the theme's label large style, 14 sp with 0.1 sp letter spacing: 7.1 px a
 //! character on the fake text backend). Density 1: dp are px.
@@ -153,11 +153,11 @@ fn scheme() -> ColorScheme {
     light_color_scheme()
 }
 
-// ---- The C++ tests by name ------------------------------------------------------------------------------------
+// ---- Opening, closing, groups and exposed menus ---------------------------------------------------------------
 
-/// C++'s dropdown_menu_opens_below_its_anchor_and_closes_outside: under the box it is composed in, its first item's
-/// text 12 dp in (the item's padding); a tap outside closes it without reaching the button beneath (a focusable
-/// popup), a tap on empty space too; an item's click runs it and closes the menu.
+/// Under the box it is composed in, its first item's text 12 dp in (the item's padding); a tap outside closes it
+/// without reaching the button beneath (a focusable popup), a tap on empty space too; an item's click runs it and
+/// closes the menu.
 fn dropdown_menu_opens_below_its_anchor_and_closes_outside() {
     let expanded = mutable_state_of(false);
     let log = new_log();
@@ -228,9 +228,8 @@ fn dropdown_menu_opens_below_its_anchor_and_closes_outside() {
     rule.on_node_with_text("Kopyala").assert_does_not_exist();
 }
 
-/// C++'s rtl_from_the_host_and_menus_under_the_anchors_end: the host's direction right to left mirrors the layout;
-/// a menu opened then has its end (its right) under its anchor's. Compose's numbers: the menu is its item's least
-/// width, 112 dp (the C++ checked only "wider than its 100 dp anchor").
+/// The host's direction right to left mirrors the layout; a menu opened then has its end (its right) under its
+/// anchor's. Compose's numbers: the menu is its item's least width, 112 dp.
 fn rtl_from_the_host_and_menus_under_the_anchors_end() {
     let open = mutable_state_of(false);
     let o = open.clone();
@@ -294,15 +293,13 @@ fn rtl_from_the_host_and_menus_under_the_anchors_end() {
     assert!(!is_rtl_language("tr-TR") && !is_rtl_language("en") && !is_rtl_language("") && !is_rtl_language("arn"));
 }
 
-/// C++'s expressive_menu_groups_and_checked_and_selected_items, with Compose's numbers: the groups' shapes are
-/// round (16 dp) at the menu's ends and small (8 dp, the theme's small corners; the C++ had 4) where they meet,
-/// the items' 12 and 4; the groups are the menu's cards (surface container low), as wide as the menu, 2 dp apart,
-/// the first under the box the popup is composed in (its content's bottom: Compose's popup anchor is the parent's
-/// inner bounds, so 20 dp in each way — the C++ placed it under the padding, 8 dp off the window's edge). A checked
-/// item sits inset 4 dp in its group on tertiary container in its 12 dp selected shape, its text on tertiary
-/// container; its check shows only where a checked leading icon is given (Compose's; the C++ always drew one). The
-/// supporting text is in the item's text color (Compose's content color; the C++ had on surface variant) and body
-/// medium. Checkable items are checkboxes, selectable ones radio buttons.
+/// With Compose's numbers: the groups' shapes are round (16 dp) at the menu's ends and small (8 dp, the theme's
+/// small corners) where they meet, the items' 12 and 4; the groups are the menu's cards (surface container low), as
+/// wide as the menu, 2 dp apart, the first under the box the popup is composed in (its content's bottom: Compose's
+/// popup anchor is the parent's inner bounds, so 20 dp in each way). A checked item sits inset 4 dp in its group on
+/// tertiary container in its 12 dp selected shape, its text on tertiary container; its check shows only where a
+/// checked leading icon is given (Compose's). The supporting text is in the item's text color (Compose's content
+/// color) and body medium. Checkable items are checkboxes, selectable ones radio buttons.
 fn expressive_menu_groups_and_checked_and_selected_items() {
     let open = mutable_state_of(true);
     let bold = mutable_state_of(true);
@@ -441,7 +438,7 @@ fn expressive_menu_groups_and_checked_and_selected_items() {
     assert_eq!(text_colors(&c, "İtalik"), [cs.on_surface]);
     // (bold's check and the left alignment's; italic gave none)
     assert_eq!(c.vector_colors.iter().filter(|&&v| v == cs.on_tertiary_container).count(), 2);
-    // (a selectable surface: checked is selected to accessibility, as Compose's — the C++ told on and off)
+    // (a selectable surface: checked is selected to accessibility, as Compose's)
     rule.on_node_with_text("Kalın").assert_is_selected();
     rule.on_node_with_text("İtalik").assert_is_not_selected().perform_click();
     rule.on_node_with_text("Kalın").perform_click();
@@ -474,11 +471,10 @@ fn expressive_menu_groups_and_checked_and_selected_items() {
     assert_eq!(settings.get(), 1);
 }
 
-/// C++'s exposed_dropdown_menu_picks_an_option, with Compose's numbers: a read-only field anchoring the menu
-/// (`menu_anchor(PrimaryNotEditable)`) is a dropdown list to accessibility; a click opens the menu (one overlay),
-/// the trailing arrow turned up (Compose's has no description: the C++ named it "Close"); the menu is under the
-/// field at its width, and no taller than the window leaves below it (800 − 48 − 76: 676 dp, Compose's
-/// `calculateMaxHeight`; the C++ had half the window); it scrolls. The field is focused, typing changes nothing; an
+/// With Compose's numbers: a read-only field anchoring the menu (`menu_anchor(PrimaryNotEditable)`) is a dropdown
+/// list to accessibility; a click opens the menu (one overlay), the trailing arrow turned up (Compose's has no
+/// description); the menu is under the field at its width, and no taller than the window leaves below it (800 − 48
+/// − 76: 676 dp, Compose's `calculateMaxHeight`); it scrolls. The field is focused, typing changes nothing; an
 /// item's click picks it and closes the menu; the field's click opens and closes it.
 fn exposed_dropdown_menu_picks_an_option() {
     let open = mutable_state_of(false);
@@ -575,9 +571,9 @@ fn exposed_dropdown_menu_picks_an_option() {
     assert!(rule.host().overlay_count() == 0 && choice.peek() == "Bursa");
 }
 
-/// C++'s exposed_dropdown_menu_filters_as_you_type: an edited field anchoring the menu
-/// (`menu_anchor(PrimaryEditable)`) shows the matches as one types; the menu doesn't take the focus (Compose's
-/// popup isn't focusable for an editable anchor), so the field keeps typing; a pick closes it.
+/// An edited field anchoring the menu (`menu_anchor(PrimaryEditable)`) shows the matches as one types; the menu doesn't
+/// take the focus (Compose's popup isn't focusable for an editable anchor), so the field keeps typing; a pick closes
+/// it.
 fn exposed_dropdown_menu_filters_as_you_type() {
     let open = mutable_state_of(false);
     let query = mutable_state_of(String::new());
@@ -645,11 +641,10 @@ fn exposed_dropdown_menu_filters_as_you_type() {
     assert!(query.peek() == "Antalya" && !open.peek());
 }
 
-/// C++'s library_strings_follow_the_hosts_language_and_local_overrides, its Material part with Compose's texts: the
-/// trailing icon has no description in Compose, so the texts checked are a secondary editable anchor's (Compose's
-/// `MenuExpanded`/`MenuCollapsed` state and `ToggleDropdownMenu` description): English by default, Turkish once the
-/// host's strings are, and a local override's language (German) for what is in it. (KompozR's own Strings — the
-/// C++'s `forLanguage`, `turkish()` — are kompoz-ui's, tested there.)
+/// The Material part, with Compose's texts: the trailing icon has no description in Compose, so the texts checked are a
+/// secondary editable anchor's (Compose's `MenuExpanded`/`MenuCollapsed` state and `ToggleDropdownMenu` description):
+/// English by default, Turkish once the host's strings are, and a local override's language (German) for what is in it.
+/// (KompozR's own Strings are kompoz-ui's, tested there.)
 fn library_strings_follow_the_hosts_language_and_local_overrides() {
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         MaterialTheme(
@@ -703,10 +698,9 @@ fn Anchored(tag: &'static str) {
     );
 }
 
-/// The menu part of C++'s overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn (whole in
-/// cross_area.rs): a DropdownMenu with a
-/// checkable item and the exposed menu's trailing icon are composed as they turn, not while they scale in, nor
-/// while an item checked fades its container's color.
+/// The menu part of overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn (whole in
+/// cross_area.rs): a DropdownMenu with a checkable item and the exposed menu's trailing icon are composed as they
+/// turn, not while they scale in, nor while an item checked fades its container's color.
 fn menus_compose_around_them_only_as_they_open_and_check() {
     let open = mutable_state_of(false);
     let mark = mutable_state_of(false);

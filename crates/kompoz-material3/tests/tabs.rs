@@ -1,5 +1,5 @@
-//! Material's tabs and tab rows as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp), Compose's behaviour (the tab heights and baselines, the indicator scope's layout and offset,
+//! Material's tabs and tab rows as Compose's material3 (1.5.0-alpha17) has them: the components' tests, Compose's
+//! behaviour (the tab heights and baselines, the indicator scope's layout and offset,
 //! the positions, the deprecated rows and indicator, disabled tabs, the defaults), and the M15 samples of
 //! TabSamples.kt.
 
@@ -86,7 +86,7 @@ fn color_of(canvas: &RecordingCanvas, text: &str) -> Option<Color> {
     canvas.texts.iter().position(|t| t == text).map(|i| canvas.colors[i])
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- The components' tests -------------------------------------------------------------------------------------
 
 fn tab_row_indicator_slides_to_the_selected_tab() {
     let selected = mutable_state_of(0);
@@ -300,7 +300,7 @@ fn rtl_tab_rows_keep_their_indicators_under_the_selected_tab() {
                 Column(move || {
                     let s = s.clone();
                     // (Compose's row takes the selected tab's position: a row of three can't be told 7 — Compose
-                    // throws —, so this row stays at its last tab where the C++ shared the 7)
+                    // throws —, so this row stays at its last tab)
                     PrimaryTabRow(
                         s.get().min(2),
                         modifier = Modifier.test_tag("sekmeler"),
@@ -352,15 +352,15 @@ fn rtl_tab_rows_keep_their_indicators_under_the_selected_tab() {
     rule.wait_for_idle();
     let k7 = bounds(&rule, "k7");
     let bars = indicators();
-    // (the first row keeps its indicator under its last tab; the C++'s, told of a tab it hadn't, drew none)
+    // (the first row keeps its indicator under its last tab)
     assert!(near(k7.center().x, 150.0, 2.0) && bars.len() == 2 && centered(bars[1], k7), "{k7:?} {bars:?}");
 }
 
 fn double_measured_children_settle() {
-    // C++'s double_measured_children_settle, its Material half (kompoz-animation's bounds.rs has the rest: an
+    // The Material half (kompoz-animation's bounds.rs has the rest: an
     // animated size in a row of IntrinsicSize.Min): a PrimaryTabRow measures its tabs twice (asked their intrinsic
-    // height, then at an equal share of the width). The C++'s tab was a BoxWithConstraints choosing its text by the
-    // width given; Compose's row asks its tabs' intrinsic sizes, which a BoxWithConstraints can't give (Compose
+    // height, then at an equal share of the width). A BoxWithConstraints choosing its text by the width given won't
+    // do: Compose's row asks its tabs' intrinsic sizes, which a BoxWithConstraints can't give (Compose
     // throws), so the tab here is a layout choosing what it shows by its constraints as it measures. Ten frames later
     // nothing composes again or waits.
     let widths = Rc::new(RefCell::new(Vec::<i32>::new()));

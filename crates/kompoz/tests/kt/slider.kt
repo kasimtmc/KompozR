@@ -1,5 +1,5 @@
-// Material's sliders as Compose writes them: the slider half of the C++ Kompoz's Expressive source
-// (kompozable_tests.cpp expressive_buttons_and_sliders_as_compose_writes_them) as M15 accepts it (material3 1.6's API), and material3 1.6's
+// Material's sliders as Compose writes them: the slider half of a sample app's Expressive source
+// (expressive_buttons_and_sliders_as_compose_writes_them) as M15 accepts it (material3 1.6's API), and material3 1.6's
 // SliderSamples. (Waiting: VerticalSliderSample and VerticalCenteredSliderSample for a snapshot state of a Job, see
 // VerticalSliders.) SliderWithTrackIconsSample draws its icons with Painter's member extension `DrawScope.draw(size,
 // alpha, colorFilter)`, both receivers implicit: `with(painter) { draw(…) }` in a DrawScope lambda.
@@ -18,7 +18,7 @@ fun ExpressiveSliders() {
     val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
     Column {
         Checkbox(checked = bold, onCheckedChange = { bold = it }, modifier = Modifier.testTag("kalın"))
-        // (C++: `track = if (bold) { { s -> SliderDefaults.Track(s) } } else null`; M15's track isn't nullable, its
+        // (Not `track = if (bold) { { s -> SliderDefaults.Track(s) } } else null`: M15's track isn't nullable, its
         // drawStopIndicator is: the lambda or null goes there.)
         Slider(
             state = volume,

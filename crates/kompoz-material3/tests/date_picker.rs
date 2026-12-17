@@ -1,9 +1,8 @@
-//! Material's date pickers as Compose's material3 (1.5.0-alpha17) has them, with Compose for desktop's actuals: the
-//! C++ Kompoz's date picker tests by name (kompoz_tests.cpp; where Compose behaves otherwise than the C++ did, the
-//! test asserts Compose's and says so), Compose's behaviour (the state's limits and saving, the selectable dates,
-//! the formatter, the colors, the headline's and the days' descriptions, the range's band and actions), and the M15
-//! samples of DatePickerSamples.kt. "Today" comes from a test clock (`kompoz_material3::testing`), dates from CLDR
-//! in the locale of `LocalStrings` when the state is made.
+//! Material's date pickers as Compose's material3 (1.5.0-alpha17) has them, with Compose for desktop's actuals:
+//! picking, typing, the dialog and the range picker as Compose behaves, Compose's behaviour (the state's limits and
+//! saving, the selectable dates, the formatter, the colors, the headline's and the days' descriptions, the range's band
+//! and actions), and the M15 samples of DatePickerSamples.kt. "Today" comes from a test clock
+//! (`kompoz_material3::testing`), dates from CLDR in the locale of `LocalStrings` when the state is made.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -43,12 +42,11 @@ tests!(
     date_pickers_of_material3_1_6,
 );
 
-/// The C++ test with Compose's pickers (date, time, time input, date range): Material's texts — titles, arrows'
+/// Compose's pickers (date, time, time input, date range): Material's texts — titles, arrows'
 /// and selectors' descriptions, AM/PM, the field labels — follow `LocalStrings`' language at once (Compose's
 /// `getString`), as does the date picker's headline (it formats in `defaultLocale()`); the dates of the months, the
 /// days and the year button keep the locale their state was remembered in (Compose's states hold a `locale`, made
-/// once by `rememberSaveable`; the C++ switched them too). Compose has no per-picker text overrides (the C++'s
-/// `.pm = "Akşam"`, `.minuteLabel = "Dk"`): its texts are the locale's.
+/// once by `rememberSaveable`). Compose has no per-picker text overrides: its texts are the locale's.
 fn pickers_take_their_texts_from_local_strings_unless_given() {
     set_today_for_tests(Some(|| (2026, 8, 4)));
     let turkish = mutable_state_of(false);
@@ -146,14 +144,13 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset) {
     rule.wait_for_idle();
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- Picking, typing, the dialog and ranges --------------------------------------------------------------------
 
-/// The C++ test's calendar, as Compose's: Turkish (the C++'s `DatePickerStrings::turkish()` is Compose's texts in
-/// the locale), weeks from Monday (CLDR's for Turkey), a day's node is its full date read out (Compose's day
-/// semantics: `text` "17 Ağustos 2026 Pazartesi", not the C++'s content description "17 Ağustos 2026"), the headline
+/// The calendar, as Compose's: Turkish (Compose's texts in the locale), weeks from Monday (CLDR's for Turkey), a
+/// day's node is its full date read out (Compose's day semantics: `text` "17 Ağustos 2026 Pazartesi"), the headline
 /// the medium date ("17 Ağu 2026"), "Sonraki aya değiştir" the next month's arrow, the year button opening the years
 /// (each read out "2030 yılına gidin"). Compose's selection stays where it was picked when the month or the year
-/// changes (the C++ moved the picked day along with them, its own behaviour).
+/// changes.
 fn date_picker_picks_days_months_and_years() {
     set_today_for_tests(Some(|| (2026, 8, 4)));
     let state: Rc<RefCell<Option<Rc<dyn DatePickerState>>>> = Rc::default();
@@ -201,7 +198,7 @@ fn date_picker_picks_days_months_and_years() {
     rule.on_node_with_text("Ağustos 2026").perform_click(); // the year grid, around 2026
     rule.wait_for_idle();
     assert!(rule.on_node_with_text("2030 yılına gidin").exists());
-    // (Compose's year grid grows over the month, which stays composed under it: the C++ removed the days.)
+    // (Compose's year grid grows over the month, which stays composed under it.)
     rule.on_node_with_text("2030 yılına gidin").perform_click();
     rule.wait_for_idle();
     assert_eq!(st.displayed_month_millis(), millis(2030, 8, 1));
@@ -220,7 +217,7 @@ fn date_picker_picks_days_months_and_years() {
     set_today_for_tests(None);
 }
 
-/// The C++ test as Compose's input mode: Turkish's short date "d.MM.y" typed as "DD.MM.YYYY" (Compose's
+/// Compose's input mode: Turkish's short date "d.MM.y" typed as "DD.MM.YYYY" (Compose's
 /// `datePatternAsInputFormat`), the delimiters shown as typed (Compose's visual transformation), the field labelled
 /// "Tarih" and read out with the pattern, Compose's error texts.
 fn date_picker_takes_a_typed_date_in_input_mode() {
@@ -282,7 +279,7 @@ fn date_picker_takes_a_typed_date_in_input_mode() {
     set_today_for_tests(None);
 }
 
-/// The C++ test as Compose's: the dialog's surface exactly 360 dp wide, centered in a 400 dp window (Compose for
+/// The dialog's surface exactly 360 dp wide, centered in a 400 dp window (Compose for
 /// desktop's `requiredWidth(ContainerWidth)` without the platform's width), the picked date confirmed by the
 /// app's button, the dialog gone when the app stops composing it.
 fn date_picker_dialog_confirms_the_date() {
@@ -335,11 +332,10 @@ fn date_picker_dialog_confirms_the_date() {
     set_today_for_tests(None);
 }
 
-/// The C++ test as Compose's range input: "Başlangıç tarihi" and "Bitiş tarihi" fields (read out with the pattern),
+/// Compose's range input: "Başlangıç tarihi" and "Bitiş tarihi" fields (read out with the pattern),
 /// an end before the start said and not picked. Compose's state takes a selection as a whole: a start typed after
 /// the end clears the range (an end without a start isn't one; the error, validated again against no end, isn't
-/// said), so the start typed right after picks a start alone — the end's field still shows its digits (the C++
-/// said the error and kept the end picked).
+/// said), so the start typed right after picks a start alone — the end's field still shows its digits.
 fn date_range_picker_takes_typed_dates_in_input_mode() {
     set_today_for_tests(Some(|| (2026, 8, 4)));
     let state: Rc<RefCell<Option<Rc<dyn DateRangePickerState>>>> = Rc::default();
@@ -392,16 +388,16 @@ fn date_range_picker_takes_typed_dates_in_input_mode() {
     assert_eq!(st.display_mode(), DisplayMode::Picker);
     assert!(rule.on_node_with_text("Ağustos 2026").exists() && shows(&rule, "12 Ağu 2026"));
     // The mode button stays at the header's end: its 40 dp button centered in its 48 dp touch target, 12 dp in
-    // from the end (the C++ measured its 24 dp icon).
+    // from the end.
     let button = rule.on_node_with_content_description("Metin giriş moduna geç").get_unclipped_bounds_in_root();
     assert!((button.right - (360.0 - 12.0 - 4.0)).abs() < 0.5 && (button.width() - 40.0).abs() < 0.5, "{button:?}");
     set_today_for_tests(None);
 }
 
-/// The C++ test as Compose's range picker: the months one under another (no arrows, no year grid, no start/end
+/// Compose's range picker: the months one under another (no arrows, no year grid, no start/end
 /// tabs in Compose), a tap starting the range, a later one ending it, an earlier one starting it again, the days
 /// between read out "Aralıkta", the ends "Başlangıç tarihi" / "Bitiş tarihi"; `set_selection` with an end before
-/// the start picks nothing (Compose's; the C++ kept the start).
+/// the start picks nothing (Compose's).
 fn date_range_picker_picks_a_range() {
     set_today_for_tests(Some(|| (2026, 8, 4)));
     let state: Rc<RefCell<Option<Rc<dyn DateRangePickerState>>>> = Rc::default();

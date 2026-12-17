@@ -1,7 +1,7 @@
-//! Buttons and containers together, and the Material halves of earlier tests about buttons and clickables: the
-//! C++ Kompoz's tests by name whose foundation or ui half is in a lower crate (a clickable box standing in for the
-//! Material Button there), here with Material's buttons as the C++ test has them. Parts that need components of
-//! later packages say which. Numbers in px at density 1.
+//! Buttons and containers together, and the Material halves of earlier tests about buttons and clickables: tests
+//! whose foundation or ui half is in a lower crate (a clickable box standing in for the Material Button there),
+//! here with Material's buttons. Parts that need components of later packages say which. Numbers in px at
+//! density 1.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -70,7 +70,7 @@ fn up(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_up(p, -1, 0);
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     down(rule, p);
     rule.advance_frame();
@@ -98,7 +98,7 @@ fn focused(rule: &KompozTestRule, tag: &str) -> bool {
     rule.host().focused_node().is_some_and(|f| Rc::ptr_eq(&f, &node))
 }
 
-/// The name of an interaction (C++'s Interaction::Type).
+/// The name of an interaction.
 fn interaction_name(i: &dyn Interaction) -> &'static str {
     if i.is::<PressInteraction::Press>() {
         "Press"
@@ -123,7 +123,7 @@ fn interaction_name(i: &dyn Interaction) -> &'static str {
     }
 }
 
-/// C++'s LogInteractions: what `source` emits, logged while it is composed.
+/// What `source` emits, logged while it is composed.
 #[kompozable(inline)]
 fn LogInteractions(source: MutableInteractionSource, log: Log) {
     let flow = source.interactions();
@@ -135,8 +135,7 @@ fn LogInteractions(source: MutableInteractionSource, log: Log) {
 // ---- The Material halves of earlier tests ------------------------------------------------------------------------
 
 fn counter_increments_on_click() {
-    // C++'s counter_increments_on_click with its Material Button (foundation's clickable.rs has it with a clickable
-    // text).
+    // With a Material Button (foundation's clickable.rs has it with a clickable text).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let count = remember(|| mutable_state_of(0));
         Column(move || {
@@ -153,7 +152,7 @@ fn counter_increments_on_click() {
 }
 
 fn interaction_source_hears_presses_releases_cancels_and_keyboard_clicks() {
-    // C++'s test with its Material Button given the source: a press and its release; slid off, a cancel; the
+    // A Material Button given the source: a press and its release; slid off, a cancel; the
     // keyboard's focus and Enter; gone while focused or pressed (foundation's clickable.rs has the clickable's and
     // one's own interactions).
     let source = MutableInteractionSource::new();
@@ -224,7 +223,7 @@ fn interaction_source_hears_presses_releases_cancels_and_keyboard_clicks() {
 }
 
 fn custom_indication_hears_its_component_and_draws_around_it() {
-    // C++'s test's Button: it took the LocalIndication around it; Compose's Button (its Surface) shows its
+    // Compose's Button (its Surface) shows its
     // interactions by `ripple()` whatever LocalIndication is — so a debug indication provided around it draws
     // nothing over it, and the ripple shows its press (foundation's clickable.rs has the clickables' part).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
@@ -263,10 +262,10 @@ fn custom_indication_hears_its_component_and_draws_around_it() {
 }
 
 fn tab_reaches_buttons_and_enter_or_space_clicks_them() {
-    // C++'s test with its Material Buttons and the TextField between them (foundation's clickable.rs has it with
+    // Material Buttons and the TextField between them (foundation's clickable.rs has it with
     // clickable boxes): Tab reaches them, Enter and Space click them, the second Tab the field, Shift+Tab back; a tap
     // focuses neither a button nor a focusable. (In the field, a multi-line one, Tab types a tab, as Compose's: the
-    // focus moves on with Ctrl+Tab, which Compose's focus system takes as Tab; the C++ moved on with Tab.)
+    // focus moves on with Ctrl+Tab, which Compose's focus system takes as Tab.)
     let log = new_log();
     let text = mutable_state_of(String::new());
     let (l, t) = (log.clone(), text.clone());
@@ -321,7 +320,7 @@ fn tab_reaches_buttons_and_enter_or_space_clicks_them() {
 }
 
 fn a_focus_request_brings_the_node_into_view() {
-    // C++'s test with its Material Button above and its TextField below (foundation's scroll.rs has it with a
+    // A Material Button above and a TextField below (foundation's scroll.rs has it with a
     // focusable box and a BasicTextField): a focus request far below, with no keyboard to make room for, scrolls
     // the field into view; the button's back up. (A clickable takes the focus only out of touch mode, as Compose's:
     // the keyboard's mode asked for, as a Compose test does through LocalInputModeManager.)
@@ -371,7 +370,7 @@ fn a_focus_request_brings_the_node_into_view() {
     );
 }
 
-/// C++'s `state.scrollTo(value)`: scrolled from code, run until idle.
+/// `state.scrollTo(value)`: scrolled from code, run until idle.
 fn scroll_to(rule: &KompozTestRule, state: &ScrollState, value: i32) {
     let s = state.clone();
     CoroutineScope::new(rule.host().dispatcher()).launch(async move {
@@ -381,7 +380,7 @@ fn scroll_to(rule: &KompozTestRule, state: &ScrollState, value: i32) {
 }
 
 fn focus_moved_by_keys_scrolls_into_view_and_so_does_the_keyboard() {
-    // C++'s test with its Material Buttons and TextField (foundation's scroll.rs has it with focusable boxes and a
+    // Material Buttons and a TextField (foundation's scroll.rs has it with focusable boxes and a
     // BasicTextField): Tab brings the focused button into view, Shift+Tab scrolls back up; the tapped field a
     // keyboard comes up over (the scroll's viewport shrinking by its padding) has its cursor kept above it; a window
     // that gets shorter too; not once scrolled away from it.
@@ -439,7 +438,7 @@ fn focus_moved_by_keys_scrolls_into_view_and_so_does_the_keyboard() {
     };
     rule.host().set_system_insets(insets);
     rule.wait_for_idle();
-    // Compose keeps the focused node's focus rect in view: a field over a String (the C++'s) gives none of its
+    // Compose keeps the focused node's focus rect in view: a field over a String gives none of its
     // own, so all of it (one over a TextFieldState gives its cursor's: foundation's scroll.rs).
     let editing = bounds(&rule, "field");
     assert!(near(editing.bottom, 500.0, 0.5) && editing.height() == 60.0, "{editing:?}");
@@ -458,7 +457,7 @@ fn focus_moved_by_keys_scrolls_into_view_and_so_does_the_keyboard() {
 }
 
 fn scrollable_states_hear_the_users_drags() {
-    // C++'s test's Material Button in the scrolled list (its LazyColumn and pager parts are the lazy layouts' and
+    // A Material Button in the scrolled list (the LazyColumn and pager parts are the lazy layouts' and
     // the pager's; foundation's scroll.rs has the scroll container's with a clickable box): dragged before the tap
     // timeout, the button's source never hears the press.
     let item = MutableInteractionSource::new();
@@ -531,7 +530,7 @@ fn LikedRow(i: i32) {
 }
 
 fn lazy_column_items_keep_saveable_state_when_scrolled_away() {
-    // C++'s test with its Material Buttons (foundation's lazy.rs has it with clickable boxes): an item's saveable
+    // Material Buttons (foundation's lazy.rs has it with clickable boxes): an item's saveable
     // state comes back with it, what it only remembered doesn't.
     let list = LazyListState::new(0, 0);
     let scope: Rc<RefCell<Option<kompoz_coroutines::CoroutineScope>>> = Rc::new(RefCell::new(None));
@@ -562,7 +561,7 @@ fn lazy_column_items_keep_saveable_state_when_scrolled_away() {
 }
 
 fn subkompoz_layout_composes_slots_from_what_it_measured() {
-    // C++'s test's TextButton in the slot picked by the constraints (foundation's subcompose.rs has it with a
+    // A TextButton in the slot picked by the constraints (foundation's subcompose.rs has it with a
     // clickable box): the slot keeps the button's state while it is the one asked for; the other slot is another.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
@@ -603,7 +602,7 @@ fn subkompoz_layout_composes_slots_from_what_it_measured() {
 }
 
 fn semantics_tree_merges_buttons_and_performs_actions() {
-    // C++'s test's heading, Material Button with an Icon and a Text, Checkbox, TextField, scrolled column and
+    // A heading, a Material Button with an Icon and a Text, a Checkbox, a TextField, a scrolled column and an
     // AlertDialog (kompoz-ui's semantics.rs has the rest): one node to accessibility for the button, its icon's
     // description and its text read together, clicked by the action; the checkbox a node of its role, checked, no
     // label, unchecked by its click action; the field an editable node with its value, unfocused until its click
@@ -631,7 +630,7 @@ fn semantics_tree_merges_buttons_and_performs_actions() {
                 StringTextField("merhaba", |_| {}, placeholder = Some(Rc::new(|| Text("yaz"))));
                 Box(modifier = Modifier.height(2000.dp()));
                 if d.get() {
-                    // (Compose's AlertDialog requires its confirm button: none here, as the C++'s had)
+                    // (Compose's AlertDialog requires its confirm button: an empty one here)
                     AlertDialog(|| {}, || {}, title = Some(Rc::new(|| Text("Uyarı"))));
                 }
             },
@@ -668,7 +667,7 @@ fn semantics_tree_merges_buttons_and_performs_actions() {
 }
 
 fn semantics_merge_clear_and_hide() {
-    // C++'s test's Material Buttons (kompoz-ui's semantics.rs has the rest with clickables): one in a merging row
+    // Material Buttons (kompoz-ui's semantics.rs has the rest with clickables): one in a merging row
     // stays a node of its own; one inside cleared or hidden semantics isn't told.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -702,7 +701,7 @@ fn semantics_merge_clear_and_hide() {
 }
 
 fn test_rule_assertions() {
-    // C++'s test's Material Buttons, Checkbox and Icon (kompoz-ui's test_rule.rs has the rest with semantics boxes):
+    // Material Buttons, a Checkbox and an Icon (kompoz-ui's test_rule.rs has the rest with semantics boxes):
     // a disabled button has its click action but isn't enabled; the checkbox off, on once clicked, and asserting it
     // off then fails as Compose's message says; an icon has no click action.
     let ticked = mutable_state_of(false);
@@ -741,7 +740,7 @@ fn test_rule_assertions() {
 // ---- Buttons and containers together (area A) ----------------------------------------------------------------------
 
 fn buttons_and_chips_keep_48_dp_of_room_to_touch_them() {
-    // C++'s test (its ToggleButton: WP1b's, in place): each 48 dp tall to touch where it looks smaller (the button
+    // Each (the ToggleButton: WP1b's) 48 dp tall to touch where it looks smaller (the button
     // and the toggle button 40, the chip 32, the small FAB 40 square), drawn in the middle; a tap 2 dp from the top
     // lands (the toggle button checked); no room asked for, as big as they look. (Compose's semantics bounds of a clickable component are its clickable's — the 40 dp
     // container —, so the room is measured on a Box around each, as big as what it holds.)
@@ -833,10 +832,10 @@ fn buttons_and_chips_keep_48_dp_of_room_to_touch_them() {
     assert_eq!(bounds(&rule, "fab").width(), 40.0);
 }
 
-#[allow(deprecated)] // (WP1b: group — ButtonGroup's deprecated content overload, as the C++ composed it)
+#[allow(deprecated)] // (WP1b: group — ButtonGroup's deprecated content overload)
 fn buttons_animate_composing_around_them_only_as_they_turn() {
-    // C++'s test's Button, ToggleButton (WP1b: toggle_split), small extended FAB and ButtonGroup (WP1b: group; M15's
-    // deprecated content overload, as the C++ composed it): hovered, their elevation rises without composing what is
+    // A Button, ToggleButton (WP1b: toggle_split), small extended FAB and ButtonGroup (WP1b: group; M15's
+    // deprecated content overload): hovered, their elevation rises without composing what is
     // around them again; a held button in the group grows without composing it again; checked and collapsed, the toggle
     // button's corners morph from round towards 12 dp as it is drawn and the FAB narrows as it is laid out, what is
     // around them composed once as they turn.
@@ -955,7 +954,7 @@ fn buttons_animate_composing_around_them_only_as_they_turn() {
 }
 
 fn rows_line_children_up_by_their_baselines() {
-    // C++'s test's Button lined up by its label's baseline, passed on (foundation's tests have the texts' part).
+    // A Button lined up by its label's baseline, passed on (foundation's tests have the texts' part).
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             Row(|| {
@@ -972,7 +971,7 @@ fn rows_line_children_up_by_their_baselines() {
 }
 
 fn center_aligned_bar_clickable_cards_fab_sizes_and_positions() {
-    // C++'s test whole: a Scaffold's CenterAlignedTopAppBar keeps its title in the middle of the bar, between its
+    // A Scaffold's CenterAlignedTopAppBar keeps its title in the middle of the bar, between its
     // icons; the card clicks; a small FAB is 40 dp in 48 of room, a large one 96; the scaffold's FAB at each position.
     let title = mutable_state_of("Başlık".to_string());
     let position = mutable_state_of(FabPosition::End);
@@ -1060,8 +1059,7 @@ fn center_aligned_bar_clickable_cards_fab_sizes_and_positions() {
     let t = rule.on_node_with_tag_unmerged("başlık").get_unclipped_bounds_in_root();
     // Kept between them. M15 (TopAppBarMeasurePolicy) gives the title the room the icons leave — 400 less the
     // navigation icon's 4 + 48 and the actions' 96 + 4, the title padded 4 at each side: 240 for the text — and,
-    // centered, it would run under the wider actions, so it moves towards the start until it ends where they begin
-    // (the C++ kept it out of the wider side's room on both sides, centered: 84 to 316).
+    // centered, it would run under the wider actions, so it moves towards the start until it ends where they begin.
     assert!(near(t.left, 4.0 + 48.0 + 4.0, 0.5) && near(t.right, 400.0 - 4.0 - 96.0 - 4.0, 0.5), "{t:?}");
     rule.on_node_with_tag("kart").perform_click();
     assert_eq!(clicks.get(), 1);

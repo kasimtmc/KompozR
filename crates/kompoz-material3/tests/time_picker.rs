@@ -1,12 +1,11 @@
-//! Material's time pickers as Compose's material3 (1.6.0-alpha01) has them, with Compose for desktop's actuals: the
-//! C++ Kompoz's time picker tests by name (kompoz_tests.cpp), Compose's behaviour (the state and what is typed, 12-
+//! Material's time pickers as Compose's material3 (1.6.0-alpha01) has them, with Compose for desktop's actuals:
+//! the time picker tests, Compose's behaviour (the state and what is typed, 12-
 //! and 24-hour clocks, the input's validity and errors, the colors, the layouts for the window, the dial's keys,
 //! semantics and descriptions, the texts of the platform's language, the dialog and its defaults), and the M15
 //! samples of TimePickerSamples.kt.
 //!
-//! The C++ pickers took their texts as options (`.hourLabel`, `.am`, …); Compose's take them from the platform's
-//! language: the tests that wrote Turkish texts provide Turkish (`LocalStrings`), whose texts they assert. Where M15's
-//! behaviour or values differ from the C++'s, the test asserts M15's and says so at the spot.
+//! The pickers take their texts from the platform's language: the tests that write Turkish texts provide Turkish
+//! (`LocalStrings`), whose texts they assert. The tests assert M15's behaviour and values.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -114,7 +113,7 @@ fn drawn(rule: &KompozTestRule) -> String {
     rule.drawn_texts().join(" ")
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once.
+/// A swipe (`rule.swipe(from, to, frames)`): a move each frame, up at once.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -163,13 +162,12 @@ impl PlatformCallbacks for HapticPlatform {
     }
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- The time picker tests -------------------------------------------------------------------------------------
 
-/// The C++'s 24-hour dial (its `rememberTimePickerState(9, 30)` defaulted to 24 hours; Compose's default is the
-/// locale's: Turkish's is 24 hours). M15's 24-hour dial: 0..11 outside (`Hours[i] % 12`, one digit as
-/// `toLocalString()` writes it: the C++ had 12 there), 12..23 inside (the C++ had 00 at the top). The dial's numbers
-/// are found by their descriptions (Compose's numbers clear their text's semantics: "15 saat", "40 dakika"); the
-/// hour box is described "Saat seçin" (Compose's `TimePickerHourSelection`; the C++'s option "Saat").
+/// A 24-hour dial (`rememberTimePickerState(9, 30)`: Compose's default is the locale's, Turkish's is 24 hours).
+/// M15's 24-hour dial: 0..11 outside (`Hours[i] % 12`, one digit as `toLocalString()` writes it), 12..23 inside.
+/// The dial's numbers are found by their descriptions (Compose's numbers clear their text's semantics: "15 saat",
+/// "40 dakika"); the hour box is described "Saat seçin" (Compose's `TimePickerHourSelection`).
 fn time_picker_dial_picks_hours_then_minutes() {
     let cell = state_cell();
     let c = cell.clone();
@@ -198,7 +196,7 @@ fn time_picker_dial_picks_hours_then_minutes() {
     assert_eq!(state.selection(), TimePickerSelectionMode::Minute);
     assert!(exists_described(&rule, "55 dakika") && !exists_described(&rule, "23 saat")); // the minutes now
     // Drag round to 22 past: the minute follows the finger, less the touch slop (Compose's detectDragGestures gives
-    // its first move less the slop: the C++'s drag to 22.2 picks 21 here, one to 23.2 picks 22); letting go keeps to
+    // its first move less the slop: a drag to 22.2 picks 21, one to 23.2 picks 22); letting go keeps to
     // the minutes.
     let top = described(&rule, "0 dakika").center();
     let left = described(&rule, "45 dakika").center();
@@ -244,7 +242,7 @@ fn time_picker_lays_out_side_by_side_in_landscape() {
 }
 
 /// A 12-hour clock: AM and PM beside the time, the hours 12, 1..11 (Compose's texts by language: Turkish's "ÖÖ" and
-/// "ÖS", the C++'s options).
+/// "ÖS").
 fn time_picker_twelve_hour_clock() {
     let cell = state_cell();
     let c = cell.clone();
@@ -274,10 +272,10 @@ fn time_picker_twelve_hour_clock() {
     assert_eq!(state.hour(), 12);
 }
 
-/// The C++'s time input in Compose 1.6's ways (its input transformation): what is typed is what the state holds
-/// as typed (`hourInput`, `minuteInput`): a number up to 99 is taken, an hour over 23 flagged an error (the C++
-/// dropped it for its last digit), a digit typed into a full field starts it over with that digit, more than two
-/// digits at once are an error (a reject haptic), an emptied field sets 0 (the C++ kept the time), what isn't a
+/// The time input in Compose 1.6's ways (its input transformation): what is typed is what the state holds
+/// as typed (`hourInput`, `minuteInput`): a number up to 99 is taken, an hour over 23 flagged an error, a digit
+/// typed into a full field starts it over with that digit, more than two digits at once are an error (a reject
+/// haptic), an emptied field sets 0, what isn't a
 /// number is refused; two digits of an hour move on to the minute. The fields' "Saat"/"Dakika" are their supporting
 /// texts (no semantics, as Compose's: found among the drawn texts).
 fn time_input_types_hours_and_minutes() {
@@ -348,7 +346,7 @@ fn time_input_types_hours_and_minutes() {
     minute_field().assert_text_equals(&["45"]);
 }
 
-/// The C++'s dialog: a title, the buttons, a mode toggle of the app's own switching between the dial and the input
+/// The dialog: a title, the buttons, a mode toggle of the app's own switching between the dial and the input
 /// (24 hours, as Turkish's clock).
 fn time_picker_dialog_switches_modes_and_confirms() {
     let open = mutable_state_of(true);

@@ -14,7 +14,7 @@ use kompoz::test::KompozTestRule;
 use std::rc::Rc;
 
 kompoz! {
-    // The C++ Kompoz's routes (kompozable_tests.cpp's Navigator's and AppShellForms').
+    // The routes of a sample app's Navigator and AppShellForms.
     @Serializable
     object Shell
 

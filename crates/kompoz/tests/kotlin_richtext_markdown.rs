@@ -1,5 +1,5 @@
 //! (stage 16 C1) Compose Rich Editor and mikepenz's Markdown renderer in Kotlin's syntax, as their users write them:
-//! the C++ Kompoz's kompozable tests (`rich_text_as_compose_rich_editor_writes_it`: a toolbar of toggles, the
+//! tests (`rich_text_as_compose_rich_editor_writes_it`: a toolbar of toggles, the
 //! editors, the text shown, its Markdown; `markdown_as_the_renderer_writes_it`: the content with its colors,
 //! typography, padding and a component of one's own) and the libraries' README samples. The same behaviour
 //! crates/kompoz-richtext/tests/richtext.rs and crates/kompoz-markdown/tests/markdown.rs check in Rust.

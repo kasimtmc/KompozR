@@ -29,8 +29,8 @@ pub fn run(tests: &[(&str, fn())]) {
 }
 
 /// Gives this thread's fields Compose's default key mapping (Linux's) whatever the platform: the tests of keys
-/// ported from C++ Kompoz's press its keys (Ctrl by words and for shortcuts, Ctrl+Shift+Z redoing, Home and End by
-/// lines), which macOS's mapping (Cmd shortcuts, Option by words) gives other commands. The platforms' own mappings
+/// press keys (Ctrl by words and for shortcuts, Ctrl+Shift+Z redoing, Home and End by lines) to which macOS's
+/// mapping (Cmd shortcuts, Option by words) gives other commands. The platforms' own mappings
 /// are text_input's `key_mappings_follow_the_platform`'s.
 pub fn use_the_default_key_mapping() {
     use kompoz_foundation::text::{DesktopPlatform, create_platform_default_key_mapping, set_key_mapping_override};

@@ -1,5 +1,5 @@
-//! foundation's BasicText with the C++ Kompoz's numbers (its fake measurer: half an em a code point, ascent 0.8,
-//! lines 1.25 em; its `Text` was 16 sp, so its tests say 16 sp here): wrapping, overflow, max and min lines,
+//! foundation's BasicText with the fake measurer's numbers (half an em a code point, ascent 0.8, lines 1.25 em;
+//! most tests say 16 sp): wrapping, overflow, max and min lines,
 //! paragraph styles, the layout told to `on_text_layout`, auto size, inline content, text substitution, the layout
 //! kept while only the color changes, intrinsics, and text in real fonts (Arabic, Hindi, emoji).
 
@@ -53,7 +53,7 @@ const BLUE: Color = Color::new(0.0, 0.0, 1.0, 1.0);
 // ---- Measuring, wrapping, overflow -----------------------------------------------------------------------------
 
 fn text_wraps_to_width() {
-    // C++ 727: 16 sp, 8 px a character, 20 px lines.
+    // 16 sp, 8 px a character, 20 px lines.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Text("aaaa bbbb cccc", font_size = 16.sp(), modifier = Modifier.width(60.dp()).test_tag("t"));
     }));
@@ -61,7 +61,7 @@ fn text_wraps_to_width() {
 }
 
 fn text_overflow_soft_wrap_and_max_lines() {
-    // C++ 12383: 80 px hold 10 characters.
+    // 80 px hold 10 characters.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             let w = || Modifier.width(80.dp());
@@ -102,7 +102,7 @@ fn text_overflow_soft_wrap_and_max_lines() {
 }
 
 fn text_that_gives_way_to_the_width_takes_all_of_it() {
-    // C++ 6479: as wide as its widest line unless it wraps to the width (then all of it), as Compose's
+    // As wide as its widest line unless it wraps to the width (then all of it), as Compose's
     // min(maxIntrinsicWidth, maxWidth); a line cut off or running past it: all of it too.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
@@ -147,7 +147,7 @@ fn text_that_gives_way_to_the_width_takes_all_of_it() {
 }
 
 fn basic_text_takes_nothing_from_around_it() {
-    // C++ 6506's BasicText parts (its Material Text is a later stage's): 14 sp black by default, its own style's
+    // BasicText (Material's Text is a later stage's): 14 sp black by default, its own style's
     // size and color, an annotated string's the same.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -164,7 +164,7 @@ fn basic_text_takes_nothing_from_around_it() {
 }
 
 fn paragraph_styles_give_parts_of_a_text_their_own_settings() {
-    // C++ 6526: a paragraph style's range is a paragraph of its own (5 px a letter at 10 sp, lines 12.5).
+    // A paragraph style's range is a paragraph of its own (5 px a letter at 10 sp, lines 12.5).
     let result = Rc::new(RefCell::new(None::<TextLayoutResult>));
     let on_layout = keep(&result);
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -211,8 +211,7 @@ fn paragraph_styles_give_parts_of_a_text_their_own_settings() {
     let c = rule.draw();
     let x = |s: &str| c.baselines[index(&c, s)].x - t.left;
     let r = result.borrow().clone().expect("laid out");
-    // (Compose's: the "\n" opening the plain piece after "abc" gives it an empty first line; C++ took it as the
-    // break between them: 8 lines)
+    // (Compose's: the "\n" opening the plain piece after "abc" gives it an empty first line)
     assert_eq!(r.line_count(), 9);
     assert!(near(x("sol"), 0.0) && near(x("orta"), (200.0 - 20.0) / 2.0) && near(x("girinti"), 16.0));
     assert!(near(x("abc"), 200.0 - 15.0) && near(x("son"), 0.0));
@@ -220,15 +219,15 @@ fn paragraph_styles_give_parts_of_a_text_their_own_settings() {
     assert!(
         near(r.get_line_bottom(2) - r.get_line_top(2), 30.0) && near(r.get_line_bottom(1) - r.get_line_top(1), 12.5)
     );
-    // (centered at a whole pixel, as Android's layout: C++ said 92.5)
+    // (centered at a whole pixel, as Android's layout)
     assert!(near(x("dış"), ((200.0f32 - 15.0) / 2.0).floor()) && near(x("iç"), 200.0 - 10.0));
     // 30 apart, but nothing to space from.
     assert!(near(r.get_line_bottom(8) - r.get_line_top(8), 12.5));
 }
 
 fn annotated_string_styles_wraps_and_links() {
-    // C++ 12345: nested styles both apply, two sizes on a line make it as tall as the bigger, a link is clicked
-    // where it is. A link has no style of its own (Compose's; C++ underlined it in the primary color).
+    // Nested styles both apply, two sizes on a line make it as tall as the bigger, a link is clicked where it is.
+    // A link has no style of its own (as Compose's).
     let clicks = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(0));
     let c2 = clicks.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -279,7 +278,7 @@ fn annotated_string_styles_wraps_and_links() {
 }
 
 fn text_tells_how_it_was_laid_out() {
-    // C++ 23980: `on_text_layout` told only when the layout comes out anew, not when the text composes again.
+    // `on_text_layout` told only when the layout comes out anew, not when the text composes again.
     let calls = Rc::new(Cell::new(0));
     let last = Rc::new(RefCell::new(None::<TextLayoutResult>));
     let width = mutable_state_of(100.0f32);
@@ -329,7 +328,6 @@ fn text_tells_how_it_was_laid_out() {
 }
 
 fn min_lines_start_and_middle_ellipsis_and_baseline_shift() {
-    // C++ 30070.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             BasicText("a", modifier = Modifier.test_tag("üç"), style = sized(10.0), min_lines = 3);
@@ -383,8 +381,7 @@ fn min_lines_start_and_middle_ellipsis_and_baseline_shift() {
 }
 
 fn annotated_string_builder_and_html_draw_their_styles() {
-    // The drawing halves of C++ 6559 (the inner style on top of the outer) and 6395 (a Text of HTML draws the bold
-    // word bold).
+    // Drawing: the inner style on top of the outer, and a Text of HTML draws the bold word bold.
     let s = build_annotated_string(|b| {
         b.append("a ");
         b.push_style(SpanStyle { font_weight: Some(FontWeight::Bold), ..SpanStyle::Default });
@@ -415,9 +412,8 @@ fn annotated_string_builder_and_html_draw_their_styles() {
 }
 
 fn min_intrinsic_widths_of_one_line_and_styled_text() {
-    // C++ 6449's parts the test Text couldn't show: max lines left aside for the min intrinsic width, and a styled
-    // text's big word at its own size (Compose's min intrinsic width keeps a word's trailing space: "kelimeler "
-    // is 80; C++'s 72 left it out).
+    // Max lines left aside for the min intrinsic width, and a styled text's big word at its own size (Compose's
+    // min intrinsic width keeps a word's trailing space: "kelimeler " is 80).
     let styled = build_annotated_string(|b| {
         b.append("ince ");
         b.with_style(SpanStyle { font_size: 32.sp(), ..SpanStyle::Default }, |b| b.append("KALIN"));
@@ -450,7 +446,7 @@ fn min_intrinsic_widths_of_one_line_and_styled_text() {
 }
 
 fn text_sizes_in_em_are_shares_of_a_font_size() {
-    // C++ 17810's parts without ProvideTextStyle (Material's): letter spacing in em of its own size, a span's em
+    // Without ProvideTextStyle (Material's): letter spacing in em of its own size, a span's em
     // size of the text's, a span's letter spacing of its own size, a line height in em.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -475,7 +471,7 @@ fn text_sizes_in_em_are_shares_of_a_font_size() {
 }
 
 fn texts_line_up_by_their_last_baselines() {
-    // C++ 613's part without text fields: a text lined up by its last baseline with another's of three lines.
+    // A text lined up by its last baseline with another's of three lines.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Row(|| {
             BasicText("son", modifier = Modifier.align_by(LastBaseline), style = sized(16.0));
@@ -492,7 +488,7 @@ fn texts_line_up_by_their_last_baselines() {
 // ---- Auto size -------------------------------------------------------------------------------------------------
 
 fn auto_size_text_takes_the_largest_size_that_fits() {
-    // C++ 14056: half the size a character, lines 1.25 times the size.
+    // Half the size a character, lines 1.25 times the size.
     let step = || <dyn TextAutoSize>::step_based(8.sp(), 64.sp(), 1.sp());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         Column(|| {
@@ -599,7 +595,7 @@ fn an_auto_size_of_ones_own_lays_out_through_its_scope() {
 // ---- Inline content --------------------------------------------------------------------------------------------
 
 fn inline_content_takes_its_room_in_the_text() {
-    // C++ 6307: 16 sp, 8 px a code point, 12.8 above the baseline, 3.2 below, lines 20 apart.
+    // 16 sp, 8 px a code point, 12.8 above the baseline, 3.2 below, lines 20 apart.
     let told = Rc::new(RefCell::new(Vec::<String>::new()));
     let content = |w: TextUnit, h: TextUnit, align: PlaceholderVerticalAlign, tag: &'static str| {
         let told = told.clone();
@@ -710,7 +706,7 @@ fn inline_content_takes_its_room_in_the_text() {
     let line = bounds(&rule, "satır");
     assert_eq!(line.width(), 16.0 + 20.0 + 16.0);
     assert_eq!(rule.on_node_with_tag("satır").layout_node().coordinates().get(FirstBaseline), 20);
-    // The line as its text there (32 sp) needs it, at whole pixels (C++ placed it at 9.6).
+    // The line as its text there (32 sp) needs it, at whole pixels.
     assert_eq!(room("geniş", "em"), [8.0, 10.0, 32.0, 16.0]);
     assert_eq!(room("üst", "üst metni"), [16.0, 0.0, 10.0, 10.0]); // its top at the text's
     assert_eq!(room("alt", "alt metni"), [16.0, 6.0, 10.0, 10.0]); // its bottom at the text's
@@ -1008,7 +1004,7 @@ tests!(
     basic_text_in_real_fonts,
 );
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, kompoz_ui::input::PointerType::Touch);
     rule.advance_frame();

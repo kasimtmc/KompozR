@@ -25,7 +25,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     [b.left, b.top, b.width(), b.height()]
 }
 
-/// Where a node's content is in the root (its inner coordinates: C++'s `contentBounds`): x, y, width, height.
+/// Where a node's content is in the root (its inner coordinates): x, y, width, height.
 fn content_bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     let inner = rule.on_node_with_tag(tag).layout_node().inner_coordinates();
     let b = inner.find_root_coordinates().local_bounding_box_of(&inner, false);
@@ -67,10 +67,9 @@ fn last(log: &Log) -> Option<[i32; 4]> {
     log.borrow().last().copied()
 }
 
-// ---- Ported from C++ -------------------------------------------------------------------------------------------
+// ---- Paddings, consumption, kinds, spacers, the keyboard -------------------------------------------------------
 
 fn window_insets_paddings_consume_what_the_outer_ones_took() {
-    // C++'s window_insets_paddings_consume_what_the_outer_ones_took.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             Row(Modifier.fill_max_size(), || {
@@ -112,9 +111,9 @@ fn window_insets_paddings_consume_what_the_outer_ones_took() {
 }
 
 fn consumed_window_insets_are_told() {
-    // C++'s consumed_window_insets_are_told, with Compose's model: what is consumed is told when it is other insets
-    // (a padding coming or going, a consumed value changing), not when the platform reports other values for the
-    // kinds in it: those are read from the insets told, live (C++ told them again).
+    // Compose's model: what is consumed is told when it is other insets (a padding coming or going, a consumed
+    // value changing), not when the platform reports other values for the kinds in it: those are read from the
+    // insets told, live.
     let (outer, inner, first) = (log(), log(), log());
     let given = Rc::new(RefCell::new(None::<WindowInsets>));
     let padded = mutable_state_of(true);
@@ -174,7 +173,6 @@ fn consumed_window_insets_are_told() {
 }
 
 fn window_insets_kinds_and_arithmetic() {
-    // C++'s window_insets_kinds_and_arithmetic.
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s = seen.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -293,7 +291,6 @@ fn window_insets_kinds_and_arithmetic() {
 }
 
 fn window_inset_sizes_make_spacers_under_the_bars() {
-    // C++'s window_inset_sizes_make_spacers_under_the_bars.
     let is_rtl = mutable_state_of(false);
     let r = is_rtl.clone();
     let rule = KompozTestRule::with_viewport(
@@ -346,7 +343,6 @@ fn window_inset_sizes_make_spacers_under_the_bars() {
 }
 
 fn rtl_keeps_unplaced_children_and_the_insets_where_they_are() {
-    // C++'s rtl_keeps_unplaced_children_and_the_insets_where_they_are.
     let tick = mutable_state_of(0);
     let t = tick.clone();
     let rule = KompozTestRule::with_viewport(
@@ -399,7 +395,6 @@ fn rtl_keeps_unplaced_children_and_the_insets_where_they_are() {
 }
 
 fn keyboard_insets_follow_its_slide() {
-    // C++'s keyboard_insets_follow_its_slide.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             let (ime, from, to) =
@@ -870,10 +865,9 @@ fn ime_nested_scroll_takes_what_is_dispatched_past_the_end() {
 }
 
 fn ime_nested_scroll_moves_the_keyboard_past_the_end() {
-    // C++ 832 (its TextField a BasicTextField):
-    // a list scrolled past its end, a field focused, brings the keyboard up with the finger; up and back down in
-    // one drag, it goes down first, never under its bottom, the list taking the rest; pushed down mid-list or at
-    // its start, the keyboard isn't taken hold of.
+    // A list scrolled past its end, a field focused (a BasicTextField), brings the keyboard up with the finger; up
+    // and back down in one drag, it goes down first, never under its bottom, the list taking the rest; pushed down
+    // mid-list or at its start, the keyboard isn't taken hold of.
     let scroll = ScrollState::new(0);
     let field = kompoz_ui::focus::FocusRequester::new();
     let (s, f) = (scroll.clone(), field.clone());

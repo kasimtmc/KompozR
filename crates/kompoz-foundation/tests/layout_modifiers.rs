@@ -18,7 +18,7 @@ use std::rc::Rc;
 
 // ---- Helpers ---------------------------------------------------------------------------------------------------
 
-/// A node's outer bounds in the root (its outer coordinates: C++'s `bounds`, wherever its test tag is in its
+/// A node's outer bounds in the root (its outer coordinates, wherever its test tag is in its
 /// modifier): x, y, width, height.
 fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     let outer = rule.on_node_with_tag(tag).layout_node().coordinates();
@@ -26,7 +26,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     [b.left, b.top, b.width(), b.height()]
 }
 
-/// Where a node's content is in the root (its inner coordinates: C++'s `contentBounds`): x, y, width, height.
+/// Where a node's content is in the root (its inner coordinates): x, y, width, height.
 fn content_bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     let inner = rule.on_node_with_tag(tag).layout_node().inner_coordinates();
     let b = inner.find_root_coordinates().local_bounding_box_of(&inner, false);
@@ -129,7 +129,6 @@ fn VerticalLeaf(width: i32, mark: i32, modifier: Modifier) {
 // ---- Aspect ratio ----------------------------------------------------------------------------------------------
 
 fn aspect_ratio_wrap_content_and_required_size() {
-    // C++'s aspect_ratio_wrap_content_and_required_size.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Box(Modifier.width(200.dp()).aspect_ratio(2.0).test_tag("ratio"));
@@ -198,10 +197,9 @@ fn aspect_ratio_tries_the_constraints_in_composes_order() {
 // ---- Intrinsic sizes -------------------------------------------------------------------------------------------
 
 fn min_intrinsic_widths_are_the_widest_words() {
-    // C++'s min_intrinsic_widths_are_the_widest_words, its parts the test Text can show (its styled part needs
-    // BasicText). The FakeTextMeasurer at 16 sp: 8 px a code point. Compose's min intrinsic width is the widest
-    // piece between line breaks with its trailing space ("kelimeler " 80, "bir " 32, "dört " 40; C++ left the
-    // space out: 72, 24 + 32).
+    // The parts the test Text can show (a styled text needs BasicText). The FakeTextMeasurer at 16 sp: 8 px a code
+    // point. Compose's min intrinsic width is the widest piece between line breaks with its trailing space ("kelimeler
+    // " 80, "bir " 32, "dört " 40).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Column(Modifier.width_intrinsic(IntrinsicSize::Min).test_tag("dar"), || {
@@ -228,7 +226,7 @@ fn min_intrinsic_widths_are_the_widest_words() {
 }
 
 fn intrinsic_height_makes_a_divider_as_tall_as_the_row() {
-    // C++'s intrinsic_height_and_flow_row, its intrinsic height part (FlowRow is a later stage's).
+    // (FlowRow is flow_layout.rs'.)
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Row(Modifier.height_intrinsic(IntrinsicSize::Min).test_tag("row"), || {
@@ -334,7 +332,7 @@ fn intrinsic_size_modifiers_as_compose() {
 // ---- Padding from alignment lines ------------------------------------------------------------------------------
 
 fn padding_from_baseline_puts_text_on_a_grid() {
-    // C++'s alignment_lines_pass_up_and_set_padding, its paddingFromBaseline parts. 16 px text: 20 high, its
+    // 16 px text: 20 high, its
     // baseline 13 down.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -560,7 +558,7 @@ fn offset_px_places_again_without_measuring_or_composing() {
 }
 
 fn offsets_round_to_whole_pixels() {
-    // C++'s layout_is_in_whole_pixels_as_composes, its offset part: at 2.625 px a dp, moved by 1.84 and 0.53
+    // At 2.625 px a dp, moved by 1.84 and 0.53
     // px: 2 and 1.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -577,7 +575,6 @@ fn offsets_round_to_whole_pixels() {
 // ---- Right to left ---------------------------------------------------------------------------------------------
 
 fn rtl_layout_mirrors_rows_alignment_padding_and_offset() {
-    // C++'s rtl_layout_mirrors_rows_alignment_padding_and_offset.
     let is_rtl = mutable_state_of(true);
     let r = is_rtl.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -652,7 +649,7 @@ fn rtl_layout_mirrors_rows_alignment_padding_and_offset() {
 }
 
 fn compose_forms_of_measuring_and_placing() {
-    // C++'s compose_forms_of_measuring_and_placing: Modifier.layout and a Layout's placement block, place_relative
+    // Modifier.layout and a Layout's placement block, place_relative
     // from the start (mirrored right to left), place from the left.
     fn moved(from_left: bool) -> Modifier {
         Modifier.layout(move |scope, m, c| {

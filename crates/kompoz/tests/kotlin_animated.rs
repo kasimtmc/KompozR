@@ -1,7 +1,7 @@
-//! Content coming in and going in Kotlin's syntax, as a Compose user writes it: the C++ Kompoz's kompozable_tests.cpp
-//! 2452-2465 (`AnimatedVisibility(visible = …, enter = fadeIn() + expandVertically(), …)` in a Column — ColumnScope's —,
+//! Content coming in and going in Kotlin's syntax, as a Compose user writes it: a sample app's forms
+//! (`AnimatedVisibility(visible = …, enter = fadeIn() + expandVertically(), …)` in a Column — ColumnScope's —,
 //! `AnimatedContent(transitionSpec = { if (targetState > initialState) slideInVertically { it } togetherWith … else
-//! (…) using SizeTransform(clip = false) })`, `Crossfade`) and its GraphicsForms' stage-11 parts 3351-3380
+//! (…) using SizeTransform(clip = false) })`, `Crossfade`) and its GraphicsForms' stage-11 parts
 //! (`remember { MutableTransitionState(false).apply { targetState = true } }`, `AnimatedVisibility(visibleState = …)`,
 //! `Modifier.animateEnterExit(enter = …, exit = …)`); `AnimatedVisibility` in a Row (RowScope's); and in a `.kt` file
 //! (kompoz_file!) every enter and exit transition, the forms of a transition, seeking, sliding into the container,
@@ -31,7 +31,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-// ---- kompozable_tests.cpp 2452-2465 -----------------------------------------------------------------------------
+// ---- AnimatedVisibility, AnimatedContent, Crossfade -------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -87,7 +87,7 @@ fn animated_visibility_and_content_as_compose_writes_them() {
     assert!(!text_exists(&rule, "ayrıntılar") && !exists(&rule, "satır") && text_exists(&rule, "kapalı"));
 }
 
-// ---- kompozable_tests.cpp 3351-3380 (GraphicsForms' stage-11 parts) ----------------------------------------------
+// ---- GraphicsForms' stage-11 parts --------------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable

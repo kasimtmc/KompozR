@@ -1,10 +1,10 @@
 //! Material's text fields as Compose's material3 has them (TextField.kt, OutlinedTextField.kt, SecureTextField.kt,
-//! TextFieldDefaults.kt, internal/TextFieldImpl.kt): the C++ Kompoz's text field tests by name (kompoz_tests.cpp:
-//! their Material halves where the editing is foundation's), and Compose's behaviour and numbers (56 dp tall, 16 dp
-//! padded, the label 8 dp from the top, …) where the C++ tests don't reach.
+//! TextFieldDefaults.kt, internal/TextFieldImpl.kt): the text fields' tests (their Material halves where the
+//! editing is foundation's), and Compose's behaviour and numbers (56 dp tall, 16 dp padded, the label 8 dp from the
+//! top, …).
 //!
 //! In a MaterialTheme unless said (Compose's fields take the theme's body large style; outside one the text is
-//! Material's 14 sp `DefaultTextStyle`, where the C++ fields had 16). The fake text backend: a character is half its
+//! Material's 14 sp `DefaultTextStyle`). The fake text backend: a character is half its
 //! size wide plus the letter spacing, rounded to whole px in still text (body large: 9 px). Density 1: dp are px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -170,12 +170,12 @@ fn contains(path: &Path, p: Offset) -> bool {
     PathHitTester::with_path(path, 0.1).contains(p)
 }
 
-// ---- The C++ tests ----------------------------------------------------------------------------------------------
+// ---- The components' tests --------------------------------------------------------------------------------------
 
-/// C++ `text_field_colors_follow_focus_and_error`: each part in its color of the field's state — unfocused, focused,
+/// Each part in its color of the field's state — unfocused, focused,
 /// in error (over focus) —, what isn't given the theme's; the selection's and the cursor's colors, a password
-/// field's too. The C++ `TextFieldColors{…}` of designated colors is `TextFieldDefaults.colors(…)` (the rest the
-/// theme's, as there). Compose's filled container and indicator are paths (its top-rounded shape), the cursor a path
+/// field's too. The colors given are `TextFieldDefaults.colors(…)` (the rest the theme's). Compose's filled
+/// container and indicator are paths (its top-rounded shape), the cursor a path
 /// too.
 fn text_field_colors_follow_focus_and_error() {
     let error = mutable_state_of(false);
@@ -322,7 +322,7 @@ fn text_field_colors_follow_focus_and_error() {
     assert!(has(&rule.draw().path_colors, c(0.32)));
 }
 
-/// C++ `disabled_text_fields_take_no_focus_and_fade`: disabled, a field takes no focus and its parts fade (the
+/// Disabled, a field takes no focus and its parts fade (the
 /// theme's on surface at 38 %, the prefix its on surface variant at 38 %), disabled over error; a focused field
 /// disabled lets go of the focus. The filled container keeps its color, the indicator fades (paths here).
 fn disabled_text_fields_take_no_focus_and_fade() {
@@ -402,7 +402,7 @@ fn disabled_text_fields_take_no_focus_and_fade() {
     assert!(rule.host().focused_node().is_none() && value.peek() == "ali");
 }
 
-/// C++ `text_field_labels_go_above_or_stay_up`: a label above the field is body small over it (its 16 dp line and
+/// A label above the field is body small over it (its 16 dp line and
 /// 4 dp below, 4 dp in from the side or the end), the field as without a label; one always minimized stays small at
 /// the top with the placeholder and prefix shown while empty; the usual one stays expanded, the placeholder hidden.
 fn text_field_labels_go_above_or_stay_up() {
@@ -498,7 +498,7 @@ fn text_field_labels_go_above_or_stay_up() {
     assert!(near(bounds(&rule, "parola").height(), 76.0, 0.5) && near(drawn(&c, "Parola")[0].1, 12.0, 0.01));
 }
 
-/// C++ `outlined_fields_keep_room_for_the_floated_label`: an outlined field with a label is half the minimized
+/// An outlined field with a label is half the minimized
 /// label's line (8 dp) taller, the label across the outline inside the field; without a label, and a filled one,
 /// 56 dp.
 fn outlined_fields_keep_room_for_the_floated_label() {
@@ -536,7 +536,7 @@ fn outlined_fields_keep_room_for_the_floated_label() {
     assert!(near(label.center().y, labelled.top + 8.0, 0.5));
 }
 
-/// C++ `text_field_shapes_round_the_container_and_the_outline`: the filled container in its shape (the theme's
+/// The filled container in its shape (the theme's
 /// extra small top: 4 dp at the top), a field's own shape (12 dp all round), the outlined one's (24 dp, the border
 /// following it), a circle's (half the 56 dp height).
 fn text_field_shapes_round_the_container_and_the_outline() {
@@ -602,7 +602,7 @@ fn text_field_shapes_round_the_container_and_the_outline() {
     assert!(near(border_of("çizgili").top_left, 4.0, 1.0) && near(border_of("yuvarlak").top_left, 24.0, 1.0));
 }
 
-/// C++ `text_field_prefix_and_suffix_sit_around_the_text`: the prefix at the start padding, the text 2 dp after it,
+/// The prefix at the start padding, the text 2 dp after it,
 /// the suffix at the end padding, on the text's baseline, in the theme's colors; taps find their place past the
 /// prefix; an outlined field's suffix waits for its label to minimize; on several lines, on the first one.
 fn text_field_prefix_and_suffix_sit_around_the_text() {
@@ -683,7 +683,7 @@ fn text_field_prefix_and_suffix_sit_around_the_text() {
     assert!(near(hash[0].0.y, a.y, 0.5));
 }
 
-/// C++ `text_fields_take_composable_labels_and_text_forms`, its Material part: a label, a placeholder and a
+/// The Material part: a label, a placeholder and a
 /// supporting text as composables. (Its links, SelectionContainer, text measurer and `MultiLine(maxHeightInLines =
 /// …)` parts are foundation's and ui's.)
 fn text_fields_take_composable_labels_and_text_forms() {
@@ -712,7 +712,7 @@ fn text_fields_take_composable_labels_and_text_forms() {
     assert!(rule.drawn_texts().contains(&"E-posta".to_string()));
 }
 
-/// C++ `a_tap_on_a_text_fields_icon_focuses_it`: the leading icon is part of the field — a tap there focuses it,
+/// The leading icon is part of the field — a tap there focuses it,
 /// the caret at the nearer end (the start) —; a clickable trailing icon keeps its click and the field its caret,
 /// a long press on it selects nothing either.
 fn a_tap_on_a_text_fields_icon_focuses_it() {
@@ -786,7 +786,7 @@ fn a_tap_on_a_text_fields_icon_focuses_it() {
     assert_eq!(value.peek(), "abcxyz");
 }
 
-/// C++ `provide_text_style_and_text_without_a_direction_follow_the_layout`, its text field part (the rest is in
+/// The text field part (the rest is in
 /// components.rs): digits in a field right to left start at the right.
 fn provide_text_style_and_text_without_a_direction_follow_the_layout() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
@@ -800,7 +800,7 @@ fn provide_text_style_and_text_without_a_direction_follow_the_layout() {
     assert!(drawn(&c, "678")[0].0.x > field.left + field.width() / 2.0);
 }
 
-/// C++ `draw_reaches_canvas`: a text and a field's placeholder are drawn.
+/// A text and a field's placeholder are drawn.
 fn draw_reaches_canvas() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         MaterialTheme(
@@ -818,9 +818,10 @@ fn draw_reaches_canvas() {
     assert_eq!(rule.drawn_texts(), vec!["Merhaba".to_string(), "Yaz…".to_string()]);
 }
 
-/// A field's label minimizing (the text field's part of C++ `overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn`,
-/// whose whole port is cross_area.rs', with its label's size on the way checked here): it minimizes as it is focused doesn't compose what is around it on the way (Compose's label
-/// composes itself — its style follows the progress —, nothing above it).
+/// A field's label minimizing (the text field's part of
+/// `overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn`, whole in cross_area.rs, with
+/// its label's size on the way checked here): as it is focused it minimizes and doesn't compose what is around it
+/// on the way (Compose's label composes itself — its style follows the progress —, nothing above it).
 fn a_fields_label_floats_composing_nothing_around_it() {
     let composed = Rc::new(Cell::new(0));
     let text = mutable_state_of(String::new());

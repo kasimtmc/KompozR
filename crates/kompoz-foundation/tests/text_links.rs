@@ -65,7 +65,7 @@ fn color_of(rule: &KompozTestRule, text: &str) -> Color {
     c.colors[c.texts.iter().position(|t| t == text).unwrap_or_else(|| panic!("no {text:?} among {:?}", c.texts))]
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -96,8 +96,8 @@ fn tag_listener(tags: &Tags) -> LinkInteractionListener {
 }
 
 fn link_annotations_open_urls_call_listeners_and_restyle_on_hover_and_press() {
-    // C++ 29946 at 10 sp (5 px a character, lines 12.5): "aa " is 15 px, "site" 20. A link without styles has no
-    // look of its own (Compose's; C++ underlined it in the primary color): "tık" is drawn with the text before it.
+    // At 10 sp (5 px a character, lines 12.5): "aa " is 15 px, "site" 20. A link without styles has no look of its
+    // own (as Compose's): "tık" is drawn with the text before it.
     let tags: Tags = Default::default();
     let listener = tag_listener(&tags);
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -147,8 +147,8 @@ fn link_annotations_open_urls_call_listeners_and_restyle_on_hover_and_press() {
 }
 
 fn links_take_the_keyboard_focus_and_accessibility_clicks() {
-    // C++ 30001: each link a node of its own over it, clickable (Compose's link nodes: a click action and the link
-    // test marker; C++ described them with their text).
+    // Each link a node of its own over it, clickable (Compose's link nodes: a click action and the link test
+    // marker).
     let tags: Tags = Default::default();
     let (l1, l2) = (tag_listener(&tags), tag_listener(&tags));
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -213,7 +213,7 @@ fn links_take_the_keyboard_focus_and_accessibility_clicks() {
 }
 
 fn a_hand_is_over_a_link_and_only_there() {
-    // C++ 26856's link part: a link wrapped onto a second line (8 px a character, 20 px lines, 80 px wide): a hand
+    // A link wrapped onto a second line (8 px a character, 20 px lines, 80 px wide): a hand
     // over its second line, none over the text before it on its first line (its node clipped to its shape).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let text = build_annotated_string(|b| {

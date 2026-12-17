@@ -5,7 +5,7 @@
 //! function's, a member function's, an accessor's), class literals of values (`x::class`: the runtime class, an
 //! object held by its interface its own class's), jumps out of an annotated lambda and an inline infix function's,
 //! suspending lambdas given to the file's inline functions of every kind (an extension, a generic one, with defaults,
-//! a vararg, a `suspend` one: their suspending twins). And C++ kompozc's parser points (0704e5d, 31a19ef, 34ef1e4):
+//! a vararg, a `suspend` one: their suspending twins). And the parser's corner cases:
 //! arguments named by keywords (`default =`, `type =`), a receiver's member called over a local of its name
 //! (`items(items.size) { … }`), `it` in a lambda taking no parameters being the enclosing lambda's, an object
 //! expression's members a line each inside a call's parentheses.
@@ -303,7 +303,7 @@ fn suspending_lambdas_of_the_files_inline_functions() {
     line(&rule, "ikizler", "ikizler 7 61123 son");
 }
 
-// ---- C++ kompozc's parser points ------------------------------------------------------------------------------------
+// ---- The parser's corner cases --------------------------------------------------------------------------------------
 
 kompoz! {
     fun keywords(type: Int, default: Int = 2, match: String = "m", loop: Boolean = false): String =

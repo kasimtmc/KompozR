@@ -2,8 +2,8 @@
 //! listener, given what is pasted into a state-based field (from the clipboard), dropped (on the receiver or on a
 //! field under it) and committed by an input method; nested receivers (the nearest first, what it leaves to the one
 //! around it, then to the field), the drag's start, enter, exit and end (counted: going into a receiver or field
-//! inside one isn't leaving it), `consume`, and media types matched as Android's ClipDescription matches them. No C++
-//! test had it: Compose's behaviour is the measure (its Android actuals: Compose for desktop leaves the API
+//! inside one isn't leaving it), `consume`, and media types matched as Android's ClipDescription matches them.
+//! Compose's behaviour is the measure (its Android actuals: Compose for desktop leaves the API
 //! unimplemented). The rich clipboard (`Clipboard`'s entries, `ClipboardManager`'s text) through the host too.
 //!
 //! The texts are 16 sp in the fake backend: 8 px a character, 20 px lines. Numbers in px.

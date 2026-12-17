@@ -1,5 +1,5 @@
-// ViewModels and saved state as a Compose app writes them: the C++ Kompoz's TodoScreen (kompozable_tests.cpp
-// `classes_as_kotlin_writes_them`: its classes, a ViewModel's state flow and function, a lifecycle effect) and
+// ViewModels and saved state as a Compose app writes them: a sample app's TodoScreen
+// (`classes_as_kotlin_writes_them`: its classes, a ViewModel's state flow and function, a lifecycle effect) and
 // QueryViewModel's screen, lifecycle-viewmodel-compose 2.11's samples (LifecycleViewModelSamples.kt) and savedstate
 // 1.4's (SavedStateCodecSamples.kt, SavedStateRegistryOwnerDelegatesSamples.kt).
 //
@@ -30,7 +30,7 @@ import plyg.kompozr.material3.Text
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.Modifier
 
-// ---- the C++ test's classes (kompozable_tests.cpp 2594-2609) ----
+// ---- the sample app's classes ----
 
 data class Todo(val id: Int, val title: String, val done: Boolean = false)
 
@@ -71,7 +71,7 @@ class QueryViewModel(private val state: SavedStateHandle) : ViewModel() {
 
 class Player { var playing = false; fun play() { playing = true } fun pause() { playing = false } }
 
-// ---- TodoScreen (kompozable_tests.cpp 2611-2623) ----
+// ---- TodoScreen ----
 
 @Kompozable
 fun TodoScreen(player: Player) {
@@ -88,7 +88,7 @@ fun TodoScreen(player: Player) {
     }
 }
 
-// QueryViewModel's screen (kompozable_tests.cpp's class, saved_state_handles_outlive_the_process's app half): its
+// QueryViewModel's screen (the sample app's class, saved_state_handles_outlive_the_process's app half): its
 // constructor takes the handle, the default factory gives it one.
 @Kompozable
 fun SearchScreen() {

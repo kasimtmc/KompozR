@@ -1,6 +1,6 @@
 //! basicMarquee, as Compose's: content wider than its room scrolled across it with a copy following after a gap,
-//! waiting between passes, a number of times or for ever, either way, at once or while focused (the C++ Kompoz's
-//! marquee tests ported onto Compose's animation: an Animatable on the frame clock, whole-px spacing).
+//! waiting between passes, a number of times or for ever, either way, at once or while focused (an Animatable on the
+//! frame clock, whole-px spacing).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -47,13 +47,12 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.advance_frame();
 }
 
-// ---- C++ 27071: basic_marquee_scrolls_what_doesnt_fit_and_its_copy_follows --------------------------------------
+// ---- basic_marquee_scrolls_what_doesnt_fit_and_its_copy_follows -------------------------------------------------
 
 fn basic_marquee_scrolls_what_doesnt_fit_and_its_copy_follows() {
-    // C++'s basic_marquee_scrolls_what_doesnt_fit_and_its_copy_follows on Compose's marquee: the defaults (3 passes,
-    // 1200 ms waits, a third of the room behind, 30 dp/s). Compose's spacing is whole px (33: C++ had 33.33), and
-    // its animation runs by frames through the waits (C++ slept on timers then). The tag goes before the marquee
-    // to read its room: after it, a semantics node is on the content, as wide as it is (Compose's too).
+    // The defaults (3 passes, 1200 ms waits, a third of the room behind, 30 dp/s). Compose's spacing is whole px (33),
+    // and its animation runs by frames through the waits. The tag goes before the marquee to read its room: after it, a
+    // semantics node is on the content, as wide as it is (Compose's too).
     let clicks = Rc::new(Cell::new(0));
     let shown = mutable_state_of(false); // (composed later, at a known time)
     let (c, s) = (clicks.clone(), shown.clone());
@@ -124,12 +123,11 @@ fn basic_marquee_scrolls_what_doesnt_fit_and_its_copy_follows() {
     assert!(!rule.host().has_pending_work() && rule.host().next_deadline().is_none());
 }
 
-// ---- C++ 27126: a_marquee_out_of_view_leaves_only_its_timers ----------------------------------------------------
+// ---- a_marquee_out_of_view_goes_on_as_composes_does -------------------------------------------------------------
 
 fn a_marquee_out_of_view_goes_on_as_composes_does() {
-    // C++'s a_marquee_out_of_view_leaves_only_its_timers, adapted: the C++ marquee moved as it was drawn (out of
-    // view, only its timers were left); Compose's is an Animatable on the frame clock, so out of view it goes on
-    // (frames asked for) and shows where it got to when scrolled back.
+    // Compose's marquee is an Animatable on the frame clock, so out of view it goes on (frames asked for) and shows
+    // where it got to when scrolled back.
     let scroll = ScrollState::new(0);
     let on = mutable_state_of(false);
     let (sc, o) = (scroll.clone(), on.clone());
@@ -165,10 +163,9 @@ fn a_marquee_out_of_view_goes_on_as_composes_does() {
     assert!(near(red[0].left, -33.0, 3.0), "{red:?}");
 }
 
-// ---- C++ 27156: basic_marquee_leaves_alone_what_fits_and_starts_again_when_it_grows -----------------------------
+// ---- basic_marquee_leaves_alone_what_fits_and_starts_again_when_it_grows ----------------------------------------
 
 fn basic_marquee_leaves_alone_what_fits_and_starts_again_when_it_grows() {
-    // C++'s basic_marquee_leaves_alone_what_fits_and_starts_again_when_it_grows (Compose's numbers are C++'s here).
     let width = mutable_state_of(80);
     let rtl = mutable_state_of(false);
     let (w, r) = (width.clone(), rtl.clone());
@@ -208,10 +205,10 @@ fn basic_marquee_leaves_alone_what_fits_and_starts_again_when_it_grows() {
     assert!(rule.host().has_pending_work());
 }
 
-// ---- C++ 27185: basic_marquee_measures_probes_without_writing ---------------------------------------------------
+// ---- basic_marquee_measures_probes_without_writing --------------------------------------------------------------
 
 fn basic_marquee_measures_probes_without_writing() {
-    // C++'s basic_marquee_measures_probes_without_writing: an intrinsic probe doesn't set its widths (Compose's
+    // An intrinsic probe doesn't set its widths (Compose's
     // intrinsics, b/278729564), so the layout settles at once.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Box(
@@ -228,10 +225,9 @@ fn basic_marquee_measures_probes_without_writing() {
     assert!(!rule.host().has_pending_work());
 }
 
-// ---- C++ 27198: basic_marquee_backwards_and_while_focused -------------------------------------------------------
+// ---- basic_marquee_backwards_and_while_focused ------------------------------------------------------------------
 
 fn basic_marquee_backwards_and_while_focused() {
-    // C++'s basic_marquee_backwards_and_while_focused.
     let requester = FocusRequester::new();
     let shown = mutable_state_of(false); // (composed later: waiting for idle would run it to its end)
     let (rq, s) = (requester.clone(), shown.clone());

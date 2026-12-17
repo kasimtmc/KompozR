@@ -1,7 +1,7 @@
 //! Lazy grids, staggered grids and pagers in Kotlin's syntax, as a Compose user writes them: a grid with a
 //! full-line header and spans of a list's items (`item(span = { GridItemSpan(maxLineSpan) })`,
 //! `items(list, span = { … })`), a staggered grid with a full-line item and single-lane ones, a pager keyed by its
-//! pages (kompozable_tests.cpp 2230, 2683, 3264), and `rememberPagerState { 5 }` turned by `animateScrollToPage` in
+//! pages, and `rememberPagerState { 5 }` turned by `animateScrollToPage` in
 //! a coroutine, through `kompoz!`; and in a `.kt` file (kompoz_file!) a grid's state read by its layout info, a
 //! horizontal grid, a vertical pager with its current, settled and target pages, a pager of a fixed page size
 //! snapping its pages to the middle. The same layouts crates/kompoz-foundation/tests/lazy_grid.rs and pager.rs
@@ -21,7 +21,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
 }
 
 kompoz! {
-    // kompozable_tests.cpp 2230: a full-line header, a list's items spanning cells by their names.
+    // A full-line header, a list's items spanning cells by their names.
     @Kompozable
     fun SpannedGrid() {
         LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.width(300.dp).height(100.dp)) {
@@ -32,7 +32,7 @@ kompoz! {
         }
     }
 
-    // kompozable_tests.cpp 2683: a staggered grid's full-line header and single-lane cards.
+    // A staggered grid's full-line header and single-lane cards.
     @Kompozable
     fun Cards() {
         LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(2), modifier = Modifier.size(200.dp)) {
@@ -41,7 +41,7 @@ kompoz! {
         }
     }
 
-    // kompozable_tests.cpp 3264: a pager keyed by its pages.
+    // A pager keyed by its pages.
     @Kompozable
     fun KeyedPages(pages: List<String>) {
         val pager = rememberPagerState(pageCount = { pages.size })

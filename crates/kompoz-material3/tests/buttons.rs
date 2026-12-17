@@ -1,6 +1,6 @@
-//! Material's buttons and floating action buttons as Compose's material3 (1.5.0-alpha17) has them: the C++
-//! Kompoz's tests by name (kompoz_tests.cpp, with M15's values where the C++ followed 1.4 or its own layout),
-//! Compose's behaviour (colors per state, elevations animating with interactions, the Expressive sizes and shapes,
+//! Material's buttons and floating action buttons as Compose's material3 (1.5.0-alpha17) has them, with M15's
+//! values: Compose's behaviour (colors per state, elevations animating with interactions, the Expressive sizes and
+//! shapes,
 //! the shape morphing on press, the extended FABs' expanding and collapsing, showing and hiding a FAB), and the M15
 //! samples of ButtonSamples.kt and FloatingActionButtonSamples.kt.
 
@@ -134,8 +134,7 @@ fn buttons_as_compose_1_4() {
                         Box(modifier = Modifier.size(20.dp()).test_tag("simge"));
                     },
                 );
-                // Squeezed: M15's padding keeps its sides, the content takes what is left (the C++ gave way by the
-                // sides' shares, 16:24).
+                // Squeezed: M15's padding keeps its sides, the content takes what is left.
                 Button(
                     || {},
                     modifier = Modifier.width(50.dp()).test_tag("sıkışık"),
@@ -398,7 +397,7 @@ fn expressive_fabs_come_in_sizes_and_extended_ones_narrow_to_their_icon() {
     assert!(small.width() == 56.0 && small.height() == 56.0, "{small:?}");
     assert!(medium.width() == 80.0 && medium.height() == 80.0 && medium.top == 136.0, "{medium:?}");
     assert!(large.width() == 96.0 && large.height() == 96.0 && large.top == 216.0, "{large:?}");
-    // (M15's row starts its icon after the start padding — the C++ centered it, 30 dp in)
+    // (M15's row starts its icon after the start padding)
     let icon = bounds(&rule, "büyük-simge");
     assert!(near(icon.left, 28.0, 0.01) && near(icon.top, 216.0 + 30.0, 0.01), "{icon:?}");
     assert_eq!(rule.drawn_texts().iter().filter(|t| *t == "Yeni").count(), 1);

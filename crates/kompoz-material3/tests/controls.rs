@@ -1,9 +1,8 @@
 //! Material's selection controls as Compose's material3 has them: Checkbox and TriStateCheckbox, RadioButton,
 //! Switch — how they draw and animate, their colors, their ripple, the room they keep, what they tell
-//! accessibility. The C++ Kompoz's tests by name (kompoz_tests.cpp: their Material halves where the rest is a lower
-//! crate's), and Compose's behaviour. (The Checkboxes of C++ test_rule_assertions and
-//! semantics_tree_merges_buttons_and_performs_actions are in buttons_and_containers.rs' tests of those names, with
-//! their Buttons.)
+//! accessibility (the Material halves of tests whose rest is a lower crate's), as Compose behaves. (The Checkboxes
+//! of test_rule_assertions and semantics_tree_merges_buttons_and_performs_actions are in buttons_and_containers.rs'
+//! tests of those names, with their Buttons.)
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -59,7 +58,7 @@ fn same_rect(a: Rect, b: Rect) -> bool {
         && near(a.height(), b.height(), 0.01)
 }
 
-/// C++'s `Rect{x, y, width, height}`.
+/// A rect as `{x, y, width, height}`.
 fn xywh(x: f32, y: f32, width: f32, height: f32) -> Rect {
     Rect::new(x, y, x + width, y + height)
 }
@@ -91,8 +90,7 @@ fn composable(f: impl Fn() + 'static) -> Option<Rc<dyn Fn()>> {
 }
 
 /// The frames after a state changes that an animation has moved by: Compose's — the frame of the change composes,
-/// the animation starts at the next one (its value still the start's), it moves at the one after (the C++ Kompoz's
-/// animations moved at the second frame).
+/// the animation starts at the next one (its value still the start's), it moves at the one after.
 fn after_change(rule: &KompozTestRule) {
     rule.advance_frame();
     rule.advance_frame();
@@ -113,7 +111,7 @@ fn count_in(rule: &KompozTestRule, state: ToggleableState) -> usize {
     rule.all_nodes(false).iter().filter(|n| n.config().get(SemanticsProperties::ToggleableState) == Some(state)).count()
 }
 
-// ---- C++ checkbox_toggles -------------------------------------------------------------------------------------
+// ---- checkbox_toggles -----------------------------------------------------------------------------------------
 
 fn checkbox_toggles() {
     let checked = mutable_state_of(false);
@@ -125,17 +123,17 @@ fn checkbox_toggles() {
     }));
     rule.on_node_with_tag("cb").perform_click();
     assert!(checked.peek());
-    // (C++'s text "checked": Compose's toggleable state)
+    // (Compose's toggleable state)
     rule.on_node_with_tag("cb").assert_is_on();
 }
 
-// ---- C++ checkbox_draws_as_compose_1_4 --------------------------------------------------------------------------
+// ---- checkbox_draws_as_compose_1_4 ------------------------------------------------------------------------------
 
 fn checkbox_draws_as_compose_1_4() {
     // material3 1.5 (M15) changed Checkbox.kt and CheckboxTokens.kt from 1.4: the corrected styling behind
     // KompozMaterial3Flags.isCheckboxStylingFixEnabled (off by default: checkbox_styling_fix_as_compose_1_5), a
     // disabledCheckmarkColor (used only with the fix), CheckboxTokens.ContainerHeight/Width → ContainerSize (18 dp
-    // both). With the flag at its default, a checkbox draws as 1.4's: these are the C++'s values unchanged.
+    // both). With the flag at its default, a checkbox draws as 1.4's: these are 1.4's values.
     let state = mutable_state_of(ToggleableState::Off);
     let enabled = mutable_state_of(true);
     let (s, e) = (state.clone(), enabled.clone());
@@ -274,7 +272,7 @@ fn checkbox_styling_fix_as_compose_1_5() {
     assert!(same_color(disabled.path_colors[0], cs.surface), "{:?}", disabled.path_colors);
 }
 
-// ---- C++ tri_state_checkbox_shows_a_partly_checked_group --------------------------------------------------------
+// ---- tri_state_checkbox_shows_a_partly_checked_group ------------------------------------------------------------
 
 fn tri_state_checkbox_shows_a_partly_checked_group() {
     let a = mutable_state_of(false);
@@ -308,7 +306,7 @@ fn tri_state_checkbox_shows_a_partly_checked_group() {
         }),
         IntSize::new(400, 800),
     );
-    // (C++'s texts "unchecked", "indeterminate", "checked": Compose's toggleable states)
+    // (Compose's toggleable states)
     assert_eq!(count_in(&rule, ToggleableState::Off), 3);
     rule.on_node_with_tag("a").perform_click();
     assert!(count_in(&rule, ToggleableState::Indeterminate) == 1 && count_in(&rule, ToggleableState::On) == 1);
@@ -318,7 +316,7 @@ fn tri_state_checkbox_shows_a_partly_checked_group() {
     assert!(!a.peek() && !b.peek() && count_in(&rule, ToggleableState::Off) == 3);
 }
 
-// ---- C++ radio_button_draws_as_compose_1_4 ----------------------------------------------------------------------
+// ---- radio_button_draws_as_compose_1_4 --------------------------------------------------------------------------
 
 fn radio_button_draws_as_compose_1_4() {
     let selected = mutable_state_of(false);
@@ -373,7 +371,7 @@ fn radio_button_draws_as_compose_1_4() {
     assert!(same_color(disabled_off.stroke_colors[0], faded(cs.on_surface, 0.38)) && disabled_off.rects.is_empty());
 }
 
-// ---- C++ switch_colors_and_press_as_compose_1_4 -----------------------------------------------------------------
+// ---- switch_colors_and_press_as_compose_1_4 ---------------------------------------------------------------------
 
 fn switch_colors_and_press_as_compose_1_4() {
     let on = mutable_state_of(false);
@@ -416,7 +414,7 @@ fn switch_colors_and_press_as_compose_1_4() {
     assert!(has(&shapes(&rule), 24.0, cs.on_primary) && has(&shapes(&rule), 52.0, cs.primary));
 }
 
-// ---- C++ switch_shows_an_icon_in_its_thumb_and_grows_it_while_held ---------------------------------------------
+// ---- switch_shows_an_icon_in_its_thumb_and_grows_it_while_held -------------------------------------------------
 
 fn switch_shows_an_icon_in_its_thumb_and_grows_it_while_held() {
     let on = mutable_state_of(false);
@@ -436,7 +434,7 @@ fn switch_shows_an_icon_in_its_thumb_and_grows_it_while_held() {
                 interaction_source = Some(s.clone()),
                 thumb_content = composable(move || {
                     ic.set(LocalContentColor.current());
-                    // (an icon's size, as Compose's sample sizes its Icon: content of no intrinsic size, the C++'s
+                    // (an icon's size, as Compose's sample sizes its Icon: content of no intrinsic size, a
                     // fillMaxSize Box, doesn't count as content to Compose's thumb)
                     Box(modifier = Modifier.size(SwitchDefaults::IconSize).test_tag("simge"));
                 }),
@@ -465,7 +463,7 @@ fn switch_shows_an_icon_in_its_thumb_and_grows_it_while_held() {
         found
     };
     // 52 x 32 in the middle of 48 dp of room to touch it. (Compose's semantics bounds: the switch's own, the room
-    // around; C++'s were the room's.)
+    // around.)
     let (with_icon, plain) = (bounds(&rule, "simgeli"), bounds(&rule, "düz"));
     assert!(
         same_rect(with_icon, xywh(0.0, 8.0, 52.0, 32.0)) && same_rect(plain, xywh(0.0, 56.0, 52.0, 32.0)),
@@ -500,7 +498,7 @@ fn switch_shows_an_icon_in_its_thumb_and_grows_it_while_held() {
     assert!(!on.peek() && same_rect(thumb_in(&rule, with_icon), xywh(4.0, 12.0, 24.0, 24.0)));
 }
 
-// ---- C++ disabled_switch_and_checkbox_ignore_taps ---------------------------------------------------------------
+// ---- disabled_switch_and_checkbox_ignore_taps -------------------------------------------------------------------
 
 fn disabled_switch_and_checkbox_ignore_taps() {
     let on = mutable_state_of(false);
@@ -525,7 +523,7 @@ fn disabled_switch_and_checkbox_ignore_taps() {
     rule.on_node_with_tag("box").assert_is_not_enabled();
 }
 
-// ---- C++ checkboxes_and_radio_buttons_ripple_and_hover_in_a_40_dp_circle --------------------------------------
+// ---- checkboxes_and_radio_buttons_ripple_and_hover_in_a_40_dp_circle ------------------------------------------
 
 fn checkboxes_and_radio_buttons_ripple_and_hover_in_a_40_dp_circle() {
     let source = MutableInteractionSource::new();
@@ -601,12 +599,12 @@ fn checkboxes_and_radio_buttons_ripple_and_hover_in_a_40_dp_circle() {
     assert!(layer && !ring, "{:?} {:?}", focused.rects, focused.strokes);
 }
 
-// ---- C++ chips_radio_buttons_and_segments_select: its radio buttons ---------------------------------------------
+// ---- chips_radio_buttons_and_segments_select: its radio buttons -------------------------------------------------
 
 fn chips_radio_buttons_and_segments_select() {
-    // The C++ test's radio buttons (rows of a RadioButton and a Text, the button tapped). Its FilterChip is
-    // tests/containers.rs' and its SingleChoiceSegmentedButtonRow the segmented buttons' (tests/segmented_buttons.rs, same
-    // name).
+    // The radio buttons (rows of a RadioButton and a Text, the button tapped). The FilterChip is
+    // tests/containers.rs' and the SingleChoiceSegmentedButtonRow the segmented buttons' (tests/segmented_buttons.rs,
+    // same name).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let selected = remember(|| mutable_state_of("Kahve".to_string()));
         Column(move || {
@@ -632,10 +630,10 @@ fn chips_radio_buttons_and_segments_select() {
     rule.on_node_with_text("seçim: Çay").assert_exists();
 }
 
-// ---- C++ selectable_and_toggleable_rows_take_the_tap_for_their_controls ----------------------------------------
+// ---- selectable_and_toggleable_rows_take_the_tap_for_their_controls --------------------------------------------
 
 fn selectable_and_toggleable_rows_take_the_tap_for_their_controls() {
-    // C++'s test with Material's controls (kompoz-foundation's clickable.rs has it with plain boxes): a control
+    // With Material's controls (kompoz-foundation's clickable.rs has it with plain boxes): a control
     // without a callback takes no tap, the row around it does.
     let choice = mutable_state_of(0);
     let on = mutable_state_of(false);
@@ -709,7 +707,7 @@ fn selectable_and_toggleable_rows_take_the_tap_for_their_controls() {
     rule.on_node_with_tag_unmerged("kutu").perform_click();
     assert_eq!(tri.peek(), ToggleableState::Indeterminate);
     let s = rule.on_node_with_tag("üç").fetch_semantics_node().config();
-    // (C++'s state description "Partially checked": Compose's toggleable state)
+    // (Compose's toggleable state)
     assert!(
         s.get(SemanticsProperties::ToggleableState) == Some(ToggleableState::Indeterminate)
             && s.get(SemanticsProperties::Role) == Some(Role::Checkbox)
@@ -906,7 +904,7 @@ fn control_colors_come_from_the_scheme_and_copy_what_is_given() {
     assert!(canvas.rect_colors.contains(&Color::Blue) && canvas.path_colors.contains(&Color::Green));
 }
 
-// ---- C++ controls_keep_48_dp_of_room_and_take_taps_anywhere_in_it ---------------------------------------------
+// ---- controls_keep_48_dp_of_room_and_take_taps_anywhere_in_it -------------------------------------------------
 
 type Log = Rc<std::cell::RefCell<Vec<&'static str>>>;
 
@@ -1013,8 +1011,7 @@ fn controls_keep_48_dp_of_room_and_take_taps_anywhere_in_it() {
     rule.host().pointer_up(Offset::new(b.right - 2.0, b.center().y), -1, 0);
     rule.wait_for_idle();
     assert!(clicks.get() == 2 && *log.borrow() == ["Press", "Release"], "{:?}", log.borrow());
-    // (C++ let go past it at once: Compose's tap takes an up as the release wherever it is — moved there first,
-    // it is cancelled)
+    // (Compose's tap takes an up as the release wherever it is — moved there first, it is cancelled)
     rule.host().pointer_down(b.center(), -1, 0, PointerType::Touch);
     rule.advance_frame();
     rule.host().pointer_move(Offset::new(b.right + 6.0, b.center().y), -1, 0);
@@ -1031,11 +1028,12 @@ fn controls_keep_48_dp_of_room_and_take_taps_anywhere_in_it() {
     assert!(!checked.peek());
 }
 
-// ---- C++ rtl_mirrors_arrows_switches_and_sliders --------------------------------------------------------------
+// ---- rtl_mirrors_arrows_switches_and_sliders ------------------------------------------------------------------
 
 fn rtl_mirrors_arrows_switches_and_sliders() {
-    // M15's slider thumbs are 4 dp bars (2 dp held): its track starts 2 dp in (C++: 10). A range slider picks the thumb nearer the touch by where they last were (no drag-way pick
-    // of two together, the C++'s): the second drag is the start thumb's from apart ends.
+    // M15's slider thumbs are 4 dp bars (2 dp held): its track starts 2 dp in. A range slider picks the thumb nearer
+    // the touch by where they last were (no drag-way pick of two together): the second drag is the start thumb's
+    // from apart ends.
     let rtl = mutable_state_of(true);
     let value = mutable_state_of(0.0f32);
     let range = mutable_state_of(20.0f32..=80.0);
@@ -1165,7 +1163,7 @@ fn layout_bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     Rect::new(p.x, p.y, p.x + size.width as f32, p.y + size.height as f32)
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame in ten, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame in ten, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset) {
     rule.host().pointer_down(from, -1, 0, PointerType::Touch);
     for i in 1..=10 {

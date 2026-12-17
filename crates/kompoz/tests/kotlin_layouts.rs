@@ -1,9 +1,9 @@
-//! The non-lazy layouts, the marquee, the tooltip box and the ripple in Kotlin's syntax, as a Compose user writes
-//! them: the FlexBox, Grid and FlowRow parts of the C++ Kompoz's `layouts_as_compose_writes_them`
-//! (kompozable_tests.cpp 2124-2145: `config = { … }` on their scopes, `flex { grow(1f) }`, `1.fr`, `gridItem(row =,
-//! column =)`, FlowRow's arrangement), its marquee by name (2947-2960), a ripple through `LocalIndication provides
-//! ripple()`, through `kompoz!`; FlowColumn with its overflow indicator, ContextualFlowRow, BasicTooltipBox and a
-//! FlexBox config by the constraints from a `.kt` file (kompoz_file!). The same layouts the Rust syntax's tests check
+//! The non-lazy layouts, the marquee, the tooltip box and the ripple in Kotlin's syntax, as a Compose user writes them:
+//! the FlexBox, Grid and FlowRow parts of `layouts_as_compose_writes_them` (`config = { … }` on their scopes,
+//! `flex { grow(1f) }`, `1.fr`, `gridItem(row =, column =)`, FlowRow's arrangement), its marquee by name, a ripple
+//! through `LocalIndication provides ripple()`, through `kompoz!`; FlowColumn with its overflow indicator,
+//! ContextualFlowRow, BasicTooltipBox and a FlexBox config by the constraints from a `.kt` file (kompoz_file!). The
+//! same layouts the Rust syntax's tests check
 //! (crates/kompoz-foundation/tests/{flow_layout,flex_box,grid,marquee,tooltip}.rs,
 //! crates/kompoz-material-ripple/tests/ripple.rs).
 
@@ -25,7 +25,7 @@ fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.5
 }
 
-// ---- layouts_as_compose_writes_them (kompozable_tests.cpp 2124-2145): FlexBox, Grid, FlowRow ------------------
+// ---- layouts_as_compose_writes_them: FlexBox, Grid, FlowRow ---------------------------------------------------
 
 kompoz! {
     @Kompozable

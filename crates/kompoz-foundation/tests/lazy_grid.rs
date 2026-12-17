@@ -1,7 +1,6 @@
 //! Lazy grids and staggered grids: cells (fixed, adaptive), full-line spans, lines along either axis, composing
 //! only what shows and the next line in a pause, items under the shortest lane, the states going by item and
-//! telling rows, columns and lanes, snapping, overscroll — the C++ Kompoz's grid tests (survey F) and Compose's
-//! behaviour where the two differ. Numbers in px (density 1).
+//! telling rows, columns and lanes, snapping, overscroll — as Compose behaves. Numbers in px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -39,7 +38,7 @@ fn has(rule: &KompozTestRule, tag: &str) -> bool {
     rule.on_node_with_tag(tag).exists()
 }
 
-/// Left, top, width, height within half a pixel (C++'s `sameRect`).
+/// Left, top, width, height within half a pixel.
 fn same_rect(r: Rect, x: f32, y: f32, w: f32, h: f32) -> bool {
     near(r.left, x) && near(r.top, y) && near(r.width(), w) && near(r.height(), h)
 }
@@ -54,7 +53,7 @@ fn launch(scope: &Scope, f: impl std::future::Future<Output = ()> + 'static) {
     scope.borrow().as_ref().unwrap().launch(f);
 }
 
-/// Runs a scroll of `state` by `by` px in a coroutine of its own (C++'s synchronous scrolls); what it took.
+/// Runs a scroll of `state` by `by` px in a coroutine of its own; what it took.
 fn scroll_by<S: ScrollableState + Clone + 'static>(rule: &KompozTestRule, scope: &Scope, state: &S, by: f32) -> f32 {
     let took = Rc::new(Cell::new(f32::NAN));
     let (s, t) = (state.clone(), took.clone());
@@ -63,7 +62,7 @@ fn scroll_by<S: ScrollableState + Clone + 'static>(rule: &KompozTestRule, scope:
     took.get()
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -76,13 +75,13 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// The span of a whole line (C++'s `LazyGridScope::FullLine`; Compose's `{ GridItemSpan(maxLineSpan) }`).
+/// The span of a whole line (Compose's `{ GridItemSpan(maxLineSpan) }`).
 fn full_line() -> Option<Rc<dyn for<'s> Fn(&'s LazyGridItemSpanScope) -> GridItemSpan>> {
     Some(Rc::new(|s: &LazyGridItemSpanScope| GridItemSpan(s.max_line_span())))
 }
 
 fn lazy_vertical_grid_fixed_adaptive_and_full_line_spans() {
-    // C++ 10132: 3 columns of (400 - 2 · 10) / 3 = 126.67 — whole pixels here, the remainder to the first ones (Compose's
+    // 3 columns of (400 - 2 · 10) / 3 = 126.67 — whole pixels here, the remainder to the first ones (Compose's
     // calculateCellsCrossAxisSizeImpl: 127, 127, 126); a full-line header; adaptive cells of at least 100.
     let adaptive = mutable_state_of(false);
     let a = adaptive.clone();
@@ -129,7 +128,7 @@ fn lazy_vertical_grid_fixed_adaptive_and_full_line_spans() {
 }
 
 fn lazy_horizontal_grid_lays_out_columns() {
-    // C++ 10156: rows of (320 - 2 · 10) / 3 = 100; the full-line item takes a whole column; scrolled sideways.
+    // Rows of (320 - 2 · 10) / 3 = 100; the full-line item takes a whole column; scrolled sideways.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             LazyHorizontalGrid(
@@ -167,8 +166,8 @@ fn lazy_horizontal_grid_lays_out_columns() {
 }
 
 fn staggered_grid_composes_the_next_item_in_a_pause() {
-    // C++ 10179: scrolled, each lane's next item is composed in a pause between frames (prefetched), not before;
-    // (C++ composed the next one alone: Compose prefetches each lane's next, here items `past` and `past + 1`).
+    // Scrolled, each lane's next item is composed in a pause between frames (prefetched), not before (Compose
+    // prefetches each lane's next, here items `past` and `past + 1`).
     let state = LazyStaggeredGridState::new(0, 0);
     let made = Rc::new(RefCell::new(Vec::<i32>::new()));
     let scope = new_scope();
@@ -209,13 +208,13 @@ fn staggered_grid_composes_the_next_item_in_a_pause() {
     assert!(has_cell(past - 1));
 }
 
-/// The heights of C++'s staggered items.
+/// The heights of the staggered items.
 fn height_of(i: i32) -> f32 {
     (50 + (i * 37) % 100) as f32
 }
 
 fn staggered_grid_puts_items_under_the_shortest_lane() {
-    // C++ 10206: lanes of (400 - 8) / 2 = 196; each item under the shorter lane (the first on a tie), a full-line
+    // Lanes of (400 - 8) / 2 = 196; each item under the shorter lane (the first on a tie), a full-line
     // one under the longer, across both.
     let state = LazyStaggeredGridState::new(0, 0);
     let scope = new_scope();
@@ -276,7 +275,7 @@ fn staggered_grid_puts_items_under_the_shortest_lane() {
     let below = lanes[0].max(lanes[1]);
     assert!(same_rect(bounds(&rule, "middle"), 0.0, below, 400.0, 30.0));
     lanes = [below + 38.0, below + 38.0];
-    // (as far as the view goes: C++ composed half a view more; Compose composes what shows)
+    // (as far as the view goes: Compose composes what shows)
     for i in 0..6 {
         if !has(&rule, &format!("b{i}")) {
             assert!(i >= 3 && lanes[0].min(lanes[1]) >= 800.0 - 150.0, "b{i}");
@@ -310,8 +309,8 @@ fn staggered_grid_puts_items_under_the_shortest_lane() {
 }
 
 fn horizontal_staggered_grid_puts_items_after_the_shortest_row() {
-    // C++ 10253: rows of (208 - 8) / 2 = 100; each item after the shorter row, 6 on; the layout info along x; by
-    // item (C++'s `info.lanes` isn't Compose's: the lanes are the items' `lane`s).
+    // Rows of (208 - 8) / 2 = 100; each item after the shorter row, 6 on; the layout info along x; by item (the
+    // lanes are the items' `lane`s).
     let state = LazyStaggeredGridState::new(0, 0);
     let scope = new_scope();
     let (s, sc) = (state.clone(), scope.clone());
@@ -373,7 +372,7 @@ fn horizontal_staggered_grid_puts_items_after_the_shortest_row() {
 }
 
 fn snapping_grid_settles_with_a_row_lined_up() {
-    // C++ 14724: the same fling on both: the snapping one stops with a row at the top, the other anywhere.
+    // The same fling on both: the snapping one stops with a row at the top, the other anywhere.
     let grid = LazyGridState::new(0, 0);
     let free = LazyGridState::new(0, 0);
     let (g, f) = (grid.clone(), free.clone());
@@ -414,7 +413,7 @@ fn snapping_grid_settles_with_a_row_lined_up() {
 }
 
 fn lazy_grid_state_goes_by_item_and_tells_rows_and_columns() {
-    // C++ 17750: opened at item 10's row; by item, its line's first item the first visible; rows and columns told;
+    // Opened at item 10's row; by item, its line's first item the first visible; rows and columns told;
     // animated; sideways the lines are columns.
     let state: Rc<RefCell<Option<LazyGridState>>> = Rc::new(RefCell::new(None));
     let sideways: Rc<RefCell<Option<LazyGridState>>> = Rc::new(RefCell::new(None));
@@ -513,7 +512,7 @@ fn lazy_grid_state_goes_by_item_and_tells_rows_and_columns() {
 }
 
 fn lazy_staggered_grid_state_goes_by_item_and_tells_lanes() {
-    // C++ 18007: opened at item 30, its top where the content starts; the layout info as the nodes are (lanes of
+    // Opened at item 30, its top where the content starts; the layout info as the nodes are (lanes of
     // 196, offsets from the content's start); by item at once and animated; partly scrolled out; a scroll right
     // after a scroll to an item wins; a tall item in one lane leaves the indices beside it out.
     let state: Rc<RefCell<Option<LazyStaggeredGridState>>> = Rc::new(RefCell::new(None));
@@ -559,8 +558,7 @@ fn lazy_staggered_grid_state_goes_by_item_and_tells_lanes() {
         let info = state.layout_info();
         let items = info.visible_items_info();
         assert!(info.total_items_count() == 200 && !items.is_empty());
-        // (C++ made the first item in view the state's first; Compose's state's first is the lanes' first past the
-        // content padding, items in the padding shown before it)
+        // (the state's first is the lanes' first past the content padding, items in the padding shown before it)
         assert!(items.iter().any(|i| i.index() == state.first_visible_item_index()));
         assert!(items.windows(2).all(|w| w[0].index() < w[1].index()));
         for item in &items {
@@ -649,7 +647,7 @@ fn pull(rule: &KompozTestRule, from: Offset, by: Offset) -> Vec<(Rect, Offset)> 
 }
 
 fn grids_stretch_unless_told_not_to() {
-    // C++ 3885's and 4303's grid parts: by default a grid and a staggered grid stretch pulled past their start;
+    // By default a grid and a staggered grid stretch pulled past their start;
     // under no factory, or given no effect (`Some(None)`), they don't.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
@@ -720,7 +718,7 @@ fn grids_stretch_unless_told_not_to() {
 }
 
 fn grid_scroll_state_tells_whether_it_scrolls() {
-    // C++ 12899's grid part: an animated scroll to an item scrolls while it runs (read in a composition too).
+    // An animated scroll to an item scrolls while it runs (read in a composition too).
     let grid = LazyGridState::new(0, 0);
     let scope = new_scope();
     let (g, sc) = (grid.clone(), scope.clone());

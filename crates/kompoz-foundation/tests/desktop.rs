@@ -1,8 +1,7 @@
 //! Compose for desktop's foundation extras: `Modifier.on_click` and `Modifier.on_drag` (pointer matchers, keyboard
 //! modifiers, double and long clicks), `TooltipArea`, `ContextMenuArea` (its default representation in a popup, the
 //! text context menus of selection containers and text fields), `VerticalScrollbar`/`HorizontalScrollbar` with their
-//! adapters — the C++ Kompoz's tests of them (survey N, P: 29071, 29131, 20659, 20537) and Compose's behaviour where
-//! the two differ. Numbers in px (density 1).
+//! adapters — as Compose for desktop behaves. Numbers in px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -24,7 +23,7 @@ fn at(x: f32, y: f32) -> Offset {
     Offset::new(x, y)
 }
 
-/// C++'s `click`: the mouse's primary button down, a frame, up, 400 ms.
+/// A click: the mouse's primary button down, a frame, up, 400 ms.
 fn click(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Mouse);
     rule.advance_frame();
@@ -32,7 +31,7 @@ fn click(rule: &KompozTestRule, p: Offset) {
     rule.advance_time_by(400);
 }
 
-/// C++'s `tap`: a finger down, a frame, up, a frame.
+/// A tap: a finger down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -50,7 +49,7 @@ fn count(c: &Rc<Cell<i32>>) -> impl Fn() + 'static {
 }
 
 fn on_click_matches_buttons_pointers_and_keys() {
-    // C++ 29071: the primary matcher takes the mouse's primary button and fingers; a secondary button's matcher
+    // The primary matcher takes the mouse's primary button and fingers; a secondary button's matcher
     // only a mouse's secondary press and release over the box (pressed or let go elsewhere, or another button:
     // nothing); a keyboard modifiers test; a mouse-only matcher; double and long clicks.
     let [primary, secondary, with_ctrl, mouse_only, doubles, longs] =
@@ -99,7 +98,7 @@ fn on_click_matches_buttons_pointers_and_keys() {
     mouse_button(&rule, at(50.0, 60.0), PointerButton::Tertiary, true);
     mouse_button(&rule, at(50.0, 60.0), PointerButton::Secondary, false);
     assert_eq!(secondary.get(), 1); // no clicks
-    // (the tertiary button let go first, unlike the C++: a finger's event while it is held drops the mouse's hit
+    // (the tertiary button let go first: a finger's event while it is held drops the mouse's hit
     // path, as Compose's HitPathTracker drops the pointers an event doesn't carry — its next press, of a mouse
     // already down, isn't hit-tested again and goes nowhere)
     mouse_button(&rule, at(50.0, 60.0), PointerButton::Tertiary, false);
@@ -144,7 +143,7 @@ fn mouse_to(rule: &KompozTestRule, p: Offset) {
 }
 
 fn tooltip_area_shows_by_the_mouse_after_a_moment() {
-    // C++ 29131: after the delay (500 ms by default) the tooltip shows 16 dp below the cursor, following it; a press
+    // After the delay (500 ms by default) the tooltip shows 16 dp below the cursor, following it; a press
     // hides it, the mouse resting again shows it, leaving hides it; one placed by the area's bounds goes below it,
     // centered.
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -236,7 +235,7 @@ fn row(rule: &KompozTestRule, label: &str) -> Rect {
 }
 
 fn right_click_opens_context_menus() {
-    // C++ 20659: an area's menu opens where it was clicked, its items as rows (Compose's: 112 to 280 dp wide, at
+    // An area's menu opens where it was clicked, its items as rows (Compose's: 112 to 280 dp wide, at
     // least 32 high, the column 4 dp in); a disabled item does nothing; an item runs and closes it; Escape and a
     // click outside close it; near the window's corner it opens towards the inside; a disabled area opens nothing; a
     // text field's own menu (cut, copy, paste, select all) and a selection container's (copy, select all).
@@ -324,7 +323,7 @@ fn right_click_opens_context_menus() {
     secondary_click(&rule, bounds(&rule, "sayfa").center()); // nothing there
     secondary_click(&rule, bounds(&rule, "kapalı").center()); // disabled
     assert_eq!(host.overlay_count(), 0);
-    // A text field's own: its caret at the end (Compose's, unlike the C++'s focus and caret at the click: only
+    // A text field's own: its caret at the end (Compose's: only
     // macOS selects the word clicked), so nothing to cut or copy yet.
     let alan = bounds(&rule, "alan");
     secondary_click(&rule, alan.center());
@@ -403,9 +402,9 @@ fn near(a: f32, b: f32, by: f32) -> bool {
 }
 
 fn scrollbars_show_where_the_content_is_and_move_it() {
-    // C++ 20537: a vertical scrollbar of a scroll state (its thumb a fifth of the track for 200 of 1000 px in view,
+    // A vertical scrollbar of a scroll state (its thumb a fifth of the track for 200 of 1000 px in view,
     // where the content is; dragged, it scrolls by as much as its travel stands for — Compose's from the press, no
-    // touch slop: the C++'s took it off —; a press on the track pages towards it, on the thumb does nothing; hovered
+    // touch slop taken off —; a press on the track pages towards it, on the thumb does nothing; hovered
     // darker; at least 16 px; none with nothing to scroll), a lazy list's (estimated from the items in view) and a
     // horizontal one.
     let scroll: Rc<RefCell<Option<(ScrollState, ScrollState, LazyListState)>>> = Rc::new(RefCell::new(None));

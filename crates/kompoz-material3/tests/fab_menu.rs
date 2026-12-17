@@ -1,8 +1,7 @@
-//! Material Expressive's FAB menu as Compose's material3 (1.5.0-alpha17) has it: the C++ Kompoz's
-//! fab_menu_opens_from_the_bottom_and_its_button_turns_round (with M15's values where the C++ had its own; its
-//! tabs_and_fab_menu_take_compose_named_arguments is in both syntaxes in crates/kompoz/tests/named_forms.rs), Compose's
-//! behaviour (the toggleable FAB's defaults and icon, the menu's alignment, scrolling, keyboard focus and
-//! accessibility) and M15's FloatingActionButtonMenuSample.
+//! Material Expressive's FAB menu as Compose's material3 (1.5.0-alpha17) has it: the menu opening from the bottom
+//! and its button turning round (with M15's values; tabs_and_fab_menu_take_compose_named_arguments is in both
+//! syntaxes in crates/kompoz/tests/named_forms.rs), Compose's behaviour (the toggleable FAB's defaults and icon, the
+//! menu's alignment, scrolling, keyboard focus and accessibility) and M15's FloatingActionButtonMenuSample.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -65,7 +64,7 @@ fn same_rect(a: Rect, b: Rect) -> bool {
         && near(a.height(), b.height(), 0.01)
 }
 
-/// C++'s `Rect{x, y, width, height}`.
+/// A rect from its `x`, `y`, `width` and `height`.
 fn xywh(x: f32, y: f32, width: f32, height: f32) -> Rect {
     Rect::new(x, y, x + width, y + height)
 }
@@ -97,13 +96,13 @@ fn shows(rule: &KompozTestRule, text: &str) -> bool {
     rule.on_node_with_text(text).exists()
 }
 
-// ---- C++ fab_menu_opens_from_the_bottom_and_its_button_turns_round ----------------------------------------------
+// ---- fab_menu_opens_from_the_bottom_and_its_button_turns_round --------------------------------------------------
 
 fn fab_menu_opens_from_the_bottom_and_its_button_turns_round() {
-    // M15: the menu keeps 16 dp at its sides and its button 16 dp above its bottom (the C++ put the button in the
-    // corner); its items don't come in by an AnimatedVisibility each but are shown one after the other from the
-    // button up by a stagger animation, each widening and fading in — hidden, an item isn't placed and tells
-    // nothing. The FAB's semantics bounds are its toggleable container's (Compose's: the C++ took its child's).
+    // M15: the menu keeps 16 dp at its sides and its button 16 dp above its bottom; its items don't come in by an
+    // AnimatedVisibility each but are shown one after the other from the button up by a stagger animation, each
+    // widening and fading in — hidden, an item isn't placed and tells nothing. The FAB's semantics bounds are its
+    // toggleable container's (Compose's).
     let open = mutable_state_of(false);
     let picked = Rc::new(RefCell::new(String::new()));
     let progress = Rc::new(Cell::new(-1.0f32));
@@ -224,7 +223,7 @@ fn fab_menu_opens_from_the_bottom_and_its_button_turns_round() {
     assert!(same_rect(bounds(&sized, "orta"), xywh(24.0, 0.0, 56.0, 56.0)), "{:?}", bounds(&sized, "orta"));
 }
 
-// (C++ tabs_and_fab_menu_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
+// (tabs_and_fab_menu_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
 
 // ---- Compose's behaviour ----------------------------------------------------------------------------------------
 

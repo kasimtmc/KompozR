@@ -1,9 +1,8 @@
-//! The state-based text fields — BasicTextField and BasicSecureTextField (WP2b) — and the C++ Kompoz's text field
-//! tests ported onto them: their Material TextField's decoration (container, label, indicator, heights) is stage
-//! 12's (kompoz-material3/tests/text_field_halves.rs, by the same names), recorded where a test checked it; what
-//! remains is the editing — typing, the cursor, taps, the mouse's and touch's selection, handles, the magnifier,
-//! the toolbar, keys, the clipboard, scrolling, line limits, secure fields, autofill, the input method. Compose's
-//! behaviour where the two differ (said where it matters).
+//! The state-based text fields — BasicTextField and BasicSecureTextField (WP2b): the Material TextField's
+//! decoration (container, label, indicator, heights) is stage 12's (kompoz-material3/tests/text_field_halves.rs,
+//! by the same names); here is the editing — typing, the cursor, taps, the mouse's and touch's selection, handles,
+//! the magnifier, the toolbar, keys, the clipboard, scrolling, line limits, secure fields, autofill, the input
+//! method — as Compose behaves.
 //!
 //! The texts are 16 sp in the fake backend unless said: 8 px a character, 20 px lines. Numbers in px.
 
@@ -41,7 +40,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-/// The 16 sp style the C++ fields' text had (bodyLarge's size): 8 px a character, 20 px lines.
+/// A 16 sp style (bodyLarge's size): 8 px a character, 20 px lines.
 fn style16() -> TextStyle {
     TextStyle { font_size: 16.sp(), ..TextStyle::Default }
 }
@@ -283,8 +282,8 @@ fn a_stylus_writing_over_a_field_starts_handwriting() {
     kompoz_ui::platform::set_stylus_handwriting_supported(false);
 }
 
-/// C++ 21948: a BasicTextField is just its text: one line tall, nothing drawn but the text (the C++ field's
-/// placeholder was its own parameter: a decorator's in Compose); a click and typing edit it.
+/// A BasicTextField is just its text: one line tall, nothing drawn but the text (a placeholder is a decorator's
+/// in Compose); a click and typing edit it.
 fn basic_text_field_is_just_the_text() {
     let state = TextFieldState::new("yaz");
     let s = state.clone();
@@ -298,7 +297,7 @@ fn basic_text_field_is_just_the_text() {
     }));
     let _p = platform(&rule);
     rule.wait_for_idle();
-    // C++ checked 24 dp: bodyLarge's line height (Material's, stage 12); here a line of 16 sp, 20 px.
+    // A line of 16 sp, 20 px (Material's bodyLarge line height, 24 dp, is stage 12's).
     assert!(near(bounds(&rule, "f").height(), 20.0, 0.5));
     let canvas = rule.draw();
     assert!(canvas.rects.is_empty() && canvas.texts == vec!["yaz".to_string()]);
@@ -308,8 +307,8 @@ fn basic_text_field_is_just_the_text() {
     assert_eq!(state.text(), "yaz!");
 }
 
-/// C++ 1476: Enter in a single-line field is its keyboard action. (Compose: the action is the keyboard options'
-/// — with none (Default) Enter does the default action, nothing for Default; the C++'s `onSubmit` ran for it.)
+/// Enter in a single-line field is its keyboard action. (Compose: the action is the keyboard options' — with
+/// none (Default) Enter does the default action, nothing for Default.)
 fn text_field_submit() {
     let submitted = Rc::new(Cell::new(0));
     let state = TextFieldState::new("");
@@ -332,7 +331,7 @@ fn text_field_submit() {
     assert_eq!(submitted.get(), 1);
 }
 
-/// C++ 6296: a secure field draws only its bullets, one line tall.
+/// A secure field draws only its bullets, one line tall.
 fn basic_secure_text_field_is_just_the_dots() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let password = remember_text_field_state("gizli".to_string());
@@ -341,13 +340,12 @@ fn basic_secure_text_field_is_just_the_dots() {
     rule.wait_for_idle();
     let canvas = rule.draw();
     assert!(canvas.texts == vec!["•••••".to_string()] && canvas.rects.is_empty(), "{:?}", canvas.texts);
-    // C++ checked 24 dp (bodyLarge's line height); a line of 16 sp here.
+    // A line of 16 sp here (Material's bodyLarge line height, 24 dp, is stage 12's).
     assert!(near(bounds(&rule, "parola").height(), 20.0, 0.5));
 }
 
-/// C++ 11046: a field focused from code doesn't show the keyboard when its options say so. (Compose: such a field
-/// starts no input session on focus at all — the C++ started one with the keyboard down; a tap starts one with
-/// the keyboard up; a long press selects but starts none.)
+/// A field focused from code doesn't show the keyboard when its options say so. (Compose: such a field starts no
+/// input session on focus at all; a tap starts one with the keyboard up; a long press selects but starts none.)
 fn fields_focused_from_code_may_keep_the_keyboard_down() {
     let quiet = FocusRequester::new();
     let loud = FocusRequester::new();
@@ -397,9 +395,8 @@ fn fields_focused_from_code_may_keep_the_keyboard_down() {
     assert!(is_focused(&rule, "sessiz") && quiet_state.selection() == TextRange::new(0, 3) && shown() == 3);
 }
 
-/// C++ 11086: focus requesters, the focus manager and the input method's actions: Next moves the focus on, Done
-/// hides the keyboard. (Compose: Done keeps the focus — the C++ cleared it; `free_focus` frees a captured focus
-/// only, nothing here.)
+/// Focus requesters, the focus manager and the input method's actions: Next moves the focus on, Done hides the
+/// keyboard. (Compose: Done keeps the focus; `free_focus` frees a captured focus only, nothing here.)
 fn focus_requester_focus_manager_and_ime_actions() {
     let log = Rc::new(RefCell::new(Vec::<String>::new()));
     let first = TextFieldState::new("");
@@ -449,8 +446,8 @@ fn focus_requester_focus_manager_and_ime_actions() {
     assert!(p.keyboard_hidden.get() > hidden && is_focused(&rule, "second"));
 }
 
-/// C++ 878: a swipe that starts on a field in a scroll container scrolls it without focusing the field; a tap
-/// focuses it (its input session starts). (Compose: a press elsewhere keeps the focus — the C++ cleared it.)
+/// A swipe that starts on a field in a scroll container scrolls it without focusing the field; a tap focuses it
+/// (its input session starts). (Compose: a press elsewhere keeps the focus.)
 fn swiping_over_a_text_field_does_not_focus_it() {
     let scroll = ScrollState::new(0);
     let sc = scroll.clone();
@@ -481,11 +478,10 @@ fn swiping_over_a_text_field_does_not_focus_it() {
     assert!(is_focused(&rule, "field"));
 }
 
-/// C++ 10781: a decorator puts the inner field where it wants and widens its touch target (a tap on its icon
-/// types into it); line limits: MultiLine(2, 3) is two lines tall empty, three at most; SingleLine one. (C++'s
-/// `minLines`/`maxLines` field is the value-based one, WP2c's; its `singleLine` beside `lineLimits` has no
-/// Compose counterpart; its 280 dp and 56 dp were Material's, stage 12's: kompoz-material3
-/// text_field_halves.rs.)
+/// A decorator puts the inner field where it wants and widens its touch target (a tap on its icon types into
+/// it); line limits: MultiLine(2, 3) is two lines tall empty, three at most; SingleLine one. (A field with
+/// `minLines`/`maxLines` is the value-based one, WP2c's; Material's 280 dp and 56 dp are stage 12's:
+/// kompoz-material3 text_field_halves.rs.)
 fn basic_text_fields_take_a_decorator_and_fields_line_limits() {
     let query = TextFieldState::new("");
     let multi = TextFieldState::new("");
@@ -538,8 +534,8 @@ fn basic_text_fields_take_a_decorator_and_fields_line_limits() {
     assert!(near(bounds(&rule, "tek").height(), 20.0, 0.5));
 }
 
-/// C++ 20895: a multi-line field wraps its text and grows with it up to its max lines, then scrolls. (Its
-/// widths and heights were Material's; here 27 characters a line, 20 px lines.)
+/// A multi-line field wraps its text and grows with it up to its max lines, then scrolls. (27 characters a line,
+/// 20 px lines.)
 fn multi_line_field_wraps_and_grows_up_to_max_lines() {
     let state = TextFieldState::new("");
     let s = state.clone();
@@ -565,7 +561,7 @@ fn multi_line_field_wraps_and_grows_up_to_max_lines() {
     assert!(texts.len() >= 3 && texts[0].trim_end() == "aaaaaaaa aaaaaaaa aaaaaaaa", "{texts:?}");
 }
 
-/// C++ 20915: in a multi-line field Up and Down keep the column, Home and End go to the line's ends, Ctrl+Home
+/// In a multi-line field Up and Down keep the column, Home and End go to the line's ends, Ctrl+Home
 /// and Ctrl+End to the text's, Enter starts a line, Shift+Down selects a line down.
 fn multi_line_field_keys_move_between_lines() {
     let state = TextFieldState::new("abc\ndefgh\nij");
@@ -597,8 +593,8 @@ fn multi_line_field_keys_move_between_lines() {
     assert_eq!(state.text(), "4de1f3gh5\n\nij");
 }
 
-/// C++ 20965: a single-line field shows pasted lines on one line. (Compose: its state keeps the line feed, shown
-/// as a space — the C++ replaced it in the value.)
+/// A single-line field shows pasted lines on one line. (Compose: its state keeps the line feed, shown as a
+/// space.)
 fn single_line_field_joins_pasted_lines() {
     let state = TextFieldState::new("");
     let s = state.clone();
@@ -620,7 +616,7 @@ fn single_line_field_joins_pasted_lines() {
     assert_eq!(editable.map(|t| t.text().to_string()), Some("bir\niki".to_string()));
 }
 
-/// C++ 23414: a read-only field tells its interaction source its presses (a tap opens a picker) and its focus.
+/// A read-only field tells its interaction source its presses (a tap opens a picker) and its focus.
 fn text_field_interaction_source_tells_presses_and_focus() {
     let source = MutableInteractionSource::new();
     let open = Rc::new(Cell::new(false));
@@ -658,8 +654,8 @@ fn text_field_interaction_source_tells_presses_and_focus() {
     assert!(open.get() && focused.get() && !pressed.get());
 }
 
-/// C++ 11305: a tap places the caret between characters; a secure field shows dots and a tap between two of them
-/// types there; its keyboard is a password's. (Its supporting text and error colors were Material's.)
+/// A tap places the caret between characters; a secure field shows dots and a tap between two of them types
+/// there; its keyboard is a password's. (Supporting text and error colors are Material's.)
 fn tap_places_the_caret_and_password_shows_dots() {
     let value = TextFieldState::new("merhaba");
     let secret = TextFieldState::new("gizli");
@@ -701,12 +697,11 @@ fn tap_places_the_caret_and_password_shows_dots() {
     assert_eq!(options.borrow().last().map(|o| o.keyboard_type), Some(kompoz_ui::platform::KeyboardType::Password));
 }
 
-/// C++ 19590: a secure field in RevealLastTyped shows the character just typed for 1.5 s; typed in the middle,
+/// A secure field in RevealLastTyped shows the character just typed for 1.5 s; typed in the middle,
 /// that one shows; deleting, pasting more than one character or leaving the field hides it; copying and cutting
 /// are refused whatever shows; Hidden never shows one, Visible shows the text (still not copied); its own mask
-/// character. (Compose's System mode doesn't reveal on the desktop. The C++'s whole-state input method edits have
-/// no Compose counterpart; its Material containers are stage 12's, kompoz-material3 text_field_halves.rs; its
-/// onSubmit is the keyboard action here.)
+/// character. (Compose's System mode doesn't reveal on the desktop. Material's containers are stage 12's,
+/// kompoz-material3 text_field_halves.rs.)
 fn secure_text_field_shows_the_character_just_typed_for_a_moment() {
     let secret = TextFieldState::new("");
     let other = TextFieldState::new("gizli");
@@ -808,7 +803,7 @@ fn secure_text_field_shows_the_character_just_typed_for_a_moment() {
     assert_eq!(p.clipboard(), "önceki");
 }
 
-/// C++ 1452's field half (its state half is WP2a's, text_input.rs): a click on the focused field shows its
+/// The field half (the state half is WP2a's, text_input.rs): a click on the focused field shows its
 /// keyboard again (Compose's semantics click: `SoftwareKeyboardController.show()`).
 fn a_click_on_the_focused_field_brings_the_keyboard_back() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
@@ -833,8 +828,8 @@ fn a_click_on_the_focused_field_brings_the_keyboard_back() {
     );
 }
 
-/// C++ 11418's field part: a disabled field takes no focus and no typing; a focused one disabled lets the focus
-/// go and draws no cursor. (Its faded colors, label, placeholder and icons were Material's: stage 12.)
+/// A disabled field takes no focus and no typing; a focused one disabled lets the focus go and draws no cursor.
+/// (Faded colors, label, placeholder and icons are Material's: stage 12.)
 fn disabled_text_fields_take_no_focus() {
     let enabled = mutable_state_of(true);
     let value = TextFieldState::new("ali");
@@ -873,8 +868,8 @@ fn disabled_text_fields_take_no_focus() {
     assert!(rule.host().focused_node().is_none() && value.text() == "ali");
 }
 
-/// C++ 11598's keyboard action part: Enter in a single-line field runs the action its options name (Search
-/// here). (Its floating label and placeholder were Material's.)
+/// Enter in a single-line field runs the action its options name (Search here). (A floating label and a
+/// placeholder are Material's.)
 fn keyboard_actions_run() {
     let searched = Rc::new(Cell::new(0));
     let sc = searched.clone();
@@ -900,9 +895,8 @@ fn keyboard_actions_run() {
     assert_eq!(searched.get(), 2);
 }
 
-/// C++ 613's BasicTextField part: a field's text lines up with the texts beside it by its first baseline, a
-/// multi-line one by its last. (Its Material fields are stage 12's: kompoz-material3
-/// text_field_halves.rs.)
+/// A BasicTextField's text lines up with the texts beside it by its first baseline, a multi-line one by its
+/// last. (Material's fields are stage 12's: kompoz-material3 text_field_halves.rs.)
 fn text_fields_line_up_by_their_baselines_too() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -939,9 +933,9 @@ fn text_fields_line_up_by_their_baselines_too() {
     assert!(near(at["son"], at["üç"], 0.5) && at["üç"] > at["bir"] + 39.0, "{at:?}");
 }
 
-/// C++ 17082's field part: a focused field sees a key between the previews going down and the handlers coming up;
-/// what it takes (Backspace) goes no further up, what it doesn't (a letter's key down: its text comes through the
-/// input session) does. (Compose: a key down without a command isn't the field's — the C++ swallowed it.)
+/// A focused field sees a key between the previews going down and the handlers coming up; what it takes
+/// (Backspace) goes no further up, what it doesn't (a letter's key down: its text comes through the input
+/// session) does. (Compose: a key down without a command isn't the field's.)
 fn key_events_preview_down_then_field_then_bubble_up() {
     let log = Rc::new(RefCell::new(Vec::<String>::new()));
     let r = FocusRequester::new();
@@ -997,8 +991,7 @@ fn key_events_preview_down_then_field_then_bubble_up() {
     assert!(log.borrow().len() == 4 && log.borrow().last().map(String::as_str) == Some("outer up"));
 }
 
-/// C++ 17240's field part: a field that can't be focused takes the focus neither from a click nor from a
-/// requester.
+/// A field that can't be focused takes the focus neither from a click nor from a requester.
 fn focus_properties_keep_a_field_from_the_focus() {
     let field = FocusRequester::new();
     let f = field.clone();
@@ -1019,7 +1012,7 @@ fn focus_properties_keep_a_field_from_the_focus() {
     assert!(rule.host().focused_node().is_none());
 }
 
-/// C++ 24900: autofill hears of text fields — each as it comes into the layout, the focus entering and leaving
+/// Autofill hears of text fields — each as it comes into the layout, the focus entering and leaving
 /// one (with its bounds), its text changing —, fills them (the focused one, the others, through their input
 /// transformation; a read-only one refuses), and of the form sent or dropped. (Compose's AutofillManager: a
 /// field's content type is the app's, else its keyboard type's — Password, Email, Phone —; Compose's manager
@@ -1174,8 +1167,8 @@ fn autofill_hears_of_text_fields_and_fills_them() {
     assert!(log.contains(&format!("gitti {user_id}")) && log.contains(&format!("gitti {password_id}")), "{log:?}");
 }
 
-/// C++ 979's field part: the keyboard controller hides the keyboard with the field still focused; `show` or a
-/// click on the field shows it again; Done hides it. (Its links, haptics and clipboard parts are kompoz-ui's.)
+/// The keyboard controller hides the keyboard with the field still focused; `show` or a click on the field shows
+/// it again; Done hides it. (Links, haptics and the clipboard are kompoz-ui's tests.)
 fn the_keyboard_controller_hides_and_shows_a_fields_keyboard() {
     let controller = Rc::new(RefCell::new(None::<kompoz_ui::platform::SoftwareKeyboardController>));
     let c = controller.clone();
@@ -1210,7 +1203,7 @@ fn the_keyboard_controller_hides_and_shows_a_fields_keyboard() {
     assert!(p.text_inputs.borrow().len() > told && p.text_inputs.borrow().last() == Some(&true));
 }
 
-/// C++ 26856's field part: over a text field the mouse shows the text cursor.
+/// Over a text field the mouse shows the text cursor.
 fn a_text_field_shows_the_text_pointer_icon() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         BasicTextField(remember_text_field_state("yaz".to_string()), modifier = Modifier.width(200.dp()).test_tag("f"));
@@ -1222,7 +1215,7 @@ fn a_text_field_shows_the_text_pointer_icon() {
     assert_eq!(p.cursors.borrow().last(), Some(&PointerIcon::Text));
 }
 
-/// C++ 27277's field part: a field's text is drawn with its style's letter spacing.
+/// A field's text is drawn with its style's letter spacing.
 fn a_fields_text_is_letter_spaced_too() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         BasicTextField(
@@ -1247,8 +1240,8 @@ fn selection_highlights(canvas: &RecordingCanvas, within: Rect) -> Vec<Rect> {
         .collect()
 }
 
-/// C++ 20976's field half (its state half is WP2a's): what is typed into a field is its state's text, read by the
-/// composition; the app clearing it tells the input method. (Its OutlinedTextField's label is Material's.)
+/// The field half (the state half is WP2a's): what is typed into a field is its state's text, read by the
+/// composition; the app clearing it tells the input method. (An OutlinedTextField's label is Material's.)
 fn text_field_state_holds_the_text() {
     #[derive(Default)]
     struct Resyncs(RefCell<Vec<String>>);
@@ -1378,9 +1371,9 @@ fn a_typed_key_ends_the_composition_before_it() {
     assert_eq!(state.text(), "kitap");
 }
 
-/// C++ 21025's drawn half (its state half is WP2a's): a focused field draws its cursor (a line the cursor brush's
-/// color) at the caret, and a selection's highlight behind the text, not both. (Its highlight color was
-/// Material's primary; here the selection colors' default.)
+/// The drawn half (the state half is WP2a's): a focused field draws its cursor (a line the cursor brush's color)
+/// at the caret, and a selection's highlight behind the text, not both. (The highlight is the selection colors'
+/// default; Material's primary is stage 12's.)
 fn a_field_draws_its_cursor_and_its_selection() {
     let state = TextFieldState::with_selection("merhaba", TextRange::at(3));
     let s = state.clone();
@@ -1425,7 +1418,7 @@ fn a_field_draws_its_cursor_and_its_selection() {
     assert!(canvas.order.find('p').is_some());
 }
 
-/// C++ 21077's composable half (the mapping half is WP2a's): an output transformation's separators, prefix and
+/// The composable half (the mapping half is WP2a's): an output transformation's separators, prefix and
 /// suffix drawn; a tap just past a separator is before the digit after it, one on the separator where the caret
 /// goes before it; a selection of all is highlighted over the prefix and the digits (the wedges' affinity).
 fn output_transformation_formats_what_is_shown() {
@@ -1481,14 +1474,14 @@ fn output_transformation_formats_what_is_shown() {
     assert!(amount.text() == "12500" && drawn("$12500 USD"));
     amount.edit(|b| b.select_all());
     rule.wait_for_idle();
-    // (Compose: the selection's start keeps the prefix's wedge — "$" highlighted with the digits; the C++ left it
-    // out — and its end stops before the suffix)
+    // (Compose: the selection's start keeps the prefix's wedge — "$" highlighted with the digits — and its end
+    // stops before the suffix)
     let highlights = selection_highlights(&rule.draw(), tutar);
     assert!(highlights.len() == 1 && near(highlights[0].left, tutar.left, 0.01), "{highlights:?}");
     assert!(near(highlights[0].width(), 6.0 * 8.0, 0.01));
 }
 
-/// C++ 21258's typed half (its transformation half is WP2a's): what is typed into fields goes through their input
+/// The typed half (the transformation half is WP2a's): what is typed into fields goes through their input
 /// transformations — all caps in Turkish, digits only and at most five.
 fn input_transformations_change_or_refuse_what_is_typed() {
     let name = TextFieldState::new("");
@@ -1528,7 +1521,7 @@ fn input_transformations_change_or_refuse_what_is_typed() {
     assert_eq!(digits.text(), "12345");
 }
 
-/// C++ 760's field part: editing goes by clusters — Backspace takes a whole family emoji, the arrows step over a
+/// Editing a field goes by clusters — Backspace takes a whole family emoji, the arrows step over a
 /// flag. (Offsets in bytes.)
 fn a_field_edits_by_grapheme_clusters() {
     let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
@@ -1552,7 +1545,7 @@ fn a_field_edits_by_grapheme_clusters() {
     assert_eq!(state.selection(), TextRange::at(1));
 }
 
-/// C++ 24839's field part: a field marked sensitive makes the window's content sensitive while it is laid out.
+/// A field marked sensitive makes the window's content sensitive while it is laid out.
 fn a_sensitive_field_marks_the_content_sensitive() {
     let card = mutable_state_of(false);
     let c = card.clone();

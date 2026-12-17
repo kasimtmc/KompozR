@@ -1,6 +1,6 @@
 //! A text field for a number with buttons that step it (a spinner): Material's [`TextField`] and
 //! [`OutlinedTextField`] with − and + at its end ([`NumberField`], [`OutlinedNumberField`]). Compose has none — it is
-//! the C++ Kompoz's own (stage 16 C1), written as Compose's fields are, its value an `Int`, a `Long`, a `Float` or a
+//! KompozR's own (stage 16 C1), written as Compose's fields are, its value an `Int`, a `Long`, a `Float` or a
 //! `Double` ([`NumberFieldValue`]):
 //!
 //! ```text
@@ -452,7 +452,7 @@ fn as_f64<T: NumberFieldValue>(
     )
 }
 
-/// A filled text field for a number with − and + at its end (KompozR's own, the C++ Kompoz's: see the
+/// A filled text field for a number with − and + at its end (KompozR's own: see the
 /// [module](self)): `value` in `value_range` (by default every value of its type), stepped by `step` (1 where `None`), shown with
 /// `decimals` places (`None`: as many as `step` has; whole numbers for an `Int`'s or a `Long`'s), each new value given
 /// to `on_value_change`. The other parameters as [`TextField`]'s (`shape` and `colors` `None`: its defaults).

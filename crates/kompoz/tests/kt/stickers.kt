@@ -1,4 +1,4 @@
-// Another Kotlin file of the module (the C++ Kompoz's kompozable_tests_other.cpp): its composable and vals are used
+// Another Kotlin file of the module: its composable and vals are used
 // from kotlin_ported.rs's Kotlin as Kotlin calls them from another file (named arguments, defaults, a val read by
 // its name, a local read and provided), and from its Rust.
 package com.example.stickers

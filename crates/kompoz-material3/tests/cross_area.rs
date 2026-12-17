@@ -1,15 +1,14 @@
-//! The C++ Kompoz's cross-area tests (kompoz_tests.cpp, survey §3) whose components span several Material areas, each
-//! ported whole here by its name (the parts the work packages had ported apart were brought together): whole pixels,
-//! composing only as components turn (selection controls; overlays, fields and indicators), and Material's states
-//! saved with the process. (The cross-area tests ported whole where their package was: buttons_animate_composing_
+//! The cross-area tests whose components span several Material areas, each whole here: whole pixels, composing
+//! only as components turn (selection controls; overlays, fields and indicators), and Material's states saved with
+//! the process. (The cross-area tests that live with their own area's tests: buttons_animate_composing_
 //! around_them_only_as_they_turn in buttons_and_containers.rs, layouts_that_measure_twice_probe_first_so_sizes_settle
 //! in navigation_bar.rs, navigation_items_animate_composing_nothing_around_them in navigation_rail.rs,
 //! what_lays_out_by_a_scaffolds_padding_follows_it_without_recomposing and scaffold_bodies_and_carousel_items_leave_
-//! content_its_own_size_as_compose in scaffold.rs.) M15's values where the C++ had its own, said where they differ.
+//! content_its_own_size_as_compose in scaffold.rs.) Values are M15's.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 // (material3 1.5.0-alpha20 deprecates rememberModalBottomSheetState / rememberStandardBottomSheetState, which the
-// C++ sources and the alpha17 samples here call: Kotlin warns of them as Rust does, allowed here)
+// samples here call: Kotlin warns of them as Rust does, allowed here)
 #![allow(deprecated)]
 
 #[path = "../../kompoz-foundation/tests/common/mod.rs"]
@@ -84,7 +83,7 @@ fn scope_of(rule: &KompozTestRule) -> CoroutineScope {
     CoroutineScope::new(rule.host().dispatcher())
 }
 
-// ---- C++ layout_is_in_whole_pixels_as_composes ---------------------------------------------------------------------
+// ---- layout_is_in_whole_pixels_as_composes -------------------------------------------------------------------------
 
 fn layout_is_in_whole_pixels_as_composes() {
     // At 2.625 px a dp every layout lands on whole px, as Compose's: sizes rounded, centered offsets rounded,
@@ -126,7 +125,7 @@ fn layout_is_in_whole_pixels_as_composes() {
                 );
                 Box(modifier = Modifier.offset(x = 0.7.dp(), y = 0.2.dp()).size(5.dp()).test_tag("kaymış"));
                 Text("abc", modifier = Modifier.test_tag("yazı"), font_size = 15.sp());
-                // (C++'s TextLayoutMeasurer: Compose's TextMeasurer, measuring at the density it was remembered at)
+                // (Compose's TextMeasurer, measuring at the density it was remembered at)
                 let measurer = remember_text_measurer();
                 let m = m.clone();
                 Canvas(
@@ -204,8 +203,7 @@ fn layout_is_in_whole_pixels_as_composes() {
                     },
                 );
                 let h = h.clone();
-                // (the C++ composed its buttons as written; 1.6 removed that overload: custom items, as its
-                // ButtonGroupWithCustomItemSample)
+                // (1.6 removed the content overload: custom items, as its ButtonGroupWithCustomItemSample)
                 ButtonGroup(
                     overflow_indicator = |m: &ButtonGroupMenuState| ButtonGroupDefaults.OverflowIndicator(m),
                     content = move |group: &ButtonGroupScope| {
@@ -275,13 +273,13 @@ fn layout_is_in_whole_pixels_as_composes() {
     rows.host().pointer_up(px("g1").center(), -1, 0);
 }
 
-// ---- C++ selection_controls_animate_composing_around_them_only_as_they_turn ----------------------------------------
+// ---- selection_controls_animate_composing_around_them_only_as_they_turn --------------------------------------------
 
 fn selection_controls_animate_composing_around_them_only_as_they_turn() {
     // Checkbox, Switch, RadioButton, a selectable list item, segmented buttons and a tab row compose what is around
     // them once as they turn, not as they animate (their animations read in drawing and measuring); a drag handle
-    // dragged takes its dragged size as it is laid out; a slider's thumb (M15's, of a 20 dp size: the C++'s
-    // ShapeThumb) is thinner while held — composed as it is pressed, nothing around it.
+    // dragged takes its dragged size as it is laid out; a slider's thumb (M15's, of a 20 dp size) is thinner while
+    // held — composed as it is pressed, nothing around it.
     let on = mutable_state_of(false);
     let held = MutableInteractionSource::new();
     let composed = Rc::new(Cell::new(0));
@@ -296,7 +294,7 @@ fn selection_controls_animate_composing_around_them_only_as_they_turn() {
                 Checkbox(value, Some(Rc::new(move |x| o1.set(x)) as Rc<dyn Fn(bool)>));
                 Switch(value, Some(Rc::new(move |x| o2.set(x)) as Rc<dyn Fn(bool)>));
                 RadioButton(value, Some(Rc::new(move || o3.set(true)) as Rc<dyn Fn()>));
-                // (the C++'s ListItem(selected, onClick): M15's selectable list item)
+                // (M15's selectable list item)
                 SelectableListItem(value, move || o4.set(!o4.peek()), content = || Text("Seç"));
                 SingleChoiceSegmentedButtonRow(
                     modifier = Modifier.width(300.dp()),
@@ -358,8 +356,8 @@ fn selection_controls_animate_composing_around_them_only_as_they_turn() {
     rule.advance_frame();
     let before = composed.get();
     rule.advance_frame();
-    // (M15's handle switches to its dragged size, 12 dp, as it is next laid out — its size isn't animated, as the
-    // C++'s was —: laid out, not composed, around it)
+    // (M15's handle switches to its dragged size, 12 dp, as it is next laid out — its size isn't animated —: laid
+    // out, not composed, around it)
     let dragged = handle();
     assert!(near(narrow, 4.0, 0.01) && near(dragged, 12.0, 0.01), "{narrow} {dragged}");
     rule.wait_for_idle();
@@ -378,9 +376,9 @@ fn selection_controls_animate_composing_around_them_only_as_they_turn() {
     rule.wait_for_idle();
 }
 
-// ---- C++ overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn ----------------------------
+// ---- overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn --------------------------------
 
-/// The C++'s blinking dot: an 8 dp square whose fill goes from red to blue in 300 ms.
+/// A blinking dot: an 8 dp square whose fill goes from red to blue in 300 ms.
 const Blink: &str = r##"<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
@@ -395,7 +393,7 @@ const Blink: &str = r##"<animated-vector xmlns:android="http://schemas.android.c
     </target>
 </animated-vector>"##;
 
-/// The samples' split button trailing icon (M15 has no `TrailingButtonIcon`, the C++'s): `KeyboardArrowDown`
+/// The samples' split button trailing icon (M15 has no `TrailingButtonIcon`): `KeyboardArrowDown`
 /// turning over as `checked` animates `rotationZ`.
 #[kompozable]
 fn TrailingArrow(checked: bool) {
@@ -577,9 +575,9 @@ fn overlays_fields_and_indicators_animate_composing_around_them_only_as_they_tur
     assert_eq!(composed.get(), before);
 }
 
-// ---- C++ material_states_come_back_after_the_process_ended ---------------------------------------------------------
+// ---- material_states_come_back_after_the_process_ended -------------------------------------------------------------
 
-/// The states one run of the app made (the C++'s `Run`).
+/// The states one run of the app made.
 #[derive(Default)]
 struct Run {
     bar: Slot<TopAppBarState>,
@@ -633,7 +631,7 @@ fn states_app(
                     content = || Text("Satır", modifier = Modifier.fill_max_width().height(60.dp())),
                 );
                 // (Compose's pane expansion state is measured by the scaffold it splits — its width unspecified
-                // until then —: a list and a detail side by side, as the C++'s other pane tests had them)
+                // until then —: a list and a detail side by side, as the other pane tests have them)
                 let pane = pane.clone();
                 Box(
                     modifier = Modifier.fill_max_width().height(100.dp()),
@@ -737,7 +735,7 @@ fn material_states_come_back_after_the_process_ended() {
     sheet_shown.set(true);
     rule.advance_frame();
     // The open sheets are open at once, not sliding in again. (M15's offset is the sheet's top in the window: at
-    // its expanded anchor, the window's height less the sheet's, from the first frame; the C++'s offset was 0 there.
+    // its expanded anchor, the window's height less the sheet's, from the first frame.
     // The long sheet, 648 dp tall, is under half the window now: no partly expanded anchor, expanded.)
     let (sheet, half) = (get(&r.sheet), get(&r.half));
     assert!(sheet.current_value() == SheetValue::Expanded && sheet.is_visible());
@@ -767,9 +765,9 @@ fn material_states_come_back_after_the_process_ended() {
     // off its start edge
     assert!(rule.on_node_with_text("Satır").get_unclipped_bounds_in_root().right < 1.0);
     let time = get(&r.time);
-    // (material3 1.6's saver keeps the selection too, as the C++'s did)
+    // (material3 1.6's saver keeps the selection too)
     assert_eq!((time.hour(), time.minute(), time.selection()), (15, 42, TimePickerSelectionMode::Minute));
-    // (the clock the state had: the locale's, English's 12 hours here; the C++'s locale had 24)
+    // (the clock the state had: the locale's, English's 12 hours here)
     assert_eq!(time.is24hour(), was_24_hour);
     assert_eq!(get(&r.rail).target_value(), WideNavigationRailValue::Expanded);
     let date_state = get(&r.date);

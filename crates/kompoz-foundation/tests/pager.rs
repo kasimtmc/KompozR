@@ -1,8 +1,7 @@
 //! Pagers: dragging, flinging and snapping to pages, page sizes and snap positions, reversed and keyed pages, the
 //! current, settled and target pages, animated scrolls, scrolls inside a page handing over to the pager and back,
-//! right to left, overscroll, interactions — the C++ Kompoz's pager tests (survey G) and Compose's behaviour where
-//! the two differ (the pages' nested scroll connection settling the pager with what an inner fling leaves is the C++
-//! Kompoz's, kept). Numbers in px (density 1).
+//! right to left, overscroll, interactions — as Compose behaves, but for the pages' nested scroll connection settling
+//! the pager with what an inner fling leaves (KompozR's own behaviour). Numbers in px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -65,7 +64,7 @@ fn launch(scope: &Scope, f: impl std::future::Future<Output = ()> + 'static) {
     scope.borrow().as_ref().unwrap().launch(f);
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -78,7 +77,7 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: the same, held 200 ms before letting go (no fling).
+/// A slow drag: a swipe held 200 ms before letting go (no fling).
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -119,7 +118,7 @@ fn panic_message(f: impl FnOnce()) -> String {
 }
 
 fn horizontal_pager_drags_snaps_and_animates() {
-    // C++ 10494: a slow drag past half a page snaps to the next page, a short fast flick turns it too, a short slow
+    // A slow drag past half a page snaps to the next page, a short fast flick turns it too, a short slow
     // drag springs back; animated to the last page; it can't go past it.
     let pager: Rc<RefCell<Option<PagerState>>> = Rc::new(RefCell::new(None));
     let scope = new_scope();
@@ -146,7 +145,7 @@ fn horizontal_pager_drags_snaps_and_animates() {
     let pager = pager.borrow().clone().unwrap();
     assert!(shows(&rule, "Şu an: 0"));
     assert!(near(x(&rule, "page0"), 0.0) && !has(&rule, "page1") && !has(&rule, "page3"));
-    // (Compose composes the pages in view only: C++ composed the next one too)
+    // (Compose composes the pages in view only)
     slow_drag(&rule, at(300.0, 100.0), at(60.0, 100.0), 40);
     rule.wait_for_idle();
     assert!(shows(&rule, "Şu an: 1") && near(x(&rule, "page1"), 0.0));
@@ -176,7 +175,7 @@ impl PageSizeCalculator for HalfPage {
 }
 
 fn pager_pages_of_a_fixed_size_snap_where_asked() {
-    // C++ 10531: fixed-size pages at the start, the end or the middle; the first and last pages don't scroll past
+    // Fixed-size pages at the start, the end or the middle; the first and last pages don't scroll past
     // their ends; scrolled to a page and a fraction of one; a page size of one's own.
     type States = Rc<RefCell<Vec<PagerState>>>;
     let states: States = Rc::new(RefCell::new(Vec::new()));
@@ -241,7 +240,7 @@ fn pager_pages_of_a_fixed_size_snap_where_asked() {
         let s = states.borrow();
         (s[0].clone(), s[1].clone(), s[2].clone())
     };
-    // The pages in view composed (C++ composed the next one too: Compose prefetches it as it scrolls).
+    // The pages in view composed (Compose prefetches the next one as it scrolls).
     assert!(near(x(&rule, "baş3"), 300.0) && !has(&rule, "baş4"));
     assert!(near(x(&rule, "dar5"), 150.0) && near(x(&rule, "dar3"), -50.0) && !has(&rule, "dar1"));
     // The first page can't come to the middle: the pages begin at the start padding.
@@ -265,7 +264,7 @@ fn pager_pages_of_a_fixed_size_snap_where_asked() {
     assert!(near(x(&rule, "orta5"), 150.0) && centered.current_page() == 5);
     assert!(!centered.can_scroll_forward() && centered.can_scroll_backward());
     assert!(near_by(centered.get_offset_distance_in_pages(5), 50.0 / 210.0, 0.01));
-    // Half a page on from 1: Compose's fraction +0.5 (C++ told it the other sign).
+    // Half a page on from 1: Compose's fraction +0.5.
     let s = centered.clone();
     launch(&scope, async move { named_args!(s.scroll_to_page(1, page_offset_fraction = 0.5)).await });
     rule.wait_for_idle();
@@ -283,8 +282,8 @@ fn pager_pages_of_a_fixed_size_snap_where_asked() {
 }
 
 fn pager_measured_without_end_shows_its_first_pages() {
-    // C++ 10587 (adapted): measured unbounded along it — in a sideways scrolling row, in a scrolling column —
-    // Compose's pager, a scrollable container, refuses (C++ laid its first pages out).
+    // Measured unbounded along it — in a sideways scrolling row, in a scrolling column — Compose's pager, a
+    // scrollable container, refuses.
     let horizontal = panic_message(|| {
         KompozTestRule::with_viewport(
             kompozable_lambda!(|| {
@@ -342,7 +341,7 @@ fn pager_measured_without_end_shows_its_first_pages() {
 }
 
 fn pager_composes_the_pages_a_bigger_view_shows() {
-    // C++ 10618: the same current page, four more in view when the view grows.
+    // The same current page, four more in view when the view grows.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             HorizontalPager(
@@ -372,7 +371,7 @@ fn Keyed(name: String) {
 }
 
 fn pagers_laid_out_from_the_end_and_keyed_pages() {
-    // C++ 10629: from the end, the first page at the right (inside the end padding), the next ones to its left; a
+    // From the end, the first page at the right (inside the end padding), the next ones to its left; a
     // vertical one's at the bottom; the finger the other way; keyed pages keep the current page and its state as
     // pages come or go before it.
     let names = mutable_state_of(vec!["A".to_string(), "B".into(), "C".into(), "D".into()]);
@@ -454,7 +453,7 @@ fn pagers_laid_out_from_the_end_and_keyed_pages() {
 }
 
 fn pager_flings_turn_as_many_pages_as_allowed() {
-    // C++ 10677: a hard fling turns as many pages as the snap distance allows, heading there before it gets there;
+    // A hard fling turns as many pages as the snap distance allows, heading there before it gets there;
     // a slow drag past a quarter's threshold turns the page either way; a short one goes back as slowly as its
     // animation says; animated scrolls tell their target, one taking over another's; a finger stops it.
     let states: Rc<RefCell<Vec<PagerState>>> = Rc::new(RefCell::new(Vec::new()));
@@ -504,7 +503,7 @@ fn pager_flings_turn_as_many_pages_as_allowed() {
     swipe(&rule, at(390.0, 50.0), at(10.0, 50.0), 3);
     rule.advance_frame();
     // (Compose's drag and fling are two scrolls: the fling's start settles the pager on the page current when let go
-    // — past half a page, 1; C++ kept 0)
+    // — past half a page, 1)
     assert!(far.target_page() == 3 && far.settled_page() == 1 && far.is_scroll_in_progress(), "{far:?}");
     rule.wait_for_idle();
     assert!(
@@ -571,7 +570,7 @@ fn pager_flings_turn_as_many_pages_as_allowed() {
         rule.advance_frame();
     }
     // (not settled where it was going; Compose keeps a cancelled animation's target until the scroll after it ends —
-    // its `scroll` resets it only when it returns —, where C++ told the current page at once)
+    // its `scroll` resets it only when it returns)
     assert!(far.settled_page() == 5 && far.target_page() == 9 && far.current_page() < 9, "{far:?}");
     h.pointer_up(at(300.0, 50.0), -1, 0);
     rule.wait_for_idle();
@@ -579,7 +578,7 @@ fn pager_flings_turn_as_many_pages_as_allowed() {
 }
 
 fn pager_pages_line_up_across_it() {
-    // C++ 10749: pages as big as they want (at the start of their room along the pager), in the middle across by
+    // Pages as big as they want (at the start of their room along the pager), in the middle across by
     // default, or where the alignment says.
     let small = |name: &'static str| {
         move |i: i32| kompozable_block!({ Box(modifier = Modifier.size(50.dp()).test_tag(format!("{name}{i}"))) })
@@ -628,7 +627,7 @@ fn pager_pages_line_up_across_it() {
 }
 
 fn tap_inside_a_dragged_pager_does_not_fire() {
-    // C++ 12303: a drag on the pager isn't a tap on its page; a tap is.
+    // A drag on the pager isn't a tap on its page; a tap is.
     let taps = Rc::new(Cell::new(0));
     let t = taps.clone();
     let rule = KompozTestRule::with_viewport(
@@ -684,7 +683,7 @@ fn rows_pager(rows: &[ScrollState], reverse_layout: bool) -> (KompozTestRule, Pa
 }
 
 fn pager_takes_over_from_a_row_inside_its_page() {
-    // C++ 14590: dragged left 700: past the slop the row scrolls its 400, the pager the rest; going back moves the
+    // Dragged left 700: past the slop the row scrolls its 400, the pager the rest; going back moves the
     // pager back to its page before the row scrolls again (the pages' nested scroll connection); a drag the row
     // can't take all of turns the page past its threshold. (Compose takes the drag after the touch slop, not with
     // it: the numbers are Compose's.)
@@ -733,7 +732,7 @@ fn pager_takes_over_from_a_row_inside_its_page() {
 }
 
 fn reversed_pager_goes_back_to_its_page_before_a_row_in_it_scrolls() {
-    // C++ 14626: reversed, the finger the other way: right, the row at its start, the pager goes on; back left, the
+    // Reversed, the finger the other way: right, the row at its start, the pager goes on; back left, the
     // pager back to its page first, then the row scrolls.
     let rows = [ScrollState::new(0), ScrollState::new(0), ScrollState::new(0)];
     let (rule, pager) = rows_pager(&rows, true);
@@ -768,7 +767,7 @@ impl NestedScrollConnection for OuterFling {
 }
 
 fn pager_turns_the_page_with_a_flick_past_a_row_on_it() {
-    // C++ 14653 (the C++ Kompoz's behaviour, kept): a quick flick towards the next page past a row at its end: the
+    // KompozR's own behaviour, not Compose's: a quick flick towards the next page past a row at its end: the
     // pager takes the drag past the slop, and what the row's fling leaves turns the page; none of it goes on to the
     // pager's parents, also when the pager doesn't scroll by itself (it stays then). Right to left too.
     for direction in [LayoutDirection::Ltr, LayoutDirection::Rtl] {
@@ -851,7 +850,7 @@ fn pager_turns_the_page_with_a_flick_past_a_row_on_it() {
 }
 
 fn vertical_pager_snaps_to_pages() {
-    // C++ 14742: a slow drag past half a page snaps to the next page; a flick turns the page.
+    // A slow drag past half a page snaps to the next page; a flick turns the page.
     let pager: Rc<RefCell<Option<PagerState>>> = Rc::new(RefCell::new(None));
     let p = pager.clone();
     let rule = KompozTestRule::with_viewport(
@@ -877,7 +876,7 @@ fn vertical_pager_snaps_to_pages() {
 }
 
 fn rtl_pager_turns_with_the_finger_the_other_way() {
-    // C++ 17366: right to left, a quick swipe to the right turns to the next page; to the left, back.
+    // Right to left, a quick swipe to the right turns to the next page; to the left, back.
     let state = PagerState(0, 0.0, || 5);
     let s = state.clone();
     let rule = KompozTestRule::with_viewport(
@@ -911,7 +910,7 @@ struct Recorded {
     flings: RefCell<Vec<f32>>,
 }
 
-/// C++'s RecordingOverscroll: adds up what the scrolls left, hears of the flings.
+/// An overscroll effect that adds up what the scrolls left, hears of the flings.
 struct RecordingOverscroll {
     recorded: Rc<Recorded>,
     node: DelegatableNode,
@@ -962,7 +961,7 @@ impl OverscrollEffect for RecordingOverscroll {
 }
 
 fn pager_overscroll_effect_hears_what_it_leaves() {
-    // C++ 4303's pager part: a pager's own effect hears the drag past its first page, and the release's fling.
+    // A pager's own effect hears the drag past its first page, and the release's fling.
     let recorded = Rc::new(Recorded::default());
     let effect: Rc<dyn OverscrollEffect> =
         Rc::new(RecordingOverscroll { recorded: recorded.clone(), node: DelegatableNode::new(NoNode) });
@@ -1016,7 +1015,7 @@ fn interaction_name(i: &dyn Interaction) -> &'static str {
 }
 
 fn lazy_list_and_pager_states_hear_the_users_drags() {
-    // C++ 23367's lazy list and pager parts (its Button a clickable box): a lazy list's and a pager's sources hear
+    // A lazy list's and a pager's sources hear
     // their drags, read as a state where composed.
     let list = LazyListState::new(0, 0);
     let pager: Rc<RefCell<Option<PagerState>>> = Rc::new(RefCell::new(None));
@@ -1075,7 +1074,7 @@ fn lazy_list_and_pager_states_hear_the_users_drags() {
     assert!(shows(&rule, "liste false sayfa true"));
     h.pointer_up(at(page.x - 90.0, page.y), -1, 0);
     rule.wait_for_idle();
-    // (a quarter of a page without a fling's speed: Compose's pager goes back to its page; C++ turned it)
+    // (a quarter of a page without a fling's speed: Compose's pager goes back to its page)
     assert!(shows(&rule, "liste false sayfa false") && pager.current_page() == 0, "{pager:?}");
 }
 
@@ -1112,7 +1111,7 @@ fn pager_state_is_saved_with_the_host() {
     assert!(near(x(&rule, "p4"), -100.0));
 }
 
-/// Where the knob of C++ 17447 rests.
+/// Where the knob rests.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Spot {
     Start,
@@ -1120,10 +1119,10 @@ enum Spot {
 }
 
 fn rtl_nested_horizontal_scrolls_hand_over_the_right_way() {
-    // C++ 17447: right to left, a lazy row inside a horizontal scroll hands what it can't take on to the scroll; a
+    // Right to left, a lazy row inside a horizontal scroll hands what it can't take on to the scroll; a
     // lazy row on a page, past its end, moves the page (a drag past half of it turns it); anchoredDraggable, as
     // Compose's, mirrors right to left (its deltas reversed, its content offset relative: the finger to the left is
-    // towards the end; C++ kept it to the screen).
+    // towards the end).
     let outer = ScrollState::new(0);
     let inner = LazyListState::new(0, 0);
     let pages = PagerState(0, 0.0, || 3);

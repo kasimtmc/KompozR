@@ -1,6 +1,6 @@
-//! Material's icon buttons and icon toggle buttons as Compose's material3 has them: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp, with M15's values where the C++ targeted Compose 1.4), Compose's behaviour (sizes, colors per
-//! state, borders, shapes and their morphing, the ripple, semantics) and M15's IconButtonSamples.kt.
+//! Material's icon buttons and icon toggle buttons as Compose's material3 has them: clicks, toggling, outlines and
+//! colors (with M15's values), Compose's behaviour (sizes, colors per state, borders, shapes and their morphing, the
+//! ripple, semantics) and M15's IconButtonSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -66,7 +66,7 @@ fn faded(color: Color, alpha: f32) -> Color {
     named_args!(color.copy(alpha = alpha))
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- Clicks, toggles, outlines and colors ----------------------------------------------------------------------
 
 fn icon_button_clicks() {
     let clicks = Rc::new(Cell::new(0));
@@ -110,8 +110,7 @@ fn icon_toggle_buttons_flip_and_take_their_checked_colors() {
             let o3 = o[3].get();
             let set3 = set(3);
             // (the room it takes: the Box around it — its own node's bounds are its toggleable's, the merging
-            // semantics' inside the minimum size, as Compose's `findCoordinatorToGetBounds`; the C++ gave the
-            // node the 48 dp)
+            // semantics' inside the minimum size, as Compose's `findCoordinatorToGetBounds`)
             Box(
                 modifier = Modifier.test_tag("çerçeveli kutu"),
                 content = move || {
@@ -268,7 +267,7 @@ fn outlined_icon_button_has_an_outline_and_ripples_in_its_circle() {
     }
     // A press on the (checked) toggle: its ripple is clipped to the circle (a rounded clip) and drawn in its content
     // color. (The toggle's node is its 40 dp toggleable, as Compose's merging semantics; inside the circle the bounded
-    // ripple clips to its bounds too, as Compose's `RippleAnimation.draw`'s `clipRect` — the C++ had no rect clip.)
+    // ripple clips to its bounds too, as Compose's `RippleAnimation.draw`'s `clipRect`.)
     let toggle = bounds(&rule, "aç");
     assert!(near(toggle.width(), 40.0, 0.01));
     let mid = toggle.center();
@@ -309,7 +308,7 @@ fn filled_and_tonal_icon_buttons_as_compose_1_4() {
     assert_eq!(canvas.rect_colors, vec![cs.secondary_container, faded(cs.on_surface, 0.1), faded(cs.on_surface, 0.1)]);
 }
 
-/// The C++ test's `SnackbarData{.message, .withDismissAction}`: a snackbar's data of the app's own.
+/// A snackbar's data of the app's own.
 struct GoneSnackbar;
 
 impl SnackbarVisuals for GoneSnackbar {
@@ -360,9 +359,8 @@ fn icon_buttons_take_the_content_color_around_them() {
 }
 
 fn display_list_damage_follows_what_a_changed_filter_holds() {
-    // C++'s display_list_damage_follows_what_a_changed_filter_holds (bc82612): a push that only says how what it holds
-    // is drawn (an icon's tint, a disabled icon button turned on) changed: what it holds is damage, though its commands
-    // are the same.
+    // A push that only says how what it holds is drawn (an icon's tint, a disabled icon button turned on) changed:
+    // what it holds is damage, though its commands are the same.
     let on = mutable_state_of(false);
     let o = on.clone();
     let rule = KompozTestRule::with_viewport(

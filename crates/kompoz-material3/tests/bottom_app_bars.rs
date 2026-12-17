@@ -1,5 +1,5 @@
-//! Material's bottom app bars, AppBarRow and AppBarColumn as Compose's material3 (1.6.0-alpha01) has them: the C++
-//! Kompoz's tests by name (kompoz_tests.cpp; Compose's values and API where the C++ differed, said at each), Compose's
+//! Material's bottom app bars, AppBarRow and AppBarColumn as Compose's material3 (1.6.0-alpha01) has them: their
+//! layout, menus and scrolling away, Compose's
 //! behaviour (the state, its coercion and saver; the exit-always behavior's connection and remembering; the bar's
 //! drags and settling; the flexible bar's height; the defaults; the items, their menu and the overflow indicator; the
 //! block run again by what it reads; the items' tooltips said as they show), and the bottom-bar samples of 1.6's
@@ -27,7 +27,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 tests!(
-    // (the C++ Kompoz's)
+    // (layout, menus, scrolling away)
     bottom_app_bar_as_compose_1_4,
     app_bar_rows_put_what_does_not_fit_in_a_menu,
     app_bar_columns_put_what_does_not_fit_in_a_menu_below,
@@ -97,7 +97,7 @@ fn at(x: f32, y: f32) -> Offset {
     Offset::new(x, y)
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe from `from` to `to` over `frames` frames: a move each frame, up at once (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -121,7 +121,7 @@ fn drawn_other_than(canvas: &RecordingCanvas, icons: &[ImageVector]) -> bool {
     canvas.vectors.iter().any(|v| icons.iter().all(|i| i.id() != *v))
 }
 
-// ---- The C++ Kompoz's tests ----------------------------------------------------------------------------------------
+// ---- The bars, their rows and columns, scrolling away --------------------------------------------------------------
 
 /// The classic bottom app bar: 80 dp, its actions 4 dp in at the start and centered below the 4 dp at the top, the
 /// FAB 12 dp down and 16 dp in from the end (M15's numbers are 1.4's).
@@ -287,8 +287,7 @@ fn app_bar_columns_put_what_does_not_fit_in_a_menu_below() {
         &canvas,
         &[Icons::Filled::Add(), Icons::Filled::Edit(), Icons::Filled::Share(), Icons::Filled::Delete()]
     ));
-    // At the bottom. (The node described is the icon button's, 40 dp in its 48 dp room: 4 dp down; the C++ measured
-    // its 24 dp icon, 12 dp down.)
+    // At the bottom. (The node described is the icon button's, 40 dp in its 48 dp room: 4 dp down.)
     let indicator = rule.on_node_with_content_description("More options").get_unclipped_bounds_in_root();
     assert!(near(indicator.top, column.top + 2.0 * 48.0 + 4.0), "{indicator:?}");
     rule.on_node_with_content_description("More options").perform_click();
@@ -302,8 +301,8 @@ fn app_bar_columns_put_what_does_not_fit_in_a_menu_below() {
 
 /// The flexible bar spreads its content out across its 64 dp, 16 dp in from the sides; an exit-always behavior takes
 /// it away as far as the content scrolls on, all of it past its height, and back; held a little over half way back
-/// and let go, it settles all the way back. The classic bar leaves the same way, 80 dp of it. (The C++'s state told
-/// positive offsets; M15's height offset and limit are negative.)
+/// and let go, it settles all the way back. The classic bar leaves the same way, 80 dp of it. (M15's height offset
+/// and limit are negative.)
 fn bottom_app_bars_spread_out_and_leave_as_the_content_scrolls_on() {
     let flexible = mutable_state_of(true);
     let behavior: Slot<Rc<dyn BottomAppBarScrollBehavior>> = slot();
@@ -433,7 +432,7 @@ fn bottom_app_bar_state_keeps_its_offset_in_its_limit_and_is_saved() {
 
 /// The exit-always behavior: never pinned, its specs Compose's defaults; what the content scrolls (consumed) moves
 /// the bar and the content offset the same way, while `can_scroll` says so; remembered while its state, `can_scroll`
-/// and specs stay (another state: another behavior). (Its fling's settling: the C++ test above.)
+/// and specs stay (another state: another behavior). (Its fling's settling: the test above.)
 fn exit_always_moves_the_bar_with_what_the_content_scrolls() {
     let can = Rc::new(Cell::new(true));
     let other_state = mutable_state_of(false);

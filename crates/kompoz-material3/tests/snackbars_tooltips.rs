@@ -1,8 +1,7 @@
-//! Material's snackbars and plain tooltips as Compose's material3 has them: the C++ Kompoz's snackbar and tooltip
-//! tests by name (kompoz_tests.cpp; M15's values where the C++ differed, said where), Compose's behaviour (the
-//! host's queue, durations, results and cancellation; the layouts; the tooltip box's transition, caret, state and
-//! position providers) and M15's snackbar samples (ScaffoldSamples.kt's, over a Scaffold) and
-//! TooltipSamples.kt's plain tooltips.
+//! Material's snackbars and plain tooltips as Compose's material3 has them: the snackbar queue, actions and timeouts
+//! and the tooltips' showing and placing (M15's values), Compose's behaviour (the host's queue, durations, results and
+//! cancellation; the layouts; the tooltip box's transition, caret, state and position providers) and M15's snackbar
+//! samples (ScaffoldSamples.kt's, over a Scaffold) and TooltipSamples.kt's plain tooltips.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -152,8 +151,7 @@ fn show(
 // ==== snackbars ======================================================================================================
 
 fn snackbar_queue_action_and_timeout() {
-    // C++'s: its non-suspending showSnackbar(message, actionLabel, onAction) queued and called back; here Compose's
-    // suspending showSnackbar from coroutines, the action's result coming back to the first's.
+    // Compose's suspending showSnackbar from coroutines, queued, the action's result coming back to the first's.
     let state = SnackbarHostState::new();
     let s = state.clone();
     let rule =
@@ -229,7 +227,7 @@ fn snackbar_results_come_back_to_the_coroutine() {
     rule.wait_for_idle();
     assert!(state.current_snackbar_data().is_none() && results.borrow().len() == 3);
     rule.on_node_with_text("Sonra").assert_does_not_exist();
-    // (C++'s "plain one", a showSnackbar without a coroutine, is a launched one here: Compose's only suspends)
+    // (a showSnackbar without a coroutine of its own is a launched one here: Compose's only suspends)
     show(&scope, &state, &results, "Eski usul", Some("Tamam"), None, false);
     rule.advance_frame();
     let current = state.current_snackbar_data().expect("shown");
@@ -282,7 +280,7 @@ fn snackbar_hosts_hand_their_data_to_a_snackbar_of_your_own() {
     rule.on_node_with_text("Kapat").perform_click();
     rule.wait_for_idle();
     assert_eq!(*results.borrow(), [SnackbarResult::ActionPerformed, SnackbarResult::Dismissed]);
-    // (C++'s callback of a plain showSnackbar: the launched one's result here) performAction answers it once.
+    // (the launched one's result) performAction answers it once.
     show(&scope, &state, &results, "Eski usul", Some("Geri al"), None, false);
     rule.wait_for_idle();
     let data = state.current_snackbar_data().expect("shown");
@@ -900,8 +898,7 @@ fn path_of(canvas: &RecordingCanvas, color: Color) -> Option<(Rect, Path, Offset
 }
 
 fn tooltip_box_goes_on_the_side_its_position_says() {
-    // M15's spacing: 4 dp off the anchor, the caret over it (C++'s tooltip moved away by its caret's 8 dp more too:
-    // 12); centered on the anchor across or along.
+    // M15's spacing: 4 dp off the anchor, the caret over it; centered on the anchor across or along.
     let side = mutable_state_of(TooltipAnchorPosition::Above);
     let rtl = mutable_state_of(false);
     let anchor_x = mutable_state_of(300.0f32);
@@ -1065,8 +1062,8 @@ fn tooltip_box_shows_on_long_press_and_hover() {
     rule.wait_for_idle();
     assert!(!held(&h).is_visible());
     assert_eq!(host.overlay_count(), 0);
-    // The mouse entering shows it at once (Compose's BasicTooltipBox: on Enter; C++'s after a moment), while it
-    // stays (shown for user input: no time limit); leaving hides it.
+    // The mouse entering shows it at once (Compose's BasicTooltipBox: on Enter), while it stays (shown for user input:
+    // no time limit); leaving hides it.
     mouse_to(&rule, anchor.center());
     rule.advance_frame();
     assert!(held(&h).is_visible());
@@ -1080,8 +1077,8 @@ fn tooltip_box_shows_on_long_press_and_hover() {
 }
 
 fn tooltip_caret_points_at_the_anchor() {
-    // C++'s, the plain tooltip's half (the rich tooltip's: rich_tooltip_caret_points_at_the_anchor): M15's 4 dp
-    // spacing, the caret over it.
+    // The plain tooltip's half (the rich tooltip's: rich_tooltip_caret_points_at_the_anchor): M15's 4 dp spacing,
+    // the caret over it.
     let top = mutable_state_of(300.0f32);
     let left = mutable_state_of(150.0f32);
     let side = mutable_state_of(40.0f32);
@@ -1206,8 +1203,8 @@ fn a_lifted_finger_hovers_nothing() {
 }
 
 fn view_configuration_sets_the_gesture_thresholds() {
-    // C++'s, the tooltip's half (the rest is foundation's, tests/gestures.rs): a tooltip's long press takes the
-    // host's long press timeout.
+    // The tooltip's half (the rest is foundation's, tests/gestures.rs): a tooltip's long press takes the host's
+    // long press timeout.
     let (h, clicks): (Held, _) = (Rc::default(), Rc::new(RefCell::new(0)));
     let rule = KompozTestRule::with_viewport(favorite(h.clone(), clicks, None), IntSize::new(400, 800));
     let host = rule.host();
@@ -1657,8 +1654,8 @@ fn RichTip(h: Held, text: &'static str, tag: &'static str, caret: Option<Arc<dyn
     );
 }
 
-/// C++ `rich_tooltip_stays_until_a_tap_outside`: a persistent rich tooltip shown by a long press stays (no room
-/// above: below the anchor) until its action dismisses it or a tap lands outside it.
+/// A persistent rich tooltip shown by a long press stays (no room above: below the anchor) until its action dismisses
+/// it or a tap lands outside it.
 fn rich_tooltip_stays_until_a_tap_outside() {
     let h: Held = Rc::default();
     let hh = h.clone();
@@ -1693,9 +1690,9 @@ fn rich_tooltip_stays_until_a_tap_outside() {
     assert!(!held(&h).is_visible());
 }
 
-/// C++ `tooltips_as_compose_1_4`, the rich tooltip (M15's values, which are 1.4's): growing and fading in; the
-/// title's first baseline 28 dp from the card's top, 16 dp in; the text's 24 dp under the title; 3 dp of
-/// elevation; still there while it fades out, then gone.
+/// The rich tooltip (M15's values, which are 1.4's): growing and fading in; the title's first baseline 28 dp from the
+/// card's top, 16 dp in; the text's 24 dp under the title; 3 dp of elevation; still there while it fades out, then
+/// gone.
 fn tooltips_as_compose_1_4() {
     let h: Held = Rc::default();
     let hh = h.clone();
@@ -1748,9 +1745,9 @@ fn tooltips_as_compose_1_4() {
     assert!(!rule.on_node_with_tag_unmerged("kart").exists());
 }
 
-/// C++ `tooltip_caret_points_at_the_anchor`, the rich tooltip's half: its caret in the card's color, pointing down
+/// The rich tooltip's half of `tooltip_caret_points_at_the_anchor`: its caret in the card's color, pointing down
 /// at the anchor's middle; M15's caret is part of the card's shape (`TooltipCaretShape`: the card's outline and the
-/// caret's united), so the card casts one shadow, of that outline (the C++ drew the caret's shadow apart).
+/// caret's united), so the card casts one shadow, of that outline.
 fn rich_tooltip_caret_points_at_the_anchor() {
     let h: Held = Rc::default();
     let container = Rc::new(RefCell::new(Color::Unspecified));
@@ -1991,10 +1988,10 @@ fn rich_tooltip_samples() {
     rule.on_node_with_text(RichTooltipText).assert_does_not_exist();
 }
 
-/// The tooltip's part of C++ `overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn` (whole in
-/// cross_area.rs; its fading out checked here): a tooltip shown composes
-/// what is around it as it turns, not while it grows and fades in; it is there before it would go by itself (1.5 s);
-/// dismissed, it fades out without composing it again.
+/// The tooltip's part of `overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn` (whole in
+/// cross_area.rs; its fading out checked here): a tooltip shown composes what is around it as it turns, not while
+/// it grows and fades in; it is there before it would go by itself (1.5 s); dismissed, it fades out without composing
+/// it again.
 fn a_tooltip_composes_around_it_only_as_it_shows_and_goes() {
     let h: Held = Rc::default();
     let composed = Rc::new(std::cell::Cell::new(0));

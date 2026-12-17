@@ -23,7 +23,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     [b.left, b.top, b.width(), b.height()]
 }
 
-/// Where a node's content is in the root (its inner coordinates: C++'s `contentBounds`): x, y, width, height.
+/// Where a node's content is in the root (its inner coordinates): x, y, width, height.
 fn content_bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     let inner = rule.on_node_with_tag(tag).layout_node().inner_coordinates();
     let b = inner.find_root_coordinates().local_bounding_box_of(&inner, false);
@@ -130,7 +130,7 @@ fn LineLeaf(width: i32, mark: i32, modifier: Modifier) {
     );
 }
 
-/// A child of a C++ test: a box filling what it is given, tagged.
+/// A test's child: a box filling what it is given, tagged.
 #[kompozable]
 fn Child(tag: impl Into<String>) {
     Box(Modifier.test_tag(tag).fill_max_size());
@@ -140,7 +140,7 @@ fn measures() -> u32 {
     MEASURES.with(|m| m.get())
 }
 
-// ---- Ported from C++ -------------------------------------------------------------------------------------------
+// ---- Weights, padding, alignment, sizes ------------------------------------------------------------------------
 
 fn row_distributes_weight() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
@@ -319,8 +319,8 @@ fn rows_and_columns_with_weights_that_dont_fill_are_as_big_as_their_children() {
     assert!(near(bounds(&rule, "satır")[2], 30.0));
 }
 
-/// C++'s `aspect_ratio_wrap_content_and_required_size`, its wrap and required parts (aspect ratio is another
-/// package's): a 200 by 100 box stands for its first, aspect-ratio box.
+/// Wrap content and required size (aspect ratio is layout_modifiers.rs'): a 200 by 100 box stands for an
+/// aspect-ratio box.
 fn wrap_content_and_required_size() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(

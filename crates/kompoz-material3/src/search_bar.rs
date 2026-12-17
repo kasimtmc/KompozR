@@ -2993,7 +2993,7 @@ mod tests {
     }
 
     /// The full-screen layout's predictive back (Android's: on the desktop the dialog's predictive back state never
-    /// runs), checked against the C++ `full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture`'s
+    /// runs), checked against a reference implementation's
     /// numbers, which follow Compose's: half way back from the left, the finger 200 dp lower, the view nine tenths of
     /// the window (no narrower than the bar), to the right 8 dp from the edge (no further than the bar), 6 dp lower
     /// with the finger, the field's 8 dp above going, its corners rounding to the bar's; from the right, 8 dp in; a

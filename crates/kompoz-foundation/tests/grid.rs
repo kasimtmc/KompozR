@@ -1,6 +1,6 @@
 //! Grid, as Compose's foundation-layout Grid: its tracks sized (fixed, percentage, flexible, min-max, content,
 //! auto, spanning items), its items placed (by index, range, named area, the flow), implicit tracks, gaps, right to
-//! left, intrinsics, its config (the C++ Kompoz's Grid tests on Compose's API, and what they don't reach).
+//! left, intrinsics, its config, through Compose's API.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -33,7 +33,7 @@ fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.01
 }
 
-/// C++'s GridLeaf: as wide as `max` (its min intrinsic width `min`), and `area` / its width tall, as a text is.
+/// A grid leaf: as wide as `max` (its min intrinsic width `min`), and `area` / its width tall, as a text is.
 struct GridLeafPolicy {
     min: i32,
     max: i32,
@@ -81,10 +81,10 @@ fn runs() -> u32 {
     RUNS.with(|r| r.get())
 }
 
-// ---- Ported from C++ -------------------------------------------------------------------------------------------
+// ---- Tracks, placement, arguments ------------------------------------------------------------------------------
 
 fn grid_sizes_tracks_as_compose() {
-    // C++'s `grid_sizes_tracks_as_compose` (kompoz_tests.cpp 15990), its `GridConfig`s config blocks.
+    // `GridConfig`s config blocks.
     use GridTrackSize as T;
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
@@ -172,14 +172,13 @@ fn grid_sizes_tracks_as_compose() {
     assert!(near(g[2], 300.0) && near(g[3], 105.0));
     assert_eq!(at(&rule, "g", "a"), (0.0, 0.0));
     assert_eq!(at(&rule, "g", "b"), (60.0, 0.0));
-    // C++ expected 60 + 30 + 170/3 + 10, its tracks floats; Compose's are whole px, the flexible shares rounded as
-    // they accumulate: round(170/3) = 57 to the first, 113 to the second.
+    // Compose's tracks are whole px, the flexible shares rounded as they accumulate: round(170/3) = 57 to the first,
+    // 113 to the second.
     assert_eq!(at(&rule, "g", "c"), (60.0 + 30.0 + 57.0 + 10.0, 0.0));
     assert_eq!(at(&rule, "g", "d"), (0.0, 45.0));
     let (half, rest) = (bounds(&rule, "yarım"), bounds(&rule, "kalan"));
     assert!(near(half[2], 100.0) && near(rest[2], 100.0) && near(rest[0], half[0] + 110.0));
-    // C++ expected 20 + 80 * 140/240 and 40 + 160 * 140/240 (66.67 and 133.33); Compose rounds each Auto column's
-    // share of the room: 47 and 93.
+    // Compose rounds each Auto column's share of the room: 47 and 93.
     assert!(near(bounds(&rule, "oto1")[2], 67.0) && near(bounds(&rule, "oto2")[2], 133.0));
     let size = |tag| {
         let b = bounds(&rule, tag);
@@ -194,8 +193,8 @@ fn grid_sizes_tracks_as_compose() {
 }
 
 fn grid_places_items_as_compose() {
-    // C++'s `grid_places_items_as_compose` (kompoz_tests.cpp 16047): its indices were Compose's (1-based, 0 for
-    // the flow), its `gridItem(row, column, rowSpan, columnSpan)` Compose's, its areas a config's `area`.
+    // Compose's indices (1-based, 0 for the flow), its `gridItem(row, column, rowSpan, columnSpan)`, areas a
+    // config's `area`.
     let three = [GridTrackSize::Fixed(10.dp()); 3];
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         Column(
@@ -276,7 +275,7 @@ fn grid_places_items_as_compose() {
 }
 
 fn grid_takes_compose_arguments_and_its_config_scope() {
-    // The Grid part of C++'s `layouts_take_compose_arguments_and_config_scopes` (kompoz_tests.cpp 11896):
+    // Compose's arguments and config scope:
     // `column(50)`, `column(1.fr)`, `gap(row = 4, column = 10)`, `gridItem(row = 1, column = 2)`.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
@@ -299,7 +298,7 @@ fn grid_takes_compose_arguments_and_its_config_scope() {
     assert!(near(cell[0], 60.0) && near(cell[2], 140.0));
 }
 
-// ---- Compose's behaviours the C++ tests don't reach -------------------------------------------------------------
+// ---- More of Compose's behaviours -------------------------------------------------------------------------------
 
 fn named_areas_span_stack_and_flow_along_one_dimensional_ones() {
     let rule = KompozTestRule::new(kompozable_lambda!(|| {

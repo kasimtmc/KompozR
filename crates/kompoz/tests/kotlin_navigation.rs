@@ -1,5 +1,5 @@
-//! Material's navigation bars, rails and drawers in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's
-//! navigation tests written in Kotlin through `kompoz!` (its kompozable_tests.cpp has no bar, rail or drawer source),
+//! Material's navigation bars, rails and drawers in Kotlin's syntax, as a Compose user writes them: the
+//! navigation tests written in Kotlin through `kompoz!`,
 //! and material3's samples of those components from `.kt` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -10,15 +10,15 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
 // ==== navigation bars ================================================================================================
-// The C++ Kompoz's navigation bar tests (kompoz_tests.cpp: navigation_bar_switches_tabs,
+// The navigation bar tests (navigation_bar_switches_tabs,
 // navigation_bar_items_as_compose_1_4, short_navigation_bar_is_64_dp_over_the_navigation_bar,
 // short_navigation_bar_ripples_start_under_the_finger, short_navigation_bar_shares_the_width_or_centres_its_items, the
 // whole of layouts_that_measure_twice_probe_first_so_sizes_settle, its ButtonGroup half WP1b's) written in Kotlin, checked as
-// crates/kompoz-material3/tests/navigation_bar.rs checks them (M15's values; the differences from the C++'s said
-// there), and material3's NavigationBarSamples + BadgeSamples' NavigationBarItemWithBadge from kt/navigation_bar.kt.
+// crates/kompoz-material3/tests/navigation_bar.rs checks them (M15's values),
+// and material3's NavigationBarSamples + BadgeSamples' NavigationBarItemWithBadge from kt/navigation_bar.kt.
 
 kompoz! {
-    // (the C++'s: a Scaffold's bottom bar)
+    // (a Scaffold's bottom bar)
     @Kompozable
     fun BarSwitchingTabs() {
         var tab by remember { mutableStateOf(0) }
@@ -78,8 +78,8 @@ kompoz! {
         }
     }
 
-    // (WP1b: group) the C++'s ButtonGroup half too: a held button squeezing its neighbour (the C++ composed the
-    // group's content as written; 1.6 removed that overload: custom items)
+    // (WP1b: group) the ButtonGroup half too: a held button squeezing its neighbour (the group's content as
+    // written; 1.6 removed that overload: custom items)
     @Kompozable
     fun MeasuredTwice() {
         var squeezed by remember { mutableStateOf(0) }
@@ -163,7 +163,7 @@ fn navigation_bar_items_as_compose_1_4() {
             .map(|(r, _)| *r)
             .collect()
     };
-    // M15's 56 × 32 pill (the C++'s 64), 12 dp down, the label 4 dp under it.
+    // M15's 56 × 32 pill, 12 dp down, the label 4 dp under it.
     let shown = pills(&rule.draw());
     assert!(
         shown.len() == 1
@@ -233,11 +233,11 @@ fn short_navigation_bar_shares_the_width_or_centres_its_items() {
     assert!(kt_near(kt_bounds(&wide, "Ana").width(), 233.0, 0.01));
 }
 
-#[allow(deprecated)] // (WP1b: group — ButtonGroup's deprecated content overload, as the C++ composed it)
+#[allow(deprecated)] // (WP1b: group — ButtonGroup's deprecated content overload)
 fn layouts_that_measure_twice_probe_first_so_sizes_settle() {
     let rule = KompozTestRule::new(MeasuredTwice);
     rule.wait_for_idle();
-    // (WP1b: group) held and settled: the second button squeezed, 84 less 15% of 91 in whole px (the C++'s 70.35)
+    // (WP1b: group) held and settled: the second button squeezed, 84 less 15% of 91 in whole px
     let a = rule.on_node_with_tag("a").get_unclipped_bounds_in_root();
     rule.host().pointer_down(a.center(), -1, 0, kompoz::ui::input::PointerType::Touch);
     rule.advance_time_by(600);
@@ -291,7 +291,7 @@ fn navigation_bar_item_with_badge() {
 }
 
 // ==== navigation rails ===============================================================================================
-// The C++ Kompoz's rail tests (kompoz_tests.cpp navigation_rail_as_compose_1_4, window_size_local_and_navigation_rail,
+// The rail tests (navigation_rail_as_compose_1_4, window_size_local_and_navigation_rail,
 // navigation_rail_items_take_their_options, wide_navigation_rail_widens_and_puts_the_labels_after_the_icons,
 // modal_wide_navigation_rail_opens_over_the_content_with_a_scrim) written in Kotlin as a Compose user writes them
 // (shorter than the Rust ones in kompoz-material3's tests/navigation_rail.rs; M15's values), and material3's
@@ -713,9 +713,9 @@ fn main() {
 }
 
 // ==== navigation drawers =============================================================================================
-// The C++ Kompoz's drawer tests (kompoz_tests.cpp; no kompozable_tests.cpp source composes a drawer) written in Kotlin
+// The drawer tests written in Kotlin
 // as a Compose user writes them, checked as the Rust tests of crates/kompoz-material3/tests/navigation_drawer.rs check
-// them (shorter; M15's values where the C++ differed, said there), and material3's DrawerSamples from
+// them (shorter; M15's values), and material3's DrawerSamples from
 // kt/navigation_drawer.kt.
 
 kompoz! {
@@ -845,7 +845,7 @@ kompoz! {
     }
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe from `from` to `to` over `frames` frames: a move each frame, up at once (a fling).
 fn drawer_swipe(rule: &KompozTestRule, from: (f32, f32), to: (f32, f32), frames: i32) {
     use kompoz::graphics::Offset;
     let (from, to) = (Offset::new(from.0, from.1), Offset::new(to.0, to.1));

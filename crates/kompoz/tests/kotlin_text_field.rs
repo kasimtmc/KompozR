@@ -1,10 +1,10 @@
 //! The state-based text fields in Kotlin's syntax, as a Compose user writes them: a single-line BasicTextField with
 //! its keyboard's action key and a handler of it (`onKeyboardAction = { performDefaultAction -> … }`), one decorated
-//! by a `TextFieldDecorator { innerTextField -> … }`, a BasicSecureTextField hiding its text, and the C++ Kompoz's
-//! fields (kompozable_tests.cpp 2343-2366's) ported onto them — through `kompoz!`; and in a `.kt` file
+//! by a `TextFieldDecorator { innerTextField -> … }`, a BasicSecureTextField hiding its text, and a sample
+//! app's fields on them — through `kompoz!`; and in a `.kt` file
 //! (kompoz_file!) a `KeyboardActionHandler { … }` moving the focus on, a secure field with an obfuscation character
-//! of its own and a lambda as its decorator, and the phone field of 2862-2893 — the C++'s fields Material's
-//! OutlinedTextField as it wrote them (kotlin_material_fields.rs has the whole of those Compose sources). The same
+//! of its own and a lambda as its decorator, and a phone field — the sample app's fields Material's
+//! OutlinedTextField as it writes them (kotlin_material_fields.rs has the whole of those Compose sources). The same
 //! behaviour crates/kompoz-foundation/tests/text_field.rs checks in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -103,7 +103,7 @@ kompoz! {
         )
     }
 
-    // kompozable_tests.cpp 2343-2366's text fields, Material's OutlinedTextFields as the C++ wrote them: an email
+    // A sample app's text fields, Material's OutlinedTextFields: an email
     // field of a String value on one line with its label and supporting text, a message field of a state of at most
     // four lines with its placeholder (test tags added to find them).
     @Kompozable
@@ -163,7 +163,7 @@ fn a_secure_field_hides_its_text() {
     assert!(rule.on_node_with_tag("şifre").fetch_semantics_node().config().contains(SemanticsProperties::Password));
 }
 
-/// kompozable_tests.cpp 2343-2366 (`text_as_compose_writes_it`)'s fields: their label, supporting text and
+/// `text_as_compose_writes_it`'s fields: their label, supporting text and
 /// placeholder shown; the email typed in; the message's placeholder hidden by typing; the message field grows with its
 /// lines up to four (16 dp padding above and below them), its least height (56 dp) holding one.
 fn text_fields_as_compose_writes_them() {
@@ -208,7 +208,7 @@ fn a_keyboard_action_handler_moves_the_focus_on_from_a_kt_file() {
     assert_eq!((inner.left - frame.left, inner.top - frame.top), (4.0, 4.0));
 }
 
-/// kompozable_tests.cpp 2862-2893 (`text_field_transformations_as_compose_writes_them`) on Material's
+/// `text_field_transformations_as_compose_writes_them` on Material's
 /// OutlinedTextField: the letter typed refused by `InputTransformation.byValue`, the digit by `maxLength(10)`; the
 /// output transformation's separators shown; the focus let go by LocalFocusManager (the Button's click).
 fn the_phone_field_from_a_kt_file() {

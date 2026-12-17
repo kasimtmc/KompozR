@@ -1,5 +1,5 @@
-//! Material's top app bars as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp; Compose's values and API where the C++ differed, said at each), Compose's behaviour (the state,
+//! Material's top app bars as Compose's material3 (1.6.0-alpha01) has them: the components' tests (Compose's values
+//! and API), Compose's behaviour (the state,
 //! its fractions and saver; the scroll behaviors' connections, their remembering, 1.6's scrollable-state forms, the
 //! deprecated reversed and closure ones; the bar's drags and settling; the colors and their copy; the defaults), and
 //! the top-bar samples of 1.6's AppBarSamples.kt, each checked as used. Density 1: dp are px; the viewport is 400 × 800 unless said.
@@ -32,7 +32,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 tests!(
-    // (the C++ Kompoz's)
+    // (the components' tests)
     top_app_bar_enter_always_hides_before_the_list_scrolls,
     a_collapsing_top_bar_moves_the_content_without_recomposing_it,
     large_top_app_bar_exit_until_collapsed,
@@ -101,7 +101,7 @@ fn text_bounds(rule: &KompozTestRule, text: &str) -> Rect {
     rule.on_node_with(has_text(text, false, false), true).get_unclipped_bounds_in_root()
 }
 
-/// Where a node's content is in the root (its inner coordinates: C++'s `contentBounds`).
+/// Where a node's content is in the root (its inner coordinates).
 fn content_bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     let inner = rule.on_node_with_tag(tag).layout_node().inner_coordinates();
     inner.find_root_coordinates().local_bounding_box_of(&inner, false)
@@ -123,9 +123,9 @@ fn at(x: f32, y: f32) -> Offset {
 
 // A note on the drags below: a bar collapsing under a finger moves what the finger is on (the list goes up with
 // it); Compose doesn't dispatch a move whose position in a pointer input node is where the last one was, so the
-// drags go by the C++'s steps, which aren't whole pixels of what moves under them.
+// drags go by steps that aren't whole pixels of what moves under them.
 
-/// The C++ tests' `slowDrag`: down, moved over `frames` frames, held 200 ms, up.
+/// A slow drag: down, moved over `frames` frames, held 200 ms, up.
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -139,7 +139,7 @@ fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe (`rule.swipe(from, to, frames)`): a move each frame, up at once (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -168,7 +168,7 @@ fn size_of(canvas: &RecordingCanvas, text: &str) -> f32 {
         .fold(0.0, f32::max)
 }
 
-/// The C++ tests' list of 100 rows, 50 dp tall, tagged "row<i>", under `padding`.
+/// The tests' list of 100 rows, 50 dp tall, tagged "row<i>", under `padding`.
 #[kompozable]
 fn Rows(list: LazyListState, padding: PaddingValues) {
     LazyColumn(
@@ -183,7 +183,7 @@ fn Rows(list: LazyListState, padding: PaddingValues) {
     );
 }
 
-// ---- The C++ Kompoz's tests --------------------------------------------------------------------------------------
+// ---- The components' tests ---------------------------------------------------------------------------------------
 
 /// A small bar under an entering-always behavior collapses before the list scrolls up, comes back before it scrolls
 /// down, and settles after a fling.
@@ -210,8 +210,7 @@ fn top_app_bar_enter_always_hides_before_the_list_scrolls() {
     // (the clock by hand: the checks after a gesture see the bar before it snaps)
     rule.main_clock().set_auto_advance(false);
     assert!(near(state.height_offset_limit(), -64.0) && near(bounds(&rule, "row0").top, 64.0));
-    // 2 dp per move: 40 less the touch slop. (Compose's slop is 8 dp and its drag goes on from it: 32 dp; the C++'s
-    // went on 30.)
+    // 2 dp per move: 40 less the touch slop. (Compose's slop is 8 dp and its drag goes on from it: 32 dp.)
     slow_drag(&rule, at(200.0, 400.0), at(200.0, 360.0), 20);
     assert!(
         near(state.height_offset(), -32.0)
@@ -287,7 +286,7 @@ fn a_collapsing_top_bar_moves_the_content_without_recomposing_it() {
     let before = composed.get();
     assert!(near(get(&seen).calculate_top_padding().value(), 64.0) && near(bounds(&rule, "row0").top, 64.0));
     assert!(near(edge().top, 64.0) && near(edge().height(), 120.0 - 64.0));
-    // 2 dp per move: 40 less Compose's 8 dp touch slop (the C++'s went on 30).
+    // 2 dp per move: 40 less Compose's 8 dp touch slop.
     slow_drag(&rule, at(200.0, 400.0), at(200.0, 360.0), 20);
     assert!(near(state.height_offset(), -32.0) && near(get(&seen).calculate_top_padding().value(), 64.0 - 32.0));
     assert!(near(bounds(&rule, "row0").top, 64.0 - 32.0)); // the list's content padding
@@ -318,8 +317,8 @@ fn large_top_app_bar_exit_until_collapsed() {
     };
     let state = get(&behavior).state();
     assert!(near(state.height_offset_limit(), -88.0) && near(bounds(&rule, "row0").top, 152.0));
-    // (each drag's fling settles the bar by an animation: the C++'s settled at once; it is let end before the next)
-    // up 52 after Compose's 8 dp slop (the C++'s 51): collapses, the list stays
+    // (each drag's fling settles the bar by an animation; it is let end before the next)
+    // up 52 after Compose's 8 dp slop: collapses, the list stays
     slow_drag(&rule, at(200.0, 500.0), at(200.0, 440.0), 20);
     assert!(
         near(state.height_offset(), -52.0)
@@ -408,8 +407,8 @@ fn two_rows_top_app_bars_let_their_titles_style_themselves() {
             && at("alt büyük").top > at("büyük").top
     );
     // (M15 merges the bar's fonts into the style around: the sizes are the bar's — headline medium 28 for the large
-    // title, label large 14 (0.1 sp letter spacing) for its subtitle, title large 22 for the small row's title — where
-    // the C++ left the style around: the fake glyphs are half an em wide; and each text is as tall as its style's
+    // title, label large 14 (0.1 sp letter spacing) for its subtitle, title large 22 for the small row's title —:
+    // the fake glyphs are half an em wide; and each text is as tall as its style's
     // line: 36, 20, 28 and label medium's 16 for the small row's subtitle.)
     assert!(
         near(at("büyük").width(), 12.0 * 14.0)
@@ -503,8 +502,8 @@ fn a_top_app_bar_takes_its_scrolled_color() {
     assert_eq!(bar_color(), Some(cs.surface));
     slow_drag(&rule, at(200.0, 500.0), at(200.0, 300.0), 20);
     rule.wait_for_idle();
-    // Its color went over as content came under it. (The C++ composed its root again once; in Compose the bar's
-    // derived target color recomposes the bar alone: the root isn't composed again.)
+    // Its color went over as content came under it. (In Compose the bar's derived target color recomposes the bar
+    // alone: the root isn't composed again.)
     assert!(get(&behavior).state().overlapped_fraction() > 0.5 && composed.get() == before);
     assert_eq!(bar_color(), Some(cs.surface_container));
 }
@@ -557,8 +556,7 @@ fn flexible_top_app_bars_are_bigger_and_place_their_title_across() {
             && near(size_of(&canvas, "2 ileti"), 16.0)
     );
     // The large titles (fake glyphs half an em wide): Start's 16 dp in, centered, and at the end 8 dp from it (M15
-    // places an end-aligned title by the whole width less the actions' 4 dp and its own 4 dp padding: the C++ put it
-    // 16 dp from the end).
+    // places an end-aligned title by the whole width less the actions' 4 dp and its own 4 dp padding).
     let large_at = |text: &str, size: f32| {
         canvas
             .texts
@@ -593,15 +591,14 @@ fn top_app_bars_show_a_subtitle_under_the_title() {
                         title = || Text("Gelen kutusu", modifier = Modifier.test_tag("başlık")),
                         subtitle = || Text("3 okunmamış", modifier = Modifier.test_tag("alt")),
                     );
-                    // (The C++'s CenterAlignedTopAppBar(title, subtitle): M15's centered bar has no subtitle; its
-                    // subtitle form is TopAppBar(title, subtitle, titleHorizontalAlignment = CenterHorizontally).)
+                    // (M15's CenterAlignedTopAppBar has no subtitle; its subtitle form is
+                    // TopAppBar(title, subtitle, titleHorizontalAlignment = CenterHorizontally).)
                     TopAppBarWithSubtitle(
                         title = || Text("Takvim", modifier = Modifier.test_tag("orta-başlık")),
                         subtitle = || Text("Ekim", modifier = Modifier.test_tag("orta-alt")),
                         title_horizontal_alignment = Alignment::CenterHorizontally,
                     );
-                    // (The C++'s MediumTopAppBar(title, subtitle): M15's medium bar has no subtitle; its subtitle form is
-                    // MediumFlexibleTopAppBar.)
+                    // (M15's MediumTopAppBar has no subtitle; its subtitle form is MediumFlexibleTopAppBar.)
                     MediumFlexibleTopAppBar(
                         title = || Text("Notlar", modifier = Modifier.test_tag("m-başlık")),
                         subtitle =
@@ -631,7 +628,7 @@ fn top_app_bars_show_a_subtitle_under_the_title() {
             && near(at("orta-alt").top, at("orta-başlık").bottom)
     );
     // Medium: 24 dp taller for it, the subtitle under the large title, its baseline 24 dp above the bottom (M15 keeps
-    // the title column's last baseline 24 dp up; the C++ kept the subtitle's bottom there).
+    // the title column's last baseline 24 dp up).
     let bar = at("orta-çubuk");
     assert!(near(bar.height(), 112.0 + 24.0));
     // the small one in the top row (faded in as it collapses) and the large one's
@@ -666,8 +663,7 @@ fn top_app_bar_colors_heights_and_insets_can_be_set() {
                 let behavior = TopAppBarDefaults.exit_until_collapsed_scroll_behavior();
                 *state.borrow_mut() = Some(behavior.state());
                 let own = custom.get();
-                // (The C++ took each color, height and insets as an argument of its own; M15 takes them as colors,
-                // expandedHeight and windowInsets.)
+                // (M15 takes each color, height and insets as colors, expandedHeight and windowInsets.)
                 let colors = if own {
                     named_args!(TopAppBarDefaults.top_app_bar_colors(
                         navigation_icon_content_color = red,
@@ -693,7 +689,7 @@ fn top_app_bar_colors_heights_and_insets_can_be_set() {
                 Column(
                     content = move || {
                         let (navigation_icon, actions) = (navigation_icon.clone(), actions.clone());
-                        // (The C++'s CenterAlignedTopAppBar(title, subtitle): M15's subtitle form centered.)
+                        // (A centered bar with a subtitle: M15's subtitle form centered.)
                         TopAppBarWithSubtitle(
                             title = || Text("Başlık"),
                             modifier = Modifier.test_tag("tek"),

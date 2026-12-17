@@ -1,8 +1,8 @@
-//! (stage 16 C1) The text components in Kotlin's syntax, as their users write them: the C++ Kompoz's kompozable tests
-//! (kompozable_tests.cpp: `number_fields_as_kotlin_writes_them`, `code_and_mask_as_kotlin_writes_them`,
+//! (stage 16 C1) The text components in Kotlin's syntax, as their users write them
+//! (`number_fields_as_kotlin_writes_them`, `code_and_mask_as_kotlin_writes_them`,
 //! `chip_text_field_as_kotlin_writes_it`, `accordion_as_kotlin_writes_it`, `placeholder_and_shimmer_as_kotlin_writes_them`,
 //! `toasts_as_kotlin_writes_them`) and kotlin.time's Durations. Their slots as Compose's fields take them (`suffix = {
-//! Text("kg") }`: the C++ Kompoz took a text there too). The same behaviour the crates' own tests check in Rust.
+//! Text("kg") }`). The same behaviour the crates' own tests check in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -57,7 +57,7 @@ kompoz! {
                 onValueChange = { value = it },
                 onSubmit = { text -> TagChip(text, Color.Red) },
                 label = { Text("Etiketler") },
-                // (the C++ Kompoz's sample reads the chip given to these lambdas — `chip.tint`, `chip.text` —: of the
+                // (the sample reads the chip given to these lambdas — `chip.tint`, `chip.text` —: of the
                 // generic composable's type parameter, told by the state given beside it (stage 16 K3))
                 chipLeadingIcon = { chip -> Box(modifier = Modifier.size(8.dp).background(chip.tint)) },
                 readOnlyChips = true,

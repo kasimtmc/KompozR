@@ -114,17 +114,17 @@ harness = false
 [[test]]
 name = "compile_fail"
 
-# The C++ Kompoz's Kotlin-syntax tests ported (kompozable_tests.cpp's stage-9 ones).
+# Kotlin-syntax tests of the forms stage 9's Kotlin takes.
 [[test]]
 name = "kotlin_ported"
 harness = false
 
-# (stage 14 WP0) The C++ Kompoz's Kotlin-syntax tests of classes, objects, companions, nested declarations, aliases.
+# (stage 14 WP0) Kotlin-syntax tests of classes, objects, companions, nested declarations, aliases.
 [[test]]
 name = "kotlin_classes"
 harness = false
 
-# (stage 14 WPA) The C++ Kompoz's Kotlin-syntax tests of class hierarchies: interfaces, open, abstract and sealed
+# (stage 14 WPA) Kotlin-syntax tests of class hierarchies: interfaces, open, abstract and sealed
 # classes, inner classes, generics, enum entries with bodies, data class bodies.
 [[test]]
 name = "kotlin_hierarchy"
@@ -135,7 +135,7 @@ harness = false
 name = "kotlin_enums_objects"
 harness = false
 
-# (stage 14 WPB) The C++ Kompoz's Kotlin-syntax tests of functions and control flow: overloads, operators, extension
+# (stage 14 WPB) Kotlin-syntax tests of functions and control flow: overloads, operators, extension
 # properties, varargs, delegates, lateinit, top-level vars, suspend funs, exceptions, the order of evaluation.
 [[test]]
 name = "kotlin_functions"
@@ -257,7 +257,7 @@ harness = false
 name = "named_forms"
 harness = false
 
-# The C++ Kompoz's Material Kotlin sources (kompozable_tests.cpp) whole: KotlinHelpers, MaterialForms, SectionsForms,
+# A sample app's Material Kotlin sources whole: KotlinHelpers, MaterialForms, SectionsForms,
 # TextStyles, ScrollForms, GraphicsForms' and AppShellForms' Material lines.
 [[test]]
 name = "kotlin_material_sources"
@@ -290,28 +290,28 @@ harness = false
 name = "kotlin_buttons"
 harness = false
 
-# Material's lists, tabs, dialogs, sheets, swipe to dismiss and pull to refresh in Kotlin's syntax (the C++ Kompoz's
+# Material's lists, tabs, dialogs, sheets, swipe to dismiss and pull to refresh in Kotlin's syntax (a sample app's
 # Settings, KotlinHelpers, AddTextDialog/DialogHost, Navigation's tabs and ScrollForms' pull to refresh; material3's
 # samples of those components from .kt files).
 [[test]]
 name = "kotlin_lists_sheets"
 harness = false
 
-# Material's navigation bars, rails and drawers in Kotlin's syntax (the C++ Kompoz's navigation tests written as a
+# Material's navigation bars, rails and drawers in Kotlin's syntax (navigation tests written as a
 # Compose user would; material3's NavigationBar, NavigationRail, Drawer and badge samples from .kt files).
 [[test]]
 name = "kotlin_navigation"
 harness = false
 
 # Material's selection controls in Kotlin's syntax (NamedHeads' checkbox; material3's Checkbox, TriStateCheckbox,
-# RadioButton and Switch samples and XDefaults.colors(…) from a .kt file; the sliders: the C++ Expressive source's
-# and material3's SliderSamples).
+# RadioButton and Switch samples and XDefaults.colors(…) from a .kt file; the sliders: a sample app's Expressive
+# source's and material3's SliderSamples).
 [[test]]
 name = "kotlin_controls"
 harness = false
 
-# Material's progress indicators in Kotlin's syntax (the progress lines of the C++ MaterialForms and GraphicsForms;
-# material3's ProgressIndicatorSamples from a .kt file; the deprecated forms and the defaults by name).
+# Material's progress indicators in Kotlin's syntax (the progress lines of a sample app's MaterialForms and
+# GraphicsForms; material3's ProgressIndicatorSamples from a .kt file; the deprecated forms and the defaults by name).
 [[test]]
 name = "kotlin_progress"
 harness = false
@@ -322,31 +322,31 @@ harness = false
 name = "kotlin_motion"
 harness = false
 
-# (WP6: pickers) Material's date and time pickers in Kotlin's syntax: the C++ Kompoz's picker tests written as a
+# (WP6: pickers) Material's date and time pickers in Kotlin's syntax: picker tests written as a
 # Compose user would, material3's DatePickerSamples and TimePickerSamples from .kt files.
 [[test]]
 name = "kotlin_pickers"
 harness = false
 
-# (WP7) Material's search bars, rich tooltips and carousels in Kotlin's syntax (the C++ ScrollForms' SearchBar part,
-# SectionsForms' tooltip parts; material3's SearchBar, Tooltip and Carousel samples from .kt files, CarouselItemScope
-# and TooltipScope receivers).
+# (WP7) Material's search bars, rich tooltips and carousels in Kotlin's syntax (a sample app's ScrollForms'
+# SearchBar part, SectionsForms' tooltip parts; material3's SearchBar, Tooltip and Carousel samples from .kt files,
+# CarouselItemScope and TooltipScope receivers).
 [[test]]
 name = "kotlin_search_carousel"
 harness = false
 
-# Material's Expressive buttons in Kotlin's syntax (the C++ Kompoz's Expressive, Mixed's segments and Navigation's FAB
+# Material's Expressive buttons in Kotlin's syntax (a sample app's Expressive, Mixed's segments and Navigation's FAB
 # menu; its toggle/split/group/FAB-menu/segmented tests written as a Compose user would; material3's samples of them).
 [[test]]
 name = "kotlin_expressive_buttons"
 harness = false
 
-# The C++ Kompoz's whole Animations (kompozable_tests.cpp animation_as_compose_writes_it) from a .kt file
+# A sample app's whole Animations from a .kt file
 [[test]]
 name = "kotlin_animations_all"
 harness = false
 
-# Material's text fields in Kotlin's syntax (kompozable_tests.cpp's TextForms, Phone, AddTextDialog; material3's
+# Material's text fields in Kotlin's syntax (a sample app's TextForms, Phone, AddTextDialog; material3's
 # TextFieldSamples from a .kt file).
 [[test]]
 name = "kotlin_material_fields"
@@ -357,7 +357,7 @@ harness = false
 name = "kotlin_menus"
 harness = false
 
-# Material's Scaffold in Kotlin's syntax (the C++ Kompoz's ScaffoldExample, ScrollForms' app bars, Navigation's floating
+# Material's Scaffold in Kotlin's syntax (a sample app's ScaffoldExample, ScrollForms' app bars, Navigation's floating
 # toolbar; material3's ScaffoldSamples and the samples written over a Scaffold from .kt files).
 [[test]]
 name = "kotlin_scaffold"
@@ -375,19 +375,19 @@ name = "kotlin_floating_toolbar"
 harness = false
 
 # (WP8: adaptive) Material's adaptive layouts (pane scaffolds, size classes) and navigation suite in Kotlin's syntax
-# (the C++ Kompoz's LayoutForms pane scaffolds, MaterialForms' NavigationSuiteScaffold and its adaptive tests written
+# (a sample app's LayoutForms pane scaffolds, MaterialForms' NavigationSuiteScaffold and its adaptive tests written
 # as a Compose user would; the adaptive-layout and navigation-suite samples from .kt files).
 [[test]]
 name = "kotlin_adaptive"
 harness = false
 
-# (stage 13 WP0) Lifecycles in Kotlin's syntax (the C++ Kompoz's KitchenForms; lifecycle-runtime-compose's samples
+# (stage 13 WP0) Lifecycles in Kotlin's syntax (a sample app's KitchenForms; lifecycle-runtime-compose's samples
 # from a .kt file; the rest of the API as an app writes it).
 [[test]]
 name = "kotlin_lifecycle"
 harness = false
 
-# (stage 13 WP1) ViewModels and saved state in Kotlin's syntax (the C++ Kompoz's TodoScreen and QueryViewModel;
+# (stage 13 WP1) ViewModels and saved state in Kotlin's syntax (a sample app's TodoScreen and QueryViewModel;
 # lifecycle-viewmodel-compose's and savedstate's samples from a .kt file).
 [[test]]
 name = "kotlin_viewmodel"
@@ -410,7 +410,8 @@ harness = false
 name = "kotlin_resources"
 harness = false
 
-# (stage 13 WP3) The NavHost in Kotlin's syntax: the C++ Navigator and AppShellForms, navigation-compose's samples.
+# (stage 13 WP3) The NavHost in Kotlin's syntax: a sample app's Navigator and AppShellForms,
+# navigation-compose's samples.
 [[test]]
 name = "kotlin_nav_host"
 harness = false
@@ -423,7 +424,7 @@ harness = false
 
 # (stage 16) Kotlin statements and expressions translated last: safe-call assignments, local varargs, any infix,
 # function types' extension properties, local classes anywhere, class literals of values, the inline twins of
-# every kind, kompozc's parser points.
+# every kind, the parser's corner cases.
 [[test]]
 name = "kotlin_statements"
 harness = false
@@ -457,37 +458,36 @@ harness = false
 name = "kotlin_collections_live"
 harness = false
 
-# (stage 16 C1) Compose Rich Editor and mikepenz's Markdown renderer in Kotlin's syntax (the C++ Kompoz's Notebook and Readme,
+# (stage 16 C1) Compose Rich Editor and mikepenz's Markdown renderer in Kotlin's syntax (a sample app's Notebook and Readme,
 # the libraries' README samples).
 [[test]]
 name = "kotlin_richtext_markdown"
 harness = false
 
-# (stage 16 C1) The text components in Kotlin's syntax: the C++ Kompoz's Quantities, Verification, TagField, Faq,
-# Profile and SaveWithToast (kompozable_tests.cpp), and kotlin.time's Durations.
+# (stage 16 C1) The text components in Kotlin's syntax: a sample app's Quantities, Verification, TagField, Faq,
+# Profile and SaveWithToast, and kotlin.time's Durations.
 [[test]]
 name = "kotlin_text_components"
 harness = false
 
-# (stage 16) The WebView in Kotlin's syntax (the C++ Kompoz's Browser, BridgedPage and SavedPage: compose-webview-
+# (stage 16) The WebView in Kotlin's syntax (a sample app's Browser, BridgedPage and SavedPage: compose-webview-
 # multiplatform's sample and README), over an engine of the test's.
 [[test]]
 name = "kotlin_webview"
 harness = false
 
-# (stage 16 C2) The C++ Kompoz's Kotlin-syntax tests of zoomable content, rating bars, steppers, breadcrumbs and color
-# pickers (kompozable_tests.cpp).
+# (stage 16 C2) Kotlin-syntax tests of zoomable content, rating bars, steppers, breadcrumbs and color
+# pickers.
 [[test]]
 name = "kotlin_widget_components"
 harness = false
 
-# (stage 16 C2) The C++ Kompoz's Kotlin-syntax tests of reorderable lists and grids, split panes, trees and data tables
-# (kompozable_tests.cpp).
+# (stage 16 C2) Kotlin-syntax tests of reorderable lists and grids, split panes, trees and data tables.
 [[test]]
 name = "kotlin_layout_components"
 harness = false
 
-# (stage 16) FileKit in Kotlin's syntax (the C++ Kompoz's Notes: launchers, a mode's result, the WithState states, the
+# (stage 16) FileKit in Kotlin's syntax (a sample app's Notes: launchers, a mode's result, the WithState states, the
 # coroutine API, a file's text and bytes), over a file dialog of the test's.
 [[test]]
 name = "kotlin_filekit"

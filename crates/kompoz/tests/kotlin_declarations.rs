@@ -380,8 +380,8 @@ fn generic_sealed_cases_of_other_arguments() {
 // ---- nested types --------------------------------------------------------------------------------------------------
 
 kompoz! {
-    // (a nested class's own name is seen inside its outer class only: `Stroke(…)` outside is the API's — C++ kompozc's
-    // 6bc4fbf point)
+    // (a nested class's own name is seen inside its outer class only:
+    // `Stroke(…)` outside is the API's)
     sealed class RatingStyle {
         data class Stroke(val width: Float) : RatingStyle()
         data class Fill(val alpha: Float) : RatingStyle()

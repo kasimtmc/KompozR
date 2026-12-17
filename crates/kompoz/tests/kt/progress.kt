@@ -1,7 +1,7 @@
-// Material's progress indicators as Compose writes them: the progress lines of the C++ Kompoz's GraphicsForms
-// (kompozable_tests.cpp graphics_forms_as_compose_writes_them, checked in detail; its Material lines whole in
+// Material's progress indicators as Compose writes them: the progress lines of a sample app's GraphicsForms
+// (graphics_forms_as_compose_writes_them, checked in detail; its Material lines whole in
 // kotlin_material_sources.rs), material3 1.6's ProgressIndicatorSamples (the wavy ones too); the
-// loading indicators of the C++'s Containers and GraphicsForms and material3 1.6's LoadingIndicatorSamples.
+// loading indicators of the sample app's Containers and GraphicsForms and material3 1.6's LoadingIndicatorSamples.
 
 // GraphicsForms' wavy indicators: a lambda amplitude, a stop size; an endless one with its track's color.
 @Kompozable
@@ -332,13 +332,13 @@ fun ProgressByName() {
 
 // ---- Loading indicators -----------------------------------------------------------------------------------------
 
-// Containers' loading indicators (kompozable_tests.cpp containers_as_compose_writes_them: the rest of that source is
+// Containers' loading indicators (containers_as_compose_writes_them: the rest of that source is
 // other packages'): an endless one sized by its modifier, a determinate one by name.
 @Kompozable
 fun ContainersLoadingIndicators() {
     Column {
         LoadingIndicator(modifier = Modifier.size(48.dp).testTag("yükleniyor"))
-        // (the C++ had `progress = 0.5f`: M15's progress is a lambda)
+        // (M15's progress is a lambda, not a `progress = 0.5f` value)
         LoadingIndicator(progress = { 0.5f }, modifier = Modifier.testTag("yarım"))
     }
 }

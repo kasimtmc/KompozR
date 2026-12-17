@@ -1,9 +1,9 @@
 //! Material's text fields in Kotlin's syntax, from a `.kt` file (kompoz_file!): material3 1.5's TextFieldSamples.kt
 //! (the state-based fields — filled, outlined, secure —, a label, placeholder, prefix and suffix, supporting text, an
 //! error state, icons, input and output transformations, an initial selection, a dense content padding, a text area,
-//! and BasicTextField decorated by `TextFieldDefaults.decorator(…)` / `DecorationBox(…)` on their containers); the C++
-//! Kompoz's own Compose code (kompozable_tests.cpp's `text_as_compose_writes_it`, 2346-2372;
-//! `text_field_transformations_as_compose_writes_them`, 2899-2919); and what the samples leave out (the value-based
+//! and BasicTextField decorated by `TextFieldDefaults.decorator(…)` / `DecorationBox(…)` on their containers); a sample
+//! app's own Compose code (`text_as_compose_writes_it`;
+//! `text_field_transformations_as_compose_writes_them`); and what the samples leave out (the value-based
 //! overloads, the label above, the theme's shape, colors, the secure fields, `Modifier.indicatorLine`). NamedHeads'
 //! TextField (`required_arguments_by_name`) is in kotlin_buttons.rs, beside its TextButton; `the_users_add_text_dialog`
 //! (249-380, AddTextDialog's TextField) in kotlin_lists_sheets.rs, beside its Dialog. Density 1: dp are px.
@@ -267,7 +267,7 @@ fn decorated_basic_text_fields() {
     assert_eq!(border(&rule.draw()).0, Color::Blue);
 }
 
-/// kompozable_tests.cpp `text_as_compose_writes_it`: the annotated text (a clickable link, a bold run), the email
+/// `text_as_compose_writes_it`: the annotated text (a clickable link, a bold run), the email
 /// field's label and supporting text, the message field's placeholder, the selectable text.
 fn text_as_compose_writes_it() {
     let rule = in_theme(kompozable_lambda!(|| TextForms()));
@@ -279,7 +279,7 @@ fn text_as_compose_writes_it() {
     assert!(drawn(&rule, "7%"));
 }
 
-/// kompozable_tests.cpp `text_field_transformations_as_compose_writes_them`: Material's OutlinedTextField taking the
+/// `text_field_transformations_as_compose_writes_them`: Material's OutlinedTextField taking the
 /// state and both transformations: a letter refused, the 11th digit past the limit; shown with its separators; the
 /// Button lets the focus go.
 fn text_field_transformations_as_compose_writes_them() {

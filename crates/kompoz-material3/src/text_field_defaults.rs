@@ -35,7 +35,7 @@ pub type TextFieldLabel = Rc<dyn Fn(&dyn TextFieldLabelScope)>;
 /// A slot of a field (Compose's `@Composable () -> Unit`): an icon, a placeholder, a prefix…
 pub type TextFieldSlot = Rc<dyn Fn()>;
 
-/// (stage 16 C1) What a Material field holds where its text goes (the C++ Kompoz's `innerDecorator`, KompozR's own:
+/// (stage 16 C1) What a Material field holds where its text goes (KompozR's own:
 /// Compose's fields have none): given the inner text field, it composes it with more around it (ChipTextField's
 /// chips before it), laid out by the field where its text would be.
 pub type TextFieldInnerDecorator = Rc<dyn Fn(&dyn Fn())>;

@@ -1,5 +1,5 @@
-//! FlowRow, FlowColumn and the contextual flow layouts, as Compose's: children wrapped into lines (C++'s FlowRow
-//! tests ported onto Compose's), lines limited with their overflow clipped or replaced by indicators, a line's
+//! FlowRow, FlowColumn and the contextual flow layouts, as Compose's: children wrapped into lines,
+//! lines limited with their overflow clipped or replaced by indicators, a line's
 //! weights and `fill_max_row_height`, alignments, right to left, intrinsics, and items composed knowing their
 //! line.
 
@@ -42,10 +42,10 @@ fn Item(tag: String, width: i32, height: i32) {
     Box(Modifier.size_wh(width.dp(), height.dp()).test_tag(tag));
 }
 
-// ---- C++ 12179: intrinsic_height_and_flow_row (its FlowRow half) ------------------------------------------------
+// ---- Wrapping and spacing ---------------------------------------------------------------------------------------
 
 fn flow_row_wraps_with_spacing_and_a_most_per_row() {
-    // C++'s intrinsic_height_and_flow_row, its FlowRow half (the intrinsic height half is layout_modifiers.rs'):
+    // (A FlowRow's intrinsic height is layout_modifiers.rs'.)
     // 60 + 10 + 60 + 10 + 60 = 200 fits three, then two, the rows 5 apart; at most two to a row.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
@@ -78,10 +78,10 @@ fn flow_row_wraps_with_spacing_and_a_most_per_row() {
     assert_eq!(at(&rule, "limited2", "limited"), (0.0, 30.0));
 }
 
-// ---- C++ 11896: layouts_take_compose_arguments_and_config_scopes (its FlowRow part) -----------------------------
+// ---- Compose's arguments ----------------------------------------------------------------------------------------
 
 fn flow_row_takes_compose_arguments() {
-    // C++'s layouts_take_compose_arguments_and_config_scopes, its FlowRow part: spacedBy(10) in 100 fits two 40s.
+    // spacedBy(10) in 100 fits two 40s.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         FlowRow(
             modifier = Modifier.width(100.dp()).test_tag("akış"),

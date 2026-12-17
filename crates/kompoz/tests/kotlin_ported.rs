@@ -1,6 +1,6 @@
-//! The C++ Kompoz's Kotlin-syntax tests (tests/kompozable_tests.cpp) that stage 9's Kotlin takes, ported: the same
-//! Kotlin (as Compose writes it where the C++ Kompoz's was looser) through `kompoz!` and `kompoz_file!`, the same
-//! behaviour asserted: their data classes are Kotlin's, their C++ structs Rust types Kotlin calls; Material's theme
+//! Kotlin-syntax tests of the forms stage 9's Kotlin takes: Kotlin as Compose writes it, through `kompoz!` and
+//! `kompoz_file!`, and the behaviour asserted: their data classes are Kotlin's, their native structs Rust types Kotlin
+//! calls; Material's theme
 //! (AppTheme, the inbox's dark surface) is material3's. (Their Gestures is kotlin_gestures.rs', whole.)
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 // ---- structs_by_name ---------------------------------------------------------------------------------------------
 
-/// A Rust struct Kotlin makes with its arguments by name, in any order (the C++ test's: a C++ struct).
+/// A Rust struct Kotlin makes with its arguments by name, in any order.
 #[derive(Clone, Debug, PartialEq, KotlinProperties)]
 pub struct Size2 {
     pub width: i32,
@@ -153,7 +153,7 @@ pub fn Town(name: impl Into<String>) -> Town {
 }
 
 thread_local! {
-    /// Compose's `mapSaver` of a town (the C++ test's `townSaver`, Rust's here): Kotlin reads it by its name.
+    /// Compose's `mapSaver` of a town (`townSaver`, Rust's here): Kotlin reads it by its name.
     static town_saver: Saver<Town> = map_saver(
         |t: &Town| vec![("name".to_string(), SavedValue::from(t.name.clone()))],
         |m| m.get("name").and_then(|n| n.as_str()).map(Town),

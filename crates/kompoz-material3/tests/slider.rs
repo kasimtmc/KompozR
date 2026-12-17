@@ -1,15 +1,14 @@
 //! Material's sliders as Compose's material3 1.5 has them: Slider (its plain, slot and state forms), RangeSlider,
 //! VerticalSlider, their states, SliderDefaults' thumbs and tracks — taps, drags (the nearer thumb of a range),
-//! steps, what they tell their interaction sources, keys, RTL, what they tell accessibility, how they draw. The C++
-//! Kompoz's tests by name (kompoz_tests.cpp: their Material halves where the rest is a lower crate's), and Compose's
-//! behaviour.
+//! steps, what they tell their interaction sources, keys, RTL, what they tell accessibility, how they draw (the
+//! Material halves of tests whose rest is a lower crate's), and Compose's behaviour.
 //!
-//! The C++ targeted Compose 1.4's slider (a 20 dp round thumb, its track 10 dp in) and the Expressive alphas; M15's
-//! thumb is a 4 by 44 dp bar, so the track starts 2 dp in — and while it is pressed or dragged the bar is half as
-//! wide, 2 dp, which is what a tap or a drag maps the touch by: x = 1 + 2 × value on a 202 dp slider of 0..100, the
-//! C++ tests' sliders' width here (their drawing tests' 204: a 200 dp track from 2 dp in). Touches are at the 48 dp
-//! room's middle (y = 24). Compose's draggable drags by what the finger moved past the touch slop (8 dp): a drag moves
-//! the value by its length less the slop (a range slider's own gesture counts the slop in).
+//! M15's thumb is a 4 by 44 dp bar (Compose 1.4's was a 20 dp round thumb, its track 10 dp in), so the track starts 2
+//! dp in — and while it is pressed or dragged the bar is half as wide, 2 dp, which is what a tap or a drag maps the
+//! touch by: x = 1 + 2 × value on a 202 dp slider of 0..100, the tests' sliders' width here (the drawing tests' 204: a
+//! 200 dp track from 2 dp in). Touches are at the 48 dp room's middle (y = 24). Compose's draggable drags by what the
+//! finger moved past the touch slop (8 dp): a drag moves the value by its length less the slop (a range slider's own
+//! gesture counts the slop in).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -81,7 +80,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
 /// The touch slop (Compose's default view configuration: 8 dp).
 const Slop: f32 = 8.0;
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -89,7 +88,7 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.advance_frame();
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame in ten, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame in ten, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset) {
     rule.host().pointer_down(from, -1, 0, PointerType::Touch);
     for i in 1..=10 {
@@ -100,7 +99,7 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: a finger drag in `frames` moves that holds still before lifting (no fling).
+/// A slow drag: a finger drag in `frames` moves that holds still before lifting (no fling).
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.host().pointer_down(from, -1, 0, PointerType::Touch);
     for i in 1..=frames {
@@ -176,7 +175,7 @@ fn interaction_name(i: &dyn Interaction) -> &'static str {
     }
 }
 
-/// C++'s `LogInteractions`: what `source` tells, named, into `log`.
+/// What `source` tells, named, into `log`.
 /// 1.5's value slider with slots (`Slider(value, onValueChange, …, thumb, track, valueRange)`), which 1.6 removed: the
 /// tests that used it go through 1.6's state form as the deprecated value overload does — a state remembered for the
 /// steps and the range, holding `value`.
@@ -311,7 +310,7 @@ fn bars(canvas: &RecordingCanvas, width: f32, height: f32) -> Vec<Rect> {
     canvas.rects.iter().filter(|r| near(r.width(), width, 0.01) && near(r.height(), height, 0.01)).copied().collect()
 }
 
-// ---- C++ slider_tap_drag_and_steps ----------------------------------------------------------------------------
+// ---- slider_tap_drag_and_steps --------------------------------------------------------------------------------
 
 fn slider_tap_drag_and_steps() {
     let value = mutable_state_of(0.0f32);
@@ -364,7 +363,7 @@ fn slider_tap_drag_and_steps() {
     assert!(scroll() > 100, "{}", scroll());
 }
 
-// ---- C++ range_slider_moves_the_nearer_thumb ------------------------------------------------------------------
+// ---- range_slider_moves_the_nearer_thumb ----------------------------------------------------------------------
 
 fn range_slider_moves_the_nearer_thumb() {
     let range = mutable_state_of(20.0f32..=80.0);
@@ -414,7 +413,7 @@ fn range_slider_moves_the_nearer_thumb() {
     swipe(&rule, at(rx(30.0), 24.0), at(rx(95.0), 24.0));
     rule.wait_for_idle();
     assert!(same(65.0, 65.0) && scroll() == 0, "{:?}", range.peek());
-    // (C++'s one description "65% – 65%": Compose's thumbs have their own nodes and values)
+    // (Compose's thumbs have their own nodes and values)
     range.set(65.0..=65.0);
     rule.wait_for_idle();
     // (1.6 says the values as progress, no state description of its own unless the range goes below 0)
@@ -428,7 +427,7 @@ fn range_slider_moves_the_nearer_thumb() {
         .collect();
     assert_eq!(thumbs, [65.0, 65.0]);
     // Together: the press's side picks the thumb (Compose's: the start one where the press is before them, the end
-    // one after; C++'s picked by the drag's way).
+    // one after).
     range.set(65.0..=65.0);
     rule.wait_for_idle();
     swipe(&rule, at(rx(65.0) - 1.0, 24.0), at(rx(40.0), 24.0));
@@ -446,7 +445,7 @@ fn range_slider_moves_the_nearer_thumb() {
     assert!(scroll() > 100, "{}", scroll());
 }
 
-// ---- C++ slider_tells_its_interaction_source_presses_drags_and_hovers -----------------------------------------
+// ---- slider_tells_its_interaction_source_presses_drags_and_hovers ---------------------------------------------
 
 #[kompozable]
 fn PressedAndDragged(source: MutableInteractionSource) {
@@ -552,7 +551,7 @@ fn slider_tells_its_interaction_source_presses_drags_and_hovers() {
     assert_eq!(taken(&off_log), ["HoverEnter"]);
 }
 
-// ---- C++ slider_takes_only_touches_not_taken_and_keeps_those_it_takes -----------------------------------------
+// ---- slider_takes_only_touches_not_taken_and_keeps_those_it_takes ---------------------------------------------
 
 /// A box over the thumb taking what `takes` says: 1 the moves, 2 the presses.
 #[kompozable]
@@ -659,7 +658,7 @@ fn slider_takes_only_touches_not_taken_and_keeps_those_it_takes() {
     assert_eq!(taken(&log), ["Press", "Cancel"]);
 }
 
-// ---- C++ range_slider_tells_each_thumbs_source ----------------------------------------------------------------
+// ---- range_slider_tells_each_thumbs_source --------------------------------------------------------------------
 
 fn range_slider_tells_each_thumbs_source() {
     let (start_log, end_log): (Log, Log) = (Rc::new(RefCell::new(Vec::new())), Rc::new(RefCell::new(Vec::new())));
@@ -690,8 +689,7 @@ fn range_slider_tells_each_thumbs_source() {
     let r = range.peek();
     assert!(near(*r.start(), 30.0, 0.5) && near(*r.end(), 90.0, 0.5), "{r:?}");
     // Set equal from code, a press on them (1.6 places the thumbs from the values as the press goes down) is the end
-    // one's; the drag's way then picks the thumb — left, the start, which the drag is told to. (C++ told the press
-    // once the drag's way picked a thumb.)
+    // one's; the drag's way then picks the thumb — left, the start, which the drag is told to.
     range.set(50.0..=50.0);
     rule.wait_for_idle();
     rule.host().pointer_down(at(rx(50.0), 24.0), -1, 0, PointerType::Touch);
@@ -714,7 +712,7 @@ fn range_slider_tells_each_thumbs_source() {
     assert!(near(*r.start(), 30.0, 0.5) && near(*r.end(), 50.0, 0.01), "{r:?}");
 }
 
-// ---- C++ slider_thumbs_and_tracks_are_slots_given_its_state ---------------------------------------------------
+// ---- slider_thumbs_and_tracks_are_slots_given_its_state -------------------------------------------------------
 
 fn slider_thumbs_and_tracks_are_slots_given_its_state() {
     let value = mutable_state_of(25.0f32);
@@ -740,7 +738,7 @@ fn slider_thumbs_and_tracks_are_slots_given_its_state() {
                     }),
                     track = slot(|_| Box(Modifier.fill_max_width().height(6.dp()).test_tag("iz"))),
                 );
-                // (C++'s SliderDefaults::ValueThumb: M15 has none; a thumb showing the state's value)
+                // (M15 has no value thumb: a thumb showing the state's value)
                 SlotSlider(
                     50.0,
                     |_| {},
@@ -775,7 +773,7 @@ fn slider_thumbs_and_tracks_are_slots_given_its_state() {
     assert_eq!(bounds(&rule, "başparmak").width(), 10.0);
 }
 
-// ---- C++ remembered_slider_state_keeps_its_value_and_steps ----------------------------------------------------
+// ---- remembered_slider_state_keeps_its_value_and_steps --------------------------------------------------------
 
 fn remembered_slider_state_keeps_its_value_and_steps() {
     let finished = Rc::new(Cell::new(0));
@@ -804,7 +802,7 @@ fn remembered_slider_state_keeps_its_value_and_steps() {
     assert_eq!(kept.value(), 5.0);
 }
 
-// ---- C++ material3_slider_track_keeps_apart_from_its_bar_thumb ------------------------------------------------
+// ---- material3_slider_track_keeps_apart_from_its_bar_thumb ----------------------------------------------------
 
 fn material3_slider_track_keeps_apart_from_its_bar_thumb() {
     let red = Color::new(1.0, 0.0, 0.0, 1.0);
@@ -832,7 +830,7 @@ fn material3_slider_track_keeps_apart_from_its_bar_thumb() {
                     steps = 3,
                     colors = colors,
                     interaction_source = other,
-                    // (C++'s SliderDefaults::ShapeThumb(RectangleShape, 8 × 8): M15's thumb of an 8 by 8 size)
+                    // (a rectangular 8 × 8 thumb: M15's thumb of an 8 by 8 size)
                     thumb = slot(move |_| {
                         SliderDefaults.Thumb(
                             thumb_other.clone(),
@@ -887,7 +885,7 @@ fn material3_slider_track_keeps_apart_from_its_bar_thumb() {
     rule.host().pointer_up(p, -1, 0);
 }
 
-// ---- C++ range_slider_thumbs_and_track_are_slots --------------------------------------------------------------
+// ---- range_slider_thumbs_and_track_are_slots ------------------------------------------------------------------
 
 fn range_slider_thumbs_and_track_are_slots() {
     let range = mutable_state_of(20.0f32..=60.0);
@@ -922,7 +920,7 @@ fn range_slider_thumbs_and_track_are_slots() {
                         Box(Modifier.fill_max_width().height(6.dp()).test_tag("iz"));
                     }),
                 );
-                // (C++'s second slider gave one `thumb` for both: M15 has a start and an end thumb only)
+                // (M15 has a start and an end thumb only, no one `thumb` for both)
             },
         );
     }));
@@ -944,7 +942,7 @@ fn range_slider_thumbs_and_track_are_slots() {
     assert!(near(*range.peek().end(), 75.0, 0.5) && !thumbs.borrow()[1].1, "{:?}", range.peek());
 }
 
-// ---- C++ remembered_range_slider_state_and_its_material3_track ------------------------------------------------
+// ---- remembered_range_slider_state_and_its_material3_track ----------------------------------------------------
 
 fn remembered_range_slider_state_and_its_material3_track() {
     let finished = Rc::new(Cell::new(0));
@@ -987,7 +985,7 @@ fn remembered_range_slider_state_and_its_material3_track() {
     tap(&rule, at(b.left + 2.0 + 5.0, b.top + 24.0)); // by the start: the start thumb goes to the first step
     rule.wait_for_idle();
     assert!(kept.start_value() == 0.0 && kept.end_value() == 3.0 && finished.get() == 1);
-    // From code: each end on steps, kept on its side of the other (C++ set both at once and ordered them).
+    // From code: each end on steps, kept on its side of the other.
     kept.set_end_value(3.6);
     kept.set_start_value(2.0);
     rule.wait_for_idle();
@@ -997,7 +995,7 @@ fn remembered_range_slider_state_and_its_material3_track() {
     assert_eq!(kept.start_value(), 4.0);
 }
 
-// ---- C++ labels_show_over_their_content_while_held_or_always ----------------------------------------------------
+// ---- labels_show_over_their_content_while_held_or_always --------------------------------------------------------
 
 /// A box of `width` by `height` dp tagged `tag`.
 #[kompozable]
@@ -1013,7 +1011,7 @@ fn shown(rule: &KompozTestRule, tag: &str) -> Option<Rect> {
 
 fn labels_show_over_their_content_while_held_or_always() {
     // M15's slider has no label of its own: a thumb slot shows one as Compose's sample does, a Label of the
-    // slider's interaction source around SliderDefaults.Thumb (C++'s SliderDefaults::Label(state, …)).
+    // slider's interaction source around SliderDefaults.Thumb.
     let source = MutableInteractionSource::new();
     let s = source.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1073,14 +1071,14 @@ fn labels_show_over_their_content_while_held_or_always() {
     assert!(shown(&rule, "değer").is_none());
 }
 
-// ---- C++ vertical_slider_grows_upwards_and_follows_a_vertical_drag ----------------------------------------------
+// ---- vertical_slider_grows_upwards_and_follows_a_vertical_drag --------------------------------------------------
 
 fn vertical_slider_grows_upwards_and_follows_a_vertical_drag() {
     // M15's VerticalSlider takes a state only, and its value grows from the top down — up from the bottom with
-    // `reverse_direction` (the C++'s grew upwards, reversed downwards): the places are flipped here. Its thumb is a
-    // 44 by 4 dp bar lying across it (2 dp thick while held), so its track runs from 2 dp in (1 dp held): a tap at y
-    // is the fraction (y - 1) / 218 from the top. A press alone doesn't set the value (the C++'s did): Compose's tap
-    // sets it as it ends, a drag by what the finger moved past the touch slop.
+    // `reverse_direction`: the places are flipped here. Its thumb is a 44 by 4 dp bar lying across it (2 dp thick while
+    // held), so its track runs from 2 dp in (1 dp held): a tap at y is the fraction (y - 1) / 218 from the top. A press
+    // alone doesn't set the value: Compose's tap sets it as it ends, a drag by what the finger moved past the touch
+    // slop.
     let value = SliderState::new(0.25, 0, 0.0..=1.0);
     let reversed = SliderState::new(0.5, 3, 0.0..=1.0);
     let (v, r) = (value.clone(), reversed.clone());
@@ -1160,7 +1158,7 @@ fn vertical_slider_grows_upwards_and_follows_a_vertical_drag() {
     assert!(near(reversed.value(), 0.75, 0.01), "{}", reversed.value());
 }
 
-// ---- C++ semantics_ranges_live_regions_custom_actions_and_order: its Material sliders ---------------------------
+// ---- semantics_ranges_live_regions_custom_actions_and_order: its Material sliders -------------------------------
 
 fn semantics_ranges_live_regions_custom_actions_and_order() {
     // (the rest is kompoz-ui's semantics.rs, its progress indicators the progress tests') Compose gives a slider

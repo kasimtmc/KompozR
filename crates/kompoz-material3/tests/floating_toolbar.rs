@@ -1,9 +1,8 @@
-//! Material's floating toolbars as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's test by name
-//! (kompoz_tests.cpp; Compose's behaviour and values where the C++ differed, said at each), Compose's behaviour (the
-//! screen reader's actions, the FAB's places and sizes, the balanced padding, the vertical nested scroll's thresholds,
-//! the exit directions right to left, 1.6's scroll behavior modifier, the defaults) and 1.6's FloatingToolbarSamples
-//! (all 11). Density
-//! 1: dp are px; the viewport is 400 × 800 unless said.
+//! Material's floating toolbars as Compose's material3 (1.6.0-alpha01) has them: side actions shown when expanded
+//! and the toolbar leaving on scroll (Compose's behaviour and values), Compose's behaviour (the screen reader's
+//! actions, the FAB's places and sizes, the balanced padding, the vertical nested scroll's thresholds, the exit
+//! directions right to left, 1.6's scroll behavior modifier, the defaults) and 1.6's FloatingToolbarSamples (all 11).
+//! Density 1: dp are px; the viewport is 400 × 800 unless said.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -27,7 +26,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 tests!(
-    // (the C++ Kompoz's)
+    // (expanding, collapsing, scrolling)
     floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll,
     // (Compose's behaviour)
     floating_toolbars_give_a_screen_reader_an_action_to_collapse_or_expand_them,
@@ -71,7 +70,7 @@ fn same_rect(a: Rect, b: Rect) -> bool {
     near(a.left, b.left) && near(a.top, b.top) && near(a.right, b.right) && near(a.bottom, b.bottom)
 }
 
-/// The C++'s `{x, y, width, height}`.
+/// A rect from its `{x, y, width, height}`.
 fn xywh(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::new(x, y, x + w, y + h)
 }
@@ -84,7 +83,7 @@ fn exists(rule: &KompozTestRule, tag: &str) -> bool {
     named_args!(rule.on_all_nodes_with_tag(tag, use_unmerged_tree = true)).fetch_semantics_nodes().len() == 1
 }
 
-/// The radius and color of the rect drawn at `b` (the C++'s `fill`).
+/// The radius and color of the rect drawn at `b`.
 fn fill(rule: &KompozTestRule, b: Rect) -> Option<(f32, Color)> {
     let canvas = rule.draw();
     canvas
@@ -95,7 +94,7 @@ fn fill(rule: &KompozTestRule, b: Rect) -> Option<(f32, Color)> {
         .map(|(_, (radius, color))| (*radius, *color))
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe from `from` to `to` over `frames`: a move each frame, up at once (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -143,7 +142,7 @@ fn moved(rule: &KompozTestRule, tag: &str) -> Rect {
         .get_unclipped_bounds_in_root()
 }
 
-/// A 48 dp action tagged `tag` (the C++'s `action`).
+/// A 48 dp action tagged `tag`.
 #[kompozable]
 fn Action(tag: &'static str) {
     Box(modifier = Modifier.size(48.dp()).test_tag(tag));
@@ -164,13 +163,12 @@ fn custom_actions(rule: &KompozTestRule, tag: &str) -> Vec<CustomAccessibilityAc
         .unwrap_or_default()
 }
 
-// ---- Ported from C++ -------------------------------------------------------------------------------------------
+// ---- Side actions, expanding and scrolling away ----------------------------------------------------------------
 
-/// The C++ test with M15's values: a FAB toolbar keeps its toolbar composed (zero wide, clipped) and its width the
-/// expanded one's (M15's layout reserves the toolbar's room: the C++'s collapsed one was only the FAB); the FAB is 80
-/// dp collapsed and 56 dp expanded (M15's `FabSizeRange` lerped by `1 - progress`; the C++ had 56 collapsed); the
-/// standard FAB is in the primary container (M15's `fabContainerColor`; the C++ had the secondary container); the
-/// state's offsets are negative (M15: 0 down to the offset limit; the C++ counted them positive).
+/// With M15's values: a FAB toolbar keeps its toolbar composed (zero wide, clipped) and its width the expanded
+/// one's (M15's layout reserves the toolbar's room); the FAB is 80 dp collapsed and 56 dp expanded (M15's
+/// `FabSizeRange` lerped by `1 - progress`); the standard FAB is in the primary container (M15's
+/// `fabContainerColor`); the state's offsets are negative (M15: 0 down to the offset limit).
 fn floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll() {
     let expanded = mutable_state_of(false);
     let cs = light_color_scheme();

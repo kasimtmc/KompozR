@@ -1,7 +1,7 @@
 // The state-based text fields in a Kotlin file of their own (kompoz_file!): a field whose keyboard action is Next
 // handled by a `KeyboardActionHandler { … }` running the default action (the focus moves on), a secure field with an
-// obfuscation character of its own and a lambda as its decorator, and kompozable_tests.cpp 2862-2893's phone field
-// with its input and output transformations (Material's OutlinedTextField, as the C++ wrote it) — as Compose writes
+// obfuscation character of its own and a lambda as its decorator, and a sample app's phone field
+// with its input and output transformations (Material's OutlinedTextField) — as Compose writes
 // them.
 package com.example.textfield
 

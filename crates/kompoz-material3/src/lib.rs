@@ -78,7 +78,7 @@ mod motion_scheme;
 mod outlined_text_field;
 // (WP4b: bar)
 mod navigation_bar;
-// (stage 16 C1: the C++ Kompoz's own number field and one-time code field, in Material's look)
+// (stage 16 C1: KompozR's own number field and one-time code field, in Material's look)
 mod navigation_item;
 mod number_field;
 mod otp_field;

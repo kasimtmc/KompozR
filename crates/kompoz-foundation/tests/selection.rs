@@ -1,8 +1,8 @@
 //! Text selection — SelectionContainer and DisableSelection, by touch (a long press, handles), by mouse (clicks,
 //! double and triple clicks, drags, shift), by keys (copy, select all, Escape), the toolbar it tells, the
-//! magnifier, the highlight, the colors, what it does with right-to-left text — and the C++ Kompoz's selection
-//! tests (without text fields or Material; Compose's behaviour where the two differ: ICU's word boundaries, the
-//! toolbar handed to `LocalTextToolbar` rather than drawn, 25 px handles). The texts are 16 sp in the fake
+//! magnifier, the highlight, the colors, what it does with right-to-left text (without text fields or Material),
+//! as Compose behaves: ICU's word boundaries, the toolbar handed to `LocalTextToolbar` rather than drawn, 25 px
+//! handles. The texts are 16 sp in the fake
 //! backend: 8 px a character, 20 px lines. Numbers in px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -32,7 +32,7 @@ use std::rc::Rc;
 // ---------------------------------------------------------------------------------------------------------------
 // Helpers
 
-/// C++'s `Text`: a [`BasicText`] in its style, 16 sp unless it says (8 px a character, 20 px lines).
+/// A [`BasicText`] in its style, 16 sp unless it says (8 px a character, 20 px lines).
 #[kompozable]
 fn Text(
     text: impl Into<BasicTextValue>,
@@ -90,7 +90,7 @@ impl TestPlatform {
     }
 }
 
-/// A text toolbar of the test's own (C++'s RecordingToolbar): what it was shown with, how often shown and hidden.
+/// A text toolbar of the test's own, recording what it was shown with, how often shown and hidden.
 #[derive(Default)]
 struct RecordingToolbar {
     shows: Cell<usize>,
@@ -134,14 +134,14 @@ impl RecordingToolbar {
     fn shown(&self) -> bool {
         self.status() == TextToolbarStatus::Shown
     }
-    /// Whether it shows copy (C++'s `onNodeWithText("Copy").exists()`).
+    /// Whether it shows copy.
     fn offers_copy(&self) -> bool {
         self.shown() && self.copy.borrow().is_some()
     }
     fn offers_select_all(&self) -> bool {
         self.shown() && self.select_all.borrow().is_some()
     }
-    /// Chooses copy (C++'s `onNodeWithText("Copy").performClick()`).
+    /// Chooses copy.
     fn copy(&self, rule: &KompozTestRule) {
         let action = self.copy.borrow().clone().expect("the toolbar offers copy");
         action();
@@ -177,7 +177,7 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.wait_for_idle();
 }
 
-/// A drag from `from` to `to` in six moves, a frame each (C++'s `drag`).
+/// A drag from `from` to `to` in six moves, a frame each.
 fn drag(rule: &KompozTestRule, from: Offset, to: Offset, pointer_type: PointerType) {
     rule.host().pointer_down(from, -1, 0, pointer_type);
     for i in 1..=6 {
@@ -216,12 +216,11 @@ fn WithToolbar(toolbar: Rc<RecordingToolbar>, content: impl FnOnce()) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The C++ Kompoz's tests
+// Selecting, copying, handles, the magnifier and colors
 
 fn selection_container_selects_and_copies_text() {
-    // C++ 1326 (selection_container_selects_and_copies_text). The toolbar is the one LocalTextToolbar provides, as
-    // Compose's (C++ drew its own with "Copy" and "Select all" buttons: here its copy and select all actions are
-    // chosen). Words are ICU's (D11).
+    // A selection container selects and copies text. The toolbar is the one LocalTextToolbar provides, as
+    // Compose's (its copy and select all actions are chosen). Words are ICU's (D11).
     let toolbar = Rc::new(RecordingToolbar::default());
     let t = toolbar.clone();
     let rule = KompozTestRule::with_viewport(
@@ -274,7 +273,7 @@ fn selection_container_selects_and_copies_text() {
     toolbar.copy(&rule);
     assert_eq!(p.take(), "merhaba güzel dünya\nikinci satır");
     // ...and back up: the selection shrinks into the first text again. (The end moves from its handle's point, the
-    // line's bottom, less the slop — C++ held the handle by its line's middle: a line and a half up here.)
+    // line's bottom, less the slop: a line and a half up here.)
     long_press(&rule, char_at(&rule, "first", 3, 0));
     drag(&rule, handle, at(handle.x + 48.0, handle.y + 20.0), PointerType::Touch);
     drag(&rule, at(handle.x + 48.0, handle.y + 20.0), at(handle.x + 48.0, handle.y - 10.0), PointerType::Touch);
@@ -335,7 +334,7 @@ fn selection_container_selects_and_copies_text() {
 }
 
 fn text_toolbar_of_ones_own_is_told_instead_of_kompoz_drawing_one() {
-    // C++ 25310's SelectionContainer part (its field part: text_field_selection.rs): a toolbar provided through
+    // The SelectionContainer part (its field part: text_field_selection.rs): a toolbar provided through
     // LocalTextToolbar is told where the selection is and what it can do — copy and select all — once while
     // nothing changes, again when it does, and hidden when the selection goes. (Compose's toolbar rect is the
     // selection's bounding box in the root, made four handle heights taller: room for the handles under it.)
@@ -407,8 +406,8 @@ fn shift(rule: &KompozTestRule, held: bool) {
 }
 
 fn selection_container_mouse_clicks_words_paragraphs_and_shift() {
-    // C++ 1265 (selection_container_mouse_clicks_words_paragraphs_and_shift), with ICU's word boundaries (D11:
-    // the same words here as C++'s byte rule).
+    // Mouse clicks in a selection container select words, paragraphs and, with Shift, extend the selection; words
+    // by ICU's boundaries (D11).
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             SelectionContainer(
@@ -469,7 +468,7 @@ fn drawn_in(canvas: &RecordingCanvas, text: &str, within: Rect) -> Option<usize>
 }
 
 fn right_to_left_text_aligns_and_selects_from_the_right() {
-    // C++ 6818 (right_to_left_text_aligns_and_selects_from_the_right): right-to-left text starts at the right, its
+    // Right-to-left text starts at the right, its
     // first letters rightmost; selecting goes by its logical order, highlighted where it is drawn. Words are ICU's.
     let toolbar = Rc::new(RecordingToolbar::default());
     let t = toolbar.clone();
@@ -502,8 +501,7 @@ fn right_to_left_text_aligns_and_selects_from_the_right() {
                                 );
                                 b.append(" גד");
                             });
-                            // (by its content's direction: Compose's unspecified direction is the layout's, C++'s was the
-                            // content's)
+                            // (by its content's direction: Compose's unspecified direction is the layout's)
                             Text(
                                 styled,
                                 modifier = Modifier.fill_max_width().test_tag("styled"),
@@ -555,8 +553,7 @@ fn right_to_left_text_aligns_and_selects_from_the_right() {
     assert_eq!(copied(&p), "אב");
     long_press(&rule, at(mixed.left + 4.0, mixed.top + 10.0));
     assert_eq!(copied(&p), "abc");
-    // TextDirection::Ltr keeps Hebrew text at the left (a right-to-left run in a left-to-right paragraph: UAX #9's,
-    // where C++ drew it left to right).
+    // TextDirection::Ltr keeps Hebrew text at the left (a right-to-left run in a left-to-right paragraph: UAX #9's).
     direction.set(TextDirection::Ltr);
     rule.wait_for_idle();
     let ltr = rule.draw();
@@ -573,8 +570,8 @@ fn magnifier_at(rule: &KompozTestRule) -> Option<Offset> {
         .find(|o| o.is_specified())
 }
 
-/// The texts of a container: a 100 px box, then "merhaba güzel dünya" and "ikinci satır burada" (C++ 6685's and
-/// 6749's SelectionContainer parts).
+/// The texts of a container: a 100 px box, then "merhaba güzel dünya" and "ikinci satır burada" (the magnifier's
+/// and the handles' SelectionContainer tests).
 fn two_texts_under_a_box(toolbar: Rc<RecordingToolbar>) -> KompozTestRule {
     KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
@@ -596,7 +593,7 @@ fn two_texts_under_a_box(toolbar: Rc<RecordingToolbar>) -> KompozTestRule {
 }
 
 fn dragging_a_handle_shows_the_text_magnifier() {
-    // C++ 6685's SelectionContainer part (its field part: text_field_selection.rs): while a finger drags a handle the
+    // The SelectionContainer part (its field part: text_field_selection.rs): while a finger drags a handle the
     // magnifier shows where the drag is — its x within the line, at the line's middle — and the toolbar is out of
     // the way; both go with the finger, the magnifier eased to another line by a spring (Compose's
     // animatedSelectionMagnifier). (A handle's drag starts past the 8 px touch slop, which it doesn't move by: 40
@@ -649,11 +646,10 @@ fn dragging_a_handle_shows_the_text_magnifier() {
 }
 
 fn selection_handles_point_at_their_end_and_hold_its_line_by_the_middle() {
-    // C++ 6749's SelectionContainer part (its field part: text_field_selection.rs): each handle's point is a square at
+    // The SelectionContainer part (its field part: text_field_selection.rs): each handle's point is a square at
     // its top, towards the text — the start's on its right, at the selection's start; the end's on its left. A
     // handle dragged moves its end from where it points (the line's bottom, a pixel up), less the touch slop:
-    // dragged up 30 px the start goes up a line, into the first text, by word there (C++ held the handle by its
-    // line's middle and went up a line at 15 px).
+    // dragged up 30 px the start goes up a line, into the first text, by word there.
     let toolbar = Rc::new(RecordingToolbar::default());
     let rule = two_texts_under_a_box(toolbar.clone());
     let p = platform(&rule);
@@ -682,7 +678,7 @@ fn selection_handles_point_at_their_end_and_hold_its_line_by_the_middle() {
 }
 
 fn text_selection_colors_come_from_the_local() {
-    // C++ 11568's local part (its MaterialTheme part is stage 12's): the highlight and the handles take
+    // The local part (its MaterialTheme part is stage 12's): the highlight and the handles take
     // LocalTextSelectionColors' — Compose's blue by default, an app's own when provided.
     let own = TextSelectionColors::new(Color::new(1.0, 0.0, 0.0, 1.0), Color::new(0.0, 1.0, 0.0, 0.5));
     let pick = mutable_state_of(false);
@@ -716,7 +712,7 @@ fn text_selection_colors_come_from_the_local() {
 }
 
 fn pointer_hover_icon_over_selectable_text_is_the_text_cursor() {
-    // C++ 26856's text part: over a selectable text the mouse shows the text cursor; over a text that isn't
+    // The text part: over a selectable text the mouse shows the text cursor; over a text that isn't
     // selectable, and over the rest of a selection container, the default one.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {

@@ -1,7 +1,6 @@
 //! foundation.gestures: the tap, drag and transform detectors and the blocks they are made of, the multi-touch
 //! calculations, a custom drag through nested scrolling, gestures injected with `perform_touch_input`, and
-//! `Modifier.draggable` (the C++ Kompoz's gesture tests that need no clickable or Material; Compose's behaviour where
-//! they differ). Numbers in px.
+//! `Modifier.draggable` (the gestures that need no clickable or Material), as Compose behaves. Numbers in px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -54,7 +53,7 @@ fn up_id(rule: &KompozTestRule, p: Offset, id: i64) {
     rule.host().pointer_up(p, -1, id);
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     down_id(rule, p, 0);
     rule.advance_frame();
@@ -62,7 +61,7 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: a finger drag in `frames` moves that holds still before lifting (no fling).
+/// A slow drag: a finger drag in `frames` moves that holds still before lifting (no fling).
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     down_id(rule, from, 0);
     for i in 1..=frames {
@@ -75,7 +74,7 @@ fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// C++'s `pinch`: fingers 1 and 2 from their start to their end in `steps` frames, each move an event of its own.
+/// A pinch: fingers 1 and 2 from their start to their end in `steps` frames, each move an event of its own.
 fn pinch(rule: &KompozTestRule, a0: Offset, a1: Offset, b0: Offset, b1: Offset, steps: i32, lift: bool) {
     down_id(rule, a0, 1);
     down_id(rule, b0, 2);
@@ -114,7 +113,6 @@ fn tapper(
 // Taps
 
 fn tap_gestures_tap_double_tap_and_long_press() {
-    // C++'s tap_gestures_tap_double_tap_and_long_press.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -171,7 +169,7 @@ fn tap_gestures_tap_double_tap_and_long_press() {
 }
 
 fn a_tap_after_idling_is_not_a_long_press() {
-    // C++'s a_tap_after_idling_is_not_a_long_press: driven by hand, the clock jumping ahead without frames.
+    // Driven by hand, the clock jumping ahead without frames.
     let log = new_log();
     let l = log.clone();
     let host = KompozHost::new(kompozable_lambda!(move || {
@@ -233,8 +231,8 @@ fn press_gestures_await_their_release_or_cancellation() {
 }
 
 fn small_tap_targets_take_touches_near_them_only_for_a_finger() {
-    // The tap detector part of C++'s small_touch_targets_take_touches_near_them: a 20 px one takes a tap 5 px off
-    // it, and a finger moving a little within its minimum touch target doesn't cancel; a mouse's is its bounds.
+    // The tap detector's part of small touch targets: a 20 px one takes a tap 5 px off it, and a finger moving a little
+    // within its minimum touch target doesn't cancel; a mouse's is its bounds.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -275,9 +273,9 @@ fn small_tap_targets_take_touches_near_them_only_for_a_finger() {
 }
 
 fn view_configuration_sets_the_gesture_thresholds() {
-    // C++ 8642 (its scrollable2D is the 2D scrolling's, its tooltip stage 12's, its long click the clickable
-    // tests'): the host's long press and double tap timeouts, a touch slop a part of the screen provides for its
-    // own, and the host's slop and fastest fling in a scroll container.
+    // (A scrollable2D's is the 2D scrolling tests', a tooltip's stage 12's, a long click's the clickable tests'.) The
+    // host's long press and double tap timeouts, a touch slop a part of the screen provides for its own, and the host's
+    // slop and fastest fling in a scroll container.
     let log = new_log();
     let seen = Rc::new(RefCell::new(None::<ViewConfiguration>));
     let inner = Rc::new(RefCell::new(None::<ViewConfiguration>));
@@ -364,8 +362,8 @@ fn view_configuration_sets_the_gesture_thresholds() {
     assert_eq!(taken(&log), ["drag"]);
     up_id(&rule, at(60.0, 150.0), 0);
     rule.wait_for_idle();
-    // The host's scrolling starts past its 20 px of slop: 5 px at a time, 60 in all, the slop left out (Compose's
-    // drag starts with what is past it: C++ counted from the move past it on, 35).
+    // The host's scrolling starts past its 20 px of slop: 5 px at a time, 60 in all, the slop left out (Compose's drag
+    // starts with what is past it).
     down_id(&rule, at(200.0, 390.0), 0);
     for i in 1..=12 {
         rule.advance_frame();
@@ -402,7 +400,6 @@ fn view_configuration_sets_the_gesture_thresholds() {
 // Blocks
 
 fn gestures_built_from_compose_blocks() {
-    // C++'s gestures_built_from_compose_blocks.
     let taps = new_log();
     let events = Rc::new(Cell::new(0));
     let downs = new_log();
@@ -533,7 +530,7 @@ fn gestures_built_from_compose_blocks() {
 // Drags
 
 fn a_drag_follows_its_own_finger_and_ends_cancelled_when_taken() {
-    // C++'s a_drag_follows_its_own_finger_and_ends_cancelled_when_taken: detect_drag_gestures and
+    // detect_drag_gestures and
     // detect_drag_gestures_after_long_press; another finger's moves aren't the drag's; a move something takes first
     // (an outer handler, in the Initial pass) calls it off.
     let log = new_log();
@@ -623,7 +620,7 @@ fn a_drag_follows_its_own_finger_and_ends_cancelled_when_taken() {
 }
 
 fn drags_after_a_long_press_pick_up_and_follow() {
-    // C++ 8880: in a scrolling page.
+    // In a scrolling page.
     let log = new_log();
     let dragged = Rc::new(Cell::new(Offset::Zero));
     let scroll = ScrollState::new(0);
@@ -679,8 +676,8 @@ fn drags_after_a_long_press_pick_up_and_follow() {
     up_id(&rule, at(50.0, 50.0), 0);
     rule.wait_for_idle();
     assert!(taken(&log).is_empty());
-    // Moved sideways past the slop, then held: Compose's long press isn't given up for moving within the element
-    // (C++'s was), so the drag starts where the finger is.
+    // Moved sideways past the slop, then held: Compose's long press isn't given up for moving within the element, so
+    // the drag starts where the finger is.
     down_id(&rule, at(20.0, 50.0), 0);
     for i in 1..=3 {
         move_id(&rule, at(20.0 + 10.0 * i as f32, 50.0), 0);
@@ -751,7 +748,6 @@ fn two_fingers(a0: Offset, a1: Offset, b0: Offset, b1: Offset) -> PointerEvent {
 }
 
 fn multi_touch_helpers_measure_zoom_rotation_and_pan() {
-    // C++'s multi_touch_helpers_measure_zoom_rotation_and_pan.
     let spread = two_fingers(at(50.0, 0.0), at(0.0, 0.0), at(150.0, 0.0), at(200.0, 0.0)); // 100 apart -> 200
     assert!(near(spread.calculate_zoom() * 100.0, 200.0, 0.01) && near(spread.calculate_rotation(), 0.0, 0.01));
     assert!(near(spread.calculate_pan().x, 0.0, 0.01) && near(spread.calculate_centroid(true).x, 100.0, 0.01));
@@ -771,7 +767,6 @@ fn multi_touch_helpers_measure_zoom_rotation_and_pan() {
 }
 
 fn detect_transform_gestures_reports_pinch_and_twist() {
-    // C++'s detect_transform_gestures_reports_pinch_and_twist.
     let zoom = Rc::new(Cell::new(1.0f32));
     let rotation = Rc::new(Cell::new(0.0f32));
     let (z, r) = (zoom.clone(), rotation.clone());
@@ -815,9 +810,8 @@ fn detect_transform_gestures_reports_pinch_and_twist() {
 }
 
 fn a_pinch_goes_on_as_a_pan_with_the_finger_left() {
-    // The transform part of C++'s two_finger_tap_is_no_click_and_the_next_finger_leads (its click part is the
-    // clickable tests'):
-    // pinched, the first finger lifted, the second one goes on panning.
+    // A two-finger gesture's transform (its click is the clickable tests'): pinched, the first finger lifted, the
+    // second one goes on panning.
     let pans = Rc::new(RefCell::new(Vec::<Offset>::new()));
     let p = pans.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -887,7 +881,6 @@ impl NestedScrollConnection for HalfTaker {
 }
 
 fn nested_scroll_dispatcher_offers_a_custom_drag_to_the_parents() {
-    // C++'s nested_scroll_dispatcher_offers_a_custom_drag_to_the_parents.
     let log = new_log();
     let used = Rc::new(Cell::new(0.0f32));
     let moved = Rc::new(Cell::new(0.0f32));
@@ -995,7 +988,7 @@ fn touch_input_injected_on_a_node_clicks_double_clicks_long_clicks_and_swipes() 
 // ---------------------------------------------------------------------------------------------------------------
 // Draggable
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     down_id(rule, from, 0);
     for i in 1..=frames {
@@ -1015,7 +1008,7 @@ fn stopped_into(velocity: Rc<Cell<f32>>) -> OnDragStopped {
 }
 
 fn draggable_reports_deltas_with_the_latest_callback() {
-    // C++ 14215: a horizontal swipe of 100 px reports 100 less the touch slop (Compose's drag starts past it),
+    // A horizontal swipe of 100 px reports 100 less the touch slop (Compose's drag starts past it),
     // stopped once; recomposed with another callback, the next drag goes to that one.
     let total = Rc::new(Cell::new(0.0f32));
     let stops = Rc::new(Cell::new(0));
@@ -1047,11 +1040,11 @@ fn draggable_reports_deltas_with_the_latest_callback() {
 }
 
 fn draggable_flings_a_node_that_moves_with_the_finger() {
-    // C++ 14227: the node follows the finger (a frame late), so the pointer hardly moves over it: the drag's
+    // The node follows the finger (a frame late), so the pointer hardly moves over it: the drag's
     // travel counts, and the velocity it is let go with. A move that leaves the pointer where the last one left it
     // over the node isn't dispatched to it (Compose's HitPathTracker with its default flags:
     // isTriggerMoveEventsWhenLocationHasNotChangedEnabled off), so of three moves of 20 px the third, the node
-    // having caught up, is missed: 20 less the slop, then 20 (C++ counted all 60 less the slop).
+    // having caught up, is missed: 20 less the slop, then 20.
     let x = mutable_state_of(0.0f32);
     let velocity = Rc::new(Cell::new(0.0f32));
     let (xs, v) = (x.clone(), velocity.clone());
@@ -1081,7 +1074,7 @@ fn draggable_flings_a_node_that_moves_with_the_finger() {
 }
 
 fn draggable_tells_the_velocity_it_was_let_go_with() {
-    // C++ 24105: 200 px in 80 ms is let go fast; held still before letting go, with none; a draggable without a
+    // 200 px in 80 ms is let go fast; held still before letting go, with none; a draggable without a
     // stop callback of its own is stopped too (its drag ends).
     let velocity = Rc::new(Cell::new(-1.0f32));
     let ended = Rc::new(Cell::new(0));
@@ -1130,8 +1123,8 @@ fn draggable_tells_the_velocity_it_was_let_go_with() {
 }
 
 fn draggable_tells_its_drags() {
-    // The draggable part of C++ 23625 (its clickable part is the clickable tests'): a drag is told to the
-    // interaction source as it starts and as it stops, and shows as dragged meanwhile.
+    // (A clickable's indication is the clickable tests'.) A drag is told to the interaction source as it starts and as
+    // it stops, and shows as dragged meanwhile.
     let source = MutableInteractionSource::new();
     let log = new_log();
     let dragged = Rc::new(Cell::new(false));

@@ -1,8 +1,7 @@
-//! (stage 14 WP0) The C++ Kompoz's Kotlin-syntax tests of classes (tests/kompozable_tests.cpp `data_classes`,
-//! `objects_with_members`, `companion_objects`, `type_aliases`, `nested_declarations`, `objects_and_spans`, and a
-//! Rust-modules analogue of `kotlin_in_cpp_namespaces`), ported by name: the same Kotlin through `kompoz!` and
-//! `kompoz_file!`, the same lines expected. Kotlin's declarations of another block or file of the crate are seen as
-//! a package's (the module table), the classes Rust calls as Rust types.
+//! (stage 14 WP0) Kotlin-syntax tests of classes (`data_classes`, `objects_with_members`, `companion_objects`,
+//! `type_aliases`, `nested_declarations`, `objects_and_spans`, and `kotlin_in_cpp_namespaces`: Kotlin in Rust modules):
+//! Kotlin through `kompoz!` and `kompoz_file!`, the lines it prints checked. Kotlin's declarations of another block or
+//! file of the crate are seen as a package's (the module table), the classes Rust calls as Rust types.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -253,7 +252,7 @@ fn objects_and_spans() {
 
 // ---- kotlin_in_cpp_namespaces: Kotlin in Rust modules --------------------------------------------------------------
 
-/// Kotlin and Rust in a Rust module, the module's Rust calling its Kotlin (C++'s namespaces).
+/// Kotlin and Rust in a Rust module, the module's Rust calling its Kotlin.
 mod shop {
     use kompoz::prelude::*;
 

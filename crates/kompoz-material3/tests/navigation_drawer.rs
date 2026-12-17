@@ -1,7 +1,6 @@
-//! Material's navigation drawers as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's drawer tests by
-//! name (kompoz_tests.cpp; M15's behaviour and values where the C++ differed, said at each), Compose's behaviour
-//! (the state's values, savers and errors, the keyboard's focus and Escape, the defaults, the item's colors), and the
-//! M15 samples of DrawerSamples.kt.
+//! Material's navigation drawers as Compose's material3 (1.5.0-alpha17) has them: opening, closing, sheets, back and
+//! right to left with M15's behaviour and values, Compose's behaviour (the state's values, savers and errors, the
+//! keyboard's focus and Escape, the defaults, the item's colors), and the M15 samples of DrawerSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -29,7 +28,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 tests!(
-    // (the C++ Kompoz's)
+    // (opening, closing, sheets, back)
     permanent_and_dismissible_drawers,
     standard_drawer_sheets_pad_by_the_insets_left_to_them,
     drawer_sheets_follow_the_back_gesture,
@@ -71,7 +70,7 @@ fn near_within(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe from `from` to `to` over `frames`: a move each frame, up at once (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -84,7 +83,7 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// The C++ tests' `tap`.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -128,13 +127,13 @@ fn text_bounds(rule: &KompozTestRule, text: &str) -> Rect {
     rule.on_node_with_text(text).get_unclipped_bounds_in_root()
 }
 
-/// How far out a drawer is, 0 (closed at -`width`) to 1 (the C++'s `openFraction`; Compose's drawers have their
-/// scrim's `calculateFraction` of the offset).
+/// How far out a drawer is, 0 (closed at -`width`) to 1 (Compose's drawers have their scrim's `calculateFraction`
+/// of the offset).
 fn open_fraction(state: &DrawerState, width: f32) -> f32 {
     ((state.current_offset() + width) / width).clamp(0.0, 1.0)
 }
 
-// ---- The C++ Kompoz's tests --------------------------------------------------------------------------------------
+// ---- Opening, closing, sheets and back ---------------------------------------------------------------------------
 
 fn permanent_and_dismissible_drawers() {
     let (drawer, scope) = (slot::<DrawerState>(), slot::<CoroutineScope>());
@@ -159,9 +158,8 @@ fn permanent_and_dismissible_drawers() {
                         let s = remember_drawer_state(DrawerValue::Closed);
                         *drawer.borrow_mut() = Some(s.clone());
                         let sheet_state = s.clone();
-                        // (M15's dismissible drawer is as big as its content, the C++'s filled its room: it fills
-                        // it here so the drags below land on it; and M15's plain sheet doesn't handle back — the
-                        // C++'s did —, its drawer state's form does)
+                        // (M15's dismissible drawer is as big as its content: it fills its room here so the drags
+                        // below land on it; and M15's plain sheet doesn't handle back, its drawer state's form does)
                         DismissibleNavigationDrawer(
                             move || {
                                 DismissibleDrawerSheetWithDrawerState(
@@ -190,7 +188,7 @@ fn permanent_and_dismissible_drawers() {
     let s = get(&drawer);
     launch(&scope, s.snap_to(DrawerValue::Open));
     rule.wait_for_idle();
-    // (M15's sheet has no padding of its own: the menu at its start; the C++'s padded it by 12 dp)
+    // (M15's sheet has no padding of its own: the menu at its start)
     assert!(near(bounds(&rule, "content").left, 250.0) && near(bounds(&rule, "menu").left, 0.0));
     swipe(&rule, Offset::new(400.0, 500.0), Offset::new(100.0, 500.0), 20); // dragged closed
     rule.wait_for_idle();
@@ -229,7 +227,7 @@ fn standard_drawer_sheets_pad_by_the_insets_left_to_them() {
     );
     rule.host().set_system_insets(SystemInsets { status_bars: Insets::new(0, 24, 0, 0), ..Default::default() });
     rule.wait_for_idle();
-    // (M15's sheet pads by the insets alone; the C++'s added 12 dp below them)
+    // (M15's sheet pads by the insets alone)
     assert!(near(bounds(&rule, "edge").top, 24.0), "{:?}", bounds(&rule, "edge"));
     assert!(near(bounds(&rule, "inside").top, 24.0), "{:?}", bounds(&rule, "inside"));
 }
@@ -291,7 +289,7 @@ fn drawer_sheets_follow_the_back_gesture() {
                 let dismissible = dismissible.clone();
                 KompozitionLocalProvider(&[LocalLayoutDirection.provides(direction)], move || {
                     let sheet_state = state.clone();
-                    // (M15's plain sheets don't take back: their drawer state's forms do, as the C++'s sheets did)
+                    // (M15's plain sheets don't take back: their drawer state's forms do)
                     if dismissible.get() {
                         DismissibleNavigationDrawer(
                             move || {
@@ -305,8 +303,7 @@ fn drawer_sheets_follow_the_back_gesture() {
                             content = || {},
                         );
                     } else {
-                        // (M15's sheet is as wide as its content, within 240 to 360 dp: the content fills it here — the
-                        // C++'s sheet was always 360 dp wide)
+                        // (M15's sheet is as wide as its content, within 240 to 360 dp: the content fills it here)
                         ModalNavigationDrawer(
                             move || {
                                 ModalDrawerSheetWithDrawerState(
@@ -336,8 +333,7 @@ fn drawer_sheets_follow_the_back_gesture() {
     assert!(near_within(a.sheet_y, 1.0 - 48.0 * p / 800.0, 0.001), "{a:?}");
     // (the window's edge, half way down)
     assert!(near_within(a.pivot_x, 0.0, 0.01) && near_within(a.pivot_y, 400.0, 0.01), "{a:?}");
-    // The content's right edge: M15's content is the sheet's 360 wide (the C++'s 344 of a sheet reaching 16 dp past
-    // the window's edge).
+    // The content's right edge: M15's content is the sheet's 360 wide.
     assert!(
         near_within(a.content_x, a.sheet_y / a.sheet_x, 0.001) && near_within(a.content_pivot_x, 360.0, 0.01),
         "{a:?}"
@@ -354,8 +350,7 @@ fn drawer_sheets_follow_the_back_gesture() {
     assert!(host.back_invoked());
     rule.advance_time_by(48);
     let c = scales(&rule);
-    // (closing: M15's `isOpen` is of the settled value, still open until the animation ends — the C++'s turned at
-    // once; its target is closed)
+    // (closing: M15's `isOpen` is of the settled value, still open until the animation ends; its target is closed)
     assert!(s.target_value() == DrawerValue::Closed && s.is_animation_running(), "{s:?}");
     assert!(near_within(c.sheet_x, 1.0 - 24.0 * p / 360.0, 0.001) && c.sheet_y < 1.0, "{c:?}");
     rule.wait_for_idle();
@@ -384,8 +379,7 @@ fn drawer_sheets_follow_the_back_gesture() {
     assert!(near_within(f.sheet_y, 1.0 - 48.0 * p / 800.0, 0.001), "{f:?}");
     host.back_cancelled();
     // Right to left: the drawer's edge is the right one; mirrored. (In the layer's own space: the sheet's right
-    // edge, 360, is the window's 400, the sheet at 40; its content's left edge, 0, the window's 40 — the C++'s 56
-    // of its 344 wide content.)
+    // edge, 360, is the window's 400, the sheet at 40; its content's left edge, 0, the window's 40.)
     dismissible.set(false);
     rtl.set(true);
     rule.wait_for_idle();
@@ -409,7 +403,7 @@ fn navigation_drawer_opens_closes_and_leaves_content_usable() {
                 *drawer.borrow_mut() = Some(state.clone());
                 *scope.borrow_mut() = Some(remember_coroutine_scope());
                 let (clicks, sheet_state) = (clicks.clone(), state.clone());
-                // (M15's plain sheet doesn't take back — the C++'s did —: its drawer state's form does)
+                // (M15's plain sheet doesn't take back: its drawer state's form does)
                 ModalNavigationDrawer(
                     move || {
                         ModalDrawerSheetWithDrawerState(
@@ -439,8 +433,8 @@ fn navigation_drawer_opens_closes_and_leaves_content_usable() {
     launch(&scope, state.open());
     rule.wait_for_idle();
     assert!(state.is_open() && near(open_fraction(&state, 360.0), 1.0));
-    // 400 wide: M15's sheet is its 360 dp (the C++'s 344 + 16 hidden past the edge); the item's text 16 dp in (the
-    // C++'s items were 12 dp in by themselves: M15's take NavigationDrawerItemDefaults.ItemPadding if asked).
+    // 400 wide: M15's sheet is its 360 dp; the item's text 16 dp in (M15's items take
+    // NavigationDrawerItemDefaults.ItemPadding if asked).
     let sheet = bounds(&rule, "sheet");
     assert!(near(sheet.width(), 360.0), "{sheet:?}");
     let text =
@@ -476,7 +470,7 @@ fn modal_drawer_closes_by_its_own_width() {
                 ModalNavigationDrawer(
                     || {
                         // (M15's sheet is as wide as its content, within 240 to 360 dp: the content fills it here,
-                        // so the window narrower than 360 sets its width, as the C++'s did)
+                        // so the window narrower than 360 sets its width)
                         ModalDrawerSheet(
                             content = || Text("Gelen", modifier = Modifier.fill_max_width().test_tag("gelen")),
                         )
@@ -491,8 +485,7 @@ fn modal_drawer_closes_by_its_own_width() {
     let open = bounds(&rule, "gelen").left;
     assert!(near(open, 0.0));
     // Held part of the way while the window narrows. (M15 keeps a held drawer where the finger has it: the new
-    // anchors wait for the drag to end, Compose's `updateAnchors` setting its drag target as a drag holds it; the
-    // C++ moved it by the sheet's new width.)
+    // anchors wait for the drag to end, Compose's `updateAnchors` setting its drag target as a drag holds it.)
     // (the clock by hand: the checks while held and on the way see the drawer before it settles)
     rule.main_clock().set_auto_advance(false);
     let h = rule.host();
@@ -510,8 +503,7 @@ fn modal_drawer_closes_by_its_own_width() {
     assert!(held < open && near(narrowed.left, held), "{open} {held} {narrowed:?}");
     // (Compose's DragGestureNode hands the restarted block the drag's current event again — its `drag { while (event
     // !is DragStopped …) { (event as? DragDelta)?.let(processDelta); event = channel.receive() } }` — so the last
-    // move, 20 px, is applied once more as the anchors change: the C++ and the old harness, reading right after the
-    // frame, never saw it)
+    // move, 20 px, is applied once more as the anchors change: a check right after the frame wouldn't see it)
     assert!(near(bounds(&rule, "gelen").left, held - 20.0), "{held} {:?}", bounds(&rule, "gelen"));
     h.pointer_up(Offset::new(50.0, 300.0), -1, 0);
     finish_animations(&rule);
@@ -596,7 +588,7 @@ fn navigation_drawer_items_as_compose_1_4() {
 }
 
 fn rtl_drawer_and_swipe_to_dismiss_follow_the_mirror() {
-    // The ModalNavigationDrawer half of the C++ test; its swipe to dismiss half is WP5's, in swipe_pull.rs (the same
+    // The ModalNavigationDrawer half of the test; its swipe to dismiss half is WP5's, in swipe_pull.rs (the same
     // name).
     let drawer = slot::<DrawerState>();
     let rule = {
@@ -610,7 +602,7 @@ fn rtl_drawer_and_swipe_to_dismiss_follow_the_mirror() {
                     ModalNavigationDrawer(
                         || {
                             // (M15's sheet is as wide as its content, within 240 to 360 dp: the content fills it
-                            // here — the C++'s sheet was always 360 dp wide)
+                            // here)
                             ModalDrawerSheet(
                                 modifier = Modifier.test_tag("sheet"),
                                 content = || Text("Gelen kutusu", modifier = Modifier.fill_max_width()),

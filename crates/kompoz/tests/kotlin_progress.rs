@@ -1,10 +1,11 @@
 //! Material's progress indicators in Kotlin's syntax, as a Compose user writes them (kt/progress.kt through
-//! `kompoz_file!`): the progress lines of the C++ Kompoz's GraphicsForms (kompozable_tests.cpp
-//! `graphics_forms_as_compose_writes_them`, checked in detail; MaterialForms and GraphicsForms' Material lines are
+//! `kompoz_file!`): the progress lines of a sample app's GraphicsForms
+//! (`graphics_forms_as_compose_writes_them`, checked in detail; MaterialForms and GraphicsForms' Material lines are
 //! whole in kotlin_material_sources.rs), material3 1.6's ProgressIndicatorSamples (determinate,
 //! endless, wavy, thick, legacy, indeterminate to determinate) and the deprecated value forms and the defaults by name; the loading indicators of
-//! the C++'s Containers and GraphicsForms (`containers_as_compose_writes_them`, `graphics_forms_as_compose_writes_them`)
-//! and material3 1.5's LoadingIndicatorSamples, and the loading indicators by name.
+//! the sample's Containers and GraphicsForms (`containers_as_compose_writes_them`,
+//! `graphics_forms_as_compose_writes_them`) and material3 1.5's LoadingIndicatorSamples, and the loading indicators
+//! by name.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -56,7 +57,7 @@ fn colored(canvas: &RecordingCanvas, color: Color) -> Vec<usize> {
 }
 
 fn graphics_forms_progress() {
-    // GraphicsForms' wavy indicators: the linear one 100 dp wide (C++'s check), its wave half the most (a lambda
+    // GraphicsForms' wavy indicators: the linear one 100 dp wide, its wave half the most (a lambda
     // amplitude), no stop; the endless circular one's track gray.
     let rule = KompozTestRule::new(GraphicsFormsProgress);
     let bounds = rule.on_node_with_tag("dalga").get_unclipped_bounds_in_root();
@@ -71,7 +72,7 @@ fn graphics_forms_progress() {
 }
 
 fn graphics_forms_shapes() {
-    // GraphicsForms' heart (C++'s check: it exists), 20 dp, drawn as its shape's path in red; a turned cookie clipping
+    // GraphicsForms' heart (it exists), 20 dp, drawn as its shape's path in red; a turned cookie clipping
     // what it holds, below it.
     let rule = KompozTestRule::new(GraphicsFormsShapes);
     let bounds = rule.on_node_with_tag("kalp").assert_exists().get_unclipped_bounds_in_root();
@@ -223,8 +224,8 @@ fn indeterminate_to_determinate_sample() {
 }
 
 fn containers_loading_indicators() {
-    // Containers' `LoadingIndicator(modifier = …)` and `LoadingIndicator(progress = { 0.5f }, …)` (the C++'s
-    // `progress = 0.5f`): there (C++'s check), an endless one and one half way.
+    // Containers' `LoadingIndicator(modifier = …)` and `LoadingIndicator(progress = { 0.5f }, …)`:
+    // there, an endless one and one half way.
     let rule = KompozTestRule::new(ContainersLoadingIndicators);
     rule.on_node_with_tag("yükleniyor").assert_exists().assert_range_info_equals(ProgressBarRangeInfo::Indeterminate);
     rule.on_node_with_tag("yarım").assert_exists().assert_range_info_equals(determinate(0.5));
@@ -232,7 +233,7 @@ fn containers_loading_indicators() {
 
 fn graphics_forms_loading_indicator() {
     // GraphicsForms' `ContainedLoadingIndicator(progress = { 0.3f }, …, containerColor = Color.Yellow)`: 48 dp wide
-    // (C++'s check), in a yellow container.
+    // in a yellow container.
     let rule = KompozTestRule::new(GraphicsFormsLoadingIndicator);
     let bounds = rule.on_node_with_tag("kap").get_unclipped_bounds_in_root();
     assert!(near(bounds.width(), 48.0, 0.5), "{bounds:?}");

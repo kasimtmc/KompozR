@@ -1,5 +1,5 @@
-//! Material's search bars, rich tooltips and carousels in Kotlin's syntax, as a Compose user writes them: the C++
-//! Kompoz's sources (kompozable_tests.cpp SectionsForms' rich tooltip; SectionsForms and ScrollForms are whole, their
+//! Material's search bars, rich tooltips and carousels in Kotlin's syntax, as a Compose user writes them: a sample
+//! app's sources (SectionsForms' rich tooltip; SectionsForms and ScrollForms are whole, their
 //! search bars too, in kotlin_material_sources.rs) through
 //! `kompoz!`, and material3's samples of those components from `.kt` files (kompoz_file!) — their `CarouselItemScope`
 //! and `TooltipScope` receivers as Compose's.
@@ -12,12 +12,12 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 
 // ==== search bars ===================================================================================================
-// The C++ Kompoz's search tests (kompoz_tests.cpp: search_bar_expands_searches_and_closes,
+// The search tests (search_bar_expands_searches_and_closes,
 // docked_search_bar_opens_in_place, search_bar_state_expands_full_screen_or_docked,
 // full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture, top_search_bar_sits_alone_and_slides_away,
-// app_bar_with_search_slides_away_with_the_content) written in Kotlin (kompozable_tests.cpp has no source for them),
-// checked as crates/kompoz-material3/tests/search_bar.rs checks them (M15's values; the differences from the C++'s
-// said there); material3's
+// app_bar_with_search_slides_away_with_the_content) written in Kotlin,
+// checked as crates/kompoz-material3/tests/search_bar.rs checks them (M15's values);
+// material3's
 // SearchBarSamples and each public search API by Kotlin's named arguments from kt/search_bar.kt.
 
 // (what Kotlin's imports name, for the Rust the Kotlin becomes: the module's own `use`s)
@@ -37,7 +37,7 @@ kompoz! {
         }
     }
 
-    // (the C++'s query and expanded states the test's: hoisted, as Compose's state hoisting has them)
+    // (the query and expanded states the test's: hoisted, as Compose's state hoisting has them)
     @Kompozable
     fun SearchingCities(query: MutableState<String>, expanded: MutableState<Boolean>, onSearched: (String) -> Unit) {
         Column {
@@ -175,7 +175,7 @@ kompoz! {
         }
     }
 
-    // (the C++'s top search bar alone in a Scaffold's top bar over a list, a bottom app bar on the caller's state)
+    // (a top search bar alone in a Scaffold's top bar over a list, a bottom app bar on the caller's state)
     @Suppress("DEPRECATION")
     @Kompozable
     fun TopSearch(
@@ -334,7 +334,7 @@ fn sb_launch(rule: &KompozTestRule, f: impl std::future::Future<Output = ()> + '
     kompoz::coroutines::CoroutineScope::new(rule.host().dispatcher()).launch(f);
 }
 
-/// C++ `search_bar_expands_searches_and_closes` in Kotlin: M15's `SearchBar(inputField, expanded,
+/// `search_bar_expands_searches_and_closes` in Kotlin: M15's `SearchBar(inputField, expanded,
 /// onExpandedChange, …) { … }` and `SearchBarDefaults.InputField(query, …)`.
 fn search_bar_expands_searches_and_closes() {
     let query = mutable_state_of(String::new());
@@ -387,7 +387,7 @@ fn search_bar_expands_searches_and_closes() {
     assert!(!expanded.peek() && sb_near(sb_bounds(&rule, "bar").height(), 64.0, 0.5));
 }
 
-/// C++ `docked_search_bar_opens_in_place` in Kotlin: M15's `DockedSearchBar(inputField, expanded, …) { … }`.
+/// `docked_search_bar_opens_in_place` in Kotlin: M15's `DockedSearchBar(inputField, expanded, …) { … }`.
 fn docked_search_bar_opens_in_place() {
     let query = mutable_state_of(String::new());
     let expanded = mutable_state_of(false);
@@ -431,7 +431,7 @@ fn docked_search_bar_opens_in_place() {
     assert!(!expanded.peek() && !rule.on_node_with_text("Ankara").exists());
 }
 
-/// C++ `search_bar_state_expands_full_screen_or_docked` in Kotlin: M15's `SearchBar(state, …)` with
+/// `search_bar_state_expands_full_screen_or_docked` in Kotlin: M15's `SearchBar(state, …)` with
 /// `ExpandedFullScreenSearchBar` / `ExpandedDockedSearchBar`.
 fn search_bar_state_expands_full_screen_or_docked() {
     let (state, text): (SbSlot<SearchBarState>, SbSlot<TextFieldState>) = Default::default();
@@ -546,7 +546,7 @@ fn search_bar_state_expands_full_screen_or_docked() {
     assert!(host.overlay_count() == 0);
 }
 
-/// C++ `full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture` in Kotlin: M15's
+/// `full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture` in Kotlin: M15's
 /// `ExpandedFullScreenSearchBar` grows from the collapsed bar to the window (on the desktop a completed back
 /// dismisses it: see search_bar.rs).
 fn full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture() {
@@ -630,7 +630,7 @@ fn full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture() {
     common::settle(&rule);
 }
 
-/// C++ `top_search_bar_sits_alone_and_slides_away` in Kotlin: M15's deprecated `TopSearchBar` with
+/// `top_search_bar_sits_alone_and_slides_away` in Kotlin: M15's deprecated `TopSearchBar` with
 /// `SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()` in a Scaffold over a list, a BottomAppBar on the
 /// caller's state leaving once the content scrolls.
 fn top_search_bar_sits_alone_and_slides_away() {
@@ -700,7 +700,7 @@ fn top_search_bar_sits_alone_and_slides_away() {
     assert!(sb_near(pill().top, 24.0 + 4.0, 0.5), "{:?}", pill());
 }
 
-/// C++ `app_bar_with_search_slides_away_with_the_content` in Kotlin: M15's `AppBarWithSearch` with a navigation
+/// `app_bar_with_search_slides_away_with_the_content` in Kotlin: M15's `AppBarWithSearch` with a navigation
 /// icon, actions and `enterAlwaysSearchBarScrollBehavior()`.
 fn app_bar_with_search_slides_away_with_the_content() {
     let (behavior, search, list_slot): (
@@ -932,10 +932,10 @@ fn search_bars_take_compose_named_arguments() {
 // ==== search bars end ===============================================================================================
 
 // ==== tooltips ======================================================================================================
-// The C++ Kompoz's rich tooltip tests (kompoz_tests.cpp: rich_tooltip_stays_until_a_tap_outside,
-// tooltips_as_compose_1_4) written in Kotlin (kompozable_tests.cpp has no source for them), checked as
+// The rich tooltip tests (rich_tooltip_stays_until_a_tap_outside,
+// tooltips_as_compose_1_4) written in Kotlin, checked as
 // crates/kompoz-material3/tests/snackbars_tooltips.rs' "(WP7) rich tooltips" section checks them (M15's values);
-// kompozable_tests.cpp SectionsForms' RichTooltip line; material3's four rich TooltipSamples and the rich tooltip's
+// a sample app's SectionsForms' RichTooltip line; material3's four rich TooltipSamples and the rich tooltip's
 // API by Kotlin's named arguments from kt/tooltips.kt. (SectionsForms' TooltipBox/PlainTooltip part is in
 // kotlin_lists_sheets.rs, WP5's.)
 
@@ -976,7 +976,7 @@ kompoz! {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
     }
 
-    // kompozable_tests.cpp SectionsForms' `RichTooltip(title =, action =) { … }`: the C++ calls it bare; M15's is a
+    // SectionsForms' `RichTooltip(title =, action =) { … }`: not called bare; M15's is a
     // TooltipScope extension, so it is written in a tooltip box's `tooltip` lambda, shown from the start.
     @Kompozable
     fun SectionsFormsRichTooltip() {
@@ -1018,7 +1018,7 @@ fn tip_baseline_of(canvas: &kompoz::test::RecordingCanvas, text: &str) -> Offset
     canvas.baselines[i.unwrap_or_else(|| panic!("{text:?} not drawn: {:?}", canvas.texts))]
 }
 
-/// C++ `rich_tooltip_stays_until_a_tap_outside` in Kotlin: a persistent rich tooltip shown by a long press stays (no
+/// `rich_tooltip_stays_until_a_tap_outside` in Kotlin: a persistent rich tooltip shown by a long press stays (no
 /// room above: below the anchor) until its action dismisses it or a tap lands outside it.
 fn rich_tooltip_stays_until_a_tap_outside() {
     let h: TipSlot = Default::default();
@@ -1042,7 +1042,7 @@ fn rich_tooltip_stays_until_a_tap_outside() {
     assert!(!tip_state(&h).is_visible());
 }
 
-/// C++ `tooltips_as_compose_1_4` in Kotlin, the rich tooltip (M15's values, 1.4's): growing and fading in; the
+/// `tooltips_as_compose_1_4` in Kotlin, the rich tooltip (M15's values, 1.4's): growing and fading in; the
 /// title's first baseline 28 dp from the card's top, 16 dp in; the text's 24 dp under the title; 3 dp of elevation;
 /// still there while it fades out, then gone.
 fn tooltips_as_compose_1_4() {
@@ -1085,7 +1085,7 @@ fn tooltips_as_compose_1_4() {
     assert!(!rule.on_node_with_tag_unmerged("kart").exists());
 }
 
-/// kompozable_tests.cpp SectionsForms' rich tooltip (C++ `sections_forms_take_compose_named_arguments`): its title,
+/// A sample app's SectionsForms' rich tooltip (`sections_forms_take_compose_named_arguments`): its title,
 /// text and action shown.
 fn sections_forms_rich_tooltip() {
     let rule = KompozTestRule::with_viewport(SectionsFormsRichTooltip, IntSize::new(400, 800));
@@ -1182,7 +1182,7 @@ fn rich_tooltips_take_compose_named_arguments() {
 
 // ==== carousels =====================================================================================================
 
-// The C++ Kompoz's kompozable_tests.cpp has no carousel source: material3 1.6's CarouselSamples from kt/carousel.kt
+// Material3 1.6's CarouselSamples from kt/carousel.kt
 // (their `Modifier.maskClip(…)` / `maskBorder(…)` and `carouselItemDrawInfo` through the item lambda's
 // CarouselItemScope receiver, the multi-aspect sample's `Modifier.carouselParallaxScrollEffect(…)` of its
 // `CarouselParallaxScrollEffectState`), checked as

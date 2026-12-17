@@ -1,9 +1,9 @@
-//! (stage 14 WPB) The C++ Kompoz's Kotlin-syntax tests of functions and control flow (tests/kompozable_tests.cpp
-//! `class_properties_by_delegates_and_accessors`, `suspend_functions`, `kotlins_order_of_evaluation`,
+//! (stage 14 WPB) Kotlin-syntax tests of functions and control flow
+//! (`class_properties_by_delegates_and_accessors`, `suspend_functions`, `kotlins_order_of_evaluation`,
 //! `operator_functions`, `extension_properties`, `vararg_parameters`, `lateinit_properties`,
 //! `try_as_a_value_and_throw`, `overloads_by_arguments_and_types`, `top_level_vars_and_delegated_properties`,
-//! `exceptions_as_values`, `coroutines_await_what_suspends`), ported by name: the same Kotlin through `kompoz!`, the
-//! same lines expected. Then the package's other forms as they run: local and anonymous functions, callable
+//! `exceptions_as_values`, `coroutines_await_what_suspends`): Kotlin through `kompoz!`, the lines it prints
+//! checked. Then the package's other forms as they run: local and anonymous functions, callable
 //! references, a `var` lambdas share, jumps out of inline lambdas, an inline function's suspending twin, a coroutine's
 //! `catch (e: CancellationException)`; (stage 14 FINAL) jumps out of any inline function's lambda (the API's, the
 //! file's own `inline fun` through its `try`/`finally`, in a coroutine too); (stage 14 JUMP) jumps out of the lambdas
@@ -353,7 +353,7 @@ fn try_as_a_value_and_throw() {
 
 kompoz! {
     // Overloads: functions of one name taking different parameters, as Kotlin chooses between them: by the arguments'
-    // number and names, by a literal's type, the one needing no default first, else by their types (C++'s choice);
+    // number and names, by a literal's type, the one needing no default first, else by their types;
     // at the top level, as extensions, composables, a class's and an interface's (overridden each).
     fun describe(n: Int): String = "sayı $n"
     fun describe(s: String): String = "yazı $s"
@@ -419,7 +419,7 @@ fn overloads_by_arguments_and_types() {
 }
 
 kompoz! {
-    // (another file's overload: the C++ test's kompozable_tests_other.cpp)
+    // (another file's overload)
     fun describe(d: Double): String = "ondalık $d"
 }
 

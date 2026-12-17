@@ -68,10 +68,10 @@ fn seen() -> Vec<i32> {
     SEEN.with(|s| s.borrow().clone())
 }
 
-// ---- Ported from C++ -------------------------------------------------------------------------------------------
+// ---- Growing, shrinking, wrapping, lines -----------------------------------------------------------------------
 
 fn flex_box_grows_shrinks_and_wraps_as_css() {
-    // C++'s flex_box_grows_shrinks_and_wraps_as_css. The config reads a state as the FlexBox measures (Compose's
+    // The config reads a state as the FlexBox measures (Compose's
     // way to change it without composing again); the children change by composing.
     let step = mutable_state_of(0);
     let kids = mutable_state_of(0);
@@ -129,7 +129,7 @@ fn flex_box_grows_shrinks_and_wraps_as_css() {
     rule.wait_for_idle();
     assert_eq!([at("c")[0], at("a")[0], at("b")[0]], [0.0, 125.0, 250.0]);
     assert_eq!([at("c")[1], at("a")[1], at("b")[1]], [5.0, 10.0, 0.0]);
-    // C++ expected 38, 125 and 213 (spaces of 37.5 at whole px); Compose's SpaceEvenly divides the 150 left in
+    // Compose's SpaceEvenly divides the 150 left in
     // whole px: 150 / 4 = 37 before, between and after.
     step.set(3);
     rule.wait_for_idle();
@@ -146,7 +146,6 @@ fn flex_box_grows_shrinks_and_wraps_as_css() {
 }
 
 fn flex_box_lines_and_shrinking() {
-    // C++'s flex_box_lines_and_shrinking.
     let wrap = mutable_state_of(FlexWrap::Wrap);
     let w = wrap.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -218,7 +217,7 @@ fn flex_box_lines_and_shrinking() {
     assert_eq!([at("x")[0], at("y")[0], at("z")[0], at("z")[1]], [0.0, 50.0, 0.0, 25.0]);
     assert_eq!(bounds(&rule, "satırlar")[3], 45.0);
     assert_eq!([within(&rule, "geniş", "iri")[1], within(&rule, "geniş", "ufak")[1]], [0.0, 25.0]);
-    // WrapReverse: the first line at the bottom. C++ expected x 25 down and z at the top, in a box of 45; Compose
+    // WrapReverse: the first line at the bottom. Compose
     // spreads the lines in the room the lines take without their gaps (40), so the gap is taken before the last
     // line: z 5 above the box, x 20 down, the box 40 high.
     wrap.set(FlexWrap::WrapReverse);
@@ -233,7 +232,6 @@ fn flex_box_lines_and_shrinking() {
 }
 
 fn flex_box_stretches_aligns_lines_and_baselines() {
-    // C++'s flex_box_stretches_aligns_lines_and_baselines.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             Column(
@@ -296,7 +294,7 @@ fn flex_box_stretches_aligns_lines_and_baselines() {
 }
 
 fn layouts_take_compose_arguments_and_config_scopes() {
-    // The FlexBox part of C++'s layouts_take_compose_arguments_and_config_scopes: a config scope with a column gap
+    // A config scope with a column gap
     // and a justification by the constraints, a child's `flex { grow(1) }`.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(

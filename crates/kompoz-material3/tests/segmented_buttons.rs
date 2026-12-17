@@ -1,12 +1,12 @@
-//! Material's segmented buttons as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's
+//! Material's segmented buttons as Compose's material3 (1.5.0-alpha17) has them:
 //! segmented_buttons_as_compose_1_4, segmented_buttons_keep_48_dp_of_room_and_draw_40,
 //! multi_choice_segmented_buttons_toggle_each_and_tell_their_roles and the segments of
-//! chips_radio_buttons_and_segments_select (with M15's values where the C++ had its own; its
+//! chips_radio_buttons_and_segments_select (with M15's values;
 //! segmented_buttons_take_compose_named_arguments is in both syntaxes in crates/kompoz/tests/named_forms.rs),
 //! Compose's behaviour (the colors and their copy, the segments' shapes, the padding, the icon's crossfade, a pressed
 //! segment drawn over its neighbours) and the 2 samples of M15's SegmentedButtonSamples.kt.
 //!
-//! M15's `SegmentedButton` takes its `shape` (no default): the C++ tests' segments without one are given
+//! M15's `SegmentedButton` takes its `shape` (no default): the tests' segments are given
 //! `SegmentedButtonDefaults.item_shape(index, count)` here.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -102,17 +102,17 @@ fn filled_middle(path: &Path) -> bool {
     path.contains(path.get_bounds().center())
 }
 
-/// The shape of the segment at `index` of `count` (M15's `SegmentedButton` takes one; the C++'s had a default).
+/// The shape of the segment at `index` of `count` (M15's `SegmentedButton` takes one).
 fn item_shape(index: i32, count: i32) -> Arc<dyn Shape> {
     named_args!(SegmentedButtonDefaults.item_shape(index, count))
 }
 
-// ---- C++ segmented_buttons_as_compose_1_4 ----------------------------------------------------------------------
+// ---- segmented_buttons_as_compose_1_4 --------------------------------------------------------------------------
 
 fn segmented_buttons_as_compose_1_4() {
-    // M15 as the C++'s 1.4: the label sits over half of the icon's room without one, slides aside as the check
-    // mark grows in. Compose's animations move one frame later than the C++'s (the change's frame composes, the next
-    // starts the animation): three frames where the C++ advanced two.
+    // M15 as 1.4: the label sits over half of the icon's room without one, slides aside as the check mark grows in.
+    // Compose's animations start a frame after the change (the change's frame composes, the next starts the
+    // animation): three frames.
     let picked = mutable_state_of(0);
     let scheme = Rc::new(Cell::new(light_color_scheme()));
     let (p, sc) = (picked.clone(), scheme.clone());
@@ -158,13 +158,13 @@ fn segmented_buttons_as_compose_1_4() {
     assert!(near(text_bounds(&rule, "Bir").center().x, one.center().x, 13.5));
 }
 
-// ---- C++ segmented_buttons_keep_48_dp_of_room_and_draw_40 -------------------------------------------------------
+// ---- segmented_buttons_keep_48_dp_of_room_and_draw_40 -----------------------------------------------------------
 
 fn segmented_buttons_keep_48_dp_of_room_and_draw_40() {
     // M15: each segment is a Surface keeping 48 dp of room to touch it (the row 48 tall), drawn 40 tall in the middle.
-    // Compose's semantics bounds of a segment are its selectable's (the 40 dp container; the C++ said 48). Each
-    // segment draws its own outline (the C++ drew one around the row and 1 dp separators): the first rounded at its
-    // start, the last at its end, overlapping their neighbours by the outline's width (spacedBy(-1 dp)).
+    // Compose's semantics bounds of a segment are its selectable's (the 40 dp container). Each segment draws its own
+    // outline: the first rounded at its start, the last at its end, overlapping their neighbours by the outline's width
+    // (spacedBy(-1 dp)).
     let picked = mutable_state_of(0);
     let room = mutable_state_of(48.0f32);
     let cs = light_color_scheme();
@@ -219,12 +219,11 @@ fn segmented_buttons_keep_48_dp_of_room_and_draw_40() {
     assert!(near(bounds(&rule, "satır").height(), 40.0, 0.01));
 }
 
-// ---- C++ multi_choice_segmented_buttons_toggle_each_and_tell_their_roles ---------------------------------------
+// ---- multi_choice_segmented_buttons_toggle_each_and_tell_their_roles -------------------------------------------
 
 fn multi_choice_segmented_buttons_toggle_each_and_tell_their_roles() {
-    // M15: a toggleable segment is the Surface's toggleable, which sets no role (the C++ told a checkbox) — its
-    // state is its toggleable state; a selectable one a radio button, in a selectable group. M15's check mark has no
-    // description.
+    // M15: a toggleable segment is the Surface's toggleable, which sets no role — its state is its toggleable state; a
+    // selectable one a radio button, in a selectable group. M15's check mark has no description.
     let walk = mutable_state_of(true);
     let bike = mutable_state_of(false);
     let period = mutable_state_of(0);
@@ -306,15 +305,15 @@ fn multi_choice_segmented_buttons_toggle_each_and_tell_their_roles() {
     assert_eq!(canvas.colors[araba], faded(light_color_scheme().on_surface, 0.38));
 }
 
-// (C++ segmented_buttons_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
+// (segmented_buttons_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
 
-// ---- C++ chips_radio_buttons_and_segments_select: its segments --------------------------------------------------
+// ---- chips_radio_buttons_and_segments_select: its segments ------------------------------------------------------
 
 fn chips_radio_buttons_and_segments_select() {
-    // The C++ test's SingleChoiceSegmentedButtonRow (its radio buttons are WP2's: tests/controls.rs, same name; its
+    // The test's SingleChoiceSegmentedButtonRow (its radio buttons are WP2's: tests/controls.rs, same name; its
     // FilterChip the chips', kompoz-material3/tests/containers.rs's FilterChip tests). M15's check mark has no
-    // description (the C++'s said "Selected"): it is told by being drawn. Compose's segment bounds are its
-    // container's, as wide as a third of 300 dp with the outlines overlapping.
+    // description: it is told by being drawn. Compose's segment bounds are its container's, as wide as a third of 300
+    // dp with the outlines overlapping.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let segment = remember(|| mutable_state_of(0));
         Column(move || {

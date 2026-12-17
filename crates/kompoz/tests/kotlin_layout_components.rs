@@ -1,5 +1,5 @@
 //! (stage 16 C2) Reorderable lists and grids, split panes, trees and data tables in Kotlin's syntax, as their users
-//! write them: the C++ Kompoz's kompozable tests (kompozable_tests.cpp: `reorderable_lazy_list_as_compose_apps_write_it`,
+//! write them (`reorderable_lazy_list_as_compose_apps_write_it`,
 //! `reorderable_column_as_compose_apps_write_it`, `reorderable_grid_as_compose_apps_write_it`,
 //! `split_pane_as_compose_multiplatform_writes_it`, `lazy_tree_as_jewel_writes_it`,
 //! `data_table_as_compose_data_table_writes_it`). The same behaviour the crates' own tests check in Rust.

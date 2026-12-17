@@ -1,11 +1,11 @@
-//! Material Expressive's button groups as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's
+//! Material Expressive's button groups as Compose's material3 (1.6.0-alpha01) has them:
 //! button_group_grows_the_held_button_and_squeezes_its_neighbours, button_group_puts_what_does_not_fit_into_a_menu
-//! and connected_button_group_rounds_the_outer_ends_and_the_checked_one (with Compose's values where the C++ had its
-//! own, said at each; layout_is_in_whole_pixels_as_composes, its ButtonGroup part with it, is whole in cross_area.rs;
+//! and connected_button_group_rounds_the_outer_ends_and_the_checked_one (layout_is_in_whole_pixels_as_composes,
+//! its ButtonGroup part with it, is whole in cross_area.rs;
 //! expressive_buttons_take_compose_named_arguments is in both syntaxes in crates/kompoz/tests/named_forms.rs),
 //! Compose's behaviour (weights, alignment, compression limits, the defaults, the overflow indicator, the menu state)
 //! and the 5 samples of 1.6's ButtonGroupSamples.kt. 1.6 removed the content overload (`ButtonGroup(modifier, …,
-//! content)`, the C++'s way of composing the buttons as written): buttons of one's own are custom items, as 1.6's
+//! content)`, composing the buttons as written): buttons of one's own are custom items, as 1.6's
 //! ButtonGroupWithCustomItemSample. Density 1 unless said: dp are px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -162,10 +162,10 @@ fn settle(rule: &KompozTestRule) {
     rule.advance_time_by(100);
 }
 
-// ---- The C++'s tests -------------------------------------------------------------------------------------------
+// ---- Growing, squeezing, overflow, connected groups ------------------------------------------------------------
 
 fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
-    // The C++'s test, its buttons custom items (the C++'s ButtonGroup composed its content as written). Compose's
+    // The buttons are custom items. Compose's
     // semantics bounds of a button are its clickable container's (40 dp, 4 dp into its 48 of room). The growth here
     // (15% of a button's width, half from each side for the middle one) stays under 1.6's compression limits (a
     // neighbour's content padding's end, 24 dp).
@@ -227,14 +227,13 @@ fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
             && near(at("b").width(), b0.width() - extra, 1.0)
             && same_rect(at("c"), c0)
     );
-    // Squeezed narrower than its label and padding: Compose's button keeps its padding, so the label wraps (the
-    // C++'s gave the padding up, the label on one line) and the button grows taller with it (the C++'s kept its
-    // height); the label stays centered.
+    // Squeezed narrower than its label and padding: Compose's button keeps its padding, so the label wraps and the
+    // button grows taller with it; the label stays centered.
     let line = text_bounds(&rule, "Önceki").height();
     let label = text_bounds(&rule, "Oynat");
     assert!(label.height() > line, "wrapped: {label:?}");
     assert!(near(label.left - at("b").left, at("b").right - label.right, 0.51), "centered: {label:?} {:?}", at("b"));
-    // A fixed width too: the label wraps inside (the C++'s 22 wide on one line).
+    // A fixed width too: the label wraps inside.
     let narrow = text_bounds(&rule, "Dar");
     assert!(narrow.height() > line && narrow.left > 10.0, "{narrow:?}");
     release(&rule, a0.center());
@@ -282,8 +281,7 @@ fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
     release(&extreme, alone.center());
     extreme.advance_time_by(500);
     let (big0, small0, kutu) = (in_("büyük"), in_("küçük"), in_("kutu"));
-    // The group places its items at the top by default (the C++'s centered them: 8 dp down in the 64 dp row); the
-    // container 4 dp into its 48 dp of room. 4 dp apart.
+    // The group places its items at the top by default; the container 4 dp into its 48 dp of room. 4 dp apart.
     assert!(near(small0.top, kutu.top + 4.0, 0.01) && near(small0.left - big0.right, 4.0, 0.01), "{small0:?} {kutu:?}");
     press(&extreme, big0.center());
     extreme.advance_time_by(500);
@@ -293,14 +291,14 @@ fn button_group_grows_the_held_button_and_squeezes_its_neighbours() {
     assert!(big0.width() * 0.6 > 24.0, "{big0:?}");
     assert!(near(in_("küçük").width(), small0.width() - 24.0, 1.0) && same_rect(in_("kutu"), kutu));
     assert!(near(in_("büyük").width(), big0.width() + 24.0, 1.0), "{:?}", in_("büyük"));
-    // (the label, given 24 dp less than its width, wraps: Compose's button keeps its paddings, the C++'s didn't)
+    // (the label, given 24 dp less than its width, wraps: Compose's button keeps its paddings)
     let wrapped = text_bounds(&extreme, "Oynat");
     assert!(wrapped.width() > 0.0 && in_("küçük").height() > small0.height(), "{wrapped:?} {:?}", in_("küçük"));
 }
 
 fn button_group_puts_what_does_not_fit_into_a_menu() {
-    // The C++'s test on M15's ButtonGroup (items, the default overflow indicator). The C++'s menu showed a check mark
-    // ("Selected") by a checked toggle; M15's menu item of a toggleable item is a plain item of its label (and icon).
+    // On M15's ButtonGroup (items, the default overflow indicator). M15's menu item of a toggleable item is a plain
+    // item of its label (and icon), no check mark.
     let log = Rc::new(RefCell::new(Vec::<&'static str>::new()));
     let cut = mutable_state_of(false);
     let width = mutable_state_of(400.0f32);
@@ -357,7 +355,7 @@ fn button_group_puts_what_does_not_fit_into_a_menu() {
 }
 
 fn connected_button_group_rounds_the_outer_ends_and_the_checked_one() {
-    // The C++'s test: a connected group of toggle buttons in a Row (as M15's connected samples; 1.6's are in a FlowRow).
+    // A connected group of toggle buttons in a Row (as M15's connected samples; 1.6's are in a FlowRow).
     let r = Size::new(100.0, 40.0);
     let radii = |shape: &Arc<dyn Shape>, direction: LayoutDirection| -> [f32; 4] {
         match shape.create_outline(r, direction, &Density::new(1.0, 1.0)) {
@@ -437,7 +435,7 @@ fn connected_button_group_rounds_the_outer_ends_and_the_checked_one() {
     assert!(same_corners(look("Gün"), [20.0; 4]) && same_corners(look("Hafta"), [8.0; 4])); // corner by corner, back again
 }
 
-// (C++ expressive_buttons_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
+// (expressive_buttons_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
 
 // ---- Compose's behaviour ---------------------------------------------------------------------------------------
 

@@ -1,5 +1,5 @@
 // Gestures in a Kotlin file of its own (kompoz_file!), as Compose writes them: a 2D draggable caught at once and a
-// 2D scrollable of its state's value (kompozable_tests.cpp's DrawingForms), a transformable that pans only once
+// 2D scrollable of its state's value (a sample app's DrawingForms), a transformable that pans only once
 // zoomed, and a drag and drop source carrying text to a target given from Rust.
 package com.example.gestures
 

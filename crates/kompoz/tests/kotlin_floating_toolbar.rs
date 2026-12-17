@@ -1,8 +1,8 @@
 //! Material's floating toolbars in Kotlin's syntax: material3 1.5's FloatingToolbarSamples from a `.kt` file
-//! (kompoz_file!) and the C++ Kompoz's floating toolbar test written as a Compose user writes it, with the floating
-//! toolbar of its kompozable_tests.cpp's Navigation source, each composed and used as a user does. Checked as
-//! crates/kompoz-material3/tests/floating_toolbar.rs checks them (M15's values; the differences from the C++'s said
-//! there). Density 1: dp are px; the viewport is 400 × 800 unless said.
+//! (kompoz_file!) and the floating toolbar test written as a Compose user writes it, with the floating toolbar of a
+//! sample app's Navigation source, each composed and used as a user does. Checked as
+//! crates/kompoz-material3/tests/floating_toolbar.rs checks them (M15's values). Density 1: dp are px; the viewport
+//! is 400 × 800 unless said.
 
 #![allow(non_snake_case, non_upper_case_globals, unused_variables)]
 
@@ -59,14 +59,14 @@ fn moved(rule: &KompozTestRule, tag: &str) -> Rect {
         .get_unclipped_bounds_in_root()
 }
 
-// ==== the C++ Kompoz's ===============================================================================================
-// kompoz_tests.cpp's floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll (kompozable_tests.cpp
-// has no source for it) and the HorizontalFloatingToolbar of kompozable_tests.cpp's Navigation (2849-2899; the whole
+// ==== the components' tests ==========================================================================================
+// floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll and the HorizontalFloatingToolbar of
+// the sample app's Navigation (the whole
 // source, with its tabs and FAB menu, and its test tabs_and_fab_menu_as_compose_writes_them are in
 // kotlin_expressive_buttons.rs).
 
 kompoz! {
-    // (the C++'s `action`: a 48 dp action)
+    // (`action`: a 48 dp action)
     @Kompozable
     fun Action(tag: String) {
         Box(Modifier.size(48.dp).testTag(tag))
@@ -94,7 +94,7 @@ kompoz! {
         }
     }
 
-    // (the C++'s second page: toolbars leaving as the list scrolls)
+    // (the second page: toolbars leaving as the list scrolls)
     @Kompozable
     fun LeavingToolbars() {
         val kept = FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.Bottom)
@@ -128,7 +128,7 @@ kompoz! {
         }
     }
 
-    // Navigation's floating toolbar as the C++ wrote it, on its own (its text without the tab and the FAB menu's pick;
+    // Navigation's floating toolbar as written, on its own (its text without the tab and the FAB menu's pick;
     // the whole Navigation is kotlin_expressive_buttons.rs's).
     @Kompozable
     fun NavigationToolbar() {
@@ -143,8 +143,8 @@ kompoz! {
     }
 }
 
-/// The C++ test (M15's values: the FAB toolbar keeps its toolbar's room, its FAB 80 dp collapsed and 56 dp expanded,
-/// in the primary container).
+/// The toolbar test (M15's values: the FAB toolbar keeps its toolbar's room, its FAB 80 dp collapsed and 56 dp
+/// expanded, in the primary container).
 fn floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll() {
     let rule = KompozTestRule::new(SideActions);
     let cs = light_color_scheme();
@@ -185,7 +185,7 @@ fn floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll() 
     assert!(same_rect(bounds(&page, "sayfa"), shown) && same_rect(bounds(&page, "yan"), beside));
 }
 
-/// The C++'s `tabs_and_fab_menu_as_compose_writes_them`, its toolbar part: "Daha" expands the toolbar, showing its
+/// `tabs_and_fab_menu_as_compose_writes_them`, its toolbar part: "Daha" expands the toolbar, showing its
 /// leading "Beğen".
 fn navigation_toolbar_as_compose_writes_it() {
     let rule = KompozTestRule::new(NavigationToolbar);
@@ -343,7 +343,7 @@ fn horizontal_floating_toolbar_as_scaffold_fab_sample() {
 fn main() {
     common::run(&[
         // ==== floating toolbar ====
-        // (the C++ Kompoz's)
+        // (the components' tests)
         (
             "floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll",
             floating_toolbar_shows_its_side_actions_when_expanded_and_leaves_on_scroll,

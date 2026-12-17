@@ -1,7 +1,7 @@
 //! Lazy lists in Kotlin's syntax, as a Compose user writes them: `LazyColumn { item { … }; items(n) { i -> … } }`,
 //! `items(list, key = { it.id })`, `itemsIndexed`, `stickyHeader`, a list over a `mutableStateListOf`, and
-//! `rememberLazyListState()` scrolled by `animateScrollToItem` in a coroutine (kompozable_tests.cpp 630, 682, 2581,
-//! 2773), through `kompoz!`; and in a `.kt` file (kompoz_file!) a snapping LazyRow, items that animate and fill a
+//! `rememberLazyListState()` scrolled by `animateScrollToItem` in a coroutine, through
+//! `kompoz!`; and in a `.kt` file (kompoz_file!) a snapping LazyRow, items that animate and fill a
 //! fraction of the list, a state read through `layoutInfo`. The same lists crates/kompoz-foundation/tests/lazy.rs
 //! checks in Rust.
 
@@ -25,7 +25,7 @@ pub struct Mail {
 }
 
 kompoz! {
-    // kompozable_tests.cpp 630: a header item and the mails with their indices.
+    // A header item and the mails with their indices.
     @Kompozable
     fun Inbox(mails: List<Mail>) {
         LazyColumn(modifier = Modifier.height(300.dp)) {
@@ -42,7 +42,7 @@ kompoz! {
         Text("${row.label}:$taps", modifier = Modifier.clickable { taps++ })
     }
 
-    // kompozable_tests.cpp 682: an item's state follows its key when the list changes.
+    // An item's state follows its key when the list changes.
     @Kompozable
     fun KeyedList(rows: List<Row2>) {
         LazyColumn(modifier = Modifier.height(400.dp)) {
@@ -52,7 +52,7 @@ kompoz! {
         }
     }
 
-    // kompozable_tests.cpp 2581: a list of things to do over a state list, toggled by a click.
+    // A list of things to do over a state list, toggled by a click.
     data class Todo(val id: Int, val title: String, val done: Boolean = false)
 
     @Kompozable
@@ -71,7 +71,7 @@ kompoz! {
         }
     }
 
-    // kompozable_tests.cpp 2773: a lazy list over a state list, shuffled and refilled.
+    // A lazy list over a state list, shuffled and refilled.
     @Kompozable
     fun Tasks() {
         val tasks = remember { mutableStateListOf(1, 2, 3) }
