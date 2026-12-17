@@ -1,4 +1,4 @@
-//! The hardware layer on Metal (macOS, iOS), as the C++ Kompoz's `metal_device.mm`, through objc2's bindings of
+//! The hardware layer on Metal (macOS, iOS), through objc2's bindings of
 //! Metal and QuartzCore. Metal's clip space has y up ([`Device::clip_y_down`] false: the renderer's projection isn't
 //! flipped) and its textures their top row first, as uploads and the renderer have them: nothing else is flipped.
 //!

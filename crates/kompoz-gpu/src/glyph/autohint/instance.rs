@@ -15,7 +15,7 @@ use skrifa::raw::types::GlyphId;
 use std::sync::{Arc, OnceLock};
 
 /// Layout tables extend style coverage beyond the character map as FreeType does with HarfBuzz (the FreeType the
-/// C++ Kompoz's goldens were made with is built with it).
+/// text goldens were made with is built with it).
 pub(crate) const SHAPER_MODE: ShaperMode = ShaperMode::BestEffort;
 
 /// What an outline is hinted for: FreeType's load targets.

@@ -16,7 +16,7 @@ AF_CONFIG_OPTION_INDIC defined, AF_CONFIG_OPTION_CJK_BLUE_HANI_VERT not.
 The character ranges are flattened as FreeType assigns them (afglobal.c's af_face_globals_compute_style_coverage):
 styles in order, a character taking the first style whose script's base ranges hold it, marked non-base when its
 script's non-base ranges hold it too. Then FreeType 2.15.0's changes to its ranges are applied (FREETYPE_2_15
-below): the C++ Kompoz's goldens were made with FreeType 2.15.0, whose sources aren't at hand; its ranges were read
+below): the text goldens were made with FreeType 2.15.0, whose sources aren't at hand; its ranges were read
 from the system library's style map (the `glyph-to-script-map` property) of fonts mapping every code point of
 planes 0 to 16 to a glyph of its own, which differs from 2.14.3's only there.
 

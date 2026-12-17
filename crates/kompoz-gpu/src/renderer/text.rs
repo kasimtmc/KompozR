@@ -1,9 +1,9 @@
-//! Text (C++'s drawText, drawTextBrush, drawTextShadow and the atlas's upload in flush): a run's glyphs rasterized
+//! Text: a run's glyphs rasterized
 //! into the glyph atlas (the glyph module's cache), each a GLYPH primitive sampling its page, white plus alpha tinted
 //! by the paint, color glyphs as they are; under a transform that enlarges it, laid out that many times bigger; a
 //! shadow from pre-blurred glyphs.
 //!
-//! The atlas's pages are RGBA8 textures, as C++'s: a coverage page's texels go up as white with the coverage for
+//! The atlas's pages are RGBA8 textures: a coverage page's texels go up as white with the coverage for
 //! alpha (what the shader reads of a glyph that takes the paint), a color page's as they are (straight alpha).
 
 use super::{Inputs, Renderer};
@@ -13,7 +13,7 @@ use crate::shaders::{GLYPH, Prim};
 use kompoz_graphics::{Brush, Color, Offset, Rect};
 use kompoz_ui::graphics_context::TextDraw;
 
-/// The glyphs (C++'s TextSource: the fonts read, the glyphs rasterized onto the atlas), the atlas's pages on the
+/// The glyphs (the fonts read, the glyphs rasterized onto the atlas), the atlas's pages on the
 /// GPU by page index, and the quads of the text being drawn.
 #[derive(Default)]
 pub(super) struct TextState {
@@ -22,12 +22,12 @@ pub(super) struct TextState {
     pub(super) quads: Vec<GlyphQuad>,
 }
 
-/// Px each way a glyph may be at most when laid out bigger under a transform (C++'s 384 px a font size).
+/// Px each way a glyph may be at most when laid out bigger under a transform (384 px a font size).
 const MOST_ENLARGED: f32 = 384.0;
 
 /// How many times bigger than its pixels text of `font_px` px is laid out under a transform that enlarges it by
 /// `enlarged`: as much, unless its glyphs would no longer fit on the atlas (then they are enlarged after, a little
-/// soft). C++'s textScale.
+/// soft).
 fn text_scale(enlarged: f32, font_px: f32) -> f32 {
     enlarged.min(1.0f32.max(MOST_ENLARGED / font_px.max(1.0)))
 }
@@ -39,7 +39,7 @@ fn straight8(color: Color) -> [u8; 4] {
 }
 
 impl Renderer {
-    /// How many glyphs were rasterized onto the atlas so far (C++'s `rasterized`: KOMPOZ_PROFILE's count).
+    /// How many glyphs were rasterized onto the atlas so far (KOMPOZ_PROFILE's count).
     pub fn glyphs_rasterized(&self) -> usize {
         self.text.glyphs.rasterized()
     }
@@ -93,8 +93,8 @@ impl Renderer {
         self.text.glyphs.end_frame();
     }
 
-    /// `text`'s glyphs laid out from (x, y) (the target's px) `k` times bigger, a shadow's blurred, into the quads
-    /// (C++'s TextSource::layout); whether there are any.
+    /// `text`'s glyphs laid out from (x, y) (the target's px) `k` times bigger, a shadow's blurred, into the quads;
+    /// whether there are any.
     fn lay_out(
         &mut self,
         text: &TextDraw,
@@ -158,7 +158,7 @@ pub(super) fn draw_text(r: &mut Renderer, text: &TextDraw, color: Color) {
 /// Text painted with `brush` over `brush_area`.
 pub(super) fn draw_text_brush(r: &mut Renderer, text: &TextDraw, brush: &Brush, brush_area: Rect) {
     let (x, y, k) = r.text_origin(text);
-    // (A COLR glyph's foreground: FreeType's opaque black, which C++ drew text with a brush in.)
+    // (A COLR glyph's foreground under a brush: FreeType's opaque black.)
     if r.lay_out(text, (x, y), k, None, [0, 0, 0, 255]) {
         let paint = r.painted(brush, brush_area, 1.0, k);
         r.glyphs(&paint, k);

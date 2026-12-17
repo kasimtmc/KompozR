@@ -1,9 +1,9 @@
-//! Text for the GPU tests as the C++ Kompoz's tests drew it (its FontSystem's layout): the bundled Noto Sans
+//! Text for the GPU tests laid out as the golden pictures have it: the bundled Noto Sans
 //! (tests/fonts: Regular, Medium, Bold), shaped by kompoz-text's HarfBuzz backend (harfrust) at a whole number of
 //! pixels (`round(size · scale)`, FreeType's size), each glyph's advance, kerning and offsets in 64ths of a pixel as
 //! HarfBuzz's FreeType font rounds them (advances from FreeType, GPOS in HarfBuzz's scale: a pen landing on half a
-//! pixel goes the way it went for C++), letter spacing after each cluster (C++'s, not Android's half before and half
-//! after).
+//! pixel goes the way it goes in the pictures), letter spacing after each cluster (as in the pictures, not Android's
+//! half before and half after).
 
 use kompoz_graphics::{Density, Offset, Rect, Size};
 use kompoz_text::font::{FontFamilyResolverImpl, FontId};
@@ -12,7 +12,7 @@ use kompoz_text::style::TextMotion;
 use kompoz_text::*;
 use std::rc::Rc;
 
-/// A font as C++'s tests gave one (Font{size}, its weight and letter spacing set): dp.
+/// A font as the tests give one (its size, weight and letter spacing): dp.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Font {
     pub size: f32,
@@ -110,7 +110,7 @@ impl HbFt {
 }
 
 /// `text` (one line, left to right) in `font` with its baseline starting at `baseline` (dp), at `scale` px per dp:
-/// what C++'s drawText(text, baseline, font, …) drew, as a TextDraw in px.
+/// as a TextDraw in px.
 pub fn text_at(text: &str, baseline: Offset, font: Font, scale: f32) -> TextDraw {
     RESOLVER.with(|resolver| {
         let px = (font.size * scale).round().max(1.0);

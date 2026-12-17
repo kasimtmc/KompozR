@@ -1,4 +1,4 @@
-//! What text and frames come to (the C++ Kompoz's checks of them): everything drawn through a transform is what is
+//! What text and frames come to: everything drawn through a transform is what is
 //! drawn without it, moved, turned or enlarged; each kind of primitive draws the same pixels alone as among the
 //! others; a kept frame that only what changed is drawn into (its scrolled content moved, not drawn again) is the
 //! frame drawn afresh; a kept frame blitted onto a window's image is its texels, turned as the display is.

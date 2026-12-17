@@ -1,4 +1,4 @@
-//! The device's memory, our own (what AMD's Vulkan Memory Allocator did for the C++ Kompoz): a memory type chosen
+//! The device's memory, our own allocator (what AMD's Vulkan Memory Allocator does for others): a memory type chosen
 //! for what a resource is for, 4 MB blocks per memory type and tiling shared by the resources that fit (first fit,
 //! free ranges merging again), a memory of its own for a resource over half a block or whose driver prefers it so,
 //! host-visible memories mapped once for good, an emptied block kept as a spare per type, and the device's count of

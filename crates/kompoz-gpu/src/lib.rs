@@ -1,4 +1,4 @@
-//! KompozR's GPU renderer (C++ Kompoz's platform/gpu): the device layer ([`device`]: the little of a graphics API the
+//! KompozR's GPU renderer: the device layer ([`device`]: the little of a graphics API the
 //! renderer needs, on Vulkan with our own memory allocator, on Metal and on WebGPU), the shaders every backend draws
 //! with ([`shaders`]: compiled from Slang by `cargo xtask shaders`, and what they read laid out as they read it), a
 //! path's geometry in the target's pixels ([`path`]: curves cut into lines, strokes into outlines, projected, as edges

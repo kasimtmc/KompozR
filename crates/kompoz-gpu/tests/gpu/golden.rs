@@ -1,4 +1,4 @@
-//! Scenes against their pictures in tests/golden, as the C++ Kompoz's `matchesGolden` (kompoz_gpu::golden): every
+//! Scenes against their pictures in tests/golden (kompoz_gpu::golden): every
 //! pixel within 3 of the picture in every channel (GPUs round a little differently). What differs is written beside
 //! the picture to look at: `<name>.actual.png`, and `<name>.diff.png` (the pixels off by more than 3 in red over the
 //! picture, faded).

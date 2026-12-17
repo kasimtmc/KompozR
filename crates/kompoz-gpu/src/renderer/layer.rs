@@ -1,4 +1,4 @@
-//! Layers (C++'s pushLayer, popLayer, pushOutlineLayer, keyLayer, acquire and the pool): what is drawn between
+//! Layers: what is drawn between
 //! push_layer and pop_layer goes into a texture of its own, in the parent's pixels before the parent's transform
 //! times its resolution (the transform's scale, so that what it enlarges stays sharp), then is composited as a LAYER
 //! primitive: cut to its rounded rect (or, an outline layer, to a path's coverage), faded, through the layer's

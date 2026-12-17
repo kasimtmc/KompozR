@@ -56,7 +56,7 @@ impl FixedMatrix {
     pub const IDENTITY: FixedMatrix = FixedMatrix { xx: 0x10000, xy: 0, yx: 0, yy: 0x10000 };
 
     /// The matrix of these factors, each cut to 16.16 as C's conversion of `f · 65536` to an integer cuts it
-    /// (towards zero: what C++'s `FT_Fixed(f * 65536)` gave FreeType).
+    /// (towards zero: what `FT_Fixed(f * 65536)` gives FreeType).
     pub fn from_f32(xx: f32, xy: f32, yx: f32, yy: f32) -> FixedMatrix {
         let fixed = |v: f32| (v * 65536.0) as i64;
         FixedMatrix { xx: fixed(xx), xy: fixed(xy), yx: fixed(yx), yy: fixed(yy) }

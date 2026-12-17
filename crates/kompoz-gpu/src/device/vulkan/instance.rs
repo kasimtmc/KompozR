@@ -229,7 +229,7 @@ fn pci_gpus() -> PciGpus {
     gpus
 }
 
-/// Before the process's first instance (C++'s `keepOffloadDriverOut`): an Optimus GPU's driver left out of it
+/// Before the process's first instance: an Optimus GPU's driver left out of it
 /// unless it may draw (Discrete, `KOMPOZ_GPU_DEVICE`) or the loader's drivers are the user's to choose. Loaded,
 /// NVIDIA's wakes its sleeping GPU as the instance is made and again as it goes or the process ends (some 2 s each),
 /// though the integrated GPU draws. Through the loader's own filter, set for the process once, before the loader
@@ -256,7 +256,7 @@ fn keep_offload_driver_out() {
 }
 
 /// A GPU with Vulkan 1.1 and a queue that draws (and presents to the surface, if there is one): the one
-/// `KOMPOZ_GPU_DEVICE` names part of, else as the app's [`GpuPriority`] says (C++'s b96a026): Auto, the one the
+/// `KOMPOZ_GPU_DEVICE` names part of, else as the app's [`GpuPriority`] says: Auto, the one the
 /// screen is on where Linux tells, else an integrated one (it saves power), else a discrete one; Discrete, a discrete
 /// one, else an integrated one; Integrated, an integrated one, else a discrete one; else any, a CPU's last.
 pub(super) fn pick_physical_device(instance: &Instance) -> Option<Choice> {

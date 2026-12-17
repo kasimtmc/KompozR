@@ -1,4 +1,4 @@
-//! Submitting what was recorded (C++'s Renderer::flush, drawMasks, execute): the glyphs, the white texel and the
+//! Submitting what was recorded: the glyphs, the white texel and the
 //! frame's table uploaded, the paths' coverage drawn into the masks, then each pass; and the pipelines its batches
 //! are drawn with, made once each (a variant of the shader for what a batch needs, the whole shader where the driver
 //! can't make one), made ahead on a thread of their own from the list of those an app's earlier runs made.

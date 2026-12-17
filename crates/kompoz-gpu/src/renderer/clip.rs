@@ -1,4 +1,4 @@
-//! Clips (C++'s pushClip, pushClipRoundRect, pushClipPath, clipRow, clearOfClips): an axis-aligned rect is the
+//! Clips: an axis-aligned rect is the
 //! scissor, its edges at the nearest pixel; a rect turned or in perspective, a rounded rect, what is outside one, and
 //! a path are a chain of clip elements the fragment shader cuts each primitive's coverage by (clipCoverage), from a
 //! row of the frame's table; a path's polygons go into the coverage mask, in the same generation as the primitives
@@ -129,7 +129,7 @@ pub(super) fn push_clip(r: &mut Renderer, rect: Rect) {
             let mut chain = ClipChain::default();
             if let Some(outer) = clip.chain {
                 chain.elements = r.clip_chains[outer].elements.clone();
-                chain.paths = r.clip_chains[outer].paths; // (its paths too, as push_chain's: C++ left them out here)
+                chain.paths = r.clip_chains[outer].paths; // (its paths too, as push_chain's)
             }
             chain.elements.push(ClipElement {
                 rect: [x0, y0, x1, y1],

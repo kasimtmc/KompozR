@@ -1,6 +1,5 @@
-//! Text shadows' glyphs: coverage blurred on the CPU as the C++ Kompoz blurred it (raster.hpp's blurCoverage, used
-//! by font_system.cpp's blurredGlyph): a Gaussian of Skia's sigma for the blur radius, made of three box blurs each
-//! way, over the coverage padded by three sigma.
+//! Text shadows' glyphs: coverage blurred on the CPU: a Gaussian of Skia's sigma for the blur radius, made of three box
+//! blurs each way, over the coverage padded by three sigma.
 
 use super::raster::Coverage;
 
@@ -63,7 +62,7 @@ pub fn blur_coverage(a: &mut [f32], width: usize, height: usize, sigma: f32) {
     }
 }
 
-/// `coverage` blurred by `radius` px (a whole number, as C++ rounded it): padded by three sigma each way, blurred,
+/// `coverage` blurred by `radius` px (a whole number): padded by three sigma each way, blurred,
 /// rounded back to bytes. As it is for a radius of 0 or nothing to blur.
 pub fn blurred(coverage: &Coverage, radius: u32) -> Coverage {
     if radius == 0 || coverage.is_empty() {

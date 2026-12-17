@@ -1,6 +1,5 @@
 //! The primitives drawn as one quad each, covered exactly by their distance in the fragment shader: rounded rects
-//! filled (with a color or a gradient) and stroked, lines, arcs, and rounded rects' shadows (C++'s fillRoundRect,
-//! strokeRoundRect, drawLine, drawArc, drawShadow, fillGradient).
+//! filled (with a color or a gradient) and stroked, lines, arcs, and rounded rects' shadows.
 
 use super::{Inputs, Renderer, paint::premultiplied};
 use crate::shaders::{ARC, FILL, LINE, Prim, SHADOW, STROKE};

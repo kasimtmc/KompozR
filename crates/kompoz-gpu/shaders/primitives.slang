@@ -1,4 +1,4 @@
-// Kompoz's 2D primitives, one quad each, drawn by one pipeline: rounded rects filled and stroked,
+// KompozR's 2D primitives, one quad each, drawn by one pipeline: rounded rects filled and stroked,
 // lines, arcs, shadows, glyphs, images and layers. Each instance says what it is; the fragment
 // shader works out how much of each pixel the shape covers from its distance to the shape's edge,
 // so edges are anti-aliased exactly at any scale or rotation.
@@ -411,7 +411,7 @@ float4 paintOne(float2 p, float2 gx, float2 gy, float4 color, float4 paint, floa
     return float4(straight.rgb * straight.a, straight.a) * color.a * shown;
 }
 
-// --- Blend modes (BlendMode's order), as blend() in graphics.cpp works them out ---------------
+// --- Blend modes (BlendMode's order), as kompoz-graphics' blend() works them out ---------
 
 float lum(float3 c) { return dot(c, float3(0.3, 0.59, 0.11)); }
 float3 clipColor(float3 c) {

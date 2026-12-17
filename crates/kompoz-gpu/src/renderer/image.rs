@@ -1,4 +1,4 @@
-//! Images (C++'s imageTexture, drawImage, drawImageMask, drawIntoBitmap, readBackBitmap, releaseBitmaps): a bitmap's
+//! Images: a bitmap's
 //! texture, made from its pixels premultiplied (so that what filtering mixes is weighed by how much of it there is,
 //! as Skia samples: a transparent pixel's color doesn't bleed into its neighbors), 8 bits a channel or half floats
 //! (F16), mipmapped where it is sampled so; kept while the bitmap holds what it held; drawn as an IMAGE primitive,
@@ -1023,7 +1023,7 @@ impl Renderer {
 }
 
 /// What draws into bitmaps on the GPU (kompoz-ui's [`BitmapRenderer`], set with
-/// [`set_bitmap_renderer`](kompoz_ui::draw::set_bitmap_renderer); the C++ Kompoz app's AppBitmaps): the renderer's
+/// [`set_bitmap_renderer`](kompoz_ui::draw::set_bitmap_renderer)): the renderer's
 /// [`draw_into_bitmap`](Renderer::draw_into_bitmap) in a frame of its own between frames, or in the frame going on
 /// (see [`set_in_frame`](RendererBitmaps::set_in_frame)); pixels read back, and released, the same way.
 ///

@@ -1,4 +1,4 @@
-//! Tests of the GPU layer on a real device, as the C++ Kompoz's tests/gpu_tests.cpp: one device made without a
+//! Tests of the GPU layer on a real device: one device made without a
 //! window (drawing only into textures: lavapipe in CI), every test run on it in sequence on this thread, then the
 //! tests that make devices of their own, one after another; each check counted, the run failing if any failed.
 //! What is known exactly is checked as such; scenes are compared with their pictures in tests/golden.

@@ -1,6 +1,6 @@
-//! How a picture is told from its golden one, as the C++ Kompoz's `matchesGolden`: every pixel within 3 of the
+//! How a picture is told from its golden one: every pixel within 3 of the
 //! golden one in every channel (GPUs, and two renderers, round a little differently). The GPU tests match their
-//! scenes against tests/golden with it; the showcase (examples/showcase) its shots against the C++ showcase's.
+//! scenes against tests/golden with it; the showcase (examples/showcase) its shots against their reference shots.
 //! Pictures are RGBA, 4 bytes a pixel, of one size.
 
 /// How far a channel may be off: more is a difference.

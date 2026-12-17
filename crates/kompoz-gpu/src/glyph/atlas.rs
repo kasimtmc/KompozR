@@ -1,4 +1,4 @@
-//! The glyph atlas (the C++ Kompoz's glyph_atlas.hpp): rasterized glyphs packed into pages of pixels kept on the CPU,
+//! The glyph atlas: rasterized glyphs packed into pages of pixels kept on the CPU,
 //! which a renderer uploads to its own textures as they change. Coverage pages (a byte a texel: a glyph that takes
 //! the text's colour, sampled as white with its coverage for alpha) and colour pages (straight-alpha RGBA: an emoji,
 //! drawn as it is).

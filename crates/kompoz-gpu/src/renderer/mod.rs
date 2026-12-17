@@ -1,4 +1,4 @@
-//! The GPU renderer (C++ Kompoz's platform/gpu/renderer): kompoz-ui's GraphicsContext drawn with the device
+//! The GPU renderer: kompoz-ui's GraphicsContext drawn with the device
 //! layer on any of its backends. Every primitive is a quad whose pixels the fragment shader covers exactly from the
 //! shape's distance (shaders/primitives.slang); paths are covered by their edges' area in a coverage mask
 //! (shaders/path.slang); text comes from the glyph atlas.
@@ -17,10 +17,10 @@
 //! Lengths are px, as kompoz-ui's; within a layer the renderer works in the layer's texels (its resolution: a
 //! transform that enlarges it keeps it sharp), and so in a bake.
 //!
-//! Its parts, as C++'s renderer.cpp has them: this module (the state, targets, `add` and the scissor), `submit`
+//! Its parts: this module (the state, targets, `add` and the scissor), `submit`
 //! (flush, the passes, the coverage masks, pipelines and their warming), `prims` (rounded rects, lines, arcs,
 //! shadows), `paint` (colors and gradients, the frame's table), `clip`, `path` (coverage masks, kept paths), `layer`
-//! (layers, their pool, kept layers), `effect`, `stretch` (Android's stretch overscroll, hwui's: not C++'s),
+//! (layers, their pool, kept layers), `effect`, `stretch` (Android's stretch overscroll, hwui's),
 //! `shadow`, `image`, `shader` (image shaders and bakes), `mesh`, `text`, `frame` (frames kept and moved, blits), and
 //! `context` (the GraphicsContext the app draws through, each call handed to its part).
 
@@ -55,7 +55,7 @@ use std::collections::HashMap;
 use std::ops::BitOrAssign;
 use std::rc::Rc;
 
-/// Px: a bigger layer is drawn straight into its target (C++'s kMaxLayer).
+/// Px: a bigger layer is drawn straight into its target.
 const MAX_LAYER: i32 = 4096;
 /// A generation's coverage mask is at least this big each way (px), and at least its target's size.
 const MASK_SIZE: i32 = 2048;
@@ -271,7 +271,7 @@ struct Target {
     anti_alias: Vec<bool>,
 }
 
-/// What a primitive samples and how it goes onto the target (C++'s add() arguments past the primitive): its
+/// What a primitive samples and how it goes onto the target (`add`'s arguments past the primitive): its
 /// textures (none: white), which of them is the coverage mask, texture's sampler; written as it is (`opaque`), or
 /// already in the target's pixels (a path's coverage, a mesh's vertices: the transform not applied again).
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -502,7 +502,7 @@ impl Renderer {
     }
 
     /// The device it draws on.
-    /// What frames are drawn over where nothing opaque covers them: white (C++'s), or a transparent window's
+    /// What frames are drawn over where nothing opaque covers them: white (the default), or a transparent window's
     /// `Color::Transparent` (its pixels left with no alpha where the app draws nothing).
     pub fn set_frame_background(&mut self, color: Color) {
         self.frame_background = color;

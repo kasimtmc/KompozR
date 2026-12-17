@@ -1,4 +1,4 @@
-//! What covers a primitive (C++'s Renderer::painted, paintedShader, shaderRow): its color premultiplied, or a
+//! What covers a primitive: its color premultiplied, or a
 //! gradient whose stops go into a row of the frame's table (RGBA32F, fetched texel by texel), its geometry in the
 //! target's pixels; a shader's paint worked out where each pixel is from the map in the last three texels of its row
 //! (a gradient's, a composite's two paints; an image's and a bake's are [`shader`](super::shader)'s).
@@ -20,7 +20,7 @@ pub(super) fn with_alpha(c: Color, alpha: f32) -> Color {
     Color::new_in(c.red(), c.green(), c.blue(), alpha, c.color_space())
 }
 
-/// A blend mode as the shaders number them (C++'s BlendMode, primitives.slang's blendColors).
+/// A blend mode as the shaders number them (primitives.slang's blendColors).
 pub(super) fn blend_index(mode: BlendMode) -> i32 {
     use BlendMode::*;
     match mode {
