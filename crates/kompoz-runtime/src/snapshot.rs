@@ -1046,6 +1046,27 @@ impl Snapshot {
         }
     }
 
+    /// Runs `block` with what it writes discarded as it returns (KompozR's, doc-hidden): in a mutable snapshot that is
+    /// never applied — what it reads is told to this thread's read observers as ever, states it creates keep their
+    /// first values. For a question that must leave no trace, such as a window's least size asked of its content's
+    /// intrinsics (a layout writing its state as it measures for one would measure the real layout again). In a
+    /// read-only snapshot, where no write could be, `block` runs as it is.
+    #[doc(hidden)]
+    pub fn with_writes_discarded<R>(block: impl FnOnce() -> R) -> R {
+        // SAFETY: the Entered that set it holds it.
+        if unsafe { CURRENT.with(|c| c.get()).as_ref() }.is_some_and(|s| s.read_only) {
+            return block();
+        }
+        struct Discard(MutableSnapshot);
+        impl Drop for Discard {
+            fn drop(&mut self) {
+                self.0.dispose();
+            }
+        }
+        let snapshot = Discard(Snapshot::take_mutable_snapshot(None, None));
+        snapshot.0.enter(block)
+    }
+
     /// Applies the global snapshot: what was written outside any snapshot is told to the apply observers. The
     /// hosts do it at every frame; on the UI thread it also frees what no one reads any more (on any thread, what
     /// no one reads of the states confined to it).

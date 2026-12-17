@@ -13,11 +13,11 @@ use crate::material_theme::MaterialTheme;
 use crate::surface::Surface;
 use kompoz_foundation::layout::{CustomPaddingValues, WindowInsets};
 use kompoz_foundation::prelude::*;
-use kompoz_graphics::{Color, Dp, LayoutDirection};
+use kompoz_graphics::{Color, Dp, IntOffset, IntSize, LayoutDirection};
 use kompoz_runtime::{
     Memoized, MutableState, kompozable, mutable_confined_state_of, named_args, remember, remember_keyed,
 };
-use kompoz_ui::layout::{Placeable, SubcomposeLayout};
+use kompoz_ui::layout::{LocalShownArea, Placeable, ShownArea, SubcomposeLayout, keep_in_shown_area, shown_room};
 use kompoz_ui::{Constraints, Measurable, Modifier};
 use std::fmt;
 use std::rc::Rc;
@@ -143,10 +143,26 @@ fn ScaffoldLayout(
     // `content` and the padding object are the same; here it is kept while `content` is, which is the same.)
     let top_bar_content = slot_content(Memoized::new(top_bar, __kz_id_top_bar));
     let snackbar_content = slot_content(Memoized::new(snackbar, __kz_id_snackbar));
-    let fab_content = slot_content(Memoized::new(fab, __kz_id_fab));
+    // (stage 19, KompozR's own: the button floats over the content, anchored to the bottom — what a window's minimum
+    // from `SmoothScaling` keeps clear of the content it shows whole; a box of the button's size, no node of its own
+    // in the semantics)
+    let fab_content: Rc<dyn Fn()> = Memoized::new(fab, __kz_id_fab).remember(|fab| {
+        Rc::new(move || {
+            let fab = fab.clone();
+            Box(
+                modifier = Modifier.content_role(kompoz_ui::layout::FixedContentRole::Floating),
+                propagate_min_constraints = true,
+                content = move || fab(),
+            );
+        }) as Rc<dyn Fn()>
+    });
     let body_content: Rc<dyn Fn()> = Memoized::new(content, __kz_id_content)
         .remember(move |content| Rc::new(move || content(content_padding.clone())) as Rc<dyn Fn()>);
     let bottom_bar_content = slot_content(Memoized::new(bottom_bar, __kz_id_bottom_bar));
+    // (stage 19, KompozR's own) Where a container shows only part of it (a SmoothScaling's content larger than the
+    // window: `LocalShownArea`), the bars, the button and the snackbar keep to that part — laid out at most as wide,
+    // placed in it as the content scrolls under them.
+    let area: Option<Rc<dyn ShownArea>> = LocalShownArea.current().map(|a| a.0);
     SubcomposeLayout(
         measure_policy = move |scope, constraints| {
             let layout_width = constraints.max_width;
@@ -155,6 +171,11 @@ fn ScaffoldLayout(
             let density = scope.density();
 
             let loose_constraints: Constraints = Constraints { min_width: 0, min_height: 0, ..constraints };
+            let layout = IntSize::new(layout_width, layout_height);
+            let room = shown_room(area.as_deref(), layout);
+            // (what belongs to the window: no wider than the part of it shown)
+            let shown_constraints =
+                Constraints { max_width: room.width.min(loose_constraints.max_width), ..loose_constraints };
 
             // respect only bottom and horizontal for snackbar and fab
             let left_inset = content_window_insets.get_left(&density, layout_direction);
@@ -170,13 +191,13 @@ fn ScaffoldLayout(
 
             let top_bar_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::TopBar, top_bar_content.clone()),
-                loose_constraints,
+                shown_constraints,
             );
             let top_bar_height = max_height(&top_bar_placeables).unwrap_or(0);
 
             let snackbar_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::Snackbar, snackbar_content.clone()),
-                loose_constraints.offset(-left_inset - right_inset, -bottom_inset),
+                shown_constraints.offset(-left_inset - right_inset, -bottom_inset),
             );
             let snackbar_height = max_height(&snackbar_placeables).unwrap_or(0);
             let snackbar_width = max_width(&snackbar_placeables).unwrap_or(0);
@@ -184,7 +205,7 @@ fn ScaffoldLayout(
             // (Kotlin's `fastMapNotNull { measure(…).takeIf { it.height != 0 && it.width != 0 } }`)
             let fab_placeables: Vec<Placeable> = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::Fab, fab_content.clone()),
-                loose_constraints.offset(-left_inset - right_inset, -bottom_inset),
+                shown_constraints.offset(-left_inset - right_inset, -bottom_inset),
             )
             .into_iter()
             .filter(|it| it.height() != 0 && it.width() != 0)
@@ -220,7 +241,7 @@ fn ScaffoldLayout(
 
             let bottom_bar_placeables = measure_all(
                 scope.subcompose_shared(ScaffoldLayoutContent::BottomBar, bottom_bar_content.clone()),
-                loose_constraints,
+                shown_constraints,
             );
             // (none where the bottom bar emits nothing: an empty layout it emits is a bar 0 px tall)
             let bottom_bar_height = max_height(&bottom_bar_placeables);
@@ -267,43 +288,46 @@ fn ScaffoldLayout(
             );
 
             let content_window_insets = content_window_insets.clone();
+            let area = area.clone();
             scope.layout(layout_width, layout_height, move |p| {
+                // (KompozR's own: the place it would have, kept in the part shown)
+                let shown = |it: &Placeable, x: i32, y: i32| {
+                    keep_in_shown_area(
+                        area.as_deref(),
+                        layout,
+                        IntSize::new(it.width(), it.height()),
+                        IntOffset::new(x, y),
+                    )
+                };
                 // (each slot's z index orders their drawing: Compose 1.6's, the order alpha17 placed them in)
                 for it in &top_bar_placeables {
-                    named_args!(p.place(it, 0, 0, z_index = TopBarZIndex));
+                    let at = shown(it, 0, 0);
+                    named_args!(p.place(it, at.x, at.y, z_index = TopBarZIndex));
                 }
                 for it in &body_content_placeables {
                     named_args!(p.place(it, 0, 0, z_index = ContentZIndex));
                 }
                 for it in &snackbar_placeables {
-                    named_args!(p.place(
+                    let at = shown(
                         it,
                         (layout_width - snackbar_width + content_window_insets.get_left(&density, layout_direction)
                             - content_window_insets.get_right(&density, layout_direction))
                             / 2,
                         layout_height - snackbar_offset_from_bottom,
-                        z_index = SnackbarZIndex,
-                    ));
+                    );
+                    named_args!(p.place(it, at.x, at.y, z_index = SnackbarZIndex));
                 }
                 // Explicitly not using placeRelative here as `leftOffset` already accounts for RTL
                 if let (Some(placement), Some(fab_offset_from_bottom)) = (&fab_placement, fab_offset_from_bottom) {
                     for it in &fab_placeables {
-                        named_args!(p.place(
-                            it,
-                            placement.left,
-                            layout_height - fab_offset_from_bottom,
-                            z_index = FabZIndex
-                        ));
+                        let at = shown(it, placement.left, layout_height - fab_offset_from_bottom);
+                        named_args!(p.place(it, at.x, at.y, z_index = FabZIndex));
                     }
                 }
                 // The bottom bar is always at the bottom of the layout
                 for it in &bottom_bar_placeables {
-                    named_args!(p.place(
-                        it,
-                        0,
-                        layout_height - bottom_bar_height.unwrap_or(0),
-                        z_index = BottomBarZIndex
-                    ));
+                    let at = shown(it, 0, layout_height - bottom_bar_height.unwrap_or(0));
+                    named_args!(p.place(it, at.x, at.y, z_index = BottomBarZIndex));
                 }
             })
         },

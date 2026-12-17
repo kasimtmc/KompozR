@@ -504,7 +504,7 @@ impl LayoutModifierNode for TextAnnotatedStringNode {
 
     fn min_intrinsic_width(&mut self, scope: &IntrinsicMeasureScope, _: &dyn IntrinsicMeasurable, _: i32) -> i32 {
         let direction = scope.layout_direction();
-        self.active_layout_cache(scope.density()).min_intrinsic_width(direction)
+        self.active_layout_cache(scope.density()).content_needs_min_width(direction)
     }
     fn min_intrinsic_height(&mut self, scope: &IntrinsicMeasureScope, _: &dyn IntrinsicMeasurable, width: i32) -> i32 {
         let direction = scope.layout_direction();

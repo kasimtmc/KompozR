@@ -1362,10 +1362,16 @@ impl MeasurePolicy for SubcomposeMeasurePolicy {
         }
         panic!("{NoIntrinsicsMessage}")
     }
-    fn max_intrinsic_width(&self, _: &IntrinsicMeasureScope, _: &[&dyn IntrinsicMeasurable], _: i32) -> i32 {
+    fn max_intrinsic_width(&self, _: &IntrinsicMeasureScope, children: &[&dyn IntrinsicMeasurable], h: i32) -> i32 {
+        if super::asking_content_needs() {
+            return children.iter().map(|c| c.max_intrinsic_width(h)).max().unwrap_or(0);
+        }
         panic!("{NoIntrinsicsMessage}")
     }
-    fn max_intrinsic_height(&self, _: &IntrinsicMeasureScope, _: &[&dyn IntrinsicMeasurable], _: i32) -> i32 {
+    fn max_intrinsic_height(&self, _: &IntrinsicMeasureScope, children: &[&dyn IntrinsicMeasurable], w: i32) -> i32 {
+        if super::asking_content_needs() {
+            return children.iter().map(|c| c.max_intrinsic_height(w)).max().unwrap_or(0);
+        }
         panic!("{NoIntrinsicsMessage}")
     }
 }

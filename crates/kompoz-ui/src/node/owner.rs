@@ -165,6 +165,8 @@ pub(crate) struct Owner {
     pub(crate) relaid_out: Cell<u64>,
     /// What runs once the current composition's changes are applied (Compose's `registerOnEndApplyChangesListener`).
     end_apply: RefCell<Vec<Box<dyn FnOnce()>>>,
+    /// What runs once the layout pass has ended (`register_on_layout_completed`).
+    layout_completed: RefCell<Vec<Box<dyn FnOnce()>>>,
     pub(crate) keep_screen_on: Cell<i32>,
     /// How many `secure_window`s are in the tree.
     pub(crate) secure_window: Cell<i32>,
@@ -239,6 +241,7 @@ impl Owner {
             checking: Cell::new(false),
             relaid_out: Cell::new(0),
             end_apply: RefCell::new(Vec::new()),
+            layout_completed: RefCell::new(Vec::new()),
             keep_screen_on: Cell::new(0),
             secure_window: Cell::new(0),
             sensitive_content: Cell::new(0),
@@ -385,6 +388,20 @@ impl Owner {
     /// Runs `f` once the composition's changes are applied (Compose's `Modifier.Node.sideEffect`).
     pub(crate) fn register_on_end_apply_changes(&self, f: Box<dyn FnOnce()>) {
         self.end_apply.borrow_mut().push(f);
+    }
+
+    /// Runs `f` once the layout pass under way (or the next) has ended and its nodes are told where they are
+    /// (Compose's `registerOnLayoutCompletedListener`).
+    pub(crate) fn register_on_layout_completed(&self, f: Box<dyn FnOnce()>) {
+        self.layout_completed.borrow_mut().push(f);
+    }
+
+    /// Runs what waited for the layout pass to end.
+    pub(crate) fn run_layout_completed_listeners(&self) {
+        let fs = std::mem::take(&mut *self.layout_completed.borrow_mut());
+        for f in fs {
+            f();
+        }
     }
 
     pub(crate) fn run_end_apply_listeners(&self) {

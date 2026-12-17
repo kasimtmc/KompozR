@@ -21,6 +21,8 @@
 mod navigation_suite_scaffold;
 mod window_size_class_helper;
 
+#[doc(hidden)]
+pub use navigation_suite_scaffold::LocalNavigationSuiteFormTransition;
 pub use navigation_suite_scaffold::{
     NavigationSuite, NavigationSuiteColors, NavigationSuiteDefaults, NavigationSuiteItem, NavigationSuiteItemColors,
     NavigationSuiteScaffold, NavigationSuiteScaffoldDefaults, NavigationSuiteScaffoldLayout,

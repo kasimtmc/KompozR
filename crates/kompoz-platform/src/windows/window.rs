@@ -2245,6 +2245,10 @@ impl Platform for Win32Window {
         self.state.min_size.set(size);
     }
 
+    fn grows_to_min_size(&self) -> bool {
+        true
+    }
+
     fn set_always_on_top(&mut self, on_top: bool) {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {

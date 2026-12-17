@@ -353,7 +353,7 @@ impl LayoutModifierNode for TextStringSimpleNode {
 
     fn min_intrinsic_width(&mut self, scope: &IntrinsicMeasureScope, _: &dyn IntrinsicMeasurable, _: i32) -> i32 {
         let direction = scope.layout_direction();
-        self.layout_cache_for_measure(scope.density()).min_intrinsic_width(direction)
+        self.layout_cache_for_measure(scope.density()).content_needs_min_width(direction)
     }
     fn min_intrinsic_height(&mut self, scope: &IntrinsicMeasureScope, _: &dyn IntrinsicMeasurable, width: i32) -> i32 {
         let direction = scope.layout_direction();

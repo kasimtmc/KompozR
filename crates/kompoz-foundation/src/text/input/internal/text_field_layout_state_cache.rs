@@ -152,7 +152,7 @@ impl TextFieldLayoutStateCache {
     pub fn value(&self) -> Option<TextLayoutResult> {
         let non_measure = self.non_measure_inputs.get()?;
         let measure = self.measure_inputs.get()?;
-        Some(self.get_or_compute_layout(&non_measure, &measure))
+        Some(self.get_or_compute_layout(&non_measure, &measure, true))
     }
 
     /// The inputs that don't come from the measure pass (Compose's `updateNonMeasureInputs`): the readers of
@@ -187,10 +187,32 @@ impl TextFieldLayoutStateCache {
         self.measure_inputs.set(Some(measure.clone()));
         let non_measure =
             self.non_measure_inputs.peek().expect("Called layoutWithNewMeasureInputs before updateNonMeasureInputs");
-        self.get_or_compute_layout(&non_measure, &measure)
+        self.get_or_compute_layout(&non_measure, &measure, true)
     }
 
-    fn get_or_compute_layout(&self, non_measure: &NonMeasureInputs, measure: &MeasureInputs) -> TextLayoutResult {
+    /// The layout at these measure inputs for an intrinsic measurement (KompozR's): the cached one where they are
+    /// its, else laid out without being kept — the inputs and the cache stay the real measure's, so asking a
+    /// field's intrinsics at another width never changes what its layout reads. Panics as
+    /// [`layout_with_new_measure_inputs`](Self::layout_with_new_measure_inputs) does.
+    pub fn layout_for_intrinsics(
+        &self,
+        density: Density,
+        layout_direction: LayoutDirection,
+        font_family_resolver: Rc<dyn FontFamilyResolver>,
+        constraints: Constraints,
+    ) -> TextLayoutResult {
+        let measure = MeasureInputs { density, layout_direction, font_family_resolver, constraints };
+        let non_measure =
+            self.non_measure_inputs.peek().expect("Called layoutForIntrinsics before updateNonMeasureInputs");
+        self.get_or_compute_layout(&non_measure, &measure, false)
+    }
+
+    fn get_or_compute_layout(
+        &self,
+        non_measure: &NonMeasureInputs,
+        measure: &MeasureInputs,
+        keep: bool,
+    ) -> TextLayoutResult {
         let visual_text = non_measure.text_field_state.visual_text();
         // (KompozFoundationFlags.isBasicTextFieldStyledTextEnabled, on: the tracked styles)
         let annotations = merge_nullable_lists(
@@ -227,6 +249,9 @@ impl TextFieldLayoutStateCache {
             }
         }
         let result = self.compute_layout(&visual_text, annotations.clone(), non_measure, measure);
+        if !keep {
+            return result;
+        }
         let mut record = self.record.borrow_mut();
         *record = CacheRecord {
             visual_text: Some(visual_text.clone()),

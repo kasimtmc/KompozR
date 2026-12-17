@@ -1431,6 +1431,7 @@ dependencies = [
  "kompoz-material-icons-core",
  "kompoz-material3",
  "kompoz-material3-adaptive",
+ "kompoz-material3-adaptive-navigation-suite",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",

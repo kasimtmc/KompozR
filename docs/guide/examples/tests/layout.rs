@@ -1,5 +1,6 @@
 //! The layout part: rows, columns and boxes with weights, a lazy list with keys, a layout of one's own, how a mouse
-//! scrolls, a page that scales smoothly (at two window widths); each in Kotlin's syntax and in Rust, composed
+//! scrolls, a page that scales smoothly (at two window widths), an app's shell that scales smoothly (its navigation's
+//! form and the window's least size); each in Kotlin's syntax and in Rust, composed
 //! headless and measured.
 
 #![allow(non_snake_case)]
@@ -16,6 +17,7 @@ mod kotlin {
     kompoz_file!("kt/layout/staircase.kt");
     kompoz_file!("kt/layout/mouse_scroll.kt");
     kompoz_file!("kt/layout/article.kt");
+    kompoz_file!("kt/layout/smooth_shell.kt");
 
     // (the test's side, in Kotlin too: a hundred contacts, the opened one's name handed out)
     kompoz! {
@@ -34,6 +36,8 @@ mod list;
 mod mouse_scroll;
 #[path = "../rs/layout/profile.rs"]
 mod profile;
+#[path = "../rs/layout/smooth_shell.rs"]
+mod smooth_shell;
 #[path = "../rs/layout/staircase.rs"]
 mod staircase;
 
@@ -237,6 +241,79 @@ fn article_rust() {
     );
 }
 
+/// What a `SmoothScaling` asks of its window (px, by owner), on a screen of 1920 × 1080.
+#[derive(Default)]
+struct MinSizes(RefCell<std::collections::BTreeMap<u64, IntSize>>);
+
+impl kompoz::ui::platform::PlatformCallbacks for MinSizes {
+    fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
+        let mut sizes = self.0.borrow_mut();
+        match size {
+            Some(size) => sizes.insert(owner, size),
+            None => sizes.remove(&owner),
+        };
+    }
+    fn screen_size(&self) -> Option<IntSize> {
+        Some(IntSize::new(1920, 1080))
+    }
+}
+
+fn smooth_shell(shared: Rc<RefCell<u32>>, content: impl Content + 'static) {
+    let rule = KompozTestRule::empty_with_viewport(IntSize::new(1000, 700));
+    let sizes = Rc::new(MinSizes::default());
+    rule.host().set_callbacks(sizes.clone());
+    rule.set_content(content);
+    rule.wait_for_idle();
+    let least = || sizes.0.borrow().values().copied().next().expect("a least size");
+    // A wide window: a rail at the start; the least size is the bar's all the same.
+    let inbox = rule.on_node_with_text("Inbox").get_unclipped_bounds_in_root();
+    assert!(inbox.left < 300.0 && inbox.bottom < 400.0, "a rail: {inbox:?}");
+    let wide = least();
+    println!("smooth shell least at 1000 x 700: {wide:?}");
+    rule.on_node_with_content_description("Add").perform_click();
+    assert_eq!(*shared.borrow(), 1);
+    // A narrow one: the bar along the bottom, the same least size.
+    rule.host().set_viewport_size(IntSize::new(500, 900));
+    rule.wait_for_idle();
+    let inbox = rule.on_node_with_text("Inbox").get_unclipped_bounds_in_root();
+    assert!(inbox.top > 800.0, "a bar: {inbox:?}");
+    println!("smooth shell least at 500 x 900: {:?}", least());
+    assert_eq!(least(), wide);
+}
+
+fn smooth_shell_kotlin() {
+    let shared = Rc::new(RefCell::new(0));
+    let s = shared.clone();
+    smooth_shell(
+        shared,
+        kompozable_lambda!(move || {
+            let s = s.clone();
+            MaterialTheme(
+                content = move || {
+                    let s = s.clone();
+                    kotlin::SmoothShell(move || *s.borrow_mut() += 1)
+                },
+            )
+        }),
+    );
+}
+fn smooth_shell_rust() {
+    let shared = Rc::new(RefCell::new(0));
+    let s = shared.clone();
+    smooth_shell(
+        shared,
+        kompozable_lambda!(move || {
+            let s = s.clone();
+            MaterialTheme(
+                content = move || {
+                    let s = s.clone();
+                    smooth_shell::SmoothShell(move || *s.borrow_mut() += 1)
+                },
+            )
+        }),
+    );
+}
+
 guide_examples::checks!(
     profile_kotlin,
     profile_rust,
@@ -247,5 +324,7 @@ guide_examples::checks!(
     mouse_scroll_kotlin,
     mouse_scroll_rust,
     article_kotlin,
-    article_rust
+    article_rust,
+    smooth_shell_kotlin,
+    smooth_shell_rust
 );

@@ -16,11 +16,14 @@ use kompoz_runtime::{
     DerivedState, MutableState, SavedValue, Saver, derived_state_of, kompozable, mutable_state_of, named,
     remember_saveable_with, without_read_observation,
 };
-use kompoz_ui::layout::{GraphicsLayerScope, LayerBlock, LayoutModifierNode, content_needs_scroll_axis};
+use kompoz_ui::layout::{
+    ContentRole, GraphicsLayerScope, LayerBlock, LayoutModifierNode, asking_content_needs, content_needs_scroll_axis,
+    set_content_role,
+};
 use kompoz_ui::semantics::{ScrollAxisRange, SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::{
     Constraints, IntrinsicMeasurable, IntrinsicMeasureScope, Measurable, MeasureResult, MeasureScope, Modifier,
-    ModifierNode, ModifierNodeElement, node_capabilities,
+    ModifierNode, ModifierNodeElement, NodeCx, node_capabilities,
 };
 use std::cell::Cell;
 use std::fmt;
@@ -363,6 +366,77 @@ fn scroll(
     scrollable_area.then_element(ScrollingLayoutElement { scroll_state: state.clone(), reverse_scrolling, is_vertical })
 }
 
+/// (stage 19, KompozR's) A lazy layout's: asked for a content's needs (a window's least size), it needs nothing along
+/// the axis it scrolls (`vertical` or across), its items composed as they scroll in; measured and asked otherwise as
+/// its content.
+pub(crate) fn content_needs_scrolls_along(m: Modifier, vertical: bool) -> Modifier {
+    m.then_element(ScrollsAlongElement { vertical })
+}
+
+#[derive(PartialEq)]
+struct ScrollsAlongElement {
+    vertical: bool,
+}
+
+impl ModifierNodeElement for ScrollsAlongElement {
+    type Node = ScrollsAlongNode;
+    fn create(&self) -> ScrollsAlongNode {
+        ScrollsAlongNode { vertical: self.vertical }
+    }
+    fn update(&self, node: &mut ScrollsAlongNode) {
+        node.vertical = self.vertical;
+    }
+    fn name(&self) -> &'static str {
+        "contentNeedsScrollAxis"
+    }
+}
+
+struct ScrollsAlongNode {
+    vertical: bool,
+}
+
+impl ModifierNode for ScrollsAlongNode {
+    node_capabilities!(layout);
+}
+
+impl LayoutModifierNode for ScrollsAlongNode {
+    fn measure(
+        &mut self,
+        scope: &MeasureScope,
+        measurable: &dyn Measurable,
+        constraints: Constraints,
+    ) -> MeasureResult {
+        let placeable = measurable.measure(constraints);
+        scope.layout(placeable.width(), placeable.height(), move |p| p.place(&placeable, 0, 0))
+    }
+    // (across its axis its items are asked as a scroller's content is: with all the room along it, as
+    // `verticalScroll` asks — what the window's height would allow them is no bound on items that scroll)
+    fn min_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
+        if !self.vertical {
+            content_needs_scroll_axis(|| m.min_intrinsic_width(height))
+        } else if asking_content_needs() {
+            m.min_intrinsic_width(Constraints::Infinity)
+        } else {
+            m.min_intrinsic_width(height)
+        }
+    }
+    fn min_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
+        if self.vertical {
+            content_needs_scroll_axis(|| m.min_intrinsic_height(width))
+        } else if asking_content_needs() {
+            m.min_intrinsic_height(Constraints::Infinity)
+        } else {
+            m.min_intrinsic_height(width)
+        }
+    }
+    fn max_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
+        m.max_intrinsic_width(height)
+    }
+    fn max_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
+        m.max_intrinsic_height(width)
+    }
+}
+
 #[derive(PartialEq)]
 struct ScrollingLayoutElement {
     scroll_state: ScrollState,
@@ -378,12 +452,19 @@ impl ModifierNodeElement for ScrollingLayoutElement {
             reverse_scrolling: self.reverse_scrolling,
             is_vertical: self.is_vertical,
             layer_block: Rc::new(|_: &mut GraphicsLayerScope| {}),
+            attached: None,
         }
     }
     fn update(&self, node: &mut ScrollNode) {
+        let changed = node.state != self.scroll_state
+            || node.reverse_scrolling != self.reverse_scrolling
+            || node.is_vertical != self.is_vertical;
         node.state = self.scroll_state.clone();
         node.reverse_scrolling = self.reverse_scrolling;
         node.is_vertical = self.is_vertical;
+        if changed && let Some(cx) = node.attached.as_ref().and_then(kompoz_ui::NodeHandle::cx) {
+            node.tell_role(&cx);
+        }
     }
     fn name(&self) -> &'static str {
         "scroll"
@@ -398,10 +479,39 @@ pub struct ScrollNode {
     is_vertical: bool,
     /// What its content is placed with: a layer of no properties (Compose's DefaultLayerBlock).
     layer_block: LayerBlock,
+    /// While attached: its node (what tells a window's minimum where its viewport is).
+    attached: Option<kompoz_ui::NodeHandle>,
 }
 
 impl ModifierNode for ScrollNode {
     node_capabilities!(layout, semantics);
+
+    fn on_attach(&mut self, cx: &NodeCx) {
+        self.attached = Some(cx.handle());
+        self.tell_role(cx);
+    }
+
+    fn on_detach(&mut self, cx: &NodeCx) {
+        self.attached = None;
+        if let Some(node) = cx.layout_node() {
+            set_content_role(&node, None);
+        }
+    }
+}
+
+impl ScrollNode {
+    /// (stage 19) Its layout is a scroller to a window's minimum (`kompoz_ui::layout::layout_needs`): its viewport
+    /// (this node's coordinates) and how far its content is from its start now.
+    fn tell_role(&self, cx: &NodeCx) {
+        let Some(node) = cx.layout_node() else { return };
+        let (handle, state, reverse) = (cx.handle(), self.state.clone(), self.reverse_scrolling);
+        let viewport = Rc::new(move || {
+            let coordinates = handle.cx()?.coordinates()?;
+            let value = state.value() as f32;
+            Some((coordinates, if reverse { -value } else { value }))
+        });
+        set_content_role(&node, Some(ContentRole::Scroller { vertical: self.is_vertical, viewport }));
+    }
 }
 
 impl LayoutModifierNode for ScrollNode {

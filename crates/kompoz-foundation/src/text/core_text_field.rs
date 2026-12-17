@@ -1080,6 +1080,13 @@ impl MeasurePolicy for CoreTextFieldMeasurePolicy {
     ) -> MeasureResult {
         let c = &self.0;
         let state = &c.state;
+        // (stage 19, KompozR's) Asked for a content's needs (a window's least size): laid out leaving no trace (no
+        // result kept, no callback), and across it fills what it is given — a field scrolls its text, so an
+        // unbounded width (the question's) reads as no need of its own.
+        if scope.is_intrinsic() && kompoz_ui::layout::asking_content_needs() {
+            let (_, height, _) = delegate::layout(&state.text_delegate(), constraints, scope.layout_direction(), None);
+            return MeasureResult::new(constraints.max_width, height, Vec::new(), |_| {});
+        }
         let prev_proxy = without_read_observation(|| state.peek_layout_result());
         let prev_result = prev_proxy.as_ref().map(|p| p.value.clone());
         let (width, height, result) =

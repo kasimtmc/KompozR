@@ -382,13 +382,162 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
 - `AdaptiveRow(overflow = …)`: öğeleri asla kaybolmayan bir satır: `Overflow.Wrap` (alt satırlara), `Overflow.Menu`
   (sığmayanlar bir "daha fazla" menüsüne geçer), `Overflow.Scroll` (yana kayar) ya da `Overflow.HideByPriority` (en
   düşük `Modifier.overflowPriority(…)` önce gider).
-- Pencerenin en küçük boyutu içerikten gelir: içeriğin en küçük iç ölçülerinin izin verdiği en dar genişlik ve o
-  genişlikte gereken yükseklik pencereye verilir (Wayland, X11, Windows, macOS'ta; tarayıcıda yoktur).
-  `windowMinSize = WindowMinSize.Fixed(DpSize(…))` bir boyut koyar, `WindowMinSize.Unset` dokunmaz.
+- Pencerenin en küçük boyutu gösterilen ekrandan gelir (`windowMinSize = WindowMinSize.FromContent`, varsayılan):
+  hiçbir etiketinin alt satıra kaymadığı en dar genişlik (`maxLineLength` karaktere kadarki bir yazı etikettir ve tek
+  satırda kalır; daha uzunu paragraftır ve sözcük aralarından kayabilir) ve her kaydırıcının içeriğinin bütün
+  göründüğü, hiçbir yüzen eylem düğmesinin onu örtmediği en kısa yükseklik. Wayland, X11, Windows ve macOS'ta pencereye
+  verilir (ondan küçük bir pencere ona büyür); Android'de ve tarayıcıda yoktur, orada içerik kayar.
+  `LocalSmoothScaling.current?.minimumSize()` onu okur. `WindowMinSize.Fixed(DpSize(…))` bir boyut koyar,
+  `WindowMinSize.Unset` dokunmaz.
 - `Modifier.minimumTargetSize()`: parmak altında en az 48 dp, fare altında 24 dp (son görülen işaretçi ya da
   politikanın `input`'u belirler). `Modifier.readableWidth(maxCharacters = 75)`: o kadar karakterden geniş olmaz.
 - Pencere elle boyutlandırılırken kareler yetişir: Wayland'de her boyutun karesi gösterilmeden çizilir, X11'de pencere
   yöneticisi onu bekler (`_NET_WM_SYNC_REQUEST`), macOS'ta canlı boyutlandırma sırasında bir kare çizilir ve eskisi
   gerilmez, Windows'ta boyutlandırma döngüsünün içinde her boyut için bir kare çizilir.
+
+Bir uygulamanın kabuğu da aynı biçimde ölçeklenir: `smoothNavigationSuiteType()` bir `NavigationSuiteScaffold`'a
+biçimini verir, bir biçimden ötekine geçiş süzülür.
+
+<!-- example: kt/layout/smooth_shell.kt -->
+```kotlin
+package guide.layout
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material.icons.core.Add
+import plyg.kompozr.material.icons.core.Email
+import plyg.kompozr.material.icons.core.Icons
+import plyg.kompozr.material.icons.core.Settings
+import plyg.kompozr.material.icons.core.Star
+import plyg.kompozr.material3.*
+import plyg.kompozr.material3.adaptive.navigation.suite.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.scaling.*
+import plyg.kompozr.ui.Modifier
+
+// An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
+// it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards
+// whole, the button not over them).
+@Kompozable
+fun SmoothShell(onAdd: () -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    val tabs = listOf("Inbox" to Icons.Filled.Email, "Starred" to Icons.Filled.Star, "Settings" to Icons.Filled.Settings)
+    SmoothScaling {
+        // (the items take the same type: the suite's bar items or rail items)
+        val type = smoothNavigationSuiteType()
+        NavigationSuiteScaffold(
+            navigationSuiteType = type,
+            navigationItems = {
+                tabs.forEachIndexed { i, (label, icon) ->
+                    NavigationSuiteItem(selected = tab == i, onClick = { tab = i },
+                                        icon = { Icon(icon, contentDescription = null) }, label = { Text(label) },
+                                        navigationSuiteType = type)
+                }
+            },
+        ) {
+            Scaffold(floatingActionButton = { FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Add") } }) { padding ->
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text("Three messages, one of them starred and two unread", style = MaterialTheme.typography.titleMedium)
+                    for (n in 1..3) {
+                        Card(modifier = Modifier.fillMaxWidth().height(120.dp)) { Text("Message $n", modifier = Modifier.padding(16.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/layout/smooth_shell.rs -->
+```rust
+use kompoz::Icons;
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// An app's shell that scales smoothly: a bar on a narrow window, a rail on a wider one where the screen fits beside
+// it, the change gliding; the window can't be made smaller than the screen needs (its labels on one line, its cards
+// whole, the button not over them).
+#[kompozable]
+pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
+    let mut tab = remember(mutable_state_of(0));
+    SmoothScaling(
+        content = {
+            // (the items take the same type: the suite's bar items or rail items)
+            let kind = smooth_navigation_suite_type();
+            NavigationSuiteScaffold(
+                navigation_suite_type = kind,
+                navigation_items = {
+                    let tabs = [
+                        ("Inbox", Icons::Filled::Email()),
+                        ("Starred", Icons::Filled::Star()),
+                        ("Settings", Icons::Filled::Settings()),
+                    ];
+                    for (i, (label, icon)) in tabs.into_iter().enumerate() {
+                        NavigationSuiteItem(
+                            selected = tab == i,
+                            on_click = {
+                                tab = i;
+                            },
+                            icon = { VectorIcon(icon.clone(), None) },
+                            label = Some(Rc::new(move || Text(label)) as Rc<dyn Fn()>),
+                            navigation_suite_type = kind,
+                        );
+                    }
+                },
+                content = {
+                    Scaffold(
+                        floating_action_button = {
+                            FloatingActionButton(
+                                on_click = on_add.clone(),
+                                content = { VectorIcon(Icons::Filled::Add(), Some("Add".to_string())) },
+                            );
+                        },
+                        content = |padding: PaddingValues| {
+                            Column(
+                                modifier = Modifier
+                                    .fill_max_size()
+                                    .vertical_scroll(&remember_scroll_state())
+                                    .padding_values(padding)
+                                    .padding(16.dp()),
+                                vertical_arrangement = Arrangement::spaced_by(16.dp()),
+                                content = {
+                                    Text(
+                                        "Three messages, one of them starred and two unread",
+                                        style = MaterialTheme::typography().title_medium,
+                                    );
+                                    for n in 1..=3 {
+                                        Card(
+                                            modifier = Modifier.fill_max_width().height(120.dp()),
+                                            content =
+                                                { Text(format!("Message {n}"), modifier = Modifier.padding(16.dp())) },
+                                        );
+                                    }
+                                },
+                            );
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+- `smoothNavigationSuiteType()`: dar (compact) genişlikte kısa bir çubuk (yükseklik dar ya da cihaz yarı katlıyken
+  etiketleri simgelerin yanında), orta genişlikte daraltılmış geniş bir ray, 840 dp'den sonra genişletilmişi — boyut
+  sınıflarının gecikmesiyle (histerezis) ve ray ancak ekran etiketleri bütün olarak yanına sığdığında (yoksa çubuk
+  kalır). Pencerenin en küçük boyutu çubuğa göre bulunur: raylı geniş bir pencere de çubuğun izin verdiği kadar
+  daraltılabilir.
+- `SmoothScaling`'in içinde biçim değiştiren bir `NavigationSuiteScaffold` eski biçimin yerini yenisininkine yumuşakça
+  geçirir (içeriğin genişliği ya da yüksekliği onu izler), yeni çubuk ya da ray kendi kenarından kayarak gelir;
+  Material'ın uzamsal yayıyla. Animasyon süre ölçeğine (azaltılmış hareket: 0) uyulur. Pencerenin boyut sınıfı yalnızca
+  gecikme payı aşılınca değişir: bir eşiğin üstünden sürükleme her piksel için değil, bir kez geçiş başlatır.
+- En küçük boyut nasıl bulunur: her yerleşim geçişinden sonra bir kez, yerleşmiş ağacın gezilmesiyle (ölçmeden) — her
+  dikey kaydırıcının içeriği başına kaydırılmış gibi, yüzen düğmeler, gezinmenin yeri; genişlik etiketler açıkken en
+  küçük iç ölçülerden, yalnızca pencere onun altına küçülünce ya da içerik değişince yeniden. Tembel listeler ve ekranın
+  %90'ından uzun ekranlar doğaları gereği kayar, bir şey istemez.
 
 Compose'daki davranışlarıyla bunlar da vardır: `FlowRow`/`FlowColumn`, `FlexBox`, `Grid`, `BoxWithConstraints`, `SubcomposeLayout`, iç ölçüler, hizalama çizgileri, `LookaheadScope`, pencere kenar boşlukları, sağdan sola yerleşim, Android'in savurma eğrisi ve esneyen aşırı kaydırmasıyla kaydırma, iç içe kaydırma, yapışma.

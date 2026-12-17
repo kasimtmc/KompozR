@@ -596,9 +596,30 @@ impl<P: Platform> AppCore<P> {
         }
         let point_to_px = self.point_to_px;
         let screen = self.platform.screen_size();
+        self.content_min.borrow_mut().set_screen(screen, point_to_px);
         let change = self.content_min.borrow_mut().take_change(point_to_px, screen);
         if let Some(size) = change {
+            // (`KOMPOZ_LEAST_WINDOW_LOG=1`: each least size told, in points — what a test opening a real window reads
+            // to ask for one the platform allows)
+            if std::env::var_os("KOMPOZ_LEAST_WINDOW_LOG").is_some_and(|v| v == "1") {
+                match size {
+                    Some((w, h)) => eprintln!("kompoz: least window: {w}x{h}"),
+                    None => eprintln!("kompoz: least window: none"),
+                }
+            }
             self.platform.set_min_size(size);
+            // (a floating window under its new least size grows to it: the size the user can't drag it under)
+            if let Some((w, h)) = size
+                && self.platform.grows_to_min_size()
+                && self.platform.window_placement() == Some(WindowPlacement::Floating)
+            {
+                let (pw, ph) = self.platform.pixel_size();
+                let scale = if point_to_px > 0.0 { point_to_px } else { 1.0 };
+                let (cw, ch) = ((pw as f32 / scale).round() as i32, (ph as f32 / scale).round() as i32);
+                if cw < w || ch < h {
+                    self.platform.set_window_size(cw.max(w), ch.max(h));
+                }
+            }
         }
     }
 
@@ -2699,6 +2720,18 @@ impl<P: Platform> AppCore<P> {
         self.script.running() || self.virtual_clock.is_some()
     }
 
+    /// A window following the app's script in virtual time ([`set_virtual_clock`](Self::set_virtual_clock)).
+    pub fn follows_virtual_clock(&self) -> bool {
+        self.virtual_clock.is_some()
+    }
+
+    /// A window following the app's script in virtual time that hasn't had its frame at the time it was last given
+    /// yet: where windows frame at their display's pace, the root's next frame waits for it (one frame of the
+    /// window's each of the root's, as headless).
+    pub fn behind_virtual_clock(&self) -> bool {
+        self.virtual_clock.is_some_and(|t| self.last_frame_time != Some(t))
+    }
+
     /// Whether its script has commands it was handed and hasn't run yet (another core's "@Title: command"s).
     pub fn script_pending(&self) -> bool {
         self.script.next < self.script.commands.len()
@@ -3278,6 +3311,9 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         self.content_min.borrow_mut().set(owner, size);
+    }
+    fn screen_size(&self) -> Option<IntSize> {
+        self.content_min.borrow().screen_px()
     }
 }
 

@@ -480,9 +480,18 @@ pub trait Platform {
     }
     /// (stage 19) The least size the user can resize it to, in points, its content's (the window's frame added by
     /// the platform where it has one): what its content needs (`SmoothScaling`'s); none: no least size of the app's.
-    /// A window that isn't resizable keeps its size. Nothing where the system sizes the window (Android).
+    /// A window that isn't resizable keeps its size. Nothing where the system sizes the window (Android) or the
+    /// user's browser does (the web: the canvas fills the page whatever its size, and a `SmoothScaling` lays its
+    /// content out at what it needs and scrolls it where the page is smaller — a canvas kept wider than a phone's
+    /// page would scroll the whole page sideways).
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         let _ = size;
+    }
+    /// (stage 19) Whether a floating window smaller than the least size just given is grown to it by the app core
+    /// (`set_window_size`): a desktop's (no system grows a window by its minimum alone); not a headless one, whose
+    /// size its tests and scripts set, nor the web's (the page scrolls its canvas).
+    fn grows_to_min_size(&self) -> bool {
+        false
     }
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {

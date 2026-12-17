@@ -653,6 +653,93 @@ fn a_mouse_drags_the_mouse_scrolling_row_not_the_drawer() {
     rule.on_node_with_text("Henüz tıklanmadı").assert_exists();
 }
 
+/// What the showcase's `SmoothScaling` asks of its window (px, by owner), on a screen of 1920 × 1080.
+#[derive(Default)]
+struct MinSizes(std::cell::RefCell<std::collections::BTreeMap<u64, IntSize>>);
+
+impl kompoz::ui::platform::PlatformCallbacks for MinSizes {
+    fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
+        let mut sizes = self.0.borrow_mut();
+        match size {
+            Some(size) => sizes.insert(owner, size),
+            None => sizes.remove(&owner),
+        };
+    }
+    fn screen_size(&self) -> Option<IntSize> {
+        Some(IntSize::new(1920, 1080))
+    }
+}
+
+impl MinSizes {
+    fn largest(&self) -> Option<IntSize> {
+        let sizes = self.0.borrow();
+        sizes.values().copied().reduce(|a, b| IntSize::new(a.width.max(b.width), a.height.max(b.height)))
+    }
+}
+
+/// The home screen finds its window's least size by itself (stage 19, WP-N2: the user's screenshot of the showcase
+/// on Windows at scale 1, "Pencere: Compact × Medium (565 × 841 dp)"): as narrow as its widest label allows, as
+/// short as its cards shown whole above the bottom bar with the "Bildir" button not over them; the same width from a
+/// wide window (a rail then), whose least size is worked out for the bar.
+///
+/// The numbers are the fonts': the test rule measures text in its own fonts (kompoz-text's fake backend, the same on
+/// every system), which give 445 × 852, checked within 4 dp; Windows' Segoe UI gives the screenshot's 565 × 841 (the
+/// media line, 437 dp on one line, is the widest label), checked in a real window by the Windows test (windows.rs),
+/// whose runs use the system's fonts. What holds in any fonts is checked at the size found — the cards' labels on
+/// one line, the to-do list above the button, the bar of four tabs at the bottom.
+fn the_home_screen_finds_its_least_window() {
+    use kompoz::ui::media_query::{MediaInfo, PointerPrecision, ViewingDistance};
+    let rule = KompozTestRule::empty_with_viewport(IntSize::new(1280, 900));
+    let sizes = std::rc::Rc::new(MinSizes::default());
+    rule.host().set_callbacks(sizes.clone());
+    // (as the user's Windows PC tells it: a mouse, a keyboard, no microphone, no camera)
+    rule.host().set_media_info(MediaInfo {
+        pointer_precision: PointerPrecision::Fine,
+        physical_keyboard: true,
+        has_microphone: false,
+        has_camera: false,
+        viewing_distance: ViewingDistance::Near,
+        ..MediaInfo::default()
+    });
+    rule.set_content(showcase::ShowcaseOnPhone);
+    rule.wait_for_idle();
+    let title = "Rust ile Compose tarzı arayüz";
+    let line = rule.on_node_with_text(title).get_unclipped_bounds_in_root().height();
+    // From a wide window (a rail at the start): the bar's least size.
+    let wide = sizes.largest().expect("a least size");
+    rule.host().set_viewport_size(IntSize::new(565, 841));
+    rule.wait_for_idle();
+    rule.on_node_with_text("Pencere: Compact × Medium (565 × 841 dp)").assert_exists();
+    let found = sizes.largest().expect("a least size");
+    // (the same width in either form; the height the content needs at the window's width: no more where wider)
+    assert_eq!(found.width, wide.width, "the least width is the bar's in either form");
+    assert!(wide.height <= found.height, "{wide:?} {found:?}");
+    println!("the home screen's least window: {found:?} (dp: the headless density is 1)");
+    // (the test rule's fonts, the same on every system: Windows' own give the screenshot's 565 × 841, windows.rs)
+    assert!(
+        (found.width - 445).abs() <= 4 && (found.height - 852).abs() <= 4,
+        "{found:?}, not near the test fonts' 445 × 852"
+    );
+    // At the size found: the labels on one line, the list above the button, the bar of four along the bottom.
+    rule.host().set_viewport_size(found);
+    rule.wait_for_idle();
+    assert_eq!(rule.on_node_with_text(title).get_unclipped_bounds_in_root().height(), line);
+    let last = rule.on_node_with_text("Android'de çalıştır").get_unclipped_bounds_in_root();
+    let fab = kompoz::runtime::named_args!(rule.on_node_with_text("Bildir", use_unmerged_tree = true))
+        .get_unclipped_bounds_in_root();
+    assert!(last.bottom <= fab.top + 0.5 || last.right <= fab.left, "the button over the list: {last:?} {fab:?}");
+    for tab in ["Ana sayfa", "Liste", "Bileşenler", "Material"] {
+        // (a tab's label in the bar; "Ana sayfa" is the top bar's title too)
+        let all = rule.on_all_nodes_with_text(tab).fetch_semantics_nodes();
+        let bottom = all.iter().map(|n| n.bounds_in_root()).map(|b| b.top).fold(f32::MIN, f32::max);
+        assert!(bottom > found.height as f32 - 80.0, "{tab} not in the bar: {bottom}");
+    }
+    // A window under it asks the same (a desktop grows the window to it; the headless one stays).
+    rule.host().set_viewport_size(IntSize::new(400, 700));
+    rule.wait_for_idle();
+    assert_eq!(sizes.largest(), Some(found));
+}
+
 fn main() {
     kompoz::runtime::set_ui_thread();
     let mut tests: Vec<(&str, fn())> = vec![
@@ -668,6 +755,7 @@ fn main() {
         ("random_flings_break_nothing", random_flings_break_nothing),
         ("the_wheel_scrolls_the_home_screen_down_and_back", the_wheel_scrolls_the_home_screen_down_and_back),
         ("a_mouse_drags_the_mouse_scrolling_row_not_the_drawer", a_mouse_drags_the_mouse_scrolling_row_not_the_drawer),
+        ("the_home_screen_finds_its_least_window", the_home_screen_finds_its_least_window),
     ];
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
     match device::create(NATIVE_BACKEND, Surface::default()) {

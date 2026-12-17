@@ -296,6 +296,16 @@ impl Loop {
         let mut waiting: Option<i64> = None;
         let mut due_at: Option<i64> = None;
         let mut wakes = self.wake_at.borrow_mut();
+        // (An app's script in virtual time: its windows' frames follow the root's one for one, as headless — the
+        // root's next frame once each window that can frame (not minimized) has had its frame at the root's last
+        // time, a window's next once the root gave it a new time. A window frames on its display's beat; the root
+        // framing on without it would run its script's time on ahead of the window's frames, and what animates by
+        // the clock in the window — a pager moving on by itself — would be ahead of the headless run's.)
+        let root = windows.app_id();
+        let windows_behind = windows.ids().into_iter().filter(|&id| id != root).any(|id| {
+            windows.core(id).is_some_and(|c| c.behind_virtual_clock())
+                && shared.window(id).is_none_or(|s| !s.is_minimized())
+        });
         for id in windows.ids() {
             let scripted = windows.core(id).is_some_and(|c| c.scripted());
             let wanted = *need_frame.get(&id).unwrap_or(&true) || *busy.get(&id).unwrap_or(&false) || scripted;
@@ -304,6 +314,10 @@ impl Loop {
                 if let Some(s) = &state {
                     s.frames_unwanted();
                 }
+                continue;
+            }
+            let caught_up = windows.core(id).is_some_and(|c| c.follows_virtual_clock() && !c.behind_virtual_clock());
+            if (id == root && windows_behind) || (id != root && caught_up) {
                 continue;
             }
             // (On the display's beat: a window shown waits for its display link's tick.)

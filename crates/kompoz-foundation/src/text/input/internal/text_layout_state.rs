@@ -123,6 +123,18 @@ impl TextLayoutState {
         result
     }
 
+    /// The layout for an intrinsic measurement (KompozR's): the measure inputs and the cache left as the real
+    /// measure set them, nothing told to `on_text_layout`.
+    pub fn layout_for_intrinsics(
+        &self,
+        density: Density,
+        layout_direction: LayoutDirection,
+        font_family_resolver: Rc<dyn FontFamilyResolver>,
+        constraints: Constraints,
+    ) -> TextLayoutResult {
+        self.layout_cache.layout_for_intrinsics(density, layout_direction, font_family_resolver, constraints)
+    }
+
     /// What hears of each layout (Compose's `onTextLayout`).
     pub fn set_on_text_layout(&self, on_text_layout: Option<OnTextFieldLayout>) {
         *self.on_text_layout.borrow_mut() = on_text_layout;

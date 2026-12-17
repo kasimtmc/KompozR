@@ -35,13 +35,34 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Modifier.smoothReflow()` (an element moved by a layout change glides there through `LookaheadScope`; the window's
   own resizing isn't animated); `AdaptiveRow` with `Overflow.Wrap`, `Menu`, `Scroll` and `HideByPriority`
   (`Modifier.overflowPriority`); `Modifier.minimumTargetSize()` (48 dp under a finger, 24 dp under a mouse) and
-  `Modifier.readableWidth(maxCharacters)`. Content larger than the window scrolls instead of being cut off.
-- The window's minimum size from its content's min intrinsics (`WindowMinSize.FromContent`, `Fixed`, `Unset`), set
-  on Wayland, X11, Windows and macOS.
+  `Modifier.readableWidth(maxCharacters)`. Content larger than the window scrolls instead of being cut off; what
+  belongs to the window stays in it as the content scrolls under it (a `Scaffold`'s bars, button and snackbar, a
+  `NavigationSuiteScaffold`'s bar or rail and primary action: `LocalShownArea`), so a phone narrower than a screen
+  needs still shows every tab.
+- The window's minimum size from its content (`WindowMinSize.FromContent`, `Fixed`, `Unset`), set on Wayland, X11,
+  Windows and macOS: the smallest width at which no label wraps and the smallest height at which each scroller's
+  content shows whole and no floating action button covers it (worked out once after each layout pass, a walk of the
+  laid-out tree); a window under it grows to it. `SmoothScalingInfo.minimumSize()` reads it.
+- `smoothNavigationSuiteType()` for `NavigationSuiteScaffold`: Compose's bar or rail with the size classes'
+  hysteresis, an expanded rail on an expanded window and a rail only where the content fits beside it; the window's
+  least size is the bar's. Under a `SmoothScaling` a `NavigationSuiteScaffold`'s change of form glides (the old
+  form's room eases into the new one's, the new component slides in; the animator duration scale and reduced motion
+  respected). `NavigationSuiteScaffoldLayout` has intrinsic measurements.
+- Asking a content's intrinsics for its least size changes nothing and costs no frame: what layouts write as they
+  measure for it is discarded (`TabRow`, `Slider`, `RangeSlider` and text fields also keep their state and caches
+  to their real measure), lazy lists and pagers need nothing along the axis they scroll, a default minimum size
+  (`defaultMinSize`) yields where words may wrap, and the least size follows a change of the content once it has
+  settled (at most five times a second), not at every frame of an animation or a scroll. What fits any width needs
+  none of it there: a column asks its children's widths with all the height they want (a flow row's items wrap), a
+  picture scales (a bitmap, Coil's images; an icon keeps its size), a text field scrolls its
+  text, a chart (Vico) fits its width, a button group can put its items in its menu, a chip text field wraps its
+  chips, and a required size (`requiredWidth`) overflows its parent as in its layout; an "at least" bound
+  (`widthIn(min = …)`) yields where words may wrap.
 - Live resizing: X11 windows take part in `_NET_WM_SYNC_REQUEST` (the window manager waits for each size's frame);
   macOS draws a frame during a live resize and no longer stretches the previous one; `KOMPOZ_RESIZE_LOG=1` logs how
   long each resize took to be drawn.
-- The showcase's "Akıcı ölçekleme" section and the guide's "Smooth scaling" (layout).
+- The showcase's "Akıcı ölçekleme" section and the guide's "Smooth scaling" (layout). The showcase scales smoothly
+  as a whole: its window can't be made smaller than its home screen needs, its navigation glides between bar and rail.
 
 ### Images decoded smaller
 

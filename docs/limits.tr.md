@@ -1089,9 +1089,50 @@ Android telefon).
   boyutlandırma) her kare pencerenin aldığı boyuttaydı (hiçbiri gerilmedi ya da kesilmedi), istendikten 12–14 ms sonra
   (ortanca). Windows ve macOS derleniyor (çapraz hedefleriyle) ama henüz elle sürüklenmedi; GNOME'un Mutter'ı ve
   `_NET_WM_SYNC_REQUEST`'e uymayan diğer X11 pencere yöneticileri, önceki gibi, eski kareyi bir sonrakine kadar gösterir.
-- Pencerenin en küçük yüksekliği içeriğin pencerenin o anki genişliğindeki yüksekliğidir; daha dar bir pencere daha
-  fazla yükseklik isteyebilir, bu da genişlik küçüldükçe verilir. Tarayıcıda en küçük pencere boyutu yoktur: orada
-  içerik kayar.
+- Pencerenin en küçük boyutu gösterilen ekrandan, her yerleşim geçişinden sonra bir kez bulunur (yerleşmiş ağacın
+  gezilmesiyle, ölçmeden): genişliği etiketler tek satırdayken en küçük doğal genişlik, yüksekliği her dikey kaydırıcının
+  içeriği başına kaydırılmış gibi bütün görünecek, hiçbir yüzen düğme üstünü örtmeyecek kadar. Okuyamadığını yalnızca en
+  küçük doğal boyutlarıyla alır: tembel listeler (doğaları gereği kayarlar), bir kaydırıcının dışındaki içerik, içeriği
+  ekran yüksekliğinin %90'ından fazlasını isteyecek bir kaydırıcı (o da doğası gereği kayar) ve Scaffold'unki ile
+  gezinme takımınınki dışındaki bir `SubcomposeLayout`'un oluşturduğu. Yükseklik pencerenin o anki genişliğinde gerekendir
+  (daha dar bir pencere daha fazlasını isteyebilir, bu da genişlik küçüldükçe verilir: pencerenin en küçük yüksekliği
+  sürüklenirken genişliğini izler). Çizilen, mürekkebiyle değil yerleşiminin sınırlarıyla okunur: genişliğini dolduran
+  ortalanmış bir metin, yanındaki yüzen bir düğmece örtülmüş sayılır (onu metni kadar geniş yapın). En küçük boyut
+  gösterilen ekran için bulunur: uygulamanın başka bir ekranı gösterildiğinde kendininkini bulur.
+- En küçük boyut içeriğin bir değişimini o durulduğunda izler: sorduğu bir düğümün yeniden ölçülmek istemesi (bir
+  animasyon, kayan bir tembel liste, gösterilen başka bir ekran) onu 200 ms (kare zamanıyla) sonra yeniden buldurur,
+  saniyede en çok beş kez, asla her karede değil; yeni bir pencere boyutu ise hemen. İçeriğin doğal boyutları o zaman
+  sorulur, her düğümünki bir kez (maliyeti ekranın düğüm sayısıyla artar; sürüm derlemesinde henüz ölçülmedi).
+- En küçük boyut için içeriğe sorulan doğal boyutlar hiçbir şeyi değiştirmez: bir yerleşimin onlar için ölçerken
+  yazdığı (bir sekme satırının konumları, bir kaydırıcının genişliği) hiç uygulanmayan bir anlık görüntüde atılır.
+  Ölçümünde başka yan etkileri olan bir yerleşim (başlatılan bir eşyordam, kendi önbelleği) onları gerçek ölçüme
+  bırakmalıdır (`MeasureScope.isIntrinsic`); Material 3'ün sekme satırları, kaydırıcıları ve metin alanları böyle
+  yapar. Sözcüklerin alt satıra geçebildiği yerde (yerleşimin en küçük boyutu, ondan küçük bir pencerenin kaydırdığı) varsayılan
+  bir en küçük boyut (`defaultMinSize`: bir metin alanının 280 dp'si) hiç sayılmaz, çünkü üst yerleşime boyun eğer;
+  pencerenin en küçük genişliği onu tutar.
+- En küçük boyut, bir içeriğin neye ihtiyacı olduğunu söyledikleri yerde Compose'un doğal boyutlarıdır, fazla
+  söyledikleri yerde KompozR'ınkiler: bir sütun çocuklarının genişliğini istedikleri bütün yükseklikle sorar (bir akış
+  satırının öğeleri alt satıra geçer), bir resim (bir bitmap, Coil'in resimleri) ölçeklendiği için kendine yer istemez
+  (bir simge boyutunu korur), bir metin alanı metni için yer istemez (onu kaydırır), bir Vico grafiği de istemez
+  (genişliğine sığar), bir düğme grubu taşma göstergesininkini, bir çip metin alanı en geniş çipininkini, gerekli bir
+  boyut (`requiredWidth`) içeriğininkini ister (yerleşiminde olduğu gibi daha dar bir üst yerleşimden taşar) ve bir "en
+  az" sınırı (`widthIn(min = …)`) sözcüklerin alt satıra geçebildiği yerde hiçbir şey istemez. Bir uygulamanın doğal
+  boyutlarına ihtiyacından fazlasıyla yanıt veren kendi yerleşimi (sınırsız bir genişliğin hepsini alan biri, kendine
+  özgü bir akış) en küçük boyutu büyütür: ondan küçük bir pencere o boyutta yerleşir ve yana kayar.
+  Dar bir telefonun sahip olduğundan gerçekten fazlasını isteyen (onay işaretiyle dört bölümlü düğme) de öyle yapar.
+- Pencereye ait olan, içerik altında yana ya da aşağı kayarken pencerede kalır: bir `Scaffold`'un çubukları, düğmesi
+  ve bildirim çubuğu (snackbar) ile bir `NavigationSuiteScaffold`'un çubuğu ya da rayı ve ana eylemi en çok pencere
+  kadar büyük yerleşir ve pencerenin gösterilen kısmına konur (`LocalShownArea`). Böyle yalnızca pencereden büyük
+  yerleşimler kayar, kaydırılan içeriğin başladığı yerde başlıyormuş gibi (bir `SmoothScaling` altındaki, başlangıcında
+  duran bir iskele); bir uygulamanın başka yerdeki kendi çubukları içerikle birlikte kayar.
+- Yeni en küçük boyutunun altındaki yüzen bir pencere ona büyütülür (Wayland, X11, Windows, macOS). Android'de bir
+  uygulamanın koyabileceği en küçük pencere boyutu yoktur (oradaki pencere, bölünmüş ekran ve serbest pencere de,
+  sistemindir): pencere küçükken içerik kayar. Tarayıcıda da yoktur: tuval sayfayı doldurur, içerik kayar.
+- Gezinmenin biçim değişimi yalnızca bir `SmoothScaling`'in içindeki `NavigationSuiteScaffold`'da süzülür; Material 3'ün
+  bir uygulamanın kendi `if`'iyle değiştirilen `NavigationBar`, `NavigationRail` ve çekmeceleri bir anda değişir
+  (içeriklerinin süzülmesi için değişimi `Modifier.smoothReflow()` ile sarın). `smoothNavigationSuiteType` gezinme
+  takımının kendi boyutlarını bilir (64 dp'lik çubuk, 96 dp'lik daraltılmış ve 220 dp'lik genişletilmiş ray);
+  etiketleri genişletilmiş bir rayı daha geniş yapabilir.
 - `smoothReflow` bir yerleşimin kendi kaymasını pencerenin boyutlanmasından son 50 ms'nin kap boyutlarıyla ayırır:
   ani bir boyutlanmayı 50 ms içinde izleyen bir yerleşim değişikliği boyutlanmanın parçası sayılır, canlandırılmaz.
 - `AdaptiveRow`'da ağırlık (`Modifier.weight`) yoktur; `Overflow.Menu` gizlenen öğeleri menünün içinde yeniden oluşturur,

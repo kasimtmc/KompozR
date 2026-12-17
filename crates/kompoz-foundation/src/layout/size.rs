@@ -385,8 +385,22 @@ impl LayoutModifierNode for SizeNode {
         height: i32,
     ) -> i32 {
         let c = self.target_constraints(scope);
-        if c.has_fixed_width() {
+        if !self.enforce_incoming && kompoz_ui::layout::asking_content_needs() {
+            // (KompozR's: asked what a content needs — a window's least size — a required size makes no room in its
+            // parent, as in its layout, where it overflows a narrower one: its content's need is its need. One that
+            // follows the window — `requiredWidth` of the window's width — would else make the window's least size
+            // grow with the window.)
+            measurable.min_intrinsic_width(height)
+        } else if c.has_fixed_width() {
             c.max_width
+        } else if self.enforce_incoming
+            && kompoz_ui::layout::asking_content_needs()
+            && kompoz_ui::layout::content_needs_label_limit().is_none()
+        {
+            // (KompozR's: asked what a content needs at least — a window's least size, its words allowed to wrap —
+            // an "at least" bound yields to a narrower parent, as `defaultMinSize` does (`widthIn(min = …)`: a search
+            // bar's 360 dp in a phone's row). With its labels kept whole, a window's least width keeps it.)
+            measurable.min_intrinsic_width(height).min(c.max_width)
         } else {
             let child_height = if self.enforce_incoming { height } else { c.constrain_height(height) };
             c.constrain_width(measurable.min_intrinsic_width(child_height))
@@ -400,7 +414,10 @@ impl LayoutModifierNode for SizeNode {
         width: i32,
     ) -> i32 {
         let c = self.target_constraints(scope);
-        if c.has_fixed_height() {
+        if !self.enforce_incoming && kompoz_ui::layout::asking_content_needs() {
+            // (a required size, asked for a content's needs: its content's need, as across)
+            measurable.min_intrinsic_height(width)
+        } else if c.has_fixed_height() {
             c.max_height
         } else {
             let child_width = if self.enforce_incoming { width } else { c.constrain_width(width) };
@@ -684,6 +701,12 @@ impl LayoutModifierNode for UnspecifiedConstraintsNode {
         measurable: &dyn IntrinsicMeasurable,
         height: i32,
     ) -> i32 {
+        // (KompozR's: asked what a content needs at least — a window's least size, its words allowed to wrap — a
+        // default minimum is none: it yields to any width its parent gives, as a weighted text field's 280 dp does
+        // in a narrow row. With its labels kept whole, a window's least width keeps it.)
+        if kompoz_ui::layout::asking_content_needs() && kompoz_ui::layout::content_needs_label_limit().is_none() {
+            return measurable.min_intrinsic_width(height);
+        }
         measurable.min_intrinsic_width(height).max(self.min_width_px(scope))
     }
     fn max_intrinsic_width(

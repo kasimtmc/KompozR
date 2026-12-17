@@ -1825,6 +1825,10 @@ impl Platform for WaylandPlatform {
         }
     }
 
+    fn grows_to_min_size(&self) -> bool {
+        true
+    }
+
     fn window_placement(&self) -> Option<WindowPlacement> {
         self.win.window.as_ref()?;
         let s = self.win.state;
@@ -2079,6 +2083,9 @@ impl Platform for WaylandWindow {
     }
     fn set_min_size(&mut self, size: Option<(i32, i32)>) {
         self.on().set_min_size(size);
+    }
+    fn grows_to_min_size(&self) -> bool {
+        true
     }
     fn window_placement(&self) -> Option<WindowPlacement> {
         self.on().window_placement()

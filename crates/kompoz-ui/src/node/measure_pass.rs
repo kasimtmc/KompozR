@@ -11,7 +11,14 @@ use crate::layout::{
 use crate::unit::Constraints;
 use kompoz_graphics::{IntOffset, IntSize};
 use std::any::Any;
+use std::cell::Cell;
 use std::rc::Rc;
+
+kompoz_runtime::tls::thread_local! {
+    /// While a query of a node's intrinsics measures it again (`on_intrinsics_queried`): its intrinsics' users are
+    /// told, as Compose's, but not that its content changed (KompozR's, `take_intrinsics_invalidated`).
+    static QUERYING: Cell<bool> = const { Cell::new(false) };
+}
 
 impl LayoutNode {
     /// Measures it within `constraints` for its parent (Compose's `MeasurePassDelegate.measure`): a lookahead root
@@ -148,8 +155,13 @@ impl LayoutNode {
     // ---- Intrinsics ----
 
     fn on_intrinsics_queried(&self) {
-        // As Compose's: the child measured again, and how its parent used its intrinsics noted.
-        self.request_remeasure(false);
+        // As Compose's: the child measured again, and how its parent used its intrinsics noted. (Asked for a
+        // content's needs, its users aren't told: the asker is measuring now, and telling it would have it ask
+        // again at the next pass, and again — KompozR's.)
+        let asking = crate::layout::asking_content_needs();
+        let was = QUERYING.with(|q| q.replace(true));
+        self.request_remeasure_with(false, !asking);
+        QUERYING.with(|q| q.set(was));
         if let Some(parent) = self.parent()
             && self.intrinsics_usage_by_parent.get() == UsageByParent::NotUsed
         {
@@ -210,11 +222,22 @@ impl LayoutNode {
                 None => break,
             }
         }
+        // (a query of its intrinsics measuring it again is no change of its content's)
+        if !QUERYING.with(Cell::get) {
+            user.intrinsics_invalidated.set(true);
+        }
         match usage {
             UsageByParent::InMeasureBlock => user.request_remeasure(force),
             UsageByParent::InLayoutBlock => user.request_relayout_forced(force),
             UsageByParent::NotUsed => {}
         }
+    }
+
+    /// Whether a node whose intrinsics it used (its content, asked for its needs) asked to be measured again since
+    /// this was last called: its content changed (KompozR's, doc-hidden; a SmoothScaling's least size).
+    #[doc(hidden)]
+    pub fn take_intrinsics_invalidated(&self) -> bool {
+        self.intrinsics_invalidated.replace(false)
     }
 
     pub(crate) fn clear_subtree_intrinsics_usage(&self) {
@@ -794,28 +817,40 @@ impl IntrinsicMeasurable for LayoutNode {
             return self.lookahead_pass_delegate().min_intrinsic_width(height);
         }
         self.on_intrinsics_queried();
-        self.outer_coordinator().min_intrinsic_width(height)
+        let node = self as *const LayoutNode as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 0, height, || {
+            self.outer_coordinator().min_intrinsic_width(height)
+        })
     }
     fn max_intrinsic_width(&self, height: i32) -> i32 {
         if self.is_out_most_lookahead_root() {
             return self.lookahead_pass_delegate().max_intrinsic_width(height);
         }
         self.on_intrinsics_queried();
-        self.outer_coordinator().max_intrinsic_width(height)
+        let node = self as *const LayoutNode as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 1, height, || {
+            self.outer_coordinator().max_intrinsic_width(height)
+        })
     }
     fn min_intrinsic_height(&self, width: i32) -> i32 {
         if self.is_out_most_lookahead_root() {
             return self.lookahead_pass_delegate().min_intrinsic_height(width);
         }
         self.on_intrinsics_queried();
-        self.outer_coordinator().min_intrinsic_height(width)
+        let node = self as *const LayoutNode as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 2, width, || {
+            self.outer_coordinator().min_intrinsic_height(width)
+        })
     }
     fn max_intrinsic_height(&self, width: i32) -> i32 {
         if self.is_out_most_lookahead_root() {
             return self.lookahead_pass_delegate().max_intrinsic_height(width);
         }
         self.on_intrinsics_queried();
-        self.outer_coordinator().max_intrinsic_height(width)
+        let node = self as *const LayoutNode as usize;
+        crate::layout::content_needs::content_needs_intrinsic(node, 3, width, || {
+            self.outer_coordinator().max_intrinsic_height(width)
+        })
     }
 }
 

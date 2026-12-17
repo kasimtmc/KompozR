@@ -74,6 +74,9 @@ pub struct LayoutNode {
     pub(crate) measured_by_parent: Cell<UsageByParent>,
     pub(crate) intrinsics_usage_by_parent: Cell<UsageByParent>,
     pub(crate) previous_intrinsics_usage_by_parent: Cell<UsageByParent>,
+    /// Whether a node whose intrinsics it used asked to be measured again since it last looked (KompozR's: what a
+    /// SmoothScaling's least size follows, [`take_intrinsics_invalidated`](Self::take_intrinsics_invalidated)).
+    pub(crate) intrinsics_invalidated: Cell<bool>,
     pub(crate) is_placed: Cell<bool>,
     pub(crate) is_placed_by_parent: Cell<bool>,
     pub(crate) place_order: Cell<i32>,
@@ -209,6 +212,7 @@ impl LayoutNode {
                 measured_by_parent: Cell::new(UsageByParent::NotUsed),
                 intrinsics_usage_by_parent: Cell::new(UsageByParent::NotUsed),
                 previous_intrinsics_usage_by_parent: Cell::new(UsageByParent::NotUsed),
+                intrinsics_invalidated: Cell::new(false),
                 is_placed: Cell::new(false),
                 is_placed_by_parent: Cell::new(false),
                 place_order: Cell::new(NOT_PLACED),

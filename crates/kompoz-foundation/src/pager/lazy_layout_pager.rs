@@ -253,6 +253,8 @@ pub(crate) fn Pager(
         user_scroll_enabled,
         reverse_layout,
     );
+    // (stage 19: asked for a content's needs — a window's least size — nothing along the axis it scrolls)
+    m = crate::scroll::content_needs_scrolls_along(m, orientation == Orientation::Vertical);
     m = pager_semantics(m, &state, orientation == Orientation::Vertical, coroutine_scope, user_scroll_enabled);
     if user_scroll_enabled {
         m = lazy_layout_beyond_bounds_modifier(

@@ -50,7 +50,15 @@ fn chart_size(
     height: impl Fn(f32) -> f32 + 'static,
 ) -> Modifier {
     modifier.fill_max_width().layout(move |scope: &MeasureScope, measurable: &dyn Measurable, c: Constraints| {
-        let w = if c.has_bounded_width() { c.max_width } else { c.constrain_width(width().ceil() as i32) };
+        // (stage 19, KompozR's: asked what a content needs — a window's least size — a chart needs no width of its
+        // own: it fits the width it is given, its content scrolled or zoomed)
+        let w = if c.has_bounded_width() {
+            c.max_width
+        } else if kompoz_ui::layout::asking_content_needs() {
+            c.min_width
+        } else {
+            c.constrain_width(width().ceil() as i32)
+        };
         let h = if c.has_fixed_height() { c.max_height } else { c.constrain_height(height(w as f32).ceil() as i32) };
         let placeable = measurable.measure(Constraints::fixed(w, h));
         scope.layout(w, h, move |p| p.place(&placeable, 0, 0))

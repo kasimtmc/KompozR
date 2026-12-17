@@ -769,6 +769,11 @@ impl WindowState {
         }
     }
 
+    /// Minimized (in the Dock): no frames until it is restored.
+    pub fn is_minimized(&self) -> bool {
+        self.minimized.get()
+    }
+
     pub fn minimized_changed(&self, minimized: bool) {
         if self.minimized.replace(minimized) != minimized {
             self.push(if minimized { Event::Minimized } else { Event::Restored });
@@ -1644,6 +1649,10 @@ impl Platform for MacWindow {
             let (w, h) = size.unwrap_or((0, 0));
             window.setContentMinSize(NSSize::new(w as f64, h as f64));
         }
+    }
+
+    fn grows_to_min_size(&self) -> bool {
+        true
     }
 
     fn set_always_on_top(&mut self, on_top: bool) {
