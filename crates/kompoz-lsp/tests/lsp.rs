@@ -1,6 +1,6 @@
-//! The language server driven as an editor drives it, over stdio (the C++ Kompoz's tests/kompozc_lsp_test.py,
-//! ported): a crate of its own (written under the target's temporary directory: a `kompoz!` block in its `lib.rs`, a
-//! `.kt` file it reads, its own `[workspace]`, and stand-ins for the macros so rust-analyzer needs no dependency).
+//! The language server driven as an editor drives it, over stdio: a crate of its own (written under the target's
+//! temporary directory: a `kompoz!` block in its `lib.rs`, a `.kt` file it reads, its own `[workspace]`, and stand-ins
+//! for the macros so rust-analyzer needs no dependency).
 //!
 //! The Kotlin's answers are checked with and without rust-analyzer (`--no-rust-analyzer`: the server's own
 //! answers alone). With the toolchain's rust-analyzer (skipped, saying so, when `rust-analyzer --version` doesn't

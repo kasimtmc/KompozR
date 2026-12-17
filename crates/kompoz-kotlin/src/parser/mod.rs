@@ -1,5 +1,4 @@
-//! Kotlin's syntax read from the tokens into the syntax tree (the C++ kompozc's `parser.cpp`, extended to Kotlin's
-//! grammar for everything the tree has).
+//! Kotlin's syntax read from the tokens into the syntax tree (Kotlin's grammar for everything the tree has).
 //!
 //! Module boundary: `parse(tokens, diags) -> ast::File` is the entry point the pipeline calls. `decl` reads
 //! declarations, annotations, modifiers and types; `expr` statements and expressions (the precedence chain

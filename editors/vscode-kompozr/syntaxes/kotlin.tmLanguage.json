@@ -1,5 +1,5 @@
 {
-  "$comment": "Kotlin as KompozR's UI code has it (.kt files read by kompoz_file!, and the inside of kompoz! blocks): comments, strings with templates, numbers, annotations, keywords, declarations, calls, types, labels. From the C++ Kompoz's grammar, with a scope name of its own, so that a Kotlin extension's source.kotlin is left alone.",
+  "$comment": "Kotlin as KompozR's UI code has it (.kt files read by kompoz_file!, and the inside of kompoz! blocks): comments, strings with templates, numbers, annotations, keywords, declarations, calls, types, labels. With a scope name of its own, so that a Kotlin extension's source.kotlin is left alone.",
   "name": "Kotlin (KompozR)",
   "scopeName": "source.kotlin.kompozr",
   "patterns": [

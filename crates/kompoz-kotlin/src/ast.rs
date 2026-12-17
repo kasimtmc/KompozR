@@ -1,10 +1,9 @@
 //! The Kotlin syntax tree: what the parser reads and the generator turns into Rust.
 //!
-//! It covers the Kotlin that KompozR's syntax takes — the whole of the C++ kompozc's (`compiler/ast.hpp`) and
-//! what stage 14 adds — as Kotlin's grammar has it: a file of declarations (functions, properties, classes in all
-//! their kinds, objects, type aliases), their members, statements and expressions. Every node knows where it is
-//! (`loc`), names keep theirs (`Ident`), string templates keep their parts' positions: the generator gives each
-//! Rust token the span of the Kotlin it comes from.
+//! It covers the Kotlin that KompozR's syntax takes as Kotlin's grammar has it: a file of declarations (functions,
+//! properties, classes in all their kinds, objects, type aliases), their members, statements and expressions. Every
+//! node knows where it is (`loc`), names keep theirs (`Ident`), string templates keep their parts' positions: the
+//! generator gives each Rust token the span of the Kotlin it comes from.
 //!
 //! What a declaration *is* follows Kotlin's own model rather than a struct per kind: a [`Class`] has a
 //! [`ClassKind`] (class, interface, fun interface, enum class, annotation class) and modifiers (`data`, `sealed`,

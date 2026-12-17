@@ -1,6 +1,5 @@
 //! KompozR's Kotlin front end: Kotlin's syntax (what `kompoz! { … }` holds, or a `.kt` file read by
-//! `kompoz_file!`) read and turned into the Rust that `#[kompozable]` then processes — what the C++ Kompoz's
-//! kompozc does for Kotlin in C++ sources.
+//! `kompoz_file!`) read and turned into the Rust that `#[kompozable]` then processes.
 //!
 //! The pipeline, [`translate`]: the text is lexed ([`lexer::lex`]), parsed into the syntax tree ([`ast`],
 //! [`parser::parse`]) and the tree generated into Rust items ([`codegen::generate`]); what is wrong is a

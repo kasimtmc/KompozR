@@ -513,7 +513,7 @@ impl Gen<'_, '_> {
 
     /// (stage 16) Whether a nested class's own name is seen where the generator is: in its outer class (and what that
     /// holds), a direct subclass of it, a file importing it — elsewhere a call `Stroke(…)` is another's, the API's, not
-    /// `RatingStyle.Stroke`'s (C++ kompozc's 6bc4fbf/0704e5d point; a type of that name outside stays the nested one,
+    /// `RatingStyle.Stroke`'s (a type of that name outside stays the nested one,
     /// as the generator read Kotlin's names before).
     pub(crate) fn nested_seen(&self, c: &UserClass) -> bool {
         let Some(range) = self.decl_range else { return true };

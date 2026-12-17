@@ -2,8 +2,8 @@
 //! (KSyntaxHighlighting's XML, in its data directory) and a language server in its LSP client's settings
 //! (`kate/lspclient/settings.json` in its configuration directory). This writes both: `kate/kompoz-rust.xml`,
 //! built into the binary, and a `"kompozr"` server, this `kompoz-lsp --lsp`, for the files Kate highlights as
-//! KompozR (`.rs` files) or Kotlin (`.kt` files); the settings' other servers and keys are kept (the C++
-//! Kompoz's `"kompoz"` among them). (stage 16 T1) And an external tool, *KompozR Preview* (Tools ▸ External Tools,
+//! KompozR (`.rs` files) or Kotlin (`.kt` files); the settings' other servers and keys are kept (another
+//! tool's `"kompoz"` among them). (stage 16 T1) And an external tool, *KompozR Preview* (Tools ▸ External Tools,
 //! or the command line's `kompozr-preview`): Kate's LSP client has no panels of a server's, so the previews of the
 //! document (its package's program drawing them: [`crate::preview`]) are drawn by `kompoz-lsp --preview`, the one
 //! the cursor is in opened in the system's image viewer, the list of them in Kate's tool output pane.
@@ -14,9 +14,9 @@ use std::path::{Path, PathBuf};
 /// The highlighting definition: Kate's Rust, with Kotlin inside `kompoz! { … }`.
 pub const SYNTAX: &str = include_str!("../kate/kompoz-rust.xml");
 
-/// The server's key in Kate's settings. Not the C++ Kompoz's `"kompoz"` (both may be installed), and sorting
-/// before Kate's default `"kotlin"` server, so that Kate, going through its servers by key, gives `.kt` files to
-/// this one.
+/// The server's key in Kate's settings. Not `"kompoz"` (another tool's server may be installed under it), and
+/// sorting before Kate's default `"kotlin"` server, so that Kate, going through its servers by key, gives `.kt`
+/// files to this one.
 const SERVER: &str = "kompozr";
 
 /// Where Kate (Qt's standard paths) looks: its highlighting definitions under the data directory, its settings

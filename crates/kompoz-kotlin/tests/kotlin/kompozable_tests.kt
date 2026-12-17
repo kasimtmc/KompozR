@@ -1511,7 +1511,7 @@ fun TryForms() {
 
 
 // Overloads: functions of one name taking different parameters, as Kotlin chooses between them: by the arguments'
-// number and names, by a literal's type, the one needing no default first, else by their types (C++'s choice);
+// number and names, by a literal's type, the one needing no default first, else by their types;
 // at the top level, as extensions, composables, a class's and an interface's (overridden each).
 fun describe(n: Int): String = "sayı $n"
 fun describe(s: String): String = "yazı $s"

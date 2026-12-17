@@ -2,7 +2,7 @@
 <!DOCTYPE language>
 <!--
   KompozR: a Rust source with KompozR's Kotlin in it, its Rust highlighted as Kate's Rust and its Kotlin by
-  the rules below (the Kotlin rules of the C++ Kompoz's kompoz-cpp.xml). The Kotlin is a kompoz! macro's body:
+  the rules below. The Kotlin is a kompoz! macro's body:
   kompoz! { … }, kompoz!( … ) or kompoz![ … ] (the delimiter on kompoz!'s line or at the start of a later one),
   up to the delimiter closing the one that opened it. Braces, parentheses and brackets are counted on the way
   there, Kotlin's way: those in its strings, raw strings ("""…"""), characters and comments (which nest, as

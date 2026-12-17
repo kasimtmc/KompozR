@@ -1,4 +1,4 @@
-<!-- Kompoz's icon (the showcase's launcher icon, examples/showcase/android/app/src/main/res/drawable/ic_launcher.xml):
+<!-- KompozR's icon (the showcase's launcher icon, examples/showcase/android/app/src/main/res/drawable/ic_launcher.xml):
      a white K on Material's purple. images/icon.png is made from it: rsvg-convert -w 256 -h 256 icon.svg -o icon.png -->
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <path fill="#6750A4" d="M10,2h28a8,8 0,0 1,8 8v28a8,8 0,0 1,-8 8h-28a8,8 0,0 1,-8 -8v-28a8,8 0,0 1,8 -8z"/>
