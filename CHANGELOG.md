@@ -243,6 +243,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `cargo xtask new`'s manifests say `stateUnchanged|adjustResize` (with no state, Android shows a focused editor's
   keyboard whenever the app is brought forward), and a field's session told to an activity made again no longer asks
   for the keyboard (Android restores it as it was).
+- Showcase: a storage volume's line leaves out what the platform doesn't say (Android has no file system type:
+  "/storage/emulated/0 ·  · Mounted" before).
 
 ### Notifications and long jobs
 

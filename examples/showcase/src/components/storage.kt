@@ -88,7 +88,9 @@ fun StorageVolumesSection() {
                     if (volume.isPrimary) Text("birincil", color = cs.primary, style = typography.labelMedium)
                     if (volume.isRemovable) Text("çıkarılabilir", color = cs.tertiary, style = typography.labelMedium)
                 }
-                Text("${volume.directory ?: "erişilemez"} · ${volume.fileSystem} · ${volume.state}",
+                // (The file system is empty where the platform doesn't say: Android has no public API for it.)
+                Text(listOf(volume.directory ?: "erişilemez", volume.fileSystem, "${volume.state}")
+                         .filter { it.isNotEmpty() }.joinToString(" · "),
                      color = cs.onSurfaceVariant, style = typography.bodySmall)
                 if (volume.totalBytes > 0L) {
                     LinearProgressIndicator(progress = { volume.usedBytes().toFloat() / volume.totalBytes.toFloat() }, modifier = Modifier.fillMaxWidth())
