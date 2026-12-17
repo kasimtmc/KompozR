@@ -44,6 +44,32 @@ grafikler; büyükler gerekirse daha da bölünür), bileşen başına paket yok
 taşınır (kullanıcının kararı, 2026-12-14): kendi sürümü ve yayını olur, framework'ün paketlerine crates.io
 sürümleriyle bağlanır; hazır paket deposu da onunla gider. Taşıma, 20. aşamadaki kurulabilir araç işiyle yapılır.
 
+Geliştirici deneyimi (kullanıcının kararı, 2026-12-17; bağlayıcı ilke): KompozR, Kotlin'le uygulama yazmak gibi
+kullanılır. Projeye yalnız çekirdek gelir; çekirdeğin dışındaki her şey (medya, WebView, Material 3, Coil, QR …) ayrı
+bir bağımlılıktır, geliştirici ekledikçe iner ve kurulur, eklemediğini ne derler ne taşır. Bu, komut satırında ve
+desteklenen her geliştirme ortamında (VS Code, JetBrains ailesi, Kate ve sonra eklenenler) aynı biçimde ve aynı
+kalitede çalışır: ekleme ve çıkarma tek adımdır (`kompoz add` ya da ortamdaki düğme; `Cargo.toml`, Android'in
+Gradle modülü ve izinleri, Rust dışı parçalar birlikte), tamamlama, hata gösterme, önizleme, paketleme ve bağımlılık
+yönetimi her ortamda tamdır, biri tam öbürü yarım olmaz. Araçlar profesyonel bir iş olarak yapılır. İşin sonunda:
+geliştirici kod yazarken arayüzü canlı görür, koda dokunmadan menülerden ve listelerden seçerek bileşen yerleştirir ve
+düzenler (kod ile tasarım iki yönlü bağlı; Rust ve Kotlin dosyalarında); KompozR'ın kendi kütüphanelerini ve uyumlu
+üçüncü taraf kütüphaneleri bir katalogda aratır, görür ve tek adımda projesine ekler.
+
+Sürümleme ve uyumluluk (kullanıcının kararı, 2026-12-17; bağlayıcı ilke): çekirdek ve her kütüphane kendi sürümüyle
+ayrı yayımlanır, anlamlı sürümleme kuralıyla (yama: düzeltme, ara: geriye uyumlu yenilik, ana: uyumu kıran
+değişiklik). Her kütüphane hangi çekirdek aralığıyla ve hangi kardeş kütüphane sürümleriyle çalıştığını bildirir;
+Cargo'nun çözdüğü kısmın dışını (Android modülleri, Kotlin tarafı, Rust dışı parçalar) bizim araçlarımız taşır ve
+denetler. Uyumluluk beyanla değil sınamayla belirlenir: CI her kütüphane sürümünü çekirdeğin desteklenen
+sürümleriyle derleyip dener, çıkan tablo katalogda ve araçlarda gösterilir. Birlikte denenmiş sürümlerden bir sürüm
+takımı yayımlanır (Compose'un BOM'u gibi); geliştirici takımı seçerse uyumsuzlukla karşılaşmaz, tek tek sürüm seçmek
+de serbesttir. Uyumsuzluk her yerde açıkça bildirilir ve çözüm önerilir: daha yeni çekirdek isteyen bir kütüphane
+eklenirken "çekirdeğinle çalışan en yeni sürüm şu, onu ekleyeyim mi / çekirdeği şuna yükselteyim mi (etkilenen öbür
+kütüphaneler şunlar)" sorulur; çekirdek yeni, kütüphane eskiyse uyumlu sürüme yükseltme önerilir, uyumlu sürüm
+yoksa bu ve kalınması gereken çekirdek sürümü söylenir. Geliştirme ortamında bağımlılık satırında uyarı ve tek
+tıkla düzeltme, komut satırında `kompoz doctor` raporu, derlemenin en başında anlaşılır bir hata (Rust ya da
+bağlayıcı hatalarının arasında kaybolmadan), katalogda "projendeki çekirdekle çalışır / çalışmaz". Bir API önce en
+az bir ara sürüm boyunca "kullanımdan kalkacak" diye işaretlenir; araçlar uyarır ve yerine geleni önerir.
+
 ## 2. Paket yapısı (Cargo çalışma alanı)
 
 Compose'un modül ayrımı izlenir; Compose bilen biri neyin nerede olduğunu tahmin edebilsin.
@@ -290,7 +316,7 @@ izinler, dosya türleri, sürüm, imzalama), üçüncü taraf bileşen paketi i�
 donanım açıkları: Windows'ta TSF ile Japonca, Çince, Korece IME, NVDA ve Ekran Okuyucusu ile UIA; Android'de
 kardeşlerinin örttüğü öğelerin erişilebilirlik ağacından çıkarılması; `dev android` ve `dev web`'in gerçek cihazda ve
 tarayıcıda denenmesi; tarayıcıda IME, pano ve `sessionStorage` uçtan uca testleri; Mac, Apple silicon ve VoiceOver
-(bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. Eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 arka ucu (kullanıcının kararı, 2026-12-15): tek arka uç, Android'de ve Linux'ta EGL ile OpenGL ES 3.0, web'de WebGL 2 (masaüstü OpenGL yok); gölgelendiriciler Slang'den GLSL ES 3.00'e (Direct3D 11'in HLSL yolu gibi); 19. aşamanın arka uç seçicisine yeni bir seçenek olarak girer, geliştirici kendisi de seçebilir. Otomatik seçim yalnız o platformda olan arka uçlar arasından yapılır (Linux: Vulkan → OpenGL ES 3 → lavapipe; Android: Vulkan → OpenGL ES 3; web: WebGPU → WebGL 2; Windows: Vulkan → Direct3D 11 → WARP → lavapipe; Apple: Metal) ve bozuk sürücü listesindeki aygıtları atlar. Sıra: önce web (WebGPU'suz tarayıcılarda uygulama bugün hiç açılmıyor), sonra Android (Vulkan'ı olmayan ya da sürücüsü sorunlu eski cihazlar), sonra Linux (eski Intel, eski sürücülü kartlar, virgl'li sanal makineler). Zayıf kalanlar belgelenir (HDR, web'de kopyasız video yok); başvuru resimleri her ortamda doğrulanır. *Doğrulama:* derleme süresi ve paket boyutu
+(bir Mac bulunduğunda); NVIDIA'nın CUDA karelerinin kopyasız alınması. Sürümleme ve uyumluluk (1. bölümdeki ilke, 2026-12-17): her paketin bildiriminde çekirdek aralığı ve kardeş kütüphane sürümleri, Android modülleri ve Rust dışı parçalar için aynı bilgi; CI'da kütüphane × çekirdek sürümü uyumluluk matrisi; birlikte denenmiş sürüm takımı (BOM gibi); `kompoz add`'in uyumlu sürümü seçmesi ya da çekirdek yükseltmesini etkilenenlerle birlikte önermesi; `kompoz doctor`'un uyumluluk raporu; derlemenin en başında anlaşılır uyumsuzluk hatası; kullanımdan kaldırma işaretleri ve uyarıları. Bağımlılık ekleme, çıkarma ve uyumluluk uyarıları desteklenen her geliştirme ortamında aynı biçimde çalışır (VS Code, JetBrains ailesi, Kate). Eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 arka ucu (kullanıcının kararı, 2026-12-15): tek arka uç, Android'de ve Linux'ta EGL ile OpenGL ES 3.0, web'de WebGL 2 (masaüstü OpenGL yok); gölgelendiriciler Slang'den GLSL ES 3.00'e (Direct3D 11'in HLSL yolu gibi); 19. aşamanın arka uç seçicisine yeni bir seçenek olarak girer, geliştirici kendisi de seçebilir. Otomatik seçim yalnız o platformda olan arka uçlar arasından yapılır (Linux: Vulkan → OpenGL ES 3 → lavapipe; Android: Vulkan → OpenGL ES 3; web: WebGPU → WebGL 2; Windows: Vulkan → Direct3D 11 → WARP → lavapipe; Apple: Metal) ve bozuk sürücü listesindeki aygıtları atlar. Sıra: önce web (WebGPU'suz tarayıcılarda uygulama bugün hiç açılmıyor), sonra Android (Vulkan'ı olmayan ya da sürücüsü sorunlu eski cihazlar), sonra Linux (eski Intel, eski sürücülü kartlar, virgl'li sanal makineler). Zayıf kalanlar belgelenir (HDR, web'de kopyasız video yok); başvuru resimleri her ortamda doğrulanır. *Doğrulama:* derleme süresi ve paket boyutu
 ölçümü önce ve sonra, profil ölçümleri, fuzz ve Miri işlerinin CI'da temiz koşması, cihazlarda deneme.
 
 **Aşama 21 — Dosya ve ses eklentileri** (kullanıcının kararı, 2026-12-15; Raf'ın ve Player'ın istekleri). 20. aşamanın
@@ -312,6 +338,25 @@ yeniden örneklemesiz hi-res çıkış (AAudio dosyanın hızında ve bit derinl
 USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; çalan sesin spektrum verisi; WavPack ve APE
 çözücüleri. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve
 masaüstlerinde (GNOME, KDE) deneme.
+
+**Aşama 22 — Görsel tasarımcı, katalog ve geliştirici araçları** (kullanıcının kararı, 2026-12-17; 1. bölümdeki
+geliştirici deneyimi ilkesi). 20. ve 21. aşamaların çekirdeği, eklenti kaydı ve önizleme altyapısı üzerine.
+*Görsel tasarımcı:* kod yazarken canlı önizleme; menülerden ve listelerden seçerek bileşen yerleştirme, taşıma ve
+düzenleme; kod ile tasarım iki yönlü bağlı (tasarımdaki değişiklik koda, koddaki tasarıma), Rust ve Kotlin
+dosyalarında; seçilen bileşenin parametreleri için özellik paneli (renkler ve yazı tipleri temanın değerlerinden);
+Material 3 tema düzenleyicisi (renk şeması ve yazı tipleri görsel kurulur, koda yazılır); çoklu önizleme ızgarası
+(telefon, tablet, masaüstü; açık ve koyu; diller; büyük yazı); tasarım anında erişilebilirlik denetimi (karşıtlık,
+adsız düğme, küçük dokunma alanı); çalışan uygulamanın (cihazda ve masaüstünde) bileşen ağacı, ölçüleri ve yeniden
+oluşturma sayıları. *Katalog:* KompozR'ın kendi kütüphaneleri ve uyumlu üçüncü taraf kütüphaneler aranır, görülür
+ve tek adımda eklenir; her kütüphanenin kartında lisans, uygulamaya eklediği boyut, derleme süresine etkisi,
+platformlar, istediği izinler, önizleme aracının çektiği görüntüler ve CI'ın sınadığı uyumluluk tablosu
+("projendeki çekirdekle çalışır / çalışmaz"); uyumsuzlukta tek tıkla düzeltme; sürüm kilidi ve internetsiz
+kullanım için önbellek; üçüncü taraf kütüphanelerin kataloğa girmesi için kurallar ve otomatik sınama. *Diğer
+araçlar:* uygulama ikonu üretici, ikon seti tarayıcısı, yazı tipi ekleme, çeviri metinlerinin tablo hâlinde
+düzenlenmesi; şablonlu ve hedef platform seçimli yeni proje sihirbazı; eksik araç zinciri parçalarını söyleyip onayla
+kuran `doctor`. Hepsi desteklenen her geliştirme ortamında aynı kalitede. *Doğrulama:* her ortamda uçtan uca
+testler (tasarımcının koda yazdığı değişiklik derlenir ve önizlemeyle aynı görünür), katalogun uyumluluk tablosunun
+CI sonuçlarıyla aynı olması, gerçek projelerle deneme.
 
 **Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
 seçimiyle; GStreamer parça parça, WPE WebKit üç yapıda), kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
