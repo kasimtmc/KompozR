@@ -231,9 +231,10 @@ impl Running {
         super::vulkan::TRANSLUCENT.store(false, Ordering::Release);
         self.core.platform_mut().window_attached();
         log_line("kompoz: the app attached to the activity made again (its state kept)");
-        if let Some(host) = self.host() {
-            // (the focused field's session told to the new view's input method)
-            host.text_input_service().retell();
+        if let (Some(host), Some(t)) = (self.host(), self.shared.text_input.clone()) {
+            // (the focused field's session told to the new view's input method; its keyboard not asked for: Android
+            // restores a window's keyboard only if it was shown as the window went, or as its soft input mode says)
+            t.retell_to_new_view(|| host.text_input_service().retell());
         }
         Some(())
     }

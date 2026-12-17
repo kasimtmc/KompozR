@@ -59,7 +59,10 @@
 
         <!-- configChanges keeps the activity (and the app in it) across rotation, the window's size, the density,
              dark mode, the language, the text size and the keyboard: KompozR lays out again. Picture-in-picture
-             allowed (the video window check, `cargo xtask android window-check`; a player's own window). -->
+             allowed (the video window check, `cargo xtask android window-check`; a player's own window).
+             stateUnchanged: the keyboard of a focused field comes back with the app only if it was shown as the app
+             went (without it, Android shows it whenever the app is brought forward — its icon tapped, its task to
+             the front). -->
         <activity
             android:name=".MainActivity"
             android:configChanges="density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
@@ -67,7 +70,7 @@
             android:launchMode="singleTask"
             android:preferMinimalPostProcessing="true"
             android:supportsPictureInPicture="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="stateUnchanged|adjustResize">
             <!-- The app's library: libshowcase.so (KompozActivity loads it), another crate's with -Pkompozr.crate. -->
             <meta-data
                 android:name="dev.kompozr.library"

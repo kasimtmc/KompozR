@@ -239,6 +239,10 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Android: a clip copied in another app while the app was in the background is told (`ClipboardChangedEffect`) as
   the app's window gets the focus back, as on the web and Wayland without data-control (Android 10 and later call the
   listener only for the focused app; the clip's time stamp tells it changed, without reading it).
+- Android: a focused field's keyboard hidden before the app went no longer comes back with it: the showcase's and
+  `cargo xtask new`'s manifests say `stateUnchanged|adjustResize` (with no state, Android shows a focused editor's
+  keyboard whenever the app is brought forward), and a field's session told to an activity made again no longer asks
+  for the keyboard (Android restores it as it was).
 
 ### Notifications and long jobs
 

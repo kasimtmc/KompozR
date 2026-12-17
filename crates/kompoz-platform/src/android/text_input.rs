@@ -130,6 +130,10 @@ pub(super) struct TextInput {
     layout: RefCell<Option<PlatformTextLayout>>,
     /// The layout and the Editable's state KompozIme's cursor anchor was last told of.
     told_layout: RefCell<Option<(PlatformTextLayout, TextEditState)>>,
+    /// (stage 19) The view of an activity made again was attached: the session told to it next is shown without
+    /// asking for the keyboard (Android restores the keyboard of a window as it was, or as its soft input mode says:
+    /// a keyboard hidden before stays hidden).
+    reattached: Cell<bool>,
 }
 
 impl TextInput {
@@ -147,6 +151,7 @@ impl TextInput {
             toolbar: RefCell::new(TextToolbarActions::default()),
             layout: RefCell::new(None),
             told_layout: RefCell::new(None),
+            reattached: Cell::new(false),
         })
         .inspect(|_| register_ime_natives(env))
     }
@@ -167,6 +172,14 @@ impl TextInput {
     /// so are its methods).
     pub fn attach(&self, env: &Env<'_>, view: JObject) {
         *self.calls.view.borrow_mut() = env.new_global(view);
+    }
+
+    /// (stage 19) `retell` run for the view of an activity made again: the open session told to it without asking
+    /// for the keyboard.
+    pub fn retell_to_new_view(&self, retell: impl FnOnce()) {
+        self.reattached.set(true);
+        retell();
+        self.reattached.set(false);
     }
 
     /// The host's `text_input`: a session opened (shown, the keyboard with it as its options say), shown again (the
@@ -203,7 +216,8 @@ impl TextInput {
         }
         self.session.set(session);
         *self.options.borrow_mut() = Some(options.clone());
-        self.show(state, options.show_keyboard);
+        // (The session told again to a new activity's view: the keyboard left to the system, as an EditText's is.)
+        self.show(state, options.show_keyboard && !self.reattached.get());
     }
 
     /// The session now shown to the input method with `state` (its Editable's from now on), the keyboard shown if
