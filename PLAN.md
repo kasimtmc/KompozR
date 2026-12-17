@@ -276,7 +276,9 @@ eklemediği bir bağımlılığın derlenmesini beklemez, onu taşımaz ve uygul
 katmak, yazmak, derlemek, çalıştırmak ve başarımı hiçbir adımda darboğaz olmaz. Gereken yerde arayüzü olan araçlar
 yazılır: bağımlılık ekleme ve çıkarma ve projeye katma bu aşamada, desteklenen her geliştirme ortamında; arayüzün
 görsel testi, önizlemesi ve düzenlenmesi 22. aşamada (görsel tasarımcı). Aşamanın içindeki sıra: önce çekirdek ve
-eklenti ayrımı, sürümleme ve uyumluluk, ayrı depoya taşınan `kompoz` aracı ve hazır paket deposu; ölçümler, dil
+eklenti ayrımı, sürümleme ve uyumluluk, ayrı depoya taşınan `kompoz` aracı ve hazır paket deposu; ayrımın hemen
+ardından KompozR'ın kendi API'lerinin Kotlin paket adları (`dev.kompozr.*`, yeni kütüphane düzenine göre; 19. aşamadan
+ertelendi, kullanıcının kararı 2026-12-17: adlar bir kez verilsin, ayrımda yeniden değişmesin); ölçümler, dil
 sunucusu, bellek güvenliği, dosya bölme, crates.io'ya hazırlık, donanım açıkları ve OpenGL ES 3 bunların üstüne
 kurulur (yeni yapıya sonradan uydurulmasın diye). Bugünkü kod, çekirdeğin ayrı olarak
 var olabileceği biçime getirilir; daha kolay bir yola (yalnız özellik kapıları, "şimdilik yeter" ara çözümleri)
