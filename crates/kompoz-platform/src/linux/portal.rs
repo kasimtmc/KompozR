@@ -1,4 +1,4 @@
-//! The desktop's settings through the XDG settings portal (C++'s desktop_accent.cpp; `org.freedesktop.portal.Settings`,
+//! The desktop's settings through the XDG settings portal (`org.freedesktop.portal.Settings`,
 //! which GNOME and KDE fill in): the accent color (`org.freedesktop.appearance` `accent-color`, `(ddd)`), the light
 //! or dark preference (`color-scheme`, `u`: 0 none, 1 dark, 2 light), GNOME's window buttons
 //! (`org.gnome.desktop.wm.preferences` `button-layout`, `s`), and the system's text size
@@ -71,7 +71,7 @@ struct Shared {
     accent_wanted: bool,
 }
 
-/// The desktop's settings, read and followed on a thread of its own (C++'s DesktopAccent).
+/// The desktop's settings, read and followed on a thread of its own.
 pub struct DesktopSettings {
     shared: Arc<Shared>,
     /// What wakes the thread to stop (an eventfd), and the thread.

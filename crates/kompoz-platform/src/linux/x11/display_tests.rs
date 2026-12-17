@@ -302,7 +302,7 @@ fn keys_and_text_are_waylands() {
     }
 }
 
-/// A tray icon's panel (`WindowSpec::popup`, C++'s d479548 and 7c6e0a0): an undecorated utility window kept above,
+/// A tray icon's panel (`WindowSpec::popup`): an undecorated utility window kept above,
 /// out of the taskbar and the pager, at its anchor's monitor's work area's edge nearer the anchor (the window manager
 /// told the place is the user's own); with `focus_on_hover`, the pointer coming over it (XInput 2's enter) gives it
 /// the input focus. (A window of its own, mapped; not focusable, so that no window manager gives it the focus.)

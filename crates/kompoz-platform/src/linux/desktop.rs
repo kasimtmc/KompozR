@@ -1,5 +1,4 @@
-//! What KompozR's platforms on a Linux desktop (Wayland, X11) take from the desktop alike (C++'s
-//! desktop_services): links opened with `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
+//! What KompozR's platforms on a Linux desktop (Wayland, X11) take from the desktop alike: links opened with `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
 //! the system's text size (the settings portal: [`portal`](super::portal)), the wallpaper's colors
@@ -126,7 +125,7 @@ impl A11yWindow {
     }
 }
 
-/// The desktop's services a Linux platform runs (C++'s DesktopServices): see the module's documentation for the
+/// The desktop's services a Linux platform runs: see the module's documentation for the
 /// hooks a platform passes on.
 pub struct DesktopServices {
     told: Arc<Told>,
@@ -426,7 +425,7 @@ impl DesktopServices {
 }
 
 /// Opens `uri` with the desktop's browser, or the app for its scheme (`xdg-open`), its process waited for on a
-/// thread of its own (C++'s `openUri`).
+/// thread of its own.
 pub fn open_uri(uri: &str) {
     match std::process::Command::new("xdg-open").arg(uri).spawn() {
         Ok(mut child) => {
@@ -441,7 +440,7 @@ pub fn open_uri(uri: &str) {
     }
 }
 
-/// The local files a `text/uri-list` names (C++'s `filesInUriList`): kompoz-ui's.
+/// The local files a `text/uri-list` names: kompoz-ui's.
 pub use kompoz_ui::clipboard::files_in_uri_list;
 
 #[cfg(test)]

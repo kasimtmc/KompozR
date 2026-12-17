@@ -1,4 +1,4 @@
-//! A connection to a D-Bus bus (C++ used libdbus's): a Unix socket, SASL's EXTERNAL authentication (the uid the
+//! A connection to a D-Bus bus: a Unix socket, SASL's EXTERNAL authentication (the uid the
 //! kernel vouches for), `Hello` (the connection's unique name), messages sent with serials of their own, calls
 //! waited for with a timeout (what comes meanwhile kept, in order), signals subscribed to with match rules, calls
 //! to objects served with replies and errors.

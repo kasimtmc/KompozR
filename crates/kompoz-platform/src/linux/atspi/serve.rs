@@ -1,4 +1,4 @@
-//! What the bridge answers (C++'s `AtspiBridge::State::answer` and `property`): the AT-SPI interfaces of the
+//! What the bridge answers: the AT-SPI interfaces of the
 //! application, its windows and their nodes, read from the tree last published; what an assistive technology asks the
 //! app to do kept as requests.
 
@@ -36,8 +36,7 @@ pub struct Served {
     pub app_id: i32,
 }
 
-/// A call's arguments read in order; one of another type than asked for reads as nothing and makes `ok` false (C++'s
-/// Reader).
+/// A call's arguments read in order; one of another type than asked for reads as nothing and makes `ok` false.
 struct Args<'a> {
     values: &'a [Value],
     next: usize,

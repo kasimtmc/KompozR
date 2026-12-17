@@ -1,4 +1,4 @@
-//! KompozR's platform on X11 (C++'s x11_platform): its window an X window the window manager decorates, drawn into
+//! KompozR's platform on X11: its window an X window the window manager decorates, drawn into
 //! with Vulkan (`VK_KHR_xlib_surface`), at the desktop's scale (`Xft.dpi`, followed as it changes; `KOMPOZ_SCALE`
 //! instead), its frames on the display's beat (the present waits for it; the refresh rate from XRandR's mode under
 //! the window); the pointer, its wheel (smooth, as XInput 2 tells it), touch and touchpad pinches through XInput 2
@@ -76,7 +76,7 @@ use std::time::Duration;
 /// X11 among the display platforms ([`DISPLAY_PLATFORMS`](crate::app::DISPLAY_PLATFORMS)).
 pub const PLATFORM: DisplayPlatform = DisplayPlatform { name: "x11", run };
 
-/// The app on X11 until it quits (what the program returns), or none where it can't run there (C++'s `runX11`): no
+/// The app on X11 until it quits (what the program returns), or none where it can't run there: no
 /// X display, its libraries or XInput 2.2 missing. Its windows share one connection: the root core's (the main
 /// window's, or the app's composition's without one) and each `Window`'s, a handle on it by id.
 fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
@@ -137,7 +137,7 @@ fn moveresize_direction(edge: crate::app::ResizeEdge) -> c_long {
     }
 }
 
-/// The loop (C++'s `run`): the X events read (each through the input method first) and handed to the cores of the
+/// The loop: the X events read (each through the input method first) and handed to the cores of the
 /// windows they are for, the windows synced with their requests, then a frame of each window that wants one — the
 /// pause until the earliest is due the hosts' for work between frames, and what comes meanwhile handled before it
 /// (the present waits for the display's beat: frames are paced, not sent ahead) — or a wait for an X event, a wake
@@ -217,7 +217,7 @@ fn run_loop(windows: &mut AppWindows<X11Window>, x11: &Rc<RefCell<X11Platform>>)
     windows.quit();
 }
 
-/// The atoms the window speaks with, by their names (C++'s `Atoms`).
+/// The atoms the window speaks with, by their names.
 macro_rules! atoms {
     ($($field:ident = $name:literal),* $(,)?) => {
         #[allow(non_snake_case)]
@@ -300,7 +300,7 @@ fn startup_time(id: &str) -> Option<Time> {
 /// The X connection's token in the event loop.
 const DISPLAY_SOURCE: u32 = 0;
 
-/// The longest a selection's owner is waited for (C++'s second).
+/// The longest a selection's owner is waited for.
 const SELECTION_WAIT_NS: i64 = 1_000_000_000;
 
 /// The input method and what it is told: whether a field takes typing, whether the window has the focus, where the
@@ -314,7 +314,7 @@ struct Ime {
 }
 
 impl Ime {
-    /// The context focused while a field takes typing in the focused window, told where (C++'s `tellInputMethod`).
+    /// The context focused while a field takes typing in the focused window, told where.
     fn tell(&mut self) {
         self.method.focus(self.active && self.focused, self.spot);
     }
@@ -373,8 +373,7 @@ struct Shared {
 }
 
 impl Shared {
-    /// The desktop theme's cursor for the one `window`'s host shows (libXcursor), else X's own (C++'s
-    /// `showCursor`): X keeps a cursor for each window.
+    /// The desktop theme's cursor for the one `window`'s host shows (libXcursor), else X's own: X keeps a cursor for each window.
     fn show_cursor(&self, window: Window) {
         if window == NONE {
             return;
@@ -409,7 +408,7 @@ impl Shared {
         Some(name)
     }
 
-    /// An event `matches` takes waited for (what else comes stays queued), a second at most (C++'s `await`).
+    /// An event `matches` takes waited for (what else comes stays queued), a second at most.
     fn wait_for(&self, matches: &mut dyn FnMut(&XEvent) -> bool) -> Option<XEvent> {
         let deadline = sys::monotonic_now() + SELECTION_WAIT_NS;
         self.display.flush();
@@ -427,7 +426,7 @@ impl Shared {
     }
 
     /// `selection` asked for as `target` (into our KOMPOZ_SELECTION) and its answer read, in parts if it comes in
-    /// parts (INCR): its bytes and type; none if refused, or no answer within a second (C++'s `convert`).
+    /// parts (INCR): its bytes and type; none if refused, or no answer within a second.
     fn convert(&self, selection: Atom, target: Atom, time: Time) -> Option<(Vec<u8>, Atom)> {
         let (d, a, window) = (&self.display, &self.atoms, self.selection);
         if window == NONE {
@@ -477,7 +476,7 @@ impl Shared {
         Some(atoms.iter().filter_map(|&a| self.atom_name(c_long::from_ne_bytes(a) as Atom)).collect())
     }
 
-    /// What the clipboard holds (C++'s `readClipboard`, all of it): the app's own entry if it holds it; else the
+    /// What the clipboard holds (all of it): the app's own entry if it holds it; else the
     /// owner's, of the types it offers (UTF-8 and Latin-1 text if it doesn't say), read as they are asked for while
     /// it owns the clipboard.
     fn clip_entry(self: &Rc<Self>) -> Option<ClipEntry> {
@@ -510,7 +509,7 @@ impl Shared {
         Some(ClipEntry::with_metadata(vec![ClipItem::from_reader(data, Rc::new(reader))], metadata))
     }
 
-    /// `entry` on the clipboard (C++'s `writeClipboard`, all its types): the window owns CLIPBOARD, answering for
+    /// `entry` on the clipboard (all its types): the window owns CLIPBOARD, answering for
     /// it with each type the entry is offered as; none: the clipboard let go.
     fn set_clip_entry(&self, entry: Option<ClipEntry>) {
         let window = self.selection;
@@ -534,7 +533,7 @@ impl Shared {
         c.owned = window != NONE && self.display.selection_owner(self.atoms.CLIPBOARD) == window;
     }
 
-    /// Another app asking for the clipboard the app holds (C++'s `answerSelection`): what types it can have, or one
+    /// Another app asking for the clipboard the app holds: what types it can have, or one
     /// of them (in parts when it is larger than a request carries).
     fn answer_selection(&self, requestor: Window, selection: Atom, target: Atom, property: Atom, time: Time) {
         let (d, a) = (&self.display, &self.atoms);
@@ -567,7 +566,7 @@ impl Shared {
     }
 
     /// A requestor took a part of a transfer (deleted the property): the next one, and an empty one after the last
-    /// (C++'s `sendNextPart`).
+    ///.
     fn send_next_part(&self, window: Window, property: Atom) {
         let d = &self.display;
         let next = self.clipboard.borrow_mut().transfers.next_part(window, property, part_size(d.max_request_bytes()));
@@ -636,7 +635,7 @@ impl Drop for Shared {
     }
 }
 
-/// The callbacks the X11 platform gives a window's host (C++'s `attach`): waking the loop, the input method told
+/// The callbacks the X11 platform gives a window's host: waking the loop, the input method told
 /// about the field taking typing (while the window has the focus), its cursor, the clipboard, links.
 struct X11Callbacks {
     shared: Rc<Shared>,
@@ -978,7 +977,7 @@ enum Route {
     Focused,
 }
 
-/// The X11 platform (C++'s X11Platform): the display, the app's windows, the loop, the input as KompozR's events.
+/// The X11 platform: the display, the app's windows, the loop, the input as KompozR's events.
 pub struct X11Platform {
     shared: Rc<Shared>,
     event_loop: EventLoop,
@@ -1016,8 +1015,8 @@ pub struct X11Platform {
 }
 
 impl X11Platform {
-    /// The display, XInput 2.2 and the atoms, the devices, the keyboard, the desktop's scale, the loop (C++'s
-    /// `connect`); why not where the app can't run here.
+    /// The display, XInput 2.2 and the atoms, the devices, the keyboard, the desktop's scale, the loop; why
+    /// not where the app can't run here.
     pub fn connect() -> Result<X11Platform, String> {
         if std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
             return Err("DISPLAY isn't set".into());
@@ -1091,7 +1090,7 @@ impl X11Platform {
     }
 
     /// The window's place on the screen and its size, in its pixels (what a screen reader's bridge reports as the
-    /// app's extents; C++ passed it to the desktop's `composed`).
+    /// app's extents).
     pub fn window_bounds(&self) -> Rect {
         let (w, h) = self.win.size.get();
         let (x, y) = self.win.position;
@@ -1188,7 +1187,7 @@ impl X11Platform {
 
     // ---- The loop ----
 
-    /// The X events that came, each through the input method first (C++'s `pump`); then what the input method's
+    /// The X events that came, each through the input method first; then what the input method's
     /// callbacks told acted on, and what the desktop's services told.
     fn pump(&mut self) {
         while self.display().pending() > 0 {
@@ -1222,7 +1221,7 @@ impl X11Platform {
         self.drag_timeouts();
     }
 
-    /// Up to `timeout` (none: until one) for an X event, a wake, the deadline or a signal (C++'s `waitForEvents`).
+    /// Up to `timeout` (none: until one) for an X event, a wake, the deadline or a signal.
     /// False if the connection broke.
     fn wait(&mut self, timeout: Option<Duration>) -> bool {
         self.display().flush();
@@ -1247,7 +1246,7 @@ impl X11Platform {
         !(ready.source(DISPLAY_SOURCE) && self.display().connection_closed())
     }
 
-    /// An event from the X server, or for it to answer (C++'s `handle`).
+    /// An event from the X server, or for it to answer.
     fn handle(&mut self, e: &XEvent) {
         if let Some((xi, window)) = self.display().xi_event_in(e) {
             if let Some(id) = self.window_of(window) {
@@ -1366,7 +1365,7 @@ impl X11Platform {
         }
     }
 
-    /// XInput 2's events: the pointer, its wheel, touch, pinches; the devices (C++'s `input`).
+    /// XInput 2's events: the pointer, its wheel, touch, pinches; the devices.
     fn xi_input(&mut self, e: XiEvent) {
         if let XiEvent::Device(d) = &e {
             self.shared.last_time.set(d.time);
@@ -1395,7 +1394,7 @@ impl X11Platform {
     // ---- Sizes and displays ----
 
     /// Where the window is on the screen (a window manager's own configure tells it; else asked), and the refresh
-    /// rate of the display it is on (C++'s `moved`).
+    /// rate of the display it is on.
     fn moved(&mut self, x: i32, y: i32, send_event: bool) {
         self.win.position = if send_event {
             (x, y)
@@ -1507,7 +1506,7 @@ impl X11Platform {
 
 impl X11Platform {
     /// How the window manager has the window now (`_NET_WM_STATE`): maximized, full screen, hidden (minimized),
-    /// each change told (C++'s window state read back).
+    /// each change told.
     fn wm_state_changed(&mut self) {
         let a = self.shared.atoms;
         let atoms: Vec<Atom> = self
@@ -1789,7 +1788,7 @@ impl Platform for X11Platform {
         vec![Backend::Vulkan]
     }
 
-    /// The window (C++'s `openWindow`): its names, its process, what it answers (closing, the window manager's
+    /// The window: its names, its process, what it answers (closing, the window manager's
     /// ping), its kind, drops (XDND 5); the pointer, touch and pinches through XInput 2 (the keyboard's events are
     /// the core ones, which the input method filters); where it goes, how it is placed, whether it is decorated,
     /// takes the focus, may be resized, stays on top; then shown.
@@ -2330,7 +2329,7 @@ impl X11Platform {
 }
 
 impl Drop for X11Platform {
-    /// The desktop's services' threads ended, then the windows closed (C++'s destructor).
+    /// The desktop's services' threads ended, then the windows closed.
     fn drop(&mut self) {
         self.desktop.stop();
         for id in self.window_ids() {

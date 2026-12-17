@@ -1,5 +1,5 @@
 //! libcurl, loaded at run time (`dlopen` of libcurl.so.4: a binary that runs where it isn't installed, its images
-//! from URLs then not loading), and the one transfer C++ Kompoz makes with it: a GET. The only `unsafe` code of the
+//! from URLs then not loading), and the one transfer made with it: a GET. The only `unsafe` code of the
 //! HTTP client, each block saying why it holds.
 
 #![allow(unsafe_code)]
@@ -59,7 +59,7 @@ struct Functions {
 }
 
 /// The library, loaded and initialized, and its functions. Kept for the process's life (as linking it would be):
-/// libcurl is never cleaned up globally, as C++ Kompoz never does.
+/// libcurl is never cleaned up globally.
 struct Lib {
     f: Functions,
     _library: Library,
@@ -95,7 +95,7 @@ impl Lib {
                 slist_free_all: function(l, c"curl_slist_free_all")?,
             }
         };
-        // Once for the process, before any transfer (C++'s std::call_once): the OnceLock this runs in makes it once.
+        // Once for the process, before any transfer: the OnceLock this runs in makes it once.
         // SAFETY: a plain call with curl.h's flags; nothing else uses libcurl yet (the lock is held).
         let code = unsafe { (f.global_init)(GLOBAL_DEFAULT) };
         if code != OK {
@@ -193,7 +193,7 @@ impl Easy<'_> {
     }
 }
 
-/// A GET of `url` as C++ Kompoz's httpGet makes it: redirects followed, 30 seconds at most in all, no signals
+/// A GET of `url`: redirects followed, 30 seconds at most in all, no signals
 /// (it runs on a worker thread), the body gathered, given up when `cancelled` says so. Its status and body; why not
 /// if the transfer failed (no libcurl, no connection, timed out, given up).
 pub(super) fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
@@ -220,7 +220,7 @@ pub(super) fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String
         easy.check((lib.f.easy_setopt)(raw, OPT_WRITEDATA, sink_ptr))?;
     }
     easy.long(OPT_NOPROGRESS, 0)?;
-    // SAFETY: as above: `progress` is a curl_xferinfo_callback, handed `sink` (C++'s reads a global flag instead).
+    // SAFETY: as above: `progress` is a curl_xferinfo_callback, handed `sink`.
     unsafe {
         easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFOFUNCTION, progress as XferInfoFn))?;
         easy.check((lib.f.easy_setopt)(raw, OPT_XFERINFODATA, sink_ptr))?;

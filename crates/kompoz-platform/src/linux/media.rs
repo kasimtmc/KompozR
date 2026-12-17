@@ -1,4 +1,4 @@
-//! Whether Linux has a microphone and a camera, for the media scope (C++'s media_devices.cpp): a capture device
+//! Whether Linux has a microphone and a camera, for the media scope: a capture device
 //! ALSA lists (`/proc/asound/pcm`), a V4L2 device that captures video (`/dev/video*`, asked with VIDIOC_QUERYCAP).
 //! Neither opens a stream: nothing asks the user, nothing lights the camera's light.
 
@@ -29,8 +29,8 @@ pub fn has_camera() -> bool {
     })
 }
 
-/// The microphone and the camera a platform's media info tells, looked for once when first asked to probe (C++'s
-/// platforms' `media`), kept after.
+/// The microphone and the camera a platform's media info tells, looked for once when first asked to probe,
+/// kept after.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct MediaDevices {
     probed: bool,

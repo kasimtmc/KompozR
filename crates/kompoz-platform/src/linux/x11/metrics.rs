@@ -1,5 +1,4 @@
-//! The X11 window's measures worked out from what the server says (C++'s `desktopScale` and
-//! `displayRefreshRate`): the desktop's scale from its resources' `Xft.dpi`, the refresh rate of the display under the
+//! The X11 window's measures worked out from what the server says: the desktop's scale from its resources' `Xft.dpi`, the refresh rate of the display under the
 //! window's middle from XRandR's CRTCs and their modes.
 
 use super::ffi::{Crtc, RR_DOUBLE_SCAN, RR_INTERLACE};

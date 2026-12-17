@@ -1,4 +1,4 @@
-//! KompozR's own decorations around the window (C++'s wayland_platform.cpp, "Kompoz's decorations"), where the
+//! KompozR's own decorations around the window, where the
 //! compositor leaves the window undecorated (no xdg-decoration, or `KOMPOZ_DECORATIONS=kompoz`): besides the title
 //! bar the app core draws, four edges around the window, each a subsurface of the window's below it and outside its
 //! geometry, showing a shadow (black fading out from the window over [`EDGE_SIZE`] points, stronger while the window
@@ -16,12 +16,12 @@ use crate::linux::sys::{self, Mmap};
 use std::fs::File;
 use std::os::fd::AsFd;
 
-/// How far the edges reach beyond the window, points (C++'s kEdgeSize).
+/// How far the edges reach beyond the window, points.
 pub(super) const EDGE_SIZE: i32 = 12;
-/// How far along each side from a corner the corner's resizing reaches (both ways), points (C++'s kCornerSize).
+/// How far along each side from a corner the corner's resizing reaches (both ways), points.
 pub(super) const CORNER_SIZE: i32 = 16;
 
-/// The edges, in C++'s order (that of [`WindowState::tiled`]).
+/// The edges, in the order of [`WindowState::tiled`].
 pub(super) const TOP: usize = 0;
 pub(super) const BOTTOM: usize = 1;
 pub(super) const LEFT: usize = 2;
@@ -49,7 +49,7 @@ pub(super) fn edge_places(width: i32, height: i32, shown: [bool; 4]) -> [[i32; 4
 }
 
 /// Where the window is resized from at (x, y), a point of an edge (in the window's points, outside it): a side, or a
-/// corner within [`CORNER_SIZE`] of it (C++'s resizeEdgeAt).
+/// corner within [`CORNER_SIZE`] of it.
 pub(super) fn resize_edge_at(x: f64, y: f64, width: i32, height: i32) -> XdgToplevelResizeEdge {
     let (width, height, corner) = (width as f64, height as f64, CORNER_SIZE as f64);
     let above_or_below = y < 0.0 || y >= height;
@@ -68,7 +68,7 @@ pub(super) fn resize_edge_at(x: f64, y: f64, width: i32, height: i32) -> XdgTopl
     XdgToplevelResizeEdge(edge)
 }
 
-/// The resize cursor's shape for where the window would be resized from (C++'s overEdge's table).
+/// The resize cursor's shape for where the window would be resized from.
 pub(super) fn resize_shape(edge: XdgToplevelResizeEdge) -> WpCursorShapeDeviceV1Shape {
     type Edge = XdgToplevelResizeEdge;
     type Shape = WpCursorShapeDeviceV1Shape;
@@ -103,7 +103,7 @@ pub(super) fn resize_theme_names(edge: XdgToplevelResizeEdge) -> &'static [&'sta
 }
 
 /// The shadow's alpha at (x, y) (points from the window's top left; outside it) around a window of `width` by
-/// `height` points (C++'s drawEdge): black fading out over [`EDGE_SIZE`] from the window, squared, 0.32 strong while
+/// `height` points: black fading out over [`EDGE_SIZE`] from the window, squared, 0.32 strong while
 /// the window is the active one and 0.16 while it isn't.
 pub(super) fn shadow_alpha(x: f64, y: f64, width: i32, height: i32, activated: bool) -> u8 {
     let strength = if activated { 0.32 } else { 0.16 };
@@ -114,7 +114,7 @@ pub(super) fn shadow_alpha(x: f64, y: f64, width: i32, height: i32, activated: b
 }
 
 /// An edge's shadow at `place` (points) as `scale` buffer pixels a point: premultiplied ARGB words, row by row, each
-/// pixel's shadow at its center (a pixel a point at scale 1, as C++'s: a blur scaled up looks the same; more on a
+/// pixel's shadow at its center (a pixel a point at scale 1: a blur scaled up looks the same; more on a
 /// screen of a higher scale).
 pub(super) fn shadow_pixels(place: [i32; 4], width: i32, height: i32, activated: bool, scale: i32) -> Vec<u32> {
     let [x, y, w, h] = place;
@@ -206,7 +206,7 @@ pub(super) fn shm_buffer(shm: &WlShm, name: &str, pixels: &[u32], width: i32, he
 }
 
 impl WaylandPlatform {
-    /// The edges as the window is now (C++'s updateEdges): shown around it while it floats and KompozR decorates
+    /// The edges as the window is now: shown around it while it floats and KompozR decorates
     /// it, each placed and drawn again where its place, the window's activation or its scale changed, hidden where
     /// it isn't shown; buffers the compositor is done with let go; the window's geometry its surface.
     pub(super) fn update_edges(&mut self) {
@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn edges_are_around_the_window() {
-        // A 300 by 200 window: above and below across it and the side edges, beside it along it (C++'s places).
+        // A 300 by 200 window: above and below across it and the side edges, beside it along it.
         let all = edge_places(300, 200, [true; 4]);
         assert_eq!(all[TOP], [-12, -12, 324, 12]);
         assert_eq!(all[BOTTOM], [-12, 200, 324, 12]);
@@ -378,7 +378,7 @@ mod tests {
         }
     }
 
-    /// C++'s drawEdge, as it wrote it: a pixel a point, its center's distance from the window.
+    /// The reference edge, written out pixel by pixel: a pixel a point, its center's distance from the window.
     fn cpp_pixel(ex: i32, ey: i32, i: i32, j: i32, width: i32, height: i32, activated: bool) -> u32 {
         let strength = if activated { 0.32 } else { 0.16 };
         let (x, y) = (ex as f64 + i as f64 + 0.5, ey as f64 + j as f64 + 0.5);

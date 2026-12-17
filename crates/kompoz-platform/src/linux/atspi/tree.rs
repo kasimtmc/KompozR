@@ -1,4 +1,4 @@
-//! The tree the bridge serves (C++'s atspi_bridge.cpp's published state): the application, a frame for each of its
+//! The tree the bridge serves: the application, a frame for each of its
 //! windows (as GTK's and Qt's apps have: the main one's, each `Window`'s, in the order they were first published)
 //! and the semantics nodes in each as AT-SPI objects — their roles, states, names, extents, actions, texts — and what
 //! changed between two trees of a window (the platform-neutral [`changes`](crate::accessibility::changes)) as AT-SPI
@@ -152,7 +152,7 @@ pub fn actions_of(n: &AccessibilityNode) -> Vec<(String, SemanticsAction)> {
     out
 }
 
-/// A node's role by what it is and does (as Android's and C++'s bridges tell it).
+/// A node's role by what it is and does (as Android's bridge tells it).
 fn role_of_node(n: &AccessibilityNode) -> u32 {
     match n.role {
         Some(Role::Button) => return ROLE_BUTTON,

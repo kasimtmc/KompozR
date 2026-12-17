@@ -1,4 +1,4 @@
-//! The window's Vulkan surface (C++'s openWindow's Vulkan part): `VK_KHR_wayland_surface` on libwayland's display
+//! The window's Vulkan surface: `VK_KHR_wayland_surface` on libwayland's display
 //! and the window's `wl_surface` (the driver's WSI attaches its buffers to it and commits them). An FFI module: its
 //! one `unsafe` block says why it holds.
 

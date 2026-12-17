@@ -1,4 +1,4 @@
-//! libxkbcommon (and libxkbcommon-x11), loaded at run time as the C++ Kompoz loads it (`dlopen`: a binary that runs
+//! libxkbcommon (and libxkbcommon-x11), loaded at run time (`dlopen`: a binary that runs
 //! where it isn't installed, headless), its objects in safe owning wrappers: the context, keymaps (from a string, as
 //! Wayland hands them over; from rule names, as tests make them; from an X server's core keyboard), keyboard states,
 //! compose tables and states. The only `unsafe` code of the keyboard module, each block saying why it holds.

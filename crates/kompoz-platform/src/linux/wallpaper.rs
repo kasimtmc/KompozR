@@ -1,5 +1,5 @@
-//! The wallpaper's own colors on Linux desktops, the way Android 12 takes them from the wallpaper (C++'s
-//! common/wallpaper_colors.cpp): the wallpaper found (KDE Plasma's, GNOME's and the desktops' that keep its
+//! The wallpaper's own colors on Linux desktops, the way Android 12 takes them from the wallpaper: the
+//! wallpaper found (KDE Plasma's, GNOME's and the desktops' that keep its
 //! settings, Cinnamon's, MATE's, Xfce's), decoded small and its palette picked
 //! ([`DynamicTonalPalette::from_image`], the core Windows shares: [`wallpaper_palette`](crate::wallpaper_palette)) on
 //! a thread of its own, and again whenever it changes — told by inotify when the desktop's settings files are
@@ -293,7 +293,7 @@ impl Shared {
     }
 }
 
-/// The wallpaper's colors, found and followed on a thread of its own (C++'s WallpaperColors).
+/// The wallpaper's colors, found and followed on a thread of its own.
 pub struct WallpaperColors {
     shared: Arc<Shared>,
     /// What wakes the thread (an eventfd: the theme changed, stopping), and the thread.

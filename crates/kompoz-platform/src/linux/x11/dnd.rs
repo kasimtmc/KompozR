@@ -1,4 +1,4 @@
-//! Drags from other apps over the window (XDND 5, C++'s `message` for the Xdnd messages): the drag's source, the
+//! Drags from other apps over the window (XDND 5): the drag's source, the
 //! types it offers (each atom and its name), where it is, and what it dropped as KompozR's [`Event::DropBegin`]
 //! (with what it offers) … [`Event::DropComplete`] — what it carries the platform's to give as an entry of its types,
 //! read from the source as a target asks for them ([`Event::DropData`], until the drop is done). The app's

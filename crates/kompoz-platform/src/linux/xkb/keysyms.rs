@@ -17,7 +17,7 @@ const DIGIT_9: u32 = 0x39;
 const F1: u32 = 0xffbe;
 const F24: u32 = 0xffd5;
 
-/// The key of `keysym` (C++'s `keyOf`, completed); `Key::Unknown` if it has none.
+/// The key of `keysym`; `Key::Unknown` if it has none.
 pub fn key_of(keysym: u32) -> Key {
     match keysym {
         LOWER_A..=LOWER_Z => LETTERS[(keysym - LOWER_A) as usize],

@@ -4,8 +4,8 @@
 //! ([`key_of`]), and the two the platforms share: [`Keyboard`] (a key pressed or let go as KompozR's events, with the
 //! text it types) and [`KeyRepeat`] (a held key repeated client-side, as Wayland asks).
 //!
-//! Modifiers are Compose's: Shift, Ctrl, Alt and Meta (the Super/Logo key) apart. (C++ took Logo as Ctrl, for
-//! macOS-style shortcuts on Linux; Compose's key events keep them apart and so does KompozR.)
+//! Modifiers are Compose's: Shift, Ctrl, Alt and Meta (the Super/Logo key) apart. (Logo is not taken as Ctrl for
+//! macOS-style shortcuts on Linux: Compose's key events keep them apart and so does KompozR.)
 
 mod ffi;
 mod keysyms;
@@ -144,7 +144,7 @@ impl KeyRepeat {
     }
 }
 
-/// A keyboard (C++'s Wayland and X11 key handling): a keymap and its state, the compose sequence under way, the
+/// A keyboard: a keymap and its state, the compose sequence under way, the
 /// modifiers held, the repeating key. A key's event is its [`key_of`] key (the symbol it gives, or, for a symbol
 /// with no key of its own, its unshifted one: Shift+1 is `Key::One` typing '!'), the character it types, the
 /// modifiers; while a field takes typing, its text too, through the compose table where there is one.
@@ -243,7 +243,7 @@ impl Keyboard {
     }
 
     /// `key` (an X keycode: evdev's + 8) pressed or let go at `time`: its event, and while `typing` (a field takes
-    /// text) what it types, as C++'s: not with Ctrl held, not a control character; through the compose table
+    /// text) what it types: not with Ctrl held, not a control character; through the compose table
     /// (a dead key types nothing, the key completing the sequence its result). Then what the repeat timer is to
     /// do.
     pub fn key(&mut self, key: u32, down: bool, time: i64, typing: bool) -> (Vec<Event>, RepeatTimer) {

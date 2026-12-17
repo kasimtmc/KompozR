@@ -1,5 +1,4 @@
-//! The clipboard as X selections (ICCCM; C++'s `readClipboard`, `writeClipboard`, `answerSelection`,
-//! `sendNextPart`): what the app put there (its [`Payload`]: every type of its entry, as targets) and the requests it
+//! The clipboard as X selections (ICCCM): what the app put there (its [`Payload`]: every type of its entry, as targets) and the requests it
 //! answers, large data sent in parts (INCR) to each requestor in turn, and what reading another app's selection in
 //! parts gathers. The parts that don't need the server, so that they can be tested as they are.
 
@@ -8,7 +7,7 @@ use crate::linux::transfer::Payload;
 use std::ops::Range;
 use std::rc::Rc;
 
-/// The most of a property one request sets (C++'s `partSize`): what a request carries less its header, at most
+/// The most of a property one request sets: what a request carries less its header, at most
 /// 256 KiB; larger data goes in parts.
 pub fn part_size(max_request_bytes: usize) -> usize {
     max_request_bytes.saturating_sub(256).clamp(1, 1 << 18)
@@ -34,7 +33,7 @@ pub struct Part {
     pub done: bool,
 }
 
-/// The transfers in parts going on (C++'s `transfers_`): the clipboard's, a drag's.
+/// The transfers in parts going on: the clipboard's, a drag's.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Transfers {
     list: Vec<Transfer>,
@@ -48,8 +47,8 @@ impl Transfers {
         self.list.push(Transfer { requestor, property, kind, data, offset: 0 });
     }
 
-    /// A requestor took a part (deleted `property` of `window`): the next part of its transfer, if it has one going
-    /// (C++'s `sendNextPart`), and the data it is of.
+    /// A requestor took a part (deleted `property` of `window`): the next part of its transfer, if it has one going,
+    /// and the data it is of.
     pub fn next_part(&mut self, window: Window, property: Atom, part_size: usize) -> Option<(Part, Rc<[u8]>)> {
         let i = self.list.iter().position(|t| t.requestor == window && t.property == property)?;
         let t = &mut self.list[i];
@@ -70,7 +69,7 @@ impl Transfers {
     }
 }
 
-/// The clipboard the app holds (C++'s `clipboard_`, `ownsClipboard_`, `transfers_`): what it offers, as targets
+/// The clipboard the app holds: what it offers, as targets
 /// (each type's atom and name), whether its window owns CLIPBOARD, the transfers in parts going on.
 #[derive(Default)]
 pub struct Clipboard {

@@ -1,5 +1,5 @@
-//! Screen readers (Orca) and other assistive technologies on Linux read the app through AT-SPI (C++'s
-//! atspi_bridge.cpp): the semantics tree of each of its windows (each window's host's
+//! Screen readers (Orca) and other assistive technologies on Linux read the app through AT-SPI: the
+//! semantics tree of each of its windows (each window's host's
 //! [`KompozHost::accessibility_tree`](kompoz_ui::KompozHost)) served on the accessibility bus by a thread of its
 //! own, from the trees last published ([`tree`]: one accessible application, a frame for each window under it, as
 //! GTK's and Qt's apps have), the app embedded in the AT-SPI registry's desktop. It starts when the desktop's
@@ -79,7 +79,7 @@ impl Shared {
     }
 }
 
-/// The AT-SPI bridge (C++'s AtspiBridge): its thread, and what the UI thread publishes to it and takes from it.
+/// The AT-SPI bridge: its thread, and what the UI thread publishes to it and takes from it.
 pub struct AtspiBridge {
     shared: Arc<Shared>,
     /// What wakes the bus's thread (an eventfd: a tree published, stopping), and the thread.

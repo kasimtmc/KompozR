@@ -1,4 +1,4 @@
-//! The seat's input (C++'s pointer, keyboard, touch, pinch and text-input listeners): the pointer's moves, buttons
+//! The seat's input: the pointer's moves, buttons
 //! and wheel (notches and a touchpad's scrolls gathered until its frame), the keyboard through xkbcommon (its
 //! keymap handed over, compose sequences, repeated client-side by the event loop's timer), fingers on a touch
 //! screen, a touchpad's pinches, and an input method's typing (text-input-v3: what it commits, its composing text
@@ -26,7 +26,7 @@ pub(super) fn mouse_button(code: u32) -> Option<MouseButton> {
     })
 }
 
-/// The wheel as SDL tells it (C++'s): a notch is 1 (`value120` / 120), a touchpad's scroll a tenth of its surface
+/// The wheel as SDL tells it: a notch is 1 (`value120` / 120), a touchpad's scroll a tenth of its surface
 /// units; up and right positive. Gathered until the pointer's frame.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(super) struct Wheel {
@@ -96,7 +96,7 @@ impl Pinch {
     }
 }
 
-/// text-input-v3's content hint and purpose for a field's options (C++'s tellTextInput, Compose 1.12's keyboard
+/// text-input-v3's content hint and purpose for a field's options (Compose 1.12's keyboard
 /// types and capitalization as Android's EditorInfo takes them: a hidden password's text hidden and sensitive, a
 /// shown one's sensitive; the capitalization as a case hint; ASCII as Latin).
 pub(super) fn content_type(options: &ImeOptions) -> (ZwpTextInputV3ContentHint, ZwpTextInputV3ContentPurpose) {
@@ -357,8 +357,8 @@ impl TextInput {
         }
     }
 
-    /// What the input method is to be told, while it is on the window, of what changed since it was last told
-    /// (C++'s tellTextInput): enabled with all of it for a field beginning to take typing (or when it came to the
+    /// What the input method is to be told, while it is on the window, of what changed since it was last told:
+    /// enabled with all of it for a field beginning to take typing (or when it came to the
     /// window), else the field's place, kind and surrounding text where they changed (why the text changed:
     /// `cause`); disabled when no field takes typing. Committed (and the commit counted) if anything changed.
     fn requests(&mut self, cause: ZwpTextInputV3ChangeCause) -> Vec<Request> {
@@ -465,7 +465,7 @@ impl TextInput {
 }
 
 impl WaylandPlatform {
-    /// The pointer's event (C++'s pointer listener): on the window's surface the app's; over one of KompozR's edges
+    /// The pointer's event: on the window's surface the app's; over one of KompozR's edges
     /// ([`decorations`](super::decorations)) the resize cursor, the left button resizing the window by it.
     pub(super) fn on_pointer(&mut self, e: WlPointerEvent) {
         let window = self.win.window.as_ref().map(|w| w.surface.id());
@@ -591,7 +591,7 @@ impl WaylandPlatform {
     }
 
     /// A touchpad pinch (pointer-gestures), about the pointer: each step as the change since the last, the
-    /// fingers' turning too (C++'s; its end told as well).
+    /// fingers' turning too (its end told as well).
     pub(super) fn on_pinch(&mut self, e: ZwpPointerGesturePinchV1Event) {
         let (x, y) = (self.pointer_x as f32, self.pointer_y as f32);
         match e {
@@ -607,7 +607,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// The keyboard's event (C++'s keyboard listener, through [`Keyboard`](crate::linux::xkb::Keyboard)).
+    /// The keyboard's event (through [`Keyboard`](crate::linux::xkb::Keyboard)).
     pub(super) fn on_keyboard(&mut self, e: WlKeyboardEvent) {
         match e {
             WlKeyboardEvent::Keymap { format, fd, size } => {
@@ -653,7 +653,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// A finger's event (C++'s touch listener): on the window's surface the app's; one put down on an edge resizes
+    /// A finger's event: on the window's surface the app's; one put down on an edge resizes
     /// the window by it (nothing more of it is the app's); a cancel lifts them all.
     pub(super) fn on_touch(&mut self, e: WlTouchEvent) {
         let time = sys::monotonic_now();

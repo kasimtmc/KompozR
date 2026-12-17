@@ -1,4 +1,4 @@
-//! KompozR's own D-Bus client (C++ loaded libdbus at run time): what the desktop's services are reached with — the
+//! KompozR's own D-Bus client (no libdbus): what the desktop's services are reached with — the
 //! settings portal ([`portal`](super::portal)), the accessibility bus ([`atspi`](super::atspi)), the screen saver
 //! ([`desktop`](super::desktop)). Safe Rust over a Unix socket: addresses ([`address`]), types and signatures
 //! ([`signature`]), values and their wire format ([`value`]), messages ([`message`]), connections ([`connection`]:

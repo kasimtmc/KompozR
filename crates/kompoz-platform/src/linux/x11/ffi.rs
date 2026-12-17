@@ -1,5 +1,5 @@
-//! libX11 with XInput 2 (libXi), and libXcursor, libXrandr and libX11-xcb where they are, loaded at run time as the
-//! C++ Kompoz loads them (`dlopen`: on a Wayland-only desktop the app runs on another platform), their structs written
+//! libX11 with XInput 2 (libXi), and libXcursor, libXrandr and libX11-xcb where they are, loaded at run time
+//! (`dlopen`: on a Wayland-only desktop the app runs on another platform), their structs written
 //! out by hand (`repr(C)`, each checked against the system's headers: the layout tests below), the display and what
 //! the platform asks of it in safe wrappers: the connection, atoms, windows and their properties, events (core,
 //! XInput 2's, XRandR's), selections, cursors, the input method (XIM), the keyboard's keymap through xkbcommon-x11,
@@ -773,7 +773,7 @@ type EventPredicate = unsafe extern "C" fn(*mut RawDisplay, *mut RawEvent, XPoin
 type InstantiateCallback = unsafe extern "C" fn(*mut RawDisplay, XPointer, XPointer);
 type D = *mut RawDisplay;
 
-/// libX11's functions used (as C++'s x11_dynamic.hpp's list, with the screen and connection macros' functions).
+/// libX11's functions used (with the screen and connection macros' functions).
 struct X11Functions {
     init_threads: unsafe extern "C" fn() -> Status,
     open_display: unsafe extern "C" fn(*const c_char) -> D,
@@ -939,7 +939,7 @@ struct RandrFunctions {
     free_crtc_info: unsafe extern "C" fn(*mut XrrCrtcInfo),
 }
 
-/// The libraries, loaded once for the process (as C++'s), and their functions.
+/// The libraries, loaded once for the process, and their functions.
 struct Xlib {
     x: X11Functions,
     xi: XiFunctions,
@@ -1144,7 +1144,7 @@ fn xlib() -> Result<&'static Xlib, String> {
     XLIB.get_or_init(Xlib::load).as_ref().map_err(Clone::clone)
 }
 
-/// An X error is the request's own failure, ignored where it is made (C++'s `ignoreError`).
+/// An X error is the request's own failure, ignored where it is made.
 unsafe extern "C" fn ignore_error(_: *mut RawDisplay, _: *mut c_void) -> c_int {
     0
 }
@@ -1488,7 +1488,7 @@ impl Display {
         unsafe { (self.x.x.connection_number)(self.raw) }
     }
 
-    /// Whether the server closed the connection (its socket at its end): C++'s POLLHUP, told without reading.
+    /// Whether the server closed the connection (its socket at its end): POLLHUP, told without reading.
     pub fn connection_closed(&self) -> bool {
         let mut byte = 0u8;
         // SAFETY: a peek of one byte into a valid local from the display's open socket, not waiting: nothing is
@@ -2725,8 +2725,7 @@ unsafe extern "C" fn im_instantiated(_: *mut RawDisplay, client: XPointer, _: XP
     unsafe { (*client.cast::<ImSignals>()).instantiated.set(true) };
 }
 
-/// The input method (XIM) and the window's input context (C++'s `openInputMethod`, `makeInputContext`,
-/// `tellInputMethod`): opened in the desktop's locale (else X's own, `@im=none`, for compose keys), or once one comes;
+/// The input method (XIM) and the window's input context: opened in the desktop's locale (else X's own, `@im=none`, for compose keys), or once one comes;
 /// opened again if it goes. What is being composed is shown in the field itself where the method can (on the spot:
 /// `XIMPreeditCallbacks`, its callbacks changing a [`Preedit`] the platform reads after Xlib's calls:
 /// [`take_preedit`](Self::take_preedit)), else by the input method over the field where it can be told where (over
@@ -2811,7 +2810,7 @@ impl InputMethod {
         }
         let x = &self.display.x.x;
         let raw = self.display.raw;
-        // The locale and the modifiers set only while it opens, as SDL does (and C++).
+        // The locale and the modifiers set only while it opens, as SDL does.
         // SAFETY: setlocale with null only reads the current locale; the result is copied at once.
         let previous = unsafe {
             let p = libc::setlocale(libc::LC_ALL, std::ptr::null());
@@ -2935,7 +2934,7 @@ impl InputMethod {
         all
     }
 
-    /// The window's input context (C++'s `makeInputContext`): on the spot if the method can, else over the spot,
+    /// The window's input context: on the spot if the method can, else over the spot,
     /// else its own way (each tried in turn should the method refuse one).
     pub fn create_context(&mut self, window: Window, spot: XPoint) {
         if !self.is_open() || !self.ic.is_null() {
@@ -3035,7 +3034,7 @@ impl InputMethod {
 
     /// The context focused (a field takes typing in the focused window: told where its caret is — on the spot as
     /// well, for the method's candidates, though Xlib may refuse the spot in that style: then the method places
-    /// them itself) or not (C++'s `tellInputMethod`).
+    /// them itself) or not.
     pub fn focus(&mut self, on: bool, spot: XPoint) {
         if !self.has_context() {
             return;
@@ -3105,7 +3104,7 @@ impl Drop for InputMethod {
 
 // ---- Vulkan ---------------------------------------------------------------------------------------------------------
 
-/// What presenting to `window` with Vulkan needs (`VK_KHR_xlib_surface`, C++'s `createVulkanSurface`): the surface
+/// What presenting to `window` with Vulkan needs (`VK_KHR_xlib_surface`): the surface
 /// made on the display, on the render thread (where the device lives). Only the display's address goes there (an
 /// `Rc<Display>` can't): the platform keeps the display open until the device is gone (the core lets go of it on the
 /// render thread before the platform's window and display go), and Xlib is XInitThreads'd (the driver's WSI talks to

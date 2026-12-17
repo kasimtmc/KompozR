@@ -1,4 +1,4 @@
-//! KompozR's Wayland platform (C++'s wayland_platform.cpp), on our own binding: libwayland-client loaded at run time
+//! KompozR's Wayland platform, on our own binding: libwayland-client loaded at run time
 //! ([`ffi`]) and the protocols generated from their XML ([`generated`], `cargo xtask wayland`). One connection for
 //! all the app's windows (the main one and each `Window`'s: [`WaylandWindow`], a handle on it by its id), an
 //! xdg-shell toplevel each, drawn into by a Vulkan device of its own (`VK_KHR_wayland_surface`), its frames paced by
@@ -90,7 +90,7 @@ pub const PLATFORM: DisplayPlatform = DisplayPlatform { name: "wayland", run };
 /// The event loop's token for the display's socket.
 const DISPLAY: u32 = 1;
 
-/// The app on the compositor until it quits (C++'s `runWayland`); none where there is no Wayland display. Its
+/// The app on the compositor until it quits; none where there is no Wayland display. Its
 /// windows share one connection: the root core's (the main window's, or the app's composition's without one) and
 /// each `Window`'s, a handle on it by id.
 /// (stage 19) How long a later launch's activation token is kept for a `to_front` (the compositor's own expire).
@@ -137,7 +137,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     Some(ExitCode::SUCCESS)
 }
 
-/// The loop (C++'s `run`): the compositor's events and the loop's wakes handled by the cores of the windows they are
+/// The loop: the compositor's events and the loop's wakes handled by the cores of the windows they are
 /// for, then a frame of each window that wants one and whose last frame callback came (asked for before each frame:
 /// the compositor says when the next is worth drawing; a window without a surface — the app's composition, a hidden
 /// window — whenever it wants one), the windows synced with their requests, then a wait for what comes next.
@@ -206,7 +206,7 @@ fn run_loop(windows: &mut AppWindows<WaylandWindow>, wayland: &Rc<RefCell<Waylan
     windows.quit();
 }
 
-/// A display output: its scale and refresh rate, and whether the window is on it (C++'s Output); where it is in the
+/// A display output: its scale and refresh rate, and whether the window is on it; where it is in the
 /// compositor's space (a panel placed at a point), its xdg-output (destroyed before the output).
 struct OutputObject {
     xdg_output: Option<ZxdgOutputV1>,
@@ -216,7 +216,7 @@ struct OutputObject {
     place: OutputPlace,
 }
 
-/// The globals bound (the versions C++ binds).
+/// The globals bound (at the versions KompozR speaks).
 #[derive(Default)]
 struct Globals {
     compositor: Option<Rc<WlCompositor>>,
@@ -315,8 +315,8 @@ struct Devices {
     pinch: Option<ZwpPointerGesturePinchV1>,
 }
 
-/// What the host's callbacks use (C++'s callbacks reached into the platform; here the platform and they share
-/// this, each borrowing a part briefly and never across a call into the host).
+/// What the host's callbacks use (the platform and they share this, each borrowing a part briefly and never across
+/// a call into the host).
 pub(crate) struct Shared {
     connection: Connection,
     waker: Waker,
@@ -384,7 +384,7 @@ impl PlatformCallbacks for WaylandCallbacks {
         self.shared.layer_hosts.borrow().get(&self.window)?.make()
     }
 
-    /// (C++'s textInput: the area from px to points.) Kept as the window's field; told the input method while it is
+    /// (The area from px to points.) Kept as the window's field; told the input method while it is
     /// on this window.
     fn text_input(&self, active: bool, area: Rect, state: &TextEditState, options: &ImeOptions) {
         let layout = {
@@ -746,7 +746,7 @@ enum Route {
     Keyboard,
 }
 
-/// The Wayland platform (C++'s WaylandPlatform): the connection, the seat, the globals, and the app's windows. Its
+/// The Wayland platform: the connection, the seat, the globals, and the app's windows. Its
 /// fields are dropped in order: the windows and the seat's objects, then the globals, then the connection.
 pub struct WaylandPlatform {
     /// (First: its threads end before the rest goes.)
@@ -814,7 +814,7 @@ pub struct WaylandPlatform {
 }
 
 impl WaylandPlatform {
-    /// The display, its globals and the seat (C++'s `connect`); why not where the app can't run here.
+    /// The display, its globals and the seat; why not where the app can't run here.
     pub fn connect() -> Result<WaylandPlatform, String> {
         let connection = Connection::connect()?;
         let xkb = xkb::Context::new()?;
@@ -1076,7 +1076,7 @@ impl WaylandPlatform {
     }
 
     /// Waits for the display's events, a wake, the deadline or a key's repeat (none if `now`: only what is there),
-    /// reading and dispatching what the display sent (C++'s `waitForEvents`); false if the connection broke.
+    /// reading and dispatching what the display sent; false if the connection broke.
     fn wait(&mut self, now: bool) -> bool {
         // (Events read earlier but not dispatched first, so that the read is the display's alone.)
         while !self.connection.prepare_read() {
@@ -1271,7 +1271,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// A protocol event (C++'s listeners), on the window it is for.
+    /// A protocol event, on the window it is for.
     fn on_event(&mut self, sender: ObjectId, event: generated::Event) {
         use generated::Event as E;
         if let Some(window) = self.target(sender, &event) {
@@ -1359,7 +1359,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// A global (C++'s registry listener): bound, at most at the version C++ binds, unless `KOMPOZ_WAYLAND_IGNORE`
+    /// A global: bound, at most at the version KompozR speaks, unless `KOMPOZ_WAYLAND_IGNORE`
     /// names it.
     fn on_registry(&mut self, e: WlRegistryEvent) {
         match e {
@@ -1469,7 +1469,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// The seat's capabilities (C++'s seat listener): its pointer, keyboard and touch screen made or let go.
+    /// The seat's capabilities: its pointer, keyboard and touch screen made or let go.
     fn on_seat(&mut self, e: WlSeatEvent) {
         let WlSeatEvent::Capabilities { capabilities: caps } = e else { return };
         // (Taken while its devices are made or let go, given back after.)
@@ -1612,7 +1612,7 @@ impl Platform for WaylandPlatform {
     }
 
     /// Points are the compositor's logical pixels; the scale its own (fractional-scale's, else the buffer scale);
-    /// KOMPOZ_SCALE and KOMPOZ_FONT_SCALE stand in for it and the desktop's text size (C++'s); the theme and the
+    /// KOMPOZ_SCALE and KOMPOZ_FONT_SCALE stand in for it and the desktop's text size; the theme and the
     /// title bar's buttons the desktop's.
     fn metrics(&self) -> Metrics {
         let number = |name: &str| self.option(name).and_then(|v| v.trim().parse::<f32>().ok());
@@ -1659,7 +1659,7 @@ impl Platform for WaylandPlatform {
     }
 
     /// A mouse is a fine pointer, a touch screen a coarse one, a keyboard the seat has a physical one; the
-    /// microphone and camera as the desktop's services probe them (C++'s).
+    /// microphone and camera as the desktop's services probe them.
     fn media(&mut self, probe: bool) -> MediaInfo {
         let pointer = self.shared.cursor.borrow().pointer.is_some();
         let precision = if pointer {
@@ -1703,7 +1703,7 @@ impl Platform for WaylandPlatform {
         self.finish_drop(taken);
     }
 
-    /// keep_screen_on: an idle inhibitor on the window while it is laid out (C++'s); the window's semantics tree to
+    /// keep_screen_on: an idle inhibitor on the window while it is laid out; the window's semantics tree to
     /// the screen readers (each window with a surface: a frame of the app's each; at the origin: Wayland doesn't
     /// tell a window where it is).
     fn composed(&mut self, host: &KompozHost, redraw: bool, frame_time: i64) {
