@@ -1,5 +1,5 @@
-//! Material's date and time pickers in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's picker tests
-//! written in Kotlin through `kompoz!` (its kompozable_tests.cpp has no picker source but SectionsForms' dialog), and
+//! Material's date and time pickers in Kotlin's syntax, as a Compose user writes them: the picker tests
+//! written in Kotlin through `kompoz!`, and
 //! material3's DatePickerSamples and TimePickerSamples from `.kt` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -11,11 +11,11 @@ use kompoz::test::{KompozTestRule, shortcut_modifier};
 use kompoz::ui::window::PopupPositionProvider;
 
 // ==== date pickers ===================================================================================================
-// The C++ Kompoz's date picker tests (kompoz_tests.cpp: date_picker_picks_days_months_and_years,
+// The date picker tests (date_picker_picks_days_months_and_years,
 // date_picker_takes_a_typed_date_in_input_mode, date_picker_dialog_confirms_the_date,
 // date_range_picker_takes_typed_dates_in_input_mode, date_range_picker_picks_a_range) written in Kotlin, checked as
-// crates/kompoz-material3/tests/date_picker.rs checks them (in English here; Compose's behaviour, the differences
-// from the C++'s said there), and material3's DatePickerSamples from kt/date_picker.kt. "Today" is a test clock's.
+// crates/kompoz-material3/tests/date_picker.rs checks them (in English here; Compose's behaviour), and
+// material3's DatePickerSamples from kt/date_picker.kt. "Today" is a test clock's.
 
 use kompoz::material3::testing::set_today_for_tests;
 
@@ -247,10 +247,10 @@ fn date_picker_samples() {
 }
 
 // ==== time pickers ===================================================================================================
-// The C++ Kompoz's time picker tests (kompoz_tests.cpp: time_picker_dial_picks_hours_then_minutes,
+// The time picker tests (time_picker_dial_picks_hours_then_minutes,
 // time_picker_lays_out_side_by_side_in_landscape, time_picker_twelve_hour_clock, time_input_types_hours_and_minutes,
 // time_picker_dialog_switches_modes_and_confirms) written in Kotlin, checked as crates/kompoz-material3/tests/
-// time_picker.rs checks them (in English here; material3 1.6's behaviour, the differences from the C++'s said there),
+// time_picker.rs checks them (in English here; material3 1.6's behaviour),
 // and material3's TimePickerSamples from kt/time_picker.kt, its ScrollFieldSamples from kt/scroll_field.kt.
 
 kompoz! {

@@ -1,5 +1,5 @@
-//! ViewModels and saved state in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's TodoScreen
-//! (kompozable_tests.cpp `classes_as_kotlin_writes_them`, whole: its classes, `viewModel<T>()`, a ViewModel's state
+//! ViewModels and saved state in Kotlin's syntax, as a Compose user writes them: a sample app's TodoScreen
+//! (`classes_as_kotlin_writes_them`, whole: its classes, `viewModel<T>()`, a ViewModel's state
 //! flow and function, `LifecycleResumeEffect`; QueryViewModel's `state["query"] = q`), and
 //! lifecycle-viewmodel-compose's and savedstate's samples from kt/viewmodel.kt (kompoz_file!). The same behaviour
 //! crates/kompoz-lifecycle/tests/viewmodel.rs checks in Rust.
@@ -15,7 +15,7 @@ kompoz_file!("tests/kt/viewmodel.kt");
 
 // ---- tests ----------------------------------------------------------------------------------------------------------
 
-/// C++ `classes_as_kotlin_writes_them` (kompozable_tests.cpp 2625): the screen's ViewModel (the host's) shows its
+/// `classes_as_kotlin_writes_them`: the screen's ViewModel (the host's) shows its
 /// items and toggles one; the resume effect plays while the app is resumed; Greeter's primary constructor, its
 /// init block, a copy the same object; `QueryViewModel`'s `state["query"] = q` reaches its flow.
 fn classes_as_kotlin_writes_them() {

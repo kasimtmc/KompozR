@@ -135,7 +135,7 @@ fn spacers_padding_and_fractions() {
 // ---- BasicText ---------------------------------------------------------------------------------------------------
 
 kompoz! {
-    // (C++'s FakeTextMeasurer's numbers: 80 px hold 10 characters of 16 px, a line is 20 px)
+    // (the fake text measurer's numbers: 80 px hold 10 characters of 16 px, a line is 20 px)
     @Kompozable
     fun Texts(onLines: (Int) -> Unit) {
         val style = TextStyle(fontSize = 16.sp)

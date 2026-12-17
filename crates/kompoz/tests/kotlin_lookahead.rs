@@ -1,5 +1,5 @@
-//! Lookahead in Kotlin's syntax, as a Compose user writes it: the C++ Kompoz's LayoutForms approach part
-//! (kompozable_tests.cpp 3281-3310: a `DeferredTargetAnimation` of sizes and `Modifier.approachLayout`, Compose's
+//! Lookahead in Kotlin's syntax, as a Compose user writes it: a sample app's LayoutForms approach part
+//! (a `DeferredTargetAnimation` of sizes and `Modifier.approachLayout`, Compose's
 //! spelling of them: the converter given, the spec at `updateTarget`, `approachMeasure` a `MeasureScope`-style block);
 //! a `LookaheadScope { }` whose layouts read `isLookingAhead`, take their `lookaheadSize`, and map their coordinates
 //! with `toLookaheadCoordinates()` / `localLookaheadPositionOf`; and in a `.kt` file (kompoz_file!) a scroller placing
@@ -20,10 +20,10 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root()
 }
 
-// ---- LayoutForms' approach part (kompozable_tests.cpp 3281-3310) -------------------------------------------------
+// ---- LayoutForms' approach part ----------------------------------------------------------------------------------
 
 kompoz! {
-    // (C++'s `DeferredTargetAnimation<Size>(glide)` and `approachMeasure = { s, measure, _, _ -> … }`: Compose takes the
+    // (Compose's `DeferredTargetAnimation` takes the
     // converter, the spec at `updateTarget`, and an approach measure block as `MeasureScope.measure`)
     @Kompozable
     fun GlidingTag() {

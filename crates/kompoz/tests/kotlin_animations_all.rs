@@ -1,9 +1,9 @@
-//! The C++ Kompoz's last Kotlin animation test, `animation_as_compose_writes_it` (kompozable_tests.cpp, its whole
-//! `Animations` source in a `.kt` file of its own: kompoz_file!): `animateFloatAsState`/`animateColorAsState` by
+//! A Kotlin animation test, `animation_as_compose_writes_it` (its whole `Animations` source in a `.kt` file of its
+//! own: kompoz_file!): `animateFloatAsState`/`animateColorAsState` by
 //! delegate, `updateTransition(…).animateDp`, `rememberInfiniteTransition().animateFloat`, an Animatable shaken in a
 //! LaunchedEffect, AnimatedVisibility with `fadeIn() + expandVertically()`, AnimatedContent with `togetherWith` and
 //! `using SizeTransform(clip = false)`, Crossfade, and a shared element with `this@AnimatedContent` in a
-//! SharedTransitionLayout. The C++ checks (where it starts, where it settles), and the way there as Compose runs it.
+//! SharedTransitionLayout. Where it starts, where it settles, and the way there as Compose runs it.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 

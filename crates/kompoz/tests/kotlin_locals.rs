@@ -1,7 +1,7 @@
 //! Composition locals computed where they are read (Compose 1.7's), in Kotlin's syntax as a Compose user writes them:
 //! `compositionLocalWithComputedDefaultOf { LocalX.currentValue … }`, `LocalX providesComputed { … }` reading the other
 //! locals as the reader sees them (a provider below the computed one's counts), several values given to one
-//! `CompositionLocalProvider`; and in a `.kt` file (kompoz_file!) the C++ Kompoz's
+//! `CompositionLocalProvider`; and in a `.kt` file (kompoz_file!)
 //! a_local_provided_from_an_animated_state_is_followed_by_its_readers_alone in Compose's form (`LocalTint
 //! providesComputed { color.value }`) and a computed default reading `LocalDensity.currentValue` through `with`. The
 //! same behaviour crates/kompoz-runtime/tests/runtime.rs and crates/kompoz-animation/tests/as_state.rs check in Rust.
@@ -51,7 +51,7 @@ fn computed_locals_as_compose_writes_them() {
 kompoz_file!("tests/kt/locals.kt");
 
 fn a_computed_local_follows_an_animated_state_in_its_readers_alone() {
-    // The C++ Kompoz's a_local_provided_from_an_animated_state_is_followed_by_its_readers_alone, as Compose writes it.
+    // A local provided from an animated state is followed by its readers alone, as Compose writes it.
     let (on, tick) = (mutable_state_of(false), mutable_state_of(0));
     let (composed, reads) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
     let seen = Rc::new(Cell::new(Color::Transparent));

@@ -1,5 +1,5 @@
-//! Lifecycles in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's KitchenForms (kompozable_tests.cpp
-//! `state_forms_as_kotlin_writes_them`: its lifecycle lines — `collectAsStateWithLifecycle()` as a member,
+//! Lifecycles in Kotlin's syntax, as a Compose user writes them: a sample app's KitchenForms
+//! (`state_forms_as_kotlin_writes_them`: its lifecycle lines — `collectAsStateWithLifecycle()` as a member,
 //! `LocalLifecycleOwner.current.lifecycle.currentStateAsState()`, `Lifecycle.State.RESUMED` — and the rest of it) and
 //! lifecycle-runtime-compose's samples from kt/lifecycle.kt (kompoz_file!); the rest of the API as an app writes it
 //! (LifecycleForms: the effects with their scopes' `onStopOrDispose { }`/`onPauseOrDispose { }`, `dropUnless…`,
@@ -128,7 +128,7 @@ kompoz! {
 
 // ---- tests ----------------------------------------------------------------------------------------------------------
 
-/// C++ `state_forms_as_kotlin_writes_them` (kompozable_tests.cpp 3228), whole: orders sent without waiting (one more
+/// `state_forms_as_kotlin_writes_them`, whole: orders sent without waiting (one more
 /// than the channel holds refused) and served by a suspending consumer, a producer's countdown, KitchenForms' state
 /// open while the app is resumed or started, closed in the background; its ticks the TickViewModel's (the host's
 /// ViewModel), collected while started.

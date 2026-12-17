@@ -1,13 +1,13 @@
-//! (stage 14 WPA) The C++ Kompoz's Kotlin-syntax tests of class hierarchies (tests/kompozable_tests.cpp
-//! `sealed_classes_and_is`, `interfaces_as_kotlin_writes_them`, `data_class_bodies`, `abstract_and_open_classes`,
+//! (stage 14 WPA) Kotlin-syntax tests of class hierarchies (`sealed_classes_and_is`,
+//! `interfaces_as_kotlin_writes_them`, `data_class_bodies`, `abstract_and_open_classes`,
 //! `generic_classes_and_interfaces`, `enum_classes_with_bodies`, `inner_classes_hold_their_outer_object`,
 //! `enum_entries_with_bodies_of_their_own`, `sealed_classes_with_constructors_and_members`,
 //! `nested_sealed_and_generic_declarations`, `inner_classes_of_values`, `fun_interfaces_with_suspend_funs`,
 //! `companion_objects_implementing_interfaces`, `sealed_classes_with_class_cases`,
-//! `inner_classes_of_generic_data_classes_and_with_cpp_bases` — its C++ base a Rust one here — and the class parts of
-//! `classes_as_kotlin_writes_them`), ported by name: the same Kotlin through `kompoz!`, the same lines expected (one
-//! following Compose's state where the C++ Kompoz's differs: `interfaces_as_kotlin_writes_them`'s after `Seç`); and
-//! (stage 14 M3NODE) a class of `Modifier.Node` drawing, attached and detached as Compose's nodes are.
+//! `inner_classes_of_generic_data_classes_and_with_cpp_bases` — its host-language base a Rust one — and the class parts
+//! of `classes_as_kotlin_writes_them`): Kotlin through `kompoz!`, the lines it prints checked (following Compose's
+//! state rule: `interfaces_as_kotlin_writes_them`'s after `Seç`); and (stage 14 M3NODE) a class of `Modifier.Node`
+//! drawing, attached and detached as Compose's nodes are.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -95,7 +95,7 @@ fn sealed_classes_and_is() {
 // ---- interfaces_as_kotlin_writes_them ----------------------------------------------------------------------------
 
 kompoz! {
-    // (kompozable_tests_other.cpp's: an interface of another file, implemented in this one by an object and a data
+    // (an interface of another file, implemented in this one by an object and a data
     // class)
     interface Emblem {
         val text: String
@@ -188,9 +188,9 @@ fn interfaces_as_kotlin_writes_them() {
     rule.on_node_with_text("etiket x; raf 2 2; başka").assert_exists();
     rule.on_node_with_text("sahte: [a, b] 0").assert_exists();
     rule.on_node_with_text("eşit true true Tag(name=x) false").assert_exists();
-    // (Compose's rule, not the C++ Kompoz's: `shelf = shelf` sets a value equal to the state's — the same object,
-    // a class's `equals` its identity —, which `mutableStateOf`'s structural policy takes as no change, so nothing
-    // recomposes and the line keeps its `0`; the C++ state of an interface's handle is `neverEqual`, its line `1`)
+    // (Compose's rule: `shelf = shelf` sets a value equal to the state's — the same object, a class's `equals` its
+    // identity —, which `mutableStateOf`'s structural policy takes as no change, so nothing recomposes and the line
+    // keeps its `0`)
     rule.on_node_with_text("Seç").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("sahte: [a, b] 0").assert_exists();
@@ -805,9 +805,8 @@ fn sealed_classes_with_class_cases() {
 
 // ---- inner_classes_of_generic_data_classes_and_with_cpp_bases ----------------------------------------------------
 
-/// The C++ test's `struct Greeting { virtual std::string hello() { return "merhaba"; } }`, a base written in the
-/// host language that a Kotlin class derives from: here Rust's, an open class's trait (its members the class's
-/// open ones, their defaults its bodies).
+/// `Greeting`, a base written in the host language that a Kotlin class derives from: here Rust's, an open class's trait
+/// (its members the class's open ones, their defaults its bodies).
 ///
 /// Kotlin: `open class Greeting`
 pub trait Greeting {
@@ -941,7 +940,7 @@ fn classes_as_kotlin_writes_them() {
     let _ = ticks(); // (it compiles: a Flow<i32> from flow { emit(i) })
 }
 
-// ---- what class hierarchies have besides the C++ tests' ----------------------------------------------------------
+// ---- what class hierarchies have besides the tests above ---------------------------------------------------------
 
 kompoz! {
     // A data class deriving from an abstract class (the base's initializer first: Kotlin's order), its body's `var`

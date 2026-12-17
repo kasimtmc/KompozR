@@ -1,76 +1,76 @@
-//! The C++ Kompoz's named-argument form tests (survey §3 Q) of stages 10 to 12, in both syntaxes: the Rust one's
-//! `#[named]` calls in kompozable bodies and Kotlin's through `kompoz!`, each test running both side by side (the
-//! Rust one's tags and texts prefixed `rust `), M15's API where the C++'s differs (said at each test).
+//! The named-argument form tests of stages 10 to 12, in both syntaxes: the Rust one's `#[named]` calls in
+//! kompozable bodies and Kotlin's through `kompoz!`, each test running both side by side (the Rust one's tags and
+//! texts prefixed `rust `), M15's API where an older form differs (said at each test).
 //!
-//! - C++ 8100 (`state_forms_take_compose_named_arguments`): its `PaddingValues` forms (all; horizontal, vertical;
+//! - `state_forms_take_compose_named_arguments`: its `PaddingValues` forms (all; horizontal, vertical;
 //!   start, top, end, bottom; one by name), a ViewConfiguration's millis and Lifecycle's names (Kotlin's
 //!   `Lifecycle.State.RESUMED`, `Lifecycle.Event.ON_STOP`: Rust's `LifecycleState::Resumed`, `LifecycleEvent::OnStop`;
 //!   stage 13). (Its `kt::PaddingValues(top =, all =)` isn't a Compose overload; its Channel's ChannelResult,
 //!   `produce`/`consumeEach` and list arithmetic are the coroutines' and kt shims' — stage 2 and 9's.)
-//! - C++ 8136 (`scroll_forms_take_compose_named_arguments`): `overscrollEffect = null` (none) on a LazyRow; Material's
+//! - `scroll_forms_take_compose_named_arguments`: `overscrollEffect = null` (none) on a LazyRow; Material's
 //!   `Modifier.pullToRefresh(isRefreshing =, state =, onRefresh =)` by name on a Box of `rememberPullToRefreshState()`
 //!   with `PullToRefreshDefaults.Indicator(state =, isRefreshing =, modifier =)` and `PullToRefreshDefaults.IndicatorBox(
 //!   state =, isRefreshing =, modifier =, shape =) { LoadingIndicator(progress =, modifier =) }` in it (stage 12 WP5,
 //!   WP2). (Its TopAppBar and AppBarRow are in kotlin_scaffold.rs (WP4a); its AppBarWithSearch is in
 //!   kotlin_search_carousel.rs (WP7); a VelocityTracker's copies sharing samples is Kotlin's reference semantics of a
 //!   class KompozR has as a value — see stage10-followups.md.)
-//! - C++ 8188 (`layout_forms_take_compose_named_arguments`): `Arrangement.spacedBy(space, alignment)`, `spring(…)` of
+//! - `layout_forms_take_compose_named_arguments`: `Arrangement.spacedBy(space, alignment)`, `spring(…)` of
 //!   a float with its damping and stiffness, `Modifier.onFirstVisible(minDurationMs =) { }`, a list's
 //!   `getOrNull` with a nullable index, `String.repeat`, `Modifier.approachLayout(isMeasurementApproachInProgress =,
 //!   approachMeasure =)` by name (its approach measure block Compose's: a `MeasureScope`-style one, its lookahead size
 //!   in scope). (Its pane scaffolds are Material's adaptive ones, stage 12's.)
-//! - C++ 11965 (`lists_pagers_and_carousels_take_compose_arguments`): a grid's `span = { GridItemSpan(maxLineSpan) }`,
+//! - `lists_pagers_and_carousels_take_compose_arguments`: a grid's `span = { GridItemSpan(maxLineSpan) }`,
 //!   `items(n, span = { … })`, pager states with their count last and by name, `VerticalScrollbar(adapter =,
 //!   modifier =)`, Material's `PullToRefreshBox(isRefreshing =, onRefresh =, modifier =) { }` (stage 12 WP5, WP2), a
 //!   carousel state with its count last (`rememberCarouselState(itemCount =)`) and `HorizontalMultiBrowseCarousel(state
-//!   =, preferredItemWidth =, modifier =, itemSpacing =) { index -> }` on its item scope and index (stage 12 WP7; the
-//!   C++'s item scope carried the index too: Compose's gives it as the lambda's parameter), Coil's `AsyncImage(model =,
+//!   =, preferredItemWidth =, modifier =, itemSpacing =) { index -> }` on its item scope and index (stage 12 WP7;
+//!   Compose gives the index as the lambda's parameter), Coil's `AsyncImage(model =,
 //!   contentDescription =, modifier =, contentScale =)` (stage 13 WP-R).
-//! - C++ 7683 (`animations_take_compose_named_arguments`), its animated values (stage 11 WP1):
-//!   `animateFloatAsState(targetValue =, animationSpec =, label =)`, `animateColorAsState(target, spec)` (C++'s duration
+//! - `animations_take_compose_named_arguments`, its animated values (stage 11 WP1):
+//!   `animateFloatAsState(targetValue =, animationSpec =, label =)`, `animateColorAsState(target, spec)` (a duration
 //!   in milliseconds is Compose's `tween(100)`), `updateTransition(targetState =, label =)` and its
 //!   `animateFloat(label =) { }`, `animateDp(label =, transitionSpec = { … isTransitioningTo … }) { }`,
 //!   `rememberInfiniteTransition(label =).animateFloat(initialValue =, targetValue =, animationSpec =)`. (Its
 //!   AnimatedVisibility, AnimatedContent, Crossfade and SharedTransitionLayout parts are WP3's and WP4's.)
-//! - C++ 7683's AnimatedVisibility, AnimatedContent and Crossfade parts and C++ 8240's (`graphics_forms_take_compose_
-//!   named_arguments`) stage-11 parts (stage 11 WP3): `AnimatedVisibility(visible =, enter =, exit =, label =) { }`
-//!   (in a Column: ColumnScope's), `AnimatedContent(targetState =, transitionSpec = { … togetherWith … }, label =)
-//!   { n -> }`, `Crossfade(targetState =, label =) { }`, the slides' lambdas of the full size (`slideInVertically { it
-//!   / 2 }`: half its height below half way), `AnimatedVisibility(visibleState =, enter =) { }`, `animateEnterExit(exit
-//!   =)` by name, `fadeIn(animationSpec =)`, `fadeOut(targetAlpha =)`, `slideOutVertically(animationSpec =) { }`,
-//!   `scaleOut(targetScale =)`, `spring(dampingRatio =, stiffness =)`.
-//! - C++ 7683's SharedTransitionLayout part (stage 11 WP4): `SharedTransitionLayout(modifier =) { AnimatedContent(
-//!   targetState =) { … Modifier.sharedElement(sharedContentState = rememberSharedContentState(key =),
-//!   animatedVisibilityScope = this@AnimatedContent) } }`.
+//! - `animations_take_compose_named_arguments`' AnimatedVisibility, AnimatedContent and Crossfade parts and
+//!   `graphics_forms_take_compose_named_arguments`' stage-11 parts (stage 11 WP3): `AnimatedVisibility(visible =,
+//!   enter =, exit =, label =) { }` (in a Column: ColumnScope's), `AnimatedContent(targetState =, transitionSpec = {
+//!   … togetherWith … }, label =) { n -> }`, `Crossfade(targetState =, label =) { }`, the slides' lambdas of the full
+//!   size (`slideInVertically { it / 2 }`: half its height below half way), `AnimatedVisibility(visibleState =, enter
+//!   =) { }`, `animateEnterExit(exit =)` by name, `fadeIn(animationSpec =)`, `fadeOut(targetAlpha =)`,
+//!   `slideOutVertically(animationSpec =) { }`, `scaleOut(targetScale =)`, `spring(dampingRatio =, stiffness =)`.
+//! - `animations_take_compose_named_arguments`' SharedTransitionLayout part (stage 11 WP4): `SharedTransitionLayout(
+//!   modifier =) { AnimatedContent(targetState =) { … Modifier.sharedElement(sharedContentState =
+//!   rememberSharedContentState(key =), animatedVisibilityScope = this@AnimatedContent) } }`.
 //!
 //! Stage 12's (Material, M15), each whole unless said:
-//! - C++ `material_components_take_compose_arguments`: chips, a toggleable row with a Checkbox, SnackbarHost and
+//! - `material_components_take_compose_arguments`: chips, a toggleable row with a Checkbox, SnackbarHost and
 //!   `showSnackbar(actionLabel =)`, `LinearProgressIndicator(progress = { })`, CircularProgressIndicator,
 //!   `NavigationSuiteScaffold(navigationSuiteItems =, layoutType =)`.
-//! - C++ `theme_pieces_take_compose_named_arguments`, `containers_take_compose_named_arguments`,
+//! - `theme_pieces_take_compose_named_arguments`, `containers_take_compose_named_arguments`,
 //!   `expressive_buttons_take_compose_named_arguments`, `segmented_buttons_take_compose_named_arguments`,
 //!   `tabs_and_fab_menu_take_compose_named_arguments`, `text_styles_take_compose_named_arguments`,
 //!   `sections_forms_take_compose_named_arguments`.
-//! - C++ `app_shell_forms_take_compose_named_arguments`: Compose's key names, SnackbarData's visuals,
+//! - `app_shell_forms_take_compose_named_arguments`: Compose's key names, SnackbarData's visuals,
 //!   `NavigationSuiteScaffold(navigationItems = { NavigationSuiteItem(…) }, navigationSuiteType =)`, its NavController
 //!   and NavHost (stage 13 WP3), `navOptions { popUpTo<T> { saveState } }`, `kompozable<T>(deepLinks =)`,
 //!   `navigation<T>(startDestination =)`, NavDestination's hierarchy / `hasRoute<T>()` and the deep link; its desktop
 //!   MenuBar waits for stage 15/16 (D7).
-//! - C++ `navigation_takes_compose_named_arguments` (stage 13 WP3): whole — `NavHost(navController =,
+//! - `navigation_takes_compose_named_arguments` (stage 13 WP3): whole — `NavHost(navController =,
 //!   startDestination =, modifier =, enterTransition = { })` with `composable(route =, deepLinks =)` and
 //!   `navigation(startDestination =, route =)`, `navigate(route) { popUpTo(…) { inclusive }; launchSingleTop }`,
 //!   `BackHandler(enabled =)`, `combinedClickable(onClick =, onLongClick =)`, the entry's destination.
-//! - C++ `gestures_take_compose_named_arguments` (foundation's, no Material; ported nowhere else): draggable,
+//! - `gestures_take_compose_named_arguments` (foundation's, no Material; nowhere else): draggable,
 //!   dragAndDropTarget (its target an `object : DragAndDropTarget`), DraggableAnchors.
-//! - C++ `graphics_forms_take_compose_named_arguments`, its Material part (its stage-11 parts above): the wavy
+//! - `graphics_forms_take_compose_named_arguments`, its Material part (its stage-11 parts above): the wavy
 //!   indicators, ContainedLoadingIndicator, `MaterialShapes.Heart.toShape()`, `Morph(Heart, Pill)`.
-//! - C++ `drawing_forms_take_compose_named_arguments` (ported nowhere else but its text part, crates/kompoz-ui/
+//! - `drawing_forms_take_compose_named_arguments` (nowhere else but its text part, crates/kompoz-ui/
 //!   tests/text.rs): whole, its Material piece the drawn text's `typography.labelSmall` (Kotlin's `sign` of an Int
 //!   is Float's there: kt has no `Int.sign`).
-//! - Elsewhere: C++ `navigation_rail_items_take_their_options` is whole in crates/kompoz-material3/tests/
-//!   navigation_rail.rs (Rust) and crates/kompoz/tests/kotlin_navigation.rs `RailItemOptions` (Kotlin); C++ 8188's
-//!   pane scaffolds are in kotlin_adaptive.rs (`NamedPaneScaffolds`, `RustNamedPaneScaffolds`); C++ 8136's TopAppBar
-//!   and AppBarRow in kotlin_scaffold.rs, its AppBarWithSearch in kotlin_search_carousel.rs.
+//! - Elsewhere: `navigation_rail_items_take_their_options` is whole in crates/kompoz-material3/tests/
+//!   navigation_rail.rs (Rust) and crates/kompoz/tests/kotlin_navigation.rs `RailItemOptions` (Kotlin); the layout
+//!   forms' pane scaffolds are in kotlin_adaptive.rs (`NamedPaneScaffolds`, `RustNamedPaneScaffolds`); the scroll
+//!   forms' TopAppBar and AppBarRow in kotlin_scaffold.rs, its AppBarWithSearch in kotlin_search_carousel.rs.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -107,7 +107,7 @@ fn sides(p: &PaddingValues) -> [f32; 4] {
     ]
 }
 
-// ---- C++ 8100: PaddingValues forms and a ViewConfiguration's millis ----------------------------------------------
+// ---- PaddingValues forms and a ViewConfiguration's millis --------------------------------------------------------
 
 kompoz! {
     fun lifecycleNames(): Pair<Lifecycle.State, Lifecycle.Event> = Pair(Lifecycle.State.RESUMED, Lifecycle.Event.ON_STOP)
@@ -152,7 +152,7 @@ fn state_forms_take_compose_named_arguments() {
     assert!(state.name() == "RESUMED" && event.to_string() == "ON_STOP");
 }
 
-// ---- C++ 8136: overscrollEffect = null on a LazyRow ---------------------------------------------------------------
+// ---- overscrollEffect = null on a LazyRow -------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -239,7 +239,7 @@ fn scroll_forms_take_compose_named_arguments() {
         )
     };
     assert!(near(bounds(&rule, "satır").width(), 100.0) && near(bounds(&rule, "rust satır").width(), 100.0));
-    // (the C++'s check: the pulled box is there, nothing refreshed yet)
+    // (the pulled box is there, nothing refreshed yet)
     assert!(rule.on_node_with_tag("çekilir").exists() && rule.on_node_with_tag("rust çekilir").exists());
     assert_eq!(refreshed.get(), 0);
     // (at rest the two loading indicators tell their progress, 0; the arrows nothing)
@@ -274,7 +274,7 @@ fn progresses(rule: &KompozTestRule) -> Vec<f32> {
         .collect()
 }
 
-// ---- C++ 8188: spacedBy with an alignment, spring, onFirstVisible, getOrNull, repeat --------------------------
+// ---- spacedBy with an alignment, spring, onFirstVisible, getOrNull, repeat ------------------------------------
 
 thread_local! {
     static SEEN: Cell<i32> = const { Cell::new(0) };
@@ -365,7 +365,7 @@ fn layout_forms_take_compose_named_arguments() {
     assert!(rust.damping_ratio == spec.damping_ratio && rust.stiffness == spec.stiffness);
 }
 
-// ---- C++ 11965: grid spans, pager states, scrollbars by name -----------------------------------------------------
+// ---- grid spans, pager states, scrollbars by name ----------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -497,7 +497,7 @@ fn lists_pagers_and_scrollbars_take_compose_arguments() {
     }
 }
 
-// ---- C++ 7683: animated values by name -----------------------------------------------------------------------
+// ---- animated values by name ---------------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -566,7 +566,7 @@ fn animations_take_compose_named_arguments() {
     assert_eq!(rust.borrow().last().unwrap(), "2 1 40 10 true");
 }
 
-// ---- C++ 7683's and 8240's AnimatedVisibility, AnimatedContent and Crossfade parts --------------------------------
+// ---- AnimatedVisibility, AnimatedContent and Crossfade parts ------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -704,14 +704,14 @@ fn animated_forms_take_compose_named_arguments() {
         // (the clock by hand: the check on the way sees the slide running)
         slide.main_clock().set_auto_advance(false);
         vis.set(true);
-        slide.advance_frame(); // (composed; the slide starts at the next frame, as Compose's: C++'s a frame earlier)
+        slide.advance_frame(); // (composed; the slide starts at the next frame, as Compose's)
         slide.advance_time_by(64);
         let y = bounds(&slide, "kayan").top;
         assert!(y > 20.0 && y < 30.0, "{rust}: {y}");
     }
 }
 
-// ---- C++ 7683's SharedTransitionLayout part ----------------------------------------------------------------------
+// ---- SharedTransitionLayout part ---------------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -776,13 +776,13 @@ fn shared_forms_take_compose_named_arguments() {
     }
 }
 
-// ---- C++ material_components_take_compose_arguments ------------------------------------------------------------
+// ---- material_components_take_compose_arguments ----------------------------------------------------------------
 
 kompoz! {
     @Kompozable
     fun MaterialComponents(on: MutableState<Boolean>, muted: MutableState<Boolean>, snackbars: SnackbarHostState, showing: Boolean) {
         var tab by remember { mutableStateOf(0) }
-        // (the C++ showed its snackbar from the test; Compose's showSnackbar suspends: shown from an effect here)
+        // (Compose's showSnackbar suspends: shown from an effect here)
         LaunchedEffect(showing) {
             if (showing) snackbars.showSnackbar("Silindi", actionLabel = "Geri al")
         }
@@ -931,7 +931,7 @@ fn material_components_take_compose_arguments() {
     }
 }
 
-// ---- C++ theme_pieces_take_compose_named_arguments ---------------------------------------------------------------
+// ---- theme_pieces_take_compose_named_arguments -------------------------------------------------------------------
 
 kompoz! {
     fun brandScheme(): ColorScheme = lightColorScheme(primary = Color(0xFF0061A4), onPrimary = Color.White)
@@ -960,8 +960,8 @@ kompoz! {
 }
 
 fn theme_pieces_take_compose_named_arguments() {
-    // lightColorScheme(primary = …), scheme.copy(…), Typography's and TextStyle's copy by name (the C++'s
-    // `Font::copy`), and a MaterialTheme given a typography (its color scheme, left out, the one around it); Shapes,
+    // lightColorScheme(primary = …), scheme.copy(…), Typography's and TextStyle's copy by name, and a
+    // MaterialTheme given a typography (its color scheme, left out, the one around it); Shapes,
     // their copy and MaterialTheme(shapes = …). Rust's named form, then Kotlin's.
     let brand = named_args!(light_color_scheme(primary = Color(0xFF0061A4_i64), on_primary = Color::White));
     for brand in [brand, brand_scheme()] {
@@ -1030,7 +1030,7 @@ fn theme_pieces_take_compose_named_arguments() {
     assert_eq!(Shapes().large, CornerBasedShape::from(RoundedCornerShape(16.dp())));
 }
 
-// ---- C++ containers_take_compose_named_arguments -----------------------------------------------------------------
+// ---- containers_take_compose_named_arguments ---------------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -1040,16 +1040,16 @@ kompoz! {
             BadgedBox(badge = { Badge { Text("8") } }) { Icon(Icons.Filled.Email, contentDescription = "Posta") }
             BadgedBox(badge = { Badge(modifier = Modifier.testTag("nokta")) }) { Icon(Icons.Filled.Notifications, contentDescription = "Bildirim") }
             for (i in 0 until 2) {
-                // (the C++'s `headlineContent = { Text("plan $i") }`: M15's SegmentedListItem takes it as its content)
+                // (not `headlineContent = { Text("plan $i") }`: M15's SegmentedListItem takes it as its content)
                 SegmentedListItem(selected = plan.value == i, onClick = { plan.value = i }, shapes = ListItemDefaults.segmentedShapes(i, 2),
                                   supportingContent = { Text(if (plan.value == i) "seçili" else "") }) { Text("plan $i") }
             }
             LoadingIndicator(modifier = Modifier.size(48.dp).testTag("yükleniyor"))
-            // (the C++'s `progress = 0.5f`: M15 takes a lambda)
+            // (not `progress = 0.5f`: M15 takes a lambda)
             LoadingIndicator(progress = { 0.5f }, modifier = Modifier.testTag("yarım"))
             SmallExtendedFloatingActionButton(onClick = {}, icon = { Icon(Icons.Filled.Add, contentDescription = "") }, text = { Text("Yeni") },
                                               modifier = Modifier.testTag("fab"))
-            // (the C++'s `WindowInsets{}`: Compose's none, `WindowInsets(0.dp)`)
+            // (no insets: Compose's `WindowInsets(0.dp)`)
             BottomAppBar(actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Check, contentDescription = "Tamam") } },
                          windowInsets = WindowInsets(0.dp), modifier = Modifier.testTag("çubuk"))
         }
@@ -1151,12 +1151,12 @@ fn containers_take_compose_named_arguments() {
     assert!(plan.get() == 1 && rust_plan.get() == 1);
 }
 
-// ---- C++ expressive_buttons_take_compose_named_arguments ---------------------------------------------------------
+// ---- expressive_buttons_take_compose_named_arguments -------------------------------------------------------------
 // M15 differences: the menu state's `isExpanded` is hidden in M15 (its `isShowing`); M15 has no
 // `SplitButtonDefaults.TrailingButtonIcon` (its samples' turning arrow); M15's `SliderDefaults.Thumb(state)` is
 // `Thumb(interactionSource)`; material3 1.6 has no value slider with slots: a state holds the value (Rust
 // `StateSlider`), as Compose's deprecated value overload does. 1.6 removed the button group composing its content as
-// written (the C++'s `ButtonGroup { Button(…) }`): the button is a custom item.
+// written (`ButtonGroup { Button(…) }`): the button is a custom item.
 
 kompoz! {
     @Kompozable
@@ -1385,9 +1385,9 @@ fn expressive_buttons_take_compose_named_arguments() {
     assert!(last.get() == "sil" && rust_last.get() == "sil");
 }
 
-// ---- C++ segmented_buttons_take_compose_named_arguments ----------------------------------------------------------
+// ---- segmented_buttons_take_compose_named_arguments --------------------------------------------------------------
 // M15: the shapes are given (no default; the multi-choice row's one segment the base shape), the base shape
-// CircleShape (50% corners, the C++'s too).
+// CircleShape (50% corners).
 
 kompoz! {
     @Kompozable
@@ -1512,7 +1512,7 @@ fn segmented_buttons_take_compose_named_arguments() {
     }
 }
 
-// ---- C++ tabs_and_fab_menu_take_compose_named_arguments ----------------------------------------------------------
+// ---- tabs_and_fab_menu_take_compose_named_arguments --------------------------------------------------------------
 // Its tabs, the FAB menu (its items made through the scope) and HorizontalFloatingToolbar's colors by name.
 
 kompoz! {
@@ -1679,7 +1679,7 @@ fn tabs_and_fab_menu_take_compose_named_arguments() {
     assert!(tab.get() == 1 && rust_tab.get() == 1);
 }
 
-// ---- C++ app_shell_forms_take_compose_named_arguments ---------------------------------------------------------------
+// ---- app_shell_forms_take_compose_named_arguments -------------------------------------------------------------------
 // Compose's key names, SnackbarData's visuals, NavigationSuiteItem by name and NavigationSuiteScaffold(navigationItems
 // =, navigationSuiteType =, modifier =) (stage 12); its NavController, NavHost, `navOptions { popUpTo<T> { saveState
 // } }`, `kompozable<T>(deepLinks =)`, `navigation<T>(startDestination =)`, NavDestination's hierarchy / hasRoute<T> and
@@ -1687,8 +1687,7 @@ fn tabs_and_fab_menu_take_compose_named_arguments() {
 // is stage 15/16's (D7).
 
 kompoz! {
-    // The C++ test's typed routes (its `KOMPOZ_ROUTE` / `KOMPOZ_NAMED_ROUTE` structs: Compose's `@Serializable` classes,
-    // `@SerialName` their names), the Rust form's too.
+    // Typed routes (Compose's `@Serializable` classes, `@SerialName` their names), the Rust form's too.
     @Serializable
     object HomeRoute
 
@@ -1828,11 +1827,11 @@ fn RustAppShell(on_controller: Rc<dyn Fn(NavHostController)>) {
 
 fn app_shell_forms_take_compose_named_arguments() {
     use kompoz::ui::input::Key;
-    // Compose's key names (the C++'s aliases of its own `Key::Left`, `End`, `Space`: Compose has only these).
+    // Compose's key names (Compose has only these: no `Key::Left`, `End`, `Space` aliases).
     let keys = [Key::DirectionLeft, Key::MoveEnd, Key::Spacebar];
     assert_eq!(compose_keys(), keys);
     assert!(keys[0] != keys[1] && keys[1] != keys[2] && keys[0] != keys[2]);
-    // SnackbarData's visuals (the C++ made a SnackbarData; Compose's is an interface, its data the host state's
+    // SnackbarData's visuals (Compose's SnackbarData is an interface, its data the host state's
     // current one): its message and action label, none and then one.
     let (snackbars, rust_snackbars) = (SnackbarHostState::new(), SnackbarHostState::new());
     let (kotlin, rust) = (Rc::new(RefCell::new(Vec::<String>::new())), Rc::new(RefCell::new(Vec::<String>::new())));
@@ -1917,7 +1916,7 @@ fn app_shell_forms_take_compose_named_arguments() {
     }
 }
 
-// ---- C++ navigation_takes_compose_named_arguments ------------------------------------------------------------------
+// ---- navigation_takes_compose_named_arguments ----------------------------------------------------------------------
 // NavHost(navController =, startDestination =, modifier =, enterTransition = { }) { … } with the graph builder's
 // composable(route =, deepLinks =) and navigation(startDestination =, route =) by name, navigate(route) { popUpTo … }
 // as a block of options, the entry's destination, BackHandler(enabled =) { }, combinedClickable by name.
@@ -2019,9 +2018,9 @@ fn navigation_takes_compose_named_arguments() {
     assert!(long_pressed.get() == 0 && backs.get() == 0);
 }
 
-// ---- C++ text_styles_take_compose_named_arguments ----------------------------------------------------------------
-// A typography style's copy(shadow =, textIndent =) and copy(fontWeight =) are TextStyles (the C++'s second a
-// `Font`), Text(style =), basicMarquee(iterations =, velocity =) (the C++'s `velocity = 40.f`: Compose's Dp), autoSize
+// ---- text_styles_take_compose_named_arguments --------------------------------------------------------------------
+// A typography style's copy(shadow =, textIndent =) and copy(fontWeight =) are TextStyles,
+// Text(style =), basicMarquee(iterations =, velocity =) (its velocity a Dp), autoSize
 // TextAutoSize.StepBased, the measurer's style a typography's.
 
 kompoz! {
@@ -2106,9 +2105,9 @@ fn text_styles_take_compose_named_arguments() {
     }
 }
 
-// ---- C++ gestures_take_compose_named_arguments --------------------------------------------------------------------
+// ---- gestures_take_compose_named_arguments ------------------------------------------------------------------------
 // draggable(orientation =, state =), dragAndDropTarget(shouldStartDragAndDrop =, target =) and Compose's
-// DraggableAnchors { } builder (foundation's, no Material). The C++'s `DragAndDropTarget{.onDrop = …}` is Compose's
+// DraggableAnchors { } builder (foundation's, no Material). The target is Compose's
 // `object : DragAndDropTarget { override fun onDrop(…) }`; the Rust syntax's target a struct implementing it.
 
 kompoz! {
@@ -2143,7 +2142,7 @@ fn RustGestureForms(x: MutableState<f32>, target: Rc<dyn DragAndDropTarget>) {
         .drag_and_drop_target(|e: &DragAndDropEvent| e.has_mime_type("text/plain"), target.clone()));
 }
 
-/// The C++'s target in Rust: the text dropped on it noted.
+/// A drop target in Rust: the text dropped on it noted.
 struct Dropped(Rc<RefCell<String>>);
 
 impl DragAndDropTarget for Dropped {
@@ -2168,7 +2167,7 @@ fn gestures_take_compose_named_arguments() {
             },
         );
     }));
-    // (the C++'s swipe from 10 to 40 across the handle: a move a frame)
+    // (a swipe from 10 to 40 across the handle: a move a frame)
     for tag in ["tutamaç", "rust tutamaç"] {
         let y = bounds(&rule, tag).center().y;
         let (from, h) = (Offset::new(10.0, y), rule.host());
@@ -2193,10 +2192,10 @@ fn gestures_take_compose_named_arguments() {
     assert!(anchors.position_of(&2) == 120.0 && anchors.size() == 2);
 }
 
-// ---- C++ graphics_forms_take_compose_named_arguments: its Material part -------------------------------------------
-// The wavy indicators by name and by place (the C++'s `WavyProgressIndicatorOptions{.strokeWidth = 2}` is M15's
+// ---- graphics_forms_take_compose_named_arguments: its Material part -----------------------------------------------
+// The wavy indicators by name and by place (a stroke width is M15's
 // `stroke` and `trackStroke`), CircularWavyProgressIndicator(trackColor =), ContainedLoadingIndicator by name and by
-// place (the C++'s `progress = 0.3f`: M15 takes a lambda), `MaterialShapes.Heart.toShape()` and a Morph(Heart, Pill)'s
+// place (M15's progress a lambda), `MaterialShapes.Heart.toShape()` and a Morph(Heart, Pill)'s
 // copies (Kotlin's: the same object; Rust's clone the same outlines). (Its stage-11 parts are above; its keyframes,
 // ColorMatrix, list arithmetic and Modifier shadow / paint / blur / magnifier are the lower crates'.)
 
@@ -2296,15 +2295,15 @@ fn graphics_forms_take_compose_named_arguments() {
     assert!(copy.as_cubics(0.5) == morph.as_cubics(0.5) && morph_copies_morph_alike());
 }
 
-// ---- C++ sections_forms_take_compose_named_arguments --------------------------------------------------------------
+// ---- sections_forms_take_compose_named_arguments ------------------------------------------------------------------
 // SwipeToDismissBox(state =, backgroundContent =) of `rememberSwipeToDismissBoxState(confirmValueChange =)` (M15's
 // deprecated overload) in `key(id)`, SearchBar(state =, inputField =) with SearchBarDefaults.InputField(textFieldState
 // =, searchBarState =, …) (M15's takes its `onSearch`), TooltipBox(positionProvider =, tooltip =, state =) with
-// PlainTooltip (the C++'s `caretSize = TooltipDefaults.caretSize`: M15's `caretShape = TooltipDefaults.caretShape()`;
+// PlainTooltip (not `caretSize = TooltipDefaults.caretSize`: M15's `caretShape = TooltipDefaults.caretShape()`;
 // its `rememberTooltipPositionProvider()` deprecated for the anchor position form written here), RichTooltip(title =,
-// action =) { } (Compose's is the tooltip scope's, in a TooltipBox shown persistently: the C++ composed it on its
-// own), clickable(interactionSource =, indication = null) { }, focusProperties { canFocus = false },
-// WindowInsets.statusBars' top. (The C++'s doc names date and time picker dialogs its body doesn't compose.)
+// action =) { } (Compose's is the tooltip scope's, in a TooltipBox shown persistently),
+// clickable(interactionSource =, indication = null) { }, focusProperties { canFocus = false },
+// WindowInsets.statusBars' top.
 
 kompoz! {
     @Kompozable
@@ -2444,7 +2443,7 @@ fn sections_forms_take_compose_named_arguments() {
         assert!(rule.on_node_with_text(&text("tasks 2 · 0")).exists() && rule.on_node_with_tag(&text("kart")).exists());
         assert!(rule.on_node_with_tag(&text("odaksız")).exists());
     }
-    // (beyond the C++'s checks: a box swiped away asks, and its task goes)
+    // (a box swiped away asks, and its task goes)
     for prefix in ["", "rust "] {
         let row = bounds(&rule, &format!("{prefix}görev1"));
         let (from, h) = (Offset::new(row.right - 20.0, row.center().y), rule.host());
@@ -2460,14 +2459,14 @@ fn sections_forms_take_compose_named_arguments() {
     }
 }
 
-// ---- C++ drawing_forms_take_compose_named_arguments ---------------------------------------------------------------
+// ---- drawing_forms_take_compose_named_arguments -------------------------------------------------------------------
 // drawText(measurer, text, topLeft =, style =) — its style Material's `typography.labelSmall` — and record(layer, size
 // =) { } by name draw what the positional forms draw; a layer's properties (Compose's `layer.alpha`, of
-// `rememberGraphicsLayer()`: the C++ made one on its own); onVisibilityChanged(minFractionVisible =) { } and
+// `rememberGraphicsLayer()`); onVisibilityChanged(minFractionVisible =) { } and
 // draggable2D(state, startDragImmediately =) by name; Compose's Rect(left, top, right, bottom) and Rect(offset,
 // size), CornerSize(percent) and CornerSize(px), kotlin.math, a PathMeasure's length, the zero values. (Its
 // `PointerIcon::Move`: KompozR's own cursor, Compose's common PointerIcon has none — desktop's is AWT's
-// `PointerIcon(Cursor(Cursor.MOVE_CURSOR))` —, checked in Rust only. C++ 7983's text part is in
+// `PointerIcon(Cursor(Cursor.MOVE_CURSOR))` —, checked in Rust only. The drawn text is in
 // crates/kompoz-ui/tests/text.rs too, in Rust.)
 
 kompoz! {
@@ -2482,7 +2481,7 @@ kompoz! {
             Rect(0f, -3f, 18f, 3f) == Rect(Offset(0f, -3f), Size(18f, 6f)),
             Rect(Offset(1f, 2f), Size(3f, 4f)) == Rect(1f, 2f, 4f, 6f),
             CornerSize(50).toPx(box, Density(1f)) == 50f && CornerSize(6f).toPx(box, Density(1f)) == 6f,
-            // (the C++'s `sign(-3)` of an Int is Kotlin's `(-3).sign`, which kompoz-runtime's kt shims lack for Int:
+            // (an Int's sign is Kotlin's `(-3).sign`, which kompoz-runtime's kt shims lack for Int:
             // Float's `sign(-3f)`)
             max(0f, 2f) == 2f && min(3, 1) == 1 && abs(-2.5f) == 2.5f && round(2.5f) == 2f && sign(-3f) == -1f && (-3).toFloat() == -3f,
             PI.toFloat() > 3.14f && PI.toFloat() < 3.15f && sqrt(16f) == 4f && sin(0f) == 0f,
@@ -2609,7 +2608,7 @@ fn RustSeenAndPulled(seen: Rc<dyn Fn(bool)>, pulled: MutableState<Offset>) {
 fn drawing_forms_take_compose_named_arguments() {
     assert!(drawing_values().iter().all(|b| *b), "{:?}", drawing_values());
     assert!(rust_drawing_values().iter().all(|b| *b), "{:?}", rust_drawing_values());
-    // (Kotlin's `round` rounds half to even: 2.5 to 2, as the C++'s)
+    // (Kotlin's `round` rounds half to even: 2.5 to 2)
     assert_eq!(kompoz::kt::round(2.5f32), 2.0);
     let _ = kompoz::ui::platform::PointerIcon::Move;
     // A layer's properties, each syntax.

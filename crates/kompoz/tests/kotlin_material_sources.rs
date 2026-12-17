@@ -1,5 +1,5 @@
-//! The C++ Kompoz's Kotlin sources that are Material's (kompozable_tests.cpp, compiled there by kompozc), each ported
-//! whole as Compose's Kotlin through `kompoz!` (M15's API where the C++'s differs, said at each), with its test's
+//! A sample app's Kotlin sources that are Material's, each whole as Compose's Kotlin through `kompoz!` (M15's API
+//! where an older form differs, said at each), with its test's
 //! checks: KotlinHelpers (`kotlin_helpers_through_kompozc`), MaterialForms (`material_as_compose_writes_it`),
 //! SectionsForms (`sections_forms_as_compose_writes_them`), TextStyles (`text_styles_as_compose_writes_them`),
 //! ScrollForms with TiledRow (`scroll_forms_as_compose_writes_them`), GraphicsForms' Material lines
@@ -34,7 +34,7 @@ fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.5
 }
 
-// ---- KotlinHelpers (kompozable_tests.cpp 588-608) ------------------------------------------------------------------
+// ---- KotlinHelpers -------------------------------------------------------------------------------------------------
 
 kompoz! {
     // Kotlin's String.format with Java's specifiers, more of its collection functions, x++ as a value on a state,
@@ -64,7 +64,7 @@ kompoz! {
 
 fn kotlin_helpers_through_kompozc() {
     let rule = KompozTestRule::new(KotlinHelpers);
-    // (Java's %.1f of 1.25f rounds half up: 1.3 — the C++ took either)
+    // (Java's %.1f of 1.25f rounds half up: 1.3)
     assert!(
         rule.on_node_with_text("1.3 km · 007 dk · ab  | · ff").exists()
             || rule.on_node_with_text("1.2 km · 007 dk · ab  | · ff").exists()
@@ -84,7 +84,7 @@ fn kotlin_helpers_through_kompozc() {
     assert!(canvas.rect_colors.contains(&Color::Red));
 }
 
-// ---- MaterialForms (kompozable_tests.cpp 2247-2280) ----------------------------------------------------------------
+// ---- MaterialForms -------------------------------------------------------------------------------------------------
 
 kompoz! {
     // Material as Compose writes it: chips with label = { }, toggleable(role = Role.Checkbox), a snackbar awaited
@@ -151,12 +151,12 @@ fn material_as_compose_writes_it() {
     rule.on_node_with_text("Deleted").assert_does_not_exist();
 }
 
-// ---- SectionsForms (kompozable_tests.cpp 2921-2967) ----------------------------------------------------------------
+// ---- SectionsForms -------------------------------------------------------------------------------------------------
 
 kompoz! {
     // A swipe-to-dismiss box, a search bar with its state, tooltips, a date picker dialog and focus properties as
     // Compose writes them; WindowInsets.statusBars read as a property, a nullable read after its null check, Pair(a,
-    // b), tween(easing = …). (M15: the C++'s `PlainTooltip(caretSize = TooltipDefaults.caretSize)` is `caretShape =
+    // b), tween(easing = …). (M15: an older `PlainTooltip(caretSize = TooltipDefaults.caretSize)` is `caretShape =
     // TooltipDefaults.caretShape()`; its `rememberTooltipPositionProvider()` is deprecated for the anchor position
     // form; `rememberDatePickerState(picked)` and `state.selectedDate` are the JVM's java.time forms,
     // `rememberDatePickerState(initialSelectedDate = …)` and `state.getSelectedDate()`; `WindowInsets.statusBars.top`
@@ -238,7 +238,7 @@ fn sections_forms_as_compose_writes_them() {
     rule.on_node_with_text("tasks 1 · yok · 0 · 0 · 5").assert_exists();
 }
 
-// ---- TextStyles (kompozable_tests.cpp 2981-2999) -------------------------------------------------------------------
+// ---- TextStyles ----------------------------------------------------------------------------------------------------
 
 kompoz! {
     // Text styles as Compose writes them: a typography style's copy(brush = …, shadow = …, lineHeightStyle = …,
@@ -278,7 +278,7 @@ fn text_styles_as_compose_writes_them() {
     assert_eq!(style("küçük büyük").font_feature_settings, "smcp");
 }
 
-// ---- ScrollForms (kompozable_tests.cpp 3210-3255) ------------------------------------------------------------------
+// ---- ScrollForms ---------------------------------------------------------------------------------------------------
 
 kompoz! {
     // Scroll forms as Compose writes them: try { } finally { } in a coroutine, AppBarRow(maxItemCount =) {
@@ -350,7 +350,7 @@ fn scroll_forms_as_compose_writes_them() {
     rule.on_node_with_text("Sil").assert_exists();
 }
 
-// ---- GraphicsForms' Material lines (kompozable_tests.cpp 3337-3398) ------------------------------------------------
+// ---- GraphicsForms' Material lines ---------------------------------------------------------------------------------
 
 kompoz! {
     // The wavy and contained indicators by name and MaterialShapes.Heart as a shape (the source's other lines are

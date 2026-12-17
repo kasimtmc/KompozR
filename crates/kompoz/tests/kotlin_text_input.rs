@@ -1,8 +1,8 @@
-//! A text field's model in Kotlin's syntax, as a Compose user writes it (kompozable_tests.cpp 2862-2893): a state
+//! A text field's model in Kotlin's syntax, as a Compose user writes it (a sample app's phone field): a state
 //! remembered with its text, `InputTransformation.byValue { current, proposed -> }` chained with
 //! `InputTransformation.maxLength`, an `OutputTransformation { … }` inserting separators, `state.edit { append(…);
 //! replace(…) }` — through `kompoz!` and in a `.kt` file (kompoz_file!), the transformations given to Material's
-//! OutlinedTextField as the C++ composed it and typed into. The same behaviour crates/kompoz-foundation/tests/text_input.rs
+//! OutlinedTextField and typed into. The same behaviour crates/kompoz-foundation/tests/text_input.rs
 //! checks in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]

@@ -1,9 +1,9 @@
-//! Material's selection controls in Kotlin's syntax, as a Compose user writes them (the C++ Kompoz's NamedHeads, with
-//! its Checkbox, is kotlin_buttons.rs' `required_arguments_by_name`): material3's samples for Checkbox,
+//! Material's selection controls in Kotlin's syntax, as a Compose user writes them (the NamedHeads, with their
+//! Checkbox, are kotlin_buttons.rs' `required_arguments_by_name`): material3's samples for Checkbox,
 //! TriStateCheckbox, RadioButton and Switch (with an icon in its thumb) from a `.kt` file
 //! (kompoz_file!), with colors given through `CheckboxDefaults.colors(…)`, `RadioButtonDefaults.colors(…)` and
-//! `SwitchDefaults.colors(…)`; the sliders (kt/slider.kt): the slider half of the C++'s Expressive source
-//! (kompozable_tests.cpp `expressive_buttons_and_sliders_as_compose_writes_them`) as M15 accepts it and material3's
+//! `SwitchDefaults.colors(…)`; the sliders (kt/slider.kt): the slider half of an Expressive sample
+//! (`expressive_buttons_and_sliders_as_compose_writes_them`) as M15 accepts it and material3's
 //! SliderSamples.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -153,7 +153,7 @@ fn red_drawn(rule: &KompozTestRule) -> bool {
 }
 
 fn expressive_sliders() {
-    // The slider half of the C++ Expressive: a value in a valueRange, a Label over the thumb while it is held (a
+    // The slider half of the Expressive sample: a value in a valueRange, a Label over the thumb while it is held (a
     // PlainTooltip of the value), a track whose stop indicator is a lambda or null; a RangeSlider of a float
     // range value with steps; remembered slider states; `price.start`, `.endInclusive`, `500f in price`.
     let rule = KompozTestRule::new(ExpressiveSliders);

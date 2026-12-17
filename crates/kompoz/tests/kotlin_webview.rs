@@ -1,5 +1,5 @@
-//! The WebView in Kotlin's syntax, as compose-webview-multiplatform's sample and README write it: the C++ Kompoz's
-//! Browser (kompozable_tests.cpp `web_view_as_compose_webview_multiplatform_writes_it`: the state with its settings,
+//! The WebView in Kotlin's syntax, as compose-webview-multiplatform's sample and README write it: a sample app's
+//! Browser (`web_view_as_compose_webview_multiplatform_writes_it`: the state with its settings,
 //! the navigator, the progress while it loads — `is LoadingState.Loading` —, the title, back), BridgedPage
 //! (`web_view_js_bridge_and_cookies_as_kotlin_writes_them`: a JS bridge with a handler object, its params a
 //! `@Serializable` class, a request interceptor object, the console, cookies in a coroutine) and SavedPage (a

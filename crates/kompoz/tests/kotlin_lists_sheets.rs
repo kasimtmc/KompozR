@@ -1,10 +1,10 @@
 //! Material's lists, tabs, dialogs, sheets, swipe to dismiss and pull to refresh in Kotlin's syntax, as a Compose
-//! user writes them: the C++ Kompoz's Kotlin sources of those components (kompozable_tests.cpp) through `kompoz!`, and
+//! user writes them: a sample app's Kotlin sources of those components through `kompoz!`, and
 //! material3's samples of them from `.kt` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 // (material3 1.5.0-alpha20 deprecates rememberModalBottomSheetState / rememberStandardBottomSheetState, which the
-// C++ sources and the alpha17 samples here call: Kotlin warns of them as Rust does, allowed here)
+// sample app's sources and the alpha17 samples here call: Kotlin warns of them as Rust does, allowed here)
 #![allow(deprecated)]
 
 mod common;
@@ -17,7 +17,7 @@ use kompoz::ui::window::{Dialog, DialogProperties};
 // (sheets: what the generated code types nestedScroll's connection with — BottomSheetScaffoldNestedScrollSample's)
 
 // ==== lists ==========================================================================================================
-// The C++ Kompoz's `list_items_by_name` (kompozable_tests.cpp 651-670, Settings; its KotlinHelpers' ListItem is in
+// `list_items_by_name` (a sample app's Settings; its KotlinHelpers' ListItem is in
 // kotlin_material_sources.rs, KotlinHelpers whole), and material3's ListSamples with the rest of the list API from
 // kt/lists.kt.
 
@@ -314,9 +314,9 @@ fn list_item_forms() {
 }
 
 // ==== tabs and dialogs ===============================================================================================
-// The C++ Kompoz's `tabs_and_fab_menu_as_compose_writes_them` (kompozable_tests.cpp 2849-2899, Navigation: its tabs;
+// `tabs_and_fab_menu_as_compose_writes_them` (a sample app's Navigation: its tabs;
 // the whole source, with its FAB menu and floating toolbar, is in kotlin_expressive_buttons.rs) and
-// `the_users_add_text_dialog` (249-388, AddTextDialog/DialogHost) through `kompoz!`, and material3's TabSamples and
+// `the_users_add_text_dialog` (AddTextDialog/DialogHost) through `kompoz!`, and material3's TabSamples and
 // AlertDialogSamples from kt/tabs_dialogs.kt.
 
 kompoz! {
@@ -369,7 +369,7 @@ kompoz! {
             onDismissRequest = { onDismissRequest() },
             properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true)
         ) {
-            // (unused in the C++'s source too: Kotlin's compiler would warn as Rust's does)
+            // (unused in the sample's source too: Kotlin's compiler would warn as Rust's does)
             @Suppress("UNUSED_VARIABLE")
             var isBlank by remember { mutableStateOf(false) }
             Card(
@@ -519,7 +519,7 @@ fn the_users_add_text_dialog() {
     cancel.on_node_with_text("Vazgeç").perform_click();
     assert_eq!(*saved.borrow(), "-");
     cancel.on_node_with_text("Vazgeç").assert_does_not_exist();
-    // (beyond the C++'s: the field fills the card's column, wider than tall — its own 24 dp corners, no container
+    // (beyond the sample: the field fills the card's column, wider than tall — its own 24 dp corners, no container
     // color drawn —; typed into, Ekle saves the text)
     let s = saved.clone();
     let typed = KompozTestRule::new(kompozable_lambda!(move || {
@@ -614,7 +614,7 @@ fn alert_dialog_samples() {
 }
 
 // ==== sheets =========================================================================================================
-// No kompozable_tests.cpp source composes a sheet: the sheets' API as Compose writes it (a modal sheet of a state that
+// No sample app source composes a sheet: the sheets' API as Compose writes it (a modal sheet of a state that
 // skips half way, its properties, drag handle and scrim color, hidden from code; a scaffold of a standard state that may
 // hide, without a drag handle, a top bar, its state's sheet and snackbar host), and material3's BottomSheetSamples and
 // DragHandleSamples from kt/sheets.kt.
@@ -779,8 +779,8 @@ fn drag_handle_samples() {
 
 // ==== snackbars and tooltips =========================================================================================
 
-// ---- kompozable_tests.cpp `SectionsForms`' TooltipBox shown and its tooltip's action (SectionsForms is whole in
-// kotlin_material_sources.rs; here its tooltip box's behaviour). (The C++ gave
+// ---- A sample app's `SectionsForms`' TooltipBox shown and its tooltip's action (SectionsForms is whole in
+// kotlin_material_sources.rs; here its tooltip box's behaviour). (An older form gave
 // its PlainTooltip `caretSize = TooltipDefaults.caretSize`: M15 takes `caretShape = TooltipDefaults.caretShape()`; its
 // `rememberTooltipPositionProvider()` is deprecated in M15 for the anchor-position form it names, written so here.)
 
@@ -903,9 +903,9 @@ fn plain_tooltip_samples() {
 }
 
 // ==== swipe to dismiss and pull to refresh ===========================================================================
-// (kompozable_tests.cpp `SectionsForms`' swipe to dismiss boxes are in kotlin_material_sources.rs, SectionsForms
+// (A sample app's `SectionsForms`' swipe to dismiss boxes are in kotlin_material_sources.rs, SectionsForms
 // whole.) Material3's SwipeToDismissSamples and the rest of the swipe-to-dismiss and pull-to-refresh API from
-// kt/swipe_pull.kt. (The C++
+// kt/swipe_pull.kt. (The sample app's
 // ScrollForms' pull to refresh is in named_forms.rs.)
 
 /// A move each frame from `from` to `to` over `frames` frames, then up (a fling at the speed of the moves).

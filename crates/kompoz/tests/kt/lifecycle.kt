@@ -1,4 +1,4 @@
-// Lifecycles as a Compose app writes them: the C++ Kompoz's KitchenForms (kompozable_tests.cpp, whole: a ViewModel's
+// Lifecycles as a Compose app writes them: a sample app's KitchenForms (whole: a ViewModel's
 // flow's collectAsStateWithLifecycle() as a member, Lifecycle.State names from LocalLifecycleOwner.current, a channel's
 // and a producer's Kotlin forms) and
 // lifecycle-runtime-compose 2.11's samples (LifecycleComposeSamples.kt, DropUnlessLifecycleSamples.kt,
@@ -20,9 +20,9 @@ import plyg.kompozr.material3.Text
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
 
-// ---- KitchenForms (kompozable_tests.cpp 3186-3226) ----
+// ---- KitchenForms ----
 
-// Whole, as the C++ test writes it: a Channel's trySend(…).isSuccess, consumeEach { order -> } suspending per element,
+// Whole, as the sample writes it: a Channel's trySend(…).isSuccess, consumeEach { order -> } suspending per element,
 // scope.produce<Int> { send(i) }, the ViewModel's flow's collectAsStateWithLifecycle() as a member, Lifecycle.State
 // names from LocalLifecycleOwner.current, a ViewConfiguration's timeouts in millis, semantics { contentType = … },
 // SharingStarted.WhileSubscribed(5000).

@@ -1,5 +1,5 @@
-//! FileKit in Kotlin's syntax, as its README writes it: the C++ Kompoz's Notes (kompozable_tests.cpp
-//! `file_dialogs_as_filekit_writes_them`: launchers, a mode's result, the WithState states — (stage 16 K5) a
+//! FileKit in Kotlin's syntax, as its README writes it: a sample app's Notes
+//! (`file_dialogs_as_filekit_writes_them`: launchers, a mode's result, the WithState states — (stage 16 K5) a
 //! multi-file mode's `is FileKitPickerState.Completed` too —, the coroutine API, a file's text and bytes), over a
 //! file dialog of the test's and real files.
 

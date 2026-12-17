@@ -1,6 +1,6 @@
 // A text field's state and transformations in a Kotlin file of its own (kompoz_file!): a state remembered with its
 // text, InputTransformation.byValue { current, proposed -> } chained with maxLength, an OutputTransformation
-// inserting separators given to Material's OutlinedTextField (kompozable_tests.cpp 2862-2893's), and the state edited
+// inserting separators given to Material's OutlinedTextField (a sample app's phone field), and the state edited
 // in code (append, replace) — as Compose writes them.
 package com.example.textinput
 

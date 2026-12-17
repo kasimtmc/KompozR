@@ -1,5 +1,5 @@
-//! (stage 13 WP3) The NavHost in Kotlin's syntax, as a Compose user writes it: the C++ Kompoz's Navigator
-//! (kompozable_tests.cpp `navigation_as_compose_writes_it`) and AppShellForms (`app_shell_as_compose_writes_it`,
+//! (stage 13 WP3) The NavHost in Kotlin's syntax, as a Compose user writes it: a sample app's Navigator
+//! (`navigation_as_compose_writes_it`) and AppShellForms (`app_shell_as_compose_writes_it`,
 //! whole but its desktop MenuBar — stage 15/16's, D7), and navigation-compose 2.10.2's NavigationSamples.kt,
 //! SizeTransformSample.kt and SharedElementSample.kt, from kt/nav_host.kt (kompoz_file!). The same behaviour
 //! crates/kompoz-navigation/tests/nav_host.rs checks in Rust.
@@ -31,7 +31,7 @@ fn nav_of(h: &Held) -> NavHostController {
     h.borrow().clone().expect("a controller")
 }
 
-/// C++ `navigation_as_compose_writes_it`.
+/// A sample app's Navigator: routes, arguments and the back stack, as Compose writes them.
 fn navigation_as_compose_writes_it() {
     let h = held();
     let hc = h.clone();
@@ -55,7 +55,7 @@ fn navigation_as_compose_writes_it() {
     rule.on_node_with_text("a 4").assert_exists();
 }
 
-/// C++ `app_shell_as_compose_writes_it` (whole but its MenuBar: stage 15/16's).
+/// A sample app's AppShellForms (whole but its MenuBar: stage 15/16's).
 fn app_shell_as_compose_writes_it() {
     let h = held();
     let hc = h.clone();

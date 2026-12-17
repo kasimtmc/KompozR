@@ -1,5 +1,5 @@
 //! (stage 16 C2) Zoomable content, rating bars, steppers, breadcrumbs and color pickers in Kotlin's syntax, as their
-//! users write them: the C++ Kompoz's kompozable tests (kompozable_tests.cpp: `zoomable_as_kotlin_writes_it`,
+//! users write them (`zoomable_as_kotlin_writes_it`,
 //! `rating_bar_as_kotlin_writes_it`, `kotstep_as_kotlin_writes_it`, `breadcrumb_bar_as_kotlin_writes_it`,
 //! `color_picker_as_kotlin_writes_it`). The same behaviour the crates' own tests check in Rust.
 

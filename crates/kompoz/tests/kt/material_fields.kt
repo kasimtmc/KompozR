@@ -1,5 +1,5 @@
 // Material's text fields in a Kotlin file of their own (kompoz_file!): material3 1.5's TextFieldSamples.kt as Compose
-// writes them — test tags added to find them — and the C++ Kompoz's own Compose code (kompozable_tests.cpp's TextForms,
+// writes them — test tags added to find them — and a sample app's own Compose code (its TextForms,
 // Phone; its AddTextDialog is in kotlin_lists_sheets.rs, beside its Dialog), then the API the samples leave out (the
 // label above, the indicator line, the field's shape and colors).
 package com.example.materialfields
@@ -493,7 +493,7 @@ fun CustomOutlinedTextFieldBasedOnDecorationBox() {
     )
 }
 
-// ---- kompozable_tests.cpp's Compose code ----------------------------------------------------------------------------
+// ---- a sample app's Compose code ------------------------------------------------------------------------------------
 
 // Text as Compose writes it: an annotated string built on its builder, a field with composable
 // label and supporting text, a state field with lineLimits and a placeholder, a measurer in a Canvas.

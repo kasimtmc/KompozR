@@ -1,6 +1,6 @@
-//! SubcomposeLayout and BoxWithConstraints in Kotlin's syntax: the C++ Kompoz's `Underlined` (kompozable_tests.cpp's
-//! SubkompozLayout, its spelling taken as Compose's `SubcomposeLayout`/`subcompose`) and the BoxWithConstraints part
-//! of its `layouts_as_compose_writes_them`, through `kompoz!`; Compose's spelling, a slot reuse policy and a scope's
+//! SubcomposeLayout and BoxWithConstraints in Kotlin's syntax: an `Underlined` layout (Compose's
+//! `SubcomposeLayout`/`subcompose`) and the BoxWithConstraints part
+//! of `layouts_as_compose_writes_them`, through `kompoz!`; Compose's spelling, a slot reuse policy and a scope's
 //! constraints through a `.kt` file (`kompoz_file!`). The same layouts the Rust syntax's tests check
 //! (crates/kompoz-foundation/tests/subcompose.rs).
 
@@ -18,11 +18,11 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> [f32; 4] {
     [b.left, b.top, b.width(), b.height()]
 }
 
-// ---- custom_layouts_as_compose_writes_them: Underlined (kompozable_tests.cpp 2161-2190) ----------------------------
+// ---- custom_layouts_as_compose_writes_them: Underlined -------------------------------------------------------------
 
 kompoz! {
     // (a slot measured, then a line as wide as it composed from its width: composed as it is asked for, there on the
-    // first pass; Compose's Int px, `width.toDp()`, where the C++ Kompoz's was in floats)
+    // first pass; Compose's Int px, `width.toDp()`)
     @Kompozable
     fun Underlined(content: @Kompozable () -> Unit) {
         SubkompozLayout(modifier = Modifier.testTag("underlined")) { constraints ->
@@ -51,10 +51,10 @@ fn custom_layouts_as_compose_writes_them() {
     assert_eq!((under[2], under[3]), (50.0, 12.0));
 }
 
-// ---- layouts_as_compose_writes_them: BoxWithConstraints (kompozable_tests.cpp 2124-2145) ---------------------------
+// ---- layouts_as_compose_writes_them: BoxWithConstraints ------------------------------------------------------------
 
 kompoz! {
-    // (FlexBox, Grid and FlowRow, the rest of the C++ test, are WP3's; mediaQuery { } is the UI core's)
+    // (FlexBox, Grid and FlowRow, the rest of the layouts, are WP3's; mediaQuery { } is the UI core's)
     @Kompozable
     fun ComposeLayouts() {
         Column {

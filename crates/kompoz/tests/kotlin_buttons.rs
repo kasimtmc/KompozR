@@ -1,6 +1,6 @@
-//! Material's buttons and containers in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's
-//! `required_arguments_by_name` (kompozable_tests.cpp 201-226: all of its NamedHeads, the Checkbox, TextButton,
-//! TextField, Icon and texts) and `containers_as_compose_writes_them` (2799-2848: its buttons, lazy list, badges,
+//! Material's buttons and containers in Kotlin's syntax, as a Compose user writes them:
+//! `required_arguments_by_name` (all of its NamedHeads, the Checkbox, TextButton, TextField, Icon and texts) and
+//! `containers_as_compose_writes_them` (its buttons, lazy list, badges,
 //! segmented list items, extended FAB and bottom app bar; its LoadingIndicator in kotlin_progress.rs) through
 //! `kompoz!`, and
 //! material3's samples of buttons, icon buttons, FABs, cards and chips from a `.kt` file (kompoz_file!).
@@ -13,7 +13,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 // (what the generated code types the animated FAB samples' tooltip position providers with)
 
-// ---- required_arguments_by_name (kompozable_tests.cpp 201-226) -----------------------------------------------------
+// ---- required_arguments_by_name ------------------------------------------------------------------------------------
 
 kompoz! {
     // The arguments a composable needs (onClick, value, checked, ...) by their names too.
@@ -41,7 +41,7 @@ fn required_arguments_by_name() {
     rule.on_node_with_text("değer: basıldı").assert_exists();
     // Material's TextField of a String value: what is typed goes in at its cursor. The value set from outside (the
     // button's) keeps the field's selection, at 0 (Compose's legacy BasicTextField: `textFieldValueState.copy(text =
-    // value)`), and the test rule's text input inserts at the cursor: "!basıldı" (the C++ appended: "basıldı!").
+    // value)`), and the test rule's text input inserts at the cursor: "!basıldı".
     rule.on_node_with_tag("alan").perform_text_input("!");
     rule.on_node_with_text("değer: !basıldı").assert_exists();
     // The Checkbox: a click checks it.
@@ -50,7 +50,7 @@ fn required_arguments_by_name() {
     rule.on_node_with_text("açık").assert_exists();
 }
 
-// ---- containers_as_compose_writes_them (kompozable_tests.cpp 2799-2848) --------------------------------------------
+// ---- containers_as_compose_writes_them -----------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -70,8 +70,8 @@ kompoz! {
             BadgedBox(badge = { Badge { Text("8") } }) { Icon(Icons.Filled.Email, contentDescription = "Posta") }
             BadgedBox(badge = { Badge(modifier = Modifier.testTag("nokta")) }) { Icon(Icons.Filled.Notifications, contentDescription = "Bildirim") }
             for (i in 0 until 2) {
-                // (the C++ gave its headline as `headlineContent = { Text("plan $i") }`: M15's SegmentedListItem takes
-                // it as its `content`, the trailing block)
+                // (M15's SegmentedListItem takes its headline, `Text("plan $i")`, as its `content`, the trailing
+                // block)
                 SegmentedListItem(selected = plan == i, onClick = { plan = i }, shapes = ListItemDefaults.segmentedShapes(i, 2),
                                   supportingContent = { Text(if (plan == i) "seçili" else "") }) { Text("plan $i") }
             }
@@ -104,8 +104,7 @@ fn containers_as_compose_writes_them() {
     rule.on_node_with_tag("fab").perform_click();
     rule.main_clock().advance_time_by(2000);
     assert!(rule.on_node_with_tag("fab").get_unclipped_bounds_in_root().width() < wide.width());
-    // (collapsed, its label left with its exit animation, as Compose's AnimatedVisibility takes it out; the C++ kept
-    // it composed)
+    // (collapsed, its label left with its exit animation, as Compose's AnimatedVisibility takes it out)
     rule.on_node_with_text("Yeni").assert_does_not_exist();
     // The bottom app bar: no inset padding (its window insets none), 80 dp; its action 4 dp in.
     let bar = rule.on_node_with_tag("çubuk").get_unclipped_bounds_in_root();

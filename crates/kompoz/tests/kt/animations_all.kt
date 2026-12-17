@@ -1,4 +1,4 @@
-// Animation as Compose writes it (the C++ Kompoz's kompozable_tests.cpp `Animations`, whole): animated values by
+// Animation as Compose writes it (a sample app's `Animations`, whole): animated values by
 // delegate, AnimatedVisibility and AnimatedContent with their named arguments and infix transforms, a transition's
 // values, an infinite transition, an Animatable in a coroutine, Crossfade, a shared element with
 // this@AnimatedContent in a SharedTransitionLayout.

@@ -13,7 +13,7 @@ use kompoz::test::KompozTestRule;
 use kompoz::text::intl::Locale;
 use kompoz::ui::semantics::CustomAccessibilityAction;
 
-// The Counter in Kotlin's syntax (the C++'s kompozable_tests.cpp 44-58), its button Material's.
+// The Counter in Kotlin's syntax, its button Material's.
 kompoz! {
     @Kompozable
     fun Counter(start: Int = 0) {

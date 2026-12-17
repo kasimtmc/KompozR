@@ -1,7 +1,6 @@
-//! Material's adaptive layouts and navigation suite in Kotlin's syntax, as a Compose user writes them: the C++
-//! Kompoz's sources (kompozable_tests.cpp's LayoutForms pane scaffolds; MaterialForms, its NavigationSuiteScaffold
-//! too, is whole in kotlin_material_sources.rs;
-//! kompoz_tests.cpp's named-form pane scaffolds) and its adaptive tests written in Kotlin through `kompoz!`, and the
+//! Material's adaptive layouts and navigation suite in Kotlin's syntax, as a Compose user writes them: pane
+//! scaffolds (a sample app's NavigationSuiteScaffold is whole in kotlin_material_sources.rs; the named-form pane
+//! scaffolds) and adaptive tests written in Kotlin through `kompoz!`, and the
 //! adaptive-layout and navigation-suite samples from `.kt` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
@@ -16,12 +15,11 @@ use kompoz::ui::semantics::SemanticsActions;
 use std::rc::Rc;
 
 // ==== window size classes and pane scaffolds =========================================================================
-// kompozable_tests.cpp's LayoutForms pane scaffold (its list-detail scaffold of two cities with a pane expansion
-// state of a proportion anchor and a drag handle) and kompoz_tests.cpp's layout_forms_take_compose_named_arguments
-// pane scaffolds (both scaffolds by name, in both syntaxes: `RustNamedPaneScaffolds`, its drag handle's
+// A pane scaffold (a list-detail scaffold of two cities with a pane expansion state of a proportion anchor and a
+// drag handle) and layout_forms_take_compose_named_arguments' pane scaffolds (both scaffolds by name, in both
+// syntaxes: `RustNamedPaneScaffolds`, its drag handle's
 // `VerticalDragHandle(modifier = Modifier.paneExpansionDraggable(state, …))` too), written as Compose writes them:
-// the C++'s `ListDetailPaneScaffold(
-// navigator =, listPane =, …, listPaneWidth =)` is Compose's NavigableListDetailPaneScaffold of a navigator, its panes
+// a NavigableListDetailPaneScaffold of a navigator, its panes
 // AnimatedPanes, the list's width `Modifier.preferredWidth(…)` (Compose has no `listPaneWidth`).
 
 kompoz! {
@@ -496,13 +494,13 @@ fn navigable_list_detail_pane_scaffold_sample_in_kotlin() {
 }
 
 // ==== navigation suite ===============================================================================================
-// The C++ Kompoz's navigation-suite tests (kompoz_tests.cpp:
-// window_size_classes_and_the_navigation_they_suit, navigation_suite_scaffold_moves_its_items_and_keeps_the_screen,
+// The navigation-suite tests (window_size_classes_and_the_navigation_they_suit,
+// navigation_suite_scaffold_moves_its_items_and_keeps_the_screen,
 // navigation_suite_types_as_compose_1_4, navigation_suite_scaffold_with_its_own_items_a_primary_action_and_hiding,
 // navigation_suite_items_suit_each_type, the NavigationSuiteScaffoldLayout cases of
 // scaffold_bodies_and_carousel_items_leave_content_its_own_size_as_compose) written in Kotlin, checked as
-// crates/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs checks them (M15's values; the
-// differences from the C++'s said there), and NavigationSuiteScaffoldSamples from kt/navigation_suite.kt.
+// crates/kompoz-material3-adaptive-navigation-suite/tests/navigation_suite.rs checks them (M15's values), and
+// NavigationSuiteScaffoldSamples from kt/navigation_suite.kt.
 
 kompoz! {
     @Kompozable
@@ -684,8 +682,7 @@ fn navigation_suite_scaffold_moves_its_items_in_kotlin() {
     rule.on_node_with_text("Ayarlar").assert(kompoz::test::is_selected());
     rule.on_node_with_tag("sayac").perform_click();
     rule.on_node_with_text("sayaç 1").assert_exists();
-    // The keyboard up: M15's ime padding is the keyboard less the bar's consumed 48, from the screen's own bottom
-    // (the C++ ended the screen at the keyboard's top, 500, and a keyboard lower than the bar did nothing).
+    // The keyboard up: M15's ime padding is the keyboard less the bar's consumed 48, from the screen's own bottom.
     rule.host().set_system_insets(insets(300));
     rule.wait_for_idle();
     assert!(kt_suite_near(kt_suite_bounds(&rule, "ekran").bottom, 800.0 - 80.0 - 48.0 - (300.0 - 48.0), 0.5));

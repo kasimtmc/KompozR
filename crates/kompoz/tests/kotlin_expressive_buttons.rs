@@ -1,6 +1,6 @@
 //! Material's Expressive buttons in Kotlin's syntax, as a Compose user writes them: toggle buttons, split buttons,
-//! button groups, the FAB menu and segmented buttons — the C++ Kompoz's kompozable_tests.cpp sources (Expressive,
-//! Mixed's segments, Navigation's FAB menu) through `kompoz!`, its other tests of these components written in Kotlin,
+//! button groups, the FAB menu and segmented buttons — a sample app's sources (Expressive, Mixed's segments,
+//! Navigation's FAB menu) through `kompoz!`, the other tests of these components written in Kotlin,
 //! and material3's samples of them from `.kt` files (kompoz_file!).
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -19,11 +19,10 @@ mod toggle_split {
     use kompoz::ui::semantics::{LiveRegionMode, Role, SemanticsProperties};
     use std::rc::Rc;
 
-    // (WP1b: toggle_split) The C++ Kompoz's toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked and
-    // split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow (kompoz_tests.cpp; kompozable_tests.cpp has no
-    // toggle or split button source) written in Kotlin, checked as crates/kompoz-material3/tests/{toggle_buttons,
-    // split_buttons}.rs check them (Compose's values; the differences from the C++'s said there), and material3 1.6's
-    // ToggleButtonSamples (10) and SplitButtonSamples (12) from kt/toggle_split_buttons.kt.
+    // (WP1b: toggle_split) toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked and
+    // split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow written in Kotlin, checked as
+    // crates/kompoz-material3/tests/{toggle_buttons, split_buttons}.rs check them (Compose's values), and material3
+    // 1.6's ToggleButtonSamples (10) and SplitButtonSamples (12) from kt/toggle_split_buttons.kt.
 
     kompoz! {
         @Kompozable
@@ -160,7 +159,7 @@ mod toggle_split {
         let morphing = kt_radius(&rule.draw(), at).expect("the container");
         assert!(morphing < 19.5 && morphing > 6.5, "on its way: {morphing}");
         kt_settle(&rule);
-        assert_eq!(kt_radius(&rule.draw(), at), Some(8.0)); // (1.6's pressed toggle shape, as the C++'s; M15 6)
+        assert_eq!(kt_radius(&rule.draw(), at), Some(8.0)); // (1.6's pressed toggle shape; M15 6)
         rule.host().pointer_up(at.center(), -1, 0);
         kt_settle(&rule);
         let canvas = rule.draw();
@@ -231,7 +230,7 @@ mod toggle_split {
         assert!(canvas.transforms.iter().any(|m| kt_near(m.get(0, 0), -1.0, 0.001)));
         rule.on_node_with_tag("menü").assert_is_on();
         rule.on_node_with_text("açık=true kayıt=0").assert_exists();
-        // Held: rounder inside (M15: 12 dp; the C++ 8).
+        // Held: rounder inside (M15: 12 dp).
         rule.host().pointer_down(lead.center(), -1, 0, PointerType::Touch);
         kt_settle(&rule);
         assert_eq!(kt_corners(&rule, "kaydet", LayoutDirection::Ltr), [20.0, 12.0, 12.0, 20.0]);
@@ -356,13 +355,13 @@ mod group {
     use kompoz::ui::input::PointerType;
     use kompoz::ui::semantics::{Role, SemanticsActions, SemanticsProperties};
 
-    // (WP1b: group) kompozable_tests.cpp's `Expressive` as written, M15's where the C++ called what M15 hasn't (said at
-    // each line), with its test expressive_buttons_and_sliders_as_compose_writes_them; the C++ Kompoz's ButtonGroup
-    // tests (kompoz_tests.cpp: button_group_grows_the_held_button_and_squeezes_its_neighbours,
+    // (WP1b: group) A sample app's `Expressive` as written, M15's where it called what M15 hasn't (said at each line),
+    // with its test expressive_buttons_and_sliders_as_compose_writes_them; the ButtonGroup tests
+    // (button_group_grows_the_held_button_and_squeezes_its_neighbours,
     // button_group_puts_what_does_not_fit_into_a_menu, connected_button_group_rounds_the_outer_ends_and_the_checked_one)
-    // written in Kotlin, checked as crates/kompoz-material3/tests/button_groups.rs checks them (Compose's values; the
-    // differences from the C++'s said there); material3 1.6's ButtonGroupSamples (5) from kt/button_groups.kt. 1.6
-    // removed the group composing its content as written (the C++'s way): a button of one's own is a custom item, as
+    // written in Kotlin, checked as crates/kompoz-material3/tests/button_groups.rs checks them (Compose's values);
+    // material3 1.6's ButtonGroupSamples (5) from kt/button_groups.kt. 1.6 removed the group composing its content
+    // as written: a button of one's own is a custom item, as
     // its ButtonGroupWithCustomItemSample.
 
     kompoz! {
@@ -377,7 +376,7 @@ mod group {
             val stars = rememberSliderState(value = 3f, steps = 3, trackRange = 1f..5f)
             val hours = rememberRangeSliderState(startValue = 9f, endValue = 17f, steps = 23, trackRange = 0f..24f)
             Column {
-                // (C++: `ButtonGroup { Button(…) }`, the content overload 1.6 removed: a custom item)
+                // (not `ButtonGroup { Button(…) }`, the content overload 1.6 removed: a custom item)
                 ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
                     customItem(
                         buttonGroupContent = {
@@ -388,7 +387,7 @@ mod group {
                 }
                 ButtonGroup(
                     overflowIndicator = { menuState ->
-                        // (C++: `menuState.isExpanded`, hidden in M15: its `isShowing`)
+                        // (`menuState.isExpanded` is hidden in M15: its `isShowing`)
                         IconButton(onClick = { if (menuState.isShowing) menuState.dismiss() else menuState.show() }, modifier = Modifier.testTag("daha")) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "Daha")
                         }
@@ -403,7 +402,7 @@ mod group {
                 SplitButtonLayout(
                     leadingButton = { SplitButtonDefaults.LeadingButton(onClick = { last = "kaydet" }) { Text("Kaydet") } },
                     trailingButton = {
-                        // (C++: `SplitButtonDefaults.TrailingButtonIcon(open)`, which M15 hasn't: its samples' arrow)
+                        // (not `SplitButtonDefaults.TrailingButtonIcon(open)`, which M15 hasn't: its samples' arrow)
                         SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { open = it }) {
                             Icon(
                                 Icons.Filled.KeyboardArrowDown,
@@ -413,7 +412,7 @@ mod group {
                         }
                     },
                 )
-                // (C++: `SliderDefaults.Thumb(s)` and `track = if (bold) { { s -> SliderDefaults.Track(s) } } else null`: M15's
+                // (not `SliderDefaults.Thumb(s)` and `track = if (bold) { { s -> SliderDefaults.Track(s) } } else null`: M15's
                 // thumb takes its interaction source, its track isn't nullable — its stop indicator is, the lambda or null
                 // going there, as WP2's ExpressiveSliders; material3 1.6 has no value slider with slots: a state holds the
                 // value, as its deprecated value overload's does)
@@ -430,7 +429,7 @@ mod group {
             }
         }
 
-        // C++ button_group_grows_the_held_button_and_squeezes_its_neighbours, in Kotlin (its buttons custom items: 1.6
+        // button_group_grows_the_held_button_and_squeezes_its_neighbours, in Kotlin (its buttons custom items: 1.6
         // removed the group composing its content as written).
         @Kompozable
         fun HeldGroup(first: MutableInteractionSource, second: MutableInteractionSource, third: MutableInteractionSource) {
@@ -467,7 +466,7 @@ mod group {
             }
         }
 
-        // C++ button_group_puts_what_does_not_fit_into_a_menu, in Kotlin.
+        // button_group_puts_what_does_not_fit_into_a_menu, in Kotlin.
         @Kompozable
         fun OverflowingGroup() {
             var log by remember { mutableStateOf("") }
@@ -488,7 +487,7 @@ mod group {
             }
         }
 
-        // C++ connected_button_group_rounds_the_outer_ends_and_the_checked_one, in Kotlin.
+        // connected_button_group_rounds_the_outer_ends_and_the_checked_one, in Kotlin.
         @Kompozable
         fun ConnectedGroup() {
             var picked by remember { mutableStateOf(-1) }
@@ -724,25 +723,23 @@ mod fab_segmented {
     use kompoz::ui::input::PointerType;
     use kompoz::ui::semantics::{Role, SemanticsActions, SemanticsProperties, ToggleableState};
 
-    // (WP1b: fab_segmented) kompozable_tests.cpp's `Mixed` (whole as written: its ViewModel and SideLine — stage 13
+    // (WP1b: fab_segmented) A sample app's `Mixed` (whole as written: its ViewModel and SideLine — stage 13
     // WP1 —, segments and staggered grid) with view_models_maps_and_segments_as_kotlin_writes_them's checks
-    // (kompoz_tests.cpp's
-    // segmented_buttons_take_compose_named_arguments, much the same content, is in both syntaxes in named_forms.rs, as
+    // (segmented_buttons_take_compose_named_arguments, much the same content, is in both syntaxes in named_forms.rs, as
     // are its tabs_and_fab_menu_… and expressive_buttons_…); `Navigation` (whole as written: its tabs, FAB
     // menu and floating toolbar — the one copy of it; kotlin_lists_sheets.rs's NavigationTabs and
     // kotlin_floating_toolbar.rs's NavigationToolbar check its parts on their own) with
-    // tabs_and_fab_menu_as_compose_writes_them; the C++ Kompoz's
-    // other FAB menu and segmented button tests (kompoz_tests.cpp: fab_menu_opens_from_the_bottom_and_its_button_turns_round,
+    // tabs_and_fab_menu_as_compose_writes_them; the other FAB menu and segmented button tests
+    // (fab_menu_opens_from_the_bottom_and_its_button_turns_round,
     // segmented_buttons_as_compose_1_4, segmented_buttons_keep_48_dp_of_room_and_draw_40,
     // multi_choice_segmented_buttons_toggle_each_and_tell_their_roles, the segments of
     // chips_radio_buttons_and_segments_select) written in Kotlin, checked as crates/kompoz-material3/tests/{fab_menu,
-    // segmented_buttons}.rs check them (M15's values; the differences from the C++'s said there); material3's
+    // segmented_buttons}.rs check them (M15's values); material3's
     // SegmentedButtonSamples (2) and FloatingActionButtonMenuSample from kt/fab_menu_segmented.kt.
 
-    // ---- what is the C++ test's C++ ----
+    // ---- what the sample's Kotlin calls in Rust ----
 
-    /// kompozable_tests.cpp's `namespace routes { struct Item { int n = 0; }; }` (Kotlin's `object routes` with its
-    /// `class Item(val n: Int)`).
+    /// The sample's `routes` (Kotlin's `object routes` with its `class Item(val n: Int)`).
     #[derive(Clone, Copy)]
     pub struct Routes;
 
@@ -768,7 +765,7 @@ mod fab_segmented {
     }
 
     kompoz! {
-        // (TodoScreen's classes, kompozable_tests.cpp 2594-2607, the file's: what Mixed's ViewModel is)
+        // (TodoScreen's classes, the file's: what Mixed's ViewModel is)
         data class Todo(val id: Int, val title: String, val done: Boolean = false)
 
         class TodoViewModel : ViewModel() {
@@ -807,7 +804,7 @@ mod fab_segmented {
                         SegmentedButton(selected = pick == i, onClick = { pick = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(labels[i]) }
                     }
                 }
-                // (M15's SegmentedButton takes its shape, which the C++'s line left out: the one segment's, the base shape)
+                // (M15's SegmentedButton takes its shape: the one segment's, the base shape)
                 MultiChoiceSegmentedButtonRow { SegmentedButton(checked = bold, onCheckedChange = { bold = it }, shape = SegmentedButtonDefaults.itemShape(0, 1)) { Text("Kalın") } }
                 Text("seçim $pick ${if (bold) "kalın" else "ince"}")
                 LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(2), modifier = Modifier.size(200.dp)) {
@@ -852,7 +849,7 @@ mod fab_segmented {
             }
         }
 
-        // C++ fab_menu_opens_from_the_bottom_and_its_button_turns_round, in Kotlin (the progress and the pick shown).
+        // fab_menu_opens_from_the_bottom_and_its_button_turns_round, in Kotlin (the progress and the pick shown).
         @Kompozable
         fun OpeningMenu() {
             var open by remember { mutableStateOf(false) }
@@ -878,7 +875,7 @@ mod fab_segmented {
             }
         }
 
-        // The C++ test's medium one: 80 dp, 56 once checked, shrinking towards its top end.
+        // The test's medium one: 80 dp, 56 once checked, shrinking towards its top end.
         @Kompozable
         fun MediumToggle() {
             var checked by remember { mutableStateOf(false) }
@@ -887,7 +884,7 @@ mod fab_segmented {
             }
         }
 
-        // C++ segmented_buttons_as_compose_1_4, in Kotlin.
+        // segmented_buttons_as_compose_1_4, in Kotlin.
         @Kompozable
         fun TwoSegments() {
             var picked by remember { mutableStateOf(0) }
@@ -898,7 +895,7 @@ mod fab_segmented {
             }
         }
 
-        // C++ segmented_buttons_keep_48_dp_of_room_and_draw_40, in Kotlin; also the segments of
+        // segmented_buttons_keep_48_dp_of_room_and_draw_40, in Kotlin; also the segments of
         // chips_radio_buttons_and_segments_select (the picked one shown).
         @Kompozable
         fun RoomySegments() {
@@ -916,7 +913,7 @@ mod fab_segmented {
             }
         }
 
-        // C++ multi_choice_segmented_buttons_toggle_each_and_tell_their_roles, in Kotlin.
+        // multi_choice_segmented_buttons_toggle_each_and_tell_their_roles, in Kotlin.
         @Kompozable
         fun MultiChoice() {
             var walk by remember { mutableStateOf(true) }
@@ -993,7 +990,7 @@ mod fab_segmented {
     }
 
     pub fn tabs_and_fab_menu_as_compose_writes_them() {
-        // The C++ test's checks, with WP4a's (kotlin_floating_toolbar.rs): the collapsed toolbar hides its leading
+        // The test's checks, with WP4a's (kotlin_floating_toolbar.rs): the collapsed toolbar hides its leading
         // "Beğen".
         let rule = KompozTestRule::with_viewport(kompozable_lambda!(|| Navigation()), IntSize::new(400, 800));
         rule.on_node_with_text("seçili 0 · yok · az").assert_exists();

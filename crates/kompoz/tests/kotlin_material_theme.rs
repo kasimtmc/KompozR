@@ -1,9 +1,9 @@
-//! Material's theme in Kotlin's syntax, as a Compose user writes it: the C++ Kompoz's `theming_as_compose_writes_it`
-//! (kompozable_tests.cpp 2299-2343: an enum class in a `when`, a color scheme with its colors by name, Typography
+//! Material's theme in Kotlin's syntax, as a Compose user writes it: `theming_as_compose_writes_it` (an enum class
+//! in a `when`, a color scheme with its colors by name, Typography
 //! and TextStyle copies, `MaterialTheme(typography = …)`, `MaterialTheme.colorScheme.primary`, a value-returning
 //! composable remembering on its own however often it is called) through `kompoz!`, and material3's samples for the
-//! theme, colors, type and Surface from a `.kt` file (kompoz_file!). (The C++ test's AppTheme and Inbox are in
-//! kotlin_ported.rs, their themes now Material's.)
+//! theme, colors, type and Surface from a `.kt` file (kompoz_file!). (An app's AppTheme and Inbox are in
+//! kotlin_ported.rs, their themes Material's.)
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -13,7 +13,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use std::cell::Cell;
 
-// ---- theming_as_compose_writes_it (kompozable_tests.cpp 2299-2343) -------------------------------------------------
+// ---- theming_as_compose_writes_it ----------------------------------------------------------------------------------
 
 kompoz! {
     enum class ThemeChoice { System, Light, Dark }

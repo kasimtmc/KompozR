@@ -1,4 +1,4 @@
-//! Gestures in Kotlin's syntax, as a Compose user writes them (kompozable_tests.cpp 2525-2551's Gestures, whole: its
+//! Gestures in Kotlin's syntax, as a Compose user writes them (a sample app's Gestures, whole: its
 //! `enum class DragValue`, `draggable` by name, `anchoredDraggable` of a state with `DraggableAnchors { … at … }`,
 //! `pointerInput { detectTapGestures(onTap = { }) }`, a drag's points in a state list, `dragAndDropTarget` by name of
 //! an `object : DragAndDropTarget`; `remember { AnchoredDraggableState(…) }` for its

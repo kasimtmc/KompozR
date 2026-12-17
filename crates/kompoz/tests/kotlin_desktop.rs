@@ -1,5 +1,5 @@
-//! Compose for desktop's foundation extras in Kotlin's syntax, as a Compose user writes them: kompozable_tests.cpp
-//! 3044's `InputForms` (`ContextMenuArea(items = { listOf(ContextMenuItem("…") { }) }) { }`, `TooltipArea(tooltip =,
+//! Compose for desktop's foundation extras in Kotlin's syntax, as a Compose user writes them: a sample app's
+//! `InputForms` (`ContextMenuArea(items = { listOf(ContextMenuItem("…") { }) }) { }`, `TooltipArea(tooltip =,
 //! delayMillis =, tooltipPlacement = TooltipPlacement.ComponentRect(…))`, `Modifier.onClick(matcher =,
 //! keyboardModifiers = { })`, `onPointerEvent`, `transformable(state, canPan = { })`, `clickable(interactionSource =
 //! null, indication = null)`, `Popup(popupPositionProvider = object : PopupPositionProvider { … }, properties =
@@ -36,7 +36,7 @@ fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.5
 }
 
-// ---- input_forms_as_compose_writes_them (kompozable_tests.cpp 3044) --------------------------------------------
+// ---- input_forms_as_compose_writes_them -------------------------------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -319,8 +319,8 @@ fn windows_and_tray_as_compose_writes_them() {
     assert!(exited.get());
 }
 
-// ---- tray panels (C++'s d479548 and 7c6e0a0: kompozable_tests.cpp's tray_panel_as_the_guide_writes_it,
-// tray_panel_that_stays_and_takes_the_keyboard_on_hover; kompoz_tests.cpp's tray_click_point_opens_a_popup_window) ----
+// ---- tray panels (tray_panel_as_the_guide_writes_it, tray_panel_that_stays_and_takes_the_keyboard_on_hover,
+// tray_click_point_opens_a_popup_window) ------------------------------------------------------------------------------
 
 kompoz! {
     // A tray icon's panel as the guide writes it: Tray's onAction taking the point clicked ({ at -> … }), a Window
@@ -411,7 +411,7 @@ fn tray_panel_that_stays_and_takes_the_keyboard_on_hover() {
     assert!(default.dismiss_on_focus_loss && !default.focus_on_hover, "as before: closed as the focus goes, no hover");
 }
 
-/// The Rust syntax's (C++'s kompoz_tests form): `on_action` taking where the icon was clicked (the one taking
+/// The Rust syntax's: `on_action` taking where the icon was clicked (the one taking
 /// nothing still called), and a `Window` opened there as a popup: its `WindowPopup` carried in its request, for the
 /// platform to place it.
 fn tray_click_point_opens_a_popup_window() {
@@ -550,7 +550,7 @@ fn menu_bar_and_single_window_app_as_compose_writes_them() {
     assert!(exited.get(), "::exitApplication");
 }
 
-// ---- menu_bar_shortcuts_and_a_focused_field (kompoz_tests_more.cpp 4058, its field half) ------------------------
+// ---- menu_bar_shortcuts_and_a_focused_field (its field half) -----------------------------------------------------
 
 kompoz! {
     @Kompozable
@@ -573,7 +573,7 @@ kompoz! {
     }
 }
 
-/// The menu bar's shortcuts with a text field focused (C++ `menu_bar_opens_menus_and_runs_shortcuts`'s last part): the
+/// The menu bar's shortcuts with a text field focused (`menu_bar_opens_menus_and_runs_shortcuts`'s last part): the
 /// window's keys go along its focused path first, so the field takes the shortcut's A (it selects its text, the menu's
 /// item doesn't run) and leaves its O to the menu, as the window's key handlers (`WindowRequest::key_handlers`, the
 /// app core's) have them; with nothing focused the menu takes both. The shortcuts are the platform's: Cmd on macOS,

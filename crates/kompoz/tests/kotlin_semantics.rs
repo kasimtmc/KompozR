@@ -289,7 +289,7 @@ fn generic_composable_members_of_an_interface() {
     rule.on_all_nodes_with_text("[ç s!]").assert_count_equals(2);
 }
 
-// ---- a `return if … else if …` of an object's member: the function's declared type (C++ kompozc's 06a8bec) -------
+// ---- a `return if … else if …` of an object's member: the function's declared type -------------------------------
 
 kompoz! {
     sealed interface Verdict {

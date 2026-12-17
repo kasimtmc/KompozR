@@ -1,7 +1,7 @@
-//! Transitions and values animated as state in Kotlin's syntax, as a Compose user writes them: the C++ Kompoz's
-//! kompozable_tests.cpp 2436-2450 (`val scale by animateFloatAsState(…)`, `animateColorAsState`,
+//! Transitions and values animated as state in Kotlin's syntax, as a Compose user writes them: a sample
+//! app's forms (`val scale by animateFloatAsState(…)`, `animateColorAsState`,
 //! `updateTransition(targetState =, label =)` and its `animateDp(label =) { }` / `animateFloat { }` by delegate,
-//! `rememberInfiniteTransition(label =).animateFloat(…)` by delegate) and 2935 (`animateFloatAsState(…, animationSpec =
+//! `rememberInfiniteTransition(label =).animateFloat(…)` by delegate, and `animateFloatAsState(…, animationSpec =
 //! tween(durationMillis =, easing =))`); a transition spec of a segment (`false isTransitioningTo true`), an
 //! `animateColor`, a `MutableTransitionState` remembered; and in a `.kt` file (kompoz_file!) a SeekableTransitionState
 //! seeked and animated from a coroutine, a child transition, a deferred transition state. The same behaviour
@@ -20,7 +20,7 @@ fn width(rule: &KompozTestRule, tag: &str) -> f32 {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root().width()
 }
 
-// ---- kompozable_tests.cpp 2436-2450 and 2935 ------------------------------------------------------------------
+// ---- A sample app's animated values and transitions -----------------------------------------------------------
 
 kompoz! {
     enum class Panel { Closed, Open }

@@ -3,8 +3,8 @@
 //! `hasMediaType(MediaType.Image)`, `consume { item -> … }`, `return@contentReceiver`), the text still the field's; a
 //! box taking dropped files only from a drag and drop (`TransferableContent.Source.DragAndDrop`) — through `kompoz!`;
 //! and in a `.kt` file (kompoz_file!) receivers inside receivers and the clipboard through LocalClipboard's suspending
-//! `setClipEntry`/`getClipEntry`; and the C++ Kompoz's `content_receivers_as_compose_writes_them`
-//! (kompozable_tests.cpp 2655-2687, 3555-3578, whole): a listener object hearing of drags too — `object :
+//! `setClipEntry`/`getClipEntry`; and `content_receivers_as_compose_writes_them`
+//! (whole): a listener object hearing of drags too — `object :
 //! ReceiveContentListener { override fun onDragEnter() … }` — around a receiver lambda that takes pasted HTML. The
 //! same behaviour crates/kompoz-foundation/tests/content.rs checks in Rust.
 
@@ -99,7 +99,7 @@ kompoz! {
     }
 }
 
-// ---- content_receivers_as_compose_writes_them (kompozable_tests.cpp 2655-2687) ----------------------------------
+// ---- content_receivers_as_compose_writes_them -------------------------------------------------------------------
 
 kompoz! {
     // Compose foundation's content receiving, as its samples write it: a lambda that takes the images

@@ -1,4 +1,4 @@
-// (stage 14 WPB) The C++ Kompoz's `try_as_a_value_and_throw` (tests/kompozable_tests.cpp), as it is written there: a
+// (stage 14 WPB) `try_as_a_value_and_throw`, as a sample app writes it: a
 // .kt file, as Rust's lexer reads `"iki söz"` inside `kompoz! { … }` as a literal of a reserved prefix.
 
 // try as a value: the body's last expression, or the catching block's (finally runs, giving nothing); throw,

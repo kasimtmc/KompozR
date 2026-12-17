@@ -1,10 +1,10 @@
-// Material's Scaffold as a Compose app writes it: the C++ Kompoz's ScaffoldExample (kompozable_tests.cpp, Compose's
+// Material's Scaffold as a Compose app writes it: a sample app's ScaffoldExample (Compose's
 // Scaffold sample as the user wrote it: topAppBarColors imported, called without TopAppBarDefaults) and material3
 // 1.5's ScaffoldSamples' SimpleScaffoldWithTopBar (its snackbar samples are in snackbars_tooltips.kt).
 
 import plyg.kompozr.material3.TopAppBarDefaults.topAppBarColors
 
-// (the C++'s icon from an object of the app's own)
+// (the sample's icon from an object of the app's own)
 object AppIcons {
     val Add = Icons.Default.Add
 }
