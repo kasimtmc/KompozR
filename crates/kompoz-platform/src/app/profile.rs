@@ -1,4 +1,4 @@
-//! `KOMPOZ_PROFILE` (C++'s profileFrame and profileGpu): where frame time goes. Each slow frame is logged (input
+//! `KOMPOZ_PROFILE`: where frame time goes. Each slow frame is logged (input
 //! handling, compose and layout, waits, drawing, present; nodes, layers, paths and shadows drawn and kept, textures
 //! made, glyphs rasterized, how much was drawn again), and a summary every second; with the GPU's timing, a frame
 //! that took the GPU longer than the display's period with its costliest passes. `KOMPOZ_FRAME_TIMES`: every
@@ -22,7 +22,7 @@ pub(crate) struct DrawCounts {
     pub glyphs: usize,
 }
 
-/// The profile's running totals (C++'s AppState::Profile).
+/// The profile's running totals.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Profile {
     last_start: u64,

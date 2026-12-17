@@ -1,4 +1,4 @@
-//! Images for `AsyncImage` and image resources (C++'s common/image_loader): read from the app's files or fetched
+//! Images for `AsyncImage` and image resources: read from the app's files or fetched
 //! from an http(s) URL, decoded (kompoz-graphics' PNG, JPEG, WebP, GIF, BMP decoders, scaled down as they are asked for),
 //! on a few worker threads; what was downloaded kept in a disk cache in the app's cache directory ([`DiskCache`],
 //! the least recently used going first) for the next time and the next run. Fetching is the platform's
@@ -80,8 +80,8 @@ struct CacheState {
     temp: u64,
 }
 
-/// Files kept in a directory by key, the least recently used removed once they add up to more than a size (C++'s
-/// DiskCache, Coil's): where downloaded images are kept, so they show again without the network, after the app is
+/// Files kept in a directory by key, the least recently used removed once they add up to more than a size (Coil's
+/// DiskCache): where downloaded images are kept, so they show again without the network, after the app is
 /// restarted too. Any thread may use it.
 pub struct DiskCache {
     directory: PathBuf,
@@ -262,8 +262,8 @@ fn forget(s: &mut CacheState, name: &str) {
 /// What fetches an http(s) URL's body (none if it failed): the platform's HTTP client.
 pub type HttpGet = fn(&str) -> Option<Vec<u8>>;
 
-/// The platform's own HTTP client, used until [`set_http_client`] says otherwise: libcurl on Linux (as C++ Kompoz's
-/// Linux builds link it, the headless platform's too), loaded when a URL is first fetched; WinHTTP on Windows;
+/// The platform's own HTTP client, used until [`set_http_client`] says otherwise: libcurl on Linux (the headless
+/// platform's too), loaded when a URL is first fetched; WinHTTP on Windows;
 /// Java's HttpURLConnection on Android.
 #[cfg(target_os = "linux")]
 const PLATFORM_HTTP: Option<HttpGet> = Some(crate::linux::curl::http_get);
@@ -339,13 +339,13 @@ pub type FallbackDecoder = fn(&[u8], ImageRequestSize) -> Option<(ImageBitmap, (
 
 static FALLBACK: RwLock<Option<FallbackDecoder>> = RwLock::new(None);
 
-/// The platform's decoder of the formats ours lack from now on (none: those don't load), as C++'s Android decodes
-/// with BitmapFactory what its own decoders can't.
+/// The platform's decoder of the formats ours lack from now on (none: those don't load), as Android
+/// decodes with BitmapFactory what KompozR's own decoders can't.
 pub fn set_fallback_decoder(decoder: Option<FallbackDecoder>) {
     *FALLBACK.write().unwrap_or_else(|e| e.into_inner()) = decoder;
 }
 
-/// An image file's bytes decoded for `size` (C++'s `decodeImage`): scaled down as the request allows, turned
+/// An image file's bytes decoded for `size`: scaled down as the request allows, turned
 /// upright as its EXIF orientation says where the request's `exif_orientation` reads it; a format our decoders lack
 /// by the platform's ([`set_fallback_decoder`]: its stored pixels, turned here the same way; a HEIF's or AVIF's
 /// thumbnail in its place where that is big enough, [`heif_thumbnail`]), made exactly the size asked for here where
@@ -408,7 +408,7 @@ fn image_log() -> bool {
     *ON.get_or_init(|| kompoz_runtime::environment::var_os("KOMPOZ_IMAGE_LOG").is_some())
 }
 
-/// `model` (a path or an http(s) URL) loaded now, for `size` (C++'s `loadNow`): a URL from the disk cache, else
+/// `model` (a path or an http(s) URL) loaded now, for `size`: a URL from the disk cache, else
 /// fetched (and kept if it decodes).
 pub fn load_now(model: &str, size: ImageRequestSize) -> Option<ImageBitmap> {
     let disk = if is_url(model) { DISK.read().unwrap_or_else(|e| e.into_inner()).clone() } else { None };
@@ -545,7 +545,7 @@ fn work() {
 }
 
 /// Loads `model` (a path or an http(s) URL) for `size` away from the UI thread and calls `done` with it, from a
-/// worker thread (C++'s `loadImageAsync`): three workers take the loads in turn. A URL goes to the platform's own
+/// worker thread: three workers take the loads in turn. A URL goes to the platform's own
 /// loader where it has one ([`set_url_loader`]: the web's browser). On the web (no threads) a path's load is the
 /// coroutines' background work, which runs on the UI thread between frames
 /// ([`run_in_background`](kompoz_coroutines::run_in_background)), `done` called there.
@@ -603,7 +603,7 @@ fn load_on_workers(model: &str, size: ImageRequestSize, done: StampedDone) {
     l.wake.notify_one();
 }
 
-/// Where downloaded images are kept (C++'s `startImageDiskCache`): the app's cache directory's `images`
+/// Where downloaded images are kept: the app's cache directory's `images`
 /// (`KOMPOZ_IMAGE_CACHE` instead, empty for none), up to `max_bytes` (0: none). Before the first load, as an app
 /// starts (one stopped before in the process loads again).
 pub fn start_image_disk_cache(app_name: &str, max_bytes: u64) {
@@ -621,7 +621,7 @@ pub fn image_disk_cache() -> Option<Arc<DiskCache>> {
     DISK.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// At exit (C++'s `stopImageLoader`): loads waiting are dropped, the running ones stop soon, the workers end.
+/// At exit: loads waiting are dropped, the running ones stop soon, the workers end.
 pub fn stop_image_loader() {
     STOPPING.store(true, Ordering::Relaxed);
     #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -642,7 +642,7 @@ fn stop_workers() {
     }
 }
 
-/// An image asset or a file next to the binary, decoded (C++'s `loadImageFile`); none if it can't be.
+/// An image asset or a file next to the binary, decoded; none if it can't be.
 pub fn load_image_file(path: &str) -> Option<ImageBitmap> {
     let image = read_file(path).and_then(|bytes| decode(&bytes, ImageRequestSize::default()));
     if image.is_none() {
@@ -651,7 +651,7 @@ pub fn load_image_file(path: &str) -> Option<ImageBitmap> {
     image
 }
 
-/// A screenshot from pixels read back (RGBA, top row first), as a PNG (C++'s `savePixels`).
+/// A screenshot from pixels read back (RGBA, top row first), as a PNG.
 pub fn save_pixels(path: &str, width: i32, height: i32, rgba: &[u8]) {
     let ok = save_png(path, width, height, rgba).is_ok();
     log(&format!("kompoz: screenshot {path} {}", if ok { "saved" } else { "not saved" }));
@@ -789,7 +789,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// The C++ Kompoz's disk_cache_keeps_the_recently_used_within_its_size: the least recently used go past the
+    /// The disk cache keeps the recently used within its size: the least recently used go past the
     /// size; what never fits isn't kept; a replaced entry; the next run finds them, an unfinished write goes, files
     /// not the cache's stay; removed, cleared; a cache of no size keeps nothing.
     #[test]

@@ -1,7 +1,6 @@
 //! What the WebView's overlay engines share (Windows' WebView2, macOS's WKWebView: a view of the platform's laid over
 //! the window, the page talking to the app through one message channel of the engine's): the scripts each page is
-//! given — the JS bridge (`window.<name>.callNative`, compose-webview-multiplatform's, as C++'s WPE engine injects
-//! it), the console's capture, the scroll's tracking —, what the page's messages say, a saved session's bytes, a
+//! given — the JS bridge (`window.<name>.callNative`, compose-webview-multiplatform's), the console's capture, the scroll's tracking —, what the page's messages say, a saved session's bytes, a
 //! file's URL. Plain Rust, tested on every host.
 //!
 //! Every message of the page comes as one string through the engine's channel (`post`: WebView2's
@@ -55,7 +54,7 @@ pub(crate) fn page_message(text: &str) -> Option<PageMessage> {
     }
 }
 
-/// The JS bridge as `window.<name>` (C++'s WPE engine's, compose-webview-multiplatform's): `callNative(methodName,
+/// The JS bridge as `window.<name>` (compose-webview-multiplatform's): `callNative(methodName,
 /// params, callback)` posts the call (its callback kept by its id), `onCallback(id, data)` is how the app answers;
 /// `post` is the engine's channel's function. Made once per page (a page that has it keeps its callbacks).
 pub(crate) fn bridge_script(name: &str, post: &str) -> String {
@@ -85,7 +84,7 @@ window[name].postMessage = function (message) {{ {post}('b' + message); }};
     )
 }
 
-/// The console's capture (C++'s WPE engine's): `log`, `info`, `warn`, `error` and `debug` (each still the
+/// The console's capture: `log`, `info`, `warn`, `error` and `debug` (each still the
 /// console's) and the uncaught errors, posted with where they were called. Once per page.
 pub(crate) fn console_script(post: &str) -> String {
     format!(

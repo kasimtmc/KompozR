@@ -1332,8 +1332,8 @@ mod on_macos {
     static PANEL_AT: std::sync::Mutex<Option<(i32, i32)>> = std::sync::Mutex::new(None);
     static PANEL_CLOSED: AtomicBool = AtomicBool::new(false);
 
-    /// A tray icon (without a menu: a click is its action) whose click opens a panel at the status item (C++'s
-    /// d479548, 7c6e0a0): `Window(popup = WindowPopup(anchor = at, dismiss_on_focus_loss = false, focus_on_hover =
+    /// A tray icon (without a menu: a click is its action) whose click opens a panel at the status item:
+    /// `Window(popup = WindowPopup(anchor = at, dismiss_on_focus_loss = false, focus_on_hover =
     /// true))`, 180 by 120 dp, green; its close request takes it out.
     #[kompozable]
     pub fn TrayPanel() {

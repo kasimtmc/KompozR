@@ -1,4 +1,4 @@
-//! A KompozR app on a platform (C++'s platform/app and main.cpp): the app's entry ([`App`]), what a platform is to
+//! A KompozR app on a platform: the app's entry ([`App`]), what a platform is to
 //! the app core ([`Platform`], [`Metrics`], [`Event`]), the core every platform runs the app with ([`AppCore`]), the
 //! title bar it draws where the platform leaves the window undecorated ([`WindowFrame`]), and the display platforms
 //! built in ([`DISPLAY_PLATFORMS`]).
@@ -72,7 +72,7 @@ pub(crate) fn set_active_gpu(api: GpuApi, device: String) {
     *ACTIVE_GPU.lock().unwrap_or_else(|e| e.into_inner()) = Some((api, device));
 }
 
-/// What the app is (C++'s Application): its title, its id, its window's first size (dp, desktops only), how much of
+/// What the app is: its title, its id, its window's first size (dp, desktops only), how much of
 /// what it downloads it keeps, the command line it was started with.
 #[derive(Clone, PartialEq, Debug)]
 pub struct AppConfig {
@@ -87,7 +87,7 @@ pub struct AppConfig {
     pub image_disk_cache_bytes: u64,
     /// The program's arguments (the first its name): an address in them is a deep link.
     pub args: Vec<String>,
-    /// Which GPU draws where there are two (C++'s Application `gpuPriority`; `KOMPOZ_GPU_PRIORITY` instead).
+    /// Which GPU draws where there are two (`KOMPOZ_GPU_PRIORITY` instead).
     pub gpu_priority: GpuPriority,
     /// (stage 19) The graphics API it draws with where the platform has several (Windows: Vulkan or Direct3D 11;
     /// Auto, the platform's order). `KOMPOZ_GPU` overrides it, a package built for one backend sets it.
@@ -149,7 +149,7 @@ pub struct DisplayPlatform {
     pub run: DisplayPlatformRun,
 }
 
-/// The display platforms built in, tried in this order when the app isn't headless (C++'s main: a Wayland
+/// The display platforms built in, tried in this order when the app isn't headless (a Wayland
 /// session's, then X11's; Win32 on Windows).
 #[cfg(target_os = "linux")]
 pub const DISPLAY_PLATFORMS: &[DisplayPlatform] = &[crate::linux::wayland::PLATFORM, crate::linux::x11::PLATFORM];
@@ -167,7 +167,7 @@ pub const DISPLAY_PLATFORMS: &[DisplayPlatform] = &[crate::web::PLATFORM];
 )))]
 pub const DISPLAY_PLATFORMS: &[DisplayPlatform] = &[];
 
-/// A KompozR app (C++'s Application and main): `App::new(title).size(w, h).run(content)`.
+/// A KompozR app: `App::new(title).size(w, h).run(content)`.
 #[derive(Clone, PartialEq, Debug)]
 pub struct App {
     config: AppConfig,
@@ -213,7 +213,7 @@ impl App {
         self
     }
 
-    /// Which GPU draws where there are two (C++'s Application `gpuPriority`: Auto, the screen's, else the
+    /// Which GPU draws where there are two (Auto, the screen's, else the
     /// integrated one; Integrated; Discrete, else the integrated one). `KOMPOZ_GPU_PRIORITY=auto|integrated|discrete`
     /// overrides it, `KOMPOZ_GPU_DEVICE` both.
     pub fn gpu_priority(mut self, priority: GpuPriority) -> App {
@@ -250,7 +250,7 @@ impl App {
         &self.config
     }
 
-    /// Runs the app until it quits; what the program returns (C++'s main): headless with `KOMPOZ_HEADLESS=1`, else
+    /// Runs the app until it quits; what the program returns: headless with `KOMPOZ_HEADLESS=1`, else
     /// on the display platforms built in, in order (`KOMPOZ_PLATFORM=x11` and the like: that one only), the first
     /// that can run here. On the web it returns as the app starts (the page runs it on: [`web`](crate::web)).
     pub fn run(self, content: impl Content + 'static) -> ExitCode {

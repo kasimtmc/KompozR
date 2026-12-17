@@ -51,7 +51,7 @@ pub fn segment(s: &str, at: &[usize], offset: i32, unit: Unit) -> (i32, i32) {
         Unit::Line => return (0, n),
         Unit::Word => {}
     }
-    // (C's isspace on a code point's first byte, as C++'s.)
+    // (C's isspace on a code point's first byte.)
     let space = |i: i32| matches!(s.as_bytes()[at[i as usize]], b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r');
     let (mut start, mut end) = (offset, offset);
     while start > 0 && space(start) {

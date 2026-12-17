@@ -198,7 +198,7 @@ fn a_window_opens_draws_with_the_callers_locals_and_closes() {
     assert!(after.exists(), "the main window goes on");
 }
 
-/// The main window's close ends the app (C++'s): the script's quit never comes.
+/// The main window's close ends the app: the script's quit never comes.
 fn closing_the_main_window_ends_the_app() {
     let dir = temp_dir("main-close");
     let never = dir.join("never.png");
@@ -489,7 +489,7 @@ fn the_tray_icon_its_menu_and_notifications_reach_the_platform() {
     assert!(shared.trays().is_empty(), "the tray icon went with the app");
 }
 
-/// A tray icon's panel (C++'s d479548, 7c6e0a0): the icon clicked at a point (`on_action` taking it) opens a `Window`
+/// A tray icon's panel: the icon clicked at a point (`on_action` taking it) opens a `Window`
 /// with `popup = WindowPopup(anchor = at, …)` there, the platform given the popup; losing the focus in its first
 /// 300 ms (the opening click's) leaves it; after them it closes it (its `on_close_request`), unless
 /// `dismiss_on_focus_loss` is false; Escape its content uses leaves it, Escape left unused closes it.

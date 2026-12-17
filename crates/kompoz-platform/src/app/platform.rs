@@ -1,5 +1,5 @@
-//! What a KompozR app asks of the platform it runs on, and what the platform asks of the app core (C++'s
-//! platform.hpp): a window, its events turned into [`Event`]s, its frames on the display's beat, and what it adds to
+//! What a KompozR app asks of the platform it runs on, and what the platform asks of the app core: a
+//! window, its events turned into [`Event`]s, its frames on the display's beat, and what it adds to
 //! the host (text input, the clipboard, cursors, insets, screen readers); the app's tray icons and notifications.
 //!
 //! A [`Platform`] is one window's (each app core has its own: the main window's, a `Window`'s, the app's
@@ -136,7 +136,7 @@ impl WindowSpec {
 /// Where a tray icon's panel (`WindowSpec::popup`) of `size` goes for its `anchor` on a monitor of `monitor`'s
 /// rectangle and `work` area (the taskbar's and the panels' room left out; all in the same pixels or points, y down):
 /// at the work area's top or bottom on that monitor — whichever the anchor is nearer: where the panel or the taskbar
-/// is —, along it centered on the anchor, kept on it (C++'s rule on X11 and Windows; macOS's too). A work area too
+/// is —, along it centered on the anchor, kept on it (on X11, Windows and macOS). A work area too
 /// small for it (or none on the monitor): the monitor's whole rectangle.
 pub fn popup_position(anchor: IntOffset, monitor: IntRect, work: IntRect, size: IntSize) -> IntOffset {
     let shared = monitor.intersect(work);
@@ -219,7 +219,7 @@ pub struct TitleBar {
 /// How KompozR's title bar looks: the desktop's own title bars'.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum TitleBarStyle {
-    /// GNOME's (libadwaita's): 40 dp, the title in the middle, round buttons with a gap between them (C++'s).
+    /// GNOME's (libadwaita's): 40 dp, the title in the middle, round buttons with a gap between them.
     #[default]
     Round,
     /// Windows 11's caption: 32 dp, the title at the start, the buttons 46 by 32 dp rectangles against the end (left to
@@ -244,7 +244,7 @@ pub enum WindowAction {
     Resize(ResizeEdge),
 }
 
-/// The window's measures, as the app lays out and draws by them (C++'s Metrics, in px where C++ had dp).
+/// The window's measures, as the app lays out and draws by them (in px).
 #[derive(Clone, PartialEq, Debug)]
 pub struct Metrics {
     /// The drawable's size, px.
@@ -291,7 +291,7 @@ impl Default for Metrics {
     }
 }
 
-/// A platform, as the app core uses it (C++'s Platform). Its event loop is its own: it gives the core the events it
+/// A platform, as the app core uses it. Its event loop is its own: it gives the core the events it
 /// gathered ([`AppCore::handle`](super::AppCore::handle)) and asks it for frames ([`AppCore::frame`]).
 ///
 /// Re-entrancy: the core calls these between its own work, never from inside the host; the callbacks the platform
@@ -577,7 +577,7 @@ mod tests {
     use super::*;
 
     /// A panel at the anchor's monitor's work area's edge nearer the anchor, centered on it along that edge, kept in
-    /// it (C++'s placing on X11 and Windows): a taskbar below (Windows'), a panel above (KDE's), two monitors.
+    /// it: a taskbar below (Windows'), a panel above (KDE's), two monitors.
     #[test]
     fn a_panel_goes_to_the_work_areas_edge_nearer_its_anchor() {
         let size = IntSize::new(380, 560);

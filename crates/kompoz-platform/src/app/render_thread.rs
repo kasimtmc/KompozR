@@ -672,7 +672,7 @@ fn since(start: Instant) -> u64 {
     start.elapsed().as_nanos() as u64
 }
 
-/// Draws a frame (C++'s `drawFrame`): what changed drawn again into the kept pixels, which are put in the window if
+/// Draws a frame: what changed drawn again into the kept pixels, which are put in the window if
 /// anything changed (or for a screenshot, or when the window lost them), only what the swapchain image lacks of them
 /// copied over; then submitted and presented.
 fn draw_frame(world: &RenderWorld, id: u64, job: FrameJob, mail: &Arc<Mailbox>) {

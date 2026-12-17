@@ -1,4 +1,4 @@
-//! KompozR's platforms (C++ Kompoz's platform/): the app core every platform runs an app with — composed by
+//! KompozR's platforms: the app core every platform runs an app with — composed by
 //! kompoz-ui's host, drawn by kompoz-gpu's renderer into a kept frame where only what changed is drawn again, shown
 //! in the platform's window, its events, frames, scripts and flags ([`app`]) — the app's entry ([`App`]), the
 //! headless platform ([`headless`]), what every platform needs of the system ([`system`], [`image_loader`]), what

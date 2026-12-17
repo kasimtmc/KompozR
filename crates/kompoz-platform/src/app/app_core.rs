@@ -1,4 +1,4 @@
-//! The app core (C++'s app_core.cpp): a KompozR app on any platform. The app composed by the host, drawn by the GPU
+//! The app core: a KompozR app on any platform. The app composed by the host, drawn by the GPU
 //! renderer into a kept frame where only what changed is drawn again, shown in the platform's window; the
 //! platform's events turned into the host's input; frames paced on the display's beat; a script driving it
 //! (`KOMPOZ_SCRIPT`); the environment's flags. What is the platform's own comes through [`Platform`]; nothing here
@@ -64,7 +64,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// What the platform's frame loop does after a frame (C++'s Next).
+/// What the platform's frame loop does after a frame.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Next {
     /// The next frame right away (something animates, recomposes, or a script runs): don't wait for events.
@@ -79,7 +79,7 @@ pub struct Next {
 const SCRIPT_FRAME_NS: i64 = 16_666_667;
 
 /// A popup's first moments (ns), in which its focus lost is the opening click's (the tray icon taking the focus back
-/// to the panel) and doesn't close it (C++'s 300 ms).
+/// to the panel) and doesn't close it (300 ms).
 const POPUP_OPENING_GRACE: u64 = 300_000_000;
 
 /// What makes the GPU device on a backend for a window's surface: kompoz-gpu's [`device::create`] unless the
@@ -139,7 +139,7 @@ struct Flags {
 /// Whether the app's lifecycle follows the app going to the background and back (phones) rather than its window.
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
-/// The app's lifecycle state on desktops, of its window (CMP's and C++'s mapping): created
+/// The app's lifecycle state on desktops, of its window (CMP's mapping): created
 /// while it is minimized or hidden, resumed while it has the focus, started while it is shown without it. (The host
 /// dropped: destroyed.)
 pub fn lifecycle_state_of(focused: bool, minimized: bool, hidden: bool) -> LifecycleState {
@@ -155,7 +155,7 @@ pub fn lifecycle_state_of(focused: bool, minimized: bool, hidden: bool) -> Lifec
 /// Which of the app's compositions a core runs.
 #[derive(Clone)]
 enum Kind {
-    /// The app's own window (`App::run`): closing it ends the app (C++'s).
+    /// The app's own window (`App::run`): closing it ends the app.
     Main,
     /// The app's composition without a window (`application { }`, Compose Desktop's): its GPU device draws only into
     /// textures (the app's bitmaps, its tray icons).
@@ -178,7 +178,7 @@ struct Applied {
     properties: Option<WindowProperties>,
 }
 
-/// The app core on platform `P` (C++'s AppCore): made with the app's configuration and content (the main window's,
+/// The app core on platform `P`: made with the app's configuration and content (the main window's,
 /// [`new`](AppCore::new); the app's composition's without one, [`application`](AppCore::application); a `Window`'s,
 /// [`window`](AppCore::window)), then [`start`](AppCore::start)ed; the platform's loop hands it events
 /// ([`handle`](AppCore::handle)) and asks it for frames ([`frame`](AppCore::frame)), pacing them by
@@ -460,7 +460,7 @@ impl<P: Platform> AppCore<P> {
         core
     }
 
-    /// A core for a `Window` of the app's (C++'s per-window AppCore): its request's content in a host of its own
+    /// A core for a `Window` of the app's: its request's content in a host of its own
     /// (the caller's locals provided), on `platform` (the window's), its title and state kept as the request has
     /// them ([`sync_window`](AppCore::sync_window)), the user closing it its `on_close_request`. `app`: the app's
     /// configuration (its title names the caches). Not started.
@@ -563,8 +563,8 @@ impl<P: Platform> AppCore<P> {
         self.platform.window_action(action, at.x * k, at.y * k);
     }
 
-    /// What the title bar asked while the host was busy, done in order (C++'s WindowFrame called the platform from
-    /// inside the host; here the platform is the core's, so the bar's requests wait for the host to be done).
+    /// What the title bar asked while the host was busy, done in order (the platform is the core's, so the bar's
+    /// requests wait for the host to be done).
     fn do_window_actions(&mut self) {
         // (A `Window`'s content's moves first: `WindowDraggableArea`'s.)
         if let Kind::Window(request) = &self.kind {
@@ -878,7 +878,7 @@ impl<P: Platform> AppCore<P> {
     // ---- Starting ----
 
     /// The app's window opened and the GPU renderer started on the first backend that does, the host made and
-    /// given its callbacks (C++'s `start`); false if the app can't run (logged, and shown when not scripted).
+    /// given its callbacks; false if the app can't run (logged, and shown when not scripted).
     pub fn start(&mut self) -> bool {
         if self.is_root() {
             device::set_logger(Some(log));
@@ -1429,7 +1429,7 @@ impl<P: Platform> AppCore<P> {
 
     // ---- Metrics ----
 
-    /// The platform's metrics read again (C++'s `updateMetrics`): density, viewport, the shadows' light, the
+    /// The platform's metrics read again: density, viewport, the shadows' light, the
     /// refresh rate, the safe area, the theme, the title bar, the language (its direction and the library's texts),
     /// the media.
     fn update_metrics(&mut self) {
@@ -1524,7 +1524,7 @@ impl<P: Platform> AppCore<P> {
 
     // ---- Events ----
 
-    /// An event (C++'s `handle`), then the platform's own after it.
+    /// An event, then the platform's own after it.
     pub fn handle(&mut self, event: &Event) {
         let start = if self.timing() { self.now() } else { 0 };
         // (stage 19) Minimized while the activity's picture-in-picture enters by itself: into it instead (not
@@ -1893,7 +1893,7 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// The app's lifecycle on desktops (C++'s `updateLifecycle`, CMP's `ComposeContainer.updateLifecycleState`):
+    /// The app's lifecycle on desktops (CMP's `ComposeContainer.updateLifecycleState`):
     /// [`lifecycle_state_of`] the window; phones follow the app's background events instead.
     fn update_lifecycle(&self) {
         if PHONE {
@@ -1911,8 +1911,8 @@ impl<P: Platform> AppCore<P> {
 
     // ---- Frames ----
 
-    /// When the next frame is due on the platform's clock, for a platform pacing its frames itself (C++'s
-    /// `frameDue`): one a display beat, never a second for the beat of the last (a frame started sooner would get
+    /// When the next frame is due on the platform's clock, for a platform pacing its frames itself: one a
+    /// display beat, never a second for the beat of the last (a frame started sooner would get
     /// the last one's time: a scroll or an animation would stand still in it and jump two beats in the next); none:
     /// now. A script in virtual time has its frames at once.
     pub fn frame_due(&self) -> Option<i64> {
@@ -1946,7 +1946,7 @@ impl<P: Platform> AppCore<P> {
         self.flags.profile || self.flags.frame_times
     }
 
-    /// A frame (C++'s `frame`): a script's next step, composition, what changed drawn and shown. `display_time`:
+    /// A frame: a script's next step, composition, what changed drawn and shown. `display_time`:
     /// the frame's time where the platform knows it (the vsync it starts on); else the core puts it on the display's
     /// beat.
     pub fn frame(&mut self, display_time: Option<i64>) -> Next {
@@ -2217,7 +2217,7 @@ impl<P: Platform> AppCore<P> {
         mail.waiting.load(Ordering::Acquire) > 0 // (taken meanwhile: on with this frame)
     }
 
-    /// The frame recorded (C++'s `drawFrame`'s first half) and handed to the render thread, which draws what changed
+    /// The frame recorded and handed to the render thread, which draws what changed
     /// in it again into the kept pixels and shows them (see `render_thread::draw_frame`); waited for where
     /// `waits_for_frames`.
     fn hand_off(&mut self, shot: Option<String>, mut ui: UiFrame) {
@@ -2411,7 +2411,7 @@ impl<P: Platform> AppCore<P> {
 
     // ---- The script ----
 
-    /// The script's next step (C++'s `stepScript`): a swipe's next move, a frame waited, or commands until one
+    /// The script's next step: a swipe's next move, a frame waited, or commands until one
     /// waits; a screenshot's path to take in this frame, if one asks.
     fn step_script(&mut self) -> Option<String> {
         let px = self.scale; // (a script's positions are dp)
@@ -2680,7 +2680,7 @@ impl<P: Platform> AppCore<P> {
         gpu.link.thread.read_frame(gpu.link.id, IRect::new(x, y, width, height))
     }
 
-    /// Before the platform goes (C++'s `quit`): `KOMPOZ_STATE_FILE` written, as Android keeps an app's state when
+    /// Before the platform goes: `KOMPOZ_STATE_FILE` written, as Android keeps an app's state when
     /// it ends it.
     pub fn quit(&mut self) {
         self.save_window_geometry();
@@ -2802,7 +2802,7 @@ impl<P: Platform> AppCore<P> {
     }
 
     /// A `Window`'s title, state and parameters as its request has them now, given to the platform where they
-    /// changed (between frames: C++'s `syncWindow`); how the window manager placed it and where read back into its
+    /// changed (between frames); how the window manager placed it and where read back into its
     /// state.
     pub fn sync_window(&mut self) {
         let Kind::Window(request) = &self.kind else { return };
@@ -3033,8 +3033,7 @@ pub(super) fn compare_damage(kept: &[u8], fresh: &[u8], w: i32, h: i32, damage: 
     })
 }
 
-/// The host's callbacks: images, bitmaps drawn to images and assets the core's own; the rest the platform's (C++'s
-/// AppCore callbacks with the platform's `attach`ed).
+/// The host's callbacks: images, bitmaps drawn to images and assets the core's own; the rest the platform's.
 struct AppCallbacks {
     platform: Rc<dyn PlatformCallbacks>,
     /// The core's reads under way (an offscreen image read back later: the core turns until they are done).
