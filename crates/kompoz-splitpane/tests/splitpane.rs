@@ -1,4 +1,4 @@
-//! Compose Multiplatform's SplitPane: the C++ Kompoz's tests by name (kompoz_tests.cpp, "Split panes").
+//! Compose Multiplatform's SplitPane: its tests.
 
 #![allow(non_snake_case)]
 
@@ -23,14 +23,14 @@ tests!(
 );
 
 fn near(a: f32, b: f32) -> bool {
-    (a - b).abs() <= 1.0 // (whole pixels here: C++'s were floats)
+    (a - b).abs() <= 1.0 // (whole pixels here)
 }
 
 fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     rule.on_node_with_tag(tag).get_bounds_in_root()
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, settled.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, settled.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);

@@ -6,7 +6,7 @@
 //!
 //! What it reads is [`parser`]'s: CommonMark (headings, paragraphs, block quotes, lists, fenced and indented code,
 //! thematic breaks, emphasis, code spans, links, images, autolinks, hard breaks, escapes and entities) and GitHub's
-//! Markdown (tables, task list items, strikethrough, bare URLs) — the C++ Kompoz's parser, which kompoz-richtext's
+//! Markdown (tables, task list items, strikethrough, bare URLs) — KompozR's own parser, which kompoz-richtext's
 //! Markdown in and out reads with too.
 //!
 //! ```ignore

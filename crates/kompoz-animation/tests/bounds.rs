@@ -1,8 +1,7 @@
-//! Lookahead animations of a layout's size and bounds: `Modifier.animate_content_size` (the C++ Kompoz's
-//! animate_content_size_follows_the_content and double_measured_children_settle's non-Material part, then Compose's
-//! own behaviour: the finished listener, the alignment, a lookahead scope), `Modifier.animate_bounds` (C++'s
-//! animate_bounds_glides_to_a_new_place_and_size in Compose's form, its `modifier` and motion frame of reference, a
-//! scroller in the scope), and the lookahead animation visual debugging.
+//! Lookahead animations of a layout's size and bounds: `Modifier.animate_content_size` (following the content,
+//! double measured children settling, the finished listener, the alignment, a lookahead scope),
+//! `Modifier.animate_bounds` (in Compose's form, its `modifier` and motion frame of reference, a scroller in the
+//! scope), and the lookahead animation visual debugging.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -38,7 +37,6 @@ fn red(rule: &KompozTestRule) -> Option<Rect> {
 // ---- animate_content_size --------------------------------------------------------------------------------------
 
 fn animate_content_size_follows_the_content() {
-    // C++'s animate_content_size_follows_the_content.
     let big = mutable_state_of(false);
     let shown = mutable_state_of(false);
     let (b, s) = (big.clone(), shown.clone());
@@ -65,7 +63,7 @@ fn animate_content_size_follows_the_content() {
     let mid = bounds(&rule, "box").width();
     assert!(mid > 120.0 && mid < 180.0, "{mid}");
     // Turned back half way: from where it is. (Adapted: Compose's animation frame runs before the layout that
-    // turns it back, so the first frame shows one more step on (8 px of the 200 ms tween's 100); C++ turned at once.)
+    // turns it back, so the first frame shows one more step on (8 px of the 200 ms tween's 100).)
     big.set(false);
     rule.advance_frame();
     let back = bounds(&rule, "box").width();
@@ -195,7 +193,7 @@ fn animate_content_size_in_a_lookahead_scope_goes_to_the_lookahead_size() {
 }
 
 fn double_measured_children_settle() {
-    // C++'s double_measured_children_settle, its non-Material part: an animated size in a row of IntrinsicSize.Min
+    // The non-Material part: an animated size in a row of IntrinsicSize.Min
     // (asked its intrinsic height, then measured). Ten frames later nothing composes again or waits; a change
     // settles. (Its Material half, a PrimaryTabRow measuring its tabs twice, is kompoz-material3's tests/tabs.rs
     // `double_measured_children_settle`.)
@@ -239,10 +237,10 @@ fn double_measured_children_settle() {
 // ---- animate_bounds --------------------------------------------------------------------------------------------
 
 fn animate_bounds_glides_to_a_new_place_and_size() {
-    // C++'s animate_bounds_glides_to_a_new_place_and_size, in Compose's form (D9): `LookaheadScope { }` takes no
+    // In Compose's form (D9): `LookaheadScope { }` takes no
     // modifier (a sized Box around it), `animate_bounds(scope, bounds_transform = …)` with the scope its content gets,
-    // its spec a BoundsTransform's. Compose's approach lays it out along the way (C++ laid it out at its target at
-    // once, drawn moved): its bounds are where it is drawn.
+    // its spec a BoundsTransform's. Compose's approach lays it out along the way: its bounds
+    // are where it is drawn.
     let right = mutable_state_of(false);
     let wide = mutable_state_of(false);
     let scroll = ScrollState::new(0);

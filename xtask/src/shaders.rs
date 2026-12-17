@@ -1,5 +1,5 @@
 //! `cargo xtask shaders [--check]`: the GPU renderer's shaders (crates/kompoz-gpu/shaders/*.slang) compiled for
-//! every backend, as C++'s scripts/shaders.py compiled them, into files that are committed
+//! every backend, into files that are committed
 //! (crates/kompoz-gpu/src/shaders/generated/): building KompozR needs none of the tools, only changing a shader does.
 //!
 //! Each entry point of each shader is compiled by Slang to SPIR-V 1.3 (Vulkan 1.1), checked by spirv-val, to MSL
@@ -7,9 +7,9 @@
 //! backend compiles it: [`rewrite_hlsl`]), as `{stem}-{entry}.{spv,metal,wgsl,hlsl}`; a generated `mod.rs` includes them, with each shader's version (what all its entry points compiled to, in eight
 //! bytes). `--check` compiles them elsewhere and fails if what is committed differs (CI).
 //!
-//! Nothing is downloaded: Slang 2026.20's slangc is `KOMPOZ_SLANGC`, or where C++ Kompoz's script put it
-//! (~/Projects/kompoz/third_party/.tools/slang-2026.20/bin/slangc); spirv-val is `KOMPOZ_SPIRV_VAL`, or the one on
-//! the PATH (SPIRV-Tools).
+//! Nothing is downloaded: Slang 2026.20's slangc is `KOMPOZ_SLANGC`, or
+//! ~/Projects/kompoz/third_party/.tools/slang-2026.20/bin/slangc where there is one; spirv-val is `KOMPOZ_SPIRV_VAL`,
+//! or the one on the PATH (SPIRV-Tools).
 
 use crate::sha256::Sha256;
 use std::collections::BTreeSet;
@@ -134,7 +134,7 @@ fn generate(root: &Path, slangc: &Path, spirv_val: &Path, work: &Path, check: bo
     Ok(())
 }
 
-/// Slang's compiler: `KOMPOZ_SLANGC`, else where C++ Kompoz's script put it; the pinned release.
+/// Slang's compiler: `KOMPOZ_SLANGC`, else the one under ~/Projects/kompoz/third_party/.tools; the pinned release.
 fn slangc() -> Result<PathBuf, String> {
     let home_tool = std::env::var_os("HOME").map(|home| {
         PathBuf::from(home).join(format!("Projects/kompoz/third_party/.tools/slang-{SLANG_VERSION}/bin/slangc"))
@@ -425,8 +425,8 @@ fn rebind_wgsl(text: &str) -> Result<String, String> {
     }
 
     // Uniforms: binding 0. And `@interpolate` only on what is a stage's input or output (`@location`): Slang puts it
-    // on the members of a fragment shader's own copy of its varyings too, which WGSL refuses (Chrome's Tint since
-    // the C++ Kompoz's web build: "'@interpolate' can only be used with '@location'"); there it says nothing.
+    // on the members of a fragment shader's own copy of its varyings too, which WGSL refuses (Chrome's Tint:
+    // "'@interpolate' can only be used with '@location'"); there it says nothing.
     let mut s = String::with_capacity(text.len() + 64);
     for line in text.split_inclusive('\n') {
         let trimmed = line.trim_start();

@@ -1,7 +1,7 @@
-//! The lifecycles' tests: the C++ Kompoz's lifecycle tests by name (in Compose's semantics where the C++'s differ:
-//! said at each), and Compose's behaviour of lifecycle-common, lifecycle-runtime and lifecycle-runtime-compose —
-//! the registry's order and reentrance, `DefaultLifecycleObserver`, the coroutine scope, `repeatOnLifecycle`,
-//! `withStateAtLeast`, the deprecated pausing `whenStarted`, the flows, `rememberLifecycleOwner`, `dropUnless…`.
+//! The lifecycles' tests, in Compose's semantics: Compose's behaviour of lifecycle-common, lifecycle-runtime and
+//! lifecycle-runtime-compose — the registry's order and reentrance, `DefaultLifecycleObserver`, the coroutine scope,
+//! `repeatOnLifecycle`, `withStateAtLeast`, the deprecated pausing `whenStarted`, the flows, `rememberLifecycleOwner`,
+//! `dropUnless…`.
 
 #![allow(non_snake_case, deprecated)]
 
@@ -58,12 +58,11 @@ fn thrown<R>(f: impl FnOnce() -> R) -> Option<String> {
     )
 }
 
-// ---- C++ tests ------------------------------------------------------------------------------------------------
+// ---- The basics ------------------------------------------------------------------------------------------------
 
-/// C++ 23215. Compose's LifecycleRegistry where the C++'s differs: leaving DESTROYED, and going from INITIALIZED
-/// straight to DESTROYED, are errors (IllegalStateException; the C++'s ignored them and told nothing), and so is
-/// stepping back to INITIALIZED (the C++'s "no way back: it stays created" — Compose's tells its observers ON_DESTROY
-/// and then fails finding no event up from DESTROYED).
+/// Compose's LifecycleRegistry: leaving DESTROYED, and going from INITIALIZED straight to DESTROYED, are errors
+/// (IllegalStateException), and so is stepping back to INITIALIZED (Compose's tells its observers ON_DESTROY and
+/// then fails finding no event up from DESTROYED).
 fn lifecycle_steps_through_its_events_and_new_observers_catch_up() {
     use LifecycleEvent::*;
     use LifecycleState as S;
@@ -113,9 +112,9 @@ fn lifecycle_steps_through_its_events_and_new_observers_catch_up() {
     assert_eq!(taken(&events), ["o ON_CREATE", "o ON_DESTROY"]);
 }
 
-/// C++ 23245, Compose's way where the C++'s differs: `LifecycleStartEffect`/`LifecycleResumeEffect` keep the
-/// `effects` of the composition that started them while their keys stay (a DisposableEffect's block: the C++'s ran
-/// the latest, "start b"); `LifecycleEventEffect` runs the latest `on_event` (`rememberUpdatedState`), as both have it.
+/// Compose's way: `LifecycleStartEffect`/`LifecycleResumeEffect` keep the `effects` of the composition that
+/// started them while their keys stay (a DisposableEffect's block); `LifecycleEventEffect` runs the latest `on_event`
+/// (`rememberUpdatedState`), as both have it.
 fn lifecycle_effects_follow_the_app_lifecycle() {
     let log = log();
     let resumed = Rc::new(Cell::new(0));
@@ -175,7 +174,7 @@ fn lifecycle_effects_follow_the_app_lifecycle() {
     assert!(log.borrow().is_empty() && resumed.get() == 2);
 }
 
-/// C++ 23287: Compose's `collectAsStateWithLifecycle` (`repeatOnLifecycle` in `produceState`).
+/// Compose's `collectAsStateWithLifecycle` (`repeatOnLifecycle` in `produceState`).
 fn collect_as_state_with_lifecycle_stops_collecting_in_the_background() {
     let flow = MutableStateFlow::new(1);
     let f = flow.clone();

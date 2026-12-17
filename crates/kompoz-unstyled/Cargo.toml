@@ -20,7 +20,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 kompoz-material3 = { path = "../kompoz-material3" }
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's Disclosure test (disclosure_opens_and_closes_its_content), one thread, in sequence.
+# The Disclosure test (disclosure_opens_and_closes_its_content), one thread, in sequence.
 [[test]]
 name = "disclosure"
 harness = false

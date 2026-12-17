@@ -1,4 +1,4 @@
-//! compose-data-table's DataTable: the C++ Kompoz's tests by name (kompoz_tests.cpp, "Data tables").
+//! compose-data-table's DataTable: its tests.
 
 #![allow(non_snake_case)]
 
@@ -34,7 +34,7 @@ fn exists(rule: &KompozTestRule, text: &str) -> bool {
     named_args!(rule.on_node_with_text(text, use_unmerged_tree = true)).exists()
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, settled.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, settled.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);

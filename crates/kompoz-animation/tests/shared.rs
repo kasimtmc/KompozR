@@ -1,9 +1,7 @@
 //! Shared elements (Compose's SharedTransitionScope.kt, SharedContentNode.kt, SharedTransitionStateMachine.kt,
-//! SharedElement.kt, SharedElementEntry.kt, RenderInTransitionOverlayNodeElement.kt, BoundsAnimation.kt): the C++
-//! Kompoz's tests of SharedTransitionLayout (shared_transition_overlay_draws_in_its_order_and_nodes_above,
-//! shared_bounds_resize_mode_scales_or_remeasures, shared_element_moves_from_its_match_and_hides_it,
-//! a_scrolled_lists_places_are_worked_out_where_they_are_asked_for, skip_to_lookahead_size_lays_out_where_it_goes),
-//! by name, adapted where Compose's behaviour differs (each says how); and Compose's behaviour: caller-managed
+//! SharedElement.kt, SharedElementEntry.kt, RenderInTransitionOverlayNodeElement.kt, BoundsAnimation.kt):
+//! SharedTransitionLayout's overlay order, resize modes, elements moving from their match, a scrolled list's places,
+//! skipping to the lookahead size; caller-managed
 //! visibility, overlay clips, placeholder sizes, skipToLookaheadPosition, SharedContentConfig, an interruption mid-way,
 //! nested AnimatedContent, the visual debugging of shared elements.
 
@@ -69,7 +67,7 @@ fn middle(rule: &KompozTestRule, details: &MutableState<bool>) -> RecordingCanva
     canvas
 }
 
-// ---- C++ shared_transition_overlay_draws_in_its_order_and_nodes_above ---------------------------------------------
+// ---- shared_transition_overlay_draws_in_its_order_and_nodes_above -------------------------------------------------
 
 fn shared_transition_overlay_draws_in_its_order_and_nodes_above() {
     let details = mutable_state_of(false);
@@ -147,7 +145,7 @@ fn shared_transition_overlay_draws_in_its_order_and_nodes_above() {
     rule.wait_for_idle();
 }
 
-// ---- C++ shared_bounds_resize_mode_scales_or_remeasures -----------------------------------------------------------
+// ---- shared_bounds_resize_mode_scales_or_remeasures ---------------------------------------------------------------
 
 fn shared_bounds_resize_mode_scales_or_remeasures() {
     let details = mutable_state_of(false);
@@ -209,12 +207,12 @@ fn has_size(c: &RecordingCanvas, color: Color, w: f32, h: f32) -> bool {
     rects_of(c, color).iter().any(|r| near(r.width(), w, 0.01) && near(r.height(), h, 0.01))
 }
 
-// ---- C++ shared_element_moves_from_its_match_and_hides_it ---------------------------------------------------------
+// ---- shared_element_moves_from_its_match_and_hides_it -------------------------------------------------------------
 
 fn shared_element_moves_from_its_match_and_hides_it() {
     // Compose's drawing: the moving element is laid out at the bounds (measured at their size, placed where they are)
-    // and drawn in the overlay from there, its content recorded in a layer; C++ drew it where it is laid out and moved
-    // its layer. So the rects land where the bounds are.
+    // and drawn in the overlay from there, its content recorded in a layer. So the rects
+    // land where the bounds are.
     let details = mutable_state_of(false);
     let bounds_mode = mutable_state_of(false); // shared_bounds instead of shared_element
     let (d, b) = (details.clone(), bounds_mode.clone());
@@ -305,10 +303,10 @@ fn shared_element_moves_from_its_match_and_hides_it() {
     assert!(rects_of(&settled, RED) == vec![Rect::new(0.0, 0.0, 40.0, 40.0)] && rects_of(&settled, BLUE).is_empty());
 }
 
-// ---- C++ skip_to_lookahead_size_lays_out_where_it_goes ------------------------------------------------------------
+// ---- skip_to_lookahead_size_lays_out_where_it_goes ----------------------------------------------------------------
 
 fn skip_to_lookahead_size_lays_out_where_it_goes() {
-    // (C++'s `animateBounds()` with its own LookaheadScope Box: Compose's `animateBounds(lookaheadScope)` in a
+    // (Compose's `animateBounds(lookaheadScope)` in a
     // `LookaheadScope { }` (D9); `skipToLookaheadSize()` is the shared transition scope's: the first two boxes are in
     // the SharedTransitionLayout's scope here, their skipping enabled always)
     let wide = mutable_state_of(false);
@@ -409,7 +407,7 @@ fn skip_to_lookahead_size_lays_out_where_it_goes() {
     settle(&rule);
 }
 
-// ---- C++ a_scrolled_lists_places_are_worked_out_where_they_are_asked_for -------------------------------------------
+// ---- a_scrolled_lists_places_are_worked_out_where_they_are_asked_for -----------------------------------------------
 
 fn a_scrolled_lists_places_are_worked_out_where_they_are_asked_for() {
     const POPUP_YELLOW: Color = Color::hex(0xFFFF00);

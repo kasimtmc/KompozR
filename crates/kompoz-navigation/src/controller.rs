@@ -1726,7 +1726,7 @@ impl NavController {
     }
 
     /// Opens `link` as [`handle_deep_link`](Self::handle_deep_link) does: a deep link's URI, or — the web's address
-    /// fragment, C++ Kompoz's — a route's path (`item/42`, a graph's route its start destination).
+    /// fragment, KompozR's — a route's path (`item/42`, a graph's route its start destination).
     pub fn handle_deep_link_uri(&self, link: &str) -> bool {
         if self.0.graph.borrow().is_none() {
             return false;

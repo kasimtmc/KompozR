@@ -1,5 +1,5 @@
 //! Files picked, saved and opened through the system's own dialogs, with the API of FileKit (Compose
-//! Multiplatform's file picker: io.github.vinceglb.filekit; Compose has none) — the C++ Kompoz's port:
+//! Multiplatform's file picker: io.github.vinceglb.filekit; Compose has none) — KompozR's port:
 //!
 //! ```text
 //! var text by remember { mutableStateOf("") }

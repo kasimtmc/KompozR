@@ -1,4 +1,4 @@
-//! The C++ Kompoz's rich text tests by name: a state's styles, lists, history, HTML and Markdown, its saver and the
+//! The rich text tests: a state's styles, lists, history, HTML and Markdown, its saver and the
 //! text shown with its links (rich_text_state_styles_lists_history_and_formats); the editor's keys and typing
 //! shortcuts (rich_text_editor_keys_and_typing_shortcuts).
 
@@ -28,7 +28,7 @@ impl PlatformCallbacks for Platform {
     }
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();

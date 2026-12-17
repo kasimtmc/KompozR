@@ -1,4 +1,4 @@
-//! colorpicker-compose's pickers and sliders: the C++ Kompoz's test by name (kompoz_tests_more.cpp).
+//! colorpicker-compose's pickers and sliders: its test.
 
 #![allow(non_snake_case)]
 
@@ -30,7 +30,7 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.wait_for_idle();
 }
 
-/// C++'s `slowDrag`: a finger drag in 10 moves that holds still before lifting.
+/// A slow drag: a finger in 10 moves that holds still before lifting.
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset) {
     rule.host().pointer_down(from, -1, 0, PointerType::Touch);
     for i in 1..=10 {

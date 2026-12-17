@@ -288,7 +288,7 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-platform --test video_surface
-      # The Counter run headless with C++'s CI script, a click changing its shot: drawing only into its kept frame,
+      # The Counter run headless with a KOMPOZ_SCRIPT, a click changing its shot: drawing only into its kept frame,
       # then presenting to a Vulkan headless surface (VK_EXT_headless_surface) as a window would.
       - name: The Counter, headless, clicked by a script
         env:
@@ -347,7 +347,7 @@ jobs:
           if-no-files-found: ignore
 
   # The shaders' generated SPIR-V, MSL, WGSL and HLSL are what the .slang sources compile to (cargo xtask shaders --check),
-  # with Slang's pinned release (the same as C++ Kompoz's scripts/shaders.py: its URL and SHA-256), cached, and
+  # with Slang's pinned release (its URL and SHA-256), cached, and
   # SPIRV-Tools' spirv-val.
   shaders:
     runs-on: ubuntu-latest
@@ -1055,8 +1055,8 @@ jobs:
   # macOS on Apple silicon (the runner's paravirtual Apple GPU), Metal: kompoz-gpu's tests against the same goldens
   # as lavapipe's, strictly (the renderer's y-up clip space runs here), Metal's API validation on (MTL_DEBUG_LAYER=1:
   # an error it finds aborts the run; KOMPOZ_GPU_VALIDATION=1 counts what Metal reports to the device), then the app
-  # core and the Counters and the showcase on the headless platform (Metal drawing only into the kept frame, as C++'s
-  # headless Metal step; the showcase's sections and its pictures against the C++ one's, its text in the showcase's
+  # core and the Counters and the showcase on the headless platform (Metal drawing only into the kept frame; the
+  # showcase's sections and its pictures against its approved ones, its text in the showcase's
   # fonts alone through KOMPOZ_FONTS, as CoreText's aren't narrowed), then the macOS platform in real windows on
   # the runner's display (its own tests, the Counter's and the showcase's window shots against their headless runs',
   # the Counter by CI's script), then the workspace's tests. Each step runs

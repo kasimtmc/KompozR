@@ -4,7 +4,7 @@
 //! shows and a rich text (kompoz-richtext's `RichTextState::set_markdown`) takes in.
 //!
 //! mikepenz's renderer reads Markdown with JetBrains' parser (`org.intellij.markdown`), whose tree is an AST of
-//! offsets into the text; this is the C++ Kompoz's own parser instead, its tree the parts themselves, which is all
+//! offsets into the text; this is KompozR's own parser instead, its tree the parts themselves, which is all
 //! a renderer and an editor need of it.
 //!
 //! Positions are bytes; the markup is ASCII, so every split falls between characters.

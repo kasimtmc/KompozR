@@ -185,7 +185,7 @@ impl TreeState {
     }
 }
 
-/// Saved as its open and selected ids and its rows' scroll position (the C++ Kompoz's `Saver<TreeState>`).
+/// Saved as its open and selected ids and its rows' scroll position.
 impl Saveable for TreeState {
     fn save(&self) -> SavedValue {
         let keys = |set: &KeySet| SavedValue::list(set.values().map(|k| k.saved_value()));

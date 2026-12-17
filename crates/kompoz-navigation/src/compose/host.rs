@@ -301,8 +301,8 @@ fn first_in_hierarchy<R>(destination: &NavDestination, pick: impl Fn(&NavTransit
     destination.hierarchy().iter().find_map(|d| NavTransitions::of(d).and_then(|t| pick(&t)))
 }
 
-/// A composable entry's path: its route with its arguments' values in (what C++ Kompoz's NavHost told the platform
-/// as the screen shown changed — the web's address; a query parameter of no value is left out).
+/// A composable entry's path: its route with its arguments' values in (what the NavHost tells the platform as the
+/// screen shown changes — the web's address; a query parameter of no value is left out).
 fn path_of(entry: &NavBackStackEntry) -> String {
     let route = entry.destination().route().unwrap_or_default();
     let args = entry.arguments().map(|a| a.to_saved_value());
@@ -574,7 +574,7 @@ fn nav_host_content(
 
     let back_stack_entry: Option<NavBackStackEntry> = visible_entries.get().last().cloned();
 
-    // (C++ Kompoz's: the platform told the screen shown, as its path — the web's address)
+    // (KompozR's: the platform told the screen shown, as its path — the web's address)
     if let Some(top) = current_back_stack.last() {
         let path = path_of(top);
         let platform = LocalPlatform.current();

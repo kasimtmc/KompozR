@@ -1,5 +1,5 @@
 //! The image loader (Coil's `ImageLoader`, `RealImageLoader`, `SingletonImageLoader`) on KompozR's platform image
-//! loader (C++ Kompoz's `requestImage` and image cache, kompoz-platform's `image_loader`: decoded away from the UI
+//! loader (kompoz-platform's `image_loader`: decoded away from the UI
 //! thread at the size asked, downloads in a disk cache): a memory cache of the images loaded, by their data (the
 //! biggest one loaded so far, the least recently used going past 64 MB); one load of a data at a time, who waits
 //! for a bigger image than it brought loading another; failures not kept (tried again next time).
@@ -59,7 +59,7 @@ enum Ended {
     Cancelled,
 }
 
-/// Images by their data's key, and the loads in flight (C++'s `ImageCache`; the UI thread's).
+/// Images by their data's key, and the loads in flight (the UI thread's).
 #[derive(Default)]
 struct MemoryCache {
     entries: HashMap<String, Entry>,
@@ -68,7 +68,7 @@ struct MemoryCache {
     clock: u64,
 }
 
-/// Coil's memory cache's budget here (the C++ Kompoz's): 64 MB of pixels.
+/// Coil's memory cache's budget here: 64 MB of pixels.
 const MEMORY_CACHE_BYTES: usize = 64 << 20;
 
 /// Coil's default `maxBitmapSize`: 4096 x 4096.
@@ -212,7 +212,7 @@ kompoz_runtime::tls::thread_local! {
     static MEMORY_CACHE: RefCell<MemoryCache> = RefCell::new(MemoryCache::default());
 }
 
-/// Empties the memory cache of images (the C++ Kompoz's `clearImageCache`; Coil's `imageLoader.memoryCache?.clear()`).
+/// Empties the memory cache of images (Coil's `imageLoader.memoryCache?.clear()`).
 pub fn clear_image_cache() {
     MEMORY_CACHE.with(|c| {
         let mut c = c.borrow_mut();
@@ -335,7 +335,7 @@ async fn load_from_platform(
 type OnCached<'a> = &'a dyn Fn(ImageBitmap, DataSource);
 
 /// The data's image for `size`: from the memory cache (by `key`, its [`cache_key`]), or once a load ends; one load per
-/// data at a time, who waits for a bigger image than it brought loading another (C++'s `requestImage`). The source it
+/// data at a time, who waits for a bigger image than it brought loading another. The source it
 /// came from. With `stamped`, a cached one only if its file is still the one it was loaded from: given to `on_cached`
 /// until that is known, and, if it is, `Shown` after.
 async fn request_image(

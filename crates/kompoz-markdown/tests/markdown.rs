@@ -1,4 +1,4 @@
-//! The C++ Kompoz's Markdown tests by name: the parser's CommonMark and GitHub blocks and inlines
+//! The Markdown tests: the parser's CommonMark and GitHub blocks and inlines
 //! (markdown_parser_reads_commonmark_and_github_blocks), the renderer's blocks, looks, semantics and links
 //! (markdown_shows_blocks_and_opens_links); and mikepenz's API as an app writes it in Rust (colors, typography,
 //! padding, a component of one's own, MarkdownBlocks inside one).
@@ -36,7 +36,7 @@ impl PlatformCallbacks for Platform {
     }
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -135,8 +135,8 @@ fn markdown_shows_blocks_and_opens_links() {
     assert_eq!(*platform.opened.borrow(), ["https://kompoz.dev"]);
 }
 
-/// mikepenz's Markdown with the looks given and a component of one's own (C++ markdown_as_the_renderer_writes_it,
-/// in Rust): the code fence drawn by it, a quote's blocks drawn by MarkdownBlocks inside one of one's own.
+/// mikepenz's Markdown with the looks given and a component of one's own (in Rust): the code fence drawn by it, a
+/// quote's blocks drawn by MarkdownBlocks inside one of one's own.
 fn markdown_takes_looks_and_components() {
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {

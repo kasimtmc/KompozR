@@ -1,5 +1,5 @@
-//! rememberAnimatedVectorPainter: the C++ Kompoz's animated_vectors_play_their_animations' painter half (an
-//! `Image` of the painter, played to its end and back), the painter's vector frame by frame what `vector_at` says
+//! rememberAnimatedVectorPainter: animated vectors playing their animations through the painter (an `Image` of the
+//! painter, played to its end and back), the painter's vector frame by frame what `vector_at` says
 //! of the same time (forward; backward its reversed specs), interrupted mid-way, and the painter's own vector
 //! (size, viewport, tint, Compose's autoMirror).
 
@@ -81,7 +81,7 @@ fn play_time_of(
     candidates.into_iter().find(|t| avd.vector_at(*t).root() == painted.root())
 }
 
-/// The C++ test's painter half: at its start, played to its end, then back.
+/// The painter half: at its start, played to its end, then back.
 fn animated_vectors_play_their_animations() {
     let avd = read(ANIMATED);
     let at_end = mutable_state_of(false);

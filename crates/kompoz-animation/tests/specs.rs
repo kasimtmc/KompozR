@@ -1,8 +1,6 @@
 //! animation-core's value layer without a composition: vectors and converters, easings, the spring and its
 //! duration estimate, tween, snap, keyframes (with arcs, along a spline), repeats, decays and Android's fling
-//! spline, against Compose's formulas; the C++ Kompoz's animation_spec_progress (3093) and the spec part of
-//! keyframes_go_through_their_frames (24150), on Compose's API (where Compose's numbers differ from C++'s, said
-//! where).
+//! spline, against Compose's formulas; a spec's progress and keyframes, on Compose's API.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -277,7 +275,7 @@ fn a_springs_duration_is_where_it_stays_within_its_threshold() {
     );
 }
 
-// ---- The C++ Kompoz's animation_spec_progress (3093), on Compose's API ------------------------------------------
+// ---- animation_spec_progress, on Compose's API ------------------------------------------------------------------
 
 fn animation_spec_progress() {
     let t = float_animation(&TweenSpec::<f32>::new(100, 0, LinearEasing), 0.0, 1.0);
@@ -345,7 +343,7 @@ fn snaps_jump_after_their_delay() {
     assert_eq!(float_animation(&snap::<f32>(), 0.0, 5.0).duration_nanos(), 0);
 }
 
-// ---- Keyframes (C++ 24150's spec part) ---------------------------------------------------------------------------
+// ---- Keyframes ---------------------------------------------------------------------------------------------------
 
 fn keyframes_of(duration: i32, delay: i32, frames: &[(i32, f32, Option<CubicBezierEasing>)]) -> KeyframesSpec<f32> {
     keyframes(|k| {
@@ -361,7 +359,7 @@ fn keyframes_of(duration: i32, delay: i32, frames: &[(i32, f32, Option<CubicBezi
 }
 
 fn keyframes_go_through_their_frames() {
-    // (C++ took keyframes' values as fractions from 0 to 1 for non-floats; Compose's are values: the same from 0 to 1.)
+    // (Compose's keyframes' values are values, not fractions: the same from 0 to 1.)
     let k =
         float_animation(&keyframes_of(400, 0, &[(300, 1.2, None), (100, 0.5, Some(FastOutSlowInEasing))]), 0.0, 1.0);
     assert!(near(at(&k, 0).0, 0.0, 1e-3) && near(at(&k, 50).0, 0.25, 1e-3) && near(at(&k, 100).0, 0.5, 1e-3));
@@ -395,7 +393,7 @@ fn keyframes_go_through_their_frames() {
     );
     assert!(near(at(&swing, 25).0, 2.5, 1e-3) && near(at(&swing, 175).0, 2.5, 1e-3));
     assert!(near(at(&swing, 130).0, 7.0, 1e-3)); // back at 70 ms: 5 to 10, 2/5 on
-    // Finished, Compose's animation is at its target (C++ ended an even reversed repeat at the start: 0).
+    // Finished, Compose's animation is at its target (an even reversed repeat too).
     assert_eq!(at(&swing, 250), (10.0, true));
     // atFraction: of the duration, rounded.
     let fractions = float_animation(
@@ -588,13 +586,12 @@ fn a_start_delay_holds_the_start() {
 // ---- Decays ---------------------------------------------------------------------------------------------------
 
 fn exponential_decays_slow_down_exponentially() {
-    // (C++ 24036's decay part, on Compose's API)
     let decay = FloatExponentialDecaySpec::default();
     assert_near(decay.get_velocity_from_nanos(0, 0.0, 420.0), 420.0, 1e-3);
     assert_near(decay.get_target_value(0.0, 420.0), 100.0, 0.05);
     assert_near((decay.get_duration_nanos(0.0, 420.0) / MS) as f32, 1987.0, 2.0);
     assert_near(decay.get_value_from_nanos(1_000_000 * MS, 10.0, -420.0), -90.0, 0.05);
-    // Already slower than its threshold: Compose's duration comes out negative (C++ kept it at 0).
+    // Already slower than its threshold: Compose's duration comes out negative.
     assert!(decay.get_duration_nanos(0.0, 0.05) <= 0);
     // e^(-4.2 t): after a second, 1.5 % of the speed.
     assert_near(decay.get_velocity_from_nanos(1000 * MS, 0.0, 1000.0), 1000.0 * (-4.2f32).exp(), 1e-2);
@@ -614,7 +611,7 @@ fn exponential_decays_slow_down_exponentially() {
 }
 
 fn flings_follow_androids_spline() {
-    // (C++ 24036's spline part: in dp, density 1; the numbers OverScroller's)
+    // (In dp, density 1; the numbers OverScroller's)
     let fling = SplineBasedFloatDecayAnimationSpec::new(Density::new(1.0, 1.0));
     assert_near(fling.get_target_value(0.0, 3200.0), 1464.1, 1.0);
     assert_near((fling.get_duration_nanos(0.0, 3200.0) / MS) as f32, 1307.0, 2.0);

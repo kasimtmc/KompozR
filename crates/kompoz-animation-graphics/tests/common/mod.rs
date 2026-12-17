@@ -48,7 +48,7 @@ pub fn assert_near(a: f32, b: f32, tolerance: f32) {
     assert!(near(a, b, tolerance), "{a} is not within {tolerance} of {b}");
 }
 
-/// The C++ test's animated vector with its `alpha` target (Compose can't play it) as a second target of "bar"
+/// An animated vector with an `alpha` target (Compose can't play it) as a second target of "bar"
 /// animating its fillAlpha the same way (merged with the first, as Compose merges targets of one name): the
 /// fixture of the data and painter halves here.
 pub const ANIMATED: &str = r##"<?xml version="1.0" encoding="utf-8"?>

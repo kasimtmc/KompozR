@@ -1,5 +1,5 @@
 //! A text field that turns what is typed into chips (tags, recipients, topics), as dokar3's ChipTextField gives it
-//! (Compose Multiplatform's best known; its Material 3 module) — Compose has none; the C++ Kompoz's port (stage 16
+//! (Compose Multiplatform's best known; its Material 3 module) — Compose has none; KompozR's port (stage 16
 //! C1):
 //!
 //! ```text

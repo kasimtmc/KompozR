@@ -1,8 +1,6 @@
 //! Content coming in and going (Compose's EnterExitTransition.kt, AnimatedVisibility.kt, AnimatedContent.kt,
-//! Crossfade.kt, DeferredEnterExitTransition.kt): the C++ Kompoz's tests of AnimatedVisibility (3313, 9178, 24491,
-//! 24541, the AnimatedVisibility part of 10864, the animation half of 3468) and of AnimatedContent and Crossfade (3344,
-//! 3365, 3511, 4621, 24372, 24426, 24610), by name, adapted where Compose's behaviour differs (each says how); and
-//! Compose's behaviour: the transitions' parts and `+`, the Row and Column forms' defaults, lookahead, the deferred
+//! Crossfade.kt, DeferredEnterExitTransition.kt): AnimatedVisibility, AnimatedContent and Crossfade as Compose's
+//! behave; the transitions' parts and `+`, the Row and Column forms' defaults, lookahead, the deferred
 //! forms.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -54,7 +52,7 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_up(p, -1, 0);
 }
 
-// ---- C++ 3313 ---------------------------------------------------------------------------------------------------
+// ---- animated_visibility_expands_then_disposes_on_exit ----------------------------------------------------------
 
 fn animated_visibility_expands_then_disposes_on_exit() {
     // (Kotlin's `Column { AnimatedVisibility(visible) { … } }` is ColumnScope's: expanding and shrinking vertically)
@@ -97,7 +95,7 @@ fn animated_visibility_expands_then_disposes_on_exit() {
     assert_eq!(*log.borrow(), ["shown", "gone"]);
 }
 
-// ---- C++ 9178 ---------------------------------------------------------------------------------------------------
+// ---- scale_in_animates_through_a_transform ----------------------------------------------------------------------
 
 fn scale_in_animates_through_a_transform() {
     let visible = mutable_state_of(false);
@@ -117,12 +115,12 @@ fn scale_in_animates_through_a_transform() {
     assert!(after.transformed_layers == 0 && after.layers == 0 && after.transforms.is_empty(), "{}", after.stack);
 }
 
-// ---- C++ 24491 --------------------------------------------------------------------------------------------------
+// ---- transitions_compose_their_caller_as_they_start_and_end -----------------------------------------------------
 
 fn transitions_compose_their_caller_as_they_start_and_end() {
     // Adapted: Compose's AnimatedContent and AnimatedVisibility are restartable composables, their transitions'
-    // states read in their own scopes: the caller is composed as the targets change, not as they start and end
-    // (C++ composed it as each got there). The rest as C++: laid out and drawn as they go, each out at its end.
+    // states read in their own scopes: the caller is composed as the targets change, not as they start and end.
+    // Laid out and drawn as they go, each out at its end.
     let page = mutable_state_of(0);
     let shown = mutable_state_of(true);
     let composed = Rc::new(Cell::new(0));
@@ -168,7 +166,7 @@ fn transitions_compose_their_caller_as_they_start_and_end() {
     assert!(alphas(&rule).is_empty() && near(bounds(&rule, "alt").top, below - 40.0, 0.5));
     assert_eq!(composed.get(), before);
     // Turned back on its way: out from where it turned (Compose: an interrupted transition goes on along its
-    // interruption spring; C++ took the exit's whole spec from there, out later).
+    // interruption spring).
     shown.set(true);
     rule.advance_time_by(160);
     shown.set(false);
@@ -181,7 +179,7 @@ fn transitions_compose_their_caller_as_they_start_and_end() {
     assert_eq!(composed.get(), before + 2);
 }
 
-// ---- C++ 24541 --------------------------------------------------------------------------------------------------
+// ---- animate_enter_exit_gives_children_their_own_transitions ----------------------------------------------------
 
 fn animate_enter_exit_gives_children_their_own_transitions() {
     let open = mutable_state_of(false);
@@ -276,7 +274,7 @@ fn animate_enter_exit_gives_children_their_own_transitions() {
     assert_near(bounds(&rule, "sayfa").top, rest, 0.5);
 }
 
-// ---- C++ 10864's AnimatedVisibility part --------------------------------------------------------------------------
+// ---- mutable_transition_states_animate_from_where_they_start --------------------------------------------------------
 
 fn mutable_transition_states_animate_from_where_they_start() {
     // (the transition part is tests/transition.rs's; Kotlin's AnimatedVisibility in a Column is ColumnScope's)
@@ -330,7 +328,7 @@ fn mutable_transition_states_animate_from_where_they_start() {
     rule.advance_time_by(96);
     shown.set_target_state(false);
     rule.advance_frame();
-    // (Compose: the current state becomes the target it turned from — C++ kept the one it came from)
+    // (Compose: the current state becomes the target it turned from)
     assert!(
         shown.current_state() && !shown.target_state() && !shown.is_idle(),
         "{} {} {}",
@@ -342,10 +340,10 @@ fn mutable_transition_states_animate_from_where_they_start() {
     assert!(shown.is_idle() && !exists(&rule, "ilk"));
 }
 
-// ---- C++ 3468's animation half (kompoz-foundation's tests/clickable.rs has the rest) -------------------------------
+// ---- leaving content takes no input (kompoz-foundation's tests/clickable.rs has the rest) --------------------------
 
 fn leaving_content_takes_no_taps() {
-    // D5, the user's choice (C++'s, not Compose 1.12's): content on its way out through AnimatedContent or
+    // D5, the user's choice (not Compose 1.12's): content on its way out through AnimatedContent or
     // AnimatedVisibility takes no input.
     let selected = mutable_state_of(-1);
     let shown = mutable_state_of(true);
@@ -412,7 +410,7 @@ fn leaving_content_takes_no_taps() {
     assert_eq!(button_clicks.get(), 0);
 }
 
-// ---- C++ 3344, 3365, 3511 ---------------------------------------------------------------------------------------
+// ---- animated_content_shows_both_while_switching ----------------------------------------------------------------
 
 fn animated_content_shows_both_while_switching() {
     let n = mutable_state_of(1);
@@ -482,7 +480,7 @@ fn crossfade_between_states() {
     assert!(text_exists(&rule, "açık") && !text_exists(&rule, "kapalı"));
 }
 
-// ---- C++ 4621 -----------------------------------------------------------------------------------------------------
+// ---- animated_content_seeks_a_transition_part_way -----------------------------------------------------------------
 
 type Job = std::pin::Pin<Box<dyn std::future::Future<Output = ()>>>;
 
@@ -494,7 +492,7 @@ fn run(rule: &KompozTestRule, scope: &CoroutineScope, job: Job) {
 
 fn animated_content_seeks_a_transition_part_way() {
     // Adapted (D9): seeking is Compose's, a SeekableTransitionState given to rememberTransition, its transition's
-    // AnimatedContent; the container's size is seeked along (C++ kept the shown one's).
+    // AnimatedContent; the container's size is seeked along.
     let state = SeekableTransitionState(1);
     let scope = Rc::new(RefCell::new(None::<CoroutineScope>));
     let (st, sc) = (state.clone(), scope.clone());
@@ -530,7 +528,7 @@ fn animated_content_seeks_a_transition_part_way() {
     assert!(!exists(&rule, "içerik 1") && near(width(&rule), 200.0, 0.5));
 }
 
-// ---- C++ 24372, 24426, 24610 ------------------------------------------------------------------------------------
+// ---- animated_content_picks_its_transition_from_the_states_and_animates_its_size --------------------------------
 
 fn animated_content_picks_its_transition_from_the_states_and_animates_its_size() {
     let n = mutable_state_of(5);
@@ -600,7 +598,7 @@ fn animated_content_picks_its_transition_from_the_states_and_animates_its_size()
     assert_eq!(bounds(&rule, "kutu").width(), 100.0);
 }
 
-/// C++'s Screen of 24426.
+/// A screen of a loading flow: its kind and its data.
 #[derive(Clone, PartialEq, Debug)]
 struct Screen {
     kind: i32, // 0 loading, 1 loaded
@@ -676,7 +674,7 @@ fn animated_content_aligns_its_contents_and_keeps_same_key_content() {
     assert!(text_exists(&rule, "Yükleniyor") && text_exists(&rule, "veri 7 (1)")); // crossing
     // New data half way: the loaded content takes it (composed once). Adapted: Compose's transition turning to a
     // new target makes the one it was going to its current state, so the loading screen, neither, leaves at once
-    // (C++ kept it until its exit was done).
+    // (not kept until its exit is done).
     screen.set(Screen { kind: 1, data: 8 });
     rule.advance_frame();
     assert!(text_exists(&rule, "veri 8 (1)") && !text_exists(&rule, "veri 8 (2)"));
@@ -1216,7 +1214,7 @@ fn a_deferred_content_moves_both_contents_by_hand() {
 }
 
 fn leaving_content_takes_no_focus_moves() {
-    // D5's focus part (C++'s collectFocusables skipped leaving content): a focus move passes content on its way out.
+    // D5's focus part: a focus move passes content on its way out.
     let shown = mutable_state_of(true);
     let s = shown.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {

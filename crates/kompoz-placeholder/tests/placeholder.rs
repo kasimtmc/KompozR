@@ -1,4 +1,4 @@
-//! compose-placeholder's and compose-shimmer's: the C++ Kompoz's tests by name (kompoz_tests_more.cpp).
+//! compose-placeholder's and compose-shimmer's: their tests.
 
 #![allow(non_snake_case)]
 

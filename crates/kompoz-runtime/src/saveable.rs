@@ -575,7 +575,7 @@ impl SaveableStateRegistry {
         self.inner.borrow().can_be_saved(value)
     }
 
-    /// Takes `saved` as what to give back (C++'s `restoreState` of a host made already, before its first frame):
+    /// Takes `saved` as what to give back (a host's restored state, before its first frame):
     /// what composes from now on finds it.
     pub fn restore(&self, saved: &SavedValue) {
         self.inner.borrow_mut().restore(saved);

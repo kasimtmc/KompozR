@@ -51,7 +51,7 @@ use kompoz_ui::{InfiniteAnimationPolicy, KompozHost};
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// One frame of virtual time (C++'s and Compose's test clock: 16 ms).
+/// One frame of virtual time (Compose's test clock: 16 ms).
 pub const FRAME_NANOS: i64 = 16_000_000;
 
 /// How long [`KompozTestRule::wait_for_idle`] waits, in real time, before it gives up (Espresso's master idling
@@ -185,11 +185,11 @@ pub fn on_the_ui_thread(test: fn()) {
     }
 }
 
-/// Composes content in a headless host and drives it (Compose's ComposeContentTestRule, C++'s KompozTestRule): its
-/// viewport (C++'s default 400 by 800 px), a virtual clock of 16 ms frames, finders over the semantics tree. The
+/// Composes content in a headless host and drives it (Compose's ComposeContentTestRule): its
+/// viewport (400 by 800 px by default), a virtual clock of 16 ms frames, finders over the semantics tree. The
 /// layout check (every settled layout measured again from scratch, which must come out the same) and the keep check
 /// (every frame drawn into a display list keeping the nodes that didn't change and into one drawing them all, which
-/// must record the same) are on, as in C++'s test binary: a difference fails the frame.
+/// must record the same) are on: a difference fails the frame.
 pub struct KompozTestRule {
     host: KompozHost,
     clock: Cell<i64>,
@@ -209,8 +209,8 @@ impl KompozTestRule {
         KompozTestRule::with_viewport(content, IntSize::new(400, 800))
     }
 
-    /// The same in a viewport of `viewport` px. Text is measured by kompoz-text's fake backend (as the C++ Kompoz's
-    /// tests measured it) unless the test installs another resolver (`host().set_font_family_resolver`).
+    /// The same in a viewport of `viewport` px. Text is measured by kompoz-text's fake backend (fixed
+    /// numbers, independent of fonts) unless the test installs another resolver (`host().set_font_family_resolver`).
     pub fn with_viewport(content: impl Content + 'static, viewport: IntSize) -> KompozTestRule {
         let rule = KompozTestRule::host_with(content, viewport);
         rule.wait_for_idle();
@@ -261,7 +261,7 @@ impl KompozTestRule {
     }
 
     /// Moves the app's lifecycle (the host's, LocalLifecycleOwner's outside a navigation entry) to `state`, its
-    /// observers told at once (C++'s `rule.host().setLifecycleState`): what the platform does as the window goes to
+    /// observers told at once: what the platform does as the window goes to
     /// the background and back. The rule's host starts resumed.
     pub fn set_lifecycle_state(&self, state: kompoz_lifecycle::LifecycleState) {
         self.host.set_lifecycle_state(state);
@@ -522,7 +522,7 @@ impl KompozTestRule {
         canvas
     }
 
-    /// The texts the host draws now, in order (C++'s `drawnTexts`).
+    /// The texts the host draws now, in order.
     pub fn drawn_texts(&self) -> Vec<String> {
         self.draw().texts
     }

@@ -1,7 +1,6 @@
-//! AsyncImage as Coil's compose layer gives it, on KompozR's platform image loader: the C++ Kompoz's AsyncImage tests
-//! by name (async_image_loads_away_from_the_ui_thread_and_caches, async_image_painter_paints_the_image_once_loaded,
-//! async_image_is_decoded_at_the_size_its_layout_gets, drawing_takes_compose_named_arguments' AsyncImage half),
-//! their composable placeholders as `SubcomposeAsyncImage`'s slots (Coil's `AsyncImage` takes painters), and
+//! AsyncImage as Coil's compose layer gives it, on KompozR's platform image loader: loaded away from the UI thread
+//! and cached, painted once loaded, decoded at the size its layout gets, Compose's named arguments; composable
+//! placeholders as `SubcomposeAsyncImage`'s slots (Coil's `AsyncImage` takes painters), and
 //! Coil's states, transforms and listeners.
 
 #![allow(non_snake_case)]
@@ -19,7 +18,7 @@ use std::rc::Rc;
 
 type Done = Box<dyn FnOnce(Option<ImageBitmap>) + Send>;
 
-/// The host's image loads, kept for the test to finish (the C++ test's `loadImageAsync` callback).
+/// The host's image loads, kept for the test to finish.
 #[derive(Default)]
 struct Loads {
     requests: RefCell<Vec<(String, ImageRequestSize, Option<Done>)>>,
@@ -66,7 +65,7 @@ fn texts(rule: &KompozTestRule, text: &str) -> usize {
     rule.on_all_nodes_with_text(text).len()
 }
 
-/// A slot composing a text (the C++ test's composable placeholder and error).
+/// A slot composing a text (a composable placeholder or error).
 fn text_slot(text: &'static str) -> Option<SubcomposeSlot> {
     Some(Rc::new(move |_: &SubcomposeAsyncImageScope, _: &AsyncImagePainterState| {
         kompozable_block!({
@@ -75,11 +74,10 @@ fn text_slot(text: &'static str) -> Option<SubcomposeSlot> {
     }))
 }
 
-/// C++ async_image_loads_away_from_the_ui_thread_and_caches: loaded away from the UI thread (finished from another
+/// Loaded away from the UI thread (finished from another
 /// thread, it shows with the next frame), one load per model, cross-faded, cropped to its layout, described; shown
 /// again from the memory cache at once (no cross-fade), the failed one tried again. Coil's: the loading slot goes
-/// as the image succeeds (C++ kept its placeholder under the fading image); a cropped image is drawn whole,
-/// centred and clipped to the layout (C++ drew the cropped part of it).
+/// as the image succeeds; a cropped image is drawn whole, centred and clipped to the layout.
 fn async_image_loads_away_from_the_ui_thread_and_caches() {
     clear_image_cache();
     let shown = mutable_state_of(false);
@@ -177,7 +175,7 @@ fn async_image_loads_away_from_the_ui_thread_and_caches() {
     assert_eq!(sources.borrow().last(), Some(&DataSource::MemoryCache)); // (no cross-fade)
 }
 
-/// C++ async_image_painter_paints_the_image_once_loaded: nothing to paint (and no size) before; its image's size,
+/// Nothing to paint (and no size) before; its image's size,
 /// drawn, once loaded; loaded at its original size.
 fn async_image_painter_paints_the_image_once_loaded() {
     clear_image_cache();
@@ -212,12 +210,12 @@ fn async_image_painter_paints_the_image_once_loaded() {
     assert_eq!(rule.draw().images.len(), 1);
 }
 
-/// C++ async_image_is_decoded_at_the_size_its_layout_gets: decoded for its box in pixels (cropped: to cover it);
+/// Decoded for its box in pixels (cropped: to cover it);
 /// told each state (no loader at first: an error); a bigger one of the same photo shows the small one at once
 /// (Coil's placeholder memory cache key: KompozR offers the model's cached image) and loads for its width; the
 /// big one in the cache does for both; the painter loads the whole image (the cached one its placeholder); two
 /// sizes asked at once: one load, who needs more loading another. Coil sizes the layout by the painter's image as
-/// it is (the small one, then the big one), where C++ kept the photo's shape from the first.
+/// it is (the small one, then the big one).
 fn async_image_is_decoded_at_the_size_its_layout_gets() {
     clear_image_cache();
     let (big, small, whole) = (mutable_state_of(false), mutable_state_of(true), mutable_state_of(false));
@@ -267,7 +265,7 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
         }),
         IntSize::new(800, 1600),
     );
-    // (the C++ test's 400 x 800 dp at density 2)
+    // (400 x 800 dp at density 2)
     rule.host().set_density(Density { density: 2.0, font_scale: 1.0 });
     let loads = install(&rule);
     small.set(false);
@@ -387,9 +385,8 @@ fn async_image_is_decoded_at_the_size_its_layout_gets() {
     assert_ne!(last.images[0], last.images[1]);
 }
 
-/// C++ drawing_takes_compose_named_arguments' AsyncImage half: `SubcomposeAsyncImage(model = …, contentDescription
-/// = …, modifier = …, loading = { }, error = { })` by name (Coil's composable slots; C++'s `placeholder`/`error`
-/// lambdas), without a loader: loading, then the error slot.
+/// `SubcomposeAsyncImage(model = …, contentDescription = …, modifier = …, loading = { }, error = { })` by name
+/// (Coil's composable slots), without a loader: loading, then the error slot.
 fn drawing_takes_compose_named_arguments() {
     clear_image_cache();
     let rule = KompozTestRule::new(kompozable_lambda!(|| {

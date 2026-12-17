@@ -131,8 +131,7 @@ fn waiting_until_and_running_on_idle() {
     // test's budget, not the wait's, is what times out there)
     named_args!(rule.wait_until(timeout_millis = 10_000, condition = move || k.get() == 2));
     assert_eq!(count.get(), 2);
-    // (Compose's waitForIdle doesn't wait for a coroutine's delay: the third step comes when the clock gets to it —
-    // the C++ rule's idling waited for delays due within 2 s)
+    // (Compose's waitForIdle doesn't wait for a coroutine's delay: the third step comes when the clock gets to it)
     assert_eq!(rule.run_on_idle(|| count.get()), 2);
     rule.main_clock().advance_time_by(100);
     assert_eq!(rule.run_on_idle(|| count.get()), 3);

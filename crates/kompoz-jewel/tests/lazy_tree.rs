@@ -1,4 +1,4 @@
-//! Jewel's LazyTree: the C++ Kompoz's tests by name (kompoz_tests.cpp, "Trees").
+//! Jewel's LazyTree.
 
 #![allow(non_snake_case)]
 

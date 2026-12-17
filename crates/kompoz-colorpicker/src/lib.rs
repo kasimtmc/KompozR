@@ -1,6 +1,6 @@
 //! Color pickers, as skydoves' colorpicker-compose gives them (the color picker Compose apps use; Material has none):
 //! an HSV wheel or a palette image to pick from, sliders for the hue, saturation, brightness and alpha, and a tile
-//! showing the color over a checkerboard, all sharing one controller; the C++ Kompoz's port (stage 16 C2):
+//! showing the color over a checkerboard, all sharing one controller; KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! val controller = rememberColorPickerController()

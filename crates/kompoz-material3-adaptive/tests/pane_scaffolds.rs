@@ -1,6 +1,5 @@
-//! The three-pane scaffolds as Compose's adaptive-layout and adaptive-navigation 1.4.0-alpha03 have them: the C++
-//! Kompoz's pane scaffold tests by name (written as a Compose user writes them: a navigator, the navigable scaffold,
-//! its panes `AnimatedPane`s; where Compose's navigation differs from the C++'s, Compose's is asserted and said), and
+//! The three-pane scaffolds as Compose's adaptive-layout and adaptive-navigation 1.4.0-alpha03 have them:
+//! written as a Compose user writes them (a navigator, the navigable scaffold, its panes `AnimatedPane`s), and
 //! Compose's behaviour of the values, directives, strategies, navigators, levitated panes and preferred sizes, and
 //! 1.4's drag-to-resize levitated panes, pane margins, focus directive and navigators snapping to a new directive.
 
@@ -95,7 +94,7 @@ fn escape(rule: &KompozTestRule) -> bool {
 
 type Navigator = Rc<dyn ThreePaneScaffoldNavigator<i32>>;
 
-/// The C++'s list-detail scaffold of five cities, as Compose writes it.
+/// A list-detail scaffold of five cities, as Compose writes it.
 #[kompozable]
 fn Cities(nav: Slot<Navigator>, scope_out: Slot<CoroutineScope>) {
     let n = remember_list_detail_pane_scaffold_navigator::<i32>();
@@ -171,8 +170,8 @@ fn list_detail_pane_scaffold_shows_one_pane_or_two() {
     launch(&scope, navigator.navigate_to_with(ListDetailPaneScaffoldRole::Detail, Some(4)));
     rule.advance_frame();
     assert!(!has_text(&rule, "Ayrıntı 3") && near(text_bounds(&rule, "Ayrıntı 4").left, 0.0));
-    // (Compose's default back pops until the scaffold's value changes — to the list at once; the C++'s back went to
-    // the previous detail first: `PopLatest` does that.)
+    // (Compose's default back pops until the scaffold's value changes — to the list at once; to go to the previous
+    // detail first, `PopLatest` does that.)
     assert_eq!(
         navigator.peek_previous_scaffold_value_with(BackNavigationBehavior::PopUntilScaffoldValueChange).secondary,
         PaneAdaptedValue::Expanded
@@ -181,7 +180,7 @@ fn list_detail_pane_scaffold_shows_one_pane_or_two() {
     finish_animations(&rule);
     assert!(has_text(&rule, "Ayrıntı 3"));
     // Back: the list again, coming in from the start while the detail leaves. (Compose's leaving pane takes no
-    // interaction: its semantics are cleared — the C++ found its old text there.)
+    // interaction: its semantics are cleared.)
     assert!(escape(&rule));
     rule.advance_frame();
     rule.advance_time_by(48);
@@ -209,7 +208,7 @@ fn list_detail_pane_scaffold_shows_one_pane_or_two() {
     finish_animations(&rule);
     assert!(has_text(&rule, "Ayrıntı 4"));
     // (Both panes stay shown whatever the destination: back by the content — Compose's PopUntilContentChange — to
-    // the previous detail, as the C++'s back; the default back has nothing to go back to and clears the history.)
+    // the previous detail; the default back has nothing to go back to and clears the history.)
     assert!(!navigator.can_navigate_back_with(BackNavigationBehavior::PopUntilScaffoldValueChange));
     launch(&scope, navigator.navigate_back_with(BackNavigationBehavior::PopUntilContentChange));
     finish_animations(&rule);
@@ -219,7 +218,7 @@ fn list_detail_pane_scaffold_shows_one_pane_or_two() {
     assert!(has_text(&rule, "Seçilmedi") && !navigator.can_navigate_back_with(BackNavigationBehavior::PopLatest));
 }
 
-/// The C++'s supporting pane scaffold: an article and its related item.
+/// A supporting pane scaffold: an article and its related item.
 #[kompozable]
 fn Article(nav: Slot<Navigator>, scope_out: Slot<CoroutineScope>) {
     let n = remember_supporting_pane_scaffold_navigator::<i32>();

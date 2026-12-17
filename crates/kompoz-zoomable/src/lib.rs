@@ -1,5 +1,5 @@
 //! Zooming and panning content (photos, maps, documents), as saket's telephoto (its zoomable module) gives it to
-//! Compose — Compose's own `Modifier.transformable` only reports the fingers; the C++ Kompoz's port (stage 16 C2):
+//! Compose — Compose's own `Modifier.transformable` only reports the fingers; KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))

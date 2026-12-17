@@ -26,20 +26,19 @@ kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
 kompoz-navigation = { path = "../kompoz-navigation" }
 kompoz-test = { path = "../kompoz-test" }
 
-# The window's size classes and adaptive info (the C++ Kompoz's window size class test by name, window-core's
-# samples, Compose's behaviour).
+# The window's size classes and adaptive info (window-core's samples, Compose's behaviour).
 [[test]]
 name = "window"
 harness = false
 
-# The three-pane scaffolds: the C++ Kompoz's list-detail and supporting pane scaffold tests by name, Compose's
-# behaviour of values, directives, strategies, navigators, levitated panes and preferred sizes.
+# The three-pane scaffolds: list-detail and supporting pane scaffolds, Compose's behaviour of values, directives,
+# strategies, navigators, levitated panes and preferred sizes.
 [[test]]
 name = "pane_scaffolds"
 harness = false
 
-# The pane expansion through its public API: the C++ Kompoz's pane expansion tests by name on the scaffolds (a
-# VerticalDragHandle made draggable), Compose's behaviour of the state's members.
+# The pane expansion through its public API: on the scaffolds (a VerticalDragHandle made draggable), Compose's behaviour
+# of the state's members.
 [[test]]
 name = "pane_expansion"
 harness = false

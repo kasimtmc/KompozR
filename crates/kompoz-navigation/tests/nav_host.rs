@@ -1,7 +1,6 @@
-//! navigation-compose's NavHost as Compose's behaves (2.10): the C++ Kompoz's NavHost, navigation and ViewModel tests
-//! by name (kompoz_tests.cpp), each whole — their controller parts with the NavHost showing the screens —, where
-//! Compose's behaviour differs from the C++'s said at each; and Compose's own: dialog destinations, transitions of
-//! destinations and graphs, the entry's owners, the controller saved with the composition.
+//! navigation-compose's NavHost as Compose's behaves (2.10): NavHost, navigation and ViewModel tests, each whole —
+//! their controller parts with the NavHost showing the screens —; and Compose's own: dialog destinations,
+//! transitions of destinations and graphs, the entry's owners, the controller saved with the composition.
 
 #![allow(non_snake_case)]
 
@@ -22,7 +21,7 @@ use std::sync::Arc;
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
 
-/// The controller a test's NavHost was given (`controller = nav` in the C++ tests).
+/// The controller a test's NavHost was given (`controller = nav`).
 type Held = Rc<RefCell<Option<NavController>>>;
 
 /// Waits for idle with the clock advancing on its own (Compose's `mainClock.autoAdvance = true; waitForIdle()`):
@@ -44,7 +43,7 @@ fn nav_of(h: &Held) -> NavController {
     h.borrow().clone().expect("a NavHost composed")
 }
 
-/// The back stack as the C++ tests write it: routes, a graph's in brackets, the root graph left out.
+/// The back stack as the tests write it: routes, a graph's in brackets, the root graph left out.
 fn stack_of(nav: &NavController) -> String {
     let root = nav.graph().as_destination();
     nav.back_queue()
@@ -89,11 +88,11 @@ fn panics(f: impl FnOnce()) -> String {
     e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
 }
 
-// ---- C++ nav_host_goes_to_routes_with_arguments_and_back ----------------------------------------------------------
+// ---- nav_host_goes_to_routes_with_arguments_and_back --------------------------------------------------------------
 
 /// Routes with arguments (an Int one declared so: Compose's arguments are strings unless typed), the optional query
 /// parameter, back by Escape, `launchSingleTop`, `popUpTo`. Compose's: navigating to a route no destination answers
-/// panics (IllegalArgumentException; the C++ ignored it); popping the last entry empties the stack (the C++ refused).
+/// panics (IllegalArgumentException); popping the last entry empties the stack.
 fn nav_host_goes_to_routes_with_arguments_and_back() {
     let h = held();
     let hc = h.clone();
@@ -150,13 +149,13 @@ fn nav_host_goes_to_routes_with_arguments_and_back() {
     assert!(stack_of(&nav) == "home settings" && rule.on_node_with_text("ayarlar").exists());
     nav.navigate_with("detail/3", |o| o.pop_up_to("home", |p| p.set_inclusive(true)));
     assert_eq!(stack_of(&nav), "detail/{id}?tab={tab}");
-    // (down to the top entry itself: nothing popped — Compose says false; the C++ said true)
+    // (down to the top entry itself: nothing popped — Compose says false)
     assert!(!nav.pop_back_stack_to("detail/{id}?tab={tab}", false, false) && stack_of(&nav) == "detail/{id}?tab={tab}");
     rule.wait_for_idle();
     assert!(rule.on_node_with_text("öğe 3 sekme yok").exists());
 }
 
-// ---- C++ nav_host_brings_entries_in_over_going_forward_and_under_going_back ---------------------------------------
+// ---- nav_host_brings_entries_in_over_going_forward_and_under_going_back -------------------------------------------
 
 /// The screen drawn last among `ekran …`, while both cross-fade.
 fn top_screen(rule: &KompozTestRule) -> String {
@@ -198,7 +197,7 @@ fn nav_host_brings_entries_in_over_going_forward_and_under_going_back() {
     assert_eq!(top_screen(&rule), "ekran b"); // and a under b (one less again, not level with it)
 }
 
-// ---- C++ nav_host_seeks_its_pop_transition_with_the_back_gesture --------------------------------------------------
+// ---- nav_host_seeks_its_pop_transition_with_the_back_gesture ------------------------------------------------------
 
 /// What is drawn a frame on: the screens bottom to top, the faded layers' alphas sorted.
 fn drawn(rule: &KompozTestRule) -> (Vec<String>, Vec<f32>) {
@@ -225,7 +224,7 @@ fn fosi(f: f32) -> f32 {
 }
 
 /// The predictive back gesture seeks the pop transition (Compose's NavHost: its predictive pop transitions, given
-/// here as the pop ones, the C++'s single pop transition) as far as it has gone, the one coming back under the one
+/// here as the pop ones) as far as it has gone, the one coming back under the one
 /// leaving; called off, the top one alone again; done, it pops and the transition goes on from there; a press pops
 /// from the transition's start; gone elsewhere during a gesture, the gesture goes with the screen it showed.
 fn nav_host_seeks_its_pop_transition_with_the_back_gesture() {
@@ -265,7 +264,7 @@ fn nav_host_seeks_its_pop_transition_with_the_back_gesture() {
     // under b.
     host.back_started(gesture(0.0));
     host.back_progressed(gesture(0.25));
-    // (Compose's: the seek waits for the composition of its target — a frame later than the C++'s)
+    // (Compose's: the seek waits for the composition of its target, a frame later)
     drawn(&rule);
     let (screens, alphas) = drawn(&rule);
     assert_eq!(screens, ["ekran a", "ekran b"]);
@@ -304,7 +303,7 @@ fn nav_host_seeks_its_pop_transition_with_the_back_gesture() {
     rule.advance_time_by(75);
     let (screens, alphas) = drawn(&rule);
     // (the same time in both: b's linear fade says how far — Compose's starts a frame or two after the press,
-    // the composition of the popped stack first: about 64 ms here, the C++'s 80)
+    // the composition of the popped stack first: about 64 ms here)
     let leaving = alphas.iter().copied().fold(0.0, f32::max);
     let t = (1.0 - leaving) * 150.0;
     assert!(screens.len() == 2 && (55.0..=85.0).contains(&t), "{screens:?} {alphas:?}");
@@ -338,15 +337,15 @@ fn nav_host_seeks_its_pop_transition_with_the_back_gesture() {
     drawn(&rule);
     assert!(host.back_invoked());
     rule.wait_for_idle();
-    // (Compose's handler pops the entry its gesture started on — b, gone: the controller ignores it —; the C++ popped
-    // the one on top then)
+    // (Compose's handler pops the entry its gesture started on — b, gone: the controller ignores it —, not the one
+    // on top then)
     assert!(stack_of(&nav) == "a c" && drawn(&rule).0 == ["ekran c"]);
     assert!(escape(&rule)); // the next back pops the one on top
     rule.wait_for_idle();
     assert!(route_of(nav.current_back_stack_entry()) == "a" && drawn(&rule).0 == ["ekran a"]);
 }
 
-// ---- C++ nav_host_keeps_saveable_state_on_the_back_stack_and_in_saved_tabs ----------------------------------------
+// ---- nav_host_keeps_saveable_state_on_the_back_stack_and_in_saved_tabs --------------------------------------------
 
 /// A screen with state that survives (rememberSaveable, the scroll position) and state that doesn't.
 #[kompozable]
@@ -495,7 +494,7 @@ fn nav_host_left_and_back_under_a_holder_keeps_its_screens_state() {
     assert!(rule.on_node_with_text("b 2 0").exists(), "rememberSaveable came back, remember didn't");
 }
 
-// ---- C++ saveable_scroll_position_comes_back_with_its_entry -------------------------------------------------------
+// ---- saveable_scroll_position_comes_back_with_its_entry -----------------------------------------------------------
 
 fn saveable_scroll_position_comes_back_with_its_entry() {
     let nav = Rc::new(RefCell::new(None::<NavController>));
@@ -542,7 +541,7 @@ fn saveable_scroll_position_comes_back_with_its_entry() {
     assert_eq!(seen.borrow().as_ref().unwrap().value(), 1234);
 }
 
-// ---- The C++ ViewModels ----------------------------------------------------------------------------------------------
+// ---- ViewModels ----------------------------------------------------------------------------------------------------
 
 thread_local! {
     static MADE: Cell<i32> = const { Cell::new(0) };
@@ -565,7 +564,7 @@ fn reset_counts() {
     TICKS.with(|c| c.set(0));
 }
 
-/// A ViewModel that counts how many were made and cleared, and runs a coroutine in its scope (C++ `TestViewModel`).
+/// A ViewModel that counts how many were made and cleared, and runs a coroutine in its scope.
 struct TestViewModel {
     base: ViewModelImpl,
     count: MutableStateFlow<i32>,
@@ -595,7 +594,7 @@ impl ViewModel for TestViewModel {
     }
 }
 
-/// A ViewModel sharing a flow in its scope while collected (C++ `SharingModel`).
+/// A ViewModel sharing a flow in its scope while collected.
 struct SharingModel {
     base: ViewModelImpl,
     shared: kompoz_coroutines::StateFlow<i32>,
@@ -622,7 +621,7 @@ fn CounterView(count: MutableState<i32>) {
     Text(format!("count={}", count.get()));
 }
 
-// ---- C++ view_models_of_navigation_entries_go_before_their_host ---------------------------------------------------
+// ---- view_models_of_navigation_entries_go_before_their_host -------------------------------------------------------
 
 /// An entry's ViewModel (and the coroutines of its scope) go as the host goes, while its dispatcher is still there.
 fn view_models_of_navigation_entries_go_before_their_host() {
@@ -655,7 +654,7 @@ fn view_models_of_navigation_entries_go_before_their_host() {
     assert!(weak.borrow().upgrade().is_none());
 }
 
-// ---- C++ view_models_live_as_long_as_their_navigation_entry -------------------------------------------------------
+// ---- view_models_live_as_long_as_their_navigation_entry -----------------------------------------------------------
 
 fn fade_100() -> (Rc<dyn Fn(&NavTransitionScope) -> EnterTransition>, Rc<dyn Fn(&NavTransitionScope) -> ExitTransition>)
 {
@@ -735,7 +734,7 @@ fn view_models_live_as_long_as_their_navigation_entry() {
     assert_eq!(made(), 3); // the app's one is still the first
 }
 
-// ---- C++ nested_navigation_graphs_are_entered_by_route_and_left_with_their_screens ---------------------------------
+// ---- nested_navigation_graphs_are_entered_by_route_and_left_with_their_screens -------------------------------------
 
 fn hierarchy_routes(entry: &NavBackStackEntry, root: &NavDestination) -> Vec<String> {
     entry.destination().hierarchy().iter().filter(|d| !d.same(root)).map(|d| d.route().unwrap_or_default()).collect()
@@ -817,7 +816,7 @@ fn nested_navigation_graphs_are_entered_by_route_and_left_with_their_screens() {
     assert!(nav.navigate_up() && stack_of(&nav) == "home" && !nav.navigate_up());
 }
 
-// ---- C++ a_nested_graphs_view_models_are_shared_by_its_screens -----------------------------------------------------
+// ---- a_nested_graphs_view_models_are_shared_by_its_screens ---------------------------------------------------------
 
 /// A nested graph's screens share its entry's ViewModels (`viewModel(viewModelStoreOwner = the graph's entry)`),
 /// cleared as the graph's entry goes.
@@ -898,7 +897,7 @@ fn a_nested_graphs_view_models_are_shared_by_its_screens() {
     assert!(stack_of(&nav) == "home home" && made() == 2 && cleared() == 2 && store.keys().is_empty());
 }
 
-// ---- C++ deep_links_open_their_destination_with_the_screens_above_it ----------------------------------------------
+// ---- deep_links_open_their_destination_with_the_screens_above_it --------------------------------------------------
 
 /// What the platform was asked: the locations told, the links opened.
 #[derive(Default)]
@@ -919,7 +918,7 @@ impl PlatformCallbacks for Recorded {
 /// The link the app is opened with goes to its destination, the graphs on the way and their start destinations
 /// below it (back leads up); links sent while it runs too; `navigate(uri)` from inside the app goes on top; a link
 /// nothing answers is left for another; a route's path is a link (the web's address); the screen shown is told to
-/// the platform as it changes (C++ Kompoz's, the web's address: Compose has no such report).
+/// the platform as it changes (KompozR's own, for the web's address: Compose has no such report).
 fn deep_links_open_their_destination_with_the_screens_above_it() {
     let h = held();
     let shown = mutable_state_of(false);
@@ -1010,7 +1009,7 @@ fn deep_links_open_their_destination_with_the_screens_above_it() {
     assert!(stack_of(&nav) == "home tag/{name}" && rule.on_node_with_text("etiket: a/b c?").exists());
 }
 
-// ---- C++ type_safe_routes_carry_their_arguments -------------------------------------------------------------------
+// ---- type_safe_routes_carry_their_arguments -----------------------------------------------------------------------
 
 #[derive(Route, Clone, PartialEq, Debug)]
 struct HomeRoute;
@@ -1040,9 +1039,9 @@ struct UsernameRoute {
 }
 
 /// Typed routes (`#[derive(Route)]`, Compose's `@Serializable`): their patterns (a field with a default or of a
-/// collection a query parameter, the others path segments — the C++'s `pro = false` is a path segment here: no
-/// default), values written into routes (Compose writes a null "null"; the C++ left it out), destinations of them,
-/// a typed graph, `popBackStack<T>`, deep links of them (enum arguments by name: Compose's; the C++'s by number).
+/// collection a query parameter, the others path segments — `pro = false` is a path segment here: no default),
+/// values written into routes (Compose writes a null "null"), destinations of them, a typed graph,
+/// `popBackStack<T>`, deep links of them (enum arguments by name, as Compose's).
 fn type_safe_routes_carry_their_arguments() {
     assert_eq!(generate_route_pattern::<HomeRoute>(&TypeMap::default(), None), "HomeRoute");
     let pattern = "ProfileRoute/{id}/{pro}?tab={tab}&zoom={zoom}";
@@ -1132,7 +1131,7 @@ fn type_safe_routes_carry_their_arguments() {
     assert!(stack_of(&nav) == "HomeRoute" && !in_login(&nav) && rule.on_node_with_text("ana").exists());
 }
 
-// ---- C++ a_nested_graph_is_saved_and_restored_as_a_tab ------------------------------------------------------------
+// ---- a_nested_graph_is_saved_and_restored_as_a_tab ----------------------------------------------------------------
 
 /// A nested graph saved as a tab (`popUpTo(home) { saveState }`, `restoreState`) with its screens' saveable values and
 /// its ViewModels; navigated to without `restoreState`, a new one; saved in place of the first, whose ViewModels go;
@@ -1206,8 +1205,8 @@ fn a_nested_graph_is_saved_and_restored_as_a_tab() {
     rule.wait_for_idle();
     assert!(stack_of(&nav) == "home [list] list/all item/{n}" && nav.get_back_stack_entry("list").id() != graph_id);
     assert!(made() == 2 && rule.on_node_with_text("öğe 8 · 0").exists());
-    // Saved again as a tab: Compose keeps the first saved stack (the list's route is mapped to it already) — the
-    // C++ saved this one in its place, clearing the first one's ViewModels; this one's stay in the store, as
+    // Saved again as a tab: Compose keeps the first saved stack (the list's route is mapped to it already), not
+    // this one in its place, which would clear the first one's ViewModels; this one's stay in the store, as
     // Compose's do.
     tab("settings");
     assert!(cleared() == 0 && stack_of(&nav) == "home settings");
@@ -1225,7 +1224,7 @@ fn a_nested_graph_is_saved_and_restored_as_a_tab() {
     assert!(stack_of(&nav) == "home [list] list/all" && cleared() == 1);
 }
 
-// ---- C++ uri_handler_opens_the_apps_own_links_in_it (its NavHost half) ---------------------------------------------
+// ---- uri_handler_opens_the_apps_own_links_in_it (its NavHost half) -------------------------------------------------
 
 /// The app's own links (those a NavHost here answers) open in it, not by the platform; with no NavHost for them,
 /// the platform gets them. (Its clickable texts' half is kompoz-foundation's clickable.rs.)
@@ -1279,7 +1278,7 @@ fn uri_handler_opens_the_apps_own_links_in_it() {
     assert_eq!(*platform.opened.borrow(), ["https://kotlinlang.org", "kompoz://item/7"]);
 }
 
-// ---- C++ saved_state_outlives_the_host (its NavHost half) ----------------------------------------------------------
+// ---- saved_state_outlives_the_host (its NavHost half) --------------------------------------------------------------
 
 #[derive(Default)]
 struct Run {
@@ -1363,7 +1362,7 @@ fn saved_state_outlives_the_host() {
         let bytes = rule.host().save_state();
         let saved = SavedValue::decode(&bytes).unwrap();
         let composition = saved.get("composition").as_map().cloned().unwrap_or_default();
-        // (count, the nav controller, the NavHost's holder and its DialogHost's — Compose's: the C++'s had a field more, no dialogs)
+        // (count, the nav controller, the NavHost's holder and its DialogHost's, as Compose's)
         assert_eq!(composition.len(), 4, "{composition:?}");
         bytes
     };
@@ -1383,13 +1382,12 @@ fn saved_state_outlives_the_host() {
     assert!(rule.on_node_with_text("satır 41 ♥").exists() && rule.on_node_with_text("satır 42").exists());
 }
 
-// ---- C++ nav_entries_have_lifecycles_capped_by_the_nav_host --------------------------------------------------------
+// ---- nav_entries_have_lifecycles_capped_by_the_nav_host ------------------------------------------------------------
 
 /// An entry's lifecycle: resumed on top, started while a transition runs, created on the back stack, destroyed
 /// popped; capped by the NavHost's (the app's); the entry is its content's lifecycle owner. (Compose's: a saved tab's
-/// entries are destroyed, their state saved, an entry of the same id made on restoring — D10, the C++ kept the same
-/// one created —; the NavHost leaving the composition doesn't move its entries — their effects end with it —, the
-/// C++ took them to created.)
+/// entries are destroyed, their state saved, an entry of the same id made on restoring — D10 —; the NavHost leaving
+/// the composition doesn't move its entries — their effects end with it.)
 fn nav_entries_have_lifecycles_capped_by_the_nav_host() {
     use LifecycleState as S;
     let h = held();
@@ -1448,7 +1446,7 @@ fn nav_entries_have_lifecycles_capped_by_the_nav_host() {
         assert!(owner_was_entry.get() && state(&entry_a) == S::Resumed && *log.borrow() == ["a resume"]);
         nav.navigate("b");
         // The transition runs: b started, a still shown (Compose 2.10's: the entry going is created at once, shown as
-        // it is in a transition; the C++ kept it started).
+        // it is in a transition).
         let entry_b = nav.current_back_stack_entry().unwrap();
         assert!(state(&entry_a) == S::Created && state(&entry_b) == S::Started);
         assert!(nav.visible_entries().value().contains(&entry_a));

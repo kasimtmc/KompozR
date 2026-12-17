@@ -1,6 +1,6 @@
-//! The window's size classes (window-core 1.5.0) and adaptive info (material3-adaptive 1.2.0): the C++ Kompoz's
-//! size-class assertions (its `window_size_classes_and_the_navigation_they_suit` is ported whole, navigation and
-//! all, in the navigation suite's tests), window-core's samples, Compose's behaviour of the classes, selectors,
+//! The window's size classes (window-core 1.5.0) and adaptive info (material3-adaptive 1.2.0): size-class
+//! assertions (`window_size_classes_and_the_navigation_they_suit` checks them with the navigation they suit, in
+//! the navigation suite's tests), window-core's samples, Compose's behaviour of the classes, selectors,
 //! posture and `currentWindowAdaptiveInfo`.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
@@ -35,7 +35,7 @@ const H: i32 = WindowSizeClass::HEIGHT_DP_MEDIUM_LOWER_BOUND;
 const HE: i32 = WindowSizeClass::HEIGHT_DP_EXPANDED_LOWER_BOUND;
 
 fn size_classes_are_the_breakpoints_a_window_is_at_least() {
-    // The C++'s checks of WindowSizeClass::compute (window-core's deprecated `compute`, the V1 breakpoints).
+    // WindowSizeClass::compute (window-core's deprecated `compute`, the V1 breakpoints).
     let phone = WindowSizeClass::compute(400.0, 800.0);
     assert_eq!((phone.min_width_dp(), phone.min_height_dp()), (0, H));
     assert!(phone.is_height_at_least_breakpoint(H) && !phone.is_width_at_least_breakpoint(W));
@@ -131,8 +131,8 @@ fn current_window_adaptive_info_follows_the_window() {
     assert_eq!(info.window_size_class, WindowSizeClass(W, HE));
     assert_eq!(large.window_size_class, WindowSizeClass(W, HE));
     assert_eq!((dp, px), (DpSize::new(700.dp(), 1000.dp()), IntSize::new(700, 1000)));
-    // The desktop's posture: the default one (Compose for desktop's `calculatePosture`; the C++ read its host's
-    // media posture — Compose's posture comes from Android's folding features, which KompozR's Android host doesn't read yet).
+    // The desktop's posture: the default one (Compose for desktop's `calculatePosture`; Compose's posture comes from
+    // Android's folding features, which KompozR's Android host doesn't read yet).
     assert_eq!(info.window_posture, Posture());
     rule.host().set_media_info(MediaInfo { window_posture: media_query::Posture::Tabletop, ..MediaInfo::default() });
     rule.wait_for_idle();

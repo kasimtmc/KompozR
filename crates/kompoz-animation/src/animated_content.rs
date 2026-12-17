@@ -537,7 +537,7 @@ pub type ContentKey<S> = Option<Rc<dyn Fn(&S) -> SlotKey>>;
 /// scales in, the old fades out, the container's size animating), `content_alignment` places the contents in the
 /// container, `content_key` tells contents apart (by default the states themselves: content of an equal key is
 /// the same content, given the new state, not a change), `label` names its transition for tools. Each content gets
-/// its [`AnimatedContentScope`] and its state. What leaves takes no input on its way out (KompozR's, as C++ Kompoz,
+/// its [`AnimatedContentScope`] and its state. What leaves takes no input on its way out (KompozR's,
 /// unlike Compose 1.12).
 ///
 /// Kotlin: `AnimatedContent(targetState: S, modifier: Modifier = Modifier, transitionSpec: AnimatedContentTransitionScope<S>.() -> ContentTransform = { (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }, contentAlignment: Alignment = Alignment.TopStart, label: String = "AnimatedContent", contentKey: (targetState: S) -> Any? = { it }, content: @Kompozable AnimatedContentScope.(targetState: S) -> Unit)`

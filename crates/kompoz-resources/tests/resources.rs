@@ -1,6 +1,5 @@
-//! Resources as CMP's components-resources reads them, of tests/kompozResources through its generated `Res`: the
-//! C++ Kompoz's image resource tests (image_resource_loads_once, image_assets_are_decoded_once_wherever_they_are_used,
-//! the latter on CMP's caches), the generated accessors and records, picking items by locale, theme and density
+//! Resources as CMP's components-resources reads them, of tests/kompozResources through its generated `Res`: images
+//! loaded once (on CMP's caches), the generated accessors and records, picking items by locale, theme and density
 //! (CMP's ResourceEnvironment tests' cases), strings (formatted, quantity strings, arrays, special characters) and
 //! their language following LocalStrings, images scaled to the screen's density, vector and SVG painters, fonts,
 //! the readers, the caches and the system environment.
@@ -23,7 +22,7 @@ const MD: &str = "kompozResources/kompoz.tests.generated.resources/";
 
 // ---- Helpers --------------------------------------------------------------------------------------------------------
 
-/// The default reader, each read counted (the C++ host's `loadImage` callback counted).
+/// The default reader, each read counted.
 struct CountingReader {
     reads: Rc<RefCell<Vec<String>>>,
 }
@@ -80,9 +79,9 @@ fn pixel(image: &ImageBitmap, x: i32, y: i32) -> [u8; 4] {
     [p[i], p[i + 1], p[i + 2], p[i + 3]]
 }
 
-// ---- The C++ Kompoz's tests -----------------------------------------------------------------------------------------
+// ---- Images loaded once ---------------------------------------------------------------------------------------------
 
-/// C++ image_resource_loads_once: an image resource read in a composition is loaded once, remembered across
+/// An image resource read in a composition is loaded once, remembered across
 /// recompositions.
 fn image_resource_loads_once() {
     ResourceCaches::clear_blocking();
@@ -110,9 +109,9 @@ fn image_resource_loads_once() {
     assert_eq!(*reads.borrow(), vec!["drawable/x.png".to_string()]); // remembered across recompositions
 }
 
-/// C++ image_assets_are_decoded_once_wherever_they_are_used, on CMP's caches: decoded once wherever they are used
-/// and however often their screen comes back; CMP keeps them for the process (no budget: C++'s least recently
-/// used beyond 64 MB is evicted, CMP's caches only go when cleared), so two large ones don't push `a` out —
+/// On CMP's caches: decoded once wherever they are used and however often their screen comes back; CMP keeps them
+/// for the process (no budget: nothing least recently used is evicted, CMP's caches only go when cleared), so two
+/// large ones don't push `a` out —
 /// clearing the caches does.
 fn image_assets_are_decoded_once_wherever_they_are_used() {
     ResourceCaches::clear_blocking();

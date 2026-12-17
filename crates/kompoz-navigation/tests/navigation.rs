@@ -1,7 +1,7 @@
 //! Navigation's core as Compose's behaves (navigation-common and navigation-runtime 2.10): routes and deep links
 //! matched, arguments typed, the controller's back stack (nested graphs, popUpTo, launchSingleTop, saved and
-//! restored stacks, deep links), entries' lifecycles, the controller's saved state, typed routes. The C++ Kompoz's
-//! navigation tests (kompoz_tests.cpp) are whole in nav_host.rs, with the NavHost showing their screens.
+//! restored stacks, deep links), entries' lifecycles, the controller's saved state, typed routes. The navigation
+//! tests with a NavHost showing their screens are in nav_host.rs.
 //!
 //! The destinations here are a test navigator's (navigation-testing's `TestNavigator`): navigating pushes,
 //! popping pops.
@@ -55,7 +55,7 @@ fn screen(b: &mut NavGraphBuilder, route: &str) {
 #[derive(Route, Clone, PartialEq, Debug)]
 struct HomeRoute;
 
-/// A graph of a home, a list tab (a nested graph) and settings (the C++ tab test's).
+/// A graph of a home, a list tab (a nested graph) and settings.
 fn tab_graph(nav: &NavController) -> NavGraph {
     nav.create_graph("home", None, |g| {
         screen(g, "home");
@@ -67,7 +67,7 @@ fn tab_graph(nav: &NavController) -> NavGraph {
     })
 }
 
-/// The back stack as the C++ tests write it: routes, a graph's in brackets, the root graph left out.
+/// The back stack as the tests write it: routes, a graph's in brackets, the root graph left out.
 fn stack_of(nav: &NavController) -> String {
     let root = nav.graph().as_destination();
     nav.back_queue()

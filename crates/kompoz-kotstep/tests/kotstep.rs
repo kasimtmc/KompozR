@@ -1,4 +1,4 @@
-//! KotStep: the C++ Kompoz's test by name (kompoz_tests.cpp).
+//! KotStep: its test.
 
 #![allow(non_snake_case)]
 

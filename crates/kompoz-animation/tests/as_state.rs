@@ -1,12 +1,9 @@
-//! Values animated as they change (Compose's animate*AsState and animateColorAsState): the C++ Kompoz's
-//! animation_reaches_target (1485), animated_states_are_read_where_they_are_needed (15889),
-//! a_local_provided_from_an_animated_state_is_followed_by_its_readers_alone (15976), the animateFloatAsState part of
-//! keyframes_go_through_their_frames (24327) and the animateColorAsState parts of
-//! colors_animate_in_oklab_as_composes_vector_converter (29876); Compose's behaviour of the others (every type,
-//! the finished listener, the visibility threshold, a new target on the way).
+//! Values animated as they change (Compose's animate*AsState and animateColorAsState): reaching their target, read
+//! where they are needed, a local provided from an animated state, keyframes, colors in Oklab; every type, the
+//! finished listener, the visibility threshold, a new target on the way.
 //!
 //! Timing: as Compose's, an animation set off by a composition takes its start time at the frame after it (its
-//! coroutine waits for one): the C++ Kompoz started it in that frame, one frame earlier.
+//! coroutine waits for one), not in that frame.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -31,7 +28,7 @@ fn x_of(rule: &KompozTestRule, tag: &str) -> f32 {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root().left
 }
 
-// ---- C++ 1485 -----------------------------------------------------------------------------------------------------
+// ---- animation_reaches_target -------------------------------------------------------------------------------------
 
 fn animation_reaches_target() {
     let target = mutable_state_of(0.0f32);
@@ -52,7 +49,7 @@ fn animation_reaches_target() {
     assert_eq!(*seen.borrow().last().unwrap(), 100.0);
 }
 
-// ---- C++ 15889 ----------------------------------------------------------------------------------------------------
+// ---- animated_states_are_read_where_they_are_needed ---------------------------------------------------------------
 
 fn animated_states_are_read_where_they_are_needed() {
     // As Compose's State from animateFloatAsState: read while drawing, only drawn again; while laying out, only laid
@@ -163,10 +160,10 @@ fn animated_states_are_read_where_they_are_needed() {
     assert!(composed_turn.get() == composed_turned && value() < back && turned.host().has_pending_work());
 }
 
-// ---- C++ 15976 ----------------------------------------------------------------------------------------------------
+// ---- a_local_provided_from_an_animated_state_is_followed_by_its_readers_alone -------------------------------------
 
-/// A color local, as Compose's LocalContentColor (C++ provided its AnimatedState to it, an overload Compose hasn't:
-/// Compose's way is `LocalContentColor providesComputed { color.value }`, the State read where the local is).
+/// A color local, as Compose's LocalContentColor (provided as Compose provides one from a State:
+/// `LocalContentColor providesComputed { color.value }`, the State read where the local is).
 static LocalTint: KompozitionLocal<Color> = KompozitionLocal::new(|| Color::Black);
 
 /// A composable of its own, skipped when its caller composes again (its arguments the same: none), as Icon and Text
@@ -253,7 +250,7 @@ fn a_local_provided_from_an_animated_state_is_followed_by_its_readers_alone() {
     assert_eq!(seen.get(), Color::Red);
 }
 
-// ---- C++ 24327, its animateFloatAsState part -----------------------------------------------------------------------
+// ---- Keyframes through animateFloatAsState -------------------------------------------------------------------------
 
 fn keyframes_go_through_their_frames_as_state() {
     // From 0 to 10 through 5 (not halfway's 50).
@@ -278,10 +275,9 @@ fn keyframes_go_through_their_frames_as_state() {
     assert_near(seen.get(), 5.0, 0.3);
 }
 
-// ---- C++ 29876, its animateColorAsState parts ---------------------------------------------------------------------
+// ---- Colors in Oklab through animateColorAsState ------------------------------------------------------------------
 
-/// The color `fraction` of the way from `from` to `to` in Oklab, as Compose's converter has it (C++'s
-/// `detail::animatedColor`).
+/// The color `fraction` of the way from `from` to `to` in Oklab, as Compose's converter has it.
 fn animated_color(from: Color, to: Color, fraction: f32) -> Color {
     let converter = Color::VectorConverter(to.color_space());
     let (a, b) = (converter.convert_to_vector(from), converter.convert_to_vector(to));

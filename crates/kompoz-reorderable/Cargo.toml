@@ -21,7 +21,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 kompoz-material3 = { path = "../kompoz-material3" }
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's reorderable tests (reorderable_*), one thread, in sequence.
+# The reorderable tests (reorderable_*), one thread, in sequence.
 [[test]]
 name = "reorderable"
 harness = false

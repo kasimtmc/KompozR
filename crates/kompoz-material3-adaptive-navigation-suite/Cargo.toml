@@ -25,7 +25,7 @@ kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
 kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
 kompoz-test = { path = "../kompoz-test" }
 
-# The navigation suite: the C++ Kompoz's tests by name, Compose's behaviour, NavigationSuiteScaffoldSamples.
+# The navigation suite: Compose's behaviour, NavigationSuiteScaffoldSamples.
 [[test]]
 name = "navigation_suite"
 harness = false

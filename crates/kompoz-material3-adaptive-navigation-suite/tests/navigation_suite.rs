@@ -1,5 +1,5 @@
-//! Material's navigation suite as Compose's material3-adaptive-navigation-suite (1.5.0-alpha17) has it: the C++
-//! Kompoz's tests by name (kompoz_tests.cpp), Compose's behaviour (the types each window suits, the layouts of each
+//! Material's navigation suite as Compose's material3-adaptive-navigation-suite (1.5.0-alpha17) has it:
+//! Compose's behaviour (the types each window suits, the layouts of each
 //! type, the scope's items, the insets, colors and defaults, the override API, the state and its saver, movable
 //! items), and the samples of NavigationSuiteScaffoldSamples.kt.
 
@@ -113,7 +113,7 @@ impl PostureOf for Posture {
     }
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- The scaffold and its items ------------------------------------------------------------------------------
 
 fn window_size_classes_and_the_navigation_they_suit() {
     let phone = WindowSizeClass::compute(400.0, 800.0);
@@ -149,7 +149,7 @@ fn window_size_classes_and_the_navigation_they_suit() {
 }
 
 fn navigation_suite_scaffold_moves_its_items_and_keeps_the_screen() {
-    // The C++'s scaffold of scope items is Compose's NavigationSuiteScaffold(navigationSuiteItems, layoutType): a
+    // A scaffold of scope items, Compose's NavigationSuiteScaffold(navigationSuiteItems, layoutType): a
     // bar, a rail or a drawer (M15's NavigationBar 80 dp over the navigation bar's inset).
     let tab = mutable_state_of(0);
     let forced: MutableState<Option<NavigationSuiteType>> = mutable_state_of(None);
@@ -229,10 +229,9 @@ fn navigation_suite_scaffold_moves_its_items_and_keeps_the_screen() {
     rule.wait_for_idle();
     rule.on_node_with_text("sayaç 1").assert_exists();
     assert!(near(bounds(&rule, "ekran").bottom, 800.0 - 80.0 - 48.0, 0.5));
-    // The keyboard up. M15 vs C++: the screen consumed only the bar's inset (48), so its ime padding is the
-    // keyboard less that, from its own bottom (above the bar's 80 dp): Compose's 672 - 252, where the C++ ended
-    // the screen at the keyboard's top (500). A keyboard lower than the bar still pads by what is left of it
-    // (Compose's 672 - 52; the C++'s nothing).
+    // The keyboard up. M15: the screen consumed only the bar's inset (48), so its ime padding is the keyboard less
+    // that, from its own bottom (above the bar's 80 dp): Compose's 672 - 252. A keyboard lower than the bar still
+    // pads by what is left of it (Compose's 672 - 52).
     rule.host().set_system_insets(insets(300));
     rule.wait_for_idle();
     assert!(
@@ -275,7 +274,7 @@ fn navigation_suite_types_as_compose_1_4() {
     assert_eq!(D::navigation_suite_type(info(700.0, 1000.0, false)), T::WideNavigationRailCollapsed);
     assert_eq!(D::calculate_from_adaptive_info(info(700.0, 1000.0, true)), T::NavigationBar);
     assert_eq!(D::calculate_from_adaptive_info(info(700.0, 1000.0, false)), T::NavigationRail);
-    // The window's posture: the C++ took its host's media posture; Compose for desktop's is always the default one
+    // The window's posture: Compose for desktop's is always the default one
     // (postures come from Android's folding features), so the host's Tabletop leaves it flat — the tabletop types
     // are checked above with a WindowAdaptiveInfo made so.
     let seen: Slot<WindowAdaptiveInfo> = new_slot();
@@ -368,7 +367,7 @@ fn navigation_suite_scaffold_with_its_own_items_a_primary_action_and_hiding() {
     let (home, screen, action) = (text_bounds(&rule, "Ev"), bounds(&rule, "ekran"), placed_bounds(&rule, "eylem"));
     assert!(near(screen.left, 96.0, 0.5) && near(screen.width(), 1000.0 - 96.0, 0.5), "{screen:?}");
     assert!(home.left < 96.0 && action.left < 96.0 && action.top < home.top, "{home:?} {action:?}");
-    // M15 vs C++ (one action node, in the rail): Compose's scaffold also composes its layout's action box (placed
+    // M15: Compose's scaffold also composes its layout's action box (placed
     // for the bars only), not placed beside a rail — its node stays in the tree, unplaced.
     let actions = rule.on_all_nodes_with_tag("eylem").fetch_semantics_nodes();
     assert_eq!(actions.len(), 2);
@@ -434,9 +433,10 @@ fn navigation_suite_items_suit_each_type() {
 }
 
 fn navigation_suite_layouts_leave_the_body_its_own_size() {
-    // The NavigationSuiteScaffoldLayout cases (2, 3, 4) of C++ scaffold_bodies_and_carousel_items_leave_content_its_own_size_as_compose
-    // (whole in kompoz-material3's scaffold.rs) and the older overload's: the body measured in a Box with no minimum
-    // size keeps its own size beside a bar, a rail, or nothing.
+    // The NavigationSuiteScaffoldLayout cases (2, 3, 4) of
+    // scaffold_bodies_and_carousel_items_leave_content_its_own_size_as_compose (in kompoz-material3's scaffold.rs) and
+    // the older overload's: the body measured in a Box with no minimum size keeps its own size beside a bar, a rail, or
+    // nothing.
     let which = mutable_state_of(2);
     let w = which.clone();
     let rule = KompozTestRule::with_viewport(

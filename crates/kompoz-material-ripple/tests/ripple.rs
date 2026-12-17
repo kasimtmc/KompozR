@@ -1,7 +1,7 @@
 //! The ripple node, as Compose's material-ripple: ripples spreading from presses and fading once let go, unbounded
 //! ones from the middle, the state layer for hovers and focuses, a source's ripples on another node, inside the
-//! shapes they are drawn in (the C++ Kompoz's ripple tests on Compose's ripple: given through `LocalIndication`, as
-//! the default stays Compose's DefaultDebugIndication; material3's `ripple()`, with its alphas).
+//! shapes they are drawn in (Compose's ripple given through `LocalIndication`, as the default stays Compose's
+//! DefaultDebugIndication; material3's `ripple()`, with its alphas).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -26,7 +26,7 @@ fn material_ripple(bounded: bool, radius: Dp, color: Color) -> Rc<dyn Indication
     named_args!(kompoz_material3::ripple(bounded = bounded, radius = radius, color = color))
 }
 
-/// An indication that isn't a node factory: nothing shown (the C++ `indication = false` given as a local).
+/// An indication that isn't a node factory: nothing shown (`indication = false` given as a local).
 #[derive(PartialEq)]
 struct NoIndication;
 impl Indication for NoIndication {}
@@ -68,13 +68,11 @@ fn mouse_to(rule: &KompozTestRule, p: Offset) {
     rule.on_root().perform_mouse_input(|m| m.move_to(p));
 }
 
-// ---- C++ 23781: ripple_spreads_from_the_press_and_fades_once_let_go -------------------------------------------
+// ---- ripple_spreads_from_the_press_and_fades_once_let_go ------------------------------------------------------
 
 fn ripple_spreads_from_the_press_and_fades_once_let_go() {
-    // C++'s ripple_spreads_from_the_press_and_fades_once_let_go with LocalIndication providing the ripple. Compose's
-    // numbers where they differ: a bounded ripple spreads 10 dp past the corners (C++: to them); a keyboard focus
-    // shows the state layer's circle too (C++ drew a focus ring); C++'s flat StateLayer kind has no Compose
-    // counterpart (left out).
+    // With LocalIndication providing the ripple, Compose's numbers: a bounded ripple spreads 10 dp past the corners;
+    // a keyboard focus shows the state layer's circle too.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         KompozitionLocalProvider(
             &[LocalIndication.provides(material_ripple(true, Dp::Unspecified, Color::Unspecified))],
@@ -89,7 +87,7 @@ fn ripple_spreads_from_the_press_and_fades_once_let_go() {
                             on_click = || {},
                         )
                         .test_tag("sınırsız"));
-                    // (C++'s LocalIndication provides false: Compose's clickable throws for a LocalIndication that isn't
+                    // (A LocalIndication of false: Compose's clickable throws for a LocalIndication that isn't
                     // a node factory, so none given to it)
                     Box(Modifier.size(100.dp()).clickable_indication(None, None, on_click = || {}).test_tag("yok"));
                 });
@@ -164,11 +162,10 @@ fn ripple_spreads_from_the_press_and_fades_once_let_go() {
     rule.wait_for_idle();
 }
 
-// ---- C++ 31574: unbounded_indications_hover_in_a_circle_of_their_radius ----------------------------------------
+// ---- unbounded_indications_hover_in_a_circle_of_their_radius ---------------------------------------------------
 
 fn unbounded_indications_hover_in_a_circle_of_their_radius() {
-    // C++'s unbounded_indications_hover_in_a_circle_of_their_radius. Compose's: an unbounded one with no radius
-    // hovers in a circle reaching its corners (C++: one over its bounds).
+    // Compose's: an unbounded one with no radius hovers in a circle reaching its corners.
     let source = MutableInteractionSource::new();
     let s = source.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -207,12 +204,12 @@ fn unbounded_indications_hover_in_a_circle_of_their_radius() {
     assert!(near(over[0].0.center().x, wide.center().x, 0.01) && near(over[0].0.center().y, wide.center().y, 0.01));
 }
 
-// ---- C++ 27018: indication_shows_a_sources_ripple_on_another_node ----------------------------------------------
+// ---- indication_shows_a_sources_ripple_on_another_node ---------------------------------------------------------
 
 fn indication_shows_a_sources_ripple_on_another_node() {
-    // C++'s indication_shows_a_sources_ripple_on_another_node (its debug-indication half is kompoz-foundation's
-    // clickable.rs): a press on the area shows the ripple on the icon, in its color. Compose's: the hover layer is
-    // the bounded ripple's circle, to the corners and 10 dp further (clipped to the icon; C++: the icon's width).
+    // (The debug-indication half is in kompoz-foundation's clickable.rs.) A press on the area shows the ripple on the
+    // icon, in its color. Compose's: the hover layer is the bounded ripple's circle, to the corners and 10 dp further
+    // (clipped to the icon).
     let source = MutableInteractionSource::new();
     let s = source.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -265,15 +262,12 @@ fn indication_shows_a_sources_ripple_on_another_node() {
     assert!(near(last_color.red(), 1.0, 0.001) && last_color.green() == 0.0 && last_color.blue() == 0.0);
 }
 
-// ---- C++ 18455 and 20364: their ripple halves ------------------------------------------------------------------
+// ---- shapes' clips, their ripple halves ------------------------------------------------------------------------
 
 fn ripples_keep_to_the_clip_they_are_drawn_in() {
-    // C++'s shapes_with_corners_of_their_own_reach_the_canvas_mirrored_in_rtl and
-    // outline_shapes_fill_stroke_clip_shadow_and_ripple, their ripple halves (the canvas halves are
-    // kompoz-foundation's draw.rs): a ripple under a shape's clip is drawn inside it (and its own bounds' clip); a
-    // ripple shown by `indication` under a graphics layer's clip, right to left, is inside the layer's. As Compose's,
-    // a ripple isn't clipped to a background's shape (C++ clipped it to the outline it was drawn on): only to its
-    // bounds.
+    // The ripple halves (the canvas halves are in kompoz-foundation's draw.rs): a ripple under a shape's clip is drawn
+    // inside it (and its own bounds' clip); a ripple shown by `indication` under a graphics layer's clip, right to
+    // left, is inside the layer's. As Compose's, a ripple isn't clipped to a background's shape: only to its bounds.
     let tab = RoundedCornerShape::new(16.0, 8.0, 0.0, 4.0);
     let triangle = GenericShape(|p, s, _| {
         p.move_to(s.width / 2.0, 0.0);

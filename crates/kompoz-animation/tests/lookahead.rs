@@ -1,5 +1,5 @@
-//! Approach layouts animated to their lookahead size with a DeferredTargetAnimation: the C++ Kompoz's
-//! approach_layout_approaches_the_lookahead_size, and DeferredTargetAnimation as Compose has it.
+//! Approach layouts animated to their lookahead size with a DeferredTargetAnimation, and DeferredTargetAnimation as
+//! Compose has it.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -37,7 +37,7 @@ fn measured_at(s: &ApproachMeasureScope, m: &dyn Measurable, size: IntSize) -> M
 }
 
 fn approach_layout_approaches_the_lookahead_size() {
-    // C++'s approach_layout_approaches_the_lookahead_size. Adapted: approach layouts outside a LookaheadScope are
+    // Adapted: approach layouts outside a LookaheadScope are
     // lookahead roots of their own, as Compose's; DeferredTargetAnimation as Compose's (its converter given, its spec
     // at `update_target`; `pending_target` the last target given, not none once idle); the tag of the one bigger
     // than it may be goes before its size (its node's bounds: Compose's semantics bounds are its coordinator's).

@@ -1,4 +1,4 @@
-//! compose-ratingbar's RatingBar: the C++ Kompoz's test by name (kompoz_tests.cpp).
+//! compose-ratingbar's RatingBar: its test.
 
 #![allow(non_snake_case)]
 
@@ -31,7 +31,7 @@ fn tap_at(rule: &KompozTestRule, p: Offset) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: a finger drag in 10 moves that holds still before lifting.
+/// A slow drag: a finger in 10 moves that holds still before lifting.
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset) {
     rule.host().pointer_down(from, -1, 0, PointerType::Touch);
     for i in 1..=10 {
@@ -120,7 +120,7 @@ fn rating_bar_rates_by_presses_and_drags_and_shows_fractions() {
     rule.on_node_with_tag("puan").perform_click(); // (its middle: 104 dp, the third star's first half)
     assert!(rating.get() == 2.5 && *changed.borrow().last().unwrap() == 2.5, "{}", rating.get());
     // To accessibility services: a slider of 0 to 5 by halves, set to the nearest half (as Compose's Slider: no
-    // role of its own, its range and its set-progress action; the C++ Kompoz gave it a Slider role Compose lacks).
+    // role of its own, its range and its set-progress action).
     let node = rule.on_node_with_tag("puan").fetch_semantics_node();
     let config = node.config();
     assert_eq!(config.get(SemanticsProperties::Role), None);

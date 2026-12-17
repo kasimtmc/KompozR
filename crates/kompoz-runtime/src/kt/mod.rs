@@ -1,12 +1,12 @@
-//! Kotlin's standard library as the Kotlin syntax (`kompoz! { … }`) needs it — what C++ Kompoz's `kotlin.hpp` is to
-//! kompozc — with Kotlin's meanings where Rust's differ: values written as Kotlin writes them ([`KtToString`],
-//! [`template!`]: `"3.0"`, `[a, b]`, `null`), `by` delegates ([`KtDelegate`]), ranges ([`range_to`], [`until`],
-//! [`down_to`], [`step`], [`is_in`]), strings in UTF-16 units ([`KtStr`], [`KtChar`], [`format()`]),
-//! collections ([`list_of`], [`KtList`], [`KtMutableList`], [`KtMap`], [`KtMapExt`]), nullables ([`safe`],
-//! [`elvis`], [`not_null`]), scope functions ([`KtScope`]), numbers and `kotlin.math` ([`KtNumber`], [`KtFloat`]),
-//! a Rust `Result` as Kotlin's `Result` ([`KtResult`]: `getOrThrow()`, …), casts ([`KtAs`]: `as`, `as?`), [`require`],
-//! [`check`], [`error`]; and the JVM classes Kotlin/JVM code dates and times with ([`java_time`], [`java_util`]'s
-//! `Calendar`, `Date`, `TimeZone` and `Locale`, [`java_text`]'s `SimpleDateFormat`: CLDR's data through ICU4X).
+//! Kotlin's standard library as the Kotlin syntax (`kompoz! { … }`) needs it, with Kotlin's meanings where Rust's
+//! differ: values written as Kotlin writes them ([`KtToString`], [`template!`]: `"3.0"`, `[a, b]`, `null`), `by`
+//! delegates ([`KtDelegate`]), ranges ([`range_to`], [`until`], [`down_to`], [`step`], [`is_in`]), strings in UTF-16
+//! units ([`KtStr`], [`KtChar`], [`format()`]), collections ([`list_of`], [`KtList`], [`KtMutableList`], [`KtMap`],
+//! [`KtMapExt`]), nullables ([`safe`], [`elvis`], [`not_null`]), scope functions ([`KtScope`]), numbers and
+//! `kotlin.math` ([`KtNumber`], [`KtFloat`]), a Rust `Result` as Kotlin's `Result` ([`KtResult`]: `getOrThrow()`, …),
+//! casts ([`KtAs`]: `as`, `as?`), [`require`], [`check`], [`error`]; and the JVM classes Kotlin/JVM code dates and
+//! times with ([`java_time`], [`java_util`]'s `Calendar`, `Date`, `TimeZone` and `Locale`, [`java_text`]'s
+//! `SimpleDateFormat`: CLDR's data through ICU4X).
 //!
 //! Kotlin's exceptions are panics whose message is what Kotlin's `toString()` of the exception says
 //! (`IllegalStateException: Check failed.`), at the caller's line (`#[track_caller]`); Kotlin's `try` catches them

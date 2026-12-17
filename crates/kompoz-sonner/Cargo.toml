@@ -23,7 +23,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's toaster test (toaster_shows_updates_and_dismisses_toasts), one thread, in sequence.
+# The toaster test (toaster_shows_updates_and_dismisses_toasts), one thread, in sequence.
 [[test]]
 name = "toaster"
 harness = false
