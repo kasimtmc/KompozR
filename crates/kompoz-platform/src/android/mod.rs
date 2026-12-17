@@ -174,7 +174,7 @@ pub(crate) fn log_error(message: &str) {
 /// expressions evaluated then). Nothing on other targets, so the same crate builds its desktop program beside it.
 ///
 /// ```text
-/// kompoz::android_app!(App::new("Kompoz Showcase"), showcase::ShowcaseApp);
+/// kompoz::android_app!(App::new("KompozR Showcase"), showcase::ShowcaseApp);
 /// ```
 ///
 /// The library's name is the activity's to load: the manifest's `dev.kompozr.library` meta-data (KompozActivity's

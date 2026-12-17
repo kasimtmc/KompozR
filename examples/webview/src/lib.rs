@@ -44,7 +44,7 @@ impl IJsMessageHandler for Greet {
     fn handle(&self, message: JsMessage, _: Option<WebViewNavigator>, callback: Rc<dyn Fn(String)>) {
         let params = kompoz::webview::json::JsonValue::parse(&message.params).ok();
         let said = params.as_ref().and_then(|p| p.get("message")).and_then(|m| m.as_str()).unwrap_or("").to_string();
-        callback(format!("Kompoz: {said}"));
+        callback(format!("KompozR: {said}"));
     }
 }
 
@@ -109,7 +109,7 @@ async fn steps(
          function (r) { document.title = 'cb:' + r; }); 1",
     )
     .await?;
-    until("the bridge's answer", title("cb:Kompoz: merhaba")).await?;
+    until("the bridge's answer", title("cb:KompozR: merhaba")).await?;
     say("the JS bridge both ways");
     // (on the web: the tab's session history as the engine's loads, back and forward begin — they add nothing to it,
     // the browser's back button staying the app's)
