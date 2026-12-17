@@ -391,6 +391,8 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   `WindowMinSize.Unset` leaves it alone.
 - `Modifier.minimumTargetSize()`: at least 48 dp under a finger and 24 dp under a mouse (the last pointer seen decides,
   or the policy's `input`). `Modifier.readableWidth(maxCharacters = 75)`: no wider than that many characters.
+- A text that wraps to another line as it changes (a status that grows) makes what is below it jump; `SmoothText { … }`
+  makes it glide instead (part 5, "Text that changes smoothly").
 - While a window is resized by hand the frames keep up: on Wayland each size's frame is drawn before it is shown, on
   X11 the window manager waits for it (`_NET_WM_SYNC_REQUEST`), on macOS a frame is drawn during the live resize and
   the old one isn't stretched, on Windows a frame is drawn for each size inside the resize loop.

@@ -399,4 +399,4 @@ pub fn ExpandingCard() {
 }
 ```
 
-All of Compose's animation is there: `Animatable`, `updateTransition` and `rememberInfiniteTransition`, springs, tweens, keyframes and decay, `AnimatedContent`, `Crossfade`, `animateContentSize`, shared elements (`SharedTransitionLayout`), animated vector drawables. Animations run on the frame clock, so tests step them frame by frame (part 12).
+All of Compose's animation is there: `Animatable`, `updateTransition` and `rememberInfiniteTransition`, springs, tweens, keyframes and decay, `AnimatedContent`, `Crossfade`, `animateContentSize` (and KompozR's own `animateContentHeight`, which texts under a `SmoothText` use: part 5), shared elements (`SharedTransitionLayout`), animated vector drawables. Animations run on the frame clock, so tests step them frame by frame (part 12).

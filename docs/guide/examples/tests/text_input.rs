@@ -1,5 +1,5 @@
-//! The text-and-input part: styled text (spans, one line with an ellipsis) and a text field; each in Kotlin's syntax
-//! and in Rust, composed headless, typed into.
+//! The text-and-input part: styled text (spans, one line with an ellipsis), a text that changes smoothly
+//! (SmoothText) and a text field; each in Kotlin's syntax and in Rust, composed headless, typed into.
 
 #![allow(non_snake_case)]
 
@@ -10,10 +10,13 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kt/text_input/styled.kt");
     kompoz_file!("kt/text_input/field.kt");
+    kompoz_file!("kt/text_input/smooth.kt");
 }
 
 #[path = "../rs/text_input/field.rs"]
 mod field;
+#[path = "../rs/text_input/smooth.rs"]
+mod smooth;
 #[path = "../rs/text_input/styled.rs"]
 mod styled;
 
@@ -56,4 +59,35 @@ fn field_rust() {
     name_field(kompozable_lambda!(|| MaterialTheme(content = || field::NameField())));
 }
 
-guide_examples::checks!(styled_kotlin, styled_rust, field_kotlin, field_rust);
+const SLOW: &str = "Sent 3 of 10 · the connection is slow, this may take a while";
+
+fn sync_status(status: impl Fn(MutableState<i32>, MutableState<bool>) -> KompozTestRule) {
+    let (sent, slow) = (mutable_state_of(3), mutable_state_of(false));
+    let rule = status(sent.clone(), slow.clone());
+    rule.on_node_with_text("Sent 3 of 10").assert_exists();
+    // (the text below it: where it is shows the status's height)
+    let below = |rule: &KompozTestRule| rule.on_node_with_text("Syncing").get_unclipped_bounds_in_root().top;
+    let before = below(&rule);
+    // (the clock by hand: the check on the way sees the text gliding)
+    rule.main_clock().set_auto_advance(false);
+    slow.set(true);
+    rule.advance_time_by(64);
+    rule.on_node_with_text(SLOW).assert_exists();
+    let on_the_way = below(&rule);
+    assert!(on_the_way > before, "{on_the_way} after {before}");
+    rule.main_clock().set_auto_advance(true);
+    rule.wait_for_idle();
+    let after = below(&rule);
+    assert!(after > on_the_way, "{after} after {on_the_way}");
+    sent.set(10);
+    rule.on_node_with_text("Done").assert_exists();
+}
+
+fn smooth_kotlin() {
+    sync_status(|n, s| KompozTestRule::new(kompozable_lambda!(move || kotlin::SyncStatus(n.get(), 10, s.get()))));
+}
+fn smooth_rust() {
+    sync_status(|n, s| KompozTestRule::new(kompozable_lambda!(move || smooth::SyncStatus(n.get(), 10, s.get()))));
+}
+
+guide_examples::checks!(styled_kotlin, styled_rust, smooth_kotlin, smooth_rust, field_kotlin, field_rust);

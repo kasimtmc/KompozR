@@ -64,6 +64,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The showcase's "Akıcı ölçekleme" section and the guide's "Smooth scaling" (layout). The showcase scales smoothly
   as a whole: its window can't be made smaller than its home screen needs, its navigation glides between bar and rail.
 
+### Smooth text transitions
+
+- `SmoothText(transition) { … }` (KompozR's own, in `kompoz-foundation`; Kotlin's `plyg.kompozr.foundation`): every
+  text under it (`BasicText` and so every design system's `Text`, through `LocalTextTransition`) glides to its new
+  height when it wraps to more lines or fewer or its text or size changes, and what is below it moves with it, instead
+  of jumping. `TextTransitionDefaults.standard()` (the height; Material 3's standard spatial spring),
+  `crossfade()` (the old words fading out as the new ones come in; its effects spring), `none()`, and
+  `TextTransition(sizeAnimationSpec, fadeAnimationSpec)`. A change of the room a text has (the window resized) is
+  followed at once, its first layout isn't animated, it is clipped only while it glides, and with animations off
+  (reduced motion, a duration scale of 0) texts change at once.
+- `Modifier.animateContentHeight(animationSpec, alignment)` (KompozR's own, in `kompoz-animation`, on
+  `animateContentSize`'s machinery): only the height animates, only for a change of the content.
+- The showcase's list screen shows its scrolling state in its status line again ("· kayıyor"), the line's wrap on a
+  narrow phone gliding instead of making the list below jump; the "Akıcı ölçekleme" section shows a status that grows
+  to more lines, with and without the crossfade. The guide's "Text that changes smoothly" (text and input).
+
 ### Images decoded smaller
 
 - A PNG (interlaced, 16-bit, palette, transparency and gamma as before) or a WebP (lossy, lossless, with alpha, an

@@ -391,6 +391,8 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   `WindowMinSize.Unset` dokunmaz.
 - `Modifier.minimumTargetSize()`: parmak altında en az 48 dp, fare altında 24 dp (son görülen işaretçi ya da
   politikanın `input`'u belirler). `Modifier.readableWidth(maxCharacters = 75)`: o kadar karakterden geniş olmaz.
+- Değişirken başka bir satıra geçen bir metin (uzayan bir durum yazısı) altındakileri sıçratır; `SmoothText { … }` onun
+  yerine kaymasını sağlar (5. bölüm, "Akıcı değişen metin").
 - Pencere elle boyutlandırılırken kareler yetişir: Wayland'de her boyutun karesi gösterilmeden çizilir, X11'de pencere
   yöneticisi onu bekler (`_NET_WM_SYNC_REQUEST`), macOS'ta canlı boyutlandırma sırasında bir kare çizilir ve eskisi
   gerilmez, Windows'ta boyutlandırma döngüsünün içinde her boyut için bir kare çizilir.

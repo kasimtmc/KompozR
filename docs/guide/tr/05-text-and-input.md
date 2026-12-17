@@ -66,6 +66,70 @@ pub fn Headline(author: String, title: String) {
 
 Bağlantılar (`withLink`, `LinkAnnotation`), satır içi içerik, metni kendiniz çizmek için `TextMeasurer`, kendiliğinden boyutlanan metin ve `SelectionContainer` da vardır.
 
+## Akıcı değişen metin
+
+Sürekli değişen bir metin bir satırdan ikiye geçip geri dönebilir; o zaman altındaki her şey sıçrar. `SmoothText { … }` (KompozR'ın kendisinin; Compose'da yoktur) içindeki her metnin yeni yüksekliğine kayarak geçmesini sağlar, altındakiler de onunla birlikte yumuşakça kayar: bütün uygulama için uygulamanın içeriğinin, yalnızca bir ekran ya da tek bir metin için onların çevresine konur. `SmoothText(TextTransitionDefaults.crossfade())` ayrıca eski sözcükleri yenileri gelirken soldurur; ara sıra değişen bir metne (bir durum yazısına) uyar, her karede değişen bir metne (kaydırmayı izleyen bir sayıya) uymaz, solma onu hep yarı görünür bırakırdı.
+
+<!-- example: kt/text_input/smooth.kt -->
+```kotlin
+package guide.text
+
+import plyg.kompozr.foundation.*
+import plyg.kompozr.graphics.dp
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.*
+import plyg.kompozr.ui.Modifier
+
+@Kompozable
+fun SyncStatus(sent: Int, total: Int, slow: Boolean) {
+    // Every text in SmoothText glides to its new height when it wraps to more lines or back; what is below it
+    // moves with it instead of jumping.
+    SmoothText {
+        Column(modifier = Modifier.width(200.dp)) {
+            Text("Sent $sent of $total${if (slow) " · the connection is slow, this may take a while" else ""}")
+            // This one crossfades its words too: for a text that changes now and then.
+            SmoothText(TextTransitionDefaults.crossfade()) {
+                Text(if (sent == total) "Done" else "Syncing")
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/text_input/smooth.rs -->
+```rust
+use kompoz::prelude::*;
+
+#[kompozable]
+pub fn SyncStatus(sent: i32, total: i32, slow: bool) {
+    // Every text in SmoothText glides to its new height when it wraps to more lines or back; what is below it
+    // moves with it instead of jumping.
+    SmoothText(
+        content = {
+            Column(
+                modifier = Modifier.width(200.dp()),
+                content = {
+                    let note = if slow { " · the connection is slow, this may take a while" } else { "" };
+                    Text(format!("Sent {sent} of {total}{note}"));
+                    // This one crossfades its words too: for a text that changes now and then.
+                    SmoothText(
+                        transition = TextTransitionDefaults::crossfade(),
+                        content = {
+                            Text(if sent == total { "Done" } else { "Syncing" });
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+- Her tasarım sisteminin `Text`'i (ve `BasicText`) için çalışır, çünkü hepsi geçişi `LocalTextTransition`'dan okur. `TextTransitionDefaults.standard()` (varsayılan) yüksekliği kaydırır; `crossfade()` soldurur da; `none()` arayüzün bir bölümünde kapatır. `TextTransition(sizeAnimationSpec = …, fadeAnimationSpec = …)` kendi ayarlarınızı verir. Varsayılanlar Material 3'ün standart hareket düzenidir: yükseklik için uzamsal bir yay (sönüm 0,9, sertlik 700), solma için etki yayı (sertlik 1600).
+- Yalnızca metnin kendi değişimi kayar: metnin sığdığı yer değişince (pencere boyutlandırılınca ya da döndürülünce) hemen izler; böylece pencerenin kenarını sürüklemek doğrudan kalır. İlk yerleşimi canlandırılmaz, yalnızca kayarken kırpılır, animasyonlar kapalıyken de (sistemin azaltılmış hareket ayarı, animasyon süre ölçeği 0) metin hemen değişir.
+- Yükseklik, her yerleşime konabilen `Modifier.animateContentHeight()`'tan gelir (bu da KompozR'ın kendisinin): `animateContentSize`'ın yapacağı gibi, ama yalnızca yüksekliği canlandırır.
+- Animasyonlar ötekiler gibi kare saatinde çalışır; bu yüzden bir sınama onları adım adım ilerletir (12. bölüm).
+
 ## Metin alanları
 
 Metin alanı bir değeri gösterir ve kullanıcının yazdığını geri verir. Kotlin'in `OutlinedTextField(value, onValueChange)`'i Rust'ta `StringOutlinedTextField`'dır; `OutlinedTextField` ve `TextField`, Compose'un yeni alanları gibi bir `TextFieldState` (`rememberTextFieldState()`) alır.
