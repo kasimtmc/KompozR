@@ -399,4 +399,4 @@ pub fn ExpandingCard() {
 }
 ```
 
-Compose'un animasyonunun hepsi vardır: `Animatable`, `updateTransition` ve `rememberInfiniteTransition`, yaylar, tween'ler, anahtar kareler ve sönümlenme, `AnimatedContent`, `Crossfade`, `animateContentSize`, ortak öğeler (`SharedTransitionLayout`), canlandırılmış vektör çizimleri. Animasyonlar kare saatinde çalışır; bu yüzden sınamalar onları kare kare ilerletir (12. bölüm).
+Compose'un animasyonunun hepsi vardır: `Animatable`, `updateTransition` ve `rememberInfiniteTransition`, yaylar, tween'ler, anahtar kareler ve sönümlenme, `AnimatedContent`, `Crossfade`, `animateContentSize` (ve `SmoothText` altındaki metinlerin kullandığı, KompozR'ın kendi `animateContentHeight`'ı: 5. bölüm), ortak öğeler (`SharedTransitionLayout`), canlandırılmış vektör çizimleri. Animasyonlar kare saatinde çalışır; bu yüzden sınamalar onları kare kare ilerletir (12. bölüm).

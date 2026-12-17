@@ -9,9 +9,10 @@
 //! [`gestures::snapping`]), overscroll (Android's stretch: [`overscroll`]), lazy lists and grids ([`lazy`]: `LazyColumn`,
 //! `LazyRow`, `LazyListState`; [`lazy::grid`]: `LazyVerticalGrid`, `LazyHorizontalGrid`; [`lazy::staggeredgrid`];
 //! the `LazyLayout` core: [`lazy::layout`]), pagers ([`pager`]: `HorizontalPager`, `VerticalPager`), and text ([`text`]:
-//! `BasicText` with its links, inline content and auto size; `text::selection`: `SelectionContainer`,
-//! `DisableSelection`; `text::input`: the state-based text field's model — `TextFieldState`, its buffer, undo and
-//! transformations —, keyboard options and actions, key mappings), and Compose for desktop's extras: scrollbars
+//! `BasicText` with its links, inline content and auto size, and KompozR's own `SmoothText` (a text's height gliding as
+//! it wraps differently); `text::selection`: `SelectionContainer`, `DisableSelection`; `text::input`: the state-based
+//! text field's model — `TextFieldState`, its buffer, undo and transformations —, keyboard options and actions, key
+//! mappings), and Compose for desktop's extras: scrollbars
 //! ([`scrollbar`]: `VerticalScrollbar`, `HorizontalScrollbar`; their adapters [`v2`]), context menus
 //! ([`context_menu`]: `ContextMenuArea`; texts' own: [`text::context_menu_area`]), `TooltipArea` ([`tooltip_area`]),
 //! `WindowDraggableArea` ([`window`]), Android's external surfaces ([`external_surface`]: `AndroidExternalSurface`,
@@ -176,8 +177,9 @@ pub mod prelude {
     pub use crate::text::{
         BasicSecureTextField, BasicText, BasicTextField, BasicTextFieldString, BasicTextFieldValue, BasicTextValue,
         DecorationBox, InlineContentMap, InlineTextContent, KeyboardActionScope, KeyboardActions, KeyboardOptions,
-        LocalTextContextMenu, OnTextLayout, StepBased, TextAutoSize, TextAutoSizeDefaults, TextContextMenu,
-        TextContextMenuArea, TextFieldDecorator, TextFieldScrollState, remember_text_field_horizontal_scroll_state,
+        LocalTextContextMenu, LocalTextTransition, OnTextLayout, SmoothText, StepBased, TextAutoSize,
+        TextAutoSizeDefaults, TextContextMenu, TextContextMenuArea, TextFieldDecorator, TextFieldScrollState,
+        TextTransition, TextTransitionDefaults, remember_text_field_horizontal_scroll_state,
         remember_text_field_scroll_state, remember_text_field_vertical_scroll_state,
     };
     pub use crate::tooltip_area::{BoxWithTooltip, TooltipArea, TooltipPlacement};

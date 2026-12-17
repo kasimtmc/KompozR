@@ -12,6 +12,7 @@ use super::modifiers::text_annotated_string::{
 };
 use super::modifiers::text_string_simple::TextStringSimpleElement;
 use super::selection::{LocalSelectionRegistrar, LocalTextSelectionColors, SelectionRegistrarRef, has_selection};
+use super::text_transition::{CrossfadeArgs, LocalTextTransition, TextCrossfade, with_height_animation};
 use kompoz_graphics::{ColorProducer, Constraints, IntOffset, Rect};
 use kompoz_runtime::{
     MutableState, SavedValue, Saver, kompozable, mutable_state_of, remember, remember_keyed,
@@ -67,6 +68,10 @@ impl From<&AnnotatedString> for BasicTextValue {
 ///
 /// `on_text_layout` is called with the latest one given, not compared (as Compose's remembered lambdas): another
 /// closure at each composition doesn't lay the text out again.
+///
+/// Under a [`SmoothText`](super::SmoothText) (KompozR's own) it changes as its [`TextTransition`](super::TextTransition)
+/// says: its height gliding to the new one when it wraps differently or its text or size changes, its old text
+/// maybe fading out as the new one fades in.
 #[kompozable]
 #[allow(clippy::too_many_arguments)]
 pub fn BasicText(
@@ -83,6 +88,24 @@ pub fn BasicText(
     #[default(None)] auto_size: Option<Rc<dyn TextAutoSize>>,
 ) {
     validate_min_max_lines(min_lines, max_lines);
+    // (KompozR's own: under a SmoothText its height glides, its old text maybe fading out)
+    let transition = LocalTextTransition.current();
+    let modifier = with_height_animation(modifier, &transition);
+    if let Some(fade) = transition.fade_animation_spec {
+        let args = CrossfadeArgs {
+            style,
+            on_text_layout,
+            overflow,
+            soft_wrap,
+            max_lines,
+            min_lines,
+            inline_content,
+            color,
+            auto_size,
+        };
+        TextCrossfade(text, modifier, fade, Rc::new(args));
+        return;
+    }
     let selection_controller = remember_selection_controller();
     let font_family_resolver = LocalFontFamilyResolver.current();
     let on_text_layout = remember_on_text_layout(on_text_layout);
