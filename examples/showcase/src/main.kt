@@ -145,7 +145,9 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
 
     val topBar: @Kompozable () -> Unit = {
         TopAppBar(
-            title = { Text("KompozR") },
+            // (one line, cut short where the window is too narrow, as Compose's AppBarSamples have their titles:
+            // without it the title wraps a glyph a line over the actions there, in Compose too)
+            title = { Text("KompozR", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = {
                 IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = "Menü") }
             },
@@ -278,7 +280,7 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
                     for (i in 0 until 4) {
                         val (label, icon) = destinations[i]
                         NavigationSuiteItem(selected = tab == i, onClick = { goTab(i) }, icon = { Icon(icon, contentDescription = null) },
-                                            label = { Text(label) }, navigationSuiteType = navType)
+                                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationSuiteType = navType)
                     }
                 },
                 modifier = Modifier.fillMaxSize(),

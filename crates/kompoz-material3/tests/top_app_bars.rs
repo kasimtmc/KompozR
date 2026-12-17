@@ -53,6 +53,7 @@ tests!(
     top_app_bar_colors_copy_and_their_deprecated_forms,
     top_app_bar_defaults_as_compose,
     a_top_app_bar_s_title_is_a_traversal_group,
+    a_top_app_bar_narrower_than_its_icons_gives_its_title_no_width,
     // (1.6's AppBarSamples)
     simple_top_app_bar,
     simple_top_app_bar_with_adaptive_actions,
@@ -1237,6 +1238,56 @@ fn a_top_app_bar_s_title_is_a_traversal_group() {
     assert_eq!(group_of(&subtitle).map(|g| g.id()), Some(group.id()));
     // (the medium bar's two rows: the shown one's title found once, the hidden one's cleared)
     rule.on_all_nodes_with_text("Orta").assert_count_equals(1);
+}
+
+/// (stage 19, a phone's finding) A bar narrower than its icons (a ~195 dp freeform window: the navigation icon and
+/// three actions): as Compose's TopAppBarMeasurePolicy, the title gets `max(0, width - icons - padding)` — none —,
+/// its text is laid out that wide (a glyph a line, as Android's line breaker breaks a word that doesn't fit) and its
+/// node is no wider; the bar is as tall as the title. A title kept to one line (`maxLines = 1`, ellipsis: the samples'
+/// way) is cut to its zero width, nothing drawn over the actions.
+fn a_top_app_bar_narrower_than_its_icons_gives_its_title_no_width() {
+    for one_line in [false, true] {
+        let lines = Rc::new(Cell::new(0usize));
+        let rule = {
+            let lines = lines.clone();
+            KompozTestRule::with_viewport(
+                kompozable_lambda!(move || {
+                    let lines = lines.clone();
+                    TopAppBar(
+                        title = move || {
+                            let lines = lines.clone();
+                            Text(
+                                "KompozR",
+                                modifier = Modifier.test_tag("başlık"),
+                                max_lines = if one_line { 1 } else { usize::MAX },
+                                overflow = if one_line { TextOverflow::Ellipsis } else { TextOverflow::Clip },
+                                on_text_layout = Some(Rc::new(move |l| lines.set(l.line_count()))),
+                            );
+                        },
+                        navigation_icon = || MenuButton(),
+                        actions = || {
+                            FavoriteButton();
+                            FavoriteButton();
+                            FavoriteButton();
+                        },
+                        modifier = Modifier.test_tag("çubuk"),
+                    );
+                }),
+                IntSize::new(195, 800),
+            )
+        };
+        let title = bounds(&rule, "başlık");
+        assert!(near(title.width(), 0.0), "the title's width: {title:?}");
+        let bar = bounds(&rule, "çubuk");
+        if one_line {
+            assert_eq!(lines.get(), 1);
+            assert!(near(bar.height(), 64.0), "{bar:?}");
+        } else {
+            assert_eq!(lines.get(), "KompozR".len(), "a glyph a line");
+            // (seven lines of the title style's 28 dp)
+            assert!(near(bar.height(), 7.0 * 28.0), "{bar:?}");
+        }
+    }
 }
 
 // ---- 1.6's samples ---------------------------------------------------------------------------------------------

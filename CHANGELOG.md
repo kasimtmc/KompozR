@@ -252,6 +252,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   its play / pause button is the media session's (Android kept the window's earlier toggle, with a stale icon).
 - A paused video's picture shows again in a surface made anew (the page's after picture-in-picture: black before,
   until it played): the video output keeps the decoder's frame showing now for it.
+- Showcase: the app bar's title and the navigation's labels stay on one line, cut short in a very narrow window (as
+  Compose's samples have them; KompozR, as Compose, wrapped them a glyph a line there, the title over the actions).
 
 ### Notifications and long jobs
 
