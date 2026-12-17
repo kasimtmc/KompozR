@@ -245,6 +245,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   for the keyboard (Android restores it as it was).
 - Showcase: a storage volume's line leaves out what the platform doesn't say (Android has no file system type:
   "/storage/emulated/0 ·  · Mounted" before).
+- Android: the app's id (`app_id()`: the secret store's default service, a later launch's first argument) is its
+  package name, not the process's program, `app_process64`.
 
 ### Notifications and long jobs
 

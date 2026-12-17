@@ -445,6 +445,17 @@ mod java {
         if STARTED.swap(true, Ordering::AcqRel) {
             return;
         }
+        // (The app's id: its package name, what Android knows it by — the process's program is app_process64,
+        // which `app_id()` fell back to. The secret store's default service, a later launch's first argument.)
+        let package = env
+            .class_of(context)
+            .and_then(|class| env.method(&class, c"getPackageName", c"()Ljava/lang/String;"))
+            .and_then(|method| env.call_object(context, method, &[]))
+            .and_then(|name| env.string(name.object()));
+        match package {
+            Some(package) => crate::system::set_app_id(Some(&package)),
+            None => log_error("kompoz: the app's package name couldn't be read: its id is the program's name"),
+        }
         // The APK's assets, where a path isn't a file (a `content://` URI's bytes from its provider).
         let assets_ref = env.new_global(assets);
         // (the MediaCodec engine's `asset:///` media: read through the same manager)

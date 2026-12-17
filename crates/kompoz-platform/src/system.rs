@@ -30,7 +30,9 @@ static APP_ID: RwLock<Option<String>> = RwLock::new(None);
 /// The app's id (reverse DNS, `dev.kompozr.showcase`; else the program's name): what the desktop knows the app's
 /// windows by — Wayland's app_id, X11's WM_CLASS, Windows' AppUserModelID, the macOS log's subsystem —, matching its
 /// packages' (the desktop entry's name and `StartupWMClass`, the Flatpak's id, the bundle's identifier). Set as the
-/// app starts ([`App::id`](crate::App::id), `kompoz::app_id!()`); before that, what it would be without one.
+/// app starts ([`App::id`](crate::App::id), `kompoz::app_id!()`); before that, what it would be without one. On
+/// Android, the app's package name (`Context.getPackageName()`, set as the process's runtime starts: the program
+/// there is `app_process64`).
 pub fn app_id() -> String {
     if let Some(id) = &*APP_ID.read().unwrap_or_else(|e| e.into_inner()) {
         return id.clone();

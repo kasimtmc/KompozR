@@ -163,6 +163,7 @@ impl Running {
         let made = entry();
         let mut config = made.config;
         config.args = vec![config.title.clone()]; // (the process's are app_process's)
+        crate::system::set_app_name(&config.title); // (its id is the package's: the runtime's start set it)
         let core = made.content.core(AndroidPlatform::new(shared.clone()), &config);
         let running = Running {
             core,
