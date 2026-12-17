@@ -27,6 +27,7 @@ name = "KompozR Showcase"
 id = "dev.kompozr.showcase"
 summary = "Every KompozR component in one app"
 developer = "KompozR"
+maintainer = "Kasim Atmaca <kasim.atmaca@proton.me>"
 icons = ["windows/icon-16.png", "windows/icon-32.png", "windows/icon-48.png", "windows/icon-256.png"]
 categories = ["Development", "GUIDesigner"]
 licenses = ["fonts/OFL.txt"]
