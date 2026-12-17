@@ -496,8 +496,61 @@ fn lookahead_animation_visual_debugging_outlines_animations() {
     assert!(outlined(&canvas, inactive).is_empty() && outlined(&canvas, own).is_empty());
 }
 
+fn animate_content_height_glides_the_height_only_and_follows_a_change_of_room_at_once() {
+    // KompozR's own: the height glides to the content's, the width follows at once; the content placed by the
+    // vertical alignment, clipped only while it glides; a change of the room it is given is followed at once.
+    let tall = mutable_state_of(false);
+    let wide = mutable_state_of(false);
+    let room = mutable_state_of(200);
+    let (t, w, r) = (tall.clone(), wide.clone(), room.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (t, w, r) = (t.clone(), w.clone(), r.clone());
+        let spec: Arc<dyn FiniteAnimationSpec<IntSize>> = Arc::new(linear::<IntSize>(160));
+        Column(move || {
+            let (t, w) = (t.clone(), w.clone());
+            Box(
+                modifier = Modifier
+                    .width_in(max = r.get().dp())
+                    .test_tag("kutu")
+                    .animate_content_height(animation_spec = spec.clone(), alignment = Alignment::Bottom),
+                content = move || {
+                    let width = if w.get() { 100 } else { 50 };
+                    let height = if t.get() { 100 } else { 50 };
+                    Box(modifier = Modifier.width(width.dp()).height(height.dp()).background(Red).test_tag("içerik"));
+                },
+            );
+            Box(Modifier.size(10.dp()).test_tag("alttaki"));
+        });
+    }));
+    rule.main_clock().set_auto_advance(false);
+    rule.advance_frame();
+    assert_eq!(bounds(&rule, "kutu").size(), Size::new(50.0, 50.0));
+    // At rest, not clipped.
+    assert!(rule.draw().clips.is_empty(), "{:?}", rule.draw().clips);
+    tall.set(true);
+    wide.set(true);
+    rule.advance_time_by(80);
+    let outer = bounds(&rule, "kutu");
+    let inner = bounds(&rule, "içerik");
+    assert_eq!(outer.width(), 100.0, "the width at once");
+    assert!(outer.height() > 55.0 && outer.height() < 95.0, "{outer:?}");
+    assert_eq!(bounds(&rule, "alttaki").top, outer.bottom, "what is below moves with it");
+    assert!(near(inner.bottom, outer.bottom, 0.5), "bottom: {inner:?} in {outer:?}");
+    let canvas = rule.draw();
+    assert!(canvas.clips.iter().any(|c| near(c.height(), outer.height(), 0.5)), "{:?}", canvas.clips);
+    settle(&rule);
+    assert_eq!(bounds(&rule, "kutu").size(), Size::new(100.0, 100.0));
+    assert!(rule.draw().clips.is_empty(), "{:?}", rule.draw().clips);
+    // The room it is given changes: at once (a 100 wide content in 60: its box 60 wide, as tall at once).
+    tall.set(false);
+    room.set(60);
+    rule.advance_frame();
+    assert_eq!(bounds(&rule, "kutu").height(), 50.0);
+}
+
 tests!(
     animate_content_size_follows_the_content,
+    animate_content_height_glides_the_height_only_and_follows_a_change_of_room_at_once,
     animate_content_size_tells_where_it_started_and_aligns_its_content,
     animate_content_size_in_a_lookahead_scope_goes_to_the_lookahead_size,
     double_measured_children_settle,
