@@ -8,7 +8,8 @@ Kotlin yazımıyla. Kararlarını kendi amacına göre verir; davranışta başv
 
 **Amaç (kullanıcı, 2026-12-15):** KompozR'ı en kolay projeye katılan, en kolay derlenen, en geliştirici dostu uygulama
 geliştirme platformu yapmak. Her tasarım kararı buna göre ölçülür: geliştirici eklemediği hiçbir şeyi derlemez, beklemez,
-taşımaz; katmak, yazmak, derlemek, çalıştırmak hiçbir adımda darboğaz olmaz (ayrıntı: 20. aşama).
+taşımaz; katmak, yazmak, derlemek, çalıştırmak hiçbir adımda darboğaz olmaz (ayrıntı: 1. bölümdeki geliştirici
+deneyimi ve sürümleme ilkeleri, 20. ve 22. aşamalar).
 
 ## 1. Kararlar (2026-11-14)
 
@@ -72,10 +73,15 @@ az bir ara sürüm boyunca "kullanımdan kalkacak" diye işaretlenir; araçlar u
 
 ## 2. Paket yapısı (Cargo çalışma alanı)
 
-Compose'un modül ayrımı izlenir; Compose bilen biri neyin nerede olduğunu tahmin edebilsin.
+Compose'un modül ayrımı izlenir; Compose bilen biri neyin nerede olduğunu tahmin edebilsin. Aşağıdaki liste
+ilk tasarımdır; bugün bunlara medya, çözücü, WebView, FileKit, ikon, QR ve küçük bileşen paketleri eklendi
+(`crates/`). 20. aşamada paketler çekirdek ve eklenti kütüphaneleri olarak yeniden düzenlenir (1. bölümdeki
+ilkeler): `kompoz` şemsiye paketi o zaman her şeyi değil, ince varsayılanda yalnız çekirdeği dışa verir, öbürleri
+özellik olarak açılır; `kompoz-platform`'un medya, WebView ve çekirdek dışı platform hizmetleri kendi
+kütüphanelerine taşınır; Material 3'ün simgeleri ayrı ikon paketlerindedir.
 
 ```
-kompoz                  şemsiye paket: her şeyi dışa verir, `use kompoz::prelude::*`
+kompoz                  şemsiye paket, `use kompoz::prelude::*` (20. aşamada: ince varsayılan = çekirdek)
 kompoz-runtime          anlık görüntüler (MVCC), yuva tablosu, oluşturucu, yeniden başlatma kapsamları, remember,
                         etkiler, KompozitionLocal, rememberSaveable, derivedStateOf, durum listeleri/haritaları
 kompoz-coroutines       kendi yürütücümüz (kare saatine bağlı), Job ve yapılandırılmış eşzamanlılık, delay,
@@ -129,15 +135,10 @@ docs/guide/{en,tr}      rehber, iki dilde
 - **Modifier.** Compose'daki gibi düğüm temelli (`Modifier.Node`); zincirde değişmeyen düğümler yeniden
   kullanılır.
 
-### Aşama 0'da senin seçeceğin iki şey
+### Aşama 0'da seçilen iki şey
 
-1. **Rust yazımında adlandırma.** Önerim: işlev adları Compose'daki gibi (`Column`, `Text`, `MaterialTheme`),
-   parametre adları Rust'taki gibi (`vertical_arrangement`). Kotlin yazımı zaten Compose'un adlarını birebir verir.
-2. **Rust yazımında adlı ve isteğe bağlı parametreler.** Rust'ta adlı parametre yok. `#[kompozable]` gövdesinde
-   `Column(modifier = m, vertical_arrangement = a, || { … })` geçerli Rust sözdizimi olduğundan makro bunu
-   varsayılanlarla dolu bir çağrıya çevirebilir; makro dışındaki düz Rust kodu için ayrıca bir yol gerekir
-   (seçenek yapısı ya da kurucu zinciri). İki üç biçimi gerçek kodla (Counter + senin Scaffold örneğin) yazıp
-   önüne koyacağım; sen seçeceksin.
+İkisi de karara bağlandı (1. bölüm): Rust yazımında işlev adları Compose'daki gibi, parametre adları Rust'taki gibi;
+adlı ve isteğe bağlı parametreler A biçimiyle (`#[kompozable]` gövdesinde `ad = değer`).
 
 ### Kotlin yazımı nasıl çalışacak
 
@@ -273,7 +274,11 @@ Wayland'de KDE'de layer-shell ile köşede, GNOME'da yeri compositor'ın. *Doğr
 (kullanıcının kararı, 2026-12-15; SDK/NDK sahibi platform hedefinin ön koşulu). İlke (kullanıcı): hiçbir geliştirici projesine
 eklemediği bir bağımlılığın derlenmesini beklemez, onu taşımaz ve uygulamasının boyutuna katlanmaz; KompozR'ı projeye
 katmak, yazmak, derlemek, çalıştırmak ve başarımı hiçbir adımda darboğaz olmaz. Gereken yerde arayüzü olan araçlar
-yazılır: bağımlılık ekleme ve çıkarma, projeye katma, arayüzün görsel testi, önizlemesi ve düzenlenmesi. Bugünkü kod, çekirdeğin ayrı olarak
+yazılır: bağımlılık ekleme ve çıkarma ve projeye katma bu aşamada, desteklenen her geliştirme ortamında; arayüzün
+görsel testi, önizlemesi ve düzenlenmesi 22. aşamada (görsel tasarımcı). Aşamanın içindeki sıra: önce çekirdek ve
+eklenti ayrımı, sürümleme ve uyumluluk, ayrı depoya taşınan `kompoz` aracı ve hazır paket deposu; ölçümler, dil
+sunucusu, bellek güvenliği, dosya bölme, crates.io'ya hazırlık, donanım açıkları ve OpenGL ES 3 bunların üstüne
+kurulur (yeni yapıya sonradan uydurulmasın diye). Bugünkü kod, çekirdeğin ayrı olarak
 var olabileceği biçime getirilir; daha kolay bir yola (yalnız özellik kapıları, "şimdilik yeter" ara çözümleri)
 sapılmaz. Çekirdek: çalışma zamanı, eşyordamlar, grafik, metin, arayüz, foundation, animasyon, yaşam döngüsü ve
 platformun yalnız temeli (pencere, olaylar, GPU, giriş, erişilebilirlik, pano). Medya (motor, çözücüler,
@@ -295,7 +300,9 @@ boyut ve süre bütçesi (aşılırsa CI kırılır). Değişikliğe göre iş s
 dosyalardan paketler, paketlerden bağımlılık grafiği üzerinden etkilenenler bulunur; yalnız onlar derlenip sınanır,
 platform işleri de (macOS, Windows, Android emülatörü, web) yalnız etkilenen paketler o platformun kodunu taşıyorsa
 koşar. Çekirdeğe dokunan değişiklik her şeyi sınar; bir kütüphanenin değişikliği yalnız onu ve ona bağlı olanları.
-Ana dala ve etikete giden her şeyde tam CI yine koşar. Süreler önce ve sonra ölçülür, hedefler yazılır (çekirdek
+Ana dala ve etikete giden her şeyde tam CI yine koşar. Hazır paket deposu (1. bölümdeki karar; `kompoz add`'in Rust dışı parçaları buradan
+gelir): uygulamayı kullananlara sistem kurulumu gerektirmeyen, geliştiricinin seçtiği parçalar (GStreamer parça
+parça, WPE WebKit üç yapıda, libmpv, lavapipe). Süreler önce ve sonra ölçülür, hedefler yazılır (çekirdek
 değişikliği, kütüphane değişikliği, belge değişikliği için ayrı ayrı) ve bütçe gibi denetlenir. Ölçüm önce ve sonra, `-p counter` ile tek başına: derlenen paket sayısı
 (bugün 166), derleme süresi, çalıştırılabilir dosya ve APK boyutu, açılış süresi. İlk karelerin takılmaları (40–58
 ms): profilde boru hattı derleme, glif çizimi, yol bölme ve
@@ -353,13 +360,13 @@ platformlar, istediği izinler, önizleme aracının çektiği görüntüler ve 
 ("projendeki çekirdekle çalışır / çalışmaz"); uyumsuzlukta tek tıkla düzeltme; sürüm kilidi ve internetsiz
 kullanım için önbellek; üçüncü taraf kütüphanelerin kataloğa girmesi için kurallar ve otomatik sınama. *Diğer
 araçlar:* uygulama ikonu üretici, ikon seti tarayıcısı, yazı tipi ekleme, çeviri metinlerinin tablo hâlinde
-düzenlenmesi; şablonlu ve hedef platform seçimli yeni proje sihirbazı; eksik araç zinciri parçalarını söyleyip onayla
-kuran `doctor`. Hepsi desteklenen her geliştirme ortamında aynı kalitede. *Doğrulama:* her ortamda uçtan uca
+düzenlenmesi; 20. aşamadaki `kompoz new` ve `kompoz doctor`'un
+geliştirme ortamlarındaki arayüzü: şablonlu ve hedef platform seçimli yeni proje sihirbazı, eksik araç zinciri
+parçalarını söyleyip onayla kuran kurulum ekranı. Hepsi desteklenen her geliştirme ortamında aynı kalitede. *Doğrulama:* her ortamda uçtan uca
 testler (tasarımcının koda yazdığı değişiklik derlenir ve önizlemeyle aynı görünür), katalogun uyumluluk tablosunun
 CI sonuçlarıyla aynı olması, gerçek projelerle deneme.
 
-**Sonra (sırada, onaylı):** uygulamayı kullananlara sistem kurulumu gerektirmeyen hazır paket deposu (geliştiricinin
-seçimiyle; GStreamer parça parça, WPE WebKit üç yapıda), kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
+**Sonra (sırada, onaylı):** kendi saf Rust HTTP istemcimiz (libcurl yerine; GStreamer'ın
 akış kaynağı ve Media Foundation altında HTTP'den VP9 HDR10+ da onunla), AAC-LC'nin patent durumunun doğrulanması ve
 kendi AAC-LC çözücümüz, kaçınılabilir `unsafe`'in denetimi. Linux'ta HEIC/AVIF (kullanıcının kararı, 2026-12-16): AVIF kendi `kompoz-av1` çözücümüzle açılır (AV1 tek kare resimleri ve AVIF kabı; küçültülerek açma ve Coil'in kesinlik ayarı dahil, diğer platformlardaki gibi); HEIC sonra: HEVC'nin patent durumu netleşene kadar (Access Advance'in SSS'si ücretsiz indirilen yazılım için "genel olarak lisans gerekir" diyor, 2016'daki yazılım istisnası sitelerinde yok; Via LA'nın programını Aralık 2025'te satın aldılar) Linux'ta HEIC'in gömülü küçük resmi gösterilir; kendi HEVC çözücümüz ancak bu soru yanıtlanınca, varsayılan olarak kapalı ve isteğe bağlı bir eklenti olarak yazılır. Windows, macOS, Android ve web'de HEIC/AVIF platformun çözücüsüyle açılmaya devam eder. Kayan yüzeyler (kullanıcının fikri, 2026-12-14): resim içinde resmin bir video özelliği olmaktan çıkıp genel bir "Floating Surface" API'sine dönüşmesi — video oynatıcının PiP penceresi, müzik çaların küçük oynatıcısı, indirmelerin ilerleme penceresi, görüntülü görüşmenin katılımcı penceresi, sistem izleyicisi aynı pencere altyapısını kullanır, içeriği ve etkileşimi uygulama yönetir; aynı anda birden çok kayan yüzey, uygulamaya göre denetimler, birbirini ve önemli içeriği örtmeyen akıllı yerleşim, kullanıcının sabitlemesi, boyutlandırması ve arkaya göndermesi. Platformların sınırları belgelenir (Android'de uygulama başına tek PiP, web'de tek Document PiP, GNOME Wayland'de "her zaman üstte" yok); Wayland'de `xx_pip_v1` kararlı ve varsayılan olunca kullanılır. Direct3D 12 (kullanıcının kararı, 2026-12-15): 19. aşamada Windows'a Direct3D 11 arka ucu geliştiricinin seçebileceği bir seçenek olarak eklenir (varsayılan otomatik seçim); Direct3D 12 ileride bunun yanına ayrı bir seçenek olarak konabilir — Xbox gibi yalnız Direct3D 12 sunan bir hedef ya da yalnız onda olan bir özellik gerektiğinde; seçim arayüzü buna şimdiden uygun kurulur. *Öneri (onaylanmadı):* kendi medya motorumuz
 (GStreamer'sız).
@@ -374,10 +381,12 @@ Ara çözüm olmadan baştan tam kurulan noktalar:
 - İç içe kaydırmada `onPreFling`/`onPostFling`'in Compose'daki gibi askıya alınması.
 - Yeniden oluşturma vurgulayıcısının sayaçlarının 3 saniyede sıfırlanması.
 
-## 6. Senden onay beklediğim noktalar
+## 6. Açık sorular
 
-1. Bu aşama sırası (çekirdekten yukarı; ekranda ilk görüntü Aşama 8'de, Kotlin yazımı Aşama 9'da başlıyor).
-2. "Hepsi bizim" çizgisi: sistem arayüzleri için ince bağlama paketleri kullanmak (2. bölümdeki liste).
-3. GPU arka uçları: Vulkan, Metal, WebGPU; Windows'ta seçilebilir Direct3D 11; eski ve sınırlı donanım için
-   OpenGL ES 3 / WebGL 2 (20. aşama; 2026-12-15 kararı ilk "OpenGL ES yok" kararının yerini aldı).
-4. Kotlin yazımının `.rs` dosyalarında `kompoz! { }` içinde (ve `.kt` dosyalarında) durması.
+Aşama sırası, "hepsi bizim" çizgisi, GPU arka uçları ve Kotlin yazımının yeri onaylandı (1. bölüm). Açık kalanlar:
+
+1. HEVC'nin lisans durumu: Access Advance'e sorulacak; yanıta göre Linux'ta HEIC (Sonra bölümü).
+2. AAC-LC'nin patent durumunun doğrulanması (Sonra bölümü).
+3. Kendi medya motorumuz (GStreamer'sız): öneri, onaylanmadı.
+4. crates.io adları: `kompoz`, `kompozr` ve `kompoz-*` 2026-12-17'de boştu; ilk yayında alınır (yayın her seferinde
+   kullanıcının onayıyla).
