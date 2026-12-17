@@ -1,8 +1,8 @@
 //! The state-based text field's model and its input plumbing (WP2a): `TextFieldState` and `TextFieldBuffer`, the
 //! change list, tracked styles, undo, input and output transformations, the transformed state's offset mapping,
 //! key mappings and the key handler, dead keys, keyboard options and actions, and an input method session
-//! established from a node — the C++ Kompoz's text field tests' model halves (their composable halves are
-//! BasicTextField's, WP2b's) and Compose's behaviour where the two differ.
+//! established from a node — the text field tests' model halves (their composable halves are BasicTextField's,
+//! WP2b's), as Compose behaves.
 //!
 //! The field here is a test node (`ModelField`): what BasicTextField's decorator node will be, minimal — focusable,
 //! its key events to the key handler, its semantics' text actions to the transformed state, an input method session
@@ -397,7 +397,7 @@ fn ctrl_shift() -> KeyModifiers {
 // ---------------------------------------------------------------------------------------------------------------
 // TextFieldBuffer and its change list
 
-/// C++ 20998: a buffer's edits move its selection as Compose's do.
+/// A buffer's edits move its selection as Compose's do.
 fn text_field_buffer_edits_and_moves_the_selection() {
     let mut b = TextFieldBuffer::of(TextFieldCharSequence::new("merhaba dünya", TextRange::at(7), None));
     assert!(b.changes().change_count() == 0 && b.length() == 14);
@@ -423,7 +423,7 @@ fn text_field_buffer_edits_and_moves_the_selection() {
         ("merhaba dünya", TextRange::at(7), "merhaba dünya")
     );
     assert_eq!(b.changes().change_count(), 0);
-    // (C++ clamped a selection out of the text; Compose throws: an assertion here.)
+    // (A selection out of the text: Compose throws, an assertion here.)
     let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut b = TextFieldBuffer::of(TextFieldCharSequence::new("ab", TextRange::Zero, None));
         b.set_selection(TextRange::new(0, 9));
@@ -568,7 +568,7 @@ fn tracked_styles_follow_the_edits() {
 // ---------------------------------------------------------------------------------------------------------------
 // TextFieldState
 
-/// C++ 20976 (its model half): the state holds the text; typing through the input session changes it, the app's
+/// The model half: the state holds the text; typing through the input session changes it, the app's
 /// change tells the input method.
 fn text_field_state_holds_the_text() {
     let state = TextFieldState::new("merhaba");
@@ -584,7 +584,7 @@ fn text_field_state_holds_the_text() {
     assert!(ime.told() > 0 && ime.last().text.is_empty());
 }
 
-/// C++ 21025 (its model half): the selection is kept, the input method follows the app's changes.
+/// The model half: the selection is kept, the input method follows the app's changes.
 fn text_field_state_keeps_its_selection() {
     let state = TextFieldState::new("merhaba");
     let field = Field::new(&state).single_line();
@@ -669,7 +669,7 @@ fn text_field_state_saves_its_text_selection_and_history() {
 // ---------------------------------------------------------------------------------------------------------------
 // Transformations
 
-/// C++ 21258 (its model half, the value-based field's maxLength on a state here): input transformations accept,
+/// The model half (a value-based field's maxLength on a state here): input transformations accept,
 /// change or refuse what is typed, and the input method hears of what they changed.
 fn input_transformations_change_or_refuse_what_is_typed() {
     let code = TextFieldState::new("");
@@ -769,9 +769,9 @@ fn input_transformations_change_or_refuse_what_is_typed() {
     assert_eq!(config.get(SemanticsProperties::MaxTextLength), Some(5));
 }
 
-/// C++ 21077 (its model half): an output transformation formats what is shown; the state keeps the text, offsets
-/// map between the two (the caret kept out of what was inserted), semantics read the formatted text. (Where the
-/// C++ highlighted a selected amount without its "$", Compose's selection keeps to a wedge's start: the "$" in.)
+/// The model half: an output transformation formats what is shown; the state keeps the text, offsets map
+/// between the two (the caret kept out of what was inserted), semantics read the formatted text. (Compose's
+/// selection keeps to a wedge's start: a selected amount's "$" in.)
 fn output_transformation_formats_what_is_shown() {
     let phone = TextFieldState::new("5551234567");
     let amount = TextFieldState::new("250");
@@ -899,8 +899,8 @@ fn UndoStatus(state: TextFieldState) {
     Text(format!("{} {}", undo.can_undo(), undo.can_redo()), modifier = Modifier.test_tag("durum"));
 }
 
-/// C++ 21169, Compose's rules: typing goes into one step while it goes on (Compose doesn't split at words: the
-/// C++ did), a line break is a step of its own and so is what comes after it, an edit in code is a step of its
+/// Undo by Compose's rules: typing goes into one step while it goes on (Compose doesn't split at words), a
+/// line break is a step of its own and so is what comes after it, an edit in code is a step of its
 /// own and drops what could be redone; Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z.
 fn text_field_state_undoes_typing_a_run_at_a_time() {
     let state = TextFieldState::new("");
@@ -989,7 +989,7 @@ fn text_field_state_undoes_typing_a_run_at_a_time() {
     assert_eq!(state.text(), "aü");
 }
 
-/// C++ 11229 and 11286 (their state halves; the value-based field's are WP2c's): the selection comes back with
+/// The state halves (the value-based field's are WP2c's): the selection comes back with
 /// the text undone, typed where the undone edit was; an undo isn't an edit as the user — the field's input
 /// transformation doesn't see it (Compose's `editWithNoSideEffects`), so a field refusing an empty text still
 /// undoes to one.
@@ -1026,7 +1026,7 @@ fn undo_brings_the_selection_back_and_skips_the_input_transformation() {
 // ---------------------------------------------------------------------------------------------------------------
 // Typing through the input session and keys
 
-/// C++ 735 (its state half): UTF-8 typed and deleted whole; two inputs before a recomposition both kept; an emoji
+/// The state half: UTF-8 typed and deleted whole; two inputs before a recomposition both kept; an emoji
 /// sequence deleted whole by Backspace, a flag stepped over by an arrow.
 fn typing_goes_through_the_input_session_in_utf8() {
     let state = TextFieldState::new("");
@@ -1052,7 +1052,7 @@ fn typing_goes_through_the_input_session_in_utf8() {
     assert_eq!(state.selection(), TextRange::at(1));
 }
 
-/// C++ 794 (its state half): an input method composing, then committing its correction; Backspace at the caret.
+/// The state half: an input method composing, then committing its correction; Backspace at the caret.
 fn input_method_compositions_and_corrections() {
     let state = TextFieldState::new("");
     let (rule, ime) = rule_with(vec![Field::new(&state).config()]);
@@ -1095,7 +1095,7 @@ fn input_method_compositions_and_corrections() {
     let _ = ime;
 }
 
-/// C++ 813 (its state half): a caret moved by the input method changes no text (no undo step); text typed and
+/// The state half: a caret moved by the input method changes no text (no undo step); text typed and
 /// taken back before a frame is two changes, both heard.
 fn only_text_changes_are_text_changes() {
     let state = TextFieldState::new("kalem");
@@ -1121,7 +1121,7 @@ fn only_text_changes_are_text_changes() {
     );
 }
 
-/// C++ 1452 (its model half): the input method's own edits aren't echoed back to it, the app's are; Enter in a
+/// The model half: the input method's own edits aren't echoed back to it, the app's are; Enter in a
 /// single-line field submits; the software keyboard controller shows the input method again (what tapping a
 /// focused field does), and so does the D-pad's center.
 fn app_side_changes_resync_the_input_method() {
@@ -1162,7 +1162,7 @@ fn app_side_changes_resync_the_input_method() {
     assert_eq!(shows(), before + 2);
 }
 
-/// C++ 11138: editing keys, the selection and the clipboard.
+/// Editing keys, the selection and the clipboard.
 fn editing_keys_selection_and_clipboard() {
     let state = TextFieldState::new("abcdef");
     let (rule, ime) = rule_with(vec![Field::new(&state).config()]);
@@ -1193,10 +1193,10 @@ fn editing_keys_selection_and_clipboard() {
     assert!(!rule.host().key_up(Key::DirectionRight, NONE));
 }
 
-/// C++ 11170: Compose's key mapping (Ctrl, not macOS) by words and paragraphs; a read-only field takes no edit.
-/// Words are the layout's (Compose's `getWordBoundary`: Android's WordBoundary, punctuation a word of its own):
-/// where the C++ (as Compose desktop's ICU boundaries) stepped over ", " with the word before it, Ctrl+arrows stop
-/// at the comma and Ctrl+Backspace takes it alone.
+/// Compose's key mapping (Ctrl, not macOS) by words and paragraphs; a read-only field takes no edit. Words are
+/// the layout's (Compose's `getWordBoundary`: Android's WordBoundary, punctuation a word of its own, where Compose
+/// desktop's ICU boundaries step over ", " with the word before it): Ctrl+arrows stop at the comma and
+/// Ctrl+Backspace takes it alone.
 fn editing_keys_go_by_words_and_paragraphs() {
     let line = TextFieldState::new("bir iki, üç");
     let lines = TextFieldState::new("a\nbc\nd");

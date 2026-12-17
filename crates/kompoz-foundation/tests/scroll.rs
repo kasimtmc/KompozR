@@ -1,7 +1,7 @@
-//! Scrolling: `ScrollState` with `vertical_scroll` and `horizontal_scroll`, `scrollable` and `scrollable_area`,
-//! drags, flings along Android's spline, the mouse wheel and a trackpad, nested scrolling, Page Up and Down,
-//! accessibility's scrolls, bringing into view (requesters, the focus, `BringIntoViewSpec`), clipping — the C++
-//! Kompoz's scroll tests (survey B) and Compose's behaviour where the two differ. Numbers in px (density 1).
+//! Scrolling: `ScrollState` with `vertical_scroll` and `horizontal_scroll`, `scrollable` and `scrollable_area`, drags,
+//! flings along Android's spline, the mouse wheel and a trackpad, nested scrolling, Page Up and Down, accessibility's
+//! scrolls, bringing into view (requesters, the focus, `BringIntoViewSpec`), clipping — as Compose behaves. Numbers in
+//! px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -31,7 +31,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -44,7 +44,7 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: the same, held 200 ms before letting go (no fling).
+/// A slow drag: a swipe held 200 ms before letting go (no fling).
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -71,7 +71,7 @@ fn Boxes(n: i32, size: f32, prefix: &'static str) {
 }
 
 fn vertical_scroll_moves_content() {
-    // C++ 1502: a notch of the wheel scrolls; the boxes move up by the value.
+    // A notch of the wheel scrolls; the boxes move up by the value.
     let scroll = ScrollState::new(0);
     let s = scroll.clone();
     let rule = KompozTestRule::with_viewport(
@@ -94,7 +94,7 @@ fn vertical_scroll_moves_content() {
 }
 
 fn horizontal_scroll_modifier() {
-    // C++ 2112: a swipe left scrolls a row.
+    // A swipe left scrolls a row.
     let scroll = ScrollState::new(0);
     let s = scroll.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -116,7 +116,7 @@ fn horizontal_scroll_modifier() {
 }
 
 fn scroll_state_animates_to_a_value() {
-    // C++ 12864: animate_scroll_to animates, only as far as it goes; a newer one takes over; a finger stops it
+    // `animate_scroll_to` animates, only as far as it goes; a newer one takes over; a finger stops it
     // and flings on from there.
     let scroll = ScrollState::new(0);
     let scope: Rc<RefCell<Option<CoroutineScope>>> = Rc::new(RefCell::new(None));
@@ -186,7 +186,7 @@ fn is_focused(rule: &KompozTestRule, tag: &str) -> bool {
     rule.host().focused_node().is_some_and(|f| Rc::ptr_eq(&f, node.layout_node()))
 }
 
-/// C++'s `state.scrollTo(value)`: scrolled from code, run until idle.
+/// Scrolls `state` to `value` from code, run until idle.
 fn scroll_to(rule: &KompozTestRule, state: &ScrollState, value: i32) {
     let s = state.clone();
     CoroutineScope::new(rule.host().dispatcher()).launch(async move {
@@ -196,7 +196,7 @@ fn scroll_to(rule: &KompozTestRule, state: &ScrollState, value: i32) {
 }
 
 fn the_mouse_wheel_scrolls_smoothly_as_compose() {
-    // C++ 1952: Compose's MouseWheelScrollingLogic: 64 dp a notch, the first 6 at once, the rest at 1 dp a
+    // Compose's MouseWheelScrollingLogic: 64 dp a notch, the first 6 at once, the rest at 1 dp a
     // millisecond (at most 100 ms); notches meanwhile add up; a precise wheel scrolls at once; a press stops it.
     let scroll = ScrollState::new(0);
     let s = scroll.clone();
@@ -251,7 +251,6 @@ fn the_mouse_wheel_scrolls_smoothly_as_compose() {
 }
 
 fn scroll_container_removed_mid_drag_does_not_crash() {
-    // C++ 12243.
     let shown = mutable_state_of(true);
     let scroll = ScrollState::new(0);
     let (sh, s) = (shown.clone(), scroll.clone());
@@ -279,7 +278,7 @@ fn scroll_container_removed_mid_drag_does_not_crash() {
 }
 
 fn drag_gestures_move_an_offset_and_win_over_scrolling() {
-    // C++ 8842: a drag detector in a scrolling column takes its drags; outside it the column scrolls.
+    // A drag detector in a scrolling column takes its drags; outside it the column scrolls.
     let dragged = mutable_state_of(Offset::Zero);
     let scroll = ScrollState::new(0);
     let events = Rc::new(RefCell::new(Vec::<&str>::new()));
@@ -328,7 +327,7 @@ fn drag_gestures_move_an_offset_and_win_over_scrolling() {
 }
 
 fn scrollable_reports_drags_in_the_finger_direction() {
-    // C++ 10377: a scrollable's deltas are the finger's; what it doesn't take goes to the page; reversed, the other
+    // A scrollable's deltas are the finger's; what it doesn't take goes to the page; reversed, the other
     // way.
     let offset = Rc::new(Cell::new(0.0f32));
     let reversed = Rc::new(Cell::new(0.0f32));
@@ -366,7 +365,7 @@ fn scrollable_reports_drags_in_the_finger_direction() {
             },
         );
     }));
-    // The finger up 100: -100 less the touch slop (Compose's drag starts past it: C++ counted it), and a frame of
+    // The finger up 100: -100 less the touch slop (Compose's drag starts past it), and a frame of
     // the fling.
     swipe(&rule, at(200.0, 250.0), at(200.0, 150.0), 20);
     rule.advance_frame();
@@ -384,7 +383,7 @@ fn scrollable_reports_drags_in_the_finger_direction() {
 }
 
 fn nested_scrollables_hand_over_at_the_edge() {
-    // C++ 14519: the inner one scrolls first, the outer one takes the rest; back, the inner one first; a fling on
+    // The inner one scrolls first, the outer one takes the rest; back, the inner one first; a fling on
     // the inner one goes on in the outer one at its end.
     let (outer, inner) = (ScrollState::new(0), ScrollState::new(0));
     let (o, i) = (outer.clone(), inner.clone());
@@ -421,7 +420,7 @@ fn nested_scrollables_hand_over_at_the_edge() {
 }
 
 fn a_scrollable_takes_its_drags_from_an_outer_drag_handler() {
-    // C++ 14571: a list inside a drag handler scrolls with drags along it; across, the handler gets them.
+    // A list inside a drag handler scrolls with drags along it; across, the handler gets them.
     let list = ScrollState::new(0);
     let outer_drags = Rc::new(Cell::new(0));
     let (l, od) = (list.clone(), outer_drags.clone());
@@ -457,8 +456,8 @@ fn a_scrollable_takes_its_drags_from_an_outer_drag_handler() {
 }
 
 fn rtl_horizontal_scrolling_starts_at_the_right_and_follows_the_finger() {
-    // C++ 17320 (its LazyRow part is the lazy lists'): right to left, a horizontal scroll starts at the right, a
-    // finger to the right goes on, up and down don't mirror; keyboard focus brings the next one into view.
+    // (A LazyRow's is the lazy lists'.) Right to left, a horizontal scroll starts at the right, a finger to the right
+    // goes on, up and down don't mirror; keyboard focus brings the next one into view.
     let (scroll, down) = (ScrollState::new(0), ScrollState::new(0));
     let (s, d) = (scroll.clone(), down.clone());
     let rule = KompozTestRule::with_viewport(
@@ -523,7 +522,7 @@ fn rtl_horizontal_scrolling_starts_at_the_right_and_follows_the_finger() {
 }
 
 fn bring_into_view_requesters_scroll_their_node_into_view() {
-    // C++ 10940: only the box around the node scrolls when that is enough; animated, just into view; both ways
+    // Only the box around the node scrolls when that is enough; animated, just into view; both ways
     // through a row in the page; a part of a long node.
     let (scroll, across, boxed_scroll) = (ScrollState::new(0), ScrollState::new(0), ScrollState::new(0));
     let (far, inner, part, boxed) = (
@@ -608,8 +607,8 @@ fn bring_into_view_requesters_scroll_their_node_into_view() {
 }
 
 fn a_focus_request_brings_the_node_into_view() {
-    // C++ 11025 (its Button a focusable box: Material is stage 12's; its TextField a BasicTextField):
-    // far below and no keyboard to make room for, scrolled to anyway; back up.
+    // (A focusable box for a button: Material is stage 12's; a BasicTextField for a text field.) Far below and no
+    // keyboard to make room for, scrolled to anyway; back up.
     let scroll = ScrollState::new(0);
     let (below, above) = (FocusRequester::new(), FocusRequester::new());
     let (s, b, a) = (scroll.clone(), below.clone(), above.clone());
@@ -677,9 +676,8 @@ fn the_android_tree_tells_what_shows_and_what_scrolls_in() {
 }
 
 fn scroll_states_tell_their_value_and_whether_they_scroll() {
-    // C++ 12899's ScrollState part (its lazy list and grid parts are the lazy layouts'): read in composition,
-    // recomposed as they change; scrolling while dragged and flung, not once done; a wheel stops a fling; held
-    // still before letting go, no fling; while animated.
+    // Read in composition, recomposed as they change; scrolling while dragged and flung, not once done; a wheel stops a
+    // fling; held still before letting go, no fling; while animated.
     let scroll = ScrollState::new(0);
     let s = scroll.clone();
     let rule = KompozTestRule::with_viewport(
@@ -762,9 +760,9 @@ fn scroll_states_tell_their_value_and_whether_they_scroll() {
 }
 
 fn scrolling_turned_off_for_the_user_and_scrolling_from_the_end() {
-    // C++ 12992's scroll container parts (its lazy lists the lazy layouts', the inner one a scrolling column here):
-    // not by the user, a drag or the wheel goes to the page around it, what a list in it leaves too; accessibility
-    // can't scroll it; code and bringing into view still do; from the end, its bottom shows first.
+    // (Lazy lists are the lazy layouts'; the inner one a scrolling column here.) Not by the user, a drag or the wheel
+    // goes to the page around it, what a list in it leaves too; accessibility can't scroll it; code and bringing into
+    // view still do; from the end, its bottom shows first.
     let (page, fixed_scroll, from_end, inner) =
         (ScrollState::new(0), ScrollState::new(0), ScrollState::new(0), ScrollState::new(0));
     let deep = FocusRequester::new();
@@ -833,9 +831,9 @@ fn scrolling_turned_off_for_the_user_and_scrolling_from_the_end() {
 }
 
 fn focus_moved_by_keys_scrolls_into_view_and_so_does_the_keyboard() {
-    // C++ 20849's scrolling (its Buttons focusable boxes: Material is stage 12's; its TextField a BasicTextField): Tab brings the focused one into view, Shift+Tab back up; the focused field a keyboard comes up
-    // over (the scroll's viewport shrinking by its padding) has its cursor kept above it; a window that gets shorter too; not
-    // once scrolled away from it.
+    // (Focusable boxes for buttons: Material is stage 12's; a BasicTextField for a text field.) Tab brings the focused
+    // one into view, Shift+Tab back up; the focused field a keyboard comes up over (the scroll's viewport shrinking by
+    // its padding) has its cursor kept above it; a window that gets shorter too; not once scrolled away from it.
     let scroll = ScrollState::new(0);
     let field = FocusRequester::new();
     let (s, f) = (scroll.clone(), field.clone());
@@ -878,8 +876,7 @@ fn focus_moved_by_keys_scrolls_into_view_and_so_does_the_keyboard() {
     };
     rule.host().set_system_insets(insets);
     rule.wait_for_idle();
-    // Compose keeps the field's focus rect in view — its cursor, its first line (20 px) — not all of it (the
-    // C++ kept its text area).
+    // Compose keeps the field's focus rect in view — its cursor, its first line (20 px) — not all of it.
     let editing = bounds(&rule, "field");
     assert!(near(editing.top + 20.0, 500.0, 0.5), "{editing:?}");
     // A window that isn't edge to edge gets shorter instead.
@@ -896,7 +893,7 @@ fn focus_moved_by_keys_scrolls_into_view_and_so_does_the_keyboard() {
     assert_eq!(scroll.value(), 0);
 }
 
-/// Logs what `source` emits while composed (C++'s LogInteractions).
+/// Logs what `source` emits while composed.
 #[kompozable]
 fn LogInteractions(source: MutableInteractionSource, log: Rc<RefCell<Vec<&'static str>>>) {
     let flow = source.interactions();
@@ -924,7 +921,7 @@ fn interaction_name(i: &dyn Interaction) -> &'static str {
 }
 
 fn a_press_in_a_scrollable_shows_after_the_tap_timeout() {
-    // C++ 23313: held in a scrollable, a press shows once the tap timeout (100 ms) is over; a quick tap at once;
+    // Held in a scrollable, a press shows once the tap timeout (100 ms) is over; a quick tap at once;
     // outside a scrollable, or with a mouse, at once.
     let (in_list, outside) = (MutableInteractionSource::new(), MutableInteractionSource::new());
     let (list_log, outside_log) = (Rc::new(RefCell::new(Vec::new())), Rc::new(RefCell::new(Vec::new())));
@@ -1000,9 +997,8 @@ fn a_press_in_a_scrollable_shows_after_the_tap_timeout() {
 }
 
 fn scrollable_states_hear_the_users_drags() {
-    // C++ 23367's scroll container and scrollable parts (its lazy list and pager parts are the lazy layouts' and
-    // the pager's; its Button a clickable box): a vertical scroll's own source hears the drag (not the press of an
-    // item dragged before the tap timeout); a scrollable's given source.
+    // (Lazy lists and pagers are the lazy layouts' and the pager's.) A vertical scroll's own source hears the drag (not
+    // the press of an item dragged before the tap timeout); a scrollable's given source.
     let item = MutableInteractionSource::new();
     let own = MutableInteractionSource::new();
     let list = ScrollState::new(0);
@@ -1077,7 +1073,7 @@ fn scrollable_states_hear_the_users_drags() {
 }
 
 fn flings_go_along_androids_spline() {
-    // C++ 24008: as far and as long as Android's spline says for the speed the finger was measured at.
+    // As far and as long as Android's spline says for the speed the finger was measured at.
     let scroll = ScrollState::new(0);
     let s = scroll.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1134,7 +1130,7 @@ fn has_clip(canvas: &RecordingCanvas, want: Rect) -> bool {
 }
 
 fn scroll_containers_clip_along_their_axis_and_leave_room_across() {
-    // C++ 25032's scroll container part (its LazyRow is the lazy lists'): its height, 30 more each side across.
+    // Its height, 30 more each side across.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
             modifier = Modifier.padding(40.dp()),
@@ -1162,7 +1158,7 @@ fn scroll_containers_clip_along_their_axis_and_leave_room_across() {
 }
 
 fn clip_scrollable_container_clips_along_its_axis() {
-    // C++ 26171: its size along its axis, 30 more each side across; what hangs out across is clicked there, not
+    // Its size along its axis, 30 more each side across; what hangs out across is clicked there, not
     // past it; the same modifier turned the other way clips the other way.
     let clicks = Rc::new(Cell::new(0));
     let c = clicks.clone();
@@ -1227,10 +1223,9 @@ fn clip_scrollable_container_clips_along_its_axis() {
 }
 
 fn what_shows_past_a_scroll_container_across_counts_as_shown() {
-    // C++ 26208's scroll container part (its LazyRows are the lazy lists'): 20 px out of a column's side, in its
-    // 30, all of it shows: visible (Compose's onVisibilityChanged goes by the window). Its bounds in the window
-    // are cut at the column's side all the same: Compose's `rectInParent` clips a clipping layer's bounds to its
-    // size, not its outline (C++ took the outline: 20..70).
+    // (LazyRows are the lazy lists'.) 20 px out of a column's side, in its 30, all of it shows: visible (Compose's
+    // onVisibilityChanged goes by the window). Its bounds in the window are cut at the column's side all the same:
+    // Compose's `rectInParent` clips a clipping layer's bounds to its size, not its outline.
     let visible = Rc::new(Cell::new(None::<bool>));
     let shown = Rc::new(Cell::new(Rect::Zero));
     let (v, s) = (visible.clone(), shown.clone());
@@ -1263,10 +1258,10 @@ fn what_shows_past_a_scroll_container_across_counts_as_shown() {
 }
 
 fn on_globally_positioned_tells_where_a_node_ended_up() {
-    // C++ 26326's scroll part: below the view nothing of it shows; scrolled into view, its place on the screen
+    // Below the view nothing of it shows; scrolled into view, its place on the screen
     // changes (told again), not in its parent. Placed again all the same, where it was: the scroll is read in the
     // scroll node's placement, which lays the column out again, and Compose calls `onPlaced` on each placement
-    // ("even if it was already placed": MeasurePassDelegate.onNodePlaced; C++ counted one).
+    // ("even if it was already placed": MeasurePassDelegate.onNodePlaced).
     let (inner, placed) = (Rc::new(RefCell::new(Vec::<LayoutCoordinates>::new())), Rc::new(Cell::new(0)));
     let scroll = ScrollState::new(0);
     let (i, p, s) = (inner.clone(), placed.clone(), scroll.clone());
@@ -1308,7 +1303,7 @@ fn on_globally_positioned_tells_where_a_node_ended_up() {
 }
 
 fn offscreen_clipped_content_is_not_drawn() {
-    // C++ 3853: far down a scroll container, what clips, fades or turns isn't drawn where the screen doesn't show
+    // Far down a scroll container, what clips, fades or turns isn't drawn where the screen doesn't show
     // it (the canvas culls it, as a real screen's does); what has no clip of its own is drawn, left to the screen's
     // clip. Not culled, everything is drawn through its clip, layer and transform.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
@@ -1347,7 +1342,7 @@ fn offscreen_clipped_content_is_not_drawn() {
     assert_eq!(all.transforms.len(), 1); // the faded one's layer; the turned one's transform
 }
 
-/// A spec putting what it brings in `inset` px from the start (C++'s `BringIntoViewSpec{offset - inset}`).
+/// A spec putting what it brings in `inset` px from the start.
 #[derive(PartialEq)]
 struct InsetSpec(f32);
 
@@ -1358,10 +1353,9 @@ impl BringIntoViewSpec for InsetSpec {
 }
 
 fn bring_into_view_spec_puts_the_focused_item_where_it_says() {
-    // C++ 25046's scroll container part (its LazyColumn and LazyRow are the lazy lists'): under a
-    // LocalBringIntoViewSpec, a focused box goes where it says; not under it, the default: the end just shows; one
-    // bigger than the view, its start. Two scroll modifiers of one state are the same, under a spec or not (Compose
-    // reads the spec in the node: C++ took one under a spec as never the same).
+    // Under a LocalBringIntoViewSpec, a focused box goes where it says; not under it, the default: the end just shows;
+    // one bigger than the view, its start. Two scroll modifiers of one state are the same, under a spec or not (Compose
+    // reads the spec in the node).
     let scrolled: Vec<FocusRequester> = (0..20).map(|_| FocusRequester::new()).collect();
     let plain: Vec<FocusRequester> = (0..20).map(|_| FocusRequester::new()).collect();
     let big = FocusRequester::new();

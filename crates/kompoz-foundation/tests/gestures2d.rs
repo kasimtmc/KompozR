@@ -1,5 +1,5 @@
 //! foundation.gestures beyond one axis: `draggable2d`, `scrollable2d`, `transformable` and `anchored_draggable` with
-//! their states, `DraggableAnchors` (the C++ Kompoz's tests, Compose's behaviour where they differ: each says so).
+//! their states, `DraggableAnchors`, as Compose behaves.
 //! Numbers in px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -45,7 +45,7 @@ fn up(rule: &KompozTestRule, p: Offset, id: i64) {
     rule.host().pointer_up(p, -1, id);
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     down(rule, from, 0);
     for i in 1..=frames {
@@ -56,7 +56,7 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: a finger drag in `frames` moves that holds still before lifting (no fling).
+/// A slow drag: a finger drag in `frames` moves that holds still before lifting (no fling).
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     down(rule, from, 0);
     for i in 1..=frames {
@@ -69,7 +69,7 @@ fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.wait_for_idle();
 }
 
-/// C++'s `pinch`: fingers 1 and 2 from their start to their end in `steps` frames, then lifted.
+/// A pinch: fingers 1 and 2 from their start to their end in `steps` frames, then lifted.
 fn pinch(rule: &KompozTestRule, a0: Offset, a1: Offset, b0: Offset, b1: Offset) {
     down(rule, a0, 1);
     down(rule, b0, 2);
@@ -99,7 +99,7 @@ fn run_until_idle(rule: &KompozTestRule, f: impl std::future::Future<Output = ()
 // draggable2d
 
 fn draggable2d_drags_any_way_from_the_slop_or_at_once() {
-    // C++ 14242. Compose's: a drag's start is where it crossed the slop (DragGestureNode's `startedPosition`: the
+    // As Compose's: a drag's start is where it crossed the slop (DragGestureNode's `startedPosition`: the
     // move that crossed it less what went past), not where the finger went down.
     let (pos, back, now) =
         (mutable_state_of(Offset::Zero), mutable_state_of(Offset::Zero), mutable_state_of(Offset::Zero));
@@ -182,7 +182,6 @@ fn draggable2d_drags_any_way_from_the_slop_or_at_once() {
 }
 
 fn draggable2d_keeps_its_drag_from_the_scroll_around_it() {
-    // C++ 14296.
     let (pos, now) = (mutable_state_of(Offset::Zero), mutable_state_of(Offset::Zero));
     let scroll = ScrollState::new(0);
     let (p, n, sc) = (pos.clone(), now.clone(), scroll.clone());
@@ -221,10 +220,9 @@ fn draggable2d_keeps_its_drag_from_the_scroll_around_it() {
 // scrollable2d
 
 fn scrollable2d_drags_and_flings_both_ways() {
-    // C++ 14319, as Compose does it: the content moves with the finger within [-1000, 0] across and [-300, 0] down,
-    // in a page that scrolls. Compose's scrollable2D differs from the C++ where its nested scrolling does: what the
-    // box doesn't take goes on to the page (its nested scroll parent: C++'s page stayed); and it takes no mouse
-    // wheel (Compose's Scrollable2DNode makes no wheel logic): the wheel scrolls the page.
+    // As Compose does it: the content moves with the finger within [-1000, 0] across and [-300, 0] down, in a page that
+    // scrolls. What the box doesn't take goes on to the page (its nested scroll parent); and it takes no mouse wheel
+    // (Compose's Scrollable2DNode makes no wheel logic): the wheel scrolls the page.
     let pan = mutable_state_of(Offset::Zero);
     let scrolled = Rc::new(RefCell::new(None::<DefaultScrollable2DState>));
     let page = ScrollState::new(0);
@@ -309,8 +307,7 @@ fn scrollable2d_drags_and_flings_both_ways() {
 }
 
 fn scrollable2d_waits_for_the_slop_of_its_place() {
-    // The scrollable2D part of C++ 8642: under a view configuration of a 40 px touch slop, nothing scrolls at 30
-    // px, then from the move past it on.
+    // Under a view configuration of a 40 px touch slop, nothing scrolls at 30 px, then from the move past it on.
     let panned = mutable_state_of(Offset::Zero);
     let pn = panned.clone();
     let rule = KompozTestRule::with_viewport(
@@ -370,11 +367,11 @@ fn scrollable2d_state_scrolls_from_code() {
 // transformable
 
 fn transformable_pinches_but_leaves_one_finger_to_the_scroll() {
-    // C++ 21428, as Compose does it: one finger it doesn't pan (`can_pan` says no while not zoomed) goes to the
-    // page around it; two fingers zoom; zoomed in, one finger pans. Compose's differ: once the page took a finger's
-    // drag, the gesture is the page's until all fingers lift (the transformable's detection ends when what it
-    // waited on is consumed: a second finger landing doesn't zoom — C++'s pinch took over); its mouse zooms with
-    // Ctrl+wheel and a trackpad's pinch (no turn: Compose's has none of a trackpad).
+    // As Compose does it: one finger it doesn't pan (`can_pan` says no while not zoomed) goes to the page around it;
+    // two fingers zoom; zoomed in, one finger pans. Once the page took a finger's drag, the gesture is the page's until
+    // all fingers lift (the transformable's detection ends when what it waited on is consumed: a second finger landing
+    // doesn't zoom); its mouse zooms with Ctrl+wheel and a trackpad's pinch (no turn: Compose's has none of a
+    // trackpad).
     let scroll = ScrollState::new(0);
     let scale = mutable_state_of(1.0f32);
     let offset = mutable_state_of(Offset::Zero);
@@ -512,10 +509,9 @@ enum Spot {
 }
 
 fn draggable_anchors_and_state_without_a_screen() {
-    // C++ 23661, as Compose's anchors and state are: a key given twice is there twice (the first one's position is
-    // its: C++ replaced it); a tie goes to the later anchor; the target is the anchor nearest the offset; the
-    // current value is the next anchor once past half way to it; an offset read before anchors (and a raw delta)
-    // throws.
+    // As Compose's anchors and state are: a key given twice is there twice (the first one's position is its); a tie
+    // goes to the later anchor; the target is the anchor nearest the offset; the current value is the next anchor once
+    // past half way to it; an offset read before anchors (and a raw delta) throws.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {}));
     let anchors = DraggableAnchors(|a| {
         a.at(0, 0.0);
@@ -578,11 +574,10 @@ fn draggable_anchors_and_state_without_a_screen() {
 }
 
 fn anchored_draggable_follows_the_finger_and_settles_on_an_anchor() {
-    // C++ 23687, as Compose does it: the drag counts from the slop (60 less it: C++ dropped the first step); the
-    // target is the anchor nearest the offset; a fling past the velocity threshold goes to the next anchor its way,
-    // the fling's offsets dragged without a velocity (the last velocity 0); an animation from code is a drag that
-    // asks to confirm its target too (End refused: it lands there, its value the last one confirmed); new anchors
-    // put it at the one nearest its offset (C++ kept its value).
+    // As Compose does it: the drag counts from the slop (60 less it); the target is the anchor nearest the offset; a
+    // fling past the velocity threshold goes to the next anchor its way, the fling's offsets dragged without a velocity
+    // (the last velocity 0); an animation from code is a drag that asks to confirm its target too (End refused: it
+    // lands there, its value the last one confirmed); new anchors put it at the one nearest its offset.
     let width = mutable_state_of(356.0f32);
     let holder = Rc::new(RefCell::new(None::<(AnchoredDraggableState<Spot>, CoroutineScope)>));
     let (w, hd) = (width.clone(), holder.clone());
@@ -720,7 +715,7 @@ impl OverscrollEffect for NotedOverscroll {
 }
 
 fn anchored_draggable_keeps_its_drag_from_the_scrollables_around_it() {
-    // C++ 23756: past its ends nothing goes to the row (the drag is its own); an overscroll effect given gets
+    // Past its ends nothing goes to the row (the drag is its own); an overscroll effect given gets
     // what goes past (Compose's), and the fling through it.
     let scroll = ScrollState::new(0);
     let holder = Rc::new(RefCell::new(None::<AnchoredDraggableState<i32>>));
@@ -784,7 +779,7 @@ fn anchored_draggable_keeps_its_drag_from_the_scrollables_around_it() {
 }
 
 fn anchored_draggable_settles_with_the_flings_speed_within_its_ends() {
-    // C++ 24130, through Compose's `animateToWithDecay` (its `settle(velocity)` is the deprecated constructors'):
+    // Through Compose's `animateToWithDecay` (its `settle(velocity)` is the deprecated constructors'):
     // flung at 6000 px/s it decays on to the anchor (stopped there), still it animates; the velocity left is the
     // decay's at the anchor.
     let holder = Rc::new(RefCell::new(None::<CoroutineScope>));

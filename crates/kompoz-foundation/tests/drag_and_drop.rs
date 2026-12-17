@@ -1,6 +1,6 @@
 //! foundation.draganddrop: `drag_and_drop_source` and `drag_and_drop_target` with the host's drags within the app
 //! (the pointer taken, the decoration drawn under it, the drop, Escape), drops from outside, and a drag handed to
-//! the platform as it leaves the window (the C++ Kompoz's tests; Compose's behaviour where they differ). Numbers in
+//! the platform as it leaves the window, as Compose behaves. Numbers in
 //! px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -99,10 +99,10 @@ fn move_to(rule: &KompozTestRule, from: Offset, to: Offset, id: i64) {
 }
 
 fn drag_and_drop_carries_data_from_a_source_to_a_target() {
-    // C++ 13414, as Compose does it: the event's position is the window's (Compose's `positionInRoot`: C++ gave the
-    // target's); no haptic feedback as a drag starts (Compose's source doesn't ask for one); a clickable inside a
-    // source takes a finger's press for itself (it consumes the down a long press would start from: Compose's
-    // detectors want it unconsumed), so its taps click and the mouse drags it.
+    // As Compose does it: the event's position is the window's (Compose's `positionInRoot`, not the target's); no
+    // haptic feedback as a drag starts (Compose's source doesn't ask for one); a clickable inside a source takes a
+    // finger's press for itself (it consumes the down a long press would start from: Compose's detectors want it
+    // unconsumed), so its taps click and the mouse drags it.
     let log = new_log();
     let fruits = mutable_state_of(vec!["elma".to_string(), "armut".to_string()]);
     let basket = mutable_state_of(Vec::<String>::new());
@@ -224,9 +224,8 @@ fn drag_and_drop_carries_data_from_a_source_to_a_target() {
 }
 
 fn drops_from_outside_the_app_reach_the_targets() {
-    // C++ 13510 (the host's path since stage 8, here through foundation's modifier): told what it may be as it
-    // comes, what it is at the drop; a target for drags within the app only (they carry a local state) takes no
-    // part.
+    // The host's path since stage 8, here through foundation's modifier: told what it may be as it comes, what it is at
+    // the drop; a target for drags within the app only (they carry a local state) takes no part.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::with_viewport(
@@ -289,7 +288,7 @@ fn drops_from_outside_the_app_reach_the_targets() {
 }
 
 fn a_dragged_item_of_a_scrolled_list_is_drawn_from_where_it_is() {
-    // C++ 22221: an item nested in a list that scrolls, dragged while the list scrolls under it (from code): what
+    // An item nested in a list that scrolls, dragged while the list scrolls under it (from code): what
     // is kept of the frames stays right (the keep check), and the item is drawn where it is and as the decoration
     // under the finger (Compose's shadow: its content recorded as it drew).
     let scroll = ScrollState::new(0);

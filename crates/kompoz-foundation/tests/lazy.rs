@@ -1,7 +1,6 @@
 //! Lazy lists: LazyColumn and LazyRow composing only what shows, scrolling, keys, content padding and
 //! arrangements, reverse layout, sticky headers, layout info, prefetching between frames, item animations,
-//! scrolling to an item (at once, animated), snapping — the C++ Kompoz's lazy list tests (survey E) and Compose's
-//! behaviour where the two differ. Numbers in px (density 1).
+//! scrolling to an item (at once, animated), snapping — as Compose behaves. Numbers in px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -42,7 +41,7 @@ fn has(rule: &KompozTestRule, tag: &str) -> bool {
     rule.on_node_with_tag(tag).exists()
 }
 
-/// Runs a scroll of `state` by `by` px in a coroutine of its own, as C++'s synchronous `scrollBy` did; what it took.
+/// Runs a scroll of `state` by `by` px in a coroutine of its own; what it took.
 fn scroll_by(
     rule: &KompozTestRule,
     scope: &Rc<RefCell<Option<CoroutineScope>>>,
@@ -59,7 +58,7 @@ fn scroll_by(
 }
 
 fn lazy_column_composes_only_what_is_visible() {
-    // C++ 1814: 10 000 items of 20 px in 800: only those in view composed.
+    // 10 000 items of 20 px in 800: only those in view composed.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             LazyColumn(
@@ -76,8 +75,7 @@ fn lazy_column_composes_only_what_is_visible() {
     let composed = rule.on_node_with_tag("list").fetch_semantics_node().children().len();
     assert!((40..80).contains(&composed), "{composed}");
     assert!(has(&rule, "row 0") && has(&rule, "row 39") && !has(&rule, "row 500"));
-    // Items much taller than a guess: as many as fill the view (Compose composes what shows; C++ composed half a
-    // view more).
+    // Items much taller than a guess: as many as fill the view (Compose composes what shows).
     let composed = Rc::new(Cell::new(0));
     let c = composed.clone();
     let tall = KompozTestRule::with_viewport(
@@ -101,7 +99,7 @@ fn lazy_column_composes_only_what_is_visible() {
 }
 
 fn lazy_column_scrolls_and_disposes_items() {
-    // C++ 1922: the wheel and scroll_by scroll; items that left are disposed of.
+    // The wheel and scroll_by scroll; items that left are disposed of.
     let alive = Rc::new(Cell::new(0));
     let state = LazyListState::new(0, 0);
     let scope: Rc<RefCell<Option<CoroutineScope>>> = Rc::new(RefCell::new(None));
@@ -143,7 +141,7 @@ fn lazy_column_scrolls_and_disposes_items() {
     assert!(alive.get() > 0 && alive.get() < alive_at_top + 25, "{} {}", alive.get(), alive_at_top);
 }
 
-/// C++'s `rule.swipe`: a finger from `from` to `to`, one move a frame, let go, a frame.
+/// A swipe: a finger from `from` to `to`, one move a frame, let go, a frame.
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -156,7 +154,7 @@ fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: the same, held 200 ms before letting go (no fling).
+/// A slow drag: a swipe held 200 ms before letting go (no fling).
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -194,7 +192,7 @@ fn Row20(tag: String, size: f32) {
 }
 
 fn lazy_list_composes_the_next_item_in_a_pause() {
-    // C++ 1849: scrolled, the item past the composed ones that way is composed in a pause between frames (the
+    // Scrolled, the item past the composed ones that way is composed in a pause between frames (the
     // host's idle), before the frame that shows it; one whose kind took longer than the pause before waits.
     // (`made`: items composed the first time, as remember runs then.)
     let state = LazyListState::new(0, 0);
@@ -333,7 +331,7 @@ fn a_prefetch_held_back_by_one_long_item_runs_again() {
 }
 
 fn lazy_list_state_opens_at_an_item() {
-    // C++ 1907: remembered at item 500 before the list knows its count.
+    // Remembered at item 500 before the list knows its count.
     let first = Rc::new(Cell::new(-1));
     let f = first.clone();
     let rule = KompozTestRule::with_viewport(
@@ -356,7 +354,7 @@ fn lazy_list_state_opens_at_an_item() {
 }
 
 fn lazy_column_stops_at_the_end() {
-    // C++ 2004: 50 rows of 20 px in 800: scrolled to the end, row 49 ends at the bottom; no more forward.
+    // 50 rows of 20 px in 800: scrolled to the end, row 49 ends at the bottom; no more forward.
     let state = LazyListState::new(0, 0);
     let scope = new_scope();
     let (s, sc) = (state.clone(), scope.clone());
@@ -388,7 +386,7 @@ fn KeyedItem(v: i32) {
 }
 
 fn lazy_column_keys_keep_item_state() {
-    // C++ 2022: an item's state follows its key when an item is inserted before it.
+    // An item's state follows its key when an item is inserted before it.
     let data = mutable_state_of(vec![1, 2, 3]);
     let d = data.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -408,7 +406,7 @@ fn lazy_column_keys_keep_item_state() {
 }
 
 fn lazy_column_content_padding_and_spacing() {
-    // C++ 2036: the padding before the first item, the spacing between them.
+    // The padding before the first item, the spacing between them.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         LazyColumn(
             modifier = Modifier.fill_max_size(),
@@ -426,7 +424,7 @@ fn lazy_column_content_padding_and_spacing() {
 }
 
 fn lazy_column_scroll_to_item_and_observable_index() {
-    // C++ 2050: the first visible index read in composition recomposes as it changes.
+    // The first visible index read in composition recomposes as it changes.
     let state = LazyListState::new(0, 0);
     let scope = new_scope();
     let (s, sc) = (state.clone(), scope.clone());
@@ -457,7 +455,7 @@ fn lazy_column_scroll_to_item_and_observable_index() {
 }
 
 fn lazy_row_inside_lazy_column_scrolls_on_its_own_axis() {
-    // C++ 2069: a horizontal swipe on the row scrolls the row; a vertical one below it, the column.
+    // A horizontal swipe on the row scrolls the row; a vertical one below it, the column.
     let (column, row) = (LazyListState::new(0, 0), LazyListState::new(0, 0));
     let (c, r) = (column.clone(), row.clone());
     let rule = KompozTestRule::with_viewport(
@@ -495,7 +493,7 @@ fn lazy_row_inside_lazy_column_scrolls_on_its_own_axis() {
 }
 
 fn fling_keeps_scrolling_after_release() {
-    // C++ 2093: 400 px in 80 ms: the fling goes on after the finger leaves, and ends by itself.
+    // 400 px in 80 ms: the fling goes on after the finger leaves, and ends by itself.
     let state = LazyListState::new(0, 0);
     let s = state.clone();
     let rule = KompozTestRule::with_viewport(
@@ -546,7 +544,7 @@ fn LikeRow(i: i32) {
 }
 
 fn lazy_column_items_keep_saveable_state_when_scrolled_away() {
-    // C++ 6203: remember_saveable comes back with its item, remember doesn't.
+    // `remember_saveable` comes back with its item, remember doesn't.
     let list = LazyListState::new(0, 0);
     let scope = new_scope();
     let (l, sc) = (list.clone(), scope.clone());
@@ -615,7 +613,7 @@ fn lazy_column_items_keep_saveable_state_when_scrolled_away() {
 }
 
 fn lazy_items_keep_a_temporary_list() {
-    // C++ 12001: lists made for the call are kept by the items.
+    // Lists made for the call are kept by the items.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         LazyColumn(
             modifier = Modifier.size_wh(100.dp(), 200.dp()),
@@ -631,8 +629,8 @@ fn lazy_items_keep_a_temporary_list() {
 }
 
 fn animate_item_glides_on_removal_and_fades_in_on_insert() {
-    // C++ 12439: an item removed, those after glide up (the placement spec a linear tween here: C++'s one argument
-    // was the placement's); one inserted fades in through a layer while the others glide down.
+    // An item removed, those after glide up (the placement spec a linear tween here); one inserted fades in through a
+    // layer while the others glide down.
     let items = mutable_state_list_of([1, 2, 3, 4]);
     let it = items.clone();
     let rule = KompozTestRule::with_viewport(
@@ -676,7 +674,7 @@ fn animate_item_glides_on_removal_and_fades_in_on_insert() {
 }
 
 fn animate_item_fades_a_removed_item_out_where_it_was() {
-    // C++ 12466: a removed item fades out where it was, as it last was (its composition gone: the list draws it
+    // A removed item fades out where it was, as it last was (its composition gone: the list draws it
     // through the layer it was placed with, as Compose does — no node of it is left, so it takes no input); one
     // that comes back before it is gone is an item again.
     let items = mutable_state_list_of([1, 2, 3]);
@@ -759,7 +757,7 @@ fn animate_item_fades_a_removed_item_out_where_it_was() {
 }
 
 fn reverse_layout_puts_the_first_item_at_the_bottom() {
-    // C++ 12736: reversed, item 0 at the bottom above the bottom padding; a finger pulling down brings the later
+    // Reversed, item 0 at the bottom above the bottom padding; a finger pulling down brings the later
     // items down; at the far end the last item stops under the top padding.
     let state = LazyListState::new(0, 0);
     let count = mutable_state_of(3);
@@ -828,7 +826,7 @@ fn reverse_layout_puts_the_first_item_at_the_bottom() {
 }
 
 fn animate_scroll_to_item_glides_there() {
-    // C++ 12779: a glide, not a jump; far: a jump to close by, then the glide; the last one stops where the list
+    // A glide, not a jump; far: a jump to close by, then the glide; the last one stops where the list
     // ends; a finger stops it, and so does a newer one.
     let state = LazyListState::new(0, 0);
     let scope = new_scope();
@@ -903,7 +901,7 @@ fn animate_scroll_to_item_glides_there() {
 }
 
 fn animate_scroll_to_item_finds_items_bigger_than_guessed() {
-    // C++ 12827: items 117..129 ten times taller than those around 100: one glide heading further as they turn out
+    // Items 117..129 ten times taller than those around 100: one glide heading further as they turn out
     // taller; to the end it is over once the list can't go further.
     let state = LazyListState::new(0, 0);
     let scope = new_scope();
@@ -933,7 +931,7 @@ fn animate_scroll_to_item_finds_items_bigger_than_guessed() {
     let mut last = 100;
     let mut forward = true;
     let mut t = 0;
-    // (Compose's springs get there in about 0.9 s here; C++'s glide took under 0.7)
+    // (Compose's springs get there in about 0.9 s here)
     while t < 3000 && !arrived.get() {
         rule.advance_frame();
         forward = forward && state.first_visible_item_index() >= last;
@@ -959,7 +957,7 @@ fn animate_scroll_to_item_finds_items_bigger_than_guessed() {
 }
 
 fn lazy_lists_arrange_items_that_all_fit() {
-    // C++ 13052: items that all fit are arranged (bottom, centered with spacing, spread out; reversed at the top
+    // Items that all fit are arranged (bottom, centered with spacing, spread out; reversed at the top
     // with item 0 lowest); more than fit scroll as usual from the top.
     let many = mutable_state_of(false);
     let bottom = LazyListState::new(0, 0);
@@ -1020,7 +1018,7 @@ fn lazy_lists_arrange_items_that_all_fit() {
 }
 
 fn rtl_snapping_row_settles_on_with_what_an_inner_fling_left() {
-    // C++ 14698: right to left, at its end: the inner row flings into its end and the list, which can't go on
+    // Right to left, at its end: the inner row flings into its end and the list, which can't go on
     // either, settles towards its end with the rest (it stays there).
     let list = LazyListState::new(0, 0);
     let inner = ScrollState::new(0);
@@ -1071,7 +1069,7 @@ fn rtl_snapping_row_settles_on_with_what_an_inner_fling_left() {
 }
 
 fn sticky_headers_stay_at_the_top_until_the_next_one_pushes() {
-    // C++ 21837: a header stays at the top while its section scrolls under it, until the next one pushes it up;
+    // A header stays at the top while its section scrolls under it, until the next one pushes it up;
     // deep in a section its header is composed although far above; the pinned header is on top of the items.
     let list = LazyListState::new(0, 0);
     let taps = Rc::new(RefCell::new(Vec::<i32>::new()));
@@ -1125,7 +1123,7 @@ fn sticky_headers_stay_at_the_top_until_the_next_one_pushes() {
 }
 
 fn lazy_list_layout_info_tells_what_is_in_view() {
-    // C++ 23886: what the last layout showed: the items in view (index, key, content type, offset, size), the
+    // What the last layout showed: the items in view (index, key, content type, offset, size), the
     // viewport, the padding and spacing; read in composition it recomposes as it changes (nothing moved: nothing
     // told); a pinned header comes first.
     let (state, headed) = (LazyListState::new(0, 0), LazyListState::new(0, 0));
@@ -1206,7 +1204,7 @@ fn lazy_list_layout_info_tells_what_is_in_view() {
     rule.wait_for_idle();
     let info = state.layout_info();
     // Partly scrolled out at the top: a negative offset. (Item 9, composed for the padding before the content, ends
-    // where the viewport starts: Compose tells it too; C++ began with item 10.)
+    // where the viewport starts: Compose tells it too.)
     let v = info.visible_items_info();
     assert!(state.first_visible_item_index() == 10 && state.first_visible_item_scroll_offset() == 6);
     assert!(
@@ -1226,7 +1224,7 @@ fn lazy_list_layout_info_tells_what_is_in_view() {
 }
 
 fn match_parent_size_and_fill_parent_max() {
-    // C++ 26421's lazy part: an item a fraction of the list's viewport past its padding; outside a list, a fraction
+    // An item a fraction of the list's viewport past its padding; outside a list, a fraction
     // of its constraints (as fill_max_width).
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
@@ -1257,7 +1255,7 @@ fn match_parent_size_and_fill_parent_max() {
 }
 
 fn snap_fling_behavior_settles_on_an_item() {
-    // C++ 26967: dragged 130 and held still, the nearest item lines up with the start; flung, on by several items,
+    // Dragged 130 and held still, the nearest item lines up with the start; flung, on by several items,
     // still lined up; back the other way; centered: an item's middle settles in the list's middle.
     let (start, center) = (LazyListState::new(0, 0), LazyListState::new(0, 0));
     let (st, ce) = (start.clone(), center.clone());
@@ -1321,7 +1319,7 @@ fn snap_fling_behavior_settles_on_an_item() {
 }
 
 fn a_hair_short_of_an_item_counts_as_there() {
-    // C++ 27001: a float error short of item 1: it is first; a hair back stays there.
+    // A float error short of item 1: it is first; a hair back stays there.
     let state = LazyListState::new(0, 0);
     let scope = new_scope();
     let (s, sc) = (state.clone(), scope.clone());
@@ -1355,7 +1353,7 @@ fn stretches(rule: &KompozTestRule) -> Vec<(Rect, Offset)> {
         .collect()
 }
 
-/// How far the node tagged `tag` is stretched now (C++'s `stretchOf`): the stretched layer drawn over it.
+/// How far the node tagged `tag` is stretched now: the stretched layer drawn over it.
 fn stretch_of(rule: &KompozTestRule, tag: &str) -> Offset {
     let center = bounds(rule, tag).center();
     stretches(rule).into_iter().find(|(b, _)| b.contains(center)).map_or(Offset::Zero, |(_, d)| d)
@@ -1376,7 +1374,7 @@ fn pull(rule: &KompozTestRule, tag: &str, from: Offset, by: Offset) -> Offset {
 }
 
 fn local_overscroll_factory_turns_the_stretch_off() {
-    // C++ 3885's LazyColumn part: under no factory a lazy list doesn't stretch either; by default it does.
+    // Under no factory a lazy list doesn't stretch either; by default it does.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             Row(content = || {
@@ -1405,7 +1403,7 @@ fn local_overscroll_factory_turns_the_stretch_off() {
 }
 
 fn overscroll_effect_none_shared_or_halved() {
-    // C++ 4303's LazyColumn part: given no effect (`Some(None)`), nothing stretches.
+    // Given no effect (`Some(None)`), nothing stretches.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             LazyColumn(
@@ -1434,7 +1432,7 @@ impl BringIntoViewSpec for InsetSpec {
 }
 
 fn bring_into_view_spec_puts_the_focused_item_where_it_says() {
-    // C++ 25046's LazyColumn and LazyRow parts: under a LocalBringIntoViewSpec, a focused item goes where it says
+    // Under a LocalBringIntoViewSpec, a focused item goes where it says
     // (back too; as far as the list goes); along a row, right to left too.
     let items: Vec<FocusRequester> = (0..30).map(|_| FocusRequester::new()).collect();
     let row: Vec<FocusRequester> = (0..20).map(|_| FocusRequester::new()).collect();
@@ -1495,7 +1493,7 @@ fn bring_into_view_spec_puts_the_focused_item_where_it_says() {
         IntSize::new(500, 500),
     );
     let top = |tag: &str| bounds(&rule, tag).top;
-    // (only items composed can take the focus: those in view, as Compose composes; C++ composed half a view more)
+    // (only items composed can take the focus: those in view, as Compose composes)
     items[8].request_focus(); // forwards: 100 in
     rule.wait_for_idle();
     assert!(near(top("ö8"), 100.0), "{}", top("ö8"));
@@ -1518,7 +1516,7 @@ fn bring_into_view_spec_puts_the_focused_item_where_it_says() {
     rule.wait_for_idle();
     assert!(near(bounds(&rule, "r3").left, 300.0 + 30.0), "{:?}", bounds(&rule, "r3"));
     // Right to left the spec's offset is still from the row's left (Compose's ContentInViewNode gives it the
-    // child's left edge; C++ measured from the right): r5, 20 from the left, goes to 30.
+    // child's left edge): r5, 20 from the left, goes to 30.
     rtl.set(true);
     rule.wait_for_idle();
     assert!(near(bounds(&rule, "r5").left, 320.0), "{:?}", bounds(&rule, "r5"));
@@ -1528,7 +1526,7 @@ fn bring_into_view_spec_puts_the_focused_item_where_it_says() {
 }
 
 fn what_shows_past_a_lazy_row_across_counts_as_shown() {
-    // C++ 26208's LazyRow parts: a node hanging 10 under a row, within its 30 (MaxSupportedElevation), is still
+    // A node hanging 10 under a row, within its 30 (MaxSupportedElevation), is still
     // clicked there; a box cutting off a row 10 under it draws the row (its 30 across reach into the box).
     let clicks = Rc::new(Cell::new(0));
     let c = clicks.clone();
@@ -1597,7 +1595,7 @@ fn what_shows_past_a_lazy_row_across_counts_as_shown() {
 }
 
 fn scroll_states_tell_whether_they_scroll() {
-    // C++ 12899's lazy list part: flung, it scrolls until the fling ends; an animated scroll to an item scrolls
+    // Flung, it scrolls until the fling ends; an animated scroll to an item scrolls
     // until a touch stops it; an animated scroll by scrolls while it runs.
     let list = LazyListState::new(0, 0);
     let scope = new_scope();

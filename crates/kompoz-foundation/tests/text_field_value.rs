@@ -1,7 +1,6 @@
 //! The value-based text fields — BasicTextField(value: String) and BasicTextField(value: TextFieldValue) through
-//! Compose's CoreTextField engine (WP2c) — and the C++ Kompoz's value-based text field tests ported onto them (the
-//! C++ had one engine; its value-based API is the reference for the round trip: the app keeps the text, the field
-//! the selection and the composition). Compose's behaviour where the two differ (said where it matters).
+//! Compose's CoreTextField engine (WP2c): the round trip of a value-based field (the app keeps the text, the field
+//! the selection and the composition), as Compose behaves.
 //!
 //! The texts are 16 sp in the fake backend unless said: 8 px a character, 20 px lines. Numbers in px.
 
@@ -199,7 +198,7 @@ fn ctrl_shift() -> KeyModifiers {
     KeyModifiers::Ctrl | KeyModifiers::Shift
 }
 
-/// A String field over `value`, its changes kept (as the C++ tests' `TextField(value, onValueChange)`).
+/// A String field over `value`, its changes kept (`TextField(value, onValueChange)`).
 #[kompozable]
 fn StringField(value: MutableState<String>, tag: &'static str) {
     let v = value.clone();
@@ -235,7 +234,7 @@ fn string_rule(initial: &str) -> (KompozTestRule, MutableState<String>, Rc<Ime>)
 // ---------------------------------------------------------------------------------------------------------------
 // Typing and the input method
 
-/// C++ 735 (its value-based half): UTF-8 typed and deleted whole; two inputs before a recomposition both kept; an
+/// In a value-based field: UTF-8 typed and deleted whole; two inputs before a recomposition both kept; an
 /// emoji sequence deleted whole by Backspace.
 fn typing_goes_through_the_input_session_in_utf8() {
     let (rule, value, _ime) = string_rule("");
@@ -254,7 +253,7 @@ fn typing_goes_through_the_input_session_in_utf8() {
     assert_eq!(value.peek(), "çaxy");
 }
 
-/// C++ 794 (its value-based half): an input method composing (the composition the field's, the app hearing only
+/// In a value-based field: an input method composing (the composition the field's, the app hearing only
 /// the text), then committing its correction; Backspace at the caret.
 fn input_method_compositions_and_corrections() {
     let value = mutable_state_of(TextFieldValue::default());
@@ -295,7 +294,7 @@ fn input_method_compositions_and_corrections() {
     assert_eq!(text.peek(), "acd");
 }
 
-/// C++ 813 (its value-based half): a caret moved by the input method changes no text (a String field hears
+/// In a value-based field: a caret moved by the input method changes no text (a String field hears
 /// nothing); text typed and taken back before the app composed again is two changes, both heard.
 fn only_text_changes_are_text_changes() {
     let value = mutable_state_of("kalem".to_string());
@@ -326,7 +325,7 @@ fn only_text_changes_are_text_changes() {
     assert_eq!(value.peek(), "kalem");
 }
 
-/// C++ 1085: a field whose value comes back a frame later (a flow collected as state) keeps what is typed: the
+/// A field whose value comes back a frame later (a flow collected as state) keeps what is typed: the
 /// input method isn't told the old text meanwhile; a field refusing letters takes the input method back to what it
 /// keeps.
 fn a_field_whose_value_comes_back_a_frame_later_keeps_what_is_typed() {
@@ -383,7 +382,7 @@ fn a_field_whose_value_comes_back_a_frame_later_keeps_what_is_typed() {
     assert_eq!(digits_only.peek(), "123");
 }
 
-/// C++ 1452 (its value-based half): the input method's own edits aren't echoed back to it, the app's are; the
+/// In a value-based field: the input method's own edits aren't echoed back to it, the app's are; the
 /// action key of a single-line field (Done) runs the app's action; tapping the focused field shows the keyboard
 /// again.
 fn app_side_change_resyncs_input_method() {
@@ -528,7 +527,7 @@ fn its_input_method_requests_are_intercepted() {
 // ---------------------------------------------------------------------------------------------------------------
 // Keys
 
-/// C++ 11138 (its value-based half): editing keys, the selection and the clipboard.
+/// In a value-based field: editing keys, the selection and the clipboard.
 fn editing_keys_selection_and_clipboard() {
     let (rule, value, p) = string_rule("abcdef");
     rule.on_node_with_tag("f").perform_click();
@@ -552,10 +551,10 @@ fn editing_keys_selection_and_clipboard() {
     assert_eq!(value.peek(), "");
 }
 
-/// C++ 11170 (its value-based half): Compose's key mapping (Ctrl, not macOS) by words and paragraphs; a read-only
-/// field takes no edit. Words are the layout's (Compose's `getWordBoundary`: Android's WordBoundary, punctuation a
-/// word of its own): where the C++ (as Compose desktop's ICU boundaries) stepped over ", " with the word before it,
-/// Ctrl+arrows stop at the comma and Ctrl+Backspace takes it alone; End goes to the line's visible end.
+/// In a value-based field: Compose's key mapping (Ctrl, not macOS) by words and paragraphs; a read-only field
+/// takes no edit. Words are the layout's (Compose's `getWordBoundary`: Android's WordBoundary, punctuation a word
+/// of its own, where Compose desktop's ICU boundaries step over ", " with the word before it): Ctrl+arrows stop at
+/// the comma and Ctrl+Backspace takes it alone; End goes to the line's visible end.
 fn editing_keys_go_by_words_and_paragraphs() {
     let line = mutable_state_of("bir iki, üç".to_string());
     let lines = mutable_state_of("a\nbc\nd".to_string());
@@ -703,8 +702,8 @@ fn legacy_undo_manager_snapshots() {
     assert!(undo.undo_values().len() < 5 && undo.undo_values()[0].text() == "abxyz12");
 }
 
-/// C++ 11229 (its value-based half, adapted to Compose's legacy undo): a run typed within five seconds is one
-/// step (the C++ split it at words), key commands make steps; redo by Ctrl+Shift+Z and Ctrl+Y; the selection comes
+/// In a value-based field (Compose's legacy undo): a run typed within five seconds is one
+/// step, key commands make steps; redo by Ctrl+Shift+Z and Ctrl+Y; the selection comes
 /// back with the text (typed where the undone edit was); moved after an undo, it stays moved though the field
 /// composes again.
 fn a_field_whose_text_the_app_keeps_undoes_too() {
@@ -749,7 +748,7 @@ fn a_field_whose_text_the_app_keeps_undoes_too() {
     assert_eq!(value.peek(), "_bir iki-");
 }
 
-/// C++ 11286 (its value-based half): an undo the app refuses leaves the text. A TextFieldValue field the app keeps
+/// In a value-based field: an undo the app refuses leaves the text. A TextFieldValue field the app keeps
 /// leaves its caret too; a String field keeps the refused undo's selection on the app's text (Compose's: the
 /// field's own selection, the app's text) — typed at the start.
 fn an_undo_the_app_refuses_leaves_the_text() {
@@ -1423,12 +1422,12 @@ fn prepared_selection_keeps_the_column_for_vertical_moves() {
 }
 
 fn multi_line_field_paragraphs_go_their_own_way() {
-    // C++ 21925: each `\n` paragraph takes its own direction from its first strong character (Android's text
+    // Each `\n` paragraph takes its own direction from its first strong character (Android's text
     // direction heuristics): the Latin one from the left, the Hebrew one from the right, right to left; a click at
     // the right end of the Hebrew line puts the caret before its first letter (not after the "!", as a left to right
-    // paragraph would have it). (Its value-based field, and the state-based one too.) Compose's text direction
-    // `Content` (ContentOrLtr here) is the C++'s default: Compose's own default, Unspecified, is the layout direction
-    // for every paragraph.
+    // paragraph would have it). (The value-based field, and the state-based one too.) The text direction is
+    // `Content` (ContentOrLtr here): Compose's own default, Unspecified, is the layout direction for every
+    // paragraph.
     let text = "abc\nאבג!";
     let style = TextStyle { text_direction: kompoz_text::TextDirection::Content, ..style16() };
     let style2 = style.clone();

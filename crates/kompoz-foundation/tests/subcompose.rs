@@ -1,5 +1,5 @@
-//! SubcomposeLayout and BoxWithConstraints: slots composed as the layout measures (the C++ Kompoz's
-//! SubkompozLayout and BoxWithConstraints tests), slots kept for reuse, precomposed (at once and a piece at a
+//! SubcomposeLayout and BoxWithConstraints: slots composed as the layout measures, slots kept for reuse,
+//! precomposed (at once and a piece at a
 //! time), and the panic of asking a subcomposing layout for an intrinsic size.
 
 #![allow(non_snake_case, non_upper_case_globals)]
@@ -93,7 +93,7 @@ fn a_slots_saveable_values_come_back_with_their_holders_key() {
     assert!(exists(&rule, "count=4"), "the slot's value back");
 }
 
-// ---- C++ 10768: box_with_constraints_and_on_size_changed ---------------------------------------------------------
+// ---- box_with_constraints_and_on_size_changed -----------------------------------------------------------------------
 
 fn box_with_constraints_and_on_size_changed() {
     let reported = Rc::new(Cell::new(IntSize::Zero));
@@ -163,7 +163,7 @@ fn a_slots_popup_is_not_one_of_its_measurables() {
     assert!(near(tag(&rule, "alt")[3], 20.0), "{:?}", tag(&rule, "alt"));
 }
 
-// ---- C++ 12047: subkompoz_layout_composes_a_slot_as_it_measures --------------------------------------------------
+// ---- subkompoz_layout_composes_a_slot_as_it_measures ----------------------------------------------------------------
 
 /// A slot asked for the first time is composed there and then: its measurables come back on the first pass; one
 /// whose content changed is composed again; one no longer asked for leaves.
@@ -217,7 +217,7 @@ fn subcompose_layout_composes_a_slot_as_it_measures() {
     assert!(!rule.on_node_with_tag("rozet").exists() && rule.on_node_with_tag("ana").exists());
 }
 
-// ---- C++ 12013: box_with_constraints_composes_with_its_constraints_the_first_time ------------------------------
+// ---- box_with_constraints_composes_with_its_constraints_the_first_time ----------------------------------------------
 
 /// The content's first composition already sees the width it is laid out in, and it is composed again when that or
 /// what it shows changes.
@@ -253,7 +253,7 @@ fn box_with_constraints_composes_with_its_constraints_the_first_time() {
     assert!(exists(&rule, "iki geniş") && !exists(&rule, "iki dar"));
 }
 
-// ---- C++ 14074: custom_layouts_take_compose_forms -----------------------------------------------------------------
+// ---- custom_layouts_take_compose_forms ------------------------------------------------------------------------------
 
 /// Layout's measure policy with layout(w, h) { … }, SubcomposeLayout's layout(w, h), Constraints.copy by name,
 /// placeRelative(x = …, y = …); the divider is a Box of its thickness (Material's HorizontalDivider is stage 12's).
@@ -305,10 +305,10 @@ fn custom_layouts_take_compose_forms() {
     assert_eq!(c.constrain_width(150), 100);
 }
 
-// ---- C++ 14132 (adapted): subkompoz_layout_is_not_composed_again_for_a_probe_measure ------------------------------
+// ---- subkompoz_layout_is_not_composed_again_for_a_probe_measure -----------------------------------------------------
 
-/// C++'s SubkompozLayout answered a probe measure (`width(IntrinsicSize::Max)`) without composing for it; Compose's
-/// SubcomposeLayout throws when asked for an intrinsic size, and so does this one. Measured for real, the slot is
+/// A probe measure (`width(IntrinsicSize::Max)`): Compose's SubcomposeLayout throws when asked for an intrinsic
+/// size, and so does this one. Measured for real, the slot is
 /// composed once and stays.
 fn subcompose_layout_panics_when_asked_for_an_intrinsic_size() {
     let message = panic_message(|| {
@@ -386,11 +386,11 @@ fn subcompose_layout_panics_when_asked_for_an_intrinsic_size() {
     assert!(!rule.host().has_pending_work());
 }
 
-// ---- C++ 11931: subkompoz_layout_composes_slots_from_what_it_measured ---------------------------------------------
+// ---- subkompoz_layout_composes_slots_from_what_it_measured ----------------------------------------------------------
 
 /// A slot that depends on another's size (a line as wide as the title); slots picked by the constraints, as
-/// BoxWithConstraints does, each keeping its state while it is the one asked for. (C++'s TextButton is a clickable
-/// Box here: Material is stage 12's.)
+/// BoxWithConstraints does, each keeping its state while it is the one asked for. (A clickable Box stands for a
+/// TextButton: Material is stage 12's.)
 fn subcompose_layout_composes_slots_from_what_it_measured() {
     let title = mutable_state_of("Başlık metni".to_string());
     let log = Rc::new(RefCell::new(Vec::<String>::new()));
@@ -496,7 +496,7 @@ fn subcompose_layout_composes_slots_from_what_it_measured() {
     assert_eq!(*log.borrow(), ["+dar", "+geniş", "-dar"]);
 }
 
-// ---- Beyond the C++ tests: reuse, precomposition, locals ---------------------------------------------------------
+// ---- Reuse, precomposition, locals ----------------------------------------------------------------------------------
 
 static LocalShade: KompozitionLocal<String> = KompozitionLocal::new(|| "none".into());
 

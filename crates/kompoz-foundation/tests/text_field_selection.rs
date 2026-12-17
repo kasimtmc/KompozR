@@ -1,9 +1,9 @@
 //! Selecting in the state-based text fields (WP2b) — a finger's long press, handles and the toolbar, the mouse's
-//! clicks, drags and shift, the focus coming back, password fields, multi-line and right-to-left fields — and the
-//! text field halves of the C++ Kompoz's selection tests whose SelectionContainer halves are in selection.rs.
-//! Their Material TextField's decoration (16 dp padding, 56 dp height, label) is stage 12's, by the same names in
-//! kompoz-material3/tests/text_field_halves.rs: the fields here are undecorated BasicTextFields; Compose's
-//! behaviour where the C++ differs (said where it matters).
+//! clicks, drags and shift, the focus coming back, password fields, multi-line and right-to-left fields — the
+//! text field halves of the selection tests whose SelectionContainer halves are in selection.rs. The Material
+//! TextField's decoration (16 dp padding, 56 dp height, label) is stage 12's, by the same names in
+//! kompoz-material3/tests/text_field_halves.rs: the fields here are undecorated BasicTextFields, as Compose
+//! behaves.
 //!
 //! The texts are 16 sp in the fake backend: 8 px a character, 20 px lines. Offsets are UTF-8 bytes. Numbers in
 //! px. The cursor doesn't blink here (LocalCursorBlinkEnabled off): idling doesn't run its timers on.
@@ -42,7 +42,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-/// The 16 sp style the C++ fields' text had (bodyLarge's size): 8 px a character, 20 px lines.
+/// A 16 sp style (bodyLarge's size): 8 px a character, 20 px lines.
 fn style16() -> TextStyle {
     TextStyle { font_size: 16.sp(), ..TextStyle::Default }
 }
@@ -261,7 +261,7 @@ fn Steady(toolbar: Rc<RecordingToolbar>, content: impl FnOnce()) {
 }
 
 /// A single-line field of `state` filling the width under a 200 px box, a 300 px box under it (tags "field" and
-/// "below"; C++'s TextField with `singleLine`).
+/// "below").
 fn field_under_a_box(
     state: TextFieldState,
     toolbar: Rc<RecordingToolbar>,
@@ -289,9 +289,9 @@ fn field_under_a_box(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The C++ Kompoz's tests
+// Selecting in fields by touch, mouse and keys
 
-/// C++ 904: a long press selects a word, felt, with handles and the toolbar (cut, copy, select all) over it; copy
+/// A long press selects a word, felt, with handles and the toolbar (cut, copy, select all) over it; copy
 /// collapses it; the end handle dragged extends it, a tick a step; select all and cut from the toolbar; typing
 /// ends it (Compose: a press elsewhere doesn't — the field keeps its focus and selection).
 fn long_press_selects_a_word_with_handles_and_a_toolbar() {
@@ -306,8 +306,7 @@ fn long_press_selects_a_word_with_handles_and_a_toolbar() {
     assert!(handle(&rule, Handle::SelectionStart).is_some() && handle(&rule, Handle::SelectionEnd).is_some());
     // Nothing in the clipboard: no paste.
     assert_eq!(toolbar.offers(), (true, false, true, true));
-    // Over the selection: "güzel", characters 8..13, on the field's line (C++ checked its own toolbar was drawn
-    // above the field: the toolbar is LocalTextToolbar's here).
+    // Over the selection: "güzel", characters 8..13, on the field's line (the toolbar is LocalTextToolbar's).
     let r = toolbar.rect.get();
     assert!(near(r.left, field.left + 64.0, 0.01) && near(r.width(), 40.0, 0.01), "{r:?}");
     assert!(near(r.top, field.top, 0.01) && near(r.bottom, field.top + 20.0, 0.01), "{r:?}");
@@ -326,12 +325,11 @@ fn long_press_selects_a_word_with_handles_and_a_toolbar() {
     let grab = at(field.left + 56.0 + 11.0, field.top + 20.0 + 11.0);
     finger_drag(&rule, grab, at(4.0, 0.0), 12, true); // half a character at a time
     assert_eq!(state.selection(), TextRange::new(0, 14));
-    // A tick each time the end moved: once here, by the whole word (the C++ ticked a character at a time, six).
+    // A tick each time the end moved: once here, by the whole word.
     assert_eq!(p.felt(HapticFeedbackType::TextHandleMove), ticks + 1);
     let end = handle(&rule, Handle::SelectionEnd).expect("the end handle");
     assert!(near(end.position.x, 104.0, 0.01), "{end:?}"); // now under the end of "güzel"
-    // C++ checked the moved handle's drawn rect (22 px wide): Compose's handles are 25 px, their point's square
-    // checked by the next tests.
+    // Compose's handles are 25 px, their point's square checked by the next tests.
     let ticks = p.felt(HapticFeedbackType::TextHandleMove);
     toolbar.choose(&rule, &toolbar.select_all);
     assert_eq!(state.selection(), TextRange::new(0, "merhaba güzel dünya".len()));
@@ -341,7 +339,7 @@ fn long_press_selects_a_word_with_handles_and_a_toolbar() {
     assert!(state.text().is_empty() && p.clipboard() == "merhaba güzel dünya");
     assert!(handles(&rule).is_empty() && !toolbar.shown());
     // Compose: a press elsewhere (on nothing focusable) leaves the field focused and its selection as it was, the
-    // toolbar shown; the C++ ended it.
+    // toolbar shown.
     state.set_text_and_place_cursor_at_end("bir iki");
     rule.wait_for_idle();
     long_press(&rule, char_at(&rule, "field", 5, 0));
@@ -355,7 +353,7 @@ fn long_press_selects_a_word_with_handles_and_a_toolbar() {
     assert!(!toolbar.shown() && handle(&rule, Handle::SelectionStart).is_none());
 }
 
-/// C++ 1127: a finger's tap puts the cursor with a handle under it, which a tap toggles the toolbar of (paste,
+/// A finger's tap puts the cursor with a handle under it, which a tap toggles the toolbar of (paste,
 /// select all) and a drag moves; the mouse's long press selects nothing, its click shows no handle, its double
 /// click takes the word. (Compose offers paste only with text in the clipboard: some is put there.)
 fn caret_handle_for_fingers_double_click_for_the_mouse() {
@@ -381,7 +379,7 @@ fn caret_handle_for_fingers_double_click_for_the_mouse() {
     // it — Compose's HitPathTracker dispatches no move that changed no position.)
     finger_drag(&rule, grab, at(10.0, 0.0), 4, true);
     assert_eq!(state.selection(), TextRange::at(7));
-    // Compose keeps the toolbar's state through a handle's drag: shown again once it ends (the C++ hid it).
+    // Compose keeps the toolbar's state through a handle's drag: shown again once it ends.
     assert!(toolbar.shown());
     // The mouse: a long press doesn't select, a click shows no handle, a double click takes the word.
     rule.advance_time_by(500);
@@ -399,8 +397,7 @@ fn caret_handle_for_fingers_double_click_for_the_mouse() {
     assert!(handles(&rule).is_empty() && !toolbar.shown());
 }
 
-/// C++ 1172: a double click takes letters, digits, underscores and what is beyond ASCII (ICU's word boundaries:
-/// the same word as the C++'s).
+/// A double click takes letters, digits, underscores and what is beyond ASCII (ICU's word boundaries).
 fn a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii() {
     let state = TextFieldState::new("x snake_case2ü, y");
     let s = state.clone();
@@ -417,7 +414,7 @@ fn a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii() {
     assert_eq!(state.selection(), TextRange::new(2, 15)); // "snake_case2ü" (ü takes two bytes), not the comma
 }
 
-/// C++ 1191: a mouse press places the cursor and focuses, a drag selects; two clicks take words, three
+/// A mouse press places the cursor and focuses, a drag selects; two clicks take words, three
 /// paragraphs, dragging by them; Shift extends; nothing changes the text. (Compose's mouse selection is never
 /// reversed: dragged back from a word, it runs forwards.)
 fn the_mouse_selects_text_by_dragging_clicking_and_shift() {
@@ -472,7 +469,7 @@ fn the_mouse_selects_text_by_dragging_clicking_and_shift() {
     h.pointer_move(x(13), -1, 0);
     rule.wait_for_idle();
     assert_eq!(state.selection(), TextRange::new(6, 16));
-    // ...or back, from the end of "beta" to the start of "alpha" (Compose: forwards, 0..10; the C++'s 10..0).
+    // ...or back, from the end of "beta" to the start of "alpha" (Compose: forwards, 0..10).
     h.pointer_move(x(1), -1, 0);
     h.pointer_up(x(1), -1, 0);
     rule.wait_for_idle();
@@ -490,10 +487,10 @@ fn the_mouse_selects_text_by_dragging_clicking_and_shift() {
     assert_eq!(state.text(), "alpha beta gamma\ndelta"); // selecting changes no text
 }
 
-/// C++ 12272: a field all selected, left for a password field and come back to shows no stale selection (its
-/// selection collapsed to the end as it lost the focus); a password field's Ctrl+C copies nothing. (Single-line
-/// fields: Tab in a multi-line one types a tab, as Compose's; the C++'s OutlinedTextFields' outline is stage
-/// 12's: kompoz-material3 text_field_halves.rs.)
+/// A field all selected, left for a password field and come back to shows no stale selection (its selection
+/// collapsed to the end as it lost the focus); a password field's Ctrl+C copies nothing. (Single-line fields: Tab
+/// in a multi-line one types a tab, as Compose's; an OutlinedTextField's outline is stage 12's: kompoz-material3
+/// text_field_halves.rs.)
 fn refocused_field_shows_no_stale_selection_and_password_is_not_copied() {
     let (value, secret) = (TextFieldState::new("metin"), TextFieldState::new("gizli"));
     let (v, s) = (value.clone(), secret.clone());
@@ -533,9 +530,8 @@ fn refocused_field_shows_no_stale_selection_and_password_is_not_copied() {
     assert!(highlights(&rule, bounds(&rule, "f")).is_empty());
 }
 
-/// C++ 21136: a password field's selection is highlighted over the dots that stand for it ("bç": one dot in, two
-/// dots wide, though "ç" takes two bytes and a dot three). (C++ checked Material's primary color at 40%: the
-/// highlight is LocalTextSelectionColors' here.)
+/// A password field's selection is highlighted over the dots that stand for it ("bç": one dot in, two dots wide,
+/// though "ç" takes two bytes and a dot three). (The highlight is LocalTextSelectionColors'.)
 fn password_field_maps_its_selection_to_the_dots() {
     let secret = TextFieldState::new("abçd");
     let s = secret.clone();
@@ -559,7 +555,7 @@ fn password_field_maps_its_selection_to_the_dots() {
     assert!(near(drawn[0].left, field.left + 8.0, 0.01) && near(drawn[0].width(), 16.0, 0.01), "{drawn:?}");
 }
 
-/// C++ 20943: a tap on a multi-line field's second line puts the cursor there; the input method is told a
+/// A tap on a multi-line field's second line puts the cursor there; the input method is told a
 /// multi-line field's Enter makes new lines, a single-line one's doesn't.
 fn tapping_a_multi_line_field_puts_the_caret_on_that_line() {
     let state = TextFieldState::new("abc\ndefgh\nij");
@@ -596,7 +592,7 @@ fn tapping_a_multi_line_field_puts_the_caret_on_that_line() {
     assert_eq!(p.last_single_line(), Some(true));
 }
 
-/// C++ 6894: a right-to-left field's text sits at its right, its start rightmost: a tap at the right edge is the
+/// A right-to-left field's text sits at its right, its start rightmost: a tap at the right edge is the
 /// start (Delete takes the first letter), one at the text's left edge its end (Backspace takes the last). (Given
 /// the content's direction: Compose's unspecified one is the layout's.)
 fn right_to_left_text_field_puts_the_start_at_the_right() {
@@ -630,7 +626,7 @@ fn right_to_left_text_field_puts_the_start_at_the_right() {
     assert_eq!(state.text(), "לו");
 }
 
-/// C++ 25310's text field half (its SelectionContainer half is in selection.rs): a toolbar provided through
+/// The text field half (its SelectionContainer half is in selection.rs): a toolbar provided through
 /// LocalTextToolbar is told where the selection is and what the field can do — copy, paste (with text in the
 /// clipboard), cut, select all — once while nothing changes, again when it does, hidden when the selection goes.
 /// Compose: a press elsewhere (on nothing focusable) leaves it shown, a tap in the field hides it; made read-only
@@ -679,7 +675,7 @@ fn text_toolbar_of_ones_own_is_told_instead_of_kompoz_drawing_one() {
     assert_eq!((toolbar.shows.get(), toolbar.offers()), (5, (true, false, false, true)));
 }
 
-/// C++ 6685's text field half (its SelectionContainer half is in selection.rs): while a finger drags a handle the
+/// The text field half (its SelectionContainer half is in selection.rs): while a finger drags a handle the
 /// magnifier shows where the drag is — its x within the line, at the line's middle — zoomed, the toolbar out of
 /// the way; both go back with the finger. (A handle's drag starts past the 8 px touch slop, which it doesn't move
 /// by: 40 of the 48 px.)
@@ -703,9 +699,9 @@ fn dragging_a_handle_shows_the_text_magnifier() {
     assert!(magnifier_at(&rule).is_none() && toolbar.shown()); // gone with the finger, the toolbar back
 }
 
-/// C++ 6749's text field half (its SelectionContainer half is in selection.rs): each handle's point is a square at
+/// The text field half (its SelectionContainer half is in selection.rs): each handle's point is a square at
 /// its top, towards the text — the start's on its right, the end's on its left; the start handle dragged up 30 px
-/// (22 past the touch slop) goes up a line. (Compose's handles are 25 px, their squares 12.5; the C++'s 22 and 11.)
+/// (22 past the touch slop) goes up a line. (Compose's handles are 25 px, their squares 12.5.)
 fn selection_handles_point_at_their_end_and_hold_its_line_by_the_middle() {
     let state = TextFieldState::new("merhaba güzel\ndünya burada");
     let s = state.clone();

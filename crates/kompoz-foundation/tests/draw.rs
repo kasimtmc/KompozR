@@ -177,11 +177,10 @@ fn pressed_over(canvas: &RecordingCanvas, bounds: Rect) -> bool {
 }
 
 fn shapes_with_corners_of_their_own_reach_the_canvas_mirrored_in_rtl() {
-    // The canvas part of C++'s shapes_with_corners_of_their_own_reach_the_canvas_mirrored_in_rtl (the radii
-    // themselves are kompoz-graphics' corners_of_their_own_fit_and_mirror_in_rtl), the debug indication for its
-    // ripple: a shadow, background, border and clip of one shape reach the canvas through a display list with its
-    // corners, mirrored right to left (corners of their own are a path's to fill and stroke, as Compose's outline
-    // drawing: C++ had rounded rects); a press shows inside the clip.
+    // The canvas part (the radii themselves are kompoz-graphics' corners_of_their_own_fit_and_mirror_in_rtl), the debug
+    // indication for the ripple: a shadow, background, border and clip of one shape reach the canvas through a display
+    // list with its corners, mirrored right to left (corners of their own are a path's to fill and stroke, as Compose's
+    // outline drawing); a press shows inside the clip.
     let tab = RoundedCornerShape::new(16.0, 8.0, 0.0, 4.0);
     let rtl = mutable_state_of(false);
     let (r, t) = (rtl.clone(), tab.clone());
@@ -271,10 +270,10 @@ fn shapes_with_corners_of_their_own_reach_the_canvas_mirrored_in_rtl() {
 }
 
 fn outline_shapes_fill_stroke_clip_and_shadow() {
-    // C++'s outline_shapes_fill_stroke_clip_shadow_and_ripple with the debug indication for its ripple: an outline
+    // Outline shapes fill, stroke, clip, shadow and ripple (the debug indication for the ripple): an outline
     // filled, shadowed and clipped to (a shape's clip and a graphics layer's, path clips); a press on it and a
     // source's press drawn by `indication`; a display list replays path clips; right to left, mirrored. (A generic
-    // outline's border is drawn into a bitmap, as Compose's: C++ stroked its path.)
+    // outline's border is drawn into a bitmap, as Compose's.)
     fn triangle() -> GenericShape {
         // pointing up
         GenericShape(|p, s, _| {

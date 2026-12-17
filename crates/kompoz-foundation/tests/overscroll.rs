@@ -1,6 +1,6 @@
 //! Overscroll: Android's stretch (EdgeEffect's physics, drawn as a layer's stretch) at a scroll container's ends,
-//! `LocalOverscrollFactory`, effects of one's own (`Modifier.overscroll`, `scrollable_area`'s, shared, halved) — the
-//! C++ Kompoz's overscroll tests (survey C) and Compose's behaviour where the two differ. Numbers in px (density 1).
+//! `LocalOverscrollFactory`, effects of one's own (`Modifier.overscroll`, `scrollable_area`'s, shared, halved) — as
+//! Compose behaves. Numbers in px (density 1).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -64,7 +64,7 @@ fn spring_back(rule: &KompozTestRule) {
     );
 }
 
-/// How far the node tagged `tag` is stretched now (C++'s `stretchOf`): the direction of the stretched layer drawn
+/// How far the node tagged `tag` is stretched now: the direction of the stretched layer drawn
 /// over it (hwui's stretch vector: EdgeEffect's damped one, about a sixtieth for a pull of a quarter of the
 /// height); none: zero.
 fn stretch_of(rule: &KompozTestRule, tag: &str) -> Offset {
@@ -82,7 +82,7 @@ fn drag(rule: &KompozTestRule, from: Offset, by: Offset, r#type: PointerType, st
     }
 }
 
-/// C++'s `scrollTo`, run until idle.
+/// Scrolls to `value`, run until idle.
 fn scroll_to(rule: &KompozTestRule, state: &ScrollState, value: i32) {
     let s = state.clone();
     kompoz_coroutines::CoroutineScope::new(rule.host().dispatcher()).launch(async move {
@@ -113,7 +113,7 @@ struct Recorded {
     size: Cell<IntSize>,
 }
 
-/// C++'s RecordingOverscroll: adds up what the scrolls left, hears of the flings, draws the content as it is.
+/// An overscroll effect that adds up what the scrolls left, hears of the flings, draws the content as it is.
 struct RecordingOverscroll {
     recorded: Rc<Recorded>,
     node: DelegatableNode,
@@ -191,7 +191,7 @@ impl LayoutAwareModifierNode for RecordingNode {
 // ---- The tests -----------------------------------------------------------------------------------------------
 
 fn local_overscroll_factory_turns_the_stretch_off() {
-    // C++ 3885's scroll container part (its LazyColumn is the lazy lists'): no factory, no stretch.
+    // No factory, no stretch.
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
             Row(|| {
@@ -227,11 +227,10 @@ fn local_overscroll_factory_turns_the_stretch_off() {
 }
 
 fn scrollable_area_scrolls_clips_and_draws_its_overscroll() {
-    // C++ 3916: a layout placing its content by the state itself, 500 to scroll; past its start it stretches (a
+    // A layout placing its content by the state itself, 500 to scroll; past its start it stretches (a
     // bare scrollable doesn't); clipped along it with 30 more each side across (the bare one isn't; the disabled
     // one still is); an effect of its own drawn over its content; disabled, not dragged; right to left, a drag
-    // right scrolls on. (Compose's scrollableArea gives the state scroll deltas, positive as the content goes on:
-    // C++ gave the finger's.)
+    // right scrolls on. (Compose's scrollableArea gives the state scroll deltas, positive as the content goes on.)
     let pos = mutable_state_of(0.0f32);
     let across = mutable_state_of(0.0f32);
     let still_pos = mutable_state_of(0.0f32);
@@ -336,7 +335,7 @@ fn scrollable_area_scrolls_clips_and_draws_its_overscroll() {
 }
 
 fn overscroll_stretches_past_the_ends_and_springs_back() {
-    // C++ 4033: a finger pulling down at the top stretches the content from the top edge; back up a little, the
+    // A finger pulling down at the top stretches the content from the top edge; back up a little, the
     // stretch goes first; let go, it springs back. The mouse doesn't stretch it (it doesn't drag a scroll
     // container at all, as Compose's). At the end a pull up stretches it from the bottom; a fling that hits the
     // end bumps it.
@@ -357,7 +356,7 @@ fn overscroll_stretches_past_the_ends_and_springs_back() {
     let back = stretch_of(&rule, "list");
     assert!(back.y < pulled.y && back.y > 0.0 && scroll.value() == 0, "{back:?} {}", scroll.value());
     // Held there, let go: it springs back. (Let go moving up, a fling going further than the stretch would take it
-    // back and go on through the content: Compose's absorbToRelaxIfNeeded; C++ always sprang back.)
+    // back and go on through the content: Compose's absorbToRelaxIfNeeded.)
     for _ in 0..10 {
         rule.advance_frame();
     }
@@ -396,7 +395,7 @@ fn overscroll_stretches_past_the_ends_and_springs_back() {
 }
 
 fn overscroll_effect_takes_the_touch_drags_and_flings_past_the_ends() {
-    // C++ 4130: an effect of one's own gets what the touch drags and flings leave at the ends (sized and drawn where
+    // An effect of one's own gets what the touch drags and flings leave at the ends (sized and drawn where
     // the column is; no stretch of the container's own); the mouse goes past it.
     let scroll = ScrollState::new(0);
     let (effect, recorded) = RecordingOverscroll::made();
@@ -462,8 +461,7 @@ fn overscroll_effect_takes_the_touch_drags_and_flings_past_the_ends() {
         assert!(flings.len() == 4 && flings[3].abs() > 50.0 && lefts[3] == 0.0, "{flings:?} {lefts:?}");
     }
     // A finger on a fling stops it: the fling is cancelled with what applied it (the drag's scroll takes the
-    // MutatorMutex from it, as Compose's), so the effect hears nothing more of it (C++ told it the fling ended
-    // with nothing left).
+    // MutatorMutex from it, as Compose's), so the effect hears nothing more of it.
     scroll_to(&rule, &scroll, 300);
     drag(&rule, at(200.0, 600.0), at(0.0, -180.0), PointerType::Touch, 3);
     h.pointer_up(at(200.0, 420.0), -1, 0);
@@ -498,7 +496,7 @@ impl NestedScrollConnection for EatsFlings {
 }
 
 fn overscroll_effect_gets_what_the_nested_scroll_parents_leave() {
-    // C++ 4206: the parent took the whole fling: nothing left for the effect.
+    // The parent took the whole fling: nothing left for the effect.
     let (effect, recorded) = RecordingOverscroll::made();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         let e = effect.clone();
@@ -521,10 +519,10 @@ fn overscroll_effect_gets_what_the_nested_scroll_parents_leave() {
 }
 
 fn stretch_holds_while_touched_and_lets_a_fling_go_by() {
-    // C++ 4228 (its LazyRow a scrolling Row here: the lazy row's is the lazy lists'): pulled, let go, caught again
-    // on the way back and held, it stays where the finger keeps it; let go moving up while still stretched, it
-    // springs back instead of flinging; caught and let go again at once, it springs back once, not twice as fast;
-    // a row pulled right at its start stretches from its left edge.
+    // (A scrolling Row here: the lazy row's is the lazy lists'.) Pulled, let go, caught again on the way back and held,
+    // it stays where the finger keeps it; let go moving up while still stretched, it springs back instead of flinging;
+    // caught and let go again at once, it springs back once, not twice as fast; a row pulled right at its start
+    // stretches from its left edge.
     let scroll = ScrollState::new(0);
     let s = scroll.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -579,7 +577,7 @@ fn stretch_holds_while_touched_and_lets_a_fling_go_by() {
     spring_back(&rule);
     assert!(list() == 0.0 && scroll.value() == 0, "{} {}", list(), scroll.value());
     // Let go fast moving up (a fling going further than the stretch, Compose's absorbToRelaxIfNeeded not
-    // absorbing it): the fling takes the stretch back, then goes on through the content (C++ sprang back).
+    // absorbing it): the fling takes the stretch back, then goes on through the content.
     h.pointer_down(at(200.0, 200.0), -1, 0, PointerType::Touch);
     moves(at(200.0, 200.0), at(0.0, 200.0), 10);
     moves(at(200.0, 400.0), at(0.0, -60.0), 3);
@@ -622,9 +620,9 @@ fn stretch_holds_while_touched_and_lets_a_fling_go_by() {
 }
 
 fn overscroll_effect_none_shared_or_halved() {
-    // C++ 4303's scroll container part (its LazyColumn and grids are the lazy layouts', its pager the pager's):
-    // none, nothing stretches; a bare scrollable taking the drags into the effect the box around it draws; one
-    // effect drawn on one column and pulled on another; turned off later; equal only with the same effect.
+    // (LazyColumns and grids are the lazy layouts', pagers the pager's.) None, nothing stretches; a bare scrollable
+    // taking the drags into the effect the box around it draws; one effect drawn on one column and pulled on another;
+    // turned off later; equal only with the same effect.
     let (none, events, drawn, later) =
         (ScrollState::new(0), ScrollState::new(0), ScrollState::new(0), ScrollState::new(0));
     let stretches_on = mutable_state_of(true);
@@ -800,7 +798,7 @@ fn overscroll_effect_none_shared_or_halved() {
 }
 
 fn a_node_that_stops_scrolling_lets_its_stretch_go() {
-    // C++ 15666: stretched and held, its scrolling taken away: no stretch drawn any more; back, none either (a new
+    // Stretched and held, its scrolling taken away: no stretch drawn any more; back, none either (a new
     // effect: the old one went with its node).
     let scrolls = mutable_state_of(true);
     let s = scrolls.clone();

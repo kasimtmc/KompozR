@@ -1,8 +1,7 @@
 //! foundation's clickables: `clickable`, `combined_clickable`, `selectable`, `toggleable`, `tri_state_toggleable`,
 //! `focusable`, `hoverable`, interaction sources, indications and `magnifier` — taps, mouse clicks and keys, long
-//! and double clicks, presses shown and cancelled, focus and hover, what accessibility is told — and the C++
-//! Kompoz's tests that needed them (without Material, scrolling, text fields or animation; Compose's behaviour where
-//! the two differ). Numbers in px.
+//! and double clicks, presses shown and cancelled, focus and hover, what accessibility is told — and the tests
+//! that need them (without Material, scrolling, text fields or animation), as Compose behaves. Numbers in px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -67,7 +66,7 @@ fn up_id(rule: &KompozTestRule, p: Offset, id: i64) {
     rule.host().pointer_up(p, -1, id);
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     down(rule, p);
     rule.advance_frame();
@@ -100,7 +99,7 @@ fn focused(rule: &KompozTestRule, tag: &str) -> bool {
     rule.host().focused_node().is_some_and(|f| Rc::ptr_eq(&f, &node))
 }
 
-/// The name of an interaction (C++'s Interaction::Type).
+/// The name of an interaction.
 fn interaction_name(i: &dyn Interaction) -> &'static str {
     if i.is::<PressInteraction::Press>() {
         "Press"
@@ -127,7 +126,7 @@ fn interaction_name(i: &dyn Interaction) -> &'static str {
     }
 }
 
-/// C++'s LogInteractions: what `source` emits, logged while it is composed.
+/// What `source` emits, logged while it is composed.
 #[kompozable(inline)]
 fn LogInteractions(source: MutableInteractionSource, log: Log) {
     let flow = source.interactions();
@@ -140,7 +139,7 @@ fn LogInteractions(source: MutableInteractionSource, log: Log) {
 // Clicks
 
 fn counter_increments_on_click() {
-    // C++'s counter_increments_on_click: a clickable text (its role a button) for its Material Button.
+    // A clickable text (its role a button) for its Material Button.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let count = remember(|| mutable_state_of(0));
         Column(|| {
@@ -209,7 +208,7 @@ fn tapper(
 }
 
 fn tap_handlers_and_clicks_respect_consumption() {
-    // C++'s tap_handlers_and_clicks_respect_consumption: a press taken by the handler inside is no click, and the
+    // A press taken by the handler inside is no click, and the
     // other way round.
     let log = new_log();
     let l = log.clone();
@@ -328,8 +327,8 @@ fn a_press_taken_in_the_final_pass_is_cancelled() {
 }
 
 fn combined_clickable_long_and_double_clicks() {
-    // C++'s combined_clickable_long_and_double_clicks: a click waits for a second; two are a double click (the
-    // second after Compose's 40 ms double tap minimum: C++ had none); a long press is a long click only.
+    // A click waits for a second; two are a double click (the
+    // second after Compose's 40 ms double tap minimum); a long press is a long click only.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -442,8 +441,7 @@ impl PlatformCallbacks for Recorded {
 }
 
 fn platform_services_open_links_and_long_clicks_are_felt() {
-    // The parts of C++'s platform_services_open_links_vibrate_and_hide_the_keyboard and
-    // uri_handler_opens_the_apps_own_links_in_it without text fields and NavHost (its NavHost half: kompoz-navigation's
+    // Platform services and the URI handler without text fields and NavHost (its NavHost half: kompoz-navigation's
     // tests/nav_host.rs): clickable texts open a link, feel, copy and paste; a combined clickable's long click is felt
     // (its haptic feedback on), not when off.
     let value = mutable_state_of(String::new());
@@ -509,12 +507,12 @@ fn platform_services_open_links_and_long_clicks_are_felt() {
 }
 
 fn the_view_configuration_times_a_long_click() {
-    // The combined clickable part of C++'s view_configuration_sets_the_gesture_thresholds: the host's long press
+    // A combined clickable under the view configuration's gesture thresholds: the host's long press
     // timeout (600 ms) is the long click's.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
-        let _seen = LocalViewConfiguration.current(); // (read here, as C++'s)
+        let _seen = LocalViewConfiguration.current(); // (read here)
         let l = l.clone();
         let long: Callback = Rc::new(move || push(&l, "uzun"));
         Box(modifier = Modifier.size(100.dp()).combined_clickable(on_long_click = Some(long), on_click = || {}));
@@ -534,7 +532,7 @@ fn the_view_configuration_times_a_long_click() {
 }
 
 fn leaving_content_takes_no_taps() {
-    // C++'s leaving_content_takes_no_taps without its animations (their half is kompoz-animation's tests/animated.rs):
+    // Leaving content takes no taps, without its animations (their half is kompoz-animation's tests/animated.rs):
     // content gone takes no taps — the cards replaced by the detail, the button hidden.
     let selected = mutable_state_of(-1);
     let shown = mutable_state_of(true);
@@ -595,7 +593,7 @@ fn leaving_content_takes_no_taps() {
 }
 
 fn small_touch_targets_take_touches_near_them() {
-    // C++'s small_touch_targets_take_touches_near_them with its clickables: a 20 px one takes a touch 5 px off it,
+    // Small touch targets take touches near them: a 20 px clickable takes a touch 5 px off it,
     // the nearer of two, not past its 48 px target, a small button in a card first, not from outside a clip; a
     // finger let go off it but in its target still clicks; a mouse's is just its bounds.
     let taps: Log = new_log();
@@ -678,7 +676,7 @@ fn small_touch_targets_take_touches_near_them() {
 }
 
 fn z_index_puts_a_sibling_above_the_others() {
-    // C++'s z_index_puts_a_sibling_above_the_others: drawn and touched in z order.
+    // A z index puts a sibling above the others: drawn and touched in z order.
     let z = mutable_state_of(1.0f32);
     let clicked = new_log();
     let (zz, c) = (z.clone(), clicked.clone());
@@ -735,7 +733,7 @@ fn z_index_puts_a_sibling_above_the_others() {
 }
 
 fn children_measured_but_not_placed_are_not_drawn_hit_or_told() {
-    // C++'s children_measured_but_not_placed_are_not_drawn_hit_or_told.
+    // Children measured but not placed are not drawn, hit or told to accessibility.
     let taps = Rc::new(Cell::new(0));
     let positioned = Rc::new(Cell::new(0));
     let (t, p) = (taps.clone(), positioned.clone());
@@ -776,8 +774,8 @@ fn children_measured_but_not_placed_are_not_drawn_hit_or_told() {
 }
 
 fn a_two_finger_tap_is_a_click() {
-    // The click part of C++'s two_finger_tap_is_no_click_and_the_next_finger_leads: Compose's clickable clicks
-    // once all the pointers are up, however many there were (C++ took a second finger as no tap).
+    // A two-finger tap's clicks: Compose's clickable clicks once all the pointers are up, however many there
+    // were.
     let clicks = Rc::new(Cell::new(0));
     let c = clicks.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -798,9 +796,9 @@ fn a_two_finger_tap_is_a_click() {
 // Interactions
 
 fn interaction_source_hears_presses_releases_cancels_and_keyboard_clicks() {
-    // C++'s interaction_source_hears_presses_releases_cancels_and_keyboard_clicks, a clickable box for its Material
-    // Button: a press and its release; slid off, a cancel; the keyboard's focus and Enter; gone while focused or
-    // pressed; one's own interactions.
+    // An interaction source hears presses, releases, cancels and keyboard clicks of a clickable box: a press and
+    // its release; slid off, a cancel; the keyboard's focus and Enter; gone while focused or pressed; one's own
+    // interactions.
     let source = MutableInteractionSource::new();
     let log = new_log();
     let clicks = Rc::new(Cell::new(0));
@@ -928,7 +926,7 @@ fn collected_states_follow_their_interactions() {
 }
 
 fn hover_interactions_follow_the_mouse_only() {
-    // C++'s hover_interactions_follow_the_mouse_only: a hoverable box and a clickable in it.
+    // Hover interactions follow the mouse only: a hoverable box and a clickable in it.
     let (bx, button) = (MutableInteractionSource::new(), MutableInteractionSource::new());
     let (b1, b2) = (bx.clone(), button.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1056,7 +1054,7 @@ fn focused_bounds_observers_hear_where_the_focus_is() {
 }
 
 fn a_lifted_finger_leaves_no_hover_highlight() {
-    // C++'s a_lifted_finger_leaves_no_hover_highlight: the debug indication's hover rect only for a mouse.
+    // A lifted finger leaves no hover highlight: the debug indication's hover rect only for a mouse.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Box(modifier = Modifier.size(100.dp()).clickable(|| {}).test_tag("kutu"));
     }));
@@ -1113,8 +1111,8 @@ fn the_default_indication_shows_presses_hovers_and_focus() {
 }
 
 fn a_clickable_can_leave_out_the_indication() {
-    // The clickable part of C++ 23625 (draggable_tells_its_drags_and_clickable_can_leave_out_the_indication; its
-    // draggable part is gestures.rs' draggable_tells_its_drags): no indication, nothing drawn over it while pressed.
+    // A clickable can leave out the indication (draggables are gestures.rs' draggable_tells_its_drags): no
+    // indication, nothing drawn over it while pressed.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Box(modifier = Modifier.size(60.dp()).clickable_indication(None, None, on_click = || {}).test_tag("sade"));
@@ -1134,7 +1132,7 @@ fn a_clickable_can_leave_out_the_indication() {
     assert!(!overlaid("sade") && overlaid("normal"));
 }
 
-/// A custom indication (C++'s HeardFactory): its nodes log what they hear and count frames while attached, and
+/// A custom indication: its nodes log what they hear and count frames while attached, and
 /// draw a mark of its color over the content.
 #[derive(Clone)]
 struct HeardFactory {
@@ -1212,9 +1210,8 @@ impl kompoz_ui::draw::DrawModifierNode for HeardNode {
 }
 
 fn custom_indication_hears_its_component_and_draws_around_it() {
-    // C++'s custom_indication_hears_its_component_and_draws_around_it, with Compose's lazily made indication (a
-    // clickable without a source of its own makes its node at its first input or focus) and a clickable box for
-    // its Material Button.
+    // A custom indication hears its component and draws around it, with Compose's lazily made indication (a
+    // clickable without a source of its own makes its node at its first input or focus) on a clickable box.
     let red = HeardFactory { color: Color::new(1.0, 0.0, 0.0, 1.0), made: Default::default() };
     let blue = HeardFactory { color: Color::new(0.0, 0.0, 1.0, 1.0), made: Default::default() };
     let use_blue = mutable_state_of(false);
@@ -1286,14 +1283,14 @@ fn custom_indication_hears_its_component_and_draws_around_it() {
     rule.wait_for_idle();
     assert!(blue.made.borrow().len() == 2 && !bx.attached.get());
     assert!(!bx.running.get()); // its coroutines went with it
-    // Disabled: Compose keeps the indication (C++ dropped it); nothing to show, the mark is only drawn.
+    // Disabled: Compose keeps the indication; nothing to show, the mark is only drawn.
     enabled.set(false);
     rule.wait_for_idle();
     assert!(blue.made.borrow()[1].attached.get());
 }
 
 fn indication_shows_a_sources_presses_on_another_node() {
-    // C++'s indication_shows_a_sources_ripple_on_another_node with the debug indication for its ripple: a press on
+    // An indication shows a source's ripple on another node (the debug indication for the ripple): a press on
     // the area, no indication of its own, shows on the icon (its bounds); so does the mouse over it.
     let source = MutableInteractionSource::new();
     let s = source.clone();
@@ -1387,9 +1384,8 @@ fn a_source_of_a_flow_of_its_own_is_what_an_indication_and_a_state_follow() {
 // Focus and keys
 
 fn tab_reaches_buttons_and_enter_or_space_clicks_them() {
-    // C++'s tab_reaches_buttons_and_enter_or_space_clicks_them without its text field (stage 6), clickable boxes
-    // for its Material Buttons: Tab reaches them (keyboard mode), Enter and Space click them (on their release, as
-    // Compose's), a tap ends the keyboard focus and focuses neither a clickable nor a focusable.
+    // Clickable boxes without a text field (stage 6): Tab reaches them (keyboard mode), Enter and Space click them
+    // (on their release, as Compose's), a tap ends the keyboard focus and focuses neither a clickable nor a focusable.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1524,8 +1520,8 @@ fn clickables_tell_accessibility_their_click_role_and_state() {
 }
 
 fn selectable_and_toggleable_rows_take_the_tap_for_their_controls() {
-    // C++'s selectable_and_toggleable_rows_take_the_tap_for_their_controls with plain boxes for its Material
-    // controls: a tap anywhere in the row (on its control too, which has no callback) is the row's.
+    // Selectable and toggleable rows take the tap for their controls (plain boxes for the controls): a tap
+    // anywhere in the row (on its control too, which has no callback) is the row's.
     let choice = mutable_state_of(0);
     let on = mutable_state_of(false);
     let tri = mutable_state_of(ToggleableState::Off);
@@ -1611,7 +1607,7 @@ fn selectable_and_toggleable_rows_take_the_tap_for_their_controls() {
 }
 
 fn selectable_groups_are_told_to_accessibility() {
-    // C++'s selectable_groups_are_told_to_accessibility with its selectables.
+    // Selectable groups are told to accessibility with their selectables.
     let chosen = mutable_state_of(1);
     let ch = chosen.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1646,7 +1642,7 @@ fn selectable_groups_are_told_to_accessibility() {
 // The magnifier
 
 fn magnifier_draws_the_content_zoomed_over_it() {
-    // C++'s magnifier_draws_the_scene_zoomed_over_everything: 100 x 48 at 1.25 times, the 80 x 38.4 around the
+    // A magnifier draws the scene zoomed over everything: 100 x 48 at 1.25 times, the 80 x 38.4 around the
     // source (70, 80 in the window: past the padding before the magnifier), moved 42 up; unspecified: none.
     let source = mutable_state_of(Offset::new(50.0, 60.0));
     let sizes = Rc::new(RefCell::new(Vec::new()));
@@ -1691,7 +1687,7 @@ fn magnifier_draws_the_content_zoomed_over_it() {
     assert!(near(bounds.top, 20.0 - 19.2) && near(transform.translation_y, 24.0 - 20.0), "{bounds:?} {transform:?}");
 }
 
-/// An indication marking its component while pressed (C++'s PressMarkFactory).
+/// An indication marking its component while pressed.
 #[derive(PartialEq)]
 struct PressMark;
 
@@ -1741,7 +1737,7 @@ impl kompoz_ui::draw::DrawModifierNode for PressMarkNode {
 }
 
 fn nodes_are_drawn_again_when_what_they_draw_from_changes() {
-    // C++'s nodes_are_drawn_again_when_what_they_draw_from_changes: the rule's keep check (a display list keeping
+    // Nodes are drawn again when what they draw from changes: the rule's keep check (a display list keeping
     // what didn't change, against one drawing everything, every frame) finds nothing to tell as presses show and
     // go — the debug indication, a mark through another's source — and as what is drawn into a layer changes.
     let shared = MutableInteractionSource::new();
@@ -1822,7 +1818,7 @@ fn nodes_are_drawn_again_when_what_they_draw_from_changes() {
 // ---------------------------------------------------------------------------------------------------------------
 // State that goes with what is clicked
 
-/// C++'s Item: a row that remembers its own click count, clicked through the UI.
+/// A row that remembers its own click count, clicked through the UI.
 #[kompozable]
 fn Item(id: i32) {
     let clicks = remember(|| mutable_state_of(0));
@@ -1831,7 +1827,7 @@ fn Item(id: i32) {
 }
 
 fn key_keeps_state_with_its_item() {
-    // C++'s key_keeps_state_with_its_item, its items clicked (kompoz-runtime's port clicks their states).
+    // A key keeps state with its item, the items clicked (kompoz-runtime's tests set their states directly).
     let ids = mutable_state_of(vec![1, 2, 3]);
     let i = ids.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1853,7 +1849,7 @@ fn key_keeps_state_with_its_item() {
 }
 
 fn without_key_state_is_positional() {
-    // C++'s without_key_state_is_positional, its items clicked.
+    // Without a key, state is positional; the items clicked.
     let ids = mutable_state_of(vec![1, 2]);
     let i = ids.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1873,7 +1869,7 @@ fn without_key_state_is_positional() {
 }
 
 fn movable_content_with_parameters_keeps_its_state_where_it_goes() {
-    // C++'s movable_content_with_parameters_keeps_its_state_where_it_goes (its receiver part is kompoz-runtime's):
+    // Movable content with parameters keeps its state where it goes (its receiver part is kompoz-runtime's):
     // moved into a Row with new parameters, its clicks came along.
     let wide = mutable_state_of(false);
     let title = mutable_state_of("bir".to_string());
@@ -1906,7 +1902,7 @@ fn movable_content_with_parameters_keeps_its_state_where_it_goes() {
 }
 
 fn movable_content_leaves_a_container_from_two_groups_down() {
-    // C++'s movable_content_leaves_a_container_from_two_groups_down: the container goes while the content moves out
+    // Movable content leaves a container from two groups down: the container goes while the content moves out
     // of a group inside it to elsewhere; its node is taken from the old parent before it joins the new one.
     let inside = mutable_state_of(true);
     let i = inside.clone();
@@ -1954,7 +1950,7 @@ fn movable_content_leaves_a_container_from_two_groups_down() {
 }
 
 fn movable_content_keeps_its_state_wherever_it_goes() {
-    // C++'s movable_content_keeps_its_state_wherever_it_goes: clicked counts, nodes and running effects go along
+    // Movable content keeps its state wherever it goes: clicked counts, nodes and running effects go along
     // from a Row to a Column and from one box to another; called twice, the second is a new instance; no longer
     // called, it leaves once; back, from scratch.
     let wide = mutable_state_of(true);

@@ -50,7 +50,6 @@ fn Tagged(tag: String, width: i32, height: i32, color: Color) {
 }
 
 fn basic_tooltip_box_shows_at_its_position_at_once() {
-    // C++'s basic_tooltip_box_shows_at_its_position_at_once.
     let states: Rc<RefCell<Vec<Rc<dyn BasicTooltipState>>>> = Rc::new(RefCell::new(Vec::new()));
     let s = states.clone();
     let rule = KompozTestRule::with_viewport(
@@ -101,7 +100,7 @@ fn basic_tooltip_box_shows_at_its_position_at_once() {
     assert!(state(0).is_visible());
     // One shows at a time: showing another dismisses it. It shows whole on its first frame. (Compose's mutex: the
     // long press showed the first with UserInput's priority, which a Default `show()` can't interrupt — it is
-    // cancelled instead, the first staying; C++'s `show()` took over: here it is shown with UserInput's.)
+    // cancelled instead, the first staying: here it is shown with UserInput's.)
     let scope = CoroutineScope::new(rule.host().dispatcher());
     scope.launch(state(1).show(MutatePriority::Default));
     rule.advance_frame();
