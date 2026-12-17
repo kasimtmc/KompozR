@@ -196,10 +196,15 @@ pub(crate) fn tar(entries: &[Entry]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// `data` gzipped (one member, no name, the given time).
+/// `data` gzipped (one member, no name, the entries' time).
 pub(crate) fn gzip(data: &[u8]) -> Vec<u8> {
+    gzip_at(data, mtime())
+}
+
+/// `data` gzipped (one member, no name), its time `time` (0: none, as `gzip -n` writes a file in a package).
+pub(crate) fn gzip_at(data: &[u8], time: u64) -> Vec<u8> {
     let mut out = vec![0x1f, 0x8b, 8, 0];
-    out.extend_from_slice(&(mtime() as u32).to_le_bytes());
+    out.extend_from_slice(&(time as u32).to_le_bytes());
     // (the best compression; made on Unix)
     out.extend_from_slice(&[2, 3]);
     out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(data, 9));

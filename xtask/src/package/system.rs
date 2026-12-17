@@ -11,8 +11,16 @@
 //! Each says what it needs of the system, which the layout's program loads (the Vulkan loader, the display's client
 //! libraries, libxkbcommon; libcurl for images from the network and a Vulkan driver recommended), libmpv where the
 //! app plays with kompoz-mpv (libraries.rs), polkit where it has an authentication prompt; the program's own
-//! libraries (glibc's, its version from the program's symbols) as each distribution's tools find them. Its
-//! description's first line is the app's name (what package managers list) with its summary.
+//! libraries (glibc's, its version from the program's symbols) as each distribution's tools find them. The deb's
+//! and the AUR's description's first line is the app's name (what package managers list) with its summary; the
+//! rpm's Summary is the summary alone (rpm lists the name beside it).
+//!
+//! What the distributions' linters (lintian, rpmlint) ask of a package is there: the deb's copyright in Debian's
+//! machine-readable format (pointing at /usr/share/common-licenses where Debian keeps the license's text) and its
+//! changelog, the rpm's Group and %changelog, descriptions wrapped at 80 columns, the program's manual page (in the
+//! layout). What they flag that is a choice, not a fault, is said where they read it: the deb's lintian overrides
+//! (`/usr/share/lintian/overrides/<name>`) and the rpm's rpmlint filters (`<name>.rpmlintrc` beside its spec, which
+//! `--check` passes to rpmlint).
 
 use super::app::App;
 use super::{run_checked, write_file};
@@ -56,6 +64,165 @@ pub(crate) fn arch_version(version: &str) -> String {
 /// The description's lines: the first the app's name and summary, then its longer description.
 fn synopsis(app: &App) -> String {
     format!("{} - {}", app.name, app.summary)
+}
+
+/// The app's longer description (its summary where it has none).
+fn description_of(app: &App) -> &str {
+    if app.description.is_empty() { &app.summary } else { &app.description }
+}
+
+/// `text` wrapped at `width` columns (a word longer than that on a line of its own), its paragraphs (parted by a
+/// blank line) parted by an empty line.
+pub(crate) fn wrapped(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.split("\n\n").map(str::trim).filter(|p| !p.is_empty()) {
+        if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+/// The packager the deb and the rpm name: the manifest's maintainer, else the developer.
+pub(crate) fn maintainer(app: &App) -> &str {
+    app.maintainer.as_deref().unwrap_or(&app.developer)
+}
+
+/// Whether a packager is written as Debian's tools want it: `Name <mail@example.com>`.
+pub(crate) fn has_address(maintainer: &str) -> bool {
+    maintainer.trim_end().ends_with('>')
+        && maintainer.split_once('<').is_some_and(|(name, mail)| !name.trim().is_empty() && mail.contains('@'))
+}
+
+const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/// A time (seconds since 1970, UTC) as Debian's changelog writes it (RFC 5322's): `Thu, 17 Dec 2026 06:00:00 +0000`.
+fn changelog_time(secs: u64) -> String {
+    let days = secs / 86_400;
+    let (y, m, d) = super::archive::civil_from_days(days as i64);
+    let s = secs % 86_400;
+    format!(
+        "{}, {d:02} {} {y:04} {:02}:{:02}:{:02} +0000",
+        WEEKDAYS[(days % 7) as usize],
+        MONTHS[m as usize - 1],
+        s / 3600,
+        s / 60 % 60,
+        s % 60
+    )
+}
+
+/// A day as an rpm's %changelog writes it: `Thu Dec 17 2026`.
+fn rpm_changelog_day(secs: u64) -> String {
+    let days = secs / 86_400;
+    let (y, m, d) = super::archive::civil_from_days(days as i64);
+    format!("{} {} {d:02} {y:04}", WEEKDAYS[(days % 7) as usize], MONTHS[m as usize - 1])
+}
+
+/// The file in /usr/share/common-licenses (Debian's copies of the common licenses' texts) of an SPDX license id.
+fn common_license(id: &str) -> Option<&'static str> {
+    let base = id.trim_end_matches('+').trim_end_matches("-only").trim_end_matches("-or-later");
+    Some(match base {
+        "Apache-2.0" => "Apache-2.0",
+        "GPL-1.0" => "GPL-1",
+        "GPL-2.0" => "GPL-2",
+        "GPL-3.0" => "GPL-3",
+        "LGPL-2.0" => "LGPL-2",
+        "LGPL-2.1" => "LGPL-2.1",
+        "LGPL-3.0" => "LGPL-3",
+        "MPL-1.1" => "MPL-1.1",
+        "MPL-2.0" => "MPL-2.0",
+        "CC0-1.0" => "CC0-1.0",
+        "GFDL-1.2" => "GFDL-1.2",
+        "GFDL-1.3" => "GFDL-1.3",
+        "Artistic-1.0" | "Artistic-1.0-Perl" => "Artistic",
+        _ => return None,
+    })
+}
+
+/// The license ids of an SPDX expression (`MIT OR Apache-2.0` → MIT, Apache-2.0), each once.
+fn license_ids(expression: &str) -> Vec<&str> {
+    let mut ids = Vec::new();
+    for id in expression.split(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '/') {
+        if !id.is_empty() && !matches!(id, "OR" | "AND" | "WITH" | "or" | "and" | "with") && !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// The deb's /usr/share/doc/<name>/copyright in Debian's machine-readable format: the app's license (the program's
+/// files the developer's), each license's text where Debian keeps it, else where the package has it; the licenses of
+/// what is in it (KompozR's, the crates') in /usr/share/licenses/<package>/.
+pub(crate) fn deb_copyright(app: &App) -> String {
+    let license = license_of(app);
+    let source = if app.repository.is_empty() { &app.homepage } else { &app.repository };
+    let source = if source.is_empty() { String::new() } else { format!("Source: {source}\n") };
+    let comment = format!(
+        "{} {} ({}). The license files of what is in it (KompozR's, the app's own, the crates'): \
+         /usr/share/licenses/{}/.",
+        app.name, app.version, app.id, app.package
+    );
+    let mut text = format!(
+        "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: {name}\n{source}\
+         Comment: {comment}\n\nFiles: *\nCopyright: {year} {developer}\nLicense: {expression}\n",
+        name = app.name,
+        // (the year of this release)
+        year = &super::desktop::release_date()[..4],
+        comment = wrapped(&comment, 70).join("\n "),
+        developer = app.developer,
+        expression = license.replace(" OR ", " or ").replace(" AND ", " and ").replace(" WITH ", " with "),
+    );
+    for id in license_ids(license) {
+        let where_ = match common_license(id) {
+            Some(file) => format!("On Debian systems its full text is in /usr/share/common-licenses/{file}."),
+            None => format!("Its text is in /usr/share/licenses/{}/.", app.package),
+        };
+        text.push_str(&format!("\nLicense: {id}\n {where_}\n"));
+    }
+    text
+}
+
+/// The deb's changelog (a package of its own version: Debian's `changelog.gz`, not `changelog.Debian.gz`): one
+/// entry, the release packaged.
+pub(crate) fn deb_changelog(app: &App, time: u64) -> String {
+    format!(
+        "{package} ({version}) unstable; urgency=medium\n\n  * {name} {app_version}.\n\n -- {maintainer}  {time}\n",
+        package = package_name(&app.package),
+        version = deb_version(&app.version),
+        name = app.name,
+        app_version = app.version,
+        maintainer = maintainer(app),
+        time = changelog_time(time),
+    )
+}
+
+/// The deb's lintian overrides: what lintian reads in the program that isn't what it takes it for. The program's font
+/// reader (read-fonts, Rust's fontations) carries FreeType's list of the fonts that need its hinting, which lintian
+/// takes for an embedded FreeType: FreeType itself isn't in it.
+pub(crate) fn lintian_overrides(app: &App, program: &[u8]) -> Option<String> {
+    let freetype = program.windows(13).any(|w| w == b"HuaTianSongTi");
+    freetype.then(|| {
+        format!(
+            "# The program's font reader (read-fonts, of Rust's fontations) has FreeType's list of fonts that need its\n\
+             # hinting, lintian's sign of an embedded FreeType: FreeType itself isn't in the program.\n\
+             {name}: embedded-library freetype [usr/lib/{package}/{bin}]\n",
+            name = package_name(&app.package),
+            package = app.package,
+            bin = app.bin,
+        )
+    })
 }
 
 fn license_of(app: &App) -> &str {
@@ -111,9 +278,11 @@ pub(crate) fn deb_control(app: &App, arch: &str, installed_kib: u64, needs: &Nee
     if needs.polkit {
         recommends.push("polkitd | policykit-1");
     }
-    let description = if app.description.is_empty() { &app.summary } else { &app.description };
-    let body: String =
-        description.lines().map(|l| if l.trim().is_empty() { " .\n".to_string() } else { format!(" {l}\n") }).collect();
+    // (lines of at most 80 columns with their leading space)
+    let body: String = wrapped(description_of(app), 79)
+        .iter()
+        .map(|l| if l.is_empty() { " .\n".to_string() } else { format!(" {l}\n") })
+        .collect();
     let homepage = if app.homepage.is_empty() { String::new() } else { format!("Homepage: {}\n", app.homepage) };
     format!(
         "Package: {name}\nVersion: {version}\nArchitecture: {arch}\nMaintainer: {maintainer}\nInstalled-Size: \
@@ -122,7 +291,7 @@ pub(crate) fn deb_control(app: &App, arch: &str, installed_kib: u64, needs: &Nee
         name = package_name(&app.package),
         version = deb_version(&app.version),
         arch = deb_arch(arch),
-        maintainer = app.maintainer.as_deref().unwrap_or(&app.developer),
+        maintainer = maintainer(app),
         depends = depends.join(", "),
         recommends = recommends.join(", "),
         section = deb_section(app),
@@ -156,15 +325,16 @@ pub(crate) fn make_deb(
     super::linux::copy_tree_links(tree, &dir.join("usr"))?;
     // (Debian's place for the copyright: the licenses beside it)
     let doc = dir.join("usr/share/doc").join(package_name(&app.package));
-    let copyright = format!(
-        "{name} {version} ({id}): {license}.\nThe licenses of what is in it: /usr/share/licenses/{package}/.\n",
-        name = app.name,
-        version = app.version,
-        id = app.id,
-        license = license_of(app),
-        package = app.package,
-    );
-    write_file(&doc.join("copyright"), copyright.as_bytes(), 0o644)?;
+    write_file(&doc.join("copyright"), deb_copyright(app).as_bytes(), 0o644)?;
+    // (gzipped as Debian's tools do: the best compression, no name, no time)
+    let changelog = super::archive::gzip_at(deb_changelog(app, super::archive::mtime()).as_bytes(), 0);
+    write_file(&doc.join("changelog.gz"), &changelog, 0o644)?;
+    let program = tree.join("lib").join(&app.package).join(&app.bin);
+    let program = std::fs::read(&program).map_err(|e| format!("{}: {e}", program.display()))?;
+    if let Some(overrides) = lintian_overrides(app, &program) {
+        let file = dir.join("usr/share/lintian/overrides").join(package_name(&app.package));
+        write_file(&file, overrides.as_bytes(), 0o644)?;
+    }
     let control = deb_control(app, arch, size_kib(&dir.join("usr")), needs);
     write_file(&dir.join("DEBIAN/control"), control.as_bytes(), 0o644)?;
     let _ = std::fs::remove_file(out);
@@ -199,6 +369,53 @@ fn walk_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// The rpm's Group (openSUSE's groups, which its tools still show; Fedora's ignore it) for the app's first category.
+fn rpm_group(app: &App) -> &'static str {
+    match app.categories.first().map(String::as_str).unwrap_or("Utility") {
+        "Development" => "Development/Tools/Other",
+        "Game" => "Amusements/Games/Other",
+        "Graphics" => "Productivity/Graphics/Other",
+        "AudioVideo" | "Audio" | "Video" => "Productivity/Multimedia/Other",
+        "Network" => "Productivity/Networking/Other",
+        "Office" => "Productivity/Office/Other",
+        "Education" | "Science" => "Productivity/Scientific/Other",
+        "System" | "Settings" => "System/GUI/Other",
+        _ => "Productivity/Other",
+    }
+}
+
+/// rpmlint's filters for the rpm (`<name>.rpmlintrc`): what it flags that is the packager's choice, not a fault.
+pub(crate) fn rpmlint_filters(app: &App) -> String {
+    // (a filter is a regular expression)
+    let escaped = |s: &str| {
+        s.chars().fold(String::new(), |mut out, c| {
+            if !c.is_ascii_alphanumeric() && c != '-' && c != '_' {
+                out.push('\\');
+            }
+            out.push(c);
+            out
+        })
+    };
+    let licenses: String = license_ids(license_of(app))
+        .iter()
+        .map(|id| format!("addFilter(\"invalid-license {}$\")\n", escaped(id)))
+        .collect();
+    format!(
+        "# rpmlint's filters for the app's .rpm (cargo xtask package linux): the packager's choices, not faults.\n\
+         # The file is named as every package of the app is (<package>-<version>-linux-<arch>), not as rpm's N-V-R.A.\n\
+         addFilter(\"non-coherent-filename\")\n\
+         # The License tag is SPDX's expression: rpmlint's own configuration lists no licenses (each distribution's\n\
+         # adds its own: Fedora's and openSUSE's take SPDX's ids), so it calls every license invalid.\n\
+         {licenses}\
+         # The manual page gzipped, as man reads it everywhere and Fedora's rpm compresses them: rpmlint's own\n\
+         # configuration wants bzip2 (openSUSE's old choice).\n\
+         addFilter(\"manpage-not-compressed bz2 \")\n\
+         # Each crate's license files are kept by its name (share/licenses/<package>/crates/<crate>-<version>/), as\n\
+         # in the app's other packages: many are the same text (this also filters files-duplicated-waste).\n\
+         addFilter(\"files-duplicate\")\n"
+    )
+}
+
 /// The RPM's spec: the layout at `tree` copied into the build root.
 pub(crate) fn rpm_spec(app: &App, tree: &Path, files: &[String], needs: &Needs) -> String {
     let soname = |s: &str| format!("{s}()(64bit)");
@@ -226,26 +443,37 @@ pub(crate) fn rpm_spec(app: &App, tree: &Path, files: &[String], needs: &Needs) 
     if needs.polkit {
         recommends.push("polkit".to_string());
     }
-    let description = if app.description.is_empty() { &app.summary } else { &app.description };
     let url = if app.homepage.is_empty() { String::new() } else { format!("URL: {}\n", app.homepage) };
     let lines = |key: &str, items: &[String]| items.iter().map(|i| format!("{key}: {i}\n")).collect::<String>();
+    // (`%` is a macro's sign in a spec: doubled in what the app says)
+    let text = |s: &str| s.replace('%', "%%");
     format!(
         "# {name}: the prebuilt app (cargo xtask package linux): nothing built, stripped or compressed here.\n\
          %global debug_package %{{nil}}\n%global __os_install_post %{{nil}}\n%global _build_id_links none\n\
-         Name: {package}\nVersion: {version}\nRelease: 1\nSummary: {synopsis}\nLicense: {license}\n{url}\
-         Packager: {packager}\n{requires}{recommends}\n%description\n{description}\n\n\
-         %install\nmkdir -p %{{buildroot}}/usr\ncp -a '{tree}/.' %{{buildroot}}/usr/\n\n%files\n{files}\n",
-        name = app.name,
+         Name: {package}\nVersion: {version}\nRelease: 1\nSummary: {summary}\nLicense: {license}\nGroup: {group}\n\
+         {url}Packager: {packager}\n{requires}{recommends}\n%description\n{description}\n\n\
+         %install\nmkdir -p %{{buildroot}}/usr\ncp -a '{tree}/.' %{{buildroot}}/usr/\n\n%files\n{files}\n\n\
+         %changelog\n* {day} {packager} - {version}-1\n- {name} {app_version}\n",
+        name = text(&app.name),
         package = package_name(&app.package),
         version = deb_version(&app.version),
-        synopsis = synopsis(app),
+        app_version = text(&app.version),
+        summary = text(&app.summary),
         license = license_of(app),
-        packager = app.maintainer.as_deref().unwrap_or(&app.developer),
+        group = rpm_group(app),
+        packager = text(maintainer(app)),
         requires = lines("Requires", &requires),
         recommends = lines("Recommends", &recommends),
+        description = text(&wrapped(description_of(app), 79).join("\n")),
         tree = tree.display(),
         files = files.join("\n"),
+        day = rpm_changelog_day(super::archive::mtime()),
     )
+}
+
+/// The rpm's rpmlint filters, beside its spec in `dir`.
+pub(crate) fn rpmlintrc(dir: &Path, app: &App) -> PathBuf {
+    dir.join(format!("{}.rpmlintrc", package_name(&app.package)))
 }
 
 /// The .rpm of the layout at `tree`.
@@ -260,6 +488,7 @@ pub(crate) fn make_rpm(
     let _ = std::fs::remove_dir_all(dir);
     let spec = dir.join(format!("{}.spec", package_name(&app.package)));
     write_file(&spec, rpm_spec(app, tree, &installed(tree, app), needs).as_bytes(), 0o644)?;
+    write_file(&rpmlintrc(dir, app), rpmlint_filters(app).as_bytes(), 0o644)?;
     let rpms = dir.join("rpms");
     run_checked(
         Command::new("rpmbuild")
@@ -349,7 +578,7 @@ fn pkgbuild(app: &App, a: &Aur, top: &str) -> String {
          options=('!strip' '!debug')\nsource=({source})\nsha256sums=({sha256})\n\n\
          package() {{\n  cd {top}\n  install -d \"$pkgdir/usr\"\n  cp -a bin lib share \"$pkgdir/usr/\"\n  \
          mv \"$pkgdir/usr/share/licenses/{crate}\" \"$pkgdir/usr/share/licenses/$pkgname\"\n}}\n",
-        maintainer = app.maintainer.as_deref().unwrap_or(&app.developer),
+        maintainer = maintainer(app),
         name = app.name,
         pkgname = aur_name(app),
         pkgver = a.pkgver,
@@ -479,9 +708,60 @@ mod tests {
     }
 
     #[test]
+    fn what_the_linters_ask_of_the_deb() {
+        let app = sample_app();
+        let copyright = deb_copyright(&app);
+        assert!(copyright.starts_with("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n"));
+        let year = &crate::package::desktop::release_date()[..4];
+        assert!(copyright.contains(&format!("\nFiles: *\nCopyright: {year} KompozR\nLicense: Apache-2.0\n")));
+        assert!(copyright.contains(
+            "\nLicense: Apache-2.0\n On Debian systems its full text is in /usr/share/common-licenses/Apache-2.0.\n"
+        ));
+        let mut dual = sample_app();
+        dual.license = "MIT OR Apache-2.0".into();
+        let copyright = deb_copyright(&dual);
+        assert!(copyright.contains("\nLicense: MIT or Apache-2.0\n"));
+        assert!(copyright.contains("\nLicense: MIT\n Its text is in /usr/share/licenses/showcase/.\n"));
+        assert_eq!(license_ids("(MIT OR Apache-2.0) AND GPL-2.0-or-later"), ["MIT", "Apache-2.0", "GPL-2.0-or-later"]);
+        assert_eq!(common_license("GPL-2.0-or-later"), Some("GPL-2"));
+        let changelog = deb_changelog(&app, 1_797_487_509);
+        assert_eq!(
+            changelog,
+            "showcase (0.1.0) unstable; urgency=medium\n\n  * KompozR Showcase 0.1.0.\n\n -- KompozR  \
+             Thu, 17 Dec 2026 06:05:09 +0000\n"
+        );
+        assert_eq!(changelog_time(0), "Thu, 01 Jan 1970 00:00:00 +0000");
+        assert!(has_address("Some One <one@example.com>"));
+        assert!(!has_address("KompozR") && !has_address("<one@example.com>") && !has_address("One <none>"));
+        assert!(lintian_overrides(&app, b"\x7fELF...").is_none());
+        let overrides = lintian_overrides(&app, b"..HuaTianSongTi?..").expect("the font reader's names");
+        assert!(overrides.ends_with("\nshowcase: embedded-library freetype [usr/lib/showcase/showcase]\n"));
+    }
+
+    #[test]
+    fn descriptions_are_wrapped() {
+        let text = "one two three four five six\n\nseven eight";
+        assert_eq!(wrapped(text, 9), ["one two", "three", "four five", "six", "", "seven", "eight"]);
+        assert_eq!(wrapped("a-word-longer-than-the-width x", 5), ["a-word-longer-than-the-width", "x"]);
+        let mut app = sample_app();
+        app.description = "word ".repeat(40);
+        let control = deb_control(&app, "x86_64", 1, &needs());
+        assert!(control.lines().filter(|l| l.starts_with(' ')).all(|l| l.chars().count() <= 80), "{control}");
+        let spec = rpm_spec(&app, Path::new("/w/tree"), &[], &needs());
+        let description = spec.split_once("%description\n").and_then(|(_, d)| d.split_once("\n\n")).unwrap().0;
+        assert!(description.lines().count() > 1 && description.lines().all(|l| l.chars().count() <= 79), "{spec}");
+    }
+
+    #[test]
     fn the_rpm_spec_copies_the_layout() {
         let spec = rpm_spec(&sample_app(), Path::new("/w/tree"), &["/usr/bin/showcase".into()], &needs());
         assert!(spec.contains("\nName: showcase\nVersion: 0.1.0\nRelease: 1\n"));
+        // (the summary without the name, which rpm lists beside it)
+        assert!(
+            spec.contains("\nSummary: Every KompozR component\nLicense: Apache-2.0\nGroup: Development/Tools/Other\n")
+        );
+        assert!(spec.contains("\n%changelog\n* ") && spec.ends_with(" KompozR - 0.1.0-1\n- KompozR Showcase 0.1.0\n"));
+        assert!(rpmlint_filters(&sample_app()).contains("\naddFilter(\"invalid-license Apache-2\\.0$\")\n"));
         assert!(spec.contains("\nRequires: libvulkan.so.1()(64bit)\n"));
         assert!(spec.contains("\nRequires: libmpv.so.2()(64bit)\n"));
         assert!(spec.contains("\ncp -a '/w/tree/.' %{buildroot}/usr/\n"));

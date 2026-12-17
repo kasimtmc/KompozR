@@ -4,6 +4,7 @@
 //! bin/<program>                              → ../lib/<package>/<program>
 //! lib/<package>/<program>                    and the files it reads beside itself (include)
 //! share/applications/<id>.desktop            its desktop entry (desktop.rs)
+//! share/man/man1/<program>.1.gz              its manual page
 //! share/metainfo/<id>.metainfo.xml           its AppStream metadata
 //! share/icons/hicolor/<n>x<n>/apps/<id>.png  its icons
 //! share/polkit-1/actions/<id>.policy         its authentication prompt's polkit action, if it has one
@@ -30,11 +31,17 @@
 //!   made where their tools are (dpkg-deb, rpmbuild; makepkg builds the AUR's, whose files are always written),
 //!   said where they aren't, required with `--deb`, `--rpm`, `--aur`.
 //!
+//! A program of an optimized build (any profile but dev's and test's) is stripped of its symbol table where binutils'
+//! `strip` is (said where it isn't), as the distributions ship programs; a debug build's is kept as built.
+//! `--check` runs each package's program and, where they are installed, the distributions' linters on their packages:
+//! lintian (Debian's profile) on the .deb, rpmlint on the .rpm (with its filters, system.rs), namcap on the AUR's;
+//! their errors fail the check.
+//!
 //! An app that plays with libmpv (kompoz-mpv) ships it in the AppImage and the Flatpak, with the libraries it needs
 //! that a desktop doesn't have (`lib/<package>/mpv/`, libraries.rs: kompoz-mpv loads it from beside the program);
 //! the other packages ask the system for it (the .tar.gz's README says to install it).
 
-use super::app::App;
+use super::app::{App, Opens};
 use super::desktop::{desktop_entry, metainfo, xml_escaped};
 use super::libraries::{self, LIBMPV, MPV_FOLDER};
 use super::system::{self, Needs};
@@ -74,6 +81,9 @@ pub(crate) fn lay_out(root: &Path, app: &App, program: &Path, target: &str, dir:
         0o644,
     )?;
     write_file(&share.join("metainfo").join(format!("{}.metainfo.xml", app.id)), metainfo(app).as_bytes(), 0o644)?;
+    // (gzipped as the distributions' are: no name, no time)
+    let man = super::archive::gzip_at(man_page(app).as_bytes(), 0);
+    write_file(&share.join("man/man1").join(format!("{}.1.gz", app.bin)), &man, 0o644)?;
     if let Some(message) = &app.authentication {
         let file = share.join("polkit-1/actions").join(format!("{}.policy", polkit_id(&app.id)));
         write_file(&file, polkit_policy(app, message).as_bytes(), 0o644)?;
@@ -83,6 +93,65 @@ pub(crate) fn lay_out(root: &Path, app: &App, program: &Path, target: &str, dir:
         copy(&icon.path, &share.join("icons/hicolor").join(size).join("apps").join(format!("{}.png", app.id)))?;
     }
     licenses(root, app, target, &share.join("licenses").join(&app.package))
+}
+
+/// Text for a manual page's roff: its backslashes escaped, a line starting with a control character (`.`, `'`)
+/// made text.
+fn roff(text: &str) -> String {
+    let text = text.replace('\\', "\\e");
+    if text.starts_with(['.', '\'']) { format!("\\&{text}") } else { text }
+}
+
+/// The program's manual page (man(7)'s macros): its name and summary, how it is run, its description.
+pub(crate) fn man_page(app: &App) -> String {
+    let arguments = match app.opens {
+        Opens::Nothing => "",
+        Opens::Files => "[\\fIFILE\\fR]...\n",
+        Opens::Uris => "[\\fIURI\\fR]...\n",
+    };
+    let description = if app.description.is_empty() { &app.summary } else { &app.description };
+    let body: Vec<String> = system::wrapped(description, 79)
+        .iter()
+        .map(|l| if l.is_empty() { ".PP".to_string() } else { roff(l) })
+        .collect();
+    let opens = match app.opens {
+        Opens::Nothing => String::new(),
+        _ => format!(
+            ".PP\nIt opens what it is given ({}): the desktop's \\(lqOpen with\\(rq gives it several at once.\n",
+            roff(&app.mime_types.join(", "))
+        ),
+    };
+    let quoted = |s: &str| roff(s).replace('"', "\\(dq");
+    format!(
+        ".TH \"{title}\" \"1\" \"{date}\" \"{name} {version}\" \"User Commands\"\n\
+         .SH NAME\n{bin} \\- {summary}\n\
+         .SH SYNOPSIS\n.B {bin}\n{arguments}\
+         .SH DESCRIPTION\n{body}\n{opens}\
+         .PP\nIt runs in a window of its own; the desktop's menus have it as {name} ({id}.desktop).\n\
+         .SH SEE ALSO\n{see}",
+        title = quoted(&app.bin.to_uppercase()),
+        date = super::desktop::release_date(),
+        name = quoted(&app.name),
+        version = quoted(&app.version),
+        bin = roff(&app.bin),
+        summary = roff(&app.summary),
+        body = body.join("\n"),
+        id = app.id,
+        see = if app.homepage.is_empty() { String::new() } else { format!("{}\n", roff(&app.homepage)) },
+    )
+}
+
+/// The program in the layout stripped of its symbol table (binutils' `strip`; the target's own, `<arch>-linux-gnu-strip`,
+/// for another architecture's), where it is: said where it isn't.
+fn strip(program: &Path, arch: &str) -> Result<(), String> {
+    let tool = if arch == std::env::consts::ARCH { "strip".to_string() } else { format!("{arch}-linux-gnu-strip") };
+    match on_path(&tool) {
+        Some(tool) => run_checked(Command::new(tool).arg("--strip-all").arg(program)),
+        None => {
+            println!("package: no {tool} here: the program is shipped with its symbol table");
+            Ok(())
+        }
+    }
 }
 
 /// The app's id as polkit's ids are written (kompoz-platform's linux::authentication::action_id).
@@ -130,7 +199,8 @@ fn readme(app: &App, top: &str, mpv: bool) -> String {
          or for everyone:\n\
          \x20   sudo cp -r bin lib share /usr/local/\n\
          Remove it by deleting what was copied: bin/{bin}, lib/{package}/, share/applications/{id}.desktop,\n\
-         share/metainfo/{id}.metainfo.xml, share/icons/hicolor/*/apps/{id}.png, share/licenses/{package}/.\n\n{polkit}\
+         share/metainfo/{id}.metainfo.xml, share/icons/hicolor/*/apps/{id}.png, share/man/man1/{bin}.1.gz,\n\
+         share/licenses/{package}/.\n\n{polkit}\
          It draws with Vulkan: the computer's driver (Mesa's on most; its lavapipe draws on the CPU where there is\n\
          no GPU). It needs glibc, the Vulkan loader (libvulkan.so.1), and for its windows Wayland's or X11's client\n\
          libraries and libxkbcommon, which desktops have.\n\n{mpv}\
@@ -184,6 +254,13 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
     if needs.mpv {
         println!("package: the app plays with libmpv: shipped in the AppImage and the Flatpak, needed by the others");
     }
+    let packager = system::maintainer(app);
+    if (o.deb != Made::No || o.rpm != Made::No) && !system::has_address(packager) {
+        println!(
+            "package: the .deb's and .rpm's maintainer {packager:?} has no address, which Debian's tools want: set \
+             [package.metadata.kompoz] maintainer = \"Name <mail@example.com>\" (or the crate's authors)"
+        );
+    }
     let staging = out.join(format!("{}-linux", app.package));
     if staging.exists() {
         std::fs::remove_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
@@ -194,6 +271,10 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
     let top = format!("{}-{}-linux-{arch}", app.package, app.version);
     let tree = staging.join("tree");
     lay_out(root, app, &program, &target, &tree)?;
+    let debug = matches!(o.profile.as_str(), "dev" | "test");
+    if !debug {
+        strip(&tree.join("lib").join(&app.package).join(&app.bin), &arch)?;
+    }
     validate(&tree, app)?;
     let tar_dir = staging.join("tar");
     copy_tree_links(&tree, &tar_dir)?;
@@ -300,10 +381,13 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
         if let Some(deb) = &deb {
             run_checked(Command::new("dpkg-deb").arg("--info").arg(deb))?;
             unpacked_run("deb", &mut |into| run_checked(Command::new("dpkg-deb").arg("-x").arg(deb).arg(into)))?;
+            lint(app, Linter::Lintian, debug, deb, None, &checks)?;
         }
         if let Some(rpm) = &rpm {
             run_checked(Command::new("rpm").args(["-qp", "--requires"]).arg(rpm))?;
             unpacked_run("rpm", &mut |into| unpack_rpm(rpm, into))?;
+            let filters = system::rpmlintrc(&staging.join("rpm"), app);
+            lint(app, Linter::Rpmlint, debug, rpm, Some(&filters), &checks)?;
         }
         if let Some(package) = &arch_package {
             unpacked_run("arch", &mut |into| unpack_archive(package, into))?;
@@ -320,6 +404,71 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
         }
     }
     Ok(made)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Linter {
+    Lintian,
+    Rpmlint,
+}
+
+/// A package linted by its distribution's linter where it is installed (said where it isn't): lintian with Debian's
+/// profile (what Debian asks of a package; the one there is on other systems too), rpmlint with the package's
+/// filters. Its findings shown, its errors failing (but a maintainer without an address, which the packager said
+/// above, a debug build's program not stripped, as it is built, and a filter left unused); it unpacks the package into `dir`, not /tmp
+/// (which may be memory).
+fn lint(
+    app: &App,
+    linter: Linter,
+    debug: bool,
+    package: &Path,
+    filters: Option<&Path>,
+    dir: &Path,
+) -> Result<(), String> {
+    let name = match linter {
+        Linter::Lintian => "lintian",
+        Linter::Rpmlint => "rpmlint",
+    };
+    let Some(tool) = on_path(name) else {
+        println!("package: no {name} here: {} isn't linted", package.display());
+        return Ok(());
+    };
+    let tmp = dir.join(format!("{name}-tmp"));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let mut command = Command::new(tool);
+    match linter {
+        Linter::Lintian => command.args(["--profile", "debian"]),
+        Linter::Rpmlint => command.args(filters.map(|f| vec!["-r".as_ref(), f.as_os_str()]).unwrap_or_default()),
+    };
+    println!("package: {name} {}", package.display());
+    let output =
+        command.arg(package).env("TMPDIR", &tmp).env("LC_ALL", "C").output().map_err(|e| format!("{name}: {e}"))?;
+    let _ = std::fs::remove_dir_all(&tmp);
+    let text = String::from_utf8_lossy(&output.stdout);
+    print!("{text}");
+    // (rpmlint's spelling dictionaries' and libraries' complaints left out)
+    let errors: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains(" E: ") || l.starts_with("E: "))
+        .filter(|l| !(l.contains(" malformed-contact ") && !system::has_address(system::maintainer(app))))
+        .filter(|l| !(debug && l.contains(" unstripped-binary-or-object ")))
+        // (rpmlint's error for a filter an app doesn't need, as one without duplicate files: shown, not failing)
+        .filter(|l| !l.contains(" unused-rpmlintrc-filter "))
+        .collect();
+    // (lintian's status 1, rpmlint's 2 and 3: it didn't run through; their others say what they found)
+    let failed = match linter {
+        Linter::Lintian => output.status.code() == Some(1),
+        Linter::Rpmlint => matches!(output.status.code(), Some(2 | 3)),
+    };
+    if failed {
+        eprint!("{}", String::from_utf8_lossy(&output.stderr));
+        return Err(format!("{name} {}: {}", package.display(), output.status));
+    }
+    if !errors.is_empty() {
+        return Err(format!("{}: {name} found {} error(s) (above)", package.display(), errors.len()));
+    }
+    Ok(())
 }
 
 /// Whether a package that needs `tool` is made: where it is (said where it isn't), required, or not asked for.
@@ -597,6 +746,22 @@ mod tests {
         assert!(text.contains("./bin/showcase"));
         assert!(!text.contains("polkit") && !text.contains("libmpv"));
         assert!(readme(&sample_app(), "top", true).contains("libmpv2"));
+    }
+
+    #[test]
+    fn the_manual_page_says_what_the_program_is() {
+        let mut app = sample_app();
+        app.description = ".dotted \\ start\n\nSecond paragraph".into();
+        let page = man_page(&app);
+        assert!(page.starts_with(".TH \"SHOWCASE\" \"1\" \""), "{page}");
+        assert!(page.contains("\n.SH NAME\nshowcase \\- Every KompozR component\n"));
+        assert!(page.contains("\n.SH SYNOPSIS\n.B showcase\n.SH DESCRIPTION\n"));
+        assert!(page.contains("\n.SH DESCRIPTION\n\\&.dotted \\e start\n.PP\nSecond paragraph\n"));
+        assert!(page.ends_with("\n.SH SEE ALSO\nhttps://github.com/someone/KompozR\n"));
+        app.opens = Opens::Files;
+        app.mime_types = vec!["image/png".into()];
+        let page = man_page(&app);
+        assert!(page.contains("\n.B showcase\n[\\fIFILE\\fR]...\n") && page.contains("(image/png)"));
     }
 
     #[test]
