@@ -1,6 +1,6 @@
-//! Drawing into bitmaps (C++'s BitmapRenderer): a canvas over a bitmap ([`Canvas::from_image`]) records what it
+//! Drawing into bitmaps: a canvas over a bitmap ([`Canvas::from_image`]) records what it
 //! draws into a [`Picture`] and hands it, as the canvas goes, to the platform's renderer, which draws it into the
-//! bitmap; while there is none, the pictures wait for one to come, the bitmap held weakly (as C++'s: a bitmap no one
+//! bitmap; while there is none, the pictures wait for one to come, the bitmap held weakly (a bitmap no one
 //! holds any more needs nothing drawn into it, and what waited for it goes with it). A renderer may keep what it drew
 //! (a GPU's texture): the bitmap's pixels are read back from it when they are read, on the thread it is set on, and
 //! all such pixels before it goes.
@@ -19,13 +19,13 @@ pub trait BitmapRenderer: kompoz_runtime::kt::KtClassOf {
     /// (`ImageBitmap::store`) or kept by the renderer (`ImageBitmap::drawn_on_renderer`).
     fn draw(&self, bitmap: &ImageBitmap, draws: &Picture);
     /// `bitmap`'s pixels, which only the renderer has (it drew into it and kept them), read back into it
-    /// (`ImageBitmap::store`, not drawn: its version kept), as its pixels are read (C++'s readBack). The default
+    /// (`ImageBitmap::store`, not drawn: its version kept), as its pixels are read. The default
     /// reads nothing: a renderer that stores all it draws keeps nothing of its own.
     fn read_back(&self, bitmap: &ImageBitmap) {
         let _ = bitmap;
     }
     /// The renderer goes (another set in its place, or none): every bitmap's pixels that only it has read back into
-    /// them (C++'s releaseBitmaps). The default has none.
+    /// them. The default has none.
     fn release(&self) {}
 }
 

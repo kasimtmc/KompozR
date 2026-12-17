@@ -1,4 +1,4 @@
-//! The library's own texts (C++'s `Strings`, Compose's string resources): what its components show (a text field's
+//! The framework's own texts (Compose's string resources): what its components show (a text field's
 //! menu, the title bar's buttons) or tell accessibility services ("Selected"), in the system's language where
 //! KompozR has it (English and Turkish; the platform tells the host, `KOMPOZ_LANGUAGE=tr` or `en` decides instead)
 //! and in English otherwise; and which languages are written right to left. An app with texts of its own provides
@@ -23,7 +23,7 @@ mod strings_l10n;
 
 use kompoz_runtime::KompozitionLocal;
 
-/// The library's texts in one language.
+/// The framework's texts in one language.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Strings {
     /// The language they are in (ISO 639).
@@ -84,7 +84,7 @@ pub struct Strings {
     pub error: String,
     /// The language's decimal separator: a number field's text, typed and shown.
     pub decimal_separator: String,
-    /// What a WebView shows where its platform has no engine to show pages with (C++'s `webViewUnavailable`).
+    /// What a WebView shows where its platform has no engine to show pages with.
     pub web_view_unavailable: String,
     /// Why a video player plays nothing where its platform has no playback engine (the error its media opens with,
     /// a phrase the app may put after its own words: "Couldn't play: …").
@@ -98,7 +98,7 @@ pub struct Strings {
     pub sorted_ascending: String,
     pub sorted_descending: String,
     /// A file dialog's title where the platform's has none of its own (Linux's portal, zenity, kdialog): FileKit's
-    /// launchers (C++'s `openFile`, `openFiles`, `saveFile`, `selectFolder`).
+    /// launchers (`openFile`, `openFiles`, `saveFile`, `selectFolder`).
     pub open_file: String,
     pub open_files: String,
     pub save_file: String,
@@ -324,7 +324,7 @@ impl Default for Strings {
     }
 }
 
-/// Whether a language ("ar", "fa-IR", "he_IL.UTF-8") is written right to left (C++'s `isRtlLanguage`): Arabic,
+/// Whether a language ("ar", "fa-IR", "he_IL.UTF-8") is written right to left: Arabic,
 /// Central Kurdish, Dhivehi, Persian, Hebrew (and its old code), Kashmiri, Pashto, Sindhi, Uyghur, Urdu, Yiddish.
 pub fn is_rtl_language(tag: &str) -> bool {
     let language: String = tag.chars().take_while(|&c| c != '-' && c != '_').map(|c| c.to_ascii_lowercase()).collect();
@@ -332,5 +332,5 @@ pub fn is_rtl_language(tag: &str) -> bool {
     RTL.contains(&language.as_str())
 }
 
-/// The library's texts (C++'s LocalStrings): the host's, in the system's language.
+/// The framework's texts: the host's, in the system's language.
 pub static LocalStrings: KompozitionLocal<Strings> = KompozitionLocal::new(Strings::english);

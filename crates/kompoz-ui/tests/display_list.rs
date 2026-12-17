@@ -71,7 +71,7 @@ fn stroke(width: f32) -> DrawStyle {
     DrawStyle::Stroke(Stroke::new(width, 4.0, StrokeCap::Butt, StrokeJoin::Miter, None))
 }
 
-/// A one-line text shaped by kompoz-text's FakeBackend (C++'s FakeTextMeasurer's numbers) at `baseline`, `size`
+/// A one-line text shaped by kompoz-text's FakeBackend at `baseline`, `size`
 /// px.
 fn text(s: &str, baseline: Offset, size: f32) -> TextDraw {
     kompoz_text::FakeBackend.text_draw(s, baseline, std::sync::Arc::new(kompoz_text::TextRunStyle::new(size)), false)
@@ -138,8 +138,7 @@ fn moved(m: Modifier, x: i32, y: i32) -> Modifier {
 // ---- Damage ----------------------------------------------------------------------------------------------------
 
 fn display_list_damage_is_what_changed_on_the_screen() {
-    // C++'s display_list_damage_is_what_changed_on_the_screen, at density 2 (C++ recorded dp with a pixel of half a
-    // dp): its numbers in px.
+    // At density 2 (a pixel half a dp): the numbers in px.
     let blink = mutable_state_of(false);
     let spin = mutable_state_of(0.0f32);
     let more = mutable_state_of(false);
@@ -203,7 +202,7 @@ fn display_list_damage_is_what_changed_on_the_screen() {
 }
 
 fn display_list_damage_comes_in_separate_areas() {
-    // C++'s display_list_damage_comes_in_separate_areas: what changed in separate places is drawn again in separate
+    // What changed in separate places is drawn again in separate
     // areas (bounded in number: those that grow least by it are made one); end() gives their bounds.
     let mut list = DisplayList::new();
     let mut frame = |changed: usize| {
@@ -273,7 +272,7 @@ fn display_list_damage_of_a_changed_node_only() {
 }
 
 fn display_list_damage_where_a_bitmap_was_drawn_into() {
-    // C++'s bitmaps_are_composes, its display list part: a bitmap drawn into since is a change where it is drawn, as
+    // The display list half (the rest is in tests/draw.rs): a bitmap drawn into since is a change where it is drawn, as
     // an image and in a shader.
     let shown = ImageBitmap::new(2, 2, ImageBitmapConfig::Argb8888, true, &colorspace::ColorSpaces::Srgb);
     let mut list = DisplayList::new();
@@ -295,7 +294,7 @@ fn display_list_damage_where_a_bitmap_was_drawn_into() {
 // ---- Moves -----------------------------------------------------------------------------------------------------
 
 fn display_list_moves_what_scrolled_by_whole_pixels() {
-    // C++'s display_list_moves_what_scrolled_by_whole_pixels: content that moved by whole pixels within a rect clip
+    // Content that moved by whole pixels within a rect clip
     // (a scrolled list) moves the kept pixels: only what that leaves wrong is drawn again (the strip that came into
     // view, what doesn't move with it where it is and where moving took it). What would make moved pixels wrong
     // (something under them that isn't one color, a clip of another shape, a part of a pixel) draws what changed
@@ -406,7 +405,7 @@ fn display_list_moves_what_scrolled_by_whole_pixels() {
     let d = scroll_by(20);
     assert!(moves().is_empty() && all_of_it(d));
 
-    // By hand: an item in a scroller's clip (drawn through `shift`), at C++'s half a dp a pixel: its numbers twice.
+    // By hand: an item in a scroller's clip (drawn through `shift`), at half a dp a pixel: the numbers in px.
     let mut part = DisplayList::new();
     part.set_allow_moves(true);
     let (scroller, item) = (1, 2);
@@ -492,7 +491,7 @@ impl Default for Look {
 }
 
 fn display_list_tells_canvases_which_layers_stayed_the_same() {
-    // C++'s display_list_tells_canvases_which_layers_stayed_the_same: a layer is known by its node from frame to
+    // A layer is known by its node from frame to
     // frame (key_layer), with whether what is drawn in it is what was last frame in its own space: so when it only
     // faded, turned or moved with it, not when what is in it changed. Kept by the canvas, what is in it isn't
     // replayed; to be kept, all of it is (outside the area replayed too).
@@ -548,7 +547,7 @@ fn display_list_tells_canvases_which_layers_stayed_the_same() {
 }
 
 fn display_list_keeps_a_layers_content_whatever_its_transform() {
-    // C++'s display_list_keeps_a_layers_content_whatever_its_transform: what a layer holds is kept as its content,
+    // What a layer holds is kept as its content,
     // not as far as its transform takes it: what shows at rest stays recorded as the layer grows past the screen (a
     // stretch pulled further: the same layer), and what only its transform brings onto the screen (shrinking) is
     // recorded too.
@@ -596,7 +595,6 @@ fn display_list_keeps_a_layers_content_whatever_its_transform() {
 }
 
 fn display_list_lines_frames_up_by_node_and_replays_an_area() {
-    // C++'s display_list_lines_frames_up_by_node_and_replays_an_area.
     let mut list = DisplayList::new();
     let (a, b, c, layer) = (1, 2, 3, 4); // stand-ins for layout nodes
     let mut frame = |swapped: bool, alpha: f32, with_c: bool| {
@@ -650,7 +648,7 @@ fn display_list_lines_frames_up_by_node_and_replays_an_area() {
 
 // ---- Kept nodes ------------------------------------------------------------------------------------------------
 
-/// C++'s display_list_keeps_what_unchanged_nodes_drew scene's state.
+/// The state of `display_list_keeps_what_unchanged_nodes_drew`'s scene.
 #[derive(Default)]
 struct Scene {
     scroll: f32,
@@ -746,12 +744,12 @@ fn scene(g: &mut dyn GraphicsContext, s: &Scene, answers: Option<&RefCell<Vec<No
 }
 
 fn display_list_keeps_what_unchanged_nodes_drew() {
-    // C++'s display_list_keeps_what_unchanged_nodes_drew, drawn as layout nodes draw (each in its own space,
+    // Drawn as layout nodes draw (each in its own space,
     // translated to where it is in its parent): where nodes are kept, one unchanged since the last frame records
     // again what it drew then, as drawing it would record it (moved: its translation); where what it left out or
     // asked comes out otherwise (scrolled into view, a quick_reject answered otherwise), or it can't be moved so
-    // (the light of a shadow), it is drawn. (C++ drew in root coordinates, so a transform's matrix was from where
-    // the node was and a node with one was drawn; here the matrix is the node's own: it is kept.)
+    // (the light of a shadow), it is drawn. (A transform's matrix is the node's own, not taken from where the node
+    // is in the root: a node with one is kept too.)
     let mut kept = DisplayList::new();
     let mut drawn = DisplayList::new();
     kept.set_keep_nodes(true);
@@ -946,7 +944,7 @@ fn display_list_keeps_unchanged_nodes_of_a_host() {
 // ---- Replay and cover ------------------------------------------------------------------------------------------
 
 fn display_list_leaves_out_what_an_opaque_rect_hides() {
-    // C++'s display_list_leaves_out_what_an_opaque_rect_hides: an opaque rect square to the screen that covers all of
+    // An opaque rect square to the screen that covers all of
     // an area hides what came before it there: replayed with it, that is left out (its state isn't). One that lets
     // something through doesn't.
     let list = RefCell::new(DisplayList::new());
@@ -1145,7 +1143,7 @@ fn display_list_replays_every_kind_as_drawn() {
 }
 
 fn display_list_translations_are_replayed() {
-    // C++'s translations_move_drawn_content_and_are_replayed, its display list half: a scope's translation recorded
+    // The display list half (the rest is in tests/draw.rs): a scope's translation recorded
     // and replayed as it was drawn; moved, damage where it was and where it is; an area away from it replays nothing.
     let by = mutable_state_of(10.0f32);
     let b = by.clone();
@@ -1187,7 +1185,7 @@ fn display_list_translations_are_replayed() {
 }
 
 fn display_list_replays_paints_without_anti_aliasing() {
-    // C++'s paints_turn_anti_aliasing_off, its display list half: what a paint draws not anti-aliased is recorded and
+    // The display list half (the rest is in tests/draw.rs): what a paint draws not anti-aliased is recorded and
     // replayed so.
     let sharp = Paint { color: RED, is_anti_alias: false, ..Paint::default() };
     let mut list = DisplayList::new();
@@ -1205,7 +1203,7 @@ fn display_list_replays_paints_without_anti_aliasing() {
 }
 
 fn display_list_records_vertices() {
-    // C++'s vertices_are_composes, its display list half: a display list records a mesh, replays it, and sees no
+    // The display list half (the rest is in tests/draw.rs): a display list records a mesh, replays it, and sees no
     // change in the same one drawn again.
     let mut list = DisplayList::new();
     let mut frame = |origin: Offset, corner: Color| {
@@ -1231,7 +1229,7 @@ fn display_list_records_vertices() {
 }
 
 fn display_list_replays_draw_scopes_parameters() {
-    // C++'s draw_scopes_take_composes_parameters, its display list half: images keep how they are sampled and
+    // The display list half (the rest is in tests/draw.rs): images keep how they are sampled and
     // strokes their styles through a display list.
     let photo = ImageBitmap::from_pixels(8, 6, vec![200; 8 * 6 * 4]).unwrap();
     let images = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1294,7 +1292,7 @@ fn display_list_replays_draw_scopes_parameters() {
 // ---- Transforms, clips, effects, shadows -----------------------------------------------------------------------
 
 fn display_list_path_effects_are_part_of_what_is_drawn() {
-    // C++'s display_list_path_effects_are_part_of_what_is_drawn: a path drawn the same but through another path
+    // A path drawn the same but through another path
     // effect has changed: damage where it is.
     let mut list = DisplayList::new();
     let mut line = Path::new();
@@ -1323,7 +1321,7 @@ fn display_list_path_effects_are_part_of_what_is_drawn() {
 }
 
 fn display_list_follows_transforms() {
-    // C++'s display_list_follows_transforms: what is drawn through a transform touches where the transform takes it;
+    // What is drawn through a transform touches where the transform takes it;
     // a transform that changes is damage where its drawing was and where it is; replayed, it is pushed again.
     let list = RefCell::new(DisplayList::new());
     let frame = |m: &Matrix| {
@@ -1375,7 +1373,7 @@ fn display_list_follows_transforms() {
 }
 
 fn display_list_follows_clips_of_any_shape() {
-    // C++'s display_list_follows_clips_of_any_shape: a clip inside its shape keeps what it clips from damaging
+    // A clip inside its shape keeps what it clips from damaging
     // anything past the shape; one outside it doesn't; replayed, each is pushed again as it was.
     let list = RefCell::new(DisplayList::new());
     let mut tri = Path::new();
@@ -1422,8 +1420,7 @@ fn display_list_follows_clips_of_any_shape() {
 }
 
 fn display_list_damage_reaches_the_shadows_blur() {
-    // C++'s shadow_default_draws_fading_rings_and_display_list_damage_reaches_the_blur, its display list part (the
-    // rings are graphics_context's).
+    // The display list half (the rings are in tests/graphics_context.rs).
     let mut list = DisplayList::new();
     let shadow = Shadow::new(Color::Black, at(0.0, 10.0), 5.0, 2.0);
     list.begin(Size::new(400.0, 400.0));
@@ -1441,7 +1438,7 @@ fn display_list_damage_reaches_the_shadows_blur() {
 }
 
 fn display_list_damage_reaches_what_effects_and_spreads_draw() {
-    // C++'s display_list_damage_reaches_what_effects_and_spreads_draw: what changed is drawn again as far as drawing
+    // What changed is drawn again as far as drawing
     // it reaches: a path's stamps (a path effect) past the path, and a drop shadow's spread out to its miter at a
     // star's points.
     let mut list = DisplayList::new();
@@ -1492,7 +1489,7 @@ fn display_list_damage_reaches_what_effects_and_spreads_draw() {
 }
 
 fn display_list_backdrops_are_drawn_anew_with_what_is_behind() {
-    // C++'s display_list_backdrops_are_drawn_anew_with_what_is_behind: a glass at 120 reading what is behind it
+    // A glass at 120 reading what is behind it
     // blurred (a Morph blur: a backdrop).
     let (behind, over, far) = (mutable_state_of(0.0f32), mutable_state_of(0.0f32), mutable_state_of(0.0f32));
     let (b, o, f) = (behind.clone(), over.clone(), far.clone());
@@ -1568,7 +1565,7 @@ fn display_list_backdrops_are_drawn_anew_with_what_is_behind() {
 }
 
 fn display_list_effect_layers_change_as_a_whole() {
-    // C++'s display_list_effect_layers_change_as_a_whole: a blurred node partly off the screen.
+    // A blurred node partly off the screen.
     let tint = mutable_state_of(0.0f32);
     let t = tint.clone();
     let rule = KompozTestRule::with_viewport(
@@ -1655,7 +1652,7 @@ fn display_list_stretched_layers_change_as_a_whole() {
 }
 
 fn display_list_replays_blur_layers() {
-    // C++'s blur_is_a_graphics_layer_with_a_blur_effect, its display list half: recorded and replayed the same way.
+    // The display list half (the rest is in tests/draw.rs): recorded and replayed the same way.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let blurred = Modifier.padding(50.dp()).size(100.dp()).blur_xy_with(
             8.dp(),
@@ -1671,7 +1668,7 @@ fn display_list_replays_blur_layers() {
 }
 
 fn display_list_replays_blend_modes_in_an_offscreen_layer() {
-    // C++'s blend_modes_fade_an_offscreen_layer, its display list half: the content, the mask DstIn, the punched
+    // The display list half (the rest is in tests/draw.rs): the content, the mask DstIn, the punched
     // corner and hole recorded and replayed so, in the layer of their own.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Box(
@@ -1696,7 +1693,7 @@ fn display_list_replays_blend_modes_in_an_offscreen_layer() {
 }
 
 fn display_list_replays_drop_and_inner_shadows() {
-    // C++'s drop_and_inner_shadows_of_shapes, its display list half: recorded and replayed.
+    // The display list half (the rest is in tests/draw.rs): recorded and replayed.
     let soft = Shadow::new(Color::new(0.0, 0.0, 0.0, 0.4), at(0.0, 6.0), 10.0, 2.0);
     let s = soft.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1725,7 +1722,7 @@ fn display_list_replays_drop_and_inner_shadows() {
 }
 
 fn display_list_keeps_brushed_shadows_whole() {
-    // C++'s drop_shadows_take_brushes_alphas_and_blend_modes, its display list half: a display list keeps a brushed
+    // The display list half (the rest is in tests/draw.rs): a display list keeps a brushed
     // shadow whole, for a canvas to draw its own way, replayed onto one without as Compose draws it; a new brush
     // damages as far as its bitmap.
     let tint = mutable_state_of(RED);
@@ -1756,7 +1753,7 @@ fn display_list_keeps_brushed_shadows_whole() {
 }
 
 fn display_list_elevation_shadows_reach_from_the_light() {
-    // C++'s elevation_shadows_blur_as_skia_where_nothing_does_better, its display list part: the light's center
+    // The display list half (the rest is in tests/draw.rs): the light's center
     // where the transform takes it; the shadow's reach its area; raised, all it reaches changes.
     let up = mutable_state_of(8.0f32);
     let u = up.clone();
@@ -1796,7 +1793,7 @@ fn display_list_elevation_shadows_reach_from_the_light() {
 // ---- The keep check --------------------------------------------------------------------------------------------
 
 fn kept_nodes_draw_what_their_images_hold_now() {
-    // C++'s kept_nodes_draw_what_their_images_hold_now: a bitmap drawn into (a canvas over it) changes what a node
+    // A bitmap drawn into (a canvas over it) changes what a node
     // drawing it draws, though the node doesn't change: kept, it records what the image holds now (the keep check
     // finds nothing), and a list sees the change.
     let bitmap = ImageBitmap::from_pixels(4, 4, vec![255; 64]).unwrap();

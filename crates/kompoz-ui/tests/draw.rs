@@ -1,6 +1,6 @@
 //! Drawing: DrawScope's calls and transforms, Compose's Canvas and Paint, the draw modifiers, graphics layers (the
-//! modifier and recorded ones), blurs and shadows, painters and vectors; what reaches a RecordingCanvas, with the
-//! C++ Kompoz's numbers.
+//! modifier and recorded ones), blurs and shadows, painters and vectors; what reaches a RecordingCanvas, checked
+//! number by number.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -24,21 +24,21 @@ use std::sync::Arc;
 
 // ---- Helpers ---------------------------------------------------------------------------------------------------
 
-/// One line of text shaped by kompoz-text's FakeBackend (C++'s FakeTextMeasurer's numbers) at `baseline`, `size`
+/// One line of text shaped by kompoz-text's FakeBackend at `baseline`, `size`
 /// px.
 fn fake_text(s: &str, baseline: Offset, size: f32) -> TextDraw {
     kompoz_text::FakeBackend.text_draw(s, baseline, std::sync::Arc::new(kompoz_text::TextRunStyle::new(size)), false)
 }
 
 fn near(a: f32, b: f32) -> bool {
-    (a - b).abs() < 0.5 // (C++'s near)
+    (a - b).abs() < 0.5
 }
 
 fn near_by(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-/// Whether `r` is (x, y, w, h), within half a px (C++'s sameRect).
+/// Whether `r` is (x, y, w, h), within half a px.
 fn same_rect(r: Rect, x: f32, y: f32, w: f32, h: f32) -> bool {
     near(r.left, x) && near(r.top, y) && near(r.width(), w) && near(r.height(), h)
 }
@@ -75,7 +75,7 @@ fn path_text(path: &Path) -> String {
     out
 }
 
-/// How a matrix places a point (C++'s placedOf): its scales, its turn in degrees, its move, and the point it turns
+/// How a matrix places a point: its scales, its turn in degrees, its move, and the point it turns
 /// about (where it has one).
 struct Placed {
     turn: f32,
@@ -103,7 +103,6 @@ fn canvas_of(width: f32, height: f32, draw: impl Fn(&mut DrawScope) + 'static) -
 // ---- DrawScope ---------------------------------------------------------------------------------------------------
 
 fn canvas_and_draw_modifiers_draw_in_local_coordinates() {
-    // C++ 7588.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(modifier = Modifier.padding(10.dp()), || {
             Canvas(
@@ -212,7 +211,7 @@ fn turns_by_an_angle_not_finite_keep_their_frame() {
 }
 
 fn canvas_takes_compose_named_arguments() {
-    // C++ 7624: Canvas(modifier, contentDescription) { }: the description is what a screen reader says.
+    // Canvas(modifier, contentDescription) { }: the description is what a screen reader says.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Canvas(
             Modifier.size(30.dp()).test_tag("tuval"),
@@ -225,7 +224,7 @@ fn canvas_takes_compose_named_arguments() {
 }
 
 fn drawing_takes_compose_named_arguments() {
-    // C++ 7636: DrawScope's calls with Compose's names draw what the plain forms draw.
+    // DrawScope's calls with Compose's names draw what the plain forms draw.
     let mut wave = Path::new();
     wave.move_to(0.0, 20.0);
     wave.cubic_to(30.0, -10.0, 60.0, 50.0, 90.0, 20.0);
@@ -343,7 +342,7 @@ fn drawing_takes_compose_named_arguments() {
 }
 
 fn draw_scope_strokes_sit_on_the_outline() {
-    // C++ 8398: as Compose's, half of the stroke each side of the rect or circle.
+    // As Compose's, half of the stroke each side of the rect or circle.
     let c = canvas_of(100.0, 50.0, |d| {
         let stroke = |w: f32| DrawStyle::Stroke(Stroke::new(w, 4.0, StrokeCap::Butt, StrokeJoin::Miter, None));
         d.draw_circle_with(Color::White, 9.0, Offset::new(20.0, 25.0), 1.0, stroke(2.0), None, DefaultBlendMode);
@@ -376,8 +375,8 @@ fn draw_scope_strokes_sit_on_the_outline() {
 }
 
 fn draw_scope_rotation_and_text() {
-    // C++ 8417: turned through the context's transform (no layer), about the middle; a text measured and drawn at
-    // the scope's top left (14 px, Compose's default; C++ measured 20 px text: 40 for "abcd").
+    // Turned through the context's transform (no layer), about the middle; a text measured and drawn at
+    // the scope's top left (14 px, Compose's default).
     let c = canvas_of(100.0, 100.0, |d| {
         d.rotate(30.0, |r| {
             r.draw_rect_with(Color::Black, Offset::Zero, Size::new(10.0, 10.0), 1.0, Fill, None, DefaultBlendMode)
@@ -442,7 +441,7 @@ impl CopyAlpha for Color {
 }
 
 fn paths_take_arcs_and_draw_scopes_clip_to_paths() {
-    // C++ 13090's drawing (the paths' own half is kompoz-graphics'): an oval; clipped to a triangle, inside it or
+    // The drawing (the paths themselves are tested in kompoz-graphics): an oval; clipped to a triangle, inside it or
     // outside (the context's clip, no layer); transforms in order.
     let mut triangle = Path::new();
     triangle.move_to(50.0, 20.0);
@@ -706,7 +705,7 @@ fn transforms_suspending_twins_draw_as_their_plain_forms() {
 }
 
 fn translations_move_drawn_content() {
-    // C++ 27242 (its display list half is the display list's): the content moves with the scope's translation.
+    // (The display list half is in tests/display_list.rs.) The content moves with the scope's translation.
     let by = mutable_state_of(10.0f32);
     let b = by.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -732,7 +731,6 @@ fn translations_move_drawn_content() {
 }
 
 fn canvases_draw_as_composes() {
-    // C++ 27599.
     let fill = Paint { color: RED, ..Paint::default() };
     let mut half = fill.clone();
     half.set_alpha(0.5);
@@ -969,7 +967,7 @@ fn see(s: &Seen, d: &DrawScope) {
 }
 
 fn draw_scopes_know_the_density_and_direction() {
-    // C++ 27776: every draw scope over a node has the screen's density and the node's layout direction:
+    // Every draw scope over a node has the screen's density and the node's layout direction:
     // draw_behind, draw_with_content, Canvas, draw_with_cache's (built again when either changes), a recording's, a
     // painter's of one's own.
     let seen: Vec<Seen> = (0..7).map(|_| Rc::new(Cell::new(None))).collect();
@@ -1027,7 +1025,7 @@ fn draw_scopes_know_the_density_and_direction() {
 }
 
 fn paints_turn_anti_aliasing_off() {
-    // C++ 27832 (its display list half is the display list's): a paint not anti-aliased draws inside
+    // (The display list half is in tests/display_list.rs.) A paint not anti-aliased draws inside
     // push_anti_alias(false), every kind of draw; a DrawScope's draws stay anti-aliased.
     let sharp = Paint { color: RED, is_anti_alias: false, ..Paint::default() };
     let mut r = RecordingCanvas::new();
@@ -1058,8 +1056,9 @@ fn paints_turn_anti_aliasing_off() {
 }
 
 fn vertices_are_drawn_by_canvases() {
-    // C++ 27867's canvas half (Vertices themselves are kompoz-graphics', their display list half the display list's):
-    // at the canvas's origin, with the paint's shader (or its color, opaque), alpha, filter and blend mode.
+    // The canvas half (Vertices themselves are tested in kompoz-graphics, their display list half in
+    // tests/display_list.rs): at the canvas's origin, with the paint's shader (or its color, opaque), alpha, filter and
+    // blend mode.
     let mesh = Vertices::new(
         VertexMode::Triangles,
         &[Offset::Zero, at(20.0, 0.0), at(0.0, 20.0)],
@@ -1095,7 +1094,6 @@ fn vertices_are_drawn_by_canvases() {
 }
 
 fn path_effects_dash_and_round_strokes() {
-    // C++ 28045.
     let c = canvas_of(100.0, 100.0, |d| {
         let dash = PathEffect::dash_path_effect(&[10.0, 5.0], 0.0);
         d.draw_line_with(
@@ -1183,7 +1181,7 @@ fn path_effects_dash_and_round_strokes() {
 }
 
 fn draw_scopes_take_composes_parameters() {
-    // C++ 28092 (its display list half is the display list's).
+    // (The display list half is in tests/display_list.rs.)
     let ramp = hgrad(&[RED, BLUE]);
     let c = canvas_of(100.0, 100.0, move |d| {
         assert!(d.density().density == 1.0 && d.layout_direction() == LayoutDirection::Ltr);
@@ -1273,7 +1271,7 @@ fn draw_scopes_take_composes_parameters() {
 }
 
 fn stamped_path_effects_are_drawn_filled() {
-    // C++ 28241's drawing (the effect itself is kompoz-graphics'): a stamped stroke draws its stamps filled.
+    // The drawing (the effect itself is tested in kompoz-graphics): a stamped stroke draws its stamps filled.
     let mut boxed = Path::new();
     boxed.add_rect(Rect::new(0.0, -1.0, 4.0, 1.0), PathDirection::CounterClockwise);
     let mut line = Path::new();
@@ -1288,7 +1286,6 @@ fn stamped_path_effects_are_drawn_filled() {
 }
 
 fn draw_points_as_dots_lines_or_one_line() {
-    // C++ 28939.
     let points = [Offset::Zero, at(10.0, 0.0), at(10.0, 10.0), at(0.0, 10.0), at(5.0, 5.0)];
     let c = canvas_of(100.0, 100.0, move |d| {
         let mut pts = |mode: PointMode, width: f32, cap: StrokeCap| {
@@ -1308,7 +1305,6 @@ fn draw_points_as_dots_lines_or_one_line() {
 }
 
 fn round_capped_lines_are_drawn_as_paths() {
-    // C++ 28998.
     let c = canvas_of(50.0, 50.0, |d| {
         d.draw_line_with(Color::Black, Offset::Zero, at(40.0, 0.0), 4.0, StrokeCap::Square, None, 1.0, None, SRC);
         d.draw_line_with(Color::Black, at(0.0, 10.0), at(40.0, 10.0), 4.0, StrokeCap::Round, None, 1.0, None, SRC);
@@ -1345,7 +1341,6 @@ fn layer(f: impl FnOnce(&mut GraphicsLayerScope)) -> GraphicsLayerScope {
 }
 
 fn rounded_clip_is_a_clip_and_alpha_a_layer() {
-    // C++ 3272.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Box(modifier = Modifier.size(40.dp()).clip(CircleShape).background(Color::Black));
@@ -1381,7 +1376,6 @@ impl PlatformCallbacks for Offscreen {
 }
 
 fn graphics_layer_records_content_and_draws_it_again() {
-    // C++ 3419.
     let kept: Rc<RefCell<Option<GraphicsLayer>>> = Rc::new(RefCell::new(None));
     let k = kept.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1493,7 +1487,7 @@ fn a_layer_recorded_again_holds_the_unchanged_nodes_recordings() {
 }
 
 fn graphics_layer_transforms_without_a_layer_and_fades_through_one() {
-    // C++ 8456: a block read as the layer is worked out: a new angle draws it again without composing.
+    // A block read as the layer is worked out: a new angle draws it again without composing.
     let angle = mutable_state_of(0.0f32);
     let a = angle.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1518,7 +1512,6 @@ fn graphics_layer_transforms_without_a_layer_and_fades_through_one() {
 }
 
 fn graphics_layer_takes_compose_named_arguments() {
-    // C++ 8481.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Box(modifier = Modifier.size(40.dp()).graphics_layer(rotation_z = 45.0));
@@ -1532,7 +1525,7 @@ fn graphics_layer_takes_compose_named_arguments() {
 }
 
 fn graphics_layer_matrix_is_androids() {
-    // C++ 9094, through a layer's properties (its pivot a fraction of its size; px: the camera 576 px away).
+    // Through a layer's properties (its pivot a fraction of its size; px: the camera 576 px away).
     let at_ = |p: Offset, x: f32, y: f32| near_by(p.x, x, 0.01) && near_by(p.y, y, 0.01);
     let scope = |size: f32, origin: TransformOrigin, f: &dyn Fn(&mut GraphicsLayerScope)| {
         let mut l = GraphicsLayerScope::new(sz(size, size), Density::default(), LayoutDirection::Ltr);
@@ -1571,7 +1564,7 @@ fn graphics_layer_matrix_is_androids() {
 }
 
 fn graphics_layer_goes_offscreen_only_where_it_must() {
-    // C++ 9121: offscreen only faded (Auto), blended, filtered, or Offscreen; transformed and clipped otherwise
+    // Offscreen only faded (Auto), blended, filtered, or Offscreen; transformed and clipped otherwise
     // straight through the context; ModulateAlpha fades each draw. A GraphicsLayer drawn takes the same.
     let boxed = |l: GraphicsLayerScope| {
         kompozable_lambda!(
@@ -1658,7 +1651,7 @@ fn graphics_layer_goes_offscreen_only_where_it_must() {
 }
 
 fn scale_and_rotate_are_layers() {
-    // C++ 10474 (its primitive states are the runtime's): a scale of 1 is no transform.
+    // (The primitive states are tested in the runtime.) A scale of 1 is no transform.
     let count = mutable_state_of(1);
     let n = count.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -1676,7 +1669,7 @@ fn scale_and_rotate_are_layers() {
 }
 
 fn blend_modes_fade_an_offscreen_layer() {
-    // C++ 30862 (its display list half is the display list's, its tints kompoz-graphics'): a list's bottom edge
+    // (The display list half is in tests/display_list.rs, the tints in kompoz-graphics.) A list's bottom edge
     // faded out: the content, then a gradient keeping only what is under its alpha (DstIn), in a layer of its own.
     let offscreen = mutable_state_of(true);
     let o = offscreen.clone();
@@ -1713,7 +1706,7 @@ fn blend_modes_fade_an_offscreen_layer() {
 }
 
 fn blur_is_a_graphics_layer_with_a_blur_effect() {
-    // C++ 30918 (its display list half is the display list's).
+    // (The display list half is in tests/display_list.rs.)
     let radius = mutable_state_of(8.0f32);
     let radius_y = mutable_state_of(8.0f32);
     let edges = mutable_state_of(BlurredEdgeTreatment::Rectangle);
@@ -1766,7 +1759,7 @@ fn blur_is_a_graphics_layer_with_a_blur_effect() {
 }
 
 fn modifiers_with_effects_compare_by_them() {
-    // C++ 30967's modifiers (the effects themselves are kompoz-graphics'): a composable called with an equal one is
+    // The modifiers (the effects themselves are tested in kompoz-graphics): a composable called with an equal one is
     // skipped.
     assert!(Modifier.blur(4.dp()) == Modifier.blur(4.dp()) && Modifier.blur(4.dp()) != Modifier.blur(5.dp()));
     let unbounded = Modifier.blur_xy_with(4.dp(), 4.dp(), BlurredEdgeTreatment::Unbounded, BlurType::Family);
@@ -1785,7 +1778,6 @@ fn radial(start: f32, end: f32) -> BlurRadiusSpec {
 }
 
 fn blur_with_a_radius_spec_is_a_layer_as_composes() {
-    // C++ 31042.
     let edges = mutable_state_of(BlurredEdgeTreatment::Rectangle);
     let alpha = mutable_state_of(1.0f32);
     let spec = mutable_state_of(BlurRadiusSpec::vertical_gradient(Dp(0.0), Dp(12.0)));
@@ -1900,7 +1892,6 @@ mod parking_lot_free {
 }
 
 fn blur_types_blur_the_node_what_it_draws_or_what_is_behind() {
-    // C++ 31105.
     let kind = mutable_state_of(BlurType::SelfOnly);
     let edges = mutable_state_of(BlurredEdgeTreatment::Rectangle);
     let (k, e) = (kind.clone(), edges.clone());
@@ -1977,7 +1968,7 @@ fn blur_types_blur_the_node_what_it_draws_or_what_is_behind() {
 }
 
 fn elevation_shadows_go_with_graphics_layers() {
-    // C++ 31208 (positions in the layer's own coordinates: the coordinator moves the context to the layer).
+    // Positions in the layer's own coordinates: the coordinator moves the context to the layer.
     let flat = look(
         kompozable_lambda!(|| {
             let l = layer(|l| {
@@ -2064,7 +2055,6 @@ fn elevation_shadows_go_with_graphics_layers() {
 }
 
 fn graphics_layer_render_effect_draws_through_an_effect_layer() {
-    // C++ 31415.
     let rounded = look(
         kompozable_lambda!(|| {
             let l = layer(|l| {
@@ -2190,7 +2180,6 @@ fn graphics_layer_stretch_draws_through_a_stretched_layer() {
 // ---- Caches, backgrounds, borders, shadows ------------------------------------------------------------------------
 
 fn brushes_paths_and_draw_with_cache_reach_the_canvas() {
-    // C++ 9362.
     let builds = Rc::new(Cell::new(0));
     let wide = mutable_state_of(false);
     let (b, w) = (builds.clone(), wide.clone());
@@ -2223,7 +2212,7 @@ fn brushes_paths_and_draw_with_cache_reach_the_canvas() {
 }
 
 fn shadows_take_colors_and_clip_and_borders_take_brushes() {
-    // C++ 13175 (Compose's shadow is an element of its own: not equal to a graphics layer of its properties).
+    // Compose's shadow is an element of its own: not equal to a graphics layer of its properties.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let half_blue = BLUE.copy_alpha(0.5);
         Column(|| {
@@ -2274,7 +2263,7 @@ fn shadows_take_colors_and_clip_and_borders_take_brushes() {
 }
 
 fn drop_and_inner_shadows_of_shapes() {
-    // C++ 29839 (its display list half is the display list's).
+    // (The display list half is in tests/display_list.rs.)
     let soft = Shadow::new(rgba(0.0, 0.0, 0.0, 0.4), at(0.0, 6.0), 10.0, 2.0);
     let s = soft.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -2312,7 +2301,6 @@ fn drop_and_inner_shadows_of_shapes() {
 }
 
 fn a_changed_shadow_is_a_changed_modifier() {
-    // C++ 29876.
     let blur = mutable_state_of(2.0f32);
     let spread = mutable_state_of(0.0f32);
     let (b, s) = (blur.clone(), spread.clone());
@@ -2331,7 +2319,7 @@ fn a_changed_shadow_is_a_changed_modifier() {
 }
 
 fn drop_shadows_take_brushes_alphas_and_blend_modes() {
-    // C++ 31360 (its display list half is the display list's).
+    // (The display list half is in tests/display_list.rs.)
     let boxed = |inner: bool, shadow: Shadow| {
         kompozable_lambda!(move || {
             let m = moved(Modifier, 20, 20).size(40.dp());
@@ -2394,7 +2382,6 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
 }
 
 fn painters_fill_bounded_space_mirror_and_fade() {
-    // C++ 10352.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let fill: Rc<dyn Painter> = Rc::new(ColorPainter(RED));
         let own: Rc<dyn Painter> = Rc::new(DrawPainter::new(sz(30.0, 30.0), |d| d.draw_rect(GREEN)));
@@ -2450,7 +2437,7 @@ fn a_painter_draws_itself_into_a_draw_scope() {
 }
 
 fn a_brush_painter_takes_its_color_filter() {
-    // C++ 16830's drawing (the filtered brush itself is kompoz-graphics'): painted, the filtered brush. (A gradient
+    // The drawing (the filtered brush itself is tested in kompoz-graphics): painted, the filtered brush. (A gradient
     // to the far corner: a horizontal one's intrinsic size is 0 high, as Compose's, and an Image of it draws
     // nothing.)
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
@@ -2472,7 +2459,7 @@ fn a_brush_painter_takes_its_color_filter() {
 }
 
 fn images_draw_through_a_color_filter() {
-    // C++ 29802's drawing (the filtered copies are kompoz-graphics').
+    // The drawing (the filtered copies are tested in kompoz-graphics).
     let photo = ImageBitmap::from_pixels(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 128]).unwrap();
     let filter = mutable_state_of(Some(tint(BLUE)));
     let tick = mutable_state_of(0);
@@ -2533,7 +2520,6 @@ fn test_image(width: i32, height: i32) -> ImageBitmap {
 }
 
 fn image_sizes_follow_the_aspect_ratio() {
-    // C++ 3238.
     let photo = test_image(640, 400);
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
@@ -2553,8 +2539,8 @@ fn image_sizes_follow_the_aspect_ratio() {
 }
 
 fn content_scale_places_the_image() {
-    // C++ 3255, as Compose draws it: Crop scales the whole image up and cuts it to the bounds (the C++ Kompoz drew
-    // the middle of the image into them).
+    // As Compose draws it: Crop scales the whole image up and cuts it to the bounds (not the middle of the image
+    // drawn into them).
     let photo = test_image(200, 100); // 2:1 into a 100 x 100 box
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         let photo = photo.clone();
@@ -2619,8 +2605,7 @@ fn square(data: &str, fill: Option<Brush>, fill_alpha: f32) -> VectorPath {
 }
 
 fn image_vector_builder_draws_paths_in_their_own_paints() {
-    // C++'s image_vector_builder_draws_paths_in_their_own_paints, drawing half (Icon is Material's: a VectorImage
-    // tinted by a filter here).
+    // The drawing half (Icon is Material's: a VectorImage tinted by a filter here).
     let (red, blue, green) = (Color::hex(0xC03030), Color::hex(0x3050C0), Color::hex(0x30A030));
     let builder = |name: &str| {
         ImageVector::Builder(name, 48.dp(), 48.dp(), 24.0, 24.0, Color::Unspecified, BlendMode::SrcIn, false)
@@ -2760,7 +2745,7 @@ fn image_vector_builder_draws_paths_in_their_own_paints() {
 }
 
 fn vector_paths_trim_and_vectors_come_from_composable_content() {
-    // C++'s vector_paths_trim_and_vectors_come_from_composable_content (its trim and XML halves are kompoz-graphics').
+    // The trim and XML halves are tested in kompoz-graphics.
     let ink = Color::hex(0x2040A0);
     let turn = mutable_state_of(0.0f32);
     let other = mutable_state_of(0);
@@ -2933,7 +2918,7 @@ fn vector_paths_trim_and_vectors_come_from_composable_content() {
     assert!(no_viewport.borrow().as_ref().unwrap().vector() == blank && given.get() == sz(48.0, 32.0));
 }
 
-/// A config giving every value of its own (C++'s `Everything`).
+/// A config giving every value of its own.
 struct Everything;
 
 impl vector::VectorConfig for Everything {
@@ -2964,7 +2949,7 @@ impl vector::VectorConfig for Everything {
     }
 }
 
-/// A config taking the fill away (C++'s `FillOnly`).
+/// A config taking the fill away.
 struct NoFill;
 
 impl vector::VectorConfig for NoFill {
@@ -2974,7 +2959,6 @@ impl vector::VectorConfig for NoFill {
 }
 
 fn render_vector_group_draws_a_tree_through_configs() {
-    // C++'s render_vector_group_draws_a_tree_through_configs.
     let (red, blue) = (Color::hex(0xC03030), Color::hex(0x3050C0));
     let line = VectorPath {
         name: "çizgi".into(),
@@ -3125,7 +3109,7 @@ impl BitmapRenderer for Keeper {
 }
 
 fn bitmaps_a_renderer_keeps_are_read_back() {
-    // C++'s readBackBitmap and releaseBitmaps: pixels only the renderer has are read back as they are read (once,
+    // Read back and released: pixels only the renderer has are read back as they are read (once,
     // the version kept), and all of them as it goes.
     let srgb = &colorspace::ColorSpaces::Srgb;
     let keeper = Rc::new(Keeper { kept: RefCell::new(Vec::new()), read: Cell::new(0) });
@@ -3151,8 +3135,8 @@ fn bitmaps_a_renderer_keeps_are_read_back() {
 }
 
 fn bitmaps_are_drawn_into_by_canvases() {
-    // C++'s bitmaps_are_composes, its drawing half (bitmaps themselves are kompoz-graphics', the display list's
-    // damage the display list's): drawn into, kept while there is no renderer, drawn by one as it comes; by one there,
+    // The drawing half (bitmaps themselves are tested in kompoz-graphics, the display list's damage in
+    // tests/display_list.rs): drawn into, kept while there is no renderer, drawn by one as it comes; by one there,
     // as the canvas goes; an Alpha8 one drawn as a mask.
     let argb_at = |b: &ImageBitmap, x: i32, y: i32| {
         let p = b.pixels();
@@ -3186,7 +3170,7 @@ fn bitmaps_are_drawn_into_by_canvases() {
     }
     assert_eq!(fake.drawn.borrow().len(), 3);
     set_bitmap_renderer(None);
-    // Drawn into while there is no renderer, then let go of: what waits for it doesn't keep it (as C++'s), and a
+    // Drawn into while there is no renderer, then let go of: what waits for it doesn't keep it, and a
     // renderer coming finds nothing to draw into it.
     let gone = ImageBitmap::new(2, 2, ImageBitmapConfig::Argb8888, true, &colorspace::ColorSpaces::Srgb);
     {
@@ -3318,7 +3302,7 @@ fn a_cache_reads_and_records_what_it_builds() {
 }
 
 fn drawn_texts_are_the_texts_drawn() {
-    // C++'s rule's drawnTexts; and DrawScope's text calls from where the scope is.
+    // The rule's drawn texts; and DrawScope's text calls from where the scope is.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Text("bir");
@@ -3656,7 +3640,7 @@ tests!(
     recompose_highlighter_counts_compositions,
 );
 
-// The C++ Kompoz's rekompoz_highlighter_counts_compositions (android/snippets' RecomposeHighlighter): the border's
+// As android/snippets' RecomposeHighlighter: the border's
 // count is its layout's compositions — the box's emitted by the scope that recomposes, the text's skipped.
 fn recompose_highlighter_counts_compositions() {
     let tick = mutable_state_of(0);

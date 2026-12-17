@@ -1,11 +1,7 @@
-//! The paragraph engine over the fake backend (the C++ Kompoz's FakeTextMeasurer: half an em a code point, ascent
-//! 0.8, descent 0.2, leading 0.25): what TextMeasurer lays out and how it is drawn, as the C++ Kompoz's tests saw it
-//! (text_measurer_lays_text_out_for_drawing, line_height_spaces_lines_but_not_above_the_first_or_below_the_last,
-//! line_height_style_aligns_and_trims_lines, justified_lines_stretch_at_their_spaces,
-//! text_indent_moves_first_and_other_lines_in, line_break_strategies_pick_where_lines_break,
-//! min_lines_start_and_middle_ellipsis_and_baseline_shift, styled_text_of_both_directions_is_ordered_as_one_line,
-//! letter_spacing_widens_text_and_where_its_carets_are), with Compose's and Android's answers where they differ
-//! (each said where); then carets at line ends and after a trailing line feed, bidi carets and selection paths,
+//! The paragraph engine over the fake backend (half an em a code point, ascent 0.8, descent 0.2, leading 0.25):
+//! what TextMeasurer lays out and how it is drawn — line heights and their styles, justified lines, text indents,
+//! line break strategies, ellipsis and baseline shifts, styled text of both directions, letter spacing — as Compose
+//! and Android answer; then carets at line ends and after a trailing line feed, bidi carets and selection paths,
 //! ellipsis in right-to-left text, line height styles, placeholders, paragraph styles, intrinsics, the range a
 //! rect takes, hyphen edits, the layout cache, and the draw list kept from frame to frame.
 
@@ -72,8 +68,8 @@ fn lay_fixed(text: impl Into<AnnotatedString>, style: TextStyle, width: i32) -> 
     )
 }
 
-/// A style of that font size, its paragraphs going the way their first strong character goes (C++'s default;
-/// Compose's text goes the layout's way unless told).
+/// A style of that font size, its paragraphs going the way their first strong character goes (not Compose's
+/// default: its text goes the layout's way unless told).
 fn content(px: f32) -> TextStyle {
     TextStyle { text_direction: TextDirection::Content, ..size(px) }
 }
@@ -131,8 +127,8 @@ fn styled(pieces: &[(Option<SpanStyle>, &str)]) -> AnnotatedString {
 
 #[test]
 fn text_measurer_lays_text_out() {
-    // C++'s text_measurer_lays_text_out_for_drawing, its measuring part. A code point is half the font size wide;
-    // ascent 0.8, line height 1.25 of it. Compose's line end takes the trailing space (C++'s left it out: 7);
+    // The measuring part. A code point is half the font size wide; ascent 0.8,
+    // line height 1.25 of it. Compose's line end takes the trailing space;
     // the visible end leaves it out.
     let one = lay("Merhaba dünya", size(20.0), Constraints::Infinity);
     assert_eq!((one.size, one.line_count()), (IntSize::new(130, 25), 1));
@@ -177,7 +173,7 @@ fn text_measurer_lays_text_out() {
 
 #[test]
 fn line_height_spaces_lines_but_not_above_the_first_or_below_the_last() {
-    // C++'s test, through a measurer. 10 px: ascent 8, line 12.5 (descent and leading 4.5 below). 30 px lines
+    // Through a measurer. 10 px: ascent 8, line 12.5 (descent and leading 4.5 below). 30 px lines
     // gain 17.5: 64% above, 36% below; the first keeps its top, the last its bottom.
     let lh = |h: f32| TextStyle { line_height: h.sp(), ..size(10.0) };
     let three = lay("a\nb\nc", lh(30.0), Constraints::Infinity);
@@ -213,7 +209,7 @@ fn line_height_spaces_lines_but_not_above_the_first_or_below_the_last() {
 
 #[test]
 fn line_height_style_aligns_and_trims_lines() {
-    // C++'s test, through a measurer. 10 px: ascent 8, line 12.5; a 30 px line gains 17.5: none of it above
+    // Through a measurer. 10 px: ascent 8, line 12.5; a 30 px line gains 17.5: none of it above
     // (Top), half (Center) or all (Bottom); untrimmed, every line is 30 tall.
     let style = |h: f32, alignment: Alignment, trim: Trim, mode: Mode| TextStyle {
         line_height: h.sp(),
@@ -232,8 +228,8 @@ fn line_height_style_aligns_and_trims_lines() {
     check("g\nh", style(30.0, Alignment::Center, Trim::FirstLineTop, Mode::Fixed), 8.0, 38.0, 52);
     check("i\nj", style(30.0, Alignment::Center, Trim::LastLineBottom, Mode::Fixed), 16.75, 46.75, 52);
     // Shorter than the font: Fixed takes 8.5 off the line (64% from below, as the ascent stands) but pads the
-    // text's top and bottom for the glyphs it would cut (Compose's LineHeightStyleSpan paddings; C++ cut them:
-    // 4 high, the baseline at 4.94); Minimum doesn't shrink the line.
+    // text's top and bottom for the glyphs it would cut (Compose's LineHeightStyleSpan paddings); Minimum doesn't
+    // shrink the line.
     let fixed = lay("k", style(4.0, Alignment::Proportional, Trim::None, Mode::Fixed), Constraints::Infinity);
     assert!(fixed.size.height == 13 && near(at(&fixed, "k").1, 8.0));
     let minimum = lay("l", style(4.0, Alignment::Proportional, Trim::None, Mode::Minimum), Constraints::Infinity);
@@ -245,7 +241,7 @@ fn line_height_style_aligns_and_trims_lines() {
 
 #[test]
 fn justified_lines_stretch_at_their_spaces() {
-    // C++'s test. 5 px a letter: "aa bb cc" (40) fills the first line, 2 px short of 42: a pixel more in each gap.
+    // 5 px a letter: "aa bb cc" (40) fills the first line, 2 px short of 42: a pixel more in each gap.
     let justify = || TextStyle { text_align: TextAlign::Justify, ..size(10.0) };
     let left = lay("aa bb cc dd ee", justify(), 42);
     assert_eq!(texts(&left), ["aa ", "bb ", "cc", "dd ee"]);
@@ -256,12 +252,11 @@ fn justified_lines_stretch_at_their_spaces() {
     assert!(near(left.get_cursor_rect(3).left, 16.0) && near(left.get_cursor_rect(8).left, 42.0));
     assert!(near(left.get_line_right(0), 42.0) && near(left.get_line_right(1), 25.0));
     // Right to left (by its content: Compose 1.12's text goes the layout's way unless told), from the right edge,
-    // the last line at the right; a stretched space goes with the word before it, on its left (C++ put the gap
-    // past it: "אא " at 27, "בב " at 11).
+    // the last line at the right; a stretched space goes with the word before it, on its left.
     let rtl = lay("אא בב גג דד הה", TextStyle { text_direction: TextDirection::Content, ..justify() }, 42);
     assert!(at(&rtl, "אא ").0 == 26.0 && at(&rtl, "בב ").0 == 10.0 && at(&rtl, "גג").0 == 0.0);
     assert_eq!(at(&rtl, "דד הה").0, 17.0);
-    // A line of both directions is justified too (Android justifies it; C++ left it as it was), its runs apart.
+    // A line of both directions is justified too (as Android justifies it), its runs apart.
     let mixed = lay("ff וו gg hh ii", justify(), 42);
     assert_eq!(texts(&mixed), ["ff ", "וו", " ", "gg", "hh ii"]);
     assert!(at(&mixed, "ff ").0 == 0.0 && at(&mixed, "וו").0 == 16.0 && at(&mixed, "gg").0 == 32.0);
@@ -277,7 +272,7 @@ fn justified_lines_stretch_at_their_spaces() {
 
 #[test]
 fn text_indent_moves_first_and_other_lines_in() {
-    // C++'s test, through a measurer.
+    // Through a measurer.
     let indent =
         |first: f32, rest: f32| TextStyle { text_indent: Some(TextIndent::new(first.sp(), rest.sp())), ..size(10.0) };
     let measured = lay("aa bb cc", TextStyle { text_align: TextAlign::End, ..indent(10.0, 0.0) }, 42);
@@ -322,7 +317,7 @@ fn text_indent_moves_first_and_other_lines_in() {
 
 #[test]
 fn line_break_strategies_pick_where_lines_break() {
-    // C++'s test's text side: characters 5 px wide (size 10), a 30 px line holds 6, a 60 px one 12.
+    // The text side: characters 5 px wide (size 10), a 30 px line holds 6, a 60 px one 12.
     let lines = |text: &str, width: i32, line_break: LineBreak| {
         texts(&lay(text, TextStyle { line_break, ..size(10.0) }, width))
     };
@@ -358,7 +353,7 @@ fn line_break_strategies_pick_where_lines_break() {
 
 #[test]
 fn start_and_middle_ellipsis_and_baseline_shift() {
-    // C++'s min_lines_start_and_middle_ellipsis_and_baseline_shift, its layout parts (min lines are BasicText's).
+    // The layout parts (min lines are BasicText's).
     // The start cut: its end kept (5 letters and the ellipsis fill 30).
     let start = lay_with("abcdefghij", size(10.0), 30, TextOverflow::StartEllipsis, true, 1, Constraints::Infinity);
     assert_eq!(texts(&start), ["…", "fghij"]);
@@ -400,7 +395,7 @@ fn start_and_middle_ellipsis_and_baseline_shift() {
 
 #[test]
 fn styled_text_of_both_directions_is_ordered_as_one_line() {
-    // C++'s test's geometry, 16 px: 8 px a character; paragraphs by their content, as C++'s.
+    // 16 px: 8 px a character; paragraphs by their content.
     let b = |s: &str| -> (Option<SpanStyle>, String) {
         let (style, text) = bold(s);
         (Some(style), text)
@@ -415,9 +410,8 @@ fn styled_text_of_both_directions_is_ordered_as_one_line() {
         d.iter().map(|d| (d.0.as_str(), d.1, d.3)).collect::<Vec<_>>(),
         [("abc ", 0.0, false), (" גד", 32.0, true), ("אב", 56.0, true)]
     );
-    // Carets as Android's: where the Hebrew begins, the primary caret after the space before it (C++ put it at
-    // the Hebrew's right edge, 72), the secondary there; after ב at its left; at the end, the line's right edge
-    // (C++: the Hebrew's left, 32).
+    // Carets as Android's: where the Hebrew begins, the primary caret after the space before it, the secondary at
+    // the Hebrew's right edge, 72; after ב at its left; at the end, the line's right edge.
     assert!(near(ltr.get_cursor_rect(4).left, 32.0) && near(ltr.get_horizontal_position(4, false), 72.0));
     assert!(near(ltr.get_cursor_rect(8).left, 56.0) && near(ltr.get_cursor_rect(13).left, 72.0));
     assert!(near(ltr.get_horizontal_position(13, false), 32.0));
@@ -434,7 +428,7 @@ fn styled_text_of_both_directions_is_ordered_as_one_line() {
     let cut =
         lay(pieces(&[(None, "ab".into()), b("cd הו"), (None, " זח".into())]), content(16.0), Constraints::Infinity);
     assert!(at(&cut, "cd ").0 == 16.0 && at(&cut, " זח").0 == 40.0 && at(&cut, "הו").0 == 64.0);
-    // The caret where ה begins: after the space (Android's primary; C++ 80); after ו at its left edge.
+    // The caret where ה begins: after the space (Android's primary); after ו at its left edge.
     assert!(near(cut.get_cursor_rect(5).left, 40.0) && near(cut.get_cursor_rect(9).left, 64.0));
     // " זח" goes right to left: its space on the right.
     assert!(same_rect(cut.get_path_for_range(9, 10).get_bounds(), 56.0, 0.0, 64.0, 20.0));
@@ -453,9 +447,9 @@ fn styled_text_of_both_directions_is_ordered_as_one_line() {
 
 #[test]
 fn letter_spacing_widens_text_and_where_its_carets_are() {
-    // C++'s letter_spacing_widens_text_and_where_its_carets_are, its measurer part: "abcd" at 10 px, 3 px apart
+    // The measurer part: "abcd" at 10 px, 3 px apart
     // (half before each letter, half after). Compose's max intrinsic width adds half a pixel where letters are
-    // spaced (so StaticLayout won't wrap it), so the measurer makes it 33 wide (C++: 32).
+    // spaced (so StaticLayout won't wrap it), so the measurer makes it 33 wide.
     let r = lay("abcd", TextStyle { letter_spacing: 3.0.sp(), ..size(10.0) }, Constraints::Infinity);
     assert_eq!(r.size.width, 33);
     assert!(near(r.get_cursor_rect(2).left, 16.0) && near(r.multi_paragraph.width(), 33.0));
@@ -574,8 +568,8 @@ fn placeholders_take_their_room() {
 
 #[test]
 fn paragraph_styles_lay_their_pieces_out_one_under_another() {
-    // A centered paragraph between two plain ones (C++'s paragraph_styles_give_parts_of_a_text_their_own_settings,
-    // its layout): each its own lines, offsets and lines mapped across them.
+    // A centered paragraph between two plain ones (the layout): each its own lines, offsets and lines mapped across
+    // them.
     let text = AnnotatedString::with_styles(
         "sol orta sağ",
         Vec::new(),

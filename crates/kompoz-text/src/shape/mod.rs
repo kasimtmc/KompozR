@@ -1,7 +1,7 @@
 //! The bottom of the text pipeline: a font backend picks the faces a text's characters are shaped in, shapes runs
 //! of text into positioned glyphs, and measures faces. Everything above it (paragraphs, bidi, line breaking,
 //! ellipsis, hit testing, draw lists) is the same whichever backend is below: the real one over harfrust and
-//! skrifa, or [`FakeBackend`], which measures as the C++ Kompoz's tests did.
+//! skrifa, or [`FakeBackend`], which measures by fixed numbers for tests.
 
 mod cache;
 pub(crate) mod face;

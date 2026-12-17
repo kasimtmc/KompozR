@@ -1,7 +1,7 @@
 //! Which font each grapheme cluster of a text is shaped in (font itemisation): the typeface's own face where it
-//! has the cluster, else a fallback face from the collection — the C++ Kompoz's `faceFor` rules (minikin's) over
-//! fontique's families. A cluster is never split between fonts, so an emoji sequence (a ZWJ family, a flag, a
-//! keycap, a skin tone, a tag sequence) and a letter with its marks stay in one.
+//! has the cluster, else a fallback face from the collection — minikin's rules over fontique's families. A cluster is
+//! never split between fonts, so an emoji sequence (a ZWJ family, a flag, a keycap, a skin tone, a tag sequence) and a
+//! letter with its marks stay in one.
 //!
 //! For each cluster, its first character decides:
 //! - Emoji presentation (a sequence, U+FE0F, or an Emoji_Presentation character, unless U+FE0E asks for text)

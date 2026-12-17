@@ -1,6 +1,5 @@
-//! Segmentation: grapheme clusters keeping emoji sequences whole (the C++ Kompoz's
-//! grapheme_clusters_keep_emoji_sequences_whole, its cluster part; editing by clusters is the text field's, stage
-//! 10), emoji presentation (some_characters_are_emoji_without_a_variation_selector), Compose's StringHelpers, words
+//! Segmentation: grapheme clusters keeping emoji sequences whole (editing by clusters is the text field's, stage
+//! 10), emoji presentation, Compose's StringHelpers, words
 //! and sentences by ICU, scripts and directions.
 
 use kompoz_text::segment::*;
@@ -10,7 +9,7 @@ fn clusters(s: &str) -> Vec<&str> {
     graphemes(s).map(|r| &s[r]).collect()
 }
 
-/// The clusters as the C++ test walked them: from each end to the next.
+/// The clusters walked from each end to the next.
 fn walked(s: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -27,8 +26,8 @@ fn some_characters_are_emoji_without_a_variation_selector() {
     for c in ['\u{1F44D}', '\u{231A}', '\u{1F1F9}', '\u{1F600}', '\u{1FAF8}', '\u{2B50}', '\u{1F004}'] {
         assert!(is_emoji_presentation(c), "{c:?}");
     }
-    // Text unless U+FE0F follows (❤, ☺, ©, 🌡), and what is no emoji at all (U+1FAF9 is unassigned in the
-    // Unicode the C++ table had; ICU's 17 has it as an emoji, shown as one).
+    // Text unless U+FE0F follows (❤, ☺, ©, 🌡), and what is no emoji at all (U+1FAF9 is unassigned in older
+    // Unicode tables; ICU's 17 has it as an emoji, shown as one).
     for c in ['A', '\u{2764}', '\u{263A}', '\u{00A9}', '\u{1F321}', '\u{2319}'] {
         assert!(!is_emoji_presentation(c), "{c:?}");
     }

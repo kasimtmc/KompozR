@@ -103,7 +103,7 @@ impl Hct {
 }
 
 /// The sRGB color of a CAM16 hue (degrees), chroma and an L*, as Android's CAMToColor found it before HctSolver
-/// (Cam.getInt, as Kompoz's palettes from a seed are made): by bisecting CAM16 lightness for that tone (within
+/// (Cam.getInt, as KompozR's palettes from a seed are made): by bisecting CAM16 lightness for that tone (within
 /// 0.2) at that chroma, then, if sRGB has no such color, bisecting chroma (down to within 0.4) for the most it
 /// has. Under 1 of chroma, or a tone that rounds to 0 or 100, it is the grey of that tone.
 pub fn cam_to_color(hue: f64, chroma: f64, tone: f64) -> u32 {

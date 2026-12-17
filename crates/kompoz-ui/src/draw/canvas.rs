@@ -1,4 +1,4 @@
-//! Compose's `androidx.compose.ui.graphics.Canvas` and `Paint` (C++'s `graphics::Canvas`): a transform and a clip on
+//! Compose's `androidx.compose.ui.graphics.Canvas` and `Paint`: a transform and a clip on
 //! a stack (save, restore, saveLayer) over a [`GraphicsContext`], draws in a [`Paint`]. A DrawScope has one
 //! (`draw_into_canvas`, `canvas()`); [`Canvas::new`] makes one over any context, [`Canvas::from_image`] one drawing
 //! into a bitmap.

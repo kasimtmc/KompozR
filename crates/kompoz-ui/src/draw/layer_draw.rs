@@ -1,4 +1,4 @@
-//! Drawing through a graphics layer (C++'s `drawThroughLayer`): its matrix as Android's RenderNode makes it, its
+//! Drawing through a graphics layer: its matrix as Android's RenderNode makes it, its
 //! elevation shadow, its clip to its outline, its alpha, blend mode, color filter, render effect and stretch,
 //! offscreen only where it has to be; and what a blur of the node's own drawing needs to draw a node in two parts.
 
@@ -293,7 +293,7 @@ pub fn draw_through_layer(
 
 // ---- A node drawn in two parts ----------------------------------------------------------------------------------
 
-/// Which part of a node is drawn now (a blur of the node's own drawing: C++'s DrawPart): only its own drawing (its
+/// Which part of a node is drawn now (a blur of the node's own drawing): only its own drawing (its
 /// children left out), or only its children (its own drawing between swallowed, what places them passed on).
 #[derive(Clone)]
 pub(crate) struct DrawPart {

@@ -1,6 +1,5 @@
-//! Fonts: weights matched as CSS does and synthesis as Compose and minikin decide it (the C++ Kompoz's
-//! font_weights_match_the_nearest_file_as_css_does, its Material part aside), variable fonts' settings and families
-//! told apart by them (font_variations_pick_a_variable_fonts_instance), families equal by what they are, OpenType
+//! Fonts: weights matched as CSS does and synthesis as Compose and minikin decide it, variable fonts' settings and
+//! families told apart by them, families equal by what they are, OpenType
 //! feature settings read as HarfBuzz reads them, the font registry, the resolver over the fake backend.
 
 use kompoz_graphics::*;
@@ -30,7 +29,7 @@ fn fonts(weights: &[FontWeight]) -> Vec<Font> {
         .collect()
 }
 
-/// The index of the font CSS matching picks for `wanted` (C++'s FontWeight::closest), None of none.
+/// The index of the font CSS matching picks for `wanted`, None of none.
 fn closest(weights: &[FontWeight], wanted: FontWeight) -> Option<usize> {
     let fonts = fonts(weights);
     let picked = FontMatcher.match_font(&fonts, wanted, FontStyle::Normal).into_iter().next()?;
@@ -54,7 +53,7 @@ fn font_weights_match_the_nearest_file_as_css_does() {
     assert!(closest(&ends, W::Normal) == Some(0) && closest(&ends, W::Medium) == Some(0));
     assert_eq!(closest(&[], W::Normal), None);
     // Emboldened: a weight of 600 and up asked of a face lighter than 600 (Compose's rule) and 200 or more heavier
-    // than it (minikin's). (C++ emboldened a bold face for black too: Compose doesn't, the face being 600 or more.)
+    // than it (minikin's). (Not a bold face for black: the face is 600 or more.)
     let all = FontSynthesis::All;
     assert!(all.synthesizes_weight(W::Bold, W::Normal) && all.synthesizes_weight(W::Bold, W::Medium));
     assert!(!all.synthesizes_weight(W::Black, W::Bold));

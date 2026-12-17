@@ -3,7 +3,7 @@
 //! Vertically (D5): a line reaches as far above and below its baseline as the fonts on it do — each style run's
 //! own face (shifted by its baseline shift) and every face its text fell back to (Android's fallback line
 //! spacing), placeholders as tall as they ask (Android's PlaceholderSpan) — its descent with the fonts' leading
-//! (lines are ascent + descent + leading apart, as the C++ Kompoz's). `include_font_padding` reaches the first
+//! (lines are ascent + descent + leading apart). `include_font_padding` reaches the first
 //! line up to the fonts' tallest glyphs and the last down to their lowest (StaticLayout's includePad). A line
 //! height is applied as Compose's LineHeightStyleSpan does (its room shared above and below as the alignment
 //! says, worked out once from the first line; the text's first top and last bottom trimmed; Fixed, Minimum and

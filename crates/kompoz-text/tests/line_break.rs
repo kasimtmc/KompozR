@@ -1,8 +1,7 @@
 //! Line breaking: UAX #14 opportunities (a selection of Unicode's LineBreakTest), strictness and phrases in
 //! Japanese and Korean, Thai by icu's model, email addresses and URLs as minikin breaks them, and the strategies
-//! over a measured fixture (the algorithm side of the C++ Kompoz's line_break_strategies_pick_where_lines_break,
-//! the line side of justified_lines_stretch_at_their_spaces and the measuring side of
-//! min_intrinsic_widths_are_the_widest_words): greedy and optimal lines, splitting words wider than a line,
+//! over a measured fixture (the algorithm side of line break strategies, justified lines and min intrinsic
+//! widths): greedy and optimal lines, splitting words wider than a line,
 //! hanging spaces, tabs, mandatory breaks, justification squeezing spaces, the hyphenation hook.
 
 use kompoz_text::line_break::*;

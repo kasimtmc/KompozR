@@ -1,5 +1,5 @@
 //! What the UI asks of the platform and what it tells the UI (Compose's `androidx.compose.ui.platform`): the
-//! platform's callbacks (C++'s `KompozHost::Callbacks`, each doing nothing by default, so a headless host works),
+//! platform's callbacks (each doing nothing by default, so a headless host works),
 //! the view configuration, what the system UI covers (kept in states the host updates) and moving the keyboard by
 //! hand, the text toolbar (Compose's TextToolbar, the host's handing it to the platform), the ui composition locals
 //! the host provides at the root (the font family resolver text resolves its families with among them), and the
@@ -22,8 +22,8 @@ use std::time::Duration;
 // ---------------------------------------------------------------------------------------------------------------
 // Values the callbacks carry
 
-/// The text, selection and composition of the focused text field, as an input method sees them (C++'s
-/// TextEditState); indices are byte offsets in `text`.
+/// The text, selection and composition of the focused text field, as an input method sees them; indices are byte
+/// offsets in `text`.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct TextEditState {
     pub text: String,
@@ -114,7 +114,7 @@ pub struct PlatformImeOptions {
 }
 
 /// What a focused field asks of the input method (Compose's ImeOptions, as KeyboardOptions makes it with a field's
-/// single-lineness; C++'s ImeOptions).
+/// single-lineness).
 #[derive(Clone, PartialEq, Debug)]
 pub struct ImeOptions {
     pub keyboard_type: KeyboardType,
@@ -122,7 +122,7 @@ pub struct ImeOptions {
     pub capitalization: KeyboardCapitalization,
     pub auto_correct: bool,
     pub single_line: bool,
-    /// False: the typing goes to the field, the software keyboard stays as it is (C++'s; Compose's fields decide
+    /// False: the typing goes to the field, the software keyboard stays as it is (Compose's fields decide
     /// it with KeyboardOptions' `showKeyboardOnFocus`).
     pub show_keyboard: bool,
     pub platform_ime_options: Option<PlatformImeOptions>,
@@ -145,7 +145,7 @@ impl Default for ImeOptions {
     }
 }
 
-/// The mouse cursor over something (Compose's PointerIcon, and C++'s other cursors).
+/// The mouse cursor over something (Compose's PointerIcon, and other cursors of KompozR's).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum PointerIcon {
     #[default]
@@ -215,7 +215,7 @@ pub enum HapticFeedbackType {
     VirtualKey,
 }
 
-/// The size an image is wanted at, for a big one to be decoded smaller (C++'s ImageRequestSize): 0 by 0 for the
+/// The size an image is wanted at, for a big one to be decoded smaller: 0 by 0 for the
 /// whole image; `fill`, it is to cover that box rather than fit in it (the box of the image as shown: turned as its
 /// EXIF orientation says where `exif_orientation` reads it). `exif_orientation`: which files' EXIF orientation is
 /// applied (Coil's `ExifOrientationStrategy`; none by default, as BitmapFactory; Coil's requests respect it).
@@ -332,7 +332,7 @@ pub enum NativeLayerHandle {
     X11 { window: u64 },
 }
 
-/// What a platform does for the UI (C++'s `KompozHost::Callbacks`). Every method does nothing by default (a
+/// What a platform does for the UI. Every method does nothing by default (a
 /// headless host).
 pub trait PlatformCallbacks {
     /// What schedules a frame, callable from any thread (the host keeps it).
@@ -675,7 +675,7 @@ impl Default for WheelScrollAmount {
 }
 
 impl Default for ViewConfiguration {
-    /// Android's at density 1 (C++'s defaults).
+    /// Android's at density 1.
     fn default() -> Self {
         ViewConfiguration {
             long_press_timeout: Duration::from_millis(400),
@@ -1101,7 +1101,7 @@ impl TextToolbar for PlatformTextToolbar {
 }
 
 /// Opens links (Compose's UriHandler): the app's own (those a navigation controller handles, see [`DeepLinks`]) in
-/// it, the others by the platform (C++'s `openUri`).
+/// it, the others by the platform.
 #[derive(Clone, PartialEq, Default)]
 pub struct UriHandler(pub(crate) PlatformHandle, pub(crate) DeepLinks);
 
@@ -1137,7 +1137,7 @@ impl DeepLinks {
         }))
     }
 
-    /// A link to go to (C++'s `openDeepLink`): the first handler that takes it does; if none does, it waits.
+    /// A link to go to: the first handler that takes it does; if none does, it waits.
     pub fn open(&self, link: &str) {
         if !self.offer(link) {
             *self.0.pending.borrow_mut() = Some(link.to_string());
@@ -1150,7 +1150,7 @@ impl DeepLinks {
         handlers.iter().any(|h| h(link))
     }
 
-    /// The link waiting, taken, if `accepts` it (C++'s `takeDeepLink`; what a controller does as its graph is set).
+    /// The link waiting, taken, if `accepts` it (what a controller does as its graph is set).
     pub fn take(&self, accepts: impl FnOnce(&str) -> bool) -> Option<String> {
         let waiting = self.0.pending.borrow().clone();
         match waiting {
@@ -1223,7 +1223,7 @@ pub enum SystemTheme {
     Unknown,
 }
 
-/// What each kind of system UI covers of the window, in px (C++'s SystemInsets; the window insets of the layout
+/// What each kind of system UI covers of the window, in px (the window insets of the layout
 /// package are made from it).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Insets {
@@ -1286,7 +1286,7 @@ pub struct InsetsAnimation {
     pub duration_millis: i64,
 }
 
-/// What the system UI covers (C++'s SystemInsets, Android's WindowInsetsCompat types): what each kind covers now,
+/// What the system UI covers (Android's WindowInsetsCompat types): what each kind covers now,
 /// whether it is shown and what it would cover shown, the display cutouts, and what is moving.
 #[derive(Clone, PartialEq, Debug)]
 pub struct SystemInsets {
@@ -1605,9 +1605,9 @@ struct ImeControlState {
     height: Cell<f32>,
 }
 
-/// Moving the software keyboard by hand (C++'s `KompozHost::imeControlBy` / `imeControlEnd`, what
-/// `ime_nested_scroll` drives; Android 11+'s WindowInsetsAnimationController): the host keeps whether it is being
-/// moved and where it is, so content composed again mid-drag loses nothing. Cheap to clone; equal when the same.
+/// Moving the software keyboard by hand (what `ime_nested_scroll` drives; Android 11+'s
+/// WindowInsetsAnimationController): the host keeps whether it is being moved and where it is, so content composed
+/// again mid-drag loses nothing. Cheap to clone; equal when the same.
 #[derive(Clone)]
 pub struct ImeController(Rc<ImeControlState>);
 
@@ -1643,7 +1643,7 @@ impl ImeController {
     }
 
     /// Moves the keyboard by `px` up (down if negative) under the finger, as far as it goes (no lower than hidden,
-    /// no higher than its height when it is sliding up to it); what it moved (C++'s `imeControlBy`). It starts
+    /// no higher than its height when it is sliding up to it); what it moved. It starts
     /// being moved only with a field that can be edited focused and a platform that can move it; otherwise
     /// nothing moves.
     pub fn control_by(&self, px: f32) -> f32 {
@@ -1671,8 +1671,7 @@ impl ImeController {
         used
     }
 
-    /// Lets go of the keyboard with `velocity` (px/s, up positive): the platform finishes it shown or hidden (C++'s
-    /// `imeControlEnd`).
+    /// Lets go of the keyboard with `velocity` (px/s, up positive): the platform finishes it shown or hidden.
     pub fn control_end(&self, velocity: f32) {
         if !self.0.controlling.replace(false) {
             return;
@@ -1793,7 +1792,7 @@ impl PartialEq for dyn TextToolbar {
     }
 }
 
-/// No system insets (the C++ Kompoz's `SystemInsets()`): what a part of the window away from its edges is given,
+/// No system insets: what a part of the window away from its edges is given,
 /// `LocalSystemInsets provides noSystemInsets()`.
 pub fn no_system_insets() -> SystemInsetsHolder {
     SystemInsetsHolder::default()
@@ -1817,7 +1816,7 @@ pub static LocalSoftwareKeyboardController: KompozitionLocal<SoftwareKeyboardCon
 pub static LocalFocusManager: KompozitionLocal<crate::focus::FocusManager> =
     KompozitionLocal::new_static(crate::focus::FocusManager::default);
 /// The system's theme (Compose desktop's LocalSystemTheme; what `is_system_in_dark_theme` reads). Dynamic, unlike
-/// Compose desktop's, as C++'s: the theme changing composes again only what reads it.
+/// Compose desktop's: the theme changing composes again only what reads it.
 pub static LocalSystemTheme: KompozitionLocal<SystemTheme> = KompozitionLocal::new(SystemTheme::default);
 /// What the system UI covers, as the host keeps it (what the window insets read; Compose's WindowInsetsHolder).
 pub static LocalSystemInsets: KompozitionLocal<SystemInsetsHolder> =
@@ -1907,11 +1906,11 @@ impl HdrCapabilities {
 /// (no HDR types) where the platform doesn't say.
 pub static LocalHdrCapabilities: KompozitionLocal<HdrCapabilities> = KompozitionLocal::new(HdrCapabilities::default);
 
-/// The system's palettes as Android 12+ gives them ("Material You", C++'s `setDynamicTonalPalette`; on a Linux
+/// The system's palettes as Android 12+ gives them ("Material You"; on a Linux
 /// desktop made from its accent color): what a dynamic color scheme reads; none where the system has none.
 pub static LocalDynamicTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
-/// Palettes made from the wallpaper's own colors where the platform reads them (C++'s
-/// `setWallpaperTonalPalette`): what a wallpaper color scheme reads; none where it can't.
+/// Palettes made from the wallpaper's own colors where the platform reads them: what a wallpaper color scheme reads;
+/// none where it can't.
 pub static LocalWallpaperTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
 /// The platform's accessibility settings (Compose's LocalAccessibilityManager): the host's
 /// ([`DefaultAccessibilityManager`], as Compose for desktop's owner gives); none outside a host.
@@ -1944,8 +1943,8 @@ fn same_resolver(a: &Rc<dyn FontFamilyResolver>, b: &Rc<dyn FontFamilyResolver>)
     Rc::ptr_eq(a, b)
 }
 
-/// A resolver over kompoz-text's FakeBackend: what the test rule installs (text measured as the C++ Kompoz's tests
-/// measured it).
+/// A resolver over kompoz-text's FakeBackend: what the test rule installs (text measured by fixed numbers: half an
+/// em a code point).
 pub fn fake_resolver() -> Rc<dyn FontFamilyResolver> {
     Rc::new(FakeFontFamilyResolver::new())
 }

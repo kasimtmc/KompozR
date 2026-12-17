@@ -1,8 +1,8 @@
 //! The system's palette as Android 12+ gives it (Material You), what Compose's dynamicTonalPalette reads, and how
-//! Kompoz makes one where the system has none: from a seed color, or from a picture as Android does from the
+//! KompozR makes one where the system has none: from a seed color, or from a picture as Android does from the
 //! wallpaper.
 
-// (Kompoz's literals as it writes them.)
+// (The literals as they are written.)
 #![allow(clippy::excessive_precision)]
 
 use crate::color::Color;
@@ -32,7 +32,7 @@ impl DynamicTonalPalette {
     /// (accent2), 24 turned 60° (accent3), 6 and 8 (the neutrals); each tone as Android's CAMToColor finds it
     /// ([`cam_to_color`]). On Linux the desktop's accent color (the XDG portal's) is turned into them.
     pub fn from_seed(seed: Color) -> DynamicTonalPalette {
-        // (Kompoz keeps HCT's hue, chroma and tone as floats.)
+        // (HCT's hue, chroma and tone kept as floats.)
         let hue = Hct::from_color(seed).hue() as f32 as f64;
         let palette = |h: f64, chroma: f64| {
             DynamicTonalPalette::TONES.map(|tone| Color::from_argb(cam_to_color(h as f32 as f64, chroma, tone as f64)))

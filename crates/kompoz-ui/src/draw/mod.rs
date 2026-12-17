@@ -2,7 +2,7 @@
 //! [`ContentDrawScope`] (the context, their size, layout direction and density, and `draw_content()` for what is
 //! below them); a layout node draws through its coordinators, outer to inner, each translated to its position (and
 //! through its layer), its children in z order, what it reads observed, and the node hooks a display list keeps
-//! frames by around it (C++'s `LayoutNode::draw`).
+//! frames by around it.
 //!
 //! The drawing API of the scope (`draw_rect` and the rest: [`scope`]; laid out text, `draw_text`: `text.rs`),
 //! Compose's ui.graphics [`Canvas`] and
@@ -37,7 +37,7 @@ pub use scope::{DrawContext, DrawTransform};
 pub use style::{DefaultAlpha, DefaultBlendMode, DrawStyle, Fill, PointMode, Stroke};
 pub use vector::remember_vector_painter_content;
 
-// What drawing through a graphics layer is made of, for a backend's tests (C++'s detail::drawThroughLayer).
+// What drawing through a graphics layer is made of, for a backend's tests.
 #[doc(hidden)]
 pub use layer_draw::{LayerDraw, draw_layer, draw_through_layer};
 
@@ -93,7 +93,7 @@ impl<'a> DrawScope<'a> {
         DrawScope::at(canvas, Offset::Zero, size, layout_direction, density)
     }
 
-    /// A scope of `size` over `canvas`, its top left at `origin` there (C++'s DrawScope over bounds).
+    /// A scope of `size` over `canvas`, its top left at `origin` there.
     pub fn at(
         canvas: &'a mut dyn GraphicsContext,
         origin: Offset,
@@ -209,12 +209,12 @@ impl std::ops::DerefMut for ContentDrawScope<'_> {
 }
 
 kompoz_runtime::tls::thread_local! {
-    /// Drawing into what a recording canvas keeps from one frame to the next (C++'s gKeptPass).
+    /// Drawing into what a recording canvas keeps from one frame to the next.
     pub(crate) static KEPT_PASS: Cell<bool> = const { Cell::new(false) };
 }
 
 impl LayoutNode {
-    /// Draws it (C++'s `LayoutNode::draw`, Compose's `LayoutNode.draw`): asked first whether the canvas keeps what it
+    /// Draws it (Compose's `LayoutNode.draw`): asked first whether the canvas keeps what it
     /// drew last frame (then nothing more), then between `begin_node` and `end_node`, through its coordinators,
     /// what it reads observed (a change draws it again).
     pub fn draw(&self, canvas: &mut dyn GraphicsContext) {

@@ -60,7 +60,7 @@ pub enum ViewingDistance {
     Far,
 }
 
-/// What the platform knows of the device (C++'s MediaInfo, the host's `set_media_info`): the window's size and
+/// What the platform knows of the device (the host's `set_media_info`): the window's size and
 /// the on-screen keyboard come from the viewport and the insets.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct MediaInfo {

@@ -1,8 +1,8 @@
 //! The pointer input tests: the passes and consumption, hit testing (layers, clips, minimum touch targets,
 //! siblings sharing, parents intercepting), `pointer_input` coroutines (started by the first event, restarted on a
 //! key change, cancelled with their node, resumed in place), timeouts, several pointers, hover, cancellation,
-//! `on_pointer_event`, `pointer_hover_icon`, the velocity tracker and nested scrolling (the C++ Kompoz's tests of
-//! them that need no clickable, scrollable or Material, and Compose's behaviour where they differ). Numbers in px.
+//! `on_pointer_event`, `pointer_hover_icon`, the velocity tracker and nested scrolling (what needs no clickable,
+//! scrollable or Material), as Compose behaves. Numbers in px.
 
 #![allow(non_snake_case)]
 
@@ -54,7 +54,7 @@ fn up(rule: &KompozTestRule, x: f32, y: f32) {
     rule.host().pointer_up(at(x, y), -1, 0);
 }
 
-/// C++'s `tap`: down, a frame, up, a frame.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, x: f32, y: f32) {
     down(rule, x, y);
     rule.advance_frame();
@@ -94,7 +94,7 @@ fn recording(log: Log, label: &'static str, pass: PointerEventPass) -> impl Fn(P
     }
 }
 
-/// Places what it wraps at (x, y), its own size what that measured (C++'s absolute offset).
+/// Places what it wraps at (x, y), its own size what that measured.
 fn offset_by(x: i32, y: i32) -> Modifier {
     Modifier.layout(move |scope, m, c| {
         let p = m.measure(c);
@@ -117,7 +117,7 @@ fn layered(block: impl Fn(&mut GraphicsLayerScope) + 'static) -> Modifier {
 // Passes, consumption, the coroutines
 
 fn pointer_event_passes_reach_parents_before_and_after_their_children() {
-    // C++'s pointer_event_passes_reach_parents_before_and_after_their_children: Initial from the parent in, Main
+    // Initial from the parent in, Main
     // from the child out, Final from the parent in again; a parent consuming in the Initial pass is seen consumed by
     // the child (and its clickable doesn't click); the handler inside a clickable sees each event before it does.
     let log = new_log();
@@ -228,7 +228,6 @@ fn pointer_event_passes_reach_parents_before_and_after_their_children() {
 }
 
 fn pointer_input_restarts_on_key_change_and_stops_when_removed() {
-    // C++'s pointer_input_restarts_on_key_change_and_stops_when_removed.
     let key = mutable_state_of(1);
     let shown = mutable_state_of(true);
     let starts = Rc::new(Cell::new(0));
@@ -593,9 +592,8 @@ fn hit_testing_goes_through_layers_and_their_clips() {
 }
 
 fn small_targets_take_touches_near_them_the_nearest_first() {
-    // C++'s small_touch_targets_take_touches_near_them with pointer input nodes (with its clickables: foundation's
-    // clickable tests): the
-    // 48 px minimum touch target, the nearer of two, not past it, not for a mouse.
+    // With pointer input nodes (with clickables: foundation's clickable tests): the 48 px minimum touch target, the
+    // nearer of two, not past it, not for a mouse.
     let log = new_log();
     let l = log.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -730,7 +728,7 @@ fn a_node_leaving_while_a_pointer_is_down_on_it_is_cancelled() {
 // Hover, on_pointer_event, the cursor
 
 fn pointer_events_enter_move_exit_press_release_and_scroll() {
-    // C++ 29012 with Compose's events: the first move over a node is its Enter (no Move after it); the wheel's
+    // With Compose's events: the first move over a node is its Enter (no Move after it); the wheel's
     // scroll is told the handler, and the list it is in scrolls unless the handler consumes it.
     let log = new_log();
     let take_wheel = mutable_state_of(false);
@@ -935,8 +933,7 @@ impl PlatformCallbacks for Cursors {
 }
 
 fn pointer_hover_icon_picks_the_innermost_say_unless_overridden() {
-    // C++'s pointer_hover_icon_picks_the_innermost_say with Compose's hover icon nodes (Compose's clickables set
-    // no hand, unlike C++'s; its text fields' cursors are stage 6's).
+    // With Compose's hover icon nodes (Compose's clickables set no hand; text fields' cursors are stage 6's).
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         Column(|| {
             Box(
@@ -1074,7 +1071,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
 }
 
 fn velocity_tracker_measures_the_last_stretch() {
-    // C++'s velocity_tracker_measures_the_last_stretch, with Compose's Lsq2 fit.
+    // With Compose's Lsq2 fit.
     let mut t = VelocityTracker::new();
     for i in 0..=5 {
         t.add_position(1000 + i * 10, at(i as f32 * 10.0, i as f32 * -5.0));
@@ -1172,8 +1169,8 @@ impl NestedScrollConnection for RecordingConnection {
 }
 
 fn nested_scroll_connections_pre_outer_first_post_inner_first_and_flings_suspend() {
-    // The connections' order with the scrolls sent by a dispatcher (C++ 14543 with a scroll container:
-    // nested_scroll_connections_around_a_scroll_container), and its fling callbacks suspending (the C++ debt fixed).
+    // The connections' order with the scrolls sent by a dispatcher (with a scroll container:
+    // nested_scroll_connections_around_a_scroll_container), and its fling callbacks suspending.
     let log = new_log();
     let outer: Rc<dyn NestedScrollConnection> =
         Rc::new(RecordingConnection { log: log.clone(), name: "A", take_half: true });
@@ -1384,11 +1381,11 @@ impl NestedScrollConnection for Tally {
 }
 
 fn nested_scroll_connections_around_a_scroll_container() {
-    // C++ 14543: a scroll container's drags go through the connections around it, the outer one's pre-scroll
+    // A scroll container's drags go through the connections around it, the outer one's pre-scroll
     // first, the inner one's post-scroll first; held still before lifting, no fling, but both get the (zero) fling
     // callbacks; a flick's velocity follows the finger (up: negative), and what is left when the fling stops
     // comes after it. (Compose's drag starts with what is past the touch slop: 200 less 8, half of it the outer
-    // connection's; C++ dropped the first move: 95.)
+    // connection's.)
     let log = new_log();
     let (outer, inner) = (Tally::new(&log, "A", true), Tally::new(&log, "B", false));
     let list = kompoz_foundation::prelude::ScrollState::new(0);

@@ -1,5 +1,5 @@
-//! The C++ layout-core tests that need foundation's layouts (the others are in kompoz-foundation's tests): numbers
-//! in px, as the C++'s dp at density 1.
+//! The layout-core tests that need foundation's layouts (the others are in kompoz-foundation's tests): numbers
+//! in px, as dp at density 1.
 
 #![allow(non_snake_case)]
 
@@ -24,7 +24,7 @@ fn near(a: Offset, b: Offset) -> bool {
 }
 
 fn layout_coordinates_tell_their_parent_and_map_between_nodes() {
-    // C++'s layout_coordinates_tell_their_parent_and_map_between_nodes, with Compose's parent coordinates: a
+    // With Compose's parent coordinates: a
     // layout node's parent layout coordinates are its parent's inner coordinator (past the column's padding), and
     // the coordinates wrapping a modifier's are the next layout modifier out.
     let inner = Rc::new(RefCell::new(None::<LayoutCoordinates>));
@@ -60,7 +60,7 @@ fn layout_coordinates_tell_their_parent_and_map_between_nodes() {
 }
 
 fn layout_measures_again_only_what_changed() {
-    // C++'s layout_measures_again_only_what_changed: `offset {}` reads the state while placing.
+    // `offset {}` reads the state while placing.
     let (measured_a, measured_b) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
     let width = mutable_state_of(50);
     let shift = mutable_state_of(0);
@@ -124,7 +124,6 @@ fn child_texts(node: &LayoutNode) -> Vec<String> {
 }
 
 fn partial_recomposition_keeps_node_order() {
-    // C++'s partial_recomposition_keeps_node_order.
     let n = mutable_state_of(1);
     let m = n.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -145,7 +144,7 @@ fn partial_recomposition_keeps_node_order() {
 }
 
 fn alignment_lines_pass_up_and_set_padding() {
-    // C++'s alignment_lines_pass_up_and_set_padding: its column, box and custom layout parts (`paddingFromBaseline`
+    // Its column, box and custom layout parts (`paddingFromBaseline`
     // is the layout modifiers package's).
     let seen = Rc::new(Cell::new(0));
     let s = seen.clone();
@@ -193,9 +192,9 @@ fn alignment_lines_pass_up_and_set_padding() {
 }
 
 fn a_size_probe_measures_afresh() {
-    // C++'s a_size_probe_measures_afresh: Compose measures a child once, so the narrowest it can be is its min
+    // Compose measures a child once, so the narrowest it can be is its min
     // intrinsic width (a word a line), asked after measuring it for real. Compose's min intrinsic width keeps the
-    // word's trailing space ("bir " is 32 px; C++'s 24 left it out).
+    // word's trailing space ("bir " is 32 px).
     let full = Rc::new(Cell::new(0));
     let narrowest = Rc::new(Cell::new(0));
     let (f, n) = (full.clone(), narrowest.clone());

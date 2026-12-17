@@ -1,4 +1,4 @@
-//! What a file dialog is asked to show and what it gives back (C++'s file_dialog.hpp): FileKit's types
+//! What a file dialog is asked to show and what it gives back: FileKit's types
 //! (kompoz-filekit's launchers and `FileKit.openFilePicker`…) as the platform reads them
 //! ([`PlatformCallbacks::file_dialog`](crate::platform::PlatformCallbacks::file_dialog)). Here, below the platforms
 //! and kompoz-filekit both, so that each platform shows its own dialog and a test's host a fake one.
@@ -68,7 +68,7 @@ impl Default for FileKitMacOSSettings {
     }
 }
 
-/// What a file dialog does (C++'s `FileDialogRequest::Kind`; Android's KompozFiles takes it as its number).
+/// What a file dialog does (Android's KompozFiles takes it as its number).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum FileDialogKind {
     /// One file or several, to open.
@@ -80,7 +80,7 @@ pub enum FileDialogKind {
     SaveFile = 2,
 }
 
-/// What the platform is asked to show (C++'s `FileDialogRequest`).
+/// What the platform is asked to show.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct FileDialogRequest {
     pub kind: FileDialogKind,
@@ -130,7 +130,7 @@ impl FileDialogRequest {
     }
 }
 
-/// What a dialog gave back (C++'s `FileDialogResult`): the files' paths (or URIs: Android's `content://`, a portal's
+/// What a dialog gave back: the files' paths (or URIs: Android's `content://`, a portal's
 /// `file://`), none if it was closed without a choice; or why it couldn't be shown.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct FileDialogResult {

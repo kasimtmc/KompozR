@@ -271,7 +271,7 @@ fn size_placement_and_position_callbacks_are_told_as_compose() {
 // ---- Z order ---------------------------------------------------------------------------------------------------
 
 fn a_child_placed_higher_is_drawn_above() {
-    // C++'s a_child_placed_higher_is_drawn_above: the z-index read while placing places again, nothing more.
+    // The z-index read while placing places again, nothing more.
     let front = mutable_state_of(false);
     let f = front.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -315,7 +315,6 @@ fn a_child_placed_higher_is_drawn_above() {
 // ---- Parent data and layout ids --------------------------------------------------------------------------------
 
 fn custom_layout_layout_modifier_and_layout_id() {
-    // C++'s custom_layout_layout_modifier_and_layout_id.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Layout(
             content = || {
@@ -709,7 +708,6 @@ fn a_node_is_told_when_what_it_observed_changes() {
 // ---- The host --------------------------------------------------------------------------------------------------
 
 fn host_environment_changes_recompose_and_measure_only_their_readers() {
-    // C++'s host_environment_changes_recompose_and_measure_only_their_readers.
     let composed = Rc::new(Cell::new(0));
     let dark_runs = Rc::new(Cell::new(0));
     let measured = Rc::new(Cell::new(0));
@@ -783,7 +781,7 @@ fn window_info_and_layout_direction_reach_their_readers() {
 }
 
 fn keep_screen_on_while_laid_out() {
-    // C++'s keep_screen_on_while_laid_out (without its popup: the windows package's).
+    // (Without a popup: the windows package's.)
     let video = mutable_state_of(false);
     let v = video.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -804,7 +802,7 @@ fn keep_screen_on_while_laid_out() {
 }
 
 fn sensitive_content_while_laid_out() {
-    // C++'s sensitive_content_while_laid_out (a Text in place of its TextField; without its popup).
+    // (A Text in place of a TextField; without a popup.)
     let card = mutable_state_of(false);
     let taken = mutable_state_of(false);
     let (c, t) = (card.clone(), taken.clone());
@@ -840,7 +838,6 @@ fn sensitive_content_while_laid_out() {
 }
 
 fn preferred_frame_rates_gather_the_fastest() {
-    // C++'s preferred_frame_rates_gather_the_fastest.
     let fast = mutable_state_of(true);
     let high = mutable_state_of(false);
     let (f, h) = (fast.clone(), high.clone());
@@ -963,7 +960,7 @@ fn counted(shown: &MutableState<bool>, handle: &Rc<RefCell<Option<MutableState<i
 }
 
 fn the_host_saves_and_restores_its_saveable_state() {
-    // C++'s saveState / restoreState: the composition's `remember_saveable` values written out with the host's
+    // Saving and restoring: the composition's `remember_saveable` values written out with the host's
     // state (the host provides the registry at its root), given back to a host made from it before what keeps them
     // is composed.
     let bytes = {
@@ -998,7 +995,7 @@ impl kompoz_ui::platform::PlatformCallbacks for Exclusions {
 }
 
 fn system_gesture_exclusion_tells_the_platform_where_swipes_are_the_apps() {
-    // Compose's rects: each in the root, all of it or the part given, as nodes come and go (C++ 24607 with a
+    // Compose's rects: each in the root, all of it or the part given, as nodes come and go (with a
     // scroll container: system_gesture_exclusion_keeps_the_rects_in_view).
     let shown = mutable_state_of(true);
     let s = shown.clone();
@@ -1038,7 +1035,7 @@ fn system_gesture_exclusion_tells_the_platform_where_swipes_are_the_apps() {
 }
 
 fn system_gesture_exclusion_keeps_the_rects_in_view() {
-    // C++ 24607: in a scroll container, what is scrolled out of it isn't kept (Compose's boundsInRoot, cut by the
+    // In a scroll container, what is scrolled out of it isn't kept (Compose's boundsInRoot, cut by the
     // container's clip; one never in view is empty, left out as Compose's RectListNode leaves it); scrolled, the
     // rects follow; gone, the others move up.
     use kompoz_foundation::prelude::*;

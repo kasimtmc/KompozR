@@ -1,6 +1,5 @@
 //! Shapes, corner sizes, their outlines and lerp; Material's shapes, rounded polygons, morphs, SVG path data and
-//! serialized features (the C++ Kompoz's tests about their values, with Compose's behaviour where the C++
-//! simplified it).
+//! serialized features: their values, with Compose's behaviour.
 
 use kompoz_graphics::material_shapes::*;
 use kompoz_graphics::*;

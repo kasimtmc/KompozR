@@ -1,7 +1,7 @@
 //! PNG decoded to 8-bit straight RGBA in sRGB, as libpng's simplified API (png_image, PNG_FORMAT_RGBA,
-//! PNG_IMAGE_FLAG_16BIT_sRGB) decodes it for the C++ Kompoz: the file's gamma (its gAMA chunk; an sRGB chunk, or
-//! none, sRGB's) corrected to sRGB's where they differ, as libpng's tables do it; 16 bits rounded to 8. What the C++
-//! one didn't read, by the PNG specification's order: a cICP chunk first, else an iCCP one's profile, else an sRGB
+//! PNG_IMAGE_FLAG_16BIT_sRGB) decodes it: the file's gamma (its gAMA chunk; an sRGB chunk, or none, sRGB's)
+//! corrected to sRGB's where they differ, as libpng's tables do it; 16 bits rounded to 8. Beyond what that API
+//! reads, by the PNG specification's order: a cICP chunk first, else an iCCP one's profile, else an sRGB
 //! chunk, else gAMA and cHRM.
 
 use super::codec::{RgbaImage, guarded, size_ok};

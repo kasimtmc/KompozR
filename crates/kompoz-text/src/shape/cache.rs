@@ -125,7 +125,7 @@ pub(crate) struct ShapeCaches {
 }
 
 impl ShapeCaches {
-    /// Room for 8192 shaped runs (the C++ Kompoz's cache's size) and 256 plans.
+    /// Room for 8192 shaped runs and 256 plans.
     pub(crate) fn new() -> ShapeCaches {
         ShapeCaches { runs: Cache::new(8192), plans: Cache::new(256) }
     }

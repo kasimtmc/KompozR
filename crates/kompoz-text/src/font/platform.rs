@@ -1,4 +1,4 @@
-//! Glyphs the platform draws (C++'s `drawnByPlatform`, its web build's canvas 2D): where a platform's text engine
+//! Glyphs the platform draws (its web build's canvas 2D): where a platform's text engine
 //! has what no font of the app's has — the web's browser, whose fonts KompozR can't read (emoji, CJK, Arabic and the
 //! like beside the bundled Noto Sans) —, the characters no font has are measured and drawn by it. Such text is in a
 //! *platform font* of its own (a [`FontId`] no registered font has, one for each weight and style, and one drawing

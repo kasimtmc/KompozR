@@ -85,7 +85,7 @@ const fn alpha10_of(alpha: f32) -> u64 {
     if alpha.is_nan() { 0 } else { (alpha.clamp(0.0, 1.0) * 1023.0 + 0.5) as i32 as u64 }
 }
 
-/// C++'s std::min and std::max, as Compose's coerce does them (a NaN on one side decides).
+/// The smaller and the larger, as Compose's coerce takes them (a NaN on one side decides).
 fn min_of(a: f32, b: f32) -> f32 {
     if b < a { b } else { a }
 }

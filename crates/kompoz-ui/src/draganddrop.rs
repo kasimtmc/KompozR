@@ -7,7 +7,7 @@
 //! end. The tree's root node is the host's ([`DragAndDropManager`], Compose's DragAndDropManager/DragAndDropOwner).
 //!
 //! Drags come from two places:
-//! - in the app (C++ Kompoz's own session, what Compose leaves to the platform): a source's transfer starts a drag
+//! - in the app (KompozR's own session, what Compose leaves to the platform): a source's transfer starts a drag
 //!   the host runs itself — it takes the pointer that pressed (the gesture's other handlers are cancelled), moves
 //!   with it, draws the decoration under it (faded: Android's drag shadow), drops where it is let go, is called
 //!   off by Escape. One that leaves the window is handed to the platform when it can take it
@@ -822,7 +822,7 @@ fn ended(root: &NodeCx, event: &DragAndDropEvent) {
 // ---------------------------------------------------------------------------------------------------------------
 // The manager
 
-/// A drag within the app the host runs (C++ Kompoz's session): what it carries, its decoration, where the pointer
+/// A drag within the app the host runs (KompozR's own session): what it carries, its decoration, where the pointer
 /// is and which one it follows.
 struct InAppDrag {
     data: DragAndDropTransferData,
@@ -902,7 +902,7 @@ impl PlatformDragAndDrop {
 }
 
 /// The alpha a drag's decoration is drawn with under the pointer: faded, as Android's drag shadow is unless opaque
-/// (C++ Kompoz's 0.75).
+/// (0.75).
 const DecorationAlpha: f32 = 0.75;
 
 /// The host's drag and drop (Compose's DragAndDropManager, as the desktop's DragAndDropOwner): the root node, the
@@ -1164,7 +1164,7 @@ impl DragAndDropManager {
         complete(&drag.data, if taken { event.action } else { None });
     }
 
-    /// Draws the decoration of the drag within the app under its pointer, faded (C++ Kompoz's; Android's drag
+    /// Draws the decoration of the drag within the app under its pointer, faded (as Android's drag
     /// shadow), through a layer of its own recorded the first time.
     pub(crate) fn draw(&self, canvas: &mut dyn GraphicsContext, size: Size, density: Density) {
         let mut in_app = self.in_app.borrow_mut();

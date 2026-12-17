@@ -1,6 +1,5 @@
 //! Bitmaps, the pixels read from them, content scales, the size an image is decoded at, and image files decoded
-//! (the C++ Kompoz's tests about them; its PNG gamma numbers are libpng 1.6.59's, read through its simplified API as
-//! the C++ read them).
+//! (the PNG gamma numbers are libpng 1.6.59's, read through its simplified API).
 
 use kompoz_graphics::colorspace::{ColorSpace, ColorSpaces, Illuminant, Rgb, same_space};
 use kompoz_graphics::*;
@@ -413,7 +412,7 @@ fn content_scales_are_composes() {
 
 // ---- Decoding -----------------------------------------------------------------------------------------------------
 
-/// 64x32 pictures, the left half #D32F2F and the right half #1976D2 (the C++ test's, written by libjpeg-turbo at
+/// 64x32 pictures, the left half #D32F2F and the right half #1976D2 (written by libjpeg-turbo at
 /// quality 95 without chroma subsampling, and by libwebp, lossless): decoded as they are, and scaled down.
 #[test]
 fn images_are_decoded() {

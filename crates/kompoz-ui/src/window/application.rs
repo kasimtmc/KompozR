@@ -1,5 +1,5 @@
 //! Windows of their own on the desktop and the application they belong to, as Compose Desktop's (CMP ui-desktop's
-//! Window.desktop.kt, WindowState, WindowPosition, WindowPlacement, Application.desktop.kt; C++'s window.hpp):
+//! Window.desktop.kt, WindowState, WindowPosition, WindowPlacement, Application.desktop.kt):
 //! [`Window`] is composed while the window should be open, its content composed in a composition of its own (the
 //! platform's app core gives it a host of its own, a GPU device and a platform window) that shares the app's state
 //! and sees the composition locals where `Window` is called (the theme, the app's own), the window's own locals
@@ -17,7 +17,7 @@
 //!
 //! What a window asks for ([`WindowRequest`]) is registered with the host it is composed in ([`WindowRegistry`]):
 //! the platform's app core opens, keeps up to date and closes the windows of every host it runs. With
-//! `App::run` the app's own window is the main one (closing it ends the app, as C++'s); with `application { }`
+//! `App::run` the app's own window is the main one (closing it ends the app); with `application { }`
 //! the app's composition has no window of its own (Compose Desktop's), and ends with
 //! [`ApplicationScope::exit_application`] or when nothing is left in it (no window, no tray icon).
 //!
@@ -128,7 +128,7 @@ impl WindowPositionArgs for Alignment {
     }
 }
 
-/// A window shown as a tray icon's panel ([`Window`]'s `popup`, as the panels' own applets are; C++'s WindowPopup):
+/// A window shown as a tray icon's panel ([`Window`]'s `popup`, as the panels' own applets are):
 /// no title bar, above the other windows, out of the taskbar, placed next to `anchor` (screen coordinates as the
 /// platform has them: [`Tray`](super::Tray)'s `on_action` gives them; none: where the platform puts it). Its
 /// `on_close_request` is called as Escape goes unused in it, and as it loses the keyboard's focus (a click elsewhere;
@@ -158,7 +158,7 @@ impl Default for WindowPopup {
     }
 }
 
-/// A tray icon's panel's popup (C++'s `WindowPopup(anchor = at, dismissOnFocusLoss =, focusOnHover =)`).
+/// A tray icon's panel's popup.
 #[kompoz_runtime::named(type)]
 pub fn WindowPopup(
     #[default(None)] anchor: Option<IntOffset>,
@@ -170,7 +170,7 @@ pub fn WindowPopup(
 
 /// A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next
 /// frame) and by the user (the window's changes read back into it): how it is placed, whether it is minimized,
-/// where it is, its size (dp). C++'s `toFront` too ([`to_front`](WindowState::to_front)).
+/// where it is, its size (dp); and [`to_front`](WindowState::to_front).
 #[derive(Clone)]
 pub struct WindowState {
     placement: MutableState<WindowPlacement>,
@@ -245,8 +245,8 @@ impl WindowState {
         self.size.set(size);
     }
 
-    /// The window to the front, restored if it is minimized, the keyboard's focus given to it (C++'s
-    /// `WindowState::toFront`; Compose Desktop's `window.toFront()`, [`KompozWindow::to_front`]). Wayland lets a
+    /// The window to the front, restored if it is minimized, the keyboard's focus given to it
+    /// (Compose Desktop's `window.toFront()`, [`KompozWindow::to_front`]). Wayland lets a
     /// window come forward only with an activation token (xdg-activation): the compositor may only mark it as
     /// wanting attention.
     pub fn to_front(&self) {
@@ -403,7 +403,7 @@ type KeyHandler = Rc<dyn Fn(&KeyEvent) -> bool>;
 /// A window's content, given its scope.
 pub type WindowContent = Rc<dyn Fn(&FrameWindowScope)>;
 
-/// A window the composition asks for (C++'s WindowRequest): what the platform's app core opens, keeps up to date
+/// A window the composition asks for: what the platform's app core opens, keeps up to date
 /// and closes. Its content is composed in a host of its own ([`KompozHost::new_window`](crate::KompozHost)), with the
 /// caller's composition locals provided ([`locals`](WindowRequest::locals)), recomposed as its caller is.
 pub struct WindowRequest {
@@ -795,7 +795,7 @@ impl KompozWindow {
 /// shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and
 /// Alt+Tab's, at the sizes of the window's DPI).
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
-/// others, closed as Escape goes unused or the focus goes elsewhere — C++'s).
+/// others, closed as Escape goes unused or the focus goes elsewhere).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -948,7 +948,7 @@ fn control() -> Option<Rc<dyn ApplicationControl>> {
     CONTROL.try_with(|c| c.borrow().clone()).ok().flatten()
 }
 
-/// The app ends (C++'s `exitApplication()`; Compose Desktop's is [`ApplicationScope::exit_application`], which this
+/// The app ends (Compose Desktop's is [`ApplicationScope::exit_application`], which this
 /// is from anywhere on the app's thread: a tray menu's item in an `App::run` app). Nothing where no app runs.
 pub fn exit_application() {
     if let Some(c) = control() {

@@ -1,8 +1,7 @@
 //! Bidirectional text: paragraph directions as Compose resolves them on Android, UAX #9 levels (explicit
 //! embeddings, overrides, isolates, numbers, bracket pairs) in the manner of Unicode's BidiCharacterTest, lines in
-//! visual order, and what carets need (the C++ Kompoz's bidi_orders_runs_as_uax9_does,
-//! bidi_bracket_pairs_go_with_what_they_hold and bidi_isolates_keep_their_direction_inside_and_stay_out_of_the_way,
-//! on the full algorithm).
+//! visual order, and what carets need (runs ordered as UAX #9 does, bracket pairs going with what they hold,
+//! isolates keeping their direction inside, on the full algorithm).
 
 use kompoz_text::bidi::*;
 use kompoz_text::style::{ResolvedTextDirection, TextDirection};
@@ -10,7 +9,7 @@ use kompoz_text::{Locale, LocaleList};
 
 use ResolvedTextDirection::{Ltr, Rtl};
 
-/// A line's runs left to right, each its text and `<|` for right to left or `>|` (the C++ test's notation).
+/// A line's runs left to right, each its text and `<|` for right to left or `>|`.
 fn order(text: &str, rtl: bool) -> String {
     let paragraph = BidiParagraph::with_direction(text, if rtl { Rtl } else { Ltr });
     let line = paragraph.line(text, 0..text.len());

@@ -29,7 +29,7 @@ impl IdleScope {
 /// A piece of work: given the time it has, whether it has more to do.
 pub type IdleTask = Box<dyn FnMut(&IdleScope) -> bool>;
 
-/// What waits for a pause: C++'s one-shot form (an estimate, a change made at once, the time it took told), or a
+/// What waits for a pause: a one-shot form (an estimate, a change made at once, the time it took told), or a
 /// task run as long as it says it has more.
 pub(crate) enum IdleWork {
     Once { estimate_nanos: i64, start: Box<dyn FnOnce() -> bool>, took: Box<dyn FnOnce(i64)> },

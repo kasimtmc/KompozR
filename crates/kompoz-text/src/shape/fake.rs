@@ -1,4 +1,4 @@
-//! A backend that measures as the C++ Kompoz's FakeTextMeasurer did (`testing.hpp`): what tests lay text out with
+//! A backend that measures by fixed numbers: what tests lay text out with
 //! when their numbers must not depend on fonts.
 
 use super::{
@@ -20,13 +20,13 @@ use std::sync::{Arc, LazyLock};
 
 static FAKE_FONT: LazyLock<FontId> = LazyLock::new(|| FontRegistry::register(Arc::from(Vec::<u8>::new()), 0));
 
-/// C++'s FakeTextMeasurer as a backend: every code point one glyph (its id the code point) half an em wide,
+/// A fake text measurer as a backend: every code point one glyph (its id the code point) half an em wide,
 /// stretched by the run's `scale_x`, plus the letter spacing (before and after the glyph as minikin spaces
 /// clusters: [`letter_spacing_sides`]); an ascent of 0.8 em, a descent of 0.2 and a leading of 0.25 (lines 1.25 em
 /// apart); every glyph a box from the ascent to the descent (so its top and bottom are its ascent and descent); the
-/// underline 2 px below the baseline and the strikeout 0.3 ascents above it, `max(1, size / 14)` thick (as C++ drew
-/// them). One face has every character, weight and style (its id [`FakeBackend::font_id`]);
-/// sizes come in px, so the font scale reaches it through them.
+/// underline 2 px below the baseline and the strikeout 0.3 ascents above it, `max(1, size / 14)` thick. One face has
+/// every character, weight and style (its id [`FakeBackend::font_id`]); sizes come in px, so the font scale reaches it
+/// through them.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FakeBackend;
 
@@ -41,7 +41,7 @@ impl FakeBackend {
         FontInstance { font: FakeBackend::font_id(), coords: Arc::from([]), size, synthesis: GlyphSynthesis::None }
     }
 
-    /// How wide `text` is at `size` px (C++'s measureWidth), as still text (TextMotion.Static) is spaced.
+    /// How wide `text` is at `size` px, as still text (TextMotion.Static) is spaced.
     pub fn measure_width(text: &str, size: f32, scale_x: f32, letter_spacing: f32) -> f32 {
         let (before, after) = letter_spacing_sides(letter_spacing, scale_x, false);
         text.chars().count() as f32 * (size * 0.5 * scale_x + before + after)

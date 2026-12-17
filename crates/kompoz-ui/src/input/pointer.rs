@@ -241,7 +241,7 @@ pub struct PointerInputChange {
     pub scroll_delta: Offset,
     /// A trackpad pinch's scale (Compose's `scaleFactor`).
     pub scale_factor: f32,
-    /// A trackpad pinch's twist, degrees clockwise (KompozR's, as C++'s `zoom` rotation: Compose has none).
+    /// A trackpad pinch's twist, degrees clockwise (KompozR's: Compose has none).
     pub rotation: f32,
     /// A trackpad pan's offset (Compose's `panOffset`, Android's gesture scroll distance: the opposite of the
     /// fingers' movement).
