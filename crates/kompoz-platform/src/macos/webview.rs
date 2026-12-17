@@ -1,4 +1,4 @@
-//! The WebView's engine on macOS: WebKit's WKWebView (C++ Kompoz's has none here: this is KompozR's own), laid over
+//! The WebView's engine on macOS: WebKit's WKWebView, laid over
 //! the app's view where the WebView is — nothing of the app's drawn over it, cut to a rectangle (the part of the
 //! WebView that shows, less what the app draws over it), its input AppKit's own (the page's view takes the mouse, the
 //! keyboard and the input methods itself: the WebView's pointer, key and scroll calls are a drawing engine's).
@@ -32,7 +32,7 @@
 //!   frame's navigations, its decision handler kept until the WebView decides (cancelled if it never does); scripts'
 //!   being on is that preferences' `allowsContentJavaScript` (macOS 11);
 //! - a popup: never a window of WebKit's own (the UI delegate makes none); loaded in the WebView itself with
-//!   `DesktopWebSettings.disable_popup_windows`, as C++'s WPE engine;
+//!   `DesktopWebSettings.disable_popup_windows`, as the WPE engine on Linux;
 //! - settings: the user agent (`customUserAgent`), the zoom (`pageZoom`, macOS 11), pinching (`allowsMagnification`),
 //!   the background (drawn or not: the WebView's `drawsBackground`; `underPageBackgroundColor`, macOS 12, from
 //!   `IOSWebSettings`), `IOSWebSettings.is_inspectable` (macOS 13.3). `media_playback_requires_user_gesture` is

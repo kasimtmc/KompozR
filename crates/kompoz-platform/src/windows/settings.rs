@@ -136,7 +136,7 @@ impl Settings {
     }
 }
 
-/// The accent color: DWM's `AccentColor` (what the system's frames and C++'s Kompoz take), else the accent palette's
+/// The accent color: DWM's `AccentColor` (what the system's frames take), else the accent palette's
 /// own (UISettings' Accent), else DWM's colorization color; opaque (the alpha DWM keeps is its glass's).
 pub fn accent(raw: &RawSettings) -> Option<Color> {
     if let Some(abgr) = raw.accent_color {

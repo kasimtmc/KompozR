@@ -1,4 +1,4 @@
-//! UI Automation's providers of a window's semantics tree (C++'s uia_bridge.cpp, at the AT-SPI bridge's parity):
+//! UI Automation's providers of a window's semantics tree (at the AT-SPI bridge's parity):
 //! Narrator, NVDA, the touch keyboard and every other UI Automation client read the app through them. The window
 //! answers WM_GETOBJECT with its root ([`UiaBridge::answer`]: a fragment root over the window's own HWND provider,
 //! which gives the window's name, its frame and its Window and Transform patterns); each semantics node is a
@@ -980,7 +980,7 @@ impl IRawElementProviderFragment_Impl for NodeProvider_Impl {
         Ok(std::ptr::null_mut())
     }
 
-    /// The keyboard's focus put on it, where Tab goes to it (elsewhere nothing: as C++'s).
+    /// The keyboard's focus put on it, where Tab goes to it (elsewhere nothing).
     fn SetFocus(&self) -> Result<()> {
         self.with(|inner, state, n| {
             if uia::focusable(n) && !n.focused {
@@ -1447,7 +1447,7 @@ fn moved_end(ends: (usize, usize), endpoint: TextPatternRangeEndpoint, pos: usiz
 }
 
 /// The bridge on a window of the test's own, asked through UI Automation's own client (IUIAutomation), as Narrator
-/// asks, and through its providers as UI Automation asks them (C++'s tests/platform_tests_windows.cpp). Wine's client
+/// asks, and through its providers as UI Automation asks them. Wine's client
 /// lacks some of Windows' (no automation ids to clients, no property-changed or structure-changed handlers, few
 /// client-side patterns): what it lacks is checked on Windows (CI) and through the providers everywhere.
 #[cfg(test)]
@@ -1499,7 +1499,7 @@ mod tests {
         Rect::new(x, y, x + w, y + h)
     }
 
-    /// C++'s test tree (its dp at 2 px a dp: px here), a switch and a menu besides.
+    /// The test tree (laid out at 2 px a dp, in px), a switch and a menu besides.
     fn test_tree() -> Vec<AccessibilityNode> {
         let n = |id: u64, parent: Option<u64>, bounds: Rect, label: &str| AccessibilityNode {
             id,
@@ -1709,7 +1709,7 @@ mod tests {
 
     #[test]
     fn the_bridge_serves_the_tree_to_ui_automation() {
-        // SAFETY: COM on this test's thread, as a UI Automation client's (multithreaded, as C++'s test).
+        // SAFETY: COM on this test's thread, as a UI Automation client's (multithreaded).
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         assert!(sys::register_class("KompozUiaTests"));
         let window_handler = Rc::new(TestWindow(RefCell::new(None)));

@@ -25,7 +25,7 @@
 //! isn't released; `release` sets that under the lock, stops the render thread and shuts the engine down, so nothing
 //! is reported once it returns.
 //!
-//! Pitfalls of the engine handled here (C++ Kompoz's notes and Nucleus's): `Play()` puts the rate back to the
+//! Pitfalls of the engine handled here: `Play()` puts the rate back to the
 //! default one, so both the default and the current rate are set; the engine loops by seeking back to 0, a seek none
 //! of ours asked for (reported as a loop); some sources never answer a seek with SEEKED (a seek the engine is no
 //! longer working on is over); the engine's approximate seek mode lands where it was asked, not on a key frame, so a

@@ -1,4 +1,4 @@
-//! The Windows clipboard (C++'s readClipEntry/writeClipboard, made lazy both ways as Linux's selections are): what
+//! The Windows clipboard (made lazy both ways as Linux's selections are): what
 //! other apps put there read only as the app asks for each type (the clipboard's sequence number telling whether it is
 //! still what was offered), and what the app puts there promised format by format (delayed rendering:
 //! `SetClipboardData(format, NULL)`, the bytes made when another app asks, WM_RENDERFORMAT; all of them as the app

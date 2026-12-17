@@ -1,5 +1,5 @@
-//! Text on the web (C++'s font_system for Emscripten): the page has no fonts KompozR can read, so the app's module
-//! bundles Noto Sans (Regular, Medium, Bold: C++'s bundled fonts; `fonts/`), registered as the default family of
+//! Text on the web: the page has no fonts KompozR can read, so the app's module
+//! bundles Noto Sans (Regular, Medium, Bold; `fonts/`), registered as the default family of
 //! every generic one; and what they lack — emoji, CJK, Arabic, every other script — is measured and drawn by the
 //! browser (kompoz-text's [platform glyphs](kompoz_text::font::platform), on its canvas 2D: the browser's own fonts
 //! and fallback, emoji in colour), a cluster at a time (a word in a script whose letters join), its pixels cached

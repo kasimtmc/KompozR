@@ -1,5 +1,5 @@
 //! Our D-Bus client and what is made of it, on a D-Bus of the tests' own (a dbus-daemon started for them on an
-//! abstract socket: nothing of the desktop's is touched), as C++'s platform tests: connections (authentication,
+//! abstract socket: nothing of the desktop's is touched): connections (authentication,
 //! calls, errors, timeouts, signals, serving), the settings portal (a fake one: ReadOne, an older portal's Read,
 //! SettingChanged), the desktop services' events, and the AT-SPI bridge, where the tests play the AT-SPI registry,
 //! the accessibility bus's launcher and a screen reader; the tray icons (StatusNotifierItem and dbusmenu) and the

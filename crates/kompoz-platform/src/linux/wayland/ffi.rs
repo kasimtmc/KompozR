@@ -1,4 +1,4 @@
-//! libwayland-client (and libwayland-cursor), loaded at run time as C++ Kompoz loads them (`dlopen`: a binary that
+//! libwayland-client (and libwayland-cursor), loaded at run time (`dlopen`: a binary that
 //! runs where they aren't installed, on X11 or headless), and the runtime the generated protocols
 //! ([`generated`](super::generated)) are written over. libwayland stays (the Vulkan driver's WSI speaks through our
 //! display and surface: `VK_KHR_wayland_surface` takes libwayland's own pointers), but nothing of its C API reaches

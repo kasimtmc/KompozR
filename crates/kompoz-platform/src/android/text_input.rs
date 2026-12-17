@@ -1,5 +1,5 @@
-//! The input method, the pointer's icon and the text toolbar as the host asks for them (C++'s `KompozInput.show`,
-//! `update`, `hide` and its `setCursor`; Compose's `TextInputServiceAndroid`, `CursorAnchorInfoController` and
+//! The input method, the pointer's icon and the text toolbar as the host asks for them (Compose's
+//! `TextInputServiceAndroid`, `CursorAnchorInfoController` and
 //! `AndroidTextToolbar`): KompozView's Kotlin side (KompozIme, KompozTextToolbar) called on the UI thread, and what
 //! it sends back — the input connection's batches of edits, its editor actions, the content a keyboard commits, a
 //! toolbar item clicked — handed to the host.
@@ -82,7 +82,7 @@ impl ViewCalls {
     }
 }
 
-/// `PointerIcon.TYPE_*` of a KompozR icon (C++'s `setCursor`, Compose's `AndroidPointerIconType`).
+/// `PointerIcon.TYPE_*` of a KompozR icon (Compose's `AndroidPointerIconType`).
 pub fn pointer_icon_type(icon: PointerIcon) -> i32 {
     match icon {
         PointerIcon::Default => 1000,          // TYPE_ARROW

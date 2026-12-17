@@ -1,4 +1,4 @@
-//! The app's window on the web: the page's canvas (C++'s), drawn into with WebGPU (the `GPUDevice` the loader asked
+//! The app's window on the web: the page's canvas, drawn into with WebGPU (the `GPUDevice` the loader asked
 //! for), its size the page's (or the size the app gives it), its pixels the CSS pixels times the device pixel ratio
 //! (`KOMPOZ_SCALE` instead), the theme, reduced motion, the pointer's precision and the screen's safe area from the
 //! page's media queries and CSS; what the app asks of it (its title, full screen, the cursor, the text area under
@@ -357,7 +357,7 @@ impl PlatformCallbacks for WebCallbacks {
         *self.shared.clip.borrow_mut() = entry;
     }
 
-    /// The address's fragment (C++'s), not a new history entry.
+    /// The address's fragment, not a new history entry.
     fn location_changed(&self, path: &str) {
         *self.shared.location.borrow_mut() = path.to_string();
         sys::location_set(path);
@@ -390,7 +390,7 @@ impl PlatformCallbacks for WebCallbacks {
         super::filekit::show(request, done);
     }
 
-    /// The Vibration API (C++'s 25 ms for a long press, a confirmation or a refusal; 8 for the light ones).
+    /// The Vibration API (25 ms for a long press, a confirmation or a refusal; 8 for the light ones).
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         let strong =
             matches!(kind, HapticFeedbackType::LongPress | HapticFeedbackType::Confirm | HapticFeedbackType::Reject);
@@ -484,7 +484,7 @@ impl Platform for WebWindow {
         }
     }
 
-    /// The browser's alert (C++'s).
+    /// The browser's alert.
     fn show_error(&mut self, message: &str) {
         kompoz_web::log(kompoz_web::Level::Error, message);
         sys::alert(message);
@@ -547,8 +547,8 @@ impl Platform for WebWindow {
         sys::set_canvas_size(width as f64, height as f64);
     }
 
-    /// The page's pointer as its media queries tell it (a fine one: a mouse or a touchpad, and a keyboard with it,
-    /// as C++'s); a microphone and a camera as the page's devices list them.
+    /// The page's pointer as its media queries tell it (a fine one: a mouse or a touchpad, and a keyboard with
+    /// it); a microphone and a camera as the page's devices list them.
     fn media(&mut self, probe: bool) -> MediaInfo {
         let _ = probe; // (the page lists its devices as it starts and as they change)
         let page = self.shared.page.borrow();
@@ -573,7 +573,7 @@ impl Platform for WebWindow {
     }
 
     /// The canvas's window: the state the tab kept across a reload (sessionStorage, as Android keeps an app's
-    /// state when it ends it), then the address's fragment as a deep link (C++'s).
+    /// state when it ends it), then the address's fragment as a deep link.
     fn started(&mut self, host: &KompozHost) {
         if self.shared.owner.get().is_some_and(|o| o != self.id) {
             return;

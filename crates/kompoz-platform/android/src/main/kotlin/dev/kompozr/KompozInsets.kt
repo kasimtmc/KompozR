@@ -17,7 +17,7 @@ import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 
 /**
- * The window's insets for a KompozR app (C++'s KompozInput insets, Compose's WindowInsetsHolder and its
+ * The window's insets for a KompozR app (Compose's WindowInsetsHolder and its
  * `enableEdgeToEdge()`): the activity's window drawn edge to edge on every Android (enforced from 15; set here on
  * the older ones too, so that all lay out the same: the app pads by the insets), the system bars' icons light or
  * dark as the app (or, until it says, the night mode) wants, and every kind of inset told to the app as it changes —
@@ -365,7 +365,7 @@ internal class KompozInsets(private val activity: Activity, private val view: Ko
             c.setInsetsAndAlpha(Insets.of(0, 0, 0, next), 1f, fraction)
         }
 
-        /** Up or down by the fling (600 dp/s, as C++'s), else whichever it is nearer. */
+        /** Up or down by the fling (600 dp/s), else whichever it is nearer. */
         fun finish(k: KompozInsets, velocity: Float) {
             val c = k.control as? WindowInsetsAnimationController ?: return
             if (c.isFinished || c.isCancelled) return

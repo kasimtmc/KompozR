@@ -1,4 +1,4 @@
-//! The keyboard on Windows (C++'s `keyOf` and `heldKeys`, completed): a key message's virtual key, scan code and
+//! The keyboard on Windows: a key message's virtual key, scan code and
 //! extended bit as Compose's key — the whole keyboard (letters and digits as the layout maps them, F1 to F24,
 //! moving and editing, the modifiers left and right, the numeric keypad and its Enter, the layout's punctuation by
 //! the character its key types, media, browser and the system's keys, Japanese and Korean input keys) as Linux's
@@ -296,7 +296,7 @@ fn punctuation_key(c: char) -> Key {
     }
 }
 
-/// The keys held as of the message handled (C++'s `heldKeys`): Shift; Ctrl and Alt, not where they are AltGr (the
+/// The keys held as of the message handled: Shift; Ctrl and Alt, not where they are AltGr (the
 /// right Alt with the left Ctrl Windows makes up for it, without the right Ctrl); the Windows keys as Meta.
 pub fn modifiers() -> KeyModifiers {
     modifiers_of(sys::key_down)
@@ -354,7 +354,7 @@ pub fn key_parts(l: isize) -> (u16, bool, bool) {
 }
 
 /// What a WM_CHAR gives, UTF-16 unit by unit: a character (a high surrogate kept until its low half comes); control
-/// characters left out (C++'s: what Ctrl+letters and the editing keys make, which are keys, not text).
+/// characters left out (what Ctrl+letters and the editing keys make, which are keys, not text).
 #[derive(Default)]
 pub struct Characters {
     high: Option<u16>,

@@ -1,4 +1,4 @@
-//! What of the kept frame a swapchain image needs copied over (C++'s drawFrame's part of it): each frame shown
+//! What of the kept frame a swapchain image needs copied over: each frame shown
 //! records what it changed in the kept pixels (its areas and where its moves went, whole pixels; none: all of it);
 //! an image holding the frame `age` frames ago (the device's `swapchain_age`) needs what changed since, each pixel
 //! once, and all of it once that takes half the window (an image's pixels kept cost loading on a tiling GPU, as all
@@ -82,7 +82,7 @@ impl ShownChanges {
 }
 
 /// How much of the screen a frame drew again (its areas), as a fraction: 0 if nothing, a little at least if
-/// anything (C++'s `drawnArea`).
+/// anything.
 pub fn drawn_area(areas: &[Rect], width: f32, height: f32) -> f32 {
     if areas.is_empty() {
         return 0.0;

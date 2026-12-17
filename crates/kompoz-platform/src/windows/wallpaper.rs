@@ -1,4 +1,4 @@
-//! The wallpaper's own colors on Windows (C++'s common/wallpaper_colors.cpp's Windows part, Linux's `wallpaper`'s
+//! The wallpaper's own colors on Windows (Linux's `wallpaper`'s
 //! counterpart): the wallpaper of the monitor the app's main window is on (IDesktopWallpaper: each monitor's own,
 //! a slideshow's picture now), else the desktop's (the `Control Panel\Desktop` key's `Wallpaper`, what
 //! SPI_GETDESKWALLPAPER says), else the copy Windows keeps of it (`%APPDATA%\Microsoft\Windows\Themes\TranscodedWallpaper`, the

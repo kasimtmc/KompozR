@@ -19,7 +19,7 @@ import android.view.WindowManager
 import java.io.File
 
 /**
- * The system's services for a KompozR app (C++'s KompozActivity and KompozInput services, Compose's
+ * The system's services for a KompozR app (Compose's
  * AndroidComposeView and its platform pieces): haptic feedback, opening a URI, keeping the screen on, keeping
  * sensitive content out of screen shares (Android 15), the refresh rate the app votes for (Android 15's frame rate
  * categories on the view; the surface's own vote is the native side's), where the system's edge swipes are kept off,

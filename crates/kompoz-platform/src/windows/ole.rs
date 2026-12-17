@@ -1,5 +1,5 @@
-//! OLE's drag and drop on Windows, both ways (C++'s IDropTarget, W:299-327 and 1167-1208, made lazy and answered by
-//! the app; the drags out it lacked), at Linux's parity (Wayland's data device and drag source, X11's XDND).
+//! OLE's drag and drop on Windows, both ways (made lazy and answered by the app), at Linux's parity (Wayland's data
+//! device and drag source, X11's XDND).
 //!
 //! Drops in: each window registers a drop target ([`DropTarget`]). A drag from another app coming over it is told to
 //! the window's core as Linux tells it (`DropBegin` with the MIME types its data object's formats are read as, then
@@ -263,7 +263,7 @@ impl DropTarget {
 }
 
 /// The effect a drag over the window gets: none where the app said nothing would take it there, else the one the
-/// keys ask for among those allowed (also where the app couldn't be asked: re-entered while it steps, as C++ did).
+/// keys ask for among those allowed (also where the app couldn't be asked: re-entered while it steps).
 fn answer(allowed: u32, keys: u32, own: bool, wanted: Option<bool>) -> u32 {
     if wanted == Some(false) { DROPEFFECT_NONE } else { formats::drop_effect(allowed, keys, own) }
 }

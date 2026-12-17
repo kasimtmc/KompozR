@@ -1,5 +1,5 @@
-//! Android's performance hints and the surface's refresh rate vote (C++'s android_performance and its
-//! `setFrameRate`): an ADPF session (`APerformanceHint`, Android 13) for the UI thread, its target the display's
+//! Android's performance hints and the surface's refresh rate vote (`setFrameRate`): an ADPF session
+//! (`APerformanceHint`, Android 13) for the UI thread, its target the display's
 //! beat, told each frame's own work (`reportActualWorkDuration`) so the system sets the CPU's clocks for the
 //! frames to come rather than after they are late; and the refresh rate the app votes for on the view's window
 //! (`ANativeWindow_setFrameRate`, Android 11). Both looked up at run time: the app runs from Android 10.

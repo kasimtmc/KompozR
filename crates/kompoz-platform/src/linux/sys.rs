@@ -102,7 +102,7 @@ const V4L2_CAP_VIDEO_CAPTURE: u32 = 0x0000_0001;
 const V4L2_CAP_DEVICE_CAPS: u32 = 0x8000_0000;
 
 /// Whether the V4L2 device open as `fd` captures video (its own capabilities where it tells them apart from its
-/// driver's, as C++'s `hasCamera` asks); an error if it is no V4L2 device.
+/// driver's); an error if it is no V4L2 device.
 pub fn v4l2_captures_video(fd: BorrowedFd<'_>) -> io::Result<bool> {
     let mut caps = V4l2Capability {
         driver: [0; 16],
@@ -134,7 +134,7 @@ extern "C" fn on_quit_signal(_: libc::c_int) {
     }
 }
 
-/// SIGINT and SIGTERM (Ctrl+C in a terminal, a service stopping it) as a quit, as C++'s (and SDL's): the app
+/// SIGINT and SIGTERM (Ctrl+C in a terminal, a service stopping it) as a quit, as SDL takes them: the app
 /// writes its state on its way out. The handler sets a flag ([`take_quit_signal`]) and writes `wake_fd` (the loop's
 /// eventfd, which must stay open while the handler is installed).
 pub fn quit_on_signals(wake_fd: RawFd) -> io::Result<()> {

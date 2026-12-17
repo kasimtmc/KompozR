@@ -1,4 +1,4 @@
-//! The window (C++'s openWindow, sizes and scale, configure and decoration listeners, window actions): an
+//! The window: an
 //! xdg-shell toplevel, its size in the compositor's points, its scale (fractional-scale's 120ths shown through a
 //! viewport, else the whole scale the surface prefers or its outputs have), its state, and what KompozR's own
 //! decorations need of it (the title bar, its buttons as the desktop lays them out; the window's actions; its
@@ -54,7 +54,7 @@ impl OutputPlace {
     }
 }
 
-/// A panel's layer surface `width` points wide for `anchor` on an output at `output` (C++'s): at the output's top
+/// A panel's layer surface `width` points wide for `anchor` on an output at `output`: at the output's top
 /// edge (true) or its bottom, whichever the anchor is nearer (the panel's), and its left margin — along the edge at
 /// the anchor, kept on the output.
 pub(super) fn layer_placement(anchor: IntOffset, output: IntRect, width: i32) -> (bool, i32) {
@@ -149,7 +149,7 @@ pub(super) fn output_scale(outputs: &[Output]) -> i32 {
 }
 
 impl WaylandPlatform {
-    /// The window made and configured (C++'s openWindow before its backend's part): its surface (with a viewport and
+    /// The window made and configured: its surface (with a viewport and
     /// fractional scale where the compositor has them), its toplevel titled, its decorations asked for, committed
     /// bare, and the compositor's first configure acknowledged before anything is drawn.
     pub(super) fn make_window(&mut self, app: &WindowSpec) -> Result<(), String> {
@@ -255,7 +255,7 @@ impl WaylandPlatform {
         Ok(())
     }
 
-    /// A tray icon's panel (`WindowSpec::popup`) as a layer surface (C++'s makeLayerSurface): above the windows, on
+    /// A tray icon's panel (`WindowSpec::popup`) as a layer surface: above the windows, on
     /// the output its anchor is on, at that output's edge nearer the anchor (the compositor keeps it off the panel's
     /// exclusive zone), along it at the anchor; the keyboard's on demand (the compositor takes it away as the user
     /// clicks elsewhere: FocusLost, which closes it unless it stays), all of it before version 4, which knows only
@@ -366,7 +366,7 @@ impl WaylandPlatform {
         w.surface.commit();
     }
 
-    /// A panel's layer surface's events (C++'s layer surface listener): a configure acknowledged, its size taken (the
+    /// A panel's layer surface's events: a configure acknowledged, its size taken (the
     /// first one's shows it); closed (its output gone) as the user closing it.
     pub(super) fn on_layer_surface(&mut self, e: ZwlrLayerSurfaceV1Event) {
         match e {
@@ -473,7 +473,7 @@ impl WaylandPlatform {
         refresh_rate(&self.window_outputs())
     }
 
-    /// The surface's size for its scale (C++'s applySize): the drawable's, and the viewport's destination (the
+    /// The surface's size for its scale: the drawable's, and the viewport's destination (the
     /// buffer at the scale's pixels; a viewport whenever there is one, so that a buffer of the old size committed
     /// with the new scale is never an error), else the whole buffer scale.
     pub(super) fn apply_size(&mut self) {
@@ -579,7 +579,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// A configure done (C++'s xdg_surface listener): acknowledged, the toplevel's size and state taken.
+    /// A configure done: acknowledged, the toplevel's size and state taken.
     pub(super) fn on_xdg_surface(&mut self, e: XdgSurfaceEvent) {
         let XdgSurfaceEvent::Configure { serial } = e;
         let Some(xdg_surface) = self.win.window.as_ref().and_then(Window::xdg_surface) else { return };
@@ -659,7 +659,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// Whether the compositor decorates the window, or KompozR (C++'s decoration listener).
+    /// Whether the compositor decorates the window, or KompozR.
     pub(super) fn on_decoration(&mut self, e: ZxdgToplevelDecorationV1Event) {
         let ZxdgToplevelDecorationV1Event::Configure { mode } = e;
         let own = mode == ZxdgToplevelDecorationV1Mode::CLIENT_SIDE;
@@ -679,7 +679,7 @@ impl WaylandPlatform {
         self.desktop.title_bar(self.win.state.maximized, self.win.can_minimize, self.win.can_maximize)
     }
 
-    /// What KompozR's title bar asks of the window (C++'s windowAction): moved by the press it was dragged with,
+    /// What KompozR's title bar asks of the window: moved by the press it was dragged with,
     /// minimized, maximized or restored, closed, its menu.
     pub(super) fn act(&mut self, action: WindowAction, x: f32, y: f32) {
         // (stage 19) A picture-in-picture layer surface: moved and resized by the pointer here (a mouse's).
@@ -788,7 +788,7 @@ mod tests {
     }
 
     /// An output's place: xdg-output's where it tells it, else wl_output's position and its mode over its scale;
-    /// a panel's layer surface at the edge nearer its anchor, along it at the anchor (C++'s placeLayerSurface).
+    /// a panel's layer surface at the edge nearer its anchor, along it at the anchor.
     #[test]
     fn panels_go_to_their_outputs_edge_at_the_anchor() {
         let plain = OutputPlace { x: 1920, y: 0, mode_width: 3840, mode_height: 2160, ..Default::default() };

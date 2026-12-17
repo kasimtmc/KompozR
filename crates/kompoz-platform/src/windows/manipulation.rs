@@ -1,5 +1,5 @@
 //! A precision touchpad's pinches and pans on Windows, through DirectManipulation (Linux's touchpad gestures:
-//! pointer-gestures' pinches; C++ had only the Ctrl+wheel Windows makes of a pinch, and the wheel of a pan): a
+//! pointer-gestures' pinches; not only the Ctrl+wheel Windows makes of a pinch, and the wheel of a pan): a
 //! viewport per window (`IDirectManipulationManager::CreateViewport`, a fake content area its transform moves in, as
 //! Chromium's), the touchpad's contacts given to it as Windows hit-tests them on the window (DM_POINTERHITTEST →
 //! `SetContact`), its content's transform heard (an `IDirectManipulationViewportEventHandler` of ours) and turned into
@@ -15,7 +15,7 @@
 //! the loop's frames, at the display's pace, while a gesture is under way (`Update` in the window's `composed`, frames
 //! asked for meanwhile): nothing blocks the message pump, and the transforms come on the UI thread. Mouse wheels stay
 //! wheels, Ctrl+wheel zoom; a touch screen's fingers stay the app's own (`pointer`). `KOMPOZ_DIRECT_MANIPULATION=0`
-//! turns it off (the touchpad's wheel messages then, as C++'s).
+//! turns it off (the touchpad's wheel messages then).
 //!
 //! The turning of the content's transform into gestures is pure (tested on every host); the COM part is Windows'.
 

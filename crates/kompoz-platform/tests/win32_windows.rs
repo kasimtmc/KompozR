@@ -569,7 +569,7 @@ mod on_windows {
     static PANEL_AT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
     static PANEL_CLOSED: AtomicBool = AtomicBool::new(false);
 
-    /// A tray icon whose click opens a panel at the point (C++'s d479548, 7c6e0a0): `Window(popup =
+    /// A tray icon whose click opens a panel at the point: `Window(popup =
     /// WindowPopup(anchor = at, dismiss_on_focus_loss = false, focus_on_hover = true))`, 180 by 120 dp, green; its
     /// close request takes it out.
     #[kompozable]

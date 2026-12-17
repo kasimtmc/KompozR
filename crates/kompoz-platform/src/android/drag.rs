@@ -1,5 +1,5 @@
-//! Drags over the view as KompozDragAndDrop tells them (its `View.OnDragListener`, C++'s KompozView drag events,
-//! Compose's AndroidDragAndDropManager): the system's `DragEvent` actions as the app core's drop events — a drag
+//! Drags over the view as KompozDragAndDrop tells them (its `View.OnDragListener`, Compose's
+//! AndroidDragAndDropManager): the system's `DragEvent` actions as the app core's drop events — a drag
 //! entering the view begins one (with the MIME types its ClipDescription lists), moving over it moves it, leaving
 //! it ends it with nothing, a drop gives what it carries (read from its ClipData as a target asks: the platform's
 //! entry) or, for the app's own drag back over its window, what the host already has; the end of the app's own drag

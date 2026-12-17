@@ -1,4 +1,4 @@
-//! The Windows platform's windows (C++'s Win32Platform's window part): what the platform shares between them
+//! The Windows platform's windows: what the platform shares between them
 //! ([`Shared`]: the loop's wait, the window class, the platform's own hidden window, the clipboard, the cursors, the
 //! events of its own), each window's state as its window procedure keeps it ([`WindowState`]: its size, DPI,
 //! placement, events), and the handle each app core has on its window ([`Win32Window`], the `Platform`).
@@ -54,7 +54,7 @@ use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-/// The class of the app's windows and the platform's own (C++'s "KompozWindow").
+/// The class of the app's windows and the platform's own.
 const CLASS: &str = "KompozWindow";
 
 /// The timer that steps the app while Windows resizes or moves a window, or shows its system menu, in a loop of its
@@ -148,7 +148,7 @@ pub struct Shared {
 
 impl Shared {
     /// The process made per-monitor DPI aware, the window class registered, the loop's wait made, the platform's
-    /// own window (C++'s `connect`); why not where the app can't run.
+    /// own window; why not where the app can't run.
     pub fn connect(app_id: WindowId) -> Result<Rc<Shared>, String> {
         sys::set_per_monitor_dpi_awareness();
         if !sys::register_class(CLASS) {
@@ -238,7 +238,7 @@ impl Shared {
     }
 
     /// The app's drag a window's host handed to the platform (it left the window) run through OLE, the step that
-    /// queued it over (C++ had none): Windows' modal loop until it is dropped or called off, the app's frames stepped
+    /// queued it over: Windows' modal loop until it is dropped or called off, the app's frames stepped
     /// meanwhile by the window's modal timer; then the window's core told the mouse's release (OLE's loop took it)
     /// and how the drag ended. Its image is the icon drawn as the drag began (drawn now if it isn't read back yet).
     /// Whether one ran.
@@ -295,7 +295,7 @@ impl Shared {
         self.event_loop.waker()
     }
 
-    /// The system's cursor for `icon` (C++'s `showCursor`: loaded once).
+    /// The system's cursor for `icon` (loaded once).
     fn cursor(&self, icon: PointerIcon) -> Option<Cursor> {
         let (i, id) = match icon {
             PointerIcon::Default => (0, wm::IDC_ARROW),
@@ -512,7 +512,7 @@ impl WindowHandler for Helper {
     }
 }
 
-/// A window's state as its procedure keeps it (C++'s Win32Platform's fields): what the core reads through its
+/// A window's state as its procedure keeps it: what the core reads through its
 /// handle, the events for its core.
 pub struct WindowState {
     pub(super) id: WindowId,
@@ -700,7 +700,7 @@ impl WindowState {
     fn styles(&self) -> (wm::WINDOW_STYLE, wm::WINDOW_EX_STYLE) {
         let layered = if self.layered.get() { wm::WS_EX_LAYERED } else { wm::WINDOW_EX_STYLE(0) };
         if self.panel.get().is_some() {
-            // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab — C++'s.)
+            // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab.)
             return (wm::WS_POPUP, wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered);
         }
         let mut style = if self.popup() {
@@ -875,7 +875,7 @@ impl WindowState {
         (x as f32, y as f32, keyboard::modifiers(), now())
     }
 
-    /// The mouse (C++'s `mouse`): moves (WM_MOUSELEAVE asked for as it comes in), its buttons (the mouse captured
+    /// The mouse: moves (WM_MOUSELEAVE asked for as it comes in), its buttons (the mouse captured
     /// while any is held: their release comes outside the window too).
     fn mouse(&self, hwnd: Hwnd, message: u32, w: usize, l: isize) -> isize {
         if pointer::made_of_a_pen_or_a_finger(sys::message_extra_info()) {
@@ -939,7 +939,7 @@ impl WindowState {
         if matches!(message, wm::WM_XBUTTONDOWN | wm::WM_XBUTTONUP) { 1 } else { 0 }
     }
 
-    /// A key message (C++'s keys, completed): its key (scan code and extended bit: left and right, the keypad's
+    /// A key message: its key (scan code and extended bit: left and right, the keypad's
     /// Enter), the character it types, the modifiers; the left Ctrl Windows makes up for AltGr left out. Alt+F4
     /// and Alt+Space are Windows' (closing, the window's menu); the other Alt keys and F10 aren't (they would open
     /// a menu the window hasn't): answered.
@@ -1101,7 +1101,7 @@ fn point_of(l: isize) -> (i32, i32) {
 }
 
 impl WindowHandler for WindowState {
-    /// A window message (C++'s `message`): its answer, or none for Windows' own handling.
+    /// A window message: its answer, or none for Windows' own handling.
     fn message(&self, hwnd: Hwnd, m: &WindowMessage) -> Option<isize> {
         let shared = self.shared.upgrade()?;
         let (message, w, l) = (m.id(), m.w(), m.l());
@@ -1540,7 +1540,7 @@ impl Drop for Win32Window {
     }
 }
 
-/// The callbacks the Windows platform gives a window's host (C++'s `attach`): waking the loop, the cursor, the
+/// The callbacks the Windows platform gives a window's host: waking the loop, the cursor, the
 /// clipboard, links.
 struct Win32Callbacks {
     shared: Rc<Shared>,
@@ -1683,7 +1683,7 @@ impl PlatformCallbacks for Win32Callbacks {
         super::toasts::notifications()
     }
 
-    /// Opened by the shell (C++'s `ShellExecuteW`).
+    /// Opened by the shell.
     fn open_uri(&self, uri: &str) {
         if !sys::shell_open(uri) {
             log(&format!("kompoz: can't open {uri} ({})", sys::last_error()));
@@ -1711,7 +1711,7 @@ impl PlatformCallbacks for Win32Callbacks {
         super::camera::camera()
     }
 
-    /// The common item dialogs, on a thread of their own, owned by the window (C++'s `showWin32FileDialog`).
+    /// The common item dialogs, on a thread of their own, owned by the window.
     fn file_dialog(
         &self,
         request: &kompoz_ui::file_dialog::FileDialogRequest,
@@ -1744,7 +1744,7 @@ impl Platform for Win32Window {
         kompoz_gpu::device::platform_auto_order()
     }
 
-    /// The window (C++'s `openWindow`): made at its place (Windows' own, or the one asked for: there first, so
+    /// The window: made at its place (Windows' own, or the one asked for: there first, so
     /// that its DPI is that monitor's), sized from dp at that DPI with its frame around, its caption in the system's
     /// theme, its refresh rate read; then shown as it is to be (maximized, full screen, minimized, without taking
     /// the focus).
@@ -1895,7 +1895,7 @@ impl Platform for Win32Window {
         hwnd.destroy();
     }
 
-    /// A message box (C++'s `showError`), over the window where it has one.
+    /// A message box, over the window where it has one.
     fn show_error(&mut self, message: &str) {
         let owner = Some(self.hwnd()).filter(|h| !h.is_none());
         sys::message_box(owner, &self.state.title.borrow(), message);
@@ -1959,7 +1959,7 @@ impl Platform for Win32Window {
         self.state.place_panel(hwnd); // (a panel at the bottom grows upwards)
     }
 
-    /// What KompozR's title bar asks (C++'s windowAction, Linux's): moved by the mouse it was dragged with (Windows'
+    /// What KompozR's title bar asks (Linux's): moved by the mouse it was dragged with (Windows'
     /// own move: its snapping, its sizes — posted, so that its modal loop runs out of the app's frame, the press let
     /// go as far as the app knows); minimized; maximized or restored; a close request; the system menu at (x, y).
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
@@ -2006,7 +2006,7 @@ impl Platform for Win32Window {
     }
 
     /// A mouse is a fine pointer, a touch screen alone a coarse one; a physical keyboard as the raw input devices
-    /// say; a microphone (waveIn) and a camera (its device interface) as probed (C++'s `media`); high contrast as
+    /// say; a microphone (waveIn) and a camera (its device interface) as probed; high contrast as
     /// the system has it.
     fn media(&mut self, probe: bool) -> MediaInfo {
         if probe && self.shared.probed.get().is_none() {
@@ -2062,7 +2062,7 @@ impl Platform for Win32Window {
         Rc::new(Win32Callbacks { shared: self.shared.clone(), state: self.state.clone(), waker: self.shared.waker() })
     }
 
-    /// What UI Automation clients asked of the window's nodes performed (C++'s `performSemanticsAction`s); its tree
+    /// What UI Automation clients asked of the window's nodes performed; its tree
     /// to publish again as the window's focus changes; the desktop's palettes as they change.
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         match event {
@@ -2210,7 +2210,7 @@ impl Platform for Win32Window {
         }
     }
 
-    /// Restored if minimized, and to the foreground (C++'s `raise`: as far as Windows lets the app — its input was
+    /// Restored if minimized, and to the foreground (as far as Windows lets the app — its input was
     /// last in one of its windows).
     fn to_front(&mut self) {
         let hwnd = self.hwnd();
@@ -3212,7 +3212,7 @@ mod tests {
         shared.close();
     }
 
-    /// A tray icon's panel (`WindowSpec::popup`, C++'s d479548 and 7c6e0a0): a `WS_POPUP` tool window kept on top
+    /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window kept on top
     /// (no frame: its client area all of it), at its anchor's monitor's work area's edge nearer the anchor, along
     /// it at the anchor (resized: placed again, a bottom one growing upwards).
     #[test]

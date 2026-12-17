@@ -1,4 +1,4 @@
-//! The Windows platform's loop's waiting (C++'s `run`'s `MsgWaitForMultipleObjectsEx`, Linux's `event_loop`): the
+//! The Windows platform's loop's waiting (Linux's `event_loop`): the
 //! thread's message queue, a wake event the hosts' wakers set from any thread, and a high-resolution waitable timer
 //! for what is due (a frame paced to the display, a coroutine's delay) — the one wait for all the app's windows,
 //! which share the thread. Ctrl+C in the console the program runs from is a quit, as a signal is on Linux.

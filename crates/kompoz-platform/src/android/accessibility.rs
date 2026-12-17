@@ -1,5 +1,6 @@
-//! What Android's accessibility is told of the semantics tree (Compose's AndroidComposeViewAccessibilityDelegateCompat;
-//! C++ Kompoz's SemanticsProvider): each node of the shared [`Snapshot`] as a virtual view of KompozView — its class
+//! What Android's accessibility is told of the semantics tree (Compose's
+//! AndroidComposeViewAccessibilityDelegateCompat):
+//! each node of the shared [`Snapshot`] as a virtual view of KompozView — its class
 //! by role, its texts, states and actions, its range, collection and place in a collection, its scroll, its text's
 //! selection and lines, in reading order — and what changed from one published tree to the next as accessibility
 //! events (the shared [`changes`] and what Android hears of besides: selections, scrolls, panes, errors). Kotlin's
@@ -674,8 +675,8 @@ fn android_node(
     }
 }
 
-/// The class Android's views of a role have (Compose's `toLegacyClassName`; a switch is Android's Switch, as C++
-/// Kompoz's: TalkBack says "switch" and its state as on or off).
+/// The class Android's views of a role have (Compose's `toLegacyClassName`; a switch is Android's Switch:
+/// TalkBack says "switch" and its state as on or off).
 pub fn legacy_class_name(role: Role) -> Option<&'static str> {
     Some(match role {
         Role::Button => "android.widget.Button",

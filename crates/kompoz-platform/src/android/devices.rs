@@ -1,5 +1,5 @@
-//! What KompozInputDevices.kt tells of the input devices and the system's gesture thresholds (C++'s
-//! `KompozInput.mediaInfo` and `viewConfiguration`): the most precise pointer there is (a mouse, a touchpad or a
+//! What KompozInputDevices.kt tells of the input devices and the system's gesture thresholds: the most precise pointer
+//! there is (a mouse, a touchpad or a
 //! stylus is fine, a touchscreen coarse, a D-pad or a game controller blunt), a physical keyboard, a microphone and a
 //! camera, how far the screen is (a TV's far, a car's medium) — the host's media info, told again as devices come
 //! and go —; and Android's `ViewConfiguration` (touch slop, the long press and double tap timeouts, the fling

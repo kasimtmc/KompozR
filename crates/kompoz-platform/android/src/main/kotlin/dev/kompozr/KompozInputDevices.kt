@@ -10,8 +10,8 @@ import android.view.InputDevice
 import android.view.ViewConfiguration
 
 /**
- * The input devices and the system's gesture thresholds as the app reads them (C++ Kompoz's
- * KompozInput.mediaInfo and viewConfiguration; kompoz-platform's android::devices): the most precise pointer there
+ * The input devices and the system's gesture thresholds as the app reads them (kompoz-platform's
+ * android::devices): the most precise pointer there
  * is, a physical keyboard, a microphone, a camera, how far the screen is; the touch slop, the long press and double
  * tap timeouts, the fling velocities, the handwriting slop, the least touch target. Told as the view is attached,
  * as input devices come, go or change, and as the configuration changes.

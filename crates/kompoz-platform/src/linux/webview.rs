@@ -1,4 +1,4 @@
-//! The WebView's engine on Linux: WPE WebKit 2.x with its WPE Platform API (C++ Kompoz's webview_wpe.cpp), loaded at
+//! The WebView's engine on Linux: WPE WebKit 2.x with its WPE Platform API, loaded at
 //! run time (`dlopen` of libWPEWebKit-2.0.so.1: a binary that runs where it isn't installed, its WebViews then saying
 //! pages can't be shown), drawing on the CPU into shared memory that the WebView shows as frames of its own (clipped,
 //! turned, drawn over as any content).

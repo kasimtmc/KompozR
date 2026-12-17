@@ -1,4 +1,4 @@
-//! The pointer's cursor (C++'s showCursor): by shape where the compositor has cursor-shape-v1, else drawn from the
+//! The pointer's cursor: by shape where the compositor has cursor-shape-v1, else drawn from the
 //! cursor theme (`XCURSOR_THEME`, `XCURSOR_SIZE`) through libwayland-cursor on a surface of its own, at the
 //! window's scale, an animated cursor's frames shown in turn: the host's over the window, a resize cursor over
 //! KompozR's edges around it. Shared with the host's `cursor` callback.
@@ -9,7 +9,7 @@ use super::generated::*;
 use kompoz_ui::platform::PointerIcon;
 use std::rc::Rc;
 
-/// cursor-shape-v1's shape for a cursor (C++'s table).
+/// cursor-shape-v1's shape for a cursor.
 pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
     type Shape = WpCursorShapeDeviceV1Shape;
     match icon {

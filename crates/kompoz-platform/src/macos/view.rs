@@ -1,4 +1,4 @@
-//! The app's view and window classes (C++'s KompozView and its window delegate), defined with objc2: the view is
+//! The app's view and window classes, defined with objc2: the view is
 //! the window's content and delegate — backed by a CAMetalLayer the device presents to, flipped (y down, as the
 //! app's points are), taking the mouse, the trackpad's gestures, the tablet, the keyboard and the input methods
 //! (NSTextInputClient), drops (NSDraggingDestination) and the drags it starts (NSDraggingSource), ticked by its display
@@ -64,7 +64,7 @@ define_class!(
             true
         }
 
-        /// A click on an inactive window is the app's too (C++'s).
+        /// A click on an inactive window is the app's too.
         #[unsafe(method(acceptsFirstMouse:))]
         fn accepts_first_mouse(&self, _event: Option<&NSEvent>) -> bool {
             true

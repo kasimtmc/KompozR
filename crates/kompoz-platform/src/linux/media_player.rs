@@ -11,8 +11,8 @@
 //! converted by `videoconvert`, which passes these through), with their colorimetry, chroma site and HDR metadata,
 //! turned as the stream's orientation tag says; the buffer is held (not copied) until the renderer, which converts it
 //! on the GPU, is done with it. Each is handed to the session's [`VideoOutput`] under its lock, so the UI thread that
-//! takes it sees all of what the streaming thread wrote (the lock's release and acquire: what C++ Kompoz's TSan run
-//! found missing when a frame was handed over without them). Thumbnails ([`decode_frame`]) are still RGBA on the
+//! takes it sees all of what the streaming thread wrote (the lock's release and acquire: without them a frame
+//! handed over is a data race, as ThreadSanitizer finds). Thumbnails ([`decode_frame`]) are still RGBA on the
 //! CPU (`videoflip ! videoconvert`). Subtitles carried by the media are read as their buffers reach a fake sink
 //! (an app sink there stalls playbin3's preroll) and kept with their times; those containing the position are
 //! reported. HTTP headers go to the source element as it is made (souphttpsrc's `extra-headers`, `user-agent`).

@@ -1,4 +1,4 @@
-//! Windows' file dialogs (C++'s platform/windows/file_dialog.cpp): the common item dialogs — IFileOpenDialog for
+//! Windows' file dialogs: the common item dialogs — IFileOpenDialog for
 //! files and folders, IFileSaveDialog —, each on a thread of its own with an apartment of its own (single-threaded,
 //! as the dialogs want), owned by the app's window: modal to it while the app goes on drawing on its own thread.
 //! Their type box the request's filters (`file_filters`), the folder they open in, a save dialog's name and default
@@ -51,7 +51,7 @@ pub fn show(owner: isize, request: FileDialogRequest, done: FileDialogDone) {
     }
 }
 
-/// The dialog, shown and answered (C++'s `show`).
+/// The dialog, shown and answered.
 fn dialog(owner: isize, r: &FileDialogRequest) -> FileDialogResult {
     let save = r.kind == FileDialogKind::SaveFile;
     let class = if save { &FileSaveDialog } else { &FileOpenDialog };

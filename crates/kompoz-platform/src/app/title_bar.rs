@@ -1,5 +1,5 @@
-//! The title bar KompozR draws at the top of a window the platform leaves undecorated ([`Metrics::title_bar`]; C++'s
-//! title_bar.cpp): the app's title in the middle, the window's buttons on the sides the desktop puts them, dragged to
+//! The title bar KompozR draws at the top of a window the platform leaves undecorated ([`Metrics::title_bar`]): the
+//! app's title in the middle, the window's buttons on the sides the desktop puts them, dragged to
 //! move the window, double-clicked to maximize it, the window manager's menu on the secondary button. In the
 //! system's colors (its dark theme, its accent: Material 3's roles as Compose's dynamic color schemes work them out
 //! of the system's palette), not the app's: it stands in for the system's. Foundation's pieces only (material is a
@@ -30,12 +30,12 @@ use std::rc::Rc;
 /// What the title bar asks of the window: an action, where (px in the window; the menu's place, a move's start).
 pub type WindowActions = Rc<dyn Fn(WindowAction, kompoz_graphics::Offset)>;
 
-/// The bar's height, its buttons' size and the gaps around them (dp, C++'s).
+/// The bar's height, its buttons' size and the gaps around them (dp).
 pub const TITLE_BAR_HEIGHT: Dp = Dp(40.0);
 pub const TITLE_BAR_BUTTON: Dp = Dp(28.0);
 pub const TITLE_BAR_GAP: Dp = Dp(8.0);
 
-/// The bar's `layout_id` (C++'s): the window's frame puts it above the content.
+/// The bar's `layout_id`: the window's frame puts it above the content.
 pub const TITLE_BAR_ID: &str = "titleBar";
 
 /// The few roles of Material 3's color scheme the bar is drawn in.
@@ -53,8 +53,8 @@ pub struct TitleBarColors {
 
 impl TitleBarColors {
     /// The bar's colors in the system's theme: from the system's palette (the accent's, the wallpaper's) with the
-    /// tones Compose's `dynamicLightColorScheme` and `dynamicDarkColorScheme` give these roles (C++'s
-    /// dynamic_color.cpp), else Material 3's baseline `lightColorScheme` and `darkColorScheme` ones.
+    /// tones Compose's `dynamicLightColorScheme` and `dynamicDarkColorScheme` give these roles, else Material 3's
+    /// baseline `lightColorScheme` and `darkColorScheme` ones.
     pub fn of(dark: bool, palette: Option<&DynamicTonalPalette>) -> TitleBarColors {
         match (palette, dark) {
             (Some(p), false) => TitleBarColors {
@@ -139,7 +139,7 @@ pub fn button_action(button: WindowButton) -> WindowAction {
     }
 }
 
-/// Material 3's `titleSmall` (C++'s typography: 14 sp on 20, 0.1 sp apart, medium, lines centered untrimmed).
+/// Material 3's `titleSmall` (14 sp on 20, 0.1 sp apart, medium, lines centered untrimmed).
 fn title_small(color: Color) -> TextStyle {
     TextStyle {
         color,
@@ -472,7 +472,7 @@ fn CaptionBar(bar: TitleBar, title: String, act: WindowActions) {
     });
 }
 
-/// The window's content (C++'s WindowFrame): `title_bar` above `content` (none: `content` alone, the whole window,
+/// The window's content: `title_bar` above `content` (none: `content` alone, the whole window,
 /// as it would be without it), a `Window`'s menu bar between them while KompozR draws it ([`MenuBarView`]), the
 /// content's nodes each in what the bars leave of the window. `act` does what the title bar's buttons and gestures
 /// ask.

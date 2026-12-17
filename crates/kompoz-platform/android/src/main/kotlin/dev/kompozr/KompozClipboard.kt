@@ -12,7 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * The clipboard for a KompozR app (C++'s KompozActivity clipboard, Compose's AndroidClipboard): what it holds
+ * The clipboard for a KompozR app (Compose's AndroidClipboard): what it holds
  * described without being read ([description]: its ClipDescription — its MIME types, whether it is sensitive, its
  * time stamp — which Android doesn't tell the user about), read as the app asks for a type ([read]: that is a paste,
  * which Android tells the user of, as it should), and the app's entries put there ([set]): text, HTML and URIs as

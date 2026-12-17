@@ -12,7 +12,7 @@ import android.view.View
 import java.nio.ByteBuffer
 
 /**
- * Drag and drop for a KompozR app (C++'s KompozView drags, Compose's AndroidDragAndDropManager): a drag from
+ * Drag and drop for a KompozR app (Compose's AndroidDragAndDropManager): a drag from
  * another app (or the app's own, handed to the system as it left the window) heard over the view — it entering,
  * moving, leaving, dropped — with its ClipDescription's types; a drop's ClipData kept for the app to read as a
  * target asks for a type, with the permissions its content URIs need (`requestDragAndDropPermissions`) until the

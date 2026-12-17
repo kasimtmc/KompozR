@@ -1,4 +1,4 @@
-//! File dialogs and `content://` files on Android (C++'s android_files.cpp): KompozFiles (a Kotlin class of this
+//! File dialogs and `content://` files on Android: KompozFiles (a Kotlin class of this
 //! crate's `android/` module, an activity of its manifest's) shows the system's document picker (its photo picker
 //! for images and videos) and hands back what was chosen to [`native_on_result`]; the files it gives, `content://`
 //! URIs, are read and written through its static methods (kompoz-filekit's `ContentFiles`, set as the library

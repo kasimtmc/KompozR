@@ -1,8 +1,8 @@
-//! What the system's services are told and tell, in KompozR's terms (C++'s KompozInput statics, Compose's
+//! What the system's services are told and tell, in KompozR's terms (Compose's
 //! AndroidComposeView's and its platform pieces): the haptic feedback types in KompozServices' order, the back
 //! gesture's steps (KompozBack's) as the host's `BackEventCompat`s, the refresh rate the app votes for (its own
 //! preference, and the display's fastest while it is busy and a second after: Android 15's frame rate categories,
-//! as C++ voted), the system's palettes (Android 12's 65 system colours, the wallpaper's colours), the bold text
+//! as KompozR votes), the system's palettes (Android 12's 65 system colours, the wallpaper's colours), the bold text
 //! setting as the fonts' weights (Compose's AndroidFontResolveInterceptor) and the animator duration scale. Pure:
 //! tested on the host.
 
@@ -85,7 +85,7 @@ pub fn back_phase(phase: i32, x: f32, y: f32, progress: f32, edge: i32, frame_ti
 // ---- The refresh rate ----
 
 /// How long the app counts as busy after it last was (a finger lifted, the last frame of a fling): the display
-/// stays at its fastest that long, so the next touch isn't met at the slow rate (C++'s second, as Android 15's views
+/// stays at its fastest that long, so the next touch isn't met at the slow rate (as Android 15's views
 /// keep their high category a while after they last moved).
 pub const BUSY_LINGER_NS: i64 = 1_000_000_000;
 
@@ -96,7 +96,7 @@ pub struct FrameRateVote {
     pub category: FrameRateCategory,
 }
 
-/// The app's vote, worked out after each frame (C++'s `composed`): the rate a node asked for
+/// The app's vote, worked out after each frame: the rate a node asked for
 /// (`preferred_frame_rate`), and the category — a node's, raised to High while the app is busy (a finger on the
 /// screen, a frame wanted: a scroll, an animation) and a second after; else none (the system keeps an app that
 /// doesn't ask at its normal rate). Told only as it changes.
@@ -173,8 +173,8 @@ pub fn dynamic_palette(colors: &[i32]) -> Option<DynamicTonalPalette> {
     Some(DynamicTonalPalette { accent1: key(0), accent2: key(1), accent3: key(2), neutral1: key(3), neutral2: key(4) })
 }
 
-/// The palettes made from the wallpaper's colours (`WallpaperColors`' primary, secondary, tertiary; 0: none) as
-/// C++ made them: from the first colourful enough to seed one (chroma 5 or more), else Google blue's. None without
+/// The palettes made from the wallpaper's colours (`WallpaperColors`' primary, secondary, tertiary; 0: none):
+/// from the first colourful enough to seed one (chroma 5 or more), else Google blue's. None without
 /// colours.
 pub fn wallpaper_palette(colors: &[i32]) -> Option<DynamicTonalPalette> {
     let given: Vec<u32> = colors.iter().map(|&c| c as u32).filter(|&c| c != 0).collect();

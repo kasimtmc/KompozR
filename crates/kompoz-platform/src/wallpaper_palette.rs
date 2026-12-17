@@ -1,4 +1,4 @@
-//! A wallpaper's palette, the way Android 12 takes its colors from the wallpaper (C++'s common/wallpaper_colors.cpp):
+//! A wallpaper's palette, the way Android 12 takes its colors from the wallpaper:
 //! the picture read, decoded as big as a screen (decoders scale down as they go) and its palette picked
 //! ([`DynamicTonalPalette::from_image`]) — what Linux's and Windows' desktop services share, each finding the
 //! wallpaper and following its changes its own way (`linux::wallpaper`, `windows::wallpaper`).

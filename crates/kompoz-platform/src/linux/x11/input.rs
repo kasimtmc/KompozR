@@ -1,4 +1,4 @@
-//! XInput 2's events as KompozR's (C++'s `input`): the pointer, its buttons, its wheel (smooth from the scroll
+//! XInput 2's events as KompozR's: the pointer, its buttons, its wheel (smooth from the scroll
 //! valuators, else the wheel's buttons 4 to 7), touch, touchpad pinches (XInput 2.4), the devices coming and going.
 //! Kept apart from the display so that it can be tested as it is.
 
@@ -11,8 +11,7 @@ use crate::app::{Event, HeldButtons, MouseButton};
 use kompoz_ui::input::KeyModifiers;
 use std::collections::HashMap;
 
-/// The modifiers of an X state mask (Compose's: Shift, Ctrl, Alt (Mod1) and Meta (Mod4, the Super key) apart; C++
-/// took Super as Ctrl).
+/// The modifiers of an X state mask (Compose's: Shift, Ctrl, Alt (Mod1) and Meta (Mod4, the Super key) apart).
 pub fn modifiers_of(state: u32) -> KeyModifiers {
     let mut m = KeyModifiers::None;
     for (mask, flag) in [
@@ -47,7 +46,7 @@ pub struct Devices {
 }
 
 impl Devices {
-    /// What XInput 2 says the devices are (C++'s `queryScrollAxes`).
+    /// What XInput 2 says the devices are.
     pub fn new(devices: &[DeviceInfo]) -> Devices {
         let mut d = Devices::default();
         for info in devices {

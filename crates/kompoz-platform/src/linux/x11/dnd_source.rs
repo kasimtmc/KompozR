@@ -140,7 +140,7 @@ enum Phase {
 /// The drag's end: taken with that action, or not.
 pub type Ended = Option<Option<DragAndDropTransferAction>>;
 
-/// A drag's XDND source (C++ Kompoz had none: X11's drags were received only).
+/// A drag's XDND source.
 #[derive(Clone, Debug)]
 pub struct XdndSource {
     source: Window,

@@ -1,9 +1,9 @@
-//! The keyboard on the web (C++'s `keyOf`, completed): a `KeyboardEvent` as Compose's key — letters, digits and
+//! The keyboard on the web: a `KeyboardEvent` as Compose's key — letters, digits and
 //! the layout's punctuation by what the key types (its `key`, as Linux's keysyms and Windows' layouts name them),
 //! everything else by the physical key (its `code`: moving and editing, the modifiers left and right, F1 to F24, the
 //! numeric keypad and its Enter, media and the browser's keys, Japanese and Korean input keys) —, the character it
 //! types (Compose's `utf16CodePoint`, as a Unicode scalar), and the modifiers held (the page's bits: Shift, Ctrl,
-//! Alt, Meta; on Apple's systems Command is Ctrl, as the C++ Kompoz's web build had it: what Ctrl does elsewhere).
+//! Alt, Meta; on Apple's systems Command is Ctrl: what Ctrl does elsewhere).
 
 use crate::keys::{DIGITS, FUNCTION_KEYS, LETTERS};
 use kompoz_ui::input::{Key, KeyModifiers};

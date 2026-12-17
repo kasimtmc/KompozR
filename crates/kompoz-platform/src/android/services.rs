@@ -1,5 +1,5 @@
-//! The system's services as the app's side calls them and hears from them (C++'s KompozInput statics and their
-//! natives): the Kotlin objects KompozActivity makes beside its view — KompozInsets (insets, the bars' icons, the
+//! The system's services as the app's side calls them and hears from them: the
+//! Kotlin objects KompozActivity makes beside its view — KompozInsets (insets, the bars' icons, the
 //! keyboard moved by hand), KompozBack (back's callback registered while the app takes back, the system's back when
 //! it doesn't), KompozServices (haptics, URIs, the screen kept on, sensitive content, refresh rate votes, gesture
 //! exclusion, the system's palettes, the animator scale), KompozClipboard, KompozDragAndDrop and KompozWindow

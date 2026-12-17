@@ -1,11 +1,10 @@
-//! `KOMPOZ_SCRIPT` (C++'s Script, the same command language: CI scripts carry over): drives the app without a
-//! user, for UI tests and screenshots.
+//! `KOMPOZ_SCRIPT`: drives the app without a user, for UI tests and screenshots.
 //!
 //! ```text
 //! KOMPOZ_SCRIPT="click 100 200; type hello; key enter; wait 30; shot out.png; quit"
 //! ```
 //!
-//! Commands, `;` apart (positions in dp, as C++'s; times in frames or ms):
+//! Commands, `;` apart (positions in dp; times in frames or ms):
 //! `wait n` (frames), `sleep ms` (real time, for other threads), `realtime` (the rest in real time), `click x y`,
 //! `rclick x y`, `mclick x y`, `down x y`, `up x y`, `move x y`, `fdown id x y`, `fmove id x y`, `fup id x y`,
 //! `drag x1 y1 x2 y2`, `mdrag x1 y1 x2 y2` (with the mouse), `swipe x1 y1 x2 y2 frames`, `wheel x y notches`,
@@ -122,7 +121,7 @@ pub(crate) enum Command {
     Unknown(String),
 }
 
-/// A line's words as C++'s `istream >>` reads them: each word's start too, for what takes the rest of the line.
+/// A line's words, whitespace apart: each word's start too, for what takes the rest of the line.
 struct Words<'a> {
     line: &'a str,
     at: usize,
@@ -153,7 +152,7 @@ impl<'a> Words<'a> {
         Offset::new(x, y)
     }
 
-    /// The rest of the line from its next word on (C++'s `getline(in >> ws, …)`).
+    /// The rest of the line from its next word on.
     fn rest(&mut self) -> String {
         let rest = self.line[self.at..].trim_start();
         self.at = self.line.len();

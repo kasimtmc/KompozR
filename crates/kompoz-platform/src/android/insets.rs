@@ -1,4 +1,4 @@
-//! The window's insets as KompozInsets tells them (C++'s `sendInsets`, Compose's `WindowInsetsHolder` updated from
+//! The window's insets as KompozInsets tells them (Compose's `WindowInsetsHolder` updated from
 //! `WindowInsetsCompat` and its `WindowInsetsAnimationCompat` callback): what each kind of system UI covers (the
 //! status and navigation bars, the caption bar, the keyboard, the display cutout and its waterfall, the gesture
 //! edges, the tappable elements), whether it is shown and what it would cover shown, the cutouts' bounds and shape,

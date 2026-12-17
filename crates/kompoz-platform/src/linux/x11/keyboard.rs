@@ -1,10 +1,10 @@
-//! The keyboard on X11 (C++'s `key`): the server's core key events (what the input method filters first), the keys
+//! The keyboard on X11: the server's core key events (what the input method filters first), the keys
 //! told as on Wayland — through xkbcommon's keymap of the core keyboard (xkbcommon-x11), its state set from each
 //! event's modifiers and group, so that the keys, the characters they give and the modifiers are Wayland's — and the
 //! text a key types while a field takes it: through the input method's context where there is one (XIM: its
 //! compose keys and commits, `Xutf8LookupString`), else through the locale's compose table (dead keys and the
 //! Compose key without XIM, as on Wayland). Held keys repeat as the server repeats them (detectable: presses alone).
-//! Without xkbcommon-x11, Xlib's own keysyms and Latin-1 text (C++'s way).
+//! Without xkbcommon-x11, Xlib's own keysyms and Latin-1 text.
 
 use super::ffi::{Display, InputMethod, KeyEvent};
 use super::input::modifiers_of;
@@ -49,8 +49,8 @@ impl X11Keyboard {
     }
 
     /// `key` pressed (or repeated) or let go at `time`: its event (none for a press of no key: an input method's
-    /// commit), and while `typing` (a field takes text) what it types — through `ime`'s context if it has one —, as
-    /// C++'s: not with Ctrl held, not a control character.
+    /// commit), and while `typing` (a field takes text) what it types — through `ime`'s context if it has one —:
+    /// not with Ctrl held, not a control character.
     pub fn key(&mut self, display: &Display, ime: &InputMethod, key: &KeyEvent, time: i64, typing: bool) -> Vec<Event> {
         let down = key.is_press();
         let modifiers = modifiers_of(key.state());
@@ -88,7 +88,7 @@ impl X11Keyboard {
     }
 }
 
-/// `text` as typed text if it is (C++'s: not with Ctrl held, not a control character).
+/// `text` as typed text if it is (not with Ctrl held, not a control character).
 fn typed_text(text: String, modifiers: KeyModifiers) -> Option<Event> {
     let printable = text.as_bytes().first().is_some_and(|&b| b >= 0x20 && b != 0x7f);
     (printable && !modifiers.contains(KeyModifiers::Ctrl)).then_some(Event::Text(text))

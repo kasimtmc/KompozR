@@ -4,7 +4,7 @@
 //! reach the host as its input (in px: points and notches turned), KompozR's title bar frames the content while the
 //! platform reports one and what it asks reaches the platform, metrics are read once before input, and the
 //! kept frame reaches swapchain images of every age through only what changed (a swapchain faked over the device),
-//! the window's events move the app's lifecycle (CMP's and C++'s mapping) and dropping the core destroys it; frames
+//! the window's events move the app's lifecycle (CMP's mapping) and dropping the core destroys it; frames
 //! are drawn on the render thread, the UI thread going on while one is in flight (a resize, the surface lost and
 //! back, the core ending meanwhile).
 //! One device-holding test after another on this thread; without a device they are skipped, unless
@@ -621,7 +621,7 @@ fn the_platforms_events_are_the_hosts_input() {
 }
 
 fn the_title_bar_frames_the_content_and_asks_the_window() {
-    // C++'s WindowFrame around the app's content while the platform reports a title bar: 40 dp across the top (80
+    // The window's frame around the app's content while the platform reports a title bar: 40 dp across the top (80
     // px at 2 px a dp), the content below; what it asks goes to the platform in its points (1.5 px each).
     let seen = Rc::new(Cell::new(-1));
     let mut platform = TestPlatform::new(&[]);
@@ -875,7 +875,7 @@ fn the_kept_frame_reaches_swapchain_images_of_every_age() {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-/// The app's lifecycle follows the window, as CMP's ComposeContainer and C++'s `updateLifecycle` have it: resumed
+/// The app's lifecycle follows the window, as CMP's ComposeContainer has it: resumed
 /// while focused, started while shown without the focus, created while minimized or hidden (whatever the focus);
 /// restored and shown again it goes back up; the core dropped (the host gone), it is destroyed — paused, stopped,
 /// destroyed, its observers told each step. A phone's background events don't move a desktop's.

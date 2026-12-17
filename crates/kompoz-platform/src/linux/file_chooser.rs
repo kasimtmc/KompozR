@@ -1,4 +1,4 @@
-//! File dialogs on Linux (FileKit's, kompoz-filekit; C++'s file_chooser.cpp): the desktop portal's FileChooser
+//! File dialogs on Linux (FileKit's, kompoz-filekit): the desktop portal's FileChooser
 //! (`org.freedesktop.portal.FileChooser`: GNOME's, KDE's dialogs, over the app's window — `x11:<window>`, or on
 //! Wayland `wayland:<handle>` of the window exported with xdg-foreign), else zenity's or kdialog's where there is no
 //! portal. Each dialog is shown on a thread of its own (with its own connection to the session bus), its answer

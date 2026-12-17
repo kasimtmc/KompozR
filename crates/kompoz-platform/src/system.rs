@@ -1,4 +1,4 @@
-//! What every platform needs of the system without a platform library (C++'s common/system): the log, the app's
+//! What every platform needs of the system without a platform library: the log, the app's
 //! files (as they are, the platform's assets, or next to the program), the program's directory, the app's cache
 //! directory, the language the environment asks for. A platform sets what is its own (its log sink, its assets,
 //! its cache directory).
@@ -78,7 +78,7 @@ pub fn program_name() -> Option<String> {
     (!stem.is_empty()).then_some(stem)
 }
 
-/// The directory the program's binary is in (C++'s `programDirectory`); none where it can't be told.
+/// The directory the program's binary is in; none where it can't be told.
 pub fn program_directory() -> Option<&'static Path> {
     static DIRECTORY: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIRECTORY
@@ -96,12 +96,12 @@ pub type AssetReader = Box<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
 static ASSETS: RwLock<Option<AssetReader>> = RwLock::new(None);
 static CACHE: Mutex<Option<Option<PathBuf>>> = Mutex::new(None);
 
-/// The platform's assets from now on (C++'s `setAssetReader`).
+/// The platform's assets from now on.
 pub fn set_asset_reader(reader: Option<AssetReader>) {
     *ASSETS.write().unwrap_or_else(|e| e.into_inner()) = reader;
 }
 
-/// A file's bytes (C++'s `readFile`): the path as it is, or the platform's assets', or (a relative one) next to the
+/// A file's bytes: the path as it is, or the platform's assets', or (a relative one) next to the
 /// program; none if none of them has it (or it is empty).
 pub fn read_file(path: &str) -> Option<Vec<u8>> {
     if path.is_empty() {
@@ -159,7 +159,7 @@ fn directory_name(app_name: &str) -> String {
     name
 }
 
-/// The app's own cache directory (C++'s `appCacheDirectory`): the platform's (set with [`set_cache_directory`]),
+/// The app's own cache directory: the platform's (set with [`set_cache_directory`]),
 /// else `$XDG_CACHE_HOME/kompoz/<app>` (`~/.cache/kompoz/<app>` without it) on Linux, the system's elsewhere; none
 /// where there is none. Not made: what writes there makes it.
 pub fn app_cache_directory(app_name: &str) -> Option<PathBuf> {
@@ -180,7 +180,7 @@ pub fn app_cache_directory(app_name: &str) -> Option<PathBuf> {
     var("HOME").map(|home| home.join(".cache").join("kompoz").join(name))
 }
 
-/// The platform's own cache directory (Android's), or none where there is none (C++'s `setCacheDirectory`).
+/// The platform's own cache directory (Android's), or none where there is none.
 pub fn set_cache_directory(directory: Option<PathBuf>) {
     *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(directory);
 }
@@ -197,7 +197,7 @@ pub fn app_strings() -> kompoz_ui::strings::Strings {
     kompoz_ui::strings::Strings::for_language(&language)
 }
 
-/// The language the environment asks for (C++'s `preferredLanguage`: `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`;
+/// The language the environment asks for (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`;
 /// "tr_TR.UTF-8" is "tr"), else the one the system says the user prefers first
 /// ([`system_languages`](kompoz_runtime::environment::system_languages): Windows' `GetUserDefaultLocaleName`, what
 /// the Android, web and macOS platforms say: "tr-TR" is "tr"); none if neither says.
@@ -215,7 +215,7 @@ pub fn preferred_language() -> Option<String> {
     system.first().map(|tag| language_of(tag)).filter(|l| !l.is_empty() && l != "und")
 }
 
-/// A dropped file's path as a `file:` URI (C++'s `fileUri`, a `text/uri-list`'s line): kompoz-ui's.
+/// A dropped file's path as a `file:` URI (a `text/uri-list`'s line): kompoz-ui's.
 pub use kompoz_ui::clipboard::file_uri;
 
 #[cfg(test)]

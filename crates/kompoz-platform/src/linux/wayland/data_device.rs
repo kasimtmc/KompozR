@@ -1,4 +1,4 @@
-//! The clipboard and drops from other apps (C++'s clipboard and data device listeners), through wl_data_device: what
+//! The clipboard and drops from other apps, through wl_data_device: what
 //! each offer has (its MIME types), what the selection or a drop holds read through a pipe from the app that offers
 //! it only when it is asked for (a type at a time, once; a second at most between its writes), KompozR's own
 //! clipboard offered from a data source as all its entry's types (text under each of its names, HTML, an image as
@@ -80,7 +80,7 @@ impl Clipboard {
         }
     }
 
-    /// What the clipboard holds (C++'s readClipboard, all of it): ours as the app put it there; another app's as
+    /// What the clipboard holds (all of it): ours as the app put it there; another app's as
     /// the types it offers, read (through `shared`) as they are asked for while it is the selection.
     pub fn entry(&self, shared: &Weak<Shared>) -> Option<ClipEntry> {
         if let Some(payload) = &self.payload {
@@ -95,7 +95,7 @@ impl Clipboard {
         offer_entry(shared, id, offer)
     }
 
-    /// `entry` on the clipboard (C++'s writeClipboard, all its types): offered from a source of ours; none: the
+    /// `entry` on the clipboard (all its types): offered from a source of ours; none: the
     /// clipboard cleared.
     pub fn write(&mut self, entry: Option<ClipEntry>) {
         let (Some(manager), Some(device)) = (&self.manager, &self.device) else { return };
@@ -207,7 +207,7 @@ pub(super) fn send(fd: OwnedFd, bytes: Vec<u8>) {
 }
 
 impl WaylandPlatform {
-    /// An offer's MIME types (C++'s offer listener).
+    /// An offer's MIME types.
     pub(super) fn on_data_offer(&mut self, sender: ObjectId, e: WlDataOfferEvent) {
         let mut clipboard = self.shared.clipboard.borrow_mut();
         let Some(offer) = clipboard.offers.get_mut(&sender) else { return };
@@ -218,7 +218,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// Our selection's events (C++'s source listener): what it offers sent as each type is asked for; let go when
+    /// Our selection's events: what it offers sent as each type is asked for; let go when
     /// another's replaces it.
     pub(super) fn on_data_source(&mut self, sender: ObjectId, e: WlDataSourceEvent) {
         let mut clipboard = self.shared.clipboard.borrow_mut();
@@ -238,7 +238,7 @@ impl WaylandPlatform {
         }
     }
 
-    /// The data device's events (C++'s data device listener): offers, the selection, drags.
+    /// The data device's events: offers, the selection, drags.
     pub(super) fn on_data_device(&mut self, e: WlDataDeviceEvent) {
         match e {
             WlDataDeviceEvent::DataOffer { id } => {

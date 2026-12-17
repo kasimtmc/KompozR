@@ -1,4 +1,4 @@
-//! KompozR's title bar (C++'s title_bar.cpp) in a test rule: the window's frame (the bar 40 dp across the top, the
+//! KompozR's title bar in a test rule: the window's frame (the bar 40 dp across the top, the
 //! content in what it leaves; none without a bar, the content kept as the bar comes and goes), the buttons where the
 //! desktop's layout puts them (mirrored right to left), what the bar asks of the window (its buttons; a drag moves
 //! it, a double click maximizes it, the secondary button opens the menu; a click alone nothing), the buttons'
@@ -347,7 +347,7 @@ fn windows_buttons_fill_under_the_pointer() {
 }
 
 fn the_colors_are_the_systems() {
-    // Material 3's baseline schemes without a palette (C++'s lightColorScheme and darkColorScheme).
+    // Material 3's baseline schemes without a palette.
     let light = TitleBarColors::of(false, None);
     assert_eq!(light.surface_container, Color::from_argb(0xFFF3EDF7));
     assert_eq!(light.surface_container_highest, Color::from_argb(0xFFE6E0E9));

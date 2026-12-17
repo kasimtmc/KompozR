@@ -1,4 +1,4 @@
-//! The view's Vulkan surface (C++'s openWindow's Vulkan part): `VK_KHR_android_surface` on the `ANativeWindow` the
+//! The view's Vulkan surface: `VK_KHR_android_surface` on the `ANativeWindow` the
 //! view's surface has now. Android gives the view another window each time the app comes back from the background
 //! (none while it is away): the device asks [`VulkanSurface::native_window`] which one it is before each frame and
 //! makes its surface again for a new one; its swapchain is made at the view's size as it last changed (the keyboard,

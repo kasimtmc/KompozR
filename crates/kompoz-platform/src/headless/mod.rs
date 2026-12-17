@@ -1,4 +1,4 @@
-//! KompozR's platform without a screen (C++'s headless platform): tests, scripted runs and screenshots, CI.
+//! KompozR's platform without a screen: tests, scripted runs and screenshots, CI.
 //! `KOMPOZ_HEADLESS=1` runs an app on it: each window a size and nothing more (the app's, and a `Window`'s each of
 //! their own, sharing one loop), the GPU renderer drawing only into their kept frames (or, with
 //! `KOMPOZ_HEADLESS_SWAPCHAIN=1`, presenting to a Vulkan headless surface, as a window would: the swapchain's path
@@ -341,13 +341,13 @@ impl Platform for HeadlessPlatform {
         }
     }
 
-    /// The target's own: Vulkan, Metal on Apple's systems (as C++'s headless Metal runs), WebGPU on the web;
+    /// The target's own: Vulkan, Metal on Apple's systems, WebGPU on the web;
     /// (stage 19) on Windows Vulkan and Direct3D 11, in the platform's order.
     fn backends(&self) -> Vec<Backend> {
         kompoz_gpu::device::platform_auto_order()
     }
 
-    /// The window is its size (a dp a pixel, as C++'s), given the focus (the one that had it told it lost it), at
+    /// The window is its size (a dp a pixel), given the focus (the one that had it told it lost it), at
     /// its place if it says; what the device needs: nothing (it draws only into textures), or on Vulkan a headless
     /// surface to present to (`KOMPOZ_HEADLESS_SWAPCHAIN=1`).
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
@@ -533,8 +533,8 @@ impl Platform for HeadlessPlatform {
     }
 }
 
-/// Runs the core's loop on the headless platform (or one built on it, posting to `queue`) until the app quits
-/// (C++'s `runHeadless`): the events posted handled, the pause until the next frame is due the host's for work
+/// Runs the core's loop on the headless platform (or one built on it, posting to `queue`) until the app quits:
+/// the events posted handled, the pause until the next frame is due the host's for work
 /// between frames, a frame, then (with nothing to animate) a wait for an event, a wake or the next coroutine delay.
 /// One core alone (its `Window`s aren't opened: [`run_windows`] opens them).
 ///

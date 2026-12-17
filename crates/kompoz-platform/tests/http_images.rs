@@ -1,4 +1,4 @@
-//! Images from http URLs through libcurl (C++'s image loader on Linux), against a tiny HTTP server of the test's own
+//! Images from http URLs through libcurl, against a tiny HTTP server of the test's own
 //! on 127.0.0.1 (no network, no TLS): a PNG, redirects followed, errors (404, 500, refused) giving nothing, a slow
 //! body waited for, what was downloaded kept in the disk cache (only what decodes) and served from it, and a stalled
 //! download given up as the app quits. Skipped where libcurl can't be loaded, unless `KOMPOZ_CURL_REQUIRED=1`. One
@@ -169,7 +169,7 @@ mod linux {
         false
     }
 
-    /// A GET as C++ makes it: a body only from a 2xx response, redirects followed, errors giving nothing, a slow body
+    /// A GET: a body only from a 2xx response, redirects followed, errors giving nothing, a slow body
     /// waited for.
     pub fn downloads_follow_redirects_and_fail_on_errors() {
         let server = Server::start();

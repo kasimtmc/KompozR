@@ -13,7 +13,7 @@ import android.view.inputmethod.TextAttribute
 import java.io.ByteArrayOutputStream
 
 /**
- * The input method's connection to the focused field (C++ Kompoz's KompozInput.Connection, Compose's
+ * The input method's connection to the focused field (Compose's
  * RecordingInputConnection): Android's own [BaseInputConnection] over [KompozIme]'s Editable (a full editor: the
  * text around the caret, the selected and extracted text, the caps mode answered from it), each edit both applied
  * to the Editable and recorded; a batch's edits (`beginBatchEdit` … `endBatchEdit`, or one edit alone) sent to the

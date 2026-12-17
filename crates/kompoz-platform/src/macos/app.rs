@@ -1,4 +1,4 @@
-//! What the macOS platform's windows share (C++'s MacPlatform's app part): the application and its delegate (the
+//! What the macOS platform's windows share: the application and its delegate (the
 //! system's quit, the screens changing, the accent color, the accessibility options, the locale and the time zone
 //! changing), the app's menu bar (its app menu and Window menu around the key window's own menus), the events of
 //! its own, the loop's wake, the timer that steps the app while AppKit tracks the mouse in a loop of its own
@@ -6,7 +6,7 @@
 //! tray icons in the status bar (`tray`) and the notifications (`notifications`).
 //!
 //! Waking from any thread (the hosts' wakers, a display link's thread): Grand Central Dispatch's main queue runs a
-//! function that posts an application-defined event (C++'s `dispatch_async` and `postEvent:`), which ends the loop's
+//! function that posts an application-defined event, which ends the loop's
 //! wait for the next event — the main queue's work runs inside that wait, as the run loop serves it.
 
 #![allow(unsafe_code)]
@@ -43,7 +43,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-/// How often the app is stepped while AppKit tracks the mouse in a loop of its own (C++'s 120 Hz timer).
+/// How often the app is stepped while AppKit tracks the mouse in a loop of its own (120 Hz).
 const TRACKING_STEP: f64 = 1.0 / 120.0;
 /// (stage 19) How often the pasteboard's change count is read while the app follows the clipboard (macOS tells no
 /// one of its changes).
@@ -285,7 +285,7 @@ pub struct Shared {
 }
 
 impl Shared {
-    /// The application made ready (C++'s `connect`): a regular app (in the Dock, with a menu bar), its delegate,
+    /// The application made ready: a regular app (in the Dock, with a menu bar), its delegate,
     /// its menus, launched; the system's notifications followed; the tracking loops' timer; the quit signals caught.
     pub fn connect(mtm: MainThreadMarker, app_id: WindowId, app_title: &str) -> Rc<Shared> {
         let app = NSApplication::sharedApplication(mtm);

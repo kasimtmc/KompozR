@@ -35,7 +35,7 @@
 //!   its `Cancel`; one decided later (the WebView busy as it came) is cancelled, then loaded again by its URL if
 //!   allowed (a form's post then a GET: NavigationStarting has no deferral to wait with);
 //! - a popup (`window.open`, a link to `_blank`): never a window of WebView2's own; loaded in the WebView itself
-//!   with `DesktopWebSettings.disable_popup_windows`, as C++'s WPE engine;
+//!   with `DesktopWebSettings.disable_popup_windows`, as the WPE engine on Linux;
 //! - settings: scripts, the user agent (`ICoreWebView2Settings2`), the zoom (the controller's factor), pinch and
 //!   Ctrl+wheel zoom, the background (`ICoreWebView2Controller2`: WebView2 takes only opaque or fully transparent
 //!   ones). The file access settings have no WebView2 counterpart (its `file:` pages are never given other files);

@@ -1,4 +1,4 @@
-//! What a platform tells a KompozR app (C++'s platform_event.hpp): its window, input and lifecycle events in
+//! What a platform tells a KompozR app: its window, input and lifecycle events in
 //! KompozR's own terms. Each platform turns its own events into these; the app core handles only these.
 //!
 //! Positions are in the window's points (what the platform's events are in: a Wayland surface's logical
@@ -71,7 +71,7 @@ pub enum Event {
     Quit,
     // The window.
     /// The user closes the window (its title bar's ×, the window manager's close, Alt+F4): the main window's ends
-    /// the app (C++'s), a `Window`'s calls its `on_close_request`.
+    /// the app, a `Window`'s calls its `on_close_request`.
     CloseRequest,
     FocusGained,
     FocusLost,

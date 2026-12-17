@@ -757,7 +757,7 @@ pub const IS_CHAT: i32 = 58;
 pub const IS_NUMERIC_PASSWORD: i32 = 63;
 
 /// A field's options as Windows' input scopes (what the touch keyboard lays out, what a text service offers;
-/// Linux's content purposes, C++ had none): its keyboard type's, a search field's (its action key Search) as
+/// Linux's content purposes): its keyboard type's, a search field's (its action key Search) as
 /// search; a password's hidden ones as passwords (a numeric one's digits).
 pub fn input_scopes(options: &ImeOptions) -> Vec<i32> {
     let text = match options.ime_action {

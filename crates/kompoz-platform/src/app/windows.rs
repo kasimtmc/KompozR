@@ -1,4 +1,4 @@
-//! The app's windows together (C++'s AppWindows): the app's root core (the main window's, or the app's composition's
+//! The app's windows together: the app's root core (the main window's, or the app's composition's
 //! without a window) and a core for each `Window` its compositions ask for, each on a platform window of its own
 //! (made by the platform's factory, a handle on its shared connection), opened as its request comes and is shown,
 //! kept up to date both ways, hidden and shown again, closed as it goes; the windows' compositions' own `Window`s
@@ -55,7 +55,7 @@ impl ApplicationControl for Control {
     }
 }
 
-/// The app's cores: its root's and its `Window`s' (C++'s AppWindows).
+/// The app's cores: its root's and its `Window`s'.
 pub struct AppWindows<P: Platform> {
     /// The windows open, in the order they came (closed before the root goes: its renderer draws the app's
     /// bitmaps).
@@ -84,7 +84,7 @@ impl<P: Platform> AppWindows<P> {
         }
     }
 
-    /// The root core started (C++'s `AppCore::start`), `exit_application` and `is_tray_supported` reaching it;
+    /// The root core started, `exit_application` and `is_tray_supported` reaching it;
     /// false if the app can't run.
     pub fn start(&mut self) -> bool {
         if !self.app.start() {
@@ -203,7 +203,7 @@ impl<P: Platform> AppWindows<P> {
         self.tray_requests().into_iter().find(|r| r.id() == id)
     }
 
-    /// Between frames: the windows as their requests are now (C++'s `AppWindows::sync`) — those gone closed, the
+    /// Between frames: the windows as their requests are now — those gone closed, the
     /// new ones (shown) opened, each kept up to date (shown or hidden, its title, state and parameters, secure with
     /// the window that opened it), a script's "@Title: command"s handed on, the windows' frames on the app's virtual
     /// clock while its script runs; the tray icons as they are now, and the notifications sent through them.
@@ -338,7 +338,7 @@ impl<P: Platform> AppWindows<P> {
             && self.tray_requests().is_empty()
     }
 
-    /// Before the platform goes (C++'s `quit`): the windows closed, the tray icons gone, the root's state written
+    /// Before the platform goes: the windows closed, the tray icons gone, the root's state written
     /// (`KOMPOZ_STATE_FILE`).
     pub fn quit(&mut self) {
         while !self.windows.is_empty() {

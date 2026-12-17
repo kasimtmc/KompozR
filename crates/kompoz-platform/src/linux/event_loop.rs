@@ -1,4 +1,4 @@
-//! The Linux platforms' event loop (C++'s Wayland and X11 loops' common part, on [`sys::poll`]): it waits
+//! The Linux platforms' event loop (the Wayland and X11 loops' common part, on [`sys::poll`]): it waits
 //! with `poll` on the file descriptors it watches (the display's connection, a D-Bus or clipboard fd), its wake
 //! eventfd (written by [`Waker`] from any thread: the host's waker, a D-Bus thread, a signal), its deadline timerfd
 //! (a coroutine's delay: [`Next::wake_at`](crate::app::Next::wake_at)) and its key-repeat timerfd (a key held,

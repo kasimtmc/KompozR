@@ -27,7 +27,7 @@ import android.view.translation.ViewTranslationResponse
 import java.util.function.Consumer
 
 /**
- * The view a KompozR app draws into (C++ Kompoz's KompozView, Compose's AndroidComposeView): a SurfaceView whose
+ * The view a KompozR app draws into (Compose's AndroidComposeView): a SurfaceView whose
  * surface the app's GPU device presents to with Vulkan, told to the app as it comes, changes size and goes (the app
  * lets go of a surface before [surfaceDestroyed] returns); its input passed on — every pointer of a MotionEvent
  * with its tool, pressure and historical samples, a touchpad's gestures, the keys with a dead key's accent composed
@@ -68,7 +68,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         isFocusable = true
         isFocusableInTouchMode = true
         // The whole surface is one view: Android's highlight of the focused view would cover all of it when a
-        // field gives the focus back (C++'s disableFocusHighlight). KompozR draws its own focus.
+        // field gives the focus back. KompozR draws its own focus.
         defaultFocusHighlightEnabled = false
         // A stylus starts handwriting over a text field, not over the view: the fields ask for it themselves
         // (Compose's AndroidComposeView turns the view's own off).

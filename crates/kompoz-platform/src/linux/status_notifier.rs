@@ -1,4 +1,4 @@
-//! The app's tray icons and notifications on a Linux desktop (C++'s status_notifier.cpp, 91dff15): each tray icon a
+//! The app's tray icons and notifications on a Linux desktop: each tray icon a
 //! StatusNotifierItem on the session bus (`org.kde.StatusNotifierItem`, registered with
 //! `org.kde.StatusNotifierWatcher`: KDE's tray, GNOME's AppIndicator extension, waybar's, …), its menu a
 //! `com.canonical.dbusmenu`; the desktop's notifications through `org.freedesktop.Notifications`' `Notify` (KDE's,
@@ -125,7 +125,7 @@ impl Shared {
     }
 }
 
-/// The app's tray icons and notifications on the session bus (C++'s StatusNotifier): its thread, what the platform
+/// The app's tray icons and notifications on the session bus: its thread, what the platform
 /// gives it and takes from it.
 pub struct StatusNotifier {
     shared: Arc<Shared>,

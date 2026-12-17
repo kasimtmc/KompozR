@@ -1,4 +1,4 @@
-//! KompozR's platform on Windows (C++'s win32_platform): its windows Win32 windows with the system's frame (DWM's
+//! KompozR's platform on Windows: its windows Win32 windows with the system's frame (DWM's
 //! caption in the app's dark or light theme, Mica behind it where Windows 11 has it, round corners), drawn into
 //! with Vulkan (`VK_KHR_win32_surface`; lavapipe beside the program where there is no Vulkan device: kompoz-gpu's
 //! software fallback) at each monitor's DPI (per-monitor v2: a window moved to another monitor resized to it, its
@@ -156,7 +156,7 @@ fn set_app_user_model_id(id: &str) {
     }
 }
 
-/// The app on Windows until it quits (what the program returns), or none where it can't run (C++'s `runWin32`): no
+/// The app on Windows until it quits (what the program returns), or none where it can't run: no
 /// window class, no event, no timer. Its windows share the thread's loop: the root core's (the main window's, or the
 /// app's composition's without one) and each `Window`'s.
 fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
@@ -250,7 +250,7 @@ enum Step {
     Again,
 }
 
-/// The loop's state (C++'s `run` and `step`): the app's cores, which windows want a frame, which are busy.
+/// The loop's state: the app's cores, which windows want a frame, which are busy.
 struct Loop {
     windows: RefCell<AppWindows<Win32Window>>,
     need_frame: RefCell<HashMap<WindowId, bool>>,
@@ -306,7 +306,7 @@ impl Loop {
 
     /// The events gathered handed to the cores of their windows, the windows synced with their requests, then a
     /// frame of each window that wants one — the pause until the earliest is due the hosts' for work between
-    /// frames, and what comes meanwhile handled before it — (C++'s `step`, Linux's loops). Re-entered from a modal
+    /// frames, and what comes meanwhile handled before it — (Linux's loops). Re-entered from a modal
     /// loop while a step runs: nothing (the step going on finishes it).
     fn step(&self, shared: &Shared) -> Step {
         if self.done.get() {
@@ -395,7 +395,7 @@ impl Loop {
         Step::Again
     }
 
-    /// The app ended (C++'s `quit`): its windows closed, its tray icons gone, its state written. Once.
+    /// The app ended: its windows closed, its tray icons gone, its state written. Once.
     fn end(&self) {
         self.done.set(true);
         if !self.ended.get()
@@ -431,7 +431,7 @@ pub(crate) enum Route {
 }
 
 impl Shared {
-    /// Up to `timeout` for a message, a wake or the cores' deadline (C++'s `MsgWaitForMultipleObjectsEx`): a wake
+    /// Up to `timeout` for a message, a wake or the cores' deadline: a wake
     /// (the hosts', the deadline) to every window; Ctrl+C a quit.
     fn wait(&self, timeout: Option<Duration>) {
         let ready = self.event_loop().wait(timeout, now);

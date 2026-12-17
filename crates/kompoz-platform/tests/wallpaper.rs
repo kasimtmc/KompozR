@@ -1,4 +1,4 @@
-//! The wallpaper's colors (C++'s platform tests): KDE Plasma's config read, and the wallpaper followed as it
+//! The wallpaper's colors: KDE Plasma's config read, and the wallpaper followed as it
 //! changes, from a KDE config of the tests' own in a scratch config directory, changed as KConfig does; the desktop's
 //! services stopped at once while a big wallpaper's palette is still being worked out. One thread, in sequence.
 
