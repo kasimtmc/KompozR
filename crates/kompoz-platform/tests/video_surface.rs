@@ -180,6 +180,84 @@ fn crop_fills_an_upright_phones_screen() {
     set_playback_engine_factory(None);
 }
 
+/// (stage 19) The app of [`a_new_surface_shows_a_paused_videos_frame`]: the player kept, its surface shown only while
+/// `shown` (the page's surface leaving for picture-in-picture's and coming back).
+#[kompozable]
+fn PlayerWhile(slot: Slot, shown: MutableState<bool>) {
+    let state = remember_video_player_state();
+    *slot.borrow_mut() = Some(state.clone());
+    let opened = state.clone();
+    LaunchedEffect((), async move { opened.open_uri("a.mp4") });
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White),
+        content = move || {
+            if shown.get() {
+                VideoPlayerSurface(state.clone(), modifier = Modifier.fill_max_width().aspect_ratio(16.0 / 9.0));
+            }
+        },
+    );
+}
+
+/// (stage 19, a phone's finding) A decoder's frame shown, the video paused (no frame after it), the surface gone and
+/// made again — the page's after picture-in-picture —: the new surface shows the frame, not black until it plays.
+fn a_new_surface_shows_a_paused_videos_frame() {
+    use kompoz_graphics::video::{PlaneLayout, VideoColor, VideoPixelFormat};
+    let engine = TestEngine::with_video();
+    engine.install();
+    let slot: Slot = Rc::default();
+    let shown = mutable_state_of(true);
+    let config = AppConfig {
+        title: "KompozR video surface test".into(),
+        id: None,
+        width: Dp(360.0),
+        height: Dp(720.0),
+        image_disk_cache_bytes: 0,
+        args: vec!["test".into()],
+        single_instance: false,
+        gpu_priority: GpuPriority::Auto,
+        gpu_backend: Default::default(),
+        gpu_fallback: Default::default(),
+    };
+    let content = {
+        let (slot, shown) = (slot.clone(), shown.clone());
+        kompozable_lambda!(move || PlayerWhile(slot.clone(), shown.clone()))
+    };
+    let mut core = AppCore::new(HeadlessPlatform::new(), config, Rc::new(content));
+    assert!(core.start(), "the core starts");
+    for _ in 0..200 {
+        core.frame(None);
+        if slot.borrow().is_some() && !engine.sessions().is_empty() {
+            break;
+        }
+    }
+    let session = engine.last();
+    session.ready(10_000, 16, 9);
+    for _ in 0..20 {
+        core.frame(None);
+    }
+    // (the decoder's frame: 16 × 9 green pixels, the renderer converting them as it draws)
+    session.publish_video_frame(kompoz_graphics::video::GpuVideoFrame::from_planes(
+        16,
+        9,
+        VideoPixelFormat::Rgba8,
+        VideoColor::BT709,
+        GREEN.repeat(16 * 9),
+        vec![PlaneLayout { offset: 0, stride: 16 * 4 }],
+    ));
+    // (green as the renderer converts it: the transfer's rounding aside)
+    let green = |p: &Picture| {
+        let c = p.at(180, 100);
+        c[1] > 120 && c[0] < 60 && c[2] < 60
+    };
+    drawn_until(&mut core, "the frame in the page", green);
+    shown.set(false);
+    drawn_until(&mut core, "the surface gone", |p| p.is(180, 100, WHITE));
+    shown.set(true);
+    drawn_until(&mut core, "the frame in the surface made again", green);
+    drop(core);
+    set_playback_engine_factory(None);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -196,6 +274,7 @@ fn main() {
             an_upright_phones_fullscreen_keeps_the_pictures_shape,
         ),
         ("crop_fills_an_upright_phones_screen", crop_fills_an_upright_phones_screen),
+        ("a_new_surface_shows_a_paused_videos_frame", a_new_surface_shows_a_paused_videos_frame),
     ];
     let filters: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();

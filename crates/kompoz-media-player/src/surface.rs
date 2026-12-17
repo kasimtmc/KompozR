@@ -323,6 +323,12 @@ fn rememberFrames(output: Option<VideoOutput>) -> Rc<Frames> {
         };
         // (another output's generations start over)
         frames.seen.set(0);
+        // (stage 19) A surface new to the output starts with the picture showing now, taken by a surface before it
+        // or not: the page's surface again after picture-in-picture, a paused video's — no new frame would bring it.
+        if let Some((generation, frame)) = output.current_video() {
+            frames.seen.set(generation);
+            show_video(&frames, frame);
+        }
         loop {
             let seen = frames.seen.get();
             let generation = std::future::poll_fn(|cx| output.poll_change(seen, cx.waker())).await;

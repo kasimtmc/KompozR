@@ -247,6 +247,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   "/storage/emulated/0 ·  · Mounted" before).
 - Android: the app's id (`app_id()`: the secret store's default service, a later launch's first argument) is its
   package name, not the process's program, `app_process64`.
+- A paused video's picture shows again in a surface made anew (the page's after picture-in-picture: black before,
+  until it played): the video output keeps the decoder's frame showing now for it.
 
 ### Notifications and long jobs
 

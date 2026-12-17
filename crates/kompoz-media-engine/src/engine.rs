@@ -425,8 +425,10 @@ struct OutputSlot {
     /// (stage 18) The look of the video effects (their colours baked into a table) applied after the transform.
     look: Option<kompoz_graphics::video::VideoLook>,
     resolved: Option<(kompoz_graphics::video::ColorTransfer, Option<Arc<kompoz_graphics::video::VideoLut>>)>,
-    /// The decoder's frame handed last, while a surface still holds it (shown again when the transform changes).
-    last_video: std::sync::Weak<GpuVideoFrame>,
+    /// The decoder's frame handed last: the picture showing now (shown again when the transform changes; (stage 19)
+    /// kept, so that a surface made anew while the video is paused — the page's again after picture-in-picture —
+    /// shows it: no new frame would bring it). None once a frame in memory came or the picture went.
+    last_video: Option<Arc<GpuVideoFrame>>,
     /// The colors of the decoder's frame published last (stage 17 V7: media3's `Format.colorInfo`).
     color: Option<kompoz_graphics::video::VideoColor>,
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
@@ -468,12 +470,13 @@ impl VideoOutput {
     }
 
     /// Shows a decoder's frame next (any thread), converted by the renderer on the GPU as it draws it; its buffer
-    /// goes back to the decoder once no renderer needs it (a frame not taken yet is replaced: dropped at once).
+    /// goes back to the decoder once no renderer needs it and a newer frame (or none: the picture gone) took its
+    /// place as the one showing now (a frame not taken yet is replaced).
     pub fn publish_video(&self, frame: Arc<GpuVideoFrame>) {
         {
             let mut s = self.0.lock();
             s.color = Some(frame.color);
-            s.last_video = Arc::downgrade(&frame);
+            s.last_video = Some(frame.clone());
         }
         self.show(frame, false);
     }
@@ -499,7 +502,7 @@ impl VideoOutput {
         let last = {
             let mut s = self.0.lock();
             s.sink = sink;
-            s.last_video.upgrade()
+            s.last_video.clone()
         };
         if let Some(frame) = last {
             self.show(frame, false);
@@ -521,7 +524,7 @@ impl VideoOutput {
             }
             s.transform = transform;
             s.resolved = None;
-            s.last_video.upgrade()
+            s.last_video.clone()
         };
         if let Some(frame) = again {
             self.show(frame, true);
@@ -545,7 +548,7 @@ impl VideoOutput {
 
     /// The frame showing now handed again (drawn again: what it is drawn through changed).
     pub fn show_again(&self) {
-        let again = self.0.lock().last_video.upgrade();
+        let again = self.0.lock().last_video.clone();
         if let Some(frame) = again {
             self.show(frame, true);
         }
@@ -608,6 +611,10 @@ impl VideoOutput {
     fn hand(&self, change: OutputChange) {
         let waker = {
             let mut s = self.0.lock();
+            if !matches!(change, OutputChange::Video(_)) {
+                // (no decoder's frame showing now: a frame in memory is, or nothing)
+                s.last_video = None;
+            }
             s.change = Some(change);
             s.generation += 1;
             s.waker.take()
@@ -655,6 +662,17 @@ impl VideoOutput {
             frame.set_lut(lut);
         }
         change
+    }
+
+    /// (stage 19) The decoder's frame showing now, taken or not, with the generation it came at (none: none showing,
+    /// or a frame in memory): what a surface made anew starts with — the page's again after picture-in-picture, a
+    /// paused video's, which no new frame would bring.
+    pub fn current_video(&self) -> Option<(u64, Arc<GpuVideoFrame>)> {
+        let mut s = self.0.lock();
+        let frame = s.last_video.clone()?;
+        let lut = VideoOutput::lut_for(&mut s, frame.color.transfer, frame.content_peak(1000.0));
+        frame.set_lut(lut);
+        Some((s.generation, frame))
     }
 }
 
@@ -1054,6 +1072,41 @@ mod tests {
             Some(OutputChange::Video(f)) => assert!(Arc::ptr_eq(&f, &got.lock()[1])),
             _ => panic!("the last frame back to the output"),
         }
+    }
+
+    /// (stage 19) The decoder's frame showing now stays there after it was taken and its surface let it go: a
+    /// surface made anew while the video is paused (the page's after picture-in-picture) starts with it.
+    #[test]
+    fn the_frame_showing_now_is_kept_for_a_new_surface() {
+        use kompoz_graphics::video::{PlaneLayout, VideoPixelFormat};
+        let frame = |v: u8| {
+            Arc::new(GpuVideoFrame::from_planes(
+                2,
+                2,
+                VideoPixelFormat::Gray8,
+                kompoz_graphics::video::VideoColor::BT709,
+                vec![v; 4],
+                vec![PlaneLayout { offset: 0, stride: 2 }],
+            ))
+        };
+        let output = VideoOutput::new();
+        assert!(output.current_video().is_none());
+        output.publish_video(frame(1));
+        output.publish_video(frame(2));
+        // (taken by a surface, which then goes: nothing else holds it)
+        let Some(OutputChange::Video(taken)) = output.take_change() else { panic!("the frame") };
+        let weak = Arc::downgrade(&taken);
+        drop(taken);
+        let (generation, kept) = output.current_video().expect("the frame showing now");
+        assert_eq!(generation, output.generation());
+        assert!(Arc::ptr_eq(&kept, &weak.upgrade().expect("kept")));
+        drop(kept);
+        // A frame in memory, or the picture gone: none kept (its buffer back to the decoder).
+        output.publish(VideoFrame::new(1, 1, vec![0; 4]));
+        assert!(output.current_video().is_none() && weak.upgrade().is_none());
+        output.publish_video(frame(3));
+        output.clear();
+        assert!(output.current_video().is_none());
     }
 
     fn track(r#type: TrackType, playable: bool, mime: &str) -> MediaTrack {
