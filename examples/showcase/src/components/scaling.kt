@@ -1,6 +1,7 @@
 // Components screen: smooth scaling (stage 19 WP-N, WP-N2) — values between a floor and a ceiling by the window's
 // width, a row's overflow (wrap, a menu, scrolling, hiding by priority), lines kept readable, the window's least size
-// the app found by itself and a navigation that glides as it changes form.
+// the app found by itself, a navigation that glides as it changes form, and texts whose height glides as they wrap
+// differently (SmoothText, WP-T).
 
 // A row of actions in a box whose width the slider sets: what doesn't fit wraps, goes into a menu, scrolls or is
 // hidden (the lowest priority first); nothing is cut. The text above it grows with the window (fluid), never under
@@ -44,6 +45,29 @@ fun SmoothScalingSection() {
              else "En küçük pencere henüz bulunmadı",
              color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         SmoothNavigationDemo()
+        SmoothTextDemo()
+    }
+}
+
+// A status that grows to more lines and back under SmoothText: its height glides and the box below moves with it;
+// with the crossfade its words fade into each other too.
+@Kompozable
+fun SmoothTextDemo() {
+    val cs = MaterialTheme.colorScheme
+    var long by remember { mutableStateOf(false) }
+    var crossfade by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Switch(checked = long, onCheckedChange = { long = it }, modifier = Modifier.testTag("smooth-text-long"))
+        Text("Uzun durum", style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = crossfade, onCheckedChange = { crossfade = it })
+        Text("Geçişli", style = MaterialTheme.typography.bodyMedium)
+    }
+    Column(modifier = Modifier.fillMaxWidth(0.6f).background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)).padding(12.dp)) {
+        SmoothText(if (crossfade) TextTransitionDefaults.crossfade() else TextTransitionDefaults.standard()) {
+            Text(if (long) "Eşitleniyor · 128 öğeden 37'si gönderildi · bağlantı yavaş, biraz sürebilir" else "Eşitlendi",
+                 style = MaterialTheme.typography.bodyMedium)
+        }
+        Box(modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(24.dp).background(cs.primaryContainer, RoundedCornerShape(6.dp)))
     }
 }
 
