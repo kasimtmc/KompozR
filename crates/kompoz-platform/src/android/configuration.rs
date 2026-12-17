@@ -148,7 +148,7 @@ fn language_of(tag: &str) -> String {
     if language == "und" { String::new() } else { language }
 }
 
-/// The file an option is read from in the app's files (C++'s): its name in lower case, '-' for '_'
+/// The file an option is read from in the app's files: its name in lower case, '-' for '_'
 /// (`KOMPOZ_SCRIPT`: `kompoz-script`), written with `adb shell run-as <app> …`, or into the app's external files
 /// where run-as is refused.
 pub fn option_file(name: &str) -> String {

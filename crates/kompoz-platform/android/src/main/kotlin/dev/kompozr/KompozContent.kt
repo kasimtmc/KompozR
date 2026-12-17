@@ -15,7 +15,7 @@ import java.net.URL
 import java.nio.IntBuffer
 
 /**
- * What a KompozR app reads from the network and other apps (C++'s KompozInput images): an http(s) URL's body
+ * What a KompozR app reads from the network and other apps: an http(s) URL's body
  * through HttpURLConnection, a `content://` URI's bytes through the ContentResolver, and the pictures our decoders
  * lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
  * loader's), attached to the VM; the app's context is the application's, kept as the first activity is created.

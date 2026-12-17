@@ -41,7 +41,7 @@ internal class KompozAudioEffects(private val session: Long) : BaseAudioProcesso
         return inputAudioFormat
     }
 
-    // The buffer last handed out: ExoPlayer may give it back as the next input (C++ Kompoz saw it), and
+    // The buffer last handed out: ExoPlayer may give it back as the next input, and
     // replaceOutputBuffer would clear it under the samples (or `put` it into itself): then it is copied first.
     private var lastOutput: ByteBuffer? = null
     private var scratch: ByteBuffer = ByteBuffer.allocateDirect(0)

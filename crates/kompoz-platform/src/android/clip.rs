@@ -1,5 +1,5 @@
-//! Clips as they cross to KompozClipboard and KompozDragAndDrop and back (C++'s `clipParts`, one byte array where
-//! C++ had `byte[][]`, little-endian): an entry of the app's, each item's representations with their bytes, for a
+//! Clips as they cross to KompozClipboard and KompozDragAndDrop and back (one byte array, not a
+//! `byte[][]`, little-endian): an entry of the app's, each item's representations with their bytes, for a
 //! ClipData of the system's (text, HTML, URIs, and the app's own types, which Android's items can't hold: carried
 //! in the item's Intent); and another app's clip described without being read (its ClipDescription: its MIME types,
 //! whether it is sensitive — `ClipDescription.EXTRA_IS_SENSITIVE` — and its time stamp), read as the app asks for a

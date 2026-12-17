@@ -16,7 +16,7 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * The activity a KompozR app runs in (C++ Kompoz's KompozActivity): it loads the app's library (the Rust app,
+ * The activity a KompozR app runs in: it loads the app's library (the Rust app,
  * whose `android_app!` registers the natives below as it loads; [KompozRuntime]), shows a [KompozView] drawn edge to edge
  * ([KompozInsets]), and tells the app its lifecycle, its configuration (kept across every configuration change: the
  * manifest's `configChanges`, the density's too), the display's refresh rate and the time zone as they change, the

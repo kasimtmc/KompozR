@@ -8,7 +8,7 @@
 //! (`accessibilityChanged`) until it asks again; it asks at most every 100 ms (Compose's
 //! SendRecurringAccessibilityEventsIntervalMillis), and only while accessibility or content capture is on. Each ask
 //! builds the tree from the host there and then (the UI thread holds the host: no waiting for a frame to publish
-//! it, C++'s sleep not copied) and gives back the tree, and the events since the tree last told. A node's info
+//! it) and gives back the tree, and the events since the tree last told. A node's info
 //! comes from KompozAccessibility's copy of the last tree, asked for again whenever it is stale; while the app is
 //! busy (Java calling back into a native call of ours) an ask is answered with nothing and the copy kept.
 //!

@@ -2,7 +2,7 @@
 //! state): the host's state goes into the activity's Bundle when it is small, and into a file of the app's own when
 //! it isn't, the Bundle then holding only which file. A Bundle travels through a binder transaction, whose buffer
 //! (about 1 MB) is the process's, shared with everything else in flight: a state much larger fails the save with
-//! `TransactionTooLargeException` (C++ Kompoz had no guard, Compose has none: the app crashes); Google's advice is to
+//! `TransactionTooLargeException` (Compose has no guard: the app crashes); Google's advice is to
 //! keep it to tens of kilobytes. Pure file work: tested on the host.
 
 use std::path::{Path, PathBuf};

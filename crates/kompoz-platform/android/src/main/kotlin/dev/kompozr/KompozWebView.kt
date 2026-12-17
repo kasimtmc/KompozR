@@ -37,8 +37,7 @@ import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
 
 /**
- * A WebView composable's page (kompoz-platform's android::webview is its native side; C++ Kompoz's
- * KompozWebView.java): an android.webkit.WebView in the activity's window, laid out where the composable is (so that
+ * A WebView composable's page (kompoz-platform's android::webview is its native side): an android.webkit.WebView in the activity's window, laid out where the composable is (so that
  * its keyboard, selection handles and popups come where the page is shown), but drawing into an ImageReader's surface
  * instead of the screen: each frame goes to native code, which KompozR draws as any other content (clipped, drawn
  * over). It takes no touches of its own (what KompozR shows over it takes them): KompozR hands it the pointer when its

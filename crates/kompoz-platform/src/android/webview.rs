@@ -1,4 +1,4 @@
-//! The WebView's engine on Android (C++ Kompoz's android_webview.cpp): KompozWebView (a Kotlin class of this crate's
+//! The WebView's engine on Android: KompozWebView (a Kotlin class of this crate's
 //! `android/` module), an android.webkit.WebView in the activity's window drawing into an ImageReader, its frames
 //! copied into the WebView's image; pointer events handed to it by KompozR (a mouse's hover too, as Android's hover
 //! events: the page's CSS `:hover` and its cursor follow it), its keys and keyboard its own while its composable has

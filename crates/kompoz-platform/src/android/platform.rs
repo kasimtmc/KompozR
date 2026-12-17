@@ -1,4 +1,4 @@
-//! The app core's platform on Android (C++'s `AndroidPlatform : Platform`): the view's window to draw into with
+//! The app core's platform on Android: the view's window to draw into with
 //! Vulkan, its size, the activity's configuration as the metrics, the options from the app's files, logcat, the
 //! monotonic clock (System.nanoTime's, MotionEvent's and the choreographer's), the host's waker (the looper's
 //! eventfd), the state saved before a process death given back to the host as it starts; the input devices as the

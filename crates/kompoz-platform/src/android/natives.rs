@@ -1,5 +1,4 @@
-//! Where Java and the system call KompozR (C++'s `Java_dev_kompoz_*` exports and its looper and choreographer
-//! callbacks): `JNI_OnLoad`'s work ([`on_load`]: the natives registered with `RegisterNatives`, the log and the panic
+//! Where Java and the system call KompozR: `JNI_OnLoad`'s work ([`on_load`]: the natives registered with `RegisterNatives`, the log and the panic
 //! hook set), KompozActivity's and KompozView's native methods, the looper's wake and timer, the choreographer's
 //! frames. Each catches a panic before it would unwind into Java or the system (which aborts the process without a
 //! word): logged by the hook, the app let go and its activity finished.

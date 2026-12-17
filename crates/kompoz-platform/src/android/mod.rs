@@ -1,4 +1,4 @@
-//! KompozR's platform on Android (C++'s platform/android): the app a library (`lib<app>.so`) that the app's
+//! KompozR's platform on Android: the app a library (`lib<app>.so`) that the app's
 //! activity loads — KompozActivity, a Kotlin class of this crate's `android/` Gradle module, its view a SurfaceView
 //! (KompozView) — and that registers its natives as it loads ([`android_app!`](crate::android_app): `JNI_OnLoad`).
 //! Java's main thread is the app's UI thread: the activity's lifecycle and configuration, the view's surface and
@@ -13,7 +13,7 @@
 //! (tag "kompoz"), panics too (each caught before it reaches Java: the activity finishes).
 //!
 //! Options (`KOMPOZ_SCRIPT`, `KOMPOZ_PROFILE`, …): Android gives an app no environment, so each is a file of its
-//! name in the app's files (`kompoz-script`), as C++'s:
+//! name in the app's files (`kompoz-script`):
 //!
 //! ```text
 //! adb shell run-as dev.kompozr.showcase sh -c "'echo \"wait 60;shot shot.png;quit\" > files/kompoz-script'"

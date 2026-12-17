@@ -16,7 +16,7 @@ import java.lang.ref.WeakReference
 import java.util.Locale
 
 /**
- * The system's file dialogs for KompozR's FileKit launchers (kompoz-filekit; C++'s KompozFiles.java), and the
+ * The system's file dialogs for KompozR's FileKit launchers (kompoz-filekit), and the
  * `content://` files they give read and written for native code. A dialog is shown from this activity (transparent,
  * declared in this library's manifest): it starts the system's document picker (the photo picker for images and
  * videos on Android 13+), hands what was chosen to native code and finishes — the app's activity is singleTask, and

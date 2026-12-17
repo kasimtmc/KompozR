@@ -9,7 +9,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 
 /**
- * Back for a KompozR app (C++'s KompozInput back, androidx's OnBackPressedDispatcher and activity-compose's
+ * Back for a KompozR app (androidx's OnBackPressedDispatcher and activity-compose's
  * PredictiveBackHandler): below Android 13 the back key comes as the activity's `onBackPressed`; from 13 the
  * app's callback is registered only while something in it takes back (a popup, a dialog, a BackHandler: the app
  * says, [setEnabled]), so that otherwise the system goes back itself, leaving the app with its own animation; from

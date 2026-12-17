@@ -1,4 +1,4 @@
-//! What the input method is told and what it does, in KompozR's terms (C++'s `android_ime` mapping and Compose's
+//! What the input method is told and what it does, in KompozR's terms (Compose's
 //! `EditorInfo.update`, `RecordingInputConnection`): a field's [`ImeOptions`] as `EditorInfo`'s input type, IME
 //! options, private options and hint locales ([`EditorConfig`]); an editor action back as Compose's [`ImeAction`];
 //! the field's state in Java's UTF-16 offsets and back ([`Utf16State`]); a batch of the input connection's edits
@@ -6,7 +6,7 @@
 //! host's [`EditCommand`]s, each converted against the text as the edits before it left it (UTF-8 bytes, whole
 //! characters).
 //!
-//! KompozIme's Editable is the input method's source of truth (Compose's and C++'s model): it answers the input
+//! KompozIme's Editable is the input method's source of truth (Compose's model): it answers the input
 //! method at once (the text around the caret, the extracted text), and each batch of edits comes here with what it
 //! left. The field takes the edits as commands (its filters and transformations run); where it ends up elsewhere,
 //! the Editable is told again. Pure: tested on the host.

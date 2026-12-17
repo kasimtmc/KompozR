@@ -34,7 +34,7 @@ import java.util.concurrent.Executor
 import java.util.function.IntConsumer
 
 /**
- * The input method's side of a KompozR app (C++ Kompoz's KompozInput IME, Compose's TextInputServiceAndroid and
+ * The input method's side of a KompozR app (Compose's TextInputServiceAndroid and
  * CursorAnchorInfoController): the focused text field's session as the app shows it — its text, selection and
  * composition in an [Editable] (the input method's source of truth: what it reads, what it edits, at once), its
  * `EditorInfo` (input type, IME options, private options, hint locales, content types, stylus handwriting: the

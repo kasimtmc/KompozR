@@ -1,4 +1,4 @@
-//! Android's input as KompozR's events (C++'s `motion` and `key`, grown to Compose's `MotionEventAdapter`): a
+//! Android's input as KompozR's events (as Compose's `MotionEventAdapter`): a
 //! `MotionEvent` as KompozView passes it — every pointer with its tool, position and pressure, the positions each
 //! passed through since the last event (its historical samples, batched by Android: they go to the host with the
 //! move that ends them, for velocity trackers), the buttons, the wheel and a touchpad's gestures — and a `KeyEvent`
@@ -657,7 +657,7 @@ mod tests {
             key_events(66, false, 0, 0, "", 3)[0],
             Event::KeyUp { key: Key::Enter, code_point: 0, modifiers: none, time: 3, from_soft_keyboard: false }
         );
-        // Every key code is Compose's key: those C++ left out too (the media keys, the numpad, the F keys past 12).
+        // Every key code is Compose's key: the media keys, the numpad, the F keys past 12 too.
         assert_eq!(
             key_events(85, true, 0, 0, "", 3)[0],
             Event::KeyDown {

@@ -1,4 +1,4 @@
-//! The app as it runs on Android's UI thread (C++'s `AndroidPlatform`'s side that Java calls): made as the activity
+//! The app as it runs on Android's UI thread: made as the activity
 //! is created, its core started with the view's first surface (it has a window to open then), the activity's events
 //! handed to the core as they come, its frames on the display's beat (`AChoreographer`: one posted at a time), work
 //! from other threads and a coroutine's delay waking the UI thread's looper (an eventfd, a timerfd), the window the
@@ -74,7 +74,7 @@ pub(super) struct Created<'a> {
     pub env: Env<'a>,
 }
 
-/// The app of the activity now (C++'s gApp). Its fields drop in order: the core (the GPU device with it) before the
+/// The app of the activity now. Its fields drop in order: the core (the GPU device with it) before the
 /// window it drew into, the looper's watches before the descriptors they watch.
 pub(super) struct Running {
     core: AppCore<AndroidPlatform>,
@@ -540,7 +540,7 @@ impl Running {
         saved
     }
 
-    /// The display's beat (C++'s `frame`): a frame, unless there is nothing to show it on; then a wake due before
+    /// The display's beat: a frame, unless there is nothing to show it on; then a wake due before
     /// the next beat taken in it (a timer would make it the one after), else the timer armed for it. Whether what is
     /// left until the next beat is for [`idle`](Self::idle).
     pub fn frame(&mut self, frame_time: i64) -> bool {
