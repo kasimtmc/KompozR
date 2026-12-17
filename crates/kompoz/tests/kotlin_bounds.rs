@@ -3,7 +3,9 @@
 //! between), `LookaheadScope { Box(Modifier.animateBounds(this@LookaheadScope)) }` with a `BoundsTransform { initial,
 //! target -> spring() }` (a fun interface's SAM constructor), `LookaheadAnimationVisualDebugging { }` and
 //! `CustomizedLookaheadAnimationVisualDebugging(color) { }`; and in a `.kt` file (kompoz_file!) the same growing and
-//! gliding. The same behaviour crates/kompoz-animation/tests/bounds.rs checks in Rust.
+//! gliding. And KompozR's own smooth text transitions (`SmoothText { }`, `TextTransitionDefaults`, `TextTransition(…)`,
+//! `Modifier.animateContentHeight()`). The same behaviour crates/kompoz-animation/tests/bounds.rs and
+//! crates/kompoz-foundation/tests/text_transition.rs check in Rust.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -102,6 +104,44 @@ fn animate_bounds_as_compose_writes_it() {
     assert!(!rule.draw().stroke_colors.contains(&Color::Green));
 }
 
+// ---- SmoothText, animateContentHeight ----------------------------------------------------------------------------
+
+kompoz! {
+    @Kompozable
+    fun Status(long: Boolean, crossfade: Boolean) {
+        val fade = TextTransition(fadeAnimationSpec = TextTransitionDefaults.fadeAnimationSpec())
+        SmoothText(if (crossfade) fade else TextTransitionDefaults.standard()) {
+            Column {
+                // (16 sp, 8 px a character in 80 px: three lines when long)
+                BasicText(if (long) "bir iki üç dört beş altı yedi" else "kısa", Modifier.width(80.dp).testTag("durum"), style = TextStyle(fontSize = 16.sp))
+                Box(Modifier.testTag("alttaki").animateContentHeight(tween(160, easing = LinearEasing), Alignment.Bottom)) {
+                    Box(Modifier.size(10.dp, if (long) 30.dp else 10.dp))
+                }
+            }
+        }
+    }
+}
+
+fn smooth_text_as_kompozr_writes_it() {
+    for crossfade in [false, true] {
+        let long = mutable_state_of(false);
+        let l = long.clone();
+        let rule = KompozTestRule::new(kompozable_lambda!(move || Status(l.get(), crossfade)));
+        assert_eq!(bounds(&rule, "durum").height(), 20.0);
+        rule.main_clock().set_auto_advance(false);
+        long.set(true);
+        rule.advance_time_by(64);
+        let mid = bounds(&rule, "durum").height();
+        assert!(mid > 20.0 && mid < 60.0, "{mid}");
+        assert_eq!(bounds(&rule, "alttaki").top, mid);
+        let grown = bounds(&rule, "alttaki").height();
+        assert!(grown > 10.0 && grown < 30.0, "{grown}");
+        common::settle(&rule);
+        assert_eq!(bounds(&rule, "durum").height(), 60.0);
+        assert_eq!(bounds(&rule, "alttaki").height(), 30.0);
+    }
+}
+
 // ---- kompoz_file! -------------------------------------------------------------------------------------------------
 
 kompoz_file!("tests/kt/bounds.kt");
@@ -138,5 +178,6 @@ fn growing_and_gliding_in_a_kt_file() {
 tests!(
     animate_content_size_as_compose_writes_it,
     animate_bounds_as_compose_writes_it,
+    smooth_text_as_kompozr_writes_it,
     growing_and_gliding_in_a_kt_file
 );

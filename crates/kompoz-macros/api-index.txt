@@ -2094,6 +2094,7 @@ kompoz-material3/navigation_bar kompozable NavigationBarSample - crates/kompoz-m
 * super NewInstanceFactory - ViewModelProviderFactory
 * kompozable NewLineButtonSnackbar rrrrrr crates/kompoz-material3/src/snackbar.rs
 * super NewScrollbarAdapterAsOld - OldScrollbarAdapter
+* super NewestSizePolicy - MeasurePolicy
 * super NoApproach - SnapLayoutInfoProvider
 * super NoConfig - VectorConfig
 * super NoGpu - FrameRenderer
@@ -2998,6 +2999,7 @@ kompoz-material3/lists kompozable SingleSelectionSegmentedListItemSample - crate
 * super SingleWindowApplicationScope - FrameWindowScope
 kompoz/kotlin_ported fn Size2 dd crates/kompoz/tests/kotlin_ported.rs
 * super SizeAnimationModifierElement - ModifierNodeElement
+* super SizeAnimationModifierNode - DrawModifierNode
 * super SizeAnimationModifierNode - LayoutModifierNode
 * super SizeAnimationModifierNode - ModifierNode
 * super SizeElement - ModifierNodeElement
@@ -3049,6 +3051,8 @@ kompoz-runtime/macros lambdas Slotted 3/1:top:f0,2:bottom:f0 crates/kompoz-runti
 * fn SmoothScalingPolicy dddddddddddd crates/kompoz-scaling/src/policy.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs
 guide-examples/layout lambdas SmoothShell 1/0:on_add:F0 docs/guide/examples/rs/layout/smooth_shell.rs
+* kompozable SmoothText dr crates/kompoz-foundation/src/text/text_transition.rs
+* lambdas SmoothText 2/1:content:F0 crates/kompoz-foundation/src/text/text_transition.rs
 * kompozable Snackbar dddddddddr crates/kompoz-material3/src/snackbar.rs
 * lambdas Snackbar 10/9:content:F0 crates/kompoz-material3/src/snackbar.rs
 * super SnackbarData - KtClassOf
@@ -3251,6 +3255,7 @@ kompoz-material3/swipe_pull kompozable SwipeToDismissListItems - crates/kompoz-m
 * kompozable SwitchImpl rrrrrrrrrrrr crates/kompoz-material3/src/switch.rs
 * kompozable SwitchableDateEntryContent rrrrrrrrrrr crates/kompoz-material3/src/date_picker.rs
 * kompozable SwitchableDateEntryContent rrrrrrrrrrrrrr crates/kompoz-material3/src/date_range_picker.rs
+guide-examples/text_input kompozable SyncStatus rrr docs/guide/examples/rs/text_input/smooth.rs
 * kompozable Tab rrdddddr crates/kompoz-material3/src/tab.rs
 * lambdas Tab 8/1:on_click:F0,7:content:F0 crates/kompoz-material3/src/tab.rs
 * kompozable TabBaselineLayout rr crates/kompoz-material3/src/tab.rs
@@ -3316,6 +3321,7 @@ kompoz-material3/tabs kompozable TextAndIconTabs - crates/kompoz-material3/tests
 * kompozable TextContextMenuArea rrrr crates/kompoz-foundation/src/text/context_menu_area.rs
 * lambdas TextContextMenuArea 4/1:items:V0 crates/kompoz-foundation/src/text/context_menu_area.rs
 * super TextContextMenuSession - KtClassOf
+* kompozable TextCrossfade rrrr crates/kompoz-foundation/src/text/text_transition.rs
 * super TextEditorState - KtClassOf
 * kompozable TextField rddddddddddddddddddddddddd crates/kompoz-material3/src/text_field.rs
 * fn TextFieldColors rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr crates/kompoz-material3/src/text_field_defaults.rs
@@ -3407,6 +3413,7 @@ kompoz-material3/tabs kompozable TextAndIconTabs - crates/kompoz-material3/tests
 kompoz-material3/tabs kompozable TextTabs - crates/kompoz-material3/tests/tabs.rs
 * lambdas TextToastAction 2/1:on_click:F1 crates/kompoz-sonner/src/state.rs
 * super TextToolbar - KtClassOf
+* fn TextTransition dd crates/kompoz-foundation/src/text/text_transition.rs
 guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
 kompoz-material3/menus kompozable ThreeItemMenu rr crates/kompoz-material3/tests/menus.rs
 kompoz-material3/lists kompozable ThreeLineListItemWithExtendedSupporting - crates/kompoz-material3/tests/lists.rs
@@ -3847,6 +3854,7 @@ kompoz-runtime/macros method add rd crates/kompoz-runtime/tests/macros.rs Steps
 * method animate_color rrrd crates/kompoz-animation/src/infinite_transition.rs InfiniteTransition
 * method-lambdas animate_color 3/0:transition_spec:v1,2:target_value_by_state:v1 crates/kompoz-animation/src/transition.rs Transition
 * kompozable animate_color_as_state rddd crates/kompoz-animation/src/animate_as_state.rs
+* method animate_content_height dd crates/kompoz-animation/src/content_size.rs Modifier as ContentSizeModifiers
 * method animate_content_size ddd crates/kompoz-animation/src/content_size.rs Modifier as ContentSizeModifiers
 * method animate_content_size_top_start dd crates/kompoz-animation/src/content_size.rs Modifier as ContentSizeModifiers
 * method animate_decay rdd crates/kompoz-animation/src/suspend.rs AnimationState

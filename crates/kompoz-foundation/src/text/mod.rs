@@ -7,7 +7,9 @@
 //! ([`long_press_text_drag_observer`]), the data of text context menus ([`context_menu`]) and text's pointer icon;
 //! text input: the state-based field's model ([`input`]), what both field engines share — the keyboard a field asks
 //! for ([`KeyboardOptions`]) and its actions ([`KeyboardActions`]), what keys do ([`KeyCommand`], [`KeyMapping`],
-//! [`platform_default_key_mapping`]), dead keys ([`DeadKeyCombiner`]) and typed key events ([`is_typed_event`]).
+//! [`platform_default_key_mapping`]), dead keys ([`DeadKeyCombiner`]) and typed key events ([`is_typed_event`]);
+//! and KompozR's own smooth text transitions ([`SmoothText`], [`TextTransition`]: a text's height gliding as it
+//! wraps differently, its words maybe crossfading).
 
 mod auto_size;
 mod autofill_highlight;
@@ -39,6 +41,7 @@ pub mod text_field_scroll;
 pub mod text_field_scroll_state;
 pub(crate) mod text_field_size;
 pub mod text_layout_result_proxy;
+mod text_transition;
 pub mod undo_manager;
 pub mod validating_offset_mapping;
 
@@ -80,3 +83,4 @@ pub use text_field_scroll_state::{
     TextFieldScrollState, remember_text_field_horizontal_scroll_state, remember_text_field_scroll_state,
     remember_text_field_vertical_scroll_state,
 };
+pub use text_transition::{LocalTextTransition, SmoothText, TextTransition, TextTransitionDefaults};

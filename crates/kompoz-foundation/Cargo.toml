@@ -144,6 +144,11 @@ harness = false
 name = "style"
 harness = false
 
+# (stage 19) KompozR's own smooth text transitions: SmoothText, TextTransition.
+[[test]]
+name = "text_transition"
+harness = false
+
 # (stage 17 A1) AndroidExternalSurface and AndroidEmbeddedExternalSurface on an engine of the test's.
 [[test]]
 name = "external_surface"
