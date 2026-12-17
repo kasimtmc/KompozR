@@ -19,7 +19,8 @@
 //!                                    # "uris" when a scheme is among the types, "files" otherwise, none without types
 //! mpv = true                         # libmpv shipped with it (AppImage, Flatpak) and needed by its packages (deb,
 //!                                    # rpm, AUR); default: whether its program loads libmpv (kompoz-mpv's player)
-//! maintainer = "Name <mail@example.com>"  # the deb's and rpm's packager (default: the developer)
+//! maintainer = "Name <mail@example.com>"  # the deb's and rpm's packager (default: the crate's first author with
+//!                                    # an address, else the developer: Debian's tools want an address)
 //! ```
 //!
 //! The same table is what `cargo xtask new` writes, so a new app packages as the showcase does. The running app takes
@@ -274,7 +275,8 @@ fn from_metadata(p: &Json, target_dir: PathBuf, in_kompozr: bool, bin: Option<&s
         mime_types,
         opens,
         mpv,
-        maintainer: meta("maintainer"),
+        maintainer: meta("maintainer")
+            .or_else(|| p.get("authors").strings().into_iter().find(|a| a.contains('<') && a.ends_with('>'))),
         package,
     })
 }

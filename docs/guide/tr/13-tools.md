@@ -121,6 +121,8 @@ opens = "uris"   # Exec=my-app %U; "files": %F (türler arasında bir şema yoks
 
 libmpv ile oynatan bir uygulama (`kompoz::mpv`) onu AppImage'ında ve Flatpak'ında, masaüstünde olmayan gereksinimleriyle birlikte programının yanında taşır (`lib/<paket>/mpv/`, KompozR önce onu yükler); .deb, .rpm ve AUR paketi sistemin libmpv'sine bağlıdır (bildirimdeki `mpv = true` ya da `false` programın söylediğinin yerine geçer).
 
+Paketler dağıtımların denetleyicilerinin istediği gibi yapılır: program sembol tablosundan arındırılır (iyileştirilmiş bir derlemenin; `--profile dev` derlemesininki derlendiği gibi kalır), kılavuz sayfası, .deb'in Debian telif dosyası ile değişiklik günlüğü, .rpm'in grubu ile değişiklik günlüğü. Bakımcıları bildirimdeki `maintainer = "Ad <posta@example.com>"`'dır (yoksa crate'in adresi olan ilk yazarı): Debian'ın araçları bir adres ister. lintian ve rpmlint kuruluysa `--check` onları .deb (lintian'ın Debian profili) ve .rpm üzerinde çalıştırır, hataları denetimi başarısız kılar; işaretledikleri şeylerden hata değil seçim olanlar paketlerin kendisinde söylenir (.deb'in lintian istisnaları, .rpm'in spec'inin yanındaki rpmlint süzgeçleri).
+
 Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz: bir mağazada yayımlamadan önce kendi kimliğinizle imzalayın.
 
 ## Ölçüm ve betikler

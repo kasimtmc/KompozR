@@ -121,6 +121,8 @@ opens = "uris"   # Exec=my-app %U; "files": %F (the default without a scheme amo
 
 An app that plays with libmpv (`kompoz::mpv`) ships it in its AppImage and Flatpak, with the libraries it needs that a desktop doesn't have, beside its program (`lib/<package>/mpv/`, which KompozR loads first); the .deb, .rpm and AUR package depend on the system's (`mpv = true` or `false` in the manifest overrides what the program says).
 
+They are made as the distributions' linters want them: the program stripped of its symbol table (an optimized build's; a `--profile dev` build's is kept as built), its manual page, the .deb's Debian copyright and changelog, the .rpm's group and changelog. Their maintainer is the manifest's `maintainer = "Name <mail@example.com>"` (else the crate's first author with an address): Debian's tools want an address. Where lintian and rpmlint are installed, `--check` runs them on the .deb (lintian's Debian profile) and the .rpm, and their errors fail it; what they flag that is a choice, not a fault, is said in the packages themselves (the .deb's lintian overrides, the .rpm's rpmlint filters beside its spec).
+
 No package is signed with a developer's identity: sign them with yours before publishing them in a store.
 
 ## Profiling and scripts
