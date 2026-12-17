@@ -76,10 +76,15 @@ fun ListStatus(state: LazyListState) {
         snapshotFlow { state.firstVisibleItemIndex / 50 }.collect { sections++ }
     }
     Row(modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        // isScrollInProgress: while dragged, flung or animated.
-        Text("İlk görünen öğe: $first · bölüm değişimi: ${sections - 1}${if (state.isScrollInProgress) " · kayıyor" else ""}",
-             modifier = traced(Modifier.weight(1f)), color = MaterialTheme.colorScheme.onSurfaceVariant,
-             style = MaterialTheme.typography.bodyMedium)
+        Column(modifier = Modifier.weight(1f)) {
+            Text("İlk görünen öğe: $first · bölüm değişimi: ${sections - 1}",
+                 modifier = traced(Modifier), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                 style = MaterialTheme.typography.bodyMedium)
+            // isScrollInProgress: while dragged, flung or animated. A line of its own, always there, so the row's
+            // height doesn't change when scrolling starts or stops (the list below would jump).
+            Text(if (state.isScrollInProgress) "Kayma: kayıyor" else "Kayma: duruyor",
+                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
         // Animated: from far down it jumps close first, then glides (animateScrollToItem).
         TextButton(onClick = { scope.launch { state.animateScrollToItem(0) } }, enabled = first > 0) { Text("Başa dön") }
     }
