@@ -213,7 +213,7 @@ impl PagerDefaults {
     /// `PagerDefaults.pageNestedScrollConnection`): a drag inside a page while the pager is between two pages
     /// moves the pager back to a page first; a fling's scroll it can't take cancels the fling; what velocity an
     /// inner fling leaves along the pager doesn't go on to the pager's parents — and settles the pager when it is
-    /// between two pages (the C++ Kompoz's behaviour, kept: Compose's connection takes the velocity, so the pager
+    /// between two pages (KompozR's own behaviour: Compose's connection takes the velocity, so the pager
     /// then settles as if let go slowly).
     #[track_caller]
     pub fn page_nested_scroll_connection(
@@ -232,7 +232,7 @@ impl PagerDefaults {
     }
 }
 
-/// Compose's DefaultPagerNestedScrollConnection (its `onPostFling` the C++ Kompoz's: see
+/// Compose's DefaultPagerNestedScrollConnection (its `onPostFling` KompozR's own: see
 /// [`PagerDefaults::page_nested_scroll_connection`]).
 struct DefaultPagerNestedScrollConnection {
     state: PagerState,
@@ -297,7 +297,7 @@ impl NestedScrollConnection for DefaultPagerNestedScrollConnection {
 
     fn on_post_fling(&self, _consumed: Velocity, available: Velocity) -> FlingFuture<'_> {
         Box::pin(async move {
-            // The C++ Kompoz's behaviour (kept, user-requested): the pager, between two pages, settles with what
+            // KompozR's own behaviour (a deliberate choice): the pager, between two pages, settles with what
             // the inner fling left — flicked past a list's end, the page turns. Compose's connection only takes
             // the velocity (the pager then settles slowly, back to its page if not dragged past its threshold).
             let state = &self.state;

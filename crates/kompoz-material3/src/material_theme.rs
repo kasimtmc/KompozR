@@ -2,7 +2,7 @@
 //! scheme, shapes and a type scale (read as `MaterialTheme::color_scheme()`, …, Kotlin's `MaterialTheme.colorScheme`),
 //! the ripple as its indication, the text selection colors of its primary color and `body_large` as the text
 //! style; [`MaterialExpressiveTheme`] Material Expressive's (its light scheme and bouncing motion) where no
-//! Expressive theme is around. As the C++ Kompoz's (and Compose for desktop's Material theme), it also gives the
+//! Expressive theme is around. As Compose for desktop's Material theme, it also gives the
 //! scrollbars their colors from its scheme's `on_surface` ([`LocalScrollbarStyle`]: 12% at rest, 50% hovered).
 
 use crate::color_scheme::{ColorScheme, expressive_light_color_scheme, light_color_scheme};
@@ -183,7 +183,7 @@ pub(crate) fn remember_text_selection_colors(color_scheme: &ColorScheme) -> Text
 /// How opaque the selection's background is (Compose's internal `TextSelectionBackgroundOpacity`).
 pub(crate) const TextSelectionBackgroundOpacity: f32 = 0.4;
 
-/// The scrollbars in a scheme's `on_surface` (the C++ Kompoz's, and Compose for desktop's Material theme): 12% at
+/// The scrollbars in a scheme's `on_surface` (as Compose for desktop's Material theme): 12% at
 /// rest, 50% hovered; the rest as the style around has it.
 fn scrollbar_style(color_scheme: &ColorScheme) -> ScrollbarStyle {
     let on_surface: Color = color_scheme.on_surface;

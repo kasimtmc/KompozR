@@ -1,5 +1,5 @@
 //! A one-time code typed in boxes, a character each (a verification code, a PIN): [`OtpField`]. Compose has none —
-//! it is the C++ Kompoz's own (stage 16 C1), written as Compose's text fields are:
+//! it is KompozR's own (stage 16 C1), written as Compose's text fields are:
 //!
 //! ```text
 //! var code by remember { mutableStateOf("") }
@@ -35,7 +35,7 @@ fn code_of(text: &str, digits_only: bool, length: usize) -> String {
     text.chars()
         .filter(|&c| {
             let digit = c.is_ascii_digit();
-            // (Latin letters, and the letters of the scripts after Latin-1's symbols, as the C++ Kompoz takes them)
+            // (Latin letters, and the letters of the scripts after Latin-1's symbols)
             let letter =
                 c.is_ascii_alphabetic() || (('\u{C0}'..'\u{2000}').contains(&c) && c != '\u{D7}' && c != '\u{F7}');
             digit || (!digits_only && letter)
@@ -49,7 +49,7 @@ fn with_alpha(color: Color, alpha: f32) -> Color {
     named_args!(color.copy(alpha = alpha))
 }
 
-/// A one-time code typed in `length` boxes (KompozR's own, the C++ Kompoz's: see the [module](self)): `value` its
+/// A one-time code typed in `length` boxes (KompozR's own: see the [module](self)): `value` its
 /// characters so far, each edit given to `on_value_change`, the whole code to `on_complete` as the last box is filled.
 /// The characters in `text_style` (`None`: the theme's headline small, centered, in on-surface); 48 by 56 dp boxes 8
 /// dp apart, as wide as its boxes unless `modifier` says otherwise.

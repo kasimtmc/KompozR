@@ -1,6 +1,6 @@
 //! The keyboard following the finger past the end of what scrolls, as Compose's `Modifier.imeNestedScroll` (its
 //! WindowInsetsNestedScrollConnection for the bottom side), driving the platform's keyboard through the host's
-//! [`ImeController`] as C++'s did (the platform animates it to the end once let go).
+//! [`ImeController`] (the platform animates it to the end once let go).
 
 use kompoz_graphics::Offset;
 use kompoz_ui::input::{FlingFuture, NestedScrollConnection, NestedScrollNode, NestedScrollSource};

@@ -1,7 +1,7 @@
 //! The mouse wheel and a trackpad's pans on a scrollable, as Compose's MouseWheelScrollingLogic.kt,
 //! TrackpadScrollingLogic.kt, NonTouchScrollingLogic.kt and DifferentialVelocityTracker.kt, with the scroll
 //! configuration of Compose for desktop (DesktopScrollable.desktop.kt): a wheel's notch is 64 dp (Android's scroll
-//! factor, what the C++ Kompoz used); smooth: the first 6 dp at once, the rest at 1 dp a millisecond (at most
+//! factor); smooth: the first 6 dp at once, the rest at 1 dp a millisecond (at most
 //! 100 ms), notches meanwhile adding up; a precise wheel (a touchpad's or a free-spinning wheel's parts of
 //! notches) at once; the scroll counts as under way until no event came for 50 ms.
 
@@ -69,7 +69,7 @@ pub trait ScrollConfig: kompoz_runtime::kt::KtClassOf {
     fn with_wheel_scroll_amount(self: Rc<Self>, amount: WheelScrollAmount) -> Rc<dyn ScrollConfig>;
 }
 
-/// KompozR's wheel (the C++ Kompoz's, Compose for desktop's behaviour): a notch scrolls 64 dp, each axis (Android's
+/// KompozR's wheel (Compose for desktop's behaviour): a notch scrolls 64 dp, each axis (Android's
 /// scroll factor, as its AndroidConfig does) — as many lines' share of it as the system's notch scrolls (three
 /// lines are 64 dp), or the scrollable's size where a notch scrolls a page (Windows' settings); a precise wheel's
 /// parts of notches scroll at once (Compose for desktop's heuristic: not a whole number of notches); smooth unless

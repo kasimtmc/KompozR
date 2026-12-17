@@ -165,7 +165,7 @@ pub(crate) struct PagerStateInner {
     is_last_scroll_forward: MutableState<bool>,
     is_last_scroll_backward: MutableState<bool>,
     /// The fling the pager composed with flings with (the pages' nested scroll connection settles the pager with
-    /// what an inner fling leaves: the C++ Kompoz's behaviour, see `PagerDefaults::page_nested_scroll_connection`).
+    /// what an inner fling leaves: KompozR's own behaviour, see `PagerDefaults::page_nested_scroll_connection`).
     pub(crate) fling_behavior: RefCell<Option<Rc<dyn FlingBehavior>>>,
 }
 

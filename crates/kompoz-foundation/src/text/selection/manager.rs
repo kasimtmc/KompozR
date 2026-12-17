@@ -455,7 +455,7 @@ impl SelectionManager {
         })
     }
 
-    /// The keys a container takes (Compose's copy key event, and C++ Kompoz's select all and Escape): the platform's
+    /// The keys a container takes (Compose's copy key event, and KompozR's own select all and Escape): the platform's
     /// copy (Ctrl+C, Ctrl+Insert or Copy; Cmd+C on macOS) copies, its select all (Ctrl+A; Cmd+A) selects all, Escape
     /// clears.
     fn on_key_event(&self, event: &KeyEvent) -> bool {

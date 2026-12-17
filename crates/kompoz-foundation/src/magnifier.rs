@@ -1,7 +1,6 @@
 //! `Modifier.magnifier`, as Compose's Magnifier: the content around a point shown zoomed in a rounded loupe above
 //! it. Compose hands the loupe to the platform (Android's Magnifier widget, a window of its own); here the node
-//! draws it, after its content, through a layer of what it recorded of it (C++ Kompoz drew the scene again from the
-//! host): what its layout draws is what it magnifies.
+//! draws it, after its content, through a layer of what it recorded of it: what its layout draws is what it magnifies.
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

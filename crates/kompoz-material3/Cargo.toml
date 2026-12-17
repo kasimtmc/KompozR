@@ -49,7 +49,7 @@ kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adapt
 kompoz-test = { path = "../kompoz-test" }
 
 # The theme: color schemes (baseline, dynamic, wallpaper), MaterialTheme, typography, shapes, motion, the content
-# color, the scrollbar style (the C++ Kompoz's area T, Compose's behaviour).
+# color, the scrollbar style (Compose's behaviour).
 [[test]]
 name = "theme"
 harness = false
@@ -66,7 +66,7 @@ harness = false
 name = "label"
 harness = false
 
-# Buttons and floating action buttons (the C++ Kompoz's area A, Compose's behaviour, M15's samples).
+# Buttons and floating action buttons (Compose's behaviour, M15's samples).
 [[test]]
 name = "buttons"
 harness = false
@@ -91,43 +91,43 @@ harness = false
 name = "lists"
 harness = false
 
-# Bottom sheets (the C++ Kompoz's sheet tests by name, M15's values; Compose's behaviour; M15's BottomSheetSamples
+# Bottom sheets (M15's values; Compose's behaviour; M15's BottomSheetSamples
 # and DragHandleSamples): BottomSheet, ModalBottomSheet, BottomSheetScaffold, SheetState, VerticalDragHandle.
 [[test]]
 name = "sheets"
 harness = false
 
-# Snackbars and plain tooltips (the C++ Kompoz's snackbar and tooltip tests by name, M15's values; Compose's behaviour;
+# Snackbars and plain tooltips (M15's values; Compose's behaviour;
 # M15's SnackbarSamples and TooltipSamples' plain tooltips): Snackbar, SnackbarHost(State), TooltipBox, PlainTooltip.
 [[test]]
 name = "snackbars_tooltips"
 harness = false
 
-# (WP7: search) Search bars (the C++ Kompoz's search tests by name, M15's values; Compose's behaviour; M15's
+# (WP7: search) Search bars (M15's values; Compose's behaviour; M15's
 # SearchBarSamples): SearchBar, DockedSearchBar, the expanded search bars, TopSearchBar, AppBarWithSearch.
 [[test]]
 name = "search_bar"
 harness = false
 
-# (WP7: carousel) Carousels (the C++ Kompoz's carousel tests by name, Compose's values; Compose's keyline math and
+# (WP7: carousel) Carousels (Compose's values; Compose's keyline math and
 # behaviour; 1.6's CarouselSamples and parallax scroll effect).
 [[test]]
 name = "carousel"
 harness = false
 
-# (WP5: tabs) Tabs and tab rows (the C++ Kompoz's tab tests by name, Compose's behaviour, M15's TabSamples).
+# (WP5: tabs) Tabs and tab rows (Compose's behaviour, M15's TabSamples).
 [[test]]
 name = "tabs"
 harness = false
 
-# (WP5: dialogs) Alert dialogs and basic alert dialogs (the C++ Kompoz's dialog tests by name, Compose's behaviour,
+# (WP5: dialogs) Alert dialogs and basic alert dialogs (Compose's behaviour,
 # M15's AlertDialogSamples).
 [[test]]
 name = "dialogs"
 harness = false
 
-# (WP5: swipe to dismiss and pull to refresh) The C++ Kompoz's swipe-to-dismiss and pull-to-refresh tests by name
-# (M15's values), Compose's behaviour, M15's SwipeToDismissSamples and PullToRefreshSamples.
+# (WP5: swipe to dismiss and pull to refresh) Swipe to dismiss and pull to refresh (M15's
+# values), Compose's behaviour, M15's SwipeToDismissSamples and PullToRefreshSamples.
 [[test]]
 name = "swipe_pull"
 harness = false
@@ -144,26 +144,26 @@ harness = false
 name = "menus"
 harness = false
 
-# The Material halves of the C++ Kompoz's text field tests whose editing halves are foundation's (by name): the
+# The Material halves of the text field tests whose editing halves are foundation's: the
 # decoration's geometry (16 dp in, 56 dp tall, 280 dp wide), line limits, baselines, the theme's selection colors,
 # taps, selections, handles and the magnifier placed from the Material field's inset.
 [[test]]
 name = "text_field_halves"
 harness = false
 
-# (WP4b: rail) Navigation rails and wide navigation rails (the C++ Kompoz's rail tests by name, M15's values,
+# (WP4b: rail) Navigation rails and wide navigation rails (M15's values,
 # Compose's behaviour, M15's NavigationRailSamples).
 [[test]]
 name = "navigation_rail"
 harness = false
 
-# (WP4b: bar) Navigation bars and short navigation bars (the C++ Kompoz's bar tests by name, M15's values,
+# (WP4b: bar) Navigation bars and short navigation bars (M15's values,
 # Compose's behaviour, M15's NavigationBarSamples and BadgeSamples' NavigationBarItemWithBadge).
 [[test]]
 name = "navigation_bar"
 harness = false
 
-# (WP4b: drawer) Navigation drawers (the C++ Kompoz's drawer tests by name, M15's values, Compose's behaviour, M15's
+# (WP4b: drawer) Navigation drawers (M15's values, Compose's behaviour, M15's
 # DrawerSamples): ModalNavigationDrawer, DismissibleNavigationDrawer, PermanentNavigationDrawer, the sheets, DrawerState,
 # NavigationDrawerItem.
 [[test]]
@@ -177,100 +177,99 @@ name = "controls"
 harness = false
 
 # The sliders: Slider (plain, slots, state), RangeSlider, VerticalSlider, their states and SliderDefaults' thumbs
-# and tracks — taps, drags, steps, keys, RTL, interactions, semantics, drawing (the C++ Kompoz's slider tests by
-# name, M15's behaviour).
+# and tracks — taps, drags, steps, keys, RTL, interactions, semantics, drawing (M15's behaviour).
 [[test]]
 name = "slider"
 harness = false
 
 # The progress indicators: LinearProgressIndicator, CircularProgressIndicator (determinate, endless, the deprecated
 # value forms), the wavy ones (Expressive), their defaults: drawing, gaps, stop indicators, RTL, animations,
-# semantics (the C++ Kompoz progress tests by name, M15 behaviour).
+# semantics (M15 behaviour).
 [[test]]
 name = "progress"
 harness = false
 
 # The loading indicators (Expressive): LoadingIndicator and ContainedLoadingIndicator, determinate and endless, their
-# defaults: morphs, turns, sizes, colors, semantics (the C++ Kompoz loading indicator tests by name, M15 behaviour).
+# defaults: morphs, turns, sizes, colors, semantics (M15 behaviour).
 [[test]]
 name = "loading_indicator"
 harness = false
 
-# (WP6: date pickers) Date pickers, date range pickers, their input modes and the dialog (the C++ Kompoz's date picker
-# tests by name, Compose's behaviour, M15's DatePickerSamples), the calendar model and the locale's date formats.
+# (WP6: date pickers) Date pickers, date range pickers, their input modes and the dialog (Compose's
+# behaviour, M15's DatePickerSamples), the calendar model and the locale's date formats.
 [[test]]
 name = "date_picker"
 harness = false
 
-# (WP6: time pickers) Time pickers, time inputs and the dialog (the C++ Kompoz's time picker tests by name, Compose's
+# (WP6: time pickers) Time pickers, time inputs and the dialog (Compose's
 # behaviour, M15's TimePickerSamples).
 [[test]]
 name = "time_picker"
 harness = false
 
-# (WP4a: scaffold) The scaffold (the C++ Kompoz's scaffold tests by name, M15's values; Compose's behaviour: the slots'
+# (WP4a: scaffold) The scaffold (M15's values; Compose's behaviour: the slots'
 # places, the FAB's positions, the snackbar, the content's padding and insets; M15's ScaffoldSamples and animated FAB samples).
 [[test]]
 name = "scaffold"
 harness = false
 
-# (WP4a: top app bars) The top app bars (the C++ Kompoz's top app bar tests by name, M15's values; Compose's behaviour:
+# (WP4a: top app bars) The top app bars (M15's values; Compose's behaviour:
 # the state, the scroll behaviors, the drags, the colors, the overrides, the defaults; M15's AppBarSamples' top bars).
 [[test]]
 name = "top_app_bars"
 harness = false
 
-# (WP4a: bottom app bars) The bottom app bars, AppBarRow and AppBarColumn (the C++ Kompoz's tests by name, M15's
+# (WP4a: bottom app bars) The bottom app bars, AppBarRow and AppBarColumn (M15's
 # values; Compose's behaviour: the state and its saver, the exit-always behavior, the drags, the defaults, the items and
 # the overflow menu; M15's AppBarSamples' bottom bars).
 [[test]]
 name = "bottom_app_bars"
 harness = false
 
-# (WP4a: toolbar) The floating toolbars (the C++ Kompoz's toolbar test by name, M15's values; Compose's behaviour: the
+# (WP4a: toolbar) The floating toolbars (M15's values; Compose's behaviour: the
 # screen reader's actions, the FABs, the balanced padding, the nested scroll, the exit-always behavior, the overrides,
 # the defaults; M15's FloatingToolbarSamples).
 [[test]]
 name = "floating_toolbar"
 harness = false
 
-# (WP1b: toggle_split) Toggle buttons (the C++ Kompoz's toggle button test by name, M15's values, Compose's
+# (WP1b: toggle_split) Toggle buttons (M15's values, Compose's
 # behaviour, M15's ToggleButtonSamples): ToggleButton, Elevated/Tonal/OutlinedToggleButton, ToggleButtonDefaults.
 [[test]]
 name = "toggle_buttons"
 harness = false
 
-# (WP1b: toggle_split) Split buttons (the C++ Kompoz's split button test by name, M15's values, Compose's behaviour,
+# (WP1b: toggle_split) Split buttons (M15's values, Compose's behaviour,
 # M15's SplitButtonSamples): SplitButtonLayout, SplitButtonDefaults' buttons, sizes and shapes.
 [[test]]
 name = "split_buttons"
 harness = false
 
-# (WP1b: group) Button groups (C++ button_group_* tests, connected groups, expressive named arguments, the group's
+# (WP1b: group) Button groups (connected groups, expressive named arguments, the group's
 # whole-pixel part; Compose's behaviour; M15's ButtonGroupSamples): ButtonGroup, ButtonGroupScope, ButtonGroupDefaults.
 [[test]]
 name = "button_groups"
 harness = false
 
-# (WP1b: fab_segmented) Segmented buttons (the C++ Kompoz's segmented button tests by name, M15's values, Compose's
+# (WP1b: fab_segmented) Segmented buttons (M15's values, Compose's
 # behaviour, M15's SegmentedButtonSamples): Single/MultiChoiceSegmentedButtonRow, SegmentedButton, the defaults.
 [[test]]
 name = "segmented_buttons"
 harness = false
 
-# (WP1b: fab_segmented) The FAB menu (the C++ Kompoz's FAB menu test and its named form by name, M15's values,
+# (WP1b: fab_segmented) The FAB menu (M15's values,
 # Compose's behaviour, M15's FloatingActionButtonMenuSample): FloatingActionButtonMenu, ToggleFloatingActionButton.
 [[test]]
 name = "fab_menu"
 harness = false
 
-# The C++ Kompoz's cross-area tests whose components span several areas, whole by name: whole pixels, composing only
+# The cross-area tests whose components span several areas, each kept whole: whole pixels, composing only
 # as components turn, Material's states saved with the process.
 [[test]]
 name = "cross_area"
 harness = false
 
-# (stage 16 C1) The C++ Kompoz's own number field, masks and one-time code field (its tests by name).
+# (stage 16 C1) KompozR's own number field, masks and one-time code field (Compose has none).
 [[test]]
 name = "number_and_code_fields"
 harness = false

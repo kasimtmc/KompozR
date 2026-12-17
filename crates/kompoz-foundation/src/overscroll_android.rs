@@ -2,7 +2,7 @@
 //! Android 12 and later: an [`EdgeEffect`] per edge takes what the scrolls leave (pulled, the finger's place along
 //! the edge noted), relaxes before the content scrolls back, absorbs what the flings leave and springs back; the
 //! node draws the content through a layer stretched as the effects say (hwui's stretch, [`GraphicsLayer::stretch`]).
-//! It is KompozR's overscroll on every platform (the C++ Kompoz's, stage 10's decision D6); Compose's glow (before
+//! It is KompozR's overscroll on every platform (stage 10's decision D6); Compose's glow (before
 //! Android 12) isn't ported.
 //!
 //! Deviations: Compose negates the last frame's stretch with mirrored effects because RenderNode.clearStretch is

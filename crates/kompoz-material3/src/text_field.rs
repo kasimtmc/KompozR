@@ -53,7 +53,7 @@ use std::sync::Arc;
 /// default), `scroll_state` `None`: one remembered (Compose's `rememberScrollState()`). In error (`is_error`) it
 /// tells accessibility the default error message. The other parameters as `BasicTextField`'s.
 ///
-/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// `inner_decorator` (KompozR's own: Compose's fields have none) holds what goes
 /// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
 /// its text would be.
 ///
@@ -157,7 +157,7 @@ pub fn TextField(
 /// when `single_line`, whatever it says (Compose's default `if (singleLine) 1 else Int.MAX_VALUE`). The other
 /// parameters as [`TextField`]'s and `BasicTextFieldString`'s.
 ///
-/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// `inner_decorator` (KompozR's own: Compose's fields have none) holds what goes
 /// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
 /// its text would be.
 ///
@@ -262,7 +262,7 @@ pub fn StringTextField(
 /// TextFieldValue, onValueChange, …)`, on foundation's `BasicTextFieldValue`): each value the user makes given to
 /// `on_value_change`; as [`StringTextField`] otherwise.
 ///
-/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// `inner_decorator` (KompozR's own: Compose's fields have none) holds what goes
 /// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
 /// its text would be.
 ///

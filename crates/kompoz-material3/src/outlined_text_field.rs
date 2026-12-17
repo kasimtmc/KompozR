@@ -41,7 +41,7 @@ const OutlinedTextFieldInnerPadding: Dp = Dp(4.0);
 /// half the minimized label's height above it (where the label sits in the outline) and its semantics merged.
 /// `content_padding` `None`: by the label (Compose's default).
 ///
-/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// `inner_decorator` (KompozR's own: Compose's fields have none) holds what goes
 /// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
 /// its text would be.
 ///
@@ -146,7 +146,7 @@ pub fn OutlinedTextField(
 /// on foundation's `BasicTextFieldString`): as [`StringTextField`](crate::StringTextField), decorated by
 /// [`OutlinedTextFieldDefaults`]`.DecorationBox(…)` on its container in `shape`.
 ///
-/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// `inner_decorator` (KompozR's own: Compose's fields have none) holds what goes
 /// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
 /// its text would be.
 ///
@@ -245,7 +245,7 @@ pub fn StringOutlinedTextField(
 /// TextFieldValue, onValueChange, …)`, on foundation's `BasicTextFieldValue`): as [`StringOutlinedTextField`],
 /// each value the user makes given to `on_value_change`.
 ///
-/// `inner_decorator` (KompozR's own, the C++ Kompoz's `innerDecorator`: Compose's fields have none) holds what goes
+/// `inner_decorator` (KompozR's own: Compose's fields have none) holds what goes
 /// where the text goes — the inner text field and more around it (ChipTextField's chips) — laid out by the field as
 /// its text would be.
 ///
