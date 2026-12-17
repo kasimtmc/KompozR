@@ -326,6 +326,9 @@ fn picture_in_picture_shows_the_video_alone() {
     let params = rule.host().picture_in_picture_params().expect("the section's");
     assert_eq!(params.aspect_ratio(), Some(kompoz::lifecycle::Rational(16, 9)));
     assert!(params.source_rect_hint().is_some() && !params.is_auto_enter_enabled());
+    // (no actions of its own, said so: the window's play / pause are the media session's — Android keeps actions set
+    // before otherwise)
+    assert!(params.has_set_actions() && params.actions().is_empty());
 
     rule.host().set_in_picture_in_picture_mode(true);
     rule.wait_for_idle();
@@ -345,6 +348,30 @@ fn picture_in_picture_shows_the_video_alone() {
     rule.on_all_nodes_with_text("Ana sayfa").on_first().perform_click();
     rule.on_node_with_text(TITLE).assert_does_not_exist();
     assert!(!rule.host().picture_in_picture_params().expect("the section's").is_auto_enter_enabled());
+}
+
+/// (stage 19, a phone's finding) Picture-in-picture without a video (the app's window made small): a card with the
+/// app's name and the screen it is on fills the small window, not the app's UI squeezed into it; back from it the
+/// app is as it was.
+fn picture_in_picture_without_a_video_shows_a_card() {
+    let rule = KompozTestRule::new(showcase::ShowcaseOnPhone);
+    rule.on_all_nodes_with_text("Bileşenler").on_first().perform_click();
+    rule.on_node_with_text("StateFlow · collectAsState · viewModel()").assert_exists();
+    rule.host().set_in_picture_in_picture_mode(true);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("pip-video").assert_does_not_exist();
+    let window = rule.on_root().get_bounds_in_root();
+    let card = rule.on_node_with_tag("pip-app").get_bounds_in_root();
+    assert_eq!((card.width(), card.height()), (window.width(), window.height()), "the card fills the window");
+    rule.on_node_with_text("KompozR").assert_exists();
+    rule.on_node_with_text("Bileşenler").assert_exists(); // (the screen it is on, in the card alone)
+    for gone in ["Ana sayfa", "Material", "StateFlow · collectAsState · viewModel()"] {
+        rule.on_all_nodes_with_text(gone).assert_count_equals(0);
+    }
+    rule.host().set_in_picture_in_picture_mode(false);
+    rule.wait_for_idle();
+    rule.on_node_with_tag("pip-app").assert_does_not_exist();
+    rule.on_node_with_text("StateFlow · collectAsState · viewModel()").assert_exists();
 }
 
 /// Picture-in-picture's window closed (its X: Android stops the activity while it is in picture-in-picture) pauses
@@ -750,6 +777,7 @@ fn main() {
         ("the_map_button_opens_the_places_screen", the_map_button_opens_the_places_screen),
         ("deep_links_open_their_screens", deep_links_open_their_screens),
         ("picture_in_picture_shows_the_video_alone", picture_in_picture_shows_the_video_alone),
+        ("picture_in_picture_without_a_video_shows_a_card", picture_in_picture_without_a_video_shows_a_card),
         ("closing_picture_in_picture_pauses_the_video", closing_picture_in_picture_pauses_the_video),
         ("the_keyboard_leaves_no_band_above_it", the_keyboard_leaves_no_band_above_it),
         ("random_flings_break_nothing", random_flings_break_nothing),

@@ -201,9 +201,13 @@ class PipVideoHolder {
 val LocalPipVideo = staticCompositionLocalOf { PipVideoHolder() }
 
 // Picture-in-picture's parameters: the clips' 16:9, entered by itself as the user leaves the app when `autoEnter`
-// (where its window grows from: the surface's, Modifier.pictureInPictureSourceRectHint).
+// (where its window grows from: the surface's, Modifier.pictureInPictureSourceRectHint). No actions of the app's, said
+// so: the window's play / pause then come from the media session (MediaSessionEffect), as Android's guidance has it —
+// and Android keeps the actions set before (setPictureInPictureParams copies only what is set: the app window's
+// toggle, shown with the icon it had then, would stay).
 fun pipParams(autoEnter: Boolean): PictureInPictureParams =
-    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(autoEnter).build()
+    PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(autoEnter)
+        .setActions(emptyList()).build()
 
 // Picture-in-picture: the video alone, filling the small window; the system's media controls (the window's play /
 // pause too, Android's from the media session) drive it.
@@ -212,6 +216,22 @@ fun PipVideo(playerState: VideoPlayerState) {
     MediaSessionEffect(playerState.playback)
     VideoPlayerSurface(playerState = playerState,
                        modifier = Modifier.fillMaxSize().background(Color.Black).testTag("pip-video"))
+}
+
+// Picture-in-picture without a video (the app's window made small): the app's name and the screen it is on, in a
+// card filling the small window — one line each, cut short rather than wrapped.
+@Kompozable
+fun PipAppCard(screen: String) {
+    Surface(modifier = Modifier.fillMaxSize().testTag("pip-app"), color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center,
+               horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("KompozR", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(screen, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Resim içinde resim", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                 overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 // The video picture-in-picture showed, until the activity is resumed or stopped after it.
@@ -430,8 +450,9 @@ fun PictureInPictureSection() {
                                   if (playing) "Duraklat" else "Oynat", "Videoyu oynat ya da duraklat") {
             if (playerState.isPlaying) playerState.pause() else playerState.play()
         }
+        // (On Android the small window shows the app's card, not the video: no button for a video it doesn't show.)
         PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(autoEnter)
-            .setActions(listOf(toggle)).build()
+            .setActions(if (onAndroid) emptyList() else listOf(toggle)).build()
     }
     LaunchedEffect(activity, autoEnter, playerState.isPlaying) {
         if (windowPip && !onAndroid) activity?.setPictureInPictureParams(params())

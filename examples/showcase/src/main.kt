@@ -68,8 +68,9 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
     val closeDrawer: () -> Unit = { scope.launch { drawer.close() } }
     var notified by remember { mutableStateOf(0) }
     // Picture-in-picture (Android): the video alone in the small window, as Compose apps show it — the video player
-    // section's (LocalPipVideo), its player kept by its ViewModel. The app's UI leaves the composition meanwhile, its
-    // saveable state kept (the screen, its scroll position) for when it comes back.
+    // section's (LocalPipVideo), its player kept by its ViewModel —, else a small card saying what the app is on. The
+    // app's UI leaves the composition meanwhile, its saveable state kept (the screen, its scroll position) for when it
+    // comes back.
     val inPip = rememberIsInPipMode()
     val pipVideo = remember { PipVideoHolder() }
     val appState = rememberSaveableStateHolder()
@@ -316,6 +317,10 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
             val video = if (inPip) pipVideo.playerState else null
             if (video != null) {
                 PipVideo(video)
+            } else if (inPip) {
+                // The app's window made small without a video (the picture-in-picture section's button): what
+                // matters alone, as Android's guidance has it — not the app's UI squeezed into the small window.
+                PipAppCard(destinations[tab].first)
             } else {
                 // The whole app scales smoothly (SmoothScaling): the window can't be made smaller than its screen
                 // needs — no label wrapping, the home screen's cards whole, the button not over them —, the

@@ -165,10 +165,16 @@ impl PlatformMediaSession for AndroidMediaSession {
     fn release(&self) {
         let Some(started) = self.state.borrow_mut().take() else { return };
         senders(|s| s.remove(&started.id));
-        if let Some((env, java)) = java() {
-            env.call_void(started.object.object(), java.release, &[]);
-        }
-        CURRENT.with(|c| *c.borrow_mut() = None);
+        let Some((env, java)) = java() else { return };
+        env.call_void(started.object.object(), java.release, &[]);
+        // (only if it is this one: a binding started before the one before it was released — picture-in-picture's
+        // player taking over the page's — is the current one)
+        CURRENT.with(|c| {
+            let mut c = c.borrow_mut();
+            if c.as_ref().is_some_and(|g| env.same(g.object(), started.object.object())) {
+                *c = None;
+            }
+        });
     }
 }
 
