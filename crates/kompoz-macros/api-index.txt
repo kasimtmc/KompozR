@@ -565,6 +565,10 @@ kompoz-platform/app_core kompozable Content r crates/kompoz-platform/tests/app_c
 * kompozable ContentColorDecoration rr crates/kompoz-material3/src/internal/text_field_impl.rs
 * kompozable ContentDecorator rrr crates/kompoz-material3/src/list_item.rs
 * super ContentDrawScope - DrawScope
+* super ContentHeightElement - ModifierNodeElement
+* super ContentHeightNode - DrawModifierNode
+* super ContentHeightNode - LayoutModifierNode
+* super ContentHeightNode - ModifierNode
 * super ContentInViewCore - BringIntoViewResponder
 * super ContentInViewNode - LayoutAwareModifierNode
 * super ContentInViewNode - ModifierNode
@@ -2999,7 +3003,6 @@ kompoz-material3/lists kompozable SingleSelectionSegmentedListItemSample - crate
 * super SingleWindowApplicationScope - FrameWindowScope
 kompoz/kotlin_ported fn Size2 dd crates/kompoz/tests/kotlin_ported.rs
 * super SizeAnimationModifierElement - ModifierNodeElement
-* super SizeAnimationModifierNode - DrawModifierNode
 * super SizeAnimationModifierNode - LayoutModifierNode
 * super SizeAnimationModifierNode - ModifierNode
 * super SizeElement - ModifierNodeElement

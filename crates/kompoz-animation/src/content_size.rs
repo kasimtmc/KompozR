@@ -93,12 +93,12 @@ impl Modifier {
         #[default(default_size_spec())] animation_spec: Arc<dyn FiniteAnimationSpec<IntSize>>,
         #[default(Alignment::Top)] alignment: VerticalAlignment,
     ) -> Modifier {
-        self.then_element(SizeAnimationModifierElement {
+        self.then_element(ContentHeightElement(SizeAnimationModifierElement {
             animation_spec,
             alignment: Alignment::TopStart,
             finished_listener: None,
             height_only: Some(alignment),
-        })
+        }))
     }
 }
 
@@ -139,6 +139,7 @@ impl ModifierNodeElement for SizeAnimationModifierElement {
             room: None,
             clipping: false,
             shown: (0, 0),
+            clipped: false,
             effect_context: None,
         }
     }
@@ -149,7 +150,25 @@ impl ModifierNodeElement for SizeAnimationModifierElement {
         node.height_only = self.height_only.clone();
     }
     fn name(&self) -> &'static str {
-        if self.height_only.is_some() { "animateContentHeight" } else { "animateContentSize" }
+        "animateContentSize"
+    }
+}
+
+/// `animate_content_height`'s element: the same with a node that also draws (its clip while it glides), so
+/// `animate_content_size`'s node stays a layout alone, as Compose's.
+#[derive(PartialEq)]
+struct ContentHeightElement(SizeAnimationModifierElement);
+
+impl ModifierNodeElement for ContentHeightElement {
+    type Node = ContentHeightNode;
+    fn create(&self) -> ContentHeightNode {
+        ContentHeightNode(self.0.create())
+    }
+    fn update(&self, node: &mut ContentHeightNode) {
+        self.0.update(&mut node.0);
+    }
+    fn name(&self) -> &'static str {
+        "animateContentHeight"
     }
 }
 
@@ -183,12 +202,14 @@ struct SizeAnimationModifierNode {
     clipping: bool,
     /// Its height shown and its content's offset down in it (`animate_content_height`'s clip).
     shown: (i32, i32),
+    /// Whether it was drawn clipped (its drawing invalidated when `clipping` changes).
+    clipped: bool,
     /// The effects' context where it is composed (a part of the UI may turn animations off in its own).
     effect_context: Option<kompoz_coroutines::CoroutineContext>,
 }
 
 impl ModifierNode for SizeAnimationModifierNode {
-    node_capabilities!(layout, draw);
+    node_capabilities!(layout);
 
     fn on_attach(&mut self, cx: &NodeCx) {
         self.handle = Some(cx.handle());
@@ -316,7 +337,14 @@ impl LayoutModifierNode for SizeAnimationModifierNode {
         let alignment = self.alignment.clone();
         let vertical = self.height_only.clone();
         if let Some(v) = &vertical {
-            self.shown = (size.height, v.align(measured_size.height, size.height));
+            let shown = (size.height, v.align(measured_size.height, size.height));
+            // (how it clips is its drawing's: drawn again when that changes, a kept recording not reused)
+            if std::mem::replace(&mut self.shown, shown) != shown || self.clipping != self.clipped {
+                self.clipped = self.clipping;
+                if let Some(h) = &self.handle {
+                    h.invalidate_draw();
+                }
+            }
         }
         let layout_direction = scope.layout_direction();
         scope.layout(size.width, size.height, move |p: &PlacementScope| match &vertical {
@@ -343,11 +371,50 @@ impl LayoutModifierNode for SizeAnimationModifierNode {
     }
 }
 
-impl DrawModifierNode for SizeAnimationModifierNode {
+/// `animate_content_height`'s node: `animate_content_size`'s, drawing its content clipped while it glides.
+struct ContentHeightNode(SizeAnimationModifierNode);
+
+impl ModifierNode for ContentHeightNode {
+    node_capabilities!(layout, draw);
+
+    fn on_attach(&mut self, cx: &NodeCx) {
+        self.0.on_attach(cx);
+    }
+
+    fn on_reset(&mut self) {
+        self.0.on_reset();
+    }
+}
+
+impl LayoutModifierNode for ContentHeightNode {
+    fn measure(
+        &mut self,
+        scope: &MeasureScope,
+        measurable: &dyn Measurable,
+        constraints: Constraints,
+    ) -> MeasureResult {
+        self.0.measure(scope, measurable, constraints)
+    }
+    fn min_intrinsic_width(&mut self, s: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
+        self.0.min_intrinsic_width(s, m, height)
+    }
+    fn min_intrinsic_height(&mut self, s: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
+        self.0.min_intrinsic_height(s, m, width)
+    }
+    fn max_intrinsic_width(&mut self, s: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
+        self.0.max_intrinsic_width(s, m, height)
+    }
+    fn max_intrinsic_height(&mut self, s: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
+        self.0.max_intrinsic_height(s, m, width)
+    }
+}
+
+impl DrawModifierNode for ContentHeightNode {
     fn draw(&mut self, scope: &mut ContentDrawScope) {
-        if self.clipping {
+        let this = &self.0;
+        if this.clipping {
             let size = scope.size();
-            let (height, offset) = (self.shown.0 as f32, self.shown.1 as f32);
+            let (height, offset) = (this.shown.0 as f32, this.shown.1 as f32);
             // (in its own space, or in its content's — where a layout node's drawing is drawn with what it wraps)
             let top = if size.height == height { 0.0 } else { -offset };
             scope.clip_rect_with(0.0, top, size.width, top + height, ClipOp::Intersect, |c| c.draw_content());
