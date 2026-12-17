@@ -1,7 +1,6 @@
 //! Material's basic components as Compose's material3 has them: Text and ProvideTextStyle, Icon, Surface and its
-//! clickable kinds, the ripple and its configuration, dividers, the scrim, the minimum interactive size. The C++
-//! Kompoz's tests by name (kompoz_tests.cpp: their Material halves where the rest is a lower crate's), and Compose's
-//! behaviour.
+//! clickable kinds, the ripple and its configuration, dividers, the scrim, the minimum interactive size (the
+//! Material halves of tests whose rest is a lower crate's), as Compose behaves.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -113,7 +112,7 @@ fn icon_sizes_tints_and_draws() {
 }
 
 fn painters_size_and_draw_images_icons_and_paint() {
-    // The C++ test's Icon half (its painters and Image: kompoz-ui's draw tests): a painter with no size of its own is
+    // The Icon half (painters and Image: kompoz-ui's draw tests): a painter with no size of its own is
     // 24 dp, tinted the content color; a bitmap's icon its pixels' size.
     let wide = ImageBitmap::from_pixels(40, 20, vec![255; 40 * 20 * 4]).expect("40 by 20 pixels");
     let content = light_color_scheme().on_surface;
@@ -146,7 +145,7 @@ fn painters_size_and_draw_images_icons_and_paint() {
 }
 
 fn provide_text_style_and_text_without_a_direction_follow_the_layout() {
-    // The C++ test's Material half (its text field is the text fields' work): ProvideTextStyle merges into the style
+    // The Material half (text fields are the text fields' work): ProvideTextStyle merges into the style
     // around; a text of digits starts at the right right to left.
     let rtl = mutable_state_of(true);
     let r = rtl.clone();
@@ -192,10 +191,10 @@ fn provide_text_style_and_text_without_a_direction_follow_the_layout() {
 }
 
 fn text_sizes_in_em_are_shares_of_a_font_size() {
-    // The C++ test's ProvideTextStyle part (the rest: kompoz-foundation's text tests): a letter spacing in em of the
-    // text's own size, a line height in em. A text's own font size in em replaces the style's around (Text's merge)
-    // and is a share of the default text size (14 sp), as Compose's paragraph resolves a whole text's em size — not
-    // of the 20 sp around, as the C++ took it.
+    // The ProvideTextStyle part (the rest: kompoz-foundation's text tests): a letter spacing in em of the text's
+    // own size, a line height in em. A text's own font size in em replaces the style's around (Text's merge) and is
+    // a share of the default text size (14 sp), as Compose's paragraph resolves a whole text's em size — not of the
+    // 20 sp around.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             ProvideTextStyle(TextStyle { font_size: 20.sp(), ..TextStyle::Default }, || {
@@ -214,7 +213,7 @@ fn text_sizes_in_em_are_shares_of_a_font_size() {
 }
 
 fn font_feature_settings_reach_the_fonts_text_is_drawn_in() {
-    // The C++ test's Text and ProvideTextStyle parts: a style's feature settings, the style around's.
+    // Text and ProvideTextStyle: a style's feature settings, the style around's.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(|| {
             Text("123", style = TextStyle { font_feature_settings: Some("tnum".into()), ..TextStyle::Default });

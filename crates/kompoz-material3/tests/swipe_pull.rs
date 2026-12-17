@@ -1,9 +1,8 @@
-//! Material's swipe to dismiss and pull to refresh as Compose's material3 (1.5.0-alpha17) has them: the C++
-//! Kompoz's tests by name (kompoz_tests.cpp; M15's behaviour where the C++ differed, said at each), Compose's
-//! behaviour (the state's values, constructors and savers, the directions allowed, the fling, the callback; the
-//! pull's state, its taking and giving back of scrolls, the box, the indicators and their box, the defaults), and
-//! the M15 samples of SwipeToDismissSamples.kt and PullToRefreshSamples.kt (+ LoadingIndicatorSamples.kt's
-//! LoadingIndicatorPullToRefreshSample), each a Scaffold with a TopAppBar.
+//! Material's swipe to dismiss and pull to refresh as Compose's material3 (1.5.0-alpha17) has them (M15's
+//! behaviour): Compose's behaviour (the state's values, constructors and savers, the directions allowed, the fling,
+//! the callback; the pull's state, its taking and giving back of scrolls, the box, the indicators and their box, the
+//! defaults), and the M15 samples of SwipeToDismissSamples.kt and PullToRefreshSamples.kt (+
+//! LoadingIndicatorSamples.kt's LoadingIndicatorPullToRefreshSample), each a Scaffold with a TopAppBar.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -74,7 +73,7 @@ fn near(a: f32, b: f32) -> bool {
     (a - b).abs() <= 0.5
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe (`rule.swipe(from, to, frames)`): a move each frame, up at once (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -112,7 +111,7 @@ fn some(f: impl Fn() + 'static) -> Option<Rc<dyn Fn()>> {
 // ---- SwipeToDismissBox ----------------------------------------------------------------------------------------------
 
 fn swipe_to_dismiss_confirms_or_springs_back() {
-    // (the C++'s `rememberSwipeToDismissBoxState(confirmValueChange)`: M15's deprecated overload)
+    // (`rememberSwipeToDismissBoxState(confirmValueChange)`: M15's deprecated overload)
     let confirmed = Rc::new(RefCell::new(Vec::<SwipeToDismissBoxValue>::new()));
     let allow = Rc::new(Cell::new(true));
     let (state, scope) = (slot::<SwipeToDismissBoxState>(), slot::<CoroutineScope>());
@@ -143,8 +142,8 @@ fn swipe_to_dismiss_confirms_or_springs_back() {
     let asked_since = |from: usize| -> Vec<SwipeToDismissBoxValue> {
         confirmed.borrow()[from..].iter().copied().filter(|v| *v != SwipeToDismissBoxValue::Settled).collect()
     };
-    // Covered at rest, the content's size (M15 composes the background always, behind the content: the C++ composed
-    // it only while dragged).
+    // Covered at rest, the content's size (M15 composes the background always, behind the content, not only while
+    // dragged).
     assert_eq!(bounds(&rule, "background"), Rect::new(0.0, 0.0, 400.0, 60.0));
     let h = rule.host();
     h.pointer_down(Offset::new(300.0, 30.0), -1, 0, PointerType::Touch);
@@ -155,13 +154,13 @@ fn swipe_to_dismiss_confirms_or_springs_back() {
     assert!(row_x(&rule) < 0.0, "dragged with the finger: {}", row_x(&rule));
     h.pointer_up(Offset::new(280.0, 30.0), -1, 0);
     rule.wait_for_idle();
-    // Slowly, short of 56 dp: back. (The C++ dragged 80 of 400: past M15's 56 dp threshold once the 8 dp slop is
-    // taken, which settles away in Compose; 50 here.)
+    // Slowly, short of 56 dp: back. (50 dp: 80 of 400 would be past M15's 56 dp threshold once the 8 dp slop is
+    // taken, which settles away in Compose.)
     swipe(&rule, Offset::new(300.0, 30.0), Offset::new(250.0, 30.0), 60);
     rule.wait_for_idle();
     assert!(asked_since(0).is_empty() && near(row_x(&rule), 0.0), "{:?} {}", confirmed.borrow(), row_x(&rule));
     // Far, then flung back: back in place. (Compose's state asks to confirm the value a drag passes half way to —
-    // EndToStart here, 232 of 400 — and the one it settles on, Settled: the C++ asked for neither.)
+    // EndToStart here, 232 of 400 — and the one it settles on, Settled.)
     let from = confirmed.borrow().len();
     h.pointer_down(Offset::new(300.0, 30.0), -1, 0, PointerType::Touch);
     for i in 1..=20 {
@@ -208,7 +207,7 @@ fn swipe_to_dismiss_confirms_or_springs_back() {
 }
 
 fn rtl_drawer_and_swipe_to_dismiss_follow_the_mirror() {
-    // The swipe to dismiss half of the C++ test; its ModalNavigationDrawer half is WP4b's (navigation drawers).
+    // The swipe to dismiss half of the test; its ModalNavigationDrawer half is WP4b's (navigation drawers).
     let swipe_state = slot::<SwipeToDismissBoxState>();
     let rule = {
         let swipe_state = swipe_state.clone();
@@ -569,7 +568,7 @@ fn swipe_to_dismiss_list_items_sample() {
 
 // ---- Pull to refresh ------------------------------------------------------------------------------------------------
 
-/// The touch slop (KompozR's and Compose's 8 dp; the C++'s was 10).
+/// The touch slop (KompozR's and Compose's 8 dp).
 const Slop: f32 = 8.0;
 
 /// Where the state is after a pull of `px` (past the slop) with a threshold of `threshold` px: half the pull, slowed
@@ -583,7 +582,7 @@ fn pulled_fraction(px: f32, threshold: f32) -> f32 {
     (threshold + threshold * (tension - tension * tension / 4.0)) / threshold
 }
 
-/// The C++ tests' list: 50 rows 50 dp tall.
+/// The tests' list: 50 rows 50 dp tall.
 #[kompozable]
 fn Rows(state: Option<LazyListState>, tag: String) {
     LazyColumn(
@@ -597,7 +596,7 @@ fn Rows(state: Option<LazyListState>, tag: String) {
 
 /// Down at `from`, moved over 20 frames to `to`, held there: what the moves started run at the current time
 /// (`runCurrent`: a drag's deltas are taken by its scrollable's coroutine, the pull's snaps by the node's, both
-/// dispatched as Compose's; the C++ took them at once).
+/// dispatched as Compose's).
 fn pull_to(rule: &KompozTestRule, from: Offset, to: Offset) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -615,7 +614,7 @@ fn let_go(rule: &KompozTestRule, at: Offset) {
     rule.wait_for_idle();
 }
 
-/// The C++ tests' `slowDrag` (20 frames, held 200 ms, up).
+/// A slow drag (20 frames, held 200 ms, up).
 fn slow_drag20(rule: &KompozTestRule, from: Offset, to: Offset) {
     pull_to(rule, from, to);
     rule.advance_time_by(200);
@@ -628,14 +627,14 @@ fn at(x: f32, y: f32) -> Offset {
 }
 
 /// Whether an endless progress is shown to accessibility (Compose's indeterminate CircularProgressIndicator: M15 gives
-/// the refreshing indicator no "Refreshing" description, the C++'s, but an indeterminate ProgressBarRangeInfo).
+/// the refreshing indicator no "Refreshing" description, but an indeterminate ProgressBarRangeInfo).
 fn endless_progress_shown(rule: &KompozTestRule) -> bool {
     rule.all_nodes(true)
         .iter()
         .any(|n| n.config().get(SemanticsProperties::ProgressBarRangeInfo) == Some(ProgressBarRangeInfo::Indeterminate))
 }
 
-/// A 400 × 800 window of a PullToRefreshBox around the C++ tests' list, refreshing as `refreshing` says, its
+/// A 400 × 800 window of a PullToRefreshBox around the tests' list, refreshing as `refreshing` says, its
 /// remembered state put in `state`, `on_refresh` called on a refresh.
 fn pulled_box(
     refreshing: MutableState<bool>,
@@ -864,7 +863,7 @@ fn pull_to_refresh_goes_back_in_before_the_list_scrolls() {
     };
     let fraction = || get(&state).distance_fraction();
     // Down 200 in steps of 10: the slop starts the drag, the indicator takes half of the 192 past it: 96 dp, past the
-    // threshold, so the last 16 slow down (80 + 80 × (t - t² / 4), t = 16 / 80; the C++'s 94.3 with its 10 px slop).
+    // threshold, so the last 16 slow down (80 + 80 × (t - t² / 4), t = 16 / 80).
     pull_to(&rule, at(200.0, 100.0), at(200.0, 300.0));
     let pulled = pulled_fraction(200.0 - Slop, 80.0) * 80.0;
     assert!((fraction() * 80.0 - pulled).abs() < 0.1, "{} {pulled}", fraction() * 80.0);
@@ -967,7 +966,7 @@ fn pull_to_refresh_modifier_slows_past_the_threshold_and_can_be_turned_off() {
     assert!(refreshes.get() == 1 && state.distance_fraction() == 0.0);
 }
 
-/// A 400 × 800 window of the C++ tests' list in a Box pulling `state` (not refreshing, the callback counting).
+/// A 400 × 800 window of the tests' list in a Box pulling `state` (not refreshing, the callback counting).
 fn pulled_list(state: Rc<dyn PullToRefreshState>, list: LazyListState) -> (KompozTestRule, Slot<CoroutineScope>) {
     let scope = slot::<CoroutineScope>();
     let rule = {
@@ -1030,7 +1029,7 @@ fn pull_to_refresh_lets_an_animation_the_app_starts_win_over_the_finger() {
     rule.wait_for_idle();
 }
 
-/// How far the node tagged `tag` is stretched now (C++'s `stretchOf`, both axes): the stretched layer drawn over it.
+/// How far the node tagged `tag` is stretched now (both axes): the stretched layer drawn over it.
 fn stretch_of(rule: &KompozTestRule, tag: &str) -> f32 {
     let center = bounds(rule, tag).center();
     let canvas = rule.draw();
@@ -1310,8 +1309,8 @@ fn pull_to_refresh_indicator_comes_out_from_under_the_top_edge() {
     assert!(hidden.rect_colors.iter().all(|c| same_color(*c, cs.surface_container_high)), "{:?}", hidden.rect_colors);
     assert!(hidden.elevation_shadows.is_empty() && progress_info(&rule).is_none());
     // A quarter of the way: 20 dp of 80 out (the circle 40 dp tall moves up by 20), clipped at the edge it rests
-    // under, its arc not yet started (the first 40 % shows nothing). (The C++ described it as "Pull to refresh";
-    // M15's arrow tells its progress instead.)
+    // under, its arc not yet started (the first 40 % shows nothing). (No "Pull to refresh" description: M15's arrow
+    // tells its progress instead.)
     snap(0.25);
     let quarter = rule.draw();
     assert!(layer_moved_by(&quarter, 20.0 - 40.0), "{:?}", quarter.transforms);

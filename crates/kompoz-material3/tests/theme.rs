@@ -1,7 +1,7 @@
 //! The theme, as Compose's material3 has it: color schemes (Material's baseline, the system's dynamic colors and
 //! the wallpaper's, content colors, tonal elevation), MaterialTheme and its pieces (type scale, shapes, motion), the
-//! Expressive theme, the scrollbars' style, the selection colors, Material's texts by language. The C++ Kompoz's
-//! area T by name (kompoz_tests.cpp), its numbers M15's where Compose 1.5 differs, and Compose's behaviour.
+//! Expressive theme, the scrollbars' style, the selection colors, Material's texts by language. Its numbers M15's
+//! where Compose 1.5 differs, and Compose's behaviour.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -46,7 +46,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
-/// The grey of a CIELAB tone (the C++ test's `grayTone`).
+/// The grey of a CIELAB tone.
 fn gray_tone(tone: f32) -> Color {
     let fy = (tone + 16.0) / 116.0;
     let y = if fy > 6.0 / 29.0 { fy * fy * fy } else { 3.0 * (6.0 / 29.0) * (6.0 / 29.0) * (fy - 4.0 / 29.0) };
@@ -54,7 +54,7 @@ fn gray_tone(tone: f32) -> Color {
     Color::new(v, v, v, 1.0)
 }
 
-/// The C++ test's palette: distinct accents (so the mapping shows), grey neutrals of their tones.
+/// The test's palette: distinct accents (so the mapping shows), grey neutrals of their tones.
 fn test_palette() -> DynamicTonalPalette {
     let tone = |i: usize| DynamicTonalPalette::TONES[i] as f32;
     DynamicTonalPalette {
@@ -79,7 +79,7 @@ fn color_schemes_have_compose_1_4s_colors_and_content_colors() {
     let (dl, dd) = (dynamic_light_color_scheme_of(&p), dynamic_dark_color_scheme_of(&p));
     assert!(dl.primary_fixed == p.accent1[3] && dd.primary_fixed_dim == p.accent1[4]);
     assert!(dd.on_secondary_fixed == p.accent2[11] && dl.on_tertiary_fixed_variant == p.accent3[9]);
-    // (Compose 1.5's surfaces are the neutral variant's: the C++'s grey neutrals are the same here)
+    // (Compose 1.5's surfaces are the neutral variant's: the palette's grey neutrals are the same here)
     assert!(dl.surface_variant == p.neutral2[3] && dd.surface_variant == p.neutral2[9]);
     assert!(dl.surface_container_lowest == p.neutral1[0] && dl.surface_tint == dl.primary);
     assert_eq!(dl.error_container, light.error_container);
@@ -108,8 +108,7 @@ fn color_schemes_have_compose_1_4s_colors_and_content_colors() {
 }
 
 fn scrims_take_the_schemes_scrim_color() {
-    // The C++'s scrim was a bottom sheet's (Material's sheets come later): its Scrim, in the scheme's scrim color at
-    // 32%, across the window.
+    // A Scrim, in the scheme's scrim color at 32%, across the window.
     let mut scheme = light_color_scheme();
     scheme.scrim = Color::hex(0xFF0000);
     let rule = KompozTestRule::with_viewport(
@@ -234,8 +233,8 @@ fn material_theme_gives_scrollbars_its_on_surface() {
 }
 
 fn motion_schemes_set_how_material_components_move() {
-    // The C++ morphed a shape's corner with the scheme's fast spatial spec; here a value animates by it, from 0 to
-    // 20, in the standard theme and in the Expressive one, frame by frame.
+    // A value animates by the scheme's fast spatial spec, from 0 to 20, in the standard theme and in the Expressive
+    // one, frame by frame.
     let pressed = mutable_state_of(false);
     let schemes = Rc::new(RefCell::new(Vec::<MotionScheme>::new()));
     let values: Rc<RefCell<(Vec<f32>, Vec<f32>)>> = Rc::default();
@@ -354,7 +353,7 @@ fn material_type_styles_carry_line_heights_and_letter_spacing() {
 }
 
 fn text_selection_colors_come_from_the_theme_or_the_local() {
-    // C++ 11568's MaterialTheme part (its local part: kompoz-foundation's selection tests): the highlight takes the
+    // The MaterialTheme part (the local part: kompoz-foundation's selection tests): the highlight takes the
     // theme's primary at 40%, the light scheme's or a dark theme's, or what LocalTextSelectionColors provides.
     let own = TextSelectionColors::new(Color::new(1.0, 0.0, 0.0, 1.0), Color::new(0.0, 1.0, 0.0, 0.5));
     let pick = mutable_state_of(0);
@@ -388,7 +387,7 @@ fn text_selection_colors_come_from_the_theme_or_the_local() {
     assert!(highlighted(own.background_color));
 }
 
-// (C++ theme_pieces_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
+// (theme_pieces_take_compose_named_arguments: in both syntaxes in crates/kompoz/tests/named_forms.rs)
 
 fn surfaces_are_tinted_by_their_elevation() {
     // Compose's surfaceColorAtElevation: none at 0, (4.5 ln(e + 1) + 2)% of the tint over the surface; a Surface's

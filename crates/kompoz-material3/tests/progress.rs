@@ -2,17 +2,15 @@
 //! CircularProgressIndicator (a progress read as they draw, their endless forms, the deprecated value forms),
 //! Expressive's wavy ones, ProgressIndicatorDefaults and WavyProgressIndicatorDefaults — how they draw (gaps to
 //! their tracks, stop indicators, caps, right to left), how they animate (and what they ask for meanwhile), what
-//! they tell accessibility. The C++ Kompoz's tests by name (kompoz_tests.cpp; the progress half of
-//! `semantics_ranges_live_regions_custom_actions_and_order`, whose slider half is tests/slider.rs and the rest
-//! kompoz-ui's), and Compose's behaviour.
+//! they tell accessibility (the progress half of `semantics_ranges_live_regions_custom_actions_and_order`, whose
+//! slider half is tests/slider.rs and the rest kompoz-ui's), and Compose's behaviour.
 //!
 //! The recording canvas keeps each path's bounds as Skia's (its control points and a last lone move too) and draws
 //! transforms as they come (a path inside a rotation is recorded unrotated), so the tests measure what a path draws
 //! by walking it (`drawn`), turning it where the indicator turned it. A round-capped line is a path here (its
-//! bounds the line, the caps half its width further): the C++ recorded the stroke's rect.
+//! bounds the line, the caps half its width further).
 //!
-//! The C++ targeted Compose 1.4's indicators and its own wavy ones; where M15 differs, the tests follow M15 and say
-//! so. M15's wavy indicators run their wave whether drawn or not (the linear one's offset animation starts as its
+//! M15's wavy indicators run their wave whether drawn or not (the linear one's offset animation starts as its
 //! node is attached), and Compose's test rule (KompozR's too) cancels endless animations while its clock advances on
 //! its own: the tests that watch them turn that off first.
 
@@ -156,11 +154,11 @@ fn range(rule: &KompozTestRule, tag: &str) -> Option<ProgressBarRangeInfo> {
     rule.on_node_with_tag(tag).fetch_semantics_node().config().get(SemanticsProperties::ProgressBarRangeInfo)
 }
 
-// ---- The C++ Kompoz's tests --------------------------------------------------------------------------------------
+// ---- Gaps, turning, waves and accessibility ----------------------------------------------------------------------
 
 fn circular_progress_keeps_a_gap_to_its_track_and_turns_in_six_seconds() {
-    // (the C++'s `CircularProgressIndicator(0.25f)`: M15's value form is deprecated and keeps the deprecated
-    // transparent track, so the lambda form, whose track is the secondary container)
+    // (M15's value form, `CircularProgressIndicator(0.25f)`, is deprecated and keeps the deprecated transparent
+    // track, so the lambda form, whose track is the secondary container)
     let spinning = mutable_state_of(false);
     let s = spinning.clone();
     let rule = rule_with_animations(kompozable_lambda!(move || {
@@ -235,8 +233,8 @@ fn rtl_linear_progress_fills_from_the_right() {
     let cs = light_color_scheme();
     let canvas = rule.draw();
     // Compose's: the track from 29% (past a 4 dp gap and the round caps) to the left end, a quarter at the right (the
-    // lines' ends 2 dp in: their round caps reach the ends; the C++'s rects were the strokes', {0, 0, 144, 4} and
-    // {148, 0, 52, 4}), the stop at the left end (drawn at the right, mirrored).
+    // lines' ends 2 dp in: their round caps reach the ends), the stop at the left end (drawn at the right,
+    // mirrored).
     assert_eq!(canvas.paths.len(), 2);
     assert!(
         same_rect(canvas.paths[0], rect(2.0, 2.0, 140.0, 0.0), 0.01) && canvas.path_colors[0] == cs.secondary_container
@@ -261,8 +259,7 @@ fn rtl_linear_progress_fills_from_the_right() {
 
 fn an_endless_indicator_asks_only_for_drawing() {
     // M15's spinner is Compose's rememberInfiniteTransition: its animation runs from the start whether it is drawn
-    // or not (the C++'s asked for frames only once drawn), the values read as it draws — it is neither composed nor
-    // laid out again.
+    // or not, the values read as it draws — it is neither composed nor laid out again.
     let composed = Rc::new(Cell::new(0));
     let c = composed.clone();
     let rule = rule_with_animations(kompozable_lambda!(move || {
@@ -270,7 +267,7 @@ fn an_endless_indicator_asks_only_for_drawing() {
         IndeterminateCircularProgressIndicator(Modifier.test_tag("dönen"));
     }));
     let scopes = rule.host().stats().scopes_run;
-    assert!(rule.host().has_pending_work()); // running, drawn or not (the C++: nothing until drawn)
+    assert!(rule.host().has_pending_work()); // running, drawn or not
     for _ in 0..3 {
         let _ = rule.draw();
         assert!(rule.host().has_pending_work()); // drawn: the next frame draws it on
@@ -286,9 +283,8 @@ fn an_endless_indicator_asks_only_for_drawing() {
 }
 
 fn a_wavy_indicators_wave_rises_as_it_is_drawn() {
-    // (the C++ gave the progress as a value read in composition; M15 takes a lambda, read as it draws: setting the
-    // progress composes nothing at all) The wave's amplitude animates in the node, read as it draws: nothing is
-    // composed as it rises.
+    // (M15 takes the progress as a lambda, read as it draws: setting the progress composes nothing at all) The
+    // wave's amplitude animates in the node, read as it draws: nothing is composed as it rises.
     let progress = mutable_state_of(0.0f32);
     let p = progress.clone();
     let rule = rule_with_animations(kompozable_lambda!(move || {
@@ -336,7 +332,7 @@ fn wavy_progress_waves_in_the_middle_and_keeps_a_gap_to_its_track() {
     assert!(same_rect(drawn(&flat, 0), rect(2.0, 5.0, 196.0, 0.0), 0.01) && flat.path_colors[0] == track);
     assert_eq!(flat.path_strokes[0], 4.0);
     // A whole flat circle: M15 scales the shapes to the size less the stroke by their bounds (a polygon's control
-    // points a little outside its curve: 42.9 dp across; C++: 40.8, less its wave too).
+    // points a little outside its curve: 42.9 dp across).
     let ring = drawn(&flat, 1);
     assert!(
         flat.path_colors[1] == track && near(ring.width(), 42.9, 0.1) && near(ring.height(), 42.9, 0.1),
@@ -345,7 +341,7 @@ fn wavy_progress_waves_in_the_middle_and_keeps_a_gap_to_its_track() {
     assert!(near(ring.center().x, 24.0, 0.1) && near(ring.center().y, 34.0, 0.1));
     assert!(flat.rects.len() == 1 && same_rect(flat.rects[0], rect(196.0, 3.0, 4.0, 4.0), 0.01)); // the stop
     assert!(flat.rect_colors[0] == primary);
-    // M15's linear indicator moves its wave from the start, flat or not (the C++: nothing waves, no work).
+    // M15's linear indicator moves its wave from the start, flat or not.
     assert!(rule.host().has_pending_work());
 
     progress.set(0.5);
@@ -363,8 +359,8 @@ fn wavy_progress_waves_in_the_middle_and_keeps_a_gap_to_its_track() {
     let track_parts = drawn_contours(&half, 0);
     assert!(track_parts.len() == 1 && same_rect(track_parts[0], rect(108.0, 5.0, 90.0, 0.0), 0.01));
     assert!(half.path_colors[0] == track);
-    // The progress from 2 dp in to the middle (C++: to 98, its caps short of the middle) waving 3 dp up and down
-    // (the height less the stroke, halved by the quadratic curves).
+    // The progress from 2 dp in to the middle waving 3 dp up and down (the height less the stroke, halved by the
+    // quadratic curves).
     let wave = drawn(&half, 1);
     assert!(near(wave.left, 2.0, 0.5) && near(wave.right, 100.0, 0.5) && half.path_colors[1] == primary, "{wave:?}");
     assert!(wave.height() > 5.5 && wave.height() < 6.01, "{wave:?}");
@@ -374,7 +370,7 @@ fn wavy_progress_waves_in_the_middle_and_keeps_a_gap_to_its_track() {
     assert!(half.path_colors[3] == primary && circle_progress.left > 22.0 && circle_progress.right > 44.6);
     assert!(circle_progress.right < 48.01, "{circle_progress:?}");
     assert!(half.rects.len() == 1 && same_rect(half.rects[0], rect(196.0, 3.0, 4.0, 4.0), 0.01));
-    // (the C++ found "50%" texts: Android's accessibility says the percentage; the semantics give the range)
+    // (Android's accessibility says the percentage, "50%"; the semantics give the range)
     let half_range = kompoz_test::has_progress_bar_range_info(ProgressBarRangeInfo::new(0.5, 0.0..=1.0, 0));
     assert_eq!(rule.on_all_nodes_with(half_range, false).fetch_semantics_nodes().len(), 2);
     rule.advance_time_by(100);
@@ -395,8 +391,8 @@ fn wavy_progress_waves_in_the_middle_and_keeps_a_gap_to_its_track() {
     assert_eq!(linear.len(), 1, "{:?}", full.paths);
     let line = drawn(&full, linear[0]);
     assert!(near(line.height(), 0.0, 0.01) && near(line.right, 194.0, 0.01), "{line:?}"); // flat again
-    // The stop still whole at 97% (M15's shrinks as the progress's end, its cap's room in, passes its start; the
-    // C++ had none): smaller past it, gone at the end.
+    // The stop still whole at 97% (M15's shrinks as the progress's end, its cap's room in, passes its start):
+    // smaller past it, gone at the end.
     assert!(full.rects.len() == 1 && same_rect(full.rects[0], rect(196.0, 3.0, 4.0, 4.0), 0.01));
     let ends = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
@@ -424,7 +420,7 @@ fn wavy_progress_waves_in_the_middle_and_keeps_a_gap_to_its_track() {
     assert!(turned);
     assert!(same_rect(mirrored(drawn(&mirrored_canvas, 0), 100.0), rect(2.0, 5.0, 90.0, 0.0), 0.01)); // the track on the left
     let wave = mirrored(drawn(&mirrored_canvas, 1), 100.0);
-    assert!(near(wave.left, 100.0, 0.5) && near(wave.right, 198.0, 0.5)); // from the right (C++: from 102)
+    assert!(near(wave.left, 100.0, 0.5) && near(wave.right, 198.0, 0.5)); // from the right
     let circle_progress = drawn(&mirrored_canvas, 3);
     assert!(circle_progress.left > 22.0 && circle_progress.right > 44.6); // the circle still goes clockwise
     assert!(same_rect(mirrored(mirrored_canvas.rects[0], 100.0), rect(0.0, 3.0, 4.0, 4.0), 0.01));
@@ -543,7 +539,7 @@ fn indeterminate_wavy_progress_chases_with_its_track_in_the_gaps() {
             }
             for t in &tracks {
                 // Round ends 2 dp each, a 4 dp gap: 8 dp — less as a line's head just comes in from the start (M15
-                // shortens the gap to the head less the cap's room there; the C++ kept 8).
+                // shortens the gap to the head less the cap's room there).
                 let apart = (t.left - l.right).max(l.left - t.right);
                 assert!(apart >= 8.0f32.min(l.right + 2.0) - 0.6, "{t:?} {l:?}");
             }
@@ -583,9 +579,9 @@ fn semantics_ranges_live_regions_custom_actions_and_order_progress() {
 }
 
 fn a_wavy_wave_rising_composes_nothing_around_it() {
-    // The wavy indicator's part of C++ overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn (whole in
-    // cross_area.rs; the wave's heights checked here): its wave rises from none composing nothing around it. (The C++ gave `o ? 0.5f : 0.f` as a value read in composition;
-    // M15 takes a lambda, read as it draws: turning it composes nothing at all.)
+    // The wavy indicator's part of overlays_fields_and_indicators_animate_composing_around_them_only_as_they_turn
+    // (whole in cross_area.rs; the wave's heights checked here): its wave rises from none composing nothing around
+    // it. (M15 takes the progress as a lambda, read as it draws: turning it composes nothing at all.)
     let on = mutable_state_of(false);
     let composed = Rc::new(Cell::new(0));
     let (o, c) = (on.clone(), composed.clone());
@@ -612,7 +608,7 @@ fn a_wavy_wave_rising_composes_nothing_around_it() {
     assert!(heights[2] < 1.0 && *heights.last().unwrap() > 5.5, "{heights:?}"); // the wave rose
 }
 
-// (C++ graphics_forms_take_compose_named_arguments: its wavy indicators, with the rest of its Material part, in both
+// (graphics_forms_take_compose_named_arguments: its wavy indicators, with the rest of its Material part, in both
 // syntaxes in crates/kompoz/tests/named_forms.rs)
 
 // ---- Compose's behaviour ------------------------------------------------------------------------------------------

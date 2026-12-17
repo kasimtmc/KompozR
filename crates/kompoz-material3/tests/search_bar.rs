@@ -1,8 +1,7 @@
-//! Material's search bars as Compose's material3 has them: the C++ Kompoz's search tests by name (kompoz_tests.cpp;
-//! M15's values and Compose for desktop's actuals where the C++ differed, said where), Compose's behaviour (the
-//! states, their saver and animations, the input fields, the expanded forms, the scroll behavior, the colors and
-//! defaults) and M15's SearchBarSamples.kt; the bars of the C++ tests and the samples that are app bars in a
-//! Scaffold's top bar over a list.
+//! Material's search bars as Compose's material3 has them: expanding, searching, closing and sliding away (M15's
+//! values and Compose for desktop's actuals), Compose's behaviour (the states, their saver and animations, the input
+//! fields, the expanded forms, the scroll behavior, the colors and defaults) and M15's SearchBarSamples.kt; the bars
+//! of the tests and the samples that are app bars in a Scaffold's top bar over a list.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -26,7 +25,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 tests!(
-    // the C++ Kompoz's
+    // expanding, searching, closing, sliding away
     search_bar_expands_searches_and_closes,
     docked_search_bar_opens_in_place,
     search_bar_state_expands_full_screen_or_docked,
@@ -164,12 +163,11 @@ fn CityRows(query: MutableState<String>, expanded: MutableState<bool>) {
     }
 }
 
-// ---- the C++ Kompoz's ------------------------------------------------------------------------------------------
+// ---- Expanding, searching, closing, sliding away ---------------------------------------------------------------
 
-/// C++ `search_bar_expands_searches_and_closes`, M15's `SearchBar(inputField, expanded, onExpandedChange, …,
-/// content)` and `SearchBarDefaults.InputField(query, …)`. M15 vs the C++: the field's content description is the
-/// library's "Search" (the placeholder is a text of its own); the bar grows in place to fill what it is given (the
-/// Column's room: the page goes below it), no overlay.
+/// M15's `SearchBar(inputField, expanded, onExpandedChange, …, content)` and `SearchBarDefaults.InputField(query, …)`:
+/// the field's content description is the library's "Search" (the placeholder is a text of its own); the bar grows in
+/// place to fill what it is given (the Column's room: the page goes below it), no overlay.
 fn search_bar_expands_searches_and_closes() {
     let query = mutable_state_of(String::new());
     let expanded = mutable_state_of(false);
@@ -258,10 +256,9 @@ fn search_bar_expands_searches_and_closes() {
     assert!(!expanded.peek() && near(bounds(&rule, "bar").height(), 64.0));
 }
 
-/// C++ `docked_search_bar_opens_in_place`, M15's `DockedSearchBar` and `SearchBarDefaults.InputField(query, …)`.
-/// M15 vs the C++: no overlay (its results expand inside its surface, drawn over what follows — its z index —
-/// though the Column places what follows below its surface, as it grows); a tap outside doesn't collapse it (only
-/// back does).
+/// M15's `DockedSearchBar` and `SearchBarDefaults.InputField(query, …)`: no overlay (its results expand inside its
+/// surface, drawn over what follows — its z index — though the Column places what follows below its surface, as it
+/// grows); a tap outside doesn't collapse it (only back does).
 fn docked_search_bar_opens_in_place() {
     let query = mutable_state_of(String::new());
     let expanded = mutable_state_of(false);
@@ -333,10 +330,10 @@ fn docked_search_bar_opens_in_place() {
     assert!(!expanded.peek() && !rule.on_node_with_text("Ankara").exists());
 }
 
-/// C++ `search_bar_state_expands_full_screen_or_docked`: M15's `SearchBar(state, …)` with
-/// `ExpandedFullScreenSearchBar` / `ExpandedDockedSearchBar` and `SearchBarDefaults.InputField(textFieldState,
-/// searchBarState, …)`. M15 vs the C++: the field's description is the library's "Search"; the collapsed bar keeps
-/// its field while the expanded view is open over it (the view's own field is the one focused).
+/// M15's `SearchBar(state, …)` with `ExpandedFullScreenSearchBar` / `ExpandedDockedSearchBar` and
+/// `SearchBarDefaults.InputField(textFieldState, searchBarState, …)`: the field's description is the library's
+/// "Search"; the collapsed bar keeps its field while the expanded view is open over it (the view's own field is the one
+/// focused).
 fn search_bar_state_expands_full_screen_or_docked() {
     let (state, text, scope) = (slot::<SearchBarState>(), slot::<TextFieldState>(), slot::<CoroutineScope>());
     let searched = Rc::new(RefCell::new(Vec::<String>::new()));
@@ -488,7 +485,7 @@ fn search_bar_state_expands_full_screen_or_docked() {
     // main window's focus while the view's popup has its own)
     assert!(host.overlay_count() == 2 && s.current_value() == SearchBarValue::Expanded);
     // Under the field and its divider; (M15) as wide as the view's field, 360 dp (a text field's own width, within
-    // the bar's: the C++'s took the bar's 368).
+    // the bar's).
     let first = text_bounds(&rule, "Ankara");
     assert!(
         near(first.left, bar.left) && near(first.width(), 360.0) && near(first.top, bar.top + 56.0 + 1.0),
@@ -503,14 +500,13 @@ fn search_bar_state_expands_full_screen_or_docked() {
     assert!(host.overlay_count() == 0);
 }
 
-/// C++ `full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture`: M15's `ExpandedFullScreenSearchBar`
-/// grows from the collapsed bar's place and size to the window's. M15 vs the C++: the view's field is
-/// `lerp(collapsedWidth, width, progress)` wide where the view is `lerp(collapsedWidth, windowWidth, progress)`
-/// (Compose's `paddedInputFieldWidth`), so part way it is narrower than the C++'s, centred on the bar's centre; and
-/// the back gesture: Compose for desktop's dialog (the full-screen view's, `BasicEdgeToEdgeDialog`'s actual) gives
-/// its content a predictive back state that never runs, so on the desktop the view doesn't follow the gesture — a
-/// completed back dismisses it (the dialog's back press) and it collapses into the bar. (The layout's predictive back
-/// math, Android's, is checked against the C++'s numbers in search_bar.rs' unit tests.)
+/// M15's `ExpandedFullScreenSearchBar` grows from the collapsed bar's place and size to the window's. The view's field
+/// is `lerp(collapsedWidth, width, progress)` wide where the view is `lerp(collapsedWidth, windowWidth, progress)`
+/// (Compose's `paddedInputFieldWidth`), so part way it is narrower than the view, centred on the bar's centre; and the
+/// back gesture: Compose for desktop's dialog (the full-screen view's, `BasicEdgeToEdgeDialog`'s actual) gives its
+/// content a predictive back state that never runs, so on the desktop the view doesn't follow the gesture — a completed
+/// back dismisses it (the dialog's back press) and it collapses into the bar. (The layout's predictive back math,
+/// Android's, is checked against a reference implementation's numbers in search_bar.rs' unit tests.)
 fn full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture() {
     let (state, scope) = (slot::<SearchBarState>(), slot::<CoroutineScope>());
     let wide = mutable_state_of(false);
@@ -640,8 +636,8 @@ fn full_screen_search_grows_out_of_its_bar_and_follows_the_back_gesture() {
     finish_animations(&rule);
 }
 
-/// The C++'s Scaffold of a top bar (and a bottom bar) over a list of 100 rows of 50 dp (`row{i}`), the scroll
-/// connections given on the scaffold.
+/// A Scaffold of a top bar (and a bottom bar) over a list of 100 rows of 50 dp (`row{i}`), the scroll connections given
+/// on the scaffold.
 #[kompozable]
 fn ScaffoldOfList(
     top_bar: Rc<dyn Fn()>,
@@ -674,11 +670,10 @@ fn ScaffoldOfList(
     );
 }
 
-/// C++ `top_search_bar_sits_alone_and_slides_away`: M15's deprecated `TopSearchBar` (an `AppBarWithSearch` of
-/// a transparent container) with `SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()`. M15 vs the C++: the
-/// pill is 4 dp from the bar's top and bottom (the bar 64 dp; the C++'s 8, 72); the behavior is M15's own
-/// `SearchBarScrollBehavior` (its `scrollOffset`, not a TopAppBarState's height offset). Its BottomAppBar leaves on
-/// the caller's state (`exitAlwaysScrollBehavior`) once the content scrolls.
+/// M15's deprecated `TopSearchBar` (an `AppBarWithSearch` of a transparent container) with
+/// `SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()`: the pill is 4 dp from the bar's top and bottom (the bar 64
+/// dp); the behavior is M15's own `SearchBarScrollBehavior` (its `scrollOffset`, not a TopAppBarState's height offset).
+/// Its BottomAppBar leaves on the caller's state (`exitAlwaysScrollBehavior`) once the content scrolls.
 fn top_search_bar_sits_alone_and_slides_away() {
     let (behavior, search) = (slot::<Rc<dyn SearchBarScrollBehavior>>(), slot::<SearchBarState>());
     let bottom = slot::<Rc<dyn BottomAppBarState>>();
@@ -785,10 +780,9 @@ fn top_search_bar_sits_alone_and_slides_away() {
     assert!(near(pill().top, 24.0 + 4.0), "{:?}", pill());
 }
 
-/// C++ `app_bar_with_search_slides_away_with_the_content`: M15's `AppBarWithSearch` with a navigation icon, actions
-/// and `enterAlwaysSearchBarScrollBehavior()`. M15 vs the C++: the bar is 64 dp (the pill 4 dp from its top and
-/// bottom), the pill 8 dp from the icons' room (the C++'s 4), the menu's centre at 32; the behavior is M15's own
-/// `SearchBarScrollBehavior`.
+/// M15's `AppBarWithSearch` with a navigation icon, actions and `enterAlwaysSearchBarScrollBehavior()`: the bar is 64
+/// dp (the pill 4 dp from its top and bottom), the pill 8 dp from the icons' room, the menu's centre at 32; the
+/// behavior is M15's own `SearchBarScrollBehavior`.
 fn app_bar_with_search_slides_away_with_the_content() {
     let (behavior, search) = (slot::<Rc<dyn SearchBarScrollBehavior>>(), slot::<SearchBarState>());
     let list_slot = slot::<LazyListState>();
@@ -1120,7 +1114,7 @@ fn the_search_bar_with_content_follows_the_back_gesture() {
         frame_time_millis: 0,
     };
     // (the flow a predictive back handler collects starts with the first progress, not the start: its first event is
-    // where the finger's moves are counted from — the C++ counted from the start)
+    // where the finger's moves are counted from)
     rule.host().back_started(back(10.0, 400.0, 0.0));
     rule.host().back_progressed(back(30.0, 400.0, 0.1));
     rule.host().back_progressed(back(60.0, 600.0, 0.5));

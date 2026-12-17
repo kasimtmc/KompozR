@@ -1,8 +1,8 @@
-//! Material Expressive's toggle buttons as Compose's material3 (1.6.0-alpha01) has them: the C++ Kompoz's
-//! toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked (with M15's values where the C++ had its
-//! own), Compose's behaviour (colors per kind and state, the shapes of each Expressive size, the morphing between
-//! the rest, pressed and checked shapes, the elevation, the outlined one's border, a checkbox to accessibility, 1.6's
-//! sizes and per-kind defaults) and the 10 samples of 1.6's ToggleButtonSamples.kt.
+//! Material Expressive's toggle buttons as Compose's material3 (1.6.0-alpha01) has them:
+//! toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked, Compose's behaviour (colors per kind and state,
+//! the shapes of each Expressive size, the morphing between the rest, pressed and checked shapes, the elevation, the
+//! outlined one's border, a checkbox to accessibility, 1.6's sizes and per-kind defaults) and the 10 samples of 1.6's
+//! ToggleButtonSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -104,10 +104,9 @@ fn settle(rule: &KompozTestRule) {
 }
 
 fn toggle_buttons_morph_from_round_to_square_and_tell_they_are_checked() {
-    // The C++'s test. 1.6's values: pressed, the small button's pressed shape, the theme's small corners (8 dp, as
-    // the C++ had; M15 had 6); checked, the theme's medium corners (12). The C++'s first checks (lerping a CircleShape
-    // and a RectangleShape) are its shapes' own, not a toggle button's. Compose's semantics bounds of a toggle button
-    // are its toggleable's (the 40 dp container; the C++ measured 48 of room and took 4 off each side).
+    // 1.6's values: pressed, the small button's pressed shape, the theme's small corners (8 dp; M15 had 6); checked,
+    // the theme's medium corners (12). Compose's semantics bounds of a toggle button are its toggleable's (the 40 dp
+    // container).
     let bold = mutable_state_of(false);
     let italic = mutable_state_of(true);
     let clicks = Rc::new(Cell::new(0));

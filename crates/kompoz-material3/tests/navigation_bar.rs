@@ -1,8 +1,7 @@
-//! Material's navigation bars and short navigation bars as Compose's material3 (1.5.0-alpha17) has them: the C++
-//! Kompoz's tests by name (kompoz_tests.cpp; where M15's values differ from the C++'s, M15's are asserted and the
-//! difference said), Compose's behaviour (labels shown only when selected, items without labels, disabled items,
-//! the insets, the overrides, the colors, accessibility, the shared item's start icon), and the M15 samples of
-//! NavigationBarSamples.kt and BadgeSamples.kt's NavigationBarItemWithBadge.
+//! Material's navigation bars and short navigation bars as Compose's material3 (1.5.0-alpha17) has them: switching
+//! tabs, the bars' sizes, ripples and arrangements (M15's values), Compose's behaviour (labels shown only when
+//! selected, items without labels, disabled items, the insets, the overrides, the colors, accessibility, the shared
+//! item's start icon), and the M15 samples of NavigationBarSamples.kt and BadgeSamples.kt's NavigationBarItemWithBadge.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -100,8 +99,8 @@ fn tap(rule: &KompozTestRule, at: Offset) {
     rule.advance_frame();
 }
 
-/// Whether a ripple (a translucent circle's square) is drawn centered at `at` after pressing there (C++'s
-/// `rippleAt`, the press then let go).
+/// Whether a ripple (a translucent circle's square) is drawn centered at `at` after pressing there (the press then
+/// let go).
 fn ripple_at(rule: &KompozTestRule, press: Offset, at: Offset) -> bool {
     rule.host().pointer_down(press, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -120,7 +119,7 @@ fn ripple_at(rule: &KompozTestRule, press: Offset, at: Offset) -> bool {
     found
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- Tabs, sizes, ripples and arrangements ---------------------------------------------------------------------
 
 fn navigation_bar_switches_tabs() {
     let tab = mutable_state_of(0);
@@ -168,7 +167,7 @@ fn navigation_bar_switches_tabs() {
 }
 
 fn navigation_bar_items_as_compose_1_4() {
-    // M15's pill is 56 × 32 dp (NavigationBarVerticalItemTokens.ActiveIndicatorWidth; the C++'s, as 1.4, 64).
+    // M15's pill is 56 × 32 dp (NavigationBarVerticalItemTokens.ActiveIndicatorWidth; 1.4's was 64).
     let tab = mutable_state_of(0);
     let scheme = Rc::new(Cell::new(light_color_scheme()));
     let (t, sc) = (tab.clone(), scheme.clone());
@@ -281,8 +280,8 @@ fn short_navigation_bar_is_64_dp_over_the_navigation_bar() {
 }
 
 fn short_navigation_bar_ripples_start_under_the_finger() {
-    // The C++'s Centered arrangement put the icons at the start; Compose's items take their icon position (the
-    // sample's NavigationItemIconPosition.Start with the Centered arrangement), so the test gives it with it.
+    // Compose's items take their icon position (the sample's NavigationItemIconPosition.Start with the Centered
+    // arrangement), so the test gives it with it.
     let arrangement = mutable_state_of(ShortNavigationBarArrangement::EqualWeight);
     let a = arrangement.clone();
     let rule = KompozTestRule::with_viewport(
@@ -343,8 +342,8 @@ fn short_navigation_bar_shares_the_width_or_centres_its_items() {
         move || {
             let (selected, arrangement) = (selected.clone(), arrangement.clone());
             kompozable_lambda!(move || {
-                // (None: Kotlin's default arrangement; the C++'s Centered put the icons at the start, Compose's
-                // items are given it — see short_navigation_bar_ripples_start_under_the_finger)
+                // (None: Kotlin's default arrangement; Compose's items are given their icon position — see
+                // short_navigation_bar_ripples_start_under_the_finger)
                 let arrangement = arrangement.get();
                 let icon_position = if arrangement == Some(ShortNavigationBarArrangement::Centered) {
                     NavigationItemIconPosition::Start
@@ -412,8 +411,7 @@ fn short_navigation_bar_shares_the_width_or_centres_its_items() {
     assert_eq!(tabs, 3); // tabs to accessibility services
 
     tap(&rule, at("Ara").center());
-    // (KompozR's animations move a frame after the C++'s: the change composes, the animation starts the frame
-    // after — as Compose's)
+    // (the change composes, the animation starts the frame after — as Compose's)
     rule.advance_frame();
     rule.advance_frame();
     let growing = rule.draw();
@@ -437,9 +435,8 @@ fn short_navigation_bar_shares_the_width_or_centres_its_items() {
 
     arrangement.set(Some(ShortNavigationBarArrangement::Centered));
     rule.wait_for_idle();
-    // Each as wide as it needs (16 + 24 icon + 4 + its label + 16; the C++ made them all as wide as the widest),
-    // together in the middle: M15 takes half of each widening past the equal share (360 − 2 × 72) / 3 = 72 off the
-    // 20% padding (72), at whole px.
+    // Each as wide as it needs (16 + 24 icon + 4 + its label + 16), together in the middle: M15 takes half of each
+    // widening past the equal share (360 − 2 × 72) / 3 = 72 off the 20% padding (72), at whole px.
     let item_width = |label: &str| 16.0 + 24.0 + 4.0 + text_bounds(&rule, label).width() + 16.0;
     let (ana, ara, profil) = (item_width("Ana"), item_width("Ara"), item_width("Profil"));
     let start = 72.0 - [ana, ara, profil].iter().map(|w| ((w - 72.0) / 2.0).trunc()).sum::<f32>();
@@ -455,9 +452,8 @@ fn short_navigation_bar_shares_the_width_or_centres_its_items() {
         centered.pills
     );
 
-    // Kotlin's default arrangement: sharing the width. (The C++ picked it by the window — compact sharing,
-    // medium and up centered; Compose's default is EqualWeight whatever the window: the navigation suite picks the
-    // arrangement by the window size.)
+    // Kotlin's default arrangement: sharing the width. (Compose's default is EqualWeight whatever the window: the
+    // navigation suite picks the arrangement by the window size.)
     arrangement.set(None);
     rule.wait_for_idle();
     assert!(same_rect(at("Ana"), 0.0, 0.0, 120.0, 64.0));
@@ -466,11 +462,10 @@ fn short_navigation_bar_shares_the_width_or_centres_its_items() {
     assert!(near(ana.width(), 233.0, 0.01) && near(ana.left, 0.0, 0.01), "{ana:?}");
 }
 
-#[allow(deprecated)] // (WP1b: group — ButtonGroup's deprecated content overload, as the C++ composed it)
+#[allow(deprecated)] // (WP1b: group — ButtonGroup's deprecated content overload)
 fn layouts_that_measure_twice_probe_first_so_sizes_settle() {
-    // The C++'s test, whole: a held button in a group squeezing its neighbour (WP1b: group), the short bar's centered
-    // items (measured by their intrinsic sizes first) and a button narrower than its label — each told once of the
-    // size it ends up with.
+    // A held button in a group squeezing its neighbour (WP1b: group), the short bar's centered items (measured by their
+    // intrinsic sizes first) and a button narrower than its label — each told once of the size it ends up with.
     let squeezed = mutable_state_of(0.0f32); // (WP1b: group)
     let item = mutable_state_of(0.0f32);
     let label = mutable_state_of(0.0f32);
@@ -565,11 +560,10 @@ fn layouts_that_measure_twice_probe_first_so_sizes_settle() {
     let settled = reports.get();
     rule.advance_time_by(300);
     assert_eq!(reports.get(), settled); // told once of each size, not of a size measured on the way
-    // (WP1b: group) 84 less 15% of 91 rounded to a whole px, as M15's group gives up whole px (the C++'s 70.35)
+    // (WP1b: group) 84 less 15% of 91 rounded to a whole px, as M15's group gives up whole px
     assert!(near(squeezed.get(), 70.0, 0.01), "{}", squeezed.get());
     // M15's centered top-icon items (the icon position Kotlin's default): "Uzun sekme" 65 wide is less than the
-    // equal share between the 25% paddings (400 / 4 = 100), so each item is 100 (the C++'s, its icons at the
-    // start, the widest's 16 + 65 + 16 = 97).
+    // equal share between the 25% paddings (400 / 4 = 100), so each item is 100.
     assert!(near(item.get(), 100.0, 0.01), "{}", item.get());
     assert!(label.get() > 16.0, "{}", label.get()); // wrapped
 }

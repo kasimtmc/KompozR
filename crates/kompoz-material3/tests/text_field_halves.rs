@@ -1,16 +1,15 @@
-//! The Material halves of the C++ Kompoz's text field tests (kompoz_tests.cpp) whose editing halves are
-//! foundation's (kompoz-foundation/tests/{text_field, text_field_selection, text_input, text}.rs, by the same
-//! names): the same tests on the real Material fields in a MaterialTheme — the decoration's geometry (the text 16 dp
+//! The Material halves of the text field tests whose editing halves are foundation's
+//! (kompoz-foundation/tests/{text_field, text_field_selection, text_input, text}.rs, by the same names): the same
+//! tests on the real Material fields in a MaterialTheme — the decoration's geometry (the text 16 dp
 //! in, 56 dp tall, 280 dp wide by default), the label and placeholder shown or not, the supporting text, the
 //! containers and outlines, line limits, baselines, the theme's selection colors (its primary, 40 % behind the
 //! text), and taps, selections, handles and the magnifier placed from the field's inset.
 //!
-//! Where the C++ wrote `TextField(value, onValueChange)` it is Compose's String field (its legacy engine, as
-//! Compose's), `TextField(state)` the state-based one. The fake text backend at the theme's body large (16 sp, 0.5 sp
+//! `TextField(value, onValueChange)` is Compose's String field (its legacy engine, as Compose's),
+//! `TextField(state)` the state-based one. The fake text backend at the theme's body large (16 sp, 0.5 sp
 //! letter spacing, 24 sp lines): a character 8 px plus the letter spacing rounded to whole px as still text is
-//! spaced (Android's), 9 px — the C++ fake measurer's 8.5 kept the fraction —; lines 24 px, the first baseline
-//! 14.8 px down a line. A single-line field's line from 16 to 40 px down (its middle 28, as the C++'s; its bottom
-//! 40, the C++'s 36 was its 20 px line's). Density 1: dp are px.
+//! spaced (Android's), 9 px; lines 24 px, the first baseline 14.8 px down a line. A single-line field's line from
+//! 16 to 40 px down (its middle 28, its bottom 40). Density 1: dp are px.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -338,7 +337,7 @@ fn Steady(toolbar: Rc<RecordingToolbar>, content: impl Fn() + Clone + 'static) {
 }
 
 /// A single-line Material String field of `value` filling the width under a 200 px box, a 300 px box under it
-/// (tags "field" and "below"), as the C++'s.
+/// (tags "field" and "below").
 fn field_under_a_box(
     value: MutableState<String>,
     toolbar: Rc<RecordingToolbar>,
@@ -367,17 +366,17 @@ fn field_under_a_box(
     )
 }
 
-// ---- The C++ tests' Material halves -------------------------------------------------------------------------------
+// ---- The tests' Material halves -----------------------------------------------------------------------------------
 
-/// C++ `text_fields_line_up_by_their_baselines_too` (C++ 613), its Material fields: in a Row by their baselines a
-/// Text, an OutlinedTextField with a label and a TextField with one, 120 dp wide; a multi-line TextField by its last
-/// baseline beside a Text and a BasicTextField. (Its foundation half: kompoz-foundation text_field.rs::
-/// text_fields_line_up_by_their_baselines_too, text.rs::texts_line_up_by_their_last_baselines.)
+/// Its Material fields: in a Row by their baselines a Text, an OutlinedTextField with a label and a TextField with one,
+/// 120 dp wide; a multi-line TextField by its last baseline beside a Text and a BasicTextField. (Its foundation half:
+/// kompoz-foundation text_field.rs::text_fields_line_up_by_their_baselines_too,
+/// text.rs::texts_line_up_by_their_last_baselines.)
 ///
-/// Compose differs from the C++: a field's baselines are its children's, merged (the first the topmost — Compose's
-/// FirstBaseline merger is `min` —, the last the bottommost), and a label is a Text too: a field with its label
-/// minimized (it has text) lines up by its label's baseline, where the C++ took the text's. Without a label its
-/// text's baseline is the field's: those line up with the Text as the C++'s did.
+/// As Compose: a field's baselines are its children's, merged (the first the topmost — Compose's FirstBaseline merger
+/// is `min` —, the last the bottommost), and a label is a Text too: a field with its label minimized (it has text)
+/// lines up by its label's baseline, not the text's. Without a label its text's baseline is the field's: those line
+/// up with the Text.
 fn text_fields_line_up_by_their_baselines_too() {
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
@@ -449,17 +448,15 @@ fn text_fields_line_up_by_their_baselines_too() {
     assert!(near(at["düz"], at["son"], 0.5), "{at:?}");
 }
 
-/// C++ `basic_text_fields_take_a_decorator_and_fields_line_limits` (C++ 10781), its Material fields: in a 300 dp
-/// column a Material field is 280 dp wide (TextFieldDefaults.MinWidth); `MultiLine(2, 3)` is as tall as the String
-/// field's `minLines = 2, maxLines = 3` — two 24 dp lines and the 16 dp paddings, more than 56 + 10 —, three lines at
-/// most; `SingleLine` 56 dp, Enter its keyboard action. (Its foundation half — the decorator, the secure field's,
-/// the lines' heights of BasicTextFields —: kompoz-foundation text_field.rs::
+/// Its Material fields: in a 300 dp column a Material field is 280 dp wide (TextFieldDefaults.MinWidth);
+/// `MultiLine(2, 3)` is as tall as the String field's `minLines = 2, maxLines = 3` — two 24 dp lines and the 16 dp
+/// paddings, more than 56 + 10 —, three lines at most; `SingleLine` 56 dp, Enter its keyboard action. (Its foundation
+/// half — the decorator, the secure field's, the lines' heights of BasicTextFields —: kompoz-foundation text_field.rs::
 /// basic_text_fields_take_a_decorator_and_fields_line_limits.)
 ///
-/// Compose differs from the C++: its state-based fields have no `singleLine` beside `lineLimits` (the C++'s "ezen"
-/// field, `lineLimits` winning over it), nor an `onSubmit`: Enter in a single-line field runs the keyboard action
-/// handler for the action its options name (Done here; for the Default one it does nothing); the C++'s 280 dp
-/// BasicSecureTextField is Material's SecureTextField here (Compose's basic one has no minimum width).
+/// As Compose: its state-based fields have no `singleLine` beside `lineLimits`, nor an `onSubmit`: Enter in a
+/// single-line field runs the keyboard action handler for the action its options name (Done here; for the Default one
+/// it does nothing); the 280 dp secure field is Material's SecureTextField (Compose's basic one has no minimum width).
 fn basic_text_fields_take_a_decorator_and_fields_line_limits() {
     let (a, one) = (TextFieldState::new(""), TextFieldState::new(""));
     let b = mutable_state_of(String::new());
@@ -523,14 +520,12 @@ fn basic_text_fields_take_a_decorator_and_fields_line_limits() {
     assert!(one.text() == "a" && submitted.get() == 1);
 }
 
-/// C++ `tap_places_the_caret_and_password_shows_dots` (C++ 11305), its Material fields: OutlinedTextFields, their
-/// text 16 dp in — a tap three characters past it puts the caret there, one two dots past it on the line's middle
-/// (28 dp down) types between them —; the password field (`isError`) draws its supporting text "En az 8 karakter",
-/// in the error color, and dots for its text; its keyboard a password's. (Its foundation half: kompoz-foundation
-/// text_field.rs::tap_places_the_caret_and_password_shows_dots.)
+/// Its Material fields: OutlinedTextFields, their text 16 dp in — a tap three characters past it puts the caret there,
+/// one two dots past it on the line's middle (28 dp down) types between them —; the password field (`isError`) draws
+/// its supporting text "En az 8 karakter", in the error color, and dots for its text; its keyboard a password's. (Its
+/// foundation half: kompoz-foundation text_field.rs::tap_places_the_caret_and_password_shows_dots.)
 ///
-/// Compose differs from the C++ in the backend's numbers: 9 px characters (the C++'s 8); the input method is told
-/// again as a field moves (the C++ counted two times told, here two sessions started).
+/// The backend's numbers: 9 px characters; the input method is told again as a field moves (two sessions started).
 fn tap_places_the_caret_and_password_shows_dots() {
     let value = mutable_state_of("merhaba".to_string());
     let secret = mutable_state_of("gizli".to_string());
@@ -578,13 +573,11 @@ fn tap_places_the_caret_and_password_shows_dots() {
     assert!(p.sessions_started() == 2 && p.last_shown().is_some_and(|o| o.keyboard_type == KeyboardType::Password));
 }
 
-/// C++ `text_field_label_floats_and_keyboard_actions_run` (C++ 11598), its Material field: a single-line TextField
-/// with a label and a placeholder draws only its label "Ara" unfocused; focused, the placeholder "örn. kahve" too;
-/// 280 x 56 dp; Enter runs its Search action. (Its foundation half — the keyboard action —: kompoz-foundation
-/// text_field.rs::keyboard_actions_run.)
+/// Its Material field: a single-line TextField with a label and a placeholder draws only its label "Ara" unfocused;
+/// focused, the placeholder "örn. kahve" too; 280 x 56 dp; Enter runs its Search action. (Its foundation half — the
+/// keyboard action —: kompoz-foundation text_field.rs::keyboard_actions_run.)
 ///
-/// Compose differs from the C++ in the order they are drawn: its layout draws the label before the placeholder
-/// (the C++ drew the placeholder first).
+/// As Compose's layout: the label is drawn before the placeholder.
 fn text_field_label_floats_and_keyboard_actions_run() {
     let value = mutable_state_of(String::new());
     let searched = Rc::new(Cell::new(0));
@@ -622,17 +615,15 @@ fn text_field_label_floats_and_keyboard_actions_run() {
     assert!(near(f.width(), 280.0, 0.5) && near(f.height(), 56.0, 0.5), "{f:?}");
 }
 
-/// C++ `refocused_field_shows_no_stale_selection_and_password_is_not_copied` (C++ 12272), its Material fields:
-/// OutlinedTextFields — what is drawn in the first one is its outline (a stroke) and, all selected, one highlight in
-/// the theme's selection color; tabbed to the password field and back, the outline only. (Its foundation half —
-/// the selection collapsed as the field lost the focus, the password not copied —: kompoz-foundation
-/// text_field_selection.rs::refocused_field_shows_no_stale_selection_and_password_is_not_copied.)
+/// Its Material fields: OutlinedTextFields — what is drawn in the first one is its outline (a stroke) and, all
+/// selected, one highlight in the theme's selection color; tabbed to the password field and back, the outline only.
+/// (Its foundation half — the selection collapsed as the field lost the focus, the password not copied —:
+/// kompoz-foundation text_field_selection.rs::refocused_field_shows_no_stale_selection_and_password_is_not_copied.)
 ///
-/// Compose differs from the C++: Tab in a multi-line field types a tab (the C++ moved the focus), so both fields
-/// are single-line here; the C++ counted every filled rect in the field (only its highlight was one), Compose's
-/// outlined container is a transparent fill of its shape and its highlight a path, counted by color; its
-/// `performClick` is a finger's click, which leaves the legacy field's cursor handle (drawn in the theme's primary,
-/// kept through Ctrl+A as Compose's legacy field keeps its handle state).
+/// As Compose: Tab in a multi-line field types a tab, so both fields are single-line here; Compose's outlined
+/// container is a transparent fill of its shape and its highlight a path, counted by color; its `performClick` is a
+/// finger's click, which leaves the legacy field's cursor handle (drawn in the theme's primary, kept through Ctrl+A as
+/// Compose's legacy field keeps its handle state).
 fn refocused_field_shows_no_stale_selection_and_password_is_not_copied() {
     let value = mutable_state_of("metin".to_string());
     let secret = mutable_state_of("gizli".to_string());
@@ -695,17 +686,15 @@ fn refocused_field_shows_no_stale_selection_and_password_is_not_copied() {
     assert!(highlights(&c, f).is_empty() && outline(&c) == 1 && opaque_fills(&c) == 0);
 }
 
-/// C++ `secure_text_field_shows_the_character_just_typed_for_a_moment` (C++ 19767), its Material fields: the filled
-/// SecureTextField (its label "Parola") draws its surface container highest container at its top, the
-/// OutlinedSecureTextField a stroked outline its width (its own "*" for the text); a tap brings a password
-/// keyboard, without suggestions, for one line; what is typed shows a moment in the Material field, then a dot;
-/// leaving it hides it, the outlined one types through its max length; Enter is the keyboard action. (Its
+/// Its Material fields: the filled SecureTextField (its label "Parola") draws its surface container highest container
+/// at its top, the OutlinedSecureTextField a stroked outline its width (its own "*" for the text); a tap brings a
+/// password keyboard, without suggestions, for one line; what is typed shows a moment in the Material field, then a
+/// dot; leaving it hides it, the outlined one types through its max length; Enter is the keyboard action. (Its
 /// foundation half — the reveal, the input method's edits, copying refused, the modes —: kompoz-foundation
 /// text_field.rs::secure_text_field_shows_the_character_just_typed_for_a_moment.)
 ///
-/// Compose differs from the C++: its filled container is a path of the top-rounded shape (the C++'s a rect); its
-/// `onSubmit` is the keyboard action handler, run by Enter for the action the options name (Done here: the secure
-/// field's options with it).
+/// As Compose: its filled container is a path of the top-rounded shape; its `onSubmit` is the keyboard action handler,
+/// run by Enter for the action the options name (Done here: the secure field's options with it).
 fn secure_text_field_shows_the_character_just_typed_for_a_moment() {
     let secret = TextFieldState::new("");
     let other = TextFieldState::new("gizli");
@@ -789,15 +778,14 @@ fn secure_text_field_shows_the_character_just_typed_for_a_moment() {
     assert!(submitted.get() == 1 && !secret.text().contains('\n'));
 }
 
-/// C++ `multi_line_field_wraps_and_grows_up_to_max_lines` (C++ 21072), its Material field: an OutlinedTextField of
-/// at most three lines, 280 dp wide by default, 56 dp tall empty; words of eight letters wrap: two lines are
-/// 16 + 2 x 24 + 16 tall; four, capped at three, 16 + 3 x 24 + 16, the first line drawn as wrapped. (Its
-/// foundation half: kompoz-foundation text_field.rs::multi_line_field_wraps_and_grows_up_to_max_lines.)
+/// Its Material field: an OutlinedTextField of at most three lines, 280 dp wide by default, 56 dp tall empty; words of
+/// eight letters wrap: two lines are 16 + 2 x 24 + 16 tall; four, capped at three, 16 + 3 x 24 + 16, the first line
+/// drawn as wrapped. (Its foundation half: kompoz-foundation text_field.rs::
+/// multi_line_field_wraps_and_grows_up_to_max_lines.)
 ///
-/// Compose differs from the C++: the 280 dp is a minimum (`defaultMinSize`) — a field's text is as wide as it
-/// wants up to the constraints, so the field widens with it to the 400 dp window (368 for the text: 40 characters
-/// of 9 px, four words a line; the C++ kept 280, 248 for 29 of its 8.5 px characters, three words): six words are
-/// two lines, sixteen four.
+/// As Compose: the 280 dp is a minimum (`defaultMinSize`) — a field's text is as wide as it wants up to the
+/// constraints, so the field widens with it to the 400 dp window (368 for the text: 40 characters of 9 px, four words
+/// a line): six words are two lines, sixteen four.
 fn multi_line_field_wraps_and_grows_up_to_max_lines() {
     let value = mutable_state_of(String::new());
     let v = value.clone();
@@ -833,14 +821,13 @@ fn multi_line_field_wraps_and_grows_up_to_max_lines() {
     assert!(texts.len() >= 3 && texts[0].trim_end() == "aaaaaaaa aaaaaaaa aaaaaaaa aaaaaaaa", "{texts:?}");
 }
 
-/// C++ `text_field_state_keeps_its_selection` (C++ 21202), its Material field: a single-line TextField of a state
-/// the app and the keyboard both move the selection of — tabbed to, typed into at the app's caret — shows the
-/// state's selection highlighted in the theme's primary at 40 %, over its characters from the 16 dp inset. (Its
-/// foundation halves: kompoz-foundation text_input.rs::text_field_state_keeps_its_selection (the model),
+/// Its Material field: a single-line TextField of a state the app and the keyboard both move the selection of —
+/// tabbed to, typed into at the app's caret — shows the state's selection highlighted in the theme's primary at 40 %,
+/// over its characters from the 16 dp inset. (Its foundation halves: kompoz-foundation
+/// text_input.rs::text_field_state_keeps_its_selection (the model),
 /// text_field.rs::a_field_draws_its_cursor_and_its_selection (drawn).)
 ///
-/// Compose differs from the C++: its highlight is a path (the C++'s a rect); the C++'s `singleLine` is
-/// `lineLimits = SingleLine`.
+/// As Compose: its highlight is a path; a single line is `lineLimits = SingleLine`.
 fn text_field_state_keeps_its_selection() {
     let state = TextFieldState::new("merhaba");
     let s = state.clone();
@@ -879,17 +866,15 @@ fn text_field_state_keeps_its_selection() {
     assert!(near(drawn[0].top, f.top + INSET, 0.01) && near(drawn[0].height(), LINE, 0.01), "{drawn:?}");
 }
 
-/// C++ `output_transformation_formats_what_is_shown` (C++ 21254), its Material fields: single-line TextFields
-/// with output transformations show the grouped phone number and the amount between "$" and " USD"; taps from the
-/// 16 dp inset — just past a separator, on it — put the caret before the digit after it; the amount all selected
-/// is highlighted in the theme's primary at 40 %; accessibility gets the text itself. (Its foundation halves:
-/// kompoz-foundation text_field.rs::output_transformation_formats_what_is_shown (drawn and tapped),
-/// text_input.rs::output_transformation_formats_what_is_shown (the mapping).)
+/// Its Material fields: single-line TextFields with output transformations show the grouped phone number and the
+/// amount between "$" and " USD"; taps from the 16 dp inset — just past a separator, on it — put the caret before the
+/// digit after it; the amount all selected is highlighted in the theme's primary at 40 %; accessibility gets the text
+/// itself. (Its foundation halves: kompoz-foundation text_field.rs::output_transformation_formats_what_is_shown (drawn
+/// and tapped), text_input.rs::output_transformation_formats_what_is_shown (the mapping).)
 ///
-/// Compose differs from the C++: the selection's start keeps the prefix's wedge — "$" is highlighted with the
-/// digits, from the inset, six characters wide; the C++'s highlight started after it, five wide —; accessibility
-/// gets the text itself as its input text and what is shown as its editable text (the C++'s editable value was the
-/// text); 9 px characters (the C++'s 8.5).
+/// As Compose: the selection's start keeps the prefix's wedge — "$" is highlighted with the digits, from the inset,
+/// six characters wide —; accessibility gets the text itself as its input text and what is shown as its editable
+/// text; 9 px characters.
 fn output_transformation_formats_what_is_shown() {
     let phone = TextFieldState::new("5551234567");
     let amount = TextFieldState::new("250");
@@ -956,13 +941,12 @@ fn output_transformation_formats_what_is_shown() {
     assert_eq!(text_of(SemanticsProperties::EditableText), Some("$12500 USD".to_string()));
 }
 
-/// C++ `password_field_maps_its_selection_to_the_dots` (C++ 21313), its Material field: a password field's
-/// selection "bç" is highlighted in the theme's primary at 40 % over the dots that stand for it — one dot past the
-/// 16 dp inset, two dots wide. (Its foundation half: kompoz-foundation text_field_selection.rs::
-/// password_field_maps_its_selection_to_the_dots.)
+/// Its Material field: a password field's selection "bç" is highlighted in the theme's primary at 40 % over the dots
+/// that stand for it — one dot past the 16 dp inset, two dots wide. (Its foundation half: kompoz-foundation
+/// text_field_selection.rs::password_field_maps_its_selection_to_the_dots.)
 ///
-/// Compose differs from the C++: a state-based field has no visual transformation — Compose's password field of a
-/// state is SecureTextField (the C++'s `TextField(state, visualTransformation = Password)`, single-line).
+/// As Compose: a state-based field has no visual transformation — Compose's password field of a state is
+/// SecureTextField (single-line).
 fn password_field_maps_its_selection_to_the_dots() {
     let secret = TextFieldState::new("abçd");
     let s = secret.clone();
@@ -989,19 +973,17 @@ fn password_field_maps_its_selection_to_the_dots() {
 
 // ---- The selection tests' Material geometry -----------------------------------------------------------------------
 
-/// C++ `long_press_selects_a_word_with_handles_and_a_toolbar` (C++ 904), its Material geometry: in a single-line
-/// TextField a long press at a character of "güzel" — 16 dp in, on the line's middle 28 dp down — selects the word,
-/// felt, with both handles and the toolbar over it (its rect from the word's start past the inset, from the line's
-/// top 16 dp down to the handles' bottom); copy collapses it; the end handle, hanging under the line's bottom
-/// (40 dp down) at the end of "merhaba", dragged takes " güzel" in; select all and cut; a press elsewhere keeps a
-/// selection, typing ends it. (Its foundation half — the same on a BasicTextField, Compose's behaviour where the
-/// C++ differs —: kompoz-foundation text_field_selection.rs::long_press_selects_a_word_with_handles_and_a_toolbar.)
+/// Its Material geometry: in a single-line TextField a long press at a character of "güzel" — 16 dp in, on the line's
+/// middle 28 dp down — selects the word, felt, with both handles and the toolbar over it (its rect from the word's
+/// start past the inset, from the line's top 16 dp down to the handles' bottom); copy collapses it; the end handle,
+/// hanging under the line's bottom (40 dp down) at the end of "merhaba", dragged takes " güzel" in; select all and
+/// cut; a press elsewhere keeps a selection, typing ends it. (Its foundation half — the same on a BasicTextField —:
+/// kompoz-foundation text_field_selection.rs::long_press_selects_a_word_with_handles_and_a_toolbar.)
 ///
-/// Compose differs from the C++ as said there (the toolbar is LocalTextToolbar's; the drag snaps to the word, one
-/// tick; a press elsewhere, on nothing focusable, leaves the field focused with its selection, handles and toolbar
-/// — the C++ ended it); the String field's (legacy) toolbar rect reaches 25 dp below the line, over the handles
-/// (Compose's legacy `getContentRect`; the state-based field's ends at the line); the line's
-/// bottom is 40 dp down (the C++'s 36 of its 20 dp line), 9 px characters (the C++'s 8.5).
+/// As Compose, as said there (the toolbar is LocalTextToolbar's; the drag snaps to the word, one tick; a press
+/// elsewhere, on nothing focusable, leaves the field focused with its selection, handles and toolbar); the String
+/// field's (legacy) toolbar rect reaches 25 dp below the line, over the handles (Compose's legacy `getContentRect`;
+/// the state-based field's ends at the line); the line's bottom is 40 dp down, 9 px characters.
 fn long_press_selects_a_word_with_handles_and_a_toolbar() {
     let value = mutable_state_of("merhaba güzel dünya".to_string());
     let toolbar = Rc::new(RecordingToolbar::default());
@@ -1056,16 +1038,15 @@ fn long_press_selects_a_word_with_handles_and_a_toolbar() {
     assert!(!toolbar.shown() && handle(&rule, Handle::SelectionStart).is_none());
 }
 
-/// C++ `caret_handle_for_fingers_double_click_for_the_mouse` (C++ 1127), its Material geometry: a finger's tap
-/// three characters past the 16 dp inset puts the caret there with its handle under the line's bottom; a tap on the
-/// handle brings the toolbar (paste, select all); dragged four characters on, the caret follows, the toolbar
-/// hidden; the mouse's long press selects nothing, its click shows no handle, its double click takes "güzel". (Its
-/// foundation half: kompoz-foundation text_field_selection.rs::caret_handle_for_fingers_double_click_for_the_mouse.)
+/// Its Material geometry: a finger's tap three characters past the 16 dp inset puts the caret there with its handle
+/// under the line's bottom; a tap on the handle brings the toolbar (paste, select all); dragged four characters on,
+/// the caret follows, the toolbar hidden; the mouse's long press selects nothing, its click shows no handle, its
+/// double click takes "güzel". (Its foundation half: kompoz-foundation text_field_selection.rs::
+/// caret_handle_for_fingers_double_click_for_the_mouse.)
 ///
-/// Compose differs from the C++: paste is offered only with text in the clipboard; the drag doesn't move by the
-/// 8 px touch slop (44 px dragged for four characters; the C++ 32); the String field (legacy) hides the toolbar as
-/// its cursor handle is dragged, as the C++ did (the state-based field of the foundation half shows it again); the
-/// line's bottom is 40 dp down (the C++'s 36), 9 px characters (the C++'s 8).
+/// As Compose: paste is offered only with text in the clipboard; the drag doesn't move by the 8 px touch slop (44 px
+/// dragged for four characters); the String field (legacy) hides the toolbar as its cursor handle is dragged (the
+/// state-based field of the foundation half shows it again); the line's bottom is 40 dp down, 9 px characters.
 fn caret_handle_for_fingers_double_click_for_the_mouse() {
     let value = mutable_state_of("merhaba güzel dünya".to_string());
     let toolbar = Rc::new(RecordingToolbar::default());
@@ -1086,7 +1067,7 @@ fn caret_handle_for_fingers_double_click_for_the_mouse() {
     // Four characters on (the touch slop's 8 px not taken by the drag).
     finger_drag(&rule, grab, at(11.0, 0.0), 4, true);
     assert_eq!(selection(&rule, "field"), TextRange::at(7));
-    assert!(!toolbar.shown()); // hidden by the drag, as the C++'s
+    assert!(!toolbar.shown()); // hidden by the drag
     rule.advance_time_by(500);
     let mouse_at = char_at(&rule, "field", 10, 0);
     rule.host().pointer_down(mouse_at, -1, 0, PointerType::Mouse);
@@ -1102,12 +1083,9 @@ fn caret_handle_for_fingers_double_click_for_the_mouse() {
     assert!(handles(&rule).is_empty() && !toolbar.shown());
 }
 
-/// C++ `a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii` (C++ 1172), its Material
-/// geometry: a double click four characters past a TextField's 16 dp inset, on its line, takes "snake_case2ü".
-/// (Its foundation half: kompoz-foundation text_field_selection.rs::
-/// a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii.)
-///
-/// Compose differs from the C++ only in the backend's numbers (9 px characters, the C++'s 8).
+/// Its Material geometry: a double click four characters past a TextField's 16 dp inset, on its line, takes
+/// "snake_case2ü". (Its foundation half: kompoz-foundation text_field_selection.rs::
+/// a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii.) 9 px characters.
 fn a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii() {
     let value = mutable_state_of("x snake_case2ü, y".to_string());
     let v = value.clone();
@@ -1127,15 +1105,14 @@ fn a_double_click_takes_letters_digits_underscores_and_what_is_beyond_ascii() {
     assert_eq!(value.peek(), "x snake_case2ü, y");
 }
 
-/// C++ `the_mouse_selects_text_by_dragging_clicking_and_shift` (C++ 1191), its Material geometry: in a multi-line
-/// TextField, columns counted from the 16 dp inset on the first line: a click places the caret (and focuses),
-/// a drag selects, two clicks take "beta" and dragging goes by words, three the paragraph, Shift extends. (Its
-/// foundation half: kompoz-foundation text_field_selection.rs::the_mouse_selects_text_by_dragging_clicking_and_shift.)
+/// Its Material geometry: in a multi-line TextField, columns counted from the 16 dp inset on the first line: a click
+/// places the caret (and focuses), a drag selects, two clicks take "beta" and dragging goes by words, three the
+/// paragraph, Shift extends. (Its foundation half: kompoz-foundation text_field_selection.rs::
+/// the_mouse_selects_text_by_dragging_clicking_and_shift.)
 ///
-/// Compose's String field (its legacy engine) does as the C++ — dragged back from a word the selection is reversed,
-/// 10..0 (the state-based field of the foundation half runs it forwards) —; it differs in that its selection
-/// manager works from the value the app gave back, recomposed: a drag's moves come a frame apart here (the C++
-/// moved twelve times in one); 9 px characters (the C++'s 8).
+/// Compose's String field (its legacy engine): dragged back from a word the selection is reversed, 10..0 (the
+/// state-based field of the foundation half runs it forwards); its selection manager works from the value the app gave
+/// back, recomposed: a drag's moves come a frame apart here; 9 px characters.
 fn the_mouse_selects_text_by_dragging_clicking_and_shift() {
     let value = mutable_state_of("alpha beta gamma\ndelta".to_string());
     let v = value.clone();
@@ -1184,7 +1161,7 @@ fn the_mouse_selects_text_by_dragging_clicking_and_shift() {
     h.pointer_move(x(13), -1, 0);
     rule.wait_for_idle();
     assert_eq!(selection(&rule, "f"), TextRange::new(6, 16));
-    // ...or back, from the end of "beta" to the start of "alpha": reversed, as the C++'s.
+    // ...or back, from the end of "beta" to the start of "alpha": reversed.
     h.pointer_move(x(1), -1, 0);
     h.pointer_up(x(1), -1, 0);
     rule.wait_for_idle();
@@ -1200,13 +1177,13 @@ fn the_mouse_selects_text_by_dragging_clicking_and_shift() {
     assert_eq!(value.peek(), "alpha beta gamma\ndelta");
 }
 
-/// C++ `dragging_a_handle_shows_the_text_magnifier` (C++ 6685), its Material geometry: while a finger drags the
-/// end handle of "merhaba" — grabbed under the line's bottom, 40 dp down — the magnifier shows where the drag took
-/// the end, at the line's middle (28 dp down), zoomed; the toolbar out of the way; both back as the finger lifts.
-/// (Its foundation half: kompoz-foundation text_field_selection.rs::dragging_a_handle_shows_the_text_magnifier.)
+/// Its Material geometry: while a finger drags the end handle of "merhaba" — grabbed under the line's bottom, 40 dp
+/// down — the magnifier shows where the drag took the end, at the line's middle (28 dp down), zoomed; the toolbar out
+/// of the way; both back as the finger lifts. (Its foundation half: kompoz-foundation text_field_selection.rs::
+/// dragging_a_handle_shows_the_text_magnifier.)
 ///
-/// Compose differs from the C++: the drag doesn't move by the 8 px touch slop (40 of the 48 px; the C++'s 48); the
-/// line's middle is 28 dp down exactly (the C++ checked it within the field); 9 px characters (the C++'s 8.5).
+/// As Compose: the drag doesn't move by the 8 px touch slop (40 of the 48 px); the line's middle is 28 dp down
+/// exactly; 9 px characters.
 fn dragging_a_handle_shows_the_text_magnifier() {
     let value = mutable_state_of("merhaba güzel dünya".to_string());
     let toolbar = Rc::new(RecordingToolbar::default());
@@ -1230,18 +1207,16 @@ fn dragging_a_handle_shows_the_text_magnifier() {
     assert!(magnifier_at(&rule).is_none() && toolbar.shown());
 }
 
-/// C++ `selection_handles_point_at_their_end_and_hold_its_line_by_the_middle` (C++ 6749), its Material geometry: in
-/// a multi-line TextField a long press on "burada" (the second line, 16 + 24 + 12 dp down) selects it; each handle's
-/// point is a square at its top, towards the text, at the second line's bottom (16 + 2 x 24 dp down) — the start's
-/// right edge 6 characters past the 16 dp inset, the end's left edge 12 —; the start handle dragged up goes up a
-/// line. (Its foundation half: kompoz-foundation text_field_selection.rs::
+/// Its Material geometry: in a multi-line TextField a long press on "burada" (the second line, 16 + 24 + 12 dp down)
+/// selects it; each handle's point is a square at its top, towards the text, at the second line's bottom
+/// (16 + 2 x 24 dp down) — the start's right edge 6 characters past the 16 dp inset, the end's left edge 12 —; the
+/// start handle dragged up goes up a line. (Its foundation half: kompoz-foundation text_field_selection.rs::
 /// selection_handles_point_at_their_end_and_hold_its_line_by_the_middle.)
 ///
-/// Compose differs from the C++: its handles are 25 dp, their squares 12.5 (the C++'s 22 and 11); the drag doesn't
-/// move by the 8 px touch slop; the String field's (legacy) handle is held from 1 px above its line's bottom
-/// (Compose's `getAdjustedCoordinates`), not its middle — three quarters of a line up (22 px past the slop; the C++
-/// dragged 18) keeps it on its line, a line and more (25 px) takes it up one (the state-based field's, in the
-/// foundation half, holds it by the middle); 9 px characters (the C++'s 8.5).
+/// As Compose: its handles are 25 dp, their squares 12.5; the drag doesn't move by the 8 px touch slop; the String
+/// field's (legacy) handle is held from 1 px above its line's bottom (Compose's `getAdjustedCoordinates`), not its
+/// middle — three quarters of a line up (22 px past the slop) keeps it on its line, a line and more (25 px) takes it
+/// up one (the state-based field's, in the foundation half, holds it by the middle); 9 px characters.
 fn selection_handles_point_at_their_end_and_hold_its_line_by_the_middle() {
     let value = mutable_state_of("merhaba güzel\ndünya burada".to_string());
     let v = value.clone();
@@ -1299,12 +1274,9 @@ fn selection_handles_point_at_their_end_and_hold_its_line_by_the_middle() {
     assert!(selected.start < 14 && selected.end == 28, "{selected:?}");
 }
 
-/// C++ `tapping_a_multi_line_field_puts_the_caret_on_that_line` (C++ 21120), its Material geometry: a tap at the
-/// start of a TextField's second line — 16 dp in, 16 + 24 + 12 dp down — puts the caret there; the keyboard is told
-/// Enter makes new lines; a single-line one's isn't. (Its foundation half: kompoz-foundation text_field_selection.rs::
-/// tapping_a_multi_line_field_puts_the_caret_on_that_line.)
-///
-/// Compose differs from the C++ only in the backend's numbers: 24 dp lines (the C++ tapped 16 + 20 + 10 down).
+/// Its Material geometry: a tap at the start of a TextField's second line — 16 dp in, 16 + 24 + 12 dp down — puts the
+/// caret there; the keyboard is told Enter makes new lines; a single-line one's isn't. (Its foundation half:
+/// kompoz-foundation text_field_selection.rs::tapping_a_multi_line_field_puts_the_caret_on_that_line.) 24 dp lines.
 fn tapping_a_multi_line_field_puts_the_caret_on_that_line() {
     let value = mutable_state_of("abc\ndefgh\nij".to_string());
     let v = value.clone();
@@ -1336,21 +1308,18 @@ fn tapping_a_multi_line_field_puts_the_caret_on_that_line() {
     assert_eq!(p.last_shown().map(|o| o.single_line), Some(true));
 }
 
-/// C++ `text_toolbar_of_ones_own_is_told_instead_of_kompoz_drawing_one` (C++ 25487), its Material geometry: a
-/// toolbar provided through LocalTextToolbar is told where a long press's selection is in a single-line TextField —
-/// "güzel" eight characters past the 16 dp inset, five wide, from the line's top — and what it can do, not again
-/// while nothing changes; copy hides it; select all tells it again from the inset; a press elsewhere leaves it, a
-/// tap in the field hides it; made read-only while shown it is told again, with copy and select all only. (Its
-/// foundation half — the same on a BasicTextField, a SelectionContainer's in selection.rs —: kompoz-foundation
-/// text_field_selection.rs::text_toolbar_of_ones_own_is_told_instead_of_kompoz_drawing_one.)
+/// Its Material geometry: a toolbar provided through LocalTextToolbar is told where a long press's selection is in a
+/// single-line TextField — "güzel" eight characters past the 16 dp inset, five wide, from the line's top — and what it
+/// can do, not again while nothing changes; copy hides it; select all tells it again from the inset; a press elsewhere
+/// leaves it, a tap in the field hides it; made read-only while shown it is told again, with copy and select all
+/// only. (Its foundation half — the same on a BasicTextField, a SelectionContainer's in selection.rs —:
+/// kompoz-foundation text_field_selection.rs::text_toolbar_of_ones_own_is_told_instead_of_kompoz_drawing_one.)
 ///
-/// Compose differs from the C++: a press elsewhere (on nothing focusable) leaves it shown (the C++ hid it); made
-/// read-only while shown the String field (legacy) tells it again as the C++ did (the state-based field of the
-/// foundation half doesn't); the String field's toolbar is told again each time the field is placed or its
-/// handles recompose while shown (Compose's legacy CoreTextField: `showSelectionToolbar()` from
-/// `onGloballyPositioned` and `SelectionToolbarAndHandles`), so the C++'s exact counts are counts that grow or stay;
-/// its rect reaches 25 dp below the line, over the handles (the C++ only checked it within the field); 9 px
-/// characters (the C++'s 8.5).
+/// As Compose: a press elsewhere (on nothing focusable) leaves it shown; made read-only while shown the String field
+/// (legacy) tells it again (the state-based field of the foundation half doesn't); the String field's toolbar is told
+/// again each time the field is placed or its handles recompose while shown (Compose's legacy CoreTextField:
+/// `showSelectionToolbar()` from `onGloballyPositioned` and `SelectionToolbarAndHandles`), so its counts are counts
+/// that grow or stay; its rect reaches 25 dp below the line, over the handles; 9 px characters.
 fn text_toolbar_of_ones_own_is_told_instead_of_kompoz_drawing_one() {
     let value = mutable_state_of("merhaba güzel dünya".to_string());
     let toolbar = Rc::new(RecordingToolbar::default());

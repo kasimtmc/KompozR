@@ -1,6 +1,6 @@
-//! Material's list items as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp; they followed Compose 1.4, whose list tokens M15 renamed — `ListItem…` to `Item…` — keeping
-//! every value the classic item reads), Compose's behaviour (the defaults from the tokens, the colors by state, the
+//! Material's list items as Compose's material3 (1.5.0-alpha17) has them: list items as Compose 1.4 had them (whose
+//! list tokens M15 renamed — `ListItem…` to `Item…` — keeping every value the classic item reads), their heights,
+//! taps and segments, Compose's behaviour (the defaults from the tokens, the colors by state, the
 //! interactive items' padding, vertical alignment, semantics, long clicks, and their shapes, colors and shadow as
 //! they are hovered, focused, dragged), and the M15 samples of ListSamples.kt.
 
@@ -74,12 +74,12 @@ fn faded(color: Color, alpha: f32) -> Color {
     named_args!(color.copy(alpha = alpha))
 }
 
-/// The top left corner of the first fill of `color` (C++'s `cornerOf`), -1 where there is none.
+/// The top left corner of the first fill of `color`, -1 where there is none.
 fn corner_of(canvas: &RecordingCanvas, color: Color) -> f32 {
     canvas.rect_colors.iter().zip(&canvas.rect_corners).find(|(c, _)| **c == color).map_or(-1.0, |(_, r)| r.top_left)
 }
 
-/// The color `text` was drawn in (C++'s `textColor`).
+/// The color `text` was drawn in.
 fn text_color(canvas: &RecordingCanvas, text: &str) -> Color {
     canvas.texts.iter().zip(&canvas.colors).find(|(t, _)| *t == text).map_or(Color::Unspecified, |(_, c)| *c)
 }
@@ -99,7 +99,7 @@ fn shadow_at(canvas: &RecordingCanvas, r: Rect) -> f32 {
         .fold(0.0, f32::max)
 }
 
-/// `shape`'s radii in a 300 by 56 rect (C++'s `radiiFor`): top left, top right, bottom right, bottom left.
+/// `shape`'s radii in a 300 by 56 rect: top left, top right, bottom right, bottom left.
 fn radii(shape: &Arc<dyn Shape>) -> [f32; 4] {
     match shape.create_outline(Size::new(300.0, 56.0), LayoutDirection::Ltr, &Density::new(1.0, 1.0)) {
         Outline::Rounded(r) => [
@@ -113,7 +113,7 @@ fn radii(shape: &Arc<dyn Shape>) -> [f32; 4] {
     }
 }
 
-// ---- The C++ Kompoz's tests --------------------------------------------------------------------------------------
+// ---- Items, heights, taps and segments ---------------------------------------------------------------------------
 
 fn list_items_as_compose_1_4() {
     // (M15's ListTokens: the classic item's heights 56/72/88, its fonts and colors as Compose 1.4's under new names;
@@ -219,7 +219,7 @@ fn interactive_list_items_take_the_tap_and_morph() {
         );
     }));
     let cs = light_color_scheme();
-    // (a little rounded at rest: M15's extra small corners, 4 dp, as the C++'s)
+    // (a little rounded at rest: M15's extra small corners, 4 dp)
     assert!(bounds(&rule, "tık").height() >= 56.0 && near(corner_of(&rule.draw(), cs.surface), 4.0, 0.01));
     rule.on_node_with_tag("tık").perform_click();
     rule.on_node_with_tag("kapalı").perform_click(); // disabled: nothing

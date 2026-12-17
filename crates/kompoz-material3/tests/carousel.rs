@@ -1,5 +1,5 @@
-//! Material's carousels as Compose's material3 has them (package `androidx.compose.material3.carousel`): the C++
-//! Kompoz's carousel tests by name (kompoz_tests.cpp; M15's values where the C++ differed, said where), Compose's
+//! Material's carousels as Compose's material3 has them (package `androidx.compose.material3.carousel`): their
+//! arrangements, masks and snapping with M15's values, Compose's
 //! behaviour (the state and its saver, animated and immediate scrolls, the flings, the item scope's masks and draw
 //! info, 1.6's parallax scroll effect of lazy rows and grids, 1.6's defaults and z order) and all 1.6
 //! CarouselSamples. The keyline math (arrangements,
@@ -31,7 +31,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 tests!(
-    // the C++ Kompoz's
+    // Arrangements, masks, snapping
     multi_browse_carousel_grows_and_shrinks_its_items_as_they_move,
     carousel_items_clip_and_border_their_masks,
     centered_hero_carousel_keeps_a_large_item_between_two_small_ones,
@@ -101,9 +101,9 @@ fn seen_item(prefix: &'static str, seen: Seen) -> impl Fn(&CarouselItemScope, i3
     }
 }
 
-/// Each item's mask on the screen as `{x, width}`, left to right (the C++ tests' `masks()`, whose recording canvas
-/// had its clips on the screen; KompozR's records a clip where its layer's transform doesn't reach: the item's
-/// place on the screen, its layer's translation in, plus its mask in it): the ones in view, narrower than the window.
+/// Each item's mask on the screen as `{x, width}`, left to right (KompozR's recording canvas records a clip where
+/// its layer's transform doesn't reach: the item's place on the screen, its layer's translation in, plus its mask
+/// in it): the ones in view, narrower than the window.
 fn masks(rule: &KompozTestRule, prefix: &str, seen: &Seen) -> Vec<(f32, f32)> {
     seen.borrow_mut().clear();
     // (every item drawn again, so that each tells its draw info: one whose drawing didn't change is otherwise held
@@ -135,12 +135,12 @@ fn drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-// ---- The C++ Kompoz's carousel tests ------------------------------------------------------------------------------
+// ---- Arrangements, masks, snapping --------------------------------------------------------------------------------
 
-/// M15's multi-browse arrangement of 186 dp items in 400 is 187.2 large, 140.8 medium, 56 small (the C++'s 186, 142,
-/// 56: Compose's arrangement flexes the medium item back towards the large size's target, 1.2 short here); after
+/// M15's multi-browse arrangement of 186 dp items in 400 is 187.2 large, 140.8 medium, 56 small (Compose's
+/// arrangement flexes the medium item back towards the large size's target, 1.2 short here); after
 /// `scrollToItem(9)` the current item is 9 (each item has a snap position of its own: the last ones snap where the end
-/// steps put them; the C++ said 7).
+/// steps put them).
 fn multi_browse_carousel_grows_and_shrinks_its_items_as_they_move() {
     let (carousel, scope): (Slot<CarouselState>, Slot<CoroutineScope>) = (slot(), slot());
     let seen: Seen = Default::default();
@@ -224,9 +224,9 @@ fn carousel_items_clip_and_border_their_masks() {
 }
 
 /// M15's hero arrangement with no item width cap is a large item the whole width less 40 dp small items (its large
-/// target is the carousel's width, so the small items shrink to their least first): 304 and 40 where the C++ had 272
-/// and 56. Capped at 200, M15 fits two large items of 148 between the small ones (Compose's TODO(b/420998605): its
-/// arrangement has no most large size yet), where the C++ made one of 200. A page is 312 (the large item and the
+/// target is the carousel's width, so the small items shrink to their least first): 304 and 40. Capped at 200, M15
+/// fits two large items of 148 between the small ones (Compose's TODO(b/420998605): its arrangement has no most
+/// large size yet). A page is 312 (the large item and the
 /// spacing): dragged 0.6 of it back, held still and let go, it settles on the previous item. Two items: 352 and 40.
 fn centered_hero_carousel_keeps_a_large_item_between_two_small_ones() {
     let (carousel, scope): (Slot<CarouselState>, Slot<CoroutineScope>) = (slot(), slot());
@@ -325,7 +325,7 @@ fn centered_hero_carousel_keeps_a_large_item_between_two_small_ones() {
     assert!(leap < 30.0 && is(&pair_end, &[(0.0, 40.0), (48.0, 352.0)]), "{leap} {pair_end:?}");
 }
 
-/// M15's least size is of the rounded keylines, the anchors' 10 dp in (the C++ left them out: 56); the hero's sizes
+/// M15's least size is of the rounded keylines, the anchors' 10 dp in; the hero's sizes
 /// as M15 arranges them (see above).
 fn carousel_items_know_their_size_while_they_are_drawn() {
     let seen: Seen = Default::default();
@@ -390,7 +390,7 @@ fn carousel_items_know_their_size_while_they_are_drawn() {
 }
 
 /// M15's uncontained items are the item width and the spacing wide (Compose's `largeItemSize = itemSize +
-/// itemSpacing`, the pager's spacing besides: 158 here, the C++ 150), the focal ones shrunk by the start padding's
+/// itemSpacing`, the pager's spacing besides: 158 here), the focal ones shrunk by the start padding's
 /// share at the start (152.67 from 16); no snapping: where it was let go it stays; at its end the last mask's end is
 /// the padding's from the window's end.
 fn uncontained_carousel_keeps_its_item_width_and_scrolls_freely() {

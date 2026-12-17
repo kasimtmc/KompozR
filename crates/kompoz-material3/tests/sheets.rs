@@ -1,11 +1,11 @@
-//! Material's bottom sheets as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's sheet tests by name
-//! (kompoz_tests.cpp; M15's values where the C++ differed, said at each), Compose's behaviour (the sheet's
-//! anchors, its state's values and errors, the defaults, the drag handle's semantics, the scaffold's layout, the
-//! vertical drag handle), and the M15 samples of BottomSheetSamples.kt and DragHandleSamples.kt.
+//! Material's bottom sheets as Compose's material3 (1.5.0-alpha17) has them: modal and standard sheets, their drags and
+//! the back gesture (M15's values), Compose's behaviour (the sheet's anchors, its state's values and errors, the
+//! defaults, the drag handle's semantics, the scaffold's layout, the vertical drag handle), and the M15 samples of
+//! BottomSheetSamples.kt and DragHandleSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals)]
-// (the C++ tests' and alpha17 samples' rememberModalBottomSheetState / rememberStandardBottomSheetState, deprecated
-// by material3 1.5.0-alpha20, whose rememberBottomSheetState is ported: kept as they are written)
+// (the tests' and alpha17 samples' rememberModalBottomSheetState / rememberStandardBottomSheetState, deprecated by
+// material3 1.5.0-alpha20, whose rememberBottomSheetState is mirrored too: kept as they are written)
 #![allow(deprecated)]
 
 #[path = "../../kompoz-foundation/tests/common/mod.rs"]
@@ -79,9 +79,9 @@ fn near_within(a: f32, b: f32, tolerance: f32) -> bool {
 // last one was (ComposeUiFlags.isTriggerMoveEventsWhenLocationHasNotChangedEnabled, false by default). A sheet
 // moved by whole pixels under a finger moving by the same whole pixels would so see every other move only (its
 // drag node moves with it); real input doesn't move in whole steps, so the drags of something moving under the
-// finger go by fractional steps here (the C++ moved by whole ones).
+// finger go by fractional steps here.
 
-/// The C++ tests' `slowDrag`: down, moved over `frames` frames, held 200 ms, up.
+/// A slow drag: down, moved over `frames` frames, held 200 ms, up.
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -95,7 +95,7 @@ fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     rule.advance_frame();
 }
 
-/// The C++ tests' `tap`.
+/// A tap: down, a frame, up, a frame.
 fn tap(rule: &KompozTestRule, p: Offset) {
     rule.host().pointer_down(p, -1, 0, PointerType::Touch);
     rule.advance_frame();
@@ -103,7 +103,7 @@ fn tap(rule: &KompozTestRule, p: Offset) {
     rule.advance_frame();
 }
 
-/// The C++ tests' `rule.swipe(from, to, frames)`: a move each frame, up at once (a fling).
+/// A swipe from `from` to `to` over `frames`: a move each frame, up at once (a fling).
 fn swipe(rule: &KompozTestRule, from: Offset, to: Offset, frames: i32) {
     let h = rule.host();
     h.pointer_down(from, -1, 0, PointerType::Touch);
@@ -228,13 +228,12 @@ fn modal_bottom_sheet_state_opens_half_way_and_hides_from_code() {
     let s = get(&state);
     // (the clock by hand: the check on the way sees the sheet sliding in)
     rule.main_clock().set_auto_advance(false);
-    // 600 + its handle (48): 648 of the 800 it may take — over half: half way, at 400. (The C++'s sheet had a 28 dp
-    // corner below its content and the window's insets around it: 676 of 752, at 300.)
+    // 600 + its handle (48): 648 of the 800 it may take — over half: half way, at 400.
     assert!(s.current_value() == SheetValue::PartiallyExpanded && s.is_visible() && s.has_partially_expanded_state());
     assert!(near(s.require_offset(), 400.0), "{}", s.require_offset());
     let half = top_of(&rule, "içerik");
     assert!(near(half, 448.0));
-    // Up two thirds of the way: all the way up (to 800 - 648 = 152; the C++'s 300 up).
+    // Up two thirds of the way: all the way up (to 800 - 648 = 152).
     slow_drag(&rule, Offset::new(200.0, half - 20.0), Offset::new(200.0, half - 220.5), 20);
     finish_animations(&rule);
     assert!(s.current_value() == SheetValue::Expanded && near(top_of(&rule, "içerik"), half - 248.0));
@@ -329,7 +328,7 @@ fn modal_bottom_sheet_moves_as_compose_1_4() {
 }
 
 /// The sheet's predictive back transform (narrower and lower), where it scales about (its pivot's y in the
-/// sheet's own space), and its content's (scaled back along the height): the C++ test's `Scales`.
+/// sheet's own space), and its content's (scaled back along the height).
 #[derive(Debug)]
 struct Scales {
     sheet_x: f32,
@@ -411,7 +410,7 @@ fn modal_bottom_sheet_follows_the_back_gesture() {
                             modifier = Modifier.fill_max_width().height(if tall.get() { 600.dp() } else { 200.dp() }),
                             content = move || {
                                 Box(modifier = Modifier.size(40.dp()).focus_requester(&f).focusable());
-                                // (a menu in it, as the C++'s: a focusable popup, which back closes first)
+                                // (a menu in it: a focusable popup, which back closes first)
                                 let m = menu.clone();
                                 DropdownMenu(menu.get(), move || m.set(false), content = || Text("seçenek"));
                             },
@@ -424,8 +423,7 @@ fn modal_bottom_sheet_follows_the_back_gesture() {
     rule.wait_for_idle();
     let s = get(&state);
     assert_eq!(s.current_value(), SheetValue::Expanded);
-    // 200 + its handle (48) high (the C++'s had a 28 dp corner below: 276), 400 wide: at most 48 dp narrower, 24
-    // lower.
+    // 200 + its handle (48) high, 400 wide: at most 48 dp narrower, 24 lower.
     let host = rule.host();
     host.back_started(back_event(0.0, 0.0));
     host.back_progressed(back_event(60.0, 0.5));
@@ -435,8 +433,7 @@ fn modal_bottom_sheet_follows_the_back_gesture() {
     assert!(near_within(a.sheet_x, 1.0 - 48.0 * p / 400.0, 0.001), "{a:?}");
     assert!(near_within(a.sheet_y, 1.0 - 24.0 * p / 248.0, 0.001), "{a:?}");
     // Compose scales the sheet about (its offset + its height) / its height of its own height: 552 + 248 = 800 down
-    // from its top — its layer being inside the offset, at 552, that is 1352 down the window (the C++ scaled it
-    // about the window's bottom, 800).
+    // from its top — its layer being inside the offset, at 552, that is 1352 down the window.
     assert!(near_within(a.pivot_y, 800.0, 0.05), "{a:?}");
     assert!(near_within(a.content_y, a.sheet_x / a.sheet_y, 0.001), "{a:?}");
     host.back_progressed(back_event(120.0, 1.0));
@@ -499,7 +496,7 @@ fn modal_bottom_sheet_follows_the_back_gesture() {
     assert!(dismissed.get() == 2 && inner_backs.get() == 1);
     // Hidden by a gesture and left in the composition: shown again, it keeps the gesture's scale — Compose's sheet
     // takes its predictive back progress back to 0 only on a called-off gesture or a half way stop, not when it
-    // hides (the C++ made it whole again).
+    // hides.
     keep.set(true);
     open.set(true);
     rule.wait_for_idle();
@@ -626,7 +623,7 @@ fn bottom_sheet_moves_with_what_its_list_leaves() {
 }
 
 fn scrims_take_the_schemes_scrim_color() {
-    // WP0's theme.rs test checks the Scrim composable; the C++'s composed a ModalBottomSheet: its scrim, in the
+    // WP0's theme.rs test checks the Scrim composable; this one composes a ModalBottomSheet: its scrim, in the
     // scheme's scrim color at 32% (BottomSheetDefaults.ScrimColor), across the window.
     let mut scheme = light_color_scheme();
     scheme.scrim = Color::hex(0xFF0000);
@@ -668,7 +665,7 @@ fn bottom_sheet_scaffold_peeks_expands_and_follows_drags() {
         let (sheet, scope, seen, content_clicks) = (sheet.clone(), scope.clone(), seen.clone(), content_clicks.clone());
         KompozTestRule::new(kompozable_lambda!(move || {
             *scope.borrow_mut() = Some(remember_coroutine_scope());
-            // (the C++'s `SheetState(PartiallyExpanded, false)`: it may hide too)
+            // (partially expanded, not skipping the hidden state: it may hide too)
             let s = remember_standard_bottom_sheet_state(skip_hidden_state = false);
             *sheet.borrow_mut() = Some(s.clone());
             let (seen, content_clicks) = (seen.clone(), content_clicks.clone());
@@ -727,8 +724,7 @@ fn bottom_sheet_scaffold_peeks_expands_and_follows_drags() {
     h.pointer_up(Offset::new(200.0, 620.0), -1, 0);
     finish_animations(&rule);
     // Let go still moving, slower than the velocity threshold: M15 settles past the sheet's positional threshold (56
-    // dp from where the move started; it went 92) on the next anchor, expanded (the C++ went back to the peek, short
-    // of half way).
+    // dp from where the move started; it went 92) on the next anchor, expanded.
     assert!(near(top(), 452.0) && sheet.current_value() == SheetValue::Expanded, "{}", top());
     let s = sheet.clone();
     launch(&scope, async move { s.partial_expand().await });
@@ -885,9 +881,8 @@ fn bottom_sheet_scaffold_settles_with_the_flings_speed() {
     rule.advance_frame();
     rule.advance_frame();
     let moved = released - sheet.require_offset();
-    // (Its first frame starts the clock: 16 ms of it.) From rest M15's default spatial spring (damping 0.9,
-    // stiffness 700; the C++'s was critically damped at 400) goes `spring_from_rest`; the fling adds about
-    // v·t·e^(−ζωt) (17 dp) to it.
+    // (Its first frame starts the clock: 16 ms of it.) From rest M15's default spatial spring (damping 0.9, stiffness
+    // 700) goes `spring_from_rest`; the fling adds about v·t·e^(−ζωt) (17 dp) to it.
     let from_rest = spring_from_rest(released, 0.016, 0.9, 700.0);
     assert!(moved > from_rest + 12.0, "{moved} {from_rest}");
     rule.wait_for_idle();
@@ -932,16 +927,15 @@ fn bottom_sheet_scaffold_keeps_clear_of_the_system_bars_once() {
     });
     rule.wait_for_idle();
     let sheet = get(&sheet);
-    // M15's scaffold doesn't keep clear of the system bars (no window insets of its own; the C++'s did, once): 100
-    // peeks out of the window's bottom, the content's padding is the peek height only, and all the way up it is at
-    // the window's top (the C++: above the navigation bar, under the status bar, top padding 24, bottom 148).
+    // M15's scaffold doesn't keep clear of the system bars (no window insets of its own): 100 peeks out of the
+    // window's bottom, the content's padding is the peek height only, and all the way up it is at the window's top.
     let padding = get(&seen);
     assert!(near(sheet.require_offset(), 700.0), "{}", sheet.require_offset());
     assert!(near(padding.calculate_top_padding().0, 0.0) && near(padding.calculate_bottom_padding().0, 100.0));
     swipe(&rule, Offset::new(200.0, 720.0), Offset::new(200.0, 639.5), 4);
     rule.wait_for_idle();
     assert!(sheet.current_value() == SheetValue::Expanded && near(sheet.require_offset(), 0.0));
-    inside.set(true); // the bars are kept clear of around it (as in the C++: not again)
+    inside.set(true); // the bars are kept clear of around it
     rule.wait_for_idle();
     let padding = get(&seen);
     assert!(near(padding.calculate_bottom_padding().0, 100.0) && near(padding.calculate_top_padding().0, 0.0));
@@ -977,8 +971,7 @@ fn a_bottom_sheet_scaffolds_padding_follows_the_sheet_without_recomposing() {
     let bottom = || rule.on_node_with_tag("içerik").get_unclipped_bounds_in_root().bottom;
     let before = composed.get();
     // M15's sheet is at least the peek height tall (`requiredHeightIn(min = peekHeight)`) and the content's padding
-    // is the peek height whatever the sheet (the C++'s padding followed the sheet's height): 500 either way, and
-    // the content isn't composed again.
+    // is the peek height whatever the sheet: 500 either way, and the content isn't composed again.
     let was = bottom();
     assert!(near(was, 800.0 - 300.0), "{was}");
     tall.set(70.0);

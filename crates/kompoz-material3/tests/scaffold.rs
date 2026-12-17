@@ -1,9 +1,8 @@
-//! Material's scaffold as Compose's material3 (1.6.0-alpha01) has it: the C++ Kompoz's tests by name
-//! (kompoz_tests.cpp; M15's behaviour where the C++ differed, said at each), Compose's behaviour (the slots' places,
-//! the floating action button's positions, the snackbar above it and the bottom bar, the content's padding from
-//! the bars and the window insets, the insets consumed around, the colors, the defaults), M15's ScaffoldSamples
-//! (its snackbar ones are in snackbars_tooltips.rs) and the animated FloatingActionButtonSamples, which compose a
-//! Scaffold. Density 1: dp are px; the viewport is 400 × 800.
+//! Material's scaffold as Compose's material3 (1.6.0-alpha01) has it: the content's padding by its bars, insets and the
+//! keyboard (M15's behaviour), Compose's behaviour (the slots' places, the floating action button's positions, the
+//! snackbar above it and the bottom bar, the content's padding from the bars and the window insets, the insets consumed
+//! around, the colors, the defaults), M15's ScaffoldSamples (its snackbar ones are in snackbars_tooltips.rs) and the
+//! animated FloatingActionButtonSamples, which compose a Scaffold. Density 1: dp are px; the viewport is 400 × 800.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -25,7 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 tests!(
-    // (the C++ Kompoz's)
+    // (padding by bars, insets and the keyboard)
     scaffold_pads_content_by_its_bars_and_insets,
     what_lays_out_by_a_scaffolds_padding_follows_it_without_recomposing,
     a_scaffolds_content_is_measured_with_the_padding_its_bars_give_it_then,
@@ -56,7 +55,7 @@ fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     rule.on_node_with_tag(tag).get_unclipped_bounds_in_root()
 }
 
-/// Where a node's content is in the root (its inner coordinates: C++'s `contentBounds`).
+/// Where a node's content is in the root (its inner coordinates).
 fn content_bounds(rule: &KompozTestRule, tag: &str) -> Rect {
     let inner = rule.on_node_with_tag(tag).layout_node().inner_coordinates();
     inner.find_root_coordinates().local_bounding_box_of(&inner, false)
@@ -66,8 +65,7 @@ fn insets(left: i32, top: i32, right: i32, bottom: i32) -> Insets {
     Insets::new(left, top, right, bottom)
 }
 
-/// A box as tall as `height`, read as it is measured (the C++ tests' `sized`): what it lays out by changes without
-/// anything composing again.
+/// A box as tall as `height`, read as it is measured: what it lays out by changes without anything composing again.
 fn sized(height: MutableState<f32>) -> Modifier {
     Modifier.fill_max_width().layout(move |scope, measurable, c| {
         let h = height.get() as i32;
@@ -82,10 +80,9 @@ fn seen_padding(seen: &Seen) -> PaddingValues {
     seen.borrow().clone().expect("the content was composed")
 }
 
-// ---- Ported from C++ -------------------------------------------------------------------------------------------
+// ---- Padding by bars, insets and the keyboard ------------------------------------------------------------------
 
-/// Reads the padding while composing (the C++'s `kompozable(CallSite::current(), …)`): composed again when it
-/// changes.
+/// Reads the padding while composing: composed again when it changes.
 #[kompozable]
 fn TopPaddingText(padding: PaddingValues) {
     Text(format!("Üst {}", padding.calculate_top_padding().0 as i32));
@@ -121,7 +118,7 @@ fn scaffold_pads_content_by_its_bars_and_insets() {
     assert!(near(padding.calculate_bottom_padding().0, 16.0)); // no bottom bar: the navigation bar inset
     assert!(near(content_bounds(&rule, "content").top, 88.0));
     // The icon inside a 56 dp FAB, 16 dp from the end, 16 dp above the navigation bar. (The FAB merges its icon's
-    // description: the icon's own node is the unmerged tree's, the C++'s node.)
+    // description: the icon's own node is the unmerged tree's.)
     let icon = named_args!(rule.on_node_with_content_description("Ekle", use_unmerged_tree = true))
         .get_unclipped_bounds_in_root();
     assert!(near(icon.right, 400.0 - 16.0 - 16.0) && near(icon.bottom, 800.0 - 16.0 - 16.0 - 16.0), "{icon:?}");
@@ -247,8 +244,8 @@ fn a_scaffolds_content_is_measured_with_the_padding_its_bars_give_it_then() {
     };
     // Each layout tells where the box is: the scaffold's write of the content's padding as it measures (a state,
     // as Compose's `paddingHolder`) is applied after the frame's layout and lays out what read it once more, with
-    // the same values, telling them again (the C++ counted one layout). What matters is the same: the content is
-    // never laid out with the bar's old padding and its own new height, or the other way round.
+    // the same values, telling them again. What matters: the content is never laid out with the bar's old padding
+    // and its own new height, or the other way round.
     let all = |told: &[Rect], top: f32, height: f32| told.iter().all(|r| near(r.top, top) && near(r.height(), height));
     let first = told.borrow().len();
     assert!(first >= 1 && all(&told.borrow(), 50.0, 100.0), "{:?}", told.borrow());
@@ -316,15 +313,15 @@ fn scaffold_and_navigation_bar_leave_the_keyboard_to_ime_padding() {
     });
     rule.wait_for_idle();
     // Compose for desktop's `systemBarsForVisualComponents` is the system bars alone (Android's adds the display
-    // cutout, which the C++ followed: a start padding of 30): the content isn't padded for the camera.
+    // cutout: a start padding of 30): the content isn't padded for the camera.
     let padding = seen_padding(&seen);
     assert!(near(padding.calculate_start_padding(LayoutDirection::Ltr).0, 0.0));
     assert!(near(bounds(&rule, "bar").height(), bar_height));
 }
 
 fn scaffold_bodies_and_carousel_items_leave_content_its_own_size_as_compose() {
-    // The C++ test whole: Compose measures a scaffold's body (the navigation suite's in a Box of its own), and a
-    // carousel item's content (in a Box), with no minimum size: content that doesn't fill keeps its size.
+    // Compose measures a scaffold's body (the navigation suite's in a Box of its own), and a carousel item's content
+    // (in a Box), with no minimum size: content that doesn't fill keeps its size.
     let which = mutable_state_of(0);
     let rule = {
         let which = which.clone();

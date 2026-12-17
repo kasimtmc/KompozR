@@ -1,8 +1,7 @@
-//! Material Expressive's split buttons as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's
-//! split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow (with M15's values where the C++ had its
-//! own), Compose's behaviour (the layout, each kind's colors, the inner corners of each Expressive size, the
-//! morphing as pressed and checked, the checked state layer, the paddings and icon sizes) and the 12 samples of M15's
-//! SplitButtonSamples.kt.
+//! Material Expressive's split buttons as Compose's material3 (1.5.0-alpha17) has them:
+//! split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow (with M15's values), Compose's behaviour (the
+//! layout, each kind's colors, the inner corners of each Expressive size, the morphing as pressed and checked, the
+//! checked state layer, the paddings and icon sizes) and the 12 samples of M15's SplitButtonSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -115,11 +114,10 @@ fn TrailingArrow(checked: bool, size: Dp, turn: Rc<Cell<f32>>) {
 }
 
 fn split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow() {
-    // The C++'s test. M15's values: 2 dp apart, the trailing button 48 wide (13 + 22 + 13), the inner corners 4 dp,
-    // 12 pressed (the theme's medium corners; the C++ had 8), the checked trailing button a circle; the colors stay
-    // (a 10% state layer of the content color over it, Compose's). The C++'s `TrailingButtonIcon` isn't in M15: its
-    // samples' arrow (KeyboardArrowDown turned by `rotationZ`) stands in. Compose's semantics bounds are each
-    // button's 40 dp container (the C++ measured the 48 dp room).
+    // M15's values: 2 dp apart, the trailing button 48 wide (13 + 22 + 13), the inner corners 4 dp, 12 pressed (the
+    // theme's medium corners), the checked trailing button a circle; the colors stay (a 10% state layer of the
+    // content color over it, Compose's). M15 has no `TrailingButtonIcon`: its samples' arrow (KeyboardArrowDown
+    // turned by `rotationZ`) stands in. Compose's semantics bounds are each button's 40 dp container.
     let open = mutable_state_of(false);
     let rtl = mutable_state_of(false);
     let saves = Rc::new(Cell::new(0));
@@ -191,7 +189,7 @@ fn split_button_rounds_its_menu_button_when_checked_and_turns_the_arrow() {
     rule.host().pointer_down(lead.center(), -1, 0, PointerType::Touch);
     settle(&rule);
     let (c, _) = look(&rule, &rule.draw(), "kaydet").unwrap();
-    assert!(same_corners(c, corners(20.0, 12.0, 12.0, 20.0)), "rounder inside while held: {c:?}"); // (C++: 8)
+    assert!(same_corners(c, corners(20.0, 12.0, 12.0, 20.0)), "rounder inside while held: {c:?}");
     rule.host().pointer_up(lead.center(), -1, 0);
     settle(&rule);
     let (c, _) = look(&rule, &rule.draw(), "kaydet").unwrap();

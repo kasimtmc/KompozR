@@ -1,6 +1,5 @@
-//! (stage 16 C1) The C++ Kompoz's own fields in Material's look, ported with its tests by name
-//! (kompoz_tests_more.cpp): NumberField and OutlinedNumberField, the masks (MaskVisualTransformation,
-//! MaskOutputTransformation) and OtpField. Compose has none of them.
+//! (stage 16 C1) KompozR's own fields in Material's look: NumberField and OutlinedNumberField, the masks
+//! (MaskVisualTransformation, MaskOutputTransformation) and OtpField. Compose has none of them.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -152,7 +151,7 @@ fn number_field_decimals_and_a_held_button() {
     assert!((weight.peek() - 3.3).abs() < 1e-9 && w_text() == "3,3", "{} {}", weight.peek(), w_text());
     // Held: one step at 400 ms, then one every 60 ms; the release's click adds none. (The buttons are in the field's
     // decoration, which scrolls its text as Compose's BasicTextField's does: a press there is told after Compose's tap
-    // indication delay, 100 ms — the C++ Kompoz's buttons heard it at once.)
+    // indication delay, 100 ms.)
     let plus = rule.on_node_with_content_description("Artır").get_bounds_in_root().center();
     rule.host().pointer_down(plus, -1, 0, PointerType::Touch);
     rule.advance_time_by(100 + 400 + 60 * 4 + 30);

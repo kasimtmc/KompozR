@@ -1,7 +1,7 @@
-//! Material's alert dialogs as Compose's material3 (1.5.0-alpha17) has them, with Compose for desktop's actual: the
-//! C++ Kompoz's tests by name (kompoz_tests.cpp; the Material halves of those kompoz-ui's windows.rs ports with a
-//! dialog of its own), Compose's behaviour (the parts' paddings and styles, the defaults, the pane title, the
-//! buttons right to left, the component override, the deprecated overload), and the M15 samples of
+//! Material's alert dialogs as Compose's material3 (1.5.0-alpha17) has them, with Compose for desktop's actual:
+//! dialogs drawn on top, taking input and dismissed, as Compose behaves (the Material halves of those kompoz-ui's
+//! windows.rs tests with a dialog of its own), Compose's behaviour (the parts' paddings and styles, the defaults, the
+//! pane title, the buttons right to left, the component override, the deprecated overload), and the M15 samples of
 //! AlertDialogSamples.kt.
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
@@ -92,7 +92,7 @@ fn taken(log: &Log) -> Vec<String> {
     std::mem::take(&mut *log.borrow_mut())
 }
 
-// ---- The C++ Kompoz's tests ------------------------------------------------------------------------------------
+// ---- Dialogs on top, input and dismissal -----------------------------------------------------------------------
 
 fn basic_alert_dialog_is_280_to_560_wide_and_can_skip_the_platform_margins() {
     let wide = mutable_state_of(false);
@@ -192,9 +192,8 @@ fn alert_dialog_buttons_wrap_with_the_confirming_one_above() {
     assert_eq!(color_of(&canvas, "Yeni bir sürüm var."), Some(cs.primary));
     assert_eq!(canvas.vector_colors, [cs.tertiary]);
     // Too long to share a row: one row each, all at the end, the confirming one on top. Compose's flow row fills its
-    // rows in the buttons' order (confirm, "Sonra", then the long one; the C++ put each later one above the rows
-    // before), 8 dp apart less what the 48 dp of room adds to a 40 dp button (0 here): the buttons (their
-    // clickables, 40 dp, in 48 of room) 8 dp apart; the C++ had 12.
+    // rows in the buttons' order (confirm, "Sonra", then the long one), 8 dp apart less what the 48 dp of room adds
+    // to a 40 dp button (0 here): the buttons (their clickables, 40 dp, in 48 of room) 8 dp apart.
     longer.set(true);
     rule.wait_for_idle();
     let (dialog, ok, later, never) =
@@ -228,15 +227,15 @@ fn alert_dialog_text_gives_way_to_its_buttons_in_a_short_window() {
         IntSize::new(400, 500),
     );
     // The dialog keeps within the window's 24 dp margins, its button still in it (its 40 dp clickable in 48 dp of
-    // room: Compose's button bounds; the C++'s were the room).
+    // room: Compose's button bounds).
     let (dialog, ok) = (bounds(&rule, "diyalog"), bounds(&rule, "onay"));
     assert!(dialog.top >= 24.0 - 0.5 && dialog.bottom <= 500.0 - 24.0 + 0.5, "{dialog:?}");
     assert!(near(ok.bottom, dialog.bottom - 24.0 - 4.0, 0.5) && near(ok.height(), 40.0, 0.5), "{ok:?} {dialog:?}");
 }
 
 fn dialog_draws_on_top_takes_input_and_dismisses() {
-    // C++'s dialog_draws_on_top_takes_input_and_dismisses, its Material half (kompoz-ui's windows.rs has it with a
-    // Dialog of its own): Material's Button below, an AlertDialog over it.
+    // The Material half (kompoz-ui's windows.rs has the test with a Dialog of its own): Material's Button below, an
+    // AlertDialog over it.
     let open = mutable_state_of(false);
     let log: Log = Rc::new(RefCell::new(Vec::new()));
     let (o, l) = (open.clone(), log.clone());
@@ -274,8 +273,7 @@ fn dialog_draws_on_top_takes_input_and_dismisses() {
     let texts = rule.drawn_texts();
     assert!(texts.len() == 4 && texts[0] == "Alttaki" && texts[1] == "Başlık", "{texts:?}"); // the dialog after the screen
     assert_eq!(rule.host().overlay_count(), 1);
-    // Centered: Compose's dialog takes its least width, 280 dp, where its content needs no more (the C++'s took the
-    // window less its 48 dp margins).
+    // Centered: Compose's dialog takes its least width, 280 dp, where its content needs no more.
     let title = text_bounds(&rule, "Başlık");
     assert!(near(title.left, (400.0 - 280.0) / 2.0 + 24.0, 0.5) && title.top > 300.0, "{title:?}");
     rule.on_node_with_text("Gövde metni").perform_click(); // on the dialog: nothing happens
@@ -297,8 +295,8 @@ fn dialog_draws_on_top_takes_input_and_dismisses() {
 }
 
 fn back_stops_at_a_dialog_that_cannot_be_dismissed() {
-    // C++'s back_stops_at_a_dialog_that_cannot_be_dismissed, its Material half (kompoz-ui's windows.rs has it with
-    // the test Text): Material's Text in the Dialog, and the same of an AlertDialog that back doesn't dismiss.
+    // The Material half (kompoz-ui's windows.rs has the test with the test Text): Material's Text in the Dialog, and
+    // the same of an AlertDialog that back doesn't dismiss.
     let backs = Rc::new(Cell::new(0));
     let dismissed = Rc::new(Cell::new(0));
     let alert = mutable_state_of(false);

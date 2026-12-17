@@ -1,5 +1,5 @@
-//! Material's cards, chips and badges as Compose's material3 (1.5.0-alpha17) has them: the C++ Kompoz's tests by
-//! name (kompoz_tests.cpp, with M15's values where the C++ followed 1.4), Compose's behaviour (each chip kind's
+//! Material's cards, chips and badges as Compose's material3 (1.5.0-alpha17) has them, with M15's values:
+//! Compose's behaviour (each chip kind's
 //! paddings, heights and colors per state, filter chips toggling, input chips' avatar, cards clicked and raised as
 //! they are pressed, badges' sizes and text), and the M15 samples of CardSamples.kt and ChipSamples.kt (BadgeSamples.kt's
 //! is in a navigation bar: navigation_bar.rs).
@@ -1919,10 +1919,10 @@ fn chip_samples() {
     let flow = bounds(&rule, "ChipGroupReflowSample");
     assert!(flow.height() > 60.0 && line_tops(&rule) > 1, "{flow:?}");
 }
-// ---- C++ chips_radio_buttons_and_segments_select: its filter chip ----------------------------------------------
+// ---- chips_radio_buttons_and_segments_select: its filter chip --------------------------------------------------
 
 fn chips_radio_buttons_and_segments_select() {
-    // The C++ test's FilterChip: off, no leading icon; a click turns it on, its leading check icon ("işaret", 18 dp)
+    // The FilterChip: off, no leading icon; a click turns it on, its leading check icon ("işaret", 18 dp)
     // shown and the selection told. (Its radio buttons are tests/controls.rs', its segments tests/segmented_buttons.rs',
     // the same name.)
     let rule = KompozTestRule::new(kompozable_lambda!(|| {

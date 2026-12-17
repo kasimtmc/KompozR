@@ -1,16 +1,15 @@
 //! Material Expressive's loading indicators as Compose's material3 1.5 has them: LoadingIndicator and
 //! ContainedLoadingIndicator, morphing by a progress or on their own, and LoadingIndicatorDefaults — the shapes they
 //! morph through and how far they turn, their sizes and containers, their timing (and that they compose nothing as
-//! they move), what they tell accessibility. The C++ Kompoz's tests by name (kompoz_tests.cpp; the loading indicator
-//! parts of `containers_take_compose_named_arguments` and `graphics_forms_take_compose_named_arguments` are in both
-//! syntaxes in crates/kompoz/tests/named_forms.rs), and Compose's behaviour.
+//! they move), what they tell accessibility. (The loading indicator parts of
+//! `containers_take_compose_named_arguments` and `graphics_forms_take_compose_named_arguments` are in both syntaxes
+//! in crates/kompoz/tests/named_forms.rs.)
 //!
 //! The recording canvas keeps a path as drawn before the rotation it is drawn in (its bounds where it lands
-//! unturned): the tests turn its points by the recorded transform (`drawn_points`). The C++ drew its own outlines
-//! (distances from the center blended angle by angle, 120 points, its own timing); M15 morphs Material's shapes
-//! (RoundedPolygon / Morph) scaled so that they keep inside 38 dp as they turn: where they differ the tests follow
-//! M15 and say so. Compose's test rule (KompozR's too) cancels endless animations while its clock advances on its
-//! own: the tests that watch the endless ones turn that off first.
+//! unturned): the tests turn its points by the recorded transform (`drawn_points`). M15 morphs Material's shapes
+//! (RoundedPolygon / Morph) scaled so that they keep inside 38 dp as they turn. Compose's test rule (KompozR's too)
+//! cancels endless animations while its clock advances on its own: the tests that watch the endless ones turn that
+//! off first.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -190,14 +189,14 @@ fn panic_message(f: impl FnOnce() + std::panic::UnwindSafe) -> Option<String> {
     })
 }
 
-// ---- The C++ Kompoz's tests --------------------------------------------------------------------------------------
+// ---- Morphing, turning and bursting ------------------------------------------------------------------------------
 
 fn loading_indicator_morphs_and_turns_and_grows_into_a_burst() {
-    // (the C++ gave the progress as a value; M15 takes a lambda, read as it draws) M15's shapes are Material's: the
-    // circle 37.4 dp across (scaled so that the burst keeps inside 38 dp as it turns; the C++'s 38), the burst's
-    // lobes 18.69 dp out and 14.72 dp in (the C++'s 19 and 14..17). The C++'s "0%"/"100%"/"loading" texts are what
-    // Android's accessibility says of M15's progress ranges, checked here. Compose's test rule cancels endless
-    // animations while its clock advances on its own: the clock moves only as the test says.
+    // (M15 takes the progress as a lambda, read as it draws) M15's shapes are Material's: the circle 37.4 dp across
+    // (scaled so that the burst keeps inside 38 dp as it turns), the burst's lobes 18.69 dp out and 14.72 dp in. The
+    // "0%"/"100%"/"loading" texts are what Android's accessibility says of M15's progress ranges, checked here.
+    // Compose's test rule cancels endless animations while its clock advances on its own: the clock moves only as
+    // the test says.
     let shown = mutable_state_of(false);
     let progress = mutable_state_of(0.0f32);
     let cs = light_color_scheme();
@@ -276,7 +275,7 @@ fn loading_indicator_morphs_and_turns_and_grows_into_a_burst() {
     assert_eq!(range(&rule, "belirsiz"), Some(ProgressBarRangeInfo::Indeterminate));
 }
 
-// (C++ containers_take_compose_named_arguments and graphics_forms_take_compose_named_arguments: their loading
+// (containers_take_compose_named_arguments and graphics_forms_take_compose_named_arguments: their loading
 // indicators, with the rest of their Material parts, in both syntaxes in crates/kompoz/tests/named_forms.rs)
 
 // ---- Compose's behaviour ------------------------------------------------------------------------------------------
