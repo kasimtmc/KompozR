@@ -373,7 +373,8 @@ struct Shared {
 }
 
 impl Shared {
-    /// The desktop theme's cursor for the one `window`'s host shows (libXcursor), else X's own: X keeps a cursor for each window.
+    /// The desktop theme's cursor for the one `window`'s host shows (libXcursor), else X's own: X keeps a cursor for
+    /// each window.
     fn show_cursor(&self, window: Window) {
         if window == NONE {
             return;

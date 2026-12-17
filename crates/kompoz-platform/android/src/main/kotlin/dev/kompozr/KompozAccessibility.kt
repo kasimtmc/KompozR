@@ -20,7 +20,8 @@ import java.nio.ByteOrder
 import java.text.BreakIterator
 
 /**
- * Accessibility for a KompozR app (Compose's AndroidComposeViewAccessibilityDelegateCompat): the app's semantics tree as KompozView's virtual views, through an [AccessibilityNodeProvider].
+ * Accessibility for a KompozR app (Compose's AndroidComposeViewAccessibilityDelegateCompat): the app's semantics tree
+ * as KompozView's virtual views, through an [AccessibilityNodeProvider].
  *
  * The tree comes from the app as one buffer ([Tree]): each node's class (by its role), texts, states, actions,
  * range, collection and place in one, scroll, selection and lines, in reading order. It is asked for when a node's

@@ -94,8 +94,8 @@ unsafe extern "C" {
 /// `kIOPMAssertionLevelOn`.
 const ASSERTION_LEVEL_ON: u32 = 255;
 
-/// An assertion that the display doesn't sleep while the user is idle (`kIOPMAssertionTypePreventUserIdleDisplaySleep`),
-/// named `reason`; its id, none if the system refused.
+/// An assertion that the display doesn't sleep while the user is idle
+/// (`kIOPMAssertionTypePreventUserIdleDisplaySleep`), named `reason`; its id, none if the system refused.
 pub fn keep_display_awake(reason: &str) -> Option<u32> {
     let kind = NSString::from_str("PreventUserIdleDisplaySleep");
     let name = NSString::from_str(reason);

@@ -1,4 +1,5 @@
-//! The clipboard as X selections (ICCCM): what the app put there (its [`Payload`]: every type of its entry, as targets) and the requests it
+//! The clipboard as X selections (ICCCM): what the app put there (its [`Payload`]: every type of its entry, as targets)
+//! and the requests it
 //! answers, large data sent in parts (INCR) to each requestor in turn, and what reading another app's selection in
 //! parts gathers. The parts that don't need the server, so that they can be tested as they are.
 

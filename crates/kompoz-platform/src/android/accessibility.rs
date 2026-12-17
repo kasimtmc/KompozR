@@ -1,4 +1,5 @@
-//! What Android's accessibility is told of the semantics tree (Compose's AndroidComposeViewAccessibilityDelegateCompat):
+//! What Android's accessibility is told of the semantics tree (Compose's
+//! AndroidComposeViewAccessibilityDelegateCompat):
 //! each node of the shared [`Snapshot`] as a virtual view of KompozView — its class
 //! by role, its texts, states and actions, its range, collection and place in a collection, its scroll, its text's
 //! selection and lines, in reading order — and what changed from one published tree to the next as accessibility

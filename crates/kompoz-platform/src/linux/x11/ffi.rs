@@ -2725,7 +2725,8 @@ unsafe extern "C" fn im_instantiated(_: *mut RawDisplay, client: XPointer, _: XP
     unsafe { (*client.cast::<ImSignals>()).instantiated.set(true) };
 }
 
-/// The input method (XIM) and the window's input context: opened in the desktop's locale (else X's own, `@im=none`, for compose keys), or once one comes;
+/// The input method (XIM) and the window's input context: opened in the desktop's locale (else X's own, `@im=none`, for
+/// compose keys), or once one comes;
 /// opened again if it goes. What is being composed is shown in the field itself where the method can (on the spot:
 /// `XIMPreeditCallbacks`, its callbacks changing a [`Preedit`] the platform reads after Xlib's calls:
 /// [`take_preedit`](Self::take_preedit)), else by the input method over the field where it can be told where (over

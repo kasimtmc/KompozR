@@ -1,5 +1,6 @@
 //! What the app reads through Java on its worker threads (KompozContent's `readContent`, and its
-//! `decodeImage` through BitmapFactory, its threads attached to the VM): an http(s) URL's body through HttpURLConnection (the image
+//! `decodeImage` through BitmapFactory, its threads attached to the VM): an http(s) URL's body through
+//! HttpURLConnection (the image
 //! loader's HTTP client, as libcurl is on Linux and WinHTTP on Windows), a `content://` URI's bytes through the
 //! ContentResolver (what the asset reader gives for one: a keyboard's picture, a drop's, the clipboard's), and the
 //! pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory (the image loader's fallback decoder).

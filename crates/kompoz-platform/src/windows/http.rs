@@ -1,8 +1,7 @@
-//! http(s) downloads on Windows through WinHTTP: what the image loader fetches URLs with ([`http_get`], its client until
-//! [`set_http_client`](crate::image_loader::set_http_client) says otherwise). The system's proxy settings, redirects
-//! followed (WinHTTP's own policy: not from https to http), a body only from a 2xx response, 30 seconds at most
-//! (each phase 10), a download given up as the app quits. An FFI module: its `unsafe` blocks say why they
-//! hold.
+//! http(s) downloads on Windows through WinHTTP: what the image loader fetches URLs with ([`http_get`], its client
+//! until [`set_http_client`](crate::image_loader::set_http_client) says otherwise). The system's proxy settings,
+//! redirects followed (WinHTTP's own policy: not from https to http), a body only from a 2xx response, 30 seconds at
+//! most (each phase 10), a download given up as the app quits. An FFI module: its `unsafe` blocks say why they hold.
 
 #![allow(unsafe_code)]
 

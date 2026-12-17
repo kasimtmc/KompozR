@@ -1,5 +1,6 @@
 //! The web's files: the page has no file system, so what the app reads by path is kept in memory — the files
-//! dropped on the canvas or pasted (kept under `/drop/<n>/<name>` and `/paste/<n>/<name>`), and the assets the app embeds in its module ([`embed_assets`]: `include_bytes!`, as the web has no
+//! dropped on the canvas or pasted (kept under `/drop/<n>/<name>` and `/paste/<n>/<name>`), and the assets the app
+//! embeds in its module ([`embed_assets`]: `include_bytes!`, as the web has no
 //! directory beside the program) — and read through the platform's asset reader ([`set_asset_reader`]), which
 //! every reading of the app's files tries ([`read_file`](crate::system::read_file): `load_image`, `read_asset`).
 //!

@@ -1,4 +1,5 @@
-//! The desktop's services on Windows (Linux's `DesktopServices`' counterpart): the apps' light or dark theme, the accent color, the system's text size, high contrast, the client area's
+//! The desktop's services on Windows (Linux's `DesktopServices`' counterpart): the apps' light or dark theme, the
+//! accent color, the system's text size, high contrast, the client area's
 //! animations and the mouse's and the caret's settings, read from the registry and the system's parameters
 //! ([`settings`](super::settings) makes them the app's) and followed as they change — a thread of its own waits on
 //! the registry's keys (`RegNotifyChangeKeyValue`: the theme's, DWM's, the accent's, the text size's, the desktop's

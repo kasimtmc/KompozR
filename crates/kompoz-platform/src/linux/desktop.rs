@@ -1,4 +1,5 @@
-//! What KompozR's platforms on a Linux desktop (Wayland, X11) take from the desktop alike: links opened with `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
+//! What KompozR's platforms on a Linux desktop (Wayland, X11) take from the desktop alike: links opened with
+//! `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
 //! the system's text size (the settings portal: [`portal`](super::portal)), the wallpaper's colors

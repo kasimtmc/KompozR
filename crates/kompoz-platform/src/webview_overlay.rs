@@ -1,6 +1,7 @@
 //! What the WebView's overlay engines share (Windows' WebView2, macOS's WKWebView: a view of the platform's laid over
 //! the window, the page talking to the app through one message channel of the engine's): the scripts each page is
-//! given — the JS bridge (`window.<name>.callNative`, compose-webview-multiplatform's), the console's capture, the scroll's tracking —, what the page's messages say, a saved session's bytes, a
+//! given — the JS bridge (`window.<name>.callNative`, compose-webview-multiplatform's), the console's capture, the
+//! scroll's tracking —, what the page's messages say, a saved session's bytes, a
 //! file's URL. Plain Rust, tested on every host.
 //!
 //! Every message of the page comes as one string through the engine's channel (`post`: WebView2's

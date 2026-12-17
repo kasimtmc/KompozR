@@ -53,7 +53,8 @@ pub struct TitleBarColors {
 
 impl TitleBarColors {
     /// The bar's colors in the system's theme: from the system's palette (the accent's, the wallpaper's) with the
-    /// tones Compose's `dynamicLightColorScheme` and `dynamicDarkColorScheme` give these roles, else Material 3's baseline `lightColorScheme` and `darkColorScheme` ones.
+    /// tones Compose's `dynamicLightColorScheme` and `dynamicDarkColorScheme` give these roles, else Material 3's
+    /// baseline `lightColorScheme` and `darkColorScheme` ones.
     pub fn of(dark: bool, palette: Option<&DynamicTonalPalette>) -> TitleBarColors {
         match (palette, dark) {
             (Some(p), false) => TitleBarColors {
