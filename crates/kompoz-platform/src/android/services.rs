@@ -359,6 +359,12 @@ impl Services {
         Some(entry(description, reader))
     }
 
+    /// (stage 19) The time stamp of the clip the clipboard holds (`ClipDescription.getTimestamp()`; none: empty, or
+    /// not readable — Android 10 and later describe it only to the app with the focus).
+    pub fn clip_stamp(&self) -> Option<i64> {
+        Some(decode_description(&self.bytes(&self.clipboard, self.clip_description, &[])?)?.timestamp)
+    }
+
     /// The app's entry put on the clipboard (none: emptied).
     pub fn set_clip_entry(&self, entry: Option<&ClipEntry>) {
         let bytes = entry.map(encode_entry);

@@ -116,6 +116,74 @@ pub fn encode_description(metadata: &ClipMetadata, timestamp: i64) -> Vec<u8> {
     w.0
 }
 
+/// (stage 19) Which of the clipboard's changes the app is told while it follows them. Android 10 and later call
+/// `OnPrimaryClipChangedListener` only for the app with the focus (or the input method), so a clip copied in another
+/// app meanwhile is looked for as the window gets the focus back (as the web and Wayland without data-control do):
+/// the clip's description's time stamp (`ClipDescription.getTimestamp()`, API 26; read without the clip, a read
+/// Android would tell the user of) compared with the last one seen. The same stamp the listener is called for twice
+/// (some systems — Xiaomi's HyperOS — call it twice for one copy) is told once.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct ClipChanges {
+    /// The stamp of the clip last told or seen (none: the clipboard empty).
+    last: Last,
+    /// Whether the window has the focus (what lets the clipboard's description be read).
+    focused: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum Last {
+    /// Not seen: the watch began without the focus (the description can't be read then).
+    #[default]
+    Unknown,
+    Seen(Option<i64>),
+}
+
+impl ClipChanges {
+    /// The watch began, the clipboard's description's stamp as it reads now (none: empty, or not readable): a clip
+    /// already there is no change.
+    pub fn started(&mut self, stamp: Option<i64>) {
+        self.last = if self.focused { Last::Seen(stamp) } else { Last::Unknown };
+    }
+
+    /// The listener was called, the stamp as it reads now: whether to tell the app.
+    pub fn listener_called(&mut self, stamp: Option<i64>) -> bool {
+        if stamp.is_some() && self.last == Last::Seen(stamp) {
+            return false;
+        }
+        self.last = Last::Seen(stamp);
+        true
+    }
+
+    /// The window got the focus (`watching`: the app follows the clipboard), the stamp as it reads now: whether to
+    /// tell the app (a clip copied while it hadn't the focus, which the listener wasn't called for).
+    pub fn focus_gained(&mut self, watching: bool, stamp: Option<i64>) -> bool {
+        self.focused = true;
+        if !watching {
+            return false;
+        }
+        match self.last {
+            // (The first look: what is there is what the watch began with.)
+            Last::Unknown => {
+                self.last = Last::Seen(stamp);
+                false
+            }
+            // (Emptied meanwhile, or not readable: nothing to tell — an emptying in the foreground is the
+            // listener's.)
+            Last::Seen(_) if stamp.is_none() => false,
+            Last::Seen(last) if last == stamp => false,
+            Last::Seen(_) => {
+                self.last = Last::Seen(stamp);
+                true
+            }
+        }
+    }
+
+    /// The window lost the focus.
+    pub fn focus_lost(&mut self) {
+        self.focused = false;
+    }
+}
+
 /// An encoded entry read back (what the tests check KompozClipboard's reading against): the sensitivity, the
 /// types, and per item its representations.
 #[cfg(test)]
@@ -177,5 +245,44 @@ mod tests {
         assert!(decode_description(&[0, 1, 0, 0, 0]).is_none());
         let d = decode_description(&[0, 0, 0, 0, 0]).expect("no types, no time");
         assert_eq!((d.metadata.mime_type_count(), d.timestamp), (0, 0));
+    }
+
+    #[test]
+    fn clip_changes_while_away_are_told_as_the_focus_comes_back() {
+        let mut c = ClipChanges::default();
+        assert!(!c.focus_gained(false, Some(1)));
+        c.started(Some(1)); // (a clip already there: no change)
+        assert!(!c.focus_gained(true, Some(1)));
+        // Copied here: the listener tells it, once (HyperOS calls it twice for one copy).
+        assert!(c.listener_called(Some(2)));
+        assert!(!c.listener_called(Some(2)));
+        // Away and back with the same clip: nothing; copied elsewhere meanwhile: told once.
+        c.focus_lost();
+        assert!(!c.focus_gained(true, Some(2)));
+        c.focus_lost();
+        assert!(c.focus_gained(true, Some(3)));
+        assert!(!c.focus_gained(true, Some(3)));
+        // Not readable (or emptied) as the focus comes: nothing told.
+        c.focus_lost();
+        assert!(!c.focus_gained(true, None));
+        // An emptying the listener is called for is told, each time (no stamp to tell two apart).
+        assert!(c.listener_called(None));
+        assert!(c.listener_called(None));
+        // Then a clip copied elsewhere: told as the focus comes back.
+        c.focus_lost();
+        assert!(c.focus_gained(true, Some(4)));
+    }
+
+    #[test]
+    fn a_watch_begun_without_the_focus_takes_the_first_look_as_what_was_there() {
+        let mut c = ClipChanges::default();
+        c.started(None); // (no focus: the description can't be read)
+        assert!(!c.focus_gained(true, Some(5)));
+        c.focus_lost();
+        assert!(c.focus_gained(true, Some(6)));
+        // Begun again with the focus: the clip there is no change.
+        c.started(Some(6));
+        c.focus_lost();
+        assert!(!c.focus_gained(true, Some(6)));
     }
 }

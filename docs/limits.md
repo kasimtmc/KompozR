@@ -952,7 +952,10 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
     it gets the focus back (or none, if the text is what it was).
   - X11 follows CLIPBOARD alone, not PRIMARY: KompozR has no API for the primary selection.
   - macOS has no notification: the pasteboard's change count is read every half second while someone listens.
-  - Android 10 and later tell only the app in the foreground (or the input method).
+  - Android 10 and later tell only the app in the foreground (or the input method): `watchSupport()` is
+    `WhileFocused`, and a clip copied in another app meanwhile shows as one change as the app's window gets the focus
+    back (found by the clip's description's time stamp, Android 8 and later, without reading the clip; none if it
+    was emptied meanwhile).
   - The web has no event, and reading the clipboard without a gesture asks the user: `Unsupported`.
 - Clipboard changes run on X11, Wayland (with and without data-control) and headless in the tests; Windows' and macOS's
   are built for CI but not tried on a desktop yet, Android's not yet on a phone.

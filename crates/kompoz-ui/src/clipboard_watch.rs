@@ -10,7 +10,9 @@
 //! wlr-data-control) where the compositor has it, else only while a window of the app has the keyboard (the
 //! compositor tells a client the selection then); X11 through XFixes; Windows through a clipboard format listener;
 //! macOS by the pasteboard's change count, read twice a second while there are listeners; Android through
-//! `OnPrimaryClipChangedListener` (Android 10 and later tell only the app with the focus, or the input method); the
+//! `OnPrimaryClipChangedListener` (Android 10 and later tell only the app with the focus, or the input method: a clip
+//! copied elsewhere meanwhile is told as one change as the window gets the focus back, found by its description's
+//! time stamp); the
 //! web has no event for it: the clipboard is looked at as the page gets the focus back, where the browser lets the
 //! page read it. See docs/limits.md.
 //!
@@ -28,7 +30,8 @@ pub enum ClipboardWatchSupport {
     /// Every change, whether the app has the focus or not (Wayland with data-control, X11, Windows, macOS, headless).
     InBackground,
     /// Only while the app has the focus (Wayland without data-control: the compositor tells a client the selection
-    /// as it gets the keyboard; Android 10 and later; the web, as the page gets the focus back).
+    /// as it gets the keyboard; Android 10 and later, a clip copied elsewhere told as the window gets the focus back;
+    /// the web, as the page gets the focus back).
     WhileFocused,
     /// Not told at all.
     #[default]

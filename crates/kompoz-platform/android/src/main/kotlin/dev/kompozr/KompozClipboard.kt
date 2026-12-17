@@ -23,7 +23,8 @@ import java.nio.ByteOrder
  * the making of one are KompozDragAndDrop's too.
  *
  * Its changes are followed while the app asks ([watch]: Compose's OnPrimaryClipChangedListener; Android 10 and later
- * call it only while the app is in the foreground — it has the focus — or is the input method).
+ * call it only while the app is in the foreground — it has the focus — or is the input method: a clip copied
+ * elsewhere meanwhile is found by the app as its window gets the focus back, its [description]'s time stamp changed).
  *
  * Its methods `description`, `read`, `set` and `watch` are the app's to call (by name, from the native side, on this
  * thread).
@@ -41,15 +42,11 @@ internal class KompozClipboard(private val context: Context) {
         listener?.let { c.removePrimaryClipChangedListener(it) }
         listener = null
         if (on) {
-            // (Some systems — Xiaomi's HyperOS — call the listener twice for one copy: a clip whose description's
-            // timestamp was told already isn't told again.)
-            var told = Long.MIN_VALUE
+            // (The app tells a clip once — some systems, Xiaomi's HyperOS, call the listener twice for one copy —
+            // and looks for one copied elsewhere as its window gets the focus back: by the description's time stamp,
+            // kompoz-platform's android::clip::ClipChanges.)
             listener = ClipboardManager.OnPrimaryClipChangedListener {
-                val stamp = c.primaryClipDescription?.timestamp ?: Long.MIN_VALUE
-                if (stamp == Long.MIN_VALUE || stamp != told) {
-                    told = stamp
-                    nativeClipboardChanged(context)
-                }
+                nativeClipboardChanged(context)
             }.also { c.addPrimaryClipChangedListener(it) }
         }
     }

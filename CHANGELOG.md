@@ -236,6 +236,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   the pixel by its middle). A driver that rearranges that arithmetic (Vulkan lets it) made the ratio far from 1: on an
   Android phone (an Adreno 750) `Modifier.background(color, MaterialShapes.Sunny.toShape())` at 26 dp showed a darker
   row from the shape's middle to its first point.
+- Android: a clip copied in another app while the app was in the background is told (`ClipboardChangedEffect`) as
+  the app's window gets the focus back, as on the web and Wayland without data-control (Android 10 and later call the
+  listener only for the focused app; the clip's time stamp tells it changed, without reading it).
 
 ### Notifications and long jobs
 

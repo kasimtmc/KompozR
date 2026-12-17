@@ -151,6 +151,7 @@ impl Running {
             insets: RefCell::new(None),
             deep_links: RefCell::new(Vec::new()),
             watching_clipboard: Cell::new(false),
+            clip_changes: Cell::new(Default::default()),
             animator_scale: Rc::new(Cell::new(1.0)),
             drop_entry: RefCell::new(None),
             drop_taken: Cell::new(false),
@@ -360,6 +361,18 @@ impl Running {
         }
         super::media_trace(|| format!("kompoz-media: activity lifecycle {event:?} (stopped: {})", self.stopped));
         self.deliver(event.clone());
+        // (stage 19) A clip copied in another app while the window hadn't the focus: Android 10 and later didn't
+        // call the listener for it; told now, as the web and Wayland without data-control tell theirs.
+        let focus = match event {
+            Event::FocusGained => Some(true),
+            Event::FocusLost => Some(false),
+            _ => None,
+        };
+        if let Some(focus) = focus
+            && self.shared.clip_change(false, focus)
+        {
+            self.clipboard_told();
+        }
     }
 
     // ---- The system's services (`services`' natives) ----
@@ -369,6 +382,7 @@ impl Running {
         self.shared.animator_scale.set(services.animator_scale());
         if self.shared.watching_clipboard.get() {
             services.watch_clipboard(true);
+            self.shared.clip_watch_started(&services);
         }
         // (stage 19: the user's folders and links and files opened with their answer.)
         super::shell::install(&services);
@@ -394,8 +408,15 @@ impl Running {
         self.request_frame();
     }
 
-    /// (stage 19) The clipboard changed (ClipboardManager's listener): the app's listeners told.
+    /// (stage 19) The clipboard changed (ClipboardManager's listener): the app's listeners told (once for a clip the
+    /// listener is called twice for).
     pub fn clipboard_changed(&mut self) {
+        if self.shared.clip_change(true, true) {
+            self.clipboard_told();
+        }
+    }
+
+    fn clipboard_told(&mut self) {
         kompoz_ui::clipboard_watch::primary_clip_changed();
         self.request_frame();
     }

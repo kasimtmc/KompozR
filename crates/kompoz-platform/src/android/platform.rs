@@ -71,6 +71,9 @@ pub(super) struct Shared {
     pub deep_links: RefCell<Vec<String>>,
     /// (stage 19) Whether the app follows the clipboard (KompozClipboard told as its services come).
     pub watching_clipboard: Cell<bool>,
+    /// (stage 19) Which clipboard changes are told: the listener's, and a clip copied elsewhere while the window
+    /// hadn't the focus, looked for as it gets it back.
+    pub clip_changes: Cell<super::clip::ClipChanges>,
     /// The animator duration scale as the system last said (what the motion duration scale reads).
     pub animator_scale: Rc<Cell<f32>>,
     /// The drop being taken: what it carries (read from its ClipData as a target asks), and whether a target took
@@ -83,6 +86,31 @@ impl Shared {
     /// The system's services, if KompozActivity gave them.
     pub fn services(&self) -> Option<Rc<Services>> {
         self.services.borrow().clone()
+    }
+
+    /// (stage 19) The clipboard's watch began through `services`: the clip there now is no change.
+    pub fn clip_watch_started(&self, services: &Services) {
+        let mut changes = self.clip_changes.get();
+        changes.started(services.clip_stamp());
+        self.clip_changes.set(changes);
+    }
+
+    /// (stage 19) Whether to tell a clipboard change: the listener was called (`listener`), or the window got the
+    /// focus (a clip copied elsewhere meanwhile); `focus` false: the window lost it.
+    pub fn clip_change(&self, listener: bool, focus: bool) -> bool {
+        let mut changes = self.clip_changes.get();
+        let stamp = || self.services().and_then(|s| s.clip_stamp());
+        let tell = if listener {
+            changes.listener_called(stamp())
+        } else if focus {
+            let watching = self.watching_clipboard.get();
+            changes.focus_gained(watching, if watching { stamp() } else { None })
+        } else {
+            changes.focus_lost();
+            false
+        };
+        self.clip_changes.set(changes);
+        tell
     }
 
     /// An option's own value (none: not set), as its file in the app's files or external files has it, else the
@@ -246,11 +274,15 @@ impl PlatformCallbacks for AndroidCallbacks {
         }
     }
     /// (stage 19) ClipboardManager's OnPrimaryClipChangedListener added or removed (Android 10 and later call it
-    /// only while the app is in the foreground: it has the focus, or is the input method).
+    /// only while the app is in the foreground: it has the focus, or is the input method); a clip copied elsewhere
+    /// meanwhile is told as the window gets the focus back (`ClipChanges`).
     fn watch_clipboard(&self, watching: bool) {
         self.shared.watching_clipboard.set(watching);
         if let Some(s) = self.shared.services() {
             s.watch_clipboard(watching);
+            if watching {
+                self.shared.clip_watch_started(&s);
+            }
         }
     }
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
