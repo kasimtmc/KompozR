@@ -77,8 +77,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `Modifier.animateContentHeight(animationSpec, alignment)` (KompozR's own, in `kompoz-animation`, on
   `animateContentSize`'s machinery): only the height animates, only for a change of the content.
 - The showcase's list screen shows its scrolling state in its status line again ("· kayıyor"), the line's wrap on a
-  narrow phone gliding instead of making the list below jump; the "Akıcı ölçekleme" section shows a status that grows
-  to more lines, with and without the crossfade. The guide's "Text that changes smoothly" (text and input).
+  narrow phone gliding instead of making the list below jump. The guide's "Text that changes smoothly" (text and
+  input).
 
 ### Images decoded smaller
 
