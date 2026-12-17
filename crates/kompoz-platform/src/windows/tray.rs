@@ -1,4 +1,4 @@
-//! The app's tray icons and notifications on Windows (C++'s win32_tray, Compose Desktop's AWT TrayIcon there): each
+//! The app's tray icons and notifications on Windows (Compose Desktop's AWT TrayIcon there): each
 //! tray icon an icon of the taskbar's notification area (`Shell_NotifyIconW`, NOTIFYICON_VERSION_4), its callbacks
 //! coming to the platform's own hidden window. Its picture the icon drawn at the size the taskbar shows at its DPI
 //! (the primary monitor's: a small icon's size, fitted from the sizes the core draws, made again as the DPI changes),

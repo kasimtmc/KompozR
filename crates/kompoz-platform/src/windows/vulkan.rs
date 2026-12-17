@@ -1,4 +1,4 @@
-//! A window's Vulkan surface (C++'s openWindow's Vulkan part): `VK_KHR_win32_surface` on the program's module and
+//! A window's Vulkan surface: `VK_KHR_win32_surface` on the program's module and
 //! the window's handle (the driver's WSI presents to it: through DXGI or GDI, as the driver does). An FFI module: its
 //! one `unsafe` block says why it holds.
 

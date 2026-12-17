@@ -1,4 +1,4 @@
-//! IMM32 as the Windows platform's input method path uses it (C++'s, completed): a window's input context (its
+//! IMM32 as the Windows platform's input method path uses it: a window's input context (its
 //! composition string, attributes and caret, where its windows go, its composition cancelled or replaced, opened
 //! and closed), the context associated with the window or not, the input scopes a field asks for (msctf's
 //! `SetInputScopes`, which IMM32's input methods and the touch keyboard read too), and the answers to an input
@@ -156,7 +156,7 @@ impl Drop for Context {
 }
 
 /// The window's default input context associated with it (a field takes typing) or none (the input methods off,
-/// as C++'s outside fields).
+/// as outside fields).
 pub fn associate(hwnd: Hwnd, on: bool) {
     let hwnd = HWND(hwnd.value() as *mut _);
     // SAFETY: Win32 checks the handle; IACE_DEFAULT restores the window's default context, 0 with none removes it.

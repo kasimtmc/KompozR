@@ -1,4 +1,4 @@
-//! What Windows' file dialogs offer in their type box (C++'s file_dialog.cpp's `filtersOf`): the request's
+//! What Windows' file dialogs offer in their type box: the request's
 //! extensions, or the common images' and videos', as one filter of `*.ext` patterns, and any file after it. Plain
 //! Rust: tested on every host.
 

@@ -1,8 +1,7 @@
-//! http(s) downloads on Windows through WinHTTP (C++ Kompoz's Windows builds used WinINet: common/image_loader.cpp's
-//! `httpGet`): what the image loader fetches URLs with ([`http_get`], its client until
+//! http(s) downloads on Windows through WinHTTP: what the image loader fetches URLs with ([`http_get`], its client until
 //! [`set_http_client`](crate::image_loader::set_http_client) says otherwise). The system's proxy settings, redirects
 //! followed (WinHTTP's own policy: not from https to http), a body only from a 2xx response, 30 seconds at most
-//! (each phase 10, as C++'s), a download given up as the app quits. An FFI module: its `unsafe` blocks say why they
+//! (each phase 10), a download given up as the app quits. An FFI module: its `unsafe` blocks say why they
 //! hold.
 
 #![allow(unsafe_code)]

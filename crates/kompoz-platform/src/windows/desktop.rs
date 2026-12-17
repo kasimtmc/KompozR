@@ -1,5 +1,4 @@
-//! The desktop's services on Windows (Linux's `DesktopServices`' counterpart, C++'s win32 accent and wallpaper
-//! parts): the apps' light or dark theme, the accent color, the system's text size, high contrast, the client area's
+//! The desktop's services on Windows (Linux's `DesktopServices`' counterpart): the apps' light or dark theme, the accent color, the system's text size, high contrast, the client area's
 //! animations and the mouse's and the caret's settings, read from the registry and the system's parameters
 //! ([`settings`](super::settings) makes them the app's) and followed as they change — a thread of its own waits on
 //! the registry's keys (`RegNotifyChangeKeyValue`: the theme's, DWM's, the accent's, the text size's, the desktop's
@@ -60,8 +59,7 @@ pub(super) const WM_DESKTOP_WALLPAPER: u32 = wm::WM_APP + 0x61;
 /// WM_SETTINGCHANGE's wParam for the wallpaper (SPI_SETDESKWALLPAPER).
 const SPI_SETDESKWALLPAPER: usize = 0x0014;
 
-/// The settings as the registry and the system's parameters have them now (C++'s `darkMode` and DesktopAccent's
-/// read), the accent read where `accent_wanted`.
+/// The settings as the registry and the system's parameters have them now, the accent read where `accent_wanted`.
 pub(super) fn read_settings(accent_wanted: bool) -> Settings {
     Settings::from_raw(&read_raw(), accent_wanted)
 }

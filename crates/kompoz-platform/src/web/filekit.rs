@@ -1,4 +1,4 @@
-//! FileKit on the web (kompoz-filekit; C++'s web_pick_files): the browser's pickers (web.js's `pickFiles`:
+//! FileKit on the web (kompoz-filekit): the browser's pickers (web.js's `pickFiles`:
 //! showOpenFilePicker, showDirectoryPicker, showSaveFilePicker where it has them, else a file input), what was
 //! picked read as it is picked and kept here, in memory — the page has no file system — under URIs of its own
 //! (`content://kompoz/picked/<dialog>/<path>`), reached through kompoz-filekit's `ContentFiles`. What the app writes

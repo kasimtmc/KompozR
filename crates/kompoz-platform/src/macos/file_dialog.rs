@@ -1,4 +1,4 @@
-//! macOS's file dialogs (C++'s macos_platform.mm `showPanel`): an NSOpenPanel for files and folders, an NSSavePanel,
+//! macOS's file dialogs: an NSOpenPanel for files and folders, an NSSavePanel,
 //! a sheet of the app's window where there is one (free-standing otherwise); the files they offer as uniform types
 //! (the request's extensions', or images and movies), FileKit's title as the panel's message, its macOS settings
 //! (new folders, aliases resolved); `done` called on the main thread with the paths chosen, or with the Objective-C

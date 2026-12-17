@@ -1,4 +1,4 @@
-//! KompozR's platform on macOS (C++'s macos_platform.mm), on AppKit through objc2: its windows NSWindows with a view
+//! KompozR's platform on macOS, on AppKit through objc2: its windows NSWindows with a view
 //! of our own each (`view`: backed by the CAMetalLayer the Metal device presents to, flipped as the app's points are,
 //! the window's delegate too), at each display's backing scale (`KOMPOZ_SCALE` instead), their frames on their
 //! display's beat (`display_link`: the view's CADisplayLink on macOS 14, Core Video's before), drawn while AppKit
@@ -17,7 +17,7 @@
 //! shown in an alert; the app bundle's resources as the app's assets; its log lines to the unified log and to its
 //! standard error.
 //!
-//! All the app's windows share the main thread's loop (`Loop`, C++'s `run` and `step`): AppKit's events handed to
+//! All the app's windows share the main thread's loop (`Loop`): AppKit's events handed to
 //! it as they come (each window's become its events), a step of the app's cores, then a wait for the next event, a
 //! wake (the hosts' wakers, a display link's tick, a signal: Grand Central Dispatch's main queue posts an
 //! application-defined event), or what is due.
@@ -199,7 +199,7 @@ enum Step {
     Again,
 }
 
-/// The loop's state (C++'s `run` and `step`): the app's cores, which windows want a frame, which are busy, when the
+/// The loop's state: the app's cores, which windows want a frame, which are busy, when the
 /// cores next want to be woken.
 struct Loop {
     windows: RefCell<AppWindows<MacWindow>>,
@@ -254,7 +254,7 @@ impl Loop {
 
     /// The events gathered handed to the cores of their windows (the field the input methods see updated after
     /// typing), the windows synced with their requests, then a frame of each window that wants one and whose
-    /// display ticked — the pause until the earliest is due the hosts' for work between frames — (C++'s `step`,
+    /// display ticked — the pause until the earliest is due the hosts' for work between frames — (as
     /// Wayland's loop). Re-entered from AppKit while a step runs: nothing (the step going on finishes it).
     fn step(&self, shared: &Shared) -> Step {
         if self.done.get() {
@@ -372,7 +372,7 @@ impl Loop {
         Step::Wait(until.map(|t| Duration::from_nanos((t - now()).max(0) as u64)))
     }
 
-    /// The app ended (C++'s `quit`): its windows closed, its state written. Once.
+    /// The app ended: its windows closed, its state written. Once.
     fn end(&self) {
         self.done.set(true);
         if !self.ended.get()

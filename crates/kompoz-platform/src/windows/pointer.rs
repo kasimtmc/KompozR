@@ -1,5 +1,5 @@
-//! Pens and touch screens on Windows (WM_POINTER, Windows 8's pointer input; C++ took fingers only and left pens to
-//! the mouse messages Windows makes of them): fingers by their pointer ids, each frame of theirs (every finger the
+//! Pens and touch screens on Windows (WM_POINTER, Windows 8's pointer input; pens not left to the mouse
+//! messages Windows makes of them): fingers by their pointer ids, each frame of theirs (every finger the
 //! digitizer reported at once, `GetPointerFrameTouchInfo`) one [`Event::TouchMoves`] with the positions each passed
 //! through since its last report before it ([`Event::History`], `GetPointerInfoHistory`), a frame Windows calls off
 //! (`POINTER_FLAG_CANCELED`) or a capture lost [`Event::TouchCancel`]; a pen near the window, touching or hovering, as

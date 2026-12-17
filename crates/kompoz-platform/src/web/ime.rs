@@ -1,4 +1,4 @@
-//! Typing on the web through the page's hidden text area (C++'s, which knew only what was committed): the text area
+//! Typing on the web through the page's hidden text area (not only what was committed): the text area
 //! holds the focused field's text and selection (a window of a long field around its caret), so that the browser's
 //! input methods — a desktop's composition, a phone's keyboard with its suggestions, its corrections and its
 //! deletions — see the text around the caret (their surrounding text), and what they do to it comes back as the

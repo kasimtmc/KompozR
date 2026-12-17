@@ -1,4 +1,4 @@
-//! KompozR's platform on the web (C++'s web_platform, on our own JavaScript glue: kompoz-web, and web.js beside
+//! KompozR's platform on the web (on our own JavaScript glue: kompoz-web, and web.js beside
 //! this file): the app in the page's canvas, drawn with WebGPU; its loop on the page's animation frames.
 //!
 //! - **The loop.** The program's `main` starts the app and returns (the page lives on; nothing ends a web module);
@@ -17,12 +17,12 @@
 //!   focused field's text ([`ime`]: input methods' compositions as the field's composing text, their surrounding
 //!   text, a phone keyboard's corrections and deletions).
 //! - **The clipboard** both ways ([`clipboard`]): Ctrl+C and Ctrl+X answered in the page's copy and cut events,
-//!   Ctrl+V held back until the paste event brought what the clipboard holds (as C++ did), a copy of the app's own
+//!   Ctrl+V held back until the paste event brought what the clipboard holds, a copy of the app's own
 //!   through the Clipboard API; drops of files and text in, the app's drags out where the browser lets a page begin
 //!   one (a drag of a press the app's drag within it took first: a long press's).
 //! - **The page**: the cursor, the theme, reduced motion (animations end at once) and the pointer's precision from
 //!   media queries, the screen's safe area, the title, full screen, links opened in a new tab, vibration, the
-//!   screen kept on (Wake Lock), the address's fragment as the shown screen's path and a deep link (C++'s), the
+//!   screen kept on (Wake Lock), the address's fragment as the shown screen's path and a deep link, the
 //!   focus and the visibility as the app's lifecycle, the app's state kept across reloads of the tab
 //!   (sessionStorage, written as the page goes or hides: a process death's restore), screenshots handed to the page
 //!   (a download, or a test runner).

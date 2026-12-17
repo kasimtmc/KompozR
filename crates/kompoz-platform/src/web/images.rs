@@ -1,4 +1,4 @@
-//! Images from http(s) on the web (C++'s): fetched by the browser (its HTTP cache is the disk cache) and decoded by
+//! Images from http(s) on the web: fetched by the browser (its HTTP cache is the disk cache) and decoded by
 //! it (`createImageBitmap`: off the page's thread, every format the browser has, AVIF and the like), scaled down
 //! for the size asked for on an OffscreenCanvas, their pixels handed back to the app. The app's own images (its
 //! assets, files dropped on it, bytes) are decoded by KompozR's decoders, as everywhere: what [`image_loader`] does with

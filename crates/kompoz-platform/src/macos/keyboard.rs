@@ -1,6 +1,6 @@
-//! The keyboard on macOS (C++'s `keyOf` and `heldKeys`, completed): a key event's virtual key code (Carbon's
+//! The keyboard on macOS: a key event's virtual key code (Carbon's
 //! `kVK_*`, where the key is on the keyboard) as Compose's key — the letters as the layout maps them (the character
-//! the key types without modifiers, as C++ and AWT have them; a layout without Latin letters by where they are),
+//! the key types without modifiers, as AWT has them; a layout without Latin letters by where they are),
 //! the whole keyboard besides (digits and punctuation by place, F1 to F20, moving and editing, the modifiers left and
 //! right, the numeric keypad and its Enter, the JIS keyboard's keys, the media keys AppKit passes) —, the modifiers
 //! held (Command is Compose's Meta: foundation's macOS key mapping takes the shortcuts with it; Control is Ctrl,
@@ -174,7 +174,7 @@ const KEYS: &[(u16, Key)] = &[
 ];
 
 /// The key of virtual key code `code`, `unmodified` the characters it types without modifiers (the layout's: a
-/// Latin letter there is that letter's key wherever the layout puts it, as C++'s `keyOf` and AWT take it; else the
+/// Latin letter there is that letter's key wherever the layout puts it, as AWT takes it; else the
 /// key at that place). Unknown for a code no key has.
 pub fn key_of(code: u16, unmodified: &str) -> Key {
     let mut chars = unmodified.chars();

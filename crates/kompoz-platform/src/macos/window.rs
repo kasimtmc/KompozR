@@ -1,4 +1,4 @@
-//! The macOS platform's windows (C++'s MacPlatform's window part): each window's state as its view and delegate
+//! The macOS platform's windows: each window's state as its view and delegate
 //! keep it ([`WindowState`]: its sizes and scale, placement, focus, cursor, the field the input methods see, its
 //! display link's beat, its menu bar, the drops coming in and its own drag going out, the events for its core), and
 //! the handle each app core has on its window ([`MacWindow`], the `Platform`).
@@ -91,7 +91,7 @@ struct OwnDrag {
     _items: Items,
 }
 
-/// A window's state (C++'s MacPlatform's fields): what the core reads through its handle, the events for its core.
+/// A window's state: what the core reads through its handle, the events for its core.
 pub struct WindowState {
     pub(super) id: WindowId,
     shared: Weak<Shared>,
@@ -466,7 +466,7 @@ impl WindowState {
         services::cursor(self.cursor.get()).set();
     }
 
-    /// The wheel (C++'s, as SDL tells it): a trackpad's precise scrolling (its momentum after the fingers left too)
+    /// The wheel (as SDL tells it): a trackpad's precise scrolling (its momentum after the fingers left too)
     /// a tenth of its points a notch, a wheel's notches whole, away from zero; flipped back where the system scrolls
     /// naturally (the app's own scrolling turns it as the content goes).
     pub fn scroll(&self, event: &NSEvent, (x, y): (f64, f64)) {
@@ -556,7 +556,7 @@ impl WindowState {
 
     // ---- The keyboard and the input methods ----
 
-    /// A key pressed (C++'s `keyDown:`, the input methods' order kept): with a field focused and neither Command nor
+    /// A key pressed (the input methods' order kept): with a field focused and neither Command nor
     /// Control held, the key interpreted by the input methods first (`interpretKeyEvents:`); the key's own event
     /// told unless they composed with it (a key an input method takes isn't the app's), then what they did.
     pub fn key_down(&self, view: &KompozView, event: &NSEvent) {
@@ -1133,7 +1133,7 @@ impl Drop for MacWindow {
     }
 }
 
-/// The callbacks the macOS platform gives a window's host (C++'s `attach`): waking the loop, the field for the
+/// The callbacks the macOS platform gives a window's host: waking the loop, the field for the
 /// input methods, the cursor, the pasteboard, links, drags out.
 struct MacCallbacks {
     shared: Rc<Shared>,
@@ -1214,7 +1214,7 @@ impl PlatformCallbacks for MacCallbacks {
         super::camera::camera()
     }
 
-    /// Opened by the workspace (C++'s `NSWorkspace openURL`).
+    /// Opened by the workspace.
     fn open_uri(&self, uri: &str) {
         if !services::open_uri(uri) {
             log(&format!("kompoz: can't open {uri}"));
@@ -1241,7 +1241,7 @@ impl PlatformCallbacks for MacCallbacks {
         super::authentication::authenticate(request, answer)
     }
 
-    /// An NSOpenPanel or NSSavePanel, a sheet of the window while it is made (C++'s `showPanel`).
+    /// An NSOpenPanel or NSSavePanel, a sheet of the window while it is made.
     fn file_dialog(
         &self,
         request: &kompoz_ui::file_dialog::FileDialogRequest,
@@ -1269,7 +1269,7 @@ impl Platform for MacWindow {
         vec![Backend::Metal]
     }
 
-    /// The window (C++'s `openWindow`): an NSWindow (titled, closable, minimizable, resizable as asked; borderless
+    /// The window: an NSWindow (titled, closable, minimizable, resizable as asked; borderless
     /// when undecorated), its view the content, the first responder and the delegate, at its place (the screen's
     /// center, or where it is asked to be), see-through where transparent, above the others where asked; shown as it
     /// is to be (maximized, full screen, minimized, without taking the focus); its display link made. A tray icon's
@@ -1395,7 +1395,7 @@ impl Platform for MacWindow {
         drop(view);
     }
 
-    /// An alert (C++'s `showError`).
+    /// An alert.
     fn show_error(&mut self, message: &str) {
         services::show_error(self.shared.mtm, &self.state.title.borrow(), message);
     }
@@ -1477,7 +1477,7 @@ impl Platform for MacWindow {
     }
 
     /// A trackpad or a mouse is a fine pointer, and a Mac has a keyboard; a microphone and a camera as AVFoundation
-    /// finds them (C++'s `media`).
+    /// finds them.
     fn media(&mut self, probe: bool) -> MediaInfo {
         if probe && self.shared.probed.get().is_none() {
             self.shared.probed.set(Some(services::probe_media()));
@@ -1621,7 +1621,7 @@ impl Platform for MacWindow {
         window.setFrameTopLeftPoint(NSPoint::new(x as f64, top - y as f64));
     }
 
-    /// Restored if minimized, ordered to the front and made key, the app activated (C++'s `raise`).
+    /// Restored if minimized, ordered to the front and made key, the app activated.
     fn to_front(&mut self) {
         let Some(window) = self.window() else { return };
         if window.isMiniaturized() {

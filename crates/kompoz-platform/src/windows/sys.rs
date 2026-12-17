@@ -214,7 +214,7 @@ pub enum Woken {
 }
 
 /// Until a message comes to the thread's queue (any: input, sent, posted, timers, paints) or `first` or `second` is
-/// signalled (C++'s `MsgWaitForMultipleObjectsEx(…, QS_ALLINPUT, MWMO_INPUTAVAILABLE)`: messages already queued but
+/// signalled (`MsgWaitForMultipleObjectsEx(…, QS_ALLINPUT, MWMO_INPUTAVAILABLE)`: messages already queued but
 /// not yet looked at end it too).
 pub fn wait_for_messages(first: &EventHandle, second: &WaitableTimer) -> Woken {
     let handles = [first.raw(), second.0.0];
@@ -312,8 +312,8 @@ unsafe extern "system" fn console_handler(kind: u32) -> BOOL {
     BOOL(1)
 }
 
-/// Ctrl+C and Ctrl+Break in the console the program runs in: a quit (taken with [`take_ctrl_c`]), `wake` set (C++'s:
-/// the app writes its state on the way out). Once per process.
+/// Ctrl+C and Ctrl+Break in the console the program runs in: a quit (taken with [`take_ctrl_c`]), `wake` set (the app
+/// writes its state on the way out). Once per process.
 pub fn on_ctrl_c(wake: &EventHandle) {
     let kept = CTRL_C_EVENT_KEPT.get_or_init(|| wake.clone());
     CTRL_C_WAKE.store(kept.raw().0 as isize, Ordering::SeqCst);
@@ -1074,7 +1074,7 @@ pub fn set_message_extra_info(extra: isize) {
     unsafe { ::windows::Win32::UI::WindowsAndMessaging::SetMessageExtraInfo(LPARAM(extra)) };
 }
 
-/// A message box with `text`, the error icon and OK (C++'s `showError`).
+/// A message box with `text`, the error icon and OK.
 pub fn message_box(owner: Option<Hwnd>, title: &str, text: &str) {
     let (title, text) = (wide(title), wide(text));
     // SAFETY: the strings live through the call (a modal loop of its own).

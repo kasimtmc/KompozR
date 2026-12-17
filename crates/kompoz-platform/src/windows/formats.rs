@@ -1,5 +1,5 @@
 //! The formats Windows moves data between apps in, as both of its ways speak them — the clipboard (`clipboard`) and
-//! OLE's drag and drop (`ole`) — (C++'s clip formats, W:65-242, completed): what MIME types the formats another app
+//! OLE's drag and drop (`ole`): what MIME types the formats another app
 //! offers are read as and from which format each type is read, the best first; what formats the app's own
 //! [`Payload`] is offered as and the bytes each is made of when asked for (delayed rendering, both ways); and the
 //! actions of a drag as OLE's drop effects.
@@ -296,7 +296,7 @@ pub fn uri_list(uris: &[String]) -> Vec<u8> {
     uris.iter().map(|u| format!("{u}\r\n")).collect::<String>().into_bytes()
 }
 
-/// The fragment a CF_HTML holds (C++'s `htmlOfCfHtml`): between its StartFragment and EndFragment offsets, else its
+/// The fragment a CF_HTML holds: between its StartFragment and EndFragment offsets, else its
 /// StartHTML and EndHTML, else all of it.
 pub fn html_of_cf_html(cf: &str) -> String {
     let number = |key: &str| -> Option<usize> {
@@ -311,7 +311,7 @@ pub fn html_of_cf_html(cf: &str) -> String {
     span("StartFragment:", "EndFragment:").or_else(|| span("StartHTML:", "EndHTML:")).unwrap_or_else(|| cf.to_string())
 }
 
-/// HTML as CF_HTML (C++'s `cfHtmlOf`): the header's offsets, ten digits each, to where the markup and the fragment
+/// HTML as CF_HTML: the header's offsets, ten digits each, to where the markup and the fragment
 /// are (byte offsets in UTF-8).
 pub fn cf_html_of(html: &str) -> String {
     let header = |start: usize, end: usize, fragment: usize, fragment_end: usize| {
@@ -326,7 +326,7 @@ pub fn cf_html_of(html: &str) -> String {
     header(start, fragment_end + after.len(), fragment, fragment_end) + before + html + after
 }
 
-/// A CF_DIB (or CF_DIBV5) as PNG (C++'s `pngOfDib`): given the file header a .bmp has, decoded, written as PNG.
+/// A CF_DIB (or CF_DIBV5) as PNG: given the file header a .bmp has, decoded, written as PNG.
 pub fn png_of_dib(dib: &[u8]) -> Option<Vec<u8>> {
     if dib.len() < 40 {
         return None;
@@ -366,7 +366,7 @@ fn bottom_up_bgra(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     Some((w as u32, h as u32, out))
 }
 
-/// A PNG as a CF_DIB (C++'s `dibOfPng`): 32 bits a pixel, BI_RGB, the bottom row first, alpha in the fourth byte.
+/// A PNG as a CF_DIB: 32 bits a pixel, BI_RGB, the bottom row first, alpha in the fourth byte.
 pub fn dib_of_png(png: &[u8]) -> Option<Vec<u8>> {
     let (w, h, pixels) = bottom_up_bgra(png)?;
     let mut dib = Vec::with_capacity(40 + pixels.len());
@@ -413,7 +413,7 @@ pub fn dibv5_of_png(png: &[u8]) -> Option<Vec<u8>> {
     Some(dib)
 }
 
-/// The paths a CF_HDROP (a DROPFILES) holds (C++'s `pathsOfDropFiles`): wide paths, or (an old app's) ANSI ones,
+/// The paths a CF_HDROP (a DROPFILES) holds: wide paths, or (an old app's) ANSI ones,
 /// each ended by 0, a 0 after the last.
 pub fn paths_of_drop_files(bytes: &[u8]) -> Vec<String> {
     let mut paths = Vec::new();
@@ -451,7 +451,7 @@ pub fn paths_of_drop_files(bytes: &[u8]) -> Vec<String> {
     paths
 }
 
-/// Paths as a CF_HDROP (C++'s `dropFilesOf`): a DROPFILES (its files at 20, wide), then each path in UTF-16 with its
+/// Paths as a CF_HDROP: a DROPFILES (its files at 20, wide), then each path in UTF-16 with its
 /// 0, and a 0 after the last.
 pub fn drop_files_of(paths: &[String]) -> Vec<u8> {
     let mut bytes = Vec::new();

@@ -1,4 +1,4 @@
-//! The pasteboard (C++'s readClipEntry/writeClipboard, made lazy both ways as Linux's selections are): what other
+//! The pasteboard (made lazy both ways as Linux's selections are): what other
 //! apps put on the general pasteboard read only as the app asks for each type (its change count telling whether it
 //! still holds what was offered), and what the app puts there promised type by type (a pasteboard item's data
 //! provider: the bytes made when another app asks; all of them as the app quits), from the types [`Payload`] offers

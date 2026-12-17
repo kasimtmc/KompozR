@@ -94,8 +94,8 @@ unsafe extern "C" {
 /// `kIOPMAssertionLevelOn`.
 const ASSERTION_LEVEL_ON: u32 = 255;
 
-/// An assertion that the display doesn't sleep while the user is idle (`kIOPMAssertionTypePreventUserIdleDisplaySleep`,
-/// C++'s keepScreenOn), named `reason`; its id, none if the system refused.
+/// An assertion that the display doesn't sleep while the user is idle (`kIOPMAssertionTypePreventUserIdleDisplaySleep`),
+/// named `reason`; its id, none if the system refused.
 pub fn keep_display_awake(reason: &str) -> Option<u32> {
     let kind = NSString::from_str("PreventUserIdleDisplaySleep");
     let name = NSString::from_str(reason);
@@ -136,7 +136,7 @@ extern "C" fn signalled(_context: *mut c_void) {
     }
 }
 
-/// SIGINT and SIGTERM made a quit (C++'s dispatch sources): their default action (ending the process) turned off,
+/// SIGINT and SIGTERM made a quit: their default action (ending the process) turned off,
 /// each a dispatch source on the main queue that marks it and calls `wake`; for the process's life. Once.
 pub fn catch_quit_signals(wake: fn()) {
     static SOURCES: OnceLock<Vec<SendSource>> = OnceLock::new();

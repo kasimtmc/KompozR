@@ -1,6 +1,6 @@
 //! The page's events as web.js gathers them — a record a line, its fields between tabs, strings percent-encoded
 //! (`encodeURIComponent`) — read into [`Record`]s, and the pointers' and the wheel's turned into KompozR's events
-//! (C++'s mouse, touch and wheel callbacks, with pointer events): a mouse's buttons, a finger each by its pointer
+//! (pointer events): a mouse's buttons, a finger each by its pointer
 //! id, a pen's or an eraser's contact, pressure and barrel buttons, and its hovering; the wheel's lines and pages
 //! as notches.
 
@@ -415,7 +415,7 @@ impl Pointers {
     }
 }
 
-/// The wheel's deltas as notches (C++'s: pixels a hundredth, lines a third, pages 80), up and right positive.
+/// The wheel's deltas as notches (pixels a hundredth, lines a third, pages 80), up and right positive.
 pub fn wheel_notches(dx: f32, dy: f32, mode: u32) -> (f32, f32) {
     let k = match mode {
         1 => 1.0 / 3.0,

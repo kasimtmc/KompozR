@@ -1,4 +1,4 @@
-//! The clipboard and drops on the web (C++'s copy, cut and paste events, completed): what the app copies is offered
+//! The clipboard and drops on the web (the copy, cut and paste events): what the app copies is offered
 //! as the types other apps read (transfer.rs's: files and URIs as a `text/uri-list`, text, HTML, an image as PNG,
 //! the app's own types) — into the copy or cut event being handled (Ctrl+C, Ctrl+X: the event's data, read by
 //! the browser as the event returns), else through the asynchronous Clipboard API (a copy button's: as the browser

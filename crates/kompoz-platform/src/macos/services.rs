@@ -1,4 +1,4 @@
-//! What the macOS platform asks of the system besides its windows (C++'s MacPlatform's services): the theme (the
+//! What the macOS platform asks of the system besides its windows: the theme (the
 //! app's effective appearance, dark or light), the accent color (System Settings' `controlAccentColor`: the dynamic
 //! palette's seed), reduced motion, the languages and the time zone (what Foundation says, for the runtime's
 //! environment: an app started from Finder has no `LANG`), the cursors, links opened by the workspace, a microphone
@@ -21,7 +21,7 @@ use objc2_foundation::{
 };
 use std::path::PathBuf;
 
-/// Whether the app's appearance is dark (C++'s: the best match of Aqua and Dark Aqua for the app's effective one,
+/// Whether the app's appearance is dark (the best match of Aqua and Dark Aqua for the app's effective one,
 /// what System Settings' appearance and the app's own setting make it).
 pub fn dark_mode(app: &NSApplication) -> bool {
     // SAFETY: AppKit's appearance names, static strings valid for the process.
@@ -56,7 +56,7 @@ pub fn publish_locale() {
     kompoz_runtime::environment::set_system_time_zone(Some(zone));
 }
 
-/// The system's cursor for `icon` (C++'s: a closed hand for moving; the wait cursor is the system's own to show). (The
+/// The system's cursor for `icon` (a closed hand for moving; the wait cursor is the system's own to show). (The
 /// resize cursors macOS 15 deprecated have no replacement before it.)
 #[allow(deprecated)]
 pub fn cursor(icon: PointerIcon) -> Retained<NSCursor> {
@@ -88,7 +88,7 @@ unsafe extern "C" {
     static AVMediaTypeVideo: &'static NSString;
 }
 
-/// Whether the system has a microphone and a camera (C++'s: AVFoundation's default devices for audio and video; asking
+/// Whether the system has a microphone and a camera (AVFoundation's default devices for audio and video; asking
 /// for them needs no permission, using them would).
 pub fn probe_media() -> (bool, bool) {
     let Some(class) = AnyClass::get(c"AVCaptureDevice") else { return (false, false) };
@@ -102,7 +102,7 @@ pub fn probe_media() -> (bool, bool) {
     (has(audio), has(video))
 }
 
-/// An alert with `message` under `title` (C++'s `showError`), until the user closes it.
+/// An alert with `message` under `title`, until the user closes it.
 pub fn show_error(mtm: MainThreadMarker, title: &str, message: &str) {
     let alert = NSAlert::new(mtm);
     alert.setMessageText(&NSString::from_str(title));
@@ -111,7 +111,7 @@ pub fn show_error(mtm: MainThreadMarker, title: &str, message: &str) {
 }
 
 /// The app bundle's resources directory, when the program runs from one (`*.app/Contents/MacOS`): where the app's
-/// assets are (C++'s `programDirectory` there).
+/// assets are.
 pub fn bundle_resources() -> Option<PathBuf> {
     let bundle = NSBundle::mainBundle();
     if !bundle.bundlePath().to_string().ends_with(".app") {
