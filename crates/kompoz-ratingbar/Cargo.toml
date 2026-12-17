@@ -18,7 +18,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's rating bar test (rating_bar_rates_by_presses_and_drags_and_shows_fractions), one thread.
+# The rating bar test (rating_bar_rates_by_presses_and_drags_and_shows_fractions), one thread.
 [[test]]
 name = "rating_bar"
 harness = false

@@ -1,4 +1,4 @@
-//! Paths (C++'s drawPath, polygonsOf, rasterize, fillContours, drawKeptPath): a path's polygons in the target's
+//! Paths: a path's polygons in the target's
 //! pixels (its stroke's outline, a hairline's, through the transform), their edges rasterized into the frame's
 //! coverage mask (a generation of it, shelf by shelf; shaders/path.slang adds each edge's area and cover, as
 //! FreeType's rasterizer does), then a PATH primitive reading the mask by the non-zero or even-odd rule. A path drawn

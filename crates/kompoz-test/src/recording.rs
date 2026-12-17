@@ -1,4 +1,4 @@
-//! A canvas that records what reaches it (C++'s testing::RecordingCanvas), so tests can check what was drawn and
+//! A canvas that records what reaches it, so tests can check what was drawn and
 //! where: translations are applied to where things land; layer transforms and `push_transform`'s matrices aren't
 //! (they are recorded).
 
@@ -88,7 +88,7 @@ pub struct RecordedMesh {
     pub filters: Vec<ColorFilter>,
 }
 
-/// Records what is drawn (C++'s RecordingCanvas): each kind of call in lists tests read, `order` the fills as they
+/// Records what is drawn: each kind of call in lists tests read, `order` the fills as they
 /// came ('r' a rect, 'p' a path, 's' a shadow, 'e' an elevation shadow, 'b' a backdrop, 'v' a mesh), `stack` what
 /// was pushed and popped (a layer L l, a clip C c, a transform T t, a translation M m, a color filter F f, a blend
 /// mode B b, anti-aliasing A a). Colors are recorded as the filters in effect make them.
@@ -97,7 +97,7 @@ pub struct RecordingCanvas {
     pub texts: Vec<String>,
     /// Each drawn text itself.
     pub text_draws: Vec<TextDraw>,
-    /// The style each text was drawn in (C++'s `fonts`): its family, weight, style, size, letter spacing, line
+    /// The style each text was drawn in: its family, weight, style, size, letter spacing, line
     /// height, features, draw style, geometric transform.
     pub text_styles: Vec<Arc<TextRunStyle>>,
     pub colors: Vec<Color>,

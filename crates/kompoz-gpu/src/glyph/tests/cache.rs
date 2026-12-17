@@ -78,7 +78,7 @@ fn quads_are_placed_as_cpp_places_them() {
     for (q, (c, x)) in quads.iter().zip([('K', 0.0f32), ('o', 14.6)]) {
         let glyph = face.font().charmap().map_unicode(c).unwrap().to_u32();
         let coverage = face.outline(24, Hinting::Light, glyph).unwrap().render();
-        // C++'s round(x + glyph.x) + left, round(baseline - glyph.y) - top.
+        // round(x + glyph.x) + left, round(baseline - glyph.y) - top.
         let x0 = (10.3 + x).round() + coverage.left as f32;
         let y0 = 30.6f32.round() - coverage.top as f32;
         assert_eq!((q.x0, q.y0), (x0, y0), "{c}");

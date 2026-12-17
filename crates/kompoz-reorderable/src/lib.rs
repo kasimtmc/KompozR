@@ -1,5 +1,5 @@
 //! Lists and grids the user reorders by dragging their items. Compose has none; this is the API of the library
-//! Compose apps use for it, Calvin-LL's Reorderable (sh.calvin.reorderable) — the C++ Kompoz's port (stage 16 C2):
+//! Compose apps use for it, Calvin-LL's Reorderable (sh.calvin.reorderable) — KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! val songs = remember { mutableStateListOf("Bir", "İki", "Üç") }

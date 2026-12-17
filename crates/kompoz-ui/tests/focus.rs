@@ -1,7 +1,6 @@
 //! The focus and key tests: focus targets and their state, requesters, properties (redirects, cancels, enter and
-//! exit), restorers, groups, events, one- and two-dimensional search, the keys along the focused path, and the C++
-//! Kompoz's focus and key tests that need no text field (focus targets for those), with Compose's behaviour where
-//! the two differ. Numbers in px.
+//! exit), restorers, groups, events, one- and two-dimensional search, the keys along the focused path (focus
+//! targets standing in for text fields), as Compose behaves. Numbers in px.
 
 #![allow(non_snake_case)]
 
@@ -67,7 +66,7 @@ fn name(s: FocusState) -> &'static str {
     }
 }
 
-/// A clickable `size` px, its top left at (`x`, `y`) of the box it is in (C++'s tests' buttons): focusable in
+/// A clickable `size` px, its top left at (`x`, `y`) of the box it is in (the tests' buttons): focusable in
 /// keyboard mode, as the keys these tests press put the UI in.
 #[kompozable(inline)]
 fn Target(x: i32, y: i32, size: i32, tag: &'static str) {
@@ -80,10 +79,9 @@ fn Target(x: i32, y: i32, size: i32, tag: &'static str) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Ported from C++
+// The basics
 
 fn arrow_keys_move_focus_to_the_nearest_one_that_way() {
-    // C++'s arrow_keys_move_focus_to_the_nearest_one_that_way.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
             content = || {
@@ -114,7 +112,7 @@ fn arrow_keys_move_focus_to_the_nearest_one_that_way() {
 }
 
 fn focus_groups_keep_arrow_keys_inside_first() {
-    // C++'s focus_groups_keep_arrow_keys_inside_first: a1 and a2 in a 240 x 340 box (a group or not); b, d and c
+    // A1 and a2 in a 240 x 340 box (a group or not); b, d and c
     // around it.
     let screen = |grouped: bool| {
         kompozable_lambda!(move || {
@@ -173,7 +171,7 @@ fn focus_groups_keep_arrow_keys_inside_first() {
 }
 
 fn nested_focus_groups_count_as_their_outermost_from_outside() {
-    // C++'s nested_focus_groups_count_as_their_outermost_from_outside: G holds e and the group H (holding h1) at
+    // G holds e and the group H (holding h1) at
     // its bottom right; c is under it all.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Box(
@@ -200,14 +198,14 @@ fn nested_focus_groups_count_as_their_outermost_from_outside() {
     }
     assert!(at(&rule, "c"));
     // Up: G is the target (the outermost group), entered at its best candidate: H (as near as e, nearer across),
-    // then H's h1 (Compose's search goes into the groups it lands on; C++ stopped at e).
+    // then H's h1 (Compose's search goes into the groups it lands on).
     key(&rule, Key::DirectionUp);
     assert!(at(&rule, "h1"), "{}", focused_tag(&rule));
 }
 
 fn focus_properties_skip_and_redirect_the_focus() {
-    // C++'s focus_properties_skip_and_redirect_the_focus, a target that can't be focused for its text field; the
-    // properties before the clickables, as Compose's apply to the targets after them (C++ put them after).
+    // A target that can't be focused in place of a text field; the properties before the clickables, as Compose's
+    // apply to the targets after them.
     let (first, last, field) = (FocusRequester::new(), FocusRequester::new(), FocusRequester::new());
     let (f1, l1, d1) = (first.clone(), last.clone(), field.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -267,7 +265,7 @@ fn focus_properties_skip_and_redirect_the_focus() {
     assert!(at(&rule, "bir"));
     key(&rule, Key::DirectionDown); // no say for Down: the nearest below that can take it (past the field)
     assert!(at(&rule, "son"));
-    // To one that can't take it: the move fails there (Compose's; C++ went the usual way instead).
+    // To one that can't take it: the move fails there (Compose's).
     assert!(!rule.host().move_focus(FocusDirection::Down));
     assert!(at(&rule, "son"));
     key(&rule, Key::Tab); // a target's properties are its own: the clickable inside "dış" can take it
@@ -286,7 +284,7 @@ fn focus_properties_skip_and_redirect_the_focus() {
 }
 
 fn on_focus_event_and_progress_semantics() {
-    // C++'s on_focus_event_and_progress_semantics, the column a focus group
+    // The column a focus group
     // (Compose's event nodes see the nearest target below them: the group's state); Compose tells the first state
     // too, and nothing for a move inside the group.
     let events = new_log();
@@ -316,7 +314,7 @@ fn on_focus_event_and_progress_semantics() {
     }));
     a.request_focus();
     rule.wait_for_idle();
-    b.request_focus(); // the focus moves inside: nothing for the group (C++ told an event)
+    b.request_focus(); // the focus moves inside: nothing for the group
     rule.wait_for_idle();
     far.request_focus(); // it leaves
     rule.wait_for_idle();
@@ -341,8 +339,7 @@ fn on_focus_event_and_progress_semantics() {
 }
 
 fn key_events_preview_down_then_focused_then_bubble_up() {
-    // C++'s key_events_preview_down_then_field_then_bubble_up, a focus target for its text field (the typing part
-    // waits for the text stage).
+    // A focus target in place of a text field (the typing part waits for the text stage).
     let log = new_log();
     let r = FocusRequester::new();
     let handler = |log: Log, name: &'static str, stop: bool| {
@@ -389,8 +386,7 @@ fn key_events_preview_down_then_focused_then_bubble_up() {
 }
 
 fn focus_restorers_bring_the_focus_back_where_it_left() {
-    // C++'s focus_restorers_bring_the_focus_back_where_it_left, focus targets for its buttons and the rows focus
-    // groups (how Compose's focusRestorer is used).
+    // Focus targets for the buttons and the rows focus groups (how Compose's focusRestorer is used).
     let (fallback, whole_row) = (FocusRequester::new(), FocusRequester::new());
     let (fb, wr) = (fallback.clone(), whole_row.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -489,8 +485,7 @@ fn focus_restoration_outlives_the_process() {
 // Compose's behaviour
 
 fn arrow_keys_find_focusables_where_an_offset_put_them() {
-    // C++'s arrow_keys_find_focusables_where_an_offset_put_them (its scrolling part waits for the scroll
-    // containers).
+    // (The scrolling part waits for the scroll containers.)
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Box(
             Modifier.size(400.dp()),

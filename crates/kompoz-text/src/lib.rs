@@ -4,7 +4,7 @@
 //! text is drawn as ([`TextDraw`], glyph runs naming fonts in the [`FontRegistry`]) and the font backend at its
 //! bottom ([`FontBackend`]: [`HarfrustBackend`] shaping with harfrust in the fonts of a [`FontCollection`] — the
 //! system's or registered ones — that [`FontFamilyResolverImpl`] resolves families to, and [`FakeBackend`] measuring
-//! as the C++ Kompoz's tests did), and text segmentation ([`segment`]: grapheme clusters, words, sentences, emoji).
+//! by fixed numbers for tests), and text segmentation ([`segment`]: grapheme clusters, words, sentences, emoji).
 //!
 //! Font-agnostic text algorithms: bidirectional text ([`bidi`]: UAX #9 levels, lines in visual order, carets),
 //! line breaking ([`line_break`]: UAX #14 opportunities, minikin's greedy and optimal strategies over a measure)

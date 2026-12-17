@@ -1,6 +1,6 @@
 //! A frame's drawing, recorded, so that the next frame can tell which pixels changed and only those are drawn again;
 //! a frame that changes nothing on the screen isn't drawn at all (an animation scrolled out of view, a
-//! recomposition that looks the same). C++'s DisplayList; Compose has no such thing (Android's RenderNodes keep what
+//! recomposition that looks the same). KompozR's own; Compose has no such thing (Android's RenderNodes keep what
 //! views draw instead).
 //!
 //! ```text
@@ -84,7 +84,7 @@ impl Hasher for KeyHasher {
     }
 }
 
-/// The overlap, its width and height none (not negative) where there is none (as C++'s Rect::intersect).
+/// The overlap, its width and height none (not negative) where there is none.
 fn intersect(a: Rect, b: Rect) -> Rect {
     let (l, t) = (a.left.max(b.left), a.top.max(b.top));
     Rect::new(l, t, a.right.min(b.right).max(l), a.bottom.min(b.bottom).max(t))
@@ -97,7 +97,7 @@ fn empty(r: Rect) -> bool {
 /// What is left of a shape in the clip, thinner than 1/256 px, changes no pixel: counted as nothing, so that the same
 /// shape moved (a node kept, replayed further on) and drawn afresh there, a float's rounding apart at the clip's edge,
 /// come out the same (one drew a text 3.8e-6 px tall where the other culled it, and a list scrolled by fractions of a
-/// px failed its keep check). Culling, `shows` and `quick_reject` go by it (the C++ Kompoz's c669204).
+/// px failed its keep check). Culling, `shows` and `quick_reject` go by it.
 fn invisible(area: Rect) -> bool {
     area.width() <= 1.0 / 256.0 || area.height() <= 1.0 / 256.0
 }
@@ -712,7 +712,7 @@ struct MovedSegment {
 
 // ---- The list --------------------------------------------------------------------------------------------------
 
-/// A frame's drawing, recorded (C++'s DisplayList): a [`GraphicsContext`] that keeps what is drawn into it as
+/// A frame's drawing, recorded: a [`GraphicsContext`] that keeps what is drawn into it as
 /// commands with the screen area each can touch, lines frames up by the nodes that drew them, and tells what
 /// changed since the last frame (see the module).
 pub struct DisplayList {
@@ -1788,7 +1788,7 @@ impl DisplayList {
 
 /// What `count` commands from `first` touch on the screen, as one rect (none if nothing).
 /// The changed commands `lo..hi` of a segment `first..end`, widened to all that a changed push or pop holds: its pop,
-/// its push (within the segment; to its end or start where the other isn't in it). (C++'s bc82612.)
+/// its push (within the segment; to its end or start where the other isn't in it).
 fn widen_to_scopes(commands: &[Command], first: u32, end: u32, lo: &mut u32, hi: &mut u32) {
     // A push that changes how what follows it is drawn, up to its pop, without drawing itself (a filter's color, a
     // clip, a translation, a blend, a transform, anti-aliasing): changed, what it holds is. (A layer's push has its

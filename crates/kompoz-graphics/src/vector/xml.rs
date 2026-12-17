@@ -1,4 +1,4 @@
-//! Just enough XML for vector drawables (the C++ Kompoz's reader): elements, their attributes (a prefix like
+//! Just enough XML for vector drawables: elements, their attributes (a prefix like
 //! `android:` dropped), nesting; comments, declarations and text skipped; and their numbers and colors as Android
 //! writes them.
 

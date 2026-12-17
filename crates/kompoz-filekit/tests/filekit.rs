@@ -1,4 +1,4 @@
-//! FileKit on a file dialog of the test's: the C++ Kompoz's tests by name
+//! FileKit on a file dialog of the test's
 //! (file_picker_launchers_ask_the_platform_and_give_back_what_it_chose,
 //! file_picker_with_state_gives_the_files_as_they_come, filekit_dialogs_in_a_coroutine,
 //! file_dialogs_fail_where_the_platform_has_none, platform_file_tells_reads_and_writes,

@@ -1,10 +1,10 @@
-//! Semantic tokens. The Kotlin's are the server's own, read with kompoz-kotlin's lexer as the C++ kompozc's language
-//! server reads them (keywords, strings with their templates' code as code, numbers, comments, annotations, labels,
-//! and what names are by where they stand: functions and classes declared and called, values declared, parameters,
-//! properties after a dot, named arguments), then told apart by what the generator found each name to be (the
-//! translation's [`Analysis`]: a local, a declaration of the crate, an API item). The Rust's are rust-analyzer's,
-//! kept off the Kotlin. One legend for both: rust-analyzer's (1.99's, the toolchain's) with what the Kotlin needs
-//! added; rust-analyzer's answer is read by its own legend's names, so another version's order doesn't matter.
+//! Semantic tokens. The Kotlin's are the server's own, read with kompoz-kotlin's lexer (keywords, strings with their
+//! templates' code as code, numbers, comments, annotations, labels, and what names are by where they stand: functions
+//! and classes declared and called, values declared, parameters, properties after a dot, named arguments), then told
+//! apart by what the generator found each name to be (the translation's [`Analysis`]: a local, a declaration of the
+//! crate, an API item). The Rust's are rust-analyzer's, kept off the Kotlin. One legend for both: rust-analyzer's
+//! (1.99's, the toolchain's) with what the Kotlin needs added; rust-analyzer's answer is read by its own legend's
+//! names, so another version's order doesn't matter.
 
 use crate::json::Json;
 use kompoz_kotlin::analysis::{Analysis, DeclKind, LocalKind, Target};

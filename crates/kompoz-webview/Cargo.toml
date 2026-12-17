@@ -20,7 +20,7 @@ parking_lot = { workspace = true }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's WebView tests (kompoz_tests_more.cpp's) on an engine of the test's: what the state and the
+# The WebView tests on an engine of the test's: what the state and the
 # navigator tell it, its frames drawn, its input, the JS bridge, the console, the interceptor, cookies, the saved
 # state, no engine.
 [[test]]

@@ -174,8 +174,8 @@ impl VulkanDevice {
         // SAFETY: as above.
         let formats = unsafe { surface_fn.get_physical_device_surface_formats(self.choice.physical, surface) }
             .unwrap_or_default();
-        // An HDR color space where one is asked for and offered (stage 17 V7); else UNORM: blending as Kompoz always
-        // has.
+        // An HDR color space where one is asked for and offered (stage 17 V7); else UNORM: blending as stored, as
+        // Android and Skia do.
         let hdr = self
             .swapchain
             .hdr_wanted

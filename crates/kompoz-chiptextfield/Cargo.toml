@@ -21,7 +21,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's chip text field test (chip_text_field_makes_chips_of_what_is_typed), one thread, in sequence.
+# The chip text field test (chip_text_field_makes_chips_of_what_is_typed), one thread, in sequence.
 [[test]]
 name = "chip_text_field"
 harness = false

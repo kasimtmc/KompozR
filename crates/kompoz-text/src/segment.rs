@@ -52,14 +52,14 @@ pub fn is_grapheme_boundary(text: &str, index: usize) -> bool {
     grapheme_breaks(&text[from..]).map(|b| b + from).take_while(|&b| b <= index).any(|b| b == index)
 }
 
-/// The end of the grapheme cluster that starts at `index`, or holds it (the C++ Kompoz's `utf8::nextCluster`);
-/// the text's length at its end.
+/// The end of the grapheme cluster that starts at `index`, or holds it; the
+/// text's length at its end.
 pub fn next_grapheme(text: &str, index: usize) -> usize {
     find_following_break(text, index).unwrap_or(text.len())
 }
 
-/// The start of the grapheme cluster that ends at `index`, or holds it (the C++ Kompoz's
-/// `utf8::previousCluster`); 0 at the text's start.
+/// The start of the grapheme cluster that ends at `index`, or holds it; 0 at
+/// the text's start.
 pub fn previous_grapheme(text: &str, index: usize) -> usize {
     find_preceding_break(text, index).unwrap_or(0)
 }
@@ -291,7 +291,7 @@ pub enum Presentation {
     Text,
 }
 
-/// Whether a cluster is an emoji sequence (the C++ Kompoz's isEmojiSequence): more than one character, joined by
+/// Whether a cluster is an emoji sequence: more than one character, joined by
 /// a ZWJ, a flag's regional indicators, a skin tone, a keycap or tags.
 pub fn is_emoji_sequence(cluster: &str) -> bool {
     let mut count = 0;
@@ -308,7 +308,7 @@ pub fn is_emoji_sequence(cluster: &str) -> bool {
     count > 1 && joined
 }
 
-/// How a grapheme cluster is shown (the C++ Kompoz's faceFor rule, minikin's): as emoji if it is an emoji
+/// How a grapheme cluster is shown (minikin's rule): as emoji if it is an emoji
 /// sequence, has U+FE0F, or starts with an Emoji_Presentation character — unless U+FE0E asks for text; else as
 /// text.
 pub fn presentation(cluster: &str) -> Presentation {

@@ -1,6 +1,6 @@
 //! `Modifier.recompose_highlighter()`: a border that shows how often the composable emitting its layout ran, from
-//! the android/snippets RecomposeHighlighter (the debugging aid Compose's docs give; the C++ Kompoz's
-//! `rekompozHighlighter`): blue after one composition, green after two, then yellow turning red and thicker.
+//! the android/snippets RecomposeHighlighter (the debugging aid Compose's docs give): blue after one composition, green
+//! after two, then yellow turning red and thicker.
 
 use super::{ContentDrawScope, DrawModifierNode};
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCx};

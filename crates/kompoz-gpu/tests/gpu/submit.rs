@@ -1,4 +1,4 @@
-//! How what is recorded is submitted (the C++ Kompoz's checks of it): a device that can't make the shader's variants
+//! How what is recorded is submitted: a device that can't make the shader's variants
 //! is drawn on with the whole shader, the same pictures; a scene drawn twice in a frame, its rows of the frame's
 //! table elsewhere the second time, is the same; a frame's paths share coverage masks, generation by generation, and
 //! frames after start them over; a path drawn again whole pixels on keeps its coverage.
@@ -20,7 +20,7 @@ pub fn variants_fall_back_to_the_whole_shader(g: &mut Gpu) {
     let device = WatchedDevice::new(&g.device, true);
     let refused = device.refused.clone();
     let mut renderer = Renderer::new(Box::new(device)).expect("a renderer");
-    // (C++'s rects, text, blend modes and effects, and more.)
+    // (text, blend modes and effects, and more.)
     let scenes: [fn(&mut Renderer); 7] = [rects, text_scene, blend_modes, effects, paths, lines, shadows];
     for (i, draw) in scenes.into_iter().enumerate() {
         let expected = g.render(192, 192, draw);

@@ -1,4 +1,4 @@
-//! The colors a picture is made of (Material Color Utilities' `quantize`, as Kompoz runs it): every opaque
+//! The colors a picture is made of (Material Color Utilities' `quantize`, as KompozR runs it): every opaque
 //! pixel counted ([`QuantizerMap`]), Wu's quantizer boxing them ([`QuantizerWu`]), its colors refined by weighted
 //! k-means in L*a*b* ([`QuantizerWsmeans`]); together [`QuantizerCelebi`].
 
@@ -67,7 +67,7 @@ pub struct PointProviderLab {
 }
 
 impl PointProviderLab {
-    /// Of an ARGB color, its channels taken as Kompoz's colors keep them (floats, n/255).
+    /// Of an ARGB color, its channels taken as KompozR's colors keep them (floats, n/255).
     pub fn from_int(argb: u32) -> PointProviderLab {
         let channel = |shift: u32| {
             let c = (((argb >> shift) & 0xff) as f32 / 255.0) as f64;

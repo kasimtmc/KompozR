@@ -1,5 +1,5 @@
 //! A graphics layer's properties (Compose's GraphicsLayerScope) and the matrix it is drawn and hit through, as
-//! Android's RenderNode makes it (C++'s `LayerGeometry`/`layerMatrix`).
+//! Android's RenderNode makes it.
 
 use kompoz_graphics::{
     BlendMode, Color, ColorFilter, Density, Dp, LayoutDirection, Matrix, Outline, RectangleShape, RenderEffect, Shape,
@@ -275,7 +275,7 @@ impl GraphicsLayerScope {
 /// A graphics layer block, as placement takes it.
 pub type LayerBlock = Rc<dyn Fn(&mut GraphicsLayerScope)>;
 
-/// What a layer's matrix is made from (C++'s LayerGeometry), in px; the pivot where it is in what the layer is
+/// What a layer's matrix is made from, in px; the pivot where it is in what the layer is
 /// drawn in.
 #[derive(Clone, Copy, PartialEq, Debug)]
 #[doc(hidden)]
@@ -359,7 +359,7 @@ pub(crate) fn rotation(x: f32, y: f32, z: f32, degrees: f32) -> Plane {
     ]
 }
 
-/// The matrix a layer is drawn through, as Android's RenderNode makes it (C++'s `layerMatrix`): scaled about the
+/// The matrix a layer is drawn through, as Android's RenderNode makes it: scaled about the
 /// pivot; turned about z in the plane, then moved; or, turned in 3D, seen through Sk3DView's camera at 72 ×
 /// camera distance px.
 pub(crate) fn layer_matrix(g: &LayerGeometry) -> Matrix {

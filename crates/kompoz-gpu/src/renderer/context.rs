@@ -1,4 +1,4 @@
-//! The GraphicsContext the app draws through (C++'s Renderer's overrides), each call handed to the part of the
+//! The GraphicsContext the app draws through, each call handed to the part of the
 //! renderer that draws it.
 
 use super::{Renderer, clip, effect, image, layer, mesh, path, prims, shadow, stretch, text};

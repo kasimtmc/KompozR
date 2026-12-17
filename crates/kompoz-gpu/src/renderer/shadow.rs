@@ -1,4 +1,4 @@
-//! Shadows of paths and elevation shadows (C++'s drawShadowPath, drawElevationShadow): a path's shadow drawn white
+//! Shadows of paths and elevation shadows: a path's shadow drawn white
 //! once into a texture kept while it stays the same, then tinted where it goes (as Compose's DropShadowRenderer keeps
 //! its blurred bitmap); an elevation shadow as Android draws one (Skia's SkShadowUtils: analytic ambient and spot
 //! shadows of a flat rounded rect, else blurred), the light mapped into the target's pixels from the window's. A
@@ -265,7 +265,7 @@ fn matrix_of(p: &Projective) -> Matrix {
     m
 }
 
-/// An outline as a path (C++'s Outline::asPath): a rect's or rounded rect's outline (counterclockwise), or the path.
+/// An outline as a path: a rect's or rounded rect's outline (counterclockwise), or the path.
 fn outline_path(outline: &Outline) -> Path {
     match outline {
         Outline::Generic(path) => path.clone(),

@@ -91,7 +91,7 @@ impl GlyphRun {
     }
 }
 
-/// The style a run of text was drawn in, in px (what C++'s tests read from each drawn text's Font): its family,
+/// The style a run of text was drawn in, in px (what tests read from each drawn text): its family,
 /// weight, style and synthesis as asked for, its font size, letter spacing and line height (None: the fonts' own),
 /// its OpenType feature settings, its draw style (a stroke outlines the glyphs), its geometric transform.
 #[derive(Clone, PartialEq, Debug)]
@@ -208,7 +208,7 @@ impl Default for TextRunStyle {
     }
 }
 
-/// A run of laid out text to draw: one line's stretch of one style and one direction (C++'s pieces). Its text in
+/// A run of laid out text to draw: one line's stretch of one style and one direction. Its text in
 /// logical order (an ellipsis included); where its baseline starts (its glyphs are placed from there); its advance
 /// width and line height; how far its glyphs' ink reaches from the baseline origin (for what a display list
 /// redraws: stroke and synthesis included, blur not); whether it goes right to left (its glyphs are in visual

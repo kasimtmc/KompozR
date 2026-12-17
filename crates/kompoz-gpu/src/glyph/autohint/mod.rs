@@ -1,4 +1,4 @@
-//! FreeType's automatic hinter (its `autofit` module) as FreeType 2.15 hints, for the glyphs the C++ Kompoz drew with
+//! FreeType's automatic hinter (its `autofit` module) as FreeType 2.15 hints, as the text goldens were drawn with
 //! FreeType 2.15.0 (FT_LOAD_TARGET_LIGHT): the font's glyphs given styles by script (the character map, and the
 //! layout tables as FreeType with HarfBuzz reads them), each style's standard stem widths and blue zones measured
 //! from the font, and an outline's segments and edges found and fitted to the pixel grid.

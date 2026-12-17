@@ -7,7 +7,7 @@
 //!
 //! What loads is KompozR's platform image loader (the host's `PlatformCallbacks::load_image_async`:
 //! kompoz-platform's decoders, scaled down as they decode, downloads in its disk cache), behind a memory cache of
-//! what was loaded (by model, the biggest so far, 64 MB, the C++ Kompoz's): an image of the model already there is
+//! what was loaded (by model, the biggest so far, 64 MB): an image of the model already there is
 //! shown while a bigger one loads, and until a file changed since is loaded again. Animated GIFs and WebPs are played
 //! (coil-gif's part: [`AnimatedImagePainter`]).
 //!

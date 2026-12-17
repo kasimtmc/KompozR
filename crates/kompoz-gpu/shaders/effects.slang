@@ -1,4 +1,4 @@
-// What an effect layer's pixels go through (renderer.cpp's RenderEffects): each pass makes a rect of
+// What an effect layer's pixels go through (the renderer's render effects): each pass makes a rect of
 // one texture from another, a texel at a time.
 //
 //   PREPARE: the mean of a block of map.x x map.y source texels: a blur's first pass, which makes

@@ -22,7 +22,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's stepper test (kotstep_shows_states_progress_and_labels), one thread.
+# The stepper test (kotstep_shows_states_progress_and_labels), one thread.
 [[test]]
 name = "kotstep"
 harness = false

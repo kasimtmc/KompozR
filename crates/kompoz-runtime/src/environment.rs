@@ -4,7 +4,7 @@
 //! themselves are [`kt::TimeZone`](crate::kt::TimeZone)'s and [`kt::ZoneId`](crate::kt::ZoneId)'s).
 //!
 //! Natively the variables are the process's. On the web (wasm32-unknown-unknown, which has no environment) they
-//! are what the web platform hands over when it starts (`set_vars`: the page's query string, as C++'s
+//! are what the web platform hands over when it starts (`set_vars`: the page's query string,
 //! `?KOMPOZ_GPU=…`); until it does there are none.
 //!
 //! What a platform knows better than the environment it says here: the languages (Android's `Locale` list, the
@@ -158,7 +158,7 @@ mod own {
     /// `LOCALE_NAME_MAX_LENGTH`, with its terminating 0.
     const LOCALE_NAME_MAX_LENGTH: usize = 85;
 
-    /// The user's default locale (`GetUserDefaultLocaleName`: `tr-TR`), as C++'s `preferredLanguage` asks.
+    /// The user's default locale (`GetUserDefaultLocaleName`: `tr-TR`).
     pub(super) fn languages() -> Vec<String> {
         let mut name = [0u16; LOCALE_NAME_MAX_LENGTH];
         // SAFETY: `name` is LOCALE_NAME_MAX_LENGTH writable UTF-16 units, the length passed; the call writes at most

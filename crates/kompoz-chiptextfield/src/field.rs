@@ -1,5 +1,5 @@
 //! The chip fields themselves: [`ChipTextField`], [`OutlinedChipTextField`], [`BasicChipTextField`] and a chip's
-//! [`CloseButton`] (the C++ Kompoz's chip_text_field.cpp).
+//! [`CloseButton`].
 
 use crate::{Chip, ChipFieldFocus, ChipImpl, ChipStyle, ChipTextFieldState, default_chip_style};
 use kompoz_foundation::prelude::*;

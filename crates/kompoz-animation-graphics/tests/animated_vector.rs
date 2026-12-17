@@ -1,7 +1,5 @@
 //! Animated vectors read from XML and seen as they play (`AnimatedImageVector::vector_at`: what the painter's
-//! Transition gives each property): the C++ Kompoz's animated_vectors_play_their_animations (its data part) and
-//! kompoz-graphics' stage-4 interpolator test, on Compose's model (where Compose's values differ from the C++
-//! ones, Compose's are checked and the C++ ones named); Compose's timing (sets together and in sequence, start
+//! Transition gives each property), with Compose's values; Compose's timing (sets together and in sequence, start
 //! delays, repeats, keyframes, path interpolators, color and path data holders), Android's interpolators, the
 //! XML parsers over files modeled on Android's samples, resources from the caller, and what can't be read.
 
@@ -126,9 +124,9 @@ fn panic_message(f: impl FnOnce()) -> String {
     e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
 }
 
-// ---- The C++ Kompoz's animated_vectors_play_their_animations (its data part) --------------------------------------
+// ---- Animated vectors playing their animations --------------------------------------------------------------------
 
-/// The C++ test's animated vector, as it was: its last target animates the vector's own `alpha` (a property of
+/// An animated vector whose last target animates the vector's own `alpha` (a property of
 /// Android's that Compose's StateVectorConfig hasn't: "Unknown propertyName").
 const ANIMATED_CPP: &str = r##"<?xml version="1.0" encoding="utf-8"?>
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
@@ -185,7 +183,7 @@ fn animated_vectors_play_their_animations() {
     let at = |t: f32| placed(&avd.vector_at(t));
     // As it starts: the drawable as it is, but for what Compose starts at the first keyframe of each animated
     // property: the line's trimPathEnd at its animator's valueFrom (0.8) though its animator starts at 100, and its
-    // strokeWidth at its only keyframe (3: valueTo without valueFrom; C++ and Android: the path's own, 1).
+    // strokeWidth at its only keyframe (3: valueTo without valueFrom; Android: the path's own, 1).
     let start = at(0.0);
     assert_eq!(start.len(), 3);
     assert!(same_rgb(start[1].fill(), Color::hex(0xFF0000)) && near(start[1].width(), 4.0, 1e-4));
@@ -202,10 +200,9 @@ fn animated_vectors_play_their_animations() {
     assert!(same_rgb(at(50.0)[1].fill(), Color::hex(0x8C53A2)) && same_rgb(at(100.0)[1].fill(), Color::hex(0x0000FF)));
     assert!(near(at(100.0)[1].width(), 4.0, 0.01) && near(at(150.0)[1].width(), 6.0, 0.01));
     assert!(near(at(220.0)[1].width(), 8.0, 0.01));
-    // From 100, there and back (repeatMode reverse). Before it starts: its first keyframe (C++: its own value, 1).
+    // From 100, there and back (repeatMode reverse). Before it starts: its first keyframe.
     // Once its animation is done (220), the Transition's animation is at its target: the last keyframe, 0 (Compose's
-    // TargetBasedAnimation; C++ held where the reverse ends, 0.8). The holder without valueFrom: 3 all along (C++:
-    // 1 → 3 → 1, 2 at 130).
+    // TargetBasedAnimation). The holder without valueFrom: 3 all along.
     let line = |t: f32| at(t)[2].path.clone();
     assert!(near(line(99.0).trim_path_end, 0.8, 0.001) && near(line(115.0).trim_path_end, 0.6, 0.001));
     assert!(near(line(130.0).trim_path_end, 0.4, 0.001) && near(line(130.0).stroke_line_width, 3.0, 0.001));
@@ -214,12 +211,12 @@ fn animated_vectors_play_their_animations() {
     assert_near(line(230.0).trim_path_end, 0.0, 0.001);
     assert!(near(line(300.0).trim_path_end, 0.0, 0.001) && near(line(300.0).stroke_line_width, 3.0, 0.001));
     // The bar's fillAlpha (its second target, merged), accelerating (t²): a quarter of the way at the halfway mark
-    // (C++: the vector's alpha, the same numbers on the bar).
+    // (the same numbers on the bar).
     assert!(near(at(100.0)[1].path.fill_alpha, 0.875, 0.005) && near(at(200.0)[1].path.fill_alpha, 0.5, 0.005));
     assert!(AnimatedImageVector::from_animated_vector_xml("<vector/>").is_err());
     assert!(AnimatedImageVector::from_animated_vector_xml("not xml").is_err());
-    // An arc morphed: its numbers in between; its flags the start's all along (Compose's lerp keeps them; C++ and
-    // Android interpolate them as numbers: set at 50, the end's at 100).
+    // An arc morphed: its numbers in between; its flags the start's all along (Compose's lerp keeps them; Android
+    // interpolates them as numbers: set at 50, the end's at 100).
     let arcs = read(
         r##"<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:aapt="http://schemas.android.com/aapt"><aapt:attr name="android:drawable"><vector android:width="24dp" android:height="24dp"
@@ -238,7 +235,7 @@ fn animated_vectors_play_their_animations() {
     assert!(avd.clone() == avd && read(ANIMATED) != avd);
 }
 
-/// The C++ test's vector as it was: read, but its `alpha` target can't be played (Compose's IllegalStateException
+/// That vector: read, but its `alpha` target can't be played (Compose's IllegalStateException
 /// where its config is made).
 fn the_vectors_own_alpha_isnt_a_property_compose_plays() {
     let avd = read(ANIMATED_CPP);
@@ -300,7 +297,7 @@ fn animated_vectors_play_androids_interpolators() {
     assert_near(named("@android:anim/linear_interpolator", 30.0), 0.3, 1e-6);
     assert_near(named("@android:anim/accelerate_interpolator", 30.0), 0.09, 1e-6);
     assert_near(named("@android:interpolator/decelerate_quad", 30.0), 0.51, 1e-6);
-    // One the framework hasn't: not found (C++: the default).
+    // One the framework hasn't: not found.
     let unknown = AnimatedImageVector::from_animated_vector_xml(&fill_alpha_xml(
         r#"android:interpolator="@android:interpolator/unknown""#,
     ));
@@ -317,7 +314,7 @@ fn animated_vectors_play_androids_interpolators() {
         assert!(named(name, 0.0) == 0.0 && named(name, 100.0) == 1.0);
     }
     // Repeated (restarting) as many times again as it says, after a start offset; before it starts, its first
-    // keyframe (C++: its own value, 0.5).
+    // keyframe.
     let repeated = fill_alpha_animated(
         r#"android:duration="100" android:startOffset="50" android:repeatCount="2" android:interpolator="@android:interpolator/linear""#,
     );
@@ -326,7 +323,7 @@ fn animated_vectors_play_androids_interpolators() {
     assert_near(fill_alpha_at(&repeated, 75.0), 0.25, 1e-6);
     assert_near(fill_alpha_at(&repeated, 175.0), 0.25, 1e-6);
     assert_near(fill_alpha_at(&repeated, 400.0), 1.0, 1e-6);
-    // An infinite repeat: Int.MAX_VALUE long, repeating (C++: played once).
+    // An infinite repeat: Int.MAX_VALUE long, repeating.
     let infinite = fill_alpha_animated(
         r#"android:duration="100" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear""#,
     );

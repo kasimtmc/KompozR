@@ -207,7 +207,7 @@ fn browser_log(out: &Path) -> Result<Stdio, String> {
 }
 
 /// Headless Chrome on WebGPU: SwiftShader's (Vulkan on the CPU, shipped with Chrome), or with `gpu` the machine's
-/// GPU (Vulkan), as the C++ Kompoz's web tests ran it.
+/// GPU (Vulkan).
 pub(crate) fn open_chrome(out: &Path, url: &str, gpu: bool) -> Result<Child, String> {
     let binary = std::env::var_os("KOMPOZ_CHROME")
         .map(PathBuf::from)

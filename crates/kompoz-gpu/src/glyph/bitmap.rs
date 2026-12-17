@@ -1,8 +1,8 @@
-//! Bitmap glyphs (CBDT, sbix, EBDT strikes) scaled to the size drawn as the C++ Kompoz scaled them
-//! (font_system.cpp's colorBitmap): from the strike that suits the size (the smallest at least as big, else the
-//! biggest), each target pixel the average of the strike's pixels it covers (a box filter over premultiplied
-//! colour, as FreeType decodes it), made straight again; PNGs decoded by kompoz-graphics and premultiplied as
-//! FreeType's PNG loader premultiplies them. A coverage mask (a monochrome or gray strike) stays coverage.
+//! Bitmap glyphs (CBDT, sbix, EBDT strikes) scaled to the size drawn: from the strike that suits the size (the smallest
+//! at least as big, else the biggest), each target pixel the average of the strike's pixels it covers (a box filter
+//! over premultiplied colour, as FreeType decodes it), made straight again; PNGs decoded by kompoz-graphics and
+//! premultiplied as FreeType's PNG loader premultiplies them. A coverage mask (a monochrome or gray strike) stays
+//! coverage.
 
 use super::color::ColorImage;
 use super::raster::Coverage;

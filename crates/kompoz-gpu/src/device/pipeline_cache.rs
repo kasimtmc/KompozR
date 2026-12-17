@@ -1,4 +1,4 @@
-//! The pipeline cache's file, as the C++ Kompoz's: `KPZPIPE2`, the data's size and hash (8 bytes each,
+//! The pipeline cache's file: `KPZPIPE2`, the data's size and hash (8 bytes each,
 //! little-endian), the data; read whole or not at all, written whole or not at all (a file beside it, renamed).
 
 use super::log;

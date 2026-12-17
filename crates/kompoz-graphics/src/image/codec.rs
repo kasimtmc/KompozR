@@ -1,7 +1,7 @@
 //! Image files decoded into bitmaps (JPEG, PNG, WebP, GIF, BMP), scaled down for the size they are wanted at (or
-//! whole), and PNG and JPEG written. Pure Rust everywhere: the `png` crate, WebP (image-webp's decoders, a row at a time), JPEG read and written,
-//! GIF, BMP and WebP's animations read here (where the C++ Kompoz used each platform's decoders: BitmapFactory, WIC, the browser, libpng,
-//! libjpeg-turbo, libwebp).
+//! whole), and PNG and JPEG written. Pure Rust everywhere: the `png` crate, WebP (image-webp's decoders, a row at a
+//! time), JPEG read and written, GIF, BMP and WebP's animations read here (not each platform's decoders: BitmapFactory,
+//! WIC, the browser, libpng, libjpeg-turbo, libwebp).
 
 use super::animation::{ImageAnimation, decode_first_frame};
 use super::bitmap::ImageBitmap;

@@ -1,4 +1,4 @@
-//! The Rust a Kotlin file becomes (the C++ kompozc's `codegen.cpp`): items `#[kompozable]` then processes, so
+//! The Rust a Kotlin file becomes: items `#[kompozable]` then processes, so
 //! identity, restarting and skipping, builders, captures and memoized lambdas are the Rust syntax's own. Every token
 //! gets the span of the Kotlin it comes from (`SpanMap`): rustc's errors and `#[track_caller]`'s call sites land on
 //! Kotlin lines.
@@ -90,7 +90,7 @@
 //! an interface's `var` with accessors, constructors delegating to `super` (a class without a primary constructor,
 //! open ones too: their objects made in Kotlin's order), a generic sealed class's cases of other type arguments
 //! (held as its shared object), nested types of type arguments (`Map.Entry<K, V>` a pair), a nested class's
-//! constructor by its own name only where Kotlin sees it (C++ kompozc's 6bc4fbf point), enum classes with state
+//! constructor by its own name only where Kotlin sees it, enum classes with state
 //! (`var`s, stored properties, `init` blocks, secondary constructors, entry bodies of their own: `class::enum_state`)
 //! and object expressions with state (`init` blocks, stored and accessor overrides, `I by value`, suspending and
 //! composable overrides; one with a generic function a local class given what it uses). Destructuring members,

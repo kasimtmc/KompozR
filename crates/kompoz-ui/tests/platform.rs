@@ -1,6 +1,6 @@
-//! What a platform tells the host and asks of it besides input and frames (C++'s host setters and entry points
+//! What a platform tells the host and asks of it besides input and frames (the host's setters and entry points
 //! the app core calls): input methods' text through a text input session, trackpad pinches and Ctrl+wheel zooms as
-//! scale events, drags from outside the app reaching drag and drop targets, the library's texts and right-to-left
+//! scale events, drags from outside the app reaching drag and drop targets, the framework's texts and right-to-left
 //! languages, the system's and the wallpaper's palettes, the media scope, idle work between frames, deep links, and
 //! what tells the platform a frame is wanted. Numbers in px.
 

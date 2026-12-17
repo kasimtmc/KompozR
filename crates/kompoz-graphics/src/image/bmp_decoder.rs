@@ -1,4 +1,4 @@
-//! BMP read (as the C++ Kompoz's own reader): 1, 4, 8, 16, 24 and 32 bits a pixel, uncompressed or with bit
+//! BMP read: 1, 4, 8, 16, 24 and 32 bits a pixel, uncompressed or with bit
 //! fields; OS/2's headers too.
 
 use super::codec::{RgbaImage, size_ok};

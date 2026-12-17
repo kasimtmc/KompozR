@@ -1,4 +1,4 @@
-//! AnnotatedString: built (the C++ Kompoz's annotated_string_builder_pushes_styles_and_annotations), queried as
+//! AnnotatedString: built (styles and annotations pushed and popped), queried as
 //! Compose's annotation intersection says, cut, joined, its paragraphs normalised, its case mapped; read from HTML
 //! (annotated_strings_from_html, with Compose's link semantics); saved; a text field's value; text ranges; locales.
 
@@ -157,7 +157,7 @@ fn links_and_platform_annotations_are_annotations() {
         b.with_tts_annotation(TtsAnnotation::verbatim("ABC"), |b| b.append(" ABC"));
         b.with_url_annotation(UrlAnnotation::new("https://a.b"), |b| b.append(" a"));
     });
-    // No look of their own (Compose's links; C++ underlined them).
+    // No look of their own (Compose's links).
     assert!(s.span_styles().is_empty());
     let links = s.get_link_annotations(0, s.len());
     assert_eq!(links.len(), 2);
@@ -297,8 +297,8 @@ fn case_maps_as_the_locale_writes_it() {
     assert_eq!(AnnotatedString::new("i\u{307}\u{300}").to_upper_case(&lt).text(), "I\u{300}");
 }
 
-/// The C++ Kompoz's annotated_strings_from_html (its drawing part comes with BasicText): Compose's links carry
-/// their styles and listener with no look of their own (C++ underlined them and added the style as a span).
+/// Annotated strings from HTML (their drawing part comes with BasicText): Compose's links carry their styles and
+/// listener with no look of their own.
 #[test]
 fn annotated_strings_from_html() {
     let a = AnnotatedString::from_html(

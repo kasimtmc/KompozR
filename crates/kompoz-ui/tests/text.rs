@@ -1,5 +1,5 @@
 //! Text drawn through a DrawScope (Compose's DrawScope.drawText over a TextLayoutResult or a TextMeasurer) with
-//! the C++ Kompoz's numbers (its fake measurer: half an em a code point, ascent 0.8, line 1.25 em): a measurer
+//! the fake measurer's numbers (half an em a code point, ascent 0.8, line 1.25 em): a measurer
 //! remembered in a composition, what a draw call's color, brush, alpha, shadow, decoration and draw style go over
 //! (the text's spans keep theirs), shadows under their text, brushes spread over all of it, draw styles, geometric
 //! transforms, features and families reaching the canvas, clipping, blending, the display list keeping text runs,
@@ -47,7 +47,7 @@ const GREEN: Color = Color::new(0.0, 1.0, 0.0, 1.0);
 const BLUE: Color = Color::new(0.0, 0.0, 1.0, 1.0);
 
 fn text_measurer_lays_text_out_for_drawing() {
-    // C++ 23929's drawing part: a measurer remembered in the composition, its layout drawn twice (the second in a
+    // The drawing part: a measurer remembered in the composition, its layout drawn twice (the second in a
     // color of its own) and a text measured and drawn at once in a size of its own.
     let measured = Rc::new(RefCell::new(None::<TextLayoutResult>));
     let seen = measured.clone();
@@ -79,7 +79,7 @@ fn text_measurer_lays_text_out_for_drawing() {
 }
 
 fn draw_text_paints_what_the_texts_own_style_did() {
-    // C++ 28194: a draw call's color (faded), shadow, decoration and draw style go where the text's spans gave none;
+    // A draw call's color (faded), shadow, decoration and draw style go where the text's spans gave none;
     // a brush where they gave no color; text measured and drawn at once, cut to its size.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         let m = remember_text_measurer();
@@ -151,7 +151,7 @@ fn draw_text_paints_what_the_texts_own_style_did() {
 }
 
 fn text_shadows_go_under_and_brushes_spread_over_the_text() {
-    // C++ 27516, its texts measured and drawn one under another.
+    // Texts measured and drawn one under another.
     let soft = Shadow::new(Color::new(0.0, 0.0, 0.0, 0.5), Offset::new(2.0, 3.0), 4.0, 0.0);
     let red_to_blue = Brush::horizontal_gradient(&[RED, BLUE], 0.0, f32::INFINITY, TileMode::Clamp);
     let (s, b) = (soft.clone(), red_to_blue.clone());
@@ -237,7 +237,7 @@ fn drawn(text: AnnotatedString, style: TextStyle) -> RecordingCanvas {
 }
 
 fn text_draw_style_strokes_its_glyphs() {
-    // C++ 25970: a style's draw style reaches the canvas; a span's own over it, a span's Fill filling again.
+    // A style's draw style reaches the canvas; a span's own over it, a span's Fill filling again.
     let stroke = |w: f32, join: StrokeJoin| DrawStyle::Stroke(Stroke::new(w, 4.0, StrokeCap::Butt, join, None));
     let c = drawn("dolu".into(), size(16.0));
     assert!(matches!(c.text_styles[0].draw_style, DrawStyle::Fill));
@@ -270,7 +270,7 @@ fn text_draw_style_strokes_its_glyphs() {
 }
 
 fn text_geometric_transform_stretches_and_slants() {
-    // C++ 26008: advances stretched, the transform reaching the canvas; a span's own.
+    // Advances stretched, the transform reaching the canvas; a span's own.
     let measure = |text: AnnotatedString, style: TextStyle| {
         let m =
             TextMeasurer::new(kompoz_ui::platform::fake_resolver(), Density::new(1.0, 1.0), LayoutDirection::Ltr, 0);
@@ -307,7 +307,7 @@ fn text_geometric_transform_stretches_and_slants() {
 }
 
 fn font_features_and_families_reach_the_canvas() {
-    // C++ 17840 and 12415: the features and family a run was laid out in are what it is drawn in.
+    // The features and family a run was laid out in are what it is drawn in.
     let c = drawn("123".into(), TextStyle { font_feature_settings: Some("tnum".into()), ..size(14.0) });
     assert_eq!(c.text_styles[0].font_feature_settings, "tnum");
     let spans = build_annotated_string(|b| {
@@ -344,7 +344,7 @@ fn font_features_and_families_reach_the_canvas() {
 }
 
 fn draw_text_takes_compose_named_arguments() {
-    // C++ 7983's text part: drawText(measurer, text, topLeft =, style =) by name draws what the positional form
+    // The text part: drawText(measurer, text, topLeft =, style =) by name draws what the positional form
     // draws; drawText(layout) blended through the context.
     let by_name = KompozTestRule::new(kompozable_lambda!(|| {
         let m = remember_text_measurer();

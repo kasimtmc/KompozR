@@ -1,6 +1,6 @@
 //! Painters (Compose's `androidx.compose.ui.graphics.painter`): something drawn into whatever size it is given —
 //! a bitmap ([`BitmapPainter`]), a vector ([`VectorPainter`]: drawn into a bitmap it keeps, as Compose's
-//! VectorPainter and the C++ Kompoz draw one), a color, a brush, or drawing of one's own — and `Modifier.paint`,
+//! VectorPainter draws one), a color, a brush, or drawing of one's own — and `Modifier.paint`,
 //! which sizes a layout by a painter and draws it (Compose's PainterModifier).
 
 use super::scope::transformed_in;
@@ -257,7 +257,7 @@ impl Painter for BrushPainter {
     }
 }
 
-/// Drawing of one's own as a painter (the C++ Kompoz's Painter::custom): `on_draw` into the size it is given (an
+/// Drawing of one's own as a painter: `on_draw` into the size it is given (an
 /// alpha below 1 or a color filter through a layer), its intrinsic size as given. Equal only to itself.
 pub struct DrawPainter {
     on_draw: Rc<dyn Fn(&mut DrawScope<'_>)>,
@@ -500,7 +500,7 @@ fn draw_group_node(s: &mut DrawScope<'_>, g: &VectorGroup) {
     );
 }
 
-/// Draws `vector` into `scope`'s size as Compose's VectorComponent does (the C++ Kompoz's drawVector): into a bitmap
+/// Draws `vector` into `scope`'s size as Compose's VectorComponent does: into a bitmap
 /// of whole pixels around the size (just the size within a hundredth of a pixel of it), the vector scaled to fill
 /// it, kept for each size and config up to a screen's (MAX_IMAGE_DIMENSION each way; a bigger one, any size a bitmap
 /// can be, drawn for that draw alone); an Alpha8 one (one color, its filters taking a mask) drawn as a mask; through

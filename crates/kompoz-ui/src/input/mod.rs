@@ -98,7 +98,7 @@ pub trait PointerInputModifierNode: kompoz_runtime::kt::KtClassOf {
     }
     /// Whether its layout, and what is in it, takes no input now: hit tests pass the layout by (no taps, scrolls or
     /// hovers reach it or its children) and focus searches skip what is in it. KompozR's, not Compose's: content
-    /// leaving through `AnimatedVisibility`/`AnimatedContent` takes none (C++ Kompoz's `ignoringInput`, the user's
+    /// leaving through `AnimatedVisibility`/`AnimatedContent` takes none (KompozR's
     /// choice over Compose 1.12, which lets it take input until it is gone).
     fn blocks_input(&self) -> bool {
         false
@@ -480,8 +480,8 @@ fn process_in(host: &KompozHost, event: PointerInputEvent, in_bounds: bool, root
 // ---- A drag and drop within the app: it has the pointer it follows ----
 
 /// A drag within the app just started (a source's, as a gesture's handler or a coroutine asked): it takes the
-/// pointer down — the first finger, else the mouse — and the gesture's handlers are cancelled (C++'s
-/// `startDragAndDrop`: no click, no scroll), as a platform's drag takes the pointer from the app.
+/// pointer down — the first finger, else the mouse — and the gesture's handlers are cancelled (no
+/// click, no scroll), as a platform's drag takes the pointer from the app.
 pub(crate) fn drag_and_drop_takes_pointer(host: &KompozHost) {
     if !host.drag_and_drop.is_pending() {
         return;
@@ -993,7 +993,7 @@ pub(crate) fn key_event(host: &KompozHost, event: KeyEvent) -> bool {
     host.window_info_keyboard_modifiers(event.modifiers);
     if host.drag_and_drop.is_dragging() {
         if event.key == Key::Escape {
-            // (Escape calls the drag off: C++'s; a platform's drag does the same)
+            // (Escape calls the drag off, as a platform's drag does)
             if event.r#type == KeyEventType::KeyDown {
                 host.drag_and_drop.end_in_app(None);
                 host.request_redraw();

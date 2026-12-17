@@ -1,5 +1,5 @@
 //! An icon of the app's in the system tray and the desktop's notifications (Compose Desktop's Tray.desktop.kt and
-//! Notification.desktop.kt; C++'s tray.hpp, 91dff15): [`Tray`] shows its icon while it is composed, its tooltip
+//! Notification.desktop.kt, 91dff15): [`Tray`] shows its icon while it is composed, its tooltip
 //! and menu ([`MenuScope`]) kept up to date as its caller recomposes, gone as it leaves the composition; a click on
 //! the icon is its `on_action`; its menu's items call back as they are clicked.
 //!
@@ -19,14 +19,14 @@
 //! Notification Center's (UserNotifications from an app bundle; AppleScript's `display notification` for a program
 //! without a bundle); on Windows the tray icon's balloon (AWT's `displayMessage`: a toast on Windows 10 and 11). A
 //! click on it is the tray's `on_action`, as AWT's (Linux: the server's default action). One sent before the Tray
-//! is composed waits for it (C++'s; Compose Desktop's is lost). Linux shows the icon as a StatusNotifierItem (KDE;
+//! is composed waits for it (KompozR's; Compose Desktop's is lost). Linux shows the icon as a StatusNotifierItem (KDE;
 //! GNOME with the AppIndicator extension), its menu over `com.canonical.dbusmenu`; macOS as an NSStatusItem in the
 //! menu bar (a left click its menu, a right click `on_action`, as Compose Desktop's there; `on_action` the left
 //! click's too where it has no menu); Windows as an icon of the taskbar's notification area (a right click its
 //! menu, a double click `on_action`, as Compose Desktop's there); Android and the web show none
 //! ([`is_tray_supported`](super::is_tray_supported)).
 //!
-//! `on_action` may take where the icon was clicked (C++'s, d479548), for a panel opened at it
+//! `on_action` may take where the icon was clicked (KompozR's), for a panel opened at it
 //! ([`WindowPopup`](super::WindowPopup)): screen coordinates as the platform has them (where the StatusNotifierItem
 //! host has the icon on Linux, the click's on Windows, the status item's on macOS: below it); none where the host
 //! didn't say. One taking nothing is still called.
@@ -36,7 +36,7 @@
 //! Tray(icon = painter, on_action = move |at: Option<IntOffset>| popup.set(Some(WindowPopup(anchor = at))));
 //! ```
 //!
-//! In the Kotlin syntax as C++'s guide writes it (`onAction = { at -> … }`; `onAction = { … }` still taking
+//! In the Kotlin syntax (`onAction = { at -> … }`; `onAction = { … }` still taking
 //! nothing): the panel opened where the icon was clicked, closed as the focus goes elsewhere or an Escape goes unused
 //! in it; `dismissOnFocusLoss = false` keeps it open as another window takes the focus (a file dragged to it from a
 //! file manager), `focusOnHover = true` gives it the keyboard as the pointer comes over it (its shortcuts, Ctrl+V
@@ -330,7 +330,7 @@ impl TrayAction<NoTrayAction> for NoTrayAction {
     }
 }
 
-/// An icon in the system tray (Compose Desktop's `ApplicationScope.Tray`; a composable anywhere here, as C++'s,
+/// An icon in the system tray (Compose Desktop's `ApplicationScope.Tray`; a composable anywhere here,
 /// an `App::run` app's too): `icon` (drawn at the size the tray asks for), `tooltip`, `on_action` as it is clicked
 /// (given where, if it takes it: [`TrayAction`]), `menu` its menu's items; `state` sends its notifications. Where no
 /// tray is shown nothing is (Compose's: a message in the log). (Inline: a restartable composable keeps its closures

@@ -1,4 +1,4 @@
-//! Frames (C++'s drawFrame, move, blit, fillOpaque): a display list's frame drawn into a kept frame, only what
+//! Frames: a display list's frame drawn into a kept frame, only what
 //! changed (its moves made through a texture, its areas drawn again each clipped to itself, white where nothing is
 //! drawn unless an opaque rect covers the area); the kept frame copied onto the window's image, turned as the
 //! display is; a rect set to a color as it is.

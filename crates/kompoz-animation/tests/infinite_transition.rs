@@ -1,14 +1,11 @@
-//! Animations that never end (Compose's InfiniteTransition): the C++ Kompoz's infinite_transition_keeps_its_scope_
-//! animating (3118), infinite_transition_takes_compose_named_arguments (3131), infinite_transition_states_are_read_
-//! where_they_are_needed (16031), what_is_drawn_out_of_view_asks_for_no_frames (16078), and the infinite transition
-//! part of colors_animate_in_oklab_as_composes_vector_converter (29876); Compose's behaviour of new values, the
-//! duration scale, and the test clock's policy.
+//! Animations that never end (Compose's InfiniteTransition): keeping their scope animating, Compose's named
+//! arguments, states read where they are needed, what is drawn out of view, colors in Oklab; Compose's behaviour of
+//! new values, the duration scale, and the test clock's policy.
 //!
 //! Adapted (stage 11 design D3/D4): Compose's test rule cancels infinite animations while its clock advances on its
 //! own, so these build an empty rule, turn auto advance off, then set the content. Compose's animations tick in their
-//! coroutines whether what reads them is drawn or not: the C++ Kompoz's "no frames while not drawn / out of view, idle
-//! until drawn" checks are its own model's (recorded deviations); here they check that frames go on while the
-//! animation is composed, and stop as it leaves the composition.
+//! coroutines whether what reads them is drawn or not: these check that frames go on while the animation is
+//! composed, and stop as it leaves the composition.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -37,7 +34,7 @@ fn running(content: impl Content + 'static) -> KompozTestRule {
     rule
 }
 
-// ---- C++ 3118 -----------------------------------------------------------------------------------------------------
+// ---- infinite_transition_keeps_its_scope_animating ----------------------------------------------------------------
 
 fn infinite_transition_keeps_its_scope_animating() {
     let values = Rc::new(RefCell::new(Vec::<f32>::new()));
@@ -56,7 +53,7 @@ fn infinite_transition_keeps_its_scope_animating() {
     assert!(values.borrow().iter().cloned().fold(0.0f32, f32::max) > 0.9);
 }
 
-// ---- C++ 3131 -----------------------------------------------------------------------------------------------------
+// ---- infinite_transition_takes_compose_named_arguments ------------------------------------------------------------
 
 fn infinite_transition_takes_compose_named_arguments() {
     // animateFloat(initialValue = …, targetValue = …, animationSpec = …, label = …): a state, its value read.
@@ -86,11 +83,11 @@ fn infinite_transition_takes_compose_named_arguments() {
     assert!(tint.get().red() > 0.0);
 }
 
-// ---- C++ 16031 ----------------------------------------------------------------------------------------------------
+// ---- infinite_transition_states_are_read_where_they_are_needed ----------------------------------------------------
 
 fn infinite_transition_states_are_read_where_they_are_needed() {
     // As Compose's State from animateFloat: read while drawing, only drawn again; while laying out, only laid out
-    // again; in a composition, composed again. (C++ let a spec that ends in: Compose's takes an infinite repeat.)
+    // again; in a composition, composed again. (Compose's takes an infinite repeat, not a spec that ends.)
     let drawn = Rc::new(RefCell::new(Vec::<f32>::new()));
     let tints = Rc::new(RefCell::new(Vec::<Color>::new()));
     let (composed, labels) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
@@ -134,8 +131,7 @@ fn infinite_transition_states_are_read_where_they_are_needed() {
     assert!(drawn.borrow().len() >= 2 && last > first + 200.0, "{first} {last}");
     assert!(tints.borrow().len() >= 2 && tints.borrow().last() != tints.borrow().first());
     assert!(rule.on_node_with_tag("kayan").get_unclipped_bounds_in_root().left > x0 + 1.0); // laid out again there
-    // Read only while drawing: frames are asked for whether it is drawn or not (Compose's; C++ asked for none until
-    // it was drawn — a deviation).
+    // Read only while drawing: frames are asked for whether it is drawn or not (Compose's).
     let drawn_only = running(kompozable_lambda!(|| {
         let angle = remember_infinite_transition().animate_float(0.0, 360.0, infinite_repeatable(linear(1000)));
         Box(modifier = Modifier.size(40.dp()).graphics_layer_block(move |layer| layer.rotation_z = angle.value()));
@@ -143,10 +139,10 @@ fn infinite_transition_states_are_read_where_they_are_needed() {
     assert!(drawn_only.host().has_pending_work());
 }
 
-// ---- C++ 16078 ----------------------------------------------------------------------------------------------------
+// ---- what_is_drawn_out_of_view_goes_on_with_its_time --------------------------------------------------------------
 
 fn what_is_drawn_out_of_view_goes_on_with_its_time() {
-    // C++'s what_is_drawn_out_of_view_asks_for_no_frames, adapted (D4): out of view an endless animation still ticks
+    // Adapted (D4): out of view an endless animation still ticks
     // (Compose's), and drawn again in view it is where its time has taken it; one that leaves the composition asks for
     // no frames.
     let scroll = ScrollState::new(0);
@@ -210,7 +206,7 @@ fn what_is_drawn_out_of_view_goes_on_with_its_time() {
     assert!(!endless.host().has_pending_work());
 }
 
-// ---- C++ 29876, its infinite transition part ----------------------------------------------------------------------
+// ---- Colors in Oklab through an infinite transition ---------------------------------------------------------------
 
 fn infinite_colors_animate_in_oklab_past_their_end() {
     // Along an easing past its end, white to gray goes darker than gray: a state read in drawing and a value read in

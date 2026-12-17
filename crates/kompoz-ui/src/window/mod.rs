@@ -1,12 +1,12 @@
-//! Windows of the UI's own, as Compose's `androidx.compose.ui.window` ([`Popup`], [`Dialog`]) with C++'s overlay
-//! mechanism: a popup's root layout node is emitted inline where it is composed (so composition locals flow into
-//! it), split out of its anchor's children into the anchor's overlays, laid out against the host's window after the
-//! main tree (its position worked out from its anchor's bounds), drawn after the main tree and hit first. A
-//! focusable popup or a dialog on top takes the keys (to its own focus), the back handlers and the accessibility
-//! tree; a press outside it dismisses it (if it says so) and goes nowhere else. A non-focusable popup lets input
-//! outside it through (a press outside still dismisses it).
+//! Windows of the UI's own, as Compose's `androidx.compose.ui.window` ([`Popup`], [`Dialog`]) with an overlay
+//! mechanism of KompozR's: a popup's root layout node is emitted inline where it is composed (so composition locals
+//! flow into it), split out of its anchor's children into the anchor's overlays, laid out against the host's window
+//! after the main tree (its position worked out from its anchor's bounds), drawn after the main tree and hit first. A
+//! focusable popup or a dialog on top takes the keys (to its own focus), the back handlers and the accessibility tree;
+//! a press outside it dismisses it (if it says so) and goes nowhere else. A non-focusable popup lets input outside it
+//! through (a press outside still dismisses it).
 //!
-//! A popup's coordinates are the host window's (C++'s): its content's `bounds_in_root` are where it is on the
+//! A popup's coordinates are the host window's: its content's `bounds_in_root` are where it is on the
 //! window.
 //!
 //! Each popup and dialog has its own focus, as each of Compose's windows has its owner (see [`crate::focus`]).
@@ -24,7 +24,7 @@
 //! [`application`]; `singleWindowApplication`'s scope), its tray icons and notifications ([`tray`]), their menus and
 //! a window's menu bar ([`menu`], [`FrameWindowScope::MenuBar`]) are asked for here and shown by the platform's app
 //! core; a tray icon's panel too (`Window(popup = WindowPopup(anchor = at))` at the point its `on_action` is given:
-//! [`WindowPopup`], C++'s).
+//! [`WindowPopup`], KompozR's).
 
 pub mod application;
 mod desktop_popup;
@@ -65,7 +65,7 @@ use kompoz_graphics::{IntOffset, IntRect, IntSize, LayoutDirection, Offset, Rect
 use kompoz_runtime::KompozitionLocal;
 use std::rc::{Rc, Weak};
 
-/// What a popup root is (C++'s OverlaySpec): a popup placed by its provider, or a dialog over the whole window;
+/// What a popup root is: a popup placed by its provider, or a dialog over the whole window;
 /// what dismisses it; the back scope of its handlers.
 pub(crate) struct PopupSpec {
     pub(crate) kind: PopupKind,
@@ -153,7 +153,7 @@ impl Overlays {
         self.owner.upgrade().map(|o| o.popup_roots()).unwrap_or_default()
     }
 
-    /// How many there are (C++'s `overlayCount`).
+    /// How many there are.
     pub fn len(&self) -> usize {
         self.roots().len()
     }
@@ -301,7 +301,7 @@ impl Owner {
         *self.popups.borrow_mut() = roots.into_iter().map(|(_, n)| Rc::downgrade(&n)).collect();
     }
 
-    /// The topmost focusable popup's or dialog's root (C++'s `inputOverlay`).
+    /// The topmost focusable popup's or dialog's root.
     pub(crate) fn top_focusable_popup(&self) -> Option<Rc<LayoutNode>> {
         self.popup_roots().into_iter().rev().find(|r| r.popup_spec().is_some_and(|s| s.focusable()))
     }
@@ -322,7 +322,7 @@ impl Owner {
         })
     }
 
-    /// Lays the popups out after the main tree (C++'s `layoutOverlays`), bottom first: each measured in the
+    /// Lays the popups out after the main tree, bottom first: each measured in the
     /// window, placed where its provider puts it by its anchor's bounds in the window (what the provider reads
     /// observed: a change places it again), kept in the window when it clips.
     pub(crate) fn layout_popups(&self) {
@@ -375,8 +375,8 @@ impl Owner {
 /// the ones below are told nothing; the first touch-modal popup it is outside of (a focusable one: Compose for
 /// desktop's focused layer, Android's window without FLAG_NOT_TOUCH_MODAL; a dialog too) is dismissed if it says so
 /// and the press goes nowhere else (true). A non-focusable popup, or a focusable one that isn't touch modal, lets
-/// the press through as it is dismissed. Nothing keeps a popup open for a press on its anchor (C++'s
-/// `OverlaySpec.keepsOpenAt`): Compose has no such rule; a focusable menu's anchor pressed closes the menu and the
+/// the press through as it is dismissed. Nothing keeps a popup open for a press on its anchor:
+/// Compose has no such rule; a focusable menu's anchor pressed closes the menu and the
 /// press goes no further.
 pub(crate) fn press_outside_popup(host: &KompozHost, position: Offset) -> bool {
     let roots = host.overlays.roots();

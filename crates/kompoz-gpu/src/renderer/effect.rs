@@ -1,4 +1,4 @@
-//! Render effects (C++'s pushEffectLayer, applyEffect, progressiveBlur, effectPass, drawBackdrop): a layer's pixels
+//! Render effects: a layer's pixels
 //! through its effect's steps in passes of shaders/effects.slang (blurs scaled down by powers of two, then Gaussian
 //! across and down; progressive blurs; offsets), composited where they show; a backdrop the same on what is drawn
 //! under it.

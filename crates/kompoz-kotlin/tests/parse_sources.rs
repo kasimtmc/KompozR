@@ -1,7 +1,7 @@
-//! Whole sources: the Kotlin of the C++ Kompoz's kompozable tests (`tests/kotlin/*.kt`, taken from
-//! `tests/kompozable_tests.cpp` and `kompozable_tests_other.cpp` with the C++ blanked out, so lines are the
-//! originals') parsed without a diagnostic, every position in the tree right; the text `kompoz!` rebuilds from
-//! tokens when it has no source text (rust-analyzer) parsed as the exact text is.
+//! Whole sources: the Kotlin of a large set of kompozable tests (`tests/kotlin/*.kt`, the Kotlin regions of a
+//! reference implementation's test sources, the rest blanked out so lines are the originals') parsed without a
+//! diagnostic, every position in the tree right; the text `kompoz!` rebuilds from tokens when it has no source text
+//! (rust-analyzer) parsed as the exact text is.
 
 mod common;
 

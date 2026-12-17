@@ -1,6 +1,6 @@
 //! A tree the user opens and closes, its rows composed as they come into view — files and folders, a document's
-//! outline, settings in groups. Compose has none; this is JetBrains Jewel's (IntelliJ's Compose UI) lazy tree, the
-//! C++ Kompoz's port (stage 16 C2):
+//! outline, settings in groups. Compose has none; this is JetBrains Jewel's (IntelliJ's Compose UI) lazy tree
+//! (stage 16 C2):
 //!
 //! ```text
 //! val tree = remember {

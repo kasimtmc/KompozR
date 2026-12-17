@@ -677,7 +677,7 @@ impl Gen<'_, '_> {
             matches!(args, [a] if a.name.is_none() && a.value.lambda().is_some()) && fun_interface(&n.name).is_some();
         let mut items: Vec<&'static crate::index::Item> = free_functions(&n.name).collect();
         // ((stage 16) a nested class's constructor by its own name only where Kotlin sees that name: `Stroke(…)`
-        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s — C++ kompozc's 6bc4fbf point)
+        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s)
         items.retain(|i| {
             !i.krate.is_empty()
                 || self

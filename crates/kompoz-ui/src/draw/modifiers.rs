@@ -4,7 +4,7 @@
 //! (Compose 1.9's shadows of shapes).
 //!
 //! `blur` also takes a [`BlurRadiusSpec`] (a progressive blur, Compose 1.13's), a block read while drawing, and a
-//! [`BlurType`] (the C++ Kompoz's: what is blurred — the node and its children as Compose's, only what the node
+//! [`BlurType`] (KompozR's: what is blurred — the node and its children as Compose's, only what the node
 //! draws itself, or what is behind it).
 
 use super::layer_draw::{DRAW_PART, DrawPart, LayerDraw, StateOnly, draw_layer, push_outline_clip};
@@ -1042,7 +1042,7 @@ impl fmt::Debug for BlurredEdgeTreatment {
     }
 }
 
-/// What a blur blurs (the C++ Kompoz's): the node and its children (Family, Compose's); what is drawn behind the
+/// What a blur blurs (KompozR's): the node and its children (Family, Compose's); what is drawn behind the
 /// node, within its shape, the node and its children sharp over it (Morph: frosted glass); or only what the node
 /// draws itself (its background, border, image, draw_behind…), its children sharp over it (SelfOnly). The alpha
 /// goes with what is blurred.

@@ -1,6 +1,6 @@
 //! A breadcrumb bar: the path to where the user is (Home › Documents › Design), each crumb a link back up, as
 //! compose-fluent-ui gives it (the one Compose library that has one; Material has none) — drawn here in Material's
-//! look; the C++ Kompoz's port (stage 16 C2):
+//! look; KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! BreadcrumbBar {

@@ -1,4 +1,4 @@
-//! telephoto's Modifier.zoomable: the C++ Kompoz's tests by name (kompoz_tests.cpp).
+//! telephoto's Modifier.zoomable: its tests.
 
 #![allow(non_snake_case)]
 
@@ -33,7 +33,7 @@ fn down(rule: &KompozTestRule, p: Offset, id: i64) {
     rule.host().pointer_down(p, -1, id, PointerType::Touch);
 }
 
-/// C++'s `pinch`: fingers 1 and 2 from their start to their end in `steps` frames, not lifted.
+/// A pinch: fingers 1 and 2 from their start to their end in `steps` frames, not lifted.
 fn pinch(rule: &KompozTestRule, a0: Offset, a1: Offset, b0: Offset, b1: Offset, steps: i32) {
     down(rule, a0, 1);
     down(rule, b0, 2);
@@ -61,7 +61,7 @@ fn tap_at(rule: &KompozTestRule, p: Offset) {
     rule.advance_frame();
 }
 
-/// C++'s `slowDrag`: a finger drag in 10 moves that holds still before lifting.
+/// A slow drag: a finger in 10 moves that holds still before lifting.
 fn slow_drag(rule: &KompozTestRule, from: Offset, to: Offset) {
     down(rule, from, 0);
     for i in 1..=10 {

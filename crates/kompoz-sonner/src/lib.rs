@@ -1,6 +1,6 @@
 //! Toasts: short messages stacked at the window's edge that go by themselves (Sonner's, the web's best known), as
 //! dokar3's compose-sonner gives them to Compose — Compose has none (a Snackbar is one at a time, in a Scaffold); the
-//! C++ Kompoz's port (stage 16 C1):
+//! KompozR's port (stage 16 C1):
 //!
 //! ```text
 //! val toaster = rememberToasterState()

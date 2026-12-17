@@ -1,7 +1,7 @@
 //! Vector path data: PathNode, PathParser (Compose's grammar, its quirks), PathBuilder, toPath and its arcs, and
-//! morphing path data (the C++ Kompoz's tests about them; its parser's leniencies are Compose's quirks here); vector
-//! images: ImageVector and its builder, vector drawables read from XML (the C++ Kompoz's tests' values; what
-//! painters draw of them is stage 5's; animated ones are kompoz-animation-graphics', as Compose's).
+//! morphing path data (the parser's leniencies are Compose's quirks); vector images: ImageVector and its builder,
+//! vector drawables read from XML (what painters draw of them is stage 5's; animated ones are
+//! kompoz-animation-graphics', as Compose's).
 
 use kompoz_graphics::*;
 use kompoz_runtime::kompozable_block;
@@ -103,7 +103,7 @@ fn path_data_is_read_as_composes_path_parser_reads_it() {
     assert_eq!(add_path_nodes("M1 2 3 4m1 1 2 2"), vec![mv(1.0, 2.0), ln(3.0, 4.0), rmv(1.0, 1.0), rln(2.0, 2.0)]);
 
     // Numbers run together (".5.5" is two; exponents; a minus starts the next), what is left of a set dropped,
-    // what can't be read skipped to the next command letter. A `+` is no sign (Compose's: the C++ read it): "l+1+2"
+    // what can't be read skipped to the next command letter. A `+` is no sign (Compose's): "l+1+2"
     // has no numbers.
     assert_eq!(add_path_nodes("  M.5.5L1e1-2.5E-1 3 # l+1+2 Z "), vec![mv(0.5, 0.5), ln(10.0, -0.25), PathNode::Close]);
     assert_eq!(
@@ -127,7 +127,7 @@ fn path_data_is_read_as_composes_path_parser_reads_it() {
         ]
     );
     // An arc's flags: a character each in a command's first set ("01.5.5": 0, 1, .5, .5); a later set's read as
-    // numbers (Compose's: the C++ read every set's as characters).
+    // numbers (Compose's).
     assert_eq!(
         add_path_nodes("a1 1 0 01.5.5 2 2 30 1 0 2 2A3 4 5 1 1 6 7"),
         vec![
@@ -365,7 +365,7 @@ fn solid(c: Color) -> Option<Brush> {
     Some(SolidColor(c))
 }
 
-/// A builder of Compose's defaults (as the C++ Kompoz's `ImageVector::Builder(w, h, vw, vh)`).
+/// A builder of Compose's defaults.
 fn builder(width: f32, height: f32, viewport_width: f32, viewport_height: f32) -> ImageVectorBuilder {
     ImageVectorBuilder::new(Dp(width), Dp(height), viewport_width, viewport_height)
 }

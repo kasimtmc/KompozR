@@ -1,4 +1,4 @@
-//! dokar3's ChipTextField: the C++ Kompoz's test by name (kompoz_tests_more.cpp).
+//! dokar3's ChipTextField: its test.
 
 #![allow(non_snake_case)]
 

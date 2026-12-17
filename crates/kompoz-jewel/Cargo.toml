@@ -21,7 +21,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's tree tests (lazy_tree_*), one thread, in sequence.
+# The tree tests (lazy_tree_*), one thread, in sequence.
 [[test]]
 name = "lazy_tree"
 harness = false

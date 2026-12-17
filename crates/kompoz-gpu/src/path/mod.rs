@@ -1,4 +1,4 @@
-//! A path's geometry for the GPU renderer, in the target's pixels (C++'s path_geometry): its curves cut into lines
+//! A path's geometry for the GPU renderer, in the target's pixels: its curves cut into lines
 //! fine enough that no point is more than [`TOLERANCE`] px off the curve (Wang's formula: kompoz-graphics'
 //! [`flatten_path`]), a stroke turned into the outline it covers ([`stroke_outline`]), both put through the
 //! renderer's transform ([`Projective::project`]), and the edges of the polygons that make, which the renderer
@@ -15,11 +15,11 @@ pub use kompoz_graphics::{Contour, Projective, flatten_path, stroke_outline};
 
 use kompoz_graphics::{DEFAULT_FLATTEN_TOLERANCE, Offset, Path, PathStroke, StrokeJoin};
 
-/// How far a path's lines may stray from its curves where it is drawn, in px (C++'s kTolerance).
+/// How far a path's lines may stray from its curves where it is drawn, in px.
 pub const TOLERANCE: f32 = DEFAULT_FLATTEN_TOLERANCE;
 
 /// Where a path's points are in the target: (p + origin) * scale - offset, its curves cut finely enough to stay within
-/// `tolerance` px there (finer where a transform enlarges them after). C++'s PathPlacement.
+/// `tolerance` px there (finer where a transform enlarges them after).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct PathPlacement {
     pub origin: Offset,
@@ -50,13 +50,13 @@ impl PathPlacement {
     }
 }
 
-/// The path's contours as polylines in the target's pixels (C++'s flattenPath).
+/// The path's contours as polylines in the target's pixels.
 pub fn flatten(path: &Path, place: &PathPlacement) -> Vec<Contour> {
     flatten_path(path, place.tolerance, |p| place.at(p))
 }
 
 /// A path's polygons in the target's pixels, through `transform` (what the target's pixels after its origin go
-/// through), each closed, to be filled (C++'s Renderer::polygonsOf): its stroke's outline if `stroke` strokes (its
+/// through), each closed, to be filled: its stroke's outline if `stroke` strokes (its
 /// path effect already applied), cut finely enough for where the transform enlarges it most (its stroke included). A
 /// hairline is a pixel wide where it is drawn (through the transform first, its open contours left open), its
 /// corners round (Skia's hairlines join nothing: one line per segment), or, `aliased`, the pixels Skia's aliased
@@ -83,7 +83,7 @@ pub fn polygons_of(
     let mut contours = flatten(path, &place);
     if stroke.hairline {
         if transformed {
-            // (Open ones open: C++ projected them as polygons, which closed an open curve with a line.)
+            // (Open ones open: projected as polygons, an open curve would be closed with a line.)
             contours = transform.project_polylines(&contours);
         }
         if aliased {

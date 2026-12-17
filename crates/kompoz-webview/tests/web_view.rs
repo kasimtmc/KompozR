@@ -1,4 +1,4 @@
-//! The WebView over an engine of the test's: the C++ Kompoz's WebView tests by name
+//! The WebView over an engine of the test's
 //! (web_view_loads_what_its_state_says_and_its_navigator_moves_it, web_view_draws_its_frames_and_takes_input,
 //! web_view_js_bridge_console_and_request_interceptor, web_view_cookies_in_a_coroutine,
 //! web_view_saveable_state_shows_its_page_again, web_view_without_an_engine_says_pages_cant_be_shown), KompozR's own
@@ -319,9 +319,9 @@ fn web_view_draws_its_frames_and_takes_input() {
         ImageBitmap::new(100, 80, ImageBitmapConfig::Argb8888, true, &kompoz_graphics::colorspace::ColorSpaces::Srgb);
     expected.store(&premultiplied, true);
     assert!(canvas.drawn_images.len() == 1 && canvas.drawn_images[0].cpu_copy().1 == expected.cpu_copy().1);
-    // A press focuses it (the page is told, before the press: KompozR's focus moves as it is asked, where C++'s
-    // came after the click) and goes to it in px; again, a double click — the page told it has the focus again on
-    // that press too (the platform's own focus given back to it, wherever it went meanwhile).
+    // A press focuses it (the page is told, before the press: KompozR's focus moves as it is asked) and goes to it in
+    // px; again, a double click — the page told it has the focus again on that press too (the platform's own focus
+    // given back to it, wherever it went meanwhile).
     log.borrow_mut().clear();
     for _ in 0..2 {
         let host = rule.host();

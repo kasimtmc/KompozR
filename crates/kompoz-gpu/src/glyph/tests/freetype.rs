@@ -1,4 +1,4 @@
-//! Parity with FreeType: the glyph bitmaps the C++ Kompoz's font system made with FreeType 2.15 (dumped by
+//! Parity with FreeType: the glyph bitmaps FreeType 2.15 makes (dumped by
 //! testdata/freetype_reference.c into testdata/freetype-reference.bin) against ours of the same glyphs, and more of
 //! FreeType's: every character of its diacritic adjustment database, the glyphs only layout features reach, the
 //! automatic hinter's normal mode.
@@ -195,7 +195,7 @@ fn kind(name: &str) -> &'static str {
     }
 }
 
-/// The C++ Kompoz's FreeType glyphs against ours. Printed: each kind's count, how many are drawn exactly, the
+/// FreeType's glyphs against ours. Printed: each kind's count, how many are drawn exactly, the
 /// largest channel difference, how many channels differ by more than 3, how many boxes differ.
 #[test]
 #[cfg_attr(miri, ignore)]

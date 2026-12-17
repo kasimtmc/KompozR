@@ -1,4 +1,4 @@
-//! Projective transforms of the plane (C++'s gpu::Projective): what a canvas's transforms make of its pixels, a
+//! Projective transforms of the plane: what a canvas's transforms make of its pixels, a
 //! Matrix's plane part, perspective included; what the display list maps areas with and the GPU renderer draws
 //! through.
 

@@ -23,7 +23,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// Scripts whose letters join or hang from a line, which letter spacing would tear apart (minikin's
-/// isScriptOkForLetterspacing, and Syriac with them as the C++ Kompoz had it).
+/// isScriptOkForLetterspacing, and Syriac with them).
 const NOT_LETTER_SPACED: [&[u8; 4]; 15] = [
     b"Arab", b"Syrc", b"Nkoo", b"Mand", b"Mong", b"Phag", b"Phlp", b"Deva", b"Beng", b"Guru", b"Modi", b"Shrd",
     b"Sylo", b"Tirh", b"Ogam",

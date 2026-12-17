@@ -1,4 +1,4 @@
-//! What the shaders read, laid out as they read it (C++'s renderer.hpp): the per-instance attributes of each
+//! What the shaders read, laid out as they read it: the per-instance attributes of each
 //! pipeline (one buffer, no per-vertex attributes: the vertex shaders build their quads from the vertex index), the
 //! uniforms (Vulkan's push constants: float4s, then the stretch's floats, at most 128 bytes) and the primitives' specialization constants; and
 //! their bytes, written float by float (no reinterpretation of memory: the GPU reads them in the CPU's byte order).
@@ -96,7 +96,7 @@ pub const QUAD_VERTICES: u32 = 6;
 pub const MESH_VERTICES: u32 = 3;
 
 float4s! {
-    /// One primitive, one instanced quad (primitives.slang's Instance; C++'s Renderer::Prim): 12 float4s.
+    /// One primitive, one instanced quad (primitives.slang's Instance): 12 float4s.
     Prim {
         /// The quad: x0, y0, x1, y1.
         bounds,
@@ -120,7 +120,7 @@ float4s! {
 }
 
 impl Default for Prim {
-    /// Nothing, untransformed (C++'s Prim{}).
+    /// Nothing, untransformed.
     fn default() -> Prim {
         Prim {
             bounds: [0.0; 4],
@@ -165,9 +165,8 @@ float4s! {
     }
 }
 
-/// The primitives' specialization constants (primitives.slang's KINDS to FLAGS, constant ids 0 to 5; C++'s
-/// ShaderVariant): what a pipeline's batches need of the fragment shader. The default takes everything (the
-/// über-shader's).
+/// The primitives' specialization constants (primitives.slang's KINDS to FLAGS, constant ids 0 to 5): what a pipeline's
+/// batches need of the fragment shader. The default takes everything (the über-shader's).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PrimitiveConstants {
     /// The kinds drawn: bit 1 << kind.
@@ -203,8 +202,7 @@ impl PrimitiveConstants {
 // ---- path.slang -------------------------------------------------------------------------------------------------
 
 float4s! {
-    /// One edge of a path in the coverage mask, and the path's part of the mask (path.slang's Instance; C++'s
-    /// Renderer::EdgeInstance).
+    /// One edge of a path in the coverage mask, and the path's part of the mask (path.slang's Instance).
     EdgeInstance {
         /// x0, y0, x1, y1.
         edge,
@@ -240,7 +238,7 @@ float4s! {
 }
 
 float4s! {
-    /// An effect pass's uniforms (effects.slang's Uniforms; C++'s EffectDraw::uniforms): eight float4s, 128 bytes.
+    /// An effect pass's uniforms (effects.slang's Uniforms): eight float4s, 128 bytes.
     EffectUniforms {
         /// clip = position * to_clip.xy + to_clip.zw.
         to_clip,

@@ -1,5 +1,5 @@
 //! KompozR's language server, `kompoz-lsp`: one server for a crate's Rust and its Kotlin syntax (`kompoz! { … }`
-//! blocks in `.rs` files, `.kt` files read by `kompoz_file!`), what the C++ Kompoz's `kompozc --lsp` is to clangd.
+//! blocks in `.rs` files, `.kt` files read by `kompoz_file!`), rust-analyzer behind it for the Rust.
 //!
 //! - [`server`]: the editor on stdin/stdout, the toolchain's rust-analyzer as a child (started when first needed,
 //!   once) for everything outside the Kotlin; inside it, the server's own answers.

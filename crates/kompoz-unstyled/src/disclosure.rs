@@ -1,4 +1,4 @@
-//! Compose Unstyled's Disclosure (the C++ Kompoz's disclosure.hpp): its button and content find the disclosure
+//! Compose Unstyled's Disclosure: its button and content find the disclosure
 //! they are in through a composition local.
 
 use kompoz_animation::{

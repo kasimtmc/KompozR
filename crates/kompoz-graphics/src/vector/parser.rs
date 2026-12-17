@@ -10,7 +10,7 @@ use crate::path::Path;
 /// numbers as follow it (a move's after the first are lines; numbers left over dropped); numbers run together where
 /// they can't be one ("1.41-1.41", ".5.5"), with no `+` sign; the first arc's flags of a command one character each
 /// ("a1 1 0 01.5.5"), a later set's read as numbers. Where Compose throws, at a letter it has no command for,
-/// reading stops there (as the C++ Kompoz's).
+/// reading stops there.
 #[derive(Clone, Default, Debug)]
 pub struct PathParser {
     nodes: Vec<PathNode>,

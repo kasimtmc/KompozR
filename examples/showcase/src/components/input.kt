@@ -224,7 +224,7 @@ fun CustomIndicationSection() {
     }
 }
 
-// A text toolbar of the app's own (LocalTextToolbar): Kompoz tells it where the selection is and
+// A text toolbar of the app's own (LocalTextToolbar): KompozR tells it where the selection is and
 // what can be done; the Kotlin below shows its own pill over it (in a popup, as the platform's
 // floats in a window of its own: a press on it doesn't end the selection).
 class PillAction(val label: String, val perform: () -> Unit)

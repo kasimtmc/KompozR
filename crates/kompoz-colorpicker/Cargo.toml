@@ -19,7 +19,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's color picker test (color_picker_picks_from_the_wheel_and_the_sliders), one thread.
+# The color picker test (color_picker_picks_from_the_wheel_and_the_sliders), one thread.
 [[test]]
 name = "color_picker"
 harness = false

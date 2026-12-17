@@ -1,4 +1,4 @@
-//! Kotlin's tokens, read from the text (the C++ kompozc's `lexer.cpp`, extended to Kotlin's whole lexical grammar).
+//! Kotlin's tokens, read from the text (Kotlin's whole lexical grammar).
 //!
 //! Module boundary: `lex(text, base, diags) -> Vec<Token>` and the `Token` types are what the parser reads.
 //!

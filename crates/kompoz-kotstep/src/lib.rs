@@ -1,5 +1,5 @@
 //! Steppers: the steps of a flow (checkout, sign-up, an order's delivery) and how far along it is, as binayshaw7777's
-//! KotStep (version 3's API) gives them — Material has none; the C++ Kompoz's port (stage 16 C2):
+//! KotStep (version 3's API) gives them — Material has none; KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! var currentStep by remember { mutableFloatStateOf(1f) }

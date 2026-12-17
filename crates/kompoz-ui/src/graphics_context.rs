@@ -1,4 +1,4 @@
-//! The drawing surface a platform backend provides (C++'s GraphicsContext): rounded rects, lines, arcs, text,
+//! The drawing surface a platform backend provides: rounded rects, lines, arcs, text,
 //! images, paths and meshes; layers, clips, translations, transforms, blend modes and color filters; shadows of
 //! rounded rects, of paths and of elevated outlines; and the hooks a recording canvas lines frames up by. Shapes are
 //! drawn through it by their outlines. Lengths are pixels.
@@ -232,7 +232,7 @@ pub enum LayerContent {
 // ---- The drawing surface ---------------------------------------------------------------------------------------
 
 /// The minimal drawing surface a platform backend has to provide (app code draws with a DrawScope). Lengths are px;
-/// what it provides itself it draws through what the backend does (as C++'s defaults).
+/// what it provides itself it draws through what the backend does.
 pub trait GraphicsContext {
     /// A rounded rect filled, each corner a circle of its own radius.
     fn fill_round_rect(&mut self, rect: Rect, radii: CornerRadii, color: Color);
@@ -812,7 +812,7 @@ fn with_alpha(c: Color, alpha: f32) -> Color {
     Color::new_in(c.red(), c.green(), c.blue(), alpha, c.color_space())
 }
 
-/// A rounded rect's corners shrunk to fit, as Android draws a RoundRect (C++'s RoundRect::fitted): negative ones
+/// A rounded rect's corners shrunk to fit, as Android draws a RoundRect: negative ones
 /// none, then all four by the largest factor that fits every side's two corners in it.
 fn fitted(rr: &RoundRect) -> RoundRect {
     let positive = |c: CornerRadius| CornerRadius::new(c.x.max(0.0), c.y.max(0.0));
@@ -863,7 +863,7 @@ fn rounded_radii(outline: &Outline) -> (bool, CornerRadii) {
     }
 }
 
-/// An outline as a path (C++'s Outline::asPath): a rect's or rounded rect's outline (counterclockwise), or the path.
+/// An outline as a path: a rect's or rounded rect's outline (counterclockwise), or the path.
 fn outline_path(outline: &Outline) -> Path {
     match outline {
         Outline::Generic(path) => path.clone(),

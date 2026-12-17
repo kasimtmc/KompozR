@@ -2,7 +2,7 @@
 //! [`MutableTransitionState`], its Row and Column forms (other defaults: across, down), `Transition::
 //! AnimatedVisibility` of a state of a transition, `DeferredTransition::DeferredAnimatedVisibility`; the content's
 //! [`AnimatedVisibilityScope`] (its own transition, `animate_enter_exit` for its children's own transitions). Content
-//! on its way out takes no input (KompozR's, the user's choice over Compose 1.12: C++ Kompoz's `ignoringInput`).
+//! on its way out takes no input (KompozR's choice over Compose 1.12).
 
 use crate::deferred_enter_exit::{MutableTransform, SharedMutableTransformState};
 use crate::enter_exit::{
@@ -99,7 +99,7 @@ impl AnimatedVisibilityScope {
 /// The content is in a layout of its own, its children one over the other; its scope has its transition and
 /// `animate_enter_exit`. In a lookahead scope, it is laid out where it is going in the lookahead pass (no size once
 /// it is going), animated in the main one. Content on its way out takes no input (taps, scrolls, hovers, focus
-/// moves): KompozR's, as C++ Kompoz, unlike Compose 1.12. `label` names its transition for tools.
+/// moves): KompozR's, unlike Compose 1.12. `label` names its transition for tools.
 ///
 /// Kotlin: `AnimatedVisibility(visible: Boolean, modifier: Modifier = Modifier, enter: EnterTransition = fadeIn() + expandIn(), exit: ExitTransition = shrinkOut() + fadeOut(), label: String = "AnimatedVisibility", content: @Kompozable AnimatedVisibilityScope.() -> Unit)`
 #[kompozable]
@@ -519,9 +519,9 @@ impl MeasurePolicy for AnimatedEnterExitMeasurePolicy {
 
 // ---- D5: leaving content takes no input -----------------------------------------------------------------------------
 
-/// What a content on its way out is given (KompozR's, the user's choice over Compose 1.12, as C++ Kompoz's
-/// `ignoringInput`): a pointer input node saying its layout takes no input — hit tests pass it by, focus searches
-/// skip what is in it. Only there while the content leaves (a node of no use otherwise: it would take hits).
+/// What a content on its way out is given (KompozR's choice over Compose 1.12): a pointer input node saying its layout
+/// takes no input — hit tests pass it by, focus searches skip what is in it. Only there while the content leaves (a
+/// node of no use otherwise: it would take hits).
 #[derive(PartialEq)]
 pub(crate) struct LeavingContentElement;
 

@@ -1,4 +1,4 @@
-//! Glyph outlines at a whole pixel size, hinted as FreeType hints for the C++ Kompoz's text (light: FreeType's
+//! Glyph outlines at a whole pixel size, hinted as FreeType hints light text (FreeType's
 //! automatic hinter, ours (see [`autohint`](super::autohint)), moving points only vertically; the font's own
 //! PostScript hints lightly, through skrifa), held as FreeType holds them (26.6, y up, tagged points) so the
 //! rasterizer cuts their curves as FreeType does; then drawn in a style: stretched and slanted after hinting
@@ -21,7 +21,7 @@ use skrifa::{DrawMemory, Font, FontRef, GlyphId, HintEngine, HintOptions, PathSi
 /// flatness FreeType's rasterizer cuts quadratics to.
 pub const FLATTEN_TOLERANCE: f32 = 1.0 / 16.0;
 
-/// How an outline is fitted to the pixel grid, as FreeType's load flags ask: not at all; lightly (the C++ text's
+/// How an outline is fitted to the pixel grid, as FreeType's load flags ask: not at all; lightly (text's
 /// FT_LOAD_TARGET_LIGHT: TrueType outlines through the automatic hinter, vertically only, since FreeType's TrueType
 /// driver doesn't hint lightly; PostScript outlines through their own hints, which the CFF driver applies lightly);
 /// or as FT_LOAD_DEFAULT (a COLR v0 glyph's layers: the font's instructions, or the automatic hinter for a font
@@ -322,8 +322,8 @@ impl PathSink for OutlineBuilder {
     }
 }
 
-/// A stroke outlining glyphs (a text's DrawStyle::Stroke at the size drawn): `width` px (whole pixels, as C++'s
-/// FT_Stroker radius was half a whole number), its ends (only a path effect opens a glyph's contours), joins and
+/// A stroke outlining glyphs (a text's DrawStyle::Stroke at the size drawn): `width` px (whole pixels, an
+/// FT_Stroker radius half a whole number), its ends (only a path effect opens a glyph's contours), joins and
 /// miter limit (over half the width), its path effect first.
 #[derive(Clone, PartialEq, Debug)]
 pub struct GlyphStroke {
@@ -334,7 +334,7 @@ pub struct GlyphStroke {
     pub path_effect: Option<PathEffect>,
 }
 
-/// How an outline glyph is drawn besides its face and size (C++'s GlyphStyle with the synthesis): stretched across
+/// How an outline glyph is drawn besides its face and size (its style with the synthesis): stretched across
 /// by `scale_x` and slanted by `skew_x` as Android's TextPaint.textSkewX slants it (a point y above the baseline
 /// moves y · -skew_x to the right: -0.25 leans right, as a synthetic italic), faked bold or italic, outlined by a
 /// stroke.

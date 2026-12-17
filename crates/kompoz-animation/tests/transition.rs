@@ -1,8 +1,7 @@
-//! Transitions (Compose's Transition.kt): the C++ Kompoz's update_transition_runs_values_together (12204) and the
-//! transition part of mutable_transition_states_animate_from_where_they_start (10864; its AnimatedVisibility part
-//! is stage 11 WP3's); Compose's behaviour of segments and their specs, every animated type, an interrupted
-//! transition, child transitions, deferred animations, SeekableTransitionState (seeking, animating, snapping,
-//! interrupting), DeferredTransitionState and DeferredTransition, and seeking by tools.
+//! Transitions (Compose's Transition.kt): values running together, mutable transition states animating from where
+//! they start (their AnimatedVisibility part is in animated.rs); Compose's behaviour of segments and their specs, every
+//! animated type, an interrupted transition, child transitions, deferred animations, SeekableTransitionState (seeking,
+//! animating, snapping, interrupting), DeferredTransitionState and DeferredTransition, and seeking by tools.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -39,7 +38,7 @@ fn take<T: Clone>(s: &Slot<T>) -> T {
     s.borrow().clone().expect("set by the composition")
 }
 
-// ---- C++ 12204 ----------------------------------------------------------------------------------------------------
+// ---- update_transition_runs_values_together -----------------------------------------------------------------------
 
 fn update_transition_runs_values_together() {
     let on = mutable_state_of(false);
@@ -75,7 +74,7 @@ fn update_transition_runs_values_together() {
     assert_eq!(states.borrow().last().unwrap(), "true false 100 1.0");
 }
 
-// ---- C++ 10864, its transition part ------------------------------------------------------------------------------
+// ---- mutable_transition_states_animate_from_where_they_start -----------------------------------------------------
 
 fn mutable_transition_states_animate_from_where_they_start() {
     // (its AnimatedVisibility(visibleState) part is WP3's)
@@ -106,7 +105,7 @@ fn mutable_transition_states_animate_from_where_they_start() {
     settle(&rule);
     assert!(near(width(&rule, "geçiş"), 101.0, 0.5) && step.current_state() == 1 && step.is_idle());
     // Turned back on the way: not idle though back where it is going. Adapted: Compose's transition takes the target it
-    // was going to (2) as its current state when its target changes (C++ kept 1).
+    // was going to (2) as its current state when its target changes.
     step.set_target_state(2);
     rule.advance_time_by(96);
     step.set_target_state(1);

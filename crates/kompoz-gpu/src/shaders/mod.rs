@@ -1,7 +1,8 @@
-//! The renderer's shaders (`shaders/*.slang`, C++ Kompoz's as they are, hwui's stretch, and video's), compiled by `cargo xtask shaders` for every
-//! backend: SPIR-V 1.3 (Vulkan 1.1; without its debug instructions), MSL (Metal), WGSL (WebGPU) and HLSL (Direct3D 11), committed in
-//! `generated/` with what the generated module includes of them ([`ShaderSource`]s and each shader's version); and
-//! what the shaders read, laid out as they read it ([`layout`]'s instances, uniforms and constants).
+//! The renderer's shaders (`shaders/*.slang`: the primitives, paths and effects, hwui's stretch, and video's), compiled
+//! by `cargo xtask shaders` for every backend: SPIR-V 1.3 (Vulkan 1.1; without its debug instructions), MSL (Metal),
+//! WGSL (WebGPU) and HLSL (Direct3D 11), committed in `generated/` with what the generated module includes of them
+//! ([`ShaderSource`]s and each shader's version); and what the shaders read, laid out as they read it ([`layout`]'s
+//! instances, uniforms and constants).
 
 #![deny(unsafe_code)]
 
@@ -64,7 +65,7 @@ impl fmt::Debug for ShaderSource {
     }
 }
 
-/// All the shaders' code in eight bytes (C++'s Renderer::shadersVersion, of xtask's versions): a pipeline cache kept
+/// All the shaders' code in eight bytes (of xtask's versions): a pipeline cache kept
 /// for other code holds nothing these can use (and grows with each).
 pub const VERSION: u64 = {
     let mut version = PRIMITIVES_VERSION;

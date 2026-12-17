@@ -1,4 +1,4 @@
-//! The hardware layer on Vulkan (Linux, Windows, Android), as the C++ Kompoz's `vulkan_device.cpp`: Vulkan 1.1 with
+//! The hardware layer on Vulkan (Linux, Windows, Android): Vulkan 1.1 with
 //! `VK_KHR_swapchain` and nothing else required, so that it runs on every Vulkan Android device. The loader comes
 //! from the system, on Windows the one shipped beside the program where the system has none, and lavapipe shipped
 //! there where the system has no driver ([`loader`]); memory from our own allocator ([`alloc`]).

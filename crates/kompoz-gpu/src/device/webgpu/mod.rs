@@ -1,7 +1,6 @@
-//! The hardware layer on WebGPU, the web's, as the C++ Kompoz's `webgpu_device.cpp` (which ran on Dawn's
-//! emdawnwebgpu): through our own JavaScript glue (kompoz-web; [`sys`] wraps the calls, webgpu.js makes them).
-//! WebGPU's clip space has y up and its textures their top row first, as uploads and the renderer have them:
-//! nothing is flipped, the renderer's projection is ([`Device::clip_y_down`] false).
+//! The hardware layer on WebGPU, the web's: through our own JavaScript glue (kompoz-web; [`sys`] wraps the calls,
+//! webgpu.js makes them). WebGPU's clip space has y up and its textures their top row first, as uploads and the
+//! renderer have them: nothing is flipped, the renderer's projection is ([`Device::clip_y_down`] false).
 //!
 //! Each frame records one command encoder: uploads (staged in the frame's memory, rows 256 bytes apart as WebGPU
 //! wants them) and copies between passes, each pass a render pass. The frame's memory is CPU memory mirrored by GPU

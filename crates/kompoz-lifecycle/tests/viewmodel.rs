@@ -1,5 +1,5 @@
-//! savedstate's and the ViewModels' tests: the C++ Kompoz's tests by name — `saved_state_handles_outlive_the_process`
-//! and the host's half of `saved_state_outlives_the_host` (their navigation halves are the NavHost's) —, and
+//! savedstate's and the ViewModels' tests: saved state handles outliving the process, saved state outliving the
+//! host (their navigation halves are the NavHost's), and
 //! Compose's behaviour of savedstate (SavedState's reader and writer, the registry's consume-once and unconsumed
 //! states saved again, the controller's checks, the serialization over `#[derive(Saveable)]`, the `saved` delegates),
 //! lifecycle-viewmodel (the store and its clearing order, providers by class and key, factories and initializers,
@@ -34,9 +34,9 @@ fn panics(f: impl FnOnce()) -> String {
     e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()
 }
 
-// ---- the C++ Kompoz's ViewModels ----------------------------------------------------------------------------------
+// ---- ViewModels ---------------------------------------------------------------------------------------------------
 
-/// kompozable_tests.cpp's `class QueryViewModel(private val state: SavedStateHandle) : ViewModel() { val query:
+/// `class QueryViewModel(private val state: SavedStateHandle) : ViewModel() { val query:
 /// StateFlow<String> = state.getStateFlow("query", ""); fun setQuery(q: String) { state["query"] = q } }`.
 struct QueryViewModel {
     base: ViewModelImpl,
@@ -65,7 +65,7 @@ impl ViewModel for QueryViewModel {
     }
 }
 
-/// C++ `saved_state_handles_outlive_the_process`, the app's half (its navigation entry's ViewModel is the NavHost's):
+/// The app's half (its navigation entry's ViewModel is the NavHost's):
 /// what a ViewModel keeps in its SavedStateHandle is written out with the host's state and given back to the same
 /// ViewModel (by owner and key) made again after the process ended; saved before it is made again, it is still
 /// there.
@@ -126,7 +126,7 @@ fn saved_state_handles_outlive_the_process() {
     assert_eq!(handles.get(&key).get("query").as_str(), Some("kedi"), "{handles:?}");
 }
 
-/// C++ `saved_state_outlives_the_host`, the host's half (the navigation entries' are the NavHost's): the
+/// The host's half (the navigation entries' are the NavHost's): the
 /// composition's saveable values written out with the host's state and given back to a host made again from it
 /// before its first frame; a plain `remember` starts over, a value whose composable left isn't saved; saved again
 /// before what keeps them came back, they are still there.

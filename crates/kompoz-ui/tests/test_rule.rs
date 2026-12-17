@@ -1,7 +1,7 @@
 //! The test rule's tests: finders and matchers over the semantics trees, selections (children, parent, siblings,
 //! ancestors, index), assertions and their Compose messages, actions (clicks, semantics actions, scrolling to a
-//! node by its scrollable's ScrollBy), printing. The C++ Kompoz's test_rule_assertions without Material (its
-//! buttons, checkbox and icon as semantics boxes).
+//! node by its scrollable's ScrollBy), printing. Without Material: buttons, a checkbox and an icon as semantics
+//! boxes.
 
 #![allow(non_snake_case)]
 
@@ -43,11 +43,11 @@ fn fails(f: impl FnOnce(), message: &str) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Ported from C++
+// The basics
 
 fn test_rule_assertions() {
-    // C++'s test_rule_assertions: semantics boxes for its buttons, checkbox and icon (its Material ones are
-    // kompoz-material3 buttons_and_containers.rs' test of this name); its scrolling column a vertical_scroll.
+    // Semantics boxes for the buttons, checkbox and icon (the Material ones are
+    // kompoz-material3 buttons_and_containers.rs' test of this name); the scrolling column a vertical_scroll.
     // Compose's messages.
     let ticked = mutable_state_of(false);
     let scroll = ScrollState::new(0);

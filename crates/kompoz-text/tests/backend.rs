@@ -1,5 +1,5 @@
-//! The bottom of the pipeline and what it ends in: the fake backend's numbers (the C++ Kompoz's
-//! FakeTextMeasurer's, `testing.hpp`), and the draw contract (a run of text, its glyph runs, its equality).
+//! The bottom of the pipeline and what it ends in: the fake backend's numbers, and the draw contract (a run of text,
+//! its glyph runs, its equality).
 
 use kompoz_text::shape::{FontRunRequest, ShapeRequest};
 use kompoz_text::*;
@@ -126,7 +126,7 @@ fn the_fake_shapes_everything_in_its_one_face() {
 fn a_run_of_text_is_drawn_from_its_glyphs() {
     let style = Arc::new(TextRunStyle { letter_spacing: 2.0, ..TextRunStyle::new(10.0) });
     let t = FakeBackend.text_draw("abc", Offset::new(5.0, 8.0), style.clone(), false);
-    // Advance and line height as C++'s, the glyphs half the letter spacing in, their ink the boxes.
+    // Advance and line height as the fake's, the glyphs half the letter spacing in, their ink the boxes.
     assert_eq!(t.size, Size::new(21.0, 12.5));
     let xs: Vec<f32> = t.glyphs[0].glyphs.iter().map(|g| g.x).collect();
     assert_eq!(xs, vec![1.0, 8.0, 15.0]);

@@ -1,5 +1,5 @@
-//! What the platform's accessibility bridges read (C++'s flat `SemanticsNode` summary and `performSemanticsAction`,
-//! what Compose's AndroidComposeViewAccessibilityDelegateCompat works out of the merged tree): the nodes
+//! What the platform's accessibility bridges read (a flat summary of the semantics nodes and the actions performed
+//! on them, what Compose's AndroidComposeViewAccessibilityDelegateCompat works out of the merged tree): the nodes
 //! accessibility sees, parents first and each parent's in reading order, and the actions it performs on them.
 
 use super::configuration::{SemanticsConfiguration, SemanticsPropertyKey};
@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// A node as accessibility sees it (C++'s SemanticsNode): a node of the merged tree that tells accessibility
+/// A node as accessibility sees it: a node of the merged tree that tells accessibility
 /// something, summed up. Bounds are in the host's window, px.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct AccessibilityNode {
@@ -105,7 +105,7 @@ pub struct ScrollPosition {
     pub reverse_scrolling: bool,
 }
 
-/// What accessibility asks of a node (C++'s SemanticsAction; Android's accessibility actions), each done through
+/// What accessibility asks of a node (Android's accessibility actions), each done through
 /// its semantics action.
 #[derive(Clone, PartialEq, Debug)]
 pub enum SemanticsAction {
@@ -146,7 +146,7 @@ pub enum SemanticsAction {
 }
 
 impl SemanticsOwner {
-    /// The nodes accessibility sees (C++'s `semanticsTree`): the merged tree's nodes that tell it something, not
+    /// The nodes accessibility sees: the merged tree's nodes that tell it something, not
     /// hidden (nor what is below a hidden one), parents first and each parent's in reading order. While a
     /// focusable popup or a dialog is on top, only its window is seen (it is modal); else the host's window and
     /// its non-focusable popups.
@@ -171,7 +171,7 @@ impl SemanticsOwner {
         out
     }
 
-    /// Performs `action` on the node with `id` (C++'s `performSemanticsAction`); whether it was done. A disabled
+    /// Performs `action` on the node with `id`; whether it was done. A disabled
     /// node takes none but setting its selection and copying (Compose's accessibility delegate).
     pub fn perform_semantics_action(&self, id: u64, action: SemanticsAction) -> bool {
         let Some(node) = self.find(id, true) else { return false };

@@ -1,4 +1,4 @@
-//! Calvin-LL's Reorderable: the C++ Kompoz's tests by name (kompoz_tests.cpp, "Reorderable lists" and
+//! Calvin-LL's Reorderable: its tests (reorderable lists and
 //! `reorderable_grids_move_cells_across_lines_and_lanes`).
 
 #![allow(non_snake_case)]
@@ -56,7 +56,7 @@ fn mover(list: &SnapshotStateList<i32>, from: i32, to: i32) {
     list.add_at(to as usize, v);
 }
 
-/// A list of 50 dp items whose handles are the items themselves (C++'s `reorderableList`).
+/// A list of 50 dp items whose handles are the items themselves.
 #[kompozable]
 fn ReorderableList(items: SnapshotStateList<i32>, moves: Rc<Cell<i32>>, list_modifier: Modifier, long_press: bool) {
     let list = remember_lazy_list_state();

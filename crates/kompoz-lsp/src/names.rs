@@ -34,8 +34,9 @@ pub struct Annotation {
     pub doc: &'static str,
 }
 
-/// The annotations offered after `@`: KompozR's (Compose's, under their Kompoz names) and Kotlin's the generator
-/// reads. Not index items (an annotation is no Rust item): kept here, as the generator's own list is its code.
+/// The annotations offered after `@`: KompozR's (Compose's, under KompozR's names: `Kompozable`, …) and Kotlin's the
+/// generator reads. Not index items (an annotation is no Rust item): kept here, as the generator's own list is its
+/// code.
 pub const ANNOTATIONS: &[Annotation] = &[
     Annotation { name: "Kompozable", package: Some("plyg.kompozr.runtime"), doc: "A function that emits UI." },
     Annotation {

@@ -1,4 +1,4 @@
-//! compose-fluent-ui's BreadcrumbBar: the C++ Kompoz's test by name (kompoz_tests_more.cpp).
+//! compose-fluent-ui's BreadcrumbBar: its test.
 
 #![allow(non_snake_case)]
 

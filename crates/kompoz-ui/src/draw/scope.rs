@@ -1,4 +1,4 @@
-//! DrawScope's drawing (Compose's DrawScope over the [`GraphicsContext`], as the C++ Kompoz draws it): shapes,
+//! DrawScope's drawing (Compose's DrawScope over the [`GraphicsContext`]): shapes,
 //! lines, points, paths, images and outlines in a color or a brush (a gradient spread over the whole area), faded,
 //! filled or stroked, through a color filter, by a blend mode; text; transforms of what a block draws (translate,
 //! inset, clip, rotate, scale, `with_transform`); its canvas.

@@ -18,7 +18,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's FileKit tests (kompoz_tests.cpp's) on a file dialog of the test's: the launchers and what they
+# The FileKit tests on a file dialog of the test's: the launchers and what they
 # give back, the WithState modes' states, the coroutine API, no dialogs, PlatformFile's operations on real files and
 # on content URIs through a provider of the test's.
 [[test]]

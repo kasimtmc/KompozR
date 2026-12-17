@@ -1,5 +1,5 @@
 //! A row of stars to rate with, or to show a rating, as a914-gowtham's compose-ratingbar gives it (the rating bar
-//! Compose apps use; Compose has none); the C++ Kompoz's port (stage 16 C2):
+//! Compose apps use; Compose has none); KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! var rating by remember { mutableStateOf(3.5f) }
@@ -9,9 +9,9 @@
 //!
 //! A press sets the rating at once and a drag across the stars changes it (`on_value_change`); when the finger is
 //! let go, `on_rating_changed` has the rating it ended on. An indicator (`is_indicator`) only shows one, a fraction
-//! of a star filled. Accessibility services see it as a slider does (Compose's Slider has no role: its progress range, 0 to
-//! `num_of_stars` by its steps, and a set-progress action), and set it so (the C++ Kompoz's, not the original's:
-//! there it is read out only).
+//! of a star filled. Accessibility services see it as a slider does (Compose's Slider has no role: its progress range,
+//! 0 to `num_of_stars` by its steps, and a set-progress action), and set it so (KompozR's, not the original's: there it
+//! is read out only).
 
 #![allow(non_snake_case, non_upper_case_globals, clippy::too_many_arguments)]
 
@@ -297,7 +297,7 @@ pub fn RatingBar(
         on_rating_changed: Rc::new(on_rating_changed),
     });
 
-    // To accessibility services a slider of 0 to the stars, by its steps (the C++ Kompoz's; an indicator only reads
+    // To accessibility services a slider of 0 to the stars, by its steps (KompozR's; an indicator only reads
     // out its rating).
     let description = format!("{} / {}", rating_text(value), n);
     let semantics_latest = latest.clone();

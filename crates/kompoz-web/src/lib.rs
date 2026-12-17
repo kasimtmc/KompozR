@@ -22,7 +22,7 @@
 //!   console.
 //!
 //! [`start`] gives the runtime what the web has instead of a process's: the page's clocks, its query string as the
-//! environment (`?KOMPOZ_GPU_VALIDATION=1&LANG=tr_TR`, as C++'s web build had it), the browser's languages and time
+//! environment (`?KOMPOZ_GPU_VALIDATION=1&LANG=tr_TR`), the browser's languages and time
 //! zone, the time zone database (the web has no zoneinfo files: `tzdata/tzdata`, every zone of the IANA database in
 //! one bundle of Android's format, made by `cargo xtask tzdata` from a system's /usr/share/zoneinfo, embedded);
 //! and objects the page made before the module started, by name ([`page_object`]: the `GPUDevice`, which is asked

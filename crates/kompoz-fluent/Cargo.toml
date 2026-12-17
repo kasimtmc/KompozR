@@ -21,7 +21,7 @@ kompoz-ui = { path = "../kompoz-ui" }
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
 
-# The C++ Kompoz's breadcrumb bar test (breadcrumb_bar_folds_what_does_not_fit_into_a_menu), one thread.
+# The breadcrumb bar test (breadcrumb_bar_folds_what_does_not_fit_into_a_menu), one thread.
 [[test]]
 name = "breadcrumb_bar"
 harness = false

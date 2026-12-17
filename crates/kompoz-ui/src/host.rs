@@ -1,5 +1,5 @@
 //! The host: a composition, its layout tree and what the platform feeds it (Compose's AndroidComposeView /
-//! ComposeScene, C++'s KompozHost). It knows nothing of windows or GPUs: a platform calls `frame` and `draw`, sends
+//! ComposeScene). It knows nothing of windows or GPUs: a platform calls `frame` and `draw`, sends
 //! input and the environment, and gets the callbacks only it can serve.
 
 use crate::back::BackEventCompat;
@@ -91,7 +91,7 @@ impl MeasurePolicy for RootMeasurePolicy {
     }
 }
 
-/// A frame's time on the display's beat, as Android's Choreographer gives it (C++'s `frameTimeOnBeat`): a whole
+/// A frame's time on the display's beat, as Android's Choreographer gives it: a whole
 /// number of refresh periods after the last frame's (`last`; none yet: `now`), the nearest to `now`, so what
 /// animates moves by equal steps however late in its period each frame starts; at most half a period from `now`,
 /// never before `last` (frames within half a period of it share its time). No period known: `now`.
@@ -102,13 +102,12 @@ pub fn frame_time_on_beat(last: Option<i64>, now: i64, period: i64) -> i64 {
     }
 }
 
-/// The app's architecture components (CMP's `DefaultArchitectureComponentsOwner`, C++'s `AppLifecycle` and the
-/// host's ViewModel store): its lifecycle (resumed from the start, moved by the platform as its window goes to the
-/// background and back), its ViewModel store (cleared as it is destroyed: CMP's `setLifecycleState`), its saved
-/// state registry (restored from the state it is made with, its ViewModels' handles enabled; saved into the host's
-/// state) and its navigation event dispatcher (CMP's `navigationEventDispatcher`: the window's root dispatcher, what
-/// back handlers register with, with the window's inputs — the keys', the platform's back —; back goes to it, or to
-/// a focusable popup's or a dialog's on top).
+/// The app's architecture components (CMP's `DefaultArchitectureComponentsOwner`): its lifecycle (resumed from the
+/// start, moved by the platform as its window goes to the background and back), its ViewModel store (cleared as it is
+/// destroyed: CMP's `setLifecycleState`), its saved state registry (restored from the state it is made with, its
+/// ViewModels' handles enabled; saved into the host's state) and its navigation event dispatcher (CMP's
+/// `navigationEventDispatcher`: the window's root dispatcher, what back handlers register with, with the window's
+/// inputs — the keys', the platform's back —; back goes to it, or to a focusable popup's or a dialog's on top).
 struct HostArchitectureComponentsOwner {
     me: std::rc::Weak<HostArchitectureComponentsOwner>,
     registry: LifecycleRegistry,
@@ -238,7 +237,7 @@ impl HostHandle {
     }
 }
 
-/// A host (C++'s KompozHost): owns the composition, the root layout node, the dispatcher its coroutines run on, the
+/// A host: owns the composition, the root layout node, the dispatcher its coroutines run on, the
 /// owner (the measure-and-layout delegate, the read observer), and the state of the later packages: input, focus,
 /// overlays, back handlers.
 pub struct KompozHost {
@@ -344,7 +343,7 @@ impl KompozHost {
         KompozHost::build(content, effect_coroutine_context, None)
     }
 
-    /// A host for a window of the app's own (a `Window`'s: C++'s per-window AppCore host): composing `content`
+    /// A host for a window of the app's own (a `Window`'s): composing `content`
     /// with `parent_locals` (the locals where its `Window` is composed, read live) provided under the host's own
     /// root locals (its density, focus, lifecycle and the like are its own; the theme and the app's locals the
     /// caller's). Its dispatcher isn't Kotlin's Dispatchers.Main (the app's host's is), nor is its waker the
@@ -382,7 +381,7 @@ impl KompozHost {
         }
         let platform = PlatformHandle::default();
         // (the effects' coroutines reach the host's platform through their context: what a dialog shown from a
-        // coroutine — FileKit's `openFilePicker` — is shown over, as C++'s coroutines reach their composition's host)
+        // coroutine — FileKit's `openFilePicker` — is shown over)
         let effect_coroutine_context = effect_coroutine_context.plus_element(platform.clone());
         let owner = Owner::new(dispatcher.clone());
         owner.set_effect_coroutine_context(effect_coroutine_context.clone());
@@ -480,7 +479,7 @@ impl KompozHost {
         };
         host.activity.base.set_window(Some(host.activity_window.clone() as Rc<dyn kompoz_lifecycle::ActivityWindow>));
         host.refresh_configuration();
-        // (resumed from the start, as C++'s and CMP's on a focused window; the platform moves it)
+        // (resumed from the start, as CMP's on a focused window; the platform moves it)
         host.architecture.peek().set_lifecycle_state(LifecycleState::Resumed);
         host.semantics_owner().add_listener(autofill);
         let composition = Composition::new(Some(root as Rc<dyn kompoz_runtime::Node>));
@@ -608,13 +607,13 @@ impl KompozHost {
         }
     }
 
-    /// The app's lifecycle owner (C++'s `lifecycleOwner()`): what [`LocalLifecycleOwner`] gives outside a navigation
+    /// The app's lifecycle owner: what [`LocalLifecycleOwner`] gives outside a navigation
     /// entry; resumed from the start, the platform moves it ([`set_lifecycle_state`](Self::set_lifecycle_state)).
     pub fn lifecycle_owner(&self) -> Rc<dyn LifecycleOwner> {
         self.architecture.peek()
     }
 
-    /// The app's ViewModel store owner (CMP's `DefaultArchitectureComponentsOwner`, C++'s host `viewModelStore()`):
+    /// The app's ViewModel store owner (CMP's `DefaultArchitectureComponentsOwner`):
     /// what [`LocalViewModelStoreOwner`] gives outside a navigation entry; its ViewModels are cleared as the app is
     /// destroyed.
     pub fn view_model_store_owner(&self) -> Rc<dyn ViewModelStoreOwner> {
@@ -627,7 +626,7 @@ impl KompozHost {
         self.architecture.peek()
     }
 
-    /// Moves the app's lifecycle to `state`, its observers told at once (C++'s `setLifecycleState`, CMP's
+    /// Moves the app's lifecycle to `state`, its observers told at once (CMP's
     /// `setLifecycleState`): the platform's, as its window is focused (`RESUMED`), shown without the focus
     /// (`STARTED`), hidden or minimized (`CREATED`); a test rule's.
     ///
@@ -820,7 +819,7 @@ impl KompozHost {
         self.update_media();
     }
 
-    /// The state to keep while the platform ends the app (C++'s `saveState`, CMP's container's `saveState()`), as
+    /// The state to keep while the platform ends the app (CMP's container's `saveState()`), as
     /// bytes: a map of the composition's saveable values under `"composition"` (`remember_saveable` outside any
     /// holder, what nodes registered: a focus restorer's child) and the app's saved state registry's state under
     /// `"savedState"` (CMP's `DefaultArchitectureComponentsOwner.saveState()`: its providers' states, the app's
@@ -830,7 +829,7 @@ impl KompozHost {
         SavedValue::map([("composition", self.saveable.save()), ("savedState", saved_state.to_saved_value())]).encode()
     }
 
-    /// Gives back a state `save_state` wrote (C++'s `restoreState`): call it before the first frame, and what
+    /// Gives back a state `save_state` wrote: call it before the first frame, and what
     /// composes finds its values again — the composition's saveable values, and the app's owners made again from
     /// the saved state registry's state (as CMP makes its container's with the state it is given; the ones there
     /// before destroyed, the new ones at their lifecycle state). Bytes that aren't such a state are ignored.
@@ -856,18 +855,18 @@ impl KompozHost {
         }
     }
 
-    /// Moves the keyboard by `px` up (down if negative) by hand (C++'s `imeControlBy`); what it moved. See
+    /// Moves the keyboard by `px` up (down if negative) by hand; what it moved. See
     /// [`ImeController::control_by`].
     pub fn ime_control_by(&self, px: f32) -> f32 {
         self.ime_controller.control_by(px)
     }
 
-    /// Lets go of the keyboard moved by hand (C++'s `imeControlEnd`).
+    /// Lets go of the keyboard moved by hand.
     pub fn ime_control_end(&self, velocity: f32) {
         self.ime_controller.control_end(velocity);
     }
 
-    /// Whether the keyboard is being moved by hand (C++'s `imeControlling`).
+    /// Whether the keyboard is being moved by hand.
     pub fn ime_controlling(&self) -> bool {
         self.ime_controller.is_controlling()
     }
@@ -917,7 +916,7 @@ impl KompozHost {
 
     // ---- Frames ----
 
-    /// A frame at `time_nanos` (C++'s `frame`, Compose's): posted tasks, then the dispatcher (due timers, then the
+    /// A frame at `time_nanos` (Compose's): posted tasks, then the dispatcher (due timers, then the
     /// frame waiters' callbacks), then up to four passes of {applied changes told to their readers → recompose →
     /// measure and layout → global position callbacks} while a pass wrote state, then the coroutines the frame
     /// resumed and those it launched. Whether a redraw is due.
@@ -1064,7 +1063,7 @@ impl KompozHost {
         global_snapshot_changed() || self.dispatcher.has_ready() || !self.handle.posted.lock().is_empty()
     }
 
-    /// The keep check (C++'s `checkKept`): the frame drawn into a display list that keeps the nodes that didn't
+    /// The keep check: the frame drawn into a display list that keeps the nodes that didn't
     /// change since it last drew, and into one that draws them all, which must record the same. Its keeping list
     /// goes by a dirty flag of its own (swapped in while it draws), so the platform's keeping list still sees what
     /// changed since it drew.
@@ -1483,7 +1482,7 @@ impl KompozHost {
         SemanticsOwner { owner: Rc::downgrade(&self.owner) }
     }
 
-    /// The nodes accessibility sees (C++'s `semanticsTree`): see [`SemanticsOwner::accessibility_tree`].
+    /// The nodes accessibility sees: see [`SemanticsOwner::accessibility_tree`].
     /// The focused field's text layout is its input session's (where its text is exactly: its decoration around it),
     /// where that one says where each character the node shows is.
     pub fn accessibility_tree(&self) -> Vec<AccessibilityNode> {
@@ -1504,7 +1503,7 @@ impl KompozHost {
         tree
     }
 
-    /// Performs an accessibility action on the semantics node with `id` (C++'s `performSemanticsAction`);
+    /// Performs an accessibility action on the semantics node with `id`;
     /// whether it was done.
     pub fn perform_semantics_action(&self, id: u64, action: SemanticsAction) -> bool {
         self.semantics_owner().perform_semantics_action(id, action)
@@ -1521,7 +1520,7 @@ impl KompozHost {
         }
     }
 
-    /// How many popups and dialogs are shown (C++'s `overlayCount`).
+    /// How many popups and dialogs are shown.
     pub fn overlay_count(&self) -> usize {
         self.overlays.len()
     }
@@ -1614,7 +1613,7 @@ impl KompozHost {
     }
 
     /// Where the system's edge swipes are kept off (`system_gesture_exclusion`), px in the window, as of the last
-    /// layout (C++'s `systemGestureExclusion`): the platform is told them as they change.
+    /// layout: the platform is told them as they change.
     pub fn system_gesture_exclusion(&self) -> Vec<kompoz_graphics::IntRect> {
         self.owner.gesture_exclusion()
     }
@@ -1645,7 +1644,7 @@ impl KompozHost {
             .unwrap_or_default()
     }
 
-    /// How many times nodes were measured or placed so far (C++'s `relaidOutCount`; tests read it).
+    /// How many times nodes were measured or placed so far (tests read it).
     pub fn relaid_out_count(&self) -> u64 {
         self.owner.relaid_out.get()
     }
@@ -1659,7 +1658,7 @@ impl KompozHost {
         }
     }
 
-    /// Turns the layout check on (C++'s KOMPOZ_LAYOUT_CHECK): after each settled frame every node is measured and
+    /// Turns the layout check on: after each settled frame every node is measured and
     /// placed again from scratch, which must come out the same.
     pub fn set_layout_check(&self, on: bool) {
         self.layout_check.set(on);
@@ -1670,7 +1669,7 @@ impl KompozHost {
         std::mem::take(&mut *self.layout_check_mismatches.borrow_mut())
     }
 
-    /// Turns the keep check on (C++'s KOMPOZ_KEEP_CHECK): after each frame the tree is drawn into a display list
+    /// Turns the keep check on: after each frame the tree is drawn into a display list
     /// keeping the nodes that didn't change and into one drawing them all, which must record the same.
     pub fn set_keep_check(&self, on: bool) {
         self.keep_check.set(on);
@@ -1695,7 +1694,7 @@ impl KompozHost {
     }
 }
 
-// ---- What the platform tells and asks besides (C++'s setters and entry points) ----
+// ---- What the platform tells and asks besides (setters and entry points) ----
 
 impl KompozHost {
     /// The media scope from the viewport, the density, the keyboard and the device.
@@ -1708,19 +1707,19 @@ impl KompozHost {
         self.refresh_configuration();
     }
 
-    /// The library's texts in the system's language (C++'s `setStrings`; LocalStrings at the root).
+    /// The framework's texts in the system's language (LocalStrings at the root).
     pub fn set_strings(&self, strings: Strings) {
         self.update_environment(|e| e.strings = strings);
         // (the system's languages may have changed with them)
         self.refresh_configuration();
     }
 
-    /// The library's texts as last set.
+    /// The framework's texts as last set.
     pub fn strings(&self) -> Strings {
         self.environment.peek().strings
     }
 
-    /// The system's palettes (C++'s `setDynamicTonalPalette`; LocalDynamicTonalPalette): Android 12+'s, or a
+    /// The system's palettes (LocalDynamicTonalPalette): Android 12+'s, or a
     /// desktop's made from its accent color; none where it has none.
     pub fn set_dynamic_tonal_palette(&self, palette: Option<DynamicTonalPalette>) {
         self.update_environment(|e| e.dynamic_palette = palette);
@@ -1737,12 +1736,12 @@ impl KompozHost {
         self.environment.peek().hdr
     }
 
-    /// Palettes made from the wallpaper's colors (C++'s `setWallpaperTonalPalette`; LocalWallpaperTonalPalette).
+    /// Palettes made from the wallpaper's colors (LocalWallpaperTonalPalette).
     pub fn set_wallpaper_tonal_palette(&self, palette: Option<DynamicTonalPalette>) {
         self.update_environment(|e| e.wallpaper_palette = palette);
     }
 
-    /// The device as the media scope tells it (C++'s `setMediaInfo`): the pointer, the keyboard, a microphone and a
+    /// The device as the media scope tells it: the pointer, the keyboard, a microphone and a
     /// camera, the viewing distance, the posture (the window's size and the on-screen keyboard come from the
     /// viewport and the insets).
     pub fn set_media_info(&self, info: MediaInfo) {
@@ -1754,8 +1753,8 @@ impl KompozHost {
         self.media_info.get()
     }
 
-    /// The keys held down (Shift, Ctrl, Alt, Meta), as the platform last reported them (C++'s
-    /// `setKeyboardModifiers`): pointer events carry them, and the window info.
+    /// The keys held down (Shift, Ctrl, Alt, Meta), as the platform last reported them: pointer
+    /// events carry them, and the window info.
     pub fn set_keyboard_modifiers(&self, modifiers: KeyModifiers) {
         self.input.borrow().set_keyboard_modifiers(modifiers);
         self.window_info_keyboard_modifiers(modifiers);
@@ -1765,12 +1764,12 @@ impl KompozHost {
         self.input.borrow().keyboard_modifiers()
     }
 
-    /// The next frame draws (C++'s `requestRedraw`): what the window shows went (exposed, shown again).
+    /// The next frame draws: what the window shows went (exposed, shown again).
     pub fn request_redraw(&self) {
         self.owner.request_draw();
     }
 
-    /// Of the next frame's work, what it has to show (C++'s `wantsFrame`): states changed, scopes to compose,
+    /// Of the next frame's work, what it has to show: states changed, scopes to compose,
     /// layouts to measure, a redraw, coroutines waiting for a frame (not a timer to wait for, work on another thread
     /// to come back, a task posted).
     pub fn wants_frame(&self) -> bool {
@@ -1788,7 +1787,7 @@ impl KompozHost {
             || self.handle.invalid.load(Ordering::Acquire)
     }
 
-    /// Work for the time between frames (C++'s `requestIdleWork`, as Compose's prefetch: a lazy list's next item
+    /// Work for the time between frames (as Compose's prefetch: a lazy list's next item
     /// composed before it scrolls in), one request for each `owner` (a later one replaces it). `idle` does it when
     /// it fits: `estimate_nanos` is what such work took before (0: never timed); `start` makes its change (false:
     /// nothing to do any more), which is composed then (laid out and drawn by the next frame); `took` hears how long
@@ -1815,7 +1814,7 @@ impl KompozHost {
     }
 
     /// Does the idle work that fits in `budget_nanos` (the platform's, until the next frame is due), in order: one
-    /// whose estimate is more than the time left waits for the next pause (C++'s `idle`); a task runs while there
+    /// whose estimate is more than the time left waits for the next pause; a task runs while there
     /// is time, and one with more to do runs first in the next pause (Compose's prefetch scheduler). What each
     /// changed is composed then (laid out and drawn by the next frame).
     pub fn idle(&self, budget_nanos: i64) {
@@ -1862,7 +1861,7 @@ impl KompozHost {
         }
     }
 
-    /// A link the app was opened with, or that was sent to it while it runs (C++'s `openDeepLink`): the first
+    /// A link the app was opened with, or that was sent to it while it runs: the first
     /// navigation host with a destination for it goes there.
     pub fn open_deep_link(&self, link: &str) {
         self.deep_links.open(link);
@@ -1893,7 +1892,7 @@ impl KompozHost {
     }
 
     /// Text typed (a keyboard's, or an input method's commit), put in place of the composition or the selection of
-    /// the editor whose session is open (C++'s `textInput`, Compose's CommitTextCommand); false if none is.
+    /// the editor whose session is open (Compose's CommitTextCommand); false if none is.
     pub fn text_input(&self, text: &str) -> bool {
         self.send_edit_commands(&[EditCommand::CommitText { text: text.to_string(), new_cursor_position: 1 }])
     }
@@ -1923,7 +1922,7 @@ impl KompozHost {
         self.text_input.commit_content(content, link_uri)
     }
 
-    /// The input method's action key (Done, Next, Search, …: C++'s `imeAction`) to the open session's editor;
+    /// The input method's action key (Done, Next, Search, …) to the open session's editor;
     /// false if none is open.
     pub fn ime_action(&self, action: ImeAction) -> bool {
         self.text_input.perform_ime_action(action)
@@ -1952,8 +1951,8 @@ impl KompozHost {
         crate::input::pan(self, position, r#type, offset)
     }
 
-    /// Zooms what is under `position` (px) by `factor` and turns it by `rotation` degrees clockwise (C++'s `zoom`:
-    /// Ctrl+wheel, Ctrl+Shift+wheel, a trackpad's pinch): a scale step, in a pinch of its own unless one is under
+    /// Zooms what is under `position` (px) by `factor` and turns it by `rotation` degrees clockwise
+    /// (Ctrl+wheel, Ctrl+Shift+wheel, a trackpad's pinch): a scale step, in a pinch of its own unless one is under
     /// way. Whether something took it.
     pub fn zoom(&self, position: Offset, factor: f32, rotation: f32) -> bool {
         if factor.is_nan() || factor <= 0.0 || (factor == 1.0 && rotation == 0.0) {
@@ -1976,26 +1975,26 @@ impl KompozHost {
     }
 
     /// A drag from outside the app (files from a file manager, text from a browser) came over the window, carrying
-    /// one of `mime_types` (C++'s `externalDragEntered`): the drag and drop targets that want it are told it
+    /// one of `mime_types`: the drag and drop targets that want it are told it
     /// started. Whether any wants it. (A drag of the app's own the platform took as it left the window, coming
     /// back: with what it carries.)
     pub fn external_drag_entered(&self, mime_types: Vec<String>) -> bool {
         self.drag_and_drop.external_entered(mime_types)
     }
 
-    /// It moved over the window, to `position` (px): the targets it enters, moves over and leaves are told (C++'s
-    /// `externalDragMoved`). Whether a target that wants it is under it now (what a drop there would be offered to).
+    /// It moved over the window, to `position` (px): the targets it enters, moves over and leaves are told.
+    /// Whether a target that wants it is under it now (what a drop there would be offered to).
     pub fn external_drag_moved(&self, position: Offset) -> bool {
         self.drag_and_drop.external_moved(position)
     }
 
-    /// It was dropped at `position` (px) with `data` (C++'s `externalDrop`): the target under it takes it, then
+    /// It was dropped at `position` (px) with `data`: the target under it takes it, then
     /// every target is told the drag ended. Whether it was taken.
     pub fn external_drop(&self, data: DragAndDropTransferData, position: Offset) -> bool {
         self.drag_and_drop.external_drop(data, position)
     }
 
-    /// It left the window, or ended without a drop (C++'s `externalDragLeft`): the target it was over is told it
+    /// It left the window, or ended without a drop: the target it was over is told it
     /// left, every one that it ended.
     pub fn external_drag_left(&self) {
         self.drag_and_drop.external_left();

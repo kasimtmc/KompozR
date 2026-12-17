@@ -1,4 +1,4 @@
-//! Image shaders and bakes (C++'s paintedShader's image case, bakedShader): an image shader's paint is its bitmap's
+//! Image shaders and bakes: an image shader's paint is its bitmap's
 //! texture in texture1 (premultiplied, sampled bilinearly, tiled as it says; transparent past a decal edge), where
 //! the map in its table row puts the pixel; a composite of composites is baked first, drawn into a texture of its
 //! own, then painted from that.

@@ -1,4 +1,4 @@
-//! A file or a folder (FileKit's `PlatformFile`, C++'s filekit.cpp): a path, or on Android a `content://` URI the
+//! A file or a folder (FileKit's `PlatformFile`): a path, or on Android a `content://` URI the
 //! system's picker gave, reached through the platform ([`ContentFiles`]). What tells about it answers at once;
 //! reading and writing suspend, done on a worker thread (Kotlin's suspend functions on `Dispatchers.IO`).
 //!
@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 
 // ---- files that aren't paths ----------------------------------------------------------------------------------
 
-/// What the platform tells of a file that isn't a path (C++'s `ContentFileInfo`).
+/// What the platform tells of a file that isn't a path.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ContentFileInfo {
     pub name: String,

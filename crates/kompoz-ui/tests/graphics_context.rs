@@ -1,4 +1,4 @@
-//! GraphicsContext's provided methods: the primitives each draws through, with C++'s numbers.
+//! GraphicsContext's provided methods: the primitives each draws through, checked number by number.
 
 mod common;
 use common::*;
@@ -787,8 +787,8 @@ fn elevation_shadow_reach() {
 }
 
 fn shadow_defaults_are_callable() {
-    // What a backend that draws shadows its own way calls where it can't (C++'s GraphicsContext::drawShadowPath and
-    // drawElevationShadow called from its overrides): what the provided methods draw.
+    // What a backend that draws shadows its own way calls where it can't (the provided shadow methods called
+    // from its overrides): what the provided methods draw.
     let path = corner_path();
     let origin = Offset::new(10.0, 10.0);
     let shadow = Shadow::new(Color::new(1.0, 0.0, 0.0, 0.5), Offset::new(3.0, 4.0), 6.0, 2.0);

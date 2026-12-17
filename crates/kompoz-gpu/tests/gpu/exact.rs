@@ -1,8 +1,8 @@
-//! What the renderer draws exactly, checked as such (the C++ Kompoz's exact checks): an edge half a pixel in covers
+//! What the renderer draws exactly, checked as such: an edge half a pixel in covers
 //! half the pixel; a slanted or turned edge cuts each pixel's box as its polygon does; clips, paths and strokes
 //! cover what their shapes do; gradients are Brush::color_at at each pixel's middle; blend modes and color filters
 //! are blend() and ColorFilter::apply; transforms carry edges exactly; conics, path effects and aliased drawing are
-//! as Skia's. Tests at another px per dp than 1 give C++'s dp coordinates through `k`.
+//! as Skia's. Tests at another px per dp than 1 give their coordinates in dp, through `k`.
 
 use crate::harness::{Gpu, Pixels, max_difference, near};
 use crate::scenes::{BLEND_MODES, about, fill, oval, rgba, star, stroke, xywh};
@@ -522,7 +522,7 @@ pub fn color_filters_match_apply(g: &mut Gpu) {
     let image = ImageBitmap::from_pixels(16, 8, px.clone()).expect("a bitmap");
     let mut gray = ColorMatrix::new();
     gray.set_to_saturation(0.0);
-    // (Its offset as Android's are, 0..255: C++'s 0.1.)
+    // (Its offset as Android's are, 0..255.)
     let swap = ColorMatrix::from_values([
         0.0, 0.0, 1.0, 0.0, 25.5, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 0.0,
     ]);
@@ -973,7 +973,6 @@ pub fn conics_are_exact(g: &mut Gpu) {
     let (n, k) = (96, 2.625f32);
     let ink = rgba(0.2, 0.3, 0.7, 1.0);
     for seen in [false, true] {
-        // (C++'s perspective in dp: here in px, the same.)
         let mut m = Matrix::new();
         if seen {
             m.set(0, 3, 0.004 / k); // further to the right
@@ -1058,7 +1057,7 @@ pub fn path_effects_apply_where_drawn(g: &mut Gpu) {
     }
     check!(in_fine.is_some() && in_coarse.is_some());
     let (Some(in_fine), Some(in_coarse)) = (in_fine, in_coarse) else { return };
-    // Drawn 8 times bigger (C++'s 8 px per dp): through a transform, which is what the dash is cut at.
+    // Drawn 8 times bigger (8 px per dp): through a transform, which is what the dash is cut at.
     let drawn = g.render(100, 100, |c| {
         let mut m = Matrix::new();
         m.scale(8.0, 8.0, 1.0);

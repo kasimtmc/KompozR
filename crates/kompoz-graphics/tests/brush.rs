@@ -1,5 +1,5 @@
-//! Brushes, shaders, blend modes, color matrices and filters, vertices and render effects (the C++ Kompoz's tests
-//! about their values, with Compose's behaviour where the C++ simplified it).
+//! Brushes, shaders, blend modes, color matrices and filters, vertices and render effects: their values, with
+//! Compose's behaviour.
 
 use kompoz_graphics::colorspace::ColorSpaces;
 use kompoz_graphics::*;
@@ -18,7 +18,7 @@ fn near(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() < tolerance
 }
 
-/// A rect from its left, top, width and height (as the C++ wrote them).
+/// A rect from its left, top, width and height.
 fn xywh(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::new(x, y, x + w, y + h)
 }

@@ -1,4 +1,4 @@
-//! What a platform's page engine is to a WebView (C++ Kompoz's `detail::WebEngine`): it loads what it is told,
+//! What a platform's page engine is to a WebView: it loads what it is told,
 //! shows the page — drawing it into frames the WebView draws as any other content (Linux's WPE WebKit, Android's
 //! android.webkit.WebView, Windows' WebView2), or laying its own view over the window where the WebView is (macOS's
 //! WKWebView, the web's `<iframe>`: cut to the part that shows, less what the app draws over it — [`visible_parts`]
@@ -80,7 +80,7 @@ pub enum PointerKind {
     Leave,
 }
 
-/// What an engine reports (C++'s `WebEngine::Events`), reaching the WebView on the UI thread.
+/// What an engine reports, reaching the WebView on the UI thread.
 pub enum EngineEvent {
     /// A new frame (a drawing engine's).
     Frame(WebFrame),
@@ -160,7 +160,7 @@ struct Queue {
     waker: Option<Waker>,
 }
 
-/// An engine's reports (C++'s `WebEngine::Events`): callable from any thread, each reaching its WebView on the UI
+/// An engine's reports: callable from any thread, each reaching its WebView on the UI
 /// thread. Cheap to clone.
 #[derive(Clone)]
 pub struct EngineEvents {
@@ -304,7 +304,7 @@ pub struct EngineContext {
     pub density: f32,
 }
 
-/// A page engine (C++'s `detail::WebEngine`): made and called on the UI thread.
+/// A page engine: made and called on the UI thread.
 pub trait WebEngine: kompoz_runtime::kt::KtClassOf {
     /// The page's size in px, at `scale` px a dp.
     fn resize(&mut self, width_px: i32, height_px: i32, scale: f32);

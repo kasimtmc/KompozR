@@ -1,9 +1,9 @@
-//! Layers, effects and shadows (the C++ Kompoz's checks of them): a layer's alpha is exact; graphics layers composite
+//! Layers, effects and shadows: a layer's alpha is exact; graphics layers composite
 //! as Compose's; effect layers blur as Skia does (against a Gaussian worked out here), progressively as Compose's,
 //! backdrops too; paths' shadows are Compose's, and kept; elevation shadows are Android's; a layer is kept from its
 //! first frame, and kept layers draw as drawn afresh; layer textures come in few sizes. (The effects and
-//! graphics-layers scenes are compared with their pictures in scenes.) Tests at another px per dp than 1 give C++'s
-//! dp coordinates through `k`.
+//! graphics-layers scenes are compared with their pictures in scenes.) Tests at another px per dp than 1 give their
+//! coordinates in dp, through `k`.
 
 use crate::exact::{none, worst_against};
 use crate::fonts::{Font, text_at};
@@ -364,7 +364,7 @@ pub fn blurs_are_gaussian(g: &mut Gpu) {
         c.fill_round_rect(xywh(74.0, 30.0, 10.0, 30.0), CornerRadii::Zero, black); // (and in the layer's spare pixels)
     };
     let base = painted(n, n, &fills);
-    // (At k px a dp, C++'s dp coordinates through k: the layer over the same px, the radii k times.)
+    // (At k px a dp, the coordinates in dp through k: the layer over the same px, the radii k times.)
     let mut blurred_by = |effect: &RenderEffect| {
         g.render(n, n, |c| {
             c.push_effect_layer(xywh(24.0, 24.0, 48.0, 48.0), effect, 1.0);
@@ -1005,7 +1005,7 @@ pub fn path_shadows_are_kept(g: &mut Gpu) {
 
 /// Elevation shadows are Android's: a rounded rect's ambient and spot shadows (against a per-pixel model of Skia's
 /// analytic ones), turned, seen through, in a layer and in one a transform enlarges; any other outline blurred as
-/// Skia does, in perspective too. At 2.625 px a dp, as a phone's (C++'s dp through k; the light's lengths k times).
+/// Skia does, in perspective too. At 2.625 px a dp, as a phone's (dp through k; the light's lengths k times).
 pub fn elevation_shadows_are_androids(g: &mut Gpu) {
     let n = 160;
     let k = 2.625f32;

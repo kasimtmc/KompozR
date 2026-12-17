@@ -1,5 +1,5 @@
-//! Paths, their operations, iterators, measures, hit testers, effects and strokes, and Matrix (the C++ Kompoz's
-//! tests about them; those that drew through a canvas check the paths they drew).
+//! Paths, their operations, iterators, measures, hit testers, effects and strokes, and Matrix (what draws through a
+//! canvas checked by the paths it draws).
 
 use kompoz_graphics::*;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
@@ -17,7 +17,7 @@ fn near_by(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() < tolerance
 }
 
-/// A rect from its left, top, width and height (as the C++ wrote them).
+/// A rect from its left, top, width and height.
 fn xywh(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::new(x, y, x + w, y + h)
 }
@@ -487,8 +487,7 @@ fn paths_are_skias() {
     assert!(round.contains(o(200.0, 100.0)) && round.contains(o(100.0, 0.0)));
 }
 
-/// The paths Compose's DrawScope draws its arcs and points as (the C++ draw_scopes_take_composes_parameters and
-/// draw_points_as_dots_lines_or_one_line, their paths).
+/// The paths Compose's DrawScope draws its arcs and points as.
 #[test]
 fn drawn_arcs_and_points_are_skias_paths() {
     let r20 = xywh(0.0, 0.0, 20.0, 20.0);
@@ -518,7 +517,7 @@ fn drawn_arcs_and_points_are_skias_paths() {
 
 // ---- Path effects -------------------------------------------------------------------------------------------------
 
-/// The C++ path_effects_dash_and_round_strokes: what the effects made of what DrawScope drew.
+/// What the effects make of what DrawScope draws.
 #[test]
 fn path_effects_dash_and_round_strokes() {
     let dash = PathEffect::dash_path_effect(&[10.0, 5.0], 0.0);
@@ -571,7 +570,7 @@ fn path_effects_dash_and_round_strokes() {
     let arc = arc_path(xywh(0.0, 0.0, 20.0, 20.0), 0.0, 90.0, false, false);
     let arc_dashes = drawn(&arc, &mut with(1.0, StrokeCap::Butt, PathEffect::dash_path_effect(&[3.0, 3.0], 0.0)));
     assert!(near_by(total_length(&arc_dashes), 9.0, 0.3));
-    // (The C++ display_list_path_effects_are_part_of_what_is_drawn) 5 into a pattern of 10 on, 10 off.
+    // 5 into a pattern of 10 on, 10 off.
     let mut stroke = with(2.0, StrokeCap::Butt, PathEffect::dash_path_effect(&[10.0, 10.0], 5.0));
     assert!(
         path_text(&drawn(&line(o(10.0, 10.0), o(90.0, 10.0)), &mut stroke))
@@ -579,7 +578,7 @@ fn path_effects_dash_and_round_strokes() {
     );
 }
 
-/// The C++ canvases_draw_as_composes, its paths: fills with a path effect are rounded where it rounds, never dashed
+/// Fills with a path effect are rounded where it rounds, never dashed
 /// (Skia dashes only strokes).
 #[test]
 fn fills_are_rounded_never_dashed() {
@@ -680,7 +679,7 @@ fn stamped_path_effects_lay_a_shape_along_the_path() {
     assert_eq!(drawn.width, 0.0);
 }
 
-/// The C++ display_list_damage_reaches_what_effects_and_spreads_draw, its paths: how far stamps reach past a path.
+/// How far stamps reach past a path.
 #[test]
 fn stamps_reach_past_the_path() {
     let line = line(o(20.0, 100.0), o(380.0, 100.0));
@@ -1345,7 +1344,7 @@ fn path_hit_testers_are_composes() {
 
 // ---- Strokes ------------------------------------------------------------------------------------------------------
 
-/// The C++ GPU tests' curvesAreFlattenedClosely: curves cut into lines stay within the tolerance of the curve, where
+/// Curves cut into lines stay within the tolerance of the curve, where
 /// they are drawn.
 #[test]
 fn curves_are_flattened_closely() {
@@ -1376,7 +1375,7 @@ fn curves_are_flattened_closely() {
     assert!(fine[0].closed);
 }
 
-/// The C++ GPU tests' strokesCoverOnce, its outlines: narrow Vs of short legs, either way round, and a thin triangle
+/// Strokes covering once, their outlines: narrow Vs of short legs, either way round, and a thin triangle
 /// stroked either way round: there the inner offsets would meet past the segments, so the outline goes through the
 /// vertices; every point of it lies in what the stroke covers (within half its width of a segment).
 #[test]

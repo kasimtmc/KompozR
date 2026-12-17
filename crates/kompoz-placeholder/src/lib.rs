@@ -1,6 +1,6 @@
 //! Placeholders while content loads (skeletons), as eygraber's compose-placeholder gives them (Accompanist's
 //! placeholder carried on, its Material 3 module's defaults) — Compose has none since Accompanist's was retired; the
-//! C++ Kompoz's port (stage 16 C1):
+//! KompozR's port (stage 16 C1):
 //!
 //! ```text
 //! Text(name, modifier = Modifier.placeholder(visible = loading, highlight = PlaceholderHighlight.shimmer()))

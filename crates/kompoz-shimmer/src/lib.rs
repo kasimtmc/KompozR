@@ -1,5 +1,5 @@
 //! The shimmer over a skeleton while content loads, as valentinilk's compose-shimmer gives it — Compose has none; the
-//! C++ Kompoz's port (stage 16 C1):
+//! KompozR's port (stage 16 C1):
 //!
 //! ```text
 //! Column(modifier = Modifier.shimmer()) { Box(Modifier.size(48.dp).background(Color.LightGray)); … }

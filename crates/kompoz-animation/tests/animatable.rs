@@ -1,8 +1,7 @@
 //! Animations running on a host's frame clock: Animatable (animate_to, animate_decay, snap_to, stop, bounds, one
 //! at a time), the suspend `animate` functions and AnimationState's, the MutatorMutex, a MotionDurationScale and an
-//! InfiniteAnimationPolicy in the coroutine's context, Android's fling at the host's density. The C++ Kompoz's
-//! animatable_animates_and_can_be_interrupted (3070), animatable_carries_a_velocity_into_springs_and_decays (24036)
-//! and keyframes_go_through_their_frames' Animatable part (24150; its animateFloatAsState part is stage 11's).
+//! InfiniteAnimationPolicy in the coroutine's context, Android's fling at the host's density; keyframes through an
+//! Animatable (their animateFloatAsState part is in as_state.rs).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -31,7 +30,7 @@ fn linear_tween(ms: i32) -> Arc<dyn AnimationSpec<f32>> {
     Arc::new(TweenSpec::<f32>::new(ms, 0, LinearEasing))
 }
 
-// ---- C++ 3070 -----------------------------------------------------------------------------------------------------
+// ---- animatable_animates_and_can_be_interrupted -------------------------------------------------------------------
 
 fn animatable_animates_and_can_be_interrupted() {
     let anim = Animatable(0.0);
@@ -59,7 +58,7 @@ fn animatable_animates_and_can_be_interrupted() {
     });
     rule.wait_for_idle();
     // Compose: the interrupted animateTo throws its CancellationException where it is awaited, so what follows
-    // it doesn't run (C++'s returned there and went on).
+    // it doesn't run.
     assert!(!first_done.get());
     assert_eq!(anim.peek(), 0.0);
     assert!(!anim.is_running());
@@ -96,7 +95,7 @@ fn an_interrupting_animation_starts_from_the_value_and_velocity() {
     assert_eq!(anim.target_value(), 0.0);
 }
 
-// ---- C++ 24036 -----------------------------------------------------------------------------------------------------
+// ---- animatable_carries_a_velocity_into_springs_and_decays ---------------------------------------------------------
 
 fn animatable_carries_a_velocity_into_springs_and_decays() {
     let (rule, scope) = rule_and_scope();
@@ -126,7 +125,7 @@ fn animatable_carries_a_velocity_into_springs_and_decays() {
     });
     rule.advance_time_by(500);
     assert!(!a.is_running() && a.peek() == 100.0 && a.velocity() == 0.0);
-    // (Compose keeps the decay's target as the target value; C++ took the bound)
+    // (Compose keeps the decay's target as the target value, not the bound)
     assert_near(a.target_value(), 1000.0 / 4.2, 0.5);
     let result = result.borrow_mut().take().unwrap();
     assert_eq!(result.end_reason, AnimationEndReason::BoundReached);
@@ -178,7 +177,7 @@ fn animatable_bounds_must_be_in_order() {
     assert_eq!((a.lower_bound(), a.upper_bound()), (Some(10.0), Some(50.0)));
 }
 
-// ---- C++ 24150's Animatable part ------------------------------------------------------------------------------------
+// ---- Keyframes through an Animatable --------------------------------------------------------------------------------
 
 fn keyframes_animate_an_animatable() {
     let (rule, scope) = rule_and_scope();

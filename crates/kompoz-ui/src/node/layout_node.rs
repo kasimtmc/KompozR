@@ -127,7 +127,7 @@ pub struct LayoutNode {
     pub(crate) compositions: Cell<u32>,
     /// A popup's root: what the popup is (the window package's).
     pub(crate) popup: RefCell<Option<Rc<crate::window::PopupSpec>>>,
-    /// The roots of the popups composed in it, split out of its children (C++'s `overlays`).
+    /// The roots of the popups composed in it, split out of its children.
     pub(crate) overlays: RefCell<Vec<Rc<LayoutNode>>>,
     /// A popup's root: the node it was composed in.
     pub(crate) anchor: RefCell<Weak<LayoutNode>>,

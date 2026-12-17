@@ -1,14 +1,14 @@
 /*
  * The FreeType glyph bitmaps the glyph rasterizer's parity test compares against (freetype-reference.bin):
- * what the C++ Kompoz's font system (platform/common/font_system.cpp) made of the same glyphs with FreeType,
- * which its text goldens were drawn with. Light-hinted outlines (FT_LOAD_TARGET_LIGHT, FT_RENDER_MODE_LIGHT),
- * stretched and slanted ones (FT_Set_Transform), stroked ones (FT_Stroker), blurred ones (raster.hpp's
- * blurCoverage), COLRv0 glyphs (FT_LOAD_COLOR, made straight) and CBDT bitmaps (colorBitmap's box filter). And
+ * what FreeType makes of the same glyphs, drawn as the text goldens were drawn. Light-hinted outlines
+ * (FT_LOAD_TARGET_LIGHT, FT_RENDER_MODE_LIGHT), stretched and slanted ones (FT_Set_Transform), stroked ones
+ * (FT_Stroker), blurred ones (three box blurs each way), COLRv0 glyphs (FT_LOAD_COLOR, made straight) and CBDT
+ * bitmaps (a box filter). And
  * more of FreeType's automatic hinter: every character of its diacritic adjustment database, at several sizes;
  * the glyphs no character maps to (reached through layout features), by index; a font without instructions
  * hinted by default (the hinter's normal mode); the fonts' glyph style maps.
  *
- * Made again (from the crate's directory, with the FreeType the C++ goldens were made with: Arch Linux's
+ * Made again (from the crate's directory, with the FreeType the text goldens were made with: Arch Linux's
  * freetype2 2.15.0):
  *
  *   cc -O2 -o /tmp/freetype_reference src/glyph/testdata/freetype_reference.c $(pkg-config --cflags --libs freetype2) -lm
@@ -77,7 +77,7 @@ static void gray(const char* name, const FT_Bitmap* b, int left, int top) {
     record(1, name, left, top, (int)b->width, (int)b->rows, b->buffer, b->pitch);
 }
 
-/* font_system.cpp's glyphAt for an outline glyph: light hinted and rendered. */
+/* An outline glyph: light hinted and rendered. */
 static void light(const char* path, int px, unsigned cp) {
     FT_Face face = face_of(path);
     FT_Set_Pixel_Sizes(face, 0, (FT_UInt)px);
@@ -135,7 +135,7 @@ static void styles(const char* path) {
     FT_Done_Face(face);
 }
 
-/* font_system.cpp's rasterize in a style: stretched and slanted (FT_Set_Transform: hinted, then transformed),
+/* A glyph in a style: stretched and slanted (FT_Set_Transform: hinted, then transformed),
  * then stroked if asked (FT_Stroker: butt caps, half the width each side), rendered light. */
 static void styled(const char* path, int px, unsigned cp, int stroke_px, int join, float miter, float scale_x,
                    float skew_x, int blur) {
@@ -175,7 +175,7 @@ static void styled(const char* path, int px, unsigned cp, int stroke_px, int joi
     }
     char name[256];
     if (blur > 0) {
-        /* font_system.cpp's blurredGlyph: raster.hpp's blurCoverage over the coverage padded by 3 sigma. */
+        /* A blurred glyph: the coverage padded by 3 sigma, then blurred. */
         float sigma = 0.57735f * (float)blur + 0.5f;
         int pad = (int)ceilf(sigma * 3);
         int w = (int)bitmap.width, h = (int)bitmap.rows, cw = w + 2 * pad, ch = h + 2 * pad;
@@ -229,7 +229,7 @@ static void styled(const char* path, int px, unsigned cp, int stroke_px, int joi
     if (glyph) FT_Done_Glyph(glyph);
 }
 
-/* font_system.cpp's scalableColorGlyph: a COLRv0 glyph composited by FreeType (premultiplied BGRA), made
+/* A scalable color glyph: a COLRv0 glyph composited by FreeType (premultiplied BGRA), made
  * straight RGBA. */
 static void colr(const char* path, int px, unsigned cp) {
     FT_Face face = face_of(path);
@@ -259,7 +259,7 @@ static void colr(const char* path, int px, unsigned cp) {
     free(rgba);
 }
 
-/* font_system.cpp's colorBitmap: a bitmap font's glyph from its first strike, scaled to px by a box filter. */
+/* A color bitmap: a bitmap font's glyph from its first strike, scaled to px by a box filter. */
 static void bitmap(const char* path, int px, unsigned cp) {
     FT_Face face = face_of(path);
     FT_Select_Size(face, 0);

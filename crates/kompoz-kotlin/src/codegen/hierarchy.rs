@@ -3701,7 +3701,7 @@ impl Gen<'_, '_> {
         // ((stage 16 K5) a generic type of the API named without its type arguments, of a value of a generic type of
         // the API — `is FileKitPickerState.Completed` of a `FileKitPickerState<List<PlatformFile>>` —: Kotlin infers
         // them from the value's type, here those of its type's parameters of the same names, else Rust's inference
-        // (`_`: the cast's one impl for the value's type tells them), as the C++ Kompoz's `AlternativeIn` does)
+        // (`_`: the cast's one impl for the value's type tells them))
         if let Ty::Named(n, a) = &base
             && a.is_empty()
             && self.user_class_rust(n).is_none()

@@ -1,9 +1,8 @@
-//! The pane expansion as Compose's adaptive-layout 1.2.0 has it, through its public API: the C++ Kompoz's pane
-//! expansion tests by name (written as a Compose user writes them: a navigator, the navigable scaffold, material3's
-//! `VerticalDragHandle` made draggable by the scope's `pane_expansion_draggable`; Compose's values asserted, where
-//! they differ from the C++'s said), and Compose's behaviour of the state's public members. (The crate internals —
-//! the savers, the anchors' math, drag to resize, pane margins, the internal draggable — are unit tests in
-//! src/layout/expansion_tests.rs.)
+//! The pane expansion as Compose's adaptive-layout 1.2.0 has it, through its public API: tests written as a
+//! Compose user writes them (a navigator, the navigable scaffold, material3's `VerticalDragHandle` made draggable
+//! by the scope's `pane_expansion_draggable`; Compose's values asserted), and Compose's behaviour of the state's public
+//! members. (The crate internals — the savers, the anchors' math, drag to resize, pane margins, the internal draggable
+//! — are unit tests in src/layout/expansion_tests.rs.)
 
 #![allow(non_snake_case, non_upper_case_globals, deprecated)]
 
@@ -70,7 +69,7 @@ fn drag_handle(source: Option<MutableInteractionSource>) -> ThreePaneDragHandle 
     }))
 }
 
-/// A navigator of two panes side by side (the C++'s `maxHorizontalPartitions = 2`).
+/// A navigator of two panes side by side (`maxHorizontalPartitions = 2`).
 #[track_caller]
 fn two_pane_navigator() -> Rc<dyn ThreePaneScaffoldNavigator<i32>> {
     kompozable_block!({
@@ -164,8 +163,8 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
     );
     assert!(e.is_unspecified());
     let h = handle();
-    // (M15 vs C++: material3's VerticalDragHandle keeps the minimum interactive size, 48 × 48, its center between
-    // the panes; the C++'s handle was the 24 dp spacer wide)
+    // (M15: material3's VerticalDragHandle keeps the minimum interactive size, 48 × 48, its center between the
+    // panes)
     assert!(
         near(h.width(), 48.0) && near(h.height(), 48.0) && near(h.center().x, 372.0) && near(h.center().y, 300.0),
         "{h:?}"
@@ -175,18 +174,17 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
         near(p.width(), 4.0) && near(p.height(), 48.0) && near(p.center().x, 372.0) && color == cs.outline,
         "{p:?}"
     );
-    // Dragged, it follows the finger (past the 8 dp touch slop) and grows. M15 vs C++: Compose's hit path skips a
+    // Dragged, it follows the finger (past the 8 dp touch slop) and grows. M15: Compose's hit path skips a
     // move whose position in the handle didn't change (ComposeUiFlags.isTriggerMoveEventsWhenLocationHasNotChanged-
     // Enabled is off): once the handle has moved 40 px with the finger, the next 40 px move is no move to it — the
-    // split 52 px over, not the C++'s 92.
+    // split 52 px over, not 92.
     let c = handle().center();
     drag(&rule, c, &[20.0, 60.0, 100.0]);
     rule.advance_time_by(600);
     assert!(near(list().width(), 412.0) && near(details().left, 436.0) && !e.is_unspecified(), "{:?}", list());
     let (p, color) = pill(&rule).expect("the pill");
     assert!(near(p.width(), 12.0) && near(p.height(), 52.0) && color == cs.on_surface, "{p:?} {color:?}");
-    // Held still and let go, the split settles on the nearest anchor: 360 dp from the start (the C++'s, from 92 px
-    // over, half the room).
+    // Held still and let go, the split settles on the nearest anchor: 360 dp from the start.
     rule.host().pointer_up(Offset::new(c.x + 100.0, c.y), -1, 0);
     rule.wait_for_idle();
     assert!(near(list().width(), 348.0) && near(details().width(), 1000.0 - 372.0), "{:?}", list());
@@ -195,8 +193,8 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
     assert!(near(p.width(), 4.0) && color == cs.outline);
     // Flung: on to the next anchor that way, an offset from the end the last one.
     // (Compose's anchors are in the scaffold's whole 1000 px — its `onMeasured(outerBounds.width)` —, the list
-    // ending 12 px, half the spacer, before the split: half way 488, 100 dp from the end 888 where the C++ had 876 of
-    // its 976 dp; the start, 0, hides the list)
+    // ending 12 px, half the spacer, before the split: half way 488, 100 dp from the end 888; the start, 0, hides
+    // the list)
     fling(&rule, -60.0);
     assert_eq!(e.current_anchor(), Some(PaneExpansionAnchor::Proportion(0.0)));
     assert!(near(list().width(), 0.0), "{:?}", list());
@@ -211,7 +209,7 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
     // Set in code (up to the room), then back to the scaffold's widths.
     e.set_first_pane_width(5000);
     rule.wait_for_idle();
-    // (the whole width: the room is the scaffold's; the C++'s 976)
+    // (the whole width: the room is the scaffold's)
     assert!(near(list().width(), 1000.0) && near(details().width(), 0.0), "{:?}", list());
     e.set_first_pane_proportion(0.25);
     rule.wait_for_idle();
@@ -253,7 +251,7 @@ fn pane_expansion_handle_drags_the_split_and_settles_on_an_anchor() {
     assert!(near(list().width(), 348.0) && near(list().left, 652.0), "{:?}", list());
     assert_eq!(e.current_anchor(), Some(PaneExpansionAnchorOffset::from_start(360.dp()).into()));
     // Flung left: wider, on to the anchor left of it, half way (the split's offset is from the left whatever the
-    // direction; the C++ mirrored its anchors too).
+    // direction).
     fling(&rule, -60.0);
     assert!(near(list().width(), 488.0) && near(list().left, 512.0), "{:?}", list());
 }
@@ -287,7 +285,7 @@ fn pane_expansion_without_a_handle_and_on_a_supporting_pane_scaffold() {
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
             // (a scaffold of its directive and value as the window gives them: a navigator's value follows its
-            // directive only as it navigates, Compose's; the C++'s scaffold took the partitions at once)
+            // directive only as it navigates, Compose's)
             let directive = named_args!(
                 calculate_pane_scaffold_directive(&current_window_adaptive_info())
                     .copy(max_horizontal_partitions = p.get())
@@ -326,7 +324,7 @@ fn pane_expansion_without_a_handle_and_on_a_supporting_pane_scaffold() {
 }
 
 /// A width set is saved and comes back with the UI's state through a saveable registry, the list as wide again
-/// (C++ material_states_come_back_after_the_process_ended is whole in kompoz-material3's cross_area.rs, through the host).
+/// (material_states_come_back_after_the_process_ended in kompoz-material3's cross_area.rs goes through the host.)
 fn a_pane_width_comes_back_with_the_saved_ui_state() {
     fn app(registry: &SaveableStateRegistry, out: &Slot<PaneExpansionState>) -> KompozTestRule {
         let (r, out) = (registry.clone(), out.clone());

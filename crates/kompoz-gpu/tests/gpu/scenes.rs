@@ -1,7 +1,7 @@
-//! The scenes compared with their pictures in tests/golden (the C++ Kompoz's scenesMatchTheirPictures), drawn
-//! through GraphicsContext as C++'s are (directly, and through graphics layers as C++'s detail::drawThroughLayer),
-//! its rects (x, y, width, height) as `xywh`, its text as C++'s font system laid it out (see fonts); and what the
-//! other tests draw with them. A scene at another px per dp than 1 gives C++'s dp coordinates through `dp`.
+//! The scenes compared with their pictures in tests/golden, drawn through GraphicsContext (directly, and through
+//! graphics layers), their rects (x, y, width, height) as `xywh`, their text laid out as the pictures have it (see
+//! fonts); and what the other tests draw with them. A scene at another px per dp than 1 gives its coordinates in dp,
+//! through `dp`.
 
 use crate::fonts::{Font, text, text_at};
 use crate::golden::matches_golden;
@@ -15,22 +15,22 @@ use kompoz_graphics::{
 use kompoz_ui::draw::{LayerDraw, draw_layer};
 use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext, LayerTransform};
 
-/// A rect as C++'s are given: its top left and size.
+/// A rect given by its top left and size.
 pub fn xywh(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::new(x, y, x + w, y + h)
 }
 
-/// An sRGB color (C++'s Color{r, g, b, a}).
+/// An sRGB color.
 pub fn rgba(r: f32, g: f32, b: f32, a: f32) -> Color {
     Color::new(r, g, b, a)
 }
 
-/// The same color at another alpha (C++'s copy(alpha)).
+/// The same color at another alpha.
 pub fn alpha(c: Color, a: f32) -> Color {
     Color::new(c.red(), c.green(), c.blue(), a)
 }
 
-/// A stroke `width` wide with its cap, join and miter limit (C++'s PathStroke{width, cap, join, miter}).
+/// A stroke `width` wide with its cap, join and miter limit.
 pub fn stroke(width: f32, cap: StrokeCap, join: StrokeJoin, miter: f32) -> PathStroke {
     PathStroke { width, cap, join, miter, ..PathStroke::default() }
 }
@@ -40,12 +40,12 @@ pub fn fill() -> PathStroke {
     PathStroke::default()
 }
 
-/// A shadow of `color`, moved, blurred and spread (C++'s Shadow{color, offset, blurRadius, spread}).
+/// A shadow of `color`, moved, blurred and spread.
 pub fn shadow(color: Color, offset: Offset, blur_radius: f32, spread: f32) -> Shadow {
     Shadow { color, offset, blur_radius, spread, ..Shadow::None }
 }
 
-/// The blend modes in C++'s order (its BlendMode's), as the swatches of the blend-modes picture go.
+/// The blend modes in the order the swatches of the blend-modes picture go.
 pub const BLEND_MODES: [BlendMode; 29] = [
     BlendMode::Src,
     BlendMode::SrcOver,
@@ -102,14 +102,14 @@ pub fn star(cx: f32, cy: f32, r: f32) -> Path {
     p
 }
 
-/// An oval's path (counterclockwise, as C++'s addOval).
+/// An oval's path (counterclockwise).
 pub fn oval(r: Rect) -> Path {
     let mut p = Path::new();
     p.add_oval(r, PathDirection::CounterClockwise);
     p
 }
 
-/// A rounded rect's path, its corners of one radius (C++'s addRoundRect(rect, radius)).
+/// A rounded rect's path, its corners of one radius.
 pub fn round_rect(r: Rect, radius: f32) -> Path {
     let mut p = Path::new();
     p.add_round_rect(&RoundRect::from_rect_radius(r, CornerRadius::circular(radius)), PathDirection::CounterClockwise);
@@ -236,7 +236,7 @@ pub fn blend_modes(c: &mut Renderer) {
     }
 }
 
-/// C++'s drawText(text, baseline, font, color): `s` in `font` from `baseline`.
+/// `s` in `font` from `baseline`.
 pub fn draw_text(c: &mut dyn GraphicsContext, s: &str, baseline: Offset, font: Font, color: Color) {
     c.draw_text(&text(s, baseline, font), color);
 }
@@ -255,7 +255,7 @@ pub fn text_scene(c: &mut Renderer) {
 /// A 16 x 16 checker of 4 x 4 squares, orange and blue, its right half at half alpha.
 pub fn checker() -> ImageBitmap {
     thread_local! {
-        // (One image, as C++'s static: its texture made once.)
+        // (One image: its texture made once.)
         static CHECKER: ImageBitmap = {
             let mut px = vec![0u8; 16 * 16 * 4];
             for y in 0..16 {
@@ -276,7 +276,7 @@ pub fn checker() -> ImageBitmap {
     CHECKER.with(ImageBitmap::clone)
 }
 
-/// C++'s drawImage(image, src, dst, alpha) (its default quality).
+/// `src` of `image` drawn into `dst` at `alpha` (its default quality).
 pub fn draw_image(c: &mut dyn GraphicsContext, image: &ImageBitmap, src: Rect, dst: Rect, alpha: f32) {
     c.draw_image(image, src, dst, alpha, DefaultFilterQuality);
 }
@@ -336,22 +336,22 @@ pub fn outline_layers(c: &mut Renderer) {
     c.pop_layer();
 }
 
-/// C++'s Brush::linearGradient(colors): corner to corner of what it is drawn over.
+/// A linear gradient: corner to corner of what it is drawn over.
 pub fn linear(colors: &[Color]) -> Brush {
     Brush::linear_gradient(colors, Offset::Zero, Offset::Infinite, TileMode::Clamp)
 }
 
-/// C++'s Brush::horizontalGradient(colors): across all of it.
+/// A horizontal gradient: across all of it.
 pub fn horizontal(colors: &[Color]) -> Brush {
     Brush::horizontal_gradient(colors, 0.0, f32::INFINITY, TileMode::Clamp)
 }
 
-/// C++'s Brush::verticalGradient(colors): down all of it.
+/// A vertical gradient: down all of it.
 pub fn vertical(colors: &[Color]) -> Brush {
     Brush::vertical_gradient(colors, 0.0, f32::INFINITY, TileMode::Clamp)
 }
 
-/// C++'s Brush::radialGradient(colors): from the middle out to half the shorter side.
+/// A radial gradient: from the middle out to half the shorter side.
 pub fn radial(colors: &[Color]) -> Brush {
     Brush::radial_gradient(colors, Offset::Unspecified, f32::INFINITY, TileMode::Clamp)
 }
@@ -444,8 +444,7 @@ pub fn transforms(c: &mut Renderer) {
     c.pop_transform();
 }
 
-/// A layer over `bounds` (its pivot the middle) set as `set` says, `content` drawn through it (C++'s
-/// detail::drawThroughLayer).
+/// A layer over `bounds` (its pivot the middle) set as `set` says, `content` drawn through it.
 pub fn through_layer(
     c: &mut dyn GraphicsContext,
     bounds: Rect,
@@ -564,10 +563,10 @@ pub fn effects(c: &mut Renderer) {
     });
 }
 
-/// C++'s fractionalDensity's px per dp: a phone's.
+/// A fractional density's px per dp: a phone's.
 pub const DENSITY: f32 = 2.625;
 
-/// At 2.625 px per dp, as a phone's (C++'s dp through `dp`).
+/// At 2.625 px per dp, as a phone's (coordinates in dp through `dp`).
 pub fn density(c: &mut Renderer) {
     let dp = |v: f32| v * DENSITY;
     let r = |x: f32, y: f32, w: f32, h: f32| xywh(dp(x), dp(y), dp(w), dp(h));
@@ -630,7 +629,7 @@ pub fn mixed(c: &mut dyn GraphicsContext, k: f32, with_shadow: bool) {
     c.pop_blend_mode();
 }
 
-/// The scenes against their pictures (C++'s scenesMatchTheirPictures), each with its size.
+/// The scenes against their pictures, each with its size.
 pub const SCENES: [(&str, i32, i32, fn(&mut Renderer)); 14] = [
     ("rects", 192, 192, rects),
     ("lines", 192, 192, lines),

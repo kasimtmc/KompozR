@@ -1,6 +1,6 @@
-//! The device's tests: the C++ Kompoz's (texturesReadBackAsUploaded, readbacksLeaveTheFrameGoing, gpuTimesComeBack,
-//! passAreasClearOnlyThere, discardedTexturesAreDrawnOver, pipelinesAreKeptBetweenRuns), drawn with the test
-//! pipelines where those drew with the renderer, and what else the renderer relies on: scissors, pipelines'
+//! The device's tests: textures read back as uploaded, readbacks leaving the frame going, GPU times coming back,
+//! pass areas cleared only there, discarded textures drawn over, pipelines kept between runs (drawn with the test
+//! pipelines); and what else the renderer relies on: scissors, pipelines'
 //! blending, constants and targets, pipelines made on other threads, mipmaps, copies, frame memory beyond a chunk,
 //! textures made and let go of over frames (the allocator's blocks, dedicated memories and deferred destruction).
 //! Then the golden comparison itself, against the pictures there are.

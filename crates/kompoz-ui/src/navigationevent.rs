@@ -3,7 +3,7 @@
 //! (navigationevent/BackNavigationEventInput.kt), the platform's back input (navigationevent's Android
 //! `OnBackInvokedInput`: a platform's back gestures and back button), and a focusable popup's or a dialog's own
 //! (Android's: a dialog is a window of its own, a `ComponentDialog` with its own dispatcher, its back callback added
-//! first — its dismissal —, its content's handlers before it; what C++ Kompoz's back scopes were).
+//! first — its dismissal —, its content's handlers before it).
 //!
 //! Each window — the host's, and each focusable popup or dialog on it — has a root [`NavigationEventDispatcher`]
 //! (provided to its content as `LocalNavigationEventDispatcherOwner`) and two inputs: the keys (Escape, and the Back
@@ -60,8 +60,8 @@ impl NavigationEventInputCallbacks for Hears {
 }
 
 /// The keys' input (CMP's `BackNavigationEventInput`): Escape (and the Back key) pressed, back completed — while the
-/// dispatcher has enabled handlers (CMP's takes Escape always; here a key nothing takes goes on, as the C++'s root
-/// key default).
+/// dispatcher has enabled handlers (CMP's takes Escape always; here a key nothing takes goes on, to the
+/// root's key default).
 pub(crate) struct BackNavigationEventInput {
     pub(crate) input: NavigationEventInput,
     registered: Rc<Registered>,

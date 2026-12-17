@@ -200,7 +200,7 @@ fn native_path(host: &str, path: String) -> String {
     path.replace('/', "\\")
 }
 
-/// The local files a `text/uri-list` names (C++'s `filesInUriList`): its `file:` URIs as paths; other schemes left
+/// The local files a `text/uri-list` names: its `file:` URIs as paths; other schemes left
 /// out.
 pub fn files_in_uri_list(list: &str) -> Vec<String> {
     uris_in_uri_list(list).iter().filter_map(|u| file_path_of_uri(u)).collect()
@@ -503,7 +503,7 @@ pub const PASSWORD_MANAGER_HINT: &str = "x-kde-passwordManagerHint";
 
 /// What a clip holds, described without reading it (Compose's ClipMetadata over Android's ClipDescription): its
 /// MIME types, and whether it is sensitive (a password: Android's `EXTRA_IS_SENSITIVE`, a Linux password manager's
-/// [`PASSWORD_MANAGER_HINT`]; C++'s `isSensitive`, b7ebe27).
+/// [`PASSWORD_MANAGER_HINT`], b7ebe27).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ClipMetadata {
     mime_types: Vec<String>,
@@ -522,7 +522,7 @@ impl ClipMetadata {
         self
     }
 
-    /// Whether it is a password or the like, its source asking for it not to be kept or shown (C++'s and Compose's
+    /// Whether it is a password or the like, its source asking for it not to be kept or shown (Compose's
     /// `isSensitive`).
     pub fn is_sensitive(&self) -> bool {
         self.is_sensitive

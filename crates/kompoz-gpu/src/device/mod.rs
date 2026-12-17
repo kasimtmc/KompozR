@@ -1,4 +1,4 @@
-//! The GPU renderer's hardware layer, as the C++ Kompoz's `platform/gpu/device.hpp`: the little of a graphics API
+//! The GPU renderer's hardware layer: the little of a graphics API
 //! the renderer needs, implemented once for each native API (Vulkan on Linux, Windows and Android; Metal on Apple's
 //! systems and WebGPU on the web, each the only one there: [`NATIVE_BACKEND`]; (stage 19) Direct3D 11 on Windows
 //! too, beside Vulkan: [`GpuBackend`] and [`gpu_plan`] say which is tried first). It is explicit like those APIs and
@@ -91,7 +91,7 @@ pub const fn has_backend(backend: Backend) -> bool {
 }
 
 impl Backend {
-    /// Its name, as messages and the C++ Kompoz's `KOMPOZ_GPU` have it.
+    /// Its name, as messages and `KOMPOZ_GPU` have it.
     pub fn name(self) -> &'static str {
         match self {
             Backend::Vulkan => "vulkan",
@@ -123,12 +123,12 @@ impl Backend {
     }
 }
 
-/// 8 bits a channel, not sRGB-encoded: colors are blended as they are stored, as Android and Skia do (and as Kompoz
-/// always has). `R16f`: one 16-bit float channel, drawn into with additive blending (the path renderer's coverage).
-/// `Rgba32f`: four 32-bit floats, uploaded and read with nearest filtering (gradients' stops). `Rgba16f`: four 16-bit
-/// floats, drawn into and blended as `Rgba8` is (a progressive blur's mask, finer than 8 bits; a frame for an HDR
-/// display, its values past 1). (stage 17 V7) `R8`, `Rg8`, `R16`, `Rg16`: one or two unsigned normalized channels,
-/// sampled (a video frame's planes: luma, chroma). `Rgb10a2`: 10 bits a color and 2 of alpha (an HDR10 swapchain's).
+/// 8 bits a channel, not sRGB-encoded: colors are blended as they are stored, as Android and Skia do. `R16f`: one
+/// 16-bit float channel, drawn into with additive blending (the path renderer's coverage). `Rgba32f`: four 32-bit
+/// floats, uploaded and read with nearest filtering (gradients' stops). `Rgba16f`: four 16-bit floats, drawn into and
+/// blended as `Rgba8` is (a progressive blur's mask, finer than 8 bits; a frame for an HDR display, its values past 1).
+/// (stage 17 V7) `R8`, `Rg8`, `R16`, `Rg16`: one or two unsigned normalized channels, sampled (a video frame's planes:
+/// luma, chroma). `Rgb10a2`: 10 bits a color and 2 of alpha (an HDR10 swapchain's).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Format {
     Rgba8,
@@ -779,10 +779,10 @@ pub fn gpu_required() -> bool {
     env_is_one("KOMPOZ_GPU_REQUIRED")
 }
 
-/// Which GPU the devices made from here on draw on where there are two (C++'s Application `gpuPriority`, b96a026;
-/// Skiko's `skiko.gpu.priority`): the one the screen is on where Linux tells (its firmware's VGA device), else an
-/// integrated one ([`Auto`](GpuPriority::Auto)); an integrated one ([`Integrated`](GpuPriority::Integrated)); a
-/// discrete one, else an integrated one ([`Discrete`](GpuPriority::Discrete)). `KOMPOZ_GPU_DEVICE` names one instead.
+/// Which GPU the devices made from here on draw on where there are two (Skiko's `skiko.gpu.priority`): the one the
+/// screen is on where Linux tells (its firmware's VGA device), else an integrated one ([`Auto`](GpuPriority::Auto)); an
+/// integrated one ([`Integrated`](GpuPriority::Integrated)); a discrete one, else an integrated one
+/// ([`Discrete`](GpuPriority::Discrete)). `KOMPOZ_GPU_DEVICE` names one instead.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum GpuPriority {
     #[default]

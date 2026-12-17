@@ -161,7 +161,7 @@ pub(crate) struct Owner {
     window_position_on_screen: Cell<Offset>,
     /// Running the layout check: nodes' measure and placement callbacks aren't told.
     pub(crate) checking: Cell<bool>,
-    /// How many times a node was measured and placed (the tests read it: C++'s relaidOutCount).
+    /// How many times a node was measured and placed (the tests read it).
     pub(crate) relaid_out: Cell<u64>,
     /// What runs once the current composition's changes are applied (Compose's `registerOnEndApplyChangesListener`).
     end_apply: RefCell<Vec<Box<dyn FnOnce()>>>,
@@ -883,7 +883,7 @@ impl Owner {
 
     // ---- The layout check ----
 
-    /// Where every node is now (C++'s `collectLayout`).
+    /// Where every node is now.
     pub(crate) fn collect_layout(&self) -> Vec<(u64, LaidOut)> {
         let mut out = Vec::new();
         if let Some(root) = self.root() {
@@ -892,7 +892,7 @@ impl Owner {
         out
     }
 
-    /// The layout check (C++'s KOMPOZ_LAYOUT_CHECK): every node measured and placed again from scratch, which must
+    /// The layout check: every node measured and placed again from scratch, which must
     /// come out where the incremental layout left it. The differences found, described.
     pub(crate) fn check_layout(&self) -> Vec<String> {
         let Some(root) = self.root() else { return Vec::new() };

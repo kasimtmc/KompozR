@@ -1,8 +1,7 @@
 //! The popup, dialog and back tests: popups laid out against the window by their providers, drawn over the main
 //! tree and hit first, dismissed by presses outside and by back; dialogs; focus, keys and accessibility scoped to
-//! the window on top; back handlers (plain and predictive, in popups first). The C++ Kompoz's overlay and back
-//! tests without Material (a dialog and a popup of the test Text for its AlertDialog and DropdownMenu, tap
-//! detectors for its buttons). Numbers in px.
+//! the window on top; back handlers (plain and predictive, in popups first). Without Material: a dialog and a
+//! popup of the test Text for an AlertDialog and a DropdownMenu, tap detectors for buttons. Numbers in px.
 
 #![allow(non_snake_case)]
 
@@ -113,10 +112,10 @@ fn drawn_texts(rule: &KompozTestRule) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Ported from C++
+// The basics
 
 fn dialog_draws_on_top_takes_input_and_dismisses() {
-    // C++'s dialog_draws_on_top_takes_input_and_dismisses: a dialog of the test Text for its AlertDialog.
+    // A dialog of the test Text for its AlertDialog.
     let open = mutable_state_of(false);
     let log = new_log();
     let (o, l) = (open.clone(), log.clone());
@@ -179,7 +178,7 @@ fn dialog_draws_on_top_takes_input_and_dismisses() {
 }
 
 fn dropdown_menu_opens_below_its_anchor_and_closes_outside() {
-    // C++'s dropdown_menu_opens_below_its_anchor_and_closes_outside: a focusable popup under its anchor for its
+    // A focusable popup under its anchor for its
     // DropdownMenu (no menu margins), tap detectors for its buttons and items.
     let expanded = mutable_state_of(false);
     let log = new_log();
@@ -266,7 +265,6 @@ fn dropdown_menu_opens_below_its_anchor_and_closes_outside() {
 }
 
 fn back_handlers_most_recent_enabled_wins() {
-    // C++'s back_handlers_most_recent_enabled_wins.
     let log = new_log();
     let inner = mutable_state_of(true);
     let (l, i) = (log.clone(), inner.clone());
@@ -294,7 +292,6 @@ fn back(progress: f32, edge: SwipeEdge) -> BackEventCompat {
 }
 
 fn predictive_back_handler_follows_the_gesture() {
-    // C++'s predictive_back_handler_follows_the_gesture.
     let log = new_log();
     let enabled = mutable_state_of(true);
     let (l, en) = (log.clone(), enabled.clone());
@@ -375,8 +372,7 @@ fn predictive_back_handler_follows_the_gesture() {
     rule.wait_for_idle();
     assert_eq!(taken(&log), ["end", "0.4L", "end"]);
     // Disabled during a gesture: the gesture stays its own to its end (Compose's: the dispatcher's handler in
-    // progress gets the gesture's terminal event, enabled or not — the C++ called it off and went on to the handler
-    // under it); the next back goes to the handler under it.
+    // progress gets the gesture's terminal event, enabled or not); the next back goes to the handler under it.
     host.back_started(BackEventCompat::default());
     rule.wait_for_idle();
     enabled.set(false);
@@ -397,8 +393,7 @@ fn predictive_back_handler_follows_the_gesture() {
 }
 
 fn back_gestures_wait_for_popups() {
-    // C++'s back_gestures_wait_for_popups_and_the_focus with a focusable popup (C++'s OverlaySpec default); the
-    // focus doesn't take back first (Compose's: back goes to the dispatcher; C++ cleared the focus).
+    // With a focusable popup; the focus doesn't take back first (Compose's: back goes to the dispatcher).
     let log = new_log();
     let open = mutable_state_of(false);
     let handler = mutable_state_of(true);
@@ -485,7 +480,6 @@ fn back_gestures_wait_for_popups() {
 }
 
 fn back_stops_at_a_dialog_that_cannot_be_dismissed() {
-    // C++'s back_stops_at_a_dialog_that_cannot_be_dismissed.
     let backs = Rc::new(std::cell::Cell::new(0));
     let b = backs.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -504,7 +498,7 @@ fn back_stops_at_a_dialog_that_cannot_be_dismissed() {
 }
 
 fn a_dialog_without_the_platform_width_gives_its_content_the_window() {
-    // C++'s a_full_screen_popup_gives_its_content_the_window as Compose's Dialog without the platform's width:
+    // As Compose's Dialog without the platform's width:
     // its content gets the window (Compose's: within it, centered; a content filling it fills the window).
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(|| {
@@ -526,7 +520,7 @@ fn a_dialog_without_the_platform_width_gives_its_content_the_window() {
 }
 
 fn popups_come_and_go_with_their_anchors() {
-    // C++'s nodes_holding_popups_are_counted: a popup shown is an overlay of the host; hidden, or its node gone,
+    // A popup shown is an overlay of the host; hidden, or its node gone,
     // it no longer is.
     let shown = mutable_state_of(true);
     let s = shown.clone();
@@ -554,7 +548,6 @@ fn popups_come_and_go_with_their_anchors() {
 }
 
 fn back_handlers_in_a_popup_come_before_it_closes() {
-    // C++'s back_handlers_in_a_popup_come_before_it_closes.
     let log = new_log();
     let open = mutable_state_of(true);
     let inner = mutable_state_of(true);
@@ -929,7 +922,6 @@ fn a_focusable_popup_eats_the_press_outside_and_closes_on_an_unused_escape() {
 // The host
 
 fn frame_times_fall_on_the_displays_beat() {
-    // C++'s frame_times_fall_on_the_displays_beat.
     use kompoz_ui::host::frame_time_on_beat;
     assert_eq!(frame_time_on_beat(None, 1000, 100), 1000); // the first: now
     assert_eq!(frame_time_on_beat(Some(1000), 1090, 100), 1100); // started a little early in its period
@@ -941,7 +933,7 @@ fn frame_times_fall_on_the_displays_beat() {
 }
 
 fn run_on_ui_thread_from_background() {
-    // C++'s run_on_ui_thread_from_background, through the host's handle.
+    // Through the host's handle.
     let value = mutable_state_of(0);
     let v = value.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || Text(format!("v={}", v.get()))));

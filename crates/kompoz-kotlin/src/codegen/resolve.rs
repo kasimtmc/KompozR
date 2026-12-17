@@ -913,7 +913,7 @@ fn param_of_item(p: &'static index::Param) -> PInfo {
 }
 
 /// The index's items of a Kotlin name, `Composition…` (`compositionLocalOf` too) also found as KompozR's
-/// `Kompozition…` (pasted Compose code), and the C++ Kompoz's `Subkompoz…` (`SubkompozLayout`, `subkompoz`) as
+/// `Kompozition…` (pasted Compose code), and the `Subkompoz…` spelling (`SubkompozLayout`, `subkompoz`) as
 /// Compose's `Subcompose…`.
 pub(crate) fn lookup(kotlin: &str) -> &'static [Item] {
     let found = index::lookup(kotlin);

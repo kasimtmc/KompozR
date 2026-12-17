@@ -1,7 +1,7 @@
 //! A table of rows under a header of columns — orders, files, people. Compose has none; this is compose-data-table's
 //! API (Sean Proctor's, after Flutter's DataTable), with what big tables need on top: rows composed as they come into
 //! view, a header that stays as they scroll, columns frozen at the start as the rest scrolls sideways, columns the
-//! user widens by dragging their header's edge, sorting from the header. The C++ Kompoz's port (stage 16 C2):
+//! user widens by dragging their header's edge, sorting from the header. KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! DataTable(
@@ -200,8 +200,7 @@ impl DataTableState {
     }
 }
 
-/// Saved as its rows' scroll, its sideways scroll and the widths the user gave (the C++ Kompoz's
-/// `Saver<DataTableState>`).
+/// Saved as its rows' scroll, its sideways scroll and the widths the user gave.
 impl Saveable for DataTableState {
     fn save(&self) -> SavedValue {
         SavedValue::list([

@@ -1,7 +1,7 @@
 //! The semantics tests: the properties and actions and how they merge and combine, merging, clearing and hiding,
-//! fake nodes, the reading order, the change listeners, and what accessibility sees and does (the C++ Kompoz's
-//! semantics tests without Material: clickables, toggleables and selectables for its buttons, switches, checkboxes
-//! and radio buttons, semantics modifiers for its icons). Numbers in px.
+//! fake nodes, the reading order, the change listeners, and what accessibility sees and does (without Material:
+//! clickables, toggleables and selectables for buttons, switches, checkboxes and radio buttons, semantics
+//! modifiers for icons). Numbers in px.
 
 #![allow(non_snake_case)]
 
@@ -36,10 +36,10 @@ fn Button(clicks: Rc<Cell<i32>>, content: impl FnOnce()) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Ported from C++
+// The basics
 
 fn semantics_set_on_a_receiver() {
-    // C++'s semantics_set_on_a_receiver: semantics { }, semantics(mergeDescendants = true) { },
+    // semantics { }, semantics(mergeDescendants = true) { },
     // clearAndSetSemantics { }.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {
         Column(
@@ -73,7 +73,7 @@ fn semantics_set_on_a_receiver() {
 }
 
 fn semantics_merge_clear_and_hide() {
-    // C++'s semantics_merge_clear_and_hide: semantics boxes for its icons, clickables for its buttons.
+    // Semantics boxes for the icons, clickables for the buttons.
     let clicks = Rc::new(Cell::new(0));
     let c1 = clicks.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -168,7 +168,6 @@ fn semantics_merge_clear_and_hide() {
 }
 
 fn selectable_groups_are_told_to_accessibility() {
-    // C++'s selectable_groups_are_told_to_accessibility.
     let chosen = mutable_state_of(1);
     let ch = chosen.clone();
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
@@ -203,9 +202,8 @@ fn selectable_groups_are_told_to_accessibility() {
 }
 
 fn semantics_ranges_live_regions_custom_actions_and_order() {
-    // C++'s semantics_ranges_live_regions_custom_actions_and_order without its Material slider and progress
-    // indicators: a live region, custom actions (the latest composition's called), two semantics on one node,
-    // traversal order.
+    // Without a Material slider and progress indicators: a live region, custom actions (the latest composition's
+    // called), two semantics on one node, traversal order.
     let said = Rc::new(RefCell::new(Vec::new()));
     let round = mutable_state_of(0);
     let (s, r) = (said.clone(), round.clone());
@@ -306,8 +304,8 @@ fn semantics_ranges_live_regions_custom_actions_and_order() {
 }
 
 fn semantics_tree_merges_buttons_and_performs_actions() {
-    // C++'s semantics_tree_merges_buttons_and_performs_actions without Material: a clickable for its button, a
-    // toggleable for its checkbox, a heading, and a dialog that makes the tree its own.
+    // Without Material: a clickable for a button, a toggleable for a checkbox, a heading, and a dialog that makes the
+    // tree its own.
     let clicks = Rc::new(Cell::new(0));
     let checked = mutable_state_of(true);
     let dialog = mutable_state_of(false);
@@ -357,7 +355,7 @@ fn semantics_tree_merges_buttons_and_performs_actions() {
 }
 
 fn semantics_tree_has_the_keyboard_focus() {
-    // C++'s semantics_tree_has_the_keyboard_focus with clickables for its buttons (no Material): the keyboard
+    // With clickables for buttons (no Material): the keyboard
     // focus is in the tree wherever Tab took it (a clickable takes it in keyboard mode), and Focus puts it on what
     // can take it.
     let rule = KompozTestRule::new(kompozable_lambda!(|| {

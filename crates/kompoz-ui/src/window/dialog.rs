@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 /// What a dialog does (Compose's DialogProperties): whether back or a press outside its content dismisses it,
 /// whether its content is kept the platform's way from the window's edges (48 dp at the sides, 24 at the top and
-/// bottom, as C++'s), whether it keeps clear of the system bars (Android's `decorFitsSystemWindows`).
+/// bottom), whether it keeps clear of the system bars (Android's `decorFitsSystemWindows`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct DialogProperties {
     pub dismiss_on_back_press: bool,
@@ -52,7 +52,7 @@ pub fn DialogProperties(
     }
 }
 
-/// The platform's margins of a dialog's content (C++'s): at the sides, at the top and bottom.
+/// The platform's margins of a dialog's content: at the sides, at the top and bottom.
 const PLATFORM_MARGIN_X: Dp = Dp(48.0);
 const PLATFORM_MARGIN_Y: Dp = Dp(24.0);
 

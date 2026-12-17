@@ -1,6 +1,6 @@
 //! Two panes side by side (or one over the other) with a splitter between them that the user drags to share the
 //! room — a file tree and an editor, a list and its details. Compose has none; this is Compose Multiplatform's
-//! SplitPane (org.jetbrains.compose.splitpane), the C++ Kompoz's port (stage 16 C2):
+//! SplitPane (org.jetbrains.compose.splitpane), KompozR's port (stage 16 C2):
 //!
 //! ```text
 //! val state = rememberSplitPaneState(initialPositionPercentage = 0.3f)
@@ -17,7 +17,7 @@
 //! The splitter's place is `position_percentage` of the way between where the first pane is at its `min_size` and
 //! where the second one is at its own (0: the first at its least). Without `splitter { }` it is a 1 dp line (the
 //! scheme's `outline_variant`) with a handle over it as wide as the pointer needs (8 dp for a mouse, 24 for a
-//! finger). The handle (`Modifier.mark_as_handle()`) is dragged; KompozR's (the C++ Kompoz's), it also takes the
+//! finger). The handle (`Modifier.mark_as_handle()`) is dragged; KompozR's, it also takes the
 //! keyboard focus (the arrow keys along the split move it 16 dp, with Shift 64, Home and End to the ends) and is a
 //! slider to accessibility services (its place, set from them). Right to left, a horizontal one has its first pane
 //! at the right.
@@ -128,7 +128,7 @@ impl SplitPaneState {
     }
 }
 
-/// Saved as its place and whether it moves (the C++ Kompoz's `Saver<SplitPaneState>`).
+/// Saved as its place and whether it moves.
 impl Saveable for SplitPaneState {
     fn save(&self) -> SavedValue {
         SavedValue::list([

@@ -1,11 +1,10 @@
-//! Images, shaders, meshes and bitmaps (the C++ Kompoz's imagesAreSampledAsAsked, shadersPaintAsTheyAre,
-//! meshesDrawAsSkiaDoes, bitmapsAreDrawnIntoAsAndroidDoes and vectorsDrawAsCompose), each against a model worked out
+//! Images, shaders, meshes and bitmaps, each against a model worked out
 //! on the CPU: images sampled as their FilterQuality says, shaders as Shader::color_at says, meshes as Skia fills
 //! them, bitmaps drawn into as Android draws into them. (The images scene is compared with its picture in scenes.)
 //!
 //! What draws into bitmaps is a renderer of its own on the one device, shared (`Rc<RefCell<Renderer>>`) with the
 //! [`RendererBitmaps`] set as kompoz-ui's bitmap renderer: a canvas over a bitmap going while a frame is drawn finds
-//! the renderer busy, and what it drew waits in it (as C++'s BitmapHook does it `inFrame`).
+//! the renderer busy, and what it drew waits in it.
 
 use crate::exact::{none, worst_against};
 use crate::harness::{Gpu, Pixels, near, render_by};
@@ -25,7 +24,7 @@ use kompoz_ui::graphics_context::{ClipOp, CornerRadii, GraphicsContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// A picture of floats, premultiplied RGBA (C++'s Image).
+/// A picture of floats, premultiplied RGBA.
 struct Image {
     w: i32,
     rgba: Vec<f32>,
@@ -43,7 +42,7 @@ impl Image {
     }
 }
 
-/// The picture over white, 8 bits a channel (C++'s overWhite).
+/// The picture over white, 8 bits a channel.
 fn over_white(image: &Image) -> Pixels {
     let mut rgba = vec![0u8; (image.w * image.h * 4) as usize];
     for (o, q) in rgba.as_chunks_mut::<4>().0.iter_mut().zip(image.rgba.as_chunks::<4>().0) {
@@ -487,8 +486,8 @@ struct MeshCase {
 /// the texture coordinate and color where the pixel is in the mesh's own plane (through the transform taken back: in
 /// perspective too). Pixel middles within a sixteenth of a pixel of an edge are left out (either side is right).
 ///
-/// (Compose's Vertices always have texture coordinates and colors: C++'s meshes without colors have transparent ones
-/// here, which SrcOver leaves the paint as it is; C++'s at 2 px a dp are drawn through a canvas scaled twice.)
+/// (Compose's Vertices always have texture coordinates and colors: meshes without colors have transparent ones here,
+/// which SrcOver leaves the paint as it is; those at 2 px a dp are drawn through a canvas scaled twice.)
 pub fn meshes_draw_as_skia_does(g: &mut Gpu) {
     let n = 64;
     let tile = tile();
@@ -778,9 +777,7 @@ fn compare(what: &str, b: &ImageBitmap, want: impl Fn(i32, i32) -> [i32; 4], tol
 /// for), drawn into again over what it holds, drawn on the screen before and after in one frame (each time as it
 /// was); F16 finer than 8 bits; Alpha8 its alpha alone (kept as a texture too), and drawn in a paint's color; Rgb565
 /// and one without alpha over black, opaque, Rgb565 in 5, 6 and 5 bits.
-///
-/// (C++ also drew the Argb8888 one with its renderer at 2.625 px a dp, a unit a pixel still: KompozR's renderer is
-/// in px, a bitmap drawn into always a unit a pixel.)
+/// (The renderer is in px: a bitmap drawn into is always a unit a pixel.)
 pub fn bitmaps_are_drawn_into_as_android_does(g: &mut Gpu) {
     let bitmaps = Bitmaps::new(g);
     let n = 48;
@@ -799,7 +796,7 @@ pub fn bitmaps_are_drawn_into_as_android_does(g: &mut Gpu) {
         c.draw_line(Offset::new(2.0, 44.0), Offset::new(46.0, 38.0), &line);
     };
     // What the scene makes on a clear target of its own: straight ARGB, as read_pixels gives it. (By the renderer
-    // that draws into the bitmaps, as C++'s: its paths' coverage kept, the same pixels' coverage alike to the bit,
+    // that draws into the bitmaps: its paths' coverage kept, the same pixels' coverage alike to the bit,
     // where an edge pixel's alpha 1/255 apart is far apart once divided out.)
     let direct = bitmaps.render(n, n, ClearColor::TRANSPARENT, |ctx| scene(&mut Canvas::new(ctx, Offset::Zero)));
     let straight = |x: i32, y: i32| {

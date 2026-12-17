@@ -1,9 +1,9 @@
 //! COLR colour glyphs painted on the CPU through skrifa's paint callbacks.
 //!
-//! A COLR version 0 glyph is painted as FreeType painted it for the C++ Kompoz (FT_LOAD_COLOR): each layer's
+//! A COLR version 0 glyph is painted as FreeType paints it (FT_LOAD_COLOR): each layer's
 //! outline hinted as FT_LOAD_DEFAULT hints it and rendered to coverage in its own box, the layers blended in that
 //! order into premultiplied 8-bit pixels with FreeType's integer arithmetic (tt_face_colr_blend_layer), the box
-//! growing to hold each; then made straight as C++ made it. A version 1 glyph's paint graph is painted into
+//! growing to hold each; then made straight. A version 1 glyph's paint graph is painted into
 //! premultiplied floating point layers over its clip box (or the box of what it paints): transforms, clips to glyph
 //! outlines and boxes (coverage from the same rasterizer), solid fills and linear, radial and sweep gradients with
 //! their extend modes, layers composited by each of COLR's composite modes.
@@ -198,7 +198,7 @@ impl Canvas8 {
         }
     }
 
-    /// Its pixels made straight as C++ made FreeType's (each colour over the alpha as a fraction, cut down to a
+    /// Its pixels made straight (each colour over the alpha as a fraction, cut down to a
     /// byte); None when it has none.
     fn straight(&self) -> Option<ColorImage> {
         if self.width == 0 || self.height == 0 {

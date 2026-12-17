@@ -1,10 +1,10 @@
-//! The glyph cache (the C++ Kompoz's FontSystem::layout and its glyph maps): a [`TextDraw`]'s glyphs as quads on
+//! The glyph cache: a [`TextDraw`]'s glyphs as quads on
 //! the atlas, each glyph rasterized once per face, size and style, put on the atlas and drawn from there until the
 //! page it is on is cleared (then rasterized again when drawn).
 //!
 //! A glyph run's font is read back from the [`FontRegistry`] by its [`FontId`] and set to the run's variation
-//! coordinates; its glyphs are drawn at a whole number of pixels (`round(size · scale)`, as C++'s FreeType size), at
-//! their positions rounded to whole pixels (no subpixel positioning: C++'s `round(x + glyph.x)`) and light hinted for
+//! coordinates; its glyphs are drawn at a whole number of pixels (`round(size · scale)`, FreeType's size), at
+//! their positions rounded to whole pixels (no subpixel positioning: `round(x + glyph.x)`) and light hinted for
 //! still text, at a quarter of a pixel and unhinted for text that moves (the run's TextMotion), outline glyphs in the
 //! text's style, colour glyphs (COLR, bitmaps) as their fonts colour them.
 
@@ -57,12 +57,12 @@ impl GlyphQuad {
     }
 }
 
-/// How a [`TextDraw`]'s glyphs are asked for (C++'s TextSource::layout arguments): where its baseline origin is
+/// How a [`TextDraw`]'s glyphs are asked for: where its baseline origin is
 /// drawn (px of the target; the text's glyphs are placed from there); how many times bigger than that it is laid
-/// out (C++'s textScale under an enlarging transform: sizes, positions, stroke widths and blur are that much bigger,
+/// out (under an enlarging transform: sizes, positions, stroke widths and blur are that much bigger,
 /// and the quads are in that bigger space); a text shadow (only the glyphs that take a colour, blurred by this
 /// radius, px where drawn); the colour of a COLR glyph's foreground (palette index 0xFFFF, straight sRGB: the text's
-/// colour where it has one; FreeType's opaque black, which C++ drew with, otherwise).
+/// colour where it has one; FreeType's opaque black otherwise).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct GlyphRequest {
     pub origin: Offset,
@@ -216,7 +216,7 @@ impl Face {
     /// Glyph `glyph` rasterized as `spec` asks: an outline glyph (`kind` Outline) at its size, light hinted or not,
     /// moved its subpixel offset across, in its style, blurred for a shadow; a colour glyph as its font colours it
     /// (palette index 0xFFFF as the foreground), on whole pixels, never blurred: a shadow with a blur has none of a
-    /// colour font's glyphs, as C++'s had none. None when it draws nothing. Also whether it used the foreground.
+    /// colour font's glyphs. None when it draws nothing. Also whether it used the foreground.
     pub fn rasterize(&mut self, kind: GlyphColorKind, glyph: u32, spec: &GlyphSpec) -> (Option<GlyphImage>, bool) {
         let coverage = |c: Coverage| (!c.is_empty()).then_some(GlyphImage::Coverage(c));
         let px = spec.px;
@@ -255,7 +255,7 @@ impl Face {
         }
     }
 
-    /// A colour font's glyph without colours of its own: its outline as FreeType's FT_LOAD_COLOR drew it for C++
+    /// A colour font's glyph without colours of its own: its outline as FreeType's FT_LOAD_COLOR draws it
     /// (default hinting, no style), as coverage.
     fn plain(&mut self, glyph: u32, px: u32) -> Option<GlyphImage> {
         let outline = self.outline(px, Hinting::Normal, glyph)?;
@@ -417,7 +417,7 @@ impl GlyphCache {
         &mut self.atlas
     }
 
-    /// How many glyphs were rasterized so far (C++'s KOMPOZ_PROFILE count).
+    /// How many glyphs were rasterized so far (KOMPOZ_PROFILE's count).
     pub fn rasterized(&self) -> usize {
         self.rasterized
     }
@@ -457,9 +457,9 @@ impl GlyphCache {
     ///
     /// Each run is drawn at `round(size · scale)` px; its glyphs' origins at `origin · scale + glyph · scale` (laid
     /// out bigger or smaller than drawn, `glyph · round(size · scale) / size`: at the size it is rasterized at, as
-    /// C++ shaped it again there), rounded to whole pixels (C++'s, for text that is still: Compose's TextMotion.Static), or to a quarter of a
-    /// pixel across with the glyph rasterized that far into its pixel and unhinted (TextMotion.Animated: subpixel
-    /// positions, linear); colour glyphs on whole pixels either way. A stroke's width is whole pixels
+    /// if shaped again there), rounded to whole pixels (for text that is still: Compose's TextMotion.Static), or to a
+    /// quarter of a pixel across with the glyph rasterized that far into its pixel and unhinted (TextMotion.Animated:
+    /// subpixel positions, linear); colour glyphs on whole pixels either way. A stroke's width is whole pixels
     /// (`round(width · scale)`, at least one), a shadow's blur too (`round(radius · scale)`).
     pub fn layout(&mut self, text: &TextDraw, request: &GlyphRequest, out: &mut Vec<GlyphQuad>) {
         let k = if request.scale > 0.0 && request.scale.is_finite() { request.scale } else { 1.0 };
@@ -517,7 +517,7 @@ impl GlyphCache {
             foreground: request.foreground,
         };
         // Text laid out bigger (or smaller) than drawn is laid out at the whole size its glyphs are rasterized at, as
-        // C++ shaped it again at that size: its glyphs apart as that size's advances put them (glyph and advance in
+        // if shaped again at that size: its glyphs apart as that size's advances put them (glyph and advance in
         // proportion), not the drawn size's times k. Drawn as it is, as it was laid out.
         let at = if k != 1.0 && run.size > 0.0 { spec.px as f32 / run.size } else { k };
         for g in &run.glyphs {

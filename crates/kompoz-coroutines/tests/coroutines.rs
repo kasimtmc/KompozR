@@ -1,5 +1,5 @@
 //! The coroutines' tests: launching, jobs, scopes, timeouts, background work, flows, channels and their place in
-//! the composition (the C++ Kompoz's coroutine, flow and channel tests).
+//! the composition.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 

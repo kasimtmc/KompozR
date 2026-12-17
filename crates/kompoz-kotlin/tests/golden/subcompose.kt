@@ -1,4 +1,4 @@
-// SubcomposeLayout: the C++ Kompoz's spelling (SubkompozLayout, subkompoz) found as Compose's, a slot's content
+// SubcomposeLayout: the Subkompoz spelling (SubkompozLayout, subkompoz) found as Compose's, a slot's content
 // keeping the measure scope it uses (a clone of it, not the reference), Int.toDp() as Density's to_dp of a float;
 // BoxWithConstraints' scope members read as its getters.
 

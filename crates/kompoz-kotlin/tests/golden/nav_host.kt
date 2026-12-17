@@ -1,5 +1,5 @@
-// The NavHost as Compose writes it (navigation-compose 2.10): the C++ Kompoz's Navigator
-// (kompozable_tests.cpp `navigation_as_compose_writes_it`: NavHost by name with a graph builder, typed routes,
+// The NavHost as Compose writes it (navigation-compose 2.10): a Navigator
+// (`navigation_as_compose_writes_it`: NavHost by name with a graph builder, typed routes,
 // navigate with its options block, the back stack entry's destination, a nested graph, a deep link, the host's
 // transitions, BackHandler and combinedClickable by name) and AppShellForms (`app_shell_as_compose_writes_it`:
 // destination.hierarchy.any { it.hasRoute<T>() }, navOptions { popUpTo<T> { saveState = true } }, kompozable<T>(deepLinks
@@ -15,7 +15,7 @@
 
 package com.example.navigation.compose.samples
 
-// ---- the C++ Kompoz's Navigator -----------------------------------------------------------------------------------
+// ---- Navigator ----------------------------------------------------------------------------------------------------
 
 @Serializable
 data class Detail(val id: Int, val tab: String? = null)
@@ -59,7 +59,7 @@ fun NavigatorApp(onController: (NavHostController) -> Unit) {
     Navigator(nav)
 }
 
-// ---- the C++ Kompoz's AppShellForms --------------------------------------------------------------------------------
+// ---- AppShellForms --------------------------------------------------------------------------------------------------
 
 @Serializable
 object Shell

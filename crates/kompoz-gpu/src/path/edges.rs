@@ -1,4 +1,4 @@
-//! The edges of polygons, what the coverage pass draws (C++'s appendEdges).
+//! The edges of polygons, what the coverage pass draws.
 
 use kompoz_graphics::Contour;
 

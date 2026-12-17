@@ -1,5 +1,5 @@
-//! `cargo xtask wayland [--check]`: the Wayland protocols KompozR speaks (their XML, as C++ Kompoz's
-//! scripts/wayland-protocols.sh took them: crates/kompoz-platform/src/linux/wayland/protocols/*.xml) turned into Rust
+//! `cargo xtask wayland [--check]`: the Wayland protocols KompozR speaks (their XML:
+//! crates/kompoz-platform/src/linux/wayland/protocols/*.xml) turned into Rust
 //! over the platform's own libwayland binding (`linux::wayland::ffi`), into files that are committed
 //! (crates/kompoz-platform/src/linux/wayland/generated/): building KompozR needs no generator, only changing a
 //! protocol does. What wayland-scanner's `client-header` and `private-code` are to C, for each protocol:

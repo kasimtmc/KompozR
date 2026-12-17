@@ -1,4 +1,4 @@
-//! Compose Unstyled's Disclosure: the C++ Kompoz's test by name (kompoz_tests_more.cpp).
+//! Compose Unstyled's Disclosure: its test.
 
 #![allow(non_snake_case)]
 

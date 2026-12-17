@@ -1,6 +1,6 @@
 //! Text styles: span, paragraph and text styles merged, resolved, lerped, copied and compared as Compose's; what
 //! they hold (alignments, directions, indents, line heights, line breaking, decorations, shifts, transforms); the
-//! style a run is drawn in (the resolution part of the C++ Kompoz's text_sizes_in_em_are_shares_of_a_font_size).
+//! style a run is drawn in (text sizes in em as shares of a font size).
 
 use kompoz_graphics::*;
 use kompoz_runtime::kompozable_block;
@@ -314,8 +314,7 @@ fn style_values_are_composes() {
     assert_eq!((p.width, p.placeholder_vertical_align), (2.em(), PlaceholderVerticalAlign::TextCenter));
 }
 
-/// The style a run is drawn in (the resolution part of the C++ Kompoz's text_sizes_in_em_are_shares_of_a_font_size,
-/// its 16 sp default and its ProvideTextStyle aside).
+/// The style a run is drawn in (text sizes in em as shares of a font size, resolved).
 #[test]
 fn text_sizes_in_em_are_shares_of_a_font_size() {
     let d = Density::default();
@@ -336,7 +335,7 @@ fn text_sizes_in_em_are_shares_of_a_font_size() {
     // Nested em sizes compound (as Android's relative size spans).
     assert!(near(TextRunStyle::resolve(&twenty, &[&small, &small], d).font_size, 5.0));
     // A text style merged over another takes its size as given: an em one is of the default 14 sp then (Compose's
-    // merge; C++ resolved it against the style around it, 30 here).
+    // merge).
     let merged = twenty.merge(&TextStyle { font_size: 1.5.em(), ..TextStyle::Default });
     assert!(near(TextRunStyle::resolve(&merged, &[], d).font_size, 21.0));
     // Sizes in px follow the font scale.

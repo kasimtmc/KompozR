@@ -37,7 +37,6 @@ fn near(a: f32, b: f32) -> bool {
 }
 
 fn on_layout_rect_changed_debounces_and_throttles() {
-    // C++'s on_layout_rect_changed_debounces_and_throttles.
     let told: Rc<RefCell<Vec<Told>>> = Rc::new(RefCell::new(Vec::new()));
     let shown = mutable_state_of(true);
     let scroll = ScrollState::new(0);
@@ -111,7 +110,6 @@ fn on_layout_rect_changed_debounces_and_throttles() {
 }
 
 fn visibility_is_told_as_nodes_come_and_go() {
-    // C++'s visibility_is_told_as_nodes_come_and_go.
     let log: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let (shown, placed) = (mutable_state_of(true), mutable_state_of(true));
     let (scroll, inner) = (ScrollState::new(0), ScrollState::new(0));

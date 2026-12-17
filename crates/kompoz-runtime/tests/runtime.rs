@@ -1,5 +1,5 @@
 //! The runtime's tests: composition, recomposition, remember, effects, locals, derived states, collections,
-//! movable content (the C++ Kompoz's runtime tests, with test nodes in place of its layout nodes).
+//! movable content (with test nodes in place of layout nodes).
 
 #![allow(non_snake_case, non_upper_case_globals)]
 

@@ -115,14 +115,14 @@ struct BitmapData {
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-/// What reads back the pixels of a bitmap that only a renderer has (C++'s BitmapRenderer::readBack, set by kompoz-ui's
+/// What reads back the pixels of a bitmap that only a renderer has (set by kompoz-ui's
 /// bitmap renderer): asked on the thread that reads them, where it reaches the renderer only on the one the renderer
 /// is set on.
 static READ_BACK: RwLock<Option<fn(&ImageBitmap)>> = RwLock::new(None);
 
 /// Sets what reads back the pixels of a bitmap only a renderer has, when they are read
 /// ([`ImageBitmap::pixels`], [`ImageBitmap::floats`] and what reads through them); none: nothing does (the CPU copy is
-/// read as it is). Kompoz-ui's bitmap renderer sets it.
+/// read as it is). kompoz-ui's bitmap renderer sets it.
 #[doc(hidden)]
 pub fn set_bitmap_read_back(read_back: Option<fn(&ImageBitmap)>) {
     *READ_BACK.write().unwrap_or_else(|e| e.into_inner()) = read_back;
@@ -413,7 +413,7 @@ impl ImageBitmap {
         self.lock().floats.clone()
     }
 
-    /// Its pixels read back from the renderer where only it has them (C++'s ImageBitmap::pixels).
+    /// Its pixels read back from the renderer where only it has them.
     fn read_back(&self) {
         if self.pixels_current() {
             return;

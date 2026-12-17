@@ -1,5 +1,5 @@
 // Notes, as FileKit's README writes an app: a text opened from a file, saved to one, a folder's files counted
-// (the C++ Kompoz's kompozable test Notes, in Kotlin's syntax).
+// (in Kotlin's syntax).
 
 @Kompozable
 fun Notes() {

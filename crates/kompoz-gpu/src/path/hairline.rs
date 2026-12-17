@@ -1,4 +1,4 @@
-//! A hairline not anti-aliased, as Skia draws one (C++'s aliasedHairline).
+//! A hairline not anti-aliased, as Skia draws one.
 
 use kompoz_graphics::{Contour, Offset, StrokeCap};
 

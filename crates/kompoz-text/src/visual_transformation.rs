@@ -260,7 +260,7 @@ impl MapOffsets for MaskMapping {
     }
 }
 
-/// A mask's visual transformation (KompozR's own, as the C++ Kompoz's: Compose has none, apps write this one
+/// A mask's visual transformation (KompozR's own: Compose has none, apps write this one
 /// themselves): the text typed shown in `mask`'s places — each `mask_char` in it a place for one character typed —
 /// with the mask's own characters between them, as far as the text goes (none after the last character typed), and
 /// the characters beyond its places after it as they are. The caret steps over what the mask adds: an offset in its

@@ -1,5 +1,5 @@
 //! Colors, color spaces, HCT, palettes, dynamic schemes and a picture's colors: Compose's ColorSpaceTest's and
-//! ColorTest's numbers (as Kompoz's tests have them), Material Color Utilities' and Android's.
+//! ColorTest's numbers, Material Color Utilities' and Android's.
 
 // (Compose's numbers as its tests write them.)
 #![allow(clippy::excessive_precision)]
@@ -827,7 +827,7 @@ fn colors_animate_in_oklab_as_composes_vector_converter() {
     assert!(to_p3.color_space().equals(&ColorSpaces::DisplayP3));
 }
 
-// ---- HCT, palettes and a picture's colors (Kompoz's tests) --------------------------------------------------------
+// ---- HCT, palettes and a picture's colors ---------------------------------------------------------------------------
 
 #[test]
 fn hct_matches_material_color_utilities() {

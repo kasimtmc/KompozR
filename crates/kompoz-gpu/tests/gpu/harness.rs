@@ -1,7 +1,7 @@
 //! What the GPU tests draw with: a device made without a window (drawing only into textures), shared by the tests
 //! and the renderers drawing on it; the device tests' pipelines (tests/gpu/shaders: quads of a color, or of a
-//! texture); and `render`, which draws a scene with the renderer into a new target and reads it back, as the C++
-//! Kompoz's `Gpu` does (`render_quads` the same with the test pipelines).
+//! texture); and `render`, which draws a scene with the renderer into a new target and reads it back
+//! (`render_quads` the same with the test pipelines).
 
 use kompoz_gpu::Renderer;
 use kompoz_gpu::device::{
@@ -324,7 +324,7 @@ pub fn read_now(device: &mut dyn Device, texture: TextureId, region: IRect) -> V
     pixels.take()
 }
 
-/// The one device, shared by the tests and the renderers drawing on it (as C++'s tests hand a renderer a `Device&`).
+/// The one device, shared by the tests and the renderers drawing on it.
 #[derive(Clone)]
 pub struct SharedDevice(Rc<RefCell<Box<dyn Device>>>);
 
@@ -340,7 +340,7 @@ impl Device for SharedDevice {
 }
 
 /// A device passing all to the shared one, watched: what it refuses (a variant of the shader, as an Adreno 6xx's
-/// Vulkan compiler couldn't make one) and the coverage masks (R16F textures) it made (C++'s WatchedDevice).
+/// Vulkan compiler couldn't make one) and the coverage masks (R16F textures) it made.
 pub struct WatchedDevice {
     device: SharedDevice,
     refuse_variants: bool,
@@ -373,7 +373,7 @@ impl Device for WatchedDevice {
 }
 
 /// `draw` with `renderer` into a new w x h target, cleared to `clear`, in a frame of its own; read back
-/// (premultiplied). C++'s renderBy.
+/// (premultiplied).
 pub fn render_by(
     renderer: &mut Renderer,
     w: i32,
@@ -422,7 +422,7 @@ impl Gpu {
     }
 
     /// `draw` with the renderer on a w x h px target (cleared white), in a frame of its own, read back
-    /// (premultiplied): C++'s `Gpu::render` (its px per dp the scene's own: `dp`).
+    /// (premultiplied); its px per dp the scene's own (`dp`).
     pub fn render(&mut self, w: i32, h: i32, draw: impl FnOnce(&mut Renderer)) -> Pixels {
         render_by(&mut self.renderer, w, h, draw, ClearColor::WHITE)
     }

@@ -1,4 +1,4 @@
-//! Compose Unstyled's components (com.composables.core), the C++ Kompoz's port of them (stage 16 C1): components
+//! Compose Unstyled's components (com.composables.core), KompozR's port of them (stage 16 C1): components
 //! that do what they do and leave the look to the app. Compose has none of them.
 //!
 //! [`Disclosure`]: a part of the screen that opens and closes (an accordion's section, "show details"):
