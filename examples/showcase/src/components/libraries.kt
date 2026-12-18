@@ -269,9 +269,11 @@ fun ColorPickerSection() {
 // permission asked there), what it read shown.
 @Kompozable
 fun QrCodeSection() {
-    var text by remember { mutableStateOf("KompozR ile QR kodu") }
+    // Saveable: the section is an item of the screen's LazyColumn, so what was typed and read outlives scrolling it
+    // out of view and back (a plain remember is dropped with the item).
+    var text by rememberSaveable { mutableStateOf("KompozR ile QR kodu") }
     var scanning by remember { mutableStateOf(false) }
-    var read by remember { mutableStateOf("") }
+    var read by rememberSaveable { mutableStateOf("") }
     val ink = MaterialTheme.colorScheme.primary
     val painter = rememberQrCodePainter(text) {
         shapes {
