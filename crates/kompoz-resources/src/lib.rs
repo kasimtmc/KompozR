@@ -4,6 +4,9 @@
 //! the [`kompoz_resources!`] macro generates (CMP's build generates its `Res` class the same way, at build time),
 //! each resource picked for the environment: the UI language (and region), the theme, the screen density.
 //!
+//! Some of these APIs are experimental in Compose Multiplatform (`@ExperimentalResourceApi`); in KompozR they need no
+//! opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
+//!
 //! ```ignore
 //! kompoz_resources::kompoz_resources!(); // `Res`, of this crate's kompozResources/
 //!

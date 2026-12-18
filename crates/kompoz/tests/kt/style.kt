@@ -27,7 +27,6 @@ val CardHover: Style = Style {
     }
 }
 
-@OptIn(ExperimentalFoundationStyleApi::class)
 @Kompozable
 fun StyledCard(modifier: Modifier = Modifier, style: Style = Style) {
     val interactionSource = remember { MutableInteractionSource() }

@@ -13,7 +13,6 @@ import plyg.kompozr.foundation.Box
 import plyg.kompozr.foundation.Row
 import plyg.kompozr.foundation.fillMaxWidth
 import plyg.kompozr.lifecycle.LocalActivity
-import plyg.kompozr.material3.ExperimentalMaterial3WindowSizeClassApi
 import plyg.kompozr.material3.Text
 import plyg.kompozr.material3.WindowWidthSizeClass
 import plyg.kompozr.material3.calculateWindowSizeClass
@@ -30,7 +29,6 @@ object ListDetailNavDisplay {
     fun isSupportingPane(value: Boolean) = mapOf(IS_SUPPORTING_PANE to value)
 }
 
-@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Kompozable
 fun <T : Any> ListDetailNavDisplay(
     backstack: List<T>,

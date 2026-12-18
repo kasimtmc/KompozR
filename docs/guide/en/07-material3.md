@@ -19,7 +19,6 @@ import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.Modifier
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun NotesScreen() {
     val snackbars = remember { SnackbarHostState() }
@@ -47,6 +46,8 @@ fun NotesScreen() {
 ```
 
 In Rust, `Icon` takes a painter; Kotlin's `Icon(imageVector, …)` overload is `VectorIcon`. A coroutine launched from a click takes clones of what it uses (`async move`), since `launch` isn't a composable call.
+
+`TopAppBar` is experimental in Compose, which asks for `@OptIn(ExperimentalMaterial3Api::class)`; KompozR has no opt-in annotations, so it is used as it is (a ported `@OptIn` is accepted and ignored: [The Kotlin syntax](14-kotlin-syntax.md)).
 
 <!-- example: rs/material3/scaffold.rs -->
 ```rust

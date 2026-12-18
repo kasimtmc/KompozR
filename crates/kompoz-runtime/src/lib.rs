@@ -5,6 +5,10 @@
 //! compositions (deactivated, then composed again reusing their nodes), and compositions composed a piece at a time
 //! ([`PausedComposition`]).
 //!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalComposeApi`,
+//! `@ExperimentalComposeRuntimeApi`); in KompozR they need no opt-in: KompozR has no opt-in markers, and the Kotlin
+//! syntax accepts and ignores a ported `@OptIn(…)`.
+//!
 //! It knows nothing of layout or drawing: what composables emit is a [`Node`] the UI layer defines, and a host
 //! drives a [`Composition`] frame by frame (its child compositions with it).
 //!

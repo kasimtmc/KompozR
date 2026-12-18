@@ -8,8 +8,6 @@
 // (androidMain's composition local) to decide whether the dial fits: KompozR's LocalConfiguration is on every
 // platform, the activity's configuration on Android, the window's elsewhere (its height in dp).
 
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale

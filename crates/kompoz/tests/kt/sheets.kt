@@ -1,7 +1,6 @@
 // Material's bottom sheets as Compose's samples write them (material3 1.6's BottomSheetSamples.kt and
 // DragHandleSamples.kt).
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Preview
 @Kompozable
@@ -50,7 +49,6 @@ fun ManualModalBottomSheetSample() {
 
 @Preview
 @Sampled
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun ModalBottomSheetSample() {
     var openBottomSheet by rememberSaveable { mutableStateOf(false) }
@@ -140,7 +138,6 @@ fun ModalBottomSheetSample() {
 
 @Preview
 @Sampled
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun SimpleBottomSheetScaffoldSample() {
     val scope = rememberCoroutineScope()
@@ -178,7 +175,6 @@ fun SimpleBottomSheetScaffoldSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable

@@ -580,7 +580,6 @@ fun AnimatedNav() {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Kompozable
 fun SharedElementAnimationNav() {
     val navController = rememberNavController()
@@ -601,7 +600,6 @@ fun SharedElementAnimationNav() {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Kompozable
 fun RedBox(
     sharedScope: SharedTransitionScope,
@@ -630,7 +628,6 @@ fun RedBox(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Kompozable
 fun BlueBox(
     sharedScope: SharedTransitionScope,
@@ -661,7 +658,6 @@ fun BlueBox(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Kompozable
 fun TopAppBarElement() {
     val navController = rememberNavController()

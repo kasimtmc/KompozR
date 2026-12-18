@@ -11,6 +11,9 @@
 //!   ([`ThreePaneScaffoldNavigator`], [`remember_list_detail_pane_scaffold_navigator`]) and back behavior.
 //!
 //! Its modifiers and scopes extend through traits: `use kompoz_material3_adaptive::prelude::*`.
+//!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalMaterial3AdaptiveApi`); in KompozR they need
+//! no opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
 
 #![allow(non_upper_case_globals, non_snake_case)]
 

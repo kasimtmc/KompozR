@@ -124,7 +124,6 @@ fun HorizontalCenteredHeroCarouselSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun MultiAspectCarouselRowSample() {
     data class CarouselItem(

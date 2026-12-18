@@ -975,7 +975,6 @@ fun DetailScreen(backStackString: String, sourceTab: String) {
 
 @Serializable private object AnimatedBottomSheet : NavKey
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun AnimatedBottomSheetSample() {
     val backStack = rememberNavBackStack(Landing)
@@ -1007,7 +1006,6 @@ fun AnimatedBottomSheetSample() {
 }
 
 /** An [SceneStrategy] that renders a [NavEntry] within a [ModalBottomSheet]. */
-@OptIn(ExperimentalMaterial3Api::class)
 private class AnimatedBottomSheetSceneStrategy() : SceneStrategy<Any> {
 
     override fun SceneStrategyScope<Any>.calculateScene(entries: List<NavEntry<Any>>): Scene<Any>? {

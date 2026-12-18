@@ -19,6 +19,10 @@
 //! `AndroidEmbeddedExternalSurface`),
 //! `Modifier.on_click` ([`on_click`]) and `Modifier.on_drag` of a [`pointer_matcher::PointerMatcher`]. Its modifiers
 //! extend `Modifier` through traits: `use kompoz_foundation::prelude::*`.
+//!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalFoundationApi`, `@ExperimentalLayoutApi`); in
+//! KompozR they need no opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported
+//! `@OptIn(…)`.
 
 #![allow(non_upper_case_globals, non_snake_case)]
 

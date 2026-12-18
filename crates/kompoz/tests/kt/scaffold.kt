@@ -64,7 +64,6 @@ fun ScaffoldExample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable

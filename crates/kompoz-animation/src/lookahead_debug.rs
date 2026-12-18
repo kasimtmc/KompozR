@@ -1,9 +1,9 @@
 //! Lookahead animations' visual debugging, as Compose's `LookaheadAnimationVisualDebugHelper.kt`,
 //! `LookaheadAnimationVisualDebugConfig.kt`, `IsLookaheadAnimationVisualDebuggingEnabled.kt` and `CompositionLocals.kt`
-//! (Compose's `@ExperimentalLookaheadAnimationVisualDebugApi`): [`LookaheadAnimationVisualDebugging`] turns it on for
-//! its content — `animate_bounds` (and shared elements) then draw where they are going, the path they take there and
-//! where they are on it — and [`CustomizedLookaheadAnimationVisualDebugging`] gives its content's animations a color
-//! of their own.
+//! (experimental in Jetpack Compose, `@ExperimentalLookaheadAnimationVisualDebugApi`; in KompozR it needs no opt-in):
+//! [`LookaheadAnimationVisualDebugging`] turns it on for its content — `animate_bounds` (and shared elements) then
+//! draw where they are going, the path they take there and where they are on it — and
+//! [`CustomizedLookaheadAnimationVisualDebugging`] gives its content's animations a color of their own.
 
 use crate::converter::VectorConverter;
 use crate::{

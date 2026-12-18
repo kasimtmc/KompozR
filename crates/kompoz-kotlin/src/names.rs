@@ -14,6 +14,11 @@
 //!   KompozR's import; so is a name imported from the wrong KompozR package. The annotations and API names that say
 //!   Compose or Composable say Kompoz and Kompozable (`@Kompozable`, `createKompozRule()`): Compose's are errors naming
 //!   KompozR's ([`kompoz_form`]).
+//! - (stage 19) No opt-in markers: KompozR's APIs need none, an API experimental in Compose is used as is. What a
+//!   ported file still says of them is accepted and ignored, Compose's names as written: an `@OptIn(…)` annotation
+//!   whatever its classes (`@OptIn(ExperimentalComposeUiApi::class)`, `@file:OptIn(…)`), a marker annotating a
+//!   declaration (`@ExperimentalMaterial3Api`, `@InternalComposeApi`), and an import of one or of `OptIn`
+//!   ([`opt_in_marker`]).
 
 use crate::ast::{File, Import};
 use crate::diag::{Diagnostic, Diagnostics};
@@ -155,8 +160,16 @@ pub fn names_of(krate: &str) -> impl Iterator<Item = &'static str> + use<'_> {
     crate::index::PACKAGES.iter().filter(move |(_, k)| *k == krate).map(|(n, _)| *n)
 }
 
+/// Whether `name` is an opt-in marker's, Compose's or a library's (`ExperimentalMaterial3Api`,
+/// `ExperimentalComposeUiApi`, `InternalComposeApi`), or Kotlin's and AndroidX's `OptIn`/`RequiresOptIn`: KompozR has
+/// none, what a ported file says of them is ignored.
+pub fn opt_in_marker(name: &str) -> bool {
+    let marker = |prefix: &str| name.len() > prefix.len() + 3 && name.starts_with(prefix) && name.ends_with("Api");
+    marker("Experimental") || marker("Internal") || matches!(name, "OptIn" | "RequiresOptIn")
+}
+
 /// KompozR's form of a name that says Compose or Composable (`Composable` → `Kompozable`, `createComposeRule` →
-/// `createKompozRule`, `ExperimentalComposeUiApi` → `ExperimentalKompozUiApi`, `COMPOSE_X` → `KOMPOZ_X`), or none:
+/// `createKompozRule`, `COMPOSE_X` → `KOMPOZ_X`), or none:
 /// `Compose` as a word of a camel-case name (`Composer`, `Composition`, `recompose` are other words).
 pub fn kompoz_form(name: &str) -> Option<String> {
     let mut out = String::with_capacity(name.len());
@@ -205,8 +218,9 @@ fn known(name: &str) -> bool {
 }
 
 /// The errors of Compose's names in the tokens: an annotation saying Compose or Composable (`@Composable`,
-/// `@ReadOnlyComposable`, `@OptIn(ExperimentalComposeUiApi::class)`'s class), an API name of Compose's that KompozR
-/// names otherwise (`createComposeRule`, a NavGraphBuilder's `composable`). A name the text declares is its own.
+/// `@ReadOnlyComposable`, a class an annotation's arguments name), an API name of Compose's that KompozR names
+/// otherwise (`createComposeRule`, a NavGraphBuilder's `composable`). A name the text declares is its own; an
+/// `@OptIn(…)`'s classes and an opt-in marker's annotation (`@ExperimentalComposeUiApi`) are ignored, as written.
 pub fn check_tokens(tokens: &[Token], diags: &mut Diagnostics) {
     // (an import's or the package's names are the imports' check's)
     let mut header = false;
@@ -240,6 +254,9 @@ pub fn check_tokens(tokens: &[Token], diags: &mut Diagnostics) {
         }
         let class = tokens.get(k + 1).is_some_and(|n| n.is_op("::"));
         let annotation = annotation_name(tokens, k);
+        if annotation && (opt_in_marker(&t.text) || opt_in_argument(tokens, k)) {
+            continue;
+        }
         if annotation && !class {
             diags.push(Diagnostic::error(t.loc, format!("`@{}` is Compose's name: use `@{new}`", t.text)));
         } else if annotation || (known(&new) && !known(&t.text)) {
@@ -250,7 +267,7 @@ pub fn check_tokens(tokens: &[Token], diags: &mut Diagnostics) {
 }
 
 /// Whether the name at `k` is an annotation's (`@Name`, `@a.b.Name`, `@get:Name`), or a class an annotation's
-/// arguments name (`@OptIn(ExperimentalComposeUiApi::class)`).
+/// arguments name (`@Ann(X::class)`).
 fn annotation_name(tokens: &[Token], k: usize) -> bool {
     let mut i = k;
     // (back over the qualifier, `a.b.`)
@@ -261,26 +278,38 @@ fn annotation_name(tokens: &[Token], k: usize) -> bool {
     if at(i) || (i >= 3 && tokens[i - 1].is_op(":") && tokens[i - 2].is_ident() && at(i - 2)) {
         return true;
     }
-    // (`@OptIn(…X::class…)`: inside an annotation's parentheses)
-    if tokens.get(k + 1).is_some_and(|t| t.is_op("::")) {
-        let mut depth = 0i32;
-        let mut j = k;
-        while j > 0 {
-            j -= 1;
-            let t = &tokens[j];
-            if t.is_op(")") {
-                depth += 1;
-            } else if t.is_op("(") {
-                if depth == 0 {
-                    return j >= 1 && tokens[j - 1].is_ident() && annotation_name(tokens, j - 1);
-                }
-                depth -= 1;
-            } else if t.kind == TokenKind::Newline && depth == 0 {
-                return false;
+    enclosing_annotation(tokens, k).is_some()
+}
+
+/// The index of the annotation's name whose arguments name the class at `k` (`@Ann(…X::class…)`: inside its
+/// parentheses).
+fn enclosing_annotation(tokens: &[Token], k: usize) -> Option<usize> {
+    if !tokens.get(k + 1).is_some_and(|t| t.is_op("::")) {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut j = k;
+    while j > 0 {
+        j -= 1;
+        let t = &tokens[j];
+        if t.is_op(")") {
+            depth += 1;
+        } else if t.is_op("(") {
+            if depth == 0 {
+                return (j >= 1 && tokens[j - 1].is_ident() && annotation_name(tokens, j - 1)).then_some(j - 1);
             }
+            depth -= 1;
+        } else if t.kind == TokenKind::Newline && depth == 0 {
+            return None;
         }
     }
-    false
+    None
+}
+
+/// Whether the class at `k` is one an `@OptIn(…)` names (`@OptIn(ExperimentalComposeUiApi::class)`,
+/// `@kotlin.OptIn(…)`, `@file:OptIn(…)`): ignored, whatever it is.
+fn opt_in_argument(tokens: &[Token], k: usize) -> bool {
+    enclosing_annotation(tokens, k).is_some_and(|a| tokens[a].text == "OptIn")
 }
 
 /// What a file's imports must be: each checked against KompozR's packages. `declared`: whether the file or its
@@ -300,6 +329,10 @@ fn check_import(import: &Import, declared: &dyn Fn(&str) -> bool, packages: &[St
     let written = if import.star { format!("{dotted}.*") } else { dotted.clone() };
     let own = |p: &str| dotted == p || dotted.starts_with(&format!("{p}."));
     if OWN_ROOTS.contains(&segs[0]) || packages.iter().any(|p| !p.is_empty() && own(p)) {
+        return None;
+    }
+    // (an opt-in marker's or `OptIn`'s, of Compose's packages or KompozR's: ignored, KompozR has none)
+    if !import.star && segs.last().is_some_and(|n| opt_in_marker(n)) && (segs[0] == "androidx" || own(ROOT)) {
         return None;
     }
     let loc = import.loc;
@@ -493,7 +526,6 @@ mod tests {
         assert_eq!(f("DisallowComposableCalls").as_deref(), Some("DisallowKompozableCalls"));
         assert_eq!(f("ComposableTarget").as_deref(), Some("KompozableTarget"));
         assert_eq!(f("createComposeRule").as_deref(), Some("createKompozRule"));
-        assert_eq!(f("ExperimentalComposeUiApi").as_deref(), Some("ExperimentalKompozUiApi"));
         assert_eq!(f("composable").as_deref(), Some("kompozable"));
         assert_eq!(f("COMPOSE_RESOURCE_FILES").as_deref(), Some("KOMPOZ_RESOURCE_FILES"));
         assert_eq!(f("LocalComposeEnvironment").as_deref(), Some("LocalKompozEnvironment"));

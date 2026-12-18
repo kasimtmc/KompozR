@@ -175,7 +175,7 @@ pub fn element_to_image_vector(element: &Element, density: Density) -> Result<Im
 }
 
 /// An Android vector drawable's bytes as a vector at `density` (CMP's `ByteArray.decodeToImageVector(density)`,
-/// `@ExperimentalResourceApi`); its XML or a value not as Android writes it is an error.
+/// `@ExperimentalResourceApi`, in KompozR no opt-in); its XML or a value not as Android writes it is an error.
 pub fn decode_to_image_vector(bytes: &[u8], density: Density) -> Result<ImageVector> {
     element_to_image_vector(&xmldom::parse_xml_bytes(bytes)?, density)
 }

@@ -250,6 +250,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The picture-in-picture section shows a small player of the shared video (the bundled clip at 16:9, play / pause,
   its title and time), the one the window's picture-in-picture shows.
 
+### Changed
+
+- No opt-in annotations in the Kotlin syntax: an API experimental in Compose (`@ExperimentalMaterial3Api`,
+  `@ExperimentalFoundationApi`, …) is used as any other, with no `@OptIn(…)`. The opt-in markers are gone from
+  KompozR's packages (`plyg.kompozr.material3.ExperimentalMaterial3Api`, `ExperimentalKompozUiApi`, …); the crates'
+  docs say which of their APIs Compose marks experimental. Code ported from Compose keeps compiling: an `@OptIn(…)`
+  of any class (Compose's `ExperimentalComposeUiApi` too, as written), `@file:OptIn(…)`, a marker annotating a
+  declaration and a marker's import are accepted and ignored.
+
 ### Fixed
 
 - Android: an http(s) subtitle track (`SubtitleTrack(src = "https://…/x.vtt")`) shows: the media modules fetch their

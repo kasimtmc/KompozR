@@ -60,7 +60,6 @@ fun SegmentedButtonMultiSelectSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable

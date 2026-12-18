@@ -66,7 +66,6 @@ pub const ANNOTATIONS: &[Annotation] = &[
         package: Some("plyg.kompozr.preview"),
         doc: "Two previews: the light theme's and the dark one's.",
     },
-    Annotation { name: "OptIn", package: None, doc: "Kotlin's: uses an API that needs an opt-in." },
     Annotation { name: "Suppress", package: None, doc: "Kotlin's: a warning not reported." },
     Annotation { name: "Deprecated", package: None, doc: "Kotlin's: a declaration not to use any more." },
     Annotation {

@@ -153,7 +153,6 @@ fun PullForms() {
 // ---- material3 1.5's PullToRefreshSamples.kt (+ LoadingIndicatorSamples.kt's LoadingIndicatorPullToRefreshSample), as
 // written.
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Kompozable
 @Preview
@@ -200,7 +199,6 @@ fun PullToRefreshSample() {
 @Sampled
 @Kompozable
 @Preview
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 fun PullToRefreshWithLoadingIndicatorSample() {
     var itemCount by remember { mutableIntStateOf(15) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -248,7 +246,6 @@ fun PullToRefreshWithLoadingIndicatorSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Kompozable
 @Preview
@@ -309,7 +306,6 @@ fun PullToRefreshScalingSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Kompozable
 @Preview
@@ -365,7 +361,6 @@ fun PullToRefreshLinearProgressIndicatorSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Kompozable
 @Preview
@@ -426,7 +421,6 @@ fun PullToRefreshCustomIndicatorWithDefaultTransform() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Sampled
 @Kompozable
 fun LoadingIndicatorPullToRefreshSample() {
@@ -550,7 +544,6 @@ fun PullToRefreshViewModelSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Sampled
 @Kompozable
 @Preview

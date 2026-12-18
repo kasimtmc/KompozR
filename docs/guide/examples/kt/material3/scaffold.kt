@@ -9,7 +9,6 @@ import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.Modifier
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun NotesScreen() {
     val snackbars = remember { SnackbarHostState() }

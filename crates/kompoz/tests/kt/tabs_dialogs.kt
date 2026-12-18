@@ -4,7 +4,6 @@
 // ---- TabSamples.kt ----
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun PrimaryTextTabs() {
     var state by remember { mutableStateOf(0) }
     val titles = listOf("Tab 1", "Tab 2", "Tab 3 with lots of text")
@@ -27,7 +26,6 @@ fun PrimaryTextTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun PrimaryIconTabs() {
     var state by remember { mutableStateOf(0) }
     val icons = listOf(Icons.Filled.Favorite, Icons.Filled.Favorite, Icons.Filled.Favorite)
@@ -60,7 +58,6 @@ fun PrimaryIconTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun SecondaryTextTabs() {
     var state by remember { mutableStateOf(0) }
     val titles = listOf("Tab 1", "Tab 2", "Tab 3 with lots of text")
@@ -83,7 +80,6 @@ fun SecondaryTextTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun TextTabs() {
     var state by remember { mutableStateOf(0) }
     val titles = listOf("Tab 1", "Tab 2", "Tab 3 with lots of text")
@@ -106,7 +102,6 @@ fun TextTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun SecondaryIconTabs() {
     var state by remember { mutableStateOf(0) }
     val icons = listOf(Icons.Filled.Favorite, Icons.Filled.Favorite, Icons.Filled.Favorite)
@@ -139,7 +134,6 @@ fun SecondaryIconTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun TextAndIconTabs() {
     var state by remember { mutableStateOf(0) }
     val titlesAndIcons =
@@ -168,7 +162,6 @@ fun TextAndIconTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun LeadingIconTabs() {
     var state by remember { mutableStateOf(0) }
     val titlesAndIcons =
@@ -201,7 +194,6 @@ fun LeadingIconTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingPrimaryTextTabs() {
     var state by remember { mutableStateOf(0) }
     val titles =
@@ -232,7 +224,6 @@ fun ScrollingPrimaryTextTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingSecondaryTextTabs() {
     var state by remember { mutableStateOf(0) }
     val titles =
@@ -263,7 +254,6 @@ fun ScrollingSecondaryTextTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingTextTabs() {
     var state by remember { mutableStateOf(0) }
     val titles =
@@ -294,7 +284,6 @@ fun ScrollingTextTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun FancyTabs() {
     var state by remember { mutableStateOf(0) }
     val titles = listOf("Tab 1", "Tab 2", "Tab 3")
@@ -313,7 +302,6 @@ fun FancyTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun FancyIndicatorTabs() {
     var state by remember { mutableStateOf(0) }
     val titles = listOf("Tab 1", "Tab 2", "Tab 3")
@@ -341,7 +329,6 @@ fun FancyIndicatorTabs() {
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun FancyIndicatorContainerTabs() {
     var state by remember { mutableStateOf(0) }
     val titles = listOf("Tab 1", "Tab 2", "Tab 3")
@@ -375,7 +362,6 @@ fun FancyIndicator(color: Color, modifier: Modifier = Modifier) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun TabIndicatorScope.FancyAnimatedIndicatorWithModifier(
     index: Int,
@@ -469,7 +455,6 @@ fun TabIndicatorScope.FancyAnimatedIndicatorWithModifier(
 }
 
 @Kompozable
-@OptIn(ExperimentalMaterial3Api::class)
 fun ScrollingFancyIndicatorContainerTabs() {
     var state by remember { mutableStateOf(0) }
     val titles =
@@ -594,7 +579,6 @@ fun AlertDialogWithIconSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun BasicAlertDialogSample() {
     val openDialog = remember { mutableStateOf(true) }

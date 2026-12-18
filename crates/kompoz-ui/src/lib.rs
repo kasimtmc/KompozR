@@ -3,6 +3,9 @@
 //! layout with real intrinsics and alignment lines, drawing through a [`GraphicsContext`](graphics_context), the
 //! semantics tree, and the host that drives a composition frame by frame.
 //!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalComposeUiApi`); in KompozR they need no
+//! opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
+//!
 //! Beside them: focus and input ([`focus`], [`input`], [`text_input`]), the clipboard and drag and drop ([`clipboard`],
 //! [`draganddrop`]), autofill, file dialogs, back handling ([`back`]), popups and dialogs ([`window`]), what the app
 //! runs on ([`media_query`], [`configuration`]), the activity's window (its brightness, orientation, system bars,

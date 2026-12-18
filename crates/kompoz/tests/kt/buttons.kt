@@ -8,19 +8,16 @@ fun ButtonSample() {
     Button(onClick = {}) { Text("Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ButtonWithAnimatedShapeSample() {
     Button(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SquareButtonSample() {
     Button(onClick = { /* Do something! */ }, shape = ButtonDefaults.squareShape) { Text("Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SmallButtonSample() {
     Button(onClick = { /* Do something! */ }, contentPadding = ButtonDefaults.SmallContentPadding) {
@@ -33,7 +30,6 @@ fun ElevatedButtonSample() {
     ElevatedButton(onClick = { /* Do something! */ }) { Text("Elevated Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ElevatedButtonWithAnimatedShapeSample() {
     ElevatedButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Elevated Button") }
@@ -44,7 +40,6 @@ fun FilledTonalButtonSample() {
     FilledTonalButton(onClick = { /* Do something! */ }) { Text("Filled Tonal Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun FilledTonalButtonWithAnimatedShapeSample() {
     FilledTonalButton(onClick = {}, shapes = ButtonDefaults.shapes()) {
@@ -57,7 +52,6 @@ fun OutlinedButtonSample() {
     OutlinedButton(onClick = { /* Do something! */ }) { Text("Outlined Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun OutlinedButtonWithAnimatedShapeSample() {
     OutlinedButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Outlined Button") }
@@ -68,13 +62,11 @@ fun TextButtonSample() {
     TextButton(onClick = { /* Do something! */ }) { Text("Text Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun TextButtonWithAnimatedShapeSample() {
     TextButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text("Text Button") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ButtonWithIconSample() {
     Button(
@@ -92,7 +84,6 @@ fun ButtonWithIconSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun XSmallButtonWithIconSample() {
     val size = ButtonDefaults.ExtraSmallContainerHeight
@@ -111,7 +102,6 @@ fun XSmallButtonWithIconSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MediumButtonWithIconSample() {
     val size = ButtonDefaults.MediumContainerHeight
@@ -130,7 +120,6 @@ fun MediumButtonWithIconSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun LargeButtonWithIconSample() {
     val size = ButtonDefaults.LargeContainerHeight
@@ -149,7 +138,6 @@ fun LargeButtonWithIconSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun XLargeButtonWithIconSample() {
     val size = ButtonDefaults.ExtraLargeContainerHeight
@@ -173,7 +161,6 @@ fun ExtendedFloatingActionButtonTextSample() {
     ExtendedFloatingActionButton(onClick = { /* do something */ }) { Text(text = "Extended FAB") }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SmallExtendedFloatingActionButtonTextSample() {
     SmallExtendedFloatingActionButton(onClick = { /* do something */ }) {
@@ -181,7 +168,6 @@ fun SmallExtendedFloatingActionButtonTextSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MediumExtendedFloatingActionButtonTextSample() {
     MediumExtendedFloatingActionButton(onClick = { /* do something */ }) {
@@ -189,7 +175,6 @@ fun MediumExtendedFloatingActionButtonTextSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun LargeExtendedFloatingActionButtonTextSample() {
     LargeExtendedFloatingActionButton(onClick = { /* do something */ }) {
@@ -206,7 +191,6 @@ fun ExtendedFloatingActionButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SmallExtendedFloatingActionButtonSample() {
     SmallExtendedFloatingActionButton(
@@ -216,7 +200,6 @@ fun SmallExtendedFloatingActionButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MediumExtendedFloatingActionButtonSample() {
     MediumExtendedFloatingActionButton(
@@ -232,7 +215,6 @@ fun MediumExtendedFloatingActionButtonSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun LargeExtendedFloatingActionButtonSample() {
     LargeExtendedFloatingActionButton(
@@ -539,7 +521,6 @@ fun ChipGroupSingleLineSample() {
 }
 
 // (WP4b: icons) Its Icons.Filled.Tune the extended set's.
-@OptIn(ExperimentalLayoutApi::class)
 @Preview
 @Kompozable
 fun ChipGroupReflowSample() {
@@ -1011,7 +992,6 @@ fun OutlinedIconToggleButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun OutlinedIconToggleButtonWithAnimatedShapeSample() {
     var checked by remember { mutableStateOf(false) }
@@ -1037,7 +1017,6 @@ fun OutlinedIconToggleButtonWithAnimatedShapeSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun FloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
@@ -1053,7 +1032,6 @@ fun FloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun SmallFloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
@@ -1069,7 +1047,6 @@ fun SmallFloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun MediumFloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
@@ -1089,7 +1066,6 @@ fun MediumFloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun LargeFloatingActionButtonSample() {
     // A FAB should have a tooltip associated with it.
@@ -1111,7 +1087,6 @@ fun LargeFloatingActionButtonSample() {
 
 // ---- FloatingActionButtonSamples' animated FABs, each over a Scaffold's LazyColumn, as written ----------------------
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -1156,7 +1131,6 @@ fun AnimatedFloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -1196,7 +1170,6 @@ fun AnimatedExtendedFloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -1236,7 +1209,6 @@ fun SmallAnimatedExtendedFloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -1282,7 +1254,6 @@ fun MediumAnimatedExtendedFloatingActionButtonSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable

@@ -16,7 +16,6 @@ fun ButtonGroupSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ButtonGroupWithCustomItemSample() {
     val options = listOf("Work", "Restaurant", "Home")
@@ -80,7 +79,6 @@ fun ButtonGroupWithCustomItemSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SingleSelectConnectedButtonGroupSample() {
     val options = listOf("Work", "Restaurant", "Coffee", "Search", "Home")
@@ -130,7 +128,6 @@ fun SingleSelectConnectedButtonGroupSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MultiSelectConnectedButtonGroupSample() {
     val options = listOf("Work", "Restaurant", "Coffee", "Search", "Home")
@@ -179,7 +176,6 @@ fun MultiSelectConnectedButtonGroupSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun VerticalButtonGroupSample() {
     val options = listOf("Button 1", "Button 2", "Button 3", "Button 4", "Button 5")

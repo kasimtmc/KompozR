@@ -10,6 +10,10 @@
 //! animations that never end ([`remember_infinite_transition`]). Shared elements moving between content going and
 //! content coming ([`SharedTransitionLayout`], its [`SharedTransitionScope`]'s `shared_element` and `shared_bounds`).
 //!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalAnimationApi`,
+//! `@ExperimentalSharedTransitionApi`); in KompozR they need no opt-in: KompozR has no opt-in markers, and the Kotlin
+//! syntax accepts and ignores a ported `@OptIn(…)`.
+//!
 //! ```no_run
 //! # use kompoz_animation::*;
 //! # use kompoz_coroutines::*;

@@ -13,7 +13,6 @@
 import android.os.Parcel
 import android.os.Parcelable
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable
@@ -49,7 +48,6 @@ fun ListDetailPaneScaffoldSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable
@@ -104,7 +102,6 @@ fun ListDetailPaneScaffoldSampleWithExtraPane() {
     )
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable
@@ -159,7 +156,6 @@ fun ListDetailPaneScaffoldSampleWithExtraPaneLevitatedAsDialog() {
     )
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable
@@ -203,7 +199,6 @@ fun SupportingPaneScaffoldSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Sampled
 @Kompozable
 fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInDpSample(
@@ -220,7 +215,6 @@ fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInDpSample(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Sampled
 @Kompozable
 fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInProportionSample(
@@ -239,7 +233,6 @@ fun ThreePaneScaffoldPaneScope.PreferredSizeModifierInProportionSample(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable
@@ -258,7 +251,6 @@ fun ThreePaneScaffoldScope.PaneExpansionDragHandleSample(
     )
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -389,7 +381,6 @@ fun NavigableListDetailPaneScaffoldSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 private fun ThreePaneScaffoldNavigator<*>.isExpanded(role: ThreePaneScaffoldRole) =
     scaffoldValue[role] == PaneAdaptedValue.Expanded
 
@@ -434,7 +425,6 @@ private fun ListCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Kompozable
 private fun ListPaneContent(
     items: List<String>,
@@ -466,7 +456,6 @@ private fun ListPaneContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Kompozable
 private fun DetailPaneContent(
     items: List<String>,
@@ -517,7 +506,6 @@ private fun DetailPaneContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Kompozable
 private fun MainPaneContent(
     scaffoldNavigator: ThreePaneScaffoldNavigator<NavItemData>,
@@ -554,7 +542,6 @@ private fun MainPaneContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Kompozable
 private fun SupportingPaneContent(modifier: Modifier = Modifier) {
     val items = listOf("Item 1", "Item 2", "Item 3")
@@ -573,7 +560,6 @@ private fun SupportingPaneContent(modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Kompozable
 private fun ExtraPaneContent(
     extraItems: List<String>,
@@ -601,7 +587,6 @@ private fun ExtraPaneContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 private fun BasicScreen(
     title: String,
@@ -659,7 +644,6 @@ private fun RadioButtonRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 private val PaneExpansionAnchors =
     listOf(
         PaneExpansionAnchor.Proportion(0f),
@@ -669,7 +653,6 @@ private val PaneExpansionAnchors =
         PaneExpansionAnchor.Proportion(1f),
     )
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable
@@ -687,7 +670,6 @@ fun <T> reflowAdaptStrategySample(): ThreePaneScaffoldNavigator<T> =
  * modal dialog when the extra pane is the current destination. The dialog will be centered in the
  * scaffold, with a scrim that clicking on it will dismiss the dialog.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Preview
 @Sampled
 @Kompozable

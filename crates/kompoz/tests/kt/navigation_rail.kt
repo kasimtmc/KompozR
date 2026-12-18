@@ -2,7 +2,6 @@
 // navigation rail (its items at the top or pushed to the bottom), and the wide navigation rail collapsed, expanded,
 // responsive, arranged, and modal (beside the content or dismissible).
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -113,7 +112,6 @@ fun WideNavigationRailResponsiveSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -323,7 +321,6 @@ fun WideNavigationRailExpandedSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Kompozable
 fun WideNavigationRailArrangementsSample() {

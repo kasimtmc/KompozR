@@ -620,7 +620,6 @@ fn alert_dialog_samples() {
 // DragHandleSamples from kt/sheets.kt.
 
 kompoz! {
-    @OptIn(ExperimentalMaterial3Api::class)
     @Kompozable
     fun SheetForms() {
         var open by remember { mutableStateOf(true) }
@@ -645,7 +644,6 @@ kompoz! {
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Kompozable
     fun ScaffoldForms() {
         val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = rememberStandardBottomSheetState(skipHiddenState = false))

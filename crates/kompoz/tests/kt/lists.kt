@@ -66,7 +66,6 @@ fun ThreeLineListItemWithExtendedSupporting() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ClickableListItemSample() {
     Column {
@@ -87,7 +86,6 @@ fun ClickableListItemSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ClickableListItemWithClickableChildSample() {
     Column {
@@ -111,7 +109,6 @@ fun ClickableListItemWithClickableChildSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SegmentedListItemWithExpansionSample() {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -169,7 +166,6 @@ fun SegmentedListItemWithExpansionSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SingleSelectionListItemSample() {
     Column(Modifier.selectableGroup()) {
@@ -192,7 +188,6 @@ fun SingleSelectionListItemSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MultiSelectionListItemSample() {
     Column {
@@ -214,7 +209,6 @@ fun MultiSelectionListItemSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ListItemWithModeChangeOnLongClickSample() {
     Column {
@@ -258,7 +252,6 @@ fun ListItemWithModeChangeOnLongClickSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun SingleSelectionSegmentedListItemSample() {
     val count = 4
@@ -285,7 +278,6 @@ fun SingleSelectionSegmentedListItemSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MultiSelectionSegmentedListItemSample() {
     val count = 4
@@ -312,7 +304,6 @@ fun MultiSelectionSegmentedListItemSample() {
 
 // ListItemDefaults' colors (by either overload's names), shapes, elevation and padding given to the interactive
 // items; ListItemColors read as properties and by state; a segmented list of a single choice, its gap and shapes.
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ListItemForms(log: (String) -> Unit) {
     var plan by remember { mutableStateOf(0) }

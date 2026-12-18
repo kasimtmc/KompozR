@@ -5,6 +5,9 @@
 //! change animated by a `Transition` of `at_end` (each property's animators as Compose plays them: keyframes specs
 //! combined by start time, reversed going back; path data morphed node by node).
 //!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalAnimationGraphicsApi`); in KompozR they need
+//! no opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
+//!
 //! ```no_run
 //! # use kompoz_animation_graphics::*;
 //! # use kompoz_runtime::*;

@@ -6,6 +6,9 @@
 //! system's or registered ones — that [`FontFamilyResolverImpl`] resolves families to, and [`FakeBackend`] measuring
 //! by fixed numbers for tests), and text segmentation ([`segment`]: grapheme clusters, words, sentences, emoji).
 //!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalTextApi`); in KompozR they need no opt-in:
+//! KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
+//!
 //! Font-agnostic text algorithms: bidirectional text ([`bidi`]: UAX #9 levels, lines in visual order, carets),
 //! line breaking ([`line_break`]: UAX #14 opportunities, minikin's greedy and optimal strategies over a measure)
 //! and word boundaries for selection ([`word_boundary`](mod@word_boundary)).

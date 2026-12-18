@@ -28,8 +28,6 @@ import plyg.kompozr.material.icons.extended.ArrowUpward
 import plyg.kompozr.material.icons.extended.Download
 import plyg.kompozr.material3.AppBarColumn
 import plyg.kompozr.material3.AppBarRow
-import plyg.kompozr.material3.ExperimentalMaterial3Api
-import plyg.kompozr.material3.ExperimentalMaterial3ExpressiveApi
 import plyg.kompozr.material3.FabPosition
 import plyg.kompozr.material3.FilledIconButton
 import plyg.kompozr.material3.FloatingToolbarDefaults
@@ -66,7 +64,6 @@ import plyg.kompozr.ui.paneTitle
 import plyg.kompozr.ui.semantics
 import plyg.kompozr.ui.zIndex
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun ExpandableHorizontalFloatingToolbarSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -139,7 +136,6 @@ fun ExpandableHorizontalFloatingToolbarSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun OverflowingHorizontalFloatingToolbarSample() {
     Scaffold(
@@ -256,7 +252,6 @@ fun OverflowingHorizontalFloatingToolbarSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun ScrollableHorizontalFloatingToolbarSample() {
     val exitAlwaysScrollBehavior =
@@ -324,7 +319,6 @@ fun ScrollableHorizontalFloatingToolbarSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun ExpandableVerticalFloatingToolbarSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -397,7 +391,6 @@ fun ExpandableVerticalFloatingToolbarSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun OverflowingVerticalFloatingToolbarSample() {
     Scaffold(
@@ -514,7 +507,6 @@ fun OverflowingVerticalFloatingToolbarSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun ScrollableVerticalFloatingToolbarSample() {
     val exitAlwaysScrollBehavior =
@@ -582,7 +574,6 @@ fun ScrollableVerticalFloatingToolbarSample() {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun HorizontalFloatingToolbarWithFabSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -771,7 +762,6 @@ fun HorizontalFloatingToolbarWithFabSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun CenteredHorizontalFloatingToolbarWithFabSample() {
     val exitAlwaysScrollBehavior =
@@ -940,7 +930,6 @@ fun CenteredHorizontalFloatingToolbarWithFabSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun VerticalFloatingToolbarWithFabSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -1131,7 +1120,6 @@ fun VerticalFloatingToolbarWithFabSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun CenteredVerticalFloatingToolbarWithFabSample() {
     val exitAlwaysScrollBehavior =
@@ -1274,7 +1262,6 @@ fun CenteredVerticalFloatingToolbarWithFabSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Kompozable
 fun HorizontalFloatingToolbarAsScaffoldFabSample() {
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -1467,7 +1454,6 @@ fun HorizontalFloatingToolbarAsScaffoldFabSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 private fun LeadingContent() {
     TooltipBox(
@@ -1518,7 +1504,6 @@ private fun LeadingContent() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 private fun TrailingContent() {
     TooltipBox(

@@ -361,7 +361,6 @@ fun SnapshotStateViewModel() {
     /** A simple item that is not inherently [Parcelable] */
     data class Item(val id: UUID, val value: String)
 
-    @OptIn(SavedStateHandleSaveableApi::class)
     class SnapshotStateViewModel(handle: SavedStateHandle) : ViewModel() {
 
         /**
@@ -438,7 +437,6 @@ fun SnapshotStateViewModelWithDelegates() {
     /** A simple item that is not inherently [Parcelable] */
     data class Item(val id: UUID, val value: String)
 
-    @OptIn(SavedStateHandleSaveableApi::class)
     class SnapshotStateViewModel(handle: SavedStateHandle) : ViewModel() {
 
         /**
@@ -511,7 +509,6 @@ fun SnapshotStateViewModelWithDelegates() {
 // delegates sample's body, which the test makes, changes, and makes again from what its handle saved.
 data class SelectionItem(val id: UUID, val value: String)
 
-@OptIn(SavedStateHandleSaveableApi::class)
 class SelectionViewModel(handle: SavedStateHandle) : ViewModel() {
     private val items: MutableList<SelectionItem> by
         handle.saveable(

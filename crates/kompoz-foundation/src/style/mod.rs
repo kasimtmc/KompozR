@@ -1,11 +1,11 @@
 //! Styles, as Compose's experimental `androidx.compose.foundation.style` (1.12; Compose's
-//! `@ExperimentalFoundationStyleApi`): a [`Style`] describes how a node looks and is laid out — sizes, paddings,
-//! position, background, border, shape, shadows, the layer's properties, the text's properties the text inside
-//! inherits — as a block run on a [`StyleScope`]; it applies only in a state (`pressed`, `hovered`, `focused`,
-//! `selected`, `checked`, `disabled`, custom [`StyleStateKey`]s) where it says so, animates where it says so
-//! (`animate`), and is applied to a layout by [`Modifier.styleable`](StyleModifiers::styleable) with the
-//! component's [`StyleState`] (a [`MutableStyleState`] following an interaction source's presses, hovers and
-//! focuses, its other states set by the component).
+//! `@ExperimentalFoundationStyleApi`, in KompozR no opt-in): a [`Style`] describes how a node looks and is laid out —
+//! sizes, paddings, position, background, border, shape, shadows, the layer's properties, the text's properties the
+//! text inside inherits — as a block run on a [`StyleScope`]; it applies only in a state (`pressed`, `hovered`,
+//! `focused`, `selected`, `checked`, `disabled`, custom [`StyleStateKey`]s) where it says so, animates where it says so
+//! (`animate`), and is applied to a layout by [`Modifier.styleable`](StyleModifiers::styleable) with the component's
+//! [`StyleState`] (a [`MutableStyleState`] following an interaction source's presses, hovers and focuses, its other
+//! states set by the component).
 //!
 //! A style runs in its own observation scope: what it reads changing resolves it again, and only the phases whose
 //! properties changed are invalidated — a background redrawn, a padding remeasured —, nothing composed again.

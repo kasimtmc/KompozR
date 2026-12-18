@@ -130,7 +130,6 @@ fun StepsSliderSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable
@@ -534,7 +533,6 @@ fun StepRangeSliderSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Sampled
 @Kompozable

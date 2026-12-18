@@ -19,7 +19,6 @@ import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.Modifier
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun NotesScreen() {
     val snackbars = remember { SnackbarHostState() }
@@ -47,6 +46,8 @@ fun NotesScreen() {
 ```
 
 Rust'ta `Icon` bir boyayıcı (painter) alır; Kotlin'in `Icon(imageVector, …)` aşırı yüklemesi `VectorIcon`'dur. Bir tıklamadan başlatılan eşyordam, kullandıklarının kopyasını alır (`async move`), çünkü `launch` bir oluşturulabilir çağrısı değildir.
+
+`TopAppBar` Compose'ta deneyseldir, Compose onun için `@OptIn(ExperimentalMaterial3Api::class)` ister; KompozR'da onay ek açıklaması yoktur, bu yüzden olduğu gibi kullanılır (uyarlanan bir `@OptIn` kabul edilir ve yok sayılır: [Kotlin yazımı](14-kotlin-syntax.md)).
 
 <!-- example: rs/material3/scaffold.rs -->
 ```rust

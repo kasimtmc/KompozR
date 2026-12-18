@@ -107,7 +107,6 @@ fun B() { createComposeRule() }
             "10:2: `@Composable` is Compose's name: use `@Kompozable`",
             "11:17: `@Composable` is Compose's name: use `@Kompozable`",
             "13:2: `@ReadOnlyComposable` is Compose's name: use `@ReadOnlyKompozable`",
-            "14:8: `ExperimentalComposeUiApi` is Compose's class: use `ExperimentalKompozUiApi`",
             "15:11: `createComposeRule` is Compose's name: use `createKompozRule`",
             "1:1: `import androidx.compose.ui.graphics.Color` is Compose's package: use `import plyg.kompozr.graphics.Color`",
             "2:1: `import androidx.compose.material3.*` is Compose's package: use `import plyg.kompozr.material3.*`",
@@ -119,6 +118,69 @@ fun B() { createComposeRule() }
             "8:1: `import androidx.compose.ui.util.fastForEachIndexed` is Compose's package: `fastForEachIndexed` is Kotlin's own in KompozR, it needs no import",
         ]
     );
+}
+
+#[test]
+fn opt_ins_are_accepted_and_ignored() {
+    // (stage 19) KompozR has no opt-in markers: a ported file's `@OptIn(…)` (Compose's classes as written, Material's
+    // or UI's), `@file:OptIn(…)`, a marker annotating a declaration and the markers' imports are no errors, and the
+    // file translates as it does without them.
+    fn translated(text: &str) -> (String, Vec<String>) {
+        let t = translate(text, Pos::start(1, 1), &OneSpan::default(), &Options::default());
+        (t.tokens.to_string(), t.diagnostics.iter().map(|d| format!("{}: {}", d.loc.start, d.message)).collect())
+    }
+    let ported = "\
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.example.ported
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.runtime.InternalComposeApi
+import androidx.annotation.OptIn
+import kotlin.OptIn
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.Kompozable
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Kompozable
+fun Notes() {
+    Scaffold(topBar = { TopAppBar(title = { Text(\"Notes\") }) }) { _ -> Text(\"a\") }
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Kompozable
+fun B() { Text(\"b\") }
+
+@kotlin.OptIn(ExperimentalComposeUiApi::class)
+@ExperimentalMaterial3Api
+@ExperimentalComposeUiApi
+@InternalComposeApi
+@Kompozable
+fun C() { Text(\"c\") }
+";
+    let plain = "\
+package com.example.ported
+
+import plyg.kompozr.material3.*
+import plyg.kompozr.runtime.Kompozable
+
+@Kompozable
+fun Notes() {
+    Scaffold(topBar = { TopAppBar(title = { Text(\"Notes\") }) }) { _ -> Text(\"a\") }
+}
+
+@Kompozable
+fun B() { Text(\"b\") }
+
+@Kompozable
+fun C() { Text(\"c\") }
+";
+    let (ported_rust, ported_diags) = translated(ported);
+    let (plain_rust, plain_diags) = translated(plain);
+    assert_eq!(ported_diags, Vec::<String>::new());
+    assert_eq!(plain_diags, Vec::<String>::new());
+    assert_eq!(ported_rust, plain_rust);
 }
 
 #[test]

@@ -14,6 +14,11 @@
 //! (in Compose for desktop's 80 or so languages) its components are made of.
 //!
 //! Its modifiers extend `Modifier` through traits: `use kompoz_material3::prelude::*`.
+//!
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalMaterial3Api`,
+//! `@ExperimentalMaterial3ExpressiveApi`, `@ExperimentalMaterial3ComponentOverrideApi`,
+//! `@ExperimentalMaterial3WindowSizeClassApi`); in KompozR they need no opt-in: KompozR has no opt-in markers, and the
+//! Kotlin syntax accepts and ignores a ported `@OptIn(…)`.
 
 #![allow(non_upper_case_globals, non_snake_case)]
 

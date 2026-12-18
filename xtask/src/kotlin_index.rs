@@ -2758,7 +2758,8 @@ fn render_thread_safe(traits: &BTreeSet<String>) -> String {
 
 /// (stage 16 KN) Kotlin's names that are no Rust item of their crate, by crate: the annotations the generator reads
 /// (`@Kompozable` is `#[kompozable]`, kompoz-runtime's; the previews' are kompoz-preview's, a crate the index doesn't
-/// read) and the opt-in markers (`@OptIn(ExperimentalMaterial3Api::class)`: Kotlin's compiler's, nothing here).
+/// read). No opt-in markers (`ExperimentalMaterial3Api`): KompozR has none, the Kotlin syntax ignores a ported
+/// `@OptIn(…)`.
 const KOTLIN_ONLY: &[(&str, &str)] = &[
     ("Kompozable", "kompoz_runtime"),
     ("ReadOnlyKompozable", "kompoz_runtime"),
@@ -2773,24 +2774,6 @@ const KOTLIN_ONLY: &[(&str, &str)] = &[
     ("Stable", "kompoz_runtime"),
     ("Immutable", "kompoz_runtime"),
     ("StableMarker", "kompoz_runtime"),
-    ("ExperimentalKompozApi", "kompoz_runtime"),
-    ("ExperimentalKompozRuntimeApi", "kompoz_runtime"),
-    ("InternalKompozApi", "kompoz_runtime"),
-    ("ExperimentalKompozUiApi", "kompoz_ui"),
-    ("InternalKompozUiApi", "kompoz_ui"),
-    ("ExperimentalTextApi", "kompoz_text"),
-    ("ExperimentalAnimationApi", "kompoz_animation"),
-    ("ExperimentalSharedTransitionApi", "kompoz_animation"),
-    ("ExperimentalAnimationGraphicsApi", "kompoz_animation_graphics"),
-    ("ExperimentalFoundationApi", "kompoz_foundation"),
-    ("ExperimentalLayoutApi", "kompoz_foundation"),
-    ("ExperimentalMaterial3Api", "kompoz_material3"),
-    ("ExperimentalMaterial3ExpressiveApi", "kompoz_material3"),
-    ("ExperimentalMaterial3ComponentOverrideApi", "kompoz_material3"),
-    ("ExperimentalMaterial3WindowSizeClassApi", "kompoz_material3"),
-    ("ExperimentalMaterial3AdaptiveApi", "kompoz_material3_adaptive"),
-    ("ExperimentalMaterial3AdaptiveNavigationSuiteApi", "kompoz_material3_adaptive_navigation_suite"),
-    ("ExperimentalResourceApi", "kompoz_resources"),
     // (Android's resource-id annotations, of the `R` ids `painterResource(id)` takes)
     ("DrawableRes", "kompoz_resources"),
     ("StringRes", "kompoz_resources"),

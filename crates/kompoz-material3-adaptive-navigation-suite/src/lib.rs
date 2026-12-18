@@ -13,8 +13,9 @@
 //! - colors ([`NavigationSuiteDefaults`], [`NavigationSuiteColors`], [`NavigationSuiteItemColors`]) (1.6 removed
 //!   the experimental override API).
 //!
-//! Compose's `@ExperimentalMaterial3AdaptiveNavigationSuiteApi` opt-in annotation has nothing to port (Kotlin's
-//! `@OptIn` is accepted and ignored by the Kotlin syntax).
+//! Some of these APIs are experimental in Jetpack Compose (`@ExperimentalMaterial3AdaptiveNavigationSuiteApi`); in
+//! KompozR they need no opt-in: KompozR has no opt-in markers, and the Kotlin syntax accepts and ignores a ported
+//! `@OptIn(…)`.
 
 #![allow(non_upper_case_globals, non_snake_case)]
 

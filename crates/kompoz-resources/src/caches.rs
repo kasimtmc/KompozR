@@ -109,7 +109,8 @@ impl ResourceCaches {
         crate::plural::clear_cache();
     }
 
-    /// The same, blocking (CMP desktop's `ResourceCaches.clearBlocking()`, `@ExperimentalResourceApi`).
+    /// The same, blocking (CMP desktop's `ResourceCaches.clearBlocking()`, `@ExperimentalResourceApi`: in KompozR no
+    /// opt-in).
     pub fn clear_blocking() {
         run_blocking(ResourceCaches::clear());
     }

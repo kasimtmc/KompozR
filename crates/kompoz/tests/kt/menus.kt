@@ -2,7 +2,6 @@
 // ExposedDropdownMenuSamples.kt as Compose writes them — test tags added to find them. GroupedMenuSample's
 // DropdownMenuButtonGroup (a ButtonGroup, WP1b's) as written; ExposedDropdownMenuSamples' local functions (local
 // extensions too, a non-local return out of `let`'s lambda inside `buildAnnotatedString`'s) as written.
-@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.example.menus
 
@@ -17,7 +16,6 @@ import plyg.kompozr.text.*
 import plyg.kompozr.ui.Alignment
 import plyg.kompozr.ui.Modifier
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun MenuSample() {
     var expanded by remember { mutableStateOf(false) }
@@ -55,7 +53,6 @@ fun MenuSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun GroupedMenuSample() {
     val groupInteractionSource = remember { MutableInteractionSource() }
@@ -174,7 +171,6 @@ fun GroupedMenuSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 private fun DropdownMenuButtonGroup() {
     ButtonGroup(
@@ -253,7 +249,6 @@ private fun DropdownMenuButtonGroup() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Kompozable
 fun MenuWithScrollStateSample() {
     var expanded by remember { mutableStateOf(false) }
@@ -291,7 +286,6 @@ fun MenuWithScrollStateSample() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Kompozable
 fun ExposedDropdownMenuSample() {
     val options: List<String> = SampleData.take(5)

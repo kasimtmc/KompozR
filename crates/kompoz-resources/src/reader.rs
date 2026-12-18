@@ -46,8 +46,8 @@ impl std::error::Error for MissingResourceException {}
 /// What a reader's suspending functions give (Kotlin's `suspend fun`: a future, polled on the caller's thread).
 pub type ResourceFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, MissingResourceException>> + 'a>>;
 
-/// What reads resource files (CMP's `ResourceReader`, `@ExperimentalResourceApi`): by their path in the resources
-/// (`kompozResources/<package>/drawable/logo.png`).
+/// What reads resource files (CMP's `ResourceReader`, `@ExperimentalResourceApi`; in KompozR no opt-in): by their
+/// path in the resources (`kompozResources/<package>/drawable/logo.png`).
 pub trait ResourceReader: kompoz_runtime::kt::KtClassOf {
     /// The whole file.
     fn read<'a>(&'a self, path: &'a str) -> ResourceFuture<'a, Vec<u8>>;
@@ -311,8 +311,8 @@ pub fn default_resource_reader() -> ResourceReaderRef {
     DEFAULT_READER.with(Clone::clone)
 }
 
-/// The reader composables read resources with (CMP's `LocalResourceReader`, `@ExperimentalResourceApi`): the
-/// default one unless provided (tests count reads or give files of their own).
+/// The reader composables read resources with (CMP's `LocalResourceReader`, `@ExperimentalResourceApi`; in KompozR
+/// no opt-in): the default one unless provided (tests count reads or give files of their own).
 pub static LocalResourceReader: KompozitionLocal<ResourceReaderRef> =
     KompozitionLocal::new_static(default_resource_reader);
 
