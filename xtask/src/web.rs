@@ -11,7 +11,9 @@
 //! - `serve <app> [--release] [--port <n>] [--threads]`: built, then served from 127.0.0.1 (8765 unless told) until
 //!   stopped: open the address it prints (the page's query is the app's environment: `?KOMPOZ_SCRIPT=…&LANG=tr_TR`).
 //!   With `--threads` the page is cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`,
-//!   `Cross-Origin-Embedder-Policy: require-corp` on every answer), as an app's own hosting makes it.
+//!   `Cross-Origin-Embedder-Policy: require-corp` on every answer), as an app's own hosting makes it. The modules
+//!   are sent gzipped to a browser that takes it (`Content-Encoding: gzip`: the showcase's a sixth of its size,
+//!   compressed once as the server starts). A release module has no functions' names (`strip = "symbols"`).
 //! - `test [--firefox|--webkit] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by
 //!   scripts in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
 //!   `--firefox`, WebKit (Safari's engine) with `--webkit` — and headless natively (lavapipe), with the same scripts,
@@ -33,6 +35,10 @@
 //!   `--software` those steps alone —, and (both ways) once more cross-origin isolated, the threaded module decoding,
 //!   with the decoding benchmark (xtask/web-bench: the 1080p clip decoded flat out on one thread and on several; it
 //!   draws nothing, so it runs in a browser without WebGPU too).
+//!
+//! - `notifications-check [--firefox|--webkit]` (stage 19; `test`'s first step too): the page's notifications
+//!   (web.js's `WebNotifications`) driven by xtask/src/web-notifications-check.js with its own clock, timers and
+//!   Notification: what the Notification API is given, and when (no app built).
 //!
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEBKIT, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as
 //! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
@@ -86,6 +92,14 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             let dist = build_dist(workspace, &app, release)?;
             put_threads(workspace, &dist, release, threads)?;
             let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("port {port}: {e}"))?;
+            // (the modules served gzipped to a browser that takes it: compressed now, before the page asks)
+            GZIP_MODULES.store(true, std::sync::atomic::Ordering::Relaxed);
+            let modules = dist.clone();
+            std::thread::spawn(move || {
+                for name in ["app.wasm", "decoder-threads.wasm"] {
+                    let _ = gzipped(&modules.join(name));
+                }
+            });
             println!(
                 "web: http://127.0.0.1:{port}/ (stop with Ctrl+C){}",
                 if threads { " — cross-origin isolated, the decoders on threads" } else { "" }
@@ -103,8 +117,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
         Some("test") => test(workspace, args, &plain[1..], release),
         Some("webview-check") => webview_check(workspace, Browser::of(args)?, release),
         Some("media-check") => media_check(workspace, Browser::of(args)?, release, args.contains(&"--software")),
+        Some("notifications-check") => notifications_check(workspace, Browser::of(args)?),
         _ => Err("web: build <app> [--threads] | serve <app> [--port <n>] [--threads] | test [--firefox|--webkit] [--gpu] [--release] [apps…] | \
-                  webview-check [--firefox|--webkit] [--release] | media-check [--firefox|--webkit] [--release] [--software]"
+                  webview-check [--firefox|--webkit] [--release] | media-check [--firefox|--webkit] [--release] [--software] | \
+                  notifications-check [--firefox|--webkit]"
             .into()),
     }
 }
@@ -120,6 +136,9 @@ pub(crate) fn build_wasm(workspace: &Path, app: &WebApp, release: bool) -> Resul
         // (No debug info: a module's size is limited, the showcase's with it is over a gigabyte.)
         .env("CARGO_PROFILE_DEV_DEBUG", "false")
         .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
+        // (A release module without its functions' names either — the `name` section, a quarter of the showcase's
+        // module, which only a stack trace reads: `wasm-function[…]` there instead —; a debug build's keeps them.)
+        .env("CARGO_PROFILE_RELEASE_STRIP", "symbols")
         .arg(format!("+{toolchain}"))
         .args(["build", "-p", &app.package, "--bin", &app.binary, "--message-format=json-render-diagnostics"])
         .args(["--target", "wasm32-unknown-unknown", "-Zbuild-std=std,panic_unwind", "--config"])
@@ -390,6 +409,7 @@ fn answer(
     let mut length = 0usize;
     let mut token = String::new();
     let mut content_kind = String::new();
+    let mut takes_gzip = false;
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
@@ -402,6 +422,8 @@ fn answer(
                 token = value.trim().to_string();
             } else if name.eq_ignore_ascii_case("content-type") {
                 content_kind = value.trim().to_string();
+            } else if name.eq_ignore_ascii_case("accept-encoding") {
+                takes_gzip = value.split(',').any(|c| c.split(';').next().is_some_and(|c| c.trim() == "gzip"));
             }
         }
     }
@@ -486,6 +508,22 @@ fn answer(
                     };
                     respond(&mut stream, "200 OK", content_type(name), page.as_bytes())
                 }
+                // (`web serve`'s modules gzipped where the browser takes it: a fifth of the bytes to send)
+                Ok(_)
+                    if takes_gzip
+                        && name.ends_with(".wasm")
+                        && GZIP_MODULES.load(std::sync::atomic::Ordering::Relaxed)
+                        && let Some(packed) = gzipped(&dist.join(name)) =>
+                {
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Encoding: gzip\r\nVary: Accept-Encoding\r\n\
+                         Content-Length: {}\r\nCache-Control: no-store\r\n{isolation}Connection: close\r\n\r\n",
+                        content_type(name),
+                        packed.len()
+                    )?;
+                    stream.write_all(&packed)
+                }
                 Ok(content) => respond(&mut stream, "200 OK", content_type(name), &content),
                 Err(_) => respond(&mut stream, "404 Not Found", "text/plain", b"not here"),
             }
@@ -525,6 +563,37 @@ fn answer(
         }
         _ => respond(&mut stream, "405 Method Not Allowed", "text/plain", b""),
     }
+}
+
+/// Whether the server gzips the modules it serves (`web serve`'s: a page loaded over a network; the tests' and the dev
+/// server's, on this machine, send them as they are).
+static GZIP_MODULES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The file at `path` gzipped (RFC 1952: miniz_oxide's deflate, level 6), kept while it stays as it was (its size and
+/// time); none where it can't be read. One at a time: a request waits for the compression under way.
+fn gzipped(path: &Path) -> Option<std::sync::Arc<Vec<u8>>> {
+    type Packed = (PathBuf, u64, std::time::SystemTime, std::sync::Arc<Vec<u8>>);
+    static PACKED: std::sync::Mutex<Vec<Packed>> = std::sync::Mutex::new(Vec::new());
+    let mut packed = PACKED.lock().unwrap_or_else(|e| e.into_inner());
+    let meta = std::fs::metadata(path).ok()?;
+    let (len, time) = (meta.len(), meta.modified().ok()?);
+    if let Some((_, _, _, bytes)) = packed.iter().find(|(p, l, t, _)| p == path && *l == len && *t == time) {
+        return Some(bytes.clone());
+    }
+    let content = std::fs::read(path).ok()?;
+    let bytes = std::sync::Arc::new(gzip(&content));
+    packed.retain(|(p, ..)| p != path);
+    packed.push((path.to_path_buf(), len, time, bytes.clone()));
+    Some(bytes)
+}
+
+/// `data` as a gzip member (RFC 1952): its header (no name, no time), the deflated data, its CRC-32 and its size.
+fn gzip(data: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
+    out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(data, 6));
+    out.extend_from_slice(&crate::png::crc32(data).to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out
 }
 
 /// A test run of an app: its script, its fonts, its shots.
@@ -1443,6 +1512,36 @@ fn webview_check(workspace: &Path, engine: Browser, release: bool) -> Result<(),
     result
 }
 
+/// (stage 19) `notifications-check`: the page's notifications (web.js's `WebNotifications`: what the Notification API is
+/// given, and when) driven by xtask/src/web-notifications-check.js in a headless browser, with a clock, timers and a
+/// Notification of its own: no app built, the page platform.js and the check alone.
+fn notifications_check(workspace: &Path, engine: Browser) -> Result<(), String> {
+    let dir = workspace.join("target/web-test/notifications-check");
+    let page = dir.join("page");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&page).map_err(|e| format!("{}: {e}", page.display()))?;
+    let platform = workspace.join("crates/kompoz-platform/src/web/web.js");
+    std::fs::copy(&platform, page.join("platform.js")).map_err(|e| format!("{}: {e}", platform.display()))?;
+    let written = [
+        ("check.js", include_str!("web-notifications-check.js")),
+        (
+            "index.html",
+            "<!DOCTYPE html><html><head><meta charset=utf-8><title>notifications check</title></head>\
+             <body><script type=module src=check.js></script></body></html>",
+        ),
+    ];
+    for (name, text) in written {
+        std::fs::write(page.join(name), text).map_err(|e| format!("{name}: {e}"))?;
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("the server: {e}"))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let (sender, messages) = mpsc::channel();
+    let (d, out) = (page.clone(), dir.clone());
+    std::thread::spawn(move || serve(listener, d, out, sender));
+    watch_page("notifications check", &format!("http://127.0.0.1:{port}/"), messages, &dir, engine, false)
+        .map_err(|why| format!("web: the notifications check: {why}"))
+}
+
 /// The screen readers' mirror as the page dumped it: each file there, holding what it must.
 fn check_aria(run: &Run, web: &Path) -> Vec<String> {
     let mut failures = Vec::new();
@@ -1544,6 +1643,10 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
         return Err(format!("web test: unknown option {unknown}"));
     }
     let mut failures = Vec::new();
+    // (stage 19: the page's notifications, no app built for it)
+    if let Err(why) = notifications_check(workspace, engine) {
+        failures.push(why);
+    }
     for run in runs(workspace, names)? {
         let dist = build_dist(workspace, &run.app, release)?;
         let native_binary = build_native(workspace, &run.app, release)?;
@@ -1578,6 +1681,19 @@ mod tests {
         assert!(flags.contains(&"-Clink-arg=--shared-memory") && flags.contains(&"-Clink-arg=--import-memory"));
         assert_eq!(threads_rustflags(None).split('\x1f').count(), THREADS_RUSTFLAGS.len());
         assert_eq!(threads_rustflags(Some("  ")).split('\x1f').count(), THREADS_RUSTFLAGS.len());
+    }
+
+    #[test]
+    fn a_module_gzipped_inflates_back_with_its_crc_and_size() {
+        let data: Vec<u8> = (0..100_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let packed = gzip(&data);
+        assert_eq!(&packed[..4], &[0x1f, 0x8b, 8, 0]);
+        let n = packed.len();
+        let body = &packed[10..n - 8];
+        assert_eq!(miniz_oxide::inflate::decompress_to_vec(body).unwrap(), data);
+        assert_eq!(packed[n - 8..n - 4], crate::png::crc32(&data).to_le_bytes());
+        assert_eq!(packed[n - 4..], (data.len() as u32).to_le_bytes());
+        assert!(n < data.len() / 4);
     }
 
     #[test]
