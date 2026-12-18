@@ -416,8 +416,10 @@ fun CarouselSection() {
                 }.padding(16.dp, 12.dp), color = Color.White, style = typography.titleMedium)
             }
         }
+        // maskClip: the corners follow the item's mask (the cut-off item at the end is masked narrower; a clip of
+        // the whole item would leave the mask's straight edge through its corners).
         HorizontalUncontainedCarousel(state = free, itemWidth = 120.dp, modifier = Modifier.fillMaxWidth().height(120.dp), itemSpacing = 8.dp) { i ->
-            Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(hueColor(i * 5)), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().maskClip(RoundedCornerShape(16.dp)).background(hueColor(i * 5)), contentAlignment = Alignment.Center) {
                 Text("${i + 1}", color = Color.White, style = typography.headlineSmall)
             }
         }

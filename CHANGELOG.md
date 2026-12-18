@@ -270,6 +270,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   until it played): the video output keeps the decoder's frame showing now for it.
 - Showcase: the app bar's title and the navigation's labels stay on one line, cut short in a very narrow window (as
   Compose's samples have them; KompozR, as Compose, wrapped them a glyph a line there, the title over the actions).
+- Showcase: the uncontained carousel's items round their corners along their mask (`maskClip`, as Compose's sample
+  has them): clipped as whole items, the item cut off at an end, masked narrower, showed the mask's straight edge
+  through its corners, which looked squashed.
 
 ### Notifications and long jobs
 

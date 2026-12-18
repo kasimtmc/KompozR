@@ -44,6 +44,8 @@ tests!(
     carousel_flings_advance_one_item_go_on_or_stop_anywhere,
     carousels_tell_accessibility_they_are_carousels,
     remember_mask_shape_follows_the_items_mask,
+    mask_clips_keep_their_corners_round_at_any_mask_width,
+    uncontained_items_mask_clip_rounds_the_cut_off_items_mask,
     carousels_mirror_right_to_left,
     parallax_scroll_effect_masks_and_moves_lazy_row_items,
     parallax_scroll_effect_masks_lazy_grid_items,
@@ -628,6 +630,133 @@ fn remember_mask_shape_follows_the_items_mask() {
         .map(|(_, p)| p.get_bounds())
         .collect();
     assert!(blue.len() == 1 && near(blue[0].width(), 140.8) && near(blue[0].left, 23.1), "{blue:?}");
+}
+
+/// `maskClip(RoundedCornerShape(28.dp))` in a centered hero carousel: each item's clip is its mask whole — the rect
+/// its layer clips to — with circular corners of 28, or of half the mask where it is narrower (a small item's 40 a
+/// pill), at rest and while the items grow and shrink under a finger. (What the carousel's bounds cut off an item
+/// entering or leaving is the pager's clip, as Compose's `scrollableArea` clips: not the mask's.)
+fn mask_clips_keep_their_corners_round_at_any_mask_width() {
+    let (carousel, scope): (Slot<CarouselState>, Slot<CoroutineScope>) = (slot(), slot());
+    let (c, s) = (carousel.clone(), scope.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let state = remember_carousel_state(item_count = || 8);
+            *c.borrow_mut() = Some(state.clone());
+            *s.borrow_mut() = Some(remember_coroutine_scope());
+            HorizontalCenteredHeroCarousel(
+                state,
+                modifier = Modifier.fill_max_width().height(180.dp()),
+                item_spacing = 8.dp(),
+                content = |scope: &CarouselItemScope, _: i32| {
+                    let shape: Arc<dyn Shape> = Arc::new(RoundedCornerShape(28.dp()));
+                    Box(modifier = scope.mask_clip(Modifier.fill_max_size(), shape).background(Color::Red));
+                },
+            );
+        }),
+        IntSize::new(400, 800),
+    );
+    rule.wait_for_idle();
+    // Each mask clip drawn: a rounded rect of its bounds, its corners quarter circles (a point a pixel inside each
+    // corner's arc, on its diagonal, in; a pixel outside it out), as wide as its item's layer's clip; its widths.
+    let check = |when: &str| -> Vec<f32> {
+        let canvas = rule.draw();
+        let mut widths = Vec::new();
+        for k in canvas.clip_shapes.iter().filter(|k| k.path.is_some()) {
+            let path = k.path.as_ref().unwrap();
+            let b = path.get_bounds();
+            let r = 28.0f32.min(b.width() / 2.0);
+            let d = std::f32::consts::FRAC_1_SQRT_2;
+            for (cx, cy, sx, sy) in [
+                (b.left + r, b.top + r, -1.0, -1.0),
+                (b.right - r, b.top + r, 1.0, -1.0),
+                (b.right - r, b.bottom - r, 1.0, 1.0),
+                (b.left + r, b.bottom - r, -1.0, 1.0),
+            ] {
+                let at = |radius: f32| Offset::new(cx + sx * d * radius, cy + sy * d * radius);
+                assert!(
+                    path.contains(at(r - 1.0)) && !path.contains(at(r + 1.0)),
+                    "{when}: a corner of {b:?} isn't a circle of {r}"
+                );
+            }
+            assert!(path.contains(b.center()), "{when}: {b:?}");
+            // (the layer's clip, recorded where the path's bounds are; none for an item shown whole: the large one)
+            assert!(
+                canvas.clips.iter().any(|c| near(c.left, k.bounds.left) && near(c.right, k.bounds.right))
+                    || (near(b.left, 0.0) && near(b.width(), 304.0)),
+                "{when}: {:?} isn't its layer's clip {:?}",
+                k.bounds,
+                canvas.clips
+            );
+            widths.push(b.width());
+        }
+        widths
+    };
+    launch(&scope, get(&carousel).scroll_to_item(3));
+    rule.wait_for_idle();
+    let rest = check("at rest");
+    assert!(rest.iter().any(|w| near(*w, 40.0)) && rest.iter().any(|w| near(*w, 304.0)), "{rest:?}");
+    // Under a finger: masks between the small and the large size, and one narrower than a small one, leaving.
+    let h = rule.host();
+    h.pointer_down(Offset::new(300.0, 100.0), -1, 0, PointerType::Touch);
+    for i in 1..=10 {
+        rule.advance_frame();
+        h.pointer_move(Offset::new(300.0 - 10.0 * i as f32, 100.0), -1, 0);
+    }
+    rule.advance_frame();
+    let moving = check("moving");
+    assert!(
+        moving.iter().any(|w| *w > 40.5 && *w < 303.5) && moving.iter().any(|w| *w > 10.5 && *w < 39.5),
+        "{moving:?}"
+    );
+    h.pointer_up(Offset::new(200.0, 100.0), -1, 0);
+    rule.wait_for_idle();
+    let settled = check("settled");
+    assert!(settled.iter().all(|w| near(*w, 40.0) || near(*w, 304.0) || *w <= 10.5), "{settled:?}");
+}
+
+/// An uncontained carousel's item cut off at the end is masked narrower than its width (M15's medium keyline, as
+/// Compose's): `maskClip` rounds the mask's corners — circles of 16, the rect its layer clips to —, where a clip of
+/// the whole item (`clip`) would be cut through its corners by the mask's straight edges.
+fn uncontained_items_mask_clip_rounds_the_cut_off_items_mask() {
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| {
+            let state = remember_carousel_state(item_count = || 12);
+            HorizontalUncontainedCarousel(
+                state,
+                120.dp(),
+                modifier = Modifier.fill_max_width().height(120.dp()),
+                item_spacing = 8.dp(),
+                content = |scope: &CarouselItemScope, _: i32| {
+                    let shape: Arc<dyn Shape> = Arc::new(RoundedCornerShape(16.dp()));
+                    Box(modifier = scope.mask_clip(Modifier.fill_max_size(), shape).background(Color::Red));
+                },
+            );
+        }),
+        IntSize::new(340, 800),
+    );
+    rule.wait_for_idle();
+    let canvas = rule.draw();
+    let paths: Vec<(&Path, Rect)> =
+        canvas.clip_shapes.iter().filter_map(|k| k.path.as_ref().map(|p| (p, k.bounds))).collect();
+    // The cut-off one: narrower than the item, as wide as its layer's clip, its corners circles of 16.
+    let (path, at) = *paths
+        .iter()
+        .find(|(p, _)| p.get_bounds().width() < 119.0)
+        .unwrap_or_else(|| panic!("{:?}", paths.iter().map(|(p, at)| (p.get_bounds(), *at)).collect::<Vec<_>>()));
+    assert!(canvas.clips.iter().any(|c| near(c.left, at.left) && near(c.right, at.right)), "{at:?} {:?}", canvas.clips);
+    let b = path.get_bounds();
+    assert!(b.width() > 32.0, "{b:?}");
+    let d = std::f32::consts::FRAC_1_SQRT_2;
+    for (cx, cy, sx, sy) in [
+        (b.left + 16.0, b.top + 16.0, -1.0, -1.0),
+        (b.right - 16.0, b.top + 16.0, 1.0, -1.0),
+        (b.right - 16.0, b.bottom - 16.0, 1.0, 1.0),
+        (b.left + 16.0, b.bottom - 16.0, -1.0, 1.0),
+    ] {
+        let at = |radius: f32| Offset::new(cx + sx * d * radius, cy + sy * d * radius);
+        assert!(path.contains(at(15.0)) && !path.contains(at(17.0)), "a corner of {b:?} isn't a circle of 16");
+    }
 }
 
 /// Right to left the carousel starts at the right: the first item large there, the others leftwards.
