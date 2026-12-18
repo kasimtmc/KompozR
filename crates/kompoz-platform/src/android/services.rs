@@ -14,7 +14,7 @@
 #![allow(unsafe_code)]
 
 use super::app::{Running, view_event, with_activity, with_view};
-use super::clip::{Description, decode_description, encode_entry};
+use super::clip::{Description, decode_description, encode_entry, entry};
 use super::drag::DragEvent;
 use super::jni::{
     Env, Global, JNIEnv, JNINativeMethod, JObject, Local, MethodId, Vm, jboolean, jfloat, jint, jlong, jvalue, native,
@@ -24,7 +24,7 @@ use super::system::{back_phase, haptic_index};
 use super::{insets, log_error};
 use crate::app::Event;
 use kompoz_graphics::IntRect;
-use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem};
+use kompoz_ui::clipboard::{ClipDataReader, ClipEntry};
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::platform::HapticFeedbackType;
 use std::ffi::{CStr, c_void};
@@ -419,12 +419,6 @@ impl Services {
         })
         .unwrap_or(false)
     }
-}
-
-/// An entry of another app's clip: one item of the types it is described by, read through `reader`.
-fn entry(description: Description, reader: Rc<dyn ClipDataReader>) -> ClipEntry {
-    let types = description.metadata.mime_types().to_vec();
-    ClipEntry::with_metadata(vec![ClipItem::from_reader(types, reader)], description.metadata)
 }
 
 /// Straight RGBA premultiplied (what an Android bitmap holds).

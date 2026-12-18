@@ -5,7 +5,8 @@
 //! whether it is sensitive — `ClipDescription.EXTRA_IS_SENSITIVE` — and its time stamp), read as the app asks for a
 //! type. Pure: tested on the host.
 
-use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
+use kompoz_ui::clipboard::{ClipDataReader, ClipEntry, ClipItem, ClipMetadata, MIMETYPE_TEXT_URILIST};
+use std::rc::Rc;
 
 /// Writes the wire's values.
 #[derive(Default)]
@@ -85,6 +86,20 @@ pub fn encode_entry(entry: &ClipEntry) -> Vec<u8> {
 pub struct Description {
     pub metadata: ClipMetadata,
     pub timestamp: i64,
+}
+
+/// An entry of another app's clip (the clipboard's, a drop's): one item of the types it is described by, and its
+/// URIs as a `text/uri-list` besides, read through `reader` (KompozClipboard's `read`). A ClipDescription names the
+/// type of what its URIs hold (a gallery's photo is `image/jpeg`), never `text/uri-list`, though every item with a URI
+/// can be read as one: without it a target that asks for the URIs (to show or open what was dropped) got nothing.
+/// The metadata stays the description's (what the clip says it is).
+pub fn entry(description: Description, reader: Rc<dyn ClipDataReader>) -> ClipEntry {
+    let mut types = description.metadata.mime_types().to_vec();
+    if !types.iter().any(|t| t.split(';').next().is_some_and(|e| e.trim().eq_ignore_ascii_case(MIMETYPE_TEXT_URILIST)))
+    {
+        types.push(MIMETYPE_TEXT_URILIST.into());
+    }
+    ClipEntry::with_metadata(vec![ClipItem::from_reader(types, reader)], description.metadata)
 }
 
 /// The description's bytes read; none if they aren't one.
@@ -232,6 +247,24 @@ mod tests {
         assert_eq!(items[0][2], ("application/x-kompozr-card".to_string(), vec![1, 2, 3]));
         assert_eq!(items[1][0].0, "text/uri-list");
         assert!(String::from_utf8_lossy(&items[1][0].1).contains("content://media/1"));
+    }
+
+    /// A gallery's photo dropped: described as `image/jpeg` only, its content URI read as a `text/uri-list`.
+    #[test]
+    fn another_apps_clip_gives_its_uris() {
+        struct Reader;
+        impl ClipDataReader for Reader {
+            fn read(&self, mime_type: &str) -> Option<Vec<u8>> {
+                (mime_type == MIMETYPE_TEXT_URILIST).then(|| b"content://media/external/images/media/42\r\n".to_vec())
+            }
+        }
+        let description = Description { metadata: ClipMetadata::new(vec!["image/jpeg".into()]), timestamp: 7 };
+        let e = entry(description, Rc::new(Reader));
+        assert_eq!(e.clip_metadata().mime_types(), ["image/jpeg"]);
+        assert_eq!(e.uris(), ["content://media/external/images/media/42"]);
+        assert!(e.files().is_empty());
+        let listed = Description { metadata: ClipMetadata::new(vec!["text/uri-list".into()]), timestamp: 7 };
+        assert_eq!(entry(listed, Rc::new(Reader)).items()[0].mime_types(), ["text/uri-list"]);
     }
 
     #[test]

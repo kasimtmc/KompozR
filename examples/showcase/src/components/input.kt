@@ -557,21 +557,25 @@ fun DragAndDropSection() {
                 }
             }
         }
-        // Anything with text: a card, files from a file manager (their paths), text from a browser.
+        // Anything: a card, files from a file manager (their paths), text from a browser, and on Android what another
+        // app shares as a content URI of its own type (a gallery's photo is image/jpeg, not text/uri-list).
         Box(modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(64.dp)
                 .background(if (overDrop) cs.primaryContainer else cs.surfaceContainerHigh, RoundedCornerShape(16.dp))
                 .border(1.dp, cs.outlineVariant, RoundedCornerShape(16.dp))
-                .dragAndDropTarget(shouldStartDragAndDrop = { it.hasMimeType("text/uri-list") || it.hasMimeType("text/plain") },
+                .dragAndDropTarget(shouldStartDragAndDrop = { true },
                                    target = remember {
                                        object : DragAndDropTarget {
                                            override fun onDrop(event: DragAndDropEvent): Boolean {
                                                val files: List<String> = event.clipEntry?.files ?: emptyList()
+                                               val uris: List<String> = event.clipEntry?.uris ?: emptyList()
                                                val text = event.text()
-                                               dropped = if (files.isNotEmpty()) {
-                                                   files.take(3).joinToString(", ") { it.substringAfterLast('/').substringAfterLast('\\') } +
-                                                       (if (files.size > 3) " (+${files.size - 3})" else "")
+                                               val names = if (files.isNotEmpty()) files else uris
+                                               dropped = if (names.isNotEmpty()) {
+                                                   names.take(3).joinToString(", ") { it.substringAfterLast('/').substringAfterLast('\\') } +
+                                                       (if (names.size > 3) " (+${names.size - 3})" else "") +
+                                                       (if (files.isEmpty()) " (" + event.mimeTypes().joinToString(", ") + ")" else "")
                                                } else if (text.length > 80) text.substring(0, 80) + "…" else text
                                                return true
                                            }
