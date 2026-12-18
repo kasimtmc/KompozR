@@ -282,6 +282,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   had (an item scrolled away still counts), not with the items in view. (Before picture-in-picture it didn't show:
   a `SmoothScaling` whose window grew since its needs were asked keeps them; picture-in-picture composed the app anew
   at the window's full size, whose needs follow its content.)
+- A `SmoothScaling`'s least window width no longer asks for a line twice or more as long as the content's longest
+  label (the showcase's components screen asked for 1213 dp, then 1042, once its layout and text sections had been
+  shown — every item a lazy list has had counts now): a label kept whole is at most a readable line of characters
+  (`max_line_length`, 75), not every text no wider than 75 of its "0" (a proportional font's letters are narrower
+  than its "0": a 92-character paragraph passed for a label); and texts in a row's weighted shares wrap in them (the
+  room is the row's, divided by the weights: two halves of 70 characters each asked for twice the longer line), a
+  sole weighted child (a title between an icon and a switch) keeping its label whole. A scroller asked for its
+  content's needs needs nothing along the axis it scrolls at most either (its max intrinsic size there, as at least
+  before): a row that scrolls in a column as wide as its content (`width(IntrinsicSize.Max)`) asks for none of its
+  items' width.
 - Showcase: the app bar's title and the navigation's labels stay on one line, cut short in a very narrow window (as
   Compose's samples have them; KompozR, as Compose, wrapped them a glyph a line there, the title over the actions).
 - Showcase: the uncontained carousel's items round their corners along their mask (`maskClip`, as Compose's sample

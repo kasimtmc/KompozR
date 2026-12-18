@@ -22,9 +22,11 @@
 //!   question changes nothing the real layout reads.
 //!
 //! [`with_unwrapped_labels`] asks the same with labels kept whole (stage 19, WP-N2): a text whose one line is at most
-//! a readable line long ([`content_needs_label_limit`]: that many of its style's "0") needs its whole line, not its
-//! longest word — the width under which it would wrap to a second line or be cut; a longer text is a paragraph,
-//! made to wrap, and needs its longest word. A default minimum size counts there (a window's least width keeps it).
+//! a readable line long ([`content_needs_label_limit`]: that many characters, and no wider than that many of its
+//! style's "0") needs its whole line, not its longest word — the width under which it would wrap to a second line or
+//! be cut; a longer text is a paragraph, made to wrap, and needs its longest word. A default minimum size counts
+//! there (a window's least width keeps it). What two or more weighted children of a row hold wraps in their shares
+//! (kompoz-foundation's row: the room is the row's, divided by the weights); a sole weighted child keeps its labels.
 //!
 //! [`layout_needs`] reads the laid-out tree under a layout for what intrinsic sizes can't tell: how much taller its
 //! window must be for the content of each scroller that could fit on the screen to show whole, without scrolling,
@@ -137,8 +139,8 @@ pub fn asking_content_needs() -> bool {
     ASKING.with(|a| a.get() > 0)
 }
 
-/// While labels are asked unwrapped ([`with_unwrapped_labels`]), how many of its style's "0" a text's one line may
-/// be and still be a label kept whole (none otherwise).
+/// While labels are asked unwrapped ([`with_unwrapped_labels`]), how many characters a text's one line may hold (and
+/// how many of its style's "0" it may be wide) and still be a label kept whole (none otherwise).
 #[doc(hidden)]
 pub fn content_needs_label_limit() -> Option<u32> {
     if !asking_content_needs() {
@@ -148,12 +150,22 @@ pub fn content_needs_label_limit() -> Option<u32> {
     (limit > 0).then_some(limit)
 }
 
-/// A text's min intrinsic width as a content's needs: its whole line (`max`, px) where it is a label — at most
-/// `limit` characters of `zero` px (its style's "0") — while labels are asked unwrapped; else its longest word (`min`).
+/// A text's min intrinsic width as a content's needs: its whole line (`max`, px) where it is a label — its longest
+/// line (`text`'s, by its line breaks) at most `limit` characters, and at most `limit` of `zero` px (its style's
+/// "0") wide — while labels are asked unwrapped; else its longest word (`min`). A text of more characters is a
+/// paragraph however narrow its letters are (a proportional font's average letter is narrower than its "0": a line
+/// of 90 of them can be under 75 "0" wide): kept whole, it would need a line longer than a readable one — and in a
+/// row's weighted share, that line times the row's weights.
 #[doc(hidden)]
-pub fn content_needs_text_width(min: i32, max: i32, zero: impl FnOnce() -> f32) -> i32 {
+pub fn content_needs_text_width(min: i32, max: i32, text: &str, zero: impl FnOnce() -> f32) -> i32 {
     match content_needs_label_limit() {
-        Some(limit) if max > min && max as f32 <= limit as f32 * zero() => max,
+        Some(limit)
+            if max > min
+                && text.lines().map(|l| l.chars().count()).max().unwrap_or(0) <= limit as usize
+                && max as f32 <= limit as f32 * zero() =>
+        {
+            max
+        }
         _ => min,
     }
 }
@@ -456,14 +468,18 @@ mod tests {
     #[test]
     fn labels_need_their_line_paragraphs_their_longest_word() {
         // (outside: Compose's, the longest word)
-        assert_eq!(content_needs_text_width(40, 200, || 10.0), 40);
-        with_content_needs(|| assert_eq!(content_needs_text_width(40, 200, || 10.0), 40));
+        let label = "twenty characters ok";
+        assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40);
+        with_content_needs(|| assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40));
         with_unwrapped_labels(20, || {
             assert_eq!(content_needs_label_limit(), Some(20));
             // (20 "0"s of 10 px: a line of 200 px is a label, 201 a paragraph)
-            assert_eq!(content_needs_text_width(40, 200, || 10.0), 200);
-            assert_eq!(content_needs_text_width(40, 201, || 10.0), 40);
-            with_unwrapped_labels(0, || assert_eq!(content_needs_text_width(40, 200, || 10.0), 40));
+            assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 200);
+            assert_eq!(content_needs_text_width(40, 201, label, || 10.0), 40);
+            // (more than 20 characters is a paragraph, however narrow; its lines counted apart)
+            assert_eq!(content_needs_text_width(40, 150, "twenty-one characters", || 10.0), 40);
+            assert_eq!(content_needs_text_width(40, 150, "twenty characters ok\nand another line", || 10.0), 150);
+            with_unwrapped_labels(0, || assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40));
             assert_eq!(content_needs_label_limit(), Some(20));
         });
         assert_eq!(content_needs_label_limit(), None);

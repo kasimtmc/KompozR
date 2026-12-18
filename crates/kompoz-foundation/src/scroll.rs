@@ -429,10 +429,18 @@ impl LayoutModifierNode for ScrollsAlongNode {
             m.min_intrinsic_height(width)
         }
     }
+    // (nor at most: what an "as wide as its content" parent — `width(IntrinsicSize.Max)` — asks of it while a content's
+    // needs are is no need of its items' extent along its axis either)
     fn max_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
+        if !self.vertical {
+            return content_needs_scroll_axis(|| m.max_intrinsic_width(height));
+        }
         m.max_intrinsic_width(height)
     }
     fn max_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
+        if self.vertical {
+            return content_needs_scroll_axis(|| m.max_intrinsic_height(width));
+        }
         m.max_intrinsic_height(width)
     }
 }
@@ -562,7 +570,8 @@ impl LayoutModifierNode for ScrollNode {
         })
     }
 
-    // (stage 19: asked for a content's needs, nothing along the axis it scrolls — `with_content_needs`)
+    // (stage 19: asked for a content's needs, nothing along the axis it scrolls, at least or at most —
+    // `with_content_needs`)
     fn min_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
         if !self.is_vertical {
             return content_needs_scroll_axis(|| m.min_intrinsic_width(height));
@@ -576,10 +585,16 @@ impl LayoutModifierNode for ScrollNode {
         m.min_intrinsic_height(Constraints::Infinity)
     }
     fn max_intrinsic_width(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, height: i32) -> i32 {
-        m.max_intrinsic_width(if self.is_vertical { Constraints::Infinity } else { height })
+        if !self.is_vertical {
+            return content_needs_scroll_axis(|| m.max_intrinsic_width(height));
+        }
+        m.max_intrinsic_width(Constraints::Infinity)
     }
     fn max_intrinsic_height(&mut self, _: &IntrinsicMeasureScope, m: &dyn IntrinsicMeasurable, width: i32) -> i32 {
-        m.max_intrinsic_height(if self.is_vertical { width } else { Constraints::Infinity })
+        if self.is_vertical {
+            return content_needs_scroll_axis(|| m.max_intrinsic_height(width));
+        }
+        m.max_intrinsic_height(Constraints::Infinity)
     }
 }
 

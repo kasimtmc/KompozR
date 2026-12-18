@@ -34,6 +34,9 @@ tests!(
     a_change_of_form_is_instant_without_animations,
     the_window_keeps_its_bars_as_the_content_scrolls,
     the_navigation_keeps_its_form_as_a_list_scrolls,
+    what_scrolls_sideways_needs_no_width,
+    a_long_line_in_a_weighted_share_is_a_paragraph,
+    weighted_shares_wrap_a_sole_weighted_label_stays_whole,
 );
 
 /// The platform's side: what each owner asks of the window (px), on a screen of 1920 × 1080.
@@ -511,4 +514,141 @@ fn the_navigation_keeps_its_form_as_a_list_scrolls() {
     resize(&rule, 760, 800);
     assert_eq!(last(), NavigationSuiteType::ShortNavigationBarMedium);
     scroll_through(&rule);
+}
+
+/// What scrolls sideways needs none of its content's width (stage 19): a lazy row of wide items (twenty of 200 dp,
+/// as the showcase's snapping row), a row that scrolls in a column as wide as its content (`width(IntrinsicSize.Max)`)
+/// — before it is scrolled and after, its items scrolled away counting no more than those in view. Across its axis
+/// (its height) it still needs its items'.
+fn what_scrolls_sideways_needs_no_width() {
+    let list: Rc<RefCell<Option<LazyListState>>> = Rc::default();
+    let l = list.clone();
+    let (rule, sizes) = rule_with(
+        760,
+        800,
+        kompozable_lambda!(move || {
+            let l = l.clone();
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                let state = remember_lazy_list_state();
+                *l.borrow_mut() = Some(state.clone());
+                Column(
+                    content = move || {
+                        Drawn(300.0, 40.0, "widest");
+                        LazyRow(
+                            modifier = Modifier.fill_max_width().height(Dp(120.0)),
+                            state = state.clone(),
+                            horizontal_arrangement = Arrangement::spaced_by(Dp(12.0)),
+                            content = |this: &mut LazyListScope| {
+                                this.items(20, |_| Drawn(200.0, 120.0, "card"));
+                            },
+                        );
+                        Column(
+                            modifier = Modifier.width_intrinsic(IntrinsicSize::Max),
+                            content = || {
+                                Row(
+                                    modifier = Modifier.horizontal_scroll(&remember_scroll_state()),
+                                    content = || {
+                                        for _ in 0..6 {
+                                            Drawn(200.0, 50.0, "chip");
+                                        }
+                                    },
+                                );
+                            },
+                        );
+                    },
+                );
+            });
+        }),
+    );
+    assert_eq!(sizes.least(), IntSize::new(300, 40 + 120 + 50));
+    // Scrolled through (its needs asked again at each step, the window a pixel narrower each time): the same.
+    for (step, index) in (0..20).step_by(4).enumerate() {
+        let state = list.borrow().clone().expect("composed");
+        state.request_scroll_to_item(index);
+        rule.wait_for_idle();
+        resize(&rule, 760 - 1 - step as i32, 800);
+        assert_eq!(sizes.least().width, 300, "scrolled to {index}");
+    }
+    let state = list.borrow().clone().expect("composed");
+    assert!(state.first_visible_item_index() >= 12, "scrolled: {}", state.first_visible_item_index());
+}
+
+/// A text longer than a readable line (in characters) is a paragraph, however narrow its letters (a proportional
+/// font's are narrower than its "0": the showcase's 92-character line in Noto Sans is under 75 "0" wide): kept whole
+/// in a row's weighted half, it asked for twice its line — the showcase's components screen asked for a window
+/// 1213 dp wide. A label of a readable line stays whole.
+fn a_long_line_in_a_weighted_share_is_a_paragraph() {
+    // (the fake fonts' letters are all as wide as their "0": these are half as wide as the style's)
+    let narrow = |text: String| {
+        kompoz_text::build_annotated_string(move |b| {
+            b.with_style(kompoz_text::SpanStyle { font_size: 7.sp(), ..kompoz_text::SpanStyle::Default }, |b| {
+                b.append(&text)
+            })
+        })
+    };
+    let long = narrow("word ".repeat(18)); // (90 characters, 45 "0" wide)
+    let short = narrow("word ".repeat(14).trim_end().to_string()); // (69 characters)
+    let (_rule, sizes) = rule_with(
+        1600,
+        800,
+        kompozable_lambda!(move || {
+            let (long, short) = (long.clone(), short.clone());
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                let (long, short) = (long.clone(), short.clone());
+                Column(
+                    content = move || {
+                        let long = long.clone();
+                        Row(
+                            modifier = Modifier.fill_max_width(),
+                            content = move || {
+                                Text("Short", modifier = Modifier.weight(1.0), font_size = 14.sp());
+                                Text(long.clone(), modifier = Modifier.weight(1.0), font_size = 14.sp());
+                            },
+                        );
+                        Text(short.clone(), font_size = 14.sp());
+                    },
+                );
+            });
+        }),
+    );
+    // The label's line (69 letters of 3.5 px), not twice the paragraph's (90 of them).
+    let least = sizes.least();
+    assert!((least.width - 242).abs() <= 1, "{least:?}");
+}
+
+/// Texts in weighted shares of a row wrap in their shares (stage 19): the room is the row's, divided by the weights —
+/// two halves holding a label each don't ask for twice the longer line (the showcase's text section asked for a
+/// window 1042 dp wide). A sole weighted text (a title between an icon and a switch) takes all the room left: its
+/// label stays whole.
+fn weighted_shares_wrap_a_sole_weighted_label_stays_whole() {
+    const HALF: &str = "Forty characters of a half that may wrap"; // (40 × 7 px)
+    let (_rule, sizes) = rule_with(
+        1600,
+        800,
+        kompozable_lambda!(move || {
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                Column(
+                    content = move || {
+                        Row(
+                            modifier = Modifier.fill_max_width(),
+                            content = || {
+                                Text(HALF, modifier = Modifier.weight(1.0), font_size = 14.sp());
+                                Text(HALF, modifier = Modifier.weight(1.0), font_size = 14.sp());
+                            },
+                        );
+                        Row(
+                            modifier = Modifier.fill_max_width(),
+                            content = || {
+                                Drawn(24.0, 24.0, "icon");
+                                Text(LABEL, modifier = Modifier.weight(1.0), font_size = 14.sp());
+                                Drawn(24.0, 24.0, "switch");
+                            },
+                        );
+                    },
+                );
+            });
+        }),
+    );
+    // The sole weighted label's line (51 × 7 px) and the two boxes beside it; not the halves' 2 × 280.
+    assert_eq!(sizes.least().width, 51 * 7 + 48);
 }

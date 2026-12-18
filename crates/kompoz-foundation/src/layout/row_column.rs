@@ -6,7 +6,9 @@ use super::arrangement::{HorizontalArrangement, VerticalArrangement};
 use super::{coerce_in, round};
 use kompoz_graphics::LayoutDirection;
 use kompoz_runtime::{kompozable, remember_keyed};
-use kompoz_ui::layout::{AlignmentLine, asking_content_needs, layout_into};
+use kompoz_ui::layout::{
+    AlignmentLine, asking_content_needs, content_needs_label_limit, layout_into, with_unwrapped_labels,
+};
 use kompoz_ui::{
     Alignment, Constraints, HorizontalAlignment, IntrinsicMeasurable, IntrinsicMeasureScope, Measurable, MeasurePolicy,
     MeasureResult, MeasureScope, Modifier, Placeable, VerticalAlignment,
@@ -546,6 +548,26 @@ impl MeasurePolicy for RowMeasurePolicy {
         height: i32,
     ) -> i32 {
         let spacing = scope.round_to_px(self.horizontal_arrangement.spacing());
+        // (stage 19, KompozR's) Asked for a content's needs with its labels kept whole (a window's least width): the
+        // room of weighted children sharing it is the row's, divided by their weights, not their content's — what
+        // they hold wraps in their shares (side-by-side descriptions, a table's cells). Kept whole, a label in one
+        // share would ask for its line times the row's weights over its own (two halves holding 70 characters each
+        // asked the showcase's window for 1042 dp). A sole weighted child (a list item's title between its icon and
+        // its switch) takes all the room left: its label stays whole.
+        if content_needs_label_limit().is_some() && measurables.iter().filter(|m| weight_of(**m) > 0.0).count() > 1 {
+            return intrinsic_main_axis_size(
+                measurables,
+                |m, h| {
+                    if weight_of(m) > 0.0 {
+                        with_unwrapped_labels(0, || m.min_intrinsic_width(h))
+                    } else {
+                        m.min_intrinsic_width(h)
+                    }
+                },
+                height,
+                spacing,
+            );
+        }
         intrinsic_main_axis_size(measurables, |m, h| m.min_intrinsic_width(h), height, spacing)
     }
     fn min_intrinsic_height(
