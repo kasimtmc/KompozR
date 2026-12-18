@@ -38,7 +38,9 @@
 //!
 //! - `notifications-check [--firefox|--webkit]` (stage 19; `test`'s first step too): the page's notifications
 //!   (web.js's `WebNotifications`) driven by xtask/src/web-notifications-check.js with its own clock, timers and
-//!   Notification: what the Notification API is given, and when (no app built).
+//!   Notification: what the Notification API is given, and when (no app built); and a hidden page's turns (its
+//!   own timers slowed to whole seconds as Chrome slows them, a worker's not), each coming as the module's next timer
+//!   is due.
 //!
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEBKIT, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as
 //! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
@@ -1514,7 +1516,8 @@ fn webview_check(workspace: &Path, engine: Browser, release: bool) -> Result<(),
 
 /// (stage 19) `notifications-check`: the page's notifications (web.js's `WebNotifications`: what the Notification API is
 /// given, and when) driven by xtask/src/web-notifications-check.js in a headless browser, with a clock, timers and a
-/// Notification of its own: no app built, the page platform.js and the check alone.
+/// Notification of its own: no app built, the page platform.js and the check alone. (Also the page's turns while it
+/// is hidden, a module of the check's asking for them.)
 fn notifications_check(workspace: &Path, engine: Browser) -> Result<(), String> {
     let dir = workspace.join("target/web-test/notifications-check");
     let page = dir.join("page");

@@ -9,9 +9,11 @@
 //! What the web lacks: no buttons (a page's notifications have none: only a service worker's do — the app's buttons
 //! are left out, a click on the notification is all that comes back), no progress bar (the progress is written in its
 //! text), no channels (a quiet channel's are silent), and none at all on Chrome for Android, which shows only a service
-//! worker's (the API throws there: said once in the console). A long job runs on the page's thread (see kompoz-ui's
-//! `start_foreground_job`): its work runs to its end in one turn of the page's (its sleeps don't wait), so its
-//! notification is shown once, loud, with where the work ended, and left shown a few seconds before it is closed.
+//! worker's (the API throws there: said once in the console). A long job of `start_foreground_job` runs on the page's
+//! thread: its work runs to its end in one turn of the page's (its sleeps don't wait), so its notification is shown
+//! once, loud, with where the work ended; one of `launch_foreground_job` is a coroutine, its progress shown over time
+//! (a hidden page's coroutines go on: see run.rs). Either's last state is left shown a few seconds before it is
+//! closed.
 
 use super::sys;
 use kompoz_ui::notifications::{

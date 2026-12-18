@@ -4,7 +4,9 @@
 // - The page's listeners only gather: each event a record (a line, its fields between tabs, strings
 //   percent-encoded), taken by the module at its next turn (web_events). A turn is asked for (an animation frame;
 //   a timeout while the page is hidden) as events come, as the app's waker asks, and as work the page did for the
-//   app settles (a buffer read back, an image decoded: the glue's onSettled).
+//   app settles (a buffer read back, an image decoded: the glue's onSettled). A hidden page's turns draw nothing:
+//   they run what needs no frame (the app's coroutines and timers due), a worker's timer waking the page as the next
+//   is due (wakeIn).
 // - The module is called only between its own calls (`call`: never while Rust runs — a listener a call of Rust's
 //   sets off, as focusing the text area does, only gathers). A Rust panic that escapes a call stops the app.
 // - The canvas: the page's element of the id the module names, else one made to fill the page; its pixels its CSS
@@ -152,6 +154,44 @@ class WebPlatform {
         }
     }
 
+    // (stage 19) A turn in `ms` milliseconds (less than 0: none), as the app's next timer is due. While the page is
+    // hidden its own timers are slowed (to whole seconds, after five minutes to one a minute), so a worker's timer
+    // wakes it then (a worker's aren't slowed; its message reaches the page as it comes): a hidden page's coroutines
+    // go on as they would in sight — a progress notification's steps, a long job's.
+    wakeIn(ms) {
+        clearTimeout(this.wakeTimer);
+        this.wakeTimer = 0;
+        if (this.wakeWorker) this.wakeWorker.postMessage(-1);
+        if (ms < 0) return;
+        if (!this.inSight() && this.wakeWorkerOf()) {
+            this.wakeWorker.postMessage(ms);
+            return;
+        }
+        this.wakeTimer = setTimeout(() => this.schedule(), ms);
+    }
+
+    // The worker whose timer wakes a hidden page (none where the page may make no worker).
+    wakeWorkerOf() {
+        if (this.wakeWorker === undefined) {
+            this.wakeWorker = null;
+            try {
+                const code = "let t = 0; onmessage = (e) => { clearTimeout(t); if (e.data >= 0) t = setTimeout(() => postMessage(0), e.data); };";
+                const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+                this.wakeWorker = new Worker(url);
+                URL.revokeObjectURL(url);
+                // (hidden still: the turn now, not after another of the page's slowed timers)
+                this.wakeWorker.onmessage = () => {
+                    if (this.ended || this.dead) return;
+                    if (this.inSight()) this.schedule();
+                    else this.call("kompoz_web_turn", 0, performance.now());
+                };
+            } catch (e) {
+                // (a page whose policy allows no worker: its own timers, slowed)
+            }
+        }
+        return this.wakeWorker;
+    }
+
     requestFrame() {
         if (this.framePending || this.ended || this.dead) return;
         this.framePending = true;
@@ -182,6 +222,8 @@ class WebPlatform {
         this.ended = true;
         clearTimeout(this.wakeTimer);
         clearTimeout(this.hiddenTimer);
+        if (this.wakeWorker) this.wakeWorker.terminate();
+        this.wakeWorker = null;
         if (this.glue.onEnded) this.glue.onEnded(code);
     }
 
@@ -4334,10 +4376,7 @@ class WebPlatform {
                 return glue.hold(lines);
             },
             web_request_frame: () => this.schedule(),
-            web_wake_in: (ms) => {
-                clearTimeout(this.wakeTimer);
-                if (ms >= 0) this.wakeTimer = setTimeout(() => this.schedule(), ms);
-            },
+            web_wake_in: (ms) => this.wakeIn(ms),
             web_ended: (code) => this.end(code),
             web_set_canvas_size: (w, h) => {
                 if (w > 0 && h > 0) Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px` });

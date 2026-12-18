@@ -1,7 +1,7 @@
 //! (stage 19) The app's notifications in Kotlin's syntax, over notifications of the test's (written down, not shown):
 //! a channel made, a notification with buttons shown, updated in place and taken away, its buttons and clicks told to
 //! the handler composed last (waiting while none is), the permission asked; a long job's progress, its Cancel button,
-//! its end.
+//! its end; (stage 19) a launched long job's progress over time, its cancellation where it waits.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -67,6 +67,31 @@ kompoz! {
                 scope.launch { ended = "${started.join()}" }
             }) { Text("Kopyala") }
             Button(onClick = { job?.cancel() }) { Text("Durdur") }
+        }
+    }
+
+    @Kompozable
+    fun Stepper() {
+        val notifications = LocalNotificationManager.current
+        val scope = rememberCoroutineScope()
+        var ended by remember { mutableStateOf("") }
+        Column {
+            Text("adımlar bitiş: $ended")
+            Button(onClick = {
+                ended = ""
+                val started = notifications.launchForegroundJob(8, Notification("Eşitleniyor", "Adımlar"), cancelTitle = "İptal") {
+                    var i = 0
+                    while (i < 10) {
+                        setProgress(i, 10)
+                        setMessage("adım $i")
+                        delay(100)
+                        i++
+                    }
+                    setProgress(10, 10)
+                    setMessage("bitti")
+                }
+                scope.launch { ended = "${started.join()}" }
+            }) { Text("Başlat") }
         }
     }
 }
@@ -203,11 +228,60 @@ fn a_job_runs_with_its_progress_and_ends() {
     until(&rule, || rule.on_all_nodes_with_text("iş: false · bitiş: Cancelled").fetch_semantics_nodes().len() == 1);
 }
 
+/// The progress of the notification shown under `id` (-1: none).
+fn progress(device: &RecordingNotifications, id: i32) -> i32 {
+    device.shown().get(&id).and_then(|n| n.progress).map_or(-1, |p| p.progress)
+}
+
+fn a_launched_job_progresses_over_time_and_stops_where_it_waits() {
+    let device = Arc::new(RecordingNotifications::new());
+    let rule = rule_with(&device, kompozable_lambda!(|| Stepper()));
+    rule.main_clock().set_auto_advance(false);
+    click(&rule, "Başlat");
+    assert_eq!(device.take_log(), ["start 8 DataSync", "notify 8 Eşitleniyor"]);
+    // Its first step at once; the next ones as its delays run out, the UI going on meanwhile (its notification
+    // updated a few times a second at most: the clock virtual, the interval real).
+    assert_eq!(progress(&device, 8), 0);
+    rule.main_clock().advance_time_by(250);
+    rule.on_node_with_text("adımlar bitiş: ").assert_exists();
+    std::thread::sleep(Duration::from_millis(300));
+    rule.main_clock().advance_time_by(200);
+    let now = progress(&device, 8);
+    assert!((1..10).contains(&now), "{now}");
+    // Cancelled from the platform's thread (its Cancel button): it stops where it waits, the rest not run.
+    std::thread::spawn(|| {
+        deliver_notification_action(NotificationActionEvent {
+            notification_id: 8,
+            action_id: FOREGROUND_JOB_CANCEL_ACTION.into(),
+        })
+    })
+    .join()
+    .unwrap();
+    rule.main_clock().advance_time_by_frame();
+    rule.wait_for_idle();
+    rule.on_node_with_text("adımlar bitiş: Cancelled").assert_exists();
+    let log = device.take_log();
+    assert_eq!(log.last().map(String::as_str), Some("stop 8"), "{log:?}");
+    assert!(device.shown().is_empty());
+
+    // Run to its end: its last state shown as it ends, then taken away.
+    click(&rule, "Başlat");
+    rule.main_clock().advance_time_by(2000);
+    rule.wait_for_idle();
+    rule.on_node_with_text("adımlar bitiş: Completed").assert_exists();
+    let log = device.take_log();
+    assert_eq!(log[log.len() - 2..], ["notify 8 Eşitleniyor", "stop 8"], "{log:?}");
+}
+
 fn main() {
     common::run(&[
         ("shown_updated_and_taken_away", shown_updated_and_taken_away),
         ("actions_reach_the_last_handler", actions_reach_the_last_handler),
         ("the_permission_is_asked", the_permission_is_asked),
         ("a_job_runs_with_its_progress_and_ends", a_job_runs_with_its_progress_and_ends),
+        (
+            "a_launched_job_progresses_over_time_and_stops_where_it_waits",
+            a_launched_job_progresses_over_time_and_stops_where_it_waits,
+        ),
     ]);
 }

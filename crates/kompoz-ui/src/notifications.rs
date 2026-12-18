@@ -17,7 +17,9 @@
 //! A long job ([`start_foreground_job`](NotificationManager::start_foreground_job)): work on a thread of its own,
 //! shown by an ongoing notification with its progress and a Cancel button that cancels it; on Android a foreground
 //! service (`dataSync`, or `shortService`) for as long as it runs, so that the system lets the app's process run while
-//! the user is elsewhere.
+//! the user is elsewhere. (stage 19) Or a coroutine of the UI thread's
+//! ([`launch_foreground_job`](NotificationManager::launch_foreground_job)), its waits suspensions: the web's way to a
+//! job whose progress is seen, the page having no thread to give a job.
 //!
 //! What a platform does is its [`PlatformNotifications`] (thread-safe: a job's thread updates its notification).
 //! Linux: `org.freedesktop.Notifications` (the desktop's server: actions, `value` for progress where the server draws
@@ -30,6 +32,7 @@
 
 use crate::platform::PlatformHandle;
 use crate::window::Notification;
+use kompoz_coroutines::CoroutineContext;
 use kompoz_runtime::{KompozitionLocal, KotlinProperties, SideEffect, kompozable, named, remember};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -510,7 +513,9 @@ impl NotificationManager {
 
 #[named]
 impl NotificationManager {
-    /// Runs `work` as a long job: on a thread of its own (on the web, the page's), shown under `id` by `notification`
+    /// Runs `work` as a long job: on a thread of its own (on the web, the page's: its work runs to its end in one turn
+    /// of the page's, its `sleep` not waiting — a job whose progress is to be seen there is
+    /// [`launch_foreground_job`](Self::launch_foreground_job)'s), shown under `id` by `notification`
     /// made ongoing, with a Cancel button (`cancel_title`; empty: Android's own word, elsewhere "Cancel") that cancels
     /// it; its progress and text follow what `work` sets ([`ForegroundJobScope`]), its notification taken away as it
     /// ends. On Android the app's foreground service runs it (`service_type`), so that it goes on while the app is
@@ -524,32 +529,7 @@ impl NotificationManager {
         #[default(ForegroundServiceType::DataSync)] service_type: ForegroundServiceType,
         work: impl FnOnce(&ForegroundJobScope) + Send + 'static,
     ) -> ForegroundJob {
-        if let Some(old) = running_job(id) {
-            old.cancel();
-        }
-        let mut notification = notification;
-        notification.ongoing = true;
-        notification.actions.retain(|a| a.id != FOREGROUND_JOB_CANCEL_ACTION);
-        notification.actions.push(NotificationAction { id: FOREGROUND_JOB_CANCEL_ACTION.into(), title: cancel_title });
-        let backend = self.backend();
-        let shared = Arc::new(JobShared {
-            id,
-            backend: backend.clone(),
-            cancelled: AtomicBool::new(false),
-            state: AtomicU8::new(0),
-            shown: Mutex::new(Shown { notification: notification.clone(), posted_at: i64::MIN, dirty: false }),
-            wake: Condvar::new(),
-            waiters: Mutex::new(Vec::new()),
-        });
-        {
-            let mut jobs = lock(&JOBS);
-            jobs.retain(|(_, j)| j.strong_count() > 0);
-            jobs.push((id, Arc::downgrade(&shared)));
-        }
-        if let Some(b) = &backend {
-            lock(&SHOWN).insert(id);
-            b.start_foreground(id, &notification, service_type);
-        }
+        let shared = self.begin_job(id, notification, cancel_title, service_type);
         let s = shared.clone();
         let run = move || {
             let scope = ForegroundJobScope { shared: s.clone() };
@@ -567,6 +547,119 @@ impl NotificationManager {
         #[cfg(all(target_family = "wasm", target_os = "unknown"))]
         kompoz_coroutines::run_in_background(run);
         ForegroundJob(shared)
+    }
+
+    /// (stage 19) Runs `work` as a long job, as [`start_foreground_job`](Self::start_foreground_job) does (its
+    /// ongoing notification with a Cancel button, on Android the foreground service), but as a coroutine of the UI
+    /// thread's: its waits are suspensions (`delay`), the UI going on meanwhile, so that its progress lands over time
+    /// on every platform — on the web too, where a job's thread is the page's and a blocking
+    /// [`sleep`](ForegroundJobScope::sleep) can't wait. Heavy work in it goes to the background (`withBackground`),
+    /// as any coroutine's; `sleep` would hold the UI thread. Cancelled (its Cancel button,
+    /// [`ForegroundJob::cancel`]), it stops at its next suspension, as a cancelled coroutine does (what it owns
+    /// dropped; [`is_cancelled`](ForegroundJobScope::is_cancelled) says so in between), and ends `Cancelled`.
+    ///
+    /// Kotlin: `launchForegroundJob(id, notification, cancelTitle = "", serviceType = ForegroundServiceType.DataSync, work: suspend ForegroundJobScope.() -> Unit): ForegroundJob`
+    pub fn launch_foreground_job<Fut: Future<Output = ()> + 'static>(
+        &self,
+        id: i32,
+        notification: Notification,
+        #[default(String::new())] cancel_title: String,
+        #[default(ForegroundServiceType::DataSync)] service_type: ForegroundServiceType,
+        work: impl FnOnce(ForegroundJobScope) -> Fut + 'static,
+    ) -> ForegroundJob {
+        let shared = self.begin_job(id, notification, cancel_title, service_type);
+        let Some(dispatcher) = kompoz_coroutines::Dispatcher::try_main() else {
+            // (no UI thread's dispatcher to run it on: a thread without a host)
+            shared.end(ForegroundJobState::Failed);
+            return ForegroundJob(shared);
+        };
+        let ending = JobEnding(Some(shared.clone()));
+        let future = work(ForegroundJobScope { shared: shared.clone() });
+        let scope = kompoz_coroutines::CoroutineScope::new_supervisor(&dispatcher, CoroutineContext::new());
+        scope.launch(async move {
+            let job = ending.0.clone().expect("the job");
+            let mut future = std::pin::pin!(kompoz_coroutines::run_catching(future));
+            // (polled until it ends, or until it is cancelled: then dropped where it waits)
+            let outcome = std::future::poll_fn(|cx| {
+                *lock(&job.cancel_waker) = Some(cx.waker().clone());
+                if job.cancelled.load(Ordering::Acquire) {
+                    return Poll::Ready(None);
+                }
+                future.as_mut().poll(cx).map(Some)
+            })
+            .await;
+            ending.finish(match outcome {
+                Some(Ok(())) if job.cancelled.load(Ordering::Acquire) => ForegroundJobState::Cancelled,
+                Some(Ok(())) => ForegroundJobState::Completed,
+                Some(Err(failure)) => {
+                    eprintln!("kompoz: the long job {} failed: {}", job.id, failure.message());
+                    ForegroundJobState::Failed
+                }
+                None => ForegroundJobState::Cancelled,
+            });
+        });
+        ForegroundJob(shared)
+    }
+}
+
+impl NotificationManager {
+    /// A long job's beginning: the one running under `id` cancelled, its notification made ongoing with a Cancel
+    /// button and shown (Android: the foreground service started).
+    fn begin_job(
+        &self,
+        id: i32,
+        notification: Notification,
+        cancel_title: String,
+        service_type: ForegroundServiceType,
+    ) -> Arc<JobShared> {
+        if let Some(old) = running_job(id) {
+            old.cancel();
+        }
+        let mut notification = notification;
+        notification.ongoing = true;
+        notification.actions.retain(|a| a.id != FOREGROUND_JOB_CANCEL_ACTION);
+        notification.actions.push(NotificationAction { id: FOREGROUND_JOB_CANCEL_ACTION.into(), title: cancel_title });
+        let backend = self.backend();
+        let shared = Arc::new(JobShared {
+            id,
+            backend: backend.clone(),
+            cancelled: AtomicBool::new(false),
+            state: AtomicU8::new(0),
+            shown: Mutex::new(Shown { notification: notification.clone(), posted_at: i64::MIN, dirty: false }),
+            wake: Condvar::new(),
+            cancel_waker: Mutex::new(None),
+            waiters: Mutex::new(Vec::new()),
+        });
+        {
+            let mut jobs = lock(&JOBS);
+            jobs.retain(|(_, j)| j.strong_count() > 0);
+            jobs.push((id, Arc::downgrade(&shared)));
+        }
+        if let Some(b) = &backend {
+            lock(&SHOWN).insert(id);
+            b.start_foreground(id, &notification, service_type);
+        }
+        shared
+    }
+}
+
+/// A launched job's end, told once: as its coroutine ends, or as it is dropped unfinished (its scope cancelled, its
+/// dispatcher gone): then `Cancelled`.
+struct JobEnding(Option<Arc<JobShared>>);
+
+impl JobEnding {
+    fn finish(mut self, state: ForegroundJobState) {
+        if let Some(job) = self.0.take() {
+            job.end(state);
+        }
+    }
+}
+
+impl Drop for JobEnding {
+    fn drop(&mut self) {
+        if let Some(job) = self.0.take() {
+            job.end(ForegroundJobState::Cancelled);
+        }
     }
 }
 
@@ -594,6 +687,8 @@ struct JobShared {
     shown: Mutex<Shown>,
     /// What a sleeping job waits on (cancelling wakes it).
     wake: Condvar,
+    /// A launched job's coroutine, woken as it is cancelled (to stop where it waits).
+    cancel_waker: Mutex<Option<Waker>>,
     /// Who waits for it to end.
     waiters: Mutex<Vec<Waker>>,
 }
@@ -601,8 +696,14 @@ struct JobShared {
 impl JobShared {
     fn cancel(&self) {
         if !self.cancelled.swap(true, Ordering::AcqRel) {
-            let _guard = lock(&self.shown);
-            self.wake.notify_all();
+            {
+                let _guard = lock(&self.shown);
+                self.wake.notify_all();
+            }
+            let waker = lock(&self.cancel_waker).take();
+            if let Some(w) = waker {
+                w.wake();
+            }
         }
     }
 
@@ -749,7 +850,8 @@ impl ForegroundJobScope {
     }
 
     /// Waits `millis` milliseconds, or until the job is cancelled: whether it wasn't (on the web, where the page's
-    /// thread can't wait: at once).
+    /// thread can't wait: at once). A launched job's work ([`NotificationManager::launch_foreground_job`]) suspends with
+    /// `delay` instead: this would hold the UI thread.
     pub fn sleep(&self, millis: i64) -> bool {
         #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
         {
@@ -931,6 +1033,7 @@ mod tests {
                 dirty: false,
             }),
             wake: Condvar::new(),
+            cancel_waker: Mutex::new(None),
             waiters: Mutex::new(Vec::new()),
         };
         // (a job that runs without sleeping, as one does on the web, the page's thread: every update but the first
@@ -954,5 +1057,64 @@ mod tests {
         job.changed(|n| n.message = "Tek".into());
         job.end(ForegroundJobState::Cancelled);
         assert_eq!(*lock(&texts.0), ["notify 4 Tek", "stop 4"]);
+    }
+
+    /// (stage 19) A launched job's coroutine dropped before it ended (its scope cancelled, its dispatcher gone):
+    /// ended `Cancelled`, its notification taken away; ended once.
+    #[test]
+    fn a_launched_job_dropped_unfinished_ends_cancelled_once() {
+        let texts = Arc::new(Texts::default());
+        let job = Arc::new(JobShared {
+            id: 5,
+            backend: Some(texts.clone()),
+            cancelled: AtomicBool::new(false),
+            state: AtomicU8::new(0),
+            shown: Mutex::new(Shown {
+                notification: Notification::new("İş", "", Default::default()),
+                posted_at: i64::MIN,
+                dirty: false,
+            }),
+            wake: Condvar::new(),
+            cancel_waker: Mutex::new(None),
+            waiters: Mutex::new(Vec::new()),
+        });
+        drop(JobEnding(Some(job.clone())));
+        assert_eq!(ForegroundJob(job.clone()).state(), ForegroundJobState::Cancelled);
+        assert_eq!(*lock(&texts.0), ["stop 5"]);
+        // (finished, it isn't ended again as it drops)
+        let texts = Arc::new(Texts::default());
+        let job = Arc::into_inner(job).expect("one job");
+        let job = Arc::new(JobShared { backend: Some(texts.clone()), state: AtomicU8::new(0), ..job });
+        JobEnding(Some(job.clone())).finish(ForegroundJobState::Completed);
+        assert_eq!((ForegroundJob(job).state(), lock(&texts.0).len()), (ForegroundJobState::Completed, 1));
+    }
+
+    /// (stage 19) Cancelling wakes a launched job's coroutine where it waits.
+    #[test]
+    fn cancelling_wakes_a_launched_job() {
+        struct Flag(AtomicBool);
+        impl std::task::Wake for Flag {
+            fn wake(self: Arc<Self>) {
+                self.0.store(true, Ordering::Release);
+            }
+        }
+        let job = JobShared {
+            id: 6,
+            backend: None,
+            cancelled: AtomicBool::new(false),
+            state: AtomicU8::new(0),
+            shown: Mutex::new(Shown {
+                notification: Notification::new("İş", "", Default::default()),
+                posted_at: i64::MIN,
+                dirty: false,
+            }),
+            wake: Condvar::new(),
+            cancel_waker: Mutex::new(None),
+            waiters: Mutex::new(Vec::new()),
+        };
+        let flag = Arc::new(Flag(AtomicBool::new(false)));
+        *lock(&job.cancel_waker) = Some(Waker::from(flag.clone()));
+        job.cancel();
+        assert!(flag.0.load(Ordering::Acquire) && job.cancelled.load(Ordering::Acquire));
     }
 }

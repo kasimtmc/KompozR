@@ -1,6 +1,7 @@
 // (stage 19) The app's notifications and long jobs: LocalNotificationManager — a notification with two buttons, one
-// whose progress is updated in place and then taken away, and a long job (Android's foreground service) with its
-// Cancel button; what the user pressed comes back to NotificationActionHandler.
+// whose progress is updated in place and then taken away, and a long job (Android's foreground service; a coroutine,
+// its progress seen over time on the web too) with its Cancel button; what the user pressed comes back to
+// NotificationActionHandler.
 
 @Kompozable
 fun NotificationsSection() {
@@ -39,6 +40,8 @@ fun NotificationsSection() {
                         delay(400)
                         i++
                     }
+                    // (its 100% seen a moment before it goes: the web shows an update at most once a second)
+                    delay(1600)
                     notifications.cancel(2)
                     step = -1
                 }
@@ -47,14 +50,17 @@ fun NotificationsSection() {
         LinearProgressIndicator(progress = { if (step < 0) 0f else step / 10f }, modifier = Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(enabled = job?.isActive() != true, onClick = {
-                val started = notifications.startForegroundJob(3, Notification("Dosyalar kopyalanıyor", "Hazırlanıyor"), cancelTitle = "İptal") {
+                // (a coroutine of the UI thread's, its waits suspensions: its progress seen over time everywhere, the
+                // web too, where a job's thread would be the page's)
+                val started = notifications.launchForegroundJob(3, Notification("Dosyalar kopyalanıyor", "Hazırlanıyor"), cancelTitle = "İptal") {
                     var i = 0
-                    while (i < 120 && !isCancelled()) {
+                    while (i < 120) {
                         setProgress(i, 120)
                         setMessage("Dosya ${i + 1} / 120")
-                        sleep(100)
+                        delay(100)
                         i++
                     }
+                    setProgress(120, 120)
                 }
                 job = started
                 jobState = "Çalışıyor"

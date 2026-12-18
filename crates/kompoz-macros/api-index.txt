@@ -4610,6 +4610,8 @@ kompoz-runtime/macros method item rd crates/kompoz-runtime/tests/macros.rs {S} a
 * method launch dr crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSessionScope
 * method-lambdas launch 2/1:coroutine:A crates/kompoz-coroutines/src/executor.rs CoroutineScope
 * method-lambdas launch 2/1:coroutine:A crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSessionScope
+* method launch_foreground_job rrddr crates/kompoz-ui/src/notifications.rs NotificationManager
+* method-lambdas launch_foreground_job 5/4:work:S1 crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas launch_when_created 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleCoroutineScope
 * method-lambdas launch_when_resumed 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleCoroutineScope
 * method-lambdas launch_when_started 1/0:block:S1 crates/kompoz-lifecycle/src/lifecycle.rs LifecycleCoroutineScope

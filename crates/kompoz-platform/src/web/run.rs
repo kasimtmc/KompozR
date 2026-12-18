@@ -194,11 +194,30 @@ impl Loop {
                 self.windows.sync();
             }
         } else {
+            // (stage 19) A turn without a frame: the page hidden (its tab in the background, its window minimized or
+            // covered), where the browser runs no animation frames until it shows again — its `shown` record asks for
+            // the frame then. What needs no frame runs now, as a stopped phone app's does: the tasks posted, the
+            // coroutines woken, the timers due (a coroutine's `delay`: a progress notification's steps, a launched
+            // long job's), composed and laid out without being drawn; the page woken as the next is due. (Before, a
+            // hidden page's coroutines stood still: the app's notifications froze as the user looked away.)
+            for core in self.windows.cores_mut() {
+                next_wake = match (next_wake, core.run_stopped()) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (a, b) => a.or(b),
+                };
+            }
             self.need_frame = true;
+            self.quitting |= self.windows.quitting();
+            if self.quitting {
+                return self.try_end();
+            }
+            if let Some(at) = next_wake {
+                let ms = (at - kompoz_web::now_nanos()) as f64 / 1e6;
+                sys::wake_in(ms.max(0.0));
+            }
+            return false;
         }
-        if frame {
-            self.busy = busy;
-        }
+        self.busy = busy;
         self.quitting |= self.windows.quitting();
         if self.quitting {
             return self.try_end();

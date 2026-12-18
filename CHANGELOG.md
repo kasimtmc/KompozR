@@ -309,6 +309,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   page's, its notification now pops up once with where the work ended and is taken away four seconds later (before:
   silent, as an ongoing one, and closed in the same turn: never popped up, its last state never shown, its first
   left in Windows' notification center).
+- Web: a hidden page's coroutines stood still (the browser runs no animation frames then, and the turns that came
+  without one ran no timers), so a progressing notification stopped where the page was left — at 20% (10% before the
+  updates were gathered a second), as seen on Windows; reproduced in headless Chrome with the showcase, its tab put
+  behind another. A turn without a frame now runs what needs none (the tasks, the coroutines woken, the timers due:
+  `run_stopped`, as a stopped phone app's), composed and laid out, not drawn, and the page is woken as the next timer
+  is due by a worker's timer (a hidden page's own fire on whole seconds, after five minutes once a minute).
+  `notifications-check` checks a hidden page's turns too, its fakes doing what Chrome was seen doing (a replaced
+  notification told `close`; the page's timers slowed while hidden, a worker's not). The showcase's progressing
+  notification keeps its 100% a moment before it goes (the web shows an update at most once a second).
+- A long job as a coroutine: `NotificationManager::launch_foreground_job` (Kotlin's `launchForegroundJob(id,
+  notification, cancelTitle, serviceType) { … }`, a suspending lambda on `ForegroundJobScope`): the same ongoing
+  notification, Cancel button and Android foreground service, run on the UI thread's dispatcher, its waits `delay`s;
+  cancelled, it stops at its next suspension. On the web, where a job's thread is the page's and `sleep` can't wait
+  (a `startForegroundJob` there runs to its end in one turn, only its end shown), its progress now lands over time
+  as on the desktops; the showcase's long job is one.
 - `cargo xtask web build|serve --release`: the module has no functions' names (`strip = "symbols"`: the showcase's
   139 MB module loses its 36 MB `name` section; a stack trace says `wasm-function[…]` instead). `web serve` sends
   the modules gzipped to a browser that takes it (the showcase's a sixth of its size), compressed once as it starts.
