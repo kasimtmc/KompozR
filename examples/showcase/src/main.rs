@@ -44,6 +44,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let gpu = args.iter().position(|a| a == "--gpu-backend").and_then(|i| args.get(i + 1));
     let gpu_backend = gpu.and_then(|name| GpuBackend::from_name(name)).unwrap_or_default();
+    showcase::set_launch_arguments(&args);
     let app = App::new(showcase::TITLE).id(kompoz::app_id!()).single_instance(single_instance);
     app.gpu_backend(gpu_backend, GpuFallback::Auto).application(single_window_content(
         state,

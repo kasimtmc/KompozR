@@ -32,6 +32,9 @@ icons = ["windows/icon-16.png", "windows/icon-32.png", "windows/icon-48.png", "w
 categories = ["Development", "GUIDesigner"]
 licenses = ["fonts/OFL.txt"]
 authentication = "Authenticate to show the showcase's note"
+# What the installed showcase opens ("Open with"; `xdg-open kompoz://item/42`): its launch shown in the components
+# tab's clipboard section.
+mime_types = ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm", "x-scheme-handler/kompoz"]
 
 # The showcase composed section by section by the test rule, and run headless (a GPU device: lavapipe in CI) through
 # its screens: one thread, in sequence.

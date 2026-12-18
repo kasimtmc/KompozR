@@ -861,11 +861,12 @@ fun WindowsPreview() {
     }
 }
 
-// The clipboard's texts and the app's later launches, followed for as long as the app runs (ShowcaseApp's
-// ClipboardHistoryEffects, provided as LocalClipboardHistory): not only while the section is on the screen.
+// The clipboard's texts and the app's launches (its first one's files and links, then its later ones), followed for as
+// long as the app runs (ShowcaseApp's ClipboardHistoryEffects, provided as LocalClipboardHistory): not only while the
+// section is on the screen.
 class ClipboardHistory {
     val texts = mutableStateListOf<String>()
-    var launched by mutableStateOf("")
+    var launched by mutableStateOf(launchArguments().let { if (it.isEmpty()) "" else "Açıldı: " + it.joinToString(" ") })
 }
 
 val LocalClipboardHistory = staticCompositionLocalOf { ClipboardHistory() }
@@ -919,7 +920,8 @@ fun ClipboardHistorySection() {
             TextButton(onClick = { history.clear() }) { Text("Geçmişi temizle") }
         }
         Text("Tek örnek: masaüstünde vitrin ikinci kez başlatılınca yeni süreç argümanlarını çalışana verip kapanır; " +
-                 "pencere öne gelir, kompoz:// adresi açılır, SecondInstanceHandler burada gösterir.",
+                 "pencere öne gelir, kompoz:// adresi açılır, SecondInstanceHandler burada gösterir. Kurulu vitrin " +
+                 "resim ve videoları \"Birlikte aç\" menüsünde açar; ilk açılışta verilen dosyalar da burada görünür.",
              color = cs.onSurfaceVariant, style = typography.bodySmall)
         if (launched.isNotEmpty()) Text(launched, color = cs.primary, style = typography.bodySmall)
     }

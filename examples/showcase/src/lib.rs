@@ -530,6 +530,29 @@ pub fn user_folder_lines() -> Vec<String> {
     if lines.is_empty() { vec!["Bu platform kullanıcı klasörlerini söylemiyor".to_string()] } else { lines }
 }
 
+static LAUNCH_ARGUMENTS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+
+/// (stage 19) The showcase program's own arguments (its name and `--gpu-backend <name>` left out), set by its main
+/// before the app starts: the files and links a file manager's "Open with" or `xdg-open kompoz://…` gives it (the
+/// manifest's `mime_types`). Only the program's: the shots, the headless test and the phone see none.
+pub fn set_launch_arguments(args: &[String]) {
+    let mut kept = Vec::new();
+    let mut args = args.iter().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--gpu-backend" {
+            args.next();
+        } else {
+            kept.push(arg.clone());
+        }
+    }
+    let _ = LAUNCH_ARGUMENTS.set(kept);
+}
+
+/// What [`set_launch_arguments`] kept (none where it wasn't called).
+pub fn launch_arguments() -> Vec<String> {
+    LAUNCH_ARGUMENTS.get().cloned().unwrap_or_default()
+}
+
 /// (stage 17 V6b) The bundled tune's container where the app runs (files/audio/ezgi.{ogg,m4a}, made with ffmpeg): AAC
 /// in MP4 on Windows and macOS (no Vorbis there), Vorbis in Ogg elsewhere (GStreamer's base plugins, Android, the
 /// browsers, the headless platform).
