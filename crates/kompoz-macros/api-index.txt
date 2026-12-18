@@ -3420,6 +3420,7 @@ kompoz-material3/tabs kompozable TextTabs - crates/kompoz-material3/tests/tabs.r
 * lambdas TextToastAction 2/1:on_click:F1 crates/kompoz-sonner/src/state.rs
 * super TextToolbar - KtClassOf
 * fn TextTransition dd crates/kompoz-foundation/src/text/text_transition.rs
+* super Texts - PlatformNotifications
 guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
 kompoz-material3/menus kompozable ThreeItemMenu rr crates/kompoz-material3/tests/menus.rs
 kompoz-material3/lists kompozable ThreeLineListItemWithExtendedSupporting - crates/kompoz-material3/tests/lists.rs

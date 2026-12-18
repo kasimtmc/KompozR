@@ -19734,6 +19734,7 @@ pub static DEREFS: &[(&str, &str)] = &[
     ("TextStyleStyleScope", "TextMotionScope"),
     ("TextStyleStyleScope", "TextStyleScope"),
     ("TextToolbar", "KtClassOf"),
+    ("Texts", "PlatformNotifications"),
     ("ThreePaneContentMeasurePolicy", "MultiContentMeasurePolicy"),
     ("ThreePaneScaffoldHorizontalOrder", "PaneScaffoldHorizontalOrder"),
     ("ThreePaneScaffoldMotionDataProvider", "PaneScaffoldMotionDataProvider"),
