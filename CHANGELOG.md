@@ -3,7 +3,7 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows
 

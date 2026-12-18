@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "counter"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-gpu",
@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "counter-kotlin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
  "kompoz-foundation",
@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "filekit"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
 ]
@@ -272,7 +272,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "guide-examples"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
 ]
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
  "kompoz-animation",
@@ -660,7 +660,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-animation"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-animation-graphics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-audio-player"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
  "kompoz-runtime",
@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-av1"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bitflags",
  "cc",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-chiptextfield"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-coil"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-colorpicker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -754,7 +754,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-coroutines"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-lifecycle",
  "kompoz-runtime",
@@ -763,11 +763,11 @@ dependencies = [
 
 [[package]]
 name = "kompoz-cpus"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-datatable"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-filekit"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -791,11 +791,11 @@ dependencies = [
 
 [[package]]
 name = "kompoz-flac"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-fluent"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -809,7 +809,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-foundation"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -822,7 +822,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-gpu"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ash",
  "block2",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-graphics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "image-webp",
  "kompoz-av1",
@@ -862,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-jewel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -876,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-kotlin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -885,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-kotlin-macro"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-kotlin",
  "proc-macro-crate",
@@ -896,7 +896,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-kotstep"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -911,7 +911,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-lifecycle"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -922,7 +922,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-lsp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
@@ -933,7 +933,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-macros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -943,7 +943,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-markdown"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coil",
  "kompoz-foundation",
@@ -957,7 +957,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material-icons-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
@@ -965,7 +965,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material-icons-extended"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-material-icons-core",
@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material-ripple"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -987,7 +987,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "icu_calendar",
  "icu_datetime",
@@ -1017,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3-adaptive"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1035,7 +1035,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3-adaptive-navigation-suite"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-material3-ripple"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1067,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-control"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-runtime",
@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-dash"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
  "roxmltree",
@@ -1083,7 +1083,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-effect"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
@@ -1093,7 +1093,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-engine"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-av1",
  "kompoz-coroutines",
@@ -1113,14 +1113,14 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-hls"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
 ]
 
 [[package]]
 name = "kompoz-media-player"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-filekit",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-session"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-media-control",
@@ -1149,7 +1149,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-smoothstreaming"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
  "roxmltree",
@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-media-transformer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-cpus",
@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-motion"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -1185,11 +1185,11 @@ dependencies = [
 
 [[package]]
 name = "kompoz-mp3"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-mpv"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1205,7 +1205,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-navigation"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1221,7 +1221,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-navigation3"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-navigationevent"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-graphics",
@@ -1247,11 +1247,11 @@ dependencies = [
 
 [[package]]
 name = "kompoz-opus"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-placeholder"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1266,7 +1266,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-platform"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "block2",
  "cc",
@@ -1307,7 +1307,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-preview"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-preview-fixture"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1334,7 +1334,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-qr"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-ratingbar"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1362,7 +1362,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-reorderable"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1376,7 +1376,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-resources"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1391,7 +1391,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-richtext"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1405,7 +1405,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-runtime"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "icu_calendar",
  "icu_datetime",
@@ -1422,7 +1422,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-scaling"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1440,7 +1440,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-shimmer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1451,7 +1451,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-sonner"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-splitpane"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1479,7 +1479,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-test"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-text"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fontique",
  "harfrust",
@@ -1509,15 +1509,15 @@ dependencies = [
 
 [[package]]
 name = "kompoz-theora"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-thread"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1532,7 +1532,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-unstyled"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-foundation",
@@ -1545,7 +1545,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-vico"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -1560,11 +1560,11 @@ dependencies = [
 
 [[package]]
 name = "kompoz-vorbis"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "kompoz-vpx"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-cpus",
  "kompoz-thread",
@@ -1572,14 +1572,14 @@ dependencies = [
 
 [[package]]
 name = "kompoz-web"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-runtime",
 ]
 
 [[package]]
 name = "kompoz-web-decoder"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-platform",
  "kompoz-thread",
@@ -1587,7 +1587,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-webview"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
@@ -1600,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "kompoz-zoomable"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz-animation",
  "kompoz-coroutines",
@@ -2080,7 +2080,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "showcase"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
  "kompoz-platform",
@@ -2299,14 +2299,14 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "videowindow"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
 ]
 
 [[package]]
 name = "webview"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "kompoz",
 ]
@@ -2459,7 +2459,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
  "miniz_oxide 0.9.1",

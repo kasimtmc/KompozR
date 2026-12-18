@@ -4,7 +4,7 @@
 
 ```toml
 [dev-dependencies]
-kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.2.0", features = ["test"] }
+kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.3.0", features = ["test"] }
 ```
 
 (Uygulamanın `[dependencies]`'indekiyle aynı kaynak: KompozR'ın deposu, sürümünün etiketinde, ya da bir kopyaya giden yol.)
