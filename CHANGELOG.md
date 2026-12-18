@@ -297,6 +297,21 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - Showcase: the uncontained carousel's items round their corners along their mask (`maskClip`, as Compose's sample
   has them): clipped as whole items, the item cut off at an end, masked narrower, showed the mask's straight edge
   through its corners, which looked squashed.
+- Web: a progressing notification's updates (which Chrome on Windows was seen to stop showing at 10%): each is the
+  notification shown again under its tag, silently (`renotify: false`), at most once a second by id and its last
+  state always (web.js's `WebNotifications`, checked headlessly by `cargo xtask web notifications-check`, also `web
+  test`'s first step);
+  taking it away closes every notification the page made under its id (one closed before the browser had shown it
+  never showed, and left the one it replaced in place). Before, each step was a new notification at once, every
+  one of them closed only through the last made.
+- A long job's last progress and text are shown as it ends, however quick its updates were (before, those within the
+  quarter second after the last shown were dropped). On the web, where a job runs to its end in one turn of the
+  page's, its notification now pops up once with where the work ended and is taken away four seconds later (before:
+  silent, as an ongoing one, and closed in the same turn: never popped up, its last state never shown, its first
+  left in Windows' notification center).
+- `cargo xtask web build|serve --release`: the module has no functions' names (`strip = "symbols"`: the showcase's
+  139 MB module loses its 36 MB `name` section; a stack trace says `wasm-function[…]` instead). `web serve` sends
+  the modules gzipped to a browser that takes it (the showcase's a sixth of its size), compressed once as it starts.
 
 ### Notifications and long jobs
 

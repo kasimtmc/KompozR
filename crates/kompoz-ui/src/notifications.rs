@@ -625,12 +625,19 @@ impl JobShared {
         }
     }
 
+    /// Ended as `state`: what changed since it was last shown shown first (the last progress and text always land:
+    /// where the platform keeps the ended job's notification a moment, the web's, it is what it says), then its
+    /// notification taken away.
     fn end(&self, state: ForegroundJobState) {
-        {
-            let _shown = lock(&self.shown);
+        let last = {
+            let mut shown = lock(&self.shown);
             self.state.store(state as u8, Ordering::Release);
-        }
+            std::mem::take(&mut shown.dirty).then(|| shown.notification.clone())
+        };
         if let Some(b) = &self.backend {
+            if let Some(n) = last {
+                b.notify(self.id, &n);
+            }
             lock(&SHOWN).remove(&self.id);
             b.stop_foreground(self.id);
         }
@@ -892,5 +899,60 @@ mod tests {
         assert_eq!(*lock(&told), ["read"]);
         let waiting: Vec<NotificationActionEvent> = lock(&ACTIONS).queue.drain(..).collect();
         assert_eq!(waiting, [NotificationActionEvent { notification_id: 7, action_id: String::new() }]);
+    }
+
+    /// What a platform was shown, each notification's text with its progress (`notify 4 Dosya 3 / 9\n33%`).
+    #[derive(Default)]
+    struct Texts(Mutex<Vec<String>>);
+
+    impl PlatformNotifications for Texts {
+        fn notify(&self, id: i32, n: &Notification) {
+            lock(&self.0).push(format!("notify {id} {}", n.message_with_progress()));
+        }
+        fn cancel(&self, id: i32) {
+            lock(&self.0).push(format!("cancel {id}"));
+        }
+        fn stop_foreground(&self, id: i32) {
+            lock(&self.0).push(format!("stop {id}"));
+        }
+    }
+
+    #[test]
+    fn a_job_s_last_progress_lands_before_it_ends_however_quick_its_updates() {
+        let texts = Arc::new(Texts::default());
+        let job = JobShared {
+            id: 4,
+            backend: Some(texts.clone()),
+            cancelled: AtomicBool::new(false),
+            state: AtomicU8::new(0),
+            shown: Mutex::new(Shown {
+                notification: Notification::new("İş", "", Default::default()),
+                posted_at: i64::MIN,
+                dirty: false,
+            }),
+            wake: Condvar::new(),
+            waiters: Mutex::new(Vec::new()),
+        };
+        // (a job that runs without sleeping, as one does on the web, the page's thread: every update but the first
+        // within the interval)
+        for i in 1..=9 {
+            job.changed(|n| {
+                n.message = format!("Dosya {i} / 9");
+                n.progress = Some(NotificationProgress { progress: i, max: 9, indeterminate: false });
+            });
+        }
+        job.end(ForegroundJobState::Completed);
+        assert_eq!(*lock(&texts.0), ["notify 4 Dosya 1 / 9\n11%", "notify 4 Dosya 9 / 9\n100%", "stop 4"]);
+
+        // Nothing changed since it was shown: nothing shown again.
+        let texts = Arc::new(Texts::default());
+        let job = JobShared { backend: Some(texts.clone()), state: AtomicU8::new(0), ..job };
+        *lock(&job.shown) =
+            Shown {
+                notification: Notification::new("İş", "", Default::default()), posted_at: i64::MIN, dirty: false
+            };
+        job.changed(|n| n.message = "Tek".into());
+        job.end(ForegroundJobState::Cancelled);
+        assert_eq!(*lock(&texts.0), ["notify 4 Tek", "stop 4"]);
     }
 }

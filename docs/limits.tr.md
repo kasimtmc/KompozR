@@ -1033,8 +1033,13 @@ Android telefon).
   dakika kadar; sonra işler iptal edilir. Uygulamanın süreci öldürülürse işleri biter (süreçteki iş parçacıklarıdır,
   WorkManager'ın işi değil: hiçbiri sürdürülmez).
 - Web: düğme yok (bir sayfanın bildirimlerinin yoktur; yalnızca bir service worker'ınkilerin vardır), ilerleme çubuğu
-  yok (yüzde metinde), kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Uzun
-  bir iş sayfanın iş parçacığında çalışır: orada `sleep` hemen döner, bu yüzden iş kısa adımlar olmalıdır.
+  yok (yüzde metinde; her güncelleme, bildirimin etiketiyle sessizce yeniden gösterilmesidir, en çok saniyede bir),
+  kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Windows'taki Chrome bir
+  güncellemeyi ekrana çıkarmadan bildirim merkezine koyar. Uzun bir iş sayfanın iş parçacığında çalışır: orada
+  `sleep` hemen döner ve iş tek bir turda sonuna kadar çalışır; bu yüzden bildirimi ilerlemesini değil, yalnızca işin
+  bittiği yeri gösterir (bir kez ekrana çıkar, dört saniye sonra kaldırılır); iş kısa adımlar olmalıdır. Sayfanın
+  Notification API'ye verdiği başsız denetlenir (`cargo xtask web notifications-check`); Windows'taki Chrome'un sonra
+  gösterdiği elle bildirildi, burada denetlenmedi.
 - Headless ve testlerde: test kendininkini vermedikçe (`RecordingNotifications`) bildirim yok.
 
 ## Fareyle kaydırma

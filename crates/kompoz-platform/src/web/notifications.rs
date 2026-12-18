@@ -1,14 +1,17 @@
 //! (stage 19) The app's own notifications on the web (kompoz-ui's `PlatformNotifications`): the Notification API's,
 //! where the user allowed them (`request_permission` asks; the browser asks only after a touch or a click of the
-//! user's). Each is tagged by the app's id, so that one shown again replaces the one there (silently: an update, a
-//! running job). A click on it focuses the page and is told to the app (`deliver_notification_action`, its action
-//! empty).
+//! user's). Each is tagged by the app's id, so that one shown again replaces the one there: a first showing is told to
+//! the user (its sound, its banner; a quiet channel's not), an update replaces it silently (`renotify: false`), its
+//! progress in its text. The page shows an id's at most once a second, the last state always (web.js's
+//! `WebNotifications`). A click on it focuses the page and is told to the app (`deliver_notification_action`, its
+//! action empty).
 //!
 //! What the web lacks: no buttons (a page's notifications have none: only a service worker's do — the app's buttons
 //! are left out, a click on the notification is all that comes back), no progress bar (the progress is written in its
 //! text), no channels (a quiet channel's are silent), and none at all on Chrome for Android, which shows only a service
 //! worker's (the API throws there: said once in the console). A long job runs on the page's thread (see kompoz-ui's
-//! `start_foreground_job`).
+//! `start_foreground_job`): its work runs to its end in one turn of the page's (its sleeps don't wait), so its
+//! notification is shown once, loud, with where the work ended, and left shown a few seconds before it is closed.
 
 use super::sys;
 use kompoz_ui::notifications::{
@@ -20,7 +23,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 struct WebNotifications {
-    /// The ids shown (an update: silent).
+    /// The ids shown (an update: silent; a first showing, an ongoing one's too, told to the user).
     shown: Mutex<BTreeSet<i32>>,
     /// The quiet channels (Min, Low).
     quiet: Mutex<BTreeSet<String>>,
@@ -58,12 +61,19 @@ impl PlatformNotifications for WebNotifications {
         let update = !lock(&self.shown).insert(id);
         let channel = if n.channel_id.is_empty() { DEFAULT_CHANNEL_ID } else { n.channel_id.as_str() };
         let quiet = lock(&self.quiet).contains(channel);
-        sys::notify(id, &n.title, &n.message_with_progress(), update || n.ongoing || quiet);
+        sys::notify(id, &n.title, &n.message_with_progress(), update || quiet);
     }
 
     fn cancel(&self, id: i32) {
         lock(&self.shown).remove(&id);
         sys::notify_close(id);
+    }
+
+    /// (Its last state, which kompoz-ui showed as the job ended, left shown a moment: a job of the page's thread's
+    /// begins and ends in one turn.)
+    fn stop_foreground(&self, id: i32) {
+        lock(&self.shown).remove(&id);
+        sys::notify_end(id);
     }
 
     fn create_channel(&self, channel: &NotificationChannel) {
