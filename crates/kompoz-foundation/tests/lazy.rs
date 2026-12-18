@@ -1901,6 +1901,80 @@ fn lazy_list_state_is_saved_with_the_host() {
     rule.on_node_with_text("satır 31: 3").assert_exists();
 }
 
+fn a_tap_after_an_item_click_took_the_list_away_is_not_lost() {
+    // An item's click puts another screen in the list's place in the frame of the click (a navigation push): the
+    // list, and the item clicked, leave the composition; the next tap on the new screen clicks at once.
+    for lazy in [true, false] {
+        let screen = mutable_state_of(0);
+        let clicks = Rc::new(Cell::new(0));
+        let (sc, cl) = (screen.clone(), clicks.clone());
+        let rule = KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                let (sc, cl) = (sc.clone(), cl.clone());
+                if sc.get() == 0 {
+                    if lazy {
+                        LazyColumn(
+                            modifier = Modifier.fill_max_size(),
+                            content = move |this: &mut LazyListScope| {
+                                let sc = sc.clone();
+                                this.items(5, move |i| {
+                                    let sc = sc.clone();
+                                    Box(modifier = Modifier
+                                        .fill_max_width()
+                                        .height(80.dp())
+                                        .test_tag(format!("item {i}"))
+                                        .clickable(move || sc.set(1)));
+                                });
+                            },
+                        );
+                    } else {
+                        Column(move || {
+                            for i in 0..5 {
+                                let sc = sc.clone();
+                                Box(modifier = Modifier
+                                    .fill_max_width()
+                                    .height(80.dp())
+                                    .test_tag(format!("item {i}"))
+                                    .clickable(move || sc.set(1)));
+                            }
+                        });
+                    }
+                } else {
+                    Column(move || {
+                        Spacer(modifier = Modifier.height(100.dp()));
+                        let cl = cl.clone();
+                        Box(modifier = Modifier
+                            .size_wh(100.dp(), 32.dp())
+                            .test_tag("chip")
+                            .clickable(move || cl.set(cl.get() + 1)));
+                    });
+                }
+            }),
+            IntSize::new(400, 800),
+        );
+        let item = at(240.0, 40.0);
+        rule.host().pointer_down(item, -1, 0, PointerType::Touch);
+        for _ in 0..3 {
+            rule.advance_frame();
+        }
+        rule.host().pointer_up(item, -1, 0);
+        for _ in 0..60 {
+            rule.advance_frame();
+        }
+        assert_eq!(screen.peek(), 1, "lazy {lazy}");
+        let chip = rule.on_node_with_tag("chip").get_bounds_in_root().center();
+        rule.host().pointer_down(chip, -1, 0, PointerType::Touch);
+        for _ in 0..3 {
+            rule.advance_frame();
+        }
+        rule.host().pointer_up(chip, -1, 0);
+        for _ in 0..30 {
+            rule.advance_frame();
+        }
+        assert_eq!(clicks.get(), 1, "lazy {lazy}: the first tap on the new screen clicks");
+    }
+}
+
 tests!(
     lazy_column_composes_only_what_is_visible,
     lazy_column_scrolls_and_disposes_items,
@@ -1938,4 +2012,5 @@ tests!(
     a_cache_window_keeps_items_composed_ahead,
     lazy_list_state_is_saved_with_the_host,
     keyed_items_reordered_as_a_sibling_is_measured_again_are_laid_out_the_same_from_scratch,
+    a_tap_after_an_item_click_took_the_list_away_is_not_lost,
 );
