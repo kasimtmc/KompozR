@@ -117,11 +117,15 @@ mod on_windows {
             println!("{log}");
             assert!(log.contains("kompoz: renderer: KompozR on vulkan"), "no renderer:\n{log}");
             assert!(!log.contains("GPU validation"), "validation errors:\n{log}");
-            // (the home screen's least window, the first told, in Windows' own fonts (Segoe UI): near the user's
-            // screenshot's 565 dp wide; the height the screen's own, smaller screens showing less of it whole)
+            // (the home screen's least window, the first told, in Windows' own fonts (Segoe UI): near 445 dp wide,
+            // the to-do card's text field (280 dp at least) and "Ekle" button with their paddings, as in the
+            // headless test's fonts. The user's screenshot's 565 dp was the media line kept whole on one line —
+            // 83 characters, under 75 of Segoe UI's "0" wide; a label kept whole is at most 75 characters since
+            // 4b422b59, so it wraps in the info card in any fonts. The height the screen's own, smaller screens
+            // showing less of it whole)
             let home = log.lines().find_map(|l| l.split("kompoz: least window: ").nth(1)?.split_once('x'));
             let width = home.and_then(|(w, _)| w.trim().parse::<i32>().ok());
-            assert!(width.is_some_and(|w| (w - 565).abs() <= 10), "{width:?}: not near the screenshot's 565 dp");
+            assert!(width.is_some_and(|w| (w - 445).abs() <= 10), "{width:?}: not near the to-do card's 445 dp");
             for page in 0..PAGES {
                 let name = format!("{page:02}.png");
                 let w = Picture::load(&window.join(&name)).unwrap_or_else(|| panic!("{name} in the window's run"));

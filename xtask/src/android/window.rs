@@ -111,8 +111,15 @@ fn pixel(picture: &png::Picture, x: i32, y: i32) -> Option<[u8; 3]> {
     Some([picture.rgba[at], picture.rgba[at + 1], picture.rgba[at + 2]])
 }
 
-/// Each of `want`'s probes the colour it should be on the screen (tried for a few seconds: the compositor's frame
+/// Each of `want`'s probes the colour it should be on the screen (tried for ten seconds: the compositor's frame
 /// may lag the app's); the screen kept in `out` as `name.png`.
+///
+/// On an emulator the system can say an app isn't responding as the app starts (the launcher, or the app itself:
+/// its first frame on the software GPU longer than the five seconds the system waits for its window's focus): its
+/// dialog dims the app and covers its middle (on CI's 320 × 640 emulator the picture was seen at 40 % magenta, the
+/// controls, the embedded picture and the background in the dialog's light grey, for the whole ten seconds). While
+/// the window with the focus is such a dialog, it is answered "Wait" (`dump_ui`) and the ten seconds start again
+/// (three dialogs at most); a failure says which window had the focus.
 fn colours(
     o: &Options,
     details: &str,
@@ -121,7 +128,8 @@ fn colours(
     name: &str,
 ) -> Result<(), String> {
     let points = probes(details);
-    let until = Instant::now() + Duration::from_secs(10);
+    let mut until = Instant::now() + Duration::from_secs(10);
+    let mut answered = 0;
     loop {
         let picture = screen(o)?;
         let mut wrong = Vec::new();
@@ -134,6 +142,17 @@ fn colours(
                 found => wrong.push(format!("{probe} at {x},{y}: {found:?}, not {colour:?}")),
             }
         }
+        let focus = if wrong.is_empty() { None } else { focused(o) };
+        if let Some(dialog) = focus.as_deref().filter(|f| not_responding(f))
+            && super::is_emulator(o)
+            && answered < 3
+        {
+            println!("  {name}: the system's dialog over the app ({dialog}) answered \"Wait\"");
+            let _ = super::dump_ui(o);
+            answered += 1;
+            until = Instant::now() + Duration::from_secs(10);
+            continue;
+        }
         if wrong.is_empty() || Instant::now() > until {
             if let Some(out) = out {
                 let _ = std::fs::write(out.join(format!("{name}.png")), png::encode(&picture));
@@ -142,10 +161,21 @@ fn colours(
                 println!("  {name}: {want:?} as they should be");
                 return Ok(());
             }
-            return Err(format!("{name}: {}", wrong.join("; ")));
+            let focus = focus.as_deref().unwrap_or("none");
+            return Err(format!("{name}: {} (the window with the focus: {focus})", wrong.join("; ")));
         }
         std::thread::sleep(Duration::from_millis(500));
     }
+}
+
+/// The window with the focus now (`dumpsys window`'s `mCurrentFocus`), if any.
+fn focused(o: &Options) -> Option<String> {
+    super::ci::focused_window(&shell(o, "dumpsys window").ok()?).map(str::to_string)
+}
+
+/// Whether the window `focus` (`mCurrentFocus`'s) is the system's dialog saying an app isn't responding.
+fn not_responding(focus: &str) -> bool {
+    focus.contains("Application Not Responding")
 }
 
 /// The picture-in-picture window's bounds in `dumpsys activity activities` (its pinned task's
@@ -334,6 +364,16 @@ mod tests {
                     translucent=false sz=1}\n    mBounds=Rect(441, 1681 - 1036, 2016)\n";
         assert_eq!(pinned_bounds(text), Some([441, 1681, 1036, 2016]));
         assert_eq!(pinned_bounds("* Task{1 mode=fullscreen}\n mBounds=Rect(0, 0 - 1080, 2340)\n"), None);
+    }
+
+    #[test]
+    fn a_dialog_saying_an_app_isnt_responding_is_told_from_the_app() {
+        let dialog = "  mCurrentFocus=Window{1a2b u0 Application Not Responding: com.android.systemui}\n";
+        let app =
+            "  mCurrentFocus=Window{7c3c u0 dev.kompozr.showcase.videowindow/dev.kompozr.showcase.MainActivity}\n";
+        assert!(super::super::ci::focused_window(dialog).is_some_and(not_responding));
+        assert!(super::super::ci::focused_window(app).is_some_and(|f| !not_responding(f)));
+        assert_eq!(super::super::ci::focused_window("  mCurrentFocus=null\n"), None);
     }
 
     #[test]
