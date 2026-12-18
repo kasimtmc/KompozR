@@ -89,6 +89,12 @@ pub struct Strings {
     /// Why a video player plays nothing where its platform has no playback engine (the error its media opens with,
     /// a phrase the app may put after its own words: "Couldn't play: …").
     pub video_player_unavailable: String,
+    /// (stage 19) Media controls KompozR draws (the desktop's picture-in-picture window's, from the app's media
+    /// session).
+    pub play: String,
+    pub pause: String,
+    pub next: String,
+    pub previous: String,
     /// (stage 16 C2) A stepper's step (KotStep), said for its indicator, and its state.
     pub step: String,
     pub step_not_completed: String,
@@ -152,6 +158,10 @@ impl Strings {
             decimal_separator: s("."),
             web_view_unavailable: s("Web pages can't be shown here"),
             video_player_unavailable: s("this platform has no playback engine"),
+            play: s("Play"),
+            pause: s("Pause"),
+            next: s("Next"),
+            previous: s("Previous"),
             step: s("Step"),
             step_not_completed: s("Not completed"),
             step_current: s("Current step"),
@@ -211,6 +221,10 @@ impl Strings {
             decimal_separator: s(","),
             web_view_unavailable: s("Web sayfaları burada gösterilemiyor"),
             video_player_unavailable: s("bu platformda oynatma motoru yok"),
+            play: s("Oynat"),
+            pause: s("Duraklat"),
+            next: s("Sonraki"),
+            previous: s("Önceki"),
             step: s("Adım"),
             step_not_completed: s("Tamamlanmadı"),
             step_current: s("Şimdiki adım"),

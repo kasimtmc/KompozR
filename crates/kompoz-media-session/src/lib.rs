@@ -20,16 +20,22 @@
 //! module); on the web the browser's `navigator.mediaSession`. kompoz-platform sets Android's and the web's as it
 //! starts; elsewhere the desktop's is used.
 //!
+//! The latest open binding is the app's active session ([`active_media_session`]): what KompozR's own controls follow
+//! and drive where it draws them itself (the desktop's picture-in-picture window, as Android's system does from the
+//! app's `MediaSession`).
+//!
 //! Beside the player, a browsable library of the app's media ([`MediaLibraryEffect`], [`library`]'s): what Android
 //! Auto and the system's other media browsers show and play.
 
 #![allow(non_snake_case)]
 
+mod active;
 mod binding;
 mod desktop;
 pub mod library;
 mod session;
 
+pub use active::{ActiveMediaSession, active_media_session};
 pub use binding::{MediaSessionBinding, MediaSessionEffect, state_of};
 pub use desktop::DesktopMediaSession;
 pub use library::{

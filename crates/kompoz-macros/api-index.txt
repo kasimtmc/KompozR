@@ -2372,6 +2372,7 @@ kompoz-material3/top_app_bars kompozable PinnedTopAppBarWithReversedLazyGrid - c
 * kompozable PipButton rrrrr crates/kompoz-platform/src/app/pip.rs
 * kompozable PipControlsView rr crates/kompoz-platform/src/app/pip.rs
 * kompozable PipEdge rr crates/kompoz-platform/src/app/pip.rs
+* kompozable PipMediaControls r crates/kompoz-platform/src/app/pip.rs
 * kompozable PipWindowFrame rrrrrr crates/kompoz-platform/src/app/title_bar.rs
 * super PlaceholderElement - ModifierNodeElement
 * super PlaceholderNode - DrawModifierNode

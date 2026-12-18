@@ -435,11 +435,26 @@ fun AudioPlayerSection() {
 // parameters' actions: here play and pause), it moves with a drag and resizes from its edges at its aspect ratio —,
 // entered by itself as the window is minimized when the parameters say so; on the web the browser's own
 // picture-in-picture window (Document Picture-in-Picture: Chromium's). And the video's own picture-in-picture
-// (macOS's AVKit, a browser's): the system's window showing the video alone, once the player allows it.
+// (macOS's AVKit, a browser's; elsewhere the activity's, its controls then the media session's): the system's window
+// showing the video alone, once the player allows it. A compact player of the video section's (the same one, its
+// ViewModel's, the bundled clips loaded) shows here, so both can be tried with a video from this section alone; the
+// window's picture-in-picture shows it alone (ShowcaseApp), as the video section's does.
 @Kompozable
 fun PictureInPictureSection() {
     val playerState = viewModel<VideoViewModel>().playerState
     val activity = LocalActivity.current
+    // (the video picture-in-picture shows: this player while the section is composed; gone otherwise, paused, as the
+    // video section leaves it)
+    val pipVideo = LocalPipVideo.current
+    SideEffect { pipVideo.playerState = playerState }
+    DisposableEffect(activity, playerState) {
+        onDispose {
+            if (activity?.isInPictureInPictureMode != true) {
+                playerState.pause()
+                pipVideo.playerState = null
+            }
+        }
+    }
     val windowPip = (activity?.maxNumPictureInPictureActions ?: 0) > 0
     var autoEnter by rememberSaveable { mutableStateOf(false) }
     var asked by remember { mutableStateOf("") }
@@ -458,6 +473,22 @@ fun PictureInPictureSection() {
         if (windowPip && !onAndroid) activity?.setPictureInPictureParams(params())
     }
     Section("Resim içinde resim (masaüstü ve web)") {
+        // The compact player: the picture at 16:9 (where the window's picture-in-picture grows from), play / pause, the
+        // clip and its times.
+        VideoPlayerSurface(
+            playerState = playerState,
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).pictureInPictureSourceRectHint()
+                .testTag("pip-section-video"),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (playerState.isPlaying) playerState.pause() else playerState.play() }) {
+                Icon(if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                     contentDescription = if (playerState.isPlaying) "Duraklat" else "Oynat")
+            }
+            val item = playerState.playlist.getOrNull(playerState.currentIndex)
+            Text("${item?.title ?: playerState.metadata.title ?: ""} · ${playerState.positionText} / ${playerState.durationText}",
+                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Text(if (windowPip) "Uygulamanın penceresi küçük bir pencere olur: diğerlerinin üstünde, sürüklenir, kenarlarından " +
                  "16:9 kalarak büyür; düğmeleri fare üstüne gelince görünür."
              else "Bu platformda uygulamanın penceresi resim içinde resim olamıyor.",

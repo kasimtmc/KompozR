@@ -17,6 +17,11 @@
 //! (at most [`PIP_MAX_ACTIONS`], their icons: an image's bytes, or Android's media icons by their names). A drag moves
 //! the window, a drag from its edges and corners resizes it (its aspect ratio kept where the platform can), a double
 //! click expands it.
+//!
+//! Without actions of its own, the app's media session's controls ([`pip_media_controls`]), as Android's system shows
+//! them from the app's `MediaSession` where its parameters have none: play or pause as the session plays, previous
+//! and next where it has them, each sending the session its command (kompoz-media-session's active session: the
+//! latest `MediaSessionEffect` composed). The app's actions, given, win.
 
 use super::{ResizeEdge, WindowAction};
 use crate::app::PipWindow;
@@ -26,6 +31,7 @@ use kompoz_graphics::{
     StrokeJoin, UnitExt, VectorPath, add_path_nodes,
 };
 use kompoz_lifecycle::{PictureInPictureParams, Rational, RemoteActionIcon};
+use kompoz_media_session::{ActiveMediaSession, SessionCommand, SessionState, active_media_session};
 use kompoz_runtime::{key, kompozable, mutable_state_of, remember, remember_keyed};
 use kompoz_ui::input::{AwaitPointerEventScope, PointerEvent, PointerEventType, PointerInputScope};
 use kompoz_ui::platform::PointerIcon;
@@ -185,6 +191,78 @@ pub fn named_icon(name: &str) -> Option<ImageVector> {
     icon_path(name).map(|(n, p)| material_icon(n, p))
 }
 
+/// A control of the app's media session the window shows where its parameters have no actions (Android's system's
+/// from the app's `MediaSession`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PipMediaControl {
+    /// The previous item.
+    Previous,
+    /// Play or pause: pause while the session plays (its icon pause), play otherwise.
+    PlayPause { playing: bool },
+    /// The next item.
+    Next,
+}
+
+impl PipMediaControl {
+    /// What pressing it sends the session.
+    pub fn command(self) -> SessionCommand {
+        match self {
+            PipMediaControl::Previous => SessionCommand::Previous,
+            PipMediaControl::PlayPause { playing: true } => SessionCommand::Pause,
+            PipMediaControl::PlayPause { playing: false } => SessionCommand::Play,
+            PipMediaControl::Next => SessionCommand::Next,
+        }
+    }
+
+    /// Its icon's name ([`named_icon`]'s: Android's media drawables').
+    pub fn icon(self) -> &'static str {
+        match self {
+            PipMediaControl::Previous => "ic_media_previous",
+            PipMediaControl::PlayPause { playing: true } => "ic_media_pause",
+            PipMediaControl::PlayPause { playing: false } => "ic_media_play",
+            PipMediaControl::Next => "ic_media_next",
+        }
+    }
+
+    /// What it is said as, in the app's language.
+    fn label(self, strings: &kompoz_ui::strings::Strings) -> String {
+        match self {
+            PipMediaControl::Previous => strings.previous.clone(),
+            PipMediaControl::PlayPause { playing: true } => strings.pause.clone(),
+            PipMediaControl::PlayPause { playing: false } => strings.play.clone(),
+            PipMediaControl::Next => strings.next.clone(),
+        }
+    }
+}
+
+/// The media controls the window shows for `overlay` with the app's media session's state `session` (whether it
+/// plays, has a previous and a next item; none: no session open): none where the parameters have actions of their
+/// own (the app's win, as on Android) or without a session; otherwise play/pause, previous before it and next after
+/// it where the session has them.
+pub fn pip_media_controls(overlay: &PipOverlay, session: Option<&SessionState>) -> Vec<PipMediaControl> {
+    let Some(session) = session.filter(|_| overlay.actions.is_empty()) else { return Vec::new() };
+    let mut controls = Vec::with_capacity(3);
+    if session.has_previous {
+        controls.push(PipMediaControl::Previous);
+    }
+    controls.push(PipMediaControl::PlayPause { playing: session.playing });
+    if session.has_next {
+        controls.push(PipMediaControl::Next);
+    }
+    controls
+}
+
+/// What of the active session the controls show (read in a composition: recomposed as whether it plays or has a
+/// previous or a next item changes, not as its position goes on).
+fn shown_state(session: &ActiveMediaSession) -> SessionState {
+    SessionState {
+        playing: session.is_playing(),
+        has_next: session.has_next(),
+        has_previous: session.has_previous(),
+        ..SessionState::default()
+    }
+}
+
 /// The cursor over an edge or a corner.
 fn edge_icon(edge: ResizeEdge) -> PointerIcon {
     match edge {
@@ -278,6 +356,34 @@ fn PipActionView(action: PipOverlayAction, act: Rc<dyn Fn(PipRequest)>) {
                 },
             );
         }
+    }
+}
+
+/// The app's media session's controls (see [`pip_media_controls`]; the parameters have no actions here), each
+/// sending the session its command; nothing without a session.
+#[kompozable]
+fn PipMediaControls(strings: kompoz_ui::strings::Strings) {
+    let Some(session) = active_media_session() else { return };
+    let state = shown_state(&session);
+    for control in pip_media_controls(&PipOverlay::default(), Some(&state)) {
+        let session = session.clone();
+        let label = control.label(&strings);
+        // (keyed by its place: play and pause are one button whose icon follows the session)
+        let (place, size) = match control {
+            PipMediaControl::Previous => (0, 40.dp()),
+            PipMediaControl::PlayPause { .. } => (1, 48.dp()),
+            PipMediaControl::Next => (2, 40.dp()),
+        };
+        key(&place, move || {
+            let session = session.clone();
+            PipButton(
+                named_icon(control.icon()).expect("a media icon"),
+                label.clone(),
+                size,
+                true,
+                Rc::new(move || session.send(control.command())),
+            );
+        });
     }
 }
 
@@ -393,6 +499,7 @@ pub fn PipControlsView(overlay: PipOverlay, act: Rc<dyn Fn(PipRequest)>) {
                     },
                 );
                 let actions = overlay.actions.clone();
+                let media_strings = strings.clone();
                 Row(
                     modifier = Modifier.align(Alignment::BottomCenter).padding(4.dp()),
                     horizontal_arrangement = Arrangement::spaced_by(8.dp()),
@@ -401,6 +508,9 @@ pub fn PipControlsView(overlay: PipOverlay, act: Rc<dyn Fn(PipRequest)>) {
                         for a in &actions {
                             let (a, act) = (a.clone(), act.clone());
                             key(&a.id, move || PipActionView(a, act));
+                        }
+                        if actions.is_empty() {
+                            PipMediaControls(media_strings.clone());
                         }
                     },
                 );
@@ -538,5 +648,48 @@ mod tests {
         assert_eq!(o.actions[0].id, actions[0].id());
         assert_eq!(o.close_action, Some(close.id()));
         assert!(named_icon("ic_media_pause").is_some() && named_icon("ic_launcher").is_none());
+    }
+
+    #[test]
+    fn without_actions_the_media_session_gives_the_controls() {
+        use PipMediaControl::*;
+        use kompoz_lifecycle::{PictureInPictureParamsBuilder, RemoteAction};
+        let none = PipOverlay::of(&PictureInPictureParamsBuilder().build());
+        let state = |playing, has_previous, has_next| SessionState {
+            playing,
+            has_previous,
+            has_next,
+            ..SessionState::default()
+        };
+        // No session open: nothing.
+        assert_eq!(pip_media_controls(&none, None), vec![]);
+        // Paused, a single item: play alone; playing: pause.
+        assert_eq!(pip_media_controls(&none, Some(&state(false, false, false))), vec![PlayPause { playing: false }]);
+        assert_eq!(pip_media_controls(&none, Some(&state(true, false, false))), vec![PlayPause { playing: true }]);
+        // Previous and next where the session has them, around it.
+        assert_eq!(
+            pip_media_controls(&none, Some(&state(true, true, true))),
+            vec![Previous, PlayPause { playing: true }, Next]
+        );
+        assert_eq!(
+            pip_media_controls(&none, Some(&state(false, false, true))),
+            vec![PlayPause { playing: false }, Next]
+        );
+        // The app's own actions win.
+        let icon = RemoteActionIcon::create_with_resource("android", "ic_media_play");
+        let own = PipOverlay::of(
+            &PictureInPictureParamsBuilder().set_actions(vec![RemoteAction(icon, "a", "", || {})]).build(),
+        );
+        assert_eq!(pip_media_controls(&own, Some(&state(true, true, true))), vec![]);
+        // What each sends, its icon one of the named ones.
+        assert_eq!(PlayPause { playing: true }.command(), SessionCommand::Pause);
+        assert_eq!(PlayPause { playing: false }.command(), SessionCommand::Play);
+        assert_eq!(Previous.command(), SessionCommand::Previous);
+        assert_eq!(Next.command(), SessionCommand::Next);
+        assert_eq!(PlayPause { playing: true }.icon(), "ic_media_pause");
+        assert_eq!(PlayPause { playing: false }.icon(), "ic_media_play");
+        for c in [Previous, PlayPause { playing: true }, PlayPause { playing: false }, Next] {
+            assert!(named_icon(c.icon()).is_some());
+        }
     }
 }

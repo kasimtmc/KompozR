@@ -63,6 +63,11 @@ pub fn VideoPlayerSurface(
         VideoPlayerSurfacePreview(modifier, "VideoPlayerSurface (preview)".to_string(), overlay);
         return;
     }
+    // (stage 19) The activity it is shown in: the player's picture-in-picture where the video has none of its own,
+    // for a player made outside a composition too (a ViewModel's).
+    if let Some(activity) = kompoz_lifecycle::LocalActivity.current() {
+        player_state.set_activity(Some(activity));
+    }
     // The frames are taken here, where the surface stays while it goes fullscreen and back: the picture drawn in the
     // dialog is the one shown in the page (a paused video's frame too, which no new frame would bring).
     let frames = rememberFrames(player_state.playback().video_output());

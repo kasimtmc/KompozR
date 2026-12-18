@@ -35,8 +35,8 @@ pub use event::{Event, MouseButton};
 pub use kompoz_gpu::device::{Backend as GpuApi, GpuBackend, GpuFallback, GpuPriority};
 pub use menu_bar::{MENU_BAR_HEIGHT, MENU_BAR_ID, MenuBarColors, MenuBarFrame, MenuBarView, MenuNav};
 pub use pip::{
-    PIP_MAX_ACTIONS, PipControlsView, PipOverlay, PipOverlayAction, PipRequest, named_icon, pip_window,
-    pip_window_resized, resized,
+    PIP_MAX_ACTIONS, PipControlsView, PipMediaControl, PipOverlay, PipOverlayAction, PipRequest, named_icon,
+    pip_media_controls, pip_window, pip_window_resized, resized,
 };
 pub use platform::{
     MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayIcon, TrayImage,

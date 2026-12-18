@@ -249,6 +249,49 @@ fn a_closed_binding_shows_nothing_more() {
     finish(b);
 }
 
+/// (stage 19) The active session: the latest open binding's playback, the one before it again as it closes; its
+/// state read and commands sent as the system's controls do (what the desktop's picture-in-picture window follows).
+fn the_active_session_is_the_latest_binding() {
+    let b = bound();
+    let p = b.playback();
+    let active = active_media_session().expect("the effect's binding is open");
+    kompoz_runtime::named_args!(p.set_playlist(
+        items(),
+        start_index = 0,
+        initializeplayer_state = InitialPlayerState::PAUSE
+    ));
+    b.rule.wait_for_idle();
+    b.engine.last().ready(10_000, 0, 0);
+    b.rule.wait_for_idle();
+    assert!(!active.is_playing() && active.has_next() && !active.has_previous());
+    active.send(SessionCommand::Play);
+    assert!(p.is_playing() && active.is_playing());
+    active.send(SessionCommand::Next);
+    b.rule.wait_for_idle();
+    assert_eq!(p.current_index(), 1);
+    assert!(active.has_previous());
+    assert_eq!(active.state(), state_of(&p));
+    active.send(SessionCommand::Pause);
+    assert!(!p.is_playing());
+
+    // A later binding is the active one; closed, the effect's again.
+    let other = b.rule.run_on_idle(create_media_playback_state);
+    let binding = b.rule.run_on_idle(|| MediaSessionBinding::new(other.clone(), Rc::new(FakeSession::default())));
+    let later = active_media_session().expect("open");
+    later.send(SessionCommand::Toggle);
+    assert!(!p.is_playing(), "the later binding's playback was sent the command, not the first's");
+    binding.close();
+    binding.close();
+    assert_eq!(active_media_session(), Some(active.clone()));
+    other.dispose();
+
+    // The effect gone: none.
+    b.composed.set(false);
+    b.rule.wait_for_idle();
+    assert_eq!(active_media_session(), None);
+    finish(b);
+}
+
 fn state_of_reads_the_playback() {
     let b = bound();
     let p = b.playback();
@@ -487,6 +530,7 @@ fn main() {
         ("the_controls_commands_drive_the_playback", the_controls_commands_drive_the_playback),
         ("the_effect_binds_while_composed", the_effect_binds_while_composed),
         ("a_closed_binding_shows_nothing_more", a_closed_binding_shows_nothing_more),
+        ("the_active_session_is_the_latest_binding", the_active_session_is_the_latest_binding),
         ("state_of_reads_the_playback", state_of_reads_the_playback),
         ("the_desktop_session_is_the_media_center", the_desktop_session_is_the_media_center),
     ];

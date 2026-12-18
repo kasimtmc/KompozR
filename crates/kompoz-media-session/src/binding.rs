@@ -23,6 +23,8 @@ const SECOND: i64 = 1_000;
 pub struct MediaSessionBinding {
     scope: Option<CoroutineScope>,
     session: Rc<dyn PlatformMediaSession>,
+    /// (stage 19) Its id among the open bindings: the active session's until a later one opens or it closes.
+    active: u64,
 }
 
 #[kompoz_runtime::named(type)]
@@ -37,6 +39,7 @@ impl MediaSessionBinding {
     /// Binds `playback` to `session` on this thread's dispatcher (the UI thread's host's).
     pub fn new(playback: MediaPlaybackState, session: Rc<dyn PlatformMediaSession>) -> MediaSessionBinding {
         let commanded = playback.clone();
+        let active = crate::active::open(playback.clone());
         session.start(Rc::new(move |command| handle(&commanded, command)));
         let scope = Dispatcher::try_main().map(|dispatcher| {
             let scope = CoroutineScope::new_supervisor(&dispatcher, CoroutineContext::new());
@@ -45,7 +48,7 @@ impl MediaSessionBinding {
             scope.launch(changes.collect(move |state| shown.update(&state)));
             scope
         });
-        MediaSessionBinding { scope, session }
+        MediaSessionBinding { scope, session, active }
     }
 
     /// Stops showing the player and hearing the system's controls.
@@ -53,12 +56,13 @@ impl MediaSessionBinding {
         if let Some(scope) = &self.scope {
             scope.cancel();
         }
+        crate::active::close(self.active);
         self.session.release();
     }
 }
 
 /// What a command of the system's controls does to the playback.
-fn handle(playback: &MediaPlaybackState, command: SessionCommand) {
+pub(crate) fn handle(playback: &MediaPlaybackState, command: SessionCommand) {
     match command {
         SessionCommand::Play => playback.play(),
         SessionCommand::Pause => playback.pause(),

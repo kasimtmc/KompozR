@@ -154,6 +154,13 @@ pub trait VideoPlayerState: kompoz_runtime::kt::KtClassOf {
     fn enter_pip(&self) -> Pin<Box<dyn Future<Output = PipResult> + '_>> {
         Box::pin(async { PipResult::NotSupported })
     }
+    /// (stage 19) The activity the player is shown in, as its surface (and [`remember_video_player_state`]) tells
+    /// it from `LocalActivity`: its picture-in-picture is the player's where the video has none of its own — a
+    /// player made outside a composition (a ViewModel's `createVideoPlayerState()`) gets it as a surface shows it.
+    /// A player of the app's own keeps none.
+    fn set_activity(&self, activity: Option<Rc<dyn kompoz_lifecycle::ComponentActivity>>) {
+        let _ = activity;
+    }
 
     /// Starts or resumes playback.
     fn play(&self);
@@ -498,6 +505,9 @@ impl DefaultVideoPlayerState {
 impl VideoPlayerState for DefaultVideoPlayerState {
     fn playback(&self) -> MediaPlaybackState {
         self.0.playback.clone()
+    }
+    fn set_activity(&self, activity: Option<Rc<dyn kompoz_lifecycle::ComponentActivity>>) {
+        DefaultVideoPlayerState::set_activity(self, activity);
     }
     fn has_media(&self) -> bool {
         self.0.playback.has_media()

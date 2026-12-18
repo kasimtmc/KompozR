@@ -240,6 +240,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 - The components tab ends with a clipboard history section ("Pano"), which also shows the app's later launches. On
   the desktop the showcase runs as a single instance (a scripted run excepted).
+- The picture-in-picture section shows a small player of the shared video (the bundled clip at 16:9, play / pause,
+  its title and time), the one the window's picture-in-picture shows.
 
 ### Fixed
 
@@ -303,6 +305,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   out of the taskbar, at the aspect ratio, in the screen's bottom right corner; KompozR's controls over it (close,
   back to the app, the first three actions), moved by a drag, resized from its edges at its aspect ratio; entered by
   itself as the window is minimized when auto-enter is on.
+- Without actions of the app's own, the picture-in-picture window's controls are its media session's, as Android's
+  system shows them from the app's `MediaSession`: play or pause as the session plays, previous and next where it has
+  them, each sending the session its command (Windows, macOS, Linux and the web's Document Picture-in-Picture, whose
+  window KompozR draws in alike). The session is the latest open `MediaSessionBinding`'s (a `MediaSessionEffect`
+  composed), `activeMediaSession()` in `kompoz-media-session`; the app's actions, given, win over it. `Strings`
+  gains `play`, `pause`, `next` and `previous` (English and Turkish).
+- A video player made outside a composition (a ViewModel's `createVideoPlayerState()`) is told its activity by the
+  `VideoPlayerSurface` showing it (`VideoPlayerState.setActivity`), so its picture-in-picture is the window's where
+  the video has none of its own (`isPipSupported` was false for it on Windows and Linux).
 - Windows: a frameless `WS_EX_TOPMOST` tool window, its aspect kept by `WM_SIZING`. macOS: a borderless floating
   window on every Space. X11: `_NET_WM_STATE_ABOVE`, on every desktop, skip taskbar and pager, aspect size hints. Wayland: an
   overlay layer surface where wlr-layer-shell exists (KDE Plasma, Sway, Hyprland), else a small frameless toplevel.
