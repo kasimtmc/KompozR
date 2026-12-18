@@ -570,6 +570,9 @@ pub(crate) struct LayoutNodeSubcompositionsState {
     /// The ids of the slots the approach pass needs, in the order it asked for them; none past
     /// `current_approach_index` (Compose's `slotIdsOfCompositionsNeededInApproach`).
     slot_ids_of_compositions_needed_in_approach: RefCell<Vec<Option<SlotKey>>>,
+    /// A lazy layout's widths asked as a content's needs, by slot (its id, which width, the label limit): an item
+    /// scrolled away still counts (KompozR's, stage 19 — see `content_needs_width`).
+    content_needs_widths: RefCell<HashMap<(SlotKey, bool, Option<u32>), i32>>,
 }
 
 /// What asking a subcomposing layout for an intrinsic size panics with (Compose's `NoIntrinsicsMessage`).
@@ -597,6 +600,7 @@ impl LayoutNodeSubcompositionsState {
             current_approach_index: Cell::new(0),
             approach_precompose_slot_handle_map: RefCell::new(Vec::new()),
             slot_ids_of_compositions_needed_in_approach: RefCell::new(Vec::new()),
+            content_needs_widths: RefCell::new(HashMap::new()),
         })
     }
 
@@ -1311,6 +1315,48 @@ struct SubcomposeMeasurePolicy {
     block: Rc<SubcomposeMeasureBlock>,
 }
 
+impl SubcomposeMeasurePolicy {
+    /// Its width asked as a content's needs (`max`: the max intrinsic width, else the min; `ask`: a child's): its
+    /// composed children's widest. A lazy layout's are the widest of every item it has had composed as its needs
+    /// were asked, an item scrolled away (or not composed yet) still counting with what it answered last: what it
+    /// needs is no change as it scrolls — otherwise the items in view would be, and what follows the needs (the
+    /// navigation's form, a rail beside the content or a bar) would change back and forth as it scrolls.
+    fn content_needs_width(
+        &self,
+        children: &[&dyn IntrinsicMeasurable],
+        max: bool,
+        ask: impl Fn(&dyn IntrinsicMeasurable) -> i32,
+    ) -> i32 {
+        let widest = |children: &[&dyn IntrinsicMeasurable]| children.iter().map(|c| ask(*c)).max().unwrap_or(0);
+        let Some(state) = self.state.upgrade() else { return widest(children) };
+        if !super::content_needs::scrolls_by_nature(&state.root()) {
+            return widest(children);
+        }
+        // (its children are its slots' layouts in order: the active slots', then those kept for reuse or
+        // precomposed — only the active ones are items now)
+        let (slots, active) = {
+            let folded = state.folded.borrow();
+            let active = folded.len() - state.reusable_count.get() - state.precomposed_count.get();
+            let slots: Vec<(SlotKey, usize)> =
+                folded.iter().map(|s| (s.slot_id.borrow().clone(), s.synced.borrow().len())).collect();
+            (slots, active)
+        };
+        if slots.iter().map(|(_, n)| n).sum::<usize>() != children.len() {
+            return widest(children);
+        }
+        let limit = super::content_needs_label_limit();
+        let mut answers = Vec::with_capacity(active);
+        let mut start = 0;
+        for (id, n) in slots.into_iter().take(active) {
+            answers.push(((id, max, limit), widest(&children[start..start + n])));
+            start += n;
+        }
+        let mut widths = state.content_needs_widths.borrow_mut();
+        widths.extend(answers);
+        widths.iter().filter(|((_, m, l), _)| *m == max && *l == limit).map(|(_, w)| *w).max().unwrap_or(0)
+    }
+}
+
 impl MeasurePolicy for SubcomposeMeasurePolicy {
     fn measure(&self, scope: &MeasureScope, _: &[&dyn Measurable], constraints: Constraints) -> MeasureResult {
         let state = self.state.upgrade().expect("kompoz: a subcomposing layout's state is gone");
@@ -1352,7 +1398,7 @@ impl MeasurePolicy for SubcomposeMeasurePolicy {
     // sizes as a box's; else Compose's panic.
     fn min_intrinsic_width(&self, _: &IntrinsicMeasureScope, children: &[&dyn IntrinsicMeasurable], h: i32) -> i32 {
         if super::asking_content_needs() {
-            return children.iter().map(|c| c.min_intrinsic_width(h)).max().unwrap_or(0);
+            return self.content_needs_width(children, false, |c| c.min_intrinsic_width(h));
         }
         panic!("{NoIntrinsicsMessage}")
     }
@@ -1364,7 +1410,7 @@ impl MeasurePolicy for SubcomposeMeasurePolicy {
     }
     fn max_intrinsic_width(&self, _: &IntrinsicMeasureScope, children: &[&dyn IntrinsicMeasurable], h: i32) -> i32 {
         if super::asking_content_needs() {
-            return children.iter().map(|c| c.max_intrinsic_width(h)).max().unwrap_or(0);
+            return self.content_needs_width(children, true, |c| c.max_intrinsic_width(h));
         }
         panic!("{NoIntrinsicsMessage}")
     }

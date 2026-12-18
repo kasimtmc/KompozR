@@ -266,6 +266,11 @@ impl crate::ModifierNode for ContentRoleNode {
     }
 }
 
+/// Whether `node` scrolls by its nature (a lazy layout, [`ContentRole::ScrollsByNature`]).
+pub(crate) fn scrolls_by_nature(node: &LayoutNode) -> bool {
+    matches!(role_of(node), Some(ContentRole::ScrollsByNature))
+}
+
 fn role_of(node: &LayoutNode) -> Option<ContentRole> {
     if ROLES.with(|r| r.borrow().is_empty()) {
         return None;

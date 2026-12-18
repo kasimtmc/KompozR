@@ -270,6 +270,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   its play / pause button is the media session's (Android kept the window's earlier toggle, with a stale icon).
 - A paused video's picture shows again in a surface made anew (the page's after picture-in-picture: black before,
   until it played): the video output keeps the decoder's frame showing now for it.
+- `smooth_navigation_suite_type` no longer turns a bar into a rail and back as a long list scrolls (found on Windows,
+  after picture-in-picture): a lazy layout asked for its content's needs answers with the widest of every item it has
+  had (an item scrolled away still counts), not with the items in view. (Before picture-in-picture it didn't show:
+  a `SmoothScaling` whose window grew since its needs were asked keeps them; picture-in-picture composed the app anew
+  at the window's full size, whose needs follow its content.)
 - Showcase: the app bar's title and the navigation's labels stay on one line, cut short in a very narrow window (as
   Compose's samples have them; KompozR, as Compose, wrapped them a glyph a line there, the title over the actions).
 

@@ -33,6 +33,7 @@ tests!(
     a_change_of_form_glides,
     a_change_of_form_is_instant_without_animations,
     the_window_keeps_its_bars_as_the_content_scrolls,
+    the_navigation_keeps_its_form_as_a_list_scrolls,
 );
 
 /// The platform's side: what each owner asks of the window (px), on a screen of 1920 × 1080.
@@ -428,4 +429,86 @@ fn the_window_keeps_its_bars_as_the_content_scrolls() {
     let after = bounds(&rule, "content").left;
     assert!(after < before - 100.0, "the content scrolled: {before} → {after}");
     on_screen(&rule);
+}
+
+/// A navigation shell over a lazy list whose every 20th item is too wide for a rail beside it (700 of a window of
+/// about 760), the others narrow (400) — or, while `pip`, a small video only (an app showing just its video in a
+/// picture-in-picture window).
+#[kompozable]
+fn ListShell(
+    pip: MutableState<bool>,
+    list: Rc<RefCell<Option<LazyListState>>>,
+    seen: Rc<RefCell<Vec<NavigationSuiteType>>>,
+) {
+    if pip.get() {
+        Drawn(100.0, 50.0, "video");
+        return;
+    }
+    SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+        let kind = smooth_navigation_suite_type();
+        seen.borrow_mut().push(kind);
+        let state = remember_lazy_list_state();
+        *list.borrow_mut() = Some(state.clone());
+        NavigationSuiteScaffold(
+            navigation_suite_type = kind,
+            navigation_items = move || {
+                for (i, label) in ["One", "Two", "Three"].into_iter().enumerate() {
+                    NavigationSuiteItem(
+                        selected = i == 0,
+                        on_click = || {},
+                        icon = || Box(modifier = Modifier.size(Dp(24.0))),
+                        label = Some(Rc::new(move || Text(label)) as Rc<dyn Fn()>),
+                        navigation_suite_type = kind,
+                    );
+                }
+            },
+            content = move || {
+                LazyColumn(
+                    modifier = Modifier.fill_max_size(),
+                    state = state.clone(),
+                    content = |this: &mut LazyListScope| {
+                        this.items(200, |i| Drawn(if i % 20 == 0 { 700.0 } else { 400.0 }, 80.0, "item"));
+                    },
+                );
+            },
+        );
+    });
+}
+
+/// The user's Windows finding: after the window had been in picture-in-picture and back, scrolling the components
+/// screen turned its navigation from a bar to a rail and back. What the screen needs was asked again as it scrolled
+/// (its content changed), and a lazy list answered with the items in view: narrow ones only, the rail fitting; a
+/// wide one again, the bar. (Before picture-in-picture the window had grown since its needs were first asked, and
+/// those stood.) A lazy list's need is the widest of the items it has had: the same wherever it is scrolled.
+fn the_navigation_keeps_its_form_as_a_list_scrolls() {
+    let seen: Rc<RefCell<Vec<NavigationSuiteType>>> = Rc::default();
+    let list: Rc<RefCell<Option<LazyListState>>> = Rc::default();
+    let pip = mutable_state_of(false);
+    let (s, l, p) = (seen.clone(), list.clone(), pip.clone());
+    let (rule, _) = rule_with(760, 800, kompozable_lambda!(move || ListShell(p.clone(), l.clone(), s.clone())));
+    let last = || *seen.borrow().last().expect("composed");
+    // Its first items show a wide one: the bar.
+    assert_eq!(last(), NavigationSuiteType::ShortNavigationBarMedium);
+    // Scrolled through it (past narrow items only, and wide ones again), its needs asked again at each step (the
+    // window a pixel narrower each time: wherever the rail would fit beside 400, nowhere beside 700): the items in
+    // view are no change of what the screen needs, the bar stays.
+    let scroll_through = |rule: &KompozTestRule| {
+        for (step, index) in (0..120).step_by(5).enumerate() {
+            let state = list.borrow().clone().expect("composed");
+            state.request_scroll_to_item(index);
+            rule.wait_for_idle();
+            assert_eq!(state.first_visible_item_index(), index);
+            resize(rule, 760 - 1 - step as i32, 800);
+            assert_eq!(last(), NavigationSuiteType::ShortNavigationBarMedium, "scrolled to {index}");
+        }
+        resize(rule, 760, 800);
+    };
+    scroll_through(&rule);
+    // Shown in a picture-in-picture window (only its video, the window small) and back: the same as it scrolls.
+    pip.set(true);
+    resize(&rule, 480, 270);
+    pip.set(false);
+    resize(&rule, 760, 800);
+    assert_eq!(last(), NavigationSuiteType::ShortNavigationBarMedium);
+    scroll_through(&rule);
 }
