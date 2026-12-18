@@ -1034,14 +1034,16 @@ Android telefon).
   WorkManager'ın işi değil: hiçbiri sürdürülmez).
 - Web: düğme yok (bir sayfanın bildirimlerinin yoktur; yalnızca bir service worker'ınkilerin vardır), ilerleme çubuğu
   yok (yüzde metinde; her güncelleme, bildirimin etiketiyle sessizce yeniden gösterilmesidir, en çok saniyede bir),
-  kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Windows'taki Chrome bir
-  güncellemeyi ekrana çıkarmadan bildirim merkezine koyar. `startForegroundJob`'un uzun bir işi sayfanın iş
+  kanal yok; Android için Chrome'da hiç yok (yalnızca bir service worker'ınkileri gösterir). Windows'taki Chrome ve Edge bir
+  güncellemeyi ekrana çıkarmadan bildirim merkezine koyar: ekrana çıkan bildirim ilk hâlinde kalır, ilerlemeyi bildirim
+  merkezi gösterir (web'de ilerleme ekrana çıkan bildirimlerle gösterilmez; bu bilerek böyle). `startForegroundJob`'un uzun bir işi sayfanın iş
   parçacığında çalışır: orada `sleep` hemen döner ve iş tek bir turda sonuna kadar çalışır; bu yüzden bildirimi
   ilerlemesini değil, yalnızca işin bittiği yeri gösterir (bir kez ekrana çıkar, dört saniye sonra kaldırılır).
   İlerlemesi görünecek bir iş `launchForegroundJob`'undur (bir eşyordam: gecikmeleri gerçek zamanlayıcılardır).
   Gizli bir sayfa kare çizmez; eşyordamlarını bir worker'ın zamanlayıcısı zamanında uyandırır. Sayfanın Notification
   API'ye verdiği ve gizli bir sayfanın turları başsız denetlenir (`cargo xtask web notifications-check`); Windows'taki
-  Chrome'un sonra gösterdiği elle bildirildi, burada denetlenmedi.
+  Edge'in sonra gösterdiği (bildirim merkezinde ilerleyen yüzde, ekrana çıkan bildirimin ilk hâli) elle denetlendi,
+  burada değil.
 - Headless ve testlerde: test kendininkini vermedikçe (`RecordingNotifications`) bildirim yok.
 
 ## Fareyle kaydırma

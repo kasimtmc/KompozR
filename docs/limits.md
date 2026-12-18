@@ -994,13 +994,15 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   not WorkManager's work: nothing is resumed).
 - Web: no buttons (a page's notifications have none; only a service worker's), no progress bar (the percent in the
   text, each update the notification shown again silently under its tag, at most once a second), no channels; none on
-  Chrome for Android (it shows only a service worker's). Chrome on Windows puts an update in the notification center
-  without popping it up. A long job of `startForegroundJob` runs on the page's thread: `sleep` returns at once there
+  Chrome for Android (it shows only a service worker's). Chrome and Edge on Windows put an update in the notification
+  center without popping it up: the toast keeps its first state, the notification center shows the progress (no
+  progress in pop-ups on the web, by design). A long job of `startForegroundJob` runs on the page's thread: `sleep` returns at once there
   and the work runs to its end in one turn, so its notification shows only where it ended (popped up once, taken
   away four seconds later), not its progress. A job whose progress is to be seen is `launchForegroundJob`'s (a
   coroutine: its delays are real timers). A hidden page draws no frames; a worker's timer wakes its coroutines on
   time. What the page hands the Notification API and a hidden page's turns are checked headlessly (`cargo xtask web
-  notifications-check`); what Chrome on Windows then shows was reported by hand, not checked here.
+  notifications-check`); what Edge on Windows then shows (the notification center's progress going on,
+  the toast's first state) was checked by hand, not here.
 - Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
 
 ## Scrolling with a mouse
