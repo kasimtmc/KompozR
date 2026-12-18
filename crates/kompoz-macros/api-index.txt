@@ -1774,6 +1774,7 @@ kompoz-material3-adaptive/samples kompozable ListPaneContent rrrdr crates/kompoz
 * super ListScrollIndicatorState - ScrollIndicatorState
 * super ListScrollScope - LazyLayoutScrollScope
 * super ListScrollScope - ScrollScope
+kompoz-scaling/minimum kompozable ListShell rrr crates/kompoz-scaling/tests/minimum.rs
 * super ListView - BackStackList
 * super ListView - LazyListItems
 * super ListenerFns - Listener
@@ -4114,7 +4115,7 @@ kompoz-runtime/macros method cell rd crates/kompoz-runtime/tests/macros.rs Grid
 * kompozable container_dp_size - crates/kompoz-material3-adaptive/src/window_adaptive_info.rs
 * method container_size_of rd crates/kompoz-material3/src/floating_action_button_menu.rs ToggleFloatingActionButtonDefaults
 * lambdas content_needs_scroll_axis 1/0:child:v0 crates/kompoz-ui/src/layout/content_needs.rs
-* lambdas content_needs_text_width 3/2:zero:v0 crates/kompoz-ui/src/layout/content_needs.rs
+* lambdas content_needs_text_width 4/3:zero:v0 crates/kompoz-ui/src/layout/content_needs.rs
 * method content_padding dddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults
 * method content_padding_for rdd crates/kompoz-material3/src/button.rs ButtonDefaults
 * method content_padding_for rdd crates/kompoz-material3/src/toggle_button.rs ElevatedToggleButtonDefaults
