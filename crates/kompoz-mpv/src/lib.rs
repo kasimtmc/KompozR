@@ -31,8 +31,12 @@
 //! libmpv is loaded at run time (`libmpv.so.2`, `libmpv-2.dll`/`mpv-2.dll`, `libmpv.2.dylib`), never linked: an
 //! app runs where mpv isn't installed, its player saying so ([`MpvPlayerState::error`], [`is_mpv_available`]).
 //! On Linux an app's own copy is loaded where its package ships one (`mpv/libmpv.so.2` beside the program, with the
-//! libraries it needs: `cargo xtask package linux`'s AppImage and Flatpak); `KOMPOZ_MPV_LIBRARY` names the file to
-//! load; `KOMPOZ_NO_MPV=1` loads none. Android and the web have no mpv player (the state says so).
+//! libraries it needs: `cargo xtask package linux`'s AppImage and Flatpak). On Windows the app's own
+//! `libmpv-2.dll` beside its program is loaded first (Windows looks there first): `cargo xtask windows-dist` and
+//! `package windows` ship it where the program plays with mpv, given with `--mpv <libmpv-2.dll or its folder>`
+//! (shinchiro's mpv-winbuild-cmake builds it: `mpv-dev-x86_64-*.7z`; GPL-2.0-or-later) or left out with
+//! `--no-mpv`. `KOMPOZ_MPV_LIBRARY` names the file to load; `KOMPOZ_NO_MPV=1` loads none. Android and the web have
+//! no mpv player (the state says so).
 
 #![allow(non_snake_case)]
 

@@ -1825,8 +1825,10 @@ desteklenmediğini söyler (sınırlara bakın).
 süzgeçleri, altyazı çizicisi ve seçenekleri, resmi uygulamanın penceresinin içinde. libmpv bağlanmaz: uygulama
 çalışırken yüklenir (`libmpv.so.2`; Windows'ta `libmpv-2.dll`; macOS'ta `libmpv.2.dylib`, Homebrew'un yerleri de),
 böylece bir uygulama kurulu olmadığı yerde de derlenir ve çalışır, orada bunu söyler. Linux'ta bir uygulamanın
-AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`cargo xtask package linux`), önce o yüklenir.
-`KOMPOZ_MPV_LIBRARY=<dosya>` başka bir dosyayı yükler, `KOMPOZ_NO_MPV=1` hiçbirini.
+AppImage'ı ve Flatpak'ı kendi libmpv'sini programın yanında taşır (`cargo xtask package linux`), önce o yüklenir;
+Windows'ta klasörü ve zip'i programın yanında `libmpv-2.dll`'yi taşır (`--mpv` ile `cargo xtask windows-dist` ve
+`package windows`: araçlar bölümünün paketleme kısmına bakın), Windows önce onu yükler. `KOMPOZ_MPV_LIBRARY=<dosya>`
+başka bir dosyayı yükler, `KOMPOZ_NO_MPV=1` hiçbirini.
 
 `rememberMpvPlayerState(options)` kompozisyon onu tuttukça yaşayan bir mpv örneği yapar (seçenekleri o başlamadan,
 KompozR'ın varsayılanlarının üzerine konur), `MpvPlayer(state)` videosunu gösterir. Durum, mpv'nin özelliklerini bir

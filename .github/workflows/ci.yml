@@ -749,9 +749,9 @@ jobs:
   # layer as on Linux (KOMPOZ_GPU_VALIDATION=1: LunarG's SDK, pinned, its SHA-256 checked, the layer and the loader
   # kept in a cache; the layer registered in HKLM, as the elevated loader reads no VK_LAYER_PATH), the Windows WSI path
   # with it. Then the showcase packaged as an app ships (`cargo xtask windows-dist`: release, the C runtime linked in,
-  # mesa-dist-win's lavapipe and the SDK's vulkan-1.dll beside it, the licenses) and run from its folder on the
-  # lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is handed to the loader directly through
-  # VK_LUNARG_direct_driver_loading), its folder kept as an artifact. (stage 19) The job draws with Vulkan
+  # mesa-dist-win's lavapipe and the SDK's vulkan-1.dll beside it, the licenses; no libmpv: `--no-mpv`, CI fetches
+  # none) and run from its folder on the lavapipe it ships (KOMPOZ_GPU_SOFTWARE=1; the runner is elevated, so it is
+  # handed to the loader directly through VK_LUNARG_direct_driver_loading), its folder kept as an artifact. (stage 19) The job draws with Vulkan
   # (KOMPOZ_GPU=vulkan: on lavapipe, which the platform's automatic order would put after Direct3D 11's WARP here);
   # Direct3D 11 has its own steps: kompoz-gpu's tests on WARP against the same goldens, and the showcase packaged for
   # Direct3D 11 alone (`--gpu-backend d3d11`: no lavapipe, no loader) run from its folder on WARP.
@@ -995,7 +995,7 @@ jobs:
           KOMPOZ_LAVAPIPE: mesa
           KOMPOZ_VULKAN_LOADER: vulkan-sdk/runtime/vulkan-1.dll
         run: |
-          cargo xtask windows-dist showcase --license fonts/OFL.txt --out dist/showcase
+          cargo xtask windows-dist showcase --no-mpv --license fonts/OFL.txt --out dist/showcase
           for f in showcase.exe vulkan_lvp.dll lvp_icd.x86_64.json vulkan-1.dll NOTICE.txt README.txt \
             licenses/KompozR/LICENSE.txt licenses/lavapipe/mesa.txt licenses/vulkan-loader/Apache-2.0.txt \
             licenses/THIRD-PARTY.txt licenses/showcase/OFL.txt; do
@@ -1017,7 +1017,7 @@ jobs:
         env:
           KOMPOZ_GPU: ""
         run: |
-          cargo xtask windows-dist showcase --gpu-backend d3d11 --license fonts/OFL.txt --out dist/showcase-d3d11
+          cargo xtask windows-dist showcase --gpu-backend d3d11 --no-mpv --license fonts/OFL.txt --out dist/showcase-d3d11
           for f in vulkan_lvp.dll vulkan-1.dll; do
             test ! -e "dist/showcase-d3d11/$f" || { echo "$f shipped for Direct3D 11"; exit 1; }
           done

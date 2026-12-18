@@ -1,5 +1,6 @@
 //! `cargo xtask package windows`: windows-dist's folder (the program with its resources checked, the files it reads
-//! beside itself, Mesa's lavapipe and the Vulkan loader for computers without a driver, the licenses: see
+//! beside itself, Mesa's lavapipe and the Vulkan loader for computers without a driver, libmpv where it plays with
+//! it (the manifest's `mpv` passed on as `--needs-mpv`/`--no-mpv`), the licenses: see
 //! windows_dist.rs) as `<package>-<version>-windows-<arch>.zip`, the folder at its top. Windows unpacks zips itself
 //! (Explorer's "Extract all"), so nothing has to be installed to open it; the program runs from where it lands.
 
@@ -24,6 +25,12 @@ pub(crate) fn run(root: &Path, app: &App, o: &Options, out: &Path) -> Result<Vec
     }
     if !o.build {
         args.push("--no-build");
+    }
+    // (the manifest's say, where --no-mpv isn't asked for here)
+    match app.mpv.filter(|_| !o.windows.iter().any(|a| a == "--no-mpv")) {
+        Some(true) => args.push("--needs-mpv"),
+        Some(false) => args.push("--no-mpv"),
+        None => {}
     }
     args.extend(o.windows.iter().map(String::as_str));
     crate::windows_dist::run(root, &args)?;

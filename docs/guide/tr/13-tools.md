@@ -105,7 +105,7 @@ Sunucuyu KompozR'ın kopyasında `cargo install --path crates/kompoz-lsp` ile de
 
 ```bash
 cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak, .deb, .rpm, bir AUR paketi
-cargo xtask package windows --package my-app   # .zip (program, dosyaları, GPU sürücüsü olmayan bilgisayarlar için Vulkan yükleyicisi ve lavapipe)
+cargo xtask package windows --package my-app   # .zip (program, dosyaları, GPU sürücüsü olmayan bilgisayarlar için Vulkan yükleyicisi ve lavapipe, mpv ile oynatıyorsa libmpv)
 cargo xtask package macos --package my-app     # .app, geçici (ad hoc) imzalı; .zip ve .dmg olarak
 cargo xtask package android --package my-app   # hata ayıklama anahtarıyla imzalı bir APK
 cargo xtask package web --package my-app       # sayfa ve dosyaları, .zip olarak
@@ -120,6 +120,8 @@ opens = "uris"   # Exec=my-app %U; "files": %F (türler arasında bir şema yoks
 ```
 
 libmpv ile oynatan bir uygulama (`kompoz::mpv`) onu AppImage'ında ve Flatpak'ında, masaüstünde olmayan gereksinimleriyle birlikte programının yanında taşır (`lib/<paket>/mpv/`, KompozR önce onu yükler); .deb, .rpm ve AUR paketi sistemin libmpv'sine bağlıdır (bildirimdeki `mpv = true` ya da `false` programın söylediğinin yerine geçer).
+
+Windows'ta libmpv yoktur; bu yüzden klasörü (`cargo xtask windows-dist`) ve zip'i (`package windows`) programın yanında, Windows'un onu yüklediği yerde, bir libmpv taşır. Hiçbir şey indirilmez: `--mpv <libmpv-2.dll ya da onu tutan klasör>` (ya da `KOMPOZ_MPV_WINDOWS`) ile verilir; shinchiro'nun [mpv-winbuild-cmake sürümlerinden](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<tarih>-git-<commit>.7z`, açılmış: `libmpv-2.dll`). mpv ile oynatan bir uygulama o olmadan reddedilir ve nereden alınacağı söylenir; `--no-mpv` onsuz bir paket yapar (mpv oynatıcısı o zaman mpv'nin orada olmadığını söyler). Bu derleme GPL altındadır (sürüm 2 ya da sonrası: mpv'nin ve FFmpeg'in GPL parçaları) ve bildirimi onunla birlikte taşınır (`licenses/mpv/libmpv.txt`, kaynağını adlandırır): paketi başkasına veren, libmpv'yi GPL altında vermiş olur.
 
 Paketler dağıtımların denetleyicilerinin istediği gibi yapılır: program sembol tablosundan arındırılır (iyileştirilmiş bir derlemenin; `--profile dev` derlemesininki derlendiği gibi kalır), kılavuz sayfası, .deb'in Debian telif dosyası ile değişiklik günlüğü, .rpm'in grubu ile değişiklik günlüğü. Bakımcıları bildirimdeki `maintainer = "Ad <posta@example.com>"`'dır (yoksa crate'in adresi olan ilk yazarı): Debian'ın araçları bir adres ister. lintian ve rpmlint kuruluysa `--check` onları .deb (lintian'ın Debian profili) ve .rpm üzerinde çalıştırır, hataları denetimi başarısız kılar; işaretledikleri şeylerden hata değil seçim olanlar paketlerin kendisinde söylenir (.deb'in lintian istisnaları, .rpm'in spec'inin yanındaki rpmlint süzgeçleri).
 

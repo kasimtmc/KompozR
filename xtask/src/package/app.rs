@@ -17,8 +17,9 @@
 //! mime_types = ["image/png", "x-scheme-handler/myapp"]  # what it opens: the desktop entry's MimeType ("Open with")
 //! opens = "files"                    # how it is given them: "files" (%F, paths) or "uris" (%U, links too); default:
 //!                                    # "uris" when a scheme is among the types, "files" otherwise, none without types
-//! mpv = true                         # libmpv shipped with it (AppImage, Flatpak) and needed by its packages (deb,
-//!                                    # rpm, AUR); default: whether its program loads libmpv (kompoz-mpv's player)
+//! mpv = true                         # libmpv shipped with it (AppImage, Flatpak, Windows' zip: --mpv) and needed
+//!                                    # by its packages (deb, rpm, AUR); default: whether its program loads libmpv
+//!                                    # (kompoz-mpv's player)
 //! maintainer = "Name <mail@example.com>"  # the deb's and rpm's packager (default: the crate's first author with
 //!                                    # an address, else the developer: Debian's tools want an address)
 //! ```
