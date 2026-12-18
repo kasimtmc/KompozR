@@ -625,21 +625,24 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    /// The margins are wide on purpose: a shared CI runner (macOS' especially) can stretch a 50 ms sleep past a
+    /// tight quiet time and split the burst, so the quiet time is twenty gaps long and the later change comes three
+    /// quiet times after the burst.
     #[test]
     fn a_burst_is_one_rebuild() {
         let (tx, rx) = mpsc::channel();
-        let debounced = Debounced::new(rx, Duration::from_millis(200));
+        let debounced = Debounced::new(rx, Duration::from_secs(1));
         let sender = std::thread::spawn(move || {
             for i in 0..5 {
                 tx.send(PathBuf::from(format!("/src/{}.rs", i % 3))).unwrap();
                 std::thread::sleep(Duration::from_millis(50));
             }
-            std::thread::sleep(Duration::from_millis(600));
+            std::thread::sleep(Duration::from_secs(3));
             tx.send(PathBuf::from("/src/later.rs")).unwrap();
         });
-        let first = debounced.next(Duration::from_secs(2)).unwrap().unwrap();
+        let first = debounced.next(Duration::from_secs(5)).unwrap().unwrap();
         assert_eq!(first, [PathBuf::from("/src/0.rs"), PathBuf::from("/src/1.rs"), PathBuf::from("/src/2.rs")]);
-        let second = debounced.next(Duration::from_secs(2)).unwrap().unwrap();
+        let second = debounced.next(Duration::from_secs(10)).unwrap().unwrap();
         assert_eq!(second, [PathBuf::from("/src/later.rs")]);
         sender.join().unwrap();
         assert!(debounced.next(Duration::from_millis(100)).is_err());
