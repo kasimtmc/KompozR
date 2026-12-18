@@ -10,10 +10,11 @@
 //!   vulkan_lvp.dll            Mesa's lavapipe from mesa-dist-win (--lavapipe), with the DLLs it imports from there
 //!   lvp_icd.<arch>.json       its driver file, naming it relative to itself
 //!   vulkan-1.dll              Khronos' loader (--vulkan-loader): only where the system has none
+//!   libmpv-2.dll              mpv's library (--mpv), where the program plays with it (kompoz-mpv)
 //!   NOTICE.txt, README.txt    what is in the folder and whose it is; how it runs
 //!   licenses/                 KompozR's LICENSE and NOTICE; Mesa's (MIT) with LLVM's, zlib's, Zstandard's; the
-//!                             loader's (Apache-2.0); every crate built in (from its source in Cargo's registry);
-//!                             --license files
+//!                             loader's (Apache-2.0); libmpv's notice (GPL-2.0-or-later); every crate built in
+//!                             (from its source in Cargo's registry); --license files
 //! ```
 //!
 //! The program finds the software Vulkan itself (kompoz-gpu's device/vulkan/loader.rs): the system's loader and
@@ -29,6 +30,14 @@
 //! `--vulkan-loader`/`KOMPOZ_VULKAN_LOADER`); CI downloads and caches them. `--no-software-driver` makes a folder
 //! without them (the program then needs the computer's Vulkan).
 //!
+//! (stage 19) libmpv: kompoz-mpv loads `libmpv-2.dll` (or `mpv-2.dll`) at run time, and Windows looks for it
+//! beside the program first. Where the program loads it (its name is in the program only where kompoz-mpv's player
+//! is: the linker drops what nothing calls; `--needs-mpv`/`--no-mpv` override, as `cargo xtask package`'s manifest
+//! `mpv = true`/`false` does), the file is given by path (`--mpv <libmpv-2.dll or its folder>`/`KOMPOZ_MPV_WINDOWS`:
+//! shinchiro's mpv-winbuild-cmake's `mpv-dev-x86_64-*.7z`, extracted) and copied beside the program with its
+//! license notice (that build is GPL-2.0-or-later: mpv's and FFmpeg's GPL parts). `--no-mpv` makes a folder without
+//! it (the app's mpv player then says mpv isn't there).
+//!
 //! The program is built with `--target` (default: this Windows host's, else `x86_64-pc-windows-gnu`) and
 //! `--profile` (default `release`); for MSVC with the C runtime linked in (`+crt-static`: no Visual C++
 //! redistributable to install). Every binary shipped is checked: its machine, its resources, and that it imports no
@@ -41,8 +50,8 @@ use std::process::Command;
 
 const USAGE: &str = "usage: cargo xtask windows-dist <package> [--manifest-path <Cargo.toml>] [--target <triple>] [--profile <name>] [--bin <name>]… \
                      [--include <path>]… [--license <path>]… [--lavapipe <mesa-dist-win dir>] [--vulkan-loader \
-                     <vulkan-1.dll or dir>] [--no-software-driver] [--gpu-backend auto|vulkan|d3d11|software] \
-                     [--no-build] [--out <dir>]";
+                     <vulkan-1.dll or dir>] [--no-software-driver] [--mpv <libmpv-2.dll or dir> | --no-mpv | \
+                     --needs-mpv] [--gpu-backend auto|vulkan|d3d11|software] [--no-build] [--out <dir>]";
 
 /// The graphics APIs a package can be built for (kompoz-gpu's `GpuBackend` names; a later one — d3d12 — is another).
 const GPU_BACKENDS: &[&str] = &["auto", "vulkan", "d3d11", "software"];
@@ -54,6 +63,11 @@ const MESA: &str = include_str!("../windows-dist/mesa.txt");
 const ZLIB: &str = include_str!("../windows-dist/zlib.txt");
 const ZSTD: &str = include_str!("../windows-dist/zstd-BSD-3-Clause.txt");
 const VULKAN_LOADER: &str = include_str!("../windows-dist/vulkan-loader.txt");
+const LIBMPV: &str = include_str!("../windows-dist/libmpv.txt");
+
+/// The files kompoz-mpv loads on Windows, in its order (its `library_names()`); the second is in the first's name,
+/// so a program that names either holds it.
+const MPV_DLLS: &[&str] = &["libmpv-2.dll", "mpv-2.dll"];
 
 /// What was asked.
 #[derive(Debug, Default, PartialEq)]
@@ -69,6 +83,10 @@ struct Options {
     lavapipe: Option<PathBuf>,
     vulkan_loader: Option<PathBuf>,
     software_driver: bool,
+    /// libmpv to ship (`--mpv`, `KOMPOZ_MPV_WINDOWS`): the DLL, or the folder holding it.
+    mpv: Option<PathBuf>,
+    /// Whether the program plays with libmpv as said (`--needs-mpv`, `--no-mpv`; none: as the program says).
+    mpv_said: Option<bool>,
     /// The graphics API the program is built for (`GPU_BACKENDS`' name).
     gpu_backend: String,
     build: bool,
@@ -81,6 +99,30 @@ impl Options {
     fn ships_software_vulkan(&self) -> bool {
         self.software_driver && self.gpu_backend != "d3d11"
     }
+
+    /// libmpv to ship: none where the program doesn't play with it (or `--no-mpv`), else the file or folder given;
+    /// where none is, why and where to get one. `program_loads`: whether the program names libmpv.
+    fn mpv_to_ship(&self, program_loads: bool) -> Result<Option<&Path>, String> {
+        if !self.mpv_said.unwrap_or(program_loads) {
+            return Ok(None);
+        }
+        self.mpv.as_deref().map(Some).ok_or_else(|| {
+            format!(
+                "{}'s program plays with libmpv (kompoz-mpv), which Windows doesn't have: --mpv <libmpv-2.dll or the \
+                 folder holding it> (shinchiro's mpv-winbuild-cmake builds it: mpv-dev-x86_64-<date>-git-<commit>.7z \
+                 from https://github.com/shinchiro/mpv-winbuild-cmake/releases, extracted; GPL-2.0-or-later), or \
+                 KOMPOZ_MPV_WINDOWS; --no-mpv for a folder without it (the app's mpv player then says mpv isn't \
+                 there)\n{USAGE}",
+                self.package
+            )
+        })
+    }
+}
+
+/// Whether a program names libmpv (as kompoz-mpv's player does: the linker drops it where nothing calls it).
+fn names_libmpv(program: &[u8]) -> bool {
+    let name = MPV_DLLS[1].as_bytes();
+    program.windows(name.len()).any(|w| w.eq_ignore_ascii_case(name))
 }
 
 fn parse_options(args: &[&str]) -> Result<Options, String> {
@@ -103,6 +145,7 @@ fn parse_options(args: &[&str]) -> Result<Options, String> {
             "--license" => o.licenses.push(value(i)?),
             "--lavapipe" => o.lavapipe = Some(value(i)?.into()),
             "--vulkan-loader" => o.vulkan_loader = Some(value(i)?.into()),
+            "--mpv" => o.mpv = Some(value(i)?.into()),
             "--out" => o.out = Some(value(i)?.into()),
             "--gpu-backend" => {
                 let name = value(i)?.to_ascii_lowercase();
@@ -114,6 +157,15 @@ fn parse_options(args: &[&str]) -> Result<Options, String> {
             }
             "--no-software-driver" => {
                 o.software_driver = false;
+                i += 1;
+                continue;
+            }
+            "--no-mpv" | "--needs-mpv" => {
+                let said = args[i] == "--needs-mpv";
+                if o.mpv_said.is_some_and(|s| s != said) {
+                    return Err(format!("--no-mpv and --needs-mpv: one of them\n{USAGE}"));
+                }
+                o.mpv_said = Some(said);
                 i += 1;
                 continue;
             }
@@ -141,6 +193,7 @@ fn parse_options(args: &[&str]) -> Result<Options, String> {
     let env_path = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     o.lavapipe = o.lavapipe.or_else(|| env_path("KOMPOZ_LAVAPIPE"));
     o.vulkan_loader = o.vulkan_loader.or_else(|| env_path("KOMPOZ_VULKAN_LOADER"));
+    o.mpv = o.mpv.or_else(|| env_path("KOMPOZ_MPV_WINDOWS"));
     Ok(o)
 }
 
@@ -198,6 +251,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let mut shipped_binaries: Vec<PathBuf> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
+    let mut loads_mpv = false;
     for bin in &o.bins {
         let exe = built.join(format!("{bin}.exe"));
         let bytes =
@@ -215,8 +269,14 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         if !facts.resource_types.contains(&pe::RT_GROUP_ICON) {
             notes.push(format!("{bin}.exe has no icon (WindowsResources::icon): Windows' generic one is shown"));
         }
+        loads_mpv |= names_libmpv(&bytes);
         copy(&exe, &out.join(format!("{bin}.exe")))?;
         shipped_binaries.push(out.join(format!("{bin}.exe")));
+    }
+    // (no half-made folder left where libmpv is missing)
+    let mpv = o.mpv_to_ship(loads_mpv).inspect_err(|_| drop(std::fs::remove_dir_all(&out)))?;
+    if mpv.is_none() && o.mpv.is_some() && o.mpv_said.is_none() {
+        notes.push("the program doesn't play with libmpv: --mpv's (or KOMPOZ_MPV_WINDOWS') isn't shipped".into());
     }
 
     // What it reads beside itself.
@@ -244,6 +304,17 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         copy(&loader, &out.join("vulkan-1.dll"))?;
         shipped_binaries.push(out.join("vulkan-1.dll"));
         shipped_driver = Some((api_version, lavapipe.to_path_buf()));
+    }
+
+    // libmpv, beside the program (Windows looks there first), with the DLLs beside it that it imports.
+    let mut shipped_mpv = None;
+    if let Some(given) = mpv {
+        let library =
+            find_dll(given, MPV_DLLS[0], &arch).or_else(|e| find_dll(given, MPV_DLLS[1], &arch).map_err(|_| e))?;
+        copy_with_imports(&library, &out, machine, &mut shipped_binaries)?;
+        let name = library.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        println!("windows-dist: the program plays with libmpv: {} shipped as {name}", library.display());
+        shipped_mpv = Some((name, given.to_path_buf()));
     }
 
     // No compiler runtime that isn't shipped.
@@ -292,6 +363,16 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         write(licenses.join("vulkan-loader").join("vulkan-loader.txt"), VULKAN_LOADER)?;
         write(licenses.join("vulkan-loader").join("Apache-2.0.txt"), APACHE_2_0)?;
     }
+    if let Some((_, given)) = &shipped_mpv {
+        write(licenses.join("mpv").join("libmpv.txt"), LIBMPV)?;
+        // (and whatever license files the folder given has at its top)
+        if given.is_dir() {
+            for file in license_files(given) {
+                let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                copy(&file, &licenses.join("mpv").join("mpv-dev").join(name))?;
+            }
+        }
+    }
     for license in &o.licenses {
         let source = package_dir.join(license);
         let name = source.file_name().ok_or_else(|| format!("--license {license}: no file name"))?;
@@ -300,10 +381,14 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let crates = crate_licenses(&cargo, root, manifest, &o.package, &target, &licenses.join("crates"))?;
 
     // What is in the folder.
-    let notice = notice_text(&o, &version, shipped_driver.as_ref().map(|(v, _)| v.as_str()), &crates);
+    let shipped_mpv = shipped_mpv.as_ref().map(|(name, _)| name.as_str());
+    let notice = notice_text(&o, &version, shipped_driver.as_ref().map(|(v, _)| v.as_str()), shipped_mpv, &crates);
     std::fs::write(out.join("NOTICE.txt"), notice.replace('\n', "\r\n")).map_err(|e| format!("NOTICE.txt: {e}"))?;
-    std::fs::write(out.join("README.txt"), readme_text(&o, &version, shipped_driver.is_some()).replace('\n', "\r\n"))
-        .map_err(|e| format!("README.txt: {e}"))?;
+    std::fs::write(
+        out.join("README.txt"),
+        readme_text(&o, &version, shipped_driver.is_some(), loads_mpv, shipped_mpv).replace('\n', "\r\n"),
+    )
+    .map_err(|e| format!("README.txt: {e}"))?;
     for note in &notes {
         println!("windows-dist: note: {note}");
     }
@@ -644,7 +729,7 @@ fn registry_sources() -> Vec<PathBuf> {
     std::fs::read_dir(src).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default()
 }
 
-fn notice_text(o: &Options, version: &str, lavapipe: Option<&str>, crates: &[Crate]) -> String {
+fn notice_text(o: &Options, version: &str, lavapipe: Option<&str>, mpv: Option<&str>, crates: &[Crate]) -> String {
     let mut t = format!(
         "{} {version}\n\nBuilt with KompozR (Apache License, Version 2.0: licenses/KompozR/LICENSE.txt, and its NOTICE: \
          licenses/KompozR/NOTICE.txt).\n",
@@ -658,6 +743,12 @@ fn notice_text(o: &Options, version: &str, lavapipe: Option<&str>, crates: &[Cra
              vulkan-1.dll: Khronos' Vulkan loader, Apache License 2.0: licenses/vulkan-loader/.\n"
         ));
     }
+    if let Some(name) = mpv {
+        t.push_str(&format!(
+            "\n{name}: mpv's library (https://mpv.io) with FFmpeg and the other libraries its build links in, GNU \
+             General Public License version 2 or later: licenses/mpv/libmpv.txt (with where its source is).\n"
+        ));
+    }
     if !o.licenses.is_empty() {
         t.push_str(&format!("\nThe program's own: licenses/{}/.\n", o.package));
     }
@@ -669,7 +760,7 @@ fn notice_text(o: &Options, version: &str, lavapipe: Option<&str>, crates: &[Cra
     t
 }
 
-fn readme_text(o: &Options, version: &str, software_driver: bool) -> String {
+fn readme_text(o: &Options, version: &str, software_driver: bool, loads_mpv: bool, mpv: Option<&str>) -> String {
     let exe = format!("{}.exe", o.bins[0]);
     let mut t =
         format!("{} {version} for Windows 10 and later.\n\nRun {exe}. Keep the files beside it together.\n", o.package);
@@ -689,6 +780,15 @@ fn readme_text(o: &Options, version: &str, software_driver: bool) -> String {
         );
     } else {
         t.push_str("\nIt draws with Vulkan: the computer needs a Vulkan driver (its GPU's).\n");
+    }
+    if let Some(name) = mpv {
+        t.push_str(&format!("\nIt plays media with mpv: mpv's library, {name}, is shipped here.\n"));
+    } else if loads_mpv {
+        t.push_str(
+            "\nIt plays media with mpv where mpv's library is put beside it: libmpv-2.dll (shinchiro's \
+             mpv-winbuild-cmake builds it: mpv-dev-x86_64-*.7z from https://github.com/shinchiro/mpv-winbuild-cmake/\
+             releases). Without it, its mpv player says mpv isn't there.\n",
+        );
     }
     t
 }
@@ -713,7 +813,50 @@ mod tests {
         assert!(parse_options(&["showcase", "--gpu-backend", "opengl"]).is_err());
         assert!(parse_options(&[]).is_err());
         assert!(parse_options(&["a", "b"]).is_err());
+        assert!(parse_options(&["a", "--mpv"]).is_err());
         assert!(parse_options(&["a", "--bin"]).is_err());
+    }
+
+    #[test]
+    fn libmpv_is_shipped_where_the_program_plays_with_it() {
+        // (KOMPOZ_MPV_WINDOWS may be set where the tests run: --mpv given explicitly or the field cleared)
+        let mut o = parse_options(&["showcase"]).unwrap();
+        o.mpv = None;
+        assert_eq!(o.mpv_said, None);
+        // A program that doesn't name libmpv needs none.
+        assert_eq!(o.mpv_to_ship(false), Ok(None));
+        // One that does needs one given, and says where to get it.
+        let why = o.mpv_to_ship(true).unwrap_err();
+        assert!(why.contains("--mpv") && why.contains("shinchiro/mpv-winbuild-cmake") && why.contains("--no-mpv"));
+        let o = parse_options(&["showcase", "--mpv", "mpv-dev"]).unwrap();
+        assert_eq!(o.mpv.as_deref(), Some(Path::new("mpv-dev")));
+        assert_eq!(o.mpv_to_ship(true), Ok(Some(Path::new("mpv-dev"))));
+        assert_eq!(o.mpv_to_ship(false), Ok(None));
+        // --no-mpv: none, whatever the program says; --needs-mpv: one, whatever it says.
+        let o = parse_options(&["showcase", "--no-mpv"]).unwrap();
+        assert_eq!(o.mpv_said, Some(false));
+        assert_eq!(o.mpv_to_ship(true), Ok(None));
+        let o = parse_options(&["showcase", "--needs-mpv", "--mpv", "x/libmpv-2.dll"]).unwrap();
+        assert_eq!(o.mpv_to_ship(false), Ok(Some(Path::new("x/libmpv-2.dll"))));
+        assert!(parse_options(&["showcase", "--no-mpv", "--needs-mpv"]).is_err());
+        assert!(parse_options(&["showcase", "--no-mpv", "--no-mpv"]).is_ok());
+        // What the program names.
+        assert!(names_libmpv(b"\0libmpv-2.dll\0mpv-2.dll\0"));
+        assert!(names_libmpv(b"..MPV-2.DLL.."));
+        assert!(!names_libmpv(b"libmpv.so.2 vulkan-1.dll"));
+    }
+
+    #[test]
+    fn the_readme_and_notice_say_what_of_mpv_is_there() {
+        let o = parse_options(&["showcase", "--no-software-driver"]).unwrap();
+        let shipped = readme_text(&o, "1.0", false, true, Some("libmpv-2.dll"));
+        assert!(shipped.contains("libmpv-2.dll, is shipped here"));
+        let left_out = readme_text(&o, "1.0", false, true, None);
+        assert!(left_out.contains("where mpv's library is put beside it"));
+        assert!(!readme_text(&o, "1.0", false, false, None).contains("mpv"));
+        let notice = notice_text(&o, "1.0", None, Some("libmpv-2.dll"), &[]);
+        assert!(notice.contains("licenses/mpv/libmpv.txt") && notice.contains("version 2 or later"));
+        assert!(!notice_text(&o, "1.0", None, None, &[]).contains("mpv"));
     }
 
     #[test]

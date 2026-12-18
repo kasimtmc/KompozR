@@ -41,9 +41,10 @@
 //!                                a program's previews (#[preview], Kotlin's @Preview) listed, one opened in a
 //!                                window, or drawn into PNGs (preview.rs)
 //! cargo xtask windows-dist <package> [--target <triple>] [--include <path>]… [--lavapipe <dir>]
-//!                                [--vulkan-loader <dll>] [--no-software-driver] …
+//!                                [--vulkan-loader <dll>] [--no-software-driver] [--mpv <dll or dir> | --no-mpv] …
 //!                                an app laid out as a folder to ship for Windows: its program, its files, Mesa's
-//!                                lavapipe and the Vulkan loader for computers without them, the licenses
+//!                                lavapipe and the Vulkan loader for computers without them, libmpv where it plays
+//!                                with it, the licenses
 //!                                (windows_dist.rs)
 //! cargo xtask package linux|windows|macos|android|web [--package <crate> | --manifest-path <Cargo.toml>] [--check] …
 //!                                an app made into what is shipped: Linux's .tar.gz, AppImage and Flatpak, Windows'

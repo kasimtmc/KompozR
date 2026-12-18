@@ -62,9 +62,9 @@ jobs:
             dist/*.rpm
           if-no-files-found: error
 
-  # Windows: windows-dist's folder (the program, Mesa's lavapipe, the Vulkan loader, the licenses) zipped; checked by
-  # running the program from the unpacked zip on the lavapipe it ships. Mesa and the loader as CI's windows job gets
-  # them (pinned, cached).
+  # Windows: windows-dist's folder (the program, Mesa's lavapipe, the Vulkan loader, the licenses; no libmpv:
+  # `--no-mpv`, the showcase's mpv section saying so) zipped; checked by running the program from the unpacked zip on
+  # the lavapipe it ships. Mesa and the loader as CI's windows job gets them (pinned, cached).
   windows:
     runs-on: windows-latest
     defaults:
@@ -110,11 +110,11 @@ jobs:
           [ -n "$loader" ] || loader=/c/Windows/System32/vulkan-1.dll
           cp "$loader" vulkan-sdk/runtime/vulkan-1.dll
           find "$sdk" -maxdepth 1 -type f -iname '*licen*' -exec cp {} vulkan-sdk/licenses/ \;
-      - name: cargo xtask package windows --check
+      - name: cargo xtask package windows --check --no-mpv
         env:
           KOMPOZ_LAVAPIPE: mesa
           KOMPOZ_VULKAN_LOADER: vulkan-sdk/runtime/vulkan-1.dll
-        run: cargo xtask package windows --check --out dist
+        run: cargo xtask package windows --check --no-mpv --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: package-windows

@@ -105,7 +105,7 @@ Build the server with `cargo install --path crates/kompoz-lsp` in KompozR's chec
 
 ```bash
 cargo xtask package linux --package my-app     # .tar.gz, AppImage, Flatpak, .deb, .rpm, an AUR package
-cargo xtask package windows --package my-app   # .zip (the program, its files, the Vulkan loader and lavapipe for computers without a GPU driver)
+cargo xtask package windows --package my-app   # .zip (the program, its files, the Vulkan loader and lavapipe for computers without a GPU driver, libmpv where it plays with mpv)
 cargo xtask package macos --package my-app     # .app, ad hoc signed, as .zip and .dmg
 cargo xtask package android --package my-app   # an APK signed with the debug key
 cargo xtask package web --package my-app       # the page and its files, as .zip
@@ -120,6 +120,8 @@ opens = "uris"   # Exec=my-app %U; "files": %F (the default without a scheme amo
 ```
 
 An app that plays with libmpv (`kompoz::mpv`) ships it in its AppImage and Flatpak, with the libraries it needs that a desktop doesn't have, beside its program (`lib/<package>/mpv/`, which KompozR loads first); the .deb, .rpm and AUR package depend on the system's (`mpv = true` or `false` in the manifest overrides what the program says).
+
+Windows has no libmpv, so its folder (`cargo xtask windows-dist`) and zip (`package windows`) ship one beside the program, where Windows loads it from. Nothing is downloaded: give it with `--mpv <libmpv-2.dll or the folder holding it>` (or `KOMPOZ_MPV_WINDOWS`), from shinchiro's [mpv-winbuild-cmake releases](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (`mpv-dev-x86_64-<date>-git-<commit>.7z`, extracted: `libmpv-2.dll`). An app that plays with mpv is refused without it, saying where to get it; `--no-mpv` makes a package without it (its mpv player then says mpv isn't there). That build is under the GPL (version 2 or later: mpv's and FFmpeg's GPL parts), and its notice is shipped with it (`licenses/mpv/libmpv.txt`, naming its source): whoever passes the package on passes libmpv on under the GPL.
 
 They are made as the distributions' linters want them: the program stripped of its symbol table (an optimized build's; a `--profile dev` build's is kept as built), its manual page, the .deb's Debian copyright and changelog, the .rpm's group and changelog. Their maintainer is the manifest's `maintainer = "Name <mail@example.com>"` (else the crate's first author with an address): Debian's tools want an address. Where lintian and rpmlint are installed, `--check` runs them on the .deb (lintian's Debian profile) and the .rpm, and their errors fail it; what they flag that is a choice, not a fault, is said in the packages themselves (the .deb's lintian overrides, the .rpm's rpmlint filters beside its spec).
 

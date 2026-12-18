@@ -177,6 +177,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `compose-ui-strings` and `material-icons` beside the others, on Compose's sources fetched at pinned versions and
   checksums (`.github/compose-sources.sha256`); `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1` makes a generator whose sources
   aren't there fail its `--check` instead of skipping.
+- On Windows the mpv player had no libmpv: `cargo xtask windows-dist` and `package windows` shipped none (Linux's
+  AppImage and Flatpak ship it, its .deb, .rpm and AUR package need the system's). Where the program plays with
+  libmpv (Linux's detection: its name in the program; the manifest's `mpv = true`/`false`, `--needs-mpv`/`--no-mpv`
+  override) they now need `--mpv <libmpv-2.dll or the folder holding it>` (or `KOMPOZ_MPV_WINDOWS`: shinchiro's
+  mpv-winbuild-cmake's `mpv-dev-x86_64-*.7z`), copied beside the program with its GPL-2.0-or-later notice
+  (`licenses/mpv/libmpv.txt`, naming its source), else refuse saying where to get it; `--no-mpv` makes a package
+  without it. CI's and the release's Windows packages pass `--no-mpv`.
 
 ### Documentation
 
@@ -277,6 +284,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   at the window's full size, whose needs follow its content.)
 - Showcase: the app bar's title and the navigation's labels stay on one line, cut short in a very narrow window (as
   Compose's samples have them; KompozR, as Compose, wrapped them a glyph a line there, the title over the actions).
+- Showcase: the uncontained carousel's items round their corners along their mask (`maskClip`, as Compose's sample
+  has them): clipped as whole items, the item cut off at an end, masked narrower, showed the mask's straight edge
+  through its corners, which looked squashed.
 
 ### Notifications and long jobs
 

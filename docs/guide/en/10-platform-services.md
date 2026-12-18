@@ -1817,8 +1817,9 @@ supported there yet (see the limits).
 renderer and option mpv has, its picture inside the app's window. libmpv isn't linked: it is loaded as the app runs
 (`libmpv.so.2`; `libmpv-2.dll` on Windows; `libmpv.2.dylib` on macOS, Homebrew's places too), so an app builds and
 runs where it isn't installed, and says so there. On Linux an app's AppImage and Flatpak ship their own libmpv
-beside the program (`cargo xtask package linux`), loaded first. `KOMPOZ_MPV_LIBRARY=<file>` loads another file,
-`KOMPOZ_NO_MPV=1` none.
+beside the program (`cargo xtask package linux`), loaded first; on Windows its folder and zip ship `libmpv-2.dll`
+beside the program (`cargo xtask windows-dist` and `package windows` with `--mpv`: see the tools chapter's
+packaging), which Windows loads first. `KOMPOZ_MPV_LIBRARY=<file>` loads another file, `KOMPOZ_NO_MPV=1` none.
 
 `rememberMpvPlayerState(options)` makes an mpv instance for as long as the composition holds it (its options set
 before it starts, over KompozR's defaults), `MpvPlayer(state)` shows its video. The state follows mpv's properties as

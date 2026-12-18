@@ -13,7 +13,9 @@
 //!     isn't, required with --flatpak), a .deb, an .rpm and an AUR package (dpkg-deb, rpmbuild, makepkg: likewise;
 //!     the AUR's PKGBUILD always written) (linux.rs, system.rs)
 //! cargo xtask package windows [common] [--lavapipe <dir>] [--vulkan-loader <dll>] [--no-software-driver]
-//!     windows-dist's folder (the program, lavapipe, the Vulkan loader, the licenses) as a .zip (windows.rs)
+//!                             [--mpv <libmpv-2.dll or dir> | --no-mpv]
+//!     windows-dist's folder (the program, lavapipe, the Vulkan loader, libmpv where it plays with it, the
+//!     licenses) as a .zip (windows.rs)
 //! cargo xtask package macos   [common] [--no-dmg]
 //!     a .app bundle signed ad hoc, as a .zip and a .dmg; on macOS (macos.rs)
 //! cargo xtask package android [common] [--abi <abi>]… [--online]
@@ -53,7 +55,7 @@ const USAGE: &str = "usage: cargo xtask package linux|windows|macos|android|web 
                      <Cargo.toml>] [--bin <name>] [--target <triple>] [--profile <name>] [--out <dir>] [--no-build] \
                      [--check] | linux: [--no-appimage] [--no-flatpak | --flatpak] [--no-deb | --deb] [--no-rpm | \
                      --rpm] [--no-aur | --aur] | windows: [--lavapipe <dir>] \
-                     [--vulkan-loader <dll>] [--no-software-driver] | macos: [--no-dmg] | android: [--abi <abi>]… \
+                     [--vulkan-loader <dll>] [--no-software-driver] [--mpv <dll or dir> | --no-mpv] | macos: [--no-dmg] | android: [--abi <abi>]… \
                      [--online] | web: [--firefox | --webkit]";
 
 /// Whether the Flatpak is built.
@@ -145,11 +147,11 @@ pub(crate) fn parse_options(args: &[&str]) -> Result<Options, String> {
             "--no-aur" if o.platform == "linux" => o.aur = Made::No,
             "--aur" if o.platform == "linux" => o.aur = Made::Required,
             "--no-dmg" if o.platform == "macos" => o.no_dmg = true,
-            "--lavapipe" | "--vulkan-loader" if o.platform == "windows" => {
+            "--lavapipe" | "--vulkan-loader" | "--mpv" if o.platform == "windows" => {
                 let v = value()?;
                 o.windows.extend([arg.to_string(), v]);
             }
-            "--no-software-driver" if o.platform == "windows" => o.windows.push(arg.to_string()),
+            "--no-software-driver" | "--no-mpv" if o.platform == "windows" => o.windows.push(arg.to_string()),
             "--abi" if o.platform == "android" => o.abis.push(value()?),
             "--online" if o.platform == "android" => o.online = true,
             "--firefox" if o.platform == "web" => o.browser = crate::web_gpu_test::Browser::Firefox,
@@ -458,6 +460,9 @@ mod tests {
         assert!(parse_options(&["windows", "--deb"]).is_err());
         let o = parse_options(&["windows", "--lavapipe", "mesa", "--no-software-driver"]).unwrap();
         assert_eq!(o.windows, ["--lavapipe", "mesa", "--no-software-driver"]);
+        let o = parse_options(&["windows", "--mpv", "mpv-dev", "--no-mpv"]).unwrap();
+        assert_eq!(o.windows, ["--mpv", "mpv-dev", "--no-mpv"]);
+        assert!(parse_options(&["linux", "--mpv", "mpv-dev"]).is_err());
         assert_eq!(o.which, Which::Package("showcase".into()));
         let o = parse_options(&["android", "--abi", "x86_64", "--manifest-path", "app/Cargo.toml"]).unwrap();
         assert_eq!(
