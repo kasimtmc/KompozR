@@ -710,10 +710,14 @@ impl MinSizes {
 /// wide window (a rail then), whose least size is worked out for the bar.
 ///
 /// The numbers are the fonts': the test rule measures text in its own fonts (kompoz-text's fake backend, the same on
-/// every system), which give 445 × 852, checked within 4 dp; Windows' Segoe UI gives the screenshot's 565 × 841 (the
-/// media line, 437 dp on one line, is the widest label), checked in a real window by the Windows test (windows.rs),
-/// whose runs use the system's fonts. What holds in any fonts is checked at the size found — the cards' labels on
-/// one line, the to-do list above the button, the bar of four tabs at the bottom.
+/// every system), which give 445 × 852, checked within 4 dp. The width is the to-do card's field and button: the
+/// text field's least width (280 dp), 8 dp, "Ekle" (77 dp), the card's and the screen's padding (2 × 40 dp) — the
+/// widest whole label is narrower. Windows' Segoe UI gave the screenshot's 565 dp while the media line (83
+/// characters, 437 dp on one line in Segoe UI, under 75 of its "0") passed for a label kept whole; since a label
+/// kept whole is at most 75 characters (4b422b59) it is a paragraph in any fonts, wrapping in the info card as in the
+/// test fonts, and Windows gives 445 too (the Windows test, windows.rs, in the system's fonts). What holds in any
+/// fonts is checked at the size found — the cards' labels on one line, the to-do list above the button, the bar of
+/// four tabs at the bottom.
 fn the_home_screen_finds_its_least_window() {
     use kompoz::ui::media_query::{MediaInfo, PointerPrecision, ViewingDistance};
     let rule = KompozTestRule::empty_with_viewport(IntSize::new(1280, 900));
@@ -742,7 +746,7 @@ fn the_home_screen_finds_its_least_window() {
     assert_eq!(found.width, wide.width, "the least width is the bar's in either form");
     assert!(wide.height <= found.height, "{wide:?} {found:?}");
     println!("the home screen's least window: {found:?} (dp: the headless density is 1)");
-    // (the test rule's fonts, the same on every system: Windows' own give the screenshot's 565 × 841, windows.rs)
+    // (the test rule's fonts, the same on every system: Windows' own give the same width, windows.rs)
     assert!(
         (found.width - 445).abs() <= 4 && (found.height - 852).abs() <= 4,
         "{found:?}, not near the test fonts' 445 × 852"

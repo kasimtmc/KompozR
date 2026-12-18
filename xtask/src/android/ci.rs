@@ -463,7 +463,7 @@ fn served_view(dump: &str) -> Option<&str> {
 }
 
 /// The window with the focus: `mCurrentFocus=Window{… <package>/<activity>}`.
-fn focused_window(dump: &str) -> Option<&str> {
+pub(super) fn focused_window(dump: &str) -> Option<&str> {
     dump.lines().map(str::trim).find_map(|l| l.strip_prefix("mCurrentFocus=")).filter(|w| *w != "null")
 }
 
