@@ -3,6 +3,26 @@
 All notable changes to KompozR are recorded here, one entry per release, newest first. This project follows
 [semantic versioning](https://semver.org/); dates are written in ISO form (YYYY-MM-DD).
 
+## [Unreleased]
+
+### The core and the KompozR libraries (stage 20, first step)
+
+- `kompoz-platform-sys`, a new crate: the platform internals the core platform and the KompozR libraries' own
+  platform backends share — the log, the app's id and name, files and directories, the HTTP client (libcurl, WinHTTP,
+  HttpURLConnection), the kernel's facilities and `dlopen` (Linux, Android), KompozR's D-Bus client and libcurl
+  (Linux), Win32 helpers and WinHTTP (Windows), the system's log, run loop and Objective-C exceptions' catch
+  (macOS), JNI, the NDK, the process's VM and the natives' guard (Android). `kompoz-platform` re-exports each at its
+  old path (`kompoz_platform::system`, `image_loader::http_get`, `unix::sys`, `linux::dbus`, …).
+- The libraries' link-time registry (`kompoz_platform_sys::library`): a library registers its installers by being
+  linked (`library!`, gathered from the program's ELF, Mach-O and PE sections and the web module's exports); every
+  platform calls them at fixed points — register once per process, Android's natives in `JNI_OnLoad`, start and stop
+  per platform start — in a fixed order, each once whichever entry point reaches them (`App::run`, `JNI_OnLoad`,
+  `KompozRuntime.ensureStarted`). The umbrella `kompoz` links its libraries; an app on the crates directly writes
+  `kompoz_platform::link_libraries!(…)` once; `App::library(..)` registers one explicitly. `KOMPOZ_LOG_LIBRARIES=1`
+  logs them.
+- `kompoz-media-control` sets the app's identity through its own installer (the core no longer names it);
+  `kompoz-mpv` is registered as a library. The previews' registry (`kompoz-preview`) uses the same linked sections.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows
