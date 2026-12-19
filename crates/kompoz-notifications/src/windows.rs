@@ -1,4 +1,4 @@
-//! (stage 19) The app's own notifications on Windows (kompoz-ui's `PlatformNotifications`): toasts, through the
+//! (stage 19) The app's own notifications on Windows (the library's `PlatformNotifications`): toasts, through the
 //! `windows` crate's WinRT bindings (Windows.UI.Notifications), with the app's AppUserModelID — its id, which the
 //! platform gives the process as it starts (`SetCurrentProcessExplicitAppUserModelID`). An app that isn't packaged has
 //! its id registered for toasts under the user's `Software\Classes\AppUserModelId\<id>` (its `DisplayName`: the app's
@@ -17,8 +17,10 @@
 
 #![allow(unsafe_code)]
 
-use super::toast_xml::{GROUP, ToastShape, bound_values, parse_arguments, toast_xml};
-use crate::system::log;
+use crate::toast_xml::{GROUP, ToastShape, bound_values, parse_arguments, toast_xml};
+use crate::{
+    Notification, NotificationActionEvent, NotificationChannel, NotificationImportance, PlatformNotifications,
+};
 use ::windows::Data::Xml::Dom::XmlDocument;
 use ::windows::Foundation::TypedEventHandler;
 use ::windows::UI::Notifications::{
@@ -28,10 +30,7 @@ use ::windows::UI::Notifications::{
 use ::windows::Win32::System::Com::CoIncrementMTAUsage;
 use ::windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
 use ::windows::core::{HSTRING, IInspectable, Interface, PCWSTR};
-use kompoz_ui::notifications::{
-    NotificationActionEvent, NotificationChannel, NotificationImportance, PlatformNotifications,
-};
-use kompoz_ui::window::Notification;
+use kompoz_platform_sys::system::log;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
@@ -106,11 +105,11 @@ impl Toasts {
         // SAFETY: joins the process to the multithreaded apartment for good (the calls of threads without one).
         unsafe { CoIncrementMTAUsage()? };
         let packaged = is_packaged();
-        let aumid = crate::system::app_id();
+        let aumid = kompoz_platform_sys::system::app_id();
         let notifier = if packaged {
             ToastNotificationManager::CreateToastNotifier()?
         } else {
-            register(&aumid, &crate::system::app_name());
+            register(&aumid, &kompoz_platform_sys::system::app_name());
             ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(aumid.as_str()))?
         };
         Ok(Toasts { notifier, aumid, packaged, state: Mutex::new(State { shown: HashMap::new(), quiet: Vec::new() }) })
@@ -131,8 +130,7 @@ impl Toasts {
         let group = HSTRING::from(GROUP);
         let quiet = {
             let state = lock(&self.state);
-            let channel =
-                if n.channel_id.is_empty() { kompoz_ui::notifications::DEFAULT_CHANNEL_ID } else { &n.channel_id };
+            let channel = if n.channel_id.is_empty() { crate::DEFAULT_CHANNEL_ID } else { &n.channel_id };
             state.quiet.iter().any(|c| c == channel)
         };
         let shape = ToastShape::of(n, quiet);
@@ -158,10 +156,7 @@ impl Toasts {
             if let Some(args) = args.as_ref().and_then(|a| a.cast::<ToastActivatedEventArgs>().ok())
                 && let Some((notification_id, action_id)) = parse_arguments(&args.Arguments()?.to_string())
             {
-                kompoz_ui::notifications::deliver_notification_action(NotificationActionEvent {
-                    notification_id,
-                    action_id,
-                });
+                crate::deliver_notification_action(NotificationActionEvent { notification_id, action_id });
             }
             Ok(())
         }))?;

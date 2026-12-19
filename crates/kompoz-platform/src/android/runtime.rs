@@ -9,7 +9,7 @@
 //! (the application), the main thread's queue watched by its looper; then the app's process hook
 //! ([`android_app!`](crate::android_app)'s `process = …`), where it registers its services ([`register_service`]) and
 //! what handles its notifications' actions in the background
-//! (`kompoz_ui::notifications::set_background_notification_action_handler`).
+//! (kompoz-notifications' `set_background_notification_action_handler`).
 //!
 //! The queue ([`run_on_main_thread`], [`spawn_on_main_thread`]) runs on the main thread between the looper's other
 //! work, an activity there or not; before the runtime started, what is queued waits for it. A service of the app's is

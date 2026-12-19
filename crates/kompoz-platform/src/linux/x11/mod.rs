@@ -847,11 +847,6 @@ impl PlatformCallbacks for X11Callbacks {
         }
     }
 
-    /// The desktop's notification server's (the portal's inside Flatpak).
-    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
-        crate::linux::notifications::notifications()
-    }
-
     fn open_uri(&self, uri: &str) {
         open_uri(uri);
     }

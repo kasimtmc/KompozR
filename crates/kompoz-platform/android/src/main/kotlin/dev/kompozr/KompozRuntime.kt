@@ -83,6 +83,26 @@ object KompozRuntime {
         currentActivity = WeakReference(activity)
     }
 
+    /** The libraries' handlers of the intents that open the app ([addOpenedHandler]). */
+    private val openedHandlers = java.util.concurrent.CopyOnWriteArrayList<(Intent) -> Unit>()
+
+    /**
+     * (stage 20) `handler` told each intent that opens the app's activity from now on (KompozActivity's first one,
+     * not again as it is made anew after a process death, and each new one), on the main thread: where a KompozR
+     * library hears that something of its own opened the app (kompoz-notifications: one of its notifications
+     * clicked). A library adds it as its Kotlin side is loaded; the core names no library.
+     */
+    @JvmStatic
+    fun addOpenedHandler(handler: (Intent) -> Unit) {
+        openedHandlers.add(handler)
+    }
+
+    /** An intent that opened the app, told to the libraries' handlers (KompozActivity). */
+    internal fun opened(intent: Intent?) {
+        if (intent == null) return
+        for (handler in openedHandlers) handler(intent)
+    }
+
     /** Whether the native side started. */
     @JvmStatic
     fun isStarted(): Boolean = started

@@ -37,7 +37,6 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 - *clipboard_watch*: `ClipboardChangedEffect`
 - *draw*: `Group`, `Path`, `RenderVectorGroup`
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
-- *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
 - *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
@@ -644,6 +643,12 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 **Durum ve etkiler**
 
 - *(kök)*: `rememberHapticPlayer`
+
+### kompoz-notifications — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `NotificationActionHandler`
 
 ---
 

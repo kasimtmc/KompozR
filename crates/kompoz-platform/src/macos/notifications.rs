@@ -1,6 +1,7 @@
 //! The desktop's notifications on macOS: a tray icon's (`Platform::send_notification`; Compose Desktop's
 //! `TrayState.sendNotification`, which AWT shows through the Notification Center), and (stage 19) the app's own
-//! (kompoz-ui's `PlatformNotifications`: [`notifications`]).
+//! (stage 20: kompoz-notifications' backend on macOS, through `kompoz_platform::backend::macos`: [`notify_app`] …;
+//! the center has one delegate for the process, the tray's and the app's notifications share it).
 //!
 //! An app run from its bundle (`*.app` whose Info.plist names a bundle identifier: what the Notification Center knows
 //! apps by) sends them through UserNotifications' UNUserNotificationCenter: permission asked as the first is sent, or
@@ -16,7 +17,7 @@
 //! replaces the one delivered, an update or an ongoing one without a banner on macOS 12: the passive interruption
 //! level), its buttons a category's actions (`kompoz.actions.<ids>`, the categories registered as they come), its
 //! progress written under its text (the Notification Center draws no bar), taken away from the center by its
-//! identifier; a button or the notification itself clicked told to the app (`deliver_notification_action`, from the
+//! identifier; a button or the notification itself clicked told to the app (the library's handler, [`set_app_action_handler`], from the
 //! center's thread).
 //!
 //! A bare program (`cargo run`, the tests, CI) has no bundle, and UNUserNotificationCenter refuses one (it raises an
@@ -31,9 +32,6 @@ use super::app::wake_loop;
 use super::{desktop, services};
 use crate::system::log;
 use block2::RcBlock;
-use kompoz_ui::notifications::{
-    FOREGROUND_JOB_CANCEL_ACTION, NotificationActionEvent, NotificationPermissionAnswer, PlatformNotifications,
-};
 use kompoz_ui::window::{Notification, NotificationType};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
@@ -42,7 +40,7 @@ use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSObjectProtocol, NSSet,
 use std::collections::BTreeSet;
 use std::ffi::CStr;
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 /// The key of a notification's user info that names its tray icon.
 const TRAY_KEY: &str = "kompoz.tray";
@@ -107,7 +105,11 @@ define_class!(
                     lock(&CLICKED).push(tray);
                     wake_loop();
                 }
-                Some(Answer::App(event)) => kompoz_ui::notifications::deliver_notification_action(event),
+                Some(Answer::App(id, action)) => {
+                    if let Some(handler) = *lock(&APP_ACTIONS) {
+                        handler(id, action);
+                    }
+                }
                 None => {}
             }
             handler.call(());
@@ -131,7 +133,7 @@ enum Answer {
     /// A tray icon's notification clicked.
     Tray(u64),
     /// The app's own notification: a button pressed, or it clicked.
-    App(NotificationActionEvent),
+    App(i32, String),
 }
 
 /// What the user did, as the user info of the notification a response answers says.
@@ -155,10 +157,8 @@ fn answered(response: &AnyObject) -> Option<Answer> {
     if let Some(id) = number(APP_KEY) {
         return match action.as_str() {
             DISMISS_ACTION => None,
-            DEFAULT_ACTION => {
-                Some(Answer::App(NotificationActionEvent { notification_id: id as i32, action_id: String::new() }))
-            }
-            _ => Some(Answer::App(NotificationActionEvent { notification_id: id as i32, action_id: action })),
+            DEFAULT_ACTION => Some(Answer::App(id as i32, String::new())),
+            _ => Some(Answer::App(id as i32, action)),
         };
     }
     (action == DEFAULT_ACTION).then(|| number(TRAY_KEY).map(|t| Answer::Tray(t as u64))).flatten()
@@ -194,7 +194,7 @@ struct Asked {
     permission: Permission,
     waiting: Vec<Pending>,
     /// The app's answers waited for.
-    answers: Vec<NotificationPermissionAnswer>,
+    answers: Vec<Box<dyn FnOnce(bool) + Send>>,
     /// The answer last said in the log (each said once, until it changes).
     told: Option<bool>,
 }
@@ -329,7 +329,7 @@ fn ask_permission() {
             a.waiting.clear();
             std::mem::take(&mut a.answers)
         };
-        answers.into_iter().for_each(|a| a.give(false));
+        answers.into_iter().for_each(|a| a(false));
         return;
     };
     let answered = RcBlock::new(move |granted: Bool, error: *mut AnyObject| {
@@ -356,7 +356,7 @@ fn ask_permission() {
                 waiting.len()
             ));
         }
-        answers.into_iter().for_each(|a| a.give(granted));
+        answers.into_iter().for_each(|a| a(granted));
     });
     // SAFETY: UNUserNotificationCenter's request for permission: its options, and a block taking (BOOL, NSError *)
     // that the center calls once, on a queue of its own (the block is copied by the center).
@@ -460,8 +460,7 @@ fn add_request(pending: &Pending) {
                 .actions
                 .iter()
                 .map(|a| {
-                    let title =
-                        if a.title.is_empty() && a.id == FOREGROUND_JOB_CANCEL_ACTION { "Cancel" } else { &a.title };
+                    let title = if a.title.is_empty() && a.id == "dev.kompozr.cancel" { "Cancel" } else { &a.title };
                     (a.id.clone(), title.to_string())
                 })
                 .collect();
@@ -530,73 +529,73 @@ fn show_by_script(notification: &Notification) {
     }
 }
 
-// ---- The app's own (stage 19) ----
+// ---- The app's own (stage 19; stage 20: kompoz-notifications' backend through these) ----
 
-/// The app's notifications on macOS.
-struct MacNotifications {
-    /// The ids shown (an update is one of them: no banner; by osascript: not shown again).
-    shown: Mutex<BTreeSet<i32>>,
+/// What tells the library a button pressed or an app's notification clicked (its id, the button's; empty: clicked).
+static APP_ACTIONS: Mutex<Option<fn(i32, String)>> = Mutex::new(None);
+
+/// The ids of the app's shown (an update is one of them: no banner; by osascript: not shown again).
+static SHOWN: Mutex<BTreeSet<i32>> = Mutex::new(BTreeSet::new());
+
+/// Where a button pressed or an app's notification clicked goes (kompoz-notifications' delivery), from the center's
+/// thread.
+pub fn set_app_action_handler(handler: Option<fn(i32, String)>) {
+    *lock(&APP_ACTIONS) = handler;
 }
 
-/// The process's.
-pub fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
-    static ONE: OnceLock<Arc<MacNotifications>> = OnceLock::new();
-    Some(ONE.get_or_init(|| Arc::new(MacNotifications { shown: Mutex::new(BTreeSet::new()) })).clone())
+/// The app's `notification` shown under `id` (a request under the same identifier replaces the one delivered).
+pub fn notify_app(id: i32, notification: &Notification) {
+    let update = !lock(&SHOWN).insert(id);
+    match way() {
+        Way::Script if !update => {
+            let mut shown = notification.clone();
+            shown.message = notification.message_with_progress();
+            show_by_script(&shown);
+        }
+        Way::Script => {}
+        Way::Center => send_through_center(Pending::App { id, notification: notification.clone(), update }),
+    }
 }
 
-impl PlatformNotifications for MacNotifications {
-    fn notify(&self, id: i32, notification: &Notification) {
-        let update = !lock(&self.shown).insert(id);
-        match way() {
-            Way::Script if !update => {
-                let mut shown = notification.clone();
-                shown.message = notification.message_with_progress();
-                show_by_script(&shown);
-            }
-            Way::Script => {}
-            Way::Center => send_through_center(Pending::App { id, notification: notification.clone(), update }),
-        }
+/// The app's notification shown under `id` taken away from the center.
+pub fn cancel_app(id: i32) {
+    lock(&SHOWN).remove(&id);
+    if way() != Way::Center {
+        return;
     }
-
-    fn cancel(&self, id: i32) {
-        lock(&self.shown).remove(&id);
-        if way() != Way::Center {
-            return;
-        }
-        let Some(center) = center() else { return };
-        lock(&ASKED).waiting.retain(|p| !matches!(p, Pending::App { id: i, .. } if *i == id));
-        let ids = NSArray::from_retained_slice(&[NSString::from_str(&identifier(id))]);
-        // SAFETY: the center's `removeDeliveredNotificationsWithIdentifiers:` and
-        // `removePendingNotificationRequestsWithIdentifiers:` (an NSArray of NSStrings).
-        unsafe {
-            let _: () = msg_send![&center, removeDeliveredNotificationsWithIdentifiers: &*ids];
-            let _: () = msg_send![&center, removePendingNotificationRequestsWithIdentifiers: &*ids];
-        }
+    let Some(center) = center() else { return };
+    lock(&ASKED).waiting.retain(|p| !matches!(p, Pending::App { id: i, .. } if *i == id));
+    let ids = NSArray::from_retained_slice(&[NSString::from_str(&identifier(id))]);
+    // SAFETY: the center's `removeDeliveredNotificationsWithIdentifiers:` and
+    // `removePendingNotificationRequestsWithIdentifiers:` (an NSArray of NSStrings).
+    unsafe {
+        let _: () = msg_send![&center, removeDeliveredNotificationsWithIdentifiers: &*ids];
+        let _: () = msg_send![&center, removePendingNotificationRequestsWithIdentifiers: &*ids];
     }
+}
 
-    /// Whether the user allowed them, as the center last said (from a bare program: osascript's, always).
-    fn are_notifications_enabled(&self) -> bool {
-        way() == Way::Script || lock(&ASKED).permission == Permission::Allowed
+/// Whether the user allowed them, as the center last said (from a bare program: osascript's, always).
+pub fn app_notifications_enabled() -> bool {
+    way() == Way::Script || lock(&ASKED).permission == Permission::Allowed
+}
+
+/// The center's question (asked once; later its answer at once), `answer` given whether the user allows them.
+pub fn request_app_permission(answer: Box<dyn FnOnce(bool) + Send>) {
+    if way() == Way::Script {
+        answer(true);
+        return;
     }
-
-    /// The center's question (asked once; later its answer at once).
-    fn request_permission(&self, answer: NotificationPermissionAnswer) {
-        if way() == Way::Script {
-            answer.give(true);
-            return;
-        }
-        let ask = {
-            let mut asked = lock(&ASKED);
-            asked.answers.push(answer);
-            let ask = asked.permission != Permission::Asking;
-            if ask {
-                asked.permission = Permission::Asking;
-            }
-            ask
-        };
+    let ask = {
+        let mut asked = lock(&ASKED);
+        asked.answers.push(answer);
+        let ask = asked.permission != Permission::Asking;
         if ask {
-            ask_permission();
+            asked.permission = Permission::Asking;
         }
+        ask
+    };
+    if ask {
+        ask_permission();
     }
 }
 

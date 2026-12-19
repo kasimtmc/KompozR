@@ -51,7 +51,6 @@ pub mod handwriting;
 pub mod ime;
 pub mod input;
 pub mod insets;
-pub mod notifications;
 // (stage 19) The app's run-time permissions: KompozPermissions.
 pub mod permissions;
 // (stage 19) The process's runtime: the main thread's queue, the app's services.

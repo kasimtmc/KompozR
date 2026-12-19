@@ -576,8 +576,6 @@ impl KompozHost {
                 LocalInputModeManager.provides(input_mode_manager.clone()),
                 LocalHapticFeedback.provides(HapticFeedback(platform.clone())),
                 LocalClipboard.provides(Clipboard(platform.clone())),
-                crate::notifications::LocalNotificationManager
-                    .provides(crate::notifications::NotificationManager(platform.clone())),
                 crate::permissions::LocalPermissions.provides(crate::permissions::Permissions::new(platform.clone())),
                 LocalClipboardManager.provides(ClipboardManager(platform.clone())),
                 LocalUriHandler.provides(UriHandler(platform.clone(), deep_links.clone())),

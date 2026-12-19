@@ -45,18 +45,6 @@ mod imports {
         pub(super) fn web_open_uri(uri: *const u8, length: usize) -> u32;
         pub(super) fn web_vibrate(ms: u32);
         pub(super) fn web_keep_awake(on: u32);
-        pub(super) fn web_notify(
-            id: i32,
-            title: *const u8,
-            title_length: usize,
-            body: *const u8,
-            length: usize,
-            silent: u32,
-        );
-        pub(super) fn web_notify_close(id: i32);
-        pub(super) fn web_notify_end(id: i32);
-        pub(super) fn web_notify_permission() -> u32;
-        pub(super) fn web_notify_request(request: u32);
         pub(super) fn web_location_set(path: *const u8, length: usize);
         pub(super) fn web_storage_get(key: *const u8, length: usize) -> i32;
         pub(super) fn web_storage_set(key: *const u8, key_length: usize, data: *const u8, length: usize);
@@ -304,39 +292,6 @@ pub fn open_uri(uri: &str) -> bool {
 pub fn vibrate(ms: u32) {
     // SAFETY: a number.
     unsafe { imports::web_vibrate(ms) }
-}
-
-/// The app's notification `id` shown by the Notification API (where the user allowed it; in place of the one shown
-/// under the same id, silently — no sound, no banner of its own — where `silent`; the page shows an id's at most once
-/// a second, the last always); clicked, it is a `notification` record.
-pub fn notify(id: i32, title: &str, body: &str, silent: bool) {
-    // SAFETY: a number, each string's bytes at its pointer, a number.
-    unsafe { imports::web_notify(id, title.as_ptr(), title.len(), body.as_ptr(), body.len(), silent as u32) }
-}
-
-/// The app's notification `id` closed.
-pub fn notify_close(id: i32) {
-    // SAFETY: a number.
-    unsafe { imports::web_notify_close(id) }
-}
-
-/// The app's long job shown under `id` ended: its notification's last state left shown a few seconds, then closed.
-pub fn notify_end(id: i32) {
-    // SAFETY: a number.
-    unsafe { imports::web_notify_end(id) }
-}
-
-/// The Notification API's permission: 0 not asked, 1 granted, 2 denied, 3 no API (or none for pages: Chrome on
-/// Android shows them only through a service worker).
-pub fn notify_permission() -> u32 {
-    // SAFETY: no arguments.
-    unsafe { imports::web_notify_permission() }
-}
-
-/// The user asked for the permission (request `request`'s answer comes as a `notifypermission` record).
-pub fn notify_request(request: u32) {
-    // SAFETY: a number.
-    unsafe { imports::web_notify_request(request) }
 }
 
 /// The screen kept on (the Screen Wake Lock API, asked again as the page is shown), or not.

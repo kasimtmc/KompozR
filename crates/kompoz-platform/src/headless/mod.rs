@@ -158,8 +158,6 @@ pub struct HeadlessShared {
     windows: RefCell<BTreeMap<WindowId, HeadlessWindow>>,
     trays: RefCell<Vec<TrayIcon>>,
     notifications: RefCell<Vec<(u64, Notification)>>,
-    /// (stage 19) The app's own notifications (NotificationManager's), written down.
-    app_notifications: Arc<kompoz_ui::notifications::RecordingNotifications>,
 }
 
 impl HeadlessShared {
@@ -185,10 +183,6 @@ impl HeadlessShared {
     /// The window titled `title`, if one is open.
     pub fn window_titled(&self, title: &str) -> Option<HeadlessWindow> {
         self.windows.borrow().values().find(|w| w.title == title).cloned()
-    }
-    /// The app's own notifications (`LocalNotificationManager`'s): what is shown, what it was asked.
-    pub fn app_notifications(&self) -> Arc<kompoz_ui::notifications::RecordingNotifications> {
-        self.app_notifications.clone()
     }
     /// The window with the focus.
     pub fn focused(&self) -> Option<WindowId> {
@@ -255,9 +249,6 @@ impl PlatformCallbacks for HeadlessCallbacks {
     }
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
-    }
-    fn notifications(&self) -> Option<Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
-        Some(self.shared.app_notifications.clone())
     }
 }
 

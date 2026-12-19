@@ -126,6 +126,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The D-Bus tests of polkit, feedbackd and the single instance moved with their libraries
   (`crates/kompoz-authentication/tests/polkit.rs`, …).
 
+### The app's notifications leave the core (stage 20, fifth step)
+
+- The app's notifications, their channels, buttons and progress, and the long jobs with Android's foreground service
+  are the KompozR library `kompoz-notifications` (`LocalNotificationManager`, `NotificationManager`,
+  `NotificationActionHandler`, `startForegroundJob`, `launchForegroundJob` …), carrying their backends: the desktop's
+  notification server and the portal on Linux, toasts on Windows, the Notification Center on macOS, Android's
+  NotificationManager and the job's foreground service, the web's Notification API. The umbrella links it as
+  `kompoz::notifications` and keeps `kompoz::ui::notifications`; the prelude's names stay.
+- `PlatformCallbacks` loses `notifications`; a test sets its own (`set_notifications_backend`, or
+  `NotificationManager::with_backend`). The headless platform no longer records the app's notifications.
+- The core's line: the data a notification carries (`Notification`, `NotificationType`, `NotificationAction`,
+  `NotificationProgress`) stays kompoz-ui's, as the tray icons' `sendNotification` still sends it. On a desktop and the
+  web `POST_NOTIFICATIONS` is the library's permission provider's (`PermissionProvider::request` now takes an answer
+  given from any thread). On macOS the Notification Center, whose one delegate the tray icons' notifications share,
+  stays the platform's, the library showing the app's through `kompoz_platform::backend::macos`.
+- Android: `KompozNotifications` is `dev.kompozr.notifications.KompozNotifications` in the Gradle module
+  `:kompoz-notifications`, whose manifest declares `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`,
+  `FOREGROUND_SERVICE_DATA_SYNC`, the job's service and the buttons' receiver; neither the core's nor the app's
+  manifest declares them any more. A notification that opened the app reaches it through a new core hook,
+  `KompozRuntime.addOpenedHandler`. `KompozService` (the app's own services) stays the core's.
+- Web: the notifications are `kompoz-notifications`' own JavaScript (`notifications.js`), their records (a click, the
+  permission's answer) the library's through `backend::web`. This also brings back web notifications for apps without
+  `kompoz-media-session`, whose `session.js` had taken the page's notification methods with it in the second step.
+- `kompoz::ui::file_dialog` is back, as a re-export of `kompoz::filekit::file_dialog`.
+- The D-Bus test of the app's notifications moved with the library
+  (`crates/kompoz-notifications/tests/notifications_bus.rs`).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

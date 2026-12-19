@@ -13,13 +13,9 @@
     <!-- AsyncImage loads images from the network when asked to. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- (stage 20) The authentication prompt's USE_BIOMETRIC, the haptics engine's VIBRATE, the camera's CAMERA (QrScanner
-         asks for it at run time; the app runs without a camera), … are the KompozR libraries' own modules' (merged
+         asks for it at run time; the app runs without a camera), the notifications' POST_NOTIFICATIONS and their long
+         jobs' FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC, … are the KompozR libraries' own modules' (merged
          in). -->
-    <!-- (stage 19) The app's notifications (LocalNotificationManager: asked for on Android 13+), and its long jobs'
-         foreground service (startForegroundJob: KompozR's service, of type dataSync). -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- (stage 19) The permissions section's (rememberMultiplePermissionsState): the microphone and the location,
          asked at run time beside the camera and the notifications; all files access (granted in the system's
          settings: Play lets only file managers, backup and antivirus apps and the like declare it). -->

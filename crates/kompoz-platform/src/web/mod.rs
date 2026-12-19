@@ -55,9 +55,7 @@ pub mod text;
 // (What talks to the page: on the web only.)
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod images;
-// (stage 19: the app's notifications: the Notification API's)
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod notifications;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod run;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

@@ -10,7 +10,6 @@ pub mod atspi;
 pub mod desktop;
 pub mod event_loop;
 pub mod media;
-pub mod notifications;
 pub mod portal;
 pub mod shell;
 pub mod status_notifier;

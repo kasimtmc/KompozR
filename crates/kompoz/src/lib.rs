@@ -109,10 +109,15 @@ pub mod ui {
     pub use kompoz_authentication as authentication;
     /// (stage 20 WP4) The cameras: the KompozR library kompoz-camera ([`crate::camera`]).
     pub use kompoz_camera as camera;
+    /// (stage 20 WP3) The system's file dialogs: the KompozR library kompoz-filekit's ([`crate::filekit`]).
+    pub use kompoz_filekit::file_dialog;
     /// (stage 20 WP4) Folders watched: the KompozR library kompoz-folder-watch ([`crate::folder_watch`]).
     pub use kompoz_folder_watch as folder_watch;
     /// (stage 20 WP4) The haptics engine: the KompozR library kompoz-haptics ([`crate::haptics`]).
     pub use kompoz_haptics as haptics;
+    /// (stage 20 WP4b) The app's notifications and long jobs: the KompozR library kompoz-notifications
+    /// ([`crate::notifications`]; the data a notification carries is still kompoz-ui's, re-exported there).
+    pub use kompoz_notifications as notifications;
     /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
     pub use kompoz_secrets as secret_store;
     /// (stage 20 WP4) The storage volumes: the KompozR library kompoz-storage-volumes ([`crate::storage_volumes`]).
@@ -158,6 +163,8 @@ pub use kompoz_authentication as authentication;
 pub use kompoz_haptics as haptics;
 // (the cameras)
 pub use kompoz_camera as camera;
+// (the app's notifications, their channels, buttons and progress, and long jobs)
+pub use kompoz_notifications as notifications;
 // (how a desktop app's launches find each other: App::single_instance's claim)
 pub use kompoz_single_instance as single_instance;
 
@@ -182,6 +189,7 @@ kompoz_platform::link_libraries!(
     kompoz_haptics,
     kompoz_camera,
     kompoz_single_instance,
+    kompoz_notifications,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
@@ -459,8 +467,9 @@ pub mod prelude {
     };
     // (stage 19 E: the system's secret store; stage 20 WP4: the KompozR library kompoz-secrets)
     pub use kompoz_secrets::{SecretStore, SecretStoreError};
-    // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs)
-    pub use kompoz_ui::notifications::{
+    // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
+    // KompozR library kompoz-notifications)
+    pub use kompoz_notifications::{
         ForegroundJob, ForegroundJobScope, ForegroundJobState, ForegroundServiceType, LocalNotificationManager,
         NotificationAction, NotificationActionEvent, NotificationActionHandler, NotificationChannel,
         NotificationImportance, NotificationManager, NotificationProgress,

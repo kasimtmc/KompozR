@@ -39,8 +39,8 @@
 //!   draws nothing, so it runs in a browser without WebGPU too).
 //!
 //! - `notifications-check [--firefox|--webkit]` (stage 19; `test`'s first step too): the page's notifications
-//!   (web.js's `WebNotifications`) driven by xtask/src/web-notifications-check.js with its own clock, timers and
-//!   Notification: what the Notification API is given, and when (no app built); and a hidden page's turns (its
+//!   (kompoz-notifications' notifications.js's `WebNotifications`) driven by xtask/src/web-notifications-check.js
+//!   with its own clock, timers and Notification: what the Notification API is given, and when (no app built); and a hidden page's turns (its
 //!   own timers slowed to whole seconds as Chrome slows them, a worker's not), each coming as the module's next timer
 //!   is due.
 //!
@@ -1641,9 +1641,10 @@ fn webview_check(workspace: &Path, engine: Browser, release: bool) -> Result<(),
     result
 }
 
-/// (stage 19) `notifications-check`: the page's notifications (web.js's `WebNotifications`: what the Notification API is
-/// given, and when) driven by xtask/src/web-notifications-check.js in a headless browser, with a clock, timers and a
-/// Notification of its own: no app built, the page platform.js and the check alone. (Also the page's turns while it
+/// (stage 19) `notifications-check`: the page's notifications (kompoz-notifications' notifications.js's
+/// `WebNotifications`: what the Notification API is given, and when) driven by xtask/src/web-notifications-check.js
+/// in a headless browser, with a clock, timers and a Notification of its own: no app built, the page platform.js,
+/// notifications.js and the check alone. (Also the page's turns while it
 /// is hidden, a module of the check's asking for them.)
 fn notifications_check(workspace: &Path, engine: Browser) -> Result<(), String> {
     let dir = workspace.join("target/web-test/notifications-check");
@@ -1652,6 +1653,9 @@ fn notifications_check(workspace: &Path, engine: Browser) -> Result<(), String> 
     std::fs::create_dir_all(&page).map_err(|e| format!("{}: {e}", page.display()))?;
     let platform = workspace.join("crates/kompoz-platform/src/web/web.js");
     std::fs::copy(&platform, page.join("platform.js")).map_err(|e| format!("{}: {e}", platform.display()))?;
+    let notifications = workspace.join("crates/kompoz-notifications/src/web/notifications.js");
+    std::fs::copy(&notifications, page.join("notifications.js"))
+        .map_err(|e| format!("{}: {e}", notifications.display()))?;
     let written = [
         ("check.js", include_str!("web-notifications-check.js")),
         (

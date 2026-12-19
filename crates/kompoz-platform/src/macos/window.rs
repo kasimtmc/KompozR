@@ -1200,11 +1200,6 @@ impl PlatformCallbacks for MacCallbacks {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
     }
 
-    /// The Notification Center's (from a bundle), else osascript's.
-    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
-        super::notifications::notifications()
-    }
-
     /// Opened by the workspace.
     fn open_uri(&self, uri: &str) {
         if !services::open_uri(uri) {

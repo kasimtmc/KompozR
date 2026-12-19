@@ -1,9 +1,9 @@
-//! (stage 19) The app's own notifications on the web (kompoz-ui's `PlatformNotifications`): the Notification API's,
+//! (stage 19) The app's own notifications on the web (the library's `PlatformNotifications`): the Notification API's,
 //! where the user allowed them (`request_permission` asks; the browser asks only after a touch or a click of the
 //! user's). Each is tagged by the app's id, so that one shown again replaces the one there: a first showing is told to
 //! the user (its sound, its banner; a quiet channel's not), an update replaces it silently (`renotify: false`), its
-//! progress in its text. The page shows an id's at most once a second, the last state always (web.js's
-//! `WebNotifications`). A click on it focuses the page and is told to the app (`deliver_notification_action`, its
+//! progress in its text. The page shows an id's at most once a second, the last state always (notifications.js's
+//! `WebNotifications`, this library's part of the page's glue). A click on it focuses the page and is told to the app (`deliver_notification_action`, its
 //! action empty).
 //!
 //! What the web lacks: no buttons (a page's notifications have none: only a service worker's do — the app's buttons
@@ -15,12 +15,12 @@
 //! (a hidden page's coroutines go on: see run.rs). Either's last state is left shown a few seconds before it is
 //! closed.
 
-use super::sys;
-use kompoz_ui::notifications::{
-    DEFAULT_CHANNEL_ID, NotificationChannel, NotificationImportance, NotificationPermissionAnswer,
-    PlatformNotifications,
+mod sys;
+
+use crate::{
+    DEFAULT_CHANNEL_ID, Notification, NotificationActionEvent, NotificationChannel, NotificationImportance,
+    NotificationPermissionAnswer, PlatformNotifications,
 };
-use kompoz_ui::window::Notification;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
@@ -38,17 +38,36 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The page's.
-pub(super) fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
+/// The page's; the page's records of them heard from now on (`notification`: one clicked; `notifypermission`: the
+/// permission's answer).
+pub(crate) fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
     static ONE: OnceLock<Arc<WebNotifications>> = OnceLock::new();
     let one = ONE.get_or_init(|| {
+        kompoz_platform::backend::web::on_record("notification", clicked);
+        kompoz_platform::backend::web::on_record("notifypermission", permission_record);
         Arc::new(WebNotifications { shown: Mutex::new(BTreeSet::new()), quiet: Mutex::new(BTreeSet::new()) })
     });
     Some(one.clone())
 }
 
+/// The app's notification clicked (a `notification` record: its id): told to the app (its action empty).
+fn clicked(fields: &[String]) {
+    if let Some(id) = fields.first().and_then(|f| f.parse::<i32>().ok()) {
+        crate::deliver_notification_action(NotificationActionEvent { notification_id: id, action_id: String::new() });
+    }
+}
+
+/// A `notifypermission` record: the request, whether the user allowed them.
+fn permission_record(fields: &[String]) {
+    if let [request, granted, ..] = fields
+        && let (Ok(request), Ok(granted)) = (request.parse::<u32>(), granted.parse::<i32>())
+    {
+        answered(request, granted != 0);
+    }
+}
+
 /// Request `request` answered (a `notifypermission` record).
-pub(super) fn answered(request: u32, granted: bool) {
+fn answered(request: u32, granted: bool) {
     let answer = {
         let mut asked = lock(&ASKED);
         asked.iter().position(|(r, _)| *r == request).map(|at| asked.remove(at).1)

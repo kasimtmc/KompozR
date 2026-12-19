@@ -136,15 +136,6 @@ pub enum Record {
         kind: String,
         fields: Vec<String>,
     },
-    /// (stage 19) The app's notification `id` clicked.
-    NotificationClick {
-        id: i32,
-    },
-    /// (stage 19) The notification permission's request `request` answered.
-    NotificationPermission {
-        request: u32,
-        granted: bool,
-    },
 }
 
 /// A percent-encoded string field.
@@ -247,10 +238,6 @@ pub fn parse(line: &str) -> Option<Record> {
             },
         },
         "select" => Record::Select { start: int(1)? as u32, end: int(2)? as u32 },
-        "notification" => Record::NotificationClick { id: int(1)?.try_into().ok()? },
-        "notifypermission" => {
-            Record::NotificationPermission { request: int(1)?.try_into().ok()?, granted: int(2)? != 0 }
-        }
         kind => Record::Library { kind: kind.to_string(), fields: f[1..].iter().map(|v| decoded(v)).collect() },
     })
 }
@@ -493,16 +480,6 @@ mod tests {
             p.events(&pointer(Phase::Cancel, PointerKind::Pen, -1, 0)),
             [Event::TouchCancel, Event::StylusLeft { pointer: 7 }]
         );
-    }
-
-    #[test]
-    fn notification_records() {
-        assert!(matches!(parse("notification\t-3"), Some(Record::NotificationClick { id: -3 })));
-        assert!(matches!(
-            parse("notifypermission\t4\t1"),
-            Some(Record::NotificationPermission { request: 4, granted: true })
-        ));
-        assert!(parse("notification").is_none());
     }
 
     #[test]

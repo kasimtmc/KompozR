@@ -237,6 +237,7 @@ pub(super) fn session(workspace: &Path, app_crate: &AppCrate, o: &Options) -> Re
             workspace.join("crates/kompoz-authentication/android"),
             workspace.join("crates/kompoz-haptics/android"),
             workspace.join("crates/kompoz-camera/android"),
+            workspace.join("crates/kompoz-notifications/android"),
         ],
     )?;
     let mut installed = false;

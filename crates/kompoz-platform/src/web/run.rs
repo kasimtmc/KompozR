@@ -359,16 +359,6 @@ impl Loop {
                     self.perform(node, SemanticsAction::SetSelection { start, end, relative_to_original_text: true });
                 }
             }
-            Record::NotificationClick { id } => {
-                kompoz_ui::notifications::deliver_notification_action(
-                    kompoz_ui::notifications::NotificationActionEvent { notification_id: id, action_id: String::new() },
-                );
-                self.need_frame = true; // (a handler waiting for it: a frame looks)
-            }
-            Record::NotificationPermission { request, granted } => {
-                super::notifications::answered(request, granted);
-                self.need_frame = true;
-            }
             Record::Library { kind, fields } => {
                 // (a library's record — kompoz-media's `media`, kompoz-media-session's `mediasession` —: what it was
                 // told changes a state, wakes its coroutines: a frame looks)

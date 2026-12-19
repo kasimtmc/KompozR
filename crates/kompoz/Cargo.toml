@@ -107,6 +107,7 @@ kompoz-authentication = { path = "../kompoz-authentication" }
 kompoz-haptics = { path = "../kompoz-haptics" }
 kompoz-camera = { path = "../kompoz-camera" }
 kompoz-single-instance = { path = "../kompoz-single-instance" }
+kompoz-notifications = { path = "../kompoz-notifications" }
 # (stage 19: mpv in the window — libmpv loaded at run time — as an alternative to KompozR's own media engine)
 kompoz-mpv = { path = "../kompoz-mpv" }
 

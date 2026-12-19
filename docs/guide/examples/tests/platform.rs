@@ -206,15 +206,7 @@ impl kompoz::camera::PlatformCamera for FakeCamera {
 }
 
 // ---- notifications ---------------------------------------------------------------------------------------------------
-
-/// The test's platform: its notifications written down, not shown.
-struct Notifier(std::sync::Arc<kompoz::ui::notifications::RecordingNotifications>);
-
-impl PlatformCallbacks for Notifier {
-    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz::ui::notifications::PlatformNotifications>> {
-        Some(self.0.clone())
-    }
-}
+// (the test's notifications written down, not shown: kompoz-notifications' set_notifications_backend)
 
 /// A camera's frame of `text`'s QR code, 4 px a module on white.
 fn frame_of(text: &str) -> kompoz::camera::CameraEvent {
@@ -266,9 +258,9 @@ fn qr_rust() {
 }
 
 fn copier(content: impl Content + 'static) {
-    let device = std::sync::Arc::new(kompoz::ui::notifications::RecordingNotifications::new());
+    let device = std::sync::Arc::new(kompoz::notifications::RecordingNotifications::new());
+    kompoz::notifications::set_notifications_backend(Some(device.clone()));
     let rule = KompozTestRule::new(content);
-    rule.host().set_callbacks(Rc::new(Notifier(device.clone())));
     rule.host().invalidate();
     rule.wait_for_idle();
     rule.on_node_with_text("Copy").perform_click();

@@ -174,18 +174,19 @@ A test that answered file dialogs through `rule.host().set_callbacks(…)` gives
 Since stage 20 the system services are KompozR libraries too, each carrying its platforms' parts: `kompoz-secrets`
 (the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
 `kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
-camera, which `kompoz-qr` uses) and `kompoz-single-instance` (how a desktop app's launches find each other). The
-umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other) and
+`kompoz-notifications` (the app's notifications and long jobs, below). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
 `kompoz::ui::haptics` stay); an app on the crates links those it added:
 
 ```rust
 kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
 ```
 
-On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kompoz-camera`, …), which declares its
-own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`), merged into the app's manifest: the app's manifest declares
-none of them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
-`set_authentication_backend`, …).
+On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kompoz-camera`,
+`:kompoz-notifications`, …), which declares its own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`,
+`POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
+them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
+`set_authentication_backend`, `set_notifications_backend`, …).
 
 The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
 long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
@@ -194,7 +195,10 @@ bundle opened again), the wallpaper's palette that `dynamicColorScheme` reads (a
 the dark theme and the accent colour are), and picture-in-picture (a window of the app's, or the activity's mode on
 Android). What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
 and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
-(`set_permission_provider`: the camera's), and on Windows the platform's helper window, whose messages a library hooks.
+(`set_permission_provider`: the camera's, the notifications'), on Windows the platform's helper window, whose messages a
+library hooks, and on macOS the Notification Center (`backend::macos`: one delegate for the process, shared with the
+tray icons' notifications, which are still the core's). On Android a library's Kotlin hears the intents that open the
+app through `KompozRuntime.addOpenedHandler` (a notification clicked).
 
 ## A single instance
 
@@ -1014,7 +1018,7 @@ The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermissi
 
 ## The app's notifications and long jobs
 
-`LocalNotificationManager` is the app's own notifications, as Android's `NotificationManager` (a tray icon's `sendNotification` is still there for the desktops' tray). `notify(id, Notification(…))` shows one, or replaces the one shown under the same id in place (its text, its progress) without alerting again; `cancel(id)` takes it away. A `Notification` has, besides its title, text and type, up to a few buttons (`actions = listOf(NotificationAction(id, title))`), a `progress` (`NotificationProgress(progress, max = 100, indeterminate = false)`), a `channelId` and `ongoing` (the user can't swipe it away). `createNotificationChannel(NotificationChannel(id, name, importance))` makes an Android channel (elsewhere a quiet channel's notifications are silent). `requestPermission()` asks the user (it suspends until they answer; `true` where they allowed it), `areNotificationsEnabled()` says whether they did.
+`LocalNotificationManager` is the app's own notifications, as Android's `NotificationManager` (a tray icon's `sendNotification` is still there for the desktops' tray). They are the KompozR library `kompoz-notifications` (`kompoz::notifications`; `kompoz::ui::notifications` stays), its Android module `:kompoz-notifications`. `notify(id, Notification(…))` shows one, or replaces the one shown under the same id in place (its text, its progress) without alerting again; `cancel(id)` takes it away. A `Notification` has, besides its title, text and type, up to a few buttons (`actions = listOf(NotificationAction(id, title))`), a `progress` (`NotificationProgress(progress, max = 100, indeterminate = false)`), a `channelId` and `ongoing` (the user can't swipe it away). `createNotificationChannel(NotificationChannel(id, name, importance))` makes an Android channel (elsewhere a quiet channel's notifications are silent). `requestPermission()` asks the user (it suspends until they answer; `true` where they allowed it), `areNotificationsEnabled()` says whether they did.
 
 What the user does with a notification comes to the `NotificationActionHandler` composed last, as a `NotificationActionEvent`: its notification's id and the button's `actionId` (empty, `isDefault()`, where the notification itself was clicked). Events that come while none is composed wait for one; they come from any thread the platform tells them on.
 
@@ -1124,7 +1128,7 @@ pub fn Copier(files: i32) {
 }
 ```
 
-On Android the job runs in KompozR's foreground service, so that the system lets the app's process run while the user is elsewhere: `ForegroundServiceType.DataSync` (the default: for transfers; Android 15 gives such services six hours a day) or `ShortService` (a few minutes, for work that has to end soon; no permission of its own). Where the system stops the service (its time is up), the jobs are cancelled. Notifications need `POST_NOTIFICATIONS` on Android 13+, which `requestPermission()` asks for (on older ones it is granted). The app's manifest declares the permissions; the service, its broadcasts and the permission's activity come in KompozR's own manifest:
+On Android the job runs in KompozR's foreground service, so that the system lets the app's process run while the user is elsewhere: `ForegroundServiceType.DataSync` (the default: for transfers; Android 15 gives such services six hours a day) or `ShortService` (a few minutes, for work that has to end soon; no permission of its own). Where the system stops the service (its time is up), the jobs are cancelled. Notifications need `POST_NOTIFICATIONS` on Android 13+, which `requestPermission()` asks for (on older ones it is granted). The `:kompoz-notifications` module's manifest declares the permissions, the service and its broadcasts' receiver, merged into the app's (the permission's activity is the core's); the app's manifest declares none of them:
 
 ```xml
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -1133,10 +1137,12 @@ On Android the job runs in KompozR's foreground service, so that the system lets
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 ```
 
-Google Play asks apps that declare a foreground service why (the Play Console's foreground service declaration). An app that runs no long job can leave the service out of its merged manifest:
+Google Play asks apps that declare a foreground service why (the Play Console's foreground service declaration). An app that runs no long job can leave the service and its two permissions out of its merged manifest:
 
 ```xml
-<service android:name="dev.kompozr.KompozNotifications$JobService" tools:node="remove" />
+<service android:name="dev.kompozr.notifications.KompozNotifications$JobService" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
 ```
 
 The notifications' small icon is a white bell; an app names its own with the `dev.kompozr.notification_icon` meta-data of its `<application>` (a drawable). A click on a notification opens the app and is told to the handler; its buttons are told without opening it.

@@ -73,3 +73,6 @@ project(":kompoz-haptics").projectDir = kompozCrate("kompoz-haptics").resolve("a
 // The cameras (KompozCamera; kompoz-qr's QrScanner reads them).
 include(":kompoz-camera")
 project(":kompoz-camera").projectDir = kompozCrate("kompoz-camera").resolve("android")
+// The app's notifications and long jobs (KompozNotifications, its receiver and foreground service).
+include(":kompoz-notifications")
+project(":kompoz-notifications").projectDir = kompozCrate("kompoz-notifications").resolve("android")

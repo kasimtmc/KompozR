@@ -56,3 +56,6 @@ project(":kompoz-haptics").projectDir = file("../../../crates/kompoz-haptics/and
 // The cameras (KompozCamera; kompoz-qr's QrScanner reads them).
 include(":kompoz-camera")
 project(":kompoz-camera").projectDir = file("../../../crates/kompoz-camera/android")
+// The app's notifications and long jobs (KompozNotifications, its receiver and foreground service).
+include(":kompoz-notifications")
+project(":kompoz-notifications").projectDir = file("../../../crates/kompoz-notifications/android")

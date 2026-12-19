@@ -69,6 +69,7 @@ dependencies {
     implementation(project(":kompoz-authentication"))
     implementation(project(":kompoz-haptics"))
     implementation(project(":kompoz-camera"))
+    implementation(project(":kompoz-notifications"))
 }
 
 /**

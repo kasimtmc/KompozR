@@ -3182,9 +3182,6 @@ impl PlatformCallbacks for AppCallbacks {
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         self.platform.haptic_feedback(kind);
     }
-    fn notifications(&self) -> Option<Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
-        self.platform.notifications()
-    }
     fn hide_software_keyboard(&self) {
         self.platform.hide_software_keyboard();
     }

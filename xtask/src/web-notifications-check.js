@@ -1,12 +1,13 @@
 // (stage 19) `cargo xtask web notifications-check` (and `web test`'s first step): the page's notifications
-// (platform.js's WebNotifications) driven with a clock, timers and a Notification of the check's own, in a headless
-// browser: what the Notification API would be given, and when. What a system then shows of it isn't checked here.
+// (kompoz-notifications' notifications.js's WebNotifications) driven with a clock, timers and a Notification of the
+// check's own, in a headless browser: what the Notification API would be given, and when. What a system then shows of it isn't checked here.
 // The fakes do what Chrome was seen doing (headless, its notifications going to a notification server of a private
 // D-Bus): a notification shown under the tag of one still shown replaces it, the replaced one told `close`; closing
 // one already replaced does nothing. And the page's turns while it is hidden: Chrome runs no animation frames then
 // and fires the page's own timers on whole seconds only (ten of 100 ms one after another took 9.2 s), a worker's as
 // they are due (1.0 s): the app's coroutines (a progressing notification's steps) must go on, woken on time.
-import { WebNotifications, platformImports } from "./platform.js";
+import { platformImports } from "./platform.js";
+import { WebNotifications } from "./notifications.js";
 
 const failures = [];
 let now = 0;

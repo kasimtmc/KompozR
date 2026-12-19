@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.notifications
 
 import android.Manifest
 import android.app.Notification
@@ -15,19 +15,21 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import dev.kompozr.KompozRuntime
 
 /**
- * The app's own notifications for KompozR's NotificationManager (kompoz-ui's notifications; kompoz-platform's
- * android::notifications its native side): the framework's NotificationManager with the app's channels, each
+ * The app's own notifications for KompozR's NotificationManager (kompoz-notifications, its android.rs the native
+ * side): the framework's NotificationManager with the app's channels, each
  * notification's buttons a broadcast to [Receiver] told back to the app ([nativeOnAction]), the notification itself
- * opening the app (its launch activity; KompozActivity tells the app it was clicked), progress bars, updates in place
+ * opening the app (its launch activity, whose intent KompozRuntime hands to [opened]), progress bars, updates in place
  * under the app's ids (only the first alerts), and the long jobs' foreground service ([JobService]). POST_NOTIFICATIONS
- * is the app's run-time permissions' ([KompozPermissions]: asked there on Android 13+).
+ * is the app's run-time permissions' (the core's KompozPermissions: asked there on Android 13+).
  *
- * What the app's manifest declares: POST_NOTIFICATIONS (Android 13+: without it nothing is shown), and for its long
- * jobs FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC (without them a job runs, shown by a plain notification,
- * and may be stopped with the app's process while the user is elsewhere). This module's manifest declares the
- * service and the receiver.
+ * (stage 20) This module's manifest (`:kompoz-notifications`, merged into the app's) declares the service, the
+ * receiver and the permissions: POST_NOTIFICATIONS (Android 13+: without it nothing is shown), and for the long jobs
+ * FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC. An app that runs no long job may take the service and those
+ * two out of its merged manifest (`tools:node="remove"`), so that Google Play doesn't ask it about foreground
+ * services.
  *
  * Texts cross JNI as UTF-8 byte arrays; a notification's buttons as one, `id \u0000 title \u0000 …`. A button pressed
  * with the app's UI closed starts KompozR for the process ([KompozRuntime.ensureStarted]) and goes to the app's
@@ -44,7 +46,7 @@ internal object KompozNotifications {
     /** The app's own small icon for its notifications: a drawable named by this meta-data of its application. */
     private const val ICON_META_DATA = "dev.kompozr.notification_icon"
 
-    // Flags of [notify] (kompoz-platform's android::notifications's).
+    // Flags of [notify] (kompoz-notifications' android.rs's).
     private const val ONGOING = 1
     private const val HAS_PROGRESS = 2
     private const val INDETERMINATE = 4
@@ -53,11 +55,14 @@ internal object KompozNotifications {
     private const val SHORT_SERVICE = 1
 
     private const val NO_PERMISSION = "kompoz: notifications need " +
-        "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" /> in the app's AndroidManifest.xml"
+        "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" /> (the :kompoz-notifications " +
+        "module declares it: was it taken out of the app's merged manifest?)"
 
     /** The native side is there (its natives registered): actions go to it at once. */
     @Volatile
     private var attachedToNative = false
+    /** Whether [opened] was handed to KompozRuntime. */
+    private var openedHeard = false
     /** Actions that came before (id, action). */
     private val waiting = ArrayList<Pair<Int, String>>()
 
@@ -70,12 +75,16 @@ internal object KompozNotifications {
     @JvmStatic external fun nativeOnAction(id: Int, action: ByteArray)
     @JvmStatic external fun nativeOnTimeout()
 
-    private fun context(): Context? = KompozContent.context
+    private fun context(): Context? = KompozRuntime.applicationContext
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-    /** The native side is there: what waited for it told. */
+    /** The native side is there: what waited for it told; the intents that open the app heard from now on. */
     @JvmStatic
     fun attached() {
+        if (!openedHeard) {
+            openedHeard = true
+            KompozRuntime.addOpenedHandler(::opened)
+        }
         val told = synchronized(waiting) {
             attachedToNative = true
             ArrayList(waiting).also { waiting.clear() }
@@ -92,7 +101,7 @@ internal object KompozNotifications {
         if (now) nativeOnAction(id, action.toByteArray())
     }
 
-    /** An intent that opened the app (KompozActivity's): one of a notification's, told. */
+    /** An intent that opened the app (KompozRuntime's handler): one of a notification's, told. */
     fun opened(intent: Intent?) {
         val id = intent?.takeIf { it.hasExtra(EXTRA_ID) }?.getIntExtra(EXTRA_ID, 0) ?: return
         intent.removeExtra(EXTRA_ID) // (told once: not again as the activity is made again)
@@ -269,7 +278,8 @@ internal object KompozNotifications {
         } catch (e: RuntimeException) { // (a SecurityException: the app's manifest lacks the permissions)
             Log.e(TAG, "kompoz: a long job's foreground service needs <uses-permission android:name=" +
                 "\"android.permission.FOREGROUND_SERVICE\" /> and <uses-permission android:name=" +
-                "\"android.permission.FOREGROUND_SERVICE_DATA_SYNC\" /> in the app's AndroidManifest.xml ($e); " +
+                "\"android.permission.FOREGROUND_SERVICE_DATA_SYNC\" /> (the :kompoz-notifications module declares " +
+                "them: were they taken out of the app's merged manifest? $e); " +
                 "the job runs without it")
             stopSelf()
         }

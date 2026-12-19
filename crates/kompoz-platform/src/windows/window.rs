@@ -1678,11 +1678,6 @@ impl PlatformCallbacks for Win32Callbacks {
         true
     }
 
-    /// Toasts, with the app's AppUserModelID.
-    fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
-        super::toasts::notifications()
-    }
-
     /// Opened by the shell.
     fn open_uri(&self, uri: &str) {
         if !sys::shell_open(uri) {
