@@ -1,7 +1,7 @@
 //! `cargo xtask components-list [--check]`: `docs/components.md` and `docs/components.tr.md`, the list of every
 //! composable, modifier and state function KompozR has, grouped as Compose groups them (runtime, ui, foundation,
 //! animation, material3, …, the libraries' crates), written from the Kotlin syntax's API index
-//! (`crates/kompoz-kotlin/src/index/generated.rs`, itself written from the sources by `cargo xtask kotlin-index` and
+//! (every crate's `kompoz-index/kotlin.txt` fragment, written from the sources by `cargo xtask kotlin-index` and
 //! checked in CI): the list can't name what isn't there or miss what is. `--check` (CI) fails when a committed file
 //! differs from what the index makes.
 //!
@@ -16,7 +16,6 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
-const INDEX: &str = "crates/kompoz-kotlin/src/index/generated.rs";
 const OUT_EN: &str = "docs/components.md";
 const OUT_TR: &str = "docs/components.tr.md";
 
@@ -184,8 +183,16 @@ const TR: Words = Words {
 };
 
 pub fn run(root: &Path, check: bool) -> Result<(), String> {
-    let index = fs::read_to_string(root.join(INDEX)).map_err(|e| format!("{INDEX}: {e}"))?;
-    let items = parse(&index)?;
+    let mut items = Vec::new();
+    for found in kompoz_api_index::discover::in_tree(root) {
+        if let Some(path) = found.fragment(kompoz_api_index::KOTLIN) {
+            let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            items.extend(parse(&text).map_err(|e| format!("{}: {e}", path.display()))?);
+        }
+    }
+    if items.is_empty() {
+        return Err("components-list: no Kotlin index fragments found (run `cargo xtask kotlin-index`)".into());
+    }
     let mut stale = Vec::new();
     for (path, words) in [(OUT_EN, &EN), (OUT_TR, &TR)] {
         let text = render(&items, words)?;
@@ -212,38 +219,31 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// The index's items (its `Item { … }` lines; the parameters after `params:` aren't read).
-fn parse(index: &str) -> Result<Vec<Item>, String> {
+/// A fragment's items (its `item` records, under its `crate` record; the other records aren't read).
+fn parse(fragment: &str) -> Result<Vec<Item>, String> {
+    let mut krate = None;
     let mut items = Vec::new();
-    for line in index.lines() {
-        let line = line.trim();
-        let Some(rest) = line.strip_prefix("Item { ") else { continue };
-        let head = rest.split(", params: ").next().unwrap_or_default();
-        let field = |name: &str| -> Option<String> {
-            let start = head.find(&format!("{name}: "))? + name.len() + 2;
-            let value = &head[start..];
-            if let Some(quoted) = value.strip_prefix('"') {
-                Some(quoted[..quoted.find('"')?].to_string())
-            } else {
-                Some(value.split(',').next()?.trim().to_string())
+    for line in fragment.lines().filter(|l| kompoz_api_index::is_record(l)) {
+        let fields: Vec<String> =
+            kompoz_api_index::fields(line).map(|f| kompoz_api_index::unescape(f).into_owned()).collect();
+        match fields.first().map(String::as_str) {
+            Some("crate") => krate = fields.get(1).cloned(),
+            Some("item") => {
+                let [_, kotlin, _rust, kind, module, owner, _via, _receiver, _ret, flags] = fields.as_slice() else {
+                    return Err(format!("an item record not understood: {line}"));
+                };
+                let krate = krate.clone().ok_or("an item before the crate record")?;
+                items.push(Item {
+                    kotlin: kotlin.clone(),
+                    kind: kind.clone(),
+                    krate,
+                    module: module.clone(),
+                    owner: owner.clone(),
+                    kompozable: flags.split('|').any(|f| f == "KOMPOZABLE"),
+                });
             }
-        };
-        let flags = line.rsplit(", flags: ").next().unwrap_or_default();
-        let item = (|| {
-            Some(Item {
-                kotlin: field("kotlin")?,
-                kind: field("kind")?.trim_start_matches("Kind::").to_string(),
-                krate: field("krate")?,
-                module: field("module")?,
-                owner: field("owner")?,
-                kompozable: flags.contains("flags::KOMPOZABLE"),
-            })
-        })()
-        .ok_or_else(|| format!("{INDEX}: an item line not understood: {line}"))?;
-        items.push(item);
-    }
-    if items.is_empty() {
-        return Err(format!("{INDEX}: no items"));
+            _ => {}
+        }
     }
     Ok(items)
 }

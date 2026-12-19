@@ -252,8 +252,9 @@ macro_rules! linked_section {
                 }
                 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
                 {
+                    let prefix: &str = $wasm;
                     // SAFETY: the exports of this prefix are this registry's slots.
-                    return unsafe { $crate::linked::exported_entries::<$T>($wasm) };
+                    return unsafe { $crate::linked::exported_entries::<$T>(prefix) };
                 }
                 ::std::vec::Vec::new()
             }
