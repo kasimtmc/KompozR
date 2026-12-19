@@ -51,6 +51,9 @@ pub struct Pick {
 pub struct Table {
     pub libraries: Vec<Library>,
     pub picks: Vec<Pick>,
+    /// The names the packages' catalogs have that no crate's prelude has as an item (a method's, a variant's, a
+    /// private module's): never the prelude's.
+    pub nones: Vec<String>,
 }
 
 impl Table {
@@ -71,7 +74,8 @@ impl Table {
                 ["pick", name, krate, path] => {
                     t.picks.push(Pick { name: name.to_string(), krate: krate.to_string(), path: path.to_string() })
                 }
-                _ => return Err(format!("{TABLE}:{}: neither `library …` nor `pick …`: {line}", n + 1)),
+                ["none", name] => t.nones.push(name.to_string()),
+                _ => return Err(format!("{TABLE}:{}: neither `library …`, `pick …` nor `none …`: {line}", n + 1)),
             }
         }
         let mut seen = BTreeSet::new();
@@ -81,9 +85,9 @@ impl Table {
             }
         }
         let mut names = BTreeSet::new();
-        for p in &t.picks {
-            if !names.insert(&p.name) {
-                return Err(format!("{TABLE}: `{}` is picked twice", p.name));
+        for n in t.picks.iter().map(|p| &p.name).chain(&t.nones) {
+            if !names.insert(n) {
+                return Err(format!("{TABLE}: `{n}` is picked twice"));
             }
         }
         Ok(t)
@@ -94,9 +98,57 @@ impl Table {
     }
 }
 
+/// The key combinations of the umbrella's features besides each one alone, the core alone and all of them: those
+/// the prelude's check and `cargo xtask features` take (the template's set is `kompoz new`'s app's).
+pub const KEY_COMBINATIONS: &[&[&str]] = &[
+    &["material3", "icons"],
+    &["media", "media-streaming", "media-control"],
+    // (the template's)
+    &["material3"],
+    &["material3", "material3-adaptive", "navigation", "icons-outlined"],
+];
+
 /// The features of the umbrella's manifest (`[features]`'s keys).
 fn manifest_features(manifest: &str) -> BTreeSet<String> {
-    section(manifest, "features").filter_map(|l| l.split_once('=').map(|(k, _)| k.trim().to_string())).collect()
+    manifest_feature_map(manifest).into_keys().collect()
+}
+
+/// The umbrella's features and what each enables (`[features]`: `media = ["dep:kompoz-media", "video"]`), an array
+/// over several lines too.
+pub fn manifest_feature_map(manifest: &str) -> BTreeMap<String, Vec<String>> {
+    let mut out = BTreeMap::new();
+    let mut current: Option<(String, String)> = None;
+    for line in section(manifest, "features") {
+        let line = line.split(" #").next().unwrap_or(line);
+        let (key, rest) = match current.take() {
+            Some((k, acc)) => (k, acc + line),
+            None => match line.split_once('=') {
+                Some((k, v)) => (k.trim().to_string(), v.trim().to_string()),
+                None => continue,
+            },
+        };
+        if rest.contains(']') {
+            let items = rest.trim_start_matches('[').split(']').next().unwrap_or("");
+            let items = items.split(',').map(|s| s.trim().trim_matches('"').to_string()).filter(|s| !s.is_empty());
+            out.insert(key, items.collect());
+        } else {
+            current = Some((key, rest));
+        }
+    }
+    out
+}
+
+/// The features `enabled` turn on: themselves and those they enable (not a dependency's: `dep:…`, `crate/feature`).
+pub fn closure<'a>(map: &'a BTreeMap<String, Vec<String>>, enabled: &[&str]) -> BTreeSet<&'a str> {
+    let mut out = BTreeSet::new();
+    let mut todo: Vec<String> = enabled.iter().map(|f| f.to_string()).collect();
+    while let Some(f) = todo.pop() {
+        let Some((key, implied)) = map.get_key_value(&f) else { continue };
+        if out.insert(key.as_str()) {
+            todo.extend(implied.iter().filter(|i| !i.contains(':') && !i.contains('/')).cloned());
+        }
+    }
+    out
 }
 
 /// The `kompoz-*` dependencies of the umbrella's manifest, as crate names.
@@ -127,6 +179,7 @@ pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Ve
     let read = |p: &str| fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
     let table = Table::parse(&read(TABLE)?)?;
     let manifest = read(UMBRELLA_MANIFEST)?;
+    let feature_map = manifest_feature_map(&manifest);
     let features = manifest_features(&manifest);
     let deps = manifest_crates(&manifest);
     let listed: BTreeSet<String> = table.libraries.iter().flat_map(|l| l.crates.iter().cloned()).collect();
@@ -138,7 +191,7 @@ pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Ve
     }
     let gated = |l: &Library| l.feature.as_ref().is_some_and(|f| features.contains(f));
     let lib = read(UMBRELLA_LIB)?;
-    check_prelude(&table, &lib, packages, &features)?;
+    check_prelude(&table, &lib, packages, &feature_map)?;
     Ok(vec![
         (UMBRELLA_INDEX.to_string(), render_umbrella(&table, packages, &gated)),
         (PRELUDE_PICKS.to_string(), render_picks(&table, &gated)),
@@ -187,11 +240,11 @@ fn render_picks(table: &Table, gated: &dyn Fn(&Library) -> bool) -> String {
         let path = format!("{}::{}", p.krate, p.path);
         match table.library_of(&p.krate).filter(|l| gated(l)).and_then(|l| l.feature.as_ref()) {
             Some(f) => {
-                let _ = writeln!(out, "#[cfg(feature = \"{f}\")]\npub use {path};");
-                let _ = writeln!(out, "#[cfg(not(feature = \"{f}\"))]\npub use crate::__unavailable::{};", p.name);
+                let _ = writeln!(out, "#[cfg(feature = \"{f}\")]\n#[allow(deprecated)]\npub use {path};");
+                let _ = writeln!(out, "#[cfg(not(feature = \"{f}\"))]\n#[allow(deprecated)]\npub use crate::__unavailable::{};", p.name);
             }
             None => {
-                let _ = writeln!(out, "pub use {path};");
+                let _ = writeln!(out, "#[allow(deprecated)]\npub use {path};");
             }
         }
     }
@@ -370,6 +423,9 @@ fn meanings(
         let gated_on = feature.as_deref().is_none_or(|f| enabled.contains(f) || !gated.contains(f));
         out.insert(p.name.clone(), if gated_on { Meaning::One(p.krate.clone()) } else { Meaning::Absent });
     }
+    for n in &table.nones {
+        out.insert(n.clone(), Meaning::Absent);
+    }
     out
 }
 
@@ -378,8 +434,10 @@ fn check_prelude(
     table: &Table,
     lib: &str,
     packages: &BTreeSet<(String, String)>,
-    features: &BTreeSet<String>,
+    feature_map: &BTreeMap<String, Vec<String>>,
 ) -> Result<(), String> {
+    let features: BTreeSet<String> = feature_map.keys().cloned().collect();
+    let features = &features;
     let uses = prelude_uses(lib)?;
     let mut by_crate: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     let mut by_name: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
@@ -398,6 +456,14 @@ fn check_prelude(
         }
         if uses.iter().any(|(_, n, _)| n.as_deref() == Some(p.name.as_str())) {
             errors.push(format!("{UMBRELLA_LIB}: `{}` is the table's pick: no `use` of it by hand", p.name));
+        }
+    }
+    for n in &table.nones {
+        if by_name.get(n.as_str()).is_none_or(|c| c.len() < 2) {
+            errors.push(format!("{TABLE}: `{n}` isn't a name of several crates' packages: no `none` needed"));
+        }
+        if uses.iter().any(|(_, u, _)| u.as_deref() == Some(n.as_str())) {
+            errors.push(format!("{UMBRELLA_LIB}: `{n}` is the table's `none`, but the prelude uses it"));
         }
     }
     // (a name several crates' packages have, taken by hand: the table's to pick)
@@ -428,10 +494,13 @@ fn check_prelude(
     // (enabling a feature only adds names: each key combination against all of them)
     let gated: Vec<&str> =
         table.libraries.iter().filter_map(|l| l.feature.as_deref()).filter(|f| features.contains(*f)).collect();
-    let all: BTreeSet<&str> = gated.iter().copied().collect();
+    let every: Vec<&str> = feature_map.keys().map(String::as_str).collect();
+    let all = closure(feature_map, &every);
     let full = meanings(table, &uses, &by_crate, features, &all);
+    // (a feature with those it enables: `material3-adaptive` has material3's names)
     let mut combinations: Vec<BTreeSet<&str>> = vec![BTreeSet::new()];
-    combinations.extend(gated.iter().map(|f| BTreeSet::from([*f])));
+    combinations.extend(gated.iter().map(|f| closure(feature_map, &[f])));
+    combinations.extend(KEY_COMBINATIONS.iter().map(|c| closure(feature_map, c)));
     for c in &combinations {
         for (name, m) in meanings(table, &uses, &by_crate, features, c) {
             let in_full = full.get(&name).cloned().unwrap_or(Meaning::Absent);
@@ -478,6 +547,12 @@ mod tests {
         let m = "[package]\nname = \"kompoz\"\n[features]\n# x\ntest = [\"dep:kompoz-test\"]\nmedia = []\n\
                  [dependencies]\nkompoz-ui = { path = \"../kompoz-ui\" }\nsyn = \"1\"\n";
         assert_eq!(manifest_features(m), BTreeSet::from(["test".to_string(), "media".to_string()]));
+        let m = "[features]\nfull = [\n    \"a\", \"b\",\n    \"c\",\n]\na = [\"dep:x\", \"b\"] # (a note)\nb = [\"x/y\"]\nc = []\n";
+        let map = manifest_feature_map(m);
+        assert_eq!(map["full"], ["a", "b", "c"]);
+        assert_eq!(map["a"], ["dep:x", "b"]);
+        assert_eq!(closure(&map, &["a"]), BTreeSet::from(["a", "b"]));
+        assert_eq!(closure(&map, &["full"]).len(), 4);
         assert_eq!(manifest_crates(m), BTreeSet::from(["kompoz_ui".to_string()]));
     }
 
@@ -489,8 +564,8 @@ mod tests {
         assert!(!render_markers(&t, &none).contains("macro_rules!"));
         let material = |l: &Library| l.name == "material3";
         let picks = render_picks(&t, &material);
-        assert!(picks.contains("#[cfg(feature = \"material3\")]\npub use kompoz_material3::Surface;"));
-        assert!(picks.contains("#[cfg(not(feature = \"material3\"))]\npub use crate::__unavailable::Surface;"));
+        assert!(picks.contains("#[cfg(feature = \"material3\")]\n#[allow(deprecated)]\npub use kompoz_material3::Surface;"));
+        assert!(picks.contains("#[cfg(not(feature = \"material3\"))]\n#[allow(deprecated)]\npub use crate::__unavailable::Surface;"));
         let markers = render_markers(&t, &material);
         assert!(markers.contains("macro_rules! __kompoz_feature_material3"));
         assert!(markers.contains("needs the `material3` library (feature `material3` of `kompoz`)"));
@@ -514,7 +589,7 @@ mod tests {
             ("Canvas", "kompoz_ui"),
             ("Canvas", "kompoz_foundation"),
         ]);
-        let features = BTreeSet::from(["material3".to_string(), "media".to_string()]);
+        let features = BTreeMap::from([("material3".to_string(), vec![]), ("media".to_string(), vec![])]);
         let good = "pub mod prelude {\n pub use kompoz_foundation::*;\n #[cfg(feature = \"material3\")] pub use kompoz_material3::*;\n \
                     #[cfg(feature = \"media\")] pub use kompoz_media_engine::*;\n pub use kompoz_ui::Canvas;\n}\n";
         // (`Canvas` by hand where foundation has one too)
@@ -530,6 +605,11 @@ mod tests {
         let e = check_prelude(&unpicked, &good, &p, &features).unwrap_err();
         assert!(e.contains("the prelude's `Surface` is One(\"kompoz_foundation\")"), "{e}");
         // (with nothing gated, every combination is the full one)
-        check_prelude(&unpicked, &good, &p, &BTreeSet::new()).unwrap();
+        check_prelude(&unpicked, &good, &p, &BTreeMap::new()).unwrap();
+        // (a `none`: no prelude's item)
+        let none = Table::parse(&format!("{TABLE_TEXT}none Canvas\n")).unwrap();
+        check_prelude(&none, &good, &p, &features).unwrap();
+        let none = Table::parse(&format!("{TABLE_TEXT}none Box\n")).unwrap();
+        assert!(check_prelude(&none, &good, &p, &features).unwrap_err().contains("no `none` needed"));
     }
 }
