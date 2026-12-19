@@ -1,4 +1,4 @@
-//! kompoz-platform's build: on macOS, `src/macos/exception.m` — the catch of Objective-C exceptions before they
+//! kompoz-platform-sys's build: on macOS, `src/macos/exception.m` — the catch of Objective-C exceptions before they
 //! reach Rust (macos/exception.rs; Rust can't catch them itself) — compiled into the crate with the `cc` crate.
 //!
 //! On an Apple host (any real macOS build: `cargo build`, `cargo test`, an app's) it must compile, and a failure
@@ -11,8 +11,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/macos/exception.m");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    // (the platforms only: without the `platform` feature the crate is its `build` module, with no macos module)
-    if target_os != "macos" || std::env::var_os("CARGO_FEATURE_PLATFORM").is_none() {
+    if target_os != "macos" {
         return;
     }
     let mut build = cc::Build::new();

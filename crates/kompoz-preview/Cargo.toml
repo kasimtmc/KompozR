@@ -13,12 +13,10 @@ workspace = true
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-macros = { path = "../kompoz-macros" }
+# (the linked section the previews are gathered in: kompoz-platform-sys's linked registries)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-ui = { path = "../kompoz-ui" }
-
-# (the web has no sections a module reads: the page's glue lists the previews' exports)
-[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-kompoz-web = { path = "../kompoz-web" }
 
 [dev-dependencies]
 # (previews of another crate: the registry gathers several crates' sections)

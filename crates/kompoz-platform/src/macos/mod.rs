@@ -40,7 +40,8 @@ mod camera;
 mod clipboard;
 mod desktop;
 mod display_link;
-pub mod exception;
+// (kompoz-platform-sys's, as `sys` is: the KompozR libraries' macOS backends use them too)
+pub use kompoz_platform_sys::macos::exception;
 pub mod file_dialog;
 pub mod haptics;
 mod images;
@@ -58,7 +59,7 @@ pub(crate) mod shell;
 mod software_choice;
 mod sound_output;
 mod storage_volumes;
-mod sys;
+use kompoz_platform_sys::macos::sys;
 mod text_input;
 mod tray;
 mod types;
@@ -131,6 +132,11 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     crate::image_loader::set_fallback_decoder(Some(images::decode));
     // (The fields' Control-Command-Space: AppKit's character palette, as Compose Desktop's showCharacterPalette.)
     kompoz_ui::platform::set_character_palette(Some(character_palette));
+    // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
+    // platform's own services, before the first window: kompoz_platform_sys::library)
+    kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
+        kompoz_platform_sys::library::PlatformKind::MacOs,
+    ));
     let root = content.core(MacWindow::new(&shared, app_id), config);
     let make = {
         let shared = shared.clone();
@@ -147,6 +153,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     });
     if !looping.windows.borrow_mut().start() {
         webview::uninstall();
+        kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::MacOs);
         kompoz_ui::platform::set_character_palette(None);
         shared.close();
         return Some(ExitCode::FAILURE);
@@ -170,6 +177,7 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     looping.end();
     drop(looping); // (the windows and their devices before the platform)
     webview::uninstall();
+    kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::MacOs);
     kompoz_ui::platform::set_character_palette(None);
     shared.close();
     Some(ExitCode::SUCCESS)

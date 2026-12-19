@@ -102,6 +102,27 @@ id = "com.example.notes"
 
 and give it to the app as the getting-started programs (part 1) do: `App::new("Hello").id(kompoz::app_id!())`. The macro reads that id at compile time (without one, the package's name), so the running app and its packages (part 13) say the same id, and the desktop finds the app's name and icon for its windows. At run time `FLATPAK_ID` (in a Flatpak's sandbox), then `KOMPOZ_APP_ID` (a launcher's or a test's), then the app's own id, then the program's name decide it; `kompoz::platform::system::app_id()` reads the result.
 
+## KompozR libraries and their installers
+
+Some KompozR libraries carry their own platform parts — mpv's player, the system's media controls, and as stage 20
+goes on the media engine, the WebView and the system services — and install them as the platform starts (on Android
+also registering their natives as the app's library loads). The core doesn't name them: a library registers itself
+by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
+the library's rank, then its name), each once.
+
+An app on the umbrella `kompoz` crate writes nothing: the umbrella links the libraries it offers. An app that depends
+on the crates directly links the libraries it added once, in `main.rs` (or its Android library's `lib.rs`), by name —
+a library the program never names wouldn't be linked, and its installers wouldn't run:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_mpv);
+```
+
+Where a program can't be linked that way (a static library handed to another linker) or in a test, register one
+explicitly: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. A library's own crate writes `library!` once at its
+root, with the hooks it needs (`kompoz_platform_sys::library`: `on_register` once per process, `on_jni_load` on
+Android, `on_start` and `on_stop` per platform start); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
+
 ## A single instance
 
 An app that should run once — an editor, a player, an app opened by links — asks for it as it starts: `App::new("Editor").single_instance(true)`, or `application(singleInstance = true)` in Kotlin's syntax. Launched again while it runs, the new process hands its command line, the directory it was started in and its activation token to the running one and ends (exit code 0) before it opens a window. The running app brings its window to the front (the launch's token makes that allowed: Wayland's xdg-activation, X11's startup notification, Windows' `AllowSetForegroundWindow`), opens an address among the arguments as a deep link (part 8), and gives the launch to its `SecondInstanceHandler`s: `args` (the program first), `cwd`, `activationToken`.

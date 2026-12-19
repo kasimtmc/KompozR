@@ -23,7 +23,8 @@
 //! same density, `KOMPOZ_SYSTEM_INSETS=0`, `KOMPOZ_SYSTEM_PALETTE=0` and `KOMPOZ_SYSTEM_DEVICES=0` leave out the
 //! system's insets, palettes and input devices (a pointer, a keyboard, a microphone, a camera).
 //!
-//! Our own JNI and NDK bindings (`jni`, `ndk`: no crates; text crosses as UTF-8 `byte[]`). What comes in later
+//! Our own JNI and NDK bindings (`jni`, `ndk`: no crates; text crosses as UTF-8 `byte[]`; kompoz-platform-sys's, as
+//! the process's VM, the log and the natives' guard are). What comes in later
 //! packages, each with a Kotlin class of its own beside KompozActivity and KompozView: the input methods, stylus
 //! and the full input (KompozIme), accessibility (KompozAccessibility: a node provider over virtual views, from the
 //! shared semantics snapshot), autofill (KompozAutofill), content capture and translation (KompozContentCapture),
@@ -79,10 +80,9 @@ mod delegate;
 mod external_surface;
 #[cfg(target_os = "android")]
 mod files;
-// (also on the host's tests: its own, against a stand-in JNIEnv)
-#[cfg(any(target_os = "android", test))]
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-pub mod jni;
+// (kompoz-platform-sys's: the KompozR libraries' Android backends use the same JNI binding and NDK functions)
+#[cfg(target_os = "android")]
+pub use kompoz_platform_sys::android::jni;
 #[cfg(target_os = "android")]
 mod media3_sound;
 #[cfg(target_os = "android")]
@@ -98,7 +98,7 @@ mod mediacodec;
 #[cfg(target_os = "android")]
 mod natives;
 #[cfg(target_os = "android")]
-pub(crate) mod ndk;
+pub use kompoz_platform_sys::android::ndk;
 #[cfg(target_os = "android")]
 pub(crate) mod network;
 #[cfg(target_os = "android")]
@@ -138,36 +138,9 @@ impl AndroidApp {
     }
 }
 
-/// A line into logcat (tag "kompoz", info).
+/// The log into logcat (tag "kompoz") and media tracing (`KOMPOZ_MEDIA_TRACE=1`): kompoz-platform-sys's.
 #[cfg(target_os = "android")]
-pub(crate) fn log_line(message: &str) {
-    ndk::log_write(ndk::ANDROID_LOG_INFO, c"kompoz", message);
-}
-
-/// `KOMPOZ_MEDIA_TRACE=1` (its option file, `kompoz-media-trace`, in the app's files): what the media do and when,
-/// told into logcat.
-#[cfg(target_os = "android")]
-static MEDIA_TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Media tracing on or off (as the app is made, from its option).
-#[cfg(target_os = "android")]
-pub(crate) fn set_media_trace(on: bool) {
-    MEDIA_TRACE.store(on, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// A line of media tracing into logcat (tag "kompoz"), with `KOMPOZ_MEDIA_TRACE=1` only.
-#[cfg(target_os = "android")]
-pub(crate) fn media_trace(message: impl FnOnce() -> String) {
-    if MEDIA_TRACE.load(std::sync::atomic::Ordering::Relaxed) {
-        log_line(&message());
-    }
-}
-
-/// An error into logcat (tag "kompoz", error).
-#[cfg(target_os = "android")]
-pub(crate) fn log_error(message: &str) {
-    ndk::log_write(ndk::ANDROID_LOG_ERROR, c"kompoz", message);
-}
+pub(crate) use kompoz_platform_sys::android::{log_error, log_line, media_trace, set_media_trace};
 
 /// The app's entry on Android, as `fn main` is elsewhere: `JNI_OnLoad` for the app's library (a `cdylib`), which
 /// registers KompozR's natives and makes `$app` showing `$content` each time the activity is created (both

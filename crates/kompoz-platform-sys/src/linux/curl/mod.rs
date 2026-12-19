@@ -1,6 +1,6 @@
 //! http(s) downloads on Linux through libcurl, loaded at run time (where it isn't installed, URLs
 //! don't load): what the image loader fetches URLs with ([`http_get`], its client until
-//! [`set_http_client`](crate::image_loader::set_http_client) says otherwise). Redirects followed, 30 seconds at most,
+//! [`set_http_client`](crate::http::set_http_client) says otherwise). Redirects followed, 30 seconds at most,
 //! a body only from a 2xx response, a download given up as the app quits. Its FFI is the `ffi` module's.
 
 mod ffi;
@@ -21,13 +21,13 @@ pub fn get(url: &str, cancelled: fn() -> bool) -> Result<Response, String> {
 }
 
 /// The image loader's HTTP client: the body of a 2xx response to a GET of `url`, given up as the
-/// app quits ([`stopping`](crate::image_loader::stopping)); none if it failed (logged when there is no libcurl).
+/// app quits ([`stopping`](crate::http::stopping)); none if it failed (logged when there is no libcurl).
 pub fn http_get(url: &str) -> Option<Vec<u8>> {
     if let Err(why) = load() {
         crate::system::log(&format!("kompoz: no HTTP client (libcurl was not found: {why}): {url}"));
         return None;
     }
-    let response = get(url, crate::image_loader::stopping).ok()?;
+    let response = get(url, crate::http::stopping).ok()?;
     (response.status / 100 == 2).then_some(response.body)
 }
 
@@ -46,5 +46,5 @@ pub fn request(
         Some(b) => format!("{a}-{b}"),
         None => format!("{a}-"),
     });
-    ffi::request(url, headers, range.as_deref(), limit, 60, crate::image_loader::stopping)
+    ffi::request(url, headers, range.as_deref(), limit, 60, crate::http::stopping)
 }

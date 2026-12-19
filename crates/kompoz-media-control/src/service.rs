@@ -43,7 +43,8 @@ pub fn set_media_control_backend(backend: Option<Arc<dyn MediaControlBackend>>) 
     *BACKEND.write().unwrap_or_else(|e| e.into_inner()) = backend;
 }
 
-/// The app's id and name (the platform's, as it starts: `App::id`, `App::new`'s title): what
+/// The app's id and name (the platform's, as it starts: `App::id`, `App::new`'s title — this library's start hook
+/// sets them, kompoz_platform_sys::library): what
 /// [`MediaControlService::configure`]'s defaults are made of (Nucleus's `NucleusApp.appId` and `appName`).
 pub fn set_app_identity(id: impl Into<String>, name: impl Into<String>) {
     *IDENTITY.write().unwrap_or_else(|e| e.into_inner()) = Some(Identity { id: id.into(), name: name.into() });

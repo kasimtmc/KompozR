@@ -16,30 +16,11 @@ use super::{AndroidApp, log_error, log_line};
 use crate::unix::sys;
 use std::ffi::{CStr, c_int, c_void};
 use std::os::fd::BorrowedFd;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
-/// `f`, a panic in it caught (`what` names the entry in the log): the app let go and its activity finished, and
-/// `fallback` returned to the caller.
-pub(super) fn guard<R>(what: &str, fallback: R, f: impl FnOnce() -> R) -> R {
-    match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(r) => r,
-        Err(_) => {
-            log_error(&format!("kompoz: a panic in {what}: the app ends"));
-            let _ = catch_unwind(app::failed);
-            fallback
-        }
-    }
-}
-
-/// The env of a native call.
-///
-/// # Safety
-/// `env` must be the `JNIEnv *` the VM passed to the native method being run.
-pub(super) unsafe fn env<'a>(env: *mut JNIEnv) -> Env<'a> {
-    // SAFETY: (the caller's) the current call's env.
-    unsafe { Env::from_raw(env) }
-}
+/// What every native entry runs in (a panic caught, logged, the app let go: `app::failed`, set as the library loads)
+/// and a native call's env: kompoz-platform-sys's, the libraries' natives run in the same.
+pub(super) use kompoz_platform_sys::android::{env, guard};
 
 /// A path Java passed as UTF-8 bytes (none: null or empty).
 fn path(env: &Env<'_>, bytes: JObject) -> Option<PathBuf> {
@@ -58,6 +39,7 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         // (the thread loading the library is Android's UI thread: the one states are read on without the lock, made
         // it before the app's code runs — its process hook, its services, its activity)
         kompoz_runtime::set_ui_thread();
+        kompoz_platform_sys::android::set_panic_handler(app::failed);
         crate::system::set_log_sink(Some(log_line));
         std::panic::set_hook(Box::new(|info| {
             log_error(&format!("kompoz: {info}\n{}", std::backtrace::Backtrace::force_capture()));
@@ -111,6 +93,9 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         super::notifications::load(&env);
         // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)
         super::external_surface::load(&env);
+        // (stage 20: the KompozR libraries: their register hooks, then each one's natives — its own Kotlin classes
+        // found from this thread, whose class loader is the app's: kompoz_platform_sys::library)
+        kompoz_platform_sys::library::load_libraries_jni(env.raw().cast());
         JNI_VERSION_1_6
     })
 }

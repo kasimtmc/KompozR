@@ -43,17 +43,17 @@ impl JObject {
         self.0.is_null()
     }
 
-    /// The reference itself, for the NDK's functions that take one (in this crate's FFI modules).
-    pub(super) fn raw(self) -> jobject {
+    /// The reference itself, for the NDK's functions that take one (in the platforms' and libraries' FFI modules).
+    pub fn raw(self) -> jobject {
         self.0
     }
 
-    /// A reference held elsewhere in this crate, as its raw value went round (an external surface's global reference
-    /// to its `Surface`, handed to the video engine through kompoz-media-engine).
+    /// A reference held elsewhere, as its raw value went round (an external surface's global reference to its
+    /// `Surface`, handed to the video engine through kompoz-media-engine).
     ///
     /// # Safety
     /// `raw` is a live JNI reference (a global one, valid on any thread) for as long as the object is used.
-    pub(super) unsafe fn from_held(raw: jobject) -> JObject {
+    pub unsafe fn from_held(raw: jobject) -> JObject {
         JObject(raw)
     }
 }

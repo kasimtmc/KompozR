@@ -102,6 +102,28 @@ id = "com.example.notes"
 
 ve uygulamaya, başlarken programlarının (1. bölüm) yaptığı gibi verin: `App::new("Hello").id(kompoz::app_id!())`. Makro bu kimliği derleme sırasında okur (yoksa paketin adını); böylece çalışan uygulama ve paketleri (13. bölüm) aynı kimliği söyler, masaüstü de uygulamanın pencereleri için adını ve simgesini bulur. Çalışırken sırasıyla `FLATPAK_ID` (bir Flatpak'in korumalı alanında), `KOMPOZ_APP_ID` (bir başlatıcınınki ya da bir sınamanınki), uygulamanın kendi kimliği ve programın adı belirler; sonucu `kompoz::platform::system::app_id()` okur.
 
+## KompozR kütüphaneleri ve kurucuları
+
+Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oynatıcısı, sistemin medya denetimleri; 20. aşama
+ilerledikçe medya motoru, WebView ve sistem servisleri — ve onları platform başlarken kurar (Android'de ayrıca
+uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek onların adını anmaz: bir kütüphane
+programda bulunmakla kendini kaydeder; her platform, her kütüphanenin kurucularını aynı noktalarda, belirli bir
+sırayla (kütüphanenin sırası, sonra adı) ve her birini bir kez çalıştırır.
+
+Şemsiye `kompoz` paketini kullanan uygulama hiçbir şey yazmaz: şemsiye sunduğu kütüphaneleri bağlar. Paketlere
+doğrudan bağımlı olan uygulama eklediği kütüphaneleri `main.rs`'te (ya da Android kütüphanesinin `lib.rs`'inde) bir
+kez adlarıyla bağlar — programın hiç anmadığı bir kütüphane bağlanmaz, kurucuları da çalışmaz:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_mpv);
+```
+
+Program böyle bağlanamıyorsa (başka bir bağlayıcıya verilen statik kütüphane) ya da bir sınamada, kütüphaneyi açıkça
+kaydedin: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. Kütüphanenin kendi paketi kökünde bir kez `library!`
+yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir kez `on_register`, Android'de
+`on_jni_load`, her platform başlangıcında `on_start` ve `on_stop`); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
+kütüphaneleri günlüğe yazar.
+
 ## Tek örnek
 
 Bir kez çalışması gereken bir uygulama (bir düzenleyici, bir oynatıcı, bağlantılarla açılan bir uygulama) bunu başlarken ister: `App::new("Düzenleyici").single_instance(true)`, Kotlin sözdiziminde `application(singleInstance = true)`. Çalışırken yeniden başlatılınca yeni süreç komut satırını, başlatıldığı dizini ve etkinleştirme jetonunu çalışana verir ve pencere açmadan biter (çıkış kodu 0). Çalışan uygulama penceresini öne getirir (bunu başlatmanın jetonu izinli kılar: Wayland'in xdg-activation'ı, X11'in başlatma bildirimi, Windows'un `AllowSetForegroundWindow`'u), argümanlardaki bir adresi derin bağlantı olarak açar (8. bölüm) ve başlatmayı `SecondInstanceHandler`'larına verir: `args` (önce programın adı), `cwd`, `activationToken`.

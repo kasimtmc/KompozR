@@ -107,6 +107,11 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     crate::linux::storage_volumes::install();
     // (stage 19: the file manager and handlers with their answer, folders watched)
     crate::linux::shell::install();
+    // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
+    // platform's own services, before the first window: kompoz_platform_sys::library)
+    kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
+        kompoz_platform_sys::library::PlatformKind::X11,
+    ));
     let root = content.core(X11Window::new(&x11, app_id), config);
     let make = {
         let x11 = x11.clone();
@@ -114,10 +119,12 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     };
     let mut windows = AppWindows::new(root, make);
     if !windows.start() {
+        kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::X11);
         return Some(ExitCode::FAILURE);
     }
     run_loop(&mut windows, &x11);
     drop(windows); // (the windows and their devices before the connection)
+    kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::X11);
     Some(ExitCode::SUCCESS)
 }
 

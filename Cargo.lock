@@ -1070,6 +1070,7 @@ name = "kompoz-media-control"
 version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
+ "kompoz-platform-sys",
  "kompoz-runtime",
 ]
 
@@ -1195,6 +1196,7 @@ dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
@@ -1269,7 +1271,6 @@ name = "kompoz-platform"
 version = "0.3.0"
 dependencies = [
  "block2",
- "cc",
  "dispatch2",
  "kompoz-coroutines",
  "kompoz-filekit",
@@ -1284,6 +1285,7 @@ dependencies = [
  "kompoz-media-player",
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
+ "kompoz-platform-sys",
  "kompoz-preview",
  "kompoz-runtime",
  "kompoz-test",
@@ -1306,17 +1308,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-platform-sys"
+version = "0.3.0"
+dependencies = [
+ "cc",
+ "dispatch2",
+ "kompoz-platform-sys-fixture",
+ "kompoz-runtime",
+ "kompoz-web",
+ "libc",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
+name = "kompoz-platform-sys-fixture"
+version = "0.3.0"
+dependencies = [
+ "kompoz-platform-sys",
+]
+
+[[package]]
 name = "kompoz-preview"
 version = "0.3.0"
 dependencies = [
  "kompoz-foundation",
  "kompoz-graphics",
  "kompoz-macros",
+ "kompoz-platform-sys",
  "kompoz-preview-fixture",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
- "kompoz-web",
 ]
 
 [[package]]

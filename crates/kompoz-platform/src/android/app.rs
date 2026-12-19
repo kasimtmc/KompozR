@@ -58,8 +58,9 @@ kompoz_runtime::tls::thread_local! {
 /// ignored.
 static GENERATION: AtomicUsize = AtomicUsize::new(0);
 
-/// The process's VM (JNI_OnLoad's) and the app's entry (`android_app!`'s).
-pub(super) static VM: std::sync::OnceLock<Vm> = std::sync::OnceLock::new();
+/// The process's VM (JNI_OnLoad's: kompoz-platform-sys's, the libraries' backends use it too) and the app's entry
+/// (`android_app!`'s).
+pub(super) use kompoz_platform_sys::android::VM;
 pub(super) static ENTRY: std::sync::OnceLock<fn() -> AndroidApp> = std::sync::OnceLock::new();
 
 /// What `nativeCreate` is given.

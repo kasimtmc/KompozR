@@ -21,7 +21,7 @@ impl Waker {
         let _ = sys::eventfd_write(self.0.as_fd(), 1);
     }
 
-    /// As the host's waker ([`PlatformCallbacks::waker`](kompoz_ui::platform::PlatformCallbacks::waker)).
+    /// As a waker function (the host's: kompoz-ui's `PlatformCallbacks::waker`).
     pub fn as_fn(&self) -> Arc<dyn Fn() + Send + Sync> {
         let waker = self.clone();
         Arc::new(move || waker.wake())

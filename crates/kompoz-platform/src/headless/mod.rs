@@ -648,12 +648,20 @@ pub fn run_headless(config: &AppConfig, content: AppContent) -> ExitCode {
     crate::macos::shell::install_files();
     #[cfg(windows)]
     crate::windows::shell::install_files();
+    // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
+    // platform's own services, before the first window: kompoz_platform_sys::library)
+    kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::new(
+        kompoz_platform_sys::library::PlatformKind::Headless,
+    ));
     let platform = HeadlessPlatform::new();
     let queue = platform.queue();
     let mut windows = headless_windows(platform, config, &content);
     if !windows.start() {
+        kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Headless);
         return ExitCode::FAILURE;
     }
     run_windows(&mut windows, &queue);
+    drop(windows);
+    kompoz_platform_sys::library::stop_libraries(kompoz_platform_sys::library::PlatformKind::Headless);
     ExitCode::SUCCESS
 }

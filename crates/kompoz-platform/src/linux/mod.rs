@@ -9,8 +9,6 @@
 pub mod atspi;
 pub mod authentication;
 pub mod camera;
-pub mod curl;
-pub mod dbus;
 pub mod desktop;
 pub mod event_loop;
 pub mod file_chooser;
@@ -26,8 +24,9 @@ pub mod shell;
 pub mod status_notifier;
 // (stage 19) The storage volumes: the mount table's.
 pub mod storage_volumes;
-pub mod sys;
 pub use crate::transfer; // (shared with Windows: the crate's own)
+// (kompoz-platform-sys's: what the KompozR libraries' Linux backends use too)
+pub use kompoz_platform_sys::linux::{curl, dbus, sys};
 pub mod wallpaper;
 pub mod wayland;
 pub mod webview;

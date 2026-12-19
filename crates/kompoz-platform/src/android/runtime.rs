@@ -493,6 +493,12 @@ mod java {
             }
             _ => log_error("kompoz: the runtime's queue couldn't be made (no eventfd or no looper on this thread)"),
         }
+        // (stage 20: the KompozR libraries' start hooks, with the app's context, before the app's process hook — once
+        // per process whichever entry started the runtime: kompoz_platform_sys::library)
+        kompoz_platform_sys::library::start_libraries(kompoz_platform_sys::library::Start::android(
+            env.raw().cast(),
+            context.raw().cast(),
+        ));
         if let Some(process) = PROCESS.get() {
             process();
         }

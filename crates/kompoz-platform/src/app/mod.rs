@@ -246,6 +246,17 @@ impl App {
         self
     }
 
+    /// (stage 20) Registers a KompozR library explicitly: its installers are called as those of a library the
+    /// program links are ([`kompoz_platform_sys::library`](mod@kompoz_platform_sys::library)). The fallback for a program where the linker gathers
+    /// none (a static library handed to another linker, a target without one of the object formats) and for tests;
+    /// a library the app uses is linked and registered by itself, and one it only added is anchored by
+    /// [`link_libraries!`](crate::link_libraries) (the umbrella `kompoz` anchors its own). A library of a name
+    /// already there is left as it is; one added after its platform started has its hooks run now.
+    pub fn library(self, library: kompoz_platform_sys::library::Library) -> App {
+        kompoz_platform_sys::library::add(library);
+        self
+    }
+
     pub fn config(&self) -> &AppConfig {
         &self.config
     }
@@ -272,8 +283,8 @@ impl App {
         // (the app's id first: a preview shows as its app does)
         crate::system::set_app_id(self.config.id.as_deref());
         crate::system::set_app_name(&self.config.title);
-        // (stage 17 V6b: what the system's media controls name the app by default)
-        kompoz_media_control::set_app_identity(crate::system::app_id(), self.config.title.clone());
+        // (stage 20: the KompozR libraries' register hooks, once per process: kompoz_platform_sys::library)
+        kompoz_platform_sys::library::register_libraries();
         // (stage 16 T1) A preview instead of the app (`KOMPOZ_PREVIEW`), or the previews listed or drawn.
         let (config, content) = match preview::intercept(&self.config) {
             Some(Ok((config, preview))) => (config, preview),
