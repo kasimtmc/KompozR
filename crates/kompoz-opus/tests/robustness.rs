@@ -113,7 +113,9 @@ fn random_packets() {
     let mut rng = Rng(7);
     let mut decs = decoders();
     let mut out = Vec::new();
-    for i in 0..3000 {
+    // Under Miri (thousands of times slower) fewer: its run is over the decoder's MDCT and its AVX2 dispatch.
+    let count = if cfg!(miri) { 16 } else { 3000 };
+    for i in 0..count {
         let len = match i % 4 {
             0 => rng.below(8),
             1 => rng.below(64),
