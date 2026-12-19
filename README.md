@@ -88,7 +88,7 @@ cargo xtask android install             # on an Android device or emulator
 
 ## Status
 
-**0.2.0**, the second release (media: video and audio playback on every platform; see the [CHANGELOG](CHANGELOG.md)). KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.2.0"`) or on a checkout.
+**0.3.0**, the third release (Direct3D 11 on Windows, notifications and long jobs, picture-in-picture on desktops and the web, QR codes and the camera, a secret store, navigation; see the [CHANGELOG](CHANGELOG.md)). KompozR builds and is tested on Linux, Windows, macOS, Android and the web in CI; what is not done yet, or tested only in CI and not by hand on real hardware, is in [the known limits](docs/limits.md). It isn't published on crates.io: depend on the repository (`git = "https://github.com/kasimtmc/KompozR", tag = "v0.3.0"`) or on a checkout.
 
 ## License
 
