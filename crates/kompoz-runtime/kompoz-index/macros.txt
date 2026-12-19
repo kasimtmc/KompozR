@@ -232,11 +232,11 @@ kompoz-runtime/macros method refilled d crates/kompoz-runtime/tests/macros.rs Sl
 * method-lambdas retain 1/0:keep:v1 crates/kompoz-runtime/src/collections.rs SnapshotStateList
 kompoz-runtime/macros fn scaled rdd crates/kompoz-runtime/tests/macros.rs
 * lambdas scoped 1/0:content:F0 crates/kompoz-runtime/src/remember.rs
-* method-lambdas set_content 1/0:content:F0 crates/kompoz-runtime/src/composer.rs Composition
-* method-lambdas set_content_with_reuse 1/0:content:F0 crates/kompoz-runtime/src/composer.rs Composition
+* method-lambdas set_content 1/0:content:F0 crates/kompoz-runtime/src/composer/composition.rs Composition
+* method-lambdas set_content_with_reuse 1/0:content:F0 crates/kompoz-runtime/src/composer/composition.rs Composition
 * lambdas set_global_write_observer 1/0:observer:F0 crates/kompoz-runtime/src/snapshot.rs
-* method-lambdas set_pausable_content 1/0:content:F0 crates/kompoz-runtime/src/composer.rs Composition
-* method-lambdas set_pausable_content_with_reuse 1/0:content:F0 crates/kompoz-runtime/src/composer.rs Composition
+* method-lambdas set_pausable_content 1/0:content:F0 crates/kompoz-runtime/src/composer/composition.rs Composition
+* method-lambdas set_pausable_content_with_reuse 1/0:content:F0 crates/kompoz-runtime/src/composer/composition.rs Composition
 kompoz-runtime/macros fn shown d crates/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros method size d crates/kompoz-runtime/tests/macros.rs Modifier as OtherModifiers
 kompoz-runtime/macros method size rd crates/kompoz-runtime/tests/macros.rs Modifier as LayoutModifiers
