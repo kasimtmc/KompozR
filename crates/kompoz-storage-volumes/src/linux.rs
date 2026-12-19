@@ -8,9 +8,10 @@
 //! What a mount is and which are shown is plain Rust (tested here on any mount table); reading the system's files is
 //! all that is left.
 
-use kompoz_ui::storage_volumes::{
+use crate::{
     PlatformStorageVolumes, StorageVolume, StorageVolumeKind, StorageVolumeState, VolumeWatch, VolumesChanged,
 };
+use kompoz_platform_sys::linux::sys;
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -333,7 +334,7 @@ fn read_volumes() -> Vec<StorageVolume> {
     let mounts = parse_mountinfo(&text);
     let (labels, uuids) = (disk_links("by-label"), disk_links("by-uuid"));
     let home = std::env::var("HOME").ok();
-    volumes_of(&mounts, |m| device_info(m, &labels, &uuids), |p| super::sys::file_system_space(p).ok(), home.as_deref())
+    volumes_of(&mounts, |m| device_info(m, &labels, &uuids), |p| sys::file_system_space(p).ok(), home.as_deref())
 }
 
 /// The mounts as the process's storage volumes.
@@ -349,7 +350,7 @@ impl VolumeWatch for Watch {}
 
 impl Drop for Watch {
     fn drop(&mut self) {
-        let _ = super::sys::eventfd_write(self.wake.as_fd(), 1);
+        let _ = sys::eventfd_write(self.wake.as_fd(), 1);
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
@@ -363,19 +364,19 @@ impl PlatformStorageVolumes for LinuxVolumes {
 
     fn watch(&self, changed: VolumesChanged) -> Option<Box<dyn VolumeWatch>> {
         let table = std::fs::File::open("/proc/self/mountinfo").ok()?;
-        let wake = Arc::new(super::sys::eventfd().ok()?);
+        let wake = Arc::new(sys::eventfd().ok()?);
         let w = wake.clone();
         let thread = std::thread::Builder::new()
             .name("kompoz-mounts".into())
             .spawn(move || {
                 loop {
-                    match super::sys::wait_priority(table.as_fd(), w.as_fd()) {
+                    match sys::wait_priority(table.as_fd(), w.as_fd()) {
                         Ok(true) => changed(),
                         Ok(false) => {}
                         Err(_) => return,
                     }
                     // (woken to end)
-                    if super::sys::eventfd_read(w.as_fd()).is_ok_and(|n| n > 0) {
+                    if sys::eventfd_read(w.as_fd()).is_ok_and(|n| n > 0) {
                         return;
                     }
                 }
@@ -387,7 +388,7 @@ impl PlatformStorageVolumes for LinuxVolumes {
 
 /// The mounts as the process's storage volumes (set as the platform starts).
 pub fn install() {
-    kompoz_ui::storage_volumes::set_storage_volumes_backend(Some(Arc::new(LinuxVolumes)));
+    crate::set_storage_volumes_backend(Some(Arc::new(LinuxVolumes)));
 }
 
 #[cfg(test)]

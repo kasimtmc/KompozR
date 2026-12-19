@@ -40,7 +40,6 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 - *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *storage_volumes*: `StorageVolumeChangeHandler`
 - *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
 
 **Değiştiriciler**
@@ -60,7 +59,6 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 - *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
-- *storage_volumes*: `rememberStorageVolumes`
 - *text*: `rememberTextMeasurer`
 - *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
 
@@ -631,6 +629,16 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 **Oluşturulabilirler**
 
 - *(kök)*: `FolderWatchEffect`
+
+### kompoz-storage-volumes — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `StorageVolumeChangeHandler`
+
+**Durum ve etkiler**
+
+- *(kök)*: `rememberStorageVolumes`
 
 ---
 

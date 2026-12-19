@@ -82,7 +82,6 @@ param	enabled	enabled	bool	rust	true	0
 param	on_back	onBack	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	Backslash	Backslash	Constant	input::key	Key		None	Key	
 item	Backspace	Backspace	Constant	input::key	Key		None	Key	
-item	BadRemoval	BadRemoval	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	Before	Before	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
 item	Below	Below	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
 item	BeyondBoundsLayout	BeyondBoundsLayout	Constant	modifier::node	NodeKind		None	NodeKind	
@@ -198,8 +197,6 @@ item	CenterLeft	CenterLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	
 item	CenterRight	CenterRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
 item	CenterStart	CenterStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	CenterVertically	CenterVertically	Constant	alignment	Alignment		None	VerticalAlignment	REACHABLE
-item	Changed	Changed	Variant	storage_volumes	StorageVolumeChange		None	StorageVolumeChange	REACHABLE
-param	0	0	StorageVolume	none		0
 item	ChannelDown	ChannelDown	Constant	input::key	Key		None	Key	
 item	ChannelUp	ChannelUp	Constant	input::key	Key		None	Key	
 item	Character	Character	Variant	platform_text_layout	TextGranularity		None	TextGranularity	REACHABLE
@@ -215,7 +212,6 @@ param	enabled	enabled	bool	rust	true	0
 param	mnemonic	mnemonic	Option<char>	rust	None	0
 param	shortcut	shortcut	Option<KeyShortcut>	rust	None	0
 param	on_checked_change	onCheckedChange	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
-item	Checking	Checking	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	Clear	Clear	Constant	input::key	Key		None	Key	
 item	ClearTextSubstitution	ClearTextSubstitution	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	Click	Click	Variant	haptics	HapticPrimitive		None	HapticPrimitive	REACHABLE
@@ -365,7 +361,6 @@ item	E	E	Constant	input::key	Key		None	Key
 item	EditableText	EditableText	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
 item	Eight	Eight	Constant	input::key	Key		None	Key	
 item	Eisu	Eisu	Constant	input::key	Key		None	Key	
-item	Ejecting	Ejecting	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	Email	Email	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	EmailAddress	EmailAddress	Function	semantics::properties	ContentType		None	ContentType	
 item	EmailSubject	EmailSubject	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
@@ -570,7 +565,6 @@ item	Intensity	Intensity	Variant	haptics	HapticParameter		None	HapticParameter	R
 item	InterceptPlatformTextInput	InterceptPlatformTextInput	Function	platform_text_input			None	()	KOMPOZABLE|REACHABLE
 param	interceptor	interceptor	Rc<dyn PlatformTextInputInterceptor>	none		0	Fn	2	PlatformTextInputMethodRequest	PlatformTextInputSession	Infallible		1	1
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
-item	Internal	Internal	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	Intersect	Intersect	Variant	graphics_context	ClipOp		None	ClipOp	REACHABLE
 item	InvisibleToUser	InvisibleToUser	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	IsContainer	IsContainer	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<bool>	
@@ -668,7 +662,6 @@ item	LocalPinnableContainer	LocalPinnableContainer	Value	layout::pinnable			None
 item	LocalPlatform	LocalPlatform	Value	platform			None	KompozitionLocal<PlatformHandle>	REACHABLE
 item	LocalSecondInstances	LocalSecondInstances	Value	single_instance			None	KompozitionLocal<SecondInstances>	REACHABLE
 item	LocalSoftwareKeyboardController	LocalSoftwareKeyboardController	Value	platform			None	KompozitionLocal<SoftwareKeyboardController>	REACHABLE
-item	LocalStorageManager	LocalStorageManager	Value	storage_volumes			None	KompozitionLocal<StorageManager>	REACHABLE
 item	LocalStrings	LocalStrings	Value	strings			None	KompozitionLocal<Strings>	REACHABLE
 item	LocalSystemInsets	LocalSystemInsets	Value	platform			None	KompozitionLocal<SystemInsetsHolder>	REACHABLE
 item	LocalSystemTheme	LocalSystemTheme	Value	platform			None	KompozitionLocal<SystemTheme>	REACHABLE
@@ -751,10 +744,6 @@ item	MissingPermission	MissingPermission	Variant	authentication	AuthenticationFa
 item	Modifier	Modifier	Value	modifier			None	Modifier	REACHABLE
 item	ModulateAlpha	ModulateAlpha	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
 item	Morph	Morph	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
-item	Mounted	Mounted	Variant	storage_volumes	StorageVolumeChange		None	StorageVolumeChange	REACHABLE
-param	0	0	StorageVolume	none		0
-item	Mounted	Mounted	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
-item	MountedReadOnly	MountedReadOnly	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	Mouse	Mouse	Variant	input::pointer	PointerType		None	PointerType	
 item	MouseWheel	MouseWheel	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
 item	Move	Move	Constant	draganddrop	DragAndDropTransferAction		None	DragAndDropTransferAction	REACHABLE
@@ -788,7 +777,6 @@ item	NavigatePrevious	NavigatePrevious	Constant	input::key	Key		None	Key
 item	NavigationBars	NavigationBars	Variant	activity_window	SystemBarsType		None	SystemBarsType	REACHABLE
 item	NavigationBars	NavigationBars	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	Near	Near	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
-item	Network	Network	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	Never	Never	Variant	focus	Focusability		None	Focusability	REACHABLE
 item	NewPassword	NewPassword	Function	semantics::properties	ContentType		None	ContentType	
 item	NewUsername	NewUsername	Function	semantics::properties	ContentType		None	ContentType	
@@ -901,10 +889,8 @@ item	OnRemeasured	OnRemeasured	Constant	modifier::node	NodeKind		None	NodeKind
 item	One	One	Constant	input::key	Key		None	Key	
 item	OpenDirectory	OpenDirectory	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
 item	OpenFiles	OpenFiles	Variant	file_dialog	FileDialogKind		None	FileDialogKind	REACHABLE
-item	Optical	Optical	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	Other	Other	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Other	Other	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
-item	Other	Other	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	P	P	Constant	input::key	Key		None	Key	
 item	PASSWORD_MANAGER_HINT	PASSWORD_MANAGER_HINT	Value	clipboard			None	&str	REACHABLE
 item	POST_NOTIFICATIONS	POST_NOTIFICATIONS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -1048,7 +1034,6 @@ item	Refresh	Refresh	Constant	input::key	Key		None	Key
 item	Reject	Reject	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	Release	Release	Variant	input::indirect	IndirectPointerEventType		None	IndirectPointerEventType	
 item	Release	Release	Variant	input::pointer	PointerEventType		None	PointerEventType	
-item	Removed	Removed	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	RenderVectorGroup	RenderVectorGroup	Function	draw::vector			None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
 param	group	group	impl Into<VectorGroup>	none		0
 param	configs	configs	HashMap<String, Rc<dyn VectorConfig>>	rust	HashMap::new()	0
@@ -1108,7 +1093,6 @@ item	ScrollForward	ScrollForward	Variant	semantics::accessibility	SemanticsActio
 item	ScrollLock	ScrollLock	Constant	input::key	Key		None	Key	
 item	ScrollLock	ScrollLock	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	ScrollToIndex	ScrollToIndex	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<dyn Fn(i32) -> bool>>	
-item	SdCard	SdCard	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	Search	Search	Constant	input::key	Key		None	Key	
 item	Search	Search	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	SecondInstanceHandler	SecondInstanceHandler	Function	single_instance			None	()	KOMPOZABLE|NAMED|REACHABLE
@@ -1177,8 +1161,6 @@ item	Stem1	Stem1	Constant	input::key	Key		None	Key
 item	Stem2	Stem2	Constant	input::key	Key		None	Key	
 item	Stem3	Stem3	Constant	input::key	Key		None	Key	
 item	StemPrimary	StemPrimary	Constant	input::key	Key		None	Key	
-item	StorageVolumeChangeHandler	StorageVolumeChangeHandler	Function	storage_volumes			None	()	KOMPOZABLE|REACHABLE
-param	on_change	onChange	impl Fn(StorageVolumeChange) + 'static	none		0	Fn	1	StorageVolumeChange	()		0	0
 item	Stroke	Stroke	Variant	draw::canvas	PaintingStyle		None	PaintingStyle	
 item	Stroke	Stroke	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	StrokeAlpha	StrokeAlpha	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
@@ -1332,11 +1314,6 @@ item	Unknown	Unknown	Variant	input::key	KeyEventType		None	KeyEventType
 item	Unknown	Unknown	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	Unknown	Unknown	Variant	input::pointer	PointerType		None	PointerType	
 item	Unknown	Unknown	Variant	platform	SystemTheme		None	SystemTheme	REACHABLE
-item	Unknown	Unknown	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
-item	Unmountable	Unmountable	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
-item	Unmounted	Unmounted	Variant	storage_volumes	StorageVolumeChange		None	StorageVolumeChange	REACHABLE
-param	0	0	StorageVolume	none		0
-item	Unmounted	Unmounted	Variant	storage_volumes	StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	Unplaced	Unplaced	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Unspecified	Unspecified	Constant	layout::alignment_line	AlignmentLine		None	i32	
 item	Unspecified	Unspecified	Variant	platform	ImeAction		None	ImeAction	REACHABLE
@@ -1346,7 +1323,6 @@ item	Unsupported	Unsupported	Variant	clipboard_watch	ClipboardWatchSupport		None
 item	Unsupported	Unsupported	Variant	shell	ShellError		None	ShellError	REACHABLE
 item	Up	Up	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Uri	Uri	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
-item	Usb	Usb	Variant	storage_volumes	StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	UserInput	UserInput	Variant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
 item	Username	Username	Function	semantics::properties	ContentType		None	ContentType	
 item	V	V	Constant	input::key	Key		None	Key	
@@ -2107,7 +2083,6 @@ item	derivedMediaQuery	derived_media_query	Function	media_query			None	DerivedSt
 param	query	query	impl Fn(&UiMediaScope) -> T + 'static	none		0	Fn	1	&UiMediaScope	T	UiMediaScope	0	0
 item	describe	describe	Method	layout::subcompose		SlotId	Ref	String	
 item	description	description	Property	notifications	NotificationChannel		Ref	String	REACHABLE
-item	description	description	Property	storage_volumes	StorageVolume		Ref	String	REACHABLE
 item	detachNodeBase	detach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
@@ -2117,7 +2092,6 @@ item	diff	diff	Method	configuration	Configuration		Ref	i32	REACHABLE
 param	delta	delta	Configuration	none		0
 item	diff	diff	Method	configuration	ConfigurationValues		Ref	i32	REACHABLE
 param	delta	delta	&ConfigurationValues	none		0
-item	directory	directory	Property	storage_volumes	StorageVolume		Ref	Option<String>	REACHABLE
 item	directory	directory	Method	user_dirs		UserDirsBackend	Ref	Option<PathBuf>	REACHABLE
 param	dir	dir	UserDirectory	none		0
 item	directory	directory	Method	user_dirs	XdgUserDirs		Ref	Option<PathBuf>	REACHABLE
@@ -2690,7 +2664,6 @@ param	request	request	&crate::file_dialog::FileDialogRequest	none		0
 param	done	done	Box<dyn FnOnce(FileDialogResult) + Send>	none		0	FnOnce	1	FileDialogResult	()		0	0
 item	filePathOfUri	file_path_of_uri	Function	clipboard			None	Option<String>	REACHABLE
 param	uri	uri	&str	none		0
-item	fileSystem	file_system	Property	storage_volumes	StorageVolume		Ref	String	REACHABLE
 item	fileUri	file_uri	Function	clipboard			None	String	REACHABLE
 param	path	path	&str	none		0
 item	files	files	Method	clipboard	ClipEntry		Ref	Vec<String>	REACHABLE
@@ -2795,7 +2768,6 @@ param	last	last	Option<i64>	none		0
 param	now	now	i64	none		0
 param	period	period	i64	none		0
 item	framesPaused	frames_paused	Method	host	KompozHost		Ref	bool	REACHABLE
-item	freeBytes	free_bytes	Property	storage_volumes	StorageVolume		Ref	i64	REACHABLE
 item	freeFocus	free_focus	Method	focus	NodeCx		Ref	bool	REACHABLE
 item	freeFocus	free_focus	Method	focus::requester	FocusRequester		Ref	bool	
 item	fromEditingBuffer	from_editing_buffer	Function	text_input	TextEditState		None	TextEditState	REACHABLE
@@ -2981,7 +2953,6 @@ item	id	id	Method	notifications	ForegroundJobScope		Ref	i32	REACHABLE
 item	id	id	Property	notifications	NotificationAction		Ref	String	REACHABLE
 item	id	id	Property	notifications	NotificationChannel		Ref	String	REACHABLE
 item	id	id	Method	semantics::node	SemanticsNode		Ref	u64	
-item	id	id	Property	storage_volumes	StorageVolume		Ref	String	REACHABLE
 item	id	id	Method	window::application	KompozWindow		Ref	Option<WindowId>	REACHABLE
 item	id	id	Method	window::application	WindowRequest		Ref	WindowId	REACHABLE
 item	id	id	Method	window::tray	TrayRequest		Ref	u64	REACHABLE
@@ -3140,7 +3111,6 @@ item	isAttached	is_attached	Method	node::layout_node	LayoutNode		Ref	bool
 item	isAvailable	is_available	Method	authentication	AuthenticationAvailability		Ref	bool	REACHABLE
 item	isAvailable	is_available	Method	camera	Camera		Ref	bool	REACHABLE
 item	isAvailable	is_available	Method	notifications	NotificationManager		Ref	bool	REACHABLE
-item	isAvailable	is_available	Method	storage_volumes	StorageManager		Ref	bool	REACHABLE
 item	isBackPressed	is_back_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isBetterCandidate	is_better_candidate	Function	focus::search			None	bool	
 param	proposed	proposed	Rect	none		0
@@ -3174,7 +3144,6 @@ item	isEmpty	is_empty	Method	layout::subcompose	SlotIdsSet		Ref	bool
 item	isEmpty	is_empty	Method	modifier	Modifier		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
 item	isEmpty	is_empty	Method	window	Overlays		Ref	bool	REACHABLE
-item	isEmulated	is_emulated	Property	storage_volumes	StorageVolume		Ref	bool	REACHABLE
 item	isEnrolled	is_enrolled	Method	authentication	AuthenticationAvailability		Ref	bool	REACHABLE
 item	isExternalStorageManager	is_external_storage_manager	Method	permissions	Permissions		Ref	bool	REACHABLE
 item	isFake	is_fake	Method	semantics::node	SemanticsNode		Ref	bool	
@@ -3211,9 +3180,6 @@ item	isMetaPressed	is_meta_pressed	Method	input::key	KeyEvent		Ref	bool
 item	isMetaPressed	is_meta_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isMinimized	is_minimized	Method	window::application	WindowState		Ref	bool	REACHABLE
 item	isModalPopupRoot	is_modal_popup_root	Method	window	LayoutNode		Ref	bool	REACHABLE
-item	isMounted	is_mounted	Method	storage_volumes	StorageVolume		Ref	bool	REACHABLE
-item	isMounted	is_mounted	Method	storage_volumes	StorageVolumeChange		Ref	bool	REACHABLE
-item	isMounted	is_mounted	Method	storage_volumes	StorageVolumeState		Ref	bool	REACHABLE
 item	isNightModeActive	is_night_mode_active	Method	configuration	Configuration		Ref	bool	REACHABLE
 item	isNumLockOn	is_num_lock_on	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isOnHitPath	is_on_hit_path	Method	input	InputState		Ref	bool	REACHABLE
@@ -3235,11 +3201,9 @@ item	isPlaying	is_playing	Method	haptics	HapticPlayer		Ref	bool	REACHABLE
 item	isPopupRoot	is_popup_root	Method	window	LayoutNode		Ref	bool	REACHABLE
 item	isPressed	is_pressed	Method	input::pointer	PointerButtons		Value	bool	
 param	button_index	buttonIndex	u32	none		0
-item	isPrimary	is_primary	Property	storage_volumes	StorageVolume		Ref	bool	REACHABLE
 item	isPrimaryPressed	is_primary_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isReadOnRequest	is_read_on_request	Method	clipboard	ClipItem		Ref	bool	REACHABLE
 item	isReleased	is_released	Method	draw::graphics_layer	GraphicsLayer		Ref	bool	
-item	isRemovable	is_removable	Property	storage_volumes	StorageVolume		Ref	bool	REACHABLE
 item	isRequestDragAndDropTransferRequired	is_request_drag_and_drop_transfer_required	Function	draganddrop			None	bool	REACHABLE
 param	cx	cx	&NodeCx	none		0
 item	isRoot	is_root	Method	semantics::node	SemanticsNode		Ref	bool	
@@ -3266,7 +3230,6 @@ item	isTertiaryPressed	is_tertiary_pressed	Method	input::pointer	PointerButtons	
 item	isTransient	is_transient	Method	haptics	HapticEvent		Ref	bool	REACHABLE
 item	isTransparent	is_transparent	Method	semantics::node	SemanticsNode		Ref	bool	
 item	isTraySupported	is_tray_supported	Function	window::application			None	bool	REACHABLE
-item	isUnmounted	is_unmounted	Method	storage_volumes	StorageVolumeChange		Ref	bool	REACHABLE
 item	isVisible	is_visible	Method	platform	SystemInsets		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	isVisible	is_visible	Method	platform	SystemInsetsHolder		Ref	bool	REACHABLE
@@ -3307,7 +3270,6 @@ item	keyboardModifiers	keyboard_modifiers	Method	host	KompozHost		Ref	KeyModifie
 item	keyboardModifiers	keyboard_modifiers	Method	input	InputState		Ref	KeyModifiers	REACHABLE
 item	keyboardModifiers	keyboard_modifiers	Property	input::pointer	PointerEvent		Ref	PointerKeyboardModifiers	
 item	keyboardModifiers	keyboard_modifiers	Method	platform	WindowInfo		Ref	u32	REACHABLE
-item	kind	kind	Property	storage_volumes	StorageVolume		Ref	StorageVolumeKind	REACHABLE
 item	languageTag	language_tag	Function	strings			None	String	REACHABLE
 param	name	name	&str	none		0
 item	lastKnownPointerPosition	last_known_pointer_position	Method	platform	WindowInfo		Ref	Option<Offset>	REACHABLE
@@ -3388,8 +3350,6 @@ param	y	y	f32	none		0
 item	listIndexOrDefault	list_index_or_default	Method	semantics::properties	FillableData		Ref	i32	
 param	default	default	i32	none		0
 item	listIndexValue	list_index_value	Method	semantics::properties	FillableData		Ref	Option<i32>	
-item	listenStorageVolumes	listen_storage_volumes	Function	storage_volumes			None	StorageVolumesListener	REACHABLE
-param	listener	listener	impl Fn(&[StorageVolumeChange]) + Send + Sync + 'static	none		0	Fn	1	&[StorageVolumeChange]	()		0	0
 item	listenerCount	listener_count	Function	clipboard_watch			None	usize	REACHABLE
 item	loadImage	load_image	Method	platform		PlatformCallbacks	Ref	Option<ImageBitmap>	REACHABLE
 param	path	path	&str	none		0
@@ -3830,8 +3790,6 @@ param	value	value	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
 param	max_value	maxValue	impl Fn() -> f32 + 'static	none		0	Fn	0	f32		0	0
 param	reverse_scrolling	reverseScrolling	bool	none		0
 item	new	new	Function	single_instance	SecondInstances		None	SecondInstances	REACHABLE
-item	new	new	Function	storage_volumes	FakeStorageVolumes		None	FakeStorageVolumes	REACHABLE
-param	volumes	volumes	Vec<StorageVolume>	none		0
 item	new	new	Function	text_input	TextInputService		None	TextInputService	REACHABLE
 param	platform	platform	PlatformHandle	none		0
 item	new	new	Function	unit	Velocity		None	Velocity	CONST|REACHABLE
@@ -4420,7 +4378,6 @@ item	previousPosition	previous_position	Property	input::pointer	PointerInputChan
 item	previousPressed	previous_pressed	Property	input::pointer	PointerInputChange		Ref	bool	
 item	previousUptimeMillis	previous_uptime_millis	Property	input::pointer	PointerInputChange		Ref	i64	
 item	primaryClipChanged	primary_clip_changed	Function	clipboard_watch			None	()	REACHABLE
-item	primaryStorageVolume	primary_storage_volume	Method	storage_volumes	StorageManager		Ref	Option<StorageVolume>	REACHABLE
 item	primitives	primitives	Property	haptics	HapticCapabilities		Ref	Vec<HapticPrimitive>	REACHABLE
 item	processInvalidations	process_invalidations	Method	focus::owner	FocusOwner		Ref	()	
 item	progress	progress	Property	back	BackEventCompat		Ref	f32	REACHABLE
@@ -4589,7 +4546,6 @@ param	position_px	positionPx	Offset	none		0
 param	offset	offset	DpOffset	rust	DpOffset::Zero	0
 param	alignment	alignment	Alignment	rust	Alignment::BottomEnd	0
 param	window_margin	windowMargin	Dp	rust	Dp(4.0)	0
-item	rememberStorageVolumes	remember_storage_volumes	Function	storage_volumes			None	State<Vec<StorageVolume>>	KOMPOZABLE|REACHABLE
 item	rememberTextMeasurer	remember_text_measurer	Function	text			None	Rc<TextMeasurer>	KOMPOZABLE|NAMED|REACHABLE
 param	cache_size	cacheSize	usize	rust	DefaultCacheSize	0
 item	rememberTrayState	remember_tray_state	Function	window::tray			None	TrayState	KOMPOZABLE|REACHABLE
@@ -4973,8 +4929,6 @@ param	insets	insets	&SystemInsets	none		0
 item	set	set	Method	semantics::configuration	SemanticsConfiguration		RefMut	()	
 param	key	key	SemanticsPropertyKey<T>	none		0
 param	value	value	T	none		0
-item	set	set	Method	storage_volumes	FakeStorageVolumes		Ref	()	REACHABLE
-param	volumes	volumes	Vec<StorageVolume>	none		0
 item	setAccessibilityServices	set_accessibility_services	Function	platform			None	()	REACHABLE
 param	services	services	AccessibilityServices	none		0
 item	setAllowMoves	set_allow_moves	Method	display_list	DisplayList		RefMut	()	REACHABLE
@@ -5260,8 +5214,6 @@ param	description	description	impl Into<String>	none		0
 item	setStatus	set_status	Method	permissions	FakePermissions		Ref	()	REACHABLE
 param	permission	permission	&str	none		0
 param	status	status	PermissionStatus	none		0
-item	setStorageVolumesBackend	set_storage_volumes_backend	Function	storage_volumes			None	()	REACHABLE
-param	backend	backend	Option<Arc<dyn PlatformStorageVolumes>>	none		0
 item	setStrings	set_strings	Method	host	KompozHost		Ref	()	REACHABLE
 param	strings	strings	Strings	none		0
 item	setStylusHandwritingSupported	set_stylus_handwriting_supported	Function	platform			None	()	REACHABLE
@@ -5480,7 +5432,6 @@ item	startInputWithoutEditor	start_input_without_editor	Method	text_input		Platf
 item	startStylusHandwriting	start_stylus_handwriting	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 item	startStylusHandwriting	start_stylus_handwriting	Method	text_input	TextInputService		Ref	()	REACHABLE
 item	state	state	Method	notifications	ForegroundJob		Ref	ForegroundJobState	REACHABLE
-item	state	state	Property	storage_volumes	StorageVolume		Ref	StorageVolumeState	REACHABLE
 item	state	state	Method	window::application	WindowRequest		Ref	WindowState	REACHABLE
 item	stats	stats	Method	host	KompozHost		Ref	RecompositionStats	REACHABLE
 item	status	status	Method	permissions		PlatformPermissions	Ref	PermissionStatus	REACHABLE
@@ -5496,10 +5447,6 @@ param	id	id	i32	none		0
 item	stopInput	stop_input	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 item	stopInput	stop_input	Method	text_input	TextInputService		Ref	()	REACHABLE
 param	session	session	&TextInputSession	none		0
-item	storageVolumeOf	storage_volume_of	Method	storage_volumes	StorageManager		Ref	Option<StorageVolume>	REACHABLE
-param	path	path	&str	none		0
-item	storageVolumes	storage_volumes	Method	storage_volumes	StorageManager		Ref	Vec<StorageVolume>	REACHABLE
-item	storageVolumesBackend	storage_volumes_backend	Function	storage_volumes			None	Option<Arc<dyn PlatformStorageVolumes>>	REACHABLE
 item	stretch	stretch	Method	draw::graphics_layer	GraphicsLayer		Ref	bool	
 param	vec_x	vecX	f32	none		0
 param	vec_y	vecY	f32	none		0
@@ -5638,7 +5585,6 @@ item	toValue	to_value	Method	text_input	TextEditState		Ref	TextFieldValue	REACHA
 item	toggle	toggle	Method	window::fullscreen	WindowFullscreen		Ref	()	REACHABLE
 item	tooltip	tooltip	Method	window::tray	TrayRequest		Ref	Option<String>	REACHABLE
 item	topLeft	top_left	Method	draw::graphics_layer	GraphicsLayer		Ref	IntOffset	
-item	totalBytes	total_bytes	Property	storage_volumes	StorageVolume		Ref	i64	REACHABLE
 item	touchBoundsExpansion	touch_bounds_expansion	Method	input		PointerInputModifierNode	Ref	TouchBoundsExpansion	REACHABLE
 item	touchBoundsInRoot	touch_bounds_in_root	Method	semantics::node	SemanticsNode		Ref	Rect	
 item	touchSlop	touch_slop	Method	platform	ViewConfiguration		Ref	f32	REACHABLE
@@ -5782,13 +5728,11 @@ item	uris	uris	Method	clipboard	ClipEntry		Ref	Vec<String>	REACHABLE
 item	uris	uris	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
 item	urisInUriList	uris_in_uri_list	Function	clipboard			None	Vec<String>	REACHABLE
 param	list	list	&str	none		0
-item	usedBytes	used_bytes	Method	storage_volumes	StorageVolume		Ref	i64	REACHABLE
 item	userDirectory	user_directory	Function	user_dirs			None	Option<String>	REACHABLE
 param	dir	dir	UserDirectory	none		0
 item	userDirectoryPath	user_directory_path	Function	user_dirs			None	Option<PathBuf>	REACHABLE
 param	dir	dir	UserDirectory	none		0
 item	utf16CodePoint	utf16_code_point	Property	input::key	KeyEvent		Ref	i32	
-item	uuid	uuid	Property	storage_volumes	StorageVolume		Ref	Option<String>	REACHABLE
 item	value	value	Method	clipboard	ClipItem		Ref	Option<&ClipValue>	REACHABLE
 param	mime_type	mimeType	&str	none		0
 item	value	value	Property	haptics	HapticCurvePoint		Ref	f32	REACHABLE
@@ -5822,22 +5766,14 @@ param	visit	visit	&mut dyn FnMut(&NodeCx) -> bool	none		0	FnMut	1	&NodeCx	bool		
 item	visitSubtree	visit_subtree	Method	modifier::node	NodeCx		Ref	()	
 param	kind	kind	NodeKind	none		0
 param	visit	visit	&mut dyn FnMut(&NodeCx) -> bool	none		0	FnMut	1	&NodeCx	bool		0	0
-item	volume	volume	Method	storage_volumes	StorageVolumeChange		Ref	&StorageVolume	REACHABLE
-item	volumeChanges	volume_changes	Function	storage_volumes			None	Vec<StorageVolumeChange>	REACHABLE
-param	before	before	&[StorageVolume]	none		0
-param	after	after	&[StorageVolume]	none		0
-item	volumes	volumes	Method	storage_volumes		PlatformStorageVolumes	Ref	Vec<StorageVolume>	REACHABLE
 item	wake	wake	Method	host	HostHandle		Ref	()	REACHABLE
 item	wake	wake	Method	host	KompozHost		Ref	()	REACHABLE
 item	waker	waker	Method	platform		PlatformCallbacks	Ref	Option<Arc<dyn Fn() + Send + Sync>>	REACHABLE
 item	wantsBack	wants_back	Method	host	KompozHost		Ref	bool	REACHABLE
 item	wantsFrame	wants_frame	Method	host	KompozHost		Ref	bool	REACHABLE
-item	watch	watch	Method	storage_volumes		PlatformStorageVolumes	Ref	Option<Box<dyn VolumeWatch>>	REACHABLE
-param	changed	changed	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
 item	watchClipboard	watch_clipboard	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	watching	watching	bool	none		0
 item	watchSupport	watch_support	Method	platform	Clipboard		Ref	crate::clipboard_watch::ClipboardWatchSupport	REACHABLE
-item	watching	watching	Method	storage_volumes	FakeStorageVolumes		Ref	usize	REACHABLE
 item	waterfall	waterfall	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 item	whenAppResumes	when_app_resumes	Function	permissions			None	()	REACHABLE
 param	f	f	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
@@ -5870,8 +5806,6 @@ item	withAnnotatedString	with_annotated_string	Function	clipboard	ClipItem		None
 param	text	text	AnnotatedString	none		0
 item	withBackend	with_backend	Method	permissions	Permissions		Value	Permissions	REACHABLE
 param	backend	backend	Arc<dyn PlatformPermissions>	none		0
-item	withBackend	with_backend	Function	storage_volumes	StorageManager		None	StorageManager	REACHABLE
-param	backend	backend	Arc<dyn PlatformStorageVolumes>	none		0
 item	withCodePoint	with_code_point	Function	input::key	KeyEvent		None	KeyEvent	
 param	key	key	Key	none		0
 param	type	type	KeyEventType	none		0
@@ -6005,7 +5939,6 @@ deref	CollectionPreviewParameterProvider	PreviewParameterProvider
 deref	ColorPainter	Painter
 deref	CompatCallbacks	NavigationEventHandlerCallbacks
 deref	ComponentRectPositionProvider	PopupPositionProvider
-deref	ComposedListener	RememberObserver
 deref	CompositionLocalConsumerModifierNode	KtClassOf
 deref	ContentDrawScope	DrawScope
 deref	ContentRoleElement	ModifierNodeElement
@@ -6035,7 +5968,6 @@ deref	DrawWithContentModifier	DrawModifierNode
 deref	DrawWithContentModifier	ModifierNode
 deref	Fake	ShellBackend
 deref	FakePermissions	PlatformPermissions
-deref	FakeStorageVolumes	PlatformStorageVolumes
 deref	FixedCountSubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy
 deref	FixedSize	PlaceTarget
 deref	FocusEventElement	ModifierNodeElement
@@ -6254,9 +6186,6 @@ type	Modifier.Node	ModifierNodeBase
 type	Notification.Type	NotificationType
 type	NotificationImportance	NotificationImportance
 type	PermissionStatus	PermissionStatus
-type	StorageVolumeChange	StorageVolumeChange
-type	StorageVolumeKind	StorageVolumeKind
-type	StorageVolumeState	StorageVolumeState
 type	UserDirectory	UserDirectory
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
@@ -6351,7 +6280,6 @@ alias	RulerProvider	Rc<dyn Fn(&RulerScope, &Ruler)>
 alias	RulersBlock	Rc<dyn Fn(&RulerScope)>
 alias	ShouldStartDragAndDrop	Rc<dyn Fn(&DragAndDropEvent) -> bool>
 alias	TextToolbarAction	Option<Rc<dyn Fn()>>
-alias	VolumesChanged	Arc<dyn Fn() + Send + Sync>
 alias	WindowContent	Rc<dyn Fn(&FrameWindowScope)>
 alias	WindowScope	FrameWindowScope
 base	ModifierNodeBase	ModifierNodeBase	0		1	modifier_node_impl	0	0
@@ -6360,11 +6288,8 @@ param-bounds	DelegatedNode	1	1	ModifierNode
 param-bounds	NodeCell	1	1	ModifierNode
 thread-safe	PlatformNotifications
 thread-safe	PlatformPermissions
-thread-safe	PlatformStorageVolumes
 thread-safe	UserDirsBackend
-thread-safe	VolumeWatch
 supertraits-only	PlatformTextInputModifierNode
-supertraits-only	VolumeWatch
 package	AbsoluteAlignment
 package	AccessibilityAction
 package	AccessibilityManager
@@ -6489,7 +6414,6 @@ package	DrawWithContentModifier
 package	ElevationShadow
 package	FOREGROUND_JOB_CANCEL_ACTION
 package	FakePermissions
-package	FakeStorageVolumes
 package	FileDialogDone
 package	FileDialogKind
 package	FileDialogRequest
@@ -6646,7 +6570,6 @@ package	LocalPinnableContainer
 package	LocalPlatform
 package	LocalSecondInstances
 package	LocalSoftwareKeyboardController
-package	LocalStorageManager
 package	LocalStrings
 package	LocalSystemInsets
 package	LocalSystemTheme
@@ -6754,7 +6677,6 @@ package	PlatformHaptics
 package	PlatformImeOptions
 package	PlatformNotifications
 package	PlatformPermissions
-package	PlatformStorageVolumes
 package	PlatformTextInputInterceptor
 package	PlatformTextInputMethodRequest
 package	PlatformTextInputModifierNode
@@ -6848,13 +6770,6 @@ package	SlotIdsSet
 package	SlotKey
 package	SoftKeyboardInterceptionModifierNode
 package	SoftwareKeyboardController
-package	StorageManager
-package	StorageVolume
-package	StorageVolumeChange
-package	StorageVolumeChangeHandler
-package	StorageVolumeKind
-package	StorageVolumeState
-package	StorageVolumesListener
 package	Strings
 package	SubcomposeLayout
 package	SubcomposeLayoutState
@@ -6906,8 +6821,6 @@ package	VerticalAlignmentLine
 package	VerticalRuler
 package	ViewConfiguration
 package	ViewingDistance
-package	VolumeWatch
-package	VolumesChanged
 package	WheelScrollAmount
 package	Window
 package	WindowBehavior
@@ -7500,7 +7413,6 @@ package	isMergingSemanticsOfDescendants
 package	isMetaPressed
 package	isMinimized
 package	isModalPopupRoot
-package	isMounted
 package	isNightModeActive
 package	isNumLockOn
 package	isOnHitPath
@@ -7541,7 +7453,6 @@ package	isTransient
 package	isTransparent
 package	isTraversalGroup
 package	isTraySupported
-package	isUnmounted
 package	isVisible
 package	isWindowFocused
 package	itemAt
@@ -7587,7 +7498,6 @@ package	lineForOffset
 package	lineForVerticalPosition
 package	listIndexOrDefault
 package	listIndexValue
-package	listenStorageVolumes
 package	listenerCount
 package	liveRegion
 package	loadImage
@@ -7863,7 +7773,6 @@ package	premeasure
 package	prepare
 package	prepareWith
 package	primaryClipChanged
-package	primaryStorageVolume
 package	processInvalidations
 package	progress
 package	progressBarRangeInfo
@@ -7921,7 +7830,6 @@ package	rememberMultiplePermissionsState
 package	rememberNotification
 package	rememberPermissionState
 package	rememberPopupPositionProviderAtPosition
-package	rememberStorageVolumes
 package	rememberTextMeasurer
 package	rememberTrayState
 package	rememberVectorPainter
@@ -8171,7 +8079,6 @@ package	setSmallestScreenWidthDp
 package	setSpotShadowColor
 package	setStateDescription
 package	setStatus
-package	setStorageVolumesBackend
 package	setStrings
 package	setStylusHandwritingSupported
 package	setStylusHoverIcon
@@ -8255,9 +8162,6 @@ package	status
 package	stop
 package	stopForeground
 package	stopInput
-package	storageVolumeOf
-package	storageVolumes
-package	storageVolumesBackend
 package	stretch
 package	stretchEffect
 package	strings
@@ -8367,7 +8271,6 @@ package	updateTextLayoutResult
 package	uri
 package	uris
 package	urisInUriList
-package	usedBytes
 package	userDirectory
 package	userDirectoryPath
 package	value
@@ -8385,18 +8288,13 @@ package	visible
 package	visitAncestors
 package	visitChildren
 package	visitSubtree
-package	volume
-package	volumeChanges
-package	volumes
 package	wake
 package	waker
 package	wallpaperTonalPalette
 package	wantsBack
 package	wantsFrame
-package	watch
 package	watchClipboard
 package	watchSupport
-package	watching
 package	whenAppResumes
 package	whenNodeReleased
 package	wideColorGamut

@@ -98,7 +98,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     // (The WebView's engine: WPE WebKit, where it is installed.)
     crate::linux::webview::install_web_engine();
     // (stage 19: the storage volumes: the mounts a file manager shows)
-    crate::linux::storage_volumes::install();
     // (stage 19: the file manager and handlers with their answer, folders watched)
     crate::linux::shell::install();
     // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the

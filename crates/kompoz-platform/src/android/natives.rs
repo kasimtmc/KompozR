@@ -74,8 +74,6 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         super::haptics::load(&env);
         // (stage 19: the app's run-time permissions, the camera's and the notifications' among them: KompozPermissions.)
         super::permissions::load(&env);
-        // (stage 19: the storage volumes: KompozStorageVolumes.)
-        super::storage_volumes::load(&env);
         // (The cameras: KompozCamera.)
         super::camera::load(&env);
         // (stage 19: the app's notifications and long jobs: KompozNotifications.)

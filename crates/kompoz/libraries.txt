@@ -50,6 +50,7 @@ library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompo
 library media-control media-control kompoz_media_control kompoz_media_session
 library secrets secrets kompoz_secrets
 library folder-watch folder-watch kompoz_folder_watch
+library storage-volumes storage-volumes kompoz_storage_volumes
 
 # pick <name> <crate> <its path in the crate>
 # (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a

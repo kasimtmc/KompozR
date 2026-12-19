@@ -55,3 +55,6 @@ project(":kompoz-media-smoothstreaming").projectDir = kompozCrate("kompoz-media-
 // Kotlin, its manifest's components and permissions): an app includes those it uses. The secret store (KompozSecrets).
 include(":kompoz-secrets")
 project(":kompoz-secrets").projectDir = kompozCrate("kompoz-secrets").resolve("android")
+// The storage volumes (KompozStorageVolumes).
+include(":kompoz-storage-volumes")
+project(":kompoz-storage-volumes").projectDir = kompozCrate("kompoz-storage-volumes").resolve("android")

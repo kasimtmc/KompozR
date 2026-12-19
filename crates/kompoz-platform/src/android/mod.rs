@@ -61,8 +61,6 @@ pub mod permissions;
 pub mod runtime;
 mod saved_state;
 pub mod semantics;
-// (stage 19) The storage volumes: KompozStorageVolumes.
-pub mod storage_volumes;
 pub mod system;
 pub mod window;
 

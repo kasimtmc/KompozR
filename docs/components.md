@@ -40,7 +40,6 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *storage_volumes*: `StorageVolumeChangeHandler`
 - *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
 
 **Modifiers**
@@ -60,7 +59,6 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
-- *storage_volumes*: `rememberStorageVolumes`
 - *text*: `rememberTextMeasurer`
 - *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
 
@@ -631,6 +629,16 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 **Composables**
 
 - *(root)*: `FolderWatchEffect`
+
+### kompoz-storage-volumes — KompozR's own
+
+**Composables**
+
+- *(root)*: `StorageVolumeChangeHandler`
+
+**State and effects**
+
+- *(root)*: `rememberStorageVolumes`
 
 ---
 

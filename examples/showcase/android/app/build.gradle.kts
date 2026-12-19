@@ -62,6 +62,7 @@ dependencies {
     // (stage 20: the system services, each a KompozR library with its own module; an app drops those it doesn't use,
     // here and in its settings)
     implementation(project(":kompoz-secrets"))
+    implementation(project(":kompoz-storage-volumes"))
 }
 
 /**

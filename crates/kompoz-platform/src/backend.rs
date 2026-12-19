@@ -12,6 +12,9 @@
 //!   ([`set_active_media_provider`]: kompoz-media-session's latest open binding); none without one.
 //! - The web's page ([`web`]): the page's records of a library's kind handed to it, a turn at each of the loop's
 //!   turns, and what of the page's files and storage a backend reads.
+//! - Windows' helper window ([`windows`], on Windows): the platform's hidden window, where a library's callbacks
+//!   are sent and the system's broadcasts come, and the libraries' hooks on its messages (stage 20: the storage
+//!   volumes' device changes, a tray icon's callbacks).
 
 use std::rc::Rc;
 use std::sync::RwLock;
@@ -196,3 +199,11 @@ pub mod web {
         crate::web::sys_request_frame()
     }
 }
+
+/// (stage 20 WP4) The Windows platform's hidden helper window, for a KompozR library's backend: its handle while the
+/// platform runs (`helper_window`: where a library's callbacks are sent — a tray icon's), and the hooks on its
+/// messages (`on_message`: what a library hears there — its own callbacks, the system's broadcasts such as
+/// `WM_DEVICECHANGE`). kompoz-platform-sys's (`kompoz_platform_sys::windows::helper`), so that a library reaches it
+/// without depending on the core platform; the Windows platform fills it in.
+#[cfg(windows)]
+pub use kompoz_platform_sys::windows::helper as windows;

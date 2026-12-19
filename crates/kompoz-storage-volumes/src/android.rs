@@ -6,7 +6,7 @@
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use kompoz_ui::storage_volumes::{StorageVolume, StorageVolumeKind, StorageVolumeState};
+use crate::{StorageVolume, StorageVolumeKind, StorageVolumeState};
 
 /// KompozStorageVolumes' texts per volume.
 pub const FIELDS: usize = 9;
@@ -65,16 +65,14 @@ pub fn decode(bytes: &[u8]) -> Vec<StorageVolume> {
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::load;
+pub(crate) use java::load;
 
 #[cfg(target_os = "android")]
 mod java {
     use super::decode;
-    use crate::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jvalue, native};
-    use crate::android::log_error;
-    use crate::android::natives::guard;
-    use crate::android::network::thread_env;
-    use kompoz_ui::storage_volumes::{PlatformStorageVolumes, StorageVolume, VolumeWatch, VolumesChanged};
+    use crate::{PlatformStorageVolumes, StorageVolume, VolumeWatch, VolumesChanged};
+    use kompoz_platform_sys::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jvalue, native};
+    use kompoz_platform_sys::android::{guard, log_error, thread_env};
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
@@ -97,9 +95,9 @@ mod java {
     static NEXT: AtomicU64 = AtomicU64::new(1);
 
     /// KompozStorageVolumes found and its native registered (JNI_OnLoad); the volumes set as the process's.
-    pub(in crate::android) fn load(env: &Env<'_>) {
+    pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/KompozStorageVolumes")?;
+            let class = env.find_class(c"dev/kompozr/storage/KompozStorageVolumes")?;
             let java = Java {
                 volumes: env.static_method(&class, c"volumes", c"()[B")?,
                 watch: env.static_method(&class, c"watch", c"(Z)V")?,
@@ -113,7 +111,7 @@ mod java {
             return;
         };
         let _ = JAVA.set(java);
-        kompoz_ui::storage_volumes::set_storage_volumes_backend(Some(Arc::new(AndroidVolumes)));
+        crate::set_storage_volumes_backend(Some(Arc::new(AndroidVolumes)));
     }
 
     fn with_java<R>(f: impl FnOnce(&Env<'static>, &Java) -> Option<R>) -> Option<R> {

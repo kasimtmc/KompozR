@@ -38,3 +38,6 @@ project(":kompoz-media-smoothstreaming").projectDir = file("../../../crates/komp
 // Kotlin, its manifest's components and permissions): an app includes those it uses. The secret store (KompozSecrets).
 include(":kompoz-secrets")
 project(":kompoz-secrets").projectDir = file("../../../crates/kompoz-secrets/android")
+// The storage volumes (KompozStorageVolumes).
+include(":kompoz-storage-volumes")
+project(":kompoz-storage-volumes").projectDir = file("../../../crates/kompoz-storage-volumes/android")

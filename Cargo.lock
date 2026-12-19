@@ -651,6 +651,7 @@ dependencies = [
  "kompoz-shimmer",
  "kompoz-sonner",
  "kompoz-splitpane",
+ "kompoz-storage-volumes",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
@@ -1573,6 +1574,20 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-storage-volumes"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]

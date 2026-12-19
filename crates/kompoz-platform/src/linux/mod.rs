@@ -18,8 +18,6 @@ pub mod notifications;
 pub mod portal;
 pub mod shell;
 pub mod status_notifier;
-// (stage 19) The storage volumes: the mount table's.
-pub mod storage_volumes;
 pub use crate::transfer; // (shared with Windows: the crate's own)
 // (kompoz-platform-sys's: what the KompozR libraries' Linux backends use too)
 pub use kompoz_platform_sys::linux::{curl, dbus, sys};

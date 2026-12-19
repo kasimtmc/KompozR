@@ -102,6 +102,7 @@ kompoz-media-transformer = { path = "../kompoz-media-transformer" }
 # (stage 20 WP4: the system services, each a KompozR library: the secret store)
 kompoz-secrets = { path = "../kompoz-secrets" }
 kompoz-folder-watch = { path = "../kompoz-folder-watch" }
+kompoz-storage-volumes = { path = "../kompoz-storage-volumes" }
 # (stage 19: mpv in the window — libmpv loaded at run time — as an alternative to KompozR's own media engine)
 kompoz-mpv = { path = "../kompoz-mpv" }
 

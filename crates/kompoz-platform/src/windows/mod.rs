@@ -89,8 +89,6 @@ mod pointer;
 mod settings;
 pub(crate) mod shell;
 pub(crate) mod single_instance;
-// (stage 19) The storage volumes: the logical drives.
-pub mod storage_volumes;
 pub mod sys;
 mod toast_xml;
 mod toasts;
@@ -167,7 +165,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     // (The WebView's engine: WebView2, over this thread's windows.)
     webview::install();
     // (stage 19: the storage volumes: the logical drives.)
-    storage_volumes::install();
     // (stage 19: folders watched, the Known Folders, Explorer and the handlers with their answer.)
     shell::install();
     // (stage 19: the pictures our decoders lack decoded by WIC, smaller as they decode.)

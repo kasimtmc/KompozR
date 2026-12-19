@@ -2,14 +2,15 @@
 //! file system and flags (`GetVolumeInformationW`), its volume GUID path (`GetVolumeNameForVolumeMountPointW`), its
 //! kind (`GetDriveTypeW`; a fixed drive on a USB or SD bus, as `IOCTL_STORAGE_QUERY_PROPERTY` says, is removable), its
 //! sizes (`GetDiskFreeSpaceExW`); the system drive is the primary one. Changes come as `WM_DEVICECHANGE` broadcasts to
-//! the app's hidden window (a volume arriving or removed: `DBT_DEVICEARRIVAL`, `DBT_DEVICEREMOVECOMPLETE`), told to the
-//! watches ([`device_changed`]). An empty card reader or disc drive is listed unmounted (its medium is missing).
+//! the platform's hidden window (a volume arriving or removed: `DBT_DEVICEARRIVAL`, `DBT_DEVICEREMOVECOMPLETE`), heard
+//! through the core's hook on its messages (`kompoz_platform::backend::windows::on_message`) and told to the watches.
+//! An empty card reader or disc drive is listed unmounted (its medium is missing).
 //!
 //! What a drive's type means is plain Rust (tested on every host where this module is built); the rest is Win32's.
 
 #![allow(unsafe_code)]
 
-use kompoz_ui::storage_volumes::StorageVolumeKind;
+use crate::StorageVolumeKind;
 
 // GetDriveTypeW's answers.
 pub const DRIVE_REMOVABLE: u32 = 2;
@@ -54,12 +55,12 @@ pub fn description_of(label: &str, kind: StorageVolumeKind) -> String {
 }
 
 #[cfg(windows)]
-pub use win32::{device_changed, install};
+pub use win32::install;
 
 #[cfg(windows)]
 mod win32 {
     use super::{description_of, kind_of};
-    use crate::windows::sys::{narrow, wide};
+    use crate::{PlatformStorageVolumes, StorageVolume, StorageVolumeState, VolumeWatch, VolumesChanged};
     use ::windows::Win32::Foundation::CloseHandle;
     use ::windows::Win32::Storage::FileSystem::{
         CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, GetDriveTypeW,
@@ -68,9 +69,7 @@ mod win32 {
     use ::windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode, THREAD_ERROR_MODE};
     use ::windows::Win32::System::IO::DeviceIoControl;
     use ::windows::core::PCWSTR;
-    use kompoz_ui::storage_volumes::{
-        PlatformStorageVolumes, StorageVolume, StorageVolumeState, VolumeWatch, VolumesChanged,
-    };
+    use kompoz_platform_sys::windows::sys::{narrow, wide};
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
 
@@ -231,8 +230,8 @@ mod win32 {
     static WATCHES: Mutex<Vec<(u64, VolumesChanged)>> = Mutex::new(Vec::new());
     static NEXT: AtomicU64 = AtomicU64::new(1);
 
-    /// A volume arrived or was removed (the app's hidden window's `WM_DEVICECHANGE`): the watches told.
-    pub fn device_changed() {
+    /// A volume arrived or was removed (the platform's hidden window's `WM_DEVICECHANGE`): the watches told.
+    fn device_changed() {
         let watches: Vec<VolumesChanged> =
             WATCHES.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(_, w)| w.clone()).collect();
         for w in watches {
@@ -264,9 +263,23 @@ mod win32 {
         }
     }
 
-    /// The logical drives as the process's storage volumes (set as the platform starts).
+    /// The platform's hidden window's `WM_DEVICECHANGE`: a volume arrived or went — a USB drive, a disc, a mapped
+    /// share (other hooks and the platform hear it too).
+    fn message(_: isize, message: u32, wparam: usize, _: isize) -> Option<isize> {
+        const WM_DEVICECHANGE: u32 = 0x0219;
+        const DBT_DEVICEARRIVAL: usize = 0x8000;
+        const DBT_DEVICEREMOVECOMPLETE: usize = 0x8004;
+        if message == WM_DEVICECHANGE && (wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) {
+            device_changed();
+        }
+        None
+    }
+
+    /// The logical drives as the process's storage volumes, their changes heard on the platform's hidden window (set
+    /// as the platform starts).
     pub fn install() {
-        kompoz_ui::storage_volumes::set_storage_volumes_backend(Some(Arc::new(WindowsVolumes)));
+        kompoz_platform_sys::windows::helper::on_message(message);
+        crate::set_storage_volumes_backend(Some(Arc::new(WindowsVolumes)));
     }
 }
 

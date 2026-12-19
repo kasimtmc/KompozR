@@ -48,9 +48,9 @@ mod images;
 mod keyboard;
 mod native_layer;
 mod notifications;
+mod permissions;
 mod services;
 pub(crate) mod shell;
-mod storage_volumes;
 use kompoz_platform_sys::macos::sys;
 mod text_input;
 mod tray;
@@ -110,8 +110,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let shared = Shared::connect(mtm, app_id, &config.title);
     // (The WebView's engine: WKWebView, over this thread's windows.)
     webview::install();
-    // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)
-    storage_volumes::install();
+    // (stage 19: Full Disk Access as the all files access; the storage volumes are kompoz-storage-volumes'.)
+    permissions::install();
     // (stage 19: folders watched, the user's folders, Finder and the handlers with their answer.)
     shell::install();
     // (stage 19: the pictures our decoders lack decoded by ImageIO, smaller as they decode.)

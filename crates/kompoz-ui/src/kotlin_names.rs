@@ -656,41 +656,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::storage_volumes::StorageVolumeState;
-    impl ::kompoz_runtime::kt::KtToString for StorageVolumeState {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Mounted => "Mounted",
-                Self::MountedReadOnly => "MountedReadOnly",
-                Self::Unmounted => "Unmounted",
-                Self::Checking => "Checking",
-                Self::Ejecting => "Ejecting",
-                Self::Removed => "Removed",
-                Self::BadRemoval => "BadRemoval",
-                Self::Unmountable => "Unmountable",
-                Self::Unknown => "Unknown",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::storage_volumes::StorageVolumeKind;
-    impl ::kompoz_runtime::kt::KtToString for StorageVolumeKind {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Internal => "Internal",
-                Self::SdCard => "SdCard",
-                Self::Usb => "Usb",
-                Self::Network => "Network",
-                Self::Optical => "Optical",
-                Self::Other => "Other",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::text_input::TextHighlightType;
     impl ::kompoz_runtime::kt::KtToString for TextHighlightType {
         fn kt_write(&self, out: &mut String) {

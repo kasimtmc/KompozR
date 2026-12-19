@@ -126,6 +126,7 @@ const API_CRATES: &[&str] = &[
     // (stage 20 WP4: the system services, each a KompozR library of its own)
     "kompoz-secrets",
     "kompoz-folder-watch",
+    "kompoz-storage-volumes",
     "kompoz-test",
 ];
 

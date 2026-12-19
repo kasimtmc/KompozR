@@ -361,7 +361,7 @@ fn drive(id: &str, description: &str, removable: bool) -> StorageVolume {
 
 /// A USB drive plugged in and taken out; the volumes a test's own.
 fn backup_targets(content: impl Content + 'static) {
-    use kompoz::ui::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
+    use kompoz::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
     let disk = drive("disk", "System", false);
     let fake = std::sync::Arc::new(FakeStorageVolumes::new(vec![disk.clone()]));
     set_storage_volumes_backend(Some(fake.clone()));

@@ -1,4 +1,4 @@
-package dev.kompozr
+package dev.kompozr.storage
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -12,11 +12,12 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.util.Log
+import dev.kompozr.KompozRuntime
 import java.io.File
 
 /**
- * The device's storage volumes for KompozR's StorageManager (kompoz-ui's storage_volumes; kompoz-platform's
- * android::storage_volumes its native side): StorageManager's volumes — the shared storage, SD cards, USB drives —
+ * The device's storage volumes for KompozR's StorageManager (kompoz-storage-volumes; its Rust `android` module the
+ * native side): StorageManager's volumes — the shared storage, SD cards, USB drives —
  * each one's id, UUID, description, directory, flags, state, kind and sizes ([volumes]), and their changes
  * ([watch]: Android 11's StorageVolumeCallback, the media broadcasts before it), told to native code on the main
  * thread ([nativeOnChanged]).
@@ -33,12 +34,12 @@ internal object KompozStorageVolumes {
     /** Texts per volume: id, uuid, description, directory, flags, state, kind, total, free. */
     const val FIELDS = 9
 
-    // Flags (kompoz-platform's android::storage_volumes').
+    // Flags (kompoz-storage-volumes' android module's).
     private const val PRIMARY = 1
     private const val REMOVABLE = 2
     private const val EMULATED = 4
 
-    // Kinds (kompoz-ui's StorageVolumeKind, in its order).
+    // Kinds (StorageVolumeKind's, in its order).
     private const val INTERNAL = 0
     private const val SD_CARD = 1
     private const val USB = 2
@@ -48,9 +49,9 @@ internal object KompozStorageVolumes {
     private var callback: Any? = null
     private var receiver: BroadcastReceiver? = null
 
-    private fun context(): Context? = KompozFiles.context
+    private fun context(): Context? = KompozRuntime.applicationContext
 
-    /** A state as kompoz-ui's StorageVolumeState's order. */
+    /** A state as StorageVolumeState's order. */
     private fun state(state: String?): Int = when (state) {
         Environment.MEDIA_MOUNTED -> 0
         Environment.MEDIA_MOUNTED_READ_ONLY -> 1

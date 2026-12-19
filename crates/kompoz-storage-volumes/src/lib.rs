@@ -1,4 +1,5 @@
-//! (stage 19) The device's storage volumes, as Android's `StorageManager` has them, on every platform: the internal
+//! KompozR's storage volumes, a KompozR library (stage 19; its own crate from stage 20): the device's storage
+//! volumes, as Android's `StorageManager` has them, on every platform: the internal
 //! storage, SD cards, USB drives, a desktop's other disks and network shares — each one's name, where its files are
 //! (where the app can reach them), whether it is the primary one, removable, its state, its id, its size and free
 //! space ([`StorageVolume`]) — and their changes as they are mounted and unmounted ([`StorageVolumeChange`]).
@@ -9,15 +10,72 @@
 //! LazyColumn { items(volumes) { v -> Text("${v.description}: ${v.freeBytes} of ${v.totalBytes}") } }
 //! ```
 //!
-//! What a platform does is its [`PlatformStorageVolumes`] (the process's, set as it starts:
-//! [`set_storage_volumes_backend`]). Android: `StorageManager.getStorageVolumes()` (a volume's directory from
+//! What a platform does is its [`PlatformStorageVolumes`] (the process's: [`set_storage_volumes_backend`]), this
+//! library's own backends, set by its installer as the platform starts. Android (`android`, with the Kotlin half in
+//! this crate's `android/` Gradle module, :kompoz-storage-volumes): `StorageManager.getStorageVolumes()` (a volume's directory from
 //! Android 11; its sizes from `StatFs` where the app can read it), changes from the `StorageVolumeCallback` (Android
 //! 11) or the media broadcasts. Linux: the mounts of `/proc/self/mountinfo` a file manager shows (the root, what is
 //! under `/media`, `/run/media`, `/mnt` and the home folder, removable drives and network shares; the system's own
 //! and the virtual file systems left out), their labels and UUIDs from `/dev/disk`, changes as the kernel tells the
 //! file (`poll`). Windows: the logical drives (`GetLogicalDriveStrings`, `GetVolumeInformation`, the drive type),
-//! changes from `WM_DEVICECHANGE`. macOS: the mounted volumes (`NSFileManager`'s, their resource values), changes from
-//! NSWorkspace's mount notifications. The web has none. A test sets a [`FakeStorageVolumes`]. See docs/limits.md.
+//! changes from `WM_DEVICECHANGE` (heard on the platform's hidden window: `kompoz_platform::backend::windows`).
+//! macOS: the mounted volumes (`NSFileManager`'s, their resource values), changes from NSWorkspace's mount
+//! notifications. The web and the headless platform have none. A test sets a [`FakeStorageVolumes`]. See
+//! docs/limits.md.
+//!
+//! The all files access a file manager asks for (`MANAGE_EXTERNAL_STORAGE`, macOS's Full Disk Access) is the core's
+//! run-time permissions' (`LocalPermissions`), not this library's.
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::storage_volumes`, its names in the
+//! prelude); an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_storage_volumes);`.
+
+#![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+// (Compose's names: `LocalStorageManager`, `StorageVolumeChangeHandler`)
+#![allow(non_upper_case_globals, non_snake_case)]
+
+// The platforms' backends (stage 20 WP4: kompoz-platform's until then); Android's list and Windows' drive types are
+// read on every host.
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod android;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows;
+
+// (stage 20) The library's installer: the platform's volumes set as a platform starts (Android's as its natives load,
+// where the app's classes are found); none on the web and the headless platform.
+fn start(start: &kompoz_platform_sys::library::Start) {
+    #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+    use kompoz_platform_sys::library::PlatformKind;
+    match start.platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => linux::install(),
+        #[cfg(windows)]
+        PlatformKind::Windows => windows::install(),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => macos::install(),
+        _ => {}
+    }
+}
+
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-storage-volumes").on_jni_load(jni_load).on_start(start)
+);
+#[cfg(not(target_os = "android"))]
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-storage-volumes").on_start(start));
+
+// (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
+mod kotlin_names;
 
 use kompoz_runtime::{
     KompozitionLocal, KotlinProperties, MutableState, RememberObserver, SideEffect, State, kompozable,

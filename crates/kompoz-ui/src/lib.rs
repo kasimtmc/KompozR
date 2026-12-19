@@ -60,7 +60,6 @@ pub mod shell;
 pub mod single_instance;
 pub mod spatial;
 pub mod state;
-pub mod storage_volumes;
 pub mod strings;
 pub mod text;
 pub mod text_input;

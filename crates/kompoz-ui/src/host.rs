@@ -564,7 +564,6 @@ impl KompozHost {
                 crate::notifications::LocalNotificationManager
                     .provides(crate::notifications::NotificationManager(platform.clone())),
                 crate::permissions::LocalPermissions.provides(crate::permissions::Permissions::new(platform.clone())),
-                crate::storage_volumes::LocalStorageManager.provides(crate::storage_volumes::StorageManager::default()),
                 LocalClipboardManager.provides(ClipboardManager(platform.clone())),
                 LocalUriHandler.provides(UriHandler(platform.clone(), deep_links.clone())),
                 LocalDeepLinks.provides(deep_links.clone()),

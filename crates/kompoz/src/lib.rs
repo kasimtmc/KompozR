@@ -108,6 +108,8 @@ pub mod ui {
     pub use kompoz_folder_watch as folder_watch;
     /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
     pub use kompoz_secrets as secret_store;
+    /// (stage 20 WP4) The storage volumes: the KompozR library kompoz-storage-volumes ([`crate::storage_volumes`]).
+    pub use kompoz_storage_volumes as storage_volumes;
     pub use kompoz_ui::*;
 }
 // (stage 16: KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, cookies)
@@ -141,6 +143,8 @@ pub use kompoz_media as media;
 pub use kompoz_secrets as secrets;
 // (folders watched)
 pub use kompoz_folder_watch as folder_watch;
+// (the storage volumes)
+pub use kompoz_storage_volumes as storage_volumes;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -155,6 +159,7 @@ kompoz_platform::link_libraries!(
     kompoz_media_smoothstreaming,
     kompoz_secrets,
     kompoz_folder_watch,
+    kompoz_storage_volumes,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
@@ -443,8 +448,9 @@ pub mod prelude {
         LocalPermissions, ManifestPermission, MultiplePermissionsState, PermissionState, PermissionStatus, Permissions,
         remember_multiple_permissions_state, remember_permission_state,
     };
-    // (stage 19: the storage volumes, Android's StorageManager's, and their changes)
-    pub use kompoz_ui::storage_volumes::{
+    // (stage 19: the storage volumes, Android's StorageManager's, and their changes; stage 20 WP4: the KompozR library
+    // kompoz-storage-volumes)
+    pub use kompoz_storage_volumes::{
         LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
         StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
     };

@@ -42,7 +42,6 @@ kompoz-ui/semantics lambdas Button 2/1:content:f0 crates/kompoz-ui/tests/semanti
 * super ColorPainter - Painter
 * super CompatCallbacks - NavigationEventHandlerCallbacks
 * super ComponentRectPositionProvider - PopupPositionProvider
-* super ComposedListener - RememberObserver
 * super CompositionLocalConsumerModifierNode - KtClassOf
 * super ContentDrawScope - DrawScope
 * super ContentRoleElement - ModifierNodeElement
@@ -78,7 +77,6 @@ kompoz-ui/tree kompozable Counted rr crates/kompoz-ui/tests/tree.rs
 * super DrawWithContentModifier - ModifierNode
 * super Fake - ShellBackend
 * super FakePermissions - PlatformPermissions
-* super FakeStorageVolumes - PlatformStorageVolumes
 kompoz-ui/draw kompozable Fixed - crates/kompoz-ui/tests/draw.rs
 * super FixedCountSubcomposeSlotReusePolicy - SubcomposeSlotReusePolicy
 * super FixedSize - PlaceTarget
@@ -314,8 +312,6 @@ kompoz-ui/ui kompozable Stack dr crates/kompoz-ui/tests/ui.rs
 kompoz-ui/ui lambdas Stack 2/1:content:f0 crates/kompoz-ui/tests/ui.rs
 * super StartTransferScope - DragAndDropStartTransferScope
 * super StateOnly - GraphicsContext
-* kompozable StorageVolumeChangeHandler r crates/kompoz-ui/src/storage_volumes.rs
-* lambdas StorageVolumeChangeHandler 1/0:on_change:F1 crates/kompoz-ui/src/storage_volumes.rs
 * kompozable SubcomposeLayout ddr crates/kompoz-ui/src/layout/subcompose.rs
 * lambdas SubcomposeLayout 3/2:measure_policy:V2 crates/kompoz-ui/src/layout/subcompose.rs
 * super SubcomposeMeasurePolicy - MeasurePolicy
@@ -443,7 +439,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method layout_with_ruler_provider rrrrdr crates/kompoz-ui/src/layout/measure.rs MeasureScope
 * method-lambdas layout_with_ruler_provider 6/2:is_ruler_provided:V1,3:ruler_provider:F2,5:placement_block:F1 crates/kompoz-ui/src/layout/measure.rs MeasureScope
 * method-lambdas layout_with_rulers 4/2:rulers:F1,3:placement_block:F1 crates/kompoz-ui/src/layout/measure.rs MeasureScope
-* lambdas listen_storage_volumes 1/0:listener:F1 crates/kompoz-ui/src/storage_volumes.rs
 * method local_lookahead_position_of rdd crates/kompoz-ui/src/layout/coordinates.rs LayoutCoordinates
 * lambdas measure_policy 1/0:measure:V3 crates/kompoz-ui/src/layout/composables.rs
 * lambdas media_query 1/0:query:v1 crates/kompoz-ui/src/media_query.rs
@@ -539,7 +534,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * kompozable remember_cursor_position_provider ddd crates/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_haptic_player rd crates/kompoz-ui/src/haptics.rs
-* kompozable remember_listener r crates/kompoz-ui/src/storage_volumes.rs
 * kompozable remember_multiple_permissions_state rd crates/kompoz-ui/src/permissions.rs
 * lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/kompoz-ui/src/permissions.rs
 * kompozable remember_notification rrd crates/kompoz-ui/src/window/tray.rs
@@ -547,7 +541,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * lambdas remember_permission_state 2/1:on_permission_result:F1 crates/kompoz-ui/src/permissions.rs
 * kompozable remember_popup_position_provider_at_position rddd crates/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_statuses rr crates/kompoz-ui/src/permissions.rs
-* kompozable remember_storage_volumes - crates/kompoz-ui/src/storage_volumes.rs
 * kompozable remember_text_measurer d crates/kompoz-ui/src/text.rs
 * kompozable remember_tray_state - crates/kompoz-ui/src/window/tray.rs
 * kompozable remember_vector_painter r crates/kompoz-ui/src/draw/painter.rs
