@@ -1,3 +1,4 @@
+::kompoz::__kompoz_feature_resources!("rememberAnimatedVectorPainter");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn AnimatedVectorSample(xml: impl ::core::convert::Into<::std::string::String>) {

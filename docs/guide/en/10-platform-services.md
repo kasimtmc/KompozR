@@ -116,7 +116,8 @@ of them, and an app without them builds none of them: a library is in the progra
 by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
 the library's rank, then its name), each once.
 
-An app on the umbrella `kompoz` crate writes nothing: the umbrella links the libraries it offers. An app that depends
+An app on the umbrella `kompoz` crate writes nothing: the umbrella links the libraries whose features the app enables
+(Part 1, "Features"). An app that depends
 on the crates directly links the libraries it added once, in `main.rs` (or its Android library's `lib.rs`), by name —
 a library the program never names wouldn't be linked, and its installers wouldn't run:
 

@@ -31,10 +31,15 @@
 // (the macros name this crate `::kompoz` in it too)
 extern crate self as kompoz;
 
-// (stage 20 WP-IDX) The markers of the libraries the features gate, which the Kotlin syntax's output calls
+// (stage 20 WP-IDX) The markers of the libraries the features gate, which the Kotlin syntax's output calls; the
+// prelude's placeholders of the names of libraries whose feature is off (as generated: rustfmt leaves it)
+#[rustfmt::skip]
 mod libraries;
+#[doc(hidden)]
+pub use libraries::__unavailable;
 
 pub use kompoz_animation as animation;
+#[cfg(feature = "resources")]
 pub use kompoz_animation_graphics as animation_graphics;
 pub use kompoz_coroutines as coroutines;
 pub use kompoz_foundation as foundation;
@@ -43,49 +48,84 @@ pub use kompoz_graphics as graphics;
 // (stage 13: androidx.lifecycle)
 pub use kompoz_lifecycle as lifecycle;
 // (stage 16 C1: mikepenz's multiplatform-markdown-renderer and its CommonMark/GFM parser; Compose Rich Editor)
+#[cfg(feature = "markdown")]
 pub use kompoz_markdown as markdown;
+#[cfg(feature = "icons")]
 pub use kompoz_material_icons_core as material_icons_core;
+#[cfg(feature = "richtext")]
 pub use kompoz_richtext as richtext;
 // (stage 16 C1: dokar3's ChipTextField and compose-sonner, eygraber's compose-placeholder, valentinilk's
 // compose-shimmer, Compose Unstyled)
+#[cfg(feature = "chiptextfield")]
 pub use kompoz_chiptextfield as chiptextfield;
+#[cfg(feature = "placeholder")]
 pub use kompoz_placeholder as placeholder;
+#[cfg(feature = "shimmer")]
 pub use kompoz_shimmer as shimmer;
+#[cfg(feature = "sonner")]
 pub use kompoz_sonner as sonner;
+#[cfg(feature = "unstyled")]
 pub use kompoz_unstyled as unstyled;
 // (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, JetBrains Jewel's LazyTree,
 // compose-data-table)
+#[cfg(feature = "datatable")]
 pub use kompoz_datatable as datatable;
 // Charts (Vico's, com.patrykandpatrick.vico; its Fill and Insets are VicoFill and VicoInsets in the prelude)
+#[cfg(feature = "jewel")]
 pub use kompoz_jewel as jewel;
+#[cfg(feature = "reorderable")]
 pub use kompoz_reorderable as reorderable;
+#[cfg(feature = "splitpane")]
 pub use kompoz_splitpane as splitpane;
+#[cfg(feature = "vico")]
 pub use kompoz_vico as vico;
 // (stage 16 C2: saket's telephoto (zoomable), compose-ratingbar, KotStep, compose-fluent-ui's BreadcrumbBar,
 // skydoves' colorpicker-compose)
+#[cfg(feature = "colorpicker")]
 pub use kompoz_colorpicker as colorpicker;
+#[cfg(feature = "fluent")]
 pub use kompoz_fluent as fluent;
+#[cfg(feature = "kotstep")]
 pub use kompoz_kotstep as kotstep;
+#[cfg(feature = "ratingbar")]
 pub use kompoz_ratingbar as ratingbar;
+#[cfg(feature = "zoomable")]
 pub use kompoz_zoomable as zoomable;
 // (stage 19: alexzhirkevich's qrose: QR code painters; QrScanner)
+#[cfg(feature = "qr")]
 pub use kompoz_qr as qr;
 // (stage 19 WP-N: smooth scaling, KompozR's own)
+#[cfg(feature = "scaling")]
 pub use kompoz_scaling as scaling;
 // (stage 19: KompozR's own motion components: animated indicators, slider thumbs, marked tracks)
+#[cfg(feature = "motion")]
 pub use kompoz_motion as motion;
 // (WP4b: icons)
+#[cfg(any(
+    feature = "icons-filled",
+    feature = "icons-outlined",
+    feature = "icons-rounded",
+    feature = "icons-sharp",
+    feature = "icons-twotone"
+))]
 pub use kompoz_material_icons_extended as material_icons_extended;
+#[cfg(feature = "material-ripple")]
 pub use kompoz_material_ripple as material_ripple;
+#[cfg(feature = "material3")]
 pub use kompoz_material3 as material3;
 // (stage 16 M3: material3 1.6's own ripple node, androidx.compose.material3.ripple)
+#[cfg(feature = "material3")]
 pub use kompoz_material3_ripple as material3_ripple;
 // (WP8: adaptive)
+#[cfg(feature = "material3-adaptive")]
 pub use kompoz_material3_adaptive as material3_adaptive;
+#[cfg(feature = "material3-adaptive")]
 pub use kompoz_material3_adaptive_navigation_suite as material3_adaptive_navigation_suite;
 // (stage 13: androidx.navigation and Navigation 3)
+#[cfg(feature = "navigation")]
 pub use kompoz_navigation as navigation;
 // (stage 13 WP4: Navigation 3 — androidx.navigation3.runtime, .scene, .ui and lifecycle-viewmodel-navigation3)
+#[cfg(feature = "navigation3")]
 pub use kompoz_navigation3 as navigation3;
 // (stage 13: androidx.navigationevent and androidx.navigationevent.compose)
 pub use kompoz_navigationevent as navigationevent;
@@ -93,7 +133,9 @@ pub use kompoz_platform as platform;
 // (stage 15 A0: an app's entry on Android, JNI_OnLoad for its library: `kompoz::android_app!(App::new(…), Content)`)
 pub use kompoz_platform::android_app;
 // (stage 13 WP-R: Compose Multiplatform's resources; Coil's AsyncImage)
+#[cfg(feature = "coil")]
 pub use kompoz_coil as coil;
+#[cfg(feature = "resources")]
 pub use kompoz_resources as resources;
 pub use kompoz_runtime as runtime;
 /// Kotlin's standard library as the Kotlin syntax needs it (`kompoz_runtime::kt`).
@@ -106,29 +148,40 @@ pub use kompoz_text as text;
 pub mod ui {
     /// (stage 20 WP4) The authentication prompt: the KompozR library kompoz-authentication
     /// ([`crate::authentication`]).
+    #[cfg(feature = "authentication")]
     pub use kompoz_authentication as authentication;
     /// (stage 20 WP4) The cameras: the KompozR library kompoz-camera ([`crate::camera`]).
+    #[cfg(feature = "camera")]
     pub use kompoz_camera as camera;
     /// (stage 20 WP3) The system's file dialogs: the KompozR library kompoz-filekit's ([`crate::filekit`]).
+    #[cfg(feature = "filekit")]
     pub use kompoz_filekit::file_dialog;
     /// (stage 20 WP4) Folders watched: the KompozR library kompoz-folder-watch ([`crate::folder_watch`]).
+    #[cfg(feature = "folder-watch")]
     pub use kompoz_folder_watch as folder_watch;
     /// (stage 20 WP4) The haptics engine: the KompozR library kompoz-haptics ([`crate::haptics`]).
+    #[cfg(feature = "haptics")]
     pub use kompoz_haptics as haptics;
     /// (stage 20 WP4b) The app's notifications and long jobs: the KompozR library kompoz-notifications
     /// ([`crate::notifications`]; WP4c: the data a notification carries too).
+    #[cfg(feature = "notifications")]
     pub use kompoz_notifications as notifications;
     /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
+    #[cfg(feature = "secrets")]
     pub use kompoz_secrets as secret_store;
     /// (stage 20 WP4) The storage volumes: the KompozR library kompoz-storage-volumes ([`crate::storage_volumes`]).
+    #[cfg(feature = "storage-volumes")]
     pub use kompoz_storage_volumes as storage_volumes;
     pub use kompoz_ui::*;
     /// kompoz-ui's windows (`kompoz::ui::window`), and at their old paths (stage 20 WP4c) the tray icons — the KompozR
     /// library kompoz-tray ([`crate::tray`]) — and the data a notification carries (kompoz-notifications').
     pub mod window {
+        #[cfg(feature = "notifications")]
         pub use kompoz_notifications::{Notification, NotificationType, remember_notification};
         /// (stage 20 WP4c) The KompozR library kompoz-tray ([`crate::tray`]).
+        #[cfg(feature = "tray")]
         pub use kompoz_tray as tray;
+        #[cfg(feature = "tray")]
         pub use kompoz_tray::{
             NoTrayAction, Tray, TrayAction, TrayRequest, TrayState, is_tray_supported, remember_tray_state,
         };
@@ -136,75 +189,116 @@ pub mod ui {
     }
 }
 // (stage 16: KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, cookies)
+#[cfg(feature = "webview")]
 pub use kompoz_webview as webview;
 // (stage 16: vinceglb's FileKit: the system's file dialogs, PlatformFile)
+#[cfg(feature = "filekit")]
 pub use kompoz_filekit as filekit;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
+#[cfg(feature = "media")]
 pub use kompoz_media_engine as media_engine;
+#[cfg(feature = "media")]
 pub use kompoz_media_player as media_player;
 // (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
+#[cfg(feature = "media")]
 pub use kompoz_media_effect as media_effect;
+#[cfg(feature = "media")]
 pub use kompoz_media_transformer as media_transformer;
 // (stage 19: mpv in the window — libmpv loaded at run time, its render API or its own window — as an alternative to
 // KompozR's own media engine)
+#[cfg(feature = "mpv")]
 pub use kompoz_mpv as mpv;
 // (stage 17 V6b: Nucleus's media-control — the desktop's media center: MPRIS, SMTC, Now Playing —, media-session — a
 // playback shown in the system's media controls — and audio-player)
+#[cfg(feature = "media")]
 pub use kompoz_audio_player as audio_player;
+#[cfg(feature = "media-control")]
 pub use kompoz_media_control as media_control;
+#[cfg(feature = "media-control")]
 pub use kompoz_media_session as media_session;
 // (stage 17 V6a: Nucleus's streaming modules — HLS, MPEG-DASH, Smooth Streaming: their manifests read, stored for
 // offline playback; the platforms register them with the media engine)
+#[cfg(feature = "media-streaming")]
 pub use kompoz_media_dash as media_dash;
+#[cfg(feature = "media-streaming")]
 pub use kompoz_media_hls as media_hls;
+#[cfg(feature = "media-streaming")]
 pub use kompoz_media_smoothstreaming as media_smoothstreaming;
 // (stage 20 U4: decoded video frames and their drawing on the GPU, out of the core)
+#[cfg(feature = "video")]
 pub use kompoz_video as video;
 // (stage 20 WP2: the platforms' media engines, out of the core)
+#[cfg(feature = "media")]
 pub use kompoz_media as media;
 // (stage 20 WP4: the system services, each a KompozR library carrying its platforms' backends: the secret store)
+#[cfg(feature = "secrets")]
 pub use kompoz_secrets as secrets;
 // (folders watched)
+#[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
 // (the storage volumes)
+#[cfg(feature = "storage-volumes")]
 pub use kompoz_storage_volumes as storage_volumes;
 // (the authentication prompt)
+#[cfg(feature = "authentication")]
 pub use kompoz_authentication as authentication;
 // (the haptics engine)
+#[cfg(feature = "haptics")]
 pub use kompoz_haptics as haptics;
 // (the cameras)
+#[cfg(feature = "camera")]
 pub use kompoz_camera as camera;
 // (the app's notifications, their channels, buttons and progress, and long jobs)
+#[cfg(feature = "notifications")]
 pub use kompoz_notifications as notifications;
 // (stage 20 WP4c: the tray icons, their menus and notifications)
+#[cfg(feature = "tray")]
 pub use kompoz_tray as tray;
 // (how a desktop app's launches find each other: App::single_instance's claim)
+#[cfg(feature = "single-instance")]
 pub use kompoz_single_instance as single_instance;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
 // enabled feature as the umbrella's features come.)
-kompoz_platform::link_libraries!(
-    kompoz_mpv,
-    kompoz_media,
-    kompoz_media_control,
-    kompoz_media_session,
-    kompoz_media_hls,
-    kompoz_media_dash,
-    kompoz_media_smoothstreaming,
-    kompoz_webview,
-    kompoz_filekit,
-    kompoz_preview,
-    kompoz_secrets,
-    kompoz_folder_watch,
-    kompoz_storage_volumes,
-    kompoz_authentication,
-    kompoz_haptics,
-    kompoz_camera,
-    kompoz_single_instance,
-    kompoz_notifications,
-    kompoz_tray,
-);
+#[cfg(feature = "mpv")]
+kompoz_platform::link_libraries!(kompoz_mpv);
+#[cfg(feature = "media")]
+kompoz_platform::link_libraries!(kompoz_media);
+#[cfg(feature = "media-control")]
+kompoz_platform::link_libraries!(kompoz_media_control);
+#[cfg(feature = "media-control")]
+kompoz_platform::link_libraries!(kompoz_media_session);
+#[cfg(feature = "media-streaming")]
+kompoz_platform::link_libraries!(kompoz_media_hls);
+#[cfg(feature = "media-streaming")]
+kompoz_platform::link_libraries!(kompoz_media_dash);
+#[cfg(feature = "media-streaming")]
+kompoz_platform::link_libraries!(kompoz_media_smoothstreaming);
+#[cfg(feature = "webview")]
+kompoz_platform::link_libraries!(kompoz_webview);
+#[cfg(feature = "filekit")]
+kompoz_platform::link_libraries!(kompoz_filekit);
+#[cfg(feature = "preview")]
+kompoz_platform::link_libraries!(kompoz_preview);
+#[cfg(feature = "secrets")]
+kompoz_platform::link_libraries!(kompoz_secrets);
+#[cfg(feature = "folder-watch")]
+kompoz_platform::link_libraries!(kompoz_folder_watch);
+#[cfg(feature = "storage-volumes")]
+kompoz_platform::link_libraries!(kompoz_storage_volumes);
+#[cfg(feature = "authentication")]
+kompoz_platform::link_libraries!(kompoz_authentication);
+#[cfg(feature = "haptics")]
+kompoz_platform::link_libraries!(kompoz_haptics);
+#[cfg(feature = "camera")]
+kompoz_platform::link_libraries!(kompoz_camera);
+#[cfg(feature = "single-instance")]
+kompoz_platform::link_libraries!(kompoz_single_instance);
+#[cfg(feature = "notifications")]
+kompoz_platform::link_libraries!(kompoz_notifications);
+#[cfg(feature = "tray")]
+kompoz_platform::link_libraries!(kompoz_tray);
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):
@@ -212,41 +306,60 @@ pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 pub use kompoz_macros::app_id;
 // (stage 16 T1: Compose's @Preview — `#[kompoz::preview(…)]`, `kompoz::preview::previews()`: the attribute and the
 // module share the name, in their namespaces)
+#[cfg(feature = "preview")]
 pub use kompoz_preview as preview;
+#[cfg(feature = "preview")]
 pub use kompoz_preview::{
     preview, preview_dynamic_colors, preview_font_scale, preview_light_dark, preview_screen_sizes,
 };
 pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named, named_args};
 
 /// Material's icons (Compose's `Icons`), a module a theme, a function an icon: `Icons::Filled::Add()`, Kotlin's
-/// `Icons.Filled.Add`. The core icons' (kompoz-material-icons-core) and the extended set's
-/// (kompoz-material-icons-extended), each theme's module both sets' functions (as Compose's extended icons are
-/// extension properties of core's `Icons.Filled` …: `Icons.Filled.Add` and `Icons.Filled.Tune` alike).
+/// `Icons.Filled.Add`. The `icons` feature has the core set's (kompoz-material-icons-core) filled icons; each theme's
+/// feature (`icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`) every icon of the
+/// theme, the core set's and the extended set's (kompoz-material-icons-extended) alike (as Compose's extended icons
+/// are extension properties of core's `Icons.Filled` …). An icon of a theme whose feature is off isn't found: its
+/// module's doc says which feature has it.
+#[cfg(feature = "icons")]
 #[allow(non_snake_case)]
 pub mod Icons {
-    /// Compose's `Icons.Filled`.
+    /// Compose's `Icons.Filled`: the core set's icons with the `icons` feature, every filled icon with
+    /// `icons-filled`.
     pub mod Filled {
         pub use kompoz_material_icons_core::Icons::Filled::*;
+        #[cfg(feature = "icons-filled")]
         pub use kompoz_material_icons_extended::Icons::Filled::*;
     }
-    /// Compose's `Icons.Outlined`.
+    /// Compose's `Icons.Outlined`: its icons with the `icons-outlined` feature of `kompoz` (without it the
+    /// module is empty).
     pub mod Outlined {
+        #[cfg(feature = "icons-outlined")]
         pub use kompoz_material_icons_core::Icons::Outlined::*;
+        #[cfg(feature = "icons-outlined")]
         pub use kompoz_material_icons_extended::Icons::Outlined::*;
     }
-    /// Compose's `Icons.Rounded`.
+    /// Compose's `Icons.Rounded`: its icons with the `icons-rounded` feature of `kompoz` (without it the
+    /// module is empty).
     pub mod Rounded {
+        #[cfg(feature = "icons-rounded")]
         pub use kompoz_material_icons_core::Icons::Rounded::*;
+        #[cfg(feature = "icons-rounded")]
         pub use kompoz_material_icons_extended::Icons::Rounded::*;
     }
-    /// Compose's `Icons.Sharp`.
+    /// Compose's `Icons.Sharp`: its icons with the `icons-sharp` feature of `kompoz` (without it the
+    /// module is empty).
     pub mod Sharp {
+        #[cfg(feature = "icons-sharp")]
         pub use kompoz_material_icons_core::Icons::Sharp::*;
+        #[cfg(feature = "icons-sharp")]
         pub use kompoz_material_icons_extended::Icons::Sharp::*;
     }
-    /// Compose's `Icons.TwoTone`.
+    /// Compose's `Icons.TwoTone`: its icons with the `icons-twotone` feature of `kompoz` (without it the
+    /// module is empty).
     pub mod TwoTone {
+        #[cfg(feature = "icons-twotone")]
         pub use kompoz_material_icons_core::Icons::TwoTone::*;
+        #[cfg(feature = "icons-twotone")]
         pub use kompoz_material_icons_extended::Icons::TwoTone::*;
     }
     /// Compose's `Icons.Default`: the filled ones.
@@ -254,29 +367,43 @@ pub mod Icons {
 
     /// Compose's `Icons.AutoMirrored`: mirrored right to left.
     pub mod AutoMirrored {
-        /// Compose's `Icons.AutoMirrored.Filled`.
+        /// Compose's `Icons.AutoMirrored.Filled`: the core set's icons with the `icons` feature, every filled icon with
+        /// `icons-filled`.
         pub mod Filled {
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Filled::*;
+            #[cfg(feature = "icons-filled")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Filled::*;
         }
-        /// Compose's `Icons.AutoMirrored.Outlined`.
+        /// Compose's `Icons.AutoMirrored.Outlined`: its icons with the `icons-outlined` feature of `kompoz` (without it the
+        /// module is empty).
         pub mod Outlined {
+            #[cfg(feature = "icons-outlined")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Outlined::*;
+            #[cfg(feature = "icons-outlined")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Outlined::*;
         }
-        /// Compose's `Icons.AutoMirrored.Rounded`.
+        /// Compose's `Icons.AutoMirrored.Rounded`: its icons with the `icons-rounded` feature of `kompoz` (without it the
+        /// module is empty).
         pub mod Rounded {
+            #[cfg(feature = "icons-rounded")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Rounded::*;
+            #[cfg(feature = "icons-rounded")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Rounded::*;
         }
-        /// Compose's `Icons.AutoMirrored.Sharp`.
+        /// Compose's `Icons.AutoMirrored.Sharp`: its icons with the `icons-sharp` feature of `kompoz` (without it the
+        /// module is empty).
         pub mod Sharp {
+            #[cfg(feature = "icons-sharp")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Sharp::*;
+            #[cfg(feature = "icons-sharp")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Sharp::*;
         }
-        /// Compose's `Icons.AutoMirrored.TwoTone`.
+        /// Compose's `Icons.AutoMirrored.TwoTone`: its icons with the `icons-twotone` feature of `kompoz` (without it the
+        /// module is empty).
         pub mod TwoTone {
+            #[cfg(feature = "icons-twotone")]
             pub use kompoz_material_icons_core::Icons::AutoMirrored::TwoTone::*;
+            #[cfg(feature = "icons-twotone")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::TwoTone::*;
         }
         /// Compose's `Icons.AutoMirrored.Default`: the filled ones.
@@ -306,70 +433,102 @@ pub mod prelude {
     // (stage 16 C1: com.mikepenz.markdown.m3 — Markdown, markdownColor, markdownTypography, markdownPadding,
     // markdownComponents; its parser stays in `markdown::parser` —, com.mohamedrejeb.richeditor — RichTextState,
     // rememberRichTextState, RichTextEditor, OutlinedRichTextEditor, BasicRichTextEditor, RichText)
+    #[cfg(feature = "markdown")]
     pub use kompoz_markdown::prelude::*;
+    #[cfg(feature = "material-ripple")]
     pub use kompoz_material_ripple::prelude::*;
+    #[cfg(feature = "material3")]
     pub use kompoz_material3::prelude::*;
+    #[cfg(feature = "richtext")]
     pub use kompoz_richtext::prelude::*;
     // (stage 16 C1: com.dokar.chiptextfield(.m3), com.dokar.sonner, com.eygraber.compose.placeholder(.material3),
     // com.valentinilk.shimmer, com.composables.core)
+    #[cfg(feature = "chiptextfield")]
     pub use kompoz_chiptextfield::prelude::*;
+    #[cfg(feature = "placeholder")]
     pub use kompoz_placeholder::prelude::*;
+    #[cfg(feature = "shimmer")]
     pub use kompoz_shimmer::prelude::*;
+    #[cfg(feature = "sonner")]
     pub use kompoz_sonner::prelude::*;
+    #[cfg(feature = "unstyled")]
     pub use kompoz_unstyled::prelude::*;
     // (stage 16 C2: sh.calvin.reorderable, org.jetbrains.compose.splitpane, org.jetbrains.jewel.foundation.lazy.tree,
     // com.seanproctor.datatable)
+    #[cfg(feature = "datatable")]
     pub use kompoz_datatable::prelude::*;
     // (com.patrykandpatrick.vico)
+    #[cfg(feature = "jewel")]
     pub use kompoz_jewel::prelude::*;
+    #[cfg(feature = "reorderable")]
     pub use kompoz_reorderable::prelude::*;
+    #[cfg(feature = "splitpane")]
     pub use kompoz_splitpane::prelude::*;
+    #[cfg(feature = "vico")]
     pub use kompoz_vico::prelude::*;
     // (stage 16 C2: me.saket.telephoto.zoomable, com.gowtham.ratingbar, io.github.binayshaw7777.kotstep(.v3),
     // io.github.composefluent.component (BreadcrumbBar), com.github.skydoves.colorpicker.compose)
+    #[cfg(feature = "colorpicker")]
     pub use kompoz_colorpicker::prelude::*;
+    #[cfg(feature = "fluent")]
     pub use kompoz_fluent::prelude::*;
+    #[cfg(feature = "kotstep")]
     pub use kompoz_kotstep::prelude::*;
+    #[cfg(feature = "ratingbar")]
     pub use kompoz_ratingbar::prelude::*;
+    #[cfg(feature = "zoomable")]
     pub use kompoz_zoomable::prelude::*;
     // (stage 19: io.github.alexzhirkevich.qrose{,.options,.options.dsl})
+    #[cfg(feature = "qr")]
     pub use kompoz_qr::prelude::*;
     // (stage 19 WP-N: plyg.kompozr.scaling — SmoothScaling, fluid, AdaptiveRow…)
+    #[cfg(feature = "scaling")]
     pub use kompoz_scaling::prelude::*;
     // (stage 19: dev.kompozr.motion, KompozR's own)
+    #[cfg(feature = "motion")]
     pub use kompoz_motion::prelude::*;
     // (WP8: adaptive — androidx.compose.material3.adaptive{,.layout,.navigation}, androidx.window.core.layout,
     // androidx.compose.material3.adaptive.navigationsuite)
+    #[cfg(feature = "material3-adaptive")]
     pub use kompoz_material3_adaptive::prelude::*;
+    #[cfg(feature = "material3-adaptive")]
     pub use kompoz_material3_adaptive_navigation_suite::prelude::*;
     // (stage 13: androidx.navigation — NavController, the graph and its builders, NavType, deep links, NavOptions,
     // typed routes: #[derive(Route)])
+    #[cfg(feature = "navigation")]
     pub use kompoz_navigation::*;
     // (stage 13 WP4: androidx.navigation3.{runtime,scene,ui}, androidx.lifecycle.viewmodel.navigation3 — NavKey, NavEntry,
     // entryProvider, NavBackStack, rememberNavBackStack, the decorators, scenes, NavDisplay…; deep links stay in
     // `navigation3::runtime::deeplink`)
+    #[cfg(feature = "navigation3")]
     pub use kompoz_navigation3::*;
     // (stage 16 T1: androidx.compose.ui.tooling.preview — the attributes; the registry stays in `preview`)
+    #[cfg(feature = "preview")]
     pub use kompoz_preview::{
         preview, preview_dynamic_colors, preview_font_scale, preview_light_dark, preview_screen_sizes,
     };
     // (stage 13 WP-E: androidx.navigationevent{,.compose} — NavigationEvent, the dispatcher and its owner, handlers,
     // inputs, NavigationBackHandler, rememberNavigationEventState…)
+    #[cfg(feature = "coil")]
     pub use kompoz_coil::prelude::*;
     pub use kompoz_navigationevent::*;
+    #[cfg(feature = "resources")]
     pub use kompoz_resources::prelude::*;
     pub use kompoz_runtime::*;
     pub use kompoz_text::*;
     pub use kompoz_ui::*;
     // (stage 16: com.multiplatform.webview's web, jsbridge, request, setting, cookie and util packages: WebView,
     // rememberWebViewState…, WebViewNavigator, WebViewJsBridge, IJsMessageHandler, Cookie, KLogSeverity…)
+    #[cfg(feature = "webview")]
     pub use kompoz_webview::prelude::*;
     // (stage 16: io.github.vinceglb.filekit's dialogs and files: rememberFilePickerLauncher…, FileKit, PlatformFile)
+    #[cfg(feature = "filekit")]
     pub use kompoz_filekit::prelude::*;
     // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
     // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import
     // of `plyg.kompozr.media.engine.RepeatMode`: the index's `PRELUDE_PICKS`)
+    #[cfg(feature = "media")]
     pub use kompoz_media_player::prelude::*;
     // (stage 17 V6b: dev.nucleusframework.mediaplayer.session — MediaSessionEffect, MediaSessionBinding,
     // platformMediaSession… —, .audio — AudioPlayer, rememberAudioPlayerLiveState… — and
@@ -377,22 +536,31 @@ pub mod prelude {
     // and media-control have a `MediaPlaybackState`: the prelude's is the playback's, the media center's named by its
     // path — `kompoz::media_control::MediaPlaybackState`, or the Kotlin syntax's import of
     // `plyg.kompozr.media.control.MediaPlaybackState`: the index's `PRELUDE_PICKS`)
+    #[cfg(feature = "media")]
     pub use kompoz_audio_player::prelude::*;
+    #[cfg(feature = "media-control")]
     pub use kompoz_media_control::{MediaControlEvent, MediaControlService, MediaMetadata, MediaPlaybackStatus};
+    #[cfg(feature = "media-control")]
     pub use kompoz_media_session::prelude::*;
     // (stage 18: androidx.media3.effect and .transformer — Effect, HslAdjustment, Presentation, OverlayEffect…,
     // Transformer, EditedMediaItem…; Media3's `MediaItem` and `Composition` are the transformer's, the prelude's the
     // player's and the runtime's: named by their path, or the Kotlin syntax's import of
     // `plyg.kompozr.media.transformer.MediaItem`: the index's `PRELUDE_PICKS`)
+    #[cfg(feature = "media")]
     pub use kompoz_media_effect::prelude::*;
+    #[cfg(feature = "media")]
     pub use kompoz_media_transformer::prelude::*;
     // (stage 19: plyg.kompozr.mpv — MpvPlayer, rememberMpvPlayerState, MpvPlayerState, MpvSurfaceType, MpvNode…)
+    #[cfg(feature = "mpv")]
     pub use kompoz_mpv::prelude::*;
 
     // (Material's icons, Compose's `Icons`, and building one's own; Material's names win over the lower crates' where
     // both have one, as in a Compose app's imports)
+    #[cfg(feature = "icons")]
     pub use crate::Icons;
+    #[cfg(feature = "icons")]
     pub use kompoz_material_icons_core::{MaterialPathBuilder, material_icon};
+    #[cfg(feature = "material3")]
     pub use kompoz_material3::Text;
     // (WP6: pickers — java.time's dates, as a Kotlin/JVM file imports them for the date pickers' JVM forms; stage 14
     // WPD: its instants and zones, java.util's Calendar, Date, TimeZone and Locale — `JavaLocale`, Kotlin's `Locale`
@@ -428,6 +596,7 @@ pub mod prelude {
     pub use kompoz_ui::draw::{Paint, PaintingStyle, canvas_of_image};
     // (animation-graphics': `Image(rememberAnimatedVectorPainter(image, atEnd))`; its modules `res` and `vector`
     // stay under `kompoz::animation_graphics`)
+    #[cfg(feature = "resources")]
     pub use kompoz_animation_graphics::{
         AnimatedImageVector, NoXmlResources, ResourceReference, XmlResourceError, XmlResources,
         remember_animated_vector_painter,
@@ -456,7 +625,9 @@ pub mod prelude {
     };
     // (stage 20 WP4c: Compose Desktop's tray icon, its state and notifications: the KompozR library kompoz-tray, the
     // data a notification carries kompoz-notifications')
+    #[cfg(feature = "notifications")]
     pub use kompoz_notifications::{Notification, NotificationType, remember_notification};
+    #[cfg(feature = "tray")]
     pub use kompoz_tray::{Tray, TrayAction, TrayState, is_tray_supported, remember_tray_state};
     pub use std::process::ExitCode;
     // (WP1b: toggle_split — the trait a TooltipBox's `positionProvider` is: Kotlin code naming none of it still
@@ -478,19 +649,24 @@ pub mod prelude {
     pub use kompoz_ui::input::{KeyEvent, KeyEventType};
     pub use kompoz_ui::semantics::CustomAccessibilityAction;
     // (stage 18 D: the system's authentication prompt; stage 20 WP4: the KompozR library kompoz-authentication)
+    #[cfg(feature = "authentication")]
     pub use kompoz_authentication::{
         AllowedAuthenticators, AuthenticationAvailability, AuthenticationFailure, AuthenticationRequest,
         AuthenticationResult, AuthenticationResultFailed, Authenticator, LocalAuthenticator,
     };
     // (stage 19 E: the system's secret store; stage 20 WP4: the KompozR library kompoz-secrets)
+    #[cfg(feature = "secrets")]
     pub use kompoz_secrets::{SecretStore, SecretStoreError};
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
-    // KompozR library kompoz-notifications)
+    // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)
+    #[cfg(feature = "notifications")]
     pub use kompoz_notifications::{
         ForegroundJob, ForegroundJobScope, ForegroundJobState, ForegroundServiceType, LocalNotificationManager,
-        NotificationAction, NotificationActionEvent, NotificationActionHandler, NotificationChannel,
-        NotificationImportance, NotificationManager, NotificationProgress,
+        NotificationActionEvent, NotificationActionHandler, NotificationChannel, NotificationImportance,
+        NotificationManager,
     };
+    #[cfg(feature = "notifications")]
+    pub use kompoz_notifications::{NotificationAction, NotificationProgress};
     // (stage 19: the app's run-time permissions, Accompanist's rememberPermissionState & co., and the all files access)
     pub use kompoz_ui::permissions::{
         LocalPermissions, ManifestPermission, MultiplePermissionsState, PermissionState, PermissionStatus, Permissions,
@@ -498,6 +674,7 @@ pub mod prelude {
     };
     // (stage 19: the storage volumes, Android's StorageManager's, and their changes; stage 20 WP4: the KompozR library
     // kompoz-storage-volumes)
+    #[cfg(feature = "storage-volumes")]
     pub use kompoz_storage_volumes::{
         LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
         StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
@@ -510,6 +687,7 @@ pub mod prelude {
     pub use kompoz_ui::single_instance::{LocalSecondInstances, SecondInstance, SecondInstanceHandler};
     // (stage 19: the desktop's services from content: folders watched, the user's folders, a file shown in its
     // folder and a link opened with its answer, the window full screen)
+    #[cfg(feature = "folder-watch")]
     pub use kompoz_folder_watch::{
         FolderEvent, FolderWatchEffect, FolderWatchError, FolderWatchOptions, FolderWatcher,
     };
@@ -518,6 +696,7 @@ pub mod prelude {
     pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
     // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
     // kompoz-haptics)
+    #[cfg(feature = "haptics")]
     pub use kompoz_haptics::{
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,
         HapticParameter, HapticParameterCurve, HapticPattern, HapticPatternError, HapticPlayer, HapticPrimitive,

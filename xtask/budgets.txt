@@ -1,0 +1,12 @@
+# KompozR's budgets (stage 20): `cargo xtask budgets --check` (CI's features job) fails when a package builds more
+# crates than its line says; `cargo xtask budgets` writes the numbers measured. A budget only goes down by a commit;
+# raising one is a decision written in its commit message.
+#
+# crates <package> <features, `-` for none> <the most crates it may build: cargo tree -e normal,build, the host's>
+crates counter - 106
+crates kompoz - 108
+
+# record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
+record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20
+record counter-release-stripped-bytes 15935568 linux-x86_64-cargo-build-release-strip-2026-12-20
+record counter-release-build-seconds 186 clean-release-build-j3-load-10-2026-12-20

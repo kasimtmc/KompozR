@@ -1,3 +1,11 @@
+::kompoz::__kompoz_feature_material3!("SnackbarHostState");
+::kompoz::__kompoz_feature_material3!("rememberTooltipState");
+::kompoz::__kompoz_feature_material3!("TooltipBox");
+::kompoz::__kompoz_feature_material3!("PlainTooltip");
+::kompoz::__kompoz_feature_material3!("Text");
+::kompoz::__kompoz_feature_material3!("IconButton");
+::kompoz::__kompoz_feature_material3!("Button");
+::kompoz::__kompoz_feature_material3!("SnackbarHost");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Snackbars() {

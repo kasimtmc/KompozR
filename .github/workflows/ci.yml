@@ -39,6 +39,11 @@ jobs:
       # The API index (each package's kompoz-index/ fragments, the umbrella's libraries table, prelude picks and
       # feature markers) as the sources say; the prelude additive in every feature combination.
       - run: cargo xtask kotlin-index --check
+      # (stage 20 U14) The umbrella's features as the manifests say: no crate takes another's defaults, each
+      # library's feature enables those of the libraries it builds on, `full` is every one (the matrix itself is
+      # the features job's); the budgets: the crates the counter example and the umbrella's core build.
+      - run: cargo xtask features --check
+      - run: cargo xtask budgets --check
       # The docs as the code says: the guide's and the READMEs' quoted examples the same as docs/guide/examples
       # (which `cargo test --workspace` below compiles and runs, both syntaxes), each in both languages' pages; the
       # components list (docs/components.md, .tr.md) the API index's.
@@ -430,6 +435,25 @@ jobs:
   # link): Windows (gnu), Android (both ABIs the apk has), Apple's (arm64, Intel), with clippy as the linux job's. The
   # Linux platforms and their tests are Linux's own (cfg), Vulkan isn't built for Apple's systems (Metal is theirs).
   # (Android's clippy thinks `thread_local!`s already `const` could be: its lint is off there.)
+  # (stage 20 U6/U14) The feature matrix, our own (xtask, nothing to install), in chunks: `cargo check -p kompoz`
+  # with no feature, each feature alone, the key combinations and `full`; each example alone; a crate without
+  # features whose gated names must fail with the "needs the `material3` library (feature `material3` of `kompoz`)"
+  # messages. `cargo xtask features --list` shows the steps.
+  features:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: features-${{ matrix.chunk }}
+      - name: The feature matrix, chunk ${{ matrix.chunk }} of 4
+        run: cargo xtask features --chunk ${{ matrix.chunk }}/4
+
   cross:
     runs-on: ubuntu-latest
     steps:
@@ -450,6 +474,13 @@ jobs:
         run: cargo clippy --workspace --all-targets --target aarch64-linux-android -- -A clippy::missing_const_for_thread_local
       - name: macOS (aarch64-apple-darwin)
         run: cargo clippy --workspace --all-targets --target aarch64-apple-darwin
+      # (stage 20 U6) The umbrella's core alone on each (the workspace above has every library: the showcase's
+      # `full`).
+      - name: The umbrella's core alone (Windows, Android, macOS)
+        run: |
+          for target in x86_64-pc-windows-gnu aarch64-linux-android aarch64-apple-darwin; do
+            cargo clippy -p kompoz --target "$target" -- -A clippy::missing_const_for_thread_local
+          done
       # The other ABIs: the crates whose code differs by them (C's types, the platform's own modules; stage 20: the
       # libraries that carry theirs: the WebView, FileKit, the system services).
       - name: Android (x86_64-linux-android) and macOS (x86_64-apple-darwin), the system-facing crates

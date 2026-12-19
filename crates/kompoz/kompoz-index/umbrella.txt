@@ -4,84 +4,99 @@ kompoz-umbrella-index 1
 # format: crates/kompoz-api-index/src/lib.rs.
 crate	kompoz
 library	kompoz_animation	core	-	0
-library	kompoz_animation_graphics	resources	resources	0
-library	kompoz_audio_player	media	media	0
-library	kompoz_authentication	authentication	authentication	0
-library	kompoz_camera	camera	camera	0
-library	kompoz_chiptextfield	chiptextfield	chiptextfield	0
-library	kompoz_coil	coil	coil	0
-library	kompoz_colorpicker	colorpicker	colorpicker	0
+library	kompoz_animation_graphics	resources	resources	1
+library	kompoz_audio_player	media	media	1
+library	kompoz_authentication	authentication	authentication	1
+library	kompoz_camera	camera	camera	1
+library	kompoz_chiptextfield	chiptextfield	chiptextfield	1
+library	kompoz_coil	coil	coil	1
+library	kompoz_colorpicker	colorpicker	colorpicker	1
 library	kompoz_coroutines	core	-	0
-library	kompoz_datatable	datatable	datatable	0
-library	kompoz_filekit	filekit	filekit	0
-library	kompoz_fluent	fluent	fluent	0
-library	kompoz_folder_watch	folder-watch	folder-watch	0
+library	kompoz_datatable	datatable	datatable	1
+library	kompoz_filekit	filekit	filekit	1
+library	kompoz_fluent	fluent	fluent	1
+library	kompoz_folder_watch	folder-watch	folder-watch	1
 library	kompoz_foundation	core	-	0
 library	kompoz_gpu	core	-	0
 library	kompoz_graphics	core	-	0
-library	kompoz_haptics	haptics	haptics	0
-library	kompoz_jewel	jewel	jewel	0
+library	kompoz_haptics	haptics	haptics	1
+library	kompoz_jewel	jewel	jewel	1
 library	kompoz_kotlin_macro	core	-	0
-library	kompoz_kotstep	kotstep	kotstep	0
+library	kompoz_kotstep	kotstep	kotstep	1
 library	kompoz_lifecycle	core	-	0
 library	kompoz_macros	core	-	0
-library	kompoz_markdown	markdown	markdown	0
-library	kompoz_material3	material3	material3	0
-library	kompoz_material3_adaptive	material3-adaptive	material3-adaptive	0
-library	kompoz_material3_adaptive_navigation_suite	material3-adaptive	material3-adaptive	0
-library	kompoz_material3_ripple	material3	material3	0
-library	kompoz_material_icons_core	icons	icons	0
-library	kompoz_material_icons_extended	icons	icons	0
-library	kompoz_material_ripple	material-ripple	material-ripple	0
-library	kompoz_media	media	media	0
-library	kompoz_media_control	media-control	media-control	0
-library	kompoz_media_dash	media-streaming	media-streaming	0
-library	kompoz_media_effect	media	media	0
-library	kompoz_media_engine	media	media	0
-library	kompoz_media_hls	media-streaming	media-streaming	0
-library	kompoz_media_player	media	media	0
-library	kompoz_media_session	media-control	media-control	0
-library	kompoz_media_smoothstreaming	media-streaming	media-streaming	0
-library	kompoz_media_transformer	media	media	0
-library	kompoz_motion	motion	motion	0
-library	kompoz_mpv	mpv	mpv	0
-library	kompoz_navigation	navigation	navigation	0
-library	kompoz_navigation3	navigation3	navigation3	0
+library	kompoz_markdown	markdown	markdown	1
+library	kompoz_material3	material3	material3	1
+library	kompoz_material3_adaptive	material3-adaptive	material3-adaptive	1
+library	kompoz_material3_adaptive_navigation_suite	material3-adaptive	material3-adaptive	1
+library	kompoz_material3_ripple	material3	material3	1
+library	kompoz_material_icons_core	icons	icons	1
+library	kompoz_material_icons_extended	icons	icons	1
+library	kompoz_material_ripple	material-ripple	material-ripple	1
+library	kompoz_media	media	media	1
+library	kompoz_media_control	media-control	media-control	1
+library	kompoz_media_dash	media-streaming	media-streaming	1
+library	kompoz_media_effect	media	media	1
+library	kompoz_media_engine	media	media	1
+library	kompoz_media_hls	media-streaming	media-streaming	1
+library	kompoz_media_player	media	media	1
+library	kompoz_media_session	media-control	media-control	1
+library	kompoz_media_smoothstreaming	media-streaming	media-streaming	1
+library	kompoz_media_transformer	media	media	1
+library	kompoz_motion	motion	motion	1
+library	kompoz_mpv	mpv	mpv	1
+library	kompoz_navigation	navigation	navigation	1
+library	kompoz_navigation3	navigation3	navigation3	1
 library	kompoz_navigationevent	core	-	0
-library	kompoz_notifications	notifications	notifications	0
-library	kompoz_placeholder	placeholder	placeholder	0
+library	kompoz_notifications	notifications	notifications	1
+library	kompoz_placeholder	placeholder	placeholder	1
 library	kompoz_platform	core	-	0
-library	kompoz_preview	preview	preview	0
-library	kompoz_qr	qr	qr	0
-library	kompoz_ratingbar	ratingbar	ratingbar	0
-library	kompoz_reorderable	reorderable	reorderable	0
-library	kompoz_resources	resources	resources	0
-library	kompoz_richtext	richtext	richtext	0
+library	kompoz_preview	preview	preview	1
+library	kompoz_qr	qr	qr	1
+library	kompoz_ratingbar	ratingbar	ratingbar	1
+library	kompoz_reorderable	reorderable	reorderable	1
+library	kompoz_resources	resources	resources	1
+library	kompoz_richtext	richtext	richtext	1
 library	kompoz_runtime	core	-	0
-library	kompoz_scaling	scaling	scaling	0
-library	kompoz_secrets	secrets	secrets	0
-library	kompoz_shimmer	shimmer	shimmer	0
-library	kompoz_single_instance	single-instance	single-instance	0
-library	kompoz_sonner	sonner	sonner	0
-library	kompoz_splitpane	splitpane	splitpane	0
-library	kompoz_storage_volumes	storage-volumes	storage-volumes	0
+library	kompoz_scaling	scaling	scaling	1
+library	kompoz_secrets	secrets	secrets	1
+library	kompoz_shimmer	shimmer	shimmer	1
+library	kompoz_single_instance	single-instance	single-instance	1
+library	kompoz_sonner	sonner	sonner	1
+library	kompoz_splitpane	splitpane	splitpane	1
+library	kompoz_storage_volumes	storage-volumes	storage-volumes	1
 library	kompoz_test	test	test	1
 library	kompoz_text	core	-	0
-library	kompoz_tray	tray	tray	0
+library	kompoz_tray	tray	tray	1
 library	kompoz_ui	core	-	0
-library	kompoz_unstyled	unstyled	unstyled	0
-library	kompoz_vico	vico	vico	0
-library	kompoz_video	media	media	0
-library	kompoz_webview	webview	webview	0
-library	kompoz_zoomable	zoomable	zoomable	0
+library	kompoz_unstyled	unstyled	unstyled	1
+library	kompoz_vico	vico	vico	1
+library	kompoz_video	video	video	1
+library	kompoz_webview	webview	webview	1
+library	kompoz_zoomable	zoomable	zoomable	1
 pick	Canvas	kompoz_ui
+pick	Composition	kompoz_runtime
+pick	Content	kompoz_runtime
+pick	Contrast	kompoz_media_effect
+pick	DecorationBox	kompoz_foundation
+pick	Fill	kompoz_graphics
+pick	Font	kompoz_text
 pick	Group	kompoz_ui
 pick	Icon	kompoz_material3
+pick	Image	kompoz_foundation
+pick	Interaction	kompoz_foundation
+pick	Job	kompoz_coroutines
 pick	Key	kompoz_ui
 pick	MediaPlaybackState	kompoz_media_engine
+pick	NavigationBackHandler	kompoz_navigationevent
+pick	Node	kompoz_runtime
 pick	Path	kompoz_ui
+pick	Posture	kompoz_material3_adaptive
+pick	Presentation	kompoz_media_effect
 pick	PreviewParameterProvider	kompoz_ui
 pick	RepeatMode	kompoz_animation
+pick	SelectionMode	kompoz_jewel
+pick	SemanticsProperties	kompoz_material3_adaptive
 pick	Surface	kompoz_material3
 pick	Window	kompoz_ui
 catalog	A	kompoz_graphics

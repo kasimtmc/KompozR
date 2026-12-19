@@ -1,0 +1,369 @@
+//! (stage 20 U6/U14) `cargo xtask features [--check] [--list] [--chunk K/N]`: the umbrella's features, checked —
+//! our own feature matrix, no tool to install.
+//!
+//! `--check` reads the manifests only (quick, CI's linux job):
+//! - no KompozR crate takes another's default features (`default-features = false` on a dependency whose `default`
+//!   isn't empty: the AV1 leak of stage 19, the icons' every theme);
+//! - each library's feature of the umbrella enables the features of the libraries its crates depend on (`qr` →
+//!   `camera`: the umbrella's re-exports of a library come with the library);
+//! - every library of `crates/kompoz/libraries.txt` has its feature, `full` has every feature but `test`, every
+//!   optional dependency of the umbrella is a feature's (`dep:…`).
+//!
+//! Without `--check` it also builds the matrix (CI's features job, in chunks): `cargo check -p kompoz` with no
+//! feature, with each feature alone, with the key combinations (`libraries::KEY_COMBINATIONS`: the template's set
+//! among them) and with `full`; each example alone (its own features, not the workspace's union); and a crate of its
+//! own depending on `kompoz` without features, whose Kotlin and Rust uses of gated names must fail with the "needs the
+//! `material3` library (feature `material3` of `kompoz`)" messages. `--list` prints the matrix's steps; `--chunk K/N`
+//! runs the steps whose index is K-1 modulo N.
+
+use crate::libraries::{self, KEY_COMBINATIONS, Table};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+const UMBRELLA: &str = "crates/kompoz/Cargo.toml";
+/// The examples the matrix checks one by one (the showcase is `full`'s, checked with the workspace).
+const EXAMPLES: &[&str] = &["counter", "counter-kotlin", "filekit", "videowindow", "webview"];
+
+pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
+    let mut check_only = false;
+    let mut list = false;
+    let mut chunk = (1, 1);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--check" => check_only = true,
+            "--list" => list = true,
+            "--chunk" => {
+                let v = it.next().ok_or("--chunk K/N")?;
+                let (k, n) = v.split_once('/').ok_or("--chunk K/N")?;
+                let (k, n): (usize, usize) =
+                    (k.parse().map_err(|_| "--chunk K/N")?, n.parse().map_err(|_| "--chunk K/N")?);
+                if k == 0 || k > n {
+                    return Err(format!("--chunk {v}: K is 1 to N"));
+                }
+                chunk = (k, n);
+            }
+            other => return Err(format!("features: unknown argument {other} (--check, --list, --chunk K/N)")),
+        }
+    }
+    let manifest = read(root, UMBRELLA)?;
+    let map = libraries::manifest_feature_map(&manifest);
+    let steps = steps(&map);
+    if list {
+        for (i, s) in steps.iter().enumerate() {
+            println!("{:3} {}", i + 1, s.name());
+        }
+        return Ok(());
+    }
+    check(root)?;
+    println!("features: the manifests keep the rules");
+    if check_only {
+        return Ok(());
+    }
+    let mut failed = Vec::new();
+    for (i, s) in steps.iter().enumerate().filter(|(i, _)| i % chunk.1 == chunk.0 - 1) {
+        println!("features: [{}/{}] {}", i + 1, steps.len(), s.name());
+        if let Err(e) = s.run(root) {
+            eprintln!("features: {}: {e}", s.name());
+            failed.push(s.name());
+        }
+    }
+    if failed.is_empty() { Ok(()) } else { Err(format!("features: failed: {}", failed.join("; "))) }
+}
+
+fn read(root: &Path, p: &str) -> Result<String, String> {
+    fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"))
+}
+
+/// A step of the matrix.
+enum Step {
+    /// `cargo check -p kompoz` with these features (none: the core).
+    Umbrella(Vec<String>),
+    /// `cargo check -p <example>`.
+    Example(&'static str),
+    /// The crate without features whose gated names must fail with the messages.
+    Missing,
+}
+
+impl Step {
+    fn name(&self) -> String {
+        match self {
+            Step::Umbrella(f) if f.is_empty() => "kompoz (the core)".to_string(),
+            Step::Umbrella(f) => format!("kompoz --features {}", f.join(",")),
+            Step::Example(e) => format!("example {e}"),
+            Step::Missing => "a missing feature's messages".to_string(),
+        }
+    }
+
+    fn run(&self, root: &Path) -> Result<(), String> {
+        match self {
+            Step::Umbrella(f) => {
+                let mut args = vec!["check", "-p", "kompoz"];
+                let joined = f.join(",");
+                if !f.is_empty() {
+                    args.extend(["--features", &joined]);
+                }
+                cargo(root, &args)
+            }
+            Step::Example(e) => cargo(root, &["check", "-p", e]),
+            Step::Missing => missing_feature(root),
+        }
+    }
+}
+
+fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
+    let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .args(args)
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("cargo: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("cargo {} failed", args.join(" "))) }
+}
+
+/// The matrix: the core, each feature alone, the key combinations, `full`, the examples, the messages.
+fn steps(map: &BTreeMap<String, Vec<String>>) -> Vec<Step> {
+    let mut out = vec![Step::Umbrella(Vec::new())];
+    out.extend(
+        map.keys().filter(|f| !matches!(f.as_str(), "default" | "full")).map(|f| Step::Umbrella(vec![f.clone()])),
+    );
+    out.extend(KEY_COMBINATIONS.iter().map(|c| Step::Umbrella(c.iter().map(|f| f.to_string()).collect())));
+    out.push(Step::Umbrella(vec!["full".to_string()]));
+    out.extend(EXAMPLES.iter().map(|e| Step::Example(e)));
+    out.push(Step::Missing);
+    out
+}
+
+/// The messages of a missing feature, from a crate of its own (in the workspace's target directory) depending on
+/// `kompoz` without features: Kotlin's syntax naming `Text` (material3) and `VideoPlayerSurface` (media), Rust's
+/// prelude naming `Surface` (its placeholder's deprecation, denied).
+fn missing_feature(root: &Path) -> Result<(), String> {
+    let dir = root.join("target/features-probe");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("src/bin")).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let kompoz = root.join("crates/kompoz").to_string_lossy().replace('\\', "/");
+    let files = [
+        (
+            "Cargo.toml".to_string(),
+            format!(
+                "[package]\nname = \"features-probe\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n\
+                 [dependencies]\nkompoz = {{ path = \"{kompoz}\" }}\n\n[workspace]\n"
+            ),
+        ),
+        (
+            "src/bin/kotlin.rs".to_string(),
+            "use kompoz::prelude::*;\n\nkompoz! {\n    @Kompozable\n    fun Probe() {\n        Text(\"x\")\n        \
+             VideoPlayerSurface()\n    }\n}\n\nfn main() {}\n"
+                .to_string(),
+        ),
+        (
+            "src/bin/rust.rs".to_string(),
+            "#![deny(deprecated)]\nuse kompoz::prelude::*;\n\nfn main() {\n    let _surface = Surface;\n}\n"
+                .to_string(),
+        ),
+    ];
+    for (name, text) in &files {
+        fs::write(dir.join(name), text).map_err(|e| format!("{name}: {e}"))?;
+    }
+    // (the workspace's lock: the same versions, nothing fetched)
+    fs::copy(root.join("Cargo.lock"), dir.join("Cargo.lock")).map_err(|e| format!("Cargo.lock: {e}"))?;
+    let out = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .args(["check", "--keep-going", "--bins", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .env("CARGO_TARGET_DIR", root.join("target"))
+        .output()
+        .map_err(|e| format!("cargo: {e}"))?;
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let expected = [
+        "`Text` needs the `material3` library (feature `material3` of `kompoz`)",
+        "`VideoPlayerSurface` needs the `media` library (feature `media` of `kompoz`)",
+        "`Surface` needs the `material3` library (feature `material3` of `kompoz`)",
+    ];
+    let missing: Vec<&str> = expected.iter().copied().filter(|e| !stderr.contains(e)).collect();
+    if out.status.success() || !missing.is_empty() {
+        let tail: Vec<&str> = stderr.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(format!(
+            "the crate without features {}; missing: {missing:?}\n{}",
+            if out.status.success() { "built" } else { "failed otherwise" },
+            tail.join("\n")
+        ));
+    }
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+/// The manifests' rules (see the module's docs).
+pub fn check(root: &Path) -> Result<(), String> {
+    let table = Table::parse(&read(root, libraries::TABLE)?)?;
+    let manifest = read(root, UMBRELLA)?;
+    let map = libraries::manifest_feature_map(&manifest);
+    let crates = workspace_crates(root)?;
+    let mut errors = Vec::new();
+    // (no crate takes another's defaults)
+    for c in crates.values() {
+        for d in &c.deps {
+            if let Some(dep) = crates.get(&d.name)
+                && !dep.default.is_empty()
+                && !d.no_default
+            {
+                errors.push(format!(
+                    "crates/{}/Cargo.toml: `{}` takes its default features ({}): `default-features = false`, and \
+                     the features it needs named",
+                    c.dir,
+                    d.name,
+                    dep.default.join(", ")
+                ));
+            }
+        }
+    }
+    // (each library's feature enables those of the libraries its crates depend on)
+    for l in &table.libraries {
+        let Some(f) = &l.feature else { continue };
+        if !map.contains_key(f) {
+            errors.push(format!("{UMBRELLA}: the library {} has no feature `{f}`", l.name));
+            continue;
+        }
+        let on = libraries::closure(&map, &[f]);
+        for k in &l.crates {
+            let Some(c) = crates.get(&k.replace('_', "-")) else { continue };
+            for d in &c.deps {
+                let Some(other) = table.library_of(&d.name.replace('-', "_")) else { continue };
+                if let Some(g) = &other.feature
+                    && other.name != l.name
+                    && !on.contains(g.as_str())
+                {
+                    errors.push(format!(
+                        "{UMBRELLA}: `{f}` must enable `{g}` ({} depends on {}, the {} library)",
+                        c.name, d.name, other.name
+                    ));
+                }
+            }
+        }
+    }
+    // (`full` is every feature but `test`; every optional dependency a feature's)
+    let all: BTreeSet<&str> = map.keys().map(String::as_str).filter(|f| !matches!(*f, "default" | "test")).collect();
+    let full = libraries::closure(&map, &["full"]);
+    for f in all.difference(&full) {
+        errors.push(format!("{UMBRELLA}: `full` doesn't enable `{f}`"));
+    }
+    if full.contains("test") {
+        errors.push(format!("{UMBRELLA}: `full` enables `test` (a dev-dependency's feature)"));
+    }
+    if map.get("default").is_some_and(|d| !d.is_empty()) {
+        errors.push(format!("{UMBRELLA}: `default` must be the core alone (empty)"));
+    }
+    let named: BTreeSet<&str> = map.values().flatten().filter_map(|i| i.strip_prefix("dep:")).collect();
+    if let Some(umbrella) = crates.get("kompoz") {
+        for d in umbrella.deps.iter().filter(|d| d.optional) {
+            if !named.contains(d.name.as_str()) {
+                errors.push(format!("{UMBRELLA}: the optional {} is no feature's (`dep:{}`)", d.name, d.name));
+            }
+        }
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
+}
+
+/// A workspace crate's manifest, as the checks read it.
+struct Crate {
+    name: String,
+    dir: String,
+    /// Its `default` feature's list.
+    default: Vec<String>,
+    /// Its KompozR dependencies (normal and build, any target's).
+    deps: Vec<Dep>,
+}
+
+struct Dep {
+    name: String,
+    no_default: bool,
+    optional: bool,
+}
+
+/// The crates under `crates/`, by package name.
+fn workspace_crates(root: &Path) -> Result<BTreeMap<String, Crate>, String> {
+    let mut out = BTreeMap::new();
+    let dir = root.join("crates");
+    let mut entries: Vec<_> = fs::read_dir(&dir).map_err(|e| format!("crates: {e}"))?.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let path = e.path().join("Cargo.toml");
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        let c = parse_crate(&text, &e.file_name().to_string_lossy());
+        out.insert(c.name.clone(), c);
+    }
+    Ok(out)
+}
+
+fn parse_crate(text: &str, dir: &str) -> Crate {
+    let mut name = dir.to_string();
+    let mut section = String::new();
+    let mut deps = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            section = line.trim_matches(|c| c == '[' || c == ']').to_string();
+            continue;
+        }
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        if section == "package"
+            && let Some(v) = line.strip_prefix("name = ")
+        {
+            name = v.trim_matches('"').to_string();
+        }
+        let deps_section = section == "dependencies"
+            || section == "build-dependencies"
+            || (section.starts_with("target.")
+                && (section.ends_with(".dependencies") || section.ends_with(".build-dependencies")));
+        if deps_section
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim().starts_with("kompoz")
+        {
+            let compact: String = value.chars().filter(|c| !c.is_whitespace()).collect();
+            deps.push(Dep {
+                name: key.trim().to_string(),
+                no_default: compact.contains("default-features=false"),
+                optional: compact.contains("optional=true"),
+            });
+        }
+    }
+    let default = libraries::manifest_feature_map(text).remove("default").unwrap_or_default();
+    Crate { name, dir: dir.to_string(), default, deps }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manifest_reads() {
+        let c = parse_crate(
+            "[package]\nname = \"kompoz-x\"\n[features]\ndefault = [\"a\"]\na = []\n[dependencies]\n\
+             kompoz-y = { path = \"../y\", default-features = false, optional = true }\nsyn = \"2\"\n\
+             [target.'cfg(unix)'.dependencies]\nkompoz-z = { path = \"../z\" }\n[dev-dependencies]\n\
+             kompoz-w = { path = \"../w\" }\n",
+            "kompoz-x",
+        );
+        assert_eq!(c.name, "kompoz-x");
+        assert_eq!(c.default, ["a"]);
+        let deps: Vec<(&str, bool, bool)> =
+            c.deps.iter().map(|d| (d.name.as_str(), d.no_default, d.optional)).collect();
+        assert_eq!(deps, [("kompoz-y", true, true), ("kompoz-z", false, false)]);
+    }
+
+    #[test]
+    fn the_matrix_has_each_feature_alone() {
+        let map = BTreeMap::from([
+            ("default".to_string(), vec![]),
+            ("full".to_string(), vec!["a".to_string()]),
+            ("a".to_string(), vec![]),
+        ]);
+        let names: Vec<String> = steps(&map).iter().map(Step::name).collect();
+        assert_eq!(names[0], "kompoz (the core)");
+        assert_eq!(names[1], "kompoz --features a");
+        assert!(names.contains(&"kompoz --features full".to_string()));
+        assert!(names.contains(&"kompoz --features material3".to_string()));
+        assert_eq!(names.last().map(String::as_str), Some("a missing feature's messages"));
+    }
+}

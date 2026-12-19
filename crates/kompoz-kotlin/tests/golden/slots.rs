@@ -1,3 +1,7 @@
+::kompoz::__kompoz_feature_material3!("FilterChip");
+::kompoz::__kompoz_feature_material3!("Text");
+::kompoz::__kompoz_feature_material3!("InputChip");
+::kompoz::__kompoz_feature_material3!("IconButton");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Chips(selected: bool, wide: bool) {

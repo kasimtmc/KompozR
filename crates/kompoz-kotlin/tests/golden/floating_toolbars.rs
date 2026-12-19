@@ -1,3 +1,6 @@
+::kompoz::__kompoz_feature_material3!("HorizontalFloatingToolbar");
+::kompoz::__kompoz_feature_material3!("Text");
+::kompoz::__kompoz_feature_material3!("VerticalFloatingToolbar");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn Toolbars(shown: bool) {

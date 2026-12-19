@@ -1,3 +1,13 @@
+::kompoz::__kompoz_feature_material3!("Text");
+::kompoz::__kompoz_feature_material3!("rememberSearchBarState");
+::kompoz::__kompoz_feature_material3!("AppBarWithSearch");
+::kompoz::__kompoz_feature_material3!("IconButton");
+::kompoz::__kompoz_feature_material3!("TopSearchBar");
+::kompoz::__kompoz_feature_material3!("ExpandedFullScreenSearchBar");
+::kompoz::__kompoz_feature_material3!("rememberTooltipState");
+::kompoz::__kompoz_feature_material3!("TooltipBox");
+::kompoz::__kompoz_feature_material3!("RichTooltip");
+::kompoz::__kompoz_feature_material3!("TextButton");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 pub const tip_text: &str = "Configure permissions. Visit go/permissions for details";
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]

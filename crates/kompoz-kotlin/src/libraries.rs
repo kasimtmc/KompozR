@@ -38,14 +38,20 @@ pub(crate) fn check(
         if own.contains(name.as_str()) || declared(&name) || !seen.insert(name.clone()) {
             continue;
         }
-        if crate::names::known(&name) {
-            if let (Some(umbrella), Some(feature)) = (umbrella, crate::index::gated_feature(&name)) {
+        // (a name only absent libraries' packages have is theirs, though the index knows it otherwise: `Text`, a
+        // variant of the core's — `KeyboardType.Text` — and Material 3's composable)
+        // (an icon's name is never used bare — `Icons.Filled.List`, a member —: a bare `List` is Kotlin's)
+        let icon = |library: &str| library == "icons" && name != "Icons";
+        let absent = crate::index::absent_library(&name).filter(|l| !icon(l.library));
+        if crate::names::known(&name) && absent.is_none() {
+            let feature = crate::index::gated_feature(&name).filter(|f| !(f.starts_with("icons") && name != "Icons"));
+            if let (Some(umbrella), Some(feature)) = (umbrella, feature) {
                 let span = spans.span_of(loc);
                 let marker = Ident::new(&format!("__kompoz_feature_{}", feature.replace('-', "_")), span);
                 let umbrella = crate::codegen::respan(umbrella.clone(), span);
                 markers.extend(quote_spanned!(span=> #umbrella::#marker!(#name);));
             }
-        } else if let Some(lib) = crate::index::absent_library(&name) {
+        } else if let Some(lib) = absent {
             let mut d = Diagnostic::error(loc, crate::index::needs(&name, lib));
             if lib.feature != "-" {
                 d = d.note(format!("enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature), None);
@@ -69,7 +75,12 @@ fn declared_in(tokens: &[Token], out: &mut BTreeSet<String>) {
             && k > 0
             && (tokens[k - 1].is_op("(") || tokens[k - 1].is_op(",") || tokens[k - 1].kind == TokenKind::Newline);
         let lambda_param = tokens.get(k + 1).is_some_and(|n| n.is_op("->") || n.is_op(","));
-        if after_keyword || param || lambda_param {
+        // (a destructuring's last name: `val (first, second) = …`, `{ (key, value) -> … }`)
+        let destructured = tokens.get(k + 1).is_some_and(|n| n.is_op(")"))
+            && k > 0
+            && tokens[k - 1].is_op(",")
+            && tokens.get(k + 2).is_some_and(|n| n.is_op("=") || n.is_op("->") || n.is_op(":"));
+        if after_keyword || param || lambda_param || destructured {
             out.insert(t.text.clone());
         }
     }
@@ -99,7 +110,15 @@ fn names_in(tokens: &[Token], out: &mut Vec<(String, Loc)>) {
             continue;
         }
         let member = k > 0 && [".", "?.", "::"].iter().any(|op| tokens[k - 1].is_op(op));
-        if !member {
+        // (a named argument's label, `containerColor = …`: the callee's parameter, not a name in scope)
+        let label = tokens.get(k + 1).is_some_and(|n| n.is_op("="))
+            && k > 0
+            && (tokens[k - 1].is_op("(") || tokens[k - 1].is_op(",") || tokens[k - 1].kind == TokenKind::Newline);
+        // (Kotlin's own infix functions: `10 downTo 0 step 2`, `a to b`)
+        const INFIX: &[&str] =
+            &["step", "until", "downTo", "to", "and", "or", "xor", "shl", "shr", "ushr", "rangeTo", "rangeUntil"];
+        let infix = INFIX.contains(&t.text.as_str()) && k > 0 && !tokens[k - 1].is_op("(") && !tokens[k - 1].is_op(",");
+        if !member && !label && !infix {
             out.push((t.text.clone(), t.loc));
         }
     }

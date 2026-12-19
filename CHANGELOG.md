@@ -191,6 +191,47 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   cut short or not a whole DXBC container is a miss. `KOMPOZ_GPU_TRACE=1` logs the cache's hits and misses and the
   time spent compiling, to measure a Windows cold start.
 
+### `kompoz` is the core; each library is a feature (stage 20, breaking)
+
+- **Breaking:** the umbrella crate `kompoz` alone is now KompozR's core — the runtime, the UI, foundation, graphics,
+  text, animation, lifecycle and navigation events, the platform, the GPU renderer and the macros. Each KompozR
+  library is a feature of `kompoz`, its crates optional: an app builds, links and packages only what it enables. An
+  app adds what it uses, for example
+  `kompoz = { …, features = ["material3", "icons", "navigation"] }`, or `features = ["full"]` for every library (as
+  before this change). The features: `material3`, `material-ripple`, `material3-adaptive`, `icons` (the core set,
+  filled) with `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone` (every icon of the
+  theme), `navigation`, `navigation3`, `resources`, `coil`, `vico`, `markdown`, `richtext`, `chiptextfield`,
+  `placeholder`, `shimmer`, `sonner`, `unstyled`, `reorderable`, `splitpane`, `jewel`, `datatable`, `zoomable`,
+  `ratingbar`, `kotstep`, `fluent`, `colorpicker`, `qr`, `scaling`, `motion`, `webview`, `filekit`, `preview`,
+  `video`, `mpv`, `media` with `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` (KompozR's
+  own decoders one by one; `media-codecs` all of them; `media` alone has none, the platform's engines only),
+  `media-streaming`, `media-control`, `secrets`, `folder-watch`, `storage-volumes`, `authentication`, `haptics`,
+  `camera`, `single-instance`, `notifications`; `test` as before. The guide's part 1 has the table ("Features").
+- A library's feature enables those of the libraries it builds on (`qr` → `camera`, `media` → `video` and `filekit`,
+  `material3` → `material-ripple`). The umbrella anchors only the enabled libraries' installers
+  (`link_libraries!`), re-exports only their crates (`kompoz::media`, `kompoz::ui::camera` …) and their prelude names.
+- Enabling a feature only adds names (U15): every name the prelude has means the same item whatever else is enabled.
+  The names several crates have are picked in `crates/kompoz/libraries.txt` (`Image`, `Font`, `Job`, `Node`,
+  `Content` … the core's; `Contrast`, `Presentation` the media effects'; `Posture`, `WindowSizeClass` Material 3
+  Adaptive's …), and a library's pick without its feature is a placeholder whose deprecation note says which feature
+  to enable. `cargo xtask kotlin-index --check` checks it in the core alone, each feature alone (with what it
+  enables), the key combinations and all of them.
+- Kotlin's syntax: a name of a library whose feature is off is the error "`Surface` needs the `material3` library
+  (feature `material3` of `kompoz`)"; `Icons.Outlined` and the other themes' modules are empty without their feature
+  (their doc says which).
+- No KompozR crate takes another's default features any more: the components' libraries take the icons' filled
+  theme only (the icons crates' defaults are every theme), the media engine and kompoz-video name kompoz-av1's
+  assembly and bit depths. `cargo xtask features --check` checks it, and that each library's feature enables the
+  features of the libraries its crates depend on, that `full` is every feature.
+- `cargo xtask features` builds the matrix without any tool to install: `cargo check -p kompoz` with no feature,
+  each feature alone, the key combinations (`material3` + `icons`; `media` + `media-streaming` + `media-control`; the
+  template's `material3`; an adaptive app's), `full`, each example alone, and a crate without features whose Kotlin
+  and Rust uses of gated names must fail with the messages above. CI runs it in chunks (the `features` job).
+- Budgets: `cargo xtask budgets --check` fails when the counter example (106 crates) or the umbrella's core (108)
+  builds more crates than `xtask/budgets.txt` says (`cargo tree -e normal,build`); `full` is 185.
+- `cargo xtask new` makes the app with `features = ["material3"]`, which its template uses; the examples enable
+  what they use (the showcase and the guide's examples `full`).
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

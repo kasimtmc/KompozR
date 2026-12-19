@@ -117,7 +117,8 @@ programdadır. Çekirdek onların adını anmaz: bir kütüphane
 programda bulunmakla kendini kaydeder; her platform, her kütüphanenin kurucularını aynı noktalarda, belirli bir
 sırayla (kütüphanenin sırası, sonra adı) ve her birini bir kez çalıştırır.
 
-Şemsiye `kompoz` paketini kullanan uygulama hiçbir şey yazmaz: şemsiye sunduğu kütüphaneleri bağlar. Paketlere
+Şemsiye `kompoz` paketini kullanan uygulama hiçbir şey yazmaz: şemsiye, uygulamanın özelliklerini açtığı kütüphaneleri
+bağlar (1. bölüm, "Özellikler"). Paketlere
 doğrudan bağımlı olan uygulama eklediği kütüphaneleri `main.rs`'te (ya da Android kütüphanesinin `lib.rs`'inde) bir
 kez adlarıyla bağlar — programın hiç anmadığı bir kütüphane bağlanmaz, kurucuları da çalışmaz:
 

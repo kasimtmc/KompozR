@@ -218,6 +218,10 @@ fn workspace_facts(root: &Path) -> Result<(String, String), String> {
     Ok((field("repository")?, field("version")?))
 }
 
+/// The umbrella's features the new app enables: its template uses Material 3 (`kompoz` alone is the core; each
+/// library is its feature, the guide's "Features" table).
+pub const APP_FEATURES: &str = "[\"material3\"]";
+
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let o = parse_options(args)?;
     // (without Windows' verbatim prefix: a path dependency written `//?/D:/…` is no URL cargo takes)
@@ -249,12 +253,12 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let (repository, version) = workspace_facts(&root)?;
     let (kompoz, platform) = if o.git {
         let source = format!("git = \"{repository}\", tag = \"v{version}\"");
-        (format!("{{ {source} }}"), format!("{{ {source}, default-features = false }}"))
+        (format!("{{ {source}, features = {APP_FEATURES} }}"), format!("{{ {source}, default-features = false }}"))
     } else {
         let crates = if member { relative(&root.join("crates"), &dir) } else { root.join("crates") };
         let path = |c: &str| toml_text(&crates.join(c).to_string_lossy().replace('\\', "/"));
         (
-            format!("{{ path = \"{}\" }}", path("kompoz")),
+            format!("{{ path = \"{}\", features = {APP_FEATURES} }}", path("kompoz")),
             format!("{{ path = \"{}\", default-features = false }}", path("kompoz-platform")),
         )
     };

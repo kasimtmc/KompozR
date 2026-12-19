@@ -10,111 +10,223 @@ repository.workspace = true
 workspace = true
 
 [features]
+# Stage 20 (U6/U14): `kompoz` alone is the core — the runtime, the UI, foundation, graphics, text, animation,
+# lifecycle, navigation events, the platform, the GPU renderer and the macros —; each KompozR library is added by its
+# feature (the table in crates/kompoz/libraries.txt; the guide's "Features" table). `full` is every library.
+# A library's feature enables the libraries it builds on (`qr` → `camera`, `media` → `video`); enabling a feature
+# only adds names (the prelude's rule, checked by `cargo xtask kotlin-index --check`).
+default = []
+full = [
+    "material3", "material-ripple", "material3-adaptive", "navigation", "navigation3", "resources", "coil", "vico",
+    "markdown", "richtext", "chiptextfield", "placeholder", "shimmer", "sonner", "unstyled", "reorderable",
+    "splitpane", "jewel", "datatable", "zoomable", "ratingbar", "kotstep", "fluent", "colorpicker", "qr", "scaling",
+    "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
+    "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-streaming", "media-control", "secrets",
+    "folder-watch", "storage-volumes", "authentication", "haptics", "camera", "single-instance", "notifications", "tray",
+]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
 test = ["dep:kompoz-test"]
 
+# Material 3 (its components, theme, ripple) and Material's ripple
+material3 = ["dep:kompoz-material3", "dep:kompoz-material3-ripple", "material-ripple"]
+material-ripple = ["dep:kompoz-material-ripple"]
+# Material 3 Adaptive and its navigation suite
+material3-adaptive = ["dep:kompoz-material3-adaptive", "dep:kompoz-material3-adaptive-navigation-suite", "material3"]
+# Material's icons: `icons` the core set (Compose's material-icons-core) in the filled theme (`Icons.Default`) and
+# its auto-mirrored icons; each `icons-<theme>` every icon of the theme (the extended set's beside the core set's)
+icons = ["dep:kompoz-material-icons-core", "kompoz-material-icons-core/filled", "kompoz-material-icons-core/auto-mirrored"]
+icons-filled = [
+    "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/filled",
+    "kompoz-material-icons-extended/auto-mirrored",
+]
+icons-outlined = [
+    "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/outlined",
+    "kompoz-material-icons-extended/auto-mirrored",
+]
+icons-rounded = [
+    "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/rounded",
+    "kompoz-material-icons-extended/auto-mirrored",
+]
+icons-sharp = [
+    "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/sharp",
+    "kompoz-material-icons-extended/auto-mirrored",
+]
+icons-twotone = [
+    "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/two-tone",
+    "kompoz-material-icons-extended/auto-mirrored",
+]
+# Navigation (NavHost) and Navigation 3
+navigation = ["dep:kompoz-navigation"]
+navigation3 = ["dep:kompoz-navigation3"]
+# Resources (Res.string/drawable/font, animated vectors) and Coil's AsyncImage
+resources = ["dep:kompoz-resources", "dep:kompoz-animation-graphics"]
+coil = ["dep:kompoz-coil"]
+# The components' libraries
+vico = ["dep:kompoz-vico", "material3"]
+markdown = ["dep:kompoz-markdown", "coil", "material3"]
+richtext = ["dep:kompoz-richtext", "markdown", "material3"]
+chiptextfield = ["dep:kompoz-chiptextfield", "material3", "icons"]
+placeholder = ["dep:kompoz-placeholder", "material3"]
+shimmer = ["dep:kompoz-shimmer"]
+sonner = ["dep:kompoz-sonner", "material3", "icons"]
+unstyled = ["dep:kompoz-unstyled"]
+reorderable = ["dep:kompoz-reorderable"]
+splitpane = ["dep:kompoz-splitpane", "material3"]
+jewel = ["dep:kompoz-jewel", "material3", "icons"]
+datatable = ["dep:kompoz-datatable", "material3", "icons"]
+zoomable = ["dep:kompoz-zoomable"]
+ratingbar = ["dep:kompoz-ratingbar"]
+kotstep = ["dep:kompoz-kotstep", "material3", "icons"]
+fluent = ["dep:kompoz-fluent", "material3", "icons"]
+colorpicker = ["dep:kompoz-colorpicker"]
+qr = ["dep:kompoz-qr", "camera", "material3", "icons"]
+scaling = ["dep:kompoz-scaling", "material3", "material3-adaptive", "icons"]
+motion = ["dep:kompoz-motion", "material3"]
+# WebView, FileKit (file dialogs, PlatformFile), previews (@Preview)
+webview = ["dep:kompoz-webview"]
+filekit = ["dep:kompoz-filekit"]
+preview = ["dep:kompoz-preview"]
+# Video frames and their drawing (the media engine's, mpv's and the transformer's)
+video = ["dep:kompoz-video"]
+# mpv in the window (libmpv loaded at run time)
+mpv = ["dep:kompoz-mpv", "video"]
+# Media: the engine over each platform's own, the player, audio, effects and the transformer
+media = [
+    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
+    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit",
+]
+# The media engine's software decoders, one by one (AV1 needs nasm to build its assembly); `media-codecs` all of them
+media-codecs = [
+    "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora", "media-codecs-opus", "media-codecs-vorbis",
+    "media-codecs-flac", "media-codecs-mp3",
+]
+media-codecs-av1 = ["media", "kompoz-media-engine/av1"]
+media-codecs-vpx = ["media", "kompoz-media-engine/vpx"]
+media-codecs-theora = ["media", "kompoz-media-engine/theora"]
+media-codecs-opus = ["media", "kompoz-media-engine/opus"]
+media-codecs-vorbis = ["media", "kompoz-media-engine/vorbis"]
+media-codecs-flac = ["media", "kompoz-media-engine/flac"]
+media-codecs-mp3 = ["media", "kompoz-media-engine/mp3"]
+# Streaming: HLS, MPEG-DASH, Smooth Streaming
+media-streaming = ["dep:kompoz-media-hls", "dep:kompoz-media-dash", "dep:kompoz-media-smoothstreaming", "media"]
+# The system's media controls: the media center, a playback's session
+media-control = ["dep:kompoz-media-control", "dep:kompoz-media-session", "media"]
+# The system services
+secrets = ["dep:kompoz-secrets"]
+folder-watch = ["dep:kompoz-folder-watch"]
+storage-volumes = ["dep:kompoz-storage-volumes"]
+authentication = ["dep:kompoz-authentication"]
+haptics = ["dep:kompoz-haptics"]
+camera = ["dep:kompoz-camera"]
+single-instance = ["dep:kompoz-single-instance"]
+notifications = ["dep:kompoz-notifications"]
+# (the tray shows its notifications through kompoz-notifications)
+tray = ["dep:kompoz-tray", "notifications"]
+
 [dependencies]
+# The core (always there)
 kompoz-animation = { path = "../kompoz-animation" }
-kompoz-animation-graphics = { path = "../kompoz-animation-graphics" }
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-gpu = { path = "../kompoz-gpu" }
 kompoz-graphics = { path = "../kompoz-graphics" }
-kompoz-macros = { path = "../kompoz-macros" }
 kompoz-kotlin-macro = { path = "../kompoz-kotlin-macro" }
-# (stage 13: lifecycles; navigation)
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }
-# (stage 16 C1: mikepenz's Markdown renderer and its parser; Compose Rich Editor)
-kompoz-markdown = { path = "../kompoz-markdown" }
-kompoz-richtext = { path = "../kompoz-richtext" }
-# (stage 16 C1: dokar3's ChipTextField and compose-sonner, eygraber's compose-placeholder, valentinilk's
-# compose-shimmer, Compose Unstyled)
-kompoz-chiptextfield = { path = "../kompoz-chiptextfield" }
-kompoz-placeholder = { path = "../kompoz-placeholder" }
-kompoz-shimmer = { path = "../kompoz-shimmer" }
-kompoz-sonner = { path = "../kompoz-sonner" }
-kompoz-unstyled = { path = "../kompoz-unstyled" }
-# (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, Jewel's LazyTree, compose-data-table)
-kompoz-datatable = { path = "../kompoz-datatable" }
-# Charts (Vico's: patrykandpatrick/vico)
-kompoz-vico = { path = "../kompoz-vico" }
-kompoz-jewel = { path = "../kompoz-jewel" }
-kompoz-reorderable = { path = "../kompoz-reorderable" }
-kompoz-splitpane = { path = "../kompoz-splitpane" }
-# (stage 16 C2: saket's telephoto (zoomable), a914-gowtham's compose-ratingbar, binayshaw7777's KotStep,
-# compose-fluent-ui's BreadcrumbBar, skydoves' colorpicker-compose)
-kompoz-colorpicker = { path = "../kompoz-colorpicker" }
-kompoz-fluent = { path = "../kompoz-fluent" }
-kompoz-kotstep = { path = "../kompoz-kotstep" }
-kompoz-ratingbar = { path = "../kompoz-ratingbar" }
-kompoz-zoomable = { path = "../kompoz-zoomable" }
-# (stage 19: alexzhirkevich's qrose (QR code painters), QrScanner and a QR decoder of its own)
-kompoz-qr = { path = "../kompoz-qr" }
-# (stage 19 WP-N: smooth scaling, KompozR's own)
-kompoz-scaling = { path = "../kompoz-scaling" }
-# (stage 19: KompozR's own motion components)
-kompoz-motion = { path = "../kompoz-motion" }
-kompoz-material-icons-core = { path = "../kompoz-material-icons-core" }
-# (WP4b: icons)
-kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended" }
-kompoz-material-ripple = { path = "../kompoz-material-ripple" }
-kompoz-material3-ripple = { path = "../kompoz-material3-ripple" }
-kompoz-material3 = { path = "../kompoz-material3" }
-# (WP8: adaptive)
-kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive" }
-kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adaptive-navigation-suite" }
-kompoz-navigation = { path = "../kompoz-navigation" }
-# (stage 13 WP4: Navigation 3)
-kompoz-navigation3 = { path = "../kompoz-navigation3" }
+kompoz-macros = { path = "../kompoz-macros" }
 kompoz-navigationevent = { path = "../kompoz-navigationevent" }
-kompoz-platform = { path = "../kompoz-platform" }
-# (stage 16 T1: previews, Compose's @Preview)
-kompoz-preview = { path = "../kompoz-preview" }
-# (stage 13 WP-R: resources; Coil's AsyncImage)
-kompoz-coil = { path = "../kompoz-coil" }
-kompoz-resources = { path = "../kompoz-resources" }
+kompoz-platform = { path = "../kompoz-platform", default-features = false, features = ["platform"] }
 kompoz-runtime = { path = "../kompoz-runtime" }
-kompoz-test = { path = "../kompoz-test", optional = true }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-ui = { path = "../kompoz-ui" }
-# (stage 16: compose-webview-multiplatform's WebView)
-kompoz-webview = { path = "../kompoz-webview" }
-# (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
-kompoz-filekit = { path = "../kompoz-filekit" }
-# (stage 17: Nucleus's media-engine and media-player: playback, the video player)
-kompoz-video = { path = "../kompoz-video" }
-kompoz-media = { path = "../kompoz-media" }
-kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
-kompoz-media-player = { path = "../kompoz-media-player" }
+kompoz-test = { path = "../kompoz-test", optional = true }
+
+# The libraries (each under its feature, above)
+# (Material 3; Material's ripple; WP8: adaptive)
+kompoz-material3 = { path = "../kompoz-material3", optional = true }
+kompoz-material3-ripple = { path = "../kompoz-material3-ripple", optional = true }
+kompoz-material-ripple = { path = "../kompoz-material-ripple", optional = true }
+kompoz-material3-adaptive = { path = "../kompoz-material3-adaptive", optional = true }
+kompoz-material3-adaptive-navigation-suite = { path = "../kompoz-material3-adaptive-navigation-suite", optional = true }
+# (WP4b: icons; their themes are features of their own)
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core", default-features = false, optional = true }
+kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended", default-features = false, optional = true }
+# (stage 13: navigation; WP4: Navigation 3)
+kompoz-navigation = { path = "../kompoz-navigation", optional = true }
+kompoz-navigation3 = { path = "../kompoz-navigation3", optional = true }
+# (stage 13 WP-R: resources; Coil's AsyncImage)
+kompoz-resources = { path = "../kompoz-resources", optional = true }
+kompoz-animation-graphics = { path = "../kompoz-animation-graphics", optional = true }
+kompoz-coil = { path = "../kompoz-coil", optional = true }
+# (stage 16 C1: mikepenz's Markdown renderer and its parser; Compose Rich Editor)
+kompoz-markdown = { path = "../kompoz-markdown", optional = true }
+kompoz-richtext = { path = "../kompoz-richtext", optional = true }
+# (stage 16 C1: dokar3's ChipTextField and compose-sonner, eygraber's compose-placeholder, valentinilk's
+# compose-shimmer, Compose Unstyled)
+kompoz-chiptextfield = { path = "../kompoz-chiptextfield", optional = true }
+kompoz-placeholder = { path = "../kompoz-placeholder", optional = true }
+kompoz-shimmer = { path = "../kompoz-shimmer", optional = true }
+kompoz-sonner = { path = "../kompoz-sonner", optional = true }
+kompoz-unstyled = { path = "../kompoz-unstyled", optional = true }
+# (stage 16 C2: Calvin-LL's Reorderable, Compose Multiplatform's SplitPane, Jewel's LazyTree, compose-data-table;
+# Vico's charts)
+kompoz-datatable = { path = "../kompoz-datatable", optional = true }
+kompoz-jewel = { path = "../kompoz-jewel", optional = true }
+kompoz-reorderable = { path = "../kompoz-reorderable", optional = true }
+kompoz-splitpane = { path = "../kompoz-splitpane", optional = true }
+kompoz-vico = { path = "../kompoz-vico", optional = true }
+# (stage 16 C2: saket's telephoto (zoomable), a914-gowtham's compose-ratingbar, binayshaw7777's KotStep,
+# compose-fluent-ui's BreadcrumbBar, skydoves' colorpicker-compose)
+kompoz-colorpicker = { path = "../kompoz-colorpicker", optional = true }
+kompoz-fluent = { path = "../kompoz-fluent", optional = true }
+kompoz-kotstep = { path = "../kompoz-kotstep", optional = true }
+kompoz-ratingbar = { path = "../kompoz-ratingbar", optional = true }
+kompoz-zoomable = { path = "../kompoz-zoomable", optional = true }
+# (stage 19: alexzhirkevich's qrose (QR code painters), QrScanner and a QR decoder of its own; WP-N: smooth scaling;
+# KompozR's own motion components)
+kompoz-qr = { path = "../kompoz-qr", optional = true }
+kompoz-scaling = { path = "../kompoz-scaling", optional = true }
+kompoz-motion = { path = "../kompoz-motion", optional = true }
+# (stage 16: compose-webview-multiplatform's WebView; vinceglb's FileKit: file dialogs, PlatformFile; T1: previews,
+# Compose's @Preview)
+kompoz-webview = { path = "../kompoz-webview", optional = true }
+kompoz-filekit = { path = "../kompoz-filekit", optional = true }
+kompoz-preview = { path = "../kompoz-preview", optional = true }
+# (stage 17: Nucleus's media-engine and media-player: playback, the video player; the engine's software decoders are
+# the `media-codecs-*` features)
+kompoz-video = { path = "../kompoz-video", optional = true }
+kompoz-media = { path = "../kompoz-media", optional = true }
+kompoz-media-engine = { path = "../kompoz-media-engine", optional = true }
+kompoz-media-player = { path = "../kompoz-media-player", optional = true }
 # (stage 17 V6b: Nucleus's media-control — the desktop's media center —, media-session — a playback in the system's
 # media controls — and audio-player)
-kompoz-audio-player = { path = "../kompoz-audio-player" }
-kompoz-media-control = { path = "../kompoz-media-control" }
-kompoz-media-session = { path = "../kompoz-media-session" }
+kompoz-audio-player = { path = "../kompoz-audio-player", optional = true }
+kompoz-media-control = { path = "../kompoz-media-control", optional = true }
+kompoz-media-session = { path = "../kompoz-media-session", optional = true }
 # (stage 17 V6a: Nucleus's media-hls, media-dash and media-smoothstreaming — HLS, MPEG-DASH, Smooth Streaming)
-kompoz-media-dash = { path = "../kompoz-media-dash" }
-kompoz-media-hls = { path = "../kompoz-media-hls" }
-kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
+kompoz-media-dash = { path = "../kompoz-media-dash", optional = true }
+kompoz-media-hls = { path = "../kompoz-media-hls", optional = true }
+kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming", optional = true }
 # (stage 18: Media3's Transformer and its effects: editing and exporting video)
-kompoz-media-effect = { path = "../kompoz-media-effect" }
-kompoz-media-transformer = { path = "../kompoz-media-transformer" }
-# (stage 20 WP4: the system services, each a KompozR library: the secret store)
-kompoz-secrets = { path = "../kompoz-secrets" }
-kompoz-folder-watch = { path = "../kompoz-folder-watch" }
-kompoz-storage-volumes = { path = "../kompoz-storage-volumes" }
-kompoz-authentication = { path = "../kompoz-authentication" }
-kompoz-haptics = { path = "../kompoz-haptics" }
-kompoz-camera = { path = "../kompoz-camera" }
-kompoz-single-instance = { path = "../kompoz-single-instance" }
-kompoz-notifications = { path = "../kompoz-notifications" }
-kompoz-tray = { path = "../kompoz-tray" }
+kompoz-media-effect = { path = "../kompoz-media-effect", optional = true }
+kompoz-media-transformer = { path = "../kompoz-media-transformer", optional = true }
 # (stage 19: mpv in the window — libmpv loaded at run time — as an alternative to KompozR's own media engine)
-kompoz-mpv = { path = "../kompoz-mpv" }
+kompoz-mpv = { path = "../kompoz-mpv", optional = true }
+# (stage 20 WP4: the system services, each a KompozR library)
+kompoz-secrets = { path = "../kompoz-secrets", optional = true }
+kompoz-folder-watch = { path = "../kompoz-folder-watch", optional = true }
+kompoz-storage-volumes = { path = "../kompoz-storage-volumes", optional = true }
+kompoz-authentication = { path = "../kompoz-authentication", optional = true }
+kompoz-haptics = { path = "../kompoz-haptics", optional = true }
+kompoz-camera = { path = "../kompoz-camera", optional = true }
+kompoz-single-instance = { path = "../kompoz-single-instance", optional = true }
+kompoz-notifications = { path = "../kompoz-notifications", optional = true }
+# (stage 20 WP4c: the tray icons, their menus and the notifications they show)
+kompoz-tray = { path = "../kompoz-tray", optional = true }
 
 [dev-dependencies]
-# (its own tests use `kompoz::test`)
-kompoz = { path = ".", features = ["test"] }
+# (its own tests use `kompoz::test`, and every library: the Kotlin goldens use them all)
+kompoz = { path = ".", features = ["test", "full"] }
 trybuild = "1"
 
 # Kotlin's syntax end to end: kompoz! { … } compiled and composed, one thread, in sequence.

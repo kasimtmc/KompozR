@@ -1,3 +1,7 @@
+::kompoz::__kompoz_feature_qr!("rememberQrCodePainter");
+::kompoz::__kompoz_feature_qr!("QrBrush");
+::kompoz::__kompoz_feature_qr!("QrLogoPadding");
+::kompoz::__kompoz_feature_qr!("QrOptions");
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[::kompoz::runtime::kompozable]
 pub fn C(code: impl ::core::convert::Into<::std::string::String>) {
