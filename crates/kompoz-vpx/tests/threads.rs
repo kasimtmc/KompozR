@@ -204,7 +204,7 @@ fn damaged_frames_end() {
 fn damage(data: &[u8], vp9: bool) {
     let packets: Vec<Vec<u8>> =
         kompoz_vpx::ivf::IvfReader::new(data).unwrap().map(|p| p.unwrap().data.to_vec()).collect();
-    for threads in common::THREADS {
+    for &threads in common::THREADS {
         for (seed, cut) in [(1u32, false), (7, false), (3, true)] {
             let mut d9 = kompoz_vpx::Vp9Decoder::with_threads(threads);
             let mut f9 = kompoz_vpx::Vp9Decoder::with_frame_parallel(threads);

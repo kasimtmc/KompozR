@@ -171,7 +171,19 @@ pub fn reference_md5s(path: &Path, vp9: bool) -> Vec<String> {
 }
 
 /// The thread counts every stream is decoded with (each must give the same frames).
-pub const THREADS: [usize; 5] = [1, 2, 3, 4, 8];
+#[cfg(not(miri))]
+pub const THREADS: &[usize] = &[1, 2, 3, 4, 8];
+/// Under Miri (thousands of times slower), one thread and two: the workers' jobs, their hand-overs and the frame's
+/// rows shared between threads are all still taken.
+#[cfg(miri)]
+pub const THREADS: &[usize] = &[1, 2];
+
+/// The packets decoded of each stream: all of them; under Miri the first two (a key frame and an inter frame), each
+/// one's frame still checked against libvpx's.
+#[cfg(not(miri))]
+pub const PACKETS: usize = usize::MAX;
+#[cfg(miri)]
+pub const PACKETS: usize = 2;
 
 /// Decodes a whole IVF file with ours: every shown frame.
 pub fn decode_all(data: &[u8]) -> Vec<Frame> {
@@ -192,7 +204,7 @@ pub fn decode_all_mode(data: &[u8], threads: usize, frame_parallel: bool) -> Vec
     let mut vp8 = Vp8Decoder::with_threads(threads);
     let mut vp9d =
         if frame_parallel { Vp9Decoder::with_frame_parallel(threads) } else { Vp9Decoder::with_threads(threads) };
-    for (i, packet) in reader.enumerate() {
+    for (i, packet) in reader.enumerate().take(PACKETS) {
         let packet = packet.unwrap();
         let out = if vp9 { vp9d.decode(packet.data) } else { vp8.decode(packet.data) };
         match out {
@@ -235,9 +247,10 @@ pub fn check_md5s(path: &Path, data: &[u8], expected: &[String]) {
                 frame.bit_depth
             );
         }
+        let expected_len = if PACKETS == usize::MAX { expected.len() } else { frames.len().max(1) };
         assert_eq!(
             frames.len(),
-            expected.len(),
+            expected_len,
             "{}: frame count ({threads} threads, frame-parallel {frame_parallel})",
             path.display()
         );
