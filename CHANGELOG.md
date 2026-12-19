@@ -167,6 +167,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   cut short or not a whole DXBC container is a miss. `KOMPOZ_GPU_TRACE=1` logs the cache's hits and misses and the
   time spent compiling, to measure a Windows cold start.
 
+### Memory safety: Miri over the pure crates (stage 20)
+
+- CI's `miri` job is a matrix: the runtime as before, and the decoders' own tests on every push: `kompoz-av1`
+  (DisjointMut, aligned buffers, atomics), `kompoz-vpx` (the scoped workers), `kompoz-graphics`' JPEG decoder (its
+  SSE2 code against the plain code), `kompoz-vorbis`, `kompoz-mp3`, `kompoz-flac` and `kompoz-cpus`. A new weekly
+  workflow, `miri-weekly.yml` (and by hand), runs the slower set: AV1 on a real stream on one and two threads (Miri's
+  data race checks over the decoder's threads) and its tests in a release build, VP8 and VP9 at 10 bits on one and
+  two threads and frame-parallel, `kompoz-gpu`'s pure parts, Theora and Opus. Tests too slow under Miri take
+  smaller inputs under `cfg(miri)`, the unsafe paths still taken.
+- `kompoz-av1` leaves its assembly out under Miri by itself (`KOMPOZ_AV1_NO_ASM` is no longer needed for it).
+- Fixed: two of `kompoz-av1`'s DisjointMut tests were undefined behaviour in release builds (Miri's `--release` run
+  flagged them): one made overlapping borrows on purpose where nothing checks them (now run in debug builds alone,
+  where the overlap panics), one read through a guard after a raw pointer write into the guard's range (now reads
+  through a slice taken before the write, the rule written down). The decoder itself was not affected.
+- CONTRIBUTING (both languages) says how to run Miri locally.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows
