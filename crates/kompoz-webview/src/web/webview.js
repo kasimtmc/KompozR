@@ -150,7 +150,7 @@ class WebViewFrames {
             const type = `${entry.mime || "text/html"};charset=utf-8`;
             entry.blob = URL.createObjectURL(new Blob([this.frameHtml(entry)], { type }));
         }
-        const url = WebPlatform.frameAt(entry);
+        const url = WebViewFrames.frameAt(entry);
         this.frameLog(f, `load ${entry.shown}${to === undefined ? "" : ` (entry ${to})`}`);
         const w = this.frameWindow(f);
         const doc = w && w.document;
@@ -248,7 +248,7 @@ class WebViewFrames {
         // page loaded again (a reload).
         if (f.entries.length === 0) return;
         const grew = history.length > f.tabLength;
-        const near = (i) => !grew && f.entries[i] && url !== null && WebPlatform.frameAt(f.entries[i]) === url;
+        const near = (i) => !grew && f.entries[i] && url !== null && WebViewFrames.frameAt(f.entries[i]) === url;
         let to;
         if (url === null || near(f.index)) to = f.index;
         else if (near(f.index - 1)) to = f.index - 1;
@@ -372,7 +372,7 @@ class WebViewFrames {
         const own = w && w.__kompozHistory;
         if (own && entry.doc !== undefined && entry.doc === w.__kompozDoc) {
             const from = w.location.href;
-            const url = WebPlatform.frameAt(entry);
+            const url = WebViewFrames.frameAt(entry);
             this.frameLog(f, `back to an entry of the page's: ${entry.shown}`);
             if (!entry.hasState && url.includes("#")) {
                 // (a fragment: scrolled to, `hashchange` told by the browser)
