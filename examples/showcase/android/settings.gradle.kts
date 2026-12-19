@@ -34,3 +34,7 @@ include(":kompoz-media-dash")
 project(":kompoz-media-dash").projectDir = file("../../../crates/kompoz-media-dash/android")
 include(":kompoz-media-smoothstreaming")
 project(":kompoz-media-smoothstreaming").projectDir = file("../../../crates/kompoz-media-smoothstreaming/android")
+// (stage 20) The system services, each a KompozR library with an Android module of its own beside its crate (its
+// Kotlin, its manifest's components and permissions): an app includes those it uses. The secret store (KompozSecrets).
+include(":kompoz-secrets")
+project(":kompoz-secrets").projectDir = file("../../../crates/kompoz-secrets/android")

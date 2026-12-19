@@ -10,7 +10,7 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_ui::secret_store::{SecretBackend, SecretCancel, SecretStoreError};
+use crate::{SecretBackend, SecretCancel, SecretStoreError};
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::Arc;
@@ -160,7 +160,7 @@ fn with_query<R>(service: &str, key: &str, extra: &[(CFTypeRef, CFTypeRef)], f: 
 
 impl SecretBackend for Keychain {
     fn default_service(&self) -> String {
-        crate::system::app_id()
+        kompoz_platform_sys::system::app_id()
     }
 
     fn set(&self, service: &str, key: &str, value: &[u8], _: &SecretCancel) -> Result<(), SecretStoreError> {
@@ -228,7 +228,7 @@ impl SecretBackend for Keychain {
 
 /// The keychain as the app's secret store (set as the platform starts).
 pub fn install() {
-    kompoz_ui::secret_store::set_secret_backend(Some(Arc::new(Keychain)));
+    crate::set_secret_backend(Some(Arc::new(Keychain)));
 }
 
 #[cfg(test)]

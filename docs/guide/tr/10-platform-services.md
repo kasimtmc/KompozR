@@ -685,6 +685,7 @@ import kotlinx.coroutines.launch
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.secrets.*
 import plyg.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
@@ -2027,6 +2028,7 @@ kip: kaydırınca bir anlığına görünürler).
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.folder.watch.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*

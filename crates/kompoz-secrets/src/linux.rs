@@ -11,9 +11,9 @@
 //! Service on the bus: [`SecretStoreError::Unavailable`]; a Flatpak without `--talk-name=org.freedesktop.secrets`
 //! is denied the same way (the Secret portal isn't used: see docs/limits.md).
 
-use super::dbus::{Connection, Error, MatchRule, Message, MessageType, Type, Value};
-use super::sys;
-use kompoz_ui::secret_store::{SecretBackend, SecretCancel, SecretStoreError};
+use crate::{SecretBackend, SecretCancel, SecretStoreError};
+use kompoz_platform_sys::linux::dbus::{Connection, Error, MatchRule, Message, MessageType, Type, Value};
+use kompoz_platform_sys::linux::sys;
 use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::time::Duration;
@@ -265,7 +265,7 @@ impl Call<'_> {
 
 impl SecretBackend for SecretService {
     fn default_service(&self) -> String {
-        crate::system::app_id()
+        kompoz_platform_sys::system::app_id()
     }
 
     fn set(&self, service: &str, key: &str, value: &[u8], cancel: &SecretCancel) -> Result<(), SecretStoreError> {
@@ -327,7 +327,7 @@ impl SecretBackend for SecretService {
 
 /// The session's Secret Service as the app's secret store (set as the platform starts).
 pub fn install() {
-    kompoz_ui::secret_store::set_secret_backend(Some(Arc::new(SecretService::session())));
+    crate::set_secret_backend(Some(Arc::new(SecretService::session())));
 }
 
 #[cfg(test)]

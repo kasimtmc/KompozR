@@ -48,6 +48,8 @@ library mpv mpv kompoz_mpv
 library media media kompoz_video kompoz_media kompoz_media_engine kompoz_media_player kompoz_audio_player kompoz_media_effect kompoz_media_transformer
 library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
 library media-control media-control kompoz_media_control kompoz_media_session
+library secrets secrets kompoz_secrets
+library folder-watch folder-watch kompoz_folder_watch
 
 # pick <name> <crate> <its path in the crate>
 # (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a

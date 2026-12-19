@@ -605,6 +605,7 @@ dependencies = [
  "kompoz-datatable",
  "kompoz-filekit",
  "kompoz-fluent",
+ "kompoz-folder-watch",
  "kompoz-foundation",
  "kompoz-gpu",
  "kompoz-graphics",
@@ -646,6 +647,7 @@ dependencies = [
  "kompoz-richtext",
  "kompoz-runtime",
  "kompoz-scaling",
+ "kompoz-secrets",
  "kompoz-shimmer",
  "kompoz-sonner",
  "kompoz-splitpane",
@@ -811,6 +813,19 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-folder-watch"
+version = "0.3.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "libc",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
@@ -1510,6 +1525,15 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-secrets"
+version = "0.3.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "windows",
 ]
 
 [[package]]

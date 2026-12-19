@@ -76,8 +76,6 @@ kompoz-ui/tree kompozable Counted rr crates/kompoz-ui/tests/tree.rs
 * super DrawWithContentElement - ModifierNodeElement
 * super DrawWithContentModifier - DrawModifierNode
 * super DrawWithContentModifier - ModifierNode
-* super Failing - SecretBackend
-* super Fake - FolderWatchBackend
 * super Fake - ShellBackend
 * super FakePermissions - PlatformPermissions
 * super FakeStorageVolumes - PlatformStorageVolumes
@@ -104,8 +102,6 @@ kompoz-ui/draw kompozable Fixed - crates/kompoz-ui/tests/draw.rs
 * super FocusTargetNode - FocusTargetModifierNode
 * super FocusTargetNode - ModifierNode
 * super FocusTargetNode - ObserverModifierNode
-* kompozable FolderWatchEffect rdddr crates/kompoz-ui/src/folder_watch.rs
-* lambdas FolderWatchEffect 5/3:on_error:F1,4:on_events:F1 crates/kompoz-ui/src/folder_watch.rs
 * super FrameRateElement - ModifierNodeElement
 * super FrameRateNode - ModifierNode
 * kompozable FullscreenEffect d crates/kompoz-ui/src/window/fullscreen.rs
@@ -188,7 +184,6 @@ kompoz-ui/ui kompozable Leaf rrrd crates/kompoz-ui/tests/ui.rs
 * super Measurable - IntrinsicMeasurable
 * super MeasurePolicy - KtClassOf
 * super MeasureScope - Density
-* super MemorySecretBackend - SecretBackend
 * method Menu rddr crates/kompoz-ui/src/window/menu.rs MenuBarScope
 * method Menu rddr crates/kompoz-ui/src/window/menu.rs MenuScope
 * method-lambdas Menu 4/3:content:F1 crates/kompoz-ui/src/window/menu.rs MenuBarScope
@@ -294,7 +289,6 @@ kompoz-ui/focus kompozable RestorableRow r crates/kompoz-ui/tests/focus.rs
 * super RulerScope - Density
 * kompozable SecondInstanceHandler dr crates/kompoz-ui/src/single_instance.rs
 * lambdas SecondInstanceHandler 2/1:on_second_instance:F1 crates/kompoz-ui/src/single_instance.rs
-* fn SecretStore d crates/kompoz-ui/src/secret_store.rs
 * super SecureWindowElement - ModifierNodeElement
 * super SecureWindowNode - ModifierNode
 * super SemanticsElement - ModifierNodeElement
@@ -470,7 +464,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method-lambdas new_window_with_effect_coroutine_context 3/0:content:F0 crates/kompoz-ui/src/host.rs KompozHost
 * method-lambdas observe_reads 1/0:f:v0 crates/kompoz-ui/src/modifier/node.rs NodeCx
 * method-lambdas observe_reads 1/0:f:v0 crates/kompoz-ui/src/modifier/node.rs NodeHandle
-* method-lambdas on_cancel 1/0:f:F0 crates/kompoz-ui/src/secret_store.rs SecretCancel
 * method on_click dr crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas on_click 2/1:action:V0 crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas on_draw_behind 1/0:block:F1 crates/kompoz-ui/src/draw/modifiers.rs CacheDrawScope
@@ -603,7 +596,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method-lambdas show_text_substitution 2/1:action:V1 crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas side_effect 1/0:effect:F0 crates/kompoz-ui/src/modifier/node.rs NodeCx
 * builder size - crates/kompoz-ui/src/draw/scope.rs DrawTransform
-* method-lambdas start 3/2:on_events:F1 crates/kompoz-ui/src/folder_watch.rs FolderWatcher
 * method start_foreground_job rrddr crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas start_foreground_job 5/4:work:F1 crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas start_input 4/2:on_edit_command:F1,3:on_ime_action:F1 crates/kompoz-ui/src/text_input.rs TextInputService

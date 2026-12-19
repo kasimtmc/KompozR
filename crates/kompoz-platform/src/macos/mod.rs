@@ -46,8 +46,6 @@ pub mod file_dialog;
 pub mod haptics;
 mod images;
 mod keyboard;
-// (stage 19 E) The secret store: the keychain's generic passwords.
-mod keychain;
 mod native_layer;
 mod notifications;
 mod services;
@@ -112,8 +110,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let shared = Shared::connect(mtm, app_id, &config.title);
     // (The WebView's engine: WKWebView, over this thread's windows.)
     webview::install();
-    // (stage 19 E: the secret store: the keychain.)
-    keychain::install();
     // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)
     storage_volumes::install();
     // (stage 19: folders watched, the user's folders, Finder and the handlers with their answer.)

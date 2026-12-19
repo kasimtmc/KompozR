@@ -1,5 +1,5 @@
-//! (stage 19 E) The system's secret store: small secrets (a token, a key) kept by the system for the app, read back,
-//! deleted. [`SecretStore`] is one app's namespace in it (its *service*: the app's id unless one is given); its
+//! KompozR's secret store, a KompozR library: small secrets (a token, a key) kept by the system for the app, read
+//! back, deleted. [`SecretStore`] is one app's namespace in it (its *service*: the app's id unless one is given); its
 //! functions suspend while the system works (a worker thread does it), and may show the system's own prompt (Linux's
 //! keyring unlocked, macOS's keychain access allowed).
 //!
@@ -12,15 +12,61 @@
 //! }
 //! ```
 //!
-//! What keeps them is the platform's ([`SecretBackend`], set as the platform starts: [`set_secret_backend`]):
-//! the Secret Service (GNOME Keyring, KWallet, KeePassXC) on Linux, the login keychain on macOS, the Credential Manager
-//! on Windows (at most 2560 bytes a secret), on Android files of the app's encrypted with a key the Android Keystore
-//! holds (the key never leaves it). The web has none ([`SecretStoreError::Unavailable`]): see docs/limits.md.
+//! What keeps them is the platform's ([`SecretBackend`]), this library's own backends, set by its installer as the
+//! platform starts ([`set_secret_backend`]): the Secret Service (GNOME Keyring, KWallet, KeePassXC) on Linux
+//! (`linux`), the login keychain on macOS (`macos`), the Credential Manager on Windows (`windows`; at most 2560 bytes
+//! a secret), on Android files of the app's encrypted with a key the Android Keystore holds (`android`, with the
+//! Kotlin half in this crate's `android/` Gradle module: the key never leaves the Keystore). The web and the headless
+//! platform have none ([`SecretStoreError::Unavailable`]): see docs/limits.md.
 //!
 //! The values are bytes as they were given: what encrypts them on the disk is the system's. An app that wants its own
 //! encryption on top does it before [`set`](SecretStore::set).
 //!
 //! Tests set a [`MemorySecretBackend`] (or give a store one: [`SecretStore::with_backend`]).
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::secrets`, its names in the prelude); an
+//! app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_secrets);`.
+
+#![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+
+// The platforms' backends (stage 20 WP4: kompoz-platform's until then); Android's answers are read on every host.
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod android;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+// (stage 20) The library's installer: the platform's secret store set as a platform starts (Android's as its natives
+// load, where the app's classes are found), the last set kept; none on the web and the headless platform.
+fn start(start: &kompoz_platform_sys::library::Start) {
+    #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+    use kompoz_platform_sys::library::PlatformKind;
+    match start.platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => linux::install(),
+        #[cfg(windows)]
+        PlatformKind::Windows => windows::install(),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => macos::install(),
+        _ => {}
+    }
+}
+
+#[cfg(target_os = "android")]
+fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
+    android::load(&load.env());
+}
+
+#[cfg(target_os = "android")]
+kompoz_platform_sys::library!(
+    kompoz_platform_sys::library::Library::new("kompoz-secrets").on_jni_load(jni_load).on_start(start)
+);
+#[cfg(not(target_os = "android"))]
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-secrets").on_start(start));
 
 use std::collections::HashMap;
 use std::fmt;
@@ -162,8 +208,8 @@ pub trait SecretBackend: Send + Sync {
 
 static BACKEND: RwLock<Option<Arc<dyn SecretBackend>>> = RwLock::new(None);
 
-/// The platform's secret store from now on (none: there is none); the platform sets it as it starts, a test may set
-/// its own ([`MemorySecretBackend`]).
+/// The platform's secret store from now on (none: there is none); this library's installer sets it as the platform
+/// starts, a test may set its own ([`MemorySecretBackend`]).
 pub fn set_secret_backend(backend: Option<Arc<dyn SecretBackend>>) {
     *BACKEND.write().unwrap_or_else(|e| e.into_inner()) = backend;
 }

@@ -67,8 +67,6 @@
 mod authentication;
 mod camera;
 mod clipboard;
-// (stage 19 E) The secret store: the Credential Manager.
-mod credentials;
 mod desktop;
 mod event_loop;
 pub mod file_dialog;
@@ -168,8 +166,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     };
     // (The WebView's engine: WebView2, over this thread's windows.)
     webview::install();
-    // (stage 19 E: the secret store: the Credential Manager.)
-    credentials::install();
     // (stage 19: the storage volumes: the logical drives.)
     storage_volumes::install();
     // (stage 19: folders watched, the Known Folders, Explorer and the handlers with their answer.)

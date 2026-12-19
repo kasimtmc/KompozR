@@ -36,7 +36,6 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *back*: `BackHandler`, `PredictiveBackHandler`
 - *clipboard_watch*: `ClipboardChangedEffect`
 - *draw*: `Group`, `Path`, `RenderVectorGroup`
-- *folder_watch*: `FolderWatchEffect`
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
 - *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
@@ -624,6 +623,14 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 
 - *indicators*: `DotsProgressIndicator`, `GradientCircularProgressIndicator`, `PulsingLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `StripedLinearProgressIndicator`
 - *thumbs*: `HaloThumb`, `MorphThumb`, `SunThumb`
+
+## services
+
+### kompoz-folder-watch — KompozR's own
+
+**Composables**
+
+- *(root)*: `FolderWatchEffect`
 
 ---
 

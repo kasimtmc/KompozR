@@ -60,8 +60,6 @@ pub mod permissions;
 // (stage 19) The process's runtime: the main thread's queue, the app's services.
 pub mod runtime;
 mod saved_state;
-// (stage 19 E) The secret store: KompozSecrets' files under the Android Keystore's key.
-pub mod secrets;
 pub mod semantics;
 // (stage 19) The storage volumes: KompozStorageVolumes.
 pub mod storage_volumes;

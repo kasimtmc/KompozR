@@ -9,7 +9,7 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_ui::secret_store::{SecretBackend, SecretCancel, SecretStoreError};
+use crate::{SecretBackend, SecretCancel, SecretStoreError};
 use std::sync::Arc;
 use windows::Win32::Foundation::{ERROR_NO_SUCH_LOGON_SESSION, ERROR_NOT_FOUND};
 use windows::Win32::Security::Credentials::{
@@ -47,7 +47,7 @@ pub struct CredentialManager;
 
 impl SecretBackend for CredentialManager {
     fn default_service(&self) -> String {
-        crate::system::app_id()
+        kompoz_platform_sys::system::app_id()
     }
 
     fn max_size(&self) -> Option<usize> {
@@ -111,7 +111,7 @@ impl SecretBackend for CredentialManager {
 
 /// The Credential Manager as the app's secret store (set as the platform starts).
 pub fn install() {
-    kompoz_ui::secret_store::set_secret_backend(Some(Arc::new(CredentialManager)));
+    crate::set_secret_backend(Some(Arc::new(CredentialManager)));
 }
 
 #[cfg(test)]

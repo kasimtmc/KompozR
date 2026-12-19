@@ -1,14 +1,14 @@
 //! (stage 19) Folders watched with inotify, Linux's and Android's (Android's `FileObserver` is inotify):
-//! kompoz-ui's [`FolderWatchBackend`]. Each watch has an inotify instance and a thread of its own, which polls it
+//! this library's [`FolderWatchBackend`]. Each watch has an inotify instance and a thread of its own, which polls it
 //! with an eventfd that stops it; a recursive watch watches each folder inside (those created or moved in later
 //! too, what they already hold told as created: a folder copied in fills before its watch is there). A move within
 //! the watch is a rename (inotify's two halves paired by their cookie); a half alone is a file moved in (created)
 //! or out (removed, told once no other half came within 50 ms).
 
-use crate::unix::sys::{
+use crate::{FolderEvent, FolderEventSink, FolderWatchBackend, FolderWatchError, FolderWatchHandle};
+use kompoz_platform_sys::unix::sys::{
     PollFd, eventfd, eventfd_read, eventfd_write, inotify, inotify_add_watch, inotify_rm_watch, poll,
 };
-use kompoz_ui::folder_watch::{FolderEvent, FolderEventSink, FolderWatchBackend, FolderWatchError, FolderWatchHandle};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read};
@@ -182,7 +182,7 @@ fn run(mut tree: Tree, stop: &OwnedFd, sink: &FolderEventSink) {
             return;
         }
         // (moves out whose other half didn't come: out of the watch)
-        let now = crate::unix::sys::monotonic_now();
+        let now = kompoz_platform_sys::unix::sys::monotonic_now();
         moved_out.retain(|(_, path, dir, at)| {
             if now - at < 40_000_000 {
                 return true;
@@ -274,7 +274,7 @@ fn came_in(tree: &mut Tree, path: &Path, sink: &FolderEventSink) {
 
 /// Sets the folder watching of the platform: inotify.
 pub fn install() {
-    kompoz_ui::folder_watch::set_folder_watch_backend(Some(Arc::new(InotifyBackend)));
+    crate::set_folder_watch_backend(Some(Arc::new(InotifyBackend)));
 }
 
 #[cfg(test)]

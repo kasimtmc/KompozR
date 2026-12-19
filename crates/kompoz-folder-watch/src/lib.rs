@@ -1,6 +1,6 @@
-//! (stage 19) Folders watched: the files created, removed, renamed and changed in them told to the app, on the UI
-//! thread, a burst of them at once (KompozR's own: Compose has none; Android's `FileObserver`, Java's `WatchService`,
-//! .NET's `FileSystemWatcher` are its kind).
+//! KompozR's folder watching, a KompozR library: the files created, removed, renamed and changed in a folder told to
+//! the app, on the UI thread, a burst of them at once (KompozR's own: Compose has none; Android's `FileObserver`,
+//! Java's `WatchService`, .NET's `FileSystemWatcher` are its kind).
 //!
 //! ```text
 //! FolderWatchEffect(path = picturesDir, recursive = true) { events ->
@@ -15,14 +15,38 @@
 //! [`Created`](FolderEvent::Created), one created and removed nothing at all. Paths are the folder's joined with the
 //! names inside it.
 //!
-//! What watches is the platform's ([`FolderWatchBackend`], set as the platform starts): inotify on Linux and Android
-//! (Android's `FileObserver` is inotify), `ReadDirectoryChangesW` on Windows, FSEvents on macOS (file-level events).
+//! What watches is the platform's ([`FolderWatchBackend`]), this library's own backends, set by its installer as a
+//! platform starts (the headless one too: the files are the machine's): inotify on Linux and Android (Android's
+//! `FileObserver` is inotify), `ReadDirectoryChangesW` on Windows, FSEvents on macOS (file-level events).
 //! A recursive watch on Linux and Android watches each folder inside (folders created later included; a tree larger
 //! than the system's `max_user_watches` is watched as far as it allows: an [`Overflowed`](FolderEvent::Overflowed) is
 //! told). The web has none ([`FolderWatchError::Unsupported`]). See docs/limits.md.
 //!
 //! Tests set their own backend ([`set_folder_watch_backend`]) and tell its events through the [`FolderEventSink`] it
 //! was given.
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (`kompoz::folder_watch`, its names in the prelude);
+//! an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_folder_watch);`.
+
+// The platforms' backends (stage 20 WP4: kompoz-platform's until then).
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod inotify;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows;
+
+// (stage 20) The library's installer: the platform's folder watching set as a platform starts (none on the web).
+fn start(_: &kompoz_platform_sys::library::Start) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    inotify::install();
+    #[cfg(target_os = "macos")]
+    macos::install();
+    #[cfg(windows)]
+    windows::install();
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-folder-watch").on_start(start));
 
 use kompoz_coroutines::{CoroutineScope, Dispatcher, delay_ms};
 use kompoz_runtime::{DisposableEffect, State, kompozable, on_dispose, remember_updated_state};
@@ -262,8 +286,8 @@ pub trait FolderWatchBackend: Send + Sync {
 
 static BACKEND: RwLock<Option<Arc<dyn FolderWatchBackend>>> = RwLock::new(None);
 
-/// The platform's folder watching from now on (none: there is none); the platform sets it as it starts, a test may
-/// set its own.
+/// The platform's folder watching from now on (none: there is none); this library's installer sets it as a platform
+/// starts, a test may set its own.
 pub fn set_folder_watch_backend(backend: Option<Arc<dyn FolderWatchBackend>>) {
     *BACKEND.write().unwrap_or_else(|e| e.into_inner()) = backend;
 }
@@ -418,7 +442,7 @@ impl Drop for FolderWatcher {
 /// can't be watched is told to `on_error` (by default written to the log).
 ///
 /// ```no_run
-/// # use kompoz_ui::folder_watch::{FolderWatchEffect, FolderEvent};
+/// # use kompoz_folder_watch::{FolderWatchEffect, FolderEvent};
 /// # use kompoz_runtime::kompozable;
 /// #[kompozable]
 /// fn Inbox(dir: String, seen: impl Fn(Vec<FolderEvent>) + 'static) {

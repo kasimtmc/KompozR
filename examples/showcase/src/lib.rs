@@ -496,8 +496,8 @@ pub fn remove_watched_files() {
 }
 
 /// What a folder's events say, a line each (the files' names: the folder is the section's).
-pub fn describe_folder_events(events: Vec<kompoz::ui::folder_watch::FolderEvent>) -> Vec<String> {
-    use kompoz::ui::folder_watch::FolderEvent;
+pub fn describe_folder_events(events: Vec<kompoz::folder_watch::FolderEvent>) -> Vec<String> {
+    use kompoz::folder_watch::FolderEvent;
     let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     events
         .iter()

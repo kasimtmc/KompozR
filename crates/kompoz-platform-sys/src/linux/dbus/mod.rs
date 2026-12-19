@@ -19,6 +19,7 @@ pub mod address;
 pub mod connection;
 pub mod message;
 pub mod signature;
+pub mod testing;
 pub mod value;
 
 pub use address::{Address, parse_address, session_bus_address};

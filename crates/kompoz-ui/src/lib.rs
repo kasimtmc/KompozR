@@ -10,7 +10,7 @@
 //! [`draganddrop`]), autofill, file dialogs, back handling ([`back`]), popups and dialogs ([`window`]), what the app
 //! runs on ([`media_query`], [`configuration`]), the activity's window (its brightness, orientation, system bars,
 //! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), haptics ([`haptics`]), the system's
-//! authentication prompt ([`authentication`]) and its secret store ([`secret_store`]); what the platform does for them is behind the host's
+//! authentication prompt ([`authentication`]); what the platform does for them is behind the host's
 //! [`PlatformCallbacks`](platform::PlatformCallbacks).
 //!
 //! Lengths are pixels (whole ones for layout); what an app writes in dp becomes pixels through `LocalDensity`.
@@ -37,7 +37,6 @@ pub mod authentication;
 pub mod camera;
 pub mod file_dialog;
 pub mod focus;
-pub mod folder_watch;
 pub mod graphics_context;
 // (stage 18 H) Haptic patterns, their players, ready-made effects, the platform's contract.
 pub mod haptics;
@@ -56,8 +55,6 @@ pub mod permissions;
 pub mod platform;
 pub mod platform_text_input;
 pub mod platform_text_layout;
-// (stage 19 E) The system's secret store: SecretStore, the platform's SecretBackend.
-pub mod secret_store;
 pub mod semantics;
 pub mod shell;
 pub mod single_instance;

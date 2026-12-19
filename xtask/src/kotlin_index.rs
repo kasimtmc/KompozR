@@ -123,6 +123,9 @@ const API_CRATES: &[&str] = &[
     "kompoz-media-smoothstreaming",
     // (stage 19: mpv in the window, libmpv loaded at run time)
     "kompoz-mpv",
+    // (stage 20 WP4: the system services, each a KompozR library of its own)
+    "kompoz-secrets",
+    "kompoz-folder-watch",
     "kompoz-test",
 ];
 

@@ -1,7 +1,8 @@
-package dev.kompozr
+package dev.kompozr.secrets
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import dev.kompozr.KompozRuntime
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -12,7 +13,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * KompozR's secret store on Android (kompoz-ui's SecretStore, kompoz-platform's android::secrets its native side):
+ * KompozR's secret store on Android (kompoz-secrets' SecretStore, its Rust `android` module the native
+ * side):
  * each secret a file of the app's no-backup storage (`noBackupFilesDir/kompoz-secrets`, named by the SHA-256 of its
  * service and key), encrypted with AES-256-GCM by a key the Android Keystore makes and keeps (`kompoz-secret-store`:
  * not exportable, its bytes never in the app's memory; in the device's secure hardware where it has one). The
@@ -39,7 +41,7 @@ internal object KompozSecrets {
     private fun failed(status: Byte, message: String) = answer(status, message.toByteArray(Charsets.UTF_8))
 
     private fun directory(): File? {
-        val context = KompozFiles.context ?: return null
+        val context = KompozRuntime.applicationContext ?: return null
         return File(context.noBackupFilesDir, "kompoz-secrets").apply { mkdirs() }
     }
 

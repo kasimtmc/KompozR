@@ -8,7 +8,7 @@
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use kompoz_ui::secret_store::SecretStoreError;
+use crate::SecretStoreError;
 
 // KompozSecrets's statuses (an answer's first byte).
 const OK: u8 = 0;
@@ -31,15 +31,15 @@ pub fn answer_of(answer: Option<Vec<u8>>) -> Result<Option<Vec<u8>>, SecretStore
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::load;
+pub(crate) use java::load;
 
 #[cfg(target_os = "android")]
 mod java {
     use super::answer_of;
-    use crate::android::app::VM;
-    use crate::android::jni::{Env, Global, MethodId, jvalue};
-    use crate::android::log_error;
-    use kompoz_ui::secret_store::{SecretBackend, SecretCancel, SecretStoreError};
+    use crate::{SecretBackend, SecretCancel, SecretStoreError};
+    use kompoz_platform_sys::android::VM;
+    use kompoz_platform_sys::android::jni::{Env, Global, MethodId, jvalue};
+    use kompoz_platform_sys::android::log_error;
     use std::ffi::CStr;
     use std::sync::{Arc, OnceLock};
 
@@ -61,9 +61,9 @@ mod java {
 
     /// KompozSecrets found (JNI_OnLoad, on the UI thread, where the app's classes are) and the secret store set;
     /// logged if it isn't there (the store is then unavailable).
-    pub(in crate::android) fn load(env: &Env<'_>) {
+    pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/KompozSecrets")?;
+            let class = env.find_class(c"dev/kompozr/secrets/KompozSecrets")?;
             let s = |name: &CStr, signature: &CStr| env.static_method(&class, name, signature);
             Some(Java {
                 set: s(c"set", c"([B[B[B)[B")?,
@@ -77,7 +77,7 @@ mod java {
             return;
         };
         let _ = JAVA.set(java);
-        kompoz_ui::secret_store::set_secret_backend(Some(Arc::new(AndroidKeystore)));
+        crate::set_secret_backend(Some(Arc::new(AndroidKeystore)));
     }
 
     /// Detaches the worker thread as it ends (attached by this module).
@@ -121,7 +121,7 @@ mod java {
 
     impl SecretBackend for AndroidKeystore {
         fn default_service(&self) -> String {
-            crate::system::app_id()
+            kompoz_platform_sys::system::app_id()
         }
 
         fn set(&self, service: &str, key: &str, value: &[u8], _: &SecretCancel) -> Result<(), SecretStoreError> {

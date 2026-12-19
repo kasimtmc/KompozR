@@ -841,8 +841,8 @@ fn authentication_rust() {
 
 /// The token saved, read, deleted, read again, in the test's memory backend (the worker thread answers: waited for).
 fn token_box(content: impl Content + 'static) {
-    let backend = std::sync::Arc::new(kompoz::ui::secret_store::MemorySecretBackend::new());
-    kompoz::ui::secret_store::set_secret_backend(Some(backend.clone()));
+    let backend = std::sync::Arc::new(kompoz::secrets::MemorySecretBackend::new());
+    kompoz::secrets::set_secret_backend(Some(backend.clone()));
     let rule = KompozTestRule::new(content);
     let step = |button: &str, then: &str| {
         rule.on_node_with_text(button).perform_click();
@@ -855,7 +855,7 @@ fn token_box(content: impl Content + 'static) {
     step("Delete", "Deleted");
     step("Delete", "Nothing to delete");
     assert!(backend.is_empty());
-    kompoz::ui::secret_store::set_secret_backend(None);
+    kompoz::secrets::set_secret_backend(None);
 }
 
 fn secrets_kotlin() {

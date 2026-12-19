@@ -113,8 +113,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     wayland.borrow_mut().app_id = app_id;
     // (The WebView's engine: WPE WebKit, where it is installed.)
     crate::linux::webview::install_web_engine();
-    // (stage 19 E: the secret store, the session's Secret Service)
-    crate::linux::secret_service::install();
     // (stage 19: the storage volumes: the mounts a file manager shows)
     crate::linux::storage_volumes::install();
     // (stage 19: the file manager and handlers with their answer, folders watched)

@@ -1,0 +1,93 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_folder_watch's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_folder_watch
+item	Created	Created	Variant		FolderEvent		None	FolderEvent	REACHABLE
+param	0	0	PathBuf	none		0
+item	FolderEvent.Overflowed	Overflowed	Variant		FolderEvent		None	FolderEvent	REACHABLE
+item	FolderWatchEffect	FolderWatchEffect	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
+param	path	path	impl Into<PathBuf>	none		0
+param	recursive	recursive	bool	rust	false	0
+param	debounce_ms	debounceMs	u64	rust	100	0
+param	on_error	onError	impl Fn(FolderWatchError) + 'static	rust	| e: FolderWatchError | eprintln!("kompoz: {e}")	0	Fn	1	FolderWatchError	()		0	0
+param	on_events	onEvents	impl Fn(Vec<FolderEvent>) + 'static	none		0	Fn	1	Vec<FolderEvent>	()		0	0
+item	FolderWatcher	start	Function		FolderWatcher		None	Result<FolderWatcher, FolderWatchError>	REACHABLE
+param	folder	folder	impl AsRef<Path>	none		0
+param	options	options	FolderWatchOptions	kotlin	FolderWatchOptions()	0
+param	on_events	onEvents	impl Fn(Vec<FolderEvent>) + 'static	none		0	Fn	1	Vec<FolderEvent>	()		0	0
+item	LimitReached	LimitReached	Variant		FolderWatchError		None	FolderWatchError	REACHABLE
+item	Modified	Modified	Variant		FolderEvent		None	FolderEvent	REACHABLE
+param	0	0	PathBuf	none		0
+item	NotFound	NotFound	Variant		FolderWatchError		None	FolderWatchError	REACHABLE
+param	0	0	PathBuf	none		0
+item	PermissionDenied	PermissionDenied	Variant		FolderWatchError		None	FolderWatchError	REACHABLE
+param	0	0	PathBuf	none		0
+item	Platform	Platform	Variant		FolderWatchError		None	FolderWatchError	REACHABLE
+param	0	0	String	none		0
+item	Removed	Removed	Variant		FolderEvent		None	FolderEvent	REACHABLE
+param	0	0	PathBuf	none		0
+item	Renamed	Renamed	Variant		FolderEvent		None	FolderEvent	REACHABLE
+param	from	from	PathBuf	none		0
+param	to	to	PathBuf	none		0
+item	Unsupported	Unsupported	Variant		FolderWatchError		None	FolderWatchError	REACHABLE
+item	coalesce	coalesce	Function				None	Vec<FolderEvent>	REACHABLE
+param	events	events	Vec<FolderEvent>	none		0
+item	detached	detached	Function		FolderEventSink		None	FolderEventSink	REACHABLE
+item	folderWatchBackend	folder_watch_backend	Function				None	Option<Arc<dyn FolderWatchBackend>>	REACHABLE
+item	from	from	Method		FolderEvent		Ref	String	REACHABLE
+item	install	install	Function	inotify			None	()	
+item	install	install	Function	macos			None	()	
+item	install	install	Function	windows			None	()	
+item	isStopped	is_stopped	Method		FolderEventSink		Ref	bool	REACHABLE
+item	ofIo	of_io	Function		FolderWatchError		None	FolderWatchError	REACHABLE
+param	e	e	&std::io::Error	none		0
+param	path	path	&Path	none		0
+item	path	path	Method		FolderEvent		Ref	String	REACHABLE
+item	pathRef	path_ref	Method		FolderEvent		Ref	Option<&Path>	REACHABLE
+item	send	send	Method		FolderEventSink		Ref	()	REACHABLE
+param	event	event	FolderEvent	none		0
+item	setFolderWatchBackend	set_folder_watch_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn FolderWatchBackend>>	none		0
+item	startWith	start_with	Function		FolderWatcher		None	Result<FolderWatcher, FolderWatchError>	REACHABLE
+param	backend	backend	&dyn FolderWatchBackend	none		0
+param	folder	folder	&Path	none		0
+param	options	options	FolderWatchOptions	none		0
+param	on_events	onEvents	Rc<dyn Fn(Vec<FolderEvent>)>	none		0	Fn	1	Vec<FolderEvent>	()		0	0
+item	stop	stop	Method		FolderWatcher		Ref	()	REACHABLE
+item	take	take	Method		FolderEventSink		Ref	Vec<FolderEvent>	REACHABLE
+item	to	to	Method		FolderEvent		Ref	String	REACHABLE
+item	watch	watch	Method			FolderWatchBackend	Ref	Result<Box<dyn FolderWatchHandle>, FolderWatchError>	REACHABLE
+param	folder	folder	&Path	none		0
+param	recursive	recursive	bool	none		0
+param	sink	sink	FolderEventSink	none		0
+deref	DirectoryChanges	FolderWatchBackend
+deref	Fake	FolderWatchBackend
+deref	FsEvents	FolderWatchBackend
+deref	InotifyBackend	FolderWatchBackend
+thread-safe	FolderWatchBackend
+thread-safe	FolderWatchHandle
+supertraits-only	FolderWatchHandle
+package	DirectoryChanges
+package	FolderEvent
+package	FolderEventSink
+package	FolderWatchBackend
+package	FolderWatchEffect
+package	FolderWatchError
+package	FolderWatchHandle
+package	FolderWatchOptions
+package	FolderWatcher
+package	FsEvents
+package	InotifyBackend
+package	coalesce
+package	folderWatchBackend
+package	from
+package	install
+package	isStopped
+package	path
+package	pathRef
+package	send
+package	setFolderWatchBackend
+package	stop
+package	take
+package	to
+package	watch
