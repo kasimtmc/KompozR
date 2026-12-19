@@ -73,14 +73,19 @@ pub fn with_index<R>(index: &'static Index, f: impl FnOnce() -> R) -> R {
 }
 
 /// Makes `index` the process's (a tool's: the language server's of its workspace), unless one is in use already
-/// (given back then).
+/// (given back then). With the feature `workspace-index` the workspace's is in use from the start (KompozR's own
+/// tests: the language server's see the workspace's fragments, whatever project they open).
 pub fn install(index: Index) -> Result<(), Box<Index>> {
+    if cfg!(any(test, feature = "workspace-index")) {
+        let _ = self::index();
+    }
     INDEX.set(index).map_err(Box::new)
 }
 
-/// Whether the index is read already.
+/// Whether the index is read already (always, with the feature `workspace-index`: the workspace's is the
+/// process's).
 pub fn installed() -> bool {
-    INDEX.get().is_some()
+    cfg!(any(test, feature = "workspace-index")) || INDEX.get().is_some()
 }
 
 /// A table of the index: the merged index's, as a slice (`ITEMS.iter()`, `&PACKAGES[..]`).
