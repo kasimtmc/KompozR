@@ -76,7 +76,9 @@ mod asm {
     }
 
     pub fn main() {
-        if env::var_os("KOMPOZ_AV1_NO_ASM").is_some() {
+        // Miri interprets Rust alone (no assembly), so under it (`cargo miri` sets `cfg(miri)`) the Rust code is
+        // what is built and checked, with no KOMPOZ_AV1_NO_ASM needed.
+        if env::var_os("KOMPOZ_AV1_NO_ASM").is_some() || env::var_os("CARGO_CFG_MIRI").is_some() {
             return;
         }
         let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();

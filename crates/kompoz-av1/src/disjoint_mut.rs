@@ -1018,8 +1018,11 @@ fn test_overlapping_immut() {
     assert_eq!(guard1[2], guard2[0]);
 }
 
+// Debug builds alone: there the overlap is caught (the panic). In a release build nothing checks it, and the two
+// overlapping borrows below are undefined behaviour (Miri's `--release` run flags them), so it is not run there.
 #[test]
-#[cfg_attr(debug_assertions, should_panic)]
+#[cfg(debug_assertions)]
+#[should_panic]
 fn test_overlapping_mut() {
     let mut v: DisjointMut<Vec<u8>> = Default::default();
     v.resize(10, 0u8);
@@ -1031,53 +1034,29 @@ fn test_overlapping_mut() {
     assert_eq!(guard1[2], 42);
 }
 
+// A raw pointer write into memory a guard covers, with the guard alive, and reads through a slice borrowed before
+// the write. Reading through the guard itself after the write (`guard[4][0]`) is undefined behaviour in debug and
+// release builds alike: the guard holds a shared reference to its whole range, and using it again asserts that
+// none of the range changed (Miri's Stacked Borrows flag it). So code that writes through `as_mut_ptr` must not
+// hold a guard over what it writes; this test only shows the slice taken before stays usable for the rest.
 #[allow(clippy::undocumented_unsafe_blocks)]
-#[cfg(debug_assertions)]
 #[test]
-fn test_pointer_write_debug() {
+fn test_pointer_write() {
     let mut v: DisjointMut<Vec<[u8; 4]>> = Default::default();
     v.resize(10, [0u8; 4]);
 
-    let guard = v.index(0..);
-    let borrow = &guard[..];
-    let ptr = v.as_mut_ptr().wrapping_offset(3) as *mut u8;
-    unsafe {
-        ptr.wrapping_offset(2).write(42);
+    {
+        let guard = v.index(0..);
+        let borrow = &guard[..];
+        let ptr = v.as_mut_ptr().wrapping_offset(3) as *mut u8;
+        unsafe {
+            ptr.wrapping_offset(2).write(42);
+        }
+        assert_eq!(borrow[4][0], 0);
+        // (The guard ends here, in place: moving it, as `drop(guard)` would, also uses its reference.)
     }
 
-    // Miri complains if we dereference the guard after the pointer write here
-    // instead of dereferencing and borrowing the slice before the write. I
-    // think this is a Miri limitation although to be safe we might want to
-    // change how we store the borrow in the guard. This is not an issue in
-    // release mode without the guards (see test_pointer_write_release below).
-    //
-    // assert_eq!(guard[4][0], 0);
-
-    assert_eq!(borrow[4][0], 0);
-}
-
-// Run with miri using the following command:
-// RUSTFLAGS="-C debug-assertions=off" cargo miri test
-#[allow(clippy::undocumented_unsafe_blocks)]
-#[cfg(not(debug_assertions))]
-#[test]
-fn test_pointer_write_release() {
-    let mut v: DisjointMut<Vec<[u8; 4]>> = Default::default();
-    v.resize(10, [0u8; 4]);
-
-    let borrow = v.index(0..);
-    let ptr = v.as_mut_ptr().wrapping_offset(3) as *mut u8;
-    unsafe {
-        ptr.wrapping_offset(2).write(42);
-    }
-    assert_eq!(borrow[4][0], 0);
-
-    // The following triggers UB because the access is through a borrow active
-    // during the write.
-    //
-    // assert_eq!(borrow[3][2], 0);
-
-    // We are fine to re-borrow at this point now that the write is done.
+    // A new borrow after the write sees it.
     assert_eq!(v.index(4)[0], 0);
     assert_eq!(v.index(3)[2], 42);
 }
