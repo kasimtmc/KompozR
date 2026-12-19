@@ -135,7 +135,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   NotificationManager and the job's foreground service, the web's Notification API. The umbrella links it as
   `kompoz::notifications` and keeps `kompoz::ui::notifications`; the prelude's names stay.
 - `PlatformCallbacks` loses `notifications`; a test sets its own (`set_notifications_backend`, or
-  `NotificationManager::with_backend`). The headless platform no longer records the app's notifications.
+  `NotificationManager::with_backend`). On the headless platform the library writes the app's notifications
+  down, allowed, as the platform did (a `RecordingNotifications` each time one starts).
 - The core's line: the data a notification carries (`Notification`, `NotificationType`, `NotificationAction`,
   `NotificationProgress`) stays kompoz-ui's, as the tray icons' `sendNotification` still sends it. On a desktop and the
   web `POST_NOTIFICATIONS` is the library's permission provider's (`PermissionProvider::request` now takes an answer

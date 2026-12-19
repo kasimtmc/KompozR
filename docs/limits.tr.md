@@ -1046,7 +1046,8 @@ Android telefon).
   API'ye verdiği ve gizli bir sayfanın turları başsız denetlenir (`cargo xtask web notifications-check`); Windows'taki
   Edge'in sonra gösterdiği (bildirim merkezinde ilerleyen yüzde, ekrana çıkan bildirimin ilk hâli) elle denetlendi,
   burada değil.
-- Headless ve testlerde: test kendininkini vermedikçe (`RecordingNotifications`) bildirim yok.
+- Headless ve testlerde: bildirimler gösterilmez, yazılır (her headless platform başlarken izinli bir
+  `RecordingNotifications`); okumak isteyen test kendininkini verir (`set_notifications_backend`).
 
 ## Fareyle kaydırma
 

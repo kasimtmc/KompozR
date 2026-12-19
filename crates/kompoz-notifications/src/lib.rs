@@ -28,7 +28,8 @@
 //! `NotificationManager` (channels, actions back to the app, progress, `POST_NOTIFICATIONS` asked on Android 13+), the
 //! foreground service `dev.kompozr.notifications.KompozNotifications$JobService`. macOS: UNUserNotificationCenter
 //! (actions through categories, an update replacing a notification by its identifier). The web: the Notification API
-//! where the user allowed it (no buttons, no progress bar). Headless: none (a test gives its own:
+//! where the user allowed it (no buttons, no progress bar). Headless: written down, not shown (a
+//! [`RecordingNotifications`] each time a headless platform starts; a test gives its own through
 //! [`set_notifications_backend`]). See docs/limits.md.
 //!
 //! (stage 20) A KompozR library: the platform's backend is installed as the platform starts (its UI thread's), the
@@ -412,13 +413,25 @@ kompoz_runtime::tls::thread_local! {
     static SYSTEM: Cell<Option<fn() -> Option<Arc<dyn PlatformNotifications>>>> = const { Cell::new(None) };
     /// A test's, in place of the platform's.
     static BACKEND: RefCell<Option<Arc<dyn PlatformNotifications>>> = const { RefCell::new(None) };
+    /// The headless platform's: written down, not shown (a new one each time a headless platform starts).
+    static HEADLESS: RefCell<Option<Arc<RecordingNotifications>>> = const { RefCell::new(None) };
+}
+
+/// The headless platform's notifications (this thread's latest).
+fn headless_notifications() -> Option<Arc<dyn PlatformNotifications>> {
+    HEADLESS.with(|h| h.borrow().clone()).map(|n| n as Arc<dyn PlatformNotifications>)
 }
 
 /// The library's installer: the platform's notifications as a platform starts (on its UI thread), and the
-/// `POST_NOTIFICATIONS` permission's provider where the platform asks for it itself. None headless.
+/// `POST_NOTIFICATIONS` permission's provider where the platform asks for it itself. Headless: notifications written
+/// down (an app's tests, scripts and pictures see it as on a device: its notifications on, allowed).
 fn start(start: &kompoz_platform_sys::library::Start) {
     use kompoz_platform_sys::library::PlatformKind;
     let system: Option<fn() -> Option<Arc<dyn PlatformNotifications>>> = match start.platform {
+        PlatformKind::Headless => {
+            HEADLESS.with(|h| *h.borrow_mut() = Some(Arc::new(RecordingNotifications::new())));
+            Some(headless_notifications)
+        }
         #[cfg(target_os = "linux")]
         PlatformKind::Wayland | PlatformKind::X11 => Some(linux::notifications),
         #[cfg(windows)]

@@ -1004,7 +1004,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   time. What the page hands the Notification API and a hidden page's turns are checked headlessly (`cargo xtask web
   notifications-check`); what Edge on Windows then shows (the notification center's progress going on,
   the toast's first state) was checked by hand, not here.
-- Headless and in tests: no notifications unless the test gives its own (`RecordingNotifications`).
+- Headless and in tests: notifications written down, not shown (a `RecordingNotifications` each time a headless
+  platform starts, allowed); a test gives its own to read them (`set_notifications_backend`).
 
 ## Scrolling with a mouse
 
