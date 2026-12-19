@@ -71,6 +71,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   core's `MediaCommand`, `pip_media_controls` takes an `ActiveMediaState`. The media fixtures are in
   `crates/kompoz-media/tests/media`.
 
+### WebView, file dialogs and previews leave the core (stage 20, third step)
+
+- `kompoz-webview` carries every platform's WebView engine: WPE WebKit on Linux, WebView2 on Windows, WKWebView on
+  macOS, Android's `WebView` and the web's `iframe` (its JavaScript `webview.js`), installed by its own start hook. Its
+  Android half is the Gradle module `crates/kompoz-webview/android` (`:kompoz-webview`, with `KompozWebView`).
+- `kompoz-filekit` carries every platform's file dialogs: the desktop portal (zenity or kdialog without one) on Linux,
+  the common item dialogs on Windows, NSOpenPanel and NSSavePanel on macOS, the document and photo pickers on Android
+  (`crates/kompoz-filekit/android`, `:kompoz-filekit`, with `KompozFiles` and its manifest entry) and the browser's
+  pickers on the web (`filekit.js`). The dialogs are a `FileDialogs` set per UI thread (`set_file_dialogs`); the
+  request and result types moved from `kompoz_ui::file_dialog` to `kompoz_filekit::file_dialog`, and
+  `PlatformCallbacks::file_dialog` gave way to `PlatformCallbacks::portal_parent_window` (the portal's parent window).
+  In Kotlin `FileKitType` is `plyg.kompozr.filekit.FileKitType`.
+- `kompoz-preview` runs the previews instead of the app (`KOMPOZ_PREVIEW`, `KOMPOZ_PREVIEW_LIST`,
+  `KOMPOZ_PREVIEW_RENDER`; `kompoz_preview::render`, was `kompoz_platform::app::preview::render`) through the core's
+  new `kompoz_platform::backend::set_entry_hook`; without it linked, a `KOMPOZ_PREVIEW…` variable says so in the log.
+- The core platform names none of the three, in any configuration. New public hooks: `backend::set_entry_hook`,
+  `backend::web::{set_picked_files, save_file, transfer_items, transfer_data}`, `kompoz_ui::platform::visible_parts`
+  (was `kompoz_webview::engine::visible_parts`, still re-exported there), and on Android `KompozRuntime.activity`
+  and `KompozActivity.kompozView()`. The umbrella `kompoz` links all three.
+- An app's Android project includes `:kompoz-webview` and `:kompoz-filekit` (the showcase's and the template's
+  `settings.gradle.kts` do); without them a WebView or a file dialog says it can't be shown. Tests moved with their
+  code: `-p kompoz-webview --test wpe_webview` and `--test webview_display`, `-p kompoz-filekit --test
+  file_dialog_display` and `--test portal`.
+
 ## [0.3.0] - 2026-12-19
 
 ### Direct3D 11 on Windows

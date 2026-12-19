@@ -108,7 +108,9 @@ Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oyna
 (`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 ve MediaCodec, web'in `<video>`'su ve KompozR'ın
 kendi oynatıcısı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
-biçimini kaydeder); 20. aşama ilerledikçe WebView ve sistem servisleri — ve onları platform başlarken kurar
+biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
+uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); 20. aşama ilerledikçe sistem
+servisleri — ve onları platform başlarken kurar
 (Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
 hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
 programdadır. Çekirdek onların adını anmaz: bir kütüphane
@@ -120,11 +122,12 @@ doğrudan bağımlı olan uygulama eklediği kütüphaneleri `main.rs`'te (ya da
 kez adlarıyla bağlar — programın hiç anmadığı bir kütüphane bağlanmaz, kurucuları da çalışmaz:
 
 ```rust
-kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session);
+kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session, kompoz_webview, kompoz_filekit);
 ```
 
 Kütüphanenin öbür yarıları da onunla aynı yoldan gelir. Android'de paketinin yanında kendi Gradle modülü vardır
-(`kompoz-media/android`, `:kompoz-media`'dır; manifestosunun izinleri ve servisleriyle); uygulamanın
+(`kompoz-media/android`, `:kompoz-media`'dır; manifestosunun izinleri ve servisleriyle; `kompoz-webview/android`
+`:kompoz-webview`, `kompoz-filekit/android` FileKit'in pencere etkinliğiyle `:kompoz-filekit`'tir); uygulamanın
 settings.gradle.kts'i, `cargo xtask new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
 Web'de manifestosunda adı geçen kendi JavaScript modülü vardır:
 
@@ -146,7 +149,27 @@ yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir 
 kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
 (paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,
-web sayfasının kayıtları ve turları.
+web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, bir de uygulama girişinin kancası
+(`set_entry_hook`: kompoz-preview'un uygulama yerine çalıştırdığı). Ana makinenin kendi penceresi
+`PlatformCallbacks::native_window`'dur (masaüstü portalı için de `portal_parent_window`); bir kütüphanenin Android kodu
+uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext` ve `KompozRuntime.activity`'siyle ulaşır
+(görünümü `KompozActivity.kompozView()`).
+
+20. aşamanın üçüncü adımında çekirdekten çıkanlar ve değişen yollar:
+
+| Eskiden | Şimdi |
+|---|---|
+| `kompoz_platform::linux::webview` (WPE WebKit), Windows, macOS, Android ve web motorları, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, kompoz-webview'un başlangıç kancasıyla kurulur |
+| Çekirdeğin Gradle modülündeki `KompozWebView.kt` | `crates/kompoz-webview/android` (`:kompoz-webview`) |
+| `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` ve türü paketin kökünde de) |
+| `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, her arayüz iş parçacığında `set_file_dialogs` ile kurulur (platformunki yerine bir sınamanınki) |
+| `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
+| Çekirdeğin Gradle modülündeki `KompozFiles.kt` ve manifesto girdisi | `crates/kompoz-filekit/android` (`:kompoz-filekit`) |
+| `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, `backend::set_entry_hook` üzerinden çalışır |
+| `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
+
+Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama artık `set_file_dialogs(Some(…))`'a bir
+`FileDialogs` verir; Kotlin'de `FileKitType`, `plyg.kompozr.filekit.FileKitType`'tır.
 
 ## Tek örnek
 
@@ -507,13 +530,13 @@ FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux't
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.FileKitType
 import plyg.kompozr.filekit.name
 import plyg.kompozr.filekit.readString
 import plyg.kompozr.filekit.rememberFilePickerLauncher
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable

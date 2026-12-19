@@ -108,8 +108,9 @@ Some KompozR libraries carry their own platform parts — mpv's player; the medi
 (`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 and MediaCodec, the web's `<video>` and KompozR's
 own player); the system's media controls (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); the media sessions of Android and the web (`kompoz-media-session`); HLS, DASH and Smooth Streaming (each
-registering its format); and as stage 20 goes on the WebView and the system services — and install them as the
-platform starts (on Android also registering their natives as the app's library loads). The core platform names none
+registering its format); the WebView's engines (`kompoz-webview`); FileKit's file dialogs (`kompoz-filekit`); the
+previews the app's entry runs instead of the app (`kompoz-preview`); and as stage 20 goes on the system services —
+and install them as the platform starts (on Android also registering their natives as the app's library loads). The core platform names none
 of them, and an app without them builds none of them: a library is in the program only if the app depends on it. The core doesn't name them: a library registers itself
 by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
 the library's rank, then its name), each once.
@@ -119,11 +120,12 @@ on the crates directly links the libraries it added once, in `main.rs` (or its A
 a library the program never names wouldn't be linked, and its installers wouldn't run:
 
 ```rust
-kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session);
+kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session, kompoz_webview, kompoz_filekit);
 ```
 
 A library's other halves come with it the same way. On Android it has a Gradle module of its own beside its crate
-(`kompoz-media/android` is `:kompoz-media`, with its manifest's permissions and services; the app's
+(`kompoz-media/android` is `:kompoz-media`, with its manifest's permissions and services; `kompoz-webview/android`
+is `:kompoz-webview`, `kompoz-filekit/android` `:kompoz-filekit`, with FileKit's dialog activity; the app's
 settings.gradle.kts finds each crate's folder through `cargo metadata`, as `cargo xtask new --android` writes it). On
 the web it has a JavaScript module of its own, named in its manifest:
 
@@ -144,7 +146,27 @@ root, with the hooks it needs (`kompoz_platform_sys::library`: `on_register` onc
 Android, `on_start` and `on_stop` per platform start); `KOMPOZ_LOG_LIBRARIES=1` logs the libraries a platform starts.
 What a library's backend needs of the core beyond kompoz-platform-sys's FFI helpers (the shared `dl` loader, JNI, the
 HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
-media the core's picture-in-picture controls show, the web page's records and turns.
+media the core's picture-in-picture controls show, the web page's records and turns, its picked files and downloads,
+and the app entry's hook (`set_entry_hook`: what kompoz-preview runs instead of the app). The host's own window is
+`PlatformCallbacks::native_window` (and, for the desktop portal, `portal_parent_window`); a library's Android code
+reaches the app through the core module's public `KompozRuntime.applicationContext` and `KompozRuntime.activity`
+(`KompozActivity.kompozView()` its view).
+
+What moved out of the core in stage 20's third step, and the paths that changed:
+
+| Was | Is |
+|---|---|
+| `kompoz_platform::linux::webview` (WPE WebKit), the Windows, macOS, Android and web engines, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, installed by kompoz-webview's start hook |
+| `KompozWebView.kt` in the core's Gradle module | `crates/kompoz-webview/android` (`:kompoz-webview`) |
+| `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` and its kind also at the crate's root) |
+| `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, set per UI thread with `set_file_dialogs` (a test's own in place of the platform's) |
+| `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
+| `KompozFiles.kt` and its manifest entry in the core's Gradle module | `crates/kompoz-filekit/android` (`:kompoz-filekit`) |
+| `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, run through `backend::set_entry_hook` |
+| `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (re-exported where it was) |
+
+A test that answered file dialogs through `rule.host().set_callbacks(…)` gives `set_file_dialogs(Some(…))` a
+`FileDialogs` instead; in Kotlin `FileKitType` is `plyg.kompozr.filekit.FileKitType`.
 
 ## A single instance
 
@@ -505,13 +527,13 @@ FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal'
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.filekit.FileKitType
 import plyg.kompozr.filekit.name
 import plyg.kompozr.filekit.readString
 import plyg.kompozr.filekit.rememberFilePickerLauncher
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
-import plyg.kompozr.ui.FileKitType
 
 // The system's file dialog (FileKit): a launcher remembered, launched from a click, its result a PlatformFile.
 @Kompozable
