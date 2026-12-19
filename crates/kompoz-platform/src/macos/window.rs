@@ -1200,18 +1200,9 @@ impl PlatformCallbacks for MacCallbacks {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
     }
 
-    /// A Force Touch trackpad's feedback.
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        super::haptics::haptics()
-    }
     /// The Notification Center's (from a bundle), else osascript's.
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         super::notifications::notifications()
-    }
-
-    /// AVFoundation's cameras.
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
     }
 
     /// Opened by the workspace.
@@ -1223,22 +1214,6 @@ impl PlatformCallbacks for MacCallbacks {
 
     fn start_drag_and_drop(&self, drag: &PlatformDragAndDrop) -> bool {
         self.state.start_drag(drag)
-    }
-
-    /// LocalAuthentication's prompt.
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        answer.give(super::authentication::availability(allowed));
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        super::authentication::authenticate(request, answer)
     }
 }
 

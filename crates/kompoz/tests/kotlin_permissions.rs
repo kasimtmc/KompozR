@@ -9,9 +9,9 @@
 mod common;
 
 use kompoz::prelude::*;
+use kompoz::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
 use kompoz::test::KompozTestRule;
 use kompoz::ui::permissions::{FakePermissions, set_permissions_backend};
-use kompoz::ui::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
 use std::sync::Arc;
 
 kompoz! {

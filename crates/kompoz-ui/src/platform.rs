@@ -475,10 +475,6 @@ pub trait PlatformCallbacks {
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         let _ = kind;
     }
-    /// The device's haptics ([`HapticEngine`](crate::haptics::HapticEngine)'s); none: the platform has none.
-    fn haptics(&self) -> Option<Rc<dyn crate::haptics::PlatformHaptics>> {
-        None
-    }
     fn hide_software_keyboard(&self) {}
     /// The input method's handwriting started for the focused field's session (a stylus moved past the
     /// handwriting slop over it: Compose's `startStylusHandwriting`, Android 14's
@@ -612,33 +608,6 @@ pub trait PlatformCallbacks {
     /// none (no window yet, a compositor without xdg-foreign). What a KompozR library's dialogs and portal requests
     /// are given (kompoz-filekit's file dialogs).
     fn portal_parent_window(&self) -> Option<String> {
-        None
-    }
-    /// Whether the system's authentication prompt can be shown for `allowed`, and whether something is enrolled: the
-    /// answer given once, from any thread. By default there is none.
-    fn authentication_availability(
-        &self,
-        allowed: crate::authentication::AllowedAuthenticators,
-        answer: crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationAvailability>,
-    ) {
-        let _ = allowed;
-        answer.give(crate::authentication::AuthenticationAvailability::NotAvailable);
-    }
-    /// The system's authentication prompt shown over the window: what came of it given once, from any thread (after
-    /// the prompt was taken away too). What it returns takes the prompt away. By default there is none.
-    fn authenticate(
-        &self,
-        request: &crate::authentication::AuthenticationRequest,
-        answer: crate::authentication::AuthenticationAnswer<crate::authentication::AuthenticationResult>,
-    ) -> Option<crate::authentication::AuthenticationCancel> {
-        let _ = request;
-        let reason = crate::authentication::AuthenticationFailure::NotAvailable;
-        answer.give(crate::authentication::AuthenticationResult::failed(reason, ""));
-        None
-    }
-    /// (stage 19) The device's cameras ([`Camera`](crate::camera::Camera)'s); none: the platform has none for the
-    /// app.
-    fn camera(&self) -> Option<Rc<dyn crate::camera::PlatformCamera>> {
         None
     }
 

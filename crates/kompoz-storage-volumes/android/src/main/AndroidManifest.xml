@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's storage volumes (KompozStorageVolumes): no component and no permission of its own (StorageManager's
+     volumes need none; the all files access an app asks for, MANAGE_EXTERNAL_STORAGE, is the app's own to declare:
+     Play lets only file managers, backup apps and the like have it). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

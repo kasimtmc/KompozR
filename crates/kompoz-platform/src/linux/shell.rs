@@ -121,9 +121,8 @@ impl ShellBackend for DesktopShell {
     }
 }
 
-/// Sets the desktop's services of the platform (on the UI thread): the file manager and handlers, folder watching
-/// (inotify); the user's folders are XDG's, read by kompoz-ui itself.
+/// Sets the desktop's services of the platform (on the UI thread): the file manager and handlers; the user's folders
+/// are XDG's, read by kompoz-ui itself (folders watched: kompoz-folder-watch's).
 pub fn install() {
     kompoz_ui::shell::set_shell_backend(Some(Rc::new(DesktopShell::session())));
-    crate::unix::folder_watch::install();
 }

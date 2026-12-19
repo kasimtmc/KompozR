@@ -15,12 +15,77 @@
 //! instance); on Windows a named mutex and a named pipe (the new process lets the running one take the foreground);
 //! on Android the activity's new intents (its launch mode the app's manifest's: `singleTask` or `singleTop`). The web
 //! has none (each tab is an app of its own). See docs/limits.md.
+//!
+//! (stage 20) The line with the core: the app's wish (`App::single_instance`), what a running app hears
+//! ([`SecondInstance`], [`SecondInstanceHandler`]), the queue the platforms deliver launches to ([`deliver`]: Android's
+//! new intents, macOS's reopen and URLs) and Android's and macOS's bundle's own ways are the core's; how a desktop's
+//! launches find each other (the session bus, the sockets, the mutex and the pipe) is the KompozR library
+//! kompoz-single-instance's, which sets the claim ([`set_single_instance_claim`]) as it registers. Without it a
+//! desktop app that asks for a single instance runs as the first (the log says why).
 
+use crate::HostHandle;
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KotlinProperties, State, kompozable, on_dispose, remember_updated_state,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::{Mutex, RwLock};
+
+/// What the claim of the app's id found.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Claim {
+    /// This is the first launch: it runs, and hears the later ones.
+    First,
+    /// Another runs: this launch was handed to it; this one ends.
+    HandedOver,
+}
+
+/// (stage 20) How a desktop's launch claims the app's id (`app_id`) for itself (`launch`: what a running one is told
+/// of it): the KompozR library kompoz-single-instance's. A first launch's later ones are [`deliver`]ed.
+pub type SingleInstanceClaim = fn(app_id: &str, launch: &SecondInstance) -> Claim;
+
+static CLAIM: RwLock<Option<SingleInstanceClaim>> = RwLock::new(None);
+
+/// (stage 20) Sets how a launch claims the app's id (a library's, as it registers; none: no claim, the launch runs
+/// as the first).
+pub fn set_single_instance_claim(claim: Option<SingleInstanceClaim>) {
+    *CLAIM.write().unwrap_or_else(|e| e.into_inner()) = claim;
+}
+
+/// How a launch claims the app's id, if a library set it.
+pub fn single_instance_claim() -> Option<SingleInstanceClaim> {
+    *CLAIM.read().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The launches heard, until the app core takes them.
+static INCOMING: Mutex<Vec<SecondInstance>> = Mutex::new(Vec::new());
+/// The root host, woken as one comes.
+static ROOT: Mutex<Option<HostHandle>> = Mutex::new(None);
+
+/// The root host of the app (its core's, as it starts): woken as a launch comes; one heard before it was there is
+/// taken at its first frame.
+pub fn set_second_instance_root(root: HostHandle) {
+    *ROOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(root);
+}
+
+/// A later launch heard (from any thread: a claim's listener, Android's new intents, macOS's reopen and URLs):
+/// queued for the app core, its root host woken.
+pub fn deliver(instance: SecondInstance) {
+    INCOMING.lock().unwrap_or_else(|e| e.into_inner()).push(instance);
+    let root = ROOT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(root) = root {
+        root.wake();
+    }
+}
+
+/// The launches heard since (the app core's, at each frame of its root).
+pub fn take() -> Vec<SecondInstance> {
+    std::mem::take(&mut *INCOMING.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// What keeps the tests that take the launches heard from taking each other's (this crate's and a library's).
+#[doc(hidden)]
+pub static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 /// A launch of the app while it ran (Electron's `second-instance`, Android's `onNewIntent`): what it was started with.
 #[derive(Clone, PartialEq, Eq, Debug, Default, KotlinProperties)]
@@ -131,6 +196,20 @@ pub fn SecondInstanceHandler(#[default(true)] enabled: bool, on_second_instance:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Launches heard on other threads wait for the app core, in order.
+    #[test]
+    fn launches_wait_for_the_app_core() {
+        let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        take();
+        let a = SecondInstance { args: vec!["a".into()], ..Default::default() };
+        let b = SecondInstance { args: vec!["b".into()], ..Default::default() };
+        let a2 = a.clone();
+        std::thread::spawn(move || deliver(a2)).join().unwrap();
+        deliver(b.clone());
+        assert_eq!(take(), vec![a, b]);
+        assert!(take().is_empty());
+    }
 
     /// Every handler hears an instance, in order; one taken back no longer does; none left: not delivered.
     #[test]

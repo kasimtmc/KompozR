@@ -34,24 +34,19 @@
 
 mod accessibility;
 mod app;
-mod authentication;
 mod ax;
-mod camera;
 mod clipboard;
 mod desktop;
 mod display_link;
 // (kompoz-platform-sys's, as `sys` is: the KompozR libraries' macOS backends use them too)
 pub use kompoz_platform_sys::macos::exception;
-pub mod haptics;
 mod images;
 mod keyboard;
-// (stage 19 E) The secret store: the keychain's generic passwords.
-mod keychain;
 mod native_layer;
 mod notifications;
+mod permissions;
 mod services;
 pub(crate) mod shell;
-mod storage_volumes;
 use kompoz_platform_sys::macos::sys;
 mod text_input;
 mod tray;
@@ -108,10 +103,8 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     let shared = Shared::connect(mtm, app_id, &config.title);
-    // (stage 19 E: the secret store: the keychain.)
-    keychain::install();
-    // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)
-    storage_volumes::install();
+    // (stage 19: Full Disk Access as the all files access; the storage volumes are kompoz-storage-volumes'.)
+    permissions::install();
     // (stage 19: folders watched, the user's folders, Finder and the handlers with their answer.)
     shell::install();
     // (stage 19: the pictures our decoders lack decoded by ImageIO, smaller as they decode.)

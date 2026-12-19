@@ -94,10 +94,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
         AppContent::Window(_) => WindowId::MAIN,
     };
     x11.borrow_mut().app_id = app_id;
-    // (stage 19 E: the secret store, the session's Secret Service)
-    crate::linux::secret_service::install();
-    // (stage 19: the storage volumes: the mounts a file manager shows)
-    crate::linux::storage_volumes::install();
     // (stage 19: the file manager and handlers with their answer, folders watched)
     crate::linux::shell::install();
     // (stage 20: the KompozR libraries' installers — each linked or added library's start hook, after the
@@ -851,16 +847,6 @@ impl PlatformCallbacks for X11Callbacks {
         }
     }
 
-    /// feedbackd's (phones).
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        crate::linux::haptics::haptics()
-    }
-
-    /// V4L2's capture devices.
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        crate::linux::camera::camera()
-    }
-
     /// The desktop's notification server's (the portal's inside Flatpak).
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         crate::linux::notifications::notifications()
@@ -868,22 +854,6 @@ impl PlatformCallbacks for X11Callbacks {
 
     fn open_uri(&self, uri: &str) {
         open_uri(uri);
-    }
-
-    /// polkit's prompt, the app's own action's.
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        crate::linux::authentication::availability(allowed, answer);
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        crate::linux::authentication::authenticate(request, answer)
     }
 
     /// The window as the desktop portal names it: `x11:<window>`.

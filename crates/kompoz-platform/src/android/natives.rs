@@ -64,20 +64,8 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         }
         // (HTTP, content:// and BitmapFactory for the worker threads: found here, where the app's classes are.)
         super::network::load(&env);
-        // (The authentication prompt: KompozAuthentication.)
-        super::authentication::load(&env);
-        // (stage 19 E: the secret store: KompozSecrets, the Android Keystore's key.)
-        super::secrets::load(&env);
-        // (stage 19: folders watched: inotify.)
-        crate::unix::folder_watch::install();
-        // (The vibrator: KompozHaptics.)
-        super::haptics::load(&env);
         // (stage 19: the app's run-time permissions, the camera's and the notifications' among them: KompozPermissions.)
         super::permissions::load(&env);
-        // (stage 19: the storage volumes: KompozStorageVolumes.)
-        super::storage_volumes::load(&env);
-        // (The cameras: KompozCamera.)
-        super::camera::load(&env);
         // (stage 19: the app's notifications and long jobs: KompozNotifications.)
         super::notifications::load(&env);
         // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)

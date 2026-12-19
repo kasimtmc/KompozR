@@ -36,12 +36,10 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *back*: `BackHandler`, `PredictiveBackHandler`
 - *clipboard_watch*: `ClipboardChangedEffect`
 - *draw*: `Group`, `Path`, `RenderVectorGroup`
-- *folder_watch*: `FolderWatchEffect`
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
 - *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *storage_volumes*: `StorageVolumeChangeHandler`
 - *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
 
 **Modifiers**
@@ -58,10 +56,8 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 **State and effects**
 
 - *draw*: `rememberGraphicsLayer`, `rememberVectorPainter`
-- *haptics*: `rememberHapticPlayer`
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
-- *storage_volumes*: `rememberStorageVolumes`
 - *text*: `rememberTextMeasurer`
 - *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
 
@@ -624,6 +620,30 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 
 - *indicators*: `DotsProgressIndicator`, `GradientCircularProgressIndicator`, `PulsingLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `StripedLinearProgressIndicator`
 - *thumbs*: `HaloThumb`, `MorphThumb`, `SunThumb`
+
+## services
+
+### kompoz-folder-watch — KompozR's own
+
+**Composables**
+
+- *(root)*: `FolderWatchEffect`
+
+### kompoz-storage-volumes — KompozR's own
+
+**Composables**
+
+- *(root)*: `StorageVolumeChangeHandler`
+
+**State and effects**
+
+- *(root)*: `rememberStorageVolumes`
+
+### kompoz-haptics — KompozR's own
+
+**State and effects**
+
+- *(root)*: `rememberHapticPlayer`
 
 ---
 

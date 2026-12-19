@@ -180,6 +180,7 @@ impl Shared {
         let helper = sys::create_hidden_window(CLASS, Rc::new(Helper { shared: Rc::downgrade(&shared) }))
             .ok_or_else(|| format!("no window of the platform's own ({})", sys::last_error()))?;
         shared.helper.set(helper);
+        kompoz_platform_sys::windows::helper::set_helper_window(Some(helper.value()));
         if shared.trays.taskbar_created() != 0 {
             helper.allow_message(shared.trays.taskbar_created());
         }
@@ -196,6 +197,7 @@ impl Shared {
         self.desktop.stop();
         let helper = self.helper.replace(Hwnd::NONE);
         if !helper.is_none() {
+            kompoz_platform_sys::windows::helper::set_helper_window(None);
             self.trays.clear(helper);
             helper.destroy();
         }
@@ -418,6 +420,11 @@ impl WindowHandler for Helper {
     fn message(&self, hwnd: Hwnd, m: &WindowMessage) -> Option<isize> {
         let shared = self.shared.upgrade()?;
         let w = m.w();
+        // (stage 20) The KompozR libraries' hooks first (kompoz_platform::backend::windows): their own messages
+        // answered there, the broadcasts they hear handled here as well.
+        if let Some(answer) = kompoz_platform_sys::windows::helper::message(hwnd.value(), m.id(), w, m.l()) {
+            return Some(answer);
+        }
         match m.id() {
             wm::WM_RENDERFORMAT => {
                 shared.clipboard.render(w as u32);
@@ -487,15 +494,8 @@ impl WindowHandler for Helper {
             }
             wm::WM_DEVICECHANGE => {
                 const DBT_DEVNODES_CHANGED: usize = 0x0007;
-                const DBT_DEVICEARRIVAL: usize = 0x8000;
-                const DBT_DEVICEREMOVECOMPLETE: usize = 0x8004;
                 if w == DBT_DEVNODES_CHANGED {
                     shared.push(Route::All, Event::DevicesChanged);
-                }
-                // (stage 19: a volume arrived or went — a USB drive, a disc, a mapped share: the storage volumes'
-                // watches told)
-                if w == DBT_DEVICEARRIVAL || w == DBT_DEVICEREMOVECOMPLETE {
-                    super::storage_volumes::device_changed();
                 }
                 None
             }
@@ -1688,27 +1688,6 @@ impl PlatformCallbacks for Win32Callbacks {
         if !sys::shell_open(uri) {
             log(&format!("kompoz: can't open {uri} ({})", sys::last_error()));
         }
-    }
-
-    /// Windows Hello's prompt, over the window.
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        super::authentication::availability(allowed, answer);
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        super::authentication::authenticate(self.state.hwnd.get().value(), request, answer)
-    }
-
-    /// Media Foundation's video capture sources.
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
     }
 }
 

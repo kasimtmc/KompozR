@@ -101,7 +101,24 @@ pub use kompoz_runtime::kt;
 #[cfg(feature = "test")]
 pub use kompoz_test as test;
 pub use kompoz_text as text;
-pub use kompoz_ui as ui;
+/// KompozR's UI core (kompoz-ui), and at their old paths the system services that left it for KompozR libraries of
+/// their own (stage 20 WP4: `kompoz::ui::secret_store` is kompoz-secrets, …).
+pub mod ui {
+    /// (stage 20 WP4) The authentication prompt: the KompozR library kompoz-authentication
+    /// ([`crate::authentication`]).
+    pub use kompoz_authentication as authentication;
+    /// (stage 20 WP4) The cameras: the KompozR library kompoz-camera ([`crate::camera`]).
+    pub use kompoz_camera as camera;
+    /// (stage 20 WP4) Folders watched: the KompozR library kompoz-folder-watch ([`crate::folder_watch`]).
+    pub use kompoz_folder_watch as folder_watch;
+    /// (stage 20 WP4) The haptics engine: the KompozR library kompoz-haptics ([`crate::haptics`]).
+    pub use kompoz_haptics as haptics;
+    /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
+    pub use kompoz_secrets as secret_store;
+    /// (stage 20 WP4) The storage volumes: the KompozR library kompoz-storage-volumes ([`crate::storage_volumes`]).
+    pub use kompoz_storage_volumes as storage_volumes;
+    pub use kompoz_ui::*;
+}
 // (stage 16: KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, cookies)
 pub use kompoz_webview as webview;
 // (stage 16: vinceglb's FileKit: the system's file dialogs, PlatformFile)
@@ -129,6 +146,20 @@ pub use kompoz_media_smoothstreaming as media_smoothstreaming;
 pub use kompoz_video as video;
 // (stage 20 WP2: the platforms' media engines, out of the core)
 pub use kompoz_media as media;
+// (stage 20 WP4: the system services, each a KompozR library carrying its platforms' backends: the secret store)
+pub use kompoz_secrets as secrets;
+// (folders watched)
+pub use kompoz_folder_watch as folder_watch;
+// (the storage volumes)
+pub use kompoz_storage_volumes as storage_volumes;
+// (the authentication prompt)
+pub use kompoz_authentication as authentication;
+// (the haptics engine)
+pub use kompoz_haptics as haptics;
+// (the cameras)
+pub use kompoz_camera as camera;
+// (how a desktop app's launches find each other: App::single_instance's claim)
+pub use kompoz_single_instance as single_instance;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
@@ -144,6 +175,13 @@ kompoz_platform::link_libraries!(
     kompoz_webview,
     kompoz_filekit,
     kompoz_preview,
+    kompoz_secrets,
+    kompoz_folder_watch,
+    kompoz_storage_volumes,
+    kompoz_authentication,
+    kompoz_haptics,
+    kompoz_camera,
+    kompoz_single_instance,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
@@ -414,13 +452,13 @@ pub mod prelude {
     pub use kompoz_ui::focus::FocusRequester;
     pub use kompoz_ui::input::{KeyEvent, KeyEventType};
     pub use kompoz_ui::semantics::CustomAccessibilityAction;
-    // (stage 18 D: the system's authentication prompt)
-    pub use kompoz_ui::authentication::{
+    // (stage 18 D: the system's authentication prompt; stage 20 WP4: the KompozR library kompoz-authentication)
+    pub use kompoz_authentication::{
         AllowedAuthenticators, AuthenticationAvailability, AuthenticationFailure, AuthenticationRequest,
         AuthenticationResult, AuthenticationResultFailed, Authenticator, LocalAuthenticator,
     };
-    // (stage 19 E: the system's secret store)
-    pub use kompoz_ui::secret_store::{SecretStore, SecretStoreError};
+    // (stage 19 E: the system's secret store; stage 20 WP4: the KompozR library kompoz-secrets)
+    pub use kompoz_secrets::{SecretStore, SecretStoreError};
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs)
     pub use kompoz_ui::notifications::{
         ForegroundJob, ForegroundJobScope, ForegroundJobState, ForegroundServiceType, LocalNotificationManager,
@@ -432,8 +470,9 @@ pub mod prelude {
         LocalPermissions, ManifestPermission, MultiplePermissionsState, PermissionState, PermissionStatus, Permissions,
         remember_multiple_permissions_state, remember_permission_state,
     };
-    // (stage 19: the storage volumes, Android's StorageManager's, and their changes)
-    pub use kompoz_ui::storage_volumes::{
+    // (stage 19: the storage volumes, Android's StorageManager's, and their changes; stage 20 WP4: the KompozR library
+    // kompoz-storage-volumes)
+    pub use kompoz_storage_volumes::{
         LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
         StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
     };
@@ -445,14 +484,15 @@ pub mod prelude {
     pub use kompoz_ui::single_instance::{LocalSecondInstances, SecondInstance, SecondInstanceHandler};
     // (stage 19: the desktop's services from content: folders watched, the user's folders, a file shown in its
     // folder and a link opened with its answer, the window full screen)
-    pub use kompoz_ui::folder_watch::{
+    pub use kompoz_folder_watch::{
         FolderEvent, FolderWatchEffect, FolderWatchError, FolderWatchOptions, FolderWatcher,
     };
     pub use kompoz_ui::shell::{ShellError, open_uri_for_result, show_in_folder};
     pub use kompoz_ui::user_dirs::{UserDirectory, user_directory, user_directory_path};
     pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
-    // (stage 18 H: haptic patterns, their players, the ready-made effects)
-    pub use kompoz_ui::haptics::{
+    // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
+    // kompoz-haptics)
+    pub use kompoz_haptics::{
         HapticCapabilities, HapticContinuous, HapticCurvePoint, HapticEffect, HapticEngine, HapticEvent,
         HapticParameter, HapticParameterCurve, HapticPattern, HapticPatternError, HapticPlayer, HapticPrimitive,
         HapticTransient, LocalHapticEngine, remember_haptic_player,

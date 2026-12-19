@@ -64,11 +64,7 @@
 //! window, topmost, in the work area at the click's point (the taskbar's edge), the foreground window as the mouse
 //! comes over it with `focus_on_hover`.
 
-mod authentication;
-mod camera;
 mod clipboard;
-// (stage 19 E) The secret store: the Credential Manager.
-mod credentials;
 mod desktop;
 mod event_loop;
 mod formats;
@@ -88,9 +84,6 @@ mod ole;
 mod pointer;
 mod settings;
 pub(crate) mod shell;
-pub(crate) mod single_instance;
-// (stage 19) The storage volumes: the logical drives.
-pub mod storage_volumes;
 pub mod sys;
 mod toast_xml;
 mod toasts;
@@ -163,10 +156,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
             return None;
         }
     };
-    // (stage 19 E: the secret store: the Credential Manager.)
-    credentials::install();
-    // (stage 19: the storage volumes: the logical drives.)
-    storage_volumes::install();
     // (stage 19: folders watched, the Known Folders, Explorer and the handlers with their answer.)
     shell::install();
     // (stage 19: the pictures our decoders lack decoded by WIC, smaller as they decode.)

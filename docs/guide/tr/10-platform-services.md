@@ -109,8 +109,8 @@ Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oyna
 kendi oynatıcısı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
 Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
 biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
-uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); 20. aşama ilerledikçe sistem
-servisleri — ve onları platform başlarken kurar
+uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); sistem hizmetleri (gizli
+bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, … aşağıda) — ve onları platform başlarken kurar
 (Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
 hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
 programdadır. Çekirdek onların adını anmaz: bir kütüphane
@@ -170,6 +170,34 @@ uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext`
 
 Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama artık `set_file_dialogs(Some(…))`'a bir
 `FileDialogs` verir; Kotlin'de `FileKitType`, `plyg.kompozr.filekit.FileKitType`'tır.
+
+### KompozR kütüphaneleri olarak sistem hizmetleri
+
+20. aşamadan beri sistem hizmetleri de KompozR kütüphaneleridir; her biri kendi platform parçalarını taşır:
+`kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
+birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
+`kompoz-camera` (kamera; `kompoz-qr` onu kullanır) ve `kompoz-single-instance` (bir masaüstü uygulamasının
+açılışlarının birbirini bulması). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+`kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
+```
+
+Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`, `:kompoz-camera`, …); kendi
+izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın
+manifest'i hiçbirini bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`,
+`set_camera_backend`, `set_authentication_backend`, …).
+
+Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
+ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
+aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve çalışan uygulamanın duyduğu açılışlar
+(Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu duvar kâğıdı paleti
+(koyu tema ve vurgu rengi gibi sistemin görünüşünün bir parçası) ve resim içinde resim (uygulamanın bir penceresi ya da
+Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
+modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
+masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki) ve Windows'ta
+platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi.
 
 ## Tek örnek
 
@@ -602,6 +630,7 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.authentication.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
 import plyg.kompozr.material3.*
@@ -677,7 +706,7 @@ pub fn LockedNote(note: String) {
 }
 ```
 
-Android'de istemin iznini uygulamanın `AndroidManifest.xml`'inde bildirin (kullanıcıya sorulmaz). Bildirilmezse `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
+İstem, KompozR kütüphanesi `kompoz-authentication`'dır (şemsiye onu `kompoz::authentication` olarak sunar). Android'de onun Gradle modülü `:kompoz-authentication`, istemin iznini bildirir (kullanıcıya sorulmaz); izin uygulamanın manifest'ine katılır. İzni birleşik manifest'inden çıkaran bir uygulamada `availability` ve `authenticate` `MissingPermission` yanıtını verir, günlük de iznin adını yazar:
 
 ```xml
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -708,6 +737,7 @@ import kotlinx.coroutines.launch
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.secrets.*
 import plyg.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
@@ -809,6 +839,7 @@ Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökeninde
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
@@ -886,7 +917,7 @@ pub fn Heart() {
 
 `capabilities()` aygıtın neler yapabildiğini söyler: titreşim motoru var mı, gücü ayarlanabiliyor mu, Android'in hazır vuruşlarından hangileri var. Android'de vuruşlar, varsa motorun kendi hazır vuruşlarıdır; süren titreşimlerin keskinliğine Android 16'da bunu yapabilen donanım uyar; gerisi güç basamaklarından ya da açıp kapamadan oluşur. Hissedilip hissedilmeyeceğine kullanıcının dokunma geri bildirimi ayarı karar verir. Web'de telefonun tarayıcısı motoru açıp kapar (Android'de Chrome), Linux telefonlarda feedbackd titretir, Mac'in izleme dörtgeni hazır etkileri verir; başka yerlerde çağrılar bir şey yapmaz ve `false` döner.
 
-Android'de izni uygulamanın kendi bildirim dosyası (`AndroidManifest.xml`) ister; sıradan bir izindir, kullanıcıya sorulmaz. İzin yoksa hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
+Motor, KompozR kütüphanesi `kompoz-haptics`'tir (şemsiye onu `kompoz::haptics` olarak sunar); bileşenlerin istediği, sistemin kendi geri bildirimi `LocalHapticFeedback` ise çekirdekte kalır. Android'de kütüphanenin Gradle modülü `:kompoz-haptics` izni bildirir (sıradan bir izindir, kullanıcıya sorulmaz); izin uygulamanın manifest'ine katılır. İzni birleşik manifest'inden çıkaran bir uygulamada hiçbir şey çalmaz, günlüğe iznin adını söyleyen bir satır yazılır ve `capabilities().isPermissionMissing` doğru olur:
 
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />
@@ -977,7 +1008,7 @@ pub fn Pairing(link: String) {
 }
 ```
 
-Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Android'de Camera2, macOS'ta AVFoundation, Windows'ta Media Foundation, Linux'ta V4L2; web'de ve ekransız çalışmada kamera yoktur. Android'de izni ve uygulamanın kamerasız da çalıştığını uygulamanın kendi bildirim dosyası söyler (tehlikeli bir izindir: tarayıcı kullanıcıya çalışırken sorar); macOS'ta Info.plist kameranın neden kullanıldığını söyler (`NSCameraUsageDescription`); bu yokken sormak sistemin uygulamayı kapatmasına yol açacağından KompozR sormaz, kamera kullanılamaz ve günlük nedenini söyler:
+Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Android'de Camera2, macOS'ta AVFoundation, Windows'ta Media Foundation, Linux'ta V4L2; web'de ve ekransız çalışmada kamera yoktur. Kamera, KompozR kütüphanesi `kompoz-camera`'dır (şemsiye onu `kompoz::camera` olarak sunar; `kompoz-qr` onu kullanır). Android'de izni ve uygulamanın kamerasız da çalıştığını onun Gradle modülü `:kompoz-camera` bildirir (tehlikeli bir izindir: tarayıcı kullanıcıya çalışırken sorar); bunlar uygulamanın manifest'ine katılır; macOS'ta Info.plist kameranın neden kullanıldığını söyler (`NSCameraUsageDescription`); bu yokken sormak sistemin uygulamayı kapatmasına yol açacağından KompozR sormaz, kamera kullanılamaz ve günlük nedenini söyler:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -1205,6 +1236,7 @@ package guide.platform
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.storage.volumes.*
 import plyg.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
@@ -2050,6 +2082,7 @@ kip: kaydırınca bir anlığına görünürler).
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.folder.watch.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*

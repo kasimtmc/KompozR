@@ -8,6 +8,7 @@ import android.content.res.AssetManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.lang.ref.WeakReference
 
 /**
  * (stage 19) KompozR's native side for the process, started without an activity as well as with one: the app's
@@ -64,13 +65,14 @@ object KompozRuntime {
 
     /** The app's activity now (set as KompozActivity is created). */
     @Volatile
-    private var currentActivity: java.lang.ref.WeakReference<KompozActivity> = java.lang.ref.WeakReference(null)
+    private var currentActivity: WeakReference<KompozActivity> = WeakReference(null)
 
     /**
-     * The app's activity while there is one (the KompozActivity made last; null before one, or once it is gone):
-     * where a KompozR library's own Android code (its Gradle module beside its crate: the WebView's pages, FileKit's
-     * dialogs) lays out its views over the app's ([KompozActivity.kompozView]) or starts an activity of its own.
-     * Read on the main thread.
+     * (stage 20) The app's activity while there is one (the KompozActivity made last; null before one, or once it is
+     * gone): where a KompozR library's own Android code (its Gradle module beside its crate) shows its UI — lays out
+     * its views over the app's ([KompozActivity.kompozView]: the WebView's pages), starts an activity of its own
+     * (FileKit's dialogs, the authentication prompt's credential screen) or asks over it (a permission's dialog, the
+     * camera's). The one public way for a library to reach the activity. Read on the main thread.
      */
     @JvmStatic
     val activity: KompozActivity?
@@ -78,7 +80,7 @@ object KompozRuntime {
 
     /** [activity] set (KompozActivity, as it is created). */
     internal fun activityCreated(activity: KompozActivity) {
-        currentActivity = java.lang.ref.WeakReference(activity)
+        currentActivity = WeakReference(activity)
     }
 
     /** Whether the native side started. */

@@ -387,9 +387,6 @@ impl PlatformCallbacks for WebCallbacks {
             matches!(kind, HapticFeedbackType::LongPress | HapticFeedbackType::Confirm | HapticFeedbackType::Reject);
         sys::vibrate(if strong { 25 } else { 8 });
     }
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        super::haptics::haptics()
-    }
     /// The Notification API's.
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         super::notifications::notifications()
