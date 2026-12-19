@@ -572,7 +572,7 @@ item	component2	component2	Method	state	MutableState		Ref	impl Fn(T) + Clone + '
 item	component3	component3	Method	kt::collections		KtComponent3	Ref	Self::C3	REACHABLE
 item	component4	component4	Method	kt::collections		KtComponent4	Ref	Self::C4	REACHABLE
 item	component5	component5	Method	kt::collections		KtComponent5	Ref	Self::C5	REACHABLE
-item	compose	compose	Method	composer		Content	Ref	()	
+item	compose	compose	Method	composer::composition		Content	Ref	()	
 item	compositeKeyHash	composite_key_hash	Method	context	CompositionContext		Ref	u64	
 item	consumeRestored	consume_restored	Method	saveable	SaveableStateRegistry		Ref	Option<SavedValue>	
 param	key	key	&str	none		0
@@ -637,7 +637,7 @@ item	dayOfMonth	day_of_month	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHAB
 item	dayOfWeek	day_of_week	Method	kt::java_time	LocalDate		Ref	DayOfWeek	REACHABLE
 item	dayOfWeek	day_of_week	Method	kt::java_time	ZonedDateTime		Ref	DayOfWeek	REACHABLE
 item	days	days	Method	kt::math		KtNumber	Value	Duration	REACHABLE
-item	deactivate	deactivate	Method	composer	Composition		Ref	()	
+item	deactivate	deactivate	Method	composer::composition	Composition		Ref	()	
 item	dec	dec	Method	kt::delegate		KtInc	Value	Self	REACHABLE
 item	decode	decode	Function	saved_value	SavedValue		None	Option<SavedValue>	
 param	bytes	bytes	&[u8]	none		0
@@ -676,7 +676,7 @@ item	deserialize	deserialize	Method	serialization	KSerializer		Ref	T
 param	decoder	decoder	&Decoder	none		0
 item	digitToInt	digit_to_int	Method	kt::string		KtChar	Value	i32	REACHABLE
 item	digitToIntOrNull	digit_to_int_or_null	Method	kt::string		KtChar	Value	Option<i32>	REACHABLE
-item	dispose	dispose	Method	composer	Composition		Ref	()	
+item	dispose	dispose	Method	composer::composition	Composition		Ref	()	
 item	dispose	dispose	Method	snapshot	ObserverHandle		Value	()	
 item	dispose	dispose	Method	snapshot	Snapshot		Ref	()	
 item	distinct	distinct	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
@@ -1009,8 +1009,8 @@ item	groupBy	group_by	Method	kt::collections		KtList	Ref	KtMap<K, Vec<Self::Item
 param	key_selector	keySelector	impl FnMut(Self::Item) -> K	none		0	FnMut	1	Self::Item	K		0	0
 item	groupValues	group_values	Method	kt::regex	MatchResult		Ref	Vec<String>	REACHABLE
 item	groups	groups	Method	kt::regex	MatchResult		Ref	MatchGroupCollection	REACHABLE
-item	hasFrameScopes	has_frame_scopes	Method	composer	Composition		Ref	bool	
-item	hasInvalidations	has_invalidations	Method	composer	Composition		Ref	bool	
+item	hasFrameScopes	has_frame_scopes	Method	composer::composition	Composition		Ref	bool	
+item	hasInvalidations	has_invalidations	Method	composer::composition	Composition		Ref	bool	
 item	hashMapOf	hash_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
 param	pairs	pairs	I	none		1
 item	hashSetOf	hash_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
@@ -1067,8 +1067,8 @@ item	intArrayOf	int_array_of	Function	kt::collections			None	Vec<i32>	REACHABLE
 param	elements	elements	I	none		1
 item	intoSaver	into_saver	Method	serialization		IntoSaver	Value	Saver<T>	
 item	intoValue	into_value	Method	remember	Memoized		Value	T	
-item	invalidateAll	invalidate_all	Method	composer	Composition		Ref	()	
-item	invalidateFrameScopes	invalidate_frame_scopes	Method	composer	Composition		Ref	()	
+item	invalidateAll	invalidate_all	Method	composer::composition	Composition		Ref	()	
+item	invalidateFrameScopes	invalidate_frame_scopes	Method	composer::composition	Composition		Ref	()	
 param	frame_time_nanos	frameTimeNanos	i64	none		0
 item	isAfter	is_after	Method	kt::java_time	Instant		Ref	bool	REACHABLE
 param	other	other	Instant	none		0
@@ -1082,16 +1082,16 @@ item	isBefore	is_before	Method	kt::java_time	LocalDate		Ref	bool	REACHABLE
 param	other	other	&LocalDate	none		0
 item	isBlank	is_blank	Method	kt::string		KtStr	Ref	bool	REACHABLE
 item	isCancelled	is_cancelled	Method	context	PausedComposition		Ref	bool	
-item	isChild	is_child	Method	composer	Composition		Ref	bool	
+item	isChild	is_child	Method	composer::composition	Composition		Ref	bool	
 item	isComplete	is_complete	Method	context	PausedComposition		Ref	bool	
 item	isConfined	is_confined	Method	collections	SnapshotStateList		Ref	bool	
 item	isConfined	is_confined	Method	collections	SnapshotStateMap		Ref	bool	
 item	isConfined	is_confined	Method	state	MutableState		Ref	bool	
-item	isDeactivated	is_deactivated	Method	composer	Composition		Ref	bool	
+item	isDeactivated	is_deactivated	Method	composer::composition	Composition		Ref	bool	
 item	isDigit	is_digit	Method	kt::string		KtChar	Value	bool	REACHABLE
 item	isDigitsOnly	is_digits_only	Method	kt::string		KtStr	Ref	bool	REACHABLE
 item	isDirectory	is_directory	Method	kt::java_io	JavaFile		Ref	bool	REACHABLE
-item	isDisposed	is_disposed	Method	composer	Composition		Ref	bool	
+item	isDisposed	is_disposed	Method	composer::composition	Composition		Ref	bool	
 item	isDynamic	is_dynamic	Method	local	KompozitionLocal		Ref	bool	
 item	isElementOptional	is_element_optional	Method	saved_value	SerialDescriptor		Ref	bool	
 param	index	index	usize	none		0
@@ -1429,7 +1429,7 @@ item	new	new	Function	collections	SnapshotStateList		None	Self
 param	items	items	Vec<T>	none		0
 item	new	new	Function	collections	SnapshotStateMap		None	Self	
 param	entries	entries	BTreeMap<K, V>	none		0
-item	new	new	Function	composer	Composition		None	Composition	
+item	new	new	Function	composer::composition	Composition		None	Composition	
 param	root	root	Option<Rc<dyn Node>>	none		0
 item	new	new	Function	derived	DerivedState		None	Self	
 param	calc	calc	impl Fn() -> T + 'static	none		0	Fn	0	T		0	0
@@ -1671,7 +1671,7 @@ param	creator	creator	&dyn ParcelableCreator<T>	none		0
 item	readString	read_string	Method	kt::android_os	Parcel		Ref	Option<String>	REACHABLE
 item	readText	read_text	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
 item	readValue	read_value	Method	kt::android_os	Parcel		Ref	SavedValue	REACHABLE
-item	recompose	recompose	Method	composer	Composition		Ref	bool	
+item	recompose	recompose	Method	composer::composition	Composition		Ref	bool	
 param	frame_time_nanos	frameTimeNanos	i64	none		0
 item	recordRead	record_read	Function	read			None	()	
 param	key	key	StateKey	none		0
@@ -1932,9 +1932,9 @@ item	set	set	Method	state	MutableState		Ref	()
 param	value	value	T	none		0
 item	setChildren	set_children	Method	composer		Node	Ref	()	
 param	children	children	&[Rc<dyn Node>]	none		0
-item	setContent	set_content	Method	composer	Composition		Ref	()	
+item	setContent	set_content	Method	composer::composition	Composition		Ref	()	
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
-item	setContentWithReuse	set_content_with_reuse	Method	composer	Composition		Ref	()	
+item	setContentWithReuse	set_content_with_reuse	Method	composer::composition	Composition		Ref	()	
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 item	setDataPosition	set_data_position	Method	kt::android_os	Parcel		Ref	()	REACHABLE
 param	pos	pos	i32	none		0
@@ -1950,9 +1950,9 @@ item	setMinimalDaysInFirstWeek	set_minimal_days_in_first_week	Method	kt::java_ut
 param	value	value	i32	none		0
 item	setOf	set_of	Function	kt::collections			None	KtSet<T>	REACHABLE
 param	elements	elements	I	none		1
-item	setPausableContent	set_pausable_content	Method	composer	Composition		Ref	PausedComposition	
+item	setPausableContent	set_pausable_content	Method	composer::composition	Composition		Ref	PausedComposition	
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
-item	setPausableContentWithReuse	set_pausable_content_with_reuse	Method	composer	Composition		Ref	PausedComposition	
+item	setPausableContentWithReuse	set_pausable_content_with_reuse	Method	composer::composition	Composition		Ref	PausedComposition	
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 item	setSource	set_source	Function	clock			None	()	REACHABLE
 param	clocks	clocks	ClockSource	none		0
@@ -2050,7 +2050,7 @@ item	stateChanged	state_changed	Function	snapshot			None	()
 param	key	key	StateKey	none		0
 item	staticKompozitionLocalOf	static_kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
 param	default	default	fn() -> T	none		0	Fn	0	T		0	0
-item	stats	stats	Method	composer	Composition		Ref	RecompositionStats	
+item	stats	stats	Method	composer::composition	Composition		Ref	RecompositionStats	
 item	step	step	Function	kt::range			None	KtProgression<T>	REACHABLE
 param	progression	progression	KtProgression<T>	none		0
 param	step	step	i64	none		0
@@ -2290,7 +2290,7 @@ item	withMutableSnapshot	with_mutable_snapshot	Function	snapshot	Snapshot		None	
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	withNoObservations	with_no_observations	Method	state_observer	SnapshotStateObserver		Ref	R	
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
-item	withParent	with_parent	Function	composer	Composition		None	Composition	
+item	withParent	with_parent	Function	composer::composition	Composition		None	Composition	
 param	root	root	Option<Rc<dyn Node>>	none		0
 param	parent	parent	&CompositionContext	none		0
 item	withPolicy	with_policy	Function	local	KompozitionLocal		None	Self	CONST

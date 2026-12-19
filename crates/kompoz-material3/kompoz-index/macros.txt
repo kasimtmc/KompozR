@@ -135,8 +135,8 @@ kompoz-material3/containers kompozable ChipGroupReflowSample - crates/kompoz-mat
 kompoz-material3/containers kompozable ChipGroupSingleLineSample r crates/kompoz-material3/tests/containers.rs
 * fn ChipShapes rrd crates/kompoz-material3/src/chip.rs
 * kompozable CircularArrowProgressIndicator rr crates/kompoz-material3/src/pulltorefresh.rs
-* kompozable CircularLayout rrr crates/kompoz-material3/src/time_picker.rs
-* lambdas CircularLayout 3/2:content:F0 crates/kompoz-material3/src/time_picker.rs
+* kompozable CircularLayout rrr crates/kompoz-material3/src/time_picker/clock_dial.rs
+* lambdas CircularLayout 3/2:content:F0 crates/kompoz-material3/src/time_picker/clock_dial.rs
 * kompozable CircularProgressIndicator rdddddd crates/kompoz-material3/src/progress_indicator.rs
 * lambdas CircularProgressIndicator 7/0:progress:V0 crates/kompoz-material3/src/progress_indicator.rs
 * super CircularWavyProgressElement - ModifierNodeElement
@@ -165,12 +165,12 @@ kompoz-material3/containers kompozable ClickableOutlinedCardSample - crates/komp
 * super ClockDialModifier - ModifierNodeElement
 * super ClockDialNode - LayoutAwareModifierNode
 * super ClockDialNode - ModifierNode
-* kompozable ClockDisplayNumbers rrr crates/kompoz-material3/src/time_picker.rs
-* kompozable ClockFace rrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable ClockDisplayNumbers rrr crates/kompoz-material3/src/time_picker/layout.rs
+* kompozable ClockFace rrrr crates/kompoz-material3/src/time_picker/clock_dial.rs
 * super ClockFaceSizeModifier - LayoutModifierNode
 * super ClockFaceSizeModifier - ModifierNode
 * super ClockFaceSizeModifier - ModifierNodeElement
-* kompozable ClockText rrrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable ClockText rrrrrr crates/kompoz-material3/src/time_picker/clock_dial.rs
 * kompozable CollectInteractionsAsState rrrrr crates/kompoz-material3/src/list_item.rs
 * kompozable ColorProducerSurface rrddr crates/kompoz-material3/src/surface.rs
 * lambdas ColorProducerSurface 5/4:content:F0 crates/kompoz-material3/src/surface.rs
@@ -257,7 +257,7 @@ kompoz-material3/navigation_drawer kompozable DismissibleNavigationDrawerSample 
 * method DisplayModeToggle rrd crates/kompoz-material3/src/time_picker_dialog.rs TimePickerDialogDefaults
 * method-lambdas DisplayModeToggle 3/0:on_display_mode_change:F0 crates/kompoz-material3/src/time_picker_dialog.rs TimePickerDialogDefaults
 * kompozable DisplayModeToggleButton rrrr crates/kompoz-material3/src/date_picker.rs
-* kompozable DisplaySeparator r crates/kompoz-material3/src/time_picker.rs
+* kompozable DisplaySeparator r crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable Divider ddd crates/kompoz-material3/src/divider.rs
 * super DockedMeasurePolicy - MultiContentMeasurePolicy
 * super DockedPositionProvider - PopupPositionProvider
@@ -467,7 +467,7 @@ kompoz-material3/search_bar kompozable FullScreenSearchBarScaffoldSample - crate
 * kompozable HorizontalCenteredHeroCarousel rddddddddr crates/kompoz-material3/src/carousel/carousel.rs
 * lambdas HorizontalCenteredHeroCarousel 10/9:content:F2 crates/kompoz-material3/src/carousel/carousel.rs
 kompoz-material3/carousel kompozable HorizontalCenteredHeroCarouselSample - crates/kompoz-material3/tests/carousel.rs
-* kompozable HorizontalClockDisplay rrr crates/kompoz-material3/src/time_picker.rs
+* kompozable HorizontalClockDisplay rrr crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable HorizontalDivider ddd crates/kompoz-material3/src/divider.rs
 * kompozable HorizontalFloatingToolbar rdddddddddr crates/kompoz-material3/src/floating_toolbar.rs
 * lambdas HorizontalFloatingToolbar 11/10:content:F0 crates/kompoz-material3/src/floating_toolbar.rs
@@ -481,9 +481,9 @@ kompoz-material3/floating_toolbar kompozable HorizontalFloatingToolbarWithFabSam
 * kompozable HorizontalMultiBrowseCarousel rrdddddddr crates/kompoz-material3/src/carousel/carousel.rs
 * lambdas HorizontalMultiBrowseCarousel 10/9:content:F2 crates/kompoz-material3/src/carousel/carousel.rs
 kompoz-material3/carousel kompozable HorizontalMultiBrowseCarouselSample - crates/kompoz-material3/tests/carousel.rs
-* kompozable HorizontalPeriodToggle rrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable HorizontalPeriodToggle rrrrr crates/kompoz-material3/src/time_picker/layout.rs
 kompoz-material3/navigation_transitions kompozable HorizontalSharedAxisTransitionSample - crates/kompoz-material3/tests/navigation_transitions.rs
-* kompozable HorizontalTimePicker rrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable HorizontalTimePicker rrrrr crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable HorizontalUncontainedCarousel rrdddddr crates/kompoz-material3/src/carousel/carousel.rs
 * lambdas HorizontalUncontainedCarousel 8/7:content:F2 crates/kompoz-material3/src/carousel/carousel.rs
 kompoz-material3/carousel kompozable HorizontalUncontainedCarouselSample - crates/kompoz-material3/tests/carousel.rs
@@ -736,7 +736,7 @@ kompoz-material3/navigation_transitions kompozable Page r crates/kompoz-material
 * super ParentSemanticsNode - SemanticsModifierNode
 * super ParentSemanticsNode - TraversableNode
 * super ParentSemanticsNodeElement - ModifierNodeElement
-* kompozable PeriodToggleImpl rrrrrrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable PeriodToggleImpl rrrrrrrrr crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable PermanentDrawerSheet ddddddr crates/kompoz-material3/src/navigation_drawer.rs
 * lambdas PermanentDrawerSheet 7/6:content:F0 crates/kompoz-material3/src/navigation_drawer.rs
 * kompozable PermanentNavigationDrawer rdr crates/kompoz-material3/src/navigation_drawer.rs
@@ -924,9 +924,9 @@ kompoz-material3/tabs kompozable SelectedText r crates/kompoz-material3/tests/ta
 * lambdas ShortNavigationBarItem 9/1:on_click:F0,2:icon:F0 crates/kompoz-material3/src/short_navigation_bar.rs
 kompoz-material3/navigation_bar kompozable ShortNavigationBarSample - crates/kompoz-material3/tests/navigation_bar.rs
 kompoz-material3/navigation_bar kompozable ShortNavigationBarWithHorizontalItemsSample - crates/kompoz-material3/tests/navigation_bar.rs
-* kompozable SideControlColumn rrrrrr crates/kompoz-material3/src/time_picker.rs
-* kompozable SideControlItem rrrr crates/kompoz-material3/src/time_picker.rs
-* lambdas SideControlItem 4/3:content:F0 crates/kompoz-material3/src/time_picker.rs
+* kompozable SideControlColumn rrrrrr crates/kompoz-material3/src/time_picker/layout.rs
+* kompozable SideControlItem rrrr crates/kompoz-material3/src/time_picker/layout.rs
+* lambdas SideControlItem 4/3:content:F0 crates/kompoz-material3/src/time_picker/layout.rs
 kompoz-material3/bottom_app_bars kompozable SimpleBottomAppBar - crates/kompoz-material3/tests/bottom_app_bars.rs
 kompoz-material3/sheets kompozable SimpleBottomSheetScaffoldSample - crates/kompoz-material3/tests/sheets.rs
 kompoz-material3/top_app_bars kompozable SimpleCenterAlignedTopAppBar - crates/kompoz-material3/tests/top_app_bars.rs
@@ -1011,7 +1011,7 @@ kompoz-material3/containers kompozable SuggestionChipSample - crates/kompoz-mate
 * lambdas SuggestionChipWithoutArrangement 10/0:on_click:F0,1:label:F0 crates/kompoz-material3/src/chip.rs
 * kompozable SupportingBox r crates/kompoz-material3/src/internal/text_field_impl.rs
 * kompozable SupportingDecorator rrr crates/kompoz-material3/src/list_item.rs
-* kompozable SupportingText rrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable SupportingText rrrr crates/kompoz-material3/src/time_picker/input.rs
 * kompozable Surface dddddddr crates/kompoz-material3/src/surface.rs
 * lambdas Surface 8/7:content:f0 crates/kompoz-material3/src/surface.rs
 * kompozable SurfaceIconButton rrrrrrrr crates/kompoz-material3/src/icon_button.rs
@@ -1083,7 +1083,7 @@ kompoz-material3/lists kompozable ThreeLineListItemWithOverlineAndSupporting - c
 * super ThumbNode - LayoutModifierNode
 * super ThumbNode - ModifierNode
 * kompozable TimeInput rdd crates/kompoz-material3/src/time_picker.rs
-* kompozable TimeInputImpl rrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable TimeInputImpl rrrrr crates/kompoz-material3/src/time_picker/input.rs
 * super TimeInputTransformation - TransformInput
 * kompozable TimePicker rddd crates/kompoz-material3/src/time_picker.rs
 * kompozable TimePickerCustomLayout rrr crates/kompoz-material3/src/time_picker_dialog.rs
@@ -1093,14 +1093,14 @@ kompoz-material3/lists kompozable ThreeLineListItemWithOverlineAndSupporting - c
 * kompozable TimePickerDialogTitle rr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable TimePickerDisplayModeToggle rrrr crates/kompoz-material3/src/time_picker_dialog.rs
 * kompozable TimePickerImpl rrrrr crates/kompoz-material3/src/time_picker.rs
-* fn TimePickerState rrrd crates/kompoz-material3/src/time_picker.rs dyn TimePickerState
+* fn TimePickerState rrrd crates/kompoz-material3/src/time_picker/state.rs dyn TimePickerState
 * super TimePickerState - KtClassOf
 * super TimePickerStateExt - TimePickerState
 * super TimePickerStateImpl - TimePickerState
-* kompozable TimePickerTextField rrrrrrrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable TimePickerTextField rrrrrrrrrr crates/kompoz-material3/src/time_picker/input.rs
 * kompozable TimeScroll rrdd crates/kompoz-material3/src/time_picker.rs
-* kompozable TimeScrollImpl rrrrr crates/kompoz-material3/src/time_picker.rs
-* kompozable TimeSelector rrrrrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable TimeScrollImpl rrrrr crates/kompoz-material3/src/time_picker/scroll.rs
+* kompozable TimeSelector rrrrrrrr crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable TintProducerIcon rrrd crates/kompoz-material3/src/icon.rs
 kompoz-material3/icon_buttons kompozable Tipped r crates/kompoz-material3/tests/icon_buttons.rs
 kompoz-material3/icon_buttons lambdas Tipped 1/0:content:F0 crates/kompoz-material3/tests/icon_buttons.rs
@@ -1110,8 +1110,8 @@ kompoz-material3/icon_buttons lambdas Tipped 1/0:content:F0 crates/kompoz-materi
 * kompozable ToggleFloatingActionButton rrdddddr crates/kompoz-material3/src/floating_action_button_menu.rs
 * lambdas ToggleFloatingActionButton 8/1:on_checked_change:F1,7:content:F1 crates/kompoz-material3/src/floating_action_button_menu.rs
 * kompozable ToggleFloatingActionButtonWithProgress rrrrrrrrr crates/kompoz-material3/src/floating_action_button_menu.rs
-* kompozable ToggleItem rrrrrr crates/kompoz-material3/src/time_picker.rs
-* lambdas ToggleItem 6/5:content:F0 crates/kompoz-material3/src/time_picker.rs
+* kompozable ToggleItem rrrrrr crates/kompoz-material3/src/time_picker/layout.rs
+* lambdas ToggleItem 6/5:content:F0 crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable ToggleTimeInput rrrdd crates/kompoz-material3/src/time_picker.rs
 * lambdas ToggleTimeInput 5/2:toggle:F0 crates/kompoz-material3/src/time_picker.rs
 * kompozable ToggleTimeScroll rrrdd crates/kompoz-material3/src/time_picker.rs
@@ -1187,7 +1187,7 @@ kompoz-material3/lists kompozable TwoLineListItem - crates/kompoz-material3/test
 * super VerticalAlignNode - ModifierNode
 * super VerticalAlignNode - ParentDataModifierNode
 kompoz-material3/button_groups kompozable VerticalButtonGroupSample - crates/kompoz-material3/tests/button_groups.rs
-* kompozable VerticalClockDisplay rrr crates/kompoz-material3/src/time_picker.rs
+* kompozable VerticalClockDisplay rrr crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable VerticalDivider ddd crates/kompoz-material3/src/divider.rs
 * kompozable VerticalDragHandle ddddd crates/kompoz-material3/src/drag_handle.rs
 kompoz-material3/sheets kompozable VerticalDragHandleSample - crates/kompoz-material3/tests/sheets.rs
@@ -1202,10 +1202,10 @@ kompoz-material3/floating_toolbar kompozable VerticalFloatingToolbarWithFabSampl
 * super VerticalNestedScrollExpansionCore - NestedScrollConnection
 * super VerticalNestedScrollExpansionElement - ModifierNodeElement
 * super VerticalNestedScrollExpansionNode - ModifierNode
-* kompozable VerticalPeriodToggle rrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable VerticalPeriodToggle rrrrr crates/kompoz-material3/src/time_picker/layout.rs
 * kompozable VerticalSlider rrdddddddd crates/kompoz-material3/src/slider/mod.rs
 * lambdas VerticalSlider 10/1:on_value_change:F1 crates/kompoz-material3/src/slider/mod.rs
-* kompozable VerticalTimePicker rrrrr crates/kompoz-material3/src/time_picker.rs
+* kompozable VerticalTimePicker rrrrr crates/kompoz-material3/src/time_picker/layout.rs
 * method VibrantFloatingActionButton rdddddr crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * method-lambdas VibrantFloatingActionButton 7/0:on_click:F0,6:content:F0 crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * kompozable VibrantTimePickerCustomLayout rr crates/kompoz-material3/src/time_picker_dialog.rs
@@ -1277,13 +1277,13 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method colors dddddd crates/kompoz-material3/src/toggle_button.rs ToggleButtonDefaults
 * method colors ddddddd crates/kompoz-material3/src/navigation_bar.rs NavigationBarItemDefaults
 * method colors ddddddd crates/kompoz-material3/src/navigation_rail.rs NavigationRailItemDefaults
-* method colors ddddddd crates/kompoz-material3/src/time_picker.rs TimeInputDefaults
+* method colors ddddddd crates/kompoz-material3/src/time_picker/defaults.rs TimeInputDefaults
 * method colors dddddddd crates/kompoz-material3/src/navigation_drawer.rs NavigationDrawerItemDefaults
 * method colors dddddddd crates/kompoz-material3/src/short_navigation_bar.rs ShortNavigationBarItemDefaults
 * method colors dddddddd crates/kompoz-material3/src/wide_navigation_rail.rs WideNavigationRailItemDefaults
 * method colors dddddddddd crates/kompoz-material3/src/slider/defaults.rs SliderDefaults
 * method colors dddddddddddd crates/kompoz-material3/src/segmented_button.rs SegmentedButtonDefaults
-* method colors dddddddddddddd crates/kompoz-material3/src/time_picker.rs TimePickerDefaults
+* method colors dddddddddddddd crates/kompoz-material3/src/time_picker/defaults.rs TimePickerDefaults
 * method colors dddddddddddddddd crates/kompoz-material3/src/switch.rs SwitchDefaults
 * method colors dddddddddddddddddddddddd crates/kompoz-material3/src/list_item_defaults.rs ListItemDefaults
 * method colors ddddddddddddddddddddddddd crates/kompoz-material3/src/date_picker.rs DatePickerDefaults
@@ -1316,7 +1316,7 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method copy dd crates/kompoz-material3/src/icon_button.rs IconButtonShapes
 * method copy dd crates/kompoz-material3/src/menu.rs MenuGroupShapes
 * method copy dd crates/kompoz-material3/src/menu.rs MenuItemShapes
-* method copy dd crates/kompoz-material3/src/time_picker.rs TimePickerShapes
+* method copy dd crates/kompoz-material3/src/time_picker/defaults.rs TimePickerShapes
 * method copy ddd crates/kompoz-material3/src/chip.rs ChipShapes
 * method copy ddd crates/kompoz-material3/src/icon_button.rs IconToggleButtonShapes
 * method copy ddd crates/kompoz-material3/src/search_bar_defaults.rs SearchBarColors
@@ -1335,7 +1335,7 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method copy dddddd crates/kompoz-material3/src/top_app_bar_defaults.rs TopAppBarColors
 * method copy ddddddd crates/kompoz-material3/src/navigation_bar.rs NavigationBarItemColors
 * method copy ddddddd crates/kompoz-material3/src/navigation_rail.rs NavigationRailItemColors
-* method copy ddddddd crates/kompoz-material3/src/time_picker.rs TimeInputColors
+* method copy ddddddd crates/kompoz-material3/src/time_picker/defaults.rs TimeInputColors
 * method copy dddddddd crates/kompoz-material3/src/chip.rs ChipColors
 * method copy dddddddd crates/kompoz-material3/src/navigation_item.rs NavigationItemColors
 * method copy dddddddd crates/kompoz-material3/src/shapes.rs Shapes
@@ -1345,7 +1345,7 @@ kompoz-material3/theme kompozable animated_by_fast_spatial r crates/kompoz-mater
 * method copy dddddddddddd crates/kompoz-material3/src/segmented_button.rs SegmentedButtonColors
 * method copy ddddddddddddd crates/kompoz-material3/src/checkbox.rs CheckboxColors
 * method copy ddddddddddddd crates/kompoz-material3/src/chip.rs SelectableChipColors
-* method copy dddddddddddddd crates/kompoz-material3/src/time_picker.rs TimePickerColors
+* method copy dddddddddddddd crates/kompoz-material3/src/time_picker/defaults.rs TimePickerColors
 * method copy dddddddddddddddd crates/kompoz-material3/src/switch.rs SwitchColors
 * method copy dddddddddddddddddddddddd crates/kompoz-material3/src/list_item_defaults.rs ListItemColors
 * method copy ddddddddddddddddddddddddd crates/kompoz-material3/src/date_picker.rs DatePickerColors
@@ -1511,8 +1511,8 @@ kompoz-material3/icon_buttons kompozable icon rr crates/kompoz-material3/tests/i
 * kompozable remember_swipe_to_dismiss_box_state dd crates/kompoz-material3/src/swipe_to_dismiss_box.rs
 * kompozable remember_swipe_to_dismiss_box_state_confirming ddd crates/kompoz-material3/src/swipe_to_dismiss_box.rs
 * lambdas remember_swipe_to_dismiss_box_state_confirming 3/1:confirm_value_change:V1 crates/kompoz-material3/src/swipe_to_dismiss_box.rs
-* kompozable remember_time_input_error_handler r crates/kompoz-material3/src/time_picker.rs
-* kompozable remember_time_picker_state ddd crates/kompoz-material3/src/time_picker.rs
+* kompozable remember_time_input_error_handler r crates/kompoz-material3/src/time_picker/input.rs
+* kompozable remember_time_picker_state ddd crates/kompoz-material3/src/time_picker/state.rs
 * method remember_tooltip_position_provider rd crates/kompoz-material3/src/tooltip.rs TooltipDefaults
 * method remember_tooltip_position_provider_with_spacing d crates/kompoz-material3/src/tooltip.rs TooltipDefaults
 * kompozable remember_tooltip_state ddd crates/kompoz-material3/src/tooltip.rs
@@ -1538,8 +1538,8 @@ kompoz-material3/icon_buttons kompozable icon rr crates/kompoz-material3/tests/i
 * kompozable shape_for_interaction rrrrrrr crates/kompoz-material3/src/list_item_defaults.rs
 * method shapes dd crates/kompoz-material3/src/button.rs ButtonDefaults
 * method shapes dd crates/kompoz-material3/src/icon_button_defaults.rs IconButtonDefaults
-* method shapes dd crates/kompoz-material3/src/time_picker.rs TimeInputDefaults
-* method shapes dd crates/kompoz-material3/src/time_picker.rs TimePickerDefaults
+* method shapes dd crates/kompoz-material3/src/time_picker/defaults.rs TimeInputDefaults
+* method shapes dd crates/kompoz-material3/src/time_picker/defaults.rs TimePickerDefaults
 * method shapes ddd crates/kompoz-material3/src/chip.rs FilterChipDefaults
 * method shapes ddd crates/kompoz-material3/src/chip.rs InputChipDefaults
 * method shapes ddd crates/kompoz-material3/src/drag_handle.rs VerticalDragHandleDefaults
@@ -1576,7 +1576,7 @@ kompoz-material3/icon_buttons kompozable icon rr crates/kompoz-material3/tests/i
 * method toggleable_shapes ddd crates/kompoz-material3/src/icon_button_defaults.rs IconButtonDefaults
 * method top_app_bar_colors dddddd crates/kompoz-material3/src/top_app_bar_defaults.rs TopAppBarDefaults
 * fn typography_with_font_family rdddddddddddddddddddddddddddddd crates/kompoz-material3/src/typography.rs
-* method vibrant_colors ddddddd crates/kompoz-material3/src/time_picker.rs TimeInputDefaults
-* method vibrant_colors dddddddddddddd crates/kompoz-material3/src/time_picker.rs TimePickerDefaults
+* method vibrant_colors ddddddd crates/kompoz-material3/src/time_picker/defaults.rs TimeInputDefaults
+* method vibrant_colors dddddddddddddd crates/kompoz-material3/src/time_picker/defaults.rs TimePickerDefaults
 * method vibrant_floating_toolbar_colors dddd crates/kompoz-material3/src/floating_toolbar.rs FloatingToolbarDefaults
 * builder weight - crates/kompoz-material3/src/button_group.rs ButtonGroupScope

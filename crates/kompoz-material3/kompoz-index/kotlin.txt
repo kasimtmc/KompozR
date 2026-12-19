@@ -1439,7 +1439,7 @@ item	Height	Height	Constant	chip	InputChipDefaults		None	Dp
 item	Height	Height	Constant	chip	SuggestionChipDefaults		None	Dp	
 item	Hidden	Hidden	Variant	sheet_defaults	SheetValue		None	SheetValue	
 item	HiddenShape	HiddenShape	Function	sheet_defaults	BottomSheetDefaults		None	Arc<dyn Shape>	
-item	Horizontal	Horizontal	Constant	time_picker	TimePickerLayoutType		None	TimePickerLayoutType	
+item	Horizontal	Horizontal	Constant	time_picker::state	TimePickerLayoutType		None	TimePickerLayoutType	
 item	HorizontalArrangement	HorizontalArrangement	Function	button_group	ButtonGroupDefaults		None	HorizontalArrangement	
 item	HorizontalCenteredHeroCarousel	HorizontalCenteredHeroCarousel	Function	carousel::carousel			None	()	KOMPOZABLE|NAMED
 param	state	state	CarouselState	none		0
@@ -1506,7 +1506,7 @@ param	fling_behavior	flingBehavior	Rc<dyn TargetedFlingBehavior>	rust	CarouselDe
 param	user_scroll_enabled	userScrollEnabled	bool	rust	true	0
 param	content_padding	contentPadding	PaddingValues	rust	CarouselDefaults::ContentPadding()	0
 param	content	content	impl Fn(&CarouselItemScope, i32) + 'static	none		0	Fn	2	&CarouselItemScope	i32	()	CarouselItemScope	0	0
-item	Hour	Hour	Constant	time_picker	TimePickerSelectionMode		None	TimePickerSelectionMode	
+item	Hour	Hour	Constant	time_picker::state	TimePickerSelectionMode		None	TimePickerSelectionMode	
 item	Icon	BitmapIcon	Function	icon			None	()	KOMPOZABLE|NAMED
 param	bitmap	bitmap	ImageBitmap	none		0
 param	content_description	contentDescription	Option<String>	none		0
@@ -2179,7 +2179,7 @@ item	MinWidth	MinWidth	Constant	text_field_defaults	OutlinedTextFieldDefaults		N
 item	MinWidth	MinWidth	Constant	text_field_defaults	TextFieldDefaults		None	Dp	
 item	MinimumInteractiveLeftAlignmentLine	MinimumInteractiveLeftAlignmentLine	Value	interactive_component_size			None	VerticalAlignmentLine	
 item	MinimumInteractiveTopAlignmentLine	MinimumInteractiveTopAlignmentLine	Value	interactive_component_size			None	HorizontalAlignmentLine	
-item	Minute	Minute	Constant	time_picker	TimePickerSelectionMode		None	TimePickerSelectionMode	
+item	Minute	Minute	Constant	time_picker::state	TimePickerSelectionMode		None	TimePickerSelectionMode	
 item	ModalBottomSheet	ModalBottomSheet	Function	modal_bottom_sheet			None	()	KOMPOZABLE|NAMED
 param	on_dismiss_request	onDismissRequest	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	modifier	modifier	Modifier	rust	Modifier	0
@@ -3645,7 +3645,7 @@ param	shapes	shapes	TimePickerShapes	none		0
 param	toggle	toggle	impl Fn() + 'static	none		0	Fn	0	()		0	0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	colors	colors	TimeInputColors	rust	TimeInputDefaults.vibrant_colors()	0
-item	TimeInputColors	new	Function	time_picker	TimeInputColors		None	TimeInputColors	
+item	TimeInputColors	new	Function	time_picker::defaults	TimeInputColors		None	TimeInputColors	
 param	container_color	containerColor	Color	none		0
 param	period_selector_border_color	periodSelectorBorderColor	Color	none		0
 param	period_selector_selected_container_color	periodSelectorSelectedContainerColor	Color	none		0
@@ -3664,7 +3664,7 @@ param	state	state	Rc<dyn TimePickerState>	none		0
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	colors	colors	TimePickerColors	rust	TimePickerDefaults.colors()	0
 param	layout_type	layoutType	TimePickerLayoutType	rust	TimePickerDefaults.layout_type()	0
-item	TimePickerColors	new	Function	time_picker	TimePickerColors		None	TimePickerColors	
+item	TimePickerColors	new	Function	time_picker::defaults	TimePickerColors		None	TimePickerColors	
 param	clock_dial_color	clockDialColor	Color	none		0
 param	selector_color	selectorColor	Color	none		0
 param	container_color	containerColor	Color	none		0
@@ -3690,10 +3690,10 @@ param	dismiss_button	dismissButton	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 param	shape	shape	Arc<dyn Shape>	rust	TimePickerDialogDefaults.shape()	0
 param	container_color	containerColor	Color	rust	TimePickerDialogDefaults.container_color()	0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
-item	TimePickerShapes	new	Function	time_picker	TimePickerShapes		None	TimePickerShapes	
+item	TimePickerShapes	new	Function	time_picker::defaults	TimePickerShapes		None	TimePickerShapes	
 param	time_field_shape	timeFieldShape	Arc<dyn Shape>	none		0
 param	period_selector_shape	periodSelectorShape	Arc<dyn Shape>	none		0
-item	TimePickerState	TimePickerState	Function	time_picker			None	Rc<dyn TimePickerState>	NAMED
+item	TimePickerState	TimePickerState	Function	time_picker::state			None	Rc<dyn TimePickerState>	NAMED
 param	initial_hour	initialHour	i32	none		0
 param	initial_minute	initialMinute	i32	none		0
 param	is_24_hour	is24Hour	bool	none		0
@@ -4007,7 +4007,7 @@ item	UnfocusedBorderThickness	UnfocusedBorderThickness	Constant	text_field_defau
 item	UnfocusedBorderThickness	UnfocusedBorderThickness	Constant	text_field_defaults	TextFieldDefaults		None	Dp	
 item	UnfocusedIndicatorThickness	UnfocusedIndicatorThickness	Constant	text_field_defaults	TextFieldDefaults		None	Dp	
 item	Uniform	Uniform	Constant	icon_button_defaults	IconButtonWidthOption		None	IconButtonWidthOption	
-item	Vertical	Vertical	Constant	time_picker	TimePickerLayoutType		None	TimePickerLayoutType	
+item	Vertical	Vertical	Constant	time_picker::state	TimePickerLayoutType		None	TimePickerLayoutType	
 item	VerticalDivider	VerticalDivider	Function	divider			None	()	KOMPOZABLE|NAMED
 param	modifier	modifier	Modifier	rust	Modifier	0
 param	thickness	thickness	Dp	rust	DividerDefaults::Thickness	0
@@ -4299,9 +4299,9 @@ param	label	label	impl Into<String>	none		0
 param	icon	icon	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 param	weight	weight	f32	rust	f32::NAN	0
 param	enabled	enabled	bool	rust	true	0
-item	clockDialColor	clock_dial_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	clockDialContentColor	clock_dial_content_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	clockDialSelectedContentColor	clock_dial_selected_content_color	Property	time_picker	TimePickerColors		Ref	Color	
+item	clockDialColor	clock_dial_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	clockDialContentColor	clock_dial_content_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	clockDialSelectedContentColor	clock_dial_selected_content_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
 item	close	close	Method	navigation_drawer	DrawerState		Ref	impl Future<Output = ()> + 'static	SUSPEND
 item	coercedValueAsFraction	coerced_value_as_fraction	Method	slider::state	SliderState		Ref	f32	
 item	collapse	collapse	Method	wide_navigation_rail_state		WideNavigationRailState	Ref	LocalFuture<'static, ()>	SUSPEND
@@ -4578,7 +4578,7 @@ param	focused_suffix_color	focusedSuffixColor	Color	rust	Color::Unspecified	0
 param	unfocused_suffix_color	unfocusedSuffixColor	Color	rust	Color::Unspecified	0
 param	disabled_suffix_color	disabledSuffixColor	Color	rust	Color::Unspecified	0
 param	error_suffix_color	errorSuffixColor	Color	rust	Color::Unspecified	0
-item	colors	colors	Method	time_picker	TimeInputDefaults		Ref	TimeInputColors	NAMED
+item	colors	colors	Method	time_picker::defaults	TimeInputDefaults		Ref	TimeInputColors	NAMED
 param	container_color	containerColor	Color	rust	Color::Unspecified	0
 param	period_selector_border_color	periodSelectorBorderColor	Color	rust	Color::Unspecified	0
 param	period_selector_selected_container_color	periodSelectorSelectedContainerColor	Color	rust	Color::Unspecified	0
@@ -4586,7 +4586,7 @@ param	period_selector_container_color	periodSelectorContainerColor	Color	rust	Co
 param	period_selector_selected_content_color	periodSelectorSelectedContentColor	Color	rust	Color::Unspecified	0
 param	period_selector_content_color	periodSelectorContentColor	Color	rust	Color::Unspecified	0
 param	time_text_field_colors	timeTextFieldColors	Option<TextFieldColors>	rust	None	0
-item	colors	colors	Method	time_picker	TimePickerDefaults		Ref	TimePickerColors	NAMED
+item	colors	colors	Method	time_picker::defaults	TimePickerDefaults		Ref	TimePickerColors	NAMED
 param	clock_dial_color	clockDialColor	Color	rust	Color::Unspecified	0
 param	clock_dial_selected_content_color	clockDialSelectedContentColor	Color	rust	Color::Unspecified	0
 param	clock_dial_content_color	clockDialContentColor	Color	rust	Color::Unspecified	0
@@ -4702,8 +4702,8 @@ item	containerColor	container_color	Method	text_field_defaults	TextFieldColors		
 param	enabled	enabled	bool	none		0
 param	is_error	isError	bool	none		0
 param	focused	focused	bool	none		0
-item	containerColor	container_color	Property	time_picker	TimeInputColors		Ref	Color	
-item	containerColor	container_color	Property	time_picker	TimePickerColors		Ref	Color	
+item	containerColor	container_color	Property	time_picker::defaults	TimeInputColors		Ref	Color	
+item	containerColor	container_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
 item	containerColor	container_color	Method	time_picker_dialog	TimePickerDialogDefaults		Ref	Color	NAMED
 item	containerColor	container_color	Property	toggle_button	ToggleButtonColors		Ref	Color	
 item	containerColor	container_color	Property	tooltip	RichTooltipColors		Ref	Color	
@@ -5177,7 +5177,7 @@ param	focused_suffix_color	focusedSuffixColor	Color	rust	Color::Unspecified	0
 param	unfocused_suffix_color	unfocusedSuffixColor	Color	rust	Color::Unspecified	0
 param	disabled_suffix_color	disabledSuffixColor	Color	rust	Color::Unspecified	0
 param	error_suffix_color	errorSuffixColor	Color	rust	Color::Unspecified	0
-item	copy	copy	Method	time_picker	TimeInputColors		Ref	TimeInputColors	NAMED
+item	copy	copy	Method	time_picker::defaults	TimeInputColors		Ref	TimeInputColors	NAMED
 param	container_color	containerColor	Color	rust	self.container_color	0
 param	period_selector_border_color	periodSelectorBorderColor	Color	rust	self.period_selector_border_color	0
 param	period_selector_selected_container_color	periodSelectorSelectedContainerColor	Color	rust	self.period_selector_selected_container_color	0
@@ -5185,7 +5185,7 @@ param	period_selector_container_color	periodSelectorContainerColor	Color	rust	se
 param	period_selector_selected_content_color	periodSelectorSelectedContentColor	Color	rust	self.period_selector_selected_content_color	0
 param	period_selector_content_color	periodSelectorContentColor	Color	rust	self.period_selector_content_color	0
 param	time_text_field_colors	timeTextFieldColors	Option<TextFieldColors>	rust	Some(self.time_text_field_colors)	0
-item	copy	copy	Method	time_picker	TimePickerColors		Ref	TimePickerColors	NAMED
+item	copy	copy	Method	time_picker::defaults	TimePickerColors		Ref	TimePickerColors	NAMED
 param	clock_dial_color	clockDialColor	Color	rust	self.container_color	0
 param	selector_color	selectorColor	Color	rust	self.selector_color	0
 param	container_color	containerColor	Color	rust	self.container_color	0
@@ -5200,7 +5200,7 @@ param	time_selector_selected_container_color	timeSelectorSelectedContainerColor	
 param	time_selector_container_color	timeSelectorContainerColor	Color	rust	self.time_selector_container_color	0
 param	time_selector_selected_content_color	timeSelectorSelectedContentColor	Color	rust	self.time_selector_selected_content_color	0
 param	time_selector_content_color	timeSelectorContentColor	Color	rust	self.time_selector_content_color	0
-item	copy	copy	Method	time_picker	TimePickerShapes		Ref	TimePickerShapes	NAMED
+item	copy	copy	Method	time_picker::defaults	TimePickerShapes		Ref	TimePickerShapes	NAMED
 param	time_field_shape	timeFieldShape	Option<Arc<dyn Shape>>	rust	None	0
 param	period_selector_shape	periodSelectorShape	Option<Arc<dyn Shape>>	rust	None	0
 item	copy	copy	Method	toggle_button	ToggleButtonColors		Ref	ToggleButtonColors	NAMED
@@ -5930,8 +5930,8 @@ item	horizontalEnterTransition	horizontal_enter_transition	Method	floating_toolb
 param	expand_from	expandFrom	HorizontalAlignment	none		0
 item	horizontalExitTransition	horizontal_exit_transition	Method	floating_toolbar	FloatingToolbarDefaults		Ref	ExitTransition	NAMED
 param	shrink_towards	shrinkTowards	HorizontalAlignment	none		0
-item	hour	hour	Method	time_picker		TimePickerState	Ref	i32	
-item	hourInput	hour_input	Method	time_picker		TimePickerState	Ref	i32	
+item	hour	hour	Method	time_picker::state		TimePickerState	Ref	i32	
+item	hourInput	hour_input	Method	time_picker::state		TimePickerState	Ref	i32	
 item	hoveredElevation	hovered_elevation	Property	chip	ChipElevation		Ref	Dp	
 item	hoveredElevation	hovered_elevation	Property	chip	SelectableChipElevation		Ref	Dp	
 item	hoveredShape	hovered_shape	Property	list_item_defaults	ListItemShapes		Ref	Arc<dyn Shape>	
@@ -6077,7 +6077,7 @@ item	inputFieldShape	input_field_shape	Function	search_bar_defaults	SearchBarDef
 item	inverseOnSurface	inverse_on_surface	Property	color_scheme	ColorScheme		Ref	Color	
 item	inversePrimary	inverse_primary	Property	color_scheme	ColorScheme		Ref	Color	
 item	inverseSurface	inverse_surface	Property	color_scheme	ColorScheme		Ref	Color	
-item	is24hour	is24hour	Method	time_picker		TimePickerState	Ref	bool	
+item	is24hour	is24hour	Method	time_picker::state		TimePickerState	Ref	bool	
 item	isAbove	is_above	Method	text_field_defaults	TextFieldLabelPosition		Ref	bool	
 item	isAnchoredDraggableComponentsInvalidationFixEnabled	is_anchored_draggable_components_invalidation_fix_enabled	Function	flags	KompozMaterial3Flags		None	bool	
 item	isAnchoredDraggableComponentsStrictOffsetCheckEnabled	is_anchored_draggable_components_strict_offset_check_enabled	Function	flags	KompozMaterial3Flags		None	bool	
@@ -6093,16 +6093,16 @@ item	isCutout	is_cutout	Method	text_field_defaults	TextFieldLabelPosition		Ref	b
 item	isDragging	is_dragging	Method	slider::state	SliderState		Ref	bool	
 item	isDynamicColorAvailable	is_dynamic_color_available	Function	dynamic_color			None	bool	
 item	isExpressiveListItemHeightBasedOnTextLinesFixEnabled	is_expressive_list_item_height_based_on_text_lines_fix_enabled	Function	flags	KompozMaterial3Flags		None	bool	
-item	isHourInputValid	is_hour_input_valid	Method	time_picker		TimePickerStateExt	Ref	bool	
-item	isInputValid	is_input_valid	Method	time_picker		TimePickerStateExt	Ref	bool	
+item	isHourInputValid	is_hour_input_valid	Method	time_picker::state		TimePickerStateExt	Ref	bool	
+item	isInputValid	is_input_valid	Method	time_picker::state		TimePickerStateExt	Ref	bool	
 item	isInside	is_inside	Method	text_field_defaults	TextFieldLabelPosition		Ref	bool	
-item	isMinuteInputValid	is_minute_input_valid	Method	time_picker		TimePickerStateExt	Ref	bool	
+item	isMinuteInputValid	is_minute_input_valid	Method	time_picker::state		TimePickerStateExt	Ref	bool	
 item	isModalBottomSheetStateRestorationFixEnabled	is_modal_bottom_sheet_state_restoration_fix_enabled	Function	flags	KompozMaterial3Flags		None	bool	
 item	isOpen	is_open	Method	navigation_drawer	DrawerState		Ref	bool	
 item	isPersistent	is_persistent	Method	tooltip		TooltipState	Ref	bool	
 item	isPinned	is_pinned	Method	bottom_app_bar		BottomAppBarScrollBehavior	Ref	bool	
 item	isPinned	is_pinned	Method	top_app_bar_defaults		TopAppBarScrollBehavior	Ref	bool	
-item	isPm	is_pm	Method	time_picker		TimePickerStateExt	Ref	bool	
+item	isPm	is_pm	Method	time_picker::state		TimePickerStateExt	Ref	bool	
 item	isPrecisionPointerComponentSizingEnabled	is_precision_pointer_component_sizing_enabled	Function	flags	KompozMaterial3Flags		None	bool	
 item	isScrollInProgress	is_scroll_in_progress	Method	scroll_field	ScrollFieldState		Ref	bool	
 item	isSelectableDate	is_selectable_date	Method	date_picker		SelectableDates	Ref	bool	
@@ -6175,7 +6175,7 @@ param	navigation_icon_content_color	navigationIconContentColor	Color	rust	Color:
 param	title_content_color	titleContentColor	Color	rust	Color::Unspecified	0
 param	action_icon_content_color	actionIconContentColor	Color	rust	Color::Unspecified	0
 item	layoutDirection	layout_direction	Property	menu	MenuPositionScope		Ref	LayoutDirection	
-item	layoutType	layout_type	Method	time_picker	TimePickerDefaults		Ref	TimePickerLayoutType	NAMED
+item	layoutType	layout_type	Method	time_picker::defaults	TimePickerDefaults		Ref	TimePickerLayoutType	NAMED
 item	leadingButtonContentPaddingFor	leading_button_content_padding_for	Method	split_button	SplitButtonDefaults		Ref	PaddingValues	NAMED
 param	button_height	buttonHeight	Dp	none		0
 item	leadingButtonIconSizeFor	leading_button_icon_size_for	Method	split_button	SplitButtonDefaults		Ref	Dp	NAMED
@@ -6301,8 +6301,8 @@ item	middleGroupShape	middle_group_shape	Function	menu_defaults	MenuDefaults		No
 item	middleItemShape	middle_item_shape	Function	menu_defaults	MenuDefaults		None	Arc<dyn Shape>	NAMED
 item	minSize	min_size	Method	carousel::carousel_state	CarouselItemDrawInfo		Ref	f32	
 item	minimumInteractiveComponentSize	minimum_interactive_component_size	Method	interactive_component_size	Modifier	InteractiveComponentSizeModifiers	Value	Modifier	NAMED
-item	minute	minute	Method	time_picker		TimePickerState	Ref	i32	
-item	minuteInput	minute_input	Method	time_picker		TimePickerState	Ref	i32	
+item	minute	minute	Method	time_picker::state		TimePickerState	Ref	i32	
+item	minuteInput	minute_input	Method	time_picker::state		TimePickerState	Ref	i32	
 item	modalCollapsedShape	modal_collapsed_shape	Function	wide_navigation_rail	WideNavigationRailDefaults		None	Arc<dyn Shape>	
 item	modalContainerColor	modal_container_color	Function	navigation_drawer	DrawerDefaults		None	Color	
 item	modalContainerColor	modal_container_color	Property	wide_navigation_rail	WideNavigationRailColors		Ref	Color	
@@ -6516,17 +6516,17 @@ param	dragged	dragged	bool	none		0
 item	parallax	parallax	Property	carousel::carousel_parallax_scroll_effect	CarouselParallaxScrollEffectItemInfo		Ref	f32	
 item	partialExpand	partial_expand	Method	sheet_defaults	SheetState		Ref	impl Future<Output = ()> + 'static	SUSPEND
 item	performAction	perform_action	Method	snackbar_host		SnackbarData	Ref	()	
-item	periodSelectorBorderColor	period_selector_border_color	Property	time_picker	TimeInputColors		Ref	Color	
-item	periodSelectorBorderColor	period_selector_border_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	periodSelectorContainerColor	period_selector_container_color	Property	time_picker	TimeInputColors		Ref	Color	
-item	periodSelectorContainerColor	period_selector_container_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	periodSelectorContentColor	period_selector_content_color	Property	time_picker	TimeInputColors		Ref	Color	
-item	periodSelectorContentColor	period_selector_content_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	periodSelectorSelectedContainerColor	period_selector_selected_container_color	Property	time_picker	TimeInputColors		Ref	Color	
-item	periodSelectorSelectedContainerColor	period_selector_selected_container_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	periodSelectorSelectedContentColor	period_selector_selected_content_color	Property	time_picker	TimeInputColors		Ref	Color	
-item	periodSelectorSelectedContentColor	period_selector_selected_content_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	periodSelectorShape	period_selector_shape	Property	time_picker	TimePickerShapes		Ref	Arc<dyn Shape>	
+item	periodSelectorBorderColor	period_selector_border_color	Property	time_picker::defaults	TimeInputColors		Ref	Color	
+item	periodSelectorBorderColor	period_selector_border_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	periodSelectorContainerColor	period_selector_container_color	Property	time_picker::defaults	TimeInputColors		Ref	Color	
+item	periodSelectorContainerColor	period_selector_container_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	periodSelectorContentColor	period_selector_content_color	Property	time_picker::defaults	TimeInputColors		Ref	Color	
+item	periodSelectorContentColor	period_selector_content_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	periodSelectorSelectedContainerColor	period_selector_selected_container_color	Property	time_picker::defaults	TimeInputColors		Ref	Color	
+item	periodSelectorSelectedContainerColor	period_selector_selected_container_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	periodSelectorSelectedContentColor	period_selector_selected_content_color	Property	time_picker::defaults	TimeInputColors		Ref	Color	
+item	periodSelectorSelectedContentColor	period_selector_selected_content_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	periodSelectorShape	period_selector_shape	Property	time_picker::defaults	TimePickerShapes		Ref	Arc<dyn Shape>	
 item	pinnedScrollBehavior	pinned_scroll_behavior	Method	top_app_bar_defaults	TopAppBarDefaults		Ref	Rc<dyn TopAppBarScrollBehavior>	MEMOIZED|NAMED
 param	state	state	TopAppBarState	rust	remember_top_app_bar_state()	0
 param	can_scroll	canScroll	impl Fn() -> bool + 'static	rust	|| true	0	Fn	0	bool		0	0
@@ -6688,7 +6688,7 @@ item	rememberSwipeToDismissBoxState	remember_swipe_to_dismiss_box_state_confirmi
 param	initial_value	initialValue	SwipeToDismissBoxValue	rust	SwipeToDismissBoxValue::Settled	0
 param	confirm_value_change	confirmValueChange	impl Fn(SwipeToDismissBoxValue) -> bool + 'static	rust	| _ | true	0	Fn	1	SwipeToDismissBoxValue	bool		0	0
 param	positional_threshold	positionalThreshold	Rc<dyn Fn(f32) -> f32>	rust	SwipeToDismissBoxDefaults::positional_threshold()	0	Fn	1	f32	f32		0	0
-item	rememberTimePickerState	remember_time_picker_state	Function	time_picker			None	Rc<dyn TimePickerState>	KOMPOZABLE|NAMED
+item	rememberTimePickerState	remember_time_picker_state	Function	time_picker::state			None	Rc<dyn TimePickerState>	KOMPOZABLE|NAMED
 param	initial_hour	initialHour	i32	rust	0	0
 param	initial_minute	initialMinute	i32	rust	0	0
 param	is_24_hour	is24Hour	bool	rust	is_24_hour_format()	0
@@ -6861,8 +6861,8 @@ item	selectedTrailingIconColor	selected_trailing_icon_color	Property	chip	Select
 item	selectedTrailingIconColor	selected_trailing_icon_color	Method	menu	MenuItemColors		Ref	Color	
 item	selectedYearContainerColor	selected_year_container_color	Property	date_picker	DatePickerColors		Ref	Color	
 item	selectedYearContentColor	selected_year_content_color	Property	date_picker	DatePickerColors		Ref	Color	
-item	selection	selection	Method	time_picker		TimePickerState	Ref	TimePickerSelectionMode	
-item	selectorColor	selector_color	Property	time_picker	TimePickerColors		Ref	Color	
+item	selection	selection	Method	time_picker::state		TimePickerState	Ref	TimePickerSelectionMode	
+item	selectorColor	selector_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
 item	setContentOffset	set_content_offset	Method	bottom_app_bar		BottomAppBarState	Ref	()	
 param	value	value	f32	none		0
 item	setContentOffset	set_content_offset	Method	floating_toolbar		FloatingToolbarState	Ref	()	
@@ -6893,11 +6893,11 @@ item	setHeightOffsetLimit	set_height_offset_limit	Method	bottom_app_bar		BottomA
 param	value	value	f32	none		0
 item	setHeightOffsetLimit	set_height_offset_limit	Method	top_app_bar_defaults	TopAppBarState		Ref	()	
 param	height_offset_limit	heightOffsetLimit	f32	none		0
-item	setHour	set_hour	Method	time_picker		TimePickerState	Ref	()	
+item	setHour	set_hour	Method	time_picker::state		TimePickerState	Ref	()	
 param	value	value	i32	none		0
-item	setHourInput	set_hour_input	Method	time_picker		TimePickerState	Ref	()	
+item	setHourInput	set_hour_input	Method	time_picker::state		TimePickerState	Ref	()	
 param	value	value	i32	none		0
-item	setIs24hour	set_is24hour	Method	time_picker		TimePickerState	Ref	()	
+item	setIs24hour	set_is24hour	Method	time_picker::state		TimePickerState	Ref	()	
 param	value	value	bool	none		0
 item	setIsAnchoredDraggableComponentsInvalidationFixEnabled	set_is_anchored_draggable_components_invalidation_fix_enabled	Function	flags	KompozMaterial3Flags		None	()	
 param	enabled	enabled	bool	none		0
@@ -6919,9 +6919,9 @@ item	setIsTabIndicatorOffsetNodeEnabled	set_is_tab_indicator_offset_node_enabled
 param	enabled	enabled	bool	none		0
 item	setIsUpdatedTimepickerToggleEnabled	set_is_updated_timepicker_toggle_enabled	Function	flags	KompozMaterial3Flags		None	()	
 param	enabled	enabled	bool	none		0
-item	setMinute	set_minute	Method	time_picker		TimePickerState	Ref	()	
+item	setMinute	set_minute	Method	time_picker::state		TimePickerState	Ref	()	
 param	value	value	i32	none		0
-item	setMinuteInput	set_minute_input	Method	time_picker		TimePickerState	Ref	()	
+item	setMinuteInput	set_minute_input	Method	time_picker::state		TimePickerState	Ref	()	
 param	value	value	i32	none		0
 item	setOffset	set_offset	Method	floating_toolbar		FloatingToolbarState	Ref	()	
 param	offset	offset	f32	none		0
@@ -6943,7 +6943,7 @@ param	end_date	endDate	Option<LocalDate>	none		0
 item	setSelection	set_selection	Method	date_range_picker		DateRangePickerState	Ref	()	
 param	start_date_millis	startDateMillis	Option<i64>	none		0
 param	end_date_millis	endDateMillis	Option<i64>	none		0
-item	setSelection	set_selection	Method	time_picker		TimePickerState	Ref	()	
+item	setSelection	set_selection	Method	time_picker::state		TimePickerState	Ref	()	
 param	value	value	TimePickerSelectionMode	none		0
 item	setShouldAutoSnap	set_should_auto_snap	Method	slider::state	SliderState		Ref	()	
 param	should_auto_snap	shouldAutoSnap	bool	none		0
@@ -7012,10 +7012,10 @@ param	focused_shape	focusedShape	Option<Arc<dyn Shape>>	rust	None	0
 param	hovered_shape	hoveredShape	Option<Arc<dyn Shape>>	rust	None	0
 param	dragged_shape	draggedShape	Option<Arc<dyn Shape>>	rust	None	0
 item	shapes	shapes	Function	material_theme	MaterialTheme		None	Shapes	
-item	shapes	shapes	Method	time_picker	TimeInputDefaults		Ref	TimePickerShapes	NAMED
+item	shapes	shapes	Method	time_picker::defaults	TimeInputDefaults		Ref	TimePickerShapes	NAMED
 param	time_field_shape	timeFieldShape	Option<Arc<dyn Shape>>	rust	None	0
 param	period_selector_shape	periodSelectorShape	Option<Arc<dyn Shape>>	rust	None	0
-item	shapes	shapes	Method	time_picker	TimePickerDefaults		Ref	TimePickerShapes	NAMED
+item	shapes	shapes	Method	time_picker::defaults	TimePickerDefaults		Ref	TimePickerShapes	NAMED
 param	time_field_shape	timeFieldShape	Option<Arc<dyn Shape>>	rust	None	0
 param	period_selector_shape	periodSelectorShape	Option<Arc<dyn Shape>>	rust	None	0
 item	shapesFor	shapes_for	Method	button	ButtonDefaults		Ref	ButtonShapes	NAMED
@@ -7259,12 +7259,12 @@ param	button_height	buttonHeight	Dp	none		0
 item	thumbColor	thumb_color	Method	scrollbar	NonInteractiveScrollbarDefaults		Ref	Color	
 item	thumbColor	thumb_color	Property	slider::defaults	SliderColors		Ref	Color	
 item	tickFractions	tick_fractions	Method	slider::state	SliderPositions		Ref	Vec<f32>	
-item	timeFieldShape	time_field_shape	Property	time_picker	TimePickerShapes		Ref	Arc<dyn Shape>	
-item	timeSelectorContainerColor	time_selector_container_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	timeSelectorContentColor	time_selector_content_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	timeSelectorSelectedContainerColor	time_selector_selected_container_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	timeSelectorSelectedContentColor	time_selector_selected_content_color	Property	time_picker	TimePickerColors		Ref	Color	
-item	timeTextFieldColors	time_text_field_colors	Property	time_picker	TimeInputColors		Ref	TextFieldColors	
+item	timeFieldShape	time_field_shape	Property	time_picker::defaults	TimePickerShapes		Ref	Arc<dyn Shape>	
+item	timeSelectorContainerColor	time_selector_container_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	timeSelectorContentColor	time_selector_content_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	timeSelectorSelectedContainerColor	time_selector_selected_container_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	timeSelectorSelectedContentColor	time_selector_selected_content_color	Property	time_picker::defaults	TimePickerColors		Ref	Color	
+item	timeTextFieldColors	time_text_field_colors	Property	time_picker::defaults	TimeInputColors		Ref	TextFieldColors	
 item	titleContentColor	title_content_color	Method	alert_dialog	AlertDialogDefaults		Ref	Color	NAMED
 item	titleContentColor	title_content_color	Property	date_picker	DatePickerColors		Ref	Color	
 item	titleContentColor	title_content_color	Property	tooltip	RichTooltipColors		Ref	Color	
@@ -7381,13 +7381,13 @@ item	unselectedTextColor	unselected_text_color	Property	navigation_bar	Navigatio
 item	unselectedTextColor	unselected_text_color	Property	navigation_item	NavigationItemColors		Ref	Color	
 item	unselectedTextColor	unselected_text_color	Property	navigation_rail	NavigationRailItemColors		Ref	Color	
 item	value	value	Method	slider::state	SliderState		Ref	f32	
-item	value	value	Method	time_picker	TimePickerSelectionMode		Ref	i32	
+item	value	value	Method	time_picker::state	TimePickerSelectionMode		Ref	i32	
 item	verticalAlignment	vertical_alignment	Method	list_item_defaults	ListItemDefaults		Ref	VerticalAlignment	
 item	verticalEnterTransition	vertical_enter_transition	Method	floating_toolbar	FloatingToolbarDefaults		Ref	EnterTransition	NAMED
 param	expand_from	expandFrom	VerticalAlignment	none		0
 item	verticalExitTransition	vertical_exit_transition	Method	floating_toolbar	FloatingToolbarDefaults		Ref	ExitTransition	NAMED
 param	shrink_towards	shrinkTowards	VerticalAlignment	none		0
-item	vibrantColors	vibrant_colors	Method	time_picker	TimeInputDefaults		Ref	TimeInputColors	NAMED
+item	vibrantColors	vibrant_colors	Method	time_picker::defaults	TimeInputDefaults		Ref	TimeInputColors	NAMED
 param	container_color	containerColor	Color	rust	Color::Unspecified	0
 param	period_selector_border_color	periodSelectorBorderColor	Color	rust	Color::Unspecified	0
 param	period_selector_selected_container_color	periodSelectorSelectedContainerColor	Color	rust	Color::Unspecified	0
@@ -7395,7 +7395,7 @@ param	period_selector_container_color	periodSelectorContainerColor	Color	rust	Co
 param	period_selector_selected_content_color	periodSelectorSelectedContentColor	Color	rust	Color::Unspecified	0
 param	period_selector_content_color	periodSelectorContentColor	Color	rust	Color::Unspecified	0
 param	time_text_field_colors	timeTextFieldColors	Option<TextFieldColors>	rust	None	0
-item	vibrantColors	vibrant_colors	Method	time_picker	TimePickerDefaults		Ref	TimePickerColors	NAMED
+item	vibrantColors	vibrant_colors	Method	time_picker::defaults	TimePickerDefaults		Ref	TimePickerColors	NAMED
 param	clock_dial_color	clockDialColor	Color	rust	Color::Unspecified	0
 param	clock_dial_selected_content_color	clockDialSelectedContentColor	Color	rust	Color::Unspecified	0
 param	clock_dial_content_color	clockDialContentColor	Color	rust	Color::Unspecified	0
