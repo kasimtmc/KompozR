@@ -21,6 +21,7 @@
 use kompoz_coroutines::Dispatcher;
 use kompoz_media_engine::engine::PlaybackEngine;
 use kompoz_media_engine::*;
+use kompoz_video::VideoBitmap;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -761,7 +762,7 @@ fn gpu() -> Option<Rc<RefCell<kompoz_gpu::Renderer>>> {
         static GPU: std::mem::ManuallyDrop<Option<Rc<RefCell<kompoz_gpu::Renderer>>>> = std::mem::ManuallyDrop::new({
             let device = kompoz_gpu::device::create(kompoz_gpu::device::NATIVE_BACKEND, Default::default()).ok();
             device.and_then(kompoz_gpu::Renderer::new).map(|r| {
-                kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
+                kompoz_video::set_video_imports(kompoz_video::VideoImports {
                     dmabuf_formats: r.device().dmabuf_formats(),
                     drm_render_node: r.device().drm_render_node(),
                     d3d11_adapter_luid: r.device().d3d11_adapter_luid(),
@@ -782,7 +783,7 @@ pub fn start_gpu() -> bool {
 /// A frame as RGBA at its display size, for an SDR target: in memory on the CPU (as the GPU makes it); else drawn by
 /// the GPU (its buffer imported) and read back.
 pub fn picture_of(frame: &Arc<GpuVideoFrame>) -> Option<(i32, i32, Vec<u8>)> {
-    use kompoz_graphics::video::cpu;
+    use kompoz_video::cpu;
     if let Some(p) = cpu::to_rgba(frame, cpu::SdrTarget::default()) {
         return Some(p);
     }
@@ -863,12 +864,11 @@ pub fn expected_quadrants(codes: [[u16; 3]; 4], color: VideoColor) -> Vec<[u8; 4
         }
     }
     let planes = vec![
-        kompoz_graphics::video::PlaneLayout { offset: 0, stride: w * 2 },
-        kompoz_graphics::video::PlaneLayout { offset: w * h * 2, stride: w * 2 },
+        kompoz_video::PlaneLayout { offset: 0, stride: w * 2 },
+        kompoz_video::PlaneLayout { offset: w * h * 2, stride: w * 2 },
     ];
     let frame = GpuVideoFrame::from_planes(w as i32, h as i32, VideoPixelFormat::P010, color, data, planes);
-    let (_, _, rgba) =
-        kompoz_graphics::video::cpu::to_rgba(&frame, kompoz_graphics::video::cpu::SdrTarget::default()).unwrap();
+    let (_, _, rgba) = kompoz_video::cpu::to_rgba(&frame, kompoz_video::cpu::SdrTarget::default()).unwrap();
     [(32, 24), (96, 24), (32, 72), (96, 72)]
         .iter()
         .map(|&(x, y)| {

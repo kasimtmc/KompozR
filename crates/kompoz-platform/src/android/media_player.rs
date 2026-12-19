@@ -812,13 +812,13 @@ pub(super) fn publish_frame(id: jlong, mut frame: kompoz_media_engine::GpuVideoF
 /// conversions): the players then decode into KompozVideoBuffers.
 extern "system" fn native_uses_hardware_buffers(_: *mut JNIEnv, _: JObject) -> jboolean {
     guard("KompozMediaPlayer.nativeUsesHardwareBuffers", 0, || {
-        jboolean::from(kompoz_graphics::video::video_imports().android_hardware_buffers)
+        jboolean::from(kompoz_video::video_imports().android_hardware_buffers)
     })
 }
 
 /// Whether the renderer couldn't import a buffer it was handed (the players then draw frames into memory).
 extern "system" fn native_import_failed(_: *mut JNIEnv, _: JObject) -> jboolean {
-    guard("KompozMediaPlayer.nativeImportFailed", 0, || jboolean::from(kompoz_graphics::video::import_failed()))
+    guard("KompozMediaPlayer.nativeImportFailed", 0, || jboolean::from(kompoz_video::import_failed()))
 }
 
 /// What the decoder's buffers are, as the player says with each new video size: media3's ColorInfo (space, range,

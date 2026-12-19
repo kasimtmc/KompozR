@@ -204,10 +204,10 @@ impl Renderer {
     pub(super) fn image_texture(&mut self, image: &ImageBitmap, mipmapped: bool) -> Option<TextureId> {
         self.draw_waiting_bitmaps();
         let version = image.version();
-        // (A decoder's frame: converted here, its texture kept for this target — checked before what the texture
-        // holds, which may be of the other target's format.)
-        if let Some(frame) = image.video_frame() {
-            return self.video_texture(image, frame, version);
+        // (A plug-in's content — a decoder's frame —: its drawer's texture, kept for this target — checked before what
+        // the texture holds, which may be of the other target's format.)
+        if let Some(content) = image.content() {
+            return self.content_texture(image, content, version);
         }
         if self.is_tiled(image.width(), image.height()) {
             return self.scaled_down_texture(image, mipmapped);
@@ -278,7 +278,7 @@ impl Renderer {
             return None;
         }
         let map = image.gainmap()?;
-        let headroom = self.video.target.headroom;
+        let headroom = self.hdr.target.headroom;
         let weight = map.weight(headroom);
         if weight <= 0.0 {
             return None;
@@ -608,7 +608,7 @@ impl Renderer {
         }
     }
 
-    /// The texture of a bitmap holding a frame of the page's (a `<video>`'s: [`ImageBitmap::show_video_frame`]), the
+    /// The texture of a bitmap holding a frame of the page's (a `<video>`'s, shown by a plug-in's content), the
     /// frame copied into it on the GPU: into the one it had while that is of its size (a frame a video's tens a
     /// second: no texture made for each; the copy goes ahead of this frame's commands, after those of the frames
     /// before, which sampled what it held), else a new one. Kept as a bitmap drawn into is (its pixels read back

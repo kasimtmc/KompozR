@@ -126,7 +126,7 @@ pub(crate) fn error_of(code: i64, reachable: bool, message: &str) -> (SessionErr
 /// (stage 18) The codecs an MP4's (or a QuickTime file's) index names (RFC 6381: `avc1.42c00d`, `mp4a.40.2`), its
 /// `moov` box read where `src` has it whole (a file's first and last MiB: an index at its start or at its end); none
 /// for another container.
-pub(crate) fn mp4_codecs(src: &mut dyn kompoz_graphics::video::container::ByteSource) -> Vec<String> {
+pub(crate) fn mp4_codecs(src: &mut dyn kompoz_video::container::ByteSource) -> Vec<String> {
     let len = src.len();
     let mut at = 0u64;
     while at + 8 <= len {
@@ -356,7 +356,6 @@ pub(super) mod page {
     use crate::web::media_software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
     use crate::web::media_stream::{Manifest, Stream};
     use crate::web::{filekit, files, sys};
-    use kompoz_graphics::video::container::Bytes;
     use kompoz_media_engine::engine::{FailedSession, MediaProbeLoader};
     use kompoz_media_engine::probe::{Budget, Fetched, ProbeOutcome, probe_source};
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
@@ -366,6 +365,7 @@ pub(super) mod page {
         PlaybackSession, PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame,
         VideoOutput, set_playback_engine_factory,
     };
+    use kompoz_video::container::Bytes;
     use std::cell::{Cell, RefCell};
     use std::collections::{BTreeMap, HashMap};
     use std::future::Future;
@@ -500,7 +500,7 @@ pub(super) mod page {
     /// belong.
     async fn decide(
         handle: u32,
-        ends: Option<kompoz_graphics::video::container::HeadAndTail>,
+        ends: Option<kompoz_video::container::HeadAndTail>,
         length: Option<u64>,
         failed: bool,
     ) {
@@ -553,7 +553,7 @@ pub(super) mod page {
             Origin::None => return false,
         };
         let codecs = match &origin {
-            Origin::Bytes(b) => super::mp4_codecs(&mut kompoz_graphics::video::container::Bytes(b)),
+            Origin::Bytes(b) => super::mp4_codecs(&mut kompoz_video::container::Bytes(b)),
             _ => match probe_ends(&origin).await {
                 Some((mut ends, _)) => super::mp4_codecs(&mut ends),
                 None => return false,
@@ -593,7 +593,7 @@ pub(super) mod page {
 
     /// A file's first and last MiB as web.js's `mediaProbe` (or, of a stored download, `mediaCachedRead`) reads
     /// them: the parts, and the file's length where it is told.
-    async fn probe_ends(origin: &Origin) -> Option<(kompoz_graphics::video::container::HeadAndTail, Option<u64>)> {
+    async fn probe_ends(origin: &Origin) -> Option<(kompoz_video::container::HeadAndTail, Option<u64>)> {
         let got = match origin {
             Origin::Url(url, headers) => {
                 job(|id| {
@@ -613,7 +613,7 @@ pub(super) mod page {
         }?;
         let got = super::parse_probe(&got)?;
         let length = got.told.then_some(got.len);
-        Some((kompoz_graphics::video::container::HeadAndTail { head: got.head, tail: got.tail, len: got.len }, length))
+        Some((kompoz_video::container::HeadAndTail { head: got.head, tail: got.tail, len: got.len }, length))
     }
 
     /// A file's whole bytes: a URL's fetched with its headers, a stored download's read from Cache Storage.
@@ -651,7 +651,7 @@ pub(super) mod page {
     /// Whether KompozR decodes it now (see [`decide`]).
     async fn try_ours(
         handle: u32,
-        mut ends: Option<kompoz_graphics::video::container::HeadAndTail>,
+        mut ends: Option<kompoz_video::container::HeadAndTail>,
         mut length: Option<u64>,
         failed: bool,
     ) -> bool {
@@ -1214,7 +1214,7 @@ pub(super) mod page {
                             .await;
                             let got = got.as_deref().and_then(super::parse_probe);
                             let length = got.as_ref().and_then(|g| g.told.then_some(g.len));
-                            let mut ends = got.map(|got| kompoz_graphics::video::container::HeadAndTail {
+                            let mut ends = got.map(|got| kompoz_video::container::HeadAndTail {
                                 head: got.head,
                                 tail: got.tail,
                                 len: got.len,
@@ -1233,7 +1233,7 @@ pub(super) mod page {
                 Source::Picked(uri) => match filekit::picked_bytes(&uri) {
                     Some(bytes) => {
                         if !self.audio_only {
-                            container_colour(&mut kompoz_graphics::video::container::Bytes(&bytes), &listener, &log);
+                            container_colour(&mut kompoz_video::container::Bytes(&bytes), &listener, &log);
                         }
                         sys::media_bytes(handle, &bytes, mime_of(&uri));
                         if decides {
@@ -1247,7 +1247,7 @@ pub(super) mod page {
                 Source::Kept(path) => match files::read(&path) {
                     Some(bytes) => {
                         if !self.audio_only {
-                            container_colour(&mut kompoz_graphics::video::container::Bytes(&bytes), &listener, &log);
+                            container_colour(&mut kompoz_video::container::Bytes(&bytes), &listener, &log);
                         }
                         sys::media_bytes(handle, &bytes, mime_of(&path));
                         if decides {
@@ -1458,11 +1458,11 @@ pub(super) mod page {
     /// browser converts its colours itself), profile 5 refused —. HDR10+ isn't read: the browser gives no frame's
     /// metadata (nor applies it), and copies the element's frames as RGB.
     fn container_colour(
-        source: &mut dyn kompoz_graphics::video::container::ByteSource,
+        source: &mut dyn kompoz_video::container::ByteSource,
         listener: &SessionListener,
         log: &Cell<Option<kompoz_media_engine::LogCurve>>,
     ) {
-        let found = kompoz_graphics::video::container::probe(source);
+        let found = kompoz_video::container::probe(source);
         log.set(found.log);
         let Some(dv) = found.dolby_vision else { return };
         let codec = match dv.base_mime() {
@@ -1807,7 +1807,7 @@ mod tests {
 
     #[test]
     fn an_mp4s_codecs_from_its_index_at_its_start_or_its_end() {
-        use kompoz_graphics::video::container::{Bytes, HeadAndTail};
+        use kompoz_video::container::{Bytes, HeadAndTail};
         let file = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/media/clip.mp4")).expect("clip.mp4");
         let codecs = mp4_codecs(&mut Bytes(&file));
         assert!(codecs.iter().any(|c| c.starts_with("avc1.")), "{codecs:?}");

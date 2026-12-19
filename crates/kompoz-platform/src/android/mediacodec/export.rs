@@ -7,12 +7,12 @@ use super::ffi::*;
 use super::frames;
 use super::source::Source;
 use crate::android::ndk_media::{self, VideoDecoderChoice};
-use kompoz_graphics::video::{ColorTransfer, GpuVideoFrame, HdrMetadata};
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::export::{
     AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkResult, SinkSettings, VideoDecoder,
     VideoEncoding, VideoTrackInfo, YuvLayout,
 };
+use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata};
 use std::sync::Arc;
 
 /// How long a codec may take to give a buffer before the export calls it stuck.
@@ -49,7 +49,7 @@ struct Video {
     /// What the description was made of (followed as the decoder's output format changes).
     format: crate::android::ndk_media::TrackFormat,
     forced: Option<(ColorTransfer, kompoz_media_engine::ColorPrimaries, kompoz_media_engine::YCbCrMatrix)>,
-    log: Option<kompoz_graphics::video::grading::LogCurve>,
+    log: Option<kompoz_video::grading::LogCurve>,
     info: VideoTrackInfo,
     input_done: bool,
     output_done: bool,
@@ -546,9 +546,8 @@ impl ExportPlatform for AndroidExport {
             track_format.set_string(c"mime", &mime);
         }
         let ten_bit = ndk_media::high_depth(&format) || forced.is_some_and(|f| f.0.is_hdr());
-        let hardware = hardware
-            && kompoz_graphics::video::video_imports().android_hardware_buffers
-            && !kompoz_graphics::video::import_failed();
+        let hardware =
+            hardware && kompoz_video::video_imports().android_hardware_buffers && !kompoz_video::import_failed();
         let (reader_format, usage) = if hardware {
             (AIMAGE_FORMAT_PRIVATE, AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE)
         } else if ten_bit && super::super::ndk::api_level() >= 31 {
@@ -566,7 +565,7 @@ impl ExportPlatform for AndroidExport {
         extractor.select(index);
         let log = source.reader().and_then(|r| {
             let len = r.len().unwrap_or(0);
-            kompoz_graphics::video::container::probe(&mut kompoz_graphics::video::container::Seekable(r, len)).log
+            kompoz_video::container::probe(&mut kompoz_video::container::Seekable(r, len)).log
         });
         let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
         super::player::apply_forced(&mut desc, forced, log);

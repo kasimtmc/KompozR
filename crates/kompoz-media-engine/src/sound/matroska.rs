@@ -2,7 +2,7 @@
 
 use super::frames::{Coding, header};
 use super::{SoundTrack, Step, bisect};
-use kompoz_graphics::video::container::{ByteSource, elements, uint, vint};
+use kompoz_video::container::{ByteSource, elements, uint, vint};
 use std::collections::VecDeque;
 
 const CLUSTER: u32 = 0x1F43_B675;

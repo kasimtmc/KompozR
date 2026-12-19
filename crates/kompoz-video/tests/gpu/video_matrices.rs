@@ -14,7 +14,7 @@
 use crate::harness::Gpu;
 use crate::software_video::{Light, compare, shown, shown_light};
 use crate::video::{SDR, byte, draw, srgb_encode};
-use kompoz_graphics::video::{
+use kompoz_video::{
     ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoPixelFormat as P,
     YCbCrMatrix as M, cpu,
 };

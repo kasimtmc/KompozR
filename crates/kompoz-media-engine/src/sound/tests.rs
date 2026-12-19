@@ -4,7 +4,7 @@
 use super::frames::{Framer, Unit, adts_config, header};
 use super::*;
 use crate::probe::{ProbeOutcome, probe_source};
-use kompoz_graphics::video::container::Bytes;
+use kompoz_video::container::Bytes;
 
 /// A frame of `n`: its header, then bytes that tell it from others (none that start a frame).
 fn filled(header: &[u8], size: usize, n: usize) -> Vec<u8> {

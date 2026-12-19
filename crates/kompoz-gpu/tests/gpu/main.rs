@@ -1,5 +1,5 @@
-//! Tests of the GPU layer on a real device: one device made without a
-//! window (drawing only into textures: lavapipe in CI), every test run on it in sequence on this thread, then the
+//! Tests of the GPU layer on a real device (decoded video's are kompoz-video's: its tests/gpu): one device made
+//! without a window (drawing only into textures: lavapipe in CI), every test run on it in sequence on this thread, then the
 //! tests that make devices of their own, one after another; each check counted, the run failing if any failed.
 //! What is known exactly is checked as such; scenes are compared with their pictures in tests/golden.
 //!
@@ -71,12 +71,9 @@ mod harness;
 mod images;
 mod layers;
 mod scenes;
-mod software_video;
 mod stretch;
 mod submit;
 mod tiles;
-mod video;
-mod video_matrices;
 #[cfg(target_family = "wasm")]
 mod web;
 
@@ -156,26 +153,6 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
         "pictures_in_their_own_colors_tile_paint_and_are_drawn_into",
         colors::pictures_in_their_own_colors_tile_paint_and_are_drawn_into,
     ),
-    ("ycbcr_frames_are_made_rgb", video::ycbcr_frames_are_made_rgb),
-    ("grey_frames_of_every_depth_are_alike", video::grey_frames_of_every_depth_are_alike),
-    ("chroma_is_sampled_at_its_siting", video::chroma_is_sampled_at_its_siting),
-    ("frames_are_turned_and_in_their_channels_order", video::frames_are_turned_and_in_their_channels_order),
-    ("hdr_frames_are_tone_mapped_for_sdr", video::hdr_frames_are_tone_mapped_for_sdr),
-    ("hdr_frames_keep_their_range_for_hdr", video::hdr_frames_keep_their_range_for_hdr),
-    ("hdr_frames_are_encoded_for_the_display", video::hdr_frames_are_encoded_for_the_display),
-    ("frames_go_back_once_the_gpu_is_done", video::frames_go_back_once_the_gpu_is_done),
-    ("av1_frames_match_ffmpeg", software_video::av1_frames_match_ffmpeg),
-    ("vp9_frames_match_ffmpeg", software_video::vp9_frames_match_ffmpeg),
-    ("theora_frames_match_ffmpeg", software_video::theora_frames_match_ffmpeg),
-    ("every_h273_matrix_matches_zimg", video_matrices::every_h273_matrix_matches_zimg),
-    ("every_h273_primaries_and_transfer_matches_zimg", video_matrices::every_h273_primaries_and_transfer_matches_zimg),
-    (
-        "colour_transforms_and_dynamic_metadata_match_the_model",
-        video::colour_transforms_and_dynamic_metadata_match_the_model,
-    ),
-    ("layer_buffers_get_the_frame_as_the_window_draws_it", video::layer_buffers_get_the_frame_as_the_window_draws_it),
-    #[cfg(all(target_os = "linux", not(target_os = "android")))]
-    ("dmabuf_frames_are_imported", video::dmabuf_frames_are_imported),
 ];
 
 /// Tests that make devices of their own, one after another (after the one device is gone), or need none.

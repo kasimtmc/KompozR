@@ -14,6 +14,7 @@ kompoz-cpus = { path = "../kompoz-cpus" }
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-gpu = { path = "../kompoz-gpu" }
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
 kompoz-media-effect = { path = "../kompoz-media-effect" }
 kompoz-media-engine = { path = "../kompoz-media-engine" }
 kompoz-runtime = { path = "../kompoz-runtime" }

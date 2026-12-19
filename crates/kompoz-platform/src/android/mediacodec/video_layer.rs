@@ -19,10 +19,10 @@ use super::ffi::{
     AHardwareBuffer, AHardwareBufferDesc, ANativeWindow, ANativeWindow_acquire, ANativeWindow_release, Window,
 };
 use kompoz_gpu::device::{ExternalTarget, Format};
-use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer};
 use kompoz_gpu::{HdrEncoding, VideoTarget};
-use kompoz_graphics::video::GpuVideoFrame;
-use kompoz_graphics::video::cpu::{SdrTarget, to_rgba, to_scrgb};
+use kompoz_video::GpuVideoFrame;
+use kompoz_video::cpu::{SdrTarget, to_rgba, to_scrgb};
+use kompoz_video::layer::{LayerDraw, VideoLayerRenderer};
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};

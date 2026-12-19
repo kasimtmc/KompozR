@@ -915,7 +915,7 @@ mod tests {
     #[test]
     fn hdr10plus_is_read_from_what_x265_writes() {
         // (tests/video/make-hdr10plus.sh: x265's SEI of maxscl 8000/6000/4000 tenths of cd/m², a 400 cd/m² target)
-        let stream = include_bytes!("../../tests/video/hdr10plus.hevc");
+        let stream = include_bytes!("../tests/video/hdr10plus.hevc");
         let h = hdr10plus_in_sample(stream, SampleCodec::Hevc, 4).expect("x265's HDR10+ SEI");
         assert_eq!(h.maxscl, [800.0, 600.0, 400.0]);
         assert_eq!(h.targeted_system_display_maximum_luminance, 400);

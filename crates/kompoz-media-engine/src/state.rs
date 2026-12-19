@@ -100,10 +100,10 @@ struct Inner {
     /// (stage 17 V7) The surface of the system's own the video is shown in, if any (each session told as it opens).
     native_surface: Cell<Option<NativeVideoSurface>>,
     /// (stage 17 V8) The colour transform of every session's frames.
-    color_transform: RefCell<kompoz_graphics::video::ColorTransform>,
+    color_transform: RefCell<kompoz_video::ColorTransform>,
     /// (stage 18) The video effects' look, and the effects themselves for the surface (kompoz-media-effect's
     /// `VideoEffects`, held here without this crate knowing them).
-    video_look: RefCell<Option<kompoz_graphics::video::VideoLook>>,
+    video_look: RefCell<Option<kompoz_video::VideoLook>>,
     video_effects: RefCell<Option<Rc<dyn std::any::Any>>>,
     /// The listener of the current session (its events are the current one's).
     session_listener: Cell<u64>,
@@ -259,7 +259,7 @@ impl MediaPlaybackState {
             reconcile_queued: Cell::new(false),
             session: RefCell::new(None),
             native_surface: Cell::new(None),
-            color_transform: RefCell::new(kompoz_graphics::video::ColorTransform::None),
+            color_transform: RefCell::new(kompoz_video::ColorTransform::None),
             video_look: RefCell::new(None),
             video_effects: RefCell::new(None),
             session_listener: Cell::new(0),
@@ -377,12 +377,12 @@ impl MediaPlaybackState {
     }
 
     /// (stage 17 V8) Converts the video's colours on every platform (the renderer's LUT stage): log footage made
-    /// viewable ([`ColorTransform::ToDisplay`](kompoz_graphics::video::ColorTransform::ToDisplay): the curve said or
+    /// viewable ([`ColorTransform::ToDisplay`](kompoz_video::ColorTransform::ToDisplay): the curve said or
     /// the one detected from the media's metadata), a `.cube` LUT, or both; [`ColorTransform::None`]: as the
     /// video's colour tags say (log footage shown as log). This session and the next ones.
     ///
-    /// [`ColorTransform::None`]: kompoz_graphics::video::ColorTransform::None
-    pub fn set_color_transform(&self, transform: kompoz_graphics::video::ColorTransform) {
+    /// [`ColorTransform::None`]: kompoz_video::ColorTransform::None
+    pub fn set_color_transform(&self, transform: kompoz_video::ColorTransform) {
         if let Some(output) = self.0.video_output.get() {
             output.set_color_transform(transform.clone());
         }
@@ -393,11 +393,7 @@ impl MediaPlaybackState {
     /// kompoz-media-player's `VideoPlayerState::set_video_effects`): `look`, their colours, applied by the output
     /// after the colour transform; `effects`, what the surface draws them with (none: as they are). This session and
     /// the next ones.
-    pub fn set_video_effects(
-        &self,
-        look: Option<kompoz_graphics::video::VideoLook>,
-        effects: Option<Rc<dyn std::any::Any>>,
-    ) {
+    pub fn set_video_effects(&self, look: Option<kompoz_video::VideoLook>, effects: Option<Rc<dyn std::any::Any>>) {
         *self.0.video_effects.borrow_mut() = effects;
         *self.0.video_look.borrow_mut() = look.clone();
         if let Some(output) = self.0.video_output.get() {
@@ -412,15 +408,15 @@ impl MediaPlaybackState {
     }
 
     /// The colour transform of the video.
-    pub fn color_transform(&self) -> kompoz_graphics::video::ColorTransform {
+    pub fn color_transform(&self) -> kompoz_video::ColorTransform {
         self.0.color_transform.borrow().clone()
     }
 
     /// (stage 17 V8) The camera log encoding the media's metadata says (its frames' transfer), as its last frame
     /// said; none for other video.
-    pub fn detected_log_curve(&self) -> Option<kompoz_graphics::video::LogCurve> {
+    pub fn detected_log_curve(&self) -> Option<kompoz_video::LogCurve> {
         match self.0.video_output.get()?.video_color()?.transfer {
-            kompoz_graphics::video::ColorTransfer::Log(curve) => Some(curve),
+            kompoz_video::ColorTransfer::Log(curve) => Some(curve),
             _ => None,
         }
     }

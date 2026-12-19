@@ -9,6 +9,7 @@ use crate::node::MpvNode;
 use crate::render::{Placement, RenderThread, TargetKind};
 use crate::state::MpvPlayerState;
 use kompoz_coroutines::{AsFlow, Dispatcher};
+use kompoz_video::VideoBitmap;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -208,11 +209,7 @@ impl Wake for Flag {
 }
 
 /// The next frame of a render thread (waiting up to `within`).
-fn next_frame(
-    t: &RenderThread,
-    seen: &mut u64,
-    within: Duration,
-) -> Option<Arc<kompoz_graphics::video::GpuVideoFrame>> {
+fn next_frame(t: &RenderThread, seen: &mut u64, within: Duration) -> Option<Arc<kompoz_video::GpuVideoFrame>> {
     let waker = Waker::from(Arc::new(Flag(std::sync::atomic::AtomicBool::new(false))));
     let deadline = Instant::now() + within;
     while Instant::now() < deadline {
@@ -228,8 +225,8 @@ fn next_frame(
     None
 }
 
-fn first_pixel(frame: &kompoz_graphics::video::GpuVideoFrame) -> [u8; 4] {
-    let kompoz_graphics::video::VideoBuffer::Planes { data, planes } = &frame.buffer else { panic!("not in memory") };
+fn first_pixel(frame: &kompoz_video::GpuVideoFrame) -> [u8; 4] {
+    let kompoz_video::VideoBuffer::Planes { data, planes } = &frame.buffer else { panic!("not in memory") };
     let bytes: &[u8] = (**data).as_ref();
     let at = planes[0].offset;
     [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]
@@ -246,7 +243,7 @@ fn the_render_thread_draws_mpvs_frames_at_the_size_asked() {
     // (the fake has no GL: mpv's software renderer, as on Windows and macOS)
     assert_eq!(t.backend(), Some(Ok("mpv's software renderer".to_string())));
     assert_eq!((frame.width, frame.height), (64, 36));
-    assert_eq!(frame.format, kompoz_graphics::video::VideoPixelFormat::Rgba8);
+    assert_eq!(frame.format, kompoz_video::VideoPixelFormat::Rgba8);
     assert!(frame.planes_fit());
     assert_eq!(first_pixel(&frame), [0xff, 0x80, 0x00, 0xff], "opaque");
     // A new size: drawn again at it; mpv's frame due: drawn again.
@@ -475,7 +472,7 @@ fn real_mpv_plays_a_test_source_and_its_frames_are_drawn() {
     for _ in 0..30 {
         let frame = next_frame(&t, &mut seen, Duration::from_secs(20)).expect("a frame of mpv's");
         assert_eq!((frame.width, frame.height), (160, 90));
-        let kompoz_graphics::video::VideoBuffer::Planes { data, planes } = &frame.buffer else {
+        let kompoz_video::VideoBuffer::Planes { data, planes } = &frame.buffer else {
             panic!("frames in memory here: no renderer imports dmabufs")
         };
         let bytes: &[u8] = (**data).as_ref();
@@ -565,7 +562,7 @@ fn render_node() -> Option<(i64, i64)> {
 #[cfg(target_os = "linux")]
 #[test]
 fn real_mpv_draws_into_dmabufs_the_renderer_imports() {
-    use kompoz_graphics::video::{VideoBuffer, VideoImports, set_video_imports};
+    use kompoz_video::{VideoBuffer, VideoImports, set_video_imports};
     let Some(_one) = real() else {
         return;
     };

@@ -12,7 +12,7 @@
 //! - **Shared**: the readers of one file (the decoding worker's picture and sound of one media) share its blocks
 //!   ([`RangeSource::file`], [`RangeSource::of`]): what one has read the other doesn't ask for again.
 
-use kompoz_graphics::video::container::ByteSource;
+use kompoz_video::container::ByteSource;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 

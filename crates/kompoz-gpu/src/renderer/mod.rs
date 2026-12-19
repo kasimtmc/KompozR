@@ -27,9 +27,11 @@
 #![deny(unsafe_code)]
 
 mod clip;
+mod content;
 mod context;
 mod effect;
 mod frame;
+mod hdr;
 mod image;
 mod layer;
 mod mesh;
@@ -41,10 +43,10 @@ mod shadow;
 mod stretch;
 mod submit;
 mod text;
-mod video;
 
+pub use content::{Content, ContentContext, ContentDrawer, ContentState, has_content_drawer, register_content_drawer};
+pub use hdr::{HdrEncoding, VideoTarget};
 pub use image::RendererBitmaps;
-pub use video::{HdrEncoding, VideoTarget};
 
 use crate::device::{ClearColor, Device, Format, IRect, Pipeline, Sampler, Texture, TextureId, TextureUsage};
 use crate::path::Edge;
@@ -176,8 +178,10 @@ struct Pass {
     effect: Option<EffectDraw>,
     /// Set: that part of that texture copied into the target, instead.
     copy: Option<PassCopy>,
-    /// Set: a video frame's planes made RGB into the target (or a frame encoded for an HDR display), instead.
-    video: Option<video::VideoDraw>,
+    /// Set: a frame encoded for an HDR display, instead.
+    present: Option<hdr::PresentDraw>,
+    /// Set: a plug-in's pass (a decoded video frame made RGB: kompoz-video's), instead.
+    custom: Option<content::CustomPass>,
     /// Where the target's pixel (0, 0) is in the drawing's pixels: a bitmap's tile's corner (its instances placed less
     /// it), else 0 (primitives.slang's uniforms.origin).
     origin: [i32; 2],
@@ -197,7 +201,8 @@ impl Pass {
             edge_generations: Vec::new(),
             effect: None,
             copy: None,
-            video: None,
+            present: None,
+            custom: None,
             origin: [0; 2],
             exact: false,
         }
@@ -408,7 +413,8 @@ pub struct Renderer {
     layers: layer::LayerState,
     shadows: shadow::ShadowState,
     images: image::ImageState,
-    video: video::VideoState,
+    hdr: hdr::HdrState,
+    content: content::ContentStates,
     text: text::TextState,
     /// Last: what is above hands its textures back to it as it goes.
     device: Box<dyn Device>,
@@ -495,7 +501,8 @@ impl Renderer {
             layers: layer::LayerState::default(),
             shadows: shadow::ShadowState::default(),
             images: image::ImageState::default(),
-            video: video::VideoState::default(),
+            hdr: hdr::HdrState::default(),
+            content: content::ContentStates::default(),
             text: text::TextState::default(),
             device,
         })
@@ -588,13 +595,13 @@ impl Renderer {
     /// Whether what is drawn now goes to an HDR display (its window's frame, or a layer in it: half floats, what is past
     /// SDR white shown), not into a bitmap.
     fn in_hdr_frame(&self) -> bool {
-        self.video.target.hdr && self.in_wide_frame()
+        self.hdr.target.hdr && self.in_wide_frame()
     }
 
     /// The same for an HDR display or one of a wide gamut (colors past sRGB's shown).
     fn in_wide_frame(&self) -> bool {
         let halves = self.pass_index().is_some_and(|p| self.passes[p].target.format() == Format::Rgba16f);
-        halves && (self.video.target.hdr || self.video.target.wide_gamut) && !self.in_exact_target()
+        halves && (self.hdr.target.hdr || self.hdr.target.wide_gamut) && !self.in_exact_target()
     }
 
     /// The format of a layer drawn now: 8 bits a channel; half floats for an HDR or wide-gamut display (what is past SDR
@@ -922,7 +929,7 @@ impl Renderer {
         self.stops_uploaded = 0;
         self.images.textures.retain(|_, t| t.token.is_alive());
         self.images.tiled.retain(|_, t| t.token.is_alive());
-        self.forget_video_planes();
+        self.forget_content();
         self.evict_pool();
         self.end_frame_shadows();
         self.age_kept_layers();

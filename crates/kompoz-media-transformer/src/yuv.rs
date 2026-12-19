@@ -4,10 +4,10 @@
 //! mean; rows split between a few threads. The curves go through tables indexed by half floats' bits (as precise
 //! as the frame is).
 
-use kompoz_graphics::video::ColorTransfer;
-use kompoz_graphics::video::cpu::{nits_to_pq, scene_to_hlg, srgb_decode};
-use kompoz_graphics::video::grading::{HLG_PEAK, LOOK_SDR_WHITE};
 use kompoz_media_engine::export::YuvLayout;
+use kompoz_video::ColorTransfer;
+use kompoz_video::cpu::{nits_to_pq, scene_to_hlg, srgb_decode};
+use kompoz_video::grading::{HLG_PEAK, LOOK_SDR_WHITE};
 use std::sync::OnceLock;
 
 /// A half float's bits as an `f32`.
@@ -208,7 +208,7 @@ pub fn half_floats_to_p010(halves: &[u8], layout: &YuvLayout, transfer: ColorTra
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kompoz_graphics::video::cpu::srgb_encode;
+    use kompoz_video::cpu::srgb_encode;
 
     #[test]
     fn halves_round_trip() {

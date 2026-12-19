@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn a_hardware_frame_is_described_as_media3_says() {
-        use kompoz_graphics::video::{ColorRange, ColorTransfer, VideoBuffer};
+        use kompoz_video::{ColorRange, ColorTransfer, VideoBuffer};
         // HDR10: BT.2020, limited, PQ, 10 bits, turned 90°, its static info (CTA-861.3, little-endian)
         let mut info = vec![0u8];
         for v in [35400u16, 14600, 8500, 39850, 6550, 2300, 15635, 16450, 1000, 50, 1000, 400] {

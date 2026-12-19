@@ -489,8 +489,11 @@ impl Renderer {
     fn execute(&mut self, index: usize) {
         let pass = &mut self.passes[index];
         let (target, clear) = (pass.target, pass.clear);
-        if let Some(video) = pass.video.take() {
-            return self.video_pass(target, video);
+        if let Some(present) = pass.present.take() {
+            return self.present_pass(target, present);
+        }
+        if let Some(custom) = pass.custom.take() {
+            return (custom.0)(self.device.as_mut());
         }
         let pass = &self.passes[index];
         if let Some(copy) = pass.copy {

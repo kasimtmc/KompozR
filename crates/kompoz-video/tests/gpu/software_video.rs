@@ -10,8 +10,8 @@
 
 use crate::harness::Gpu;
 use crate::video::{SDR, byte, draw, eetf, hlg_to_scene, pq_to_nits, srgb_encode};
-use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
-use kompoz_graphics::video::{GpuVideoFrame, VideoPixelFormat as P, cpu};
+use kompoz_video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::{GpuVideoFrame, VideoPixelFormat as P, cpu};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Codec {

@@ -33,7 +33,7 @@ pub use presenter::{
 pub use session::{SoftwareEngine, SourceOpener, decode_frame, pump, tracks_of};
 
 use crate::types::ExtensionRendererMode;
-pub use kompoz_graphics::video::software::StreamHints;
+pub use kompoz_video::software::StreamHints;
 
 /// A coded video frame: what a demuxer (ours, or the platform's sample reader) gives a decoder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -195,7 +195,7 @@ pub fn stream_color(
     key_frame: &[u8],
     hints: &StreamHints,
     height: i32,
-) -> Option<kompoz_graphics::video::VideoColor> {
+) -> Option<kompoz_video::VideoColor> {
     stream_headers(codec, config, key_frame).map(|(_, color)| color.color(hints, height))
 }
 
@@ -204,9 +204,9 @@ fn stream_headers(
     codec: VideoCodec,
     config: &[u8],
     key_frame: &[u8],
-) -> Option<(StreamLayout, kompoz_graphics::video::software::BitstreamColor)> {
-    use kompoz_graphics::video::ChromaSiting;
-    use kompoz_graphics::video::software::BitstreamColor;
+) -> Option<(StreamLayout, kompoz_video::software::BitstreamColor)> {
+    use kompoz_video::ChromaSiting;
+    use kompoz_video::software::BitstreamColor;
     let color = |h273, full_range, chroma_siting| BitstreamColor { h273, full_range, chroma_siting, hdr: None };
     match codec {
         // (VP8: BT.601's matrix, limited range, as kompoz-vpx's decoder takes every stream)

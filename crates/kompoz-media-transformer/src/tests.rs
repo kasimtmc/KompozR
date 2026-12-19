@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::pipeline::{FrameRenderer, RendererFactory};
-use kompoz_graphics::video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
 use kompoz_media_effect::{Presentation, VideoEffects};
 use kompoz_media_engine::export::*;
+use kompoz_video::{ColorTransfer, GpuVideoFrame, PlaneLayout, VideoColor, VideoLook, VideoPixelFormat};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};

@@ -23,7 +23,7 @@ use super::presenter::{CodedSource, SourceNext};
 use super::sound::SoundCodec;
 use super::{StreamHints, VideoCodec};
 use crate::types::TrackType;
-use kompoz_graphics::video::container::ByteSource;
+use kompoz_video::container::ByteSource;
 
 /// The largest coded frame read (a 4K key frame is a few megabytes).
 const MAX_FRAME: u64 = 64 << 20;

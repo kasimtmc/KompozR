@@ -309,7 +309,7 @@ impl SoftwareFrame for kompoz_theora::Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::video::{ColorPrimaries, ColorRange, ColorTransfer, YCbCrMatrix};
+    use crate::{ColorPrimaries, ColorRange, ColorTransfer, YCbCrMatrix};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 

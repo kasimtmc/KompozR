@@ -31,6 +31,8 @@ pub use codec::{
 };
 #[doc(hidden)]
 pub use colors::ImageColors;
+#[doc(hidden)]
+pub use colors::hdr_picture_pixel;
 pub use content_scale::{ComputeScaleFactor, ContentScale, ScaleFactor, lerp_scale_factor};
 pub use exif::{
     ExifOrientation, ExifOrientationPolicy, apply_exif_orientation, exif_orientation, exif_with_orientation,

@@ -514,9 +514,8 @@ impl VideoTap {
             s.ring = Ring::new(device, desc.Format, size);
         }
         let ring = s.ring.as_mut()?;
-        let imports = kompoz_graphics::video::video_imports();
-        let shared =
-            ring.luid.is_some() && imports.d3d11_adapter_luid == ring.luid && !kompoz_graphics::video::import_failed();
+        let imports = kompoz_video::video_imports();
+        let shared = ring.luid.is_some() && imports.d3d11_adapter_luid == ring.luid && !kompoz_video::import_failed();
         let (w, h) = (size.0 as i32, size.1 as i32);
         if shared
             && let Some(format) = shape.as_is()

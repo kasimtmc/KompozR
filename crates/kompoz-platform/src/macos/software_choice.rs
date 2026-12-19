@@ -27,12 +27,12 @@
 //! the system's registry without making a session or needing a sample; what a session refuses beyond that (a
 //! profile) is told from the stream's own configuration here.
 
-use kompoz_graphics::video::container::ByteSource;
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::software_video::VideoCodec;
 use kompoz_media_engine::software_video::demux::Demuxed;
 use kompoz_media_engine::software_video::sound::SoundCodec;
+use kompoz_video::container::ByteSource;
 
 /// Whether a file of these first bytes (a local file's; empty when unknown) and extension is one AVFoundation
 /// doesn't open and KompozR's own engine does: Matroska / WebM (EBML), Ogg, IVF.

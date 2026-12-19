@@ -2,17 +2,20 @@
 //! colors and color spaces, HCT and dynamic color (Material Color Utilities), paths and their effects, brushes,
 //! draw styles (fill, stroke) and shadows, Android's stretch overscroll effect, shapes (Material 3 Expressive's
 //! too: [`material_shapes`]), vector images, bitmaps ([`image`]: image files decoded and written, in their own
-//! colours by their ICC profiles, Ultra HDR's gain maps, animated GIFs and WebPs), and decoded video frames for the
-//! GPU ([`video`]). Lengths are pixels; what an app writes is in dp and sp ([`Dp`], [`TextUnit`]), turned into pixels
+//! colours by their ICC profiles, Ultra HDR's gain maps, animated GIFs and WebPs), the colorimetry images and the
+//! display share with video ([`colorimetry`]) and other APIs' buffers a GPU device imports ([`external`]: decoded video
+//! frames themselves are the kompoz-video library's). Lengths are pixels; what an app writes is in dp and sp ([`Dp`], [`TextUnit`]), turned into pixels
 //! by a [`Density`].
 
 #![allow(non_upper_case_globals, non_snake_case)]
 
 pub mod brush;
 pub mod color;
+pub mod colorimetry;
 pub mod colorspace;
 pub mod constraints;
 pub mod draw_style;
+pub mod external;
 pub mod geometry;
 pub mod image;
 mod kotlin;
@@ -26,7 +29,6 @@ pub mod shape;
 pub mod stretch;
 pub mod unit;
 pub mod vector;
-pub mod video;
 
 pub use brush::*;
 pub use color::*;

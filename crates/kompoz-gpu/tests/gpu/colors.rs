@@ -56,10 +56,7 @@ pub fn draw_floats(
     r.end_frame();
     r.set_video_target(VideoTarget::default());
     let pixels = halves.as_chunks::<8>().0;
-    pixels
-        .iter()
-        .map(|p| std::array::from_fn(|i| crate::video::half(u16::from_ne_bytes([p[2 * i], p[2 * i + 1]]))))
-        .collect()
+    pixels.iter().map(|p| std::array::from_fn(|i| half(u16::from_ne_bytes([p[2 * i], p[2 * i + 1]])))).collect()
 }
 
 const COLORS: [[u8; 4]; 6] = [
@@ -356,4 +353,15 @@ pub fn wide_gamut_windows_show_display_p3_and_the_same_srgb(g: &mut Gpu) {
         }
         check!(worst <= allowed, "  {what}: off by {worst}");
     }
+}
+
+/// A half float's value.
+fn half(h: u16) -> f32 {
+    let (e, m) = ((h >> 10) & 0x1f, (h & 0x3ff) as f32);
+    let v = match e {
+        0 => m * 2f32.powi(-24),
+        31 => f32::INFINITY,
+        _ => (m + 1024.0) * 2f32.powi(e as i32 - 25),
+    };
+    if h & 0x8000 != 0 { -v } else { v }
 }

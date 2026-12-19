@@ -763,7 +763,7 @@ impl UnheardAudio {
 }
 
 /// (stage 17 V9: shared by every engine, in kompoz-graphics' container reading)
-pub use kompoz_graphics::video::container::log_curve_in_mp4;
+pub use kompoz_video::container::log_curve_in_mp4;
 
 #[cfg(test)]
 mod tests {
@@ -841,7 +841,7 @@ mod tests {
         let tracks: Vec<u8> = codecs.iter().enumerate().flat_map(track).collect();
         let segment = element(&[0x18, 0x53, 0x80, 0x67], &element(&[0x16, 0x54, 0xAE, 0x6B], &tracks));
         let file = [element(&[0x1A, 0x45, 0xDF, 0xA3], &[]), segment].concat();
-        let mut bytes = kompoz_graphics::video::container::Bytes(&file);
+        let mut bytes = kompoz_video::container::Bytes(&file);
         kompoz_media_engine::sound::container_sound(&mut bytes, kompoz_media_engine::probe::Budget::LOCAL).unwrap()
     }
 
@@ -851,7 +851,7 @@ mod tests {
         let esds = file.windows(4).position(|w| w == b"esds").unwrap();
         let at = esds + file[esds..].windows(2).position(|w| w == [0x40, 0x15]).unwrap();
         file[at] = 0xA9;
-        let mut bytes = kompoz_graphics::video::container::Bytes(&file);
+        let mut bytes = kompoz_video::container::Bytes(&file);
         kompoz_media_engine::sound::container_sound(&mut bytes, kompoz_media_engine::probe::Budget::LOCAL).unwrap()
     }
 

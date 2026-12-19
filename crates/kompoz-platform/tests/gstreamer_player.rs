@@ -851,7 +851,7 @@ mod linux {
     /// AV1 stream whose temporal units carry HDR10+ T.35 messages (frames 0-4 maxscl 800 cd/m², 5-9 400), tagged
     /// SDR (so the container's own HDR10+ index, which only PQ frames take, can't be what gives it).
     pub fn dynamic_metadata_reaches_kompoz_decoders_frames(dir: &Path) {
-        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        use kompoz_video::dynamic::craft::hdr10plus_payload;
         let ivf = dir.join("av1-plain.ivf");
         if !ffmpeg_made(&ivf, "testsrc2=s=64x48:r=10:d=1", &["-c:v", "libaom-av1", "-cpu-used", "8", "-g", "5"]) {
             println!("  (FFmpeg couldn't make an AV1 stream: left out)");
@@ -900,7 +900,7 @@ mod linux {
     /// matroskademux drops, reaches each frame of KompozR's decoder from KompozR's container index of the file: SDR
     /// frames too, and frame 3 without (not the one before's).
     pub fn webm_hdr10_plus_reaches_each_frame_beside_matroskademux(dir: &Path) {
-        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        use kompoz_video::dynamic::craft::hdr10plus_payload;
         let ivf = dir.join("vp9-plain.ivf");
         if !ffmpeg_made(&ivf, "testsrc2=s=64x48:r=10:d=1", &["-c:v", "libvpx-vp9", "-g", "5", "-deadline", "realtime"])
         {
@@ -1175,7 +1175,7 @@ fn main() {
                                 kompoz_media_engine::VideoBuffer::DmaBuf { .. } => true,
                                 // (Frames in memory: where VA-API isn't on the renderer's GPU, or can't decode it.)
                                 kompoz_media_engine::VideoBuffer::Planes { .. } => {
-                                    let imports = kompoz_graphics::video::video_imports();
+                                    let imports = kompoz_video::video_imports();
                                     println!("  (in memory: the renderer's GPU {:?})", imports.drm_render_node);
                                     true
                                 }

@@ -25,10 +25,10 @@ use crate::device::{Format, TextureId, TextureUsage};
 use crate::device::{MAX_TEXTURES, MAX_UNIFORMS};
 use ash::vk;
 #[cfg(any(windows, unix))]
-use kompoz_graphics::video::VideoBuffer;
+use kompoz_graphics::external::ExternalBuffer as VideoBuffer;
 #[cfg(all(unix, not(target_os = "android")))]
-use kompoz_graphics::video::drm as fourcc;
-use kompoz_graphics::video::{GpuVideoFrame, VideoPixelFormat};
+use kompoz_graphics::external::drm as fourcc;
+use kompoz_graphics::external::{ExternalImage, PlanarFormat as VideoPixelFormat};
 use std::collections::HashMap;
 
 /// Frames an import is kept without its buffer coming back (a decoder's pool comes round in a few).
@@ -181,7 +181,7 @@ mod unix {
 
 impl VulkanDevice {
     /// The textures of `frame`'s planes, imported (or as imported before), usable in this frame.
-    pub(super) fn import_external(&mut self, frame: &GpuVideoFrame) -> Option<Vec<TextureId>> {
+    pub(super) fn import_external(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
         match &frame.buffer {
             #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
             VideoBuffer::DmaBuf { planes, fourcc: code, modifier } => {
@@ -239,7 +239,7 @@ impl VulkanDevice {
     /// (MUTABLE_FORMAT, each plane's view R16 / RG16 or R8 / RG8), where the driver imports it so (its own word:
     /// VkExternalImageFormatProperties); the decoder flushed and waited for its writes before handing the frame over.
     #[cfg(windows)]
-    fn import_d3d11(&mut self, frame: &GpuVideoFrame, handle: usize) -> Option<Imported> {
+    fn import_d3d11(&mut self, frame: &ExternalImage<'_>, handle: usize) -> Option<Imported> {
         let (format, views) = plane_formats(frame.format)?;
         let multi = views.len() > 1;
         if multi && !self.external_support.ycbcr {
@@ -532,7 +532,7 @@ impl VulkanDevice {
     /// transfer stay video.slang's), one combined texture whose samples are (Cr, Y, Cb), chroma centred on zero (what
     /// that model's full range gives: `VideoColor::ycbcr_to_rgb_converted`).
     #[cfg(target_os = "android")]
-    pub(super) fn import_ahb(&mut self, frame: &GpuVideoFrame, buffer: usize) -> Option<Vec<TextureId>> {
+    pub(super) fn import_ahb(&mut self, frame: &ExternalImage<'_>, buffer: usize) -> Option<Vec<TextureId>> {
         if !self.external_support.ahb || !self.external_support.ycbcr {
             return None;
         }
@@ -547,7 +547,7 @@ impl VulkanDevice {
     }
 
     #[cfg(target_os = "android")]
-    fn import_ahb_image(&mut self, frame: &GpuVideoFrame, buffer: usize) -> Option<Imported> {
+    fn import_ahb_image(&mut self, frame: &ExternalImage<'_>, buffer: usize) -> Option<Imported> {
         let ahb_fn = self.external_memory_ahb.as_ref()?;
         let ahb = buffer as *mut vk::AHardwareBuffer;
         let mut format_props = vk::AndroidHardwareBufferFormatPropertiesANDROID::default();
@@ -913,7 +913,7 @@ impl VulkanDevice {
         format: vk::Format,
         flags: vk::ImageCreateFlags,
         views: &[vk::Format],
-        planes: &[kompoz_graphics::video::DmaBufPlane],
+        planes: &[kompoz_graphics::external::DmaBufPlane],
         modifier: u64,
         (width, height): (i32, i32),
     ) -> Option<(vk::Image, Vec<vk::DeviceMemory>)> {
@@ -1035,8 +1035,8 @@ impl VulkanDevice {
     #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
     fn import_dmabuf(
         &mut self,
-        frame: &GpuVideoFrame,
-        planes: &[kompoz_graphics::video::DmaBufPlane],
+        frame: &ExternalImage<'_>,
+        planes: &[kompoz_graphics::external::DmaBufPlane],
         modifier: u64,
     ) -> Option<Imported> {
         let (image_format, views) = plane_formats(frame.format)?;

@@ -1765,7 +1765,7 @@ verisi (sahnenin tepesi ton eşlemeyi yönlendirir; platformun çözücüsü onu
 okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve Dolby Vision, platformun Dolby Vision
 çözücüsüyle, yoksa uyumlu temel katmanıyla oynatılır; Dolby Vision çözücüsü olmayan bir aygıtta profil 5 akışı bunu
 söyleyen bir `VideoPlayerError::CodecError`'dır, asla yanlış renkli bir resim değil.
-`kompoz_graphics::video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
+`kompoz_video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
 dolby_vision, hdr10plus }`), bir kitaplığın videolarının oynamadan önce ne olduğunu söylemek için.
 
 ## Video düzenleme ve dışa aktarma

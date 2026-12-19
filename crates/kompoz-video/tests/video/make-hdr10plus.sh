@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The HDR10+ fixture of kompoz-graphics' tests (stage 17 V8): two 64x64 HEVC 10-bit PQ frames whose SEI carries
+# The HDR10+ fixture of kompoz-video's tests (stage 17 V8): two 64x64 HEVC 10-bit PQ frames whose SEI carries
 # HDR10+ (ST 2094-40) metadata — maxscl 800/600/400 cd/m², a 400 cd/m² target display — written by x265 (through the
 # local ffmpeg's libx265, `dhdr10-info`). Nothing downloaded. Run from this folder.
 set -euo pipefail

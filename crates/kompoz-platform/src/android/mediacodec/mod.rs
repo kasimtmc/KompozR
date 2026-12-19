@@ -185,7 +185,7 @@ pub(super) fn container_color(uri: &str, headers: &[u8]) -> crate::media_color::
     };
     let len = reader.len().unwrap_or(0);
     crate::media_color::MediaColor::of_source(
-        Box::new(kompoz_graphics::video::container::Seekable(reader, len)),
+        Box::new(kompoz_video::container::Seekable(reader, len)),
         has_decoder("video/dolby-vision"),
         has_decoder,
     )

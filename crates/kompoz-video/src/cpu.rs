@@ -7,6 +7,9 @@ use super::{
     ColorPrimaries, ColorTransfer, GpuVideoFrame, MatrixStep, SdrCurve, StepCurve, VideoBuffer, VideoColor,
     VideoPixelFormat,
 };
+pub use kompoz_graphics::colorimetry::{
+    eetf, hlg_inverse_ootf, hlg_ootf, hlg_to_scene, nits_to_pq, pq_to_nits, scene_to_hlg, srgb_decode, srgb_encode,
+};
 
 /// What the frame is made for: an SDR target whose white is `sdr_white_nits` (HDR content tone mapped to it).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -18,88 +21,6 @@ impl Default for SdrTarget {
     fn default() -> SdrTarget {
         SdrTarget { sdr_white_nits: 203.0 }
     }
-}
-
-const PQ_M1: f32 = 2610.0 / 16384.0;
-const PQ_M2: f32 = 2523.0 / 4096.0 * 128.0;
-const PQ_C1: f32 = 3424.0 / 4096.0;
-const PQ_C2: f32 = 2413.0 / 4096.0 * 32.0;
-const PQ_C3: f32 = 2392.0 / 4096.0 * 32.0;
-
-/// SMPTE ST 2084: a PQ value to cd/m².
-pub fn pq_to_nits(e: f32) -> f32 {
-    let p = e.clamp(0.0, 1.0).powf(1.0 / PQ_M2);
-    10000.0 * ((p - PQ_C1).max(0.0) / (PQ_C2 - PQ_C3 * p)).powf(1.0 / PQ_M1)
-}
-
-/// cd/m² to a PQ value.
-pub fn nits_to_pq(nits: f32) -> f32 {
-    let y = (nits / 10000.0).clamp(0.0, 1.0).powf(PQ_M1);
-    ((PQ_C1 + PQ_C2 * y) / (1.0 + PQ_C3 * y)).powf(PQ_M2)
-}
-
-/// ARIB STD-B67's inverse OETF: an HLG value to scene light (0..1).
-pub fn hlg_to_scene(e: f32) -> f32 {
-    let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
-    let e = e.max(0.0);
-    if e <= 0.5 { e * e / 3.0 } else { (((e - c) / a).exp() + b) / 12.0 }
-}
-
-/// (stage 18) ARIB STD-B67's OETF: scene light (0..1) to an HLG value, [`hlg_to_scene`]'s inverse.
-pub fn scene_to_hlg(scene: f32) -> f32 {
-    let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
-    let e = scene.max(0.0);
-    if e <= 1.0 / 12.0 { (3.0 * e).sqrt() } else { (a * (12.0 * e - b).ln() + c).min(1.0) }
-}
-
-/// (stage 18) BT.2100's HLG OOTF at a display of `peak` cd/m² (gamma 1.2 at 1000, its extension elsewhere): scene
-/// light (BT.2020, 0..1) to display light in cd/m².
-pub fn hlg_ootf(scene: [f32; 3], peak: f32) -> [f32; 3] {
-    let gamma = 1.2 + 0.42 * (peak / 1000.0).log10();
-    let ys = (0.2627 * scene[0] + 0.6780 * scene[1] + 0.0593 * scene[2]).max(1e-6);
-    let k = peak * ys.powf(gamma - 1.0);
-    scene.map(|s| s * k)
-}
-
-/// (stage 18) [`hlg_ootf`]'s inverse: display light in cd/m² (BT.2020) to scene light.
-pub fn hlg_inverse_ootf(nits: [f32; 3], peak: f32) -> [f32; 3] {
-    let gamma = 1.2 + 0.42 * (peak / 1000.0).log10();
-    let yd = ((0.2627 * nits[0] + 0.6780 * nits[1] + 0.0593 * nits[2]) / peak).max(1e-9);
-    let k = yd.powf((1.0 - gamma) / gamma) / peak;
-    nits.map(|n| (n * k).max(0.0))
-}
-
-/// sRGB's curve, extended past 0..1 with its sign kept.
-pub fn srgb_encode(v: f32) -> f32 {
-    let a = v.abs();
-    let e = if a <= 0.003_130_8 { a * 12.92 } else { 1.055 * a.powf(1.0 / 2.4) - 0.055 };
-    if v < 0.0 { -e } else { e }
-}
-
-/// (stage 18) [`srgb_encode`]'s inverse, extended the same way.
-pub fn srgb_decode(e: f32) -> f32 {
-    let a = e.abs();
-    let v = if a <= 0.040_45 { a / 12.92 } else { ((a + 0.055) / 1.055).powf(2.4) };
-    if e < 0.0 { -v } else { v }
-}
-
-/// ITU-R BT.2390's EETF: cd/m² of content peaking at `peak` brought under `target`.
-pub fn eetf(nits: f32, peak: f32, target: f32) -> f32 {
-    if peak <= target {
-        return nits.min(target);
-    }
-    let pq_peak = nits_to_pq(peak);
-    let e1 = nits_to_pq(nits) / pq_peak;
-    let max_lum = nits_to_pq(target) / pq_peak;
-    let ks = 1.5 * max_lum - 0.5;
-    let e2 = if e1 > ks {
-        let t = (e1 - ks) / (1.0 - ks);
-        let (t2, t3) = (t * t, t * t * t);
-        (2.0 * t3 - 3.0 * t2 + 1.0) * ks + (t3 - 2.0 * t2 + t) * (1.0 - ks) + (-2.0 * t3 + 3.0 * t2) * max_lum
-    } else {
-        e1
-    };
-    pq_to_nits(e2.min(1.0) * pq_peak)
 }
 
 /// (stage 18) Whether a frame of `transfer` in `primaries` is shown as its R'G'B' are (video.slang's transfer 0):
@@ -514,12 +435,12 @@ fn render(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::video::{PlaneLayout, VideoColor};
+    use crate::{PlaneLayout, VideoColor};
 
     #[test]
     fn a_frame_in_memory_comes_out_as_its_colors() {
         // 2 x 2 NV12, BT.709 full range: Y 128, neutral chroma: mid gray.
-        let color = VideoColor { range: crate::video::ColorRange::Full, ..VideoColor::BT709 };
+        let color = VideoColor { range: crate::ColorRange::Full, ..VideoColor::BT709 };
         let frame = GpuVideoFrame::from_planes(
             2,
             2,
@@ -549,7 +470,7 @@ mod tests {
                 2,
                 2,
                 VideoPixelFormat::Nv12,
-                VideoColor { range: crate::video::ColorRange::Full, ..color },
+                VideoColor { range: crate::ColorRange::Full, ..color },
                 vec![code, code, code, code, 128, 128],
                 vec![PlaneLayout { offset: 0, stride: 2 }, PlaneLayout { offset: 4, stride: 2 }],
             )
@@ -558,7 +479,7 @@ mod tests {
         let pq = VideoColor {
             transfer: ColorTransfer::Pq,
             primaries: ColorPrimaries::Bt2020,
-            matrix: crate::video::YCbCrMatrix::Bt2020,
+            matrix: crate::YCbCrMatrix::Bt2020,
             ..VideoColor::BT709
         };
         let want = pq_to_nits(code as f32 / 255.0) / 80.0;
@@ -581,7 +502,7 @@ mod tests {
                 data[y * 16 + x * 4..][..4].copy_from_slice(&[10 * x as u8, 100 + y as u8, 200, 255]);
             }
         }
-        let full = VideoColor { range: crate::video::ColorRange::Full, ..VideoColor::BT709 };
+        let full = VideoColor { range: crate::ColorRange::Full, ..VideoColor::BT709 };
         let rgba = GpuVideoFrame::from_planes(
             3,
             2,
@@ -630,7 +551,7 @@ mod tests {
 
     #[test]
     fn every_primaries_matrix_is_its_chromaticities_adapted_to_d65() {
-        use crate::video::grading::{apply, invert, mul, rgb_to_xyz};
+        use crate::grading::{apply, invert, mul, rgb_to_xyz};
         // (Bradford's, as zimg adapts white points: computed here from the chromaticities in f32, against the
         // constants video.slang has too.)
         const BRADFORD: [[f32; 3]; 3] =

@@ -1,18 +1,30 @@
-//! Decoded video frames as a decoder hands them over, for a renderer to draw on the GPU (stage 17 V7): the decoder's
-//! own buffer (a dmabuf, an `AHardwareBuffer`, a shared D3D11 texture, an `IOSurface`, a page's `<video>`) or, from a
-//! software decoder, its planes in memory, in the decoder's pixel format (YCbCr 4:2:0 at 8, 10, 12 or 16 bits, or
-//! RGB) with what says how its values are colors ([`VideoColor`]: matrix, range, transfer, primaries, chroma siting,
-//! HDR metadata). The renderer converts it to RGB on the GPU (shaders/video.slang): no frame is turned into RGBA in
-//! the app's memory, and HDR frames keep their range (shown as HDR where the display can, tone mapped where it
-//! can't).
+//! KompozR's video library (stage 20, out of the core): decoded video frames as a decoder hands them over, for a
+//! renderer to draw on the GPU (stage 17 V7): the decoder's own buffer (a dmabuf, an `AHardwareBuffer`, a shared
+//! D3D11 texture, an `IOSurface`, a page's `<video>`) or, from a software decoder, its planes in memory, in the
+//! decoder's pixel format (YCbCr 4:2:0 at 8, 10, 12 or 16 bits, or RGB) with what says how its values are colors
+//! ([`VideoColor`]: matrix, range, transfer, primaries, chroma siting, HDR metadata). The GPU renderer converts it to
+//! RGB through this library's plug-in ([`draw`]: kompoz-gpu's content drawers, shaders/video.slang's conversion): no
+//! frame is turned into RGBA in the app's memory, and HDR frames keep their range (shown as HDR where the display
+//! can, tone mapped where it can't). [`layer`] draws frames into native video layers' buffers; [`cpu`] makes them
+//! RGBA on the CPU as the GPU does; [`software`] takes KompozR's own decoders' frames (each behind the feature of
+//! its decoder's name: `av1`, `vpx`, `theora`); [`grading`], [`container`] and [`dynamic`] are colour transforms,
+//! containers' colour tags and dynamic HDR metadata.
 //!
-//! A frame's buffer goes back to its decoder when the frame is dropped ([`GpuVideoFrame::new`]'s `release`): a
-//! renderer keeps the frame (an `Arc`) until the GPU is done with what it sampled of it.
+//! A bitmap shows a frame through [`VideoBitmap::show_video_frame`]. A frame's buffer goes back to its decoder when
+//! the frame is dropped ([`GpuVideoFrame::new`]'s `release`): a renderer keeps the frame (an `Arc`) until the GPU is
+//! done with what it sampled of it.
+//!
+//! The colorimetry images and the display share with video (primaries, transfers, HDR metadata) and the buffers a
+//! GPU device imports are the core's (kompoz-graphics' `colorimetry` and `external`): re-exported here under their
+//! video names ([`VideoPixelFormat`], [`VideoBuffer`], [`VideoImports`]).
 
 pub mod container;
 pub mod cpu;
+pub mod draw;
 pub mod dynamic;
 pub mod grading;
+mod kotlin_names;
+pub mod layer;
 pub mod software;
 
 pub use container::{ContainerColor, Hdr10PlusIndex};
@@ -21,190 +33,18 @@ pub use grading::{
     ColorTransform, LogCurve, LogView, LookHdr, Lut3d, LutStage, VideoLook, VideoLut, resolve_with_look,
 };
 
+pub use draw::VideoBitmap;
+pub use kompoz_graphics::colorimetry::{
+    ColorPrimaries, ColorTransfer, HdrMetadata, SdrCurve, hdr_output_shown, report_hdr_output,
+};
+pub use kompoz_graphics::external::{
+    DmaBufPlane, ExternalBuffer as VideoBuffer, ExternalImports as VideoImports, NativeHandle,
+    PlanarFormat as VideoPixelFormat, PlaneBytes, PlaneLayout, drm, external_imports as video_imports, import_failed,
+    report_import_failure, set_external_imports as set_video_imports,
+};
+
 use std::fmt;
 use std::sync::{Arc, Mutex};
-
-/// How a frame's pixels are laid out ([`GpuVideoFrame::format`]).
-///
-/// YCbCr 4:2:0 in two planes (luma, then interleaved Cb Cr at half the width and height): `Nv12` 8 bits; `P010`,
-/// `P012`, `P016` 10, 12 and 16 bits in 16-bit containers, the value in their high bits (Microsoft's P010; VA-API's,
-/// MediaCodec's, AVFoundation's x420/xf20 are this layout).
-///
-/// YCbCr in three planes (luma, Cb, Cr), as software decoders give them (KompozR's own AV1, VP8/VP9 and Theora
-/// decoders: see `video::software`; FFmpeg's yuv4xxp formats, GStreamer's I420/Y42B/Y444): 8 bits a sample, or 10 and 12
-/// bits in the low bits of 16-bit little-endian containers (FFmpeg's `…p10le`/`…p12le`, GStreamer's `…_10LE`/`…_12LE`),
-/// chroma
-/// - at half the width and height (4:2:0): `I420`, `I010`, `I012`;
-/// - at half the width (4:2:2): `I422`, `I210`, `I212`;
-/// - at the full size (4:4:4): `I444`, `I410`, `I412`;
-/// - at half the height (4:4:0, VP9's): `I440`, `I440_10`, `I440_12`.
-///
-/// RGB coded in planes (VP9's sRGB, AV1's and H.273's identity matrix: G, B and R in the luma, Cb and Cr planes; FFmpeg's
-/// gbrp) is a 4:4:4 format whose colour says [`YCbCrMatrix::Identity`]. Luma alone (AV1's monochrome; FFmpeg's gray):
-/// `Gray8`, `Gray10`, `Gray12` in one plane, its chroma neutral (grey); (stage 18) `Gray16`: 16 bits (GStreamer's
-/// GRAY16_LE, a 16-bit greyscale picture's).
-///
-/// RGB in one plane: `Bgra8`, `Rgba8`, `Rgb10a2` (10 bits a color, Vulkan's A2B10G10R10, Metal's RGB10A2), `Rgba16f`
-/// (half floats, linear: what an HDR decoder may give, Windows' scRGB).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum VideoPixelFormat {
-    Nv12,
-    P010,
-    P012,
-    P016,
-    I420,
-    I010,
-    I012,
-    I422,
-    I210,
-    I212,
-    I444,
-    I410,
-    I412,
-    I440,
-    I440_10,
-    I440_12,
-    Gray8,
-    Gray10,
-    Gray12,
-    Gray16,
-    Bgra8,
-    Rgba8,
-    Rgb10a2,
-    Rgba16f,
-}
-
-impl VideoPixelFormat {
-    /// Every format.
-    pub const ALL: [VideoPixelFormat; 24] = {
-        use VideoPixelFormat::*;
-        [
-            Nv12, P010, P012, P016, I420, I010, I012, I422, I210, I212, I444, I410, I412, I440, I440_10, I440_12,
-            Gray8, Gray10, Gray12, Gray16, Bgra8, Rgba8, Rgb10a2, Rgba16f,
-        ]
-    };
-
-    /// How many planes it has.
-    pub const fn planes(self) -> usize {
-        use VideoPixelFormat::*;
-        match self {
-            Nv12 | P010 | P012 | P016 => 2,
-            Gray8 | Gray10 | Gray12 | Gray16 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => 1,
-            I420 | I010 | I012 | I422 | I210 | I212 | I444 | I410 | I412 | I440 | I440_10 | I440_12 => 3,
-        }
-    }
-
-    /// Whether its values are YCbCr (luma alone included; else RGB).
-    pub const fn is_ycbcr(self) -> bool {
-        !matches!(
-            self,
-            VideoPixelFormat::Bgra8 | VideoPixelFormat::Rgba8 | VideoPixelFormat::Rgb10a2 | VideoPixelFormat::Rgba16f
-        )
-    }
-
-    /// Whether it is luma alone (its chroma neutral: grey).
-    pub const fn is_monochrome(self) -> bool {
-        matches!(
-            self,
-            VideoPixelFormat::Gray8 | VideoPixelFormat::Gray10 | VideoPixelFormat::Gray12 | VideoPixelFormat::Gray16
-        )
-    }
-
-    /// How its chroma is subsampled: log2 of the factor across and down ((1, 1) 4:2:0, (1, 0) 4:2:2, (0, 0) 4:4:4,
-    /// (0, 1) 4:4:0; luma alone and RGB (0, 0)).
-    pub const fn chroma_shift(self) -> (u32, u32) {
-        use VideoPixelFormat::*;
-        match self {
-            Nv12 | P010 | P012 | P016 | I420 | I010 | I012 => (1, 1),
-            I422 | I210 | I212 => (1, 0),
-            I440 | I440_10 | I440_12 => (0, 1),
-            I444 | I410 | I412 | Gray8 | Gray10 | Gray12 | Gray16 | Bgra8 | Rgba8 | Rgb10a2 | Rgba16f => (0, 0),
-        }
-    }
-
-    /// The bytes of one sample of a plane (a luma's or a chroma's; RGB: a pixel's).
-    pub const fn sample_bytes(self) -> usize {
-        use VideoPixelFormat::*;
-        match self {
-            Nv12 | I420 | I422 | I444 | I440 | Gray8 => 1,
-            P010 | P012 | P016 | I010 | I012 | I210 | I212 | I410 | I412 | I440_10 | I440_12 | Gray10 | Gray12
-            | Gray16 => 2,
-            Rgba16f => 8,
-            Bgra8 | Rgba8 | Rgb10a2 => 4,
-        }
-    }
-
-    /// The bits of a sample's value (YCbCr), what a 16-bit container's value is divided by to give it: a value `v`
-    /// read from the texture (0..1 of the container's range) is the code `v * scale`. `(bits, scale)`.
-    pub fn code_scale(self) -> (u32, f32) {
-        use VideoPixelFormat::*;
-        match self {
-            Nv12 | I420 | I422 | I444 | I440 | Gray8 => (8, 255.0),
-            // (High bits: a 10-bit code c is stored as c << 6, read as c * 64 / 65535.)
-            P010 => (10, 65535.0 / 64.0),
-            P012 => (12, 65535.0 / 16.0),
-            P016 | Gray16 => (16, 65535.0),
-            // (Low bits: read as c / 65535; a 12-bit code's 4095 as 4095 / 65535.)
-            I010 | I210 | I410 | I440_10 | Gray10 => (10, 65535.0),
-            I012 | I212 | I412 | I440_12 | Gray12 => (12, 65535.0),
-            Bgra8 | Rgba8 => (8, 255.0),
-            Rgb10a2 => (10, 1023.0),
-            Rgba16f => (16, 1.0),
-        }
-    }
-
-    /// The size of plane `plane` of a `width` × `height` frame, in samples (subsampled chroma: rounded up).
-    pub fn plane_size(self, plane: usize, width: i32, height: i32) -> (i32, i32) {
-        if plane == 0 {
-            return (width, height);
-        }
-        let (sx, sy) = self.chroma_shift();
-        ((width + (1 << sx) - 1) >> sx, (height + (1 << sy) - 1) >> sy)
-    }
-
-    /// The bytes a sample of plane `plane` takes (NV12's chroma: Cb and Cr together; RGB: a pixel).
-    pub fn pixel_bytes(self, plane: usize) -> usize {
-        if self.is_ycbcr() { self.sample_bytes() * self.plane_channels(plane) } else { self.sample_bytes() }
-    }
-
-    /// How many values a sample of plane `plane` has (NV12's chroma: Cb and Cr together; RGB: 4).
-    pub fn plane_channels(self, plane: usize) -> usize {
-        if !self.is_ycbcr() {
-            4
-        } else if self.planes() == 2 && plane == 1 {
-            2
-        } else {
-            1
-        }
-    }
-
-    /// The format of a software decoder's planar frame: three planes (luma, Cb, Cr) whose chroma is subsampled by
-    /// `shift` (log2 across and down, as [`chroma_shift`](VideoPixelFormat::chroma_shift)), or luma alone
-    /// (`monochrome`), its samples of `bits` (8; 10 or 12 in the low bits of 16-bit containers). None for a layout
-    /// no format is (another depth, a subsampling by 4).
-    pub const fn planar(bits: u32, shift: (u32, u32), monochrome: bool) -> Option<VideoPixelFormat> {
-        use VideoPixelFormat::*;
-        Some(match (monochrome, bits, shift) {
-            (true, 8, _) => Gray8,
-            (true, 10, _) => Gray10,
-            (true, 12, _) => Gray12,
-            (true, 16, _) => Gray16,
-            (false, 8, (1, 1)) => I420,
-            (false, 10, (1, 1)) => I010,
-            (false, 12, (1, 1)) => I012,
-            (false, 8, (1, 0)) => I422,
-            (false, 10, (1, 0)) => I210,
-            (false, 12, (1, 0)) => I212,
-            (false, 8, (0, 0)) => I444,
-            (false, 10, (0, 0)) => I410,
-            (false, 12, (0, 0)) => I412,
-            (false, 8, (0, 1)) => I440,
-            (false, 10, (0, 1)) => I440_10,
-            (false, 12, (0, 1)) => I440_12,
-            _ => return None,
-        })
-    }
-}
 
 /// How YCbCr values are R'G'B' (ITU-T H.273's MatrixCoefficients, its code point in brackets): a luma and two
 /// colour differences weighted by Kr and Kb — BT.601's (SD, 5 and 6), BT.709's (HD, 1), BT.2020's non-constant
@@ -365,213 +205,6 @@ pub enum ColorRange {
     Full,
 }
 
-/// How a frame's R'G'B' values are light (H.273's TransferCharacteristics): SDR (BT.709/BT.601/BT.2020: shown as
-/// they are on an SDR display — BT.1886), PQ (SMPTE ST 2084: absolute, up to 10000 cd/m²: HDR10, HDR10+, Dolby
-/// Vision's base), HLG (ARIB STD-B67: relative, scene light), linear (scRGB: 1.0 is 80 cd/m², SDR white), or (stage
-/// 18) another SDR curve.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub enum ColorTransfer {
-    #[default]
-    Sdr,
-    Pq,
-    Hlg,
-    Linear,
-    /// (stage 18) An SDR curve that isn't BT.709's: shown with the light it means ([`SdrCurve`]).
-    Curve(SdrCurve),
-    /// (stage 17 V8) A camera's log encoding (detected from its metadata: the stream's own tags say SDR or nothing):
-    /// shown as its code values are (flat, as a camera's monitor without a LUT), made viewable by a
-    /// [`ColorTransform`].
-    Log(LogCurve),
-}
-
-impl ColorTransfer {
-    /// Whether it is HDR (PQ, HLG, or linear: scRGB's values past SDR white).
-    pub const fn is_hdr(self) -> bool {
-        matches!(self, ColorTransfer::Pq | ColorTransfer::Hlg | ColorTransfer::Linear)
-    }
-}
-
-/// (stage 18) H.273's SDR transfers other than BT.709's (1, 6, 14, 15: BT.1886 on a display), each shown with the
-/// light it means on an SDR display as zimg has them: the display's light (relative, 1.0 SDR white) where H.273 has
-/// an EOTF or a display gamma, the scene's where it has only an OETF (the log curves). That light is shown in sRGB's
-/// curve, the window's — sRGB's own then as it is —, but for BT.1886's family (SMPTE 240M's, xvYCC's, BT.1361's:
-/// [`bt1886`](SdrCurve::bt1886)), shown as BT.709's R'G'B' are: as they are, as every player shows them. Constant
-/// luminance ([`StepCurve`]) goes through its OETF.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum SdrCurve {
-    /// 4: BT.470 System M's assumed display gamma, 2.2.
-    Gamma22,
-    /// 5: BT.470 System B, G's, 2.8.
-    Gamma28,
-    /// 7: SMPTE 240M's (shown as BT.1886's: its camera curve is BT.709's but for its constants).
-    Smpte240,
-    /// 9: logarithmic, 100:1.
-    Log100,
-    /// 10: logarithmic, 100·√10:1.
-    Log316,
-    /// 11: IEC 61966-2-4 (xvYCC): BT.709's, extended below 0 and past 1 (sign-symmetric) for colours outside
-    /// BT.709's gamut.
-    Xvycc,
-    /// 12: BT.1361's extended colour gamut system: BT.709's, extended below 0 (a quarter of the curve at four times
-    /// the value) and past 1.
-    Bt1361,
-    /// 13: IEC 61966-2-1, sRGB's (and sYCC's).
-    Srgb,
-    /// 17: SMPTE ST 428-1's (D-Cinema's X'Y'Z': gamma 2.6, 52.37 cd/m² at code 1 against 48 for white).
-    St428,
-}
-
-impl SdrCurve {
-    /// Every one.
-    pub const ALL: [SdrCurve; 9] = [
-        SdrCurve::Gamma22,
-        SdrCurve::Gamma28,
-        SdrCurve::Smpte240,
-        SdrCurve::Log100,
-        SdrCurve::Log316,
-        SdrCurve::Xvycc,
-        SdrCurve::Bt1361,
-        SdrCurve::Srgb,
-        SdrCurve::St428,
-    ];
-
-    /// Its number among [`ALL`](SdrCurve::ALL) (video.slang's curves 4 and on, its transfers 5 and on).
-    pub const fn code(self) -> u32 {
-        self as u32
-    }
-
-    /// Whether a display shows it as BT.1886's (SMPTE 240M's, xvYCC's and BT.1361's: BT.709's on a display).
-    pub const fn bt1886(self) -> bool {
-        matches!(self, SdrCurve::Smpte240 | SdrCurve::Xvycc | SdrCurve::Bt1361)
-    }
-
-    /// Whether values past 0..1 are colours (xvYCC's and BT.1361's extended gamut) rather than clipped.
-    pub const fn extended(self) -> bool {
-        matches!(self, SdrCurve::Xvycc | SdrCurve::Bt1361)
-    }
-
-    /// The light a value is shown as (relative: 1.0 is SDR white): BT.1886's display for SMPTE 240M's, and for
-    /// xvYCC's and BT.1361's within 0..1; outside it theirs is the OETF's inverse.
-    pub fn to_light(self, v: f32) -> f32 {
-        match self {
-            SdrCurve::Smpte240 => v.clamp(0.0, 1.0).powf(2.4),
-            SdrCurve::Xvycc | SdrCurve::Bt1361 if (0.0..=1.0).contains(&v) => v.powf(2.4),
-            SdrCurve::Xvycc | SdrCurve::Bt1361 => self.to_linear(v),
-            _ => self.to_linear(v.clamp(0.0, 1.0)),
-        }
-    }
-
-    /// Linear light from a value by the inverse of its OETF (for its display gamma: that gamma).
-    pub fn to_linear(self, v: f32) -> f32 {
-        let bt709 = |v: f32| StepCurve::Bt709.to_linear(v);
-        match self {
-            SdrCurve::Gamma22 => v.max(0.0).powf(2.2),
-            SdrCurve::Gamma28 => v.max(0.0).powf(2.8),
-            SdrCurve::Smpte240 => {
-                if v < 0.0913 {
-                    v / 4.0
-                } else {
-                    ((v + 0.1115) / 1.1115).powf(1.0 / 0.45)
-                }
-            }
-            SdrCurve::Log100 => 10f32.powf(2.0 * (v.max(0.0) - 1.0)),
-            SdrCurve::Log316 => 10f32.powf(2.5 * (v.max(0.0) - 1.0)),
-            SdrCurve::Xvycc => bt709(v.abs()).copysign(v),
-            SdrCurve::Bt1361 if v < 0.0 => -bt709(-4.0 * v) / 4.0,
-            SdrCurve::Bt1361 => bt709(v),
-            SdrCurve::Srgb => cpu::srgb_decode(v),
-            SdrCurve::St428 => 52.37 / 48.0 * v.max(0.0).powf(2.6),
-        }
-    }
-
-    /// A value from linear light ([`to_linear`](SdrCurve::to_linear)'s inverse; the log curves' 0 below their
-    /// range).
-    pub fn from_linear(self, l: f32) -> f32 {
-        let bt709 = |l: f32| StepCurve::Bt709.from_linear(l);
-        match self {
-            SdrCurve::Gamma22 => l.max(0.0).powf(1.0 / 2.2),
-            SdrCurve::Gamma28 => l.max(0.0).powf(1.0 / 2.8),
-            SdrCurve::Smpte240 => {
-                if l < 0.0228 {
-                    l * 4.0
-                } else {
-                    1.1115 * l.powf(0.45) - 0.1115
-                }
-            }
-            SdrCurve::Log100 => (1.0 + l.max(0.01).log10() / 2.0).max(0.0),
-            SdrCurve::Log316 => (1.0 + l.max(0.003_162_277_7).log10() / 2.5).max(0.0),
-            SdrCurve::Xvycc => bt709(l.abs()).copysign(l),
-            SdrCurve::Bt1361 if l < 0.0 => -bt709(-4.0 * l) / 4.0,
-            SdrCurve::Bt1361 => bt709(l),
-            SdrCurve::Srgb => cpu::srgb_encode(l),
-            SdrCurve::St428 => (l.max(0.0) * 48.0 / 52.37).powf(1.0 / 2.6),
-        }
-    }
-}
-
-/// A frame's color primaries (H.273's ColourPrimaries): BT.709's (sRGB's), BT.601's 525 and 625 line ones (SMPTE
-/// 170M, BT.470BG), BT.2020's (UHD, HDR), Display P3's (Apple's cameras); (stage 18) and the rest of H.273's, their
-/// white points brought to D65 as they are shown (Bradford's adaptation, as zimg's).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
-pub enum ColorPrimaries {
-    #[default]
-    Bt709,
-    Bt601_525,
-    Bt601_625,
-    Bt2020,
-    DisplayP3,
-    /// (stage 18) H.273's 4: BT.470 System M's (NTSC's of 1953), illuminant C's white.
-    Bt470M,
-    /// (stage 18) 8: generic film's (colour filters of illuminant C).
-    Film,
-    /// (stage 18) 10: CIE 1931 XYZ itself (SMPTE ST 428-1, D-Cinema's X'Y'Z'; ST 2085's): X, Y, Z as R, G, B,
-    /// equal energy's white.
-    Xyz,
-    /// (stage 18) 11: SMPTE RP 431-2's (DCI-P3: Display P3's primaries, D-Cinema's greenish white).
-    DciP3,
-    /// (stage 18) 22: EBU Tech. 3213-E's (JEDEC P22's phosphors).
-    Ebu3213,
-}
-
-impl ColorPrimaries {
-    /// (stage 18) H.273's ColourPrimaries code point's; none for 2 (unspecified) and the reserved ones.
-    pub const fn from_h273(code: u8) -> Option<ColorPrimaries> {
-        Some(match code {
-            1 => ColorPrimaries::Bt709,
-            4 => ColorPrimaries::Bt470M,
-            5 => ColorPrimaries::Bt601_625,
-            // (SMPTE 240M's are SMPTE 170M's)
-            6 | 7 => ColorPrimaries::Bt601_525,
-            8 => ColorPrimaries::Film,
-            9 => ColorPrimaries::Bt2020,
-            10 => ColorPrimaries::Xyz,
-            11 => ColorPrimaries::DciP3,
-            12 => ColorPrimaries::DisplayP3,
-            22 => ColorPrimaries::Ebu3213,
-            _ => return None,
-        })
-    }
-
-    /// Red, green and blue's chromaticities and the white point's (CIE 1931 xy).
-    pub const fn chromaticities(self) -> [(f32, f32); 4] {
-        const D65: (f32, f32) = (0.3127, 0.3290);
-        // (illuminant C)
-        const C: (f32, f32) = (0.310, 0.316);
-        match self {
-            ColorPrimaries::Bt709 => [(0.640, 0.330), (0.300, 0.600), (0.150, 0.060), D65],
-            ColorPrimaries::Bt601_525 => [(0.630, 0.340), (0.310, 0.595), (0.155, 0.070), D65],
-            ColorPrimaries::Bt601_625 => [(0.640, 0.330), (0.290, 0.600), (0.150, 0.060), D65],
-            ColorPrimaries::Bt2020 => [(0.708, 0.292), (0.170, 0.797), (0.131, 0.046), D65],
-            ColorPrimaries::DisplayP3 => [(0.680, 0.320), (0.265, 0.690), (0.150, 0.060), D65],
-            ColorPrimaries::Bt470M => [(0.670, 0.330), (0.210, 0.710), (0.140, 0.080), C],
-            ColorPrimaries::Film => [(0.681, 0.319), (0.243, 0.692), (0.145, 0.049), C],
-            ColorPrimaries::Xyz => [(1.0, 0.0), (0.0, 1.0), (0.0, 0.0), (1.0 / 3.0, 1.0 / 3.0)],
-            ColorPrimaries::DciP3 => [(0.680, 0.320), (0.265, 0.690), (0.150, 0.060), (0.314, 0.351)],
-            ColorPrimaries::Ebu3213 => [(0.630, 0.340), (0.295, 0.605), (0.155, 0.077), D65],
-        }
-    }
-}
-
 /// Where 4:2:0 chroma samples sit relative to luma's: horizontally with the left luma sample of each pair (MPEG-2,
 /// H.264, HEVC's default: "left") or between them ("center": MPEG-1, JPEG); vertically between rows (MPEG-2's) or
 /// with the top one (BT.2020's "top-left", HEVC type 2).
@@ -588,37 +221,6 @@ impl ChromaSiting {
     pub const CENTER: ChromaSiting = ChromaSiting { horizontal_center: true, vertical_top: false };
     /// BT.2020's (type 2): with the top-left luma sample.
     pub const TOP_LEFT: ChromaSiting = ChromaSiting { horizontal_center: false, vertical_top: true };
-}
-
-/// HDR static metadata (SMPTE ST 2086 mastering display + CTA-861.3 content light levels): what a tone mapper aims
-/// at and what an HDR display is told (Vulkan's VkHdrMetadataEXT, Android's HdrStaticInfo). Chromaticities in CIE
-/// 1931 xy, luminances in cd/m²; 0 where unknown.
-#[derive(Clone, Copy, PartialEq, Debug, Default, kompoz_runtime::KotlinProperties)]
-pub struct HdrMetadata {
-    pub red: (f32, f32),
-    pub green: (f32, f32),
-    pub blue: (f32, f32),
-    pub white: (f32, f32),
-    pub max_mastering_luminance: f32,
-    pub min_mastering_luminance: f32,
-    /// MaxCLL: the brightest pixel of the content.
-    pub max_content_light_level: f32,
-    /// MaxFALL: the brightest frame's average.
-    pub max_frame_average_light_level: f32,
-}
-
-impl HdrMetadata {
-    /// The brightest light the content has, as well as it is known: MaxCLL, else the mastering display's peak, else
-    /// `fallback`.
-    pub fn content_peak(&self, fallback: f32) -> f32 {
-        if self.max_content_light_level > 0.0 {
-            self.max_content_light_level
-        } else if self.max_mastering_luminance > 0.0 {
-            self.max_mastering_luminance
-        } else {
-            fallback
-        }
-    }
 }
 
 /// What says how a frame's values are colors (media3's `ColorInfo`, H.273's code points).
@@ -860,125 +462,6 @@ impl VideoColor {
     }
 }
 
-/// One plane of a frame in memory ([`VideoBuffer::Planes`]): where it starts in the data and how far apart its rows
-/// are, in bytes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct PlaneLayout {
-    pub offset: usize,
-    pub stride: usize,
-}
-
-/// One plane of a dmabuf ([`VideoBuffer::DmaBuf`]): its file descriptor (the frame's while it lives: whoever
-/// imports it duplicates it), where the plane starts in it and its rows' pitch, in bytes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct DmaBufPlane {
-    pub fd: i32,
-    pub offset: u64,
-    pub stride: u64,
-}
-
-/// DRM's fourcc codes (drm_fourcc.h) and modifiers a dmabuf's format is said in ([`VideoBuffer::DmaBuf`]).
-pub mod drm {
-    use super::VideoPixelFormat;
-
-    const fn code(s: &[u8; 4]) -> u32 {
-        (s[0] as u32) | (s[1] as u32) << 8 | (s[2] as u32) << 16 | (s[3] as u32) << 24
-    }
-    pub const NV12: u32 = code(b"NV12");
-    pub const P010: u32 = code(b"P010");
-    pub const P012: u32 = code(b"P012");
-    pub const P016: u32 = code(b"P016");
-    pub const YUV420: u32 = code(b"YU12");
-    pub const ARGB8888: u32 = code(b"AR24");
-    pub const XRGB8888: u32 = code(b"XR24");
-    pub const ABGR8888: u32 = code(b"AB24");
-    pub const XBGR8888: u32 = code(b"XB24");
-    pub const ABGR2101010: u32 = code(b"AB30");
-    /// The linear (untiled) modifier.
-    pub const MOD_LINEAR: u64 = 0;
-    /// No modifier said (the driver's own layout: not one an importer can be told).
-    pub const MOD_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
-
-    /// The fourcc of a pixel format, if a dmabuf can be in it.
-    pub fn of(format: VideoPixelFormat) -> Option<u32> {
-        Some(match format {
-            VideoPixelFormat::Nv12 => NV12,
-            VideoPixelFormat::P010 => P010,
-            VideoPixelFormat::P012 => P012,
-            VideoPixelFormat::P016 => P016,
-            VideoPixelFormat::I420 => YUV420,
-            VideoPixelFormat::Bgra8 => ARGB8888,
-            VideoPixelFormat::Rgba8 => ABGR8888,
-            VideoPixelFormat::Rgb10a2 => ABGR2101010,
-            // (software decoders' layouts: never dmabufs here)
-            _ => return None,
-        })
-    }
-
-    /// Whether a dmabuf of fourcc `code` holds pixels of `format`.
-    pub fn fits(code: u32, format: VideoPixelFormat) -> bool {
-        matches!(
-            (code, format),
-            (NV12, VideoPixelFormat::Nv12)
-                | (P010, VideoPixelFormat::P010)
-                | (P012, VideoPixelFormat::P012)
-                | (P016, VideoPixelFormat::P016)
-                | (YUV420, VideoPixelFormat::I420)
-                | (ARGB8888 | XRGB8888, VideoPixelFormat::Bgra8)
-                | (ABGR8888 | XBGR8888, VideoPixelFormat::Rgba8)
-                | (ABGR2101010, VideoPixelFormat::Rgb10a2)
-        )
-    }
-}
-
-/// A platform object a frame's buffer is (an `AHardwareBuffer *`, an `IOSurfaceRef`, a `CVPixelBufferRef`, a
-/// shared D3D11 texture's NT `HANDLE`), referenced by the frame for as long as it lives (its `release` lets go of
-/// it).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct NativeHandle(pub usize);
-
-/// Bytes a frame's planes are in, in the app's memory: owned (a `Vec<u8>`), or the decoder's own buffer mapped (let
-/// go of — unmapped, given back — when dropped), read where they are.
-pub type PlaneBytes = Box<dyn AsRef<[u8]> + Send + Sync>;
-
-/// The memory a frame's pixels are in.
-pub enum VideoBuffer {
-    /// In the app's memory (a software decoder's): `data`, its planes as `planes` say. Uploaded plane by plane and
-    /// converted on the GPU (the upload the one copy: no conversion, nor a copy of its own, on the CPU).
-    Planes { data: PlaneBytes, planes: Vec<PlaneLayout> },
-    /// Linux's: a dmabuf (VA-API's, NVDEC's, V4L2's through GStreamer's `memory:DMABuf`), its DRM format (fourcc)
-    /// and modifier, a plane each (one descriptor for all of them, or one each).
-    DmaBuf { planes: Vec<DmaBufPlane>, fourcc: u32, modifier: u64 },
-    /// Android's `AHardwareBuffer *` (an `AImage`'s), and the fence (a sync file) the decoder signals when it is
-    /// written, if it gave one.
-    AndroidHardwareBuffer { buffer: NativeHandle, fence: Option<i32> },
-    /// Windows': a shared D3D11 texture's NT handle (`D3D11_RESOURCE_MISC_SHARED_NTHANDLE`), the frame written and
-    /// flushed before it is handed over.
-    D3D11Texture { handle: NativeHandle },
-    /// Apple's: an `IOSurfaceRef` (a `CVPixelBuffer`'s, Metal-compatible).
-    IoSurface { surface: NativeHandle },
-    /// The web's: a page's element (a `<video>`) by its handle in the web glue's table (kompoz-web), copied on the
-    /// GPU (WebGPU's `copyExternalImageToTexture`).
-    Web { source: u32 },
-}
-
-impl fmt::Debug for VideoBuffer {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            VideoBuffer::Planes { data, planes } => {
-                write!(f, "Planes({} bytes, {planes:?})", (**data).as_ref().len())
-            }
-            VideoBuffer::DmaBuf { planes, fourcc, modifier } => {
-                write!(f, "DmaBuf({planes:?}, {fourcc:#x}, {modifier:#x})")
-            }
-            VideoBuffer::AndroidHardwareBuffer { buffer, fence } => write!(f, "AHardwareBuffer({buffer:?}, {fence:?})"),
-            VideoBuffer::D3D11Texture { handle } => write!(f, "D3D11Texture({handle:?})"),
-            VideoBuffer::IoSurface { surface } => write!(f, "IoSurface({surface:?})"),
-            VideoBuffer::Web { source } => write!(f, "Web({source})"),
-        }
-    }
-}
-
 /// A decoded frame (see the module's documentation): `width` × `height` coded (plane 0's samples), shown as
 /// `visible` of it says, turned by `quarter_turns` (clockwise) and mirrored (left to right, before turning) if
 /// `mirrored` (the stream's orientation), at `display_size` (pixel aspect ratio applied, turned).
@@ -1134,61 +617,6 @@ impl PartialEq for GpuVideoFrame {
 
 /// A shared frame.
 pub type SharedVideoFrame = Arc<GpuVideoFrame>;
-
-/// What the GPU that draws video can take of decoders' buffers where they are, said by the renderer once its device
-/// is made: what the platform's engines ask their decoders for (Linux: dmabufs of these DRM formats and modifiers,
-/// from decoders on that DRM render node). Empty until a renderer says (headless, or before the first window): the
-/// engines then ask for frames in memory.
-#[derive(Clone, Default, Debug, PartialEq, Eq)]
-pub struct VideoImports {
-    /// (DRM fourcc, modifier) pairs.
-    pub dmabuf_formats: Vec<(u32, u64)>,
-    /// The GPU's DRM render node (major, minor).
-    pub drm_render_node: Option<(i64, i64)>,
-    /// The GPU's adapter LUID (Windows: a decoder's Direct3D 11 device on that adapter shares its textures with
-    /// it), where the renderer imports shared Direct3D 11 textures.
-    pub d3d11_adapter_luid: Option<[u8; 8]>,
-    /// The renderer imports Android's hardware buffers (a decoder's, through an ImageReader).
-    pub android_hardware_buffers: bool,
-}
-
-static IMPORT_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Says that a renderer couldn't import a decoder's buffer it was handed (its format, or the driver): the engines
-/// then give frames another way (Android's: drawn into memory), for good.
-pub fn report_import_failure() {
-    IMPORT_FAILED.store(true, std::sync::atomic::Ordering::Release);
-}
-
-/// Whether a renderer couldn't import a decoder's buffer (see [`report_import_failure`]).
-pub fn import_failed() -> bool {
-    IMPORT_FAILED.load(std::sync::atomic::Ordering::Acquire)
-}
-
-static HDR_OUTPUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Says whether the window's last frame was shown in HDR (the render thread's, as it presents).
-pub fn report_hdr_output(on: bool) {
-    HDR_OUTPUT.store(on, std::sync::atomic::Ordering::Release);
-}
-
-/// Whether the window's last frame was shown in HDR: an HDR video showing on an HDR display, the swapchain or canvas
-/// in an HDR color space (see [`report_hdr_output`]).
-pub fn hdr_output_shown() -> bool {
-    HDR_OUTPUT.load(std::sync::atomic::Ordering::Acquire)
-}
-
-static IMPORTS: std::sync::RwLock<Option<VideoImports>> = std::sync::RwLock::new(None);
-
-/// Says what the GPU drawing video imports (the renderer's, when its device is made).
-pub fn set_video_imports(imports: VideoImports) {
-    *IMPORTS.write().unwrap_or_else(|e| e.into_inner()) = Some(imports);
-}
-
-/// What the GPU drawing video imports, as its renderer said (empty before).
-pub fn video_imports() -> VideoImports {
-    IMPORTS.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
-}
 
 #[cfg(test)]
 mod tests {

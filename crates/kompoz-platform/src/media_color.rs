@@ -5,8 +5,8 @@
 //! clear error), and the HDR10+ metadata of each frame read from the file's own samples where the platform's
 //! decoder doesn't hand it over.
 
-use kompoz_graphics::video::container::{self, ByteSource, ContainerColor};
-use kompoz_graphics::video::{ColorPrimaries, ColorTransfer, GpuVideoFrame, Hdr10PlusIndex, YCbCrMatrix};
+use kompoz_video::container::{self, ByteSource, ContainerColor};
+use kompoz_video::{ColorPrimaries, ColorTransfer, GpuVideoFrame, Hdr10PlusIndex, YCbCrMatrix};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -112,7 +112,7 @@ impl MediaColor {
     /// frame its own, whatever its transfer; none for a frame without. Waits (a second at most) for the index's
     /// thread the first time (it lists the clusters, then walks their blocks as the times asked for come).
     #[allow(dead_code)]
-    pub fn beside(&self, pts_us: i64) -> Option<kompoz_graphics::video::DynamicHdr> {
+    pub fn beside(&self, pts_us: i64) -> Option<kompoz_video::DynamicHdr> {
         if !self.container.hdr10plus {
             return None;
         }
@@ -125,7 +125,7 @@ impl MediaColor {
 
     /// The HDR10+ metadata of the frame at `pts_us`, if the file has it (and its index is made).
     #[allow(dead_code)]
-    pub fn dynamic_at(&self, pts_us: i64) -> Option<kompoz_graphics::video::DynamicHdr> {
+    pub fn dynamic_at(&self, pts_us: i64) -> Option<kompoz_video::DynamicHdr> {
         self.index.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|i| i.at(pts_us))
     }
 }
@@ -148,7 +148,7 @@ mod tests {
         assert!(p5.refused.as_deref().is_some_and(|w| w.contains("Dolby Vision profile 5")), "{p5:?}");
         assert!(MediaColor::of_uri(&fixture("dv-p5.mp4"), true, |_| true).refused.is_none());
         let log = MediaColor::of_uri(&fixture("log.mkv"), false, |_| true);
-        assert_eq!(log.container.log, Some(kompoz_graphics::video::LogCurve::SLog3));
+        assert_eq!(log.container.log, Some(kompoz_video::LogCurve::SLog3));
         assert!(MediaColor::of_uri("https://example.invalid/a.mp4", false, |_| true).is_empty());
         let plus = MediaColor::of_uri(&fixture("hdr10plus.mp4"), false, |_| true);
         let start = std::time::Instant::now();

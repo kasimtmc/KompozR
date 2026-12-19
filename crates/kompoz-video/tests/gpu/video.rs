@@ -6,18 +6,23 @@
 //! with it.
 
 use crate::harness::{Gpu, Pixels};
-use crate::scenes::xywh;
 use kompoz_gpu::device::{ClearColor, Format, IRect, TextureUsage};
 use kompoz_gpu::{HdrEncoding, Renderer, VideoTarget};
 use kompoz_graphics::colorspace::ColorSpaces;
-use kompoz_graphics::video::{
+use kompoz_graphics::{FilterQuality, ImageBitmap, ImageBitmapConfig, Rect};
+use kompoz_ui::graphics_context::GraphicsContext;
+use kompoz_video::VideoBitmap;
+use kompoz_video::{
     ChromaSiting, ColorPrimaries, ColorRange, GpuVideoFrame, HdrMetadata, PlaneLayout, VideoColor, VideoPixelFormat,
     YCbCrMatrix,
 };
-use kompoz_graphics::{FilterQuality, ImageBitmap, ImageBitmapConfig, Rect};
-use kompoz_ui::graphics_context::GraphicsContext;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+/// A rectangle by its corner and size.
+fn xywh(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect::new(x, y, x + w, y + h)
+}
 
 // ---- The model ------------------------------------------------------------------------------------------------------
 
@@ -520,8 +525,8 @@ pub fn hdr_frames_are_encoded_for_the_display(g: &mut Gpu) {
 /// values as they are), made viewable by an input-stage LUT (S-Log3 to SDR BT.709), a creative LUT at the display
 /// stage, and HDR10+'s scene peak replacing MaxCLL in the tone mapping.
 pub fn colour_transforms_and_dynamic_metadata_match_the_model(g: &mut Gpu) {
-    use kompoz_graphics::video::cpu::{SdrTarget, to_rgba};
-    use kompoz_graphics::video::{ColorTransfer, ColorTransform, DynamicHdr, LogCurve, LogView, Lut3d, LutStage};
+    use kompoz_video::cpu::{SdrTarget, to_rgba};
+    use kompoz_video::{ColorTransfer, ColorTransform, DynamicHdr, LogCurve, LogView, Lut3d, LutStage};
     let probes = [(1, 1), (6, 1), (1, 6), (6, 6)];
     let log =
         VideoColor { transfer: ColorTransfer::Log(LogCurve::SLog3), range: ColorRange::Full, ..VideoColor::BT709 };
@@ -574,9 +579,9 @@ pub fn colour_transforms_and_dynamic_metadata_match_the_model(g: &mut Gpu) {
 /// peak for an SDR layer, kept as light for an scRGB one, and tone mapped to the display's headroom for an extended
 /// one (Android 14's extended range).
 pub fn layer_buffers_get_the_frame_as_the_window_draws_it(g: &mut Gpu) {
-    use kompoz_gpu::video_layer::{LayerDraw, LayerScratch, fitted};
-    use kompoz_graphics::video::cpu::{SdrTarget, to_rgba};
-    use kompoz_graphics::video::{ColorTransform, DynamicHdr, Lut3d, LutStage};
+    use kompoz_video::cpu::{SdrTarget, to_rgba};
+    use kompoz_video::layer::{LayerDraw, LayerScratch, fitted};
+    use kompoz_video::{ColorTransform, DynamicHdr, Lut3d, LutStage};
     let mut scratch = LayerScratch::default();
     let usage = TextureUsage::SAMPLED | TextureUsage::RENDER_TARGET;
     // SDR through a display LUT, 8 × 8 fitted into 16 × 8.
@@ -673,7 +678,7 @@ pub fn frames_go_back_once_the_gpu_is_done(g: &mut Gpu) {
         2,
         VideoPixelFormat::Rgba8,
         VideoColor::BT709,
-        kompoz_graphics::video::VideoBuffer::Planes {
+        kompoz_video::VideoBuffer::Planes {
             data: Box::new(vec![255u8; 16]),
             planes: vec![PlaneLayout { offset: 0, stride: 8 }],
         },
@@ -764,7 +769,7 @@ fn close_fd(fd: i32) {
 #[cfg(all(target_os = "linux", not(target_os = "android")))]
 pub fn dmabuf_frames_are_imported(g: &mut Gpu) {
     use kompoz_gpu::device::Device;
-    use kompoz_graphics::video::{DmaBufPlane, VideoBuffer, drm};
+    use kompoz_video::{DmaBufPlane, VideoBuffer, drm};
     // What it says it takes: linear NV12 and P010 at least (every Mesa driver, lavapipe).
     let formats = g.device.dmabuf_formats();
     let name = g.device.device_name();

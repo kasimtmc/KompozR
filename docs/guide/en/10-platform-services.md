@@ -1757,7 +1757,7 @@ names (MP4/MOV boxes, Matroska tags; Apple Log as AVFoundation tags it), the HDR
 scene's peak steers the tone mapping; read from the file's own samples where the platform's decoder doesn't hand it
 over — not on the web, whose browsers give no frame's metadata) and Dolby Vision, played by the platform's Dolby
 Vision decoder, else by its compatible base layer; a profile 5 stream on a device without a Dolby Vision decoder is a
-`VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_graphics::video::container::probe`
+`VideoPlayerError::CodecError` saying so, never a picture in wrong colours. `kompoz_video::container::probe`
 gives an app the same reading of a file (`ContainerColor { log, dolby_vision, hdr10plus }`), to say what a library's
 videos are before they play.
 

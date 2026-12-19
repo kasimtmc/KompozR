@@ -42,6 +42,7 @@ use crate::device::{
     TextureId, TextureUsage, log,
 };
 use ash::vk;
+use kompoz_graphics::external::ExternalImage;
 use std::ffi::CStr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -582,8 +583,8 @@ impl Device for VulkanDevice {
         }
     }
 
-    fn import_video_frame(&mut self, frame: &kompoz_graphics::video::GpuVideoFrame) -> Option<Vec<TextureId>> {
-        self.expect_outside_passes("import_video_frame");
+    fn import_external(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
+        self.expect_outside_passes("import_external");
         self.import_external(frame)
     }
 
@@ -598,7 +599,7 @@ impl Device for VulkanDevice {
     fn set_hdr_output(
         &mut self,
         encoding: Option<crate::device::HdrEncoding>,
-        metadata: Option<kompoz_graphics::video::HdrMetadata>,
+        metadata: Option<kompoz_graphics::colorimetry::HdrMetadata>,
     ) -> bool {
         if self.swapchain.hdr_wanted != encoding && encoding.is_some_and(|e| self.surface_offers(&[e]).is_empty()) {
             return false;

@@ -39,7 +39,6 @@
 #![allow(unsafe_code)]
 
 use crate::linux::sys::Library;
-use kompoz_graphics::video::{DmaBufPlane, PlaneLayout, drm};
 use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
@@ -50,6 +49,7 @@ use kompoz_media_engine::{
     ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PicturePart,
     PlaybackStats, SeekMode, TimedMetadata, TrackType, VideoBuffer, VideoColor, VideoPixelFormat,
 };
+use kompoz_video::{DmaBufPlane, PlaneLayout, drm};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_uint, c_ulong, c_void};
 use std::ops::RangeInclusive;
@@ -2079,7 +2079,7 @@ const GPU_FORMATS: &[(&str, VideoPixelFormat)] = &[
 /// of another GPU's isn't read where it is: some drivers can't read it at all) —, then frames in memory in
 /// [`GPU_FORMATS`].
 fn frame_caps(f: &Functions) -> CString {
-    let imports = kompoz_graphics::video::video_imports();
+    let imports = kompoz_video::video_imports();
     let mut caps = String::new();
     if !imports.dmabuf_formats.is_empty()
         && imports.drm_render_node.is_some()

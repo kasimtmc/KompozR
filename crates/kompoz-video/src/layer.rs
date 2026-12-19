@@ -8,10 +8,11 @@
 //! A [`LayerDrawer`] draws with a renderer of its own; [`VideoLayerRenderer`] keeps one on a thread of its own (a
 //! device is the thread's that made it), for the decoders' threads to hand their frames to.
 
-use crate::device::{self, ClearColor, Device, ExternalTarget, Format, Texture, TextureId, TextureUsage};
-use crate::renderer::{HdrEncoding, Renderer, VideoTarget};
+use crate::GpuVideoFrame;
+use crate::VideoBitmap;
+use kompoz_gpu::device::{self, ClearColor, Device, ExternalTarget, Format, Texture, TextureId, TextureUsage};
+use kompoz_gpu::renderer::{HdrEncoding, Renderer, VideoTarget};
 use kompoz_graphics::colorspace::ColorSpaces;
-use kompoz_graphics::video::GpuVideoFrame;
 use kompoz_graphics::{FilterQuality, ImageBitmap, ImageBitmapConfig, Rect};
 use kompoz_ui::graphics_context::GraphicsContext;
 use std::sync::Arc;

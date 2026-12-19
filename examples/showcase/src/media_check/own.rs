@@ -202,7 +202,7 @@ async fn pictures(base: &str, platform: &Platform, mediacodec: bool) -> Result<(
 /// (the emulator's MediaCodec engine run: its driver misreads the decoders' buffers). There each step's decoder is
 /// held to the engine's log alone (the xtask reads the decoders it names, as it does everywhere).
 fn frames_tell() -> bool {
-    !cfg!(target_os = "android") || kompoz::graphics::video::video_imports().android_hardware_buffers
+    !cfg!(target_os = "android") || kompoz::video::video_imports().android_hardware_buffers
 }
 
 /// Opens `uri` and reads its first frame back: what held it.

@@ -11,11 +11,12 @@ use kompoz_gpu::Renderer;
 use kompoz_gpu::VideoTarget;
 use kompoz_gpu::device::{self, ClearColor, Format, IRect, Surface, Texture, TextureUsage};
 use kompoz_graphics::colorspace::ColorSpaces;
-use kompoz_graphics::video::grading::HDR_LOOK_EXPORT_SIZE;
-use kompoz_graphics::video::{ColorTransfer, ColorTransform, GpuVideoFrame, VideoLook, resolve_with_look};
 use kompoz_graphics::{ImageBitmap, ImageBitmapConfig};
 use kompoz_media_effect::{Affine, FramePlan, OverlayText, VideoEffects};
 use kompoz_media_engine::export::YuvLayout;
+use kompoz_video::VideoBitmap;
+use kompoz_video::grading::HDR_LOOK_EXPORT_SIZE;
+use kompoz_video::{ColorTransfer, ColorTransform, GpuVideoFrame, VideoLook, resolve_with_look};
 use std::sync::Arc;
 
 /// What draws an export's pictures.
@@ -28,7 +29,7 @@ pub struct GpuFrames {
     /// The bitmap the decoded frame is shown in (kept while frames are of its size).
     bitmap: Option<ImageBitmap>,
     /// The last look's table, by the transfer it was made for.
-    lut: Option<(ColorTransfer, Option<VideoLook>, Option<Arc<kompoz_graphics::video::VideoLut>>)>,
+    lut: Option<(ColorTransfer, Option<VideoLook>, Option<Arc<kompoz_video::VideoLut>>)>,
 }
 
 impl GpuFrames {
@@ -44,10 +45,10 @@ impl GpuFrames {
             .ok_or_else(|| format!("no {width} × {height} render target"))?;
         renderer.set_video_target(VideoTarget {
             hdr: hdr.is_some(),
-            sdr_white_nits: kompoz_graphics::video::grading::LOOK_SDR_WHITE,
+            sdr_white_nits: kompoz_video::grading::LOOK_SDR_WHITE,
             // (nothing tone mapped: the encoder takes what the content has)
             peak_nits: 10_000.0,
-            headroom: 10_000.0 / kompoz_graphics::video::grading::LOOK_SDR_WHITE,
+            headroom: 10_000.0 / kompoz_video::grading::LOOK_SDR_WHITE,
             wide_gamut: false,
         });
         Ok(GpuFrames { renderer, target, hdr, text: OverlayText::system(), bitmap: None, lut: None })

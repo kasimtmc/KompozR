@@ -597,7 +597,7 @@ fn difference(w: i32, h: i32, got: &[u8], want: impl Fn(i32, i32) -> [u8; 3]) ->
 /// (AV1's 4:2:2 now and then: tried again).
 pub fn every_layout_shows_as_ffmpeg_converts_it(dir: &Path) {
     common::start_gpu();
-    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-video/tests/video");
     let out = std::env::var_os("KOMPOZ_TEST_PIXFMT_DIR").map(PathBuf::from).unwrap_or_else(|| dir.join("pixfmt"));
     let _ = std::fs::create_dir_all(&out);
     let mut names: Vec<String> = std::fs::read_dir(&videos)

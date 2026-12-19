@@ -237,7 +237,7 @@ impl SessionLink {
     }
 
     /// The HDR10+ carried beside the coded frame at `time` (100 ns units) in the session's file.
-    fn beside(&self, time: i64) -> Option<kompoz_graphics::video::DynamicHdr> {
+    fn beside(&self, time: i64) -> Option<kompoz_video::DynamicHdr> {
         let color = self.color.lock().unwrap_or_else(|e| e.into_inner()).clone();
         color.and_then(|c| c.beside(time / 10))
     }
@@ -1616,7 +1616,7 @@ mod tests {
     /// from KompozR's container index of the session's file — every frame its own (frame 3 none), SDR frames too.
     #[test]
     fn webm_hdr10_plus_reaches_each_frame_beside_media_foundation_s_source() {
-        use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+        use kompoz_video::dynamic::craft::hdr10plus_payload;
         let Some(dir) = std::env::var_os("KOMPOZ_TEST_MF_DIR") else { return };
         let units = ivf_frames(&std::fs::read(std::path::Path::new(&dir).join("yuv440.ivf")).unwrap());
         let ebml = |id: u32, body: &[u8]| {
@@ -1713,7 +1713,7 @@ mod tests {
                 }
             }
             // HDR10+ in the temporal units (a metadata OBU after the temporal delimiter), the stream tagged SDR.
-            use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+            use kompoz_video::dynamic::craft::hdr10plus_payload;
             let plain = ivf_frames(&std::fs::read(dir.join("av1-plain.ivf")).unwrap());
             let crafted: Vec<Vec<u8>> = plain
                 .iter()

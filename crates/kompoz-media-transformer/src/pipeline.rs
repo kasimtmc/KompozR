@@ -7,12 +7,12 @@ use crate::audio::{AudioFormat, AudioProcessor, ChannelMixingMatrix, Resampler, 
 use crate::composition::{Composition, EditedMediaItem, HdrMode};
 use crate::speed::TimeMap;
 use crate::transformer::{ExportException, ExportResult};
-use kompoz_graphics::video::{ColorTransfer, LookHdr, VideoLook};
 use kompoz_media_effect::{Effect, VideoEffects};
 use kompoz_media_engine::export::{
     AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, SinkSettings, VideoDecoder, VideoEncoding, YuvLayout,
 };
 use kompoz_media_engine::time_stretch::TimeStretch;
+use kompoz_video::{ColorTransfer, LookHdr, VideoLook};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -21,7 +21,7 @@ pub trait FrameRenderer {
     fn imports_hardware_buffers(&self) -> bool;
     fn render(
         &mut self,
-        frame: kompoz_graphics::video::GpuVideoFrame,
+        frame: kompoz_video::GpuVideoFrame,
         effects: &VideoEffects,
         look: Option<&VideoLook>,
         t_out_us: i64,
@@ -35,7 +35,7 @@ impl FrameRenderer for crate::gpu::GpuFrames {
     }
     fn render(
         &mut self,
-        frame: kompoz_graphics::video::GpuVideoFrame,
+        frame: kompoz_video::GpuVideoFrame,
         effects: &VideoEffects,
         look: Option<&VideoLook>,
         t_out_us: i64,

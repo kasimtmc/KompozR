@@ -2,7 +2,7 @@
 //! header, VP9's record or frame header, AAC's AudioSpecificConfig, (E-)AC-3's, FLAC's and ALAC's records.
 
 use crate::mp4::{AAC_FREQUENCIES, avc_codecs, hevc_codecs};
-use kompoz_graphics::video::dynamic::{SampleCodec, nal_units, unescape};
+use kompoz_video::dynamic::{SampleCodec, nal_units, unescape};
 
 /// Bits read from the first on, none past the end.
 struct Bits<'a> {

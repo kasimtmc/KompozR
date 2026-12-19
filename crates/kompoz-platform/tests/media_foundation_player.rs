@@ -101,7 +101,7 @@ fn main() {
                             buffer: |f| match f.buffer {
                                 kompoz_media_engine::VideoBuffer::D3D11Texture { .. } => true,
                                 kompoz_media_engine::VideoBuffer::Planes { .. } => {
-                                    let imports = kompoz_graphics::video::video_imports();
+                                    let imports = kompoz_video::video_imports();
                                     println!("  (read back: the renderer's adapter {:?})", imports.d3d11_adapter_luid);
                                     imports.d3d11_adapter_luid.is_none()
                                 }

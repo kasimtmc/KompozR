@@ -7,10 +7,10 @@ use super::ffi::*;
 use super::frames;
 use super::source::Source;
 use crate::android::ndk_media::{self, VideoDecoderChoice};
-use kompoz_graphics::video::container::Seekable;
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::VideoFrame;
 use kompoz_media_engine::software_video::{VideoCodec, decode_frame};
+use kompoz_video::container::Seekable;
 
 /// The frame at `position_ms` of `uri`, none when it can't be decoded: by the device's decoder, else (stage 18) by
 /// KompozR's own (AV1, VP9, VP8 and Theora — a 10-bit AV1 the device's decoder doesn't take, a Theora MediaExtractor
@@ -151,8 +151,7 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
                 let gpu = frames::planes_frame(&image, reader_format, &desc)?;
                 drop(image);
                 // (log footage shown as log; HDR tone mapped to SDR white)
-                let (w, h, rgba) =
-                    kompoz_graphics::video::cpu::to_rgba(&gpu, kompoz_graphics::video::cpu::SdrTarget::default())?;
+                let (w, h, rgba) = kompoz_video::cpu::to_rgba(&gpu, kompoz_video::cpu::SdrTarget::default())?;
                 return Some(VideoFrame::new(w, h, rgba));
             }
             std::thread::sleep(std::time::Duration::from_millis(2));

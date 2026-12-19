@@ -13,7 +13,7 @@
 //! The display's HDR and headroom are the window's, as it last read them ([`set_display`]). Plain computations,
 //! tested on every host.
 
-use kompoz_graphics::video::{
+use kompoz_video::{
     ColorPrimaries, ColorRange, ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, SdrCurve, VideoBuffer,
     VideoColor, VideoPixelFormat, YCbCrMatrix,
 };
@@ -493,7 +493,7 @@ mod tests {
     /// to the display's headroom in extended range on Android 14).
     #[test]
     fn dynamic_hdr_and_transforms_choose_who_makes_the_frame() {
-        use kompoz_graphics::video::{ColorTransform, DynamicHdr, Lut3d, LutStage};
+        use kompoz_video::{ColorTransform, DynamicHdr, Lut3d, LutStage};
         let hdr10 = VideoColor {
             primaries: ColorPrimaries::Bt2020,
             matrix: YCbCrMatrix::Bt2020,

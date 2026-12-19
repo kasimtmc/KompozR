@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
 kompoz-text = { path = "../kompoz-text" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 kompoz-ui = { path = "../kompoz-ui" }

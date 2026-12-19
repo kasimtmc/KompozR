@@ -653,6 +653,7 @@ dependencies = [
  "kompoz-ui",
  "kompoz-unstyled",
  "kompoz-vico",
+ "kompoz-video",
  "kompoz-webview",
  "kompoz-zoomable",
  "trybuild",
@@ -826,13 +827,10 @@ version = "0.3.0"
 dependencies = [
  "ash",
  "block2",
- "kompoz-av1",
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-text",
- "kompoz-theora",
  "kompoz-ui",
- "kompoz-vpx",
  "kompoz-web",
  "libloading",
  "objc2",
@@ -852,11 +850,8 @@ name = "kompoz-graphics"
 version = "0.3.0"
 dependencies = [
  "image-webp",
- "kompoz-av1",
  "kompoz-cpus",
  "kompoz-runtime",
- "kompoz-theora",
- "kompoz-vpx",
  "png",
 ]
 
@@ -1090,6 +1085,7 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
@@ -1102,11 +1098,13 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-media-engine",
  "kompoz-mp3",
  "kompoz-opus",
  "kompoz-runtime",
  "kompoz-theora",
  "kompoz-thread",
+ "kompoz-video",
  "kompoz-vorbis",
  "kompoz-vpx",
  "parking_lot",
@@ -1134,6 +1132,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
@@ -1169,6 +1168,7 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
@@ -1201,6 +1201,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
  "libc",
  "parking_lot",
 ]
@@ -1291,6 +1292,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
  "kompoz-web",
  "kompoz-webview",
  "libc",
@@ -1580,6 +1582,21 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-video"
+version = "0.3.0"
+dependencies = [
+ "kompoz-av1",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-runtime",
+ "kompoz-theora",
+ "kompoz-ui",
+ "kompoz-video",
+ "kompoz-vpx",
+ "kompoz-web",
 ]
 
 [[package]]

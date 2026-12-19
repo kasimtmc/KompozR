@@ -19,8 +19,6 @@ use super::software::{ExtractorSource, SoftVideo};
 use super::source::{Source, SourceReader};
 use crate::android::media3::VideoDescription;
 use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat, VideoDecoderChoice, VideoPath};
-use kompoz_graphics::video::container::Seekable;
-use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
@@ -29,6 +27,8 @@ use kompoz_media_engine::software_video::{CodedFrame, CodedSource, SoftwareVideo
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
 use kompoz_media_engine::time_stretch::TimeStretch;
 use kompoz_media_engine::{ColorTransfer, DynamicHdr, ExtensionRendererMode, LogCurve, MediaTrack, TrackType};
+use kompoz_video::container::Seekable;
+use kompoz_video::dynamic::{SampleCodec, hdr10plus_in_sample};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -674,8 +674,7 @@ impl Player {
             track_format.set_string(c"mime", &mime);
         }
         let ten_bit = ndk_media::high_depth(&format) || forced.is_some_and(|f| f.0.is_hdr());
-        let hardware = kompoz_graphics::video::video_imports().android_hardware_buffers
-            && !kompoz_graphics::video::import_failed();
+        let hardware = kompoz_video::video_imports().android_hardware_buffers && !kompoz_video::import_failed();
         let (reader_format, usage) = if hardware {
             (AIMAGE_FORMAT_PRIVATE, AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE)
         } else if ten_bit && super::super::ndk::api_level() >= 31 {
@@ -695,7 +694,7 @@ impl Player {
         // (stage 17 V9: MP4 and Matroska metadata read as every engine reads them)
         let log = self.source.reader().and_then(|r| {
             let len = r.len().unwrap_or(0);
-            kompoz_graphics::video::container::probe(&mut kompoz_graphics::video::container::Seekable(r, len)).log
+            kompoz_video::container::probe(&mut kompoz_video::container::Seekable(r, len)).log
         });
         let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
         apply_forced(&mut desc, forced, log);
@@ -1855,5 +1854,5 @@ pub(super) fn apply_forced(
 ) {
     desc.high_depth |= forced.is_some_and(|f| f.0.is_hdr());
     // (as every engine does: kompoz-graphics' container colours)
-    kompoz_graphics::video::container::apply_colors(&mut desc.color, forced, log);
+    kompoz_video::container::apply_colors(&mut desc.color, forced, log);
 }

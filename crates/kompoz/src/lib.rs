@@ -122,6 +122,8 @@ pub use kompoz_media_session as media_session;
 pub use kompoz_media_dash as media_dash;
 pub use kompoz_media_hls as media_hls;
 pub use kompoz_media_smoothstreaming as media_smoothstreaming;
+// (stage 20 U4: decoded video frames and their drawing on the GPU, out of the core)
+pub use kompoz_video as video;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per

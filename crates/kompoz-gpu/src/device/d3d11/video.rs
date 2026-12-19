@@ -7,7 +7,7 @@
 use super::D3D11Device;
 use super::texture::DxTexture;
 use crate::device::{Format, TextureId, log};
-use kompoz_graphics::video::{GpuVideoFrame, VideoBuffer, VideoPixelFormat};
+use kompoz_graphics::external::{ExternalBuffer as VideoBuffer, ExternalImage, PlanarFormat as VideoPixelFormat};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device1, ID3D11Texture2D};
 use windows::Win32::Graphics::Dxgi::Common::{
@@ -85,7 +85,7 @@ impl D3D11Device {
 
     /// A video frame's planes as textures: a shared Direct3D 11 texture opened (once for each of its decoder's
     /// buffers, kept while those keep coming).
-    pub(super) fn import_frame(&mut self, frame: &GpuVideoFrame) -> Option<Vec<TextureId>> {
+    pub(super) fn import_frame(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
         let VideoBuffer::D3D11Texture { handle } = &frame.buffer else { return None };
         let key = frame.buffer_id.unwrap_or(handle.0 as u64);
         let shape = (frame.format, frame.width, frame.height);

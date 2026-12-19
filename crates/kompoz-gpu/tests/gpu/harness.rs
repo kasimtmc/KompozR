@@ -250,8 +250,8 @@ macro_rules! passed_on {
         fn copy_texture(&mut self, source: TextureId, region: IRect, destination: TextureId, x: i32, y: i32) {
             self.$($field).+.borrow_mut().copy_texture(source, region, destination, x, y)
         }
-        fn import_video_frame(&mut self, frame: &kompoz_graphics::video::GpuVideoFrame) -> Option<Vec<TextureId>> {
-            self.$($field).+.borrow_mut().import_video_frame(frame)
+        fn import_external(&mut self, frame: &kompoz_graphics::external::ExternalImage<'_>) -> Option<Vec<TextureId>> {
+            self.$($field).+.borrow_mut().import_external(frame)
         }
         fn dmabuf_formats(&self) -> Vec<(u32, u64)> {
             self.$($field).+.borrow().dmabuf_formats()

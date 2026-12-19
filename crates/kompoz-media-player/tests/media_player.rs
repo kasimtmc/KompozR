@@ -19,6 +19,7 @@ use kompoz_runtime::*;
 use kompoz_test::*;
 use kompoz_ui::platform::LocalInspectionMode;
 use kompoz_ui::*;
+use kompoz_video::VideoBitmap;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};

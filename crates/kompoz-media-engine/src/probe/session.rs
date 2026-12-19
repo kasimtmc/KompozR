@@ -9,7 +9,7 @@ use crate::engine::{
 use crate::types::{MediaTrack, TrackType};
 use kompoz_coroutines::sync::Mutex;
 use kompoz_coroutines::with_timeout_or_null;
-use kompoz_graphics::video::{ColorTransfer, VideoColor};
+use kompoz_video::{ColorTransfer, VideoColor};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;

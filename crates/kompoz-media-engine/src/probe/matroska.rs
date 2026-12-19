@@ -7,9 +7,9 @@ use super::language::bcp47;
 use super::{FoundVideo, ProbeOutcome, ProbedAudioTrack, ProbedSubtitleTrack, Samples, finish_video, text};
 use crate::MediaProbe;
 use crate::sound::{Coding, DTS_EXPRESS, MatroskaMap, SoundTrack};
-use kompoz_graphics::video::container::{elements, uint, vint};
-use kompoz_graphics::video::dynamic::{Hdr10Plus, SampleCodec};
-use kompoz_graphics::video::{DolbyVisionConfig, HdrMetadata, LogCurve};
+use kompoz_video::container::{elements, uint, vint};
+use kompoz_video::dynamic::{Hdr10Plus, SampleCodec};
+use kompoz_video::{DolbyVisionConfig, HdrMetadata, LogCurve};
 
 const SEGMENT: u32 = 0x1853_8067;
 const CLUSTER: u32 = 0x1F43_B675;

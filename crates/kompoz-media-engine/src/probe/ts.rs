@@ -6,8 +6,8 @@ use super::input::{Budget, Input};
 use super::{FoundVideo, MediaProbe, ProbeOutcome, ProbedSubtitleTrack, Samples, finish_video, measured_rate};
 use crate::sound::ts::{Kind, Stream, last_times, micros, scan, since};
 use crate::sound::{scan_limit, ts_tracks};
-use kompoz_graphics::video::DolbyVisionConfig;
-use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
+use kompoz_video::DolbyVisionConfig;
+use kompoz_video::dynamic::{SampleCodec, hdr10plus_in_sample};
 
 /// As Android names the container.
 pub const MIME: &str = "video/mp2ts";

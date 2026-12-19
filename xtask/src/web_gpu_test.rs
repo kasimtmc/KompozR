@@ -1,5 +1,6 @@
-//! `cargo xtask web-gpu-test [--firefox|--webkit] [--gpu] [--release] [names…]`: kompoz-gpu's GPU tests
-//! (tests/gpu) in a browser, on WebGPU. The test binary is built for the web (wasm32-unknown-unknown on the web's
+//! `cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] [names…]`: kompoz-gpu's GPU
+//! tests (tests/gpu) in a browser, on WebGPU — or another package's of the same shape (`-p kompoz-video`: its
+//! tests/gpu, on kompoz-gpu's page). The test binary is built for the web (wasm32-unknown-unknown on the web's
 //! pinned nightly, std rebuilt with unwinding, as `cargo check-web`), served with its page (tests/gpu/web:
 //! index.html, runner.js) and the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js) from a server
 //! of our own on 127.0.0.1, and opened in a headless browser: Chrome on SwiftShader's WebGPU (the CPU's, as lavapipe
@@ -42,13 +43,19 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
     let browser = Browser::of(args)?;
     let gpu = args.contains(&"--gpu");
     let release = args.contains(&"--release");
-    let names: Vec<&str> = args.iter().copied().filter(|a| !a.starts_with("--")).collect();
+    let package = args.iter().position(|a| *a == "-p").and_then(|i| args.get(i + 1)).copied();
+    let names: Vec<&str> = args
+        .iter()
+        .enumerate()
+        .filter(|(i, a)| !a.starts_with('-') && !(*i > 0 && args[i - 1] == "-p"))
+        .map(|(_, a)| *a)
+        .collect();
     if let Some(unknown) =
-        args.iter().find(|a| a.starts_with("--") && !["--firefox", "--webkit", "--gpu", "--release"].contains(a))
+        args.iter().find(|a| a.starts_with('-') && !["-p", "--firefox", "--webkit", "--gpu", "--release"].contains(a))
     {
         return Err(format!("web-gpu-test: unknown option {unknown}"));
     }
-    let wasm = build(workspace, release)?;
+    let wasm = build(workspace, package.unwrap_or("kompoz-gpu"), release)?;
     let out = workspace.join("target").join("web-gpu-test");
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
 
@@ -125,7 +132,7 @@ pub(crate) fn web_toolchain() -> String {
 }
 
 /// Builds the test binary for the web; its path.
-fn build(workspace: &Path, release: bool) -> Result<PathBuf, String> {
+fn build(workspace: &Path, package: &str, release: bool) -> Result<PathBuf, String> {
     let toolchain = web_toolchain();
     // (rustup's cargo for the toolchain: not the one running this task, which $CARGO names.)
     let mut cargo = Command::new("cargo");
@@ -134,7 +141,7 @@ fn build(workspace: &Path, release: bool) -> Result<PathBuf, String> {
         .env_remove("RUSTUP_TOOLCHAIN")
         .env_remove("CARGO")
         .arg(format!("+{toolchain}"))
-        .args(["test", "-p", "kompoz-gpu", "--test", "gpu", "--no-run", "--message-format=json-render-diagnostics"])
+        .args(["test", "-p", package, "--test", "gpu", "--no-run", "--message-format=json-render-diagnostics"])
         .args(["--target", "wasm32-unknown-unknown", "-Zbuild-std=std,panic_unwind", "--config"])
         .arg("target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', '-Cllvm-args=-wasm-use-legacy-eh=false']")
         .stdout(Stdio::piped())
@@ -142,7 +149,7 @@ fn build(workspace: &Path, release: bool) -> Result<PathBuf, String> {
     if release {
         cargo.arg("--release");
     }
-    println!("web-gpu-test: building the GPU tests for the web ({toolchain})");
+    println!("web-gpu-test: building {package}'s GPU tests for the web ({toolchain})");
     let mut child = cargo.spawn().map_err(|e| format!("cargo: {e}"))?;
     let stdout = child.stdout.take().ok_or("cargo's output")?;
     let mut wasm = None;

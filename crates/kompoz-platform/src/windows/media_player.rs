@@ -95,7 +95,6 @@ use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoIn
 use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_UI8};
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
 use kompoz_gpu::device::{ExternalTarget, Format as GpuFormat};
-use kompoz_gpu::video_layer::{LayerDraw, VideoLayerRenderer};
 use kompoz_gpu::{HdrEncoding, VideoTarget};
 use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
@@ -108,6 +107,7 @@ use kompoz_media_engine::{
     VideoPixelFormat,
 };
 use kompoz_media_engine::{EqualizerBand, ExtensionRendererMode, MediaTrack, PlaybackStats, SeekMode, TrackType};
+use kompoz_video::layer::{LayerDraw, VideoLayerRenderer};
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::rc::Rc;
@@ -2086,7 +2086,7 @@ impl Shared {
         }
         let device = inner.device.clone()?;
         let hdr = *lock(&self.hdr);
-        let imports = kompoz_graphics::video::video_imports();
+        let imports = kompoz_video::video_imports();
         let shared = device.luid.is_some() && imports.d3d11_adapter_luid == device.luid;
         let shape = (w, h, hdr.is_some(), shared);
         if inner.targets.first().is_none_or(|t| t.shape != shape) {
@@ -3431,7 +3431,7 @@ fn decode_frame_as(
                 .and_then(|path| file_stream(&path).1);
             let buffer = best.GetBufferByIndex(0).ok()?;
             let frame = media_video_tap::frame_of_type(&actual, facts.as_ref(), transfer, &buffer)?;
-            let (fw, fh, rgba) = kompoz_graphics::video::cpu::to_rgba(&frame, Default::default())?;
+            let (fw, fh, rgba) = kompoz_video::cpu::to_rgba(&frame, Default::default())?;
             let (ow, oh, rgba) = turned(rgba, fw as usize, fh as usize, rotation);
             // (made at its display size: its pixels square)
             return Some(VideoFrame { width: ow as i32, height: oh as i32, rgba, pixel_aspect_ratio: 1.0 });
@@ -3607,7 +3607,7 @@ mod tests {
         assert_eq!(own_container_of(&ogg, &none, true, on).is_some(), !engine_reads);
         // (stage 18) an Ogg Media Foundation reads: its Theora KompozR's under PREFER, under ON where Windows' Theora
         // decoder gets the layout wrong (4:2:2, 4:4:4)
-        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-video/tests/video");
         for (name, windows) in [("theora-420", true), ("theora-422", false), ("theora-444", false)] {
             let path = videos.join(format!("{name}.ogv")).display().to_string();
             for (mode, ours) in [

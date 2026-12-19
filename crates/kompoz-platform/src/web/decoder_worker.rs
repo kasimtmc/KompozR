@@ -18,11 +18,11 @@
 //!   [`GpuVideoFrame`] again — its format, size, crop, turn, H.273's colour code points and HDR metadata, its planes'
 //!   offsets and strides; web.js writes the same for WebCodecs' planes.
 
-use kompoz_graphics::video::software::StreamHints;
 use kompoz_media_engine::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, DynamicHdr, GpuVideoFrame, HdrMetadata, PlaneLayout,
     SdrCurve, VideoBuffer, VideoColor, VideoPixelFormat, YCbCrMatrix,
 };
+use kompoz_video::software::StreamHints;
 
 /// A frame of planes described (module docs): what [`encode`](FrameHeader::encode) writes and web.js's
 /// `planesHeader` too.
@@ -325,7 +325,7 @@ mod worker {
     /// What the script is told of a stream opened: its codec string, and the container's H.273 colours where it says
     /// them (`codec<TAB>primaries,transfer,matrix`: WebCodecs' configuration's `colorSpace`, and whether its frames
     /// are copied out as planes — an HDR or wide one whose frames tell no colours of their own).
-    fn codec_reply(codec: Option<&str>, hints: &kompoz_graphics::video::software::StreamHints) -> Vec<u8> {
+    fn codec_reply(codec: Option<&str>, hints: &kompoz_video::software::StreamHints) -> Vec<u8> {
         let mut text = codec.unwrap_or("").to_string();
         if let Some((p, t, m)) = hints.h273 {
             text.push_str(&format!("\t{p},{t},{m}"));
@@ -383,7 +383,7 @@ mod worker {
         decoder: Option<SoftwareVideoDecoder>,
         webcodecs: bool,
         threads: usize,
-        hints: kompoz_graphics::video::software::StreamHints,
+        hints: kompoz_video::software::StreamHints,
         /// The codec string WebCodecs takes for it (none: no browser's WebCodecs decodes it).
         codec: Option<String>,
         to_key: bool,
@@ -452,7 +452,7 @@ mod worker {
     fn decoder_of(
         codec: VideoCodec,
         config: &[u8],
-        hints: kompoz_graphics::video::software::StreamHints,
+        hints: kompoz_video::software::StreamHints,
         threads: usize,
     ) -> Option<SoftwareVideoDecoder> {
         match SoftwareVideoDecoder::new(codec, config, hints, threads) {

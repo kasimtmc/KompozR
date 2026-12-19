@@ -32,11 +32,11 @@
 //!   only from bytes the app holds.
 //! - **An adaptive stream** (HLS, DASH): its segments fed to the worker by the stream player (media_stream).
 
-use kompoz_graphics::video::container::ByteSource;
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::software_video::VideoCodec;
 use kompoz_media_engine::software_video::demux::Container;
 use kompoz_media_engine::software_video::sound::SoundCodec;
+use kompoz_video::container::ByteSource;
 use std::sync::Arc;
 
 /// What a decoder of the browser's showed at a turn.
@@ -277,7 +277,6 @@ mod page {
     use super::{Decoder, SharedBytes, Shown};
     use crate::web::decoder_worker::FrameHeader;
     use crate::web::sys;
-    use kompoz_graphics::video::software::StreamHints;
     use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
     use kompoz_media_engine::software_video::demux::{Demuxed, VideoDemuxer};
     use kompoz_media_engine::software_video::sound::{
@@ -291,6 +290,7 @@ mod page {
         ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, PlaybackStats, SessionListener, TrackType, VideoBuffer,
         VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
     };
+    use kompoz_video::software::StreamHints;
     use std::cell::{Cell, RefCell};
     use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};

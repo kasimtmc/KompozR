@@ -347,7 +347,7 @@ fn add_window(
     #[cfg(not(target_os = "android"))]
     let read_right = true;
     // (What the GPU takes of decoders' buffers where they are: what the platform's video engines ask for.)
-    kompoz_graphics::video::set_video_imports(kompoz_graphics::video::VideoImports {
+    kompoz_graphics::external::set_external_imports(kompoz_graphics::external::ExternalImports {
         dmabuf_formats: renderer.borrow().device().dmabuf_formats(),
         drm_render_node: renderer.borrow().device().drm_render_node(),
         d3d11_adapter_luid: renderer.borrow().device().d3d11_adapter_luid(),
@@ -892,7 +892,7 @@ fn draw_into_window(
     report.acquire_ns = since(acquiring);
     report.show_frame_kept = job.show_frame && swapchain.is_none() && !pixels_shown;
     let hdr = state.hdr.filter(|&e| r.device().hdr_output() == Some(e));
-    kompoz_graphics::video::report_hdr_output(swapchain.is_some() && hdr.is_some_and(HdrEncoding::is_hdr));
+    kompoz_graphics::colorimetry::report_hdr_output(swapchain.is_some() && hdr.is_some_and(HdrEncoding::is_hdr));
     if let Some(target) = swapchain
         && let Some(encoding) = hdr
     {

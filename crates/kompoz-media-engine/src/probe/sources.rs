@@ -4,7 +4,7 @@
 use super::input::Budget;
 use super::{ProbeOutcome, probe_source};
 use crate::http::{MediaHttp, media_http};
-use kompoz_graphics::video::container::{ByteSource, Bytes, local_path};
+use kompoz_video::container::{ByteSource, Bytes, local_path};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

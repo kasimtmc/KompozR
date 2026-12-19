@@ -14,7 +14,7 @@ pub use frames::{Coding, dts_core};
 pub(crate) use matroska::Map as MatroskaMap;
 
 use crate::probe::{self, Budget, Input, ProbedAudioTrack};
-use kompoz_graphics::video::container::ByteSource;
+use kompoz_video::container::ByteSource;
 use matroska::MatroskaSound;
 use ts::TsSound;
 

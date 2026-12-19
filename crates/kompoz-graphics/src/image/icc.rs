@@ -4,7 +4,7 @@
 //! nothing: the picture is taken as sRGB.
 
 use super::colors::{Curve, FileColors, ImageColors};
-use crate::video::grading::{Matrix3, invert, mul};
+use crate::colorimetry::{Matrix3, invert, mul};
 use std::borrow::Cow;
 
 /// CIE XYZ at D50 (ICC's) to linear sRGB, adapted by Bradford's matrix.

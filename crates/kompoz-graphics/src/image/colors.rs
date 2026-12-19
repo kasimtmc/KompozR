@@ -4,10 +4,11 @@
 //! decoded — and what is converted on the CPU where its pixels are read. Only a curve that isn't sRGB's is changed as
 //! the picture is decoded (a table's lookup a byte); an sRGB picture is left alone.
 
+use crate::colorimetry::{
+    ColorPrimaries, ColorTransfer, Matrix3, SdrCurve, apply, eetf, hlg_to_scene, invert, mul, pq_to_nits, rgb_to_xyz,
+    srgb_encode,
+};
 use crate::colorspace::{ColorSpace, ColorSpaces, Rgb, same_space};
-use crate::video::cpu::{eetf, hlg_to_scene, pq_to_nits, srgb_encode};
-use crate::video::grading::{Matrix3, apply, invert, mul, rgb_to_xyz};
-use crate::video::{ColorPrimaries, ColorTransfer, SdrCurve};
 use std::sync::{Mutex, OnceLock};
 
 /// Cones' response to XYZ (Bradford's), which white points are adapted by.
@@ -474,6 +475,21 @@ impl Conversion {
     }
 }
 
+/// (stage 20) An 8-bit pixel of a full-range PQ (`hlg` false) or HLG picture in BT.2020's primaries, peaking at
+/// 1000 cd/m², as a picture's file is shown in sRGB: what kompoz-video's tests compare a video frame's conversion with
+/// (pictures and frames are tone mapped alike).
+#[doc(hidden)]
+pub fn hdr_picture_pixel(hlg: bool, pixel: [usize; 3]) -> Option<[u8; 3]> {
+    let transfer = if hlg { ColorTransfer::Hlg } else { ColorTransfer::Pq };
+    let colors = ImageColors::of(ColorPrimaries::Bt2020.chromaticities());
+    let (conversion, kept) = FileColors::Hdr { transfer, colors, peak: 1000.0, limited: false }.conversion(256);
+    // (none where the conversion kept colours of the picture's own: not a picture shown in sRGB)
+    if kept.is_some() {
+        return None;
+    }
+    conversion.pixel(pixel)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -513,38 +529,6 @@ mod tests {
         for i in 0..20000 {
             let v = i as f32 / 20000.0;
             assert!((t.encode(v) as f32 - 255.0 * srgb_encode(v)).abs() < 0.52);
-        }
-    }
-
-    #[test]
-    fn an_hdr_picture_is_tone_mapped_as_a_videos_frame() {
-        for transfer in [ColorTransfer::Pq, ColorTransfer::Hlg] {
-            let colors = ImageColors::of(ColorPrimaries::Bt2020.chromaticities());
-            let (conversion, kept) = FileColors::Hdr { transfer, colors, peak: 1000.0, limited: false }.conversion(256);
-            assert!(kept.is_none());
-            let pixels = [[0, 0, 0], [100, 100, 100], [148, 148, 148], [190, 60, 30], [40, 200, 90], [255, 255, 255]];
-            for p in pixels {
-                let color = crate::video::VideoColor {
-                    transfer,
-                    primaries: ColorPrimaries::Bt2020,
-                    range: crate::video::ColorRange::Full,
-                    ..crate::video::VideoColor::BT709
-                };
-                let frame = crate::video::GpuVideoFrame::from_planes(
-                    1,
-                    1,
-                    crate::video::VideoPixelFormat::Rgba8,
-                    color,
-                    vec![p[0] as u8, p[1] as u8, p[2] as u8, 255],
-                    vec![crate::video::PlaneLayout { offset: 0, stride: 4 }],
-                );
-                let (_, _, want) = crate::video::cpu::to_rgba(&frame, Default::default()).unwrap();
-                let got = conversion.pixel(p).unwrap();
-                assert!(
-                    got.iter().zip(&want).all(|(a, b)| a.abs_diff(*b) <= 1),
-                    "{transfer:?} {p:?}: {got:?} {want:?}"
-                );
-            }
         }
     }
 

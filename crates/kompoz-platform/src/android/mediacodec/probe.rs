@@ -7,11 +7,11 @@
 use super::source::Source;
 use crate::android::media3::headers_bytes;
 use crate::android::ndk_media::{self, TrackFormat};
-use kompoz_graphics::video::container::{Seekable, local_path};
 use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::MediaProber;
 use kompoz_media_engine::http::{HttpResponse, MediaHttp};
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, completed, lacks, measured_rate, probe_http, probe_source};
+use kompoz_video::container::{Seekable, local_path};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

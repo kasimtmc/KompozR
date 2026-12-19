@@ -1410,6 +1410,7 @@ kompoz-runtime/macros kompozable Iconed rdd crates/kompoz-runtime/tests/macros.r
 * super IdleScope - PrefetchRequestScope
 * kompozable Image rrddddd crates/kompoz-foundation/src/image.rs
 * fn ImageBitmap rrddd crates/kompoz-graphics/src/image/bitmap.rs
+* super ImageBitmap - VideoBitmap
 * kompozable ImageColorPicker rrrddddddddd crates/kompoz-colorpicker/src/picker.rs
 * super ImeNestedScrollConnection - NestedScrollConnection
 * super ImeNestedScrollElement - ModifierNodeElement
@@ -4241,7 +4242,7 @@ kompoz-runtime/macros method copy dddd crates/kompoz-runtime/tests/macros.rs Col
 * fn date_picker_state_of_date rrdddd crates/kompoz-material3/src/date_picker_java_time.rs
 * fn date_range_picker_state_of_dates rrrdddd crates/kompoz-material3/src/date_picker_java_time.rs
 * kompozable day_content_description rrrrr crates/kompoz-material3/src/date_picker.rs
-* method-lambdas decide 2/1:has_decoder:v1 crates/kompoz-graphics/src/video/dynamic.rs DolbyVisionConfig
+* method-lambdas decide 2/1:has_decoder:v1 crates/kompoz-video/src/dynamic.rs DolbyVisionConfig
 * fn decimal_value_formatter ddddd crates/kompoz-vico/src/cartesian/data/formatter.rs
 * method decorator rrrrrdddddddddddd crates/kompoz-material3/src/text_field_defaults.rs OutlinedTextFieldDefaults
 * method decorator rrrrrdddddddddddd crates/kompoz-material3/src/text_field_defaults.rs TextFieldDefaults
@@ -4464,7 +4465,7 @@ kompoz-runtime/macros fn first_word rd crates/kompoz-runtime/tests/macros.rs
 * method-lambdas for_each_reversed 1/0:action:f2 crates/kompoz-material3-adaptive/src/layout/pane_motion.rs PaneScaffoldMotionDataProviderExt
 * method-lambdas for_each_selectable_with_selection 1/0:block:v4 crates/kompoz-foundation/src/text/selection/manager.rs SelectionManager
 * method-lambdas from_fn 1/0:scale_factor:V0 crates/kompoz-ui/src/motion_duration_scale.rs MotionDurationScale
-* method-lambdas from_fn 2/1:f:v1 crates/kompoz-graphics/src/video/grading.rs Lut3d
+* method-lambdas from_fn 2/1:f:v1 crates/kompoz-video/src/grading.rs Lut3d
 * method-lambdas from_palette 4/1:palette:V1,2:tone:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColor
 * method-lambdas from_primaries 7/3:oetf:V1,4:eotf:V1 crates/kompoz-graphics/src/colorspace.rs Rgb
 * method get_color_flow d crates/kompoz-colorpicker/src/controller.rs ColorPickerController

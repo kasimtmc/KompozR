@@ -201,7 +201,7 @@ fn PlayerWhile(slot: Slot, shown: MutableState<bool>) {
 /// (stage 19, a phone's finding) A decoder's frame shown, the video paused (no frame after it), the surface gone and
 /// made again — the page's after picture-in-picture —: the new surface shows the frame, not black until it plays.
 fn a_new_surface_shows_a_paused_videos_frame() {
-    use kompoz_graphics::video::{PlaneLayout, VideoColor, VideoPixelFormat};
+    use kompoz_video::{PlaneLayout, VideoColor, VideoPixelFormat};
     let engine = TestEngine::with_video();
     engine.install();
     let slot: Slot = Rc::default();
@@ -236,7 +236,7 @@ fn a_new_surface_shows_a_paused_videos_frame() {
         core.frame(None);
     }
     // (the decoder's frame: 16 × 9 green pixels, the renderer converting them as it draws)
-    session.publish_video_frame(kompoz_graphics::video::GpuVideoFrame::from_planes(
+    session.publish_video_frame(kompoz_video::GpuVideoFrame::from_planes(
         16,
         9,
         VideoPixelFormat::Rgba8,

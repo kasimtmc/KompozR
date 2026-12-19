@@ -1043,7 +1043,7 @@ mod tests {
     /// tests/video), Windows' Theora decoder taking 4:2:0 alone; none of a page that isn't Theora's.
     #[test]
     fn theora_layouts_are_read_from_the_ogg() {
-        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+        let videos = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-video/tests/video");
         for (name, chroma) in [("theora-420", (1, 1)), ("theora-422", (1, 0)), ("theora-444", (0, 0))] {
             let head = std::fs::read(videos.join(format!("{name}.ogv"))).expect("the fixture");
             let layout = ogg_theora_layout(&head[..head.len().min(4096)]);
