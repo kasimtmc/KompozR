@@ -41,7 +41,7 @@ internal object KompozMediaCodecSupport {
      *  descriptor the caller's to close), or null. */
     @JvmStatic
     fun openContent(uri: ByteArray): LongArray? {
-        val c = KompozContent.context ?: return null
+        val c = KompozRuntime.applicationContext ?: return null
         val text = uri.toString(Charsets.UTF_8)
         return try {
             val afd = c.contentResolver.openAssetFileDescriptor(Uri.parse(text), "r") ?: return null
@@ -219,7 +219,7 @@ internal object KompozMediaCodecSupport {
     @JvmStatic
     @Synchronized
     fun requestFocus(session: Long, mode: Int): Boolean {
-        val c = KompozContent.context ?: return true
+        val c = KompozRuntime.applicationContext ?: return true
         if (mode == 1 || focus.containsKey(session)) return true
         val manager = c.getSystemService(AudioManager::class.java) ?: return true
         val attributes = AudioAttributes.Builder()
@@ -252,7 +252,7 @@ internal object KompozMediaCodecSupport {
     @JvmStatic
     @Synchronized
     fun abandonFocus(session: Long) {
-        val c = KompozContent.context ?: return
+        val c = KompozRuntime.applicationContext ?: return
         val held = focus.remove(session) ?: return
         c.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(held.request)
         if (focus.isEmpty()) {

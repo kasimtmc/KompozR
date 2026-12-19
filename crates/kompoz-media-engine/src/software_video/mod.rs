@@ -205,7 +205,6 @@ fn stream_headers(
     config: &[u8],
     key_frame: &[u8],
 ) -> Option<(StreamLayout, kompoz_video::software::BitstreamColor)> {
-    use kompoz_video::ChromaSiting;
     use kompoz_video::software::BitstreamColor;
     let color = |h273, full_range, chroma_siting| BitstreamColor { h273, full_range, chroma_siting, hdr: None };
     match codec {
@@ -221,10 +220,10 @@ fn stream_headers(
             let info = kompoz_av1::parse_sequence_header(key_frame)
                 .or_else(|_| kompoz_av1::parse_sequence_header(config.get(4..).unwrap_or_default()))
                 .ok()?;
-            let siting = info
-                .color
-                .chroma_siting
-                .map(|s| ChromaSiting { horizontal_center: s.horizontal_center, vertical_top: !s.vertical_center });
+            let siting = info.color.chroma_siting.map(|s| kompoz_video::ChromaSiting {
+                horizontal_center: s.horizontal_center,
+                vertical_top: !s.vertical_center,
+            });
             Some((
                 StreamLayout {
                     bit_depth: info.bit_depth,
@@ -243,7 +242,10 @@ fn stream_headers(
             let decoder = kompoz_theora::TheoraDecoder::new(headers).ok()?;
             let info = decoder.info();
             let chroma_shift = info.pixel_format.chroma_shift();
-            let siting = ChromaSiting { horizontal_center: chroma_shift.0 == 1, vertical_top: chroma_shift.1 != 1 };
+            let siting = kompoz_video::ChromaSiting {
+                horizontal_center: chroma_shift.0 == 1,
+                vertical_top: chroma_shift.1 != 1,
+            };
             Some((
                 StreamLayout { bit_depth: 8, chroma_shift, monochrome: false, rgb: false },
                 color(info.color_space.h273(), false, Some(siting)),

@@ -1485,6 +1485,7 @@ dependencies = [
  "icu_decimal",
  "icu_locale_core",
  "icu_time",
+ "kompoz-graphics",
  "kompoz-macros",
  "libc",
  "parking_lot",

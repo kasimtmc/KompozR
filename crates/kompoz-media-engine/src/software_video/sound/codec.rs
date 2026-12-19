@@ -400,6 +400,7 @@ impl SoundDecoder {
     /// A decoder of `codec` made with `config` (Opus: the `OpusHead` packet; Vorbis: its three headers Xiph-laced;
     /// FLAC: `fLaC` and its metadata blocks; MPEG audio and PCM: nothing), for a stream of `rate` and `channels` as
     /// the container says (what PCM and MPEG audio start from).
+    #[cfg_attr(not(any(feature = "opus", feature = "vorbis", feature = "flac")), allow(unused_variables))]
     pub fn new(codec: SoundCodec, config: &[u8], rate: u32, channels: usize) -> Result<SoundDecoder, SoundError> {
         if !codec.decodes() {
             return Err(format!("{} isn't decoded by this build", codec.mime()));
@@ -439,6 +440,7 @@ impl SoundDecoder {
     /// frames a piece), `config` [`SoundDecoder::new`]'s: each [`decode`](Self::decode) takes a piece and decodes
     /// the frames it completes. FLAC and MPEG audio; the others as [`new`](Self::new) makes them (their packets are
     /// framed).
+    #[cfg_attr(not(any(feature = "flac", feature = "mp3")), allow(unreachable_code))]
     pub fn stream(codec: SoundCodec, config: &[u8], rate: u32, channels: usize) -> Result<SoundDecoder, SoundError> {
         let inner = match codec {
             #[cfg(feature = "flac")]

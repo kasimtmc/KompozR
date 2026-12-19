@@ -11,6 +11,9 @@ workspace = true
 
 [dev-dependencies]
 trybuild = "1"
+# (stage 20) The compile-fail cases see the API index of the packages their build has: kompoz-graphics puts the
+# indexed `copy(alpha = …, …)` there (`tests/ui/positional_collision.rs`).
+kompoz-graphics = { path = "../kompoz-graphics" }
 
 # (stage 15) The system's word without a platform's: Windows' user locale and time zone (its zone's name mapped to an
 # IANA ID by CLDR's table, ICU4X's); Android's system properties (its time zone).

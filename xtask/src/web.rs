@@ -316,14 +316,15 @@ impl WebLibrary {
 }
 
 /// The KompozR libraries with JavaScript of their own among what `app` links on the web: `cargo metadata`'s resolve
-/// (for wasm32-unknown-unknown) walked from the app's package, each package whose manifest names a web module.
+/// (for wasm32-unknown-unknown) walked from the app's package, each package whose manifest names a web module. (Not
+/// `--offline`: the resolve reads every package's manifest, other targets' too, which a web build hasn't fetched;
+/// cargo's own offline setting still holds.)
 pub(crate) fn web_libraries(workspace: &Path, app: &WebApp) -> Result<Vec<WebLibrary>, String> {
     let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     cargo.current_dir(workspace).args([
         "metadata",
         "--format-version",
         "1",
-        "--offline",
         "--filter-platform",
         "wasm32-unknown-unknown",
     ]);

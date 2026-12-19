@@ -55,6 +55,14 @@ object KompozRuntime {
         if (Looper.myLooper() == Looper.getMainLooper()) start(app) else Handler(Looper.getMainLooper()).post { start(app) }
     }
 
+    /**
+     * The application's context once [ensureStarted] ran (null before): what a KompozR library's own Android code
+     * (its Gradle module beside its crate) reaches the app through.
+     */
+    @JvmStatic
+    val applicationContext: Context?
+        get() = KompozContent.context
+
     /** Whether the native side started. */
     @JvmStatic
     fun isStarted(): Boolean = started

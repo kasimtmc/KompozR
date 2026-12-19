@@ -356,12 +356,16 @@ fn render(items: &[Item], words: &Words) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    const LINES: &str = r#"
-    Item { kotlin: "Button", rust: "Button", kind: Kind::Function, krate: "kompoz_material3", module: "button", owner: "", via: "", receiver: Receiver::None, params: &[Param { rust: "on_click", kotlin: "onClick", ty: "impl Fn() + 'static", default: Default::None, vararg: false, lambda: None }], ret: "()", flags: flags::KOMPOZABLE | flags::NAMED },
-    Item { kotlin: "padding", rust: "padding", kind: Kind::Method, krate: "kompoz_foundation", module: "layout::padding", owner: "Modifier", via: "PaddingModifiers", receiver: Receiver::Value, params: &[], ret: "Modifier", flags: 0 },
-    Item { kotlin: "rememberScrollState", rust: "remember_scroll_state", kind: Kind::Function, krate: "kompoz_foundation", module: "scroll", owner: "", via: "", receiver: Receiver::None, params: &[], ret: "ScrollState", flags: flags::KOMPOZABLE | flags::NAMED | flags::REACHABLE },
-    Item { kotlin: "Red", rust: "Red", kind: Kind::Constant, krate: "kompoz_graphics", module: "color", owner: "Color", via: "", receiver: Receiver::None, params: &[], ret: "Color", flags: 0 },
-"#;
+    const LINES: &str = "kompoz-kotlin-index 1
+crate\tkompoz_material3
+item\tButton\tButton\tFunction\tbutton\t\t\tNone\t()\tKOMPOZABLE|NAMED
+param\ton_click\tonClick\timpl Fn() + 'static\tnone\t\t0
+crate\tkompoz_foundation
+item\tpadding\tpadding\tMethod\tlayout::padding\tModifier\tPaddingModifiers\tValue\tModifier\t
+item\trememberScrollState\tremember_scroll_state\tFunction\tscroll\t\t\tNone\tScrollState\tKOMPOZABLE|NAMED|REACHABLE
+crate\tkompoz_graphics
+item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
+";
 
     #[test]
     fn the_index_lines_are_read() {
