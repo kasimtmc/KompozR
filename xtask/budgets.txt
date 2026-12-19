@@ -8,3 +8,5 @@ crates kompoz - 108
 
 # record <what> <value> <how it was measured> — kept for comparison, not checked (see xtask/src/budgets.rs)
 record kompoz-full-crates 185 cargo-tree-e-normal,build-linux-2026-12-20
+record counter-release-stripped-bytes 15935568 linux-x86_64-cargo-build-release-strip-2026-12-20
+record counter-release-build-seconds 186 clean-release-build-j3-load-10-2026-12-20
