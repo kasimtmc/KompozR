@@ -164,7 +164,6 @@ item	Call	Call	Constant	input::key	Key		None	Key
 item	Camera	Camera	Constant	input::key	Key		None	Key	
 item	Cancel	Cancel	Constant	focus::requester	FocusRequester		None	FocusRequester	
 item	CancelTraversal	CancelTraversal	Variant	modifier::node	TraversalDecision		None	TraversalDecision	
-item	Cancelled	Cancelled	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Canvas	canvas_of_image	Function	draw::canvas			None	Canvas<'static>	
 param	image	image	&ImageBitmap	none		0
 item	CapsLock	CapsLock	Constant	input::key	Key		None	Key	
@@ -213,7 +212,6 @@ param	collection	collection	Vec<T>	none		0
 item	ColorPainter	ColorPainter	Function	draw::painter			None	ColorPainter	REACHABLE
 param	color	color	Color	none		0
 item	Comma	Comma	Constant	input::key	Key		None	Key	
-item	Completed	Completed	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	CompositionLocalConsumer	CompositionLocalConsumer	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Configuration	new	Function	configuration	Configuration		None	Configuration	REACHABLE
 item	Configuration	of	Function	configuration	Configuration		None	Configuration	REACHABLE
@@ -261,7 +259,6 @@ item	DEFAULT_LINES	DEFAULT_LINES	Constant	platform	WheelScrollAmount		None	f32	R
 item	DENSITY_DEFAULT	DENSITY_DEFAULT	Constant	configuration	DisplayMetrics		None	i32	REACHABLE
 item	DENSITY_DPI_UNDEFINED	DENSITY_DPI_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	Dark	Dark	Variant	platform	SystemTheme		None	SystemTheme	REACHABLE
-item	DataSync	DataSync	Variant	notifications	ForegroundServiceType		None	ForegroundServiceType	REACHABLE
 item	Date	Date	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Date	Date	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	Date	Date	Variant	semantics::properties	FillableData		None	FillableData	
@@ -274,7 +271,6 @@ item	DecimalSigned	DecimalSigned	Variant	platform	KeyboardType		None	KeyboardTyp
 item	DeepPress	DeepPress	Variant	input::pointer	PointerEventClassification		None	PointerEventClassification	
 item	Default	Default	Variant	activity_window	SystemBarsBehavior		None	SystemBarsBehavior	REACHABLE
 item	Default	Default	Constant	focus::requester	FocusRequester		None	FocusRequester	
-item	Default	Default	Variant	notifications	NotificationImportance		None	NotificationImportance	REACHABLE
 item	Default	Default	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	Default	Default	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Default	Default	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
@@ -386,8 +382,6 @@ item	F7	F7	Constant	input::key	Key		None	Key
 item	F8	F8	Constant	input::key	Key		None	Key	
 item	F9	F9	Constant	input::key	Key		None	Key	
 item	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
-item	FOREGROUND_JOB_CANCEL_ACTION	FOREGROUND_JOB_CANCEL_ACTION	Value	notifications			None	&str	REACHABLE
-item	Failed	Failed	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
 item	Family	Family	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
@@ -462,7 +456,6 @@ item	Help	Help	Constant	input::key	Key		None	Key
 item	Henkan	Henkan	Constant	input::key	Key		None	Key	
 item	Hidden	Hidden	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
 item	HideFromAccessibility	HideFromAccessibility	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
-item	High	High	Variant	notifications	NotificationImportance		None	NotificationImportance	REACHABLE
 item	High	High	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	Hlg	Hlg	Variant	platform	HdrType		None	HdrType	REACHABLE
 item	Home	Home	Constant	input::key	Key		None	Key	
@@ -586,7 +579,6 @@ item	LocalImeController	LocalImeController	Value	platform			None	KompozitionLoca
 item	LocalInputModeManager	LocalInputModeManager	Value	platform			None	KompozitionLocal<InputModeManager>	REACHABLE
 item	LocalInspectionMode	LocalInspectionMode	Value	platform			None	KompozitionLocal<bool>	REACHABLE
 item	LocalLayoutDirection	LocalLayoutDirection	Value	platform			None	KompozitionLocal<LayoutDirection>	REACHABLE
-item	LocalNotificationManager	LocalNotificationManager	Value	notifications			None	KompozitionLocal<NotificationManager>	REACHABLE
 item	LocalPermissions	LocalPermissions	Value	permissions			None	KompozitionLocal<Permissions>	REACHABLE
 item	LocalPinnableContainer	LocalPinnableContainer	Value	layout::pinnable			None	KompozitionLocal<Option<PinnableContainerRef>>	
 item	LocalPlatform	LocalPlatform	Value	platform			None	KompozitionLocal<PlatformHandle>	REACHABLE
@@ -614,7 +606,6 @@ param	content	content	impl Fn(&Rc<dyn LookaheadScope>) + 'static	none		0	Fn	1	&R
 item	LoremIpsum	LoremIpsum	Function	tooling::preview			None	LoremIpsum	REACHABLE
 item	LoremIpsum	new	Function	tooling::preview	LoremIpsum		None	LoremIpsum	REACHABLE
 param	words	words	i32	none		0
-item	Low	Low	Variant	notifications	NotificationImportance		None	NotificationImportance	REACHABLE
 item	M	M	Constant	input::key	Key		None	Key	
 item	MAIN	MAIN	Constant	window::application	WindowId		None	WindowId	REACHABLE
 item	MANAGE_EXTERNAL_STORAGE	MANAGE_EXTERNAL_STORAGE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -665,7 +656,6 @@ item	Meta	Meta	Constant	input::pointer	PointerKeyboardModifiers		None	u32
 item	MetaLeft	MetaLeft	Constant	input::key	Key		None	Key	
 item	MetaRight	MetaRight	Constant	input::key	Key		None	Key	
 item	MicrophoneMute	MicrophoneMute	Constant	input::key	Key		None	Key	
-item	Min	Min	Variant	notifications	NotificationImportance		None	NotificationImportance	REACHABLE
 item	Minus	Minus	Constant	input::key	Key		None	Key	
 item	Modifier	Modifier	Value	modifier			None	Modifier	REACHABLE
 item	ModulateAlpha	ModulateAlpha	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
@@ -742,14 +732,6 @@ param	ongoing	ongoing	bool	rust	false	0
 item	NotificationAction	NotificationAction	Function	notifications			None	NotificationAction	NAMED|REACHABLE
 param	id	id	impl Into<String>	none		0
 param	title	title	impl Into<String>	none		0
-item	NotificationActionHandler	NotificationActionHandler	Function	notifications			None	()	KOMPOZABLE|NAMED|REACHABLE
-param	enabled	enabled	bool	rust	true	0
-param	on_action	onAction	impl Fn(NotificationActionEvent) + 'static	none		0	Fn	1	NotificationActionEvent	()		0	0
-item	NotificationChannel	NotificationChannel	Function	notifications			None	NotificationChannel	NAMED|REACHABLE
-param	id	id	impl Into<String>	none		0
-param	name	name	impl Into<String>	none		0
-param	importance	importance	NotificationImportance	rust	NotificationImportance::Default	0
-param	description	description	String	rust	String::new()	0
 item	NotificationProgress	NotificationProgress	Function	notifications			None	NotificationProgress	NAMED|REACHABLE
 param	progress	progress	i32	none		0
 param	max	max	i32	rust	100	0
@@ -964,7 +946,6 @@ item	Role	Role	Constant	semantics::properties	SemanticsProperties		None	Semantic
 item	RootGroupName	RootGroupName	Value	draw::vector			None	&str	REACHABLE
 item	RotaryInput	RotaryInput	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Rotation	Rotation	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
-item	Running	Running	Variant	notifications	ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	S	S	Constant	input::key	Key		None	Key	
 item	SCREENLAYOUT_LAYOUTDIR_LTR	SCREENLAYOUT_LAYOUTDIR_LTR	Constant	configuration	Configuration		None	i32	REACHABLE
 item	SCREENLAYOUT_LAYOUTDIR_MASK	SCREENLAYOUT_LAYOUTDIR_MASK	Constant	configuration	Configuration		None	i32	REACHABLE
@@ -1047,7 +1028,6 @@ item	Shift	Shift	Constant	input::pointer	PointerKeyboardModifiers		None	u32
 item	ShiftLeft	ShiftLeft	Constant	input::key	Key		None	Key	
 item	ShiftRight	ShiftRight	Constant	input::key	Key		None	Key	
 item	ShortMessage	ShortMessage	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
-item	ShortService	ShortService	Variant	notifications	ForegroundServiceType		None	ForegroundServiceType	REACHABLE
 item	ShowTextSubstitution	ShowTextSubstitution	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<dyn Fn(bool) -> bool>>	
 item	ShowTransientBarsBySwipe	ShowTransientBarsBySwipe	Variant	activity_window	SystemBarsBehavior		None	SystemBarsBehavior	REACHABLE
 item	Shown	Shown	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
@@ -1328,7 +1308,6 @@ param	name	name	&'static str	none		0
 param	merge_policy	mergePolicy	fn(Option<T>, T) -> Option<T>	none		0	Fn	2	Option<T>	T	Option<T>		0	0
 item	action	action	Method	window::tray	TrayRequest		Ref	()	REACHABLE
 param	at	at	Option<IntOffset>	none		0
-item	actionId	action_id	Property	notifications	NotificationActionEvent		Ref	String	REACHABLE
 item	actionOnSingleClick	action_on_single_click	Method	window::tray	TrayRequest		Ref	bool	REACHABLE
 item	activationToken	activation_token	Property	single_instance	SecondInstance		Ref	Option<String>	REACHABLE
 item	activeFocus	active_focus	Method	host	KompozHost		Ref	Rc<FocusOwner>	REACHABLE
@@ -1441,8 +1420,6 @@ item	areAnyPressed	are_any_pressed	Method	input::pointer	PointerButtons		Value	b
 item	areCompatible	are_compatible	Method	layout::subcompose		SubcomposeSlotReusePolicy	Ref	bool	
 param	slot_id	slotId	&SlotKey	none		0
 param	reusable_slot_id	reusableSlotId	&SlotKey	none		0
-item	areNotificationsEnabled	are_notifications_enabled	Method	notifications		PlatformNotifications	Ref	bool	REACHABLE
-item	areNotificationsEnabled	are_notifications_enabled	Method	notifications	NotificationManager		Ref	bool	REACHABLE
 item	areas	areas	Method	display_list		RecordedFrame	Ref	&[Rect]	REACHABLE
 item	areas	areas	Method	display_list	DisplayFrame		Ref	&[Rect]	REACHABLE
 item	areas	areas	Method	display_list	DisplayList		Ref	&[Rect]	REACHABLE
@@ -1604,13 +1581,6 @@ item	cancel	cancel	Method	autofill	AutofillManager		Ref	()	REACHABLE
 item	cancel	cancel	Method	idle	IdleWorkQueue		Ref	()	REACHABLE
 param	owner	owner	usize	none		0
 item	cancel	cancel	Method	layout::subcompose	PausedPrecomposition		Ref	()	
-item	cancel	cancel	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
-param	id	id	i32	none		0
-item	cancel	cancel	Method	notifications	ForegroundJob		Ref	()	REACHABLE
-item	cancel	cancel	Method	notifications	NotificationManager		Ref	()	REACHABLE
-param	id	id	i32	none		0
-item	cancelAll	cancel_all	Method	notifications	NotificationManager		Ref	()	REACHABLE
-item	cancelAllForegroundJobs	cancel_all_foreground_jobs	Function	notifications			None	()	REACHABLE
 item	cancelFocusChange	cancel_focus_change	Method	focus::properties	FocusEnterExitScope		RefMut	()	
 item	canvas	canvas	Method	draw::scope	DrawContext		RefMut	Canvas<'_>	REACHABLE
 item	canvas	canvas	Method	draw::scope	DrawScope		RefMut	Canvas<'_>	REACHABLE
@@ -1632,7 +1602,6 @@ item	changedToDownIgnoreConsumed	changed_to_down_ignore_consumed	Method	input::p
 item	changedToUp	changed_to_up	Method	input::pointer	PointerInputChange		Ref	bool	
 item	changedToUpIgnoreConsumed	changed_to_up_ignore_consumed	Method	input::pointer	PointerInputChange		Ref	bool	
 item	changes	changes	Property	input::pointer	PointerEvent		Ref	Vec<PointerInputChange>	
-item	channels	channels	Method	notifications	RecordingNotifications		Ref	Vec<NotificationChannel>	REACHABLE
 item	characterAt	character_at	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
 param	point	point	Offset	none		0
 item	characterIndex	character_index	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
@@ -1830,12 +1799,8 @@ item	coroutineScope	coroutine_scope	Method	modifier::node_base	ModifierNodeImpl	
 item	coroutineScope	coroutine_scope	Method	platform_text_input	PlatformTextInputSessionScope		Ref	&CoroutineScope	REACHABLE
 item	count	count	Method	tooling::preview		PreviewParameterProvider	Ref	i32	REACHABLE
 item	create	create	Method	modifier		ModifierNodeElement	Ref	Self::Node	REACHABLE
-item	createChannel	create_channel	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
-param	channel	channel	&NotificationChannel	none		0
 item	createConfigurationContext	create_configuration_context	Method	configuration	Context		Ref	Context	REACHABLE
 param	override_configuration	overrideConfiguration	Configuration	none		0
-item	createNotificationChannel	create_notification_channel	Method	notifications	NotificationManager		Ref	()	REACHABLE
-param	channel	channel	NotificationChannel	none		0
 item	createPausedPrecomposition	create_paused_precomposition	Method	layout::subcompose	SubcomposeLayoutState		Ref	PausedPrecomposition	
 param	slot_id	slotId	K	none		0
 param	content	content	impl Fn() + 'static	none		0	Fn	0	()		0	0
@@ -1933,8 +1898,6 @@ item	deliver	deliver	Function	single_instance			None	()	REACHABLE
 param	instance	instance	SecondInstance	none		0
 item	deliver	deliver	Method	single_instance	SecondInstances		Ref	bool	REACHABLE
 param	instance	instance	&SecondInstance	none		0
-item	deliverNotificationAction	deliver_notification_action	Function	notifications			None	()	REACHABLE
-param	event	event	NotificationActionEvent	none		0
 item	density	density	Method	configuration	DisplayMetrics		Ref	f32	REACHABLE
 item	density	density	Method	draw	DrawScope		Ref	Density	REACHABLE
 item	density	density	Method	draw::modifiers	CacheDrawScope		Ref	Density	REACHABLE
@@ -1954,7 +1917,6 @@ item	depth	depth	Method	node::layout_node	LayoutNode		Ref	u32
 item	derivedMediaQuery	derived_media_query	Function	media_query			None	DerivedState<T>	KOMPOZABLE|REACHABLE
 param	query	query	impl Fn(&UiMediaScope) -> T + 'static	none		0	Fn	1	&UiMediaScope	T	UiMediaScope	0	0
 item	describe	describe	Method	layout::subcompose		SlotId	Ref	String	
-item	description	description	Property	notifications	NotificationChannel		Ref	String	REACHABLE
 item	detachNodeBase	detach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
@@ -2570,7 +2532,6 @@ param	end	end	usize	none		0
 item	firstUriOrNull	first_uri_or_null	Method	clipboard	ClipEntry		Ref	Option<String>	REACHABLE
 item	flat	flat	Function	graphics_context	ElevationShadow		None	ElevationShadow	REACHABLE
 param	elevation	elevation	f32	none		0
-item	flush	flush	Method	notifications	ForegroundJobScope		Ref	()	REACHABLE
 item	focusDirectionOf	focus_direction_of	Function	focus			None	Option<FocusDirection>	REACHABLE
 param	event	event	&KeyEvent	none		0
 item	focusProperties	focus_properties	Method	focus::properties	Modifier		Value	Modifier	
@@ -2693,8 +2654,6 @@ item	getText	get_text	Method	platform	ClipboardManager		Ref	Option<AnnotatedStri
 item	getTextLayoutResult	get_text_layout_result	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn(&mut Vec<TextLayoutResult>) -> bool + 'static	none		0	Fn	1	&mut Vec<TextLayoutResult>	bool		0	0
-item	give	give	Method	notifications	NotificationPermissionAnswer		Value	()	REACHABLE
-param	allowed	allowed	bool	none		0
 item	give	give	Method	permissions	PermissionAnswer		Value	()	REACHABLE
 param	statuses	statuses	Vec<PermissionStatus>	none		0
 item	give	give	Method	shell	ShellAnswer		Value	()	REACHABLE
@@ -2802,10 +2761,7 @@ item	icon	icon	Method	input::hover_icon	HoverIconModifierNode		Ref	PointerIcon
 item	icon	icon	Method	window::tray	TrayRequest		Ref	Rc<dyn Painter>	REACHABLE
 item	id	id	Property	input::pointer	PointerInputChange		Ref	PointerId	
 item	id	id	Method	node::layout_node	LayoutNode		Ref	u64	
-item	id	id	Method	notifications	ForegroundJob		Ref	i32	REACHABLE
-item	id	id	Method	notifications	ForegroundJobScope		Ref	i32	REACHABLE
 item	id	id	Property	notifications	NotificationAction		Ref	String	REACHABLE
-item	id	id	Property	notifications	NotificationChannel		Ref	String	REACHABLE
 item	id	id	Method	semantics::node	SemanticsNode		Ref	u64	
 item	id	id	Method	window::application	KompozWindow		Ref	Option<WindowId>	REACHABLE
 item	id	id	Method	window::application	WindowRequest		Ref	WindowId	REACHABLE
@@ -2834,7 +2790,6 @@ param	velocity	velocity	f32	none		0
 item	imeControlEnd	ime_control_end	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	velocity	velocity	f32	none		0
 item	imeControlling	ime_controlling	Method	host	KompozHost		Ref	bool	REACHABLE
-item	importance	importance	Property	notifications	NotificationChannel		Ref	NotificationImportance	REACHABLE
 item	inAppDragStarted	in_app_drag_started	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	drag	drag	&crate::draganddrop::PlatformDragAndDrop	none		0
 item	includeSelfInTraversal	include_self_in_traversal	Method	modifier::node	NodeKind		Value	bool	CONST
@@ -2948,7 +2903,6 @@ param	id	id	&T	none		0
 item	is	is	Method	modifier	dyn AnyElement		Ref	bool	REACHABLE|TURBOFISH
 item	is	is	Method	modifier::node	NodeCx		Ref	bool	TURBOFISH
 item	is1d	is_1d	Method	focus::owner	FocusDirection		Value	bool	
-item	isActive	is_active	Method	notifications	ForegroundJob		Ref	bool	REACHABLE
 item	isAltGraphPressed	is_alt_graph_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isAltPressed	is_alt_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isAltPressed	is_alt_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
@@ -2960,15 +2914,12 @@ item	isAttached	is_attached	Method	modifier::node	NodeHandle		Ref	bool
 item	isAttached	is_attached	Method	modifier::node_base		ModifierNodeBase	Ref	bool	
 item	isAttached	is_attached	Method	modifier::node_base	ModifierNodeImpl		Ref	bool	
 item	isAttached	is_attached	Method	node::layout_node	LayoutNode		Ref	bool	
-item	isAvailable	is_available	Method	notifications	NotificationManager		Ref	bool	REACHABLE
 item	isBackPressed	is_back_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isBetterCandidate	is_better_candidate	Function	focus::search			None	bool	
 param	proposed	proposed	Rect	none		0
 param	current	current	Rect	none		0
 param	focused	focused	Rect	none		0
 param	direction	direction	FocusDirection	none		0
-item	isCancelled	is_cancelled	Method	notifications	ForegroundJob		Ref	bool	REACHABLE
-item	isCancelled	is_cancelled	Method	notifications	ForegroundJobScope		Ref	bool	REACHABLE
 item	isCapsLockOn	is_caps_lock_on	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isCaptured	is_captured	Method	focus	FocusState		Value	bool	REACHABLE
 item	isComplete	is_complete	Method	layout::subcompose	PausedPrecomposition		Ref	bool	
@@ -2981,7 +2932,6 @@ item	isCursorInBounds	is_cursor_in_bounds	Method	input::hover_icon	HoverIconModi
 item	isDataDifferential	is_data_differential	Method	input::velocity	VelocityTracker1D		Ref	bool	
 item	isDeactivated	is_deactivated	Method	node::layout_node	LayoutNode		Ref	bool	
 item	isDeepPress	is_deep_press	Method	input::pointer	PointerEvent		Ref	bool	
-item	isDefault	is_default	Method	notifications	NotificationActionEvent		Ref	bool	REACHABLE
 item	isDelegateOf	is_delegate_of	Method	modifier::node	DelegatableNode		Ref	bool	
 param	cx	cx	&NodeCx	none		0
 item	isDragging	is_dragging	Method	draganddrop	DragAndDropManager		Ref	bool	REACHABLE
@@ -3084,7 +3034,6 @@ param	path	path	&[usize]	none		0
 item	itemCount	item_count	Method	clipboard	ClipEntry		Ref	usize	REACHABLE
 item	items	items	Method	clipboard	ClipEntry		Ref	&[ClipItem]	REACHABLE
 item	iter	iter	Method	layout::subcompose	SlotIdsSet		Ref	impl Iterator<Item = &SlotKey>	
-item	join	join	Method	notifications	ForegroundJob		Ref	ForegroundJobState	REACHABLE|SUSPEND
 item	keepInShownArea	keep_in_shown_area	Function	layout::shown_area			None	IntOffset	
 param	area	area	Option<&dyn ShownArea>	none		0
 param	layout	layout	IntSize	none		0
@@ -3119,12 +3068,6 @@ item	lastKnownPointerPosition	last_known_pointer_position	Method	platform	Window
 item	launch	launch	Method	platform_text_input	PlatformTextInputSessionScope		Ref	Job	NAMED|REACHABLE
 param	start	start	CoroutineStart	rust	CoroutineStart::DEFAULT	0
 param	coroutine	block	impl Future<Output = ()> + 'static	none		0	Future	0	()		1	0
-item	launchForegroundJob	launch_foreground_job	Method	notifications	NotificationManager		Ref	ForegroundJob	NAMED|REACHABLE
-param	id	id	i32	none		0
-param	notification	notification	Notification	none		0
-param	cancel_title	cancelTitle	String	rust	String::new()	0
-param	service_type	serviceType	ForegroundServiceType	rust	ForegroundServiceType::DataSync	0
-param	work	work	impl FnOnce(ForegroundJobScope) -> Fut + 'static	none		0	FnOnce	1	ForegroundJobScope	()	ForegroundJobScope	1	0
 item	launchMultiplePermissionRequest	launch_multiple_permission_request	Method	permissions	MultiplePermissionsState		Ref	()	REACHABLE
 item	launchPermissionRequest	launch_permission_request	Method	permissions	PermissionState		Ref	()	REACHABLE
 item	layerContent	layer_content	Method	graphics_context		GraphicsContext	Ref	LayerContent	REACHABLE
@@ -3412,7 +3355,6 @@ item	moves	moves	Method	display_list	DisplayList		Ref	&[Move]	REACHABLE
 item	name	name	Method	layout::alignment_line	AlignmentLine		Ref	&'static str	
 item	name	name	Method	modifier		AnyElement	Ref	&'static str	REACHABLE
 item	name	name	Method	modifier		ModifierNodeElement	Ref	&'static str	REACHABLE
-item	name	name	Property	notifications	NotificationChannel		Ref	String	REACHABLE
 item	name	name	Method	semantics::configuration	SemanticsPropertyKey		Ref	&'static str	
 item	named	named	Function	layout::ruler	RectRulers		None	RectRulers	
 param	name	name	&str	none		0
@@ -3580,9 +3522,6 @@ item	new	new	Function	modifier::node_base	ModifierNodeImpl		None	ModifierNodeImp
 item	new	new	Function	motion_duration_scale	MotionDurationScale		None	MotionDurationScale	REACHABLE
 param	scale_factor	scaleFactor	f32	none		0
 item	new	new	Function	node::layout_node	LayoutNode		None	Rc<LayoutNode>	
-item	new	new	Function	notifications	NotificationPermissionAnswer		None	NotificationPermissionAnswer	REACHABLE
-param	send	send	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
-item	new	new	Function	notifications	RecordingNotifications		None	RecordingNotifications	REACHABLE
 item	new	new	Function	permissions	FakePermissions		None	FakePermissions	REACHABLE
 item	new	new	Function	permissions	PermissionAnswer		None	PermissionAnswer	REACHABLE
 param	send	send	impl FnOnce(Option<Vec<PermissionStatus>>) + Send + 'static	none		0	FnOnce	1	Option<Vec<PermissionStatus>>	()		0	0
@@ -3679,14 +3618,6 @@ item	noSystemInsets	no_system_insets	Function	platform			None	SystemInsetsHolder
 item	node	node	Method	modifier::node_base		ModifierNodeBase	Ref	&Self	
 item	nodeHandle	node_handle	Method	modifier::node_base		ModifierNodeBase	Ref	Option<NodeHandle>	
 item	notImportantForAccessibility	not_important_for_accessibility	Method	semantics::configuration	SemanticsPropertyKey		Value	Self	CONST
-item	notificationId	notification_id	Property	notifications	NotificationActionEvent		Ref	i32	REACHABLE
-item	notifications	notifications	Method	platform		PlatformCallbacks	Ref	Option<Arc<dyn crate::notifications::PlatformNotifications>>	REACHABLE
-item	notify	notify	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
-param	id	id	i32	none		0
-param	notification	notification	&Notification	none		0
-item	notify	notify	Method	notifications	NotificationManager		Ref	()	REACHABLE
-param	id	id	i32	none		0
-param	notification	notification	Notification	none		0
 item	notifyFocusedRect	notify_focused_rect	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 param	rect	rect	Rect	none		0
 item	notifyFocusedRect	notify_focused_rect	Method	text_input	TextInputSession		Ref	()	REACHABLE
@@ -4430,7 +4361,7 @@ item	request	request	Method	idle	IdleWorkQueue		Ref	()	REACHABLE
 param	owner	owner	usize	none		0
 param	task	task	impl FnMut(&IdleScope) -> bool + 'static	none		0	FnMut	1	&IdleScope	bool	IdleScope	0	0
 item	request	request	Method	permissions		PermissionProvider	Ref	()	REACHABLE
-param	done	done	Box<dyn FnOnce(PermissionStatus)>	none		0	FnOnce	1	PermissionStatus	()		0	0
+param	done	done	Box<dyn FnOnce(PermissionStatus) + Send>	none		0	FnOnce	1	PermissionStatus	()		0	0
 item	request	request	Method	permissions		PlatformPermissions	Ref	()	REACHABLE
 param	permissions	permissions	&[String]	none		0
 param	answer	answer	PermissionAnswer	none		0
@@ -4461,9 +4392,6 @@ item	requestInputMode	request_input_mode	Method	platform	InputModeManager		Ref	b
 param	mode	mode	InputMode	none		0
 item	requestMove	request_move	Method	window::application	WindowRequest		Ref	()	REACHABLE
 param	at	at	Offset	none		0
-item	requestPermission	request_permission	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
-param	answer	answer	NotificationPermissionAnswer	none		0
-item	requestPermission	request_permission	Method	notifications	NotificationManager		Ref	bool	REACHABLE|SUSPEND
 item	requestPermission	request_permission	Method	permissions	Permissions		Ref	PermissionStatus	REACHABLE|SUSPEND
 param	permission	permission	impl Into<String>	none		0
 item	requestRedraw	request_redraw	Method	host	KompozHost		Ref	()	REACHABLE
@@ -4743,8 +4671,6 @@ item	setAmbientShadowColor	set_ambient_shadow_color	Method	draw::graphics_layer	
 param	value	value	Color	none		0
 item	setApplicationControl	set_application_control	Function	window::application			None	()	REACHABLE
 param	control	control	Option<Rc<dyn ApplicationControl>>	none		0
-item	setBackgroundNotificationActionHandler	set_background_notification_action_handler	Function	notifications			None	()	REACHABLE
-param	handler	handler	Option<Arc<dyn Fn(NotificationActionEvent) + Send + Sync>>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	setBitmapRenderer	set_bitmap_renderer	Function	draw::bitmap			None	()	
 param	renderer	renderer	Option<Rc<dyn BitmapRenderer>>	none		0
 item	setBlendMode	set_blend_mode	Method	draw::graphics_layer	GraphicsLayer		Ref	()	
@@ -4806,9 +4732,6 @@ item	setCustomActions	set_custom_actions	Method	semantics::properties	SemanticsC
 param	actions	actions	Vec<CustomAccessibilityAction>	none		0
 item	setDefaultStatus	set_default_status	Method	permissions	FakePermissions		Ref	()	REACHABLE
 param	status	status	PermissionStatus	none		0
-item	setDenied	set_denied	Method	notifications	RecordingNotifications		Ref	()	REACHABLE
-param	denied	denied	bool	none		0
-param	refuses	refuses	bool	none		0
 item	setDensity	set_density	Method	host	KompozHost		Ref	()	REACHABLE
 param	density	density	Density	none		0
 item	setDensity	set_density	Method	node::layout_node	LayoutNode		Ref	()	
@@ -4855,7 +4778,6 @@ item	setImeAction	set_ime_action	Method	semantics::properties	SemanticsConfigura
 param	action	action	ImeAction	none		0
 item	setInPictureInPictureMode	set_in_picture_in_picture_mode	Method	host	KompozHost		Ref	()	REACHABLE
 param	in_picture_in_picture	inPictureInPicture	bool	none		0
-item	setIndeterminate	set_indeterminate	Method	notifications	ForegroundJobScope		Ref	()	REACHABLE
 item	setInputText	set_input_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	text	text	impl Into<AnnotatedString>	none		0
 item	setInputTextSuggestionState	set_input_text_suggestion_state	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
@@ -4919,8 +4841,6 @@ param	owner	owner	u64	none		0
 param	menus	menus	Option<Vec<MenuItem>>	none		0
 item	setMenuBarKeys	set_menu_bar_keys	Method	window::application	WindowRequest		Ref	()	REACHABLE
 param	keys	keys	Option<(Rc<dyn Fn(&KeyEvent) -> bool>, Rc<dyn Fn(&KeyEvent) -> bool>)>	none		0
-item	setMessage	set_message	Method	notifications	ForegroundJobScope		Ref	()	REACHABLE
-param	message	message	impl Into<String>	none		0
 item	setMnc	set_mnc	Method	configuration	Configuration		Ref	()	REACHABLE
 param	value	value	i32	none		0
 item	setNavigation	set_navigation	Method	configuration	Configuration		Ref	()	REACHABLE
@@ -4954,9 +4874,6 @@ item	setPointerInputEventHandler	set_pointer_input_event_handler	Method	input::s
 param	block	block	F	none		0	Fn	1	PointerInputScope	()	PointerInputScope	1	0
 item	setPosition	set_position	Method	window::application	WindowState		Ref	()	REACHABLE
 param	position	position	WindowPosition	none		0
-item	setProgress	set_progress	Method	notifications	ForegroundJobScope		Ref	()	REACHABLE
-param	progress	progress	i32	none		0
-param	max	max	i32	none		0
 item	setProgress	set_progress	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn(f32) -> bool + 'static	none		0	Fn	1	f32	bool		0	0
@@ -5047,8 +4964,6 @@ param	text	text	impl Into<AnnotatedString>	none		0
 item	setTextSubstitutionAction	set_text_substitution_action	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn(AnnotatedString) -> bool + 'static	none		0	Fn	1	AnnotatedString	bool		0	0
-item	setTitle	set_title	Method	notifications	ForegroundJobScope		Ref	()	REACHABLE
-param	title	title	impl Into<String>	none		0
 item	setTo	set_to	Method	configuration	Configuration		Ref	()	REACHABLE
 param	o	o	Configuration	none		0
 item	setToDefaults	set_to_defaults	Method	configuration	Configuration		Ref	()	REACHABLE
@@ -5149,7 +5064,6 @@ param	action	action	impl Fn(bool) -> bool + 'static	none		0	Fn	1	bool	bool		0	0
 item	showTextToolbar	show_text_toolbar	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	rect	rect	Rect	none		0
 param	actions	actions	&TextToolbarActions	none		0
-item	shown	shown	Method	notifications	RecordingNotifications		Ref	std::collections::BTreeMap<i32, Notification>	REACHABLE
 item	shownRoom	shown_room	Function	layout::shown_area			None	IntSize	
 param	area	area	Option<&dyn ShownArea>	none		0
 param	layout	layout	IntSize	none		0
@@ -5178,8 +5092,6 @@ param	sy	sy	f32	none		0
 item	skewRad	skew_rad	Method	draw::canvas	Canvas		RefMut	()	
 param	sx_rad	sxRad	f32	none		0
 param	sy_rad	syRad	f32	none		0
-item	sleep	sleep	Method	notifications	ForegroundJobScope		Ref	bool	REACHABLE
-param	millis	millis	i64	none		0
 item	slotEq	slot_eq	Method	layout::subcompose		SlotId	Ref	bool	
 param	other	other	&dyn SlotId	none		0
 item	slotHash	slot_hash	Method	layout::subcompose		SlotId	Ref	()	
@@ -5199,16 +5111,6 @@ item	startDragAndDropTransfer	start_drag_and_drop_transfer	Method	draganddrop		D
 param	transfer_data	transferData	DragAndDropTransferData	none		0
 param	decoration_size	decorationSize	Size	none		0
 param	draw_drag_decoration	drawDragDecoration	Rc<dyn Fn(&mut DrawScope<'_>)>	none		0	Fn	1	&mut DrawScope<'_>	()	DrawScope	0	0
-item	startForeground	start_foreground	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
-param	id	id	i32	none		0
-param	notification	notification	&Notification	none		0
-param	service_type	serviceType	ForegroundServiceType	none		0
-item	startForegroundJob	start_foreground_job	Method	notifications	NotificationManager		Ref	ForegroundJob	NAMED|REACHABLE
-param	id	id	i32	none		0
-param	notification	notification	Notification	none		0
-param	cancel_title	cancelTitle	String	rust	String::new()	0
-param	service_type	serviceType	ForegroundServiceType	rust	ForegroundServiceType::DataSync	0
-param	work	work	impl FnOnce(&ForegroundJobScope) + Send + 'static	none		0	FnOnce	1	&ForegroundJobScope	()	ForegroundJobScope	0	0
 item	startInput	start_input	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 param	value	value	&TextFieldValue	none		0
 param	ime_options	imeOptions	&ImeOptions	none		0
@@ -5228,7 +5130,6 @@ param	request	request	PlatformTextInputMethodRequest	none		0
 item	startInputWithoutEditor	start_input_without_editor	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 item	startStylusHandwriting	start_stylus_handwriting	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 item	startStylusHandwriting	start_stylus_handwriting	Method	text_input	TextInputService		Ref	()	REACHABLE
-item	state	state	Method	notifications	ForegroundJob		Ref	ForegroundJobState	REACHABLE
 item	state	state	Method	window::application	WindowRequest		Ref	WindowState	REACHABLE
 item	stats	stats	Method	host	KompozHost		Ref	RecompositionStats	REACHABLE
 item	status	status	Method	permissions		PermissionProvider	Ref	PermissionStatus	REACHABLE
@@ -5239,8 +5140,6 @@ item	status	status	Method	permissions	Permissions		Ref	PermissionStatus	REACHABL
 param	permission	permission	&str	none		0
 item	status	status	Method	platform		TextToolbar	Ref	TextToolbarStatus	REACHABLE
 item	statusBars	status_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
-item	stopForeground	stop_foreground	Method	notifications		PlatformNotifications	Ref	()	REACHABLE
-param	id	id	i32	none		0
 item	stopInput	stop_input	Method	text_input		PlatformTextInputService	Ref	()	REACHABLE
 item	stopInput	stop_input	Method	text_input	TextInputService		Ref	()	REACHABLE
 param	session	session	&TextInputSession	none		0
@@ -5324,7 +5223,6 @@ item	take	take	Function	single_instance			None	Vec<SecondInstance>	REACHABLE
 item	takeItems	take_items	Method	window::menu	MenuScope		Ref	Vec<MenuItem>	REACHABLE
 item	takeKeepCheckMismatches	take_keep_check_mismatches	Method	host	KompozHost		Ref	Vec<String>	REACHABLE
 item	takeLayoutCheckMismatches	take_layout_check_mismatches	Method	host	KompozHost		Ref	Vec<String>	REACHABLE
-item	takeLog	take_log	Method	notifications	RecordingNotifications		Ref	Vec<String>	REACHABLE
 item	takeLog	take_log	Method	permissions	FakePermissions		Ref	Vec<String>	REACHABLE
 item	takeMenus	take_menus	Method	window::menu	MenuBarScope		Ref	Vec<MenuItem>	REACHABLE
 item	takeMoves	take_moves	Method	window::application	WindowRequest		Ref	Vec<Offset>	REACHABLE
@@ -5891,7 +5789,6 @@ deref	RecomposeHighlighterNode	DrawModifierNode
 deref	RecomposeHighlighterNode	ModifierNode
 deref	RecordedOutline	Shape
 deref	Recorder	PlatformCallbacks
-deref	RecordingNotifications	PlatformNotifications
 deref	Refresher	RememberObserver
 deref	RootDragAndDropElement	ModifierNodeElement
 deref	RootFocusTargetElement	ModifierNodeElement
@@ -5936,7 +5833,6 @@ deref	TestTagNode	ModifierNode
 deref	TestTagNode	SemanticsModifierNode
 deref	TextEditorState	KtClassOf
 deref	TextToolbar	KtClassOf
-deref	Texts	PlatformNotifications
 deref	TraversableNode	KtClassOf
 deref	UnplacedAwareModifierNode	KtClassOf
 deref	VectorConfig	KtClassOf
@@ -5952,12 +5848,9 @@ deref	WindowNavigationEventDispatcherOwner	NavigationEventDispatcherOwner
 deref	ZIndexElement	ModifierNodeElement
 deref	ZIndexNode	LayoutModifierNode
 deref	ZIndexNode	ModifierNode
-type	ForegroundJobState	ForegroundJobState
-type	ForegroundServiceType	ForegroundServiceType
 type	Manifest.permission	ManifestPermission
 type	Modifier.Node	ModifierNodeBase
 type	Notification.Type	NotificationType
-type	NotificationImportance	NotificationImportance
 type	PermissionStatus	PermissionStatus
 type	UserDirectory	UserDirectory
 type	WindowFullscreen	WindowFullscreen
@@ -6002,7 +5895,6 @@ fn-bounds	layout::modifiers	dyn LayoutIdKey	is	1	T	Any
 fn-bounds	layout::subcompose	SlotKey	is	1	T	Hash + Eq
 fn-bounds	modifier	dyn AnyElement	is	1	T	Any
 fn-bounds	modifier::node	NodeCx	is	1	T	ModifierNode
-fn-bounds	notifications	NotificationManager	launch_foreground_job	1	Fut	Future<Output = ()>
 fn-bounds	draganddrop	DragAndDropEvent	local_state	1	T	Any
 fn-bounds	draganddrop	DragAndDropTransferData	local_state	1	T	Any
 fn-bounds	layout::composables		measure_policy	1	F	Fn(&MeasureScope, &[&dyn Measurable], Constraints) -> MeasureResult
@@ -6030,7 +5922,6 @@ fn-bounds	input::suspending	AwaitPointerEventScope	with_timeout	3	T		F	FnOnce(Aw
 fn-bounds	input::suspending	AwaitPointerEventScope	with_timeout_or_null	3	T		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = T>
 alias	ApproachIntrinsicMeasureScope	ApproachMeasureScope
 alias	ApproachMeasureBlock	Rc<dyn Fn(&ApproachMeasureScope, &dyn Measurable, Constraints) -> MeasureResult>
-alias	BackgroundNotificationActionHandler	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>
 alias	BoundsProvider	Rc<dyn Fn() -> Option<Rect>>
 alias	DrawDragDecoration	Rc<dyn Fn(&mut DrawScope<'_>)>
 alias	FocusChangeCallback	Rc<dyn Fn(FocusState, FocusState)>
@@ -6054,7 +5945,6 @@ base	ModifierNodeBase	ModifierNodeBase	0		1	modifier_node_impl	0	0
 param-bounds	Composed	1	1	BackHandlerCompat
 param-bounds	DelegatedNode	1	1	ModifierNode
 param-bounds	NodeCell	1	1	ModifierNode
-thread-safe	PlatformNotifications
 thread-safe	PlatformPermissions
 thread-safe	UserDirsBackend
 supertraits-only	PlatformTextInputModifierNode
@@ -6080,7 +5970,6 @@ package	AwaitPointerEvent
 package	AwaitPointerEventScope
 package	BackEventCompat
 package	BackHandler
-package	BackgroundNotificationActionHandler
 package	BeyondBoundsDirection
 package	BeyondBoundsLayout
 package	BeyondBoundsScope
@@ -6163,7 +6052,6 @@ package	DrawScope
 package	DrawTransform
 package	DrawWithContentModifier
 package	ElevationShadow
-package	FOREGROUND_JOB_CANCEL_ACTION
 package	FakePermissions
 package	FillableData
 package	FirstBaseline
@@ -6186,10 +6074,6 @@ package	FocusState
 package	FocusTargetModifierNode
 package	FocusTargetNode
 package	Focusability
-package	ForegroundJob
-package	ForegroundJobScope
-package	ForegroundJobState
-package	ForegroundServiceType
 package	FrameRate
 package	FrameRateCategory
 package	FrameRateNode
@@ -6290,7 +6174,6 @@ package	LocalImeController
 package	LocalInputModeManager
 package	LocalInspectionMode
 package	LocalLayoutDirection
-package	LocalNotificationManager
 package	LocalPermissions
 package	LocalPinnableContainer
 package	LocalPlatform
@@ -6359,12 +6242,6 @@ package	NodeKind
 package	NodeRecording
 package	Notification
 package	NotificationAction
-package	NotificationActionEvent
-package	NotificationActionHandler
-package	NotificationChannel
-package	NotificationImportance
-package	NotificationManager
-package	NotificationPermissionAnswer
 package	NotificationProgress
 package	ObserverModifierNode
 package	OnGloballyPositionedNode
@@ -6400,7 +6277,6 @@ package	PlatformCallbacks
 package	PlatformDragAndDrop
 package	PlatformHandle
 package	PlatformImeOptions
-package	PlatformNotifications
 package	PlatformPermissions
 package	PlatformTextInputInterceptor
 package	PlatformTextInputMethodRequest
@@ -6440,7 +6316,6 @@ package	ProgressBarRangeInfo
 package	RadioButtonItem
 package	RecomposeHighlighterNode
 package	RecordedFrame
-package	RecordingNotifications
 package	RectRulers
 package	RegistrationHandle
 package	RelativeLayoutBounds
@@ -6615,7 +6490,6 @@ package	approachLookaheadMeasure
 package	approachMeasure
 package	areAnyPressed
 package	areCompatible
-package	areNotificationsEnabled
 package	areas
 package	asAny
 package	asApproachLayout
@@ -6685,8 +6559,6 @@ package	canControlIme
 package	canFocus
 package	canRequest
 package	cancel
-package	cancelAll
-package	cancelAllForegroundJobs
 package	cancelFocusChange
 package	canvas
 package	captureFocus
@@ -6698,7 +6570,6 @@ package	changedToDown
 package	changedToDownIgnoreConsumed
 package	changedToUp
 package	changedToUpIgnoreConsumed
-package	channels
 package	characterAt
 package	characterIndex
 package	children
@@ -6765,9 +6636,7 @@ package	coroutineScope
 package	count
 package	covered
 package	create
-package	createChannel
 package	createConfigurationContext
-package	createNotificationChannel
 package	createPausedPrecomposition
 package	createPausedPrecompositionShared
 package	current
@@ -6799,8 +6668,6 @@ package	delegate
 package	delegateNode
 package	deleteSurroundingTextInCodePoints
 package	deliver
-package	deliverNotificationAction
-package	denied
 package	density
 package	densityDpi
 package	depth
@@ -6922,7 +6789,6 @@ package	findRootCoordinates
 package	finishComposingText
 package	firstRect
 package	firstUriOrNull
-package	flush
 package	focusDirectionOf
 package	focusProperties
 package	focusRect
@@ -7034,7 +6900,6 @@ package	imeControlling
 package	inAppDragStarted
 package	inPictureInPictureMode
 package	includeSelfInTraversal
-package	indeterminate
 package	index
 package	indexForKey
 package	indexOfFirstPressed
@@ -7070,14 +6935,11 @@ package	invalidateSemantics
 package	invisibleToUser
 package	is
 package	is1d
-package	isActive
 package	isAltGraphPressed
 package	isAltPressed
 package	isAttached
-package	isAvailable
 package	isBackPressed
 package	isBetterCandidate
-package	isCancelled
 package	isCapsLockOn
 package	isCaptured
 package	isComplete
@@ -7089,7 +6951,6 @@ package	isCursorInBounds
 package	isDataDifferential
 package	isDeactivated
 package	isDeepPress
-package	isDefault
 package	isDelegateOf
 package	isDragging
 package	isDraggingAndDropping
@@ -7165,7 +7026,6 @@ package	itemAt
 package	itemCount
 package	items
 package	iter
-package	join
 package	keepCheck
 package	keepInShownArea
 package	keepNodes
@@ -7181,7 +7041,6 @@ package	keyboardModifiers
 package	languageTag
 package	lastKnownPointerPosition
 package	launch
-package	launchForegroundJob
 package	launchMultiplePermissionRequest
 package	launchPermissionRequest
 package	layerContent
@@ -7260,7 +7119,6 @@ package	menuBarVersion
 package	merge
 package	mergeChild
 package	mergingEnabled
-package	message
 package	messageWithProgress
 package	mimeTypeCount
 package	mimeTypes
@@ -7296,8 +7154,6 @@ package	noSystemInsets
 package	node
 package	nodeHandle
 package	notImportantForAccessibility
-package	notifications
-package	notify
 package	notifyFocusedRect
 package	observeReads
 package	observesRemeasure
@@ -7655,7 +7511,6 @@ package	setAllowMoves
 package	setAlpha
 package	setAmbientShadowColor
 package	setApplicationControl
-package	setBackgroundNotificationActionHandler
 package	setBitmapRenderer
 package	setBlendMode
 package	setCallbacks
@@ -7681,7 +7536,6 @@ package	setContentType
 package	setCovered
 package	setCustomActions
 package	setDefaultStatus
-package	setDenied
 package	setDensity
 package	setDensityDpi
 package	setDynamicTonalPalette
@@ -7702,7 +7556,6 @@ package	setHorizontalScrollAxisRange
 package	setIcon
 package	setImeAction
 package	setInPictureInPictureMode
-package	setIndeterminate
 package	setInputText
 package	setInputTextSuggestionState
 package	setInterceptOutOfBoundsChildEvents
@@ -7732,7 +7585,6 @@ package	setMeasurePolicy
 package	setMediaInfo
 package	setMenuBar
 package	setMenuBarKeys
-package	setMessage
 package	setMnc
 package	setNavigation
 package	setNavigationHidden
@@ -7789,7 +7641,6 @@ package	setTextCompositionRange
 package	setTextSelectionRange
 package	setTextSubstitution
 package	setTextSubstitutionAction
-package	setTitle
 package	setTo
 package	setToDefaults
 package	setToggleableState
@@ -7831,14 +7682,12 @@ package	showMenu
 package	showSoftwareKeyboard
 package	showTextSubstitution
 package	showTextToolbar
-package	shown
 package	shownRoom
 package	sideEffect
 package	singleInstanceClaim
 package	size
 package	skew
 package	skewRad
-package	sleep
 package	slotEq
 package	slotHash
 package	smallestScreenWidthDp
@@ -7846,8 +7695,6 @@ package	sortByGeometryGroupings
 package	spotShadowColor
 package	startDragAndDrop
 package	startDragAndDropTransfer
-package	startForeground
-package	startForegroundJob
 package	startInput
 package	startInputMethod
 package	startInputWithoutEditor
@@ -7856,7 +7703,6 @@ package	state
 package	stateDescription
 package	stats
 package	status
-package	stopForeground
 package	stopInput
 package	stretch
 package	stretchEffect

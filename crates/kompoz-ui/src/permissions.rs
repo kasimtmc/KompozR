@@ -27,7 +27,7 @@
 //! why). The camera's and the notifications' permissions are asked this same way. Elsewhere a desktop app has the
 //! user's own rights: what Android asks for is granted there, but for what the platform asks itself — the camera
 //! (macOS: AVFoundation's authorization: the KompozR library kompoz-camera's [`PermissionProvider`]), the
-//! notifications (macOS, the web: as [`NotificationManager`](crate::notifications::NotificationManager)'s), all files
+//! notifications (macOS, the web: as the KompozR library kompoz-notifications' provider asks), all files
 //! access (macOS: Full Disk Access, its pane of the System Settings). A test sets a [`FakePermissions`]. See
 //! docs/limits.md.
 //!
@@ -216,9 +216,9 @@ pub fn permissions_backend() -> Option<Arc<dyn PlatformPermissions>> {
 pub trait PermissionProvider {
     /// Whether the app holds it.
     fn status(&self) -> PermissionStatus;
-    /// Asks the user (the system's dialog), `done` given the answer on the UI thread; where nothing can be asked, at
-    /// once with [`status`](Self::status)'s.
-    fn request(&self, done: Box<dyn FnOnce(PermissionStatus)>) {
+    /// Asks the user (the system's dialog), `done` given the answer (from any thread: the core waits for it on the
+    /// UI thread); where nothing can be asked, at once with [`status`](Self::status)'s.
+    fn request(&self, done: Box<dyn FnOnce(PermissionStatus) + Send>) {
         done(self.status());
     }
     /// Opens the system's settings where it is changed: whether it could.
@@ -346,14 +346,12 @@ impl fmt::Debug for Permissions {
     }
 }
 
-/// A desktop's (or a host's without a backend) answer for a permission, as a library's provider or the platform's
-/// notifications say, else granted.
+/// A desktop's (or a host's without a backend) answer for a permission, as a library's provider says, else granted.
 enum Desktop {
     /// A library's ([`PermissionProvider`]).
     Provided(Rc<dyn PermissionProvider>),
     /// One that a library decides, which isn't there: unavailable.
     Unprovided,
-    Notifications,
     Granted,
 }
 
@@ -362,8 +360,7 @@ fn desktop_kind(permission: &str) -> Desktop {
         return Desktop::Provided(provider);
     }
     match permission {
-        ManifestPermission::CAMERA => Desktop::Unprovided,
-        ManifestPermission::POST_NOTIFICATIONS => Desktop::Notifications,
+        ManifestPermission::CAMERA | ManifestPermission::POST_NOTIFICATIONS => Desktop::Unprovided,
         _ => Desktop::Granted,
     }
 }
@@ -396,11 +393,6 @@ impl Permissions {
         match desktop_kind(permission) {
             Desktop::Provided(provider) => provider.status(),
             Desktop::Unprovided => PermissionStatus::Unavailable,
-            Desktop::Notifications => match self.platform.get().notifications() {
-                Some(n) if n.are_notifications_enabled() => PermissionStatus::Granted,
-                Some(_) => PermissionStatus::NotDetermined,
-                None => PermissionStatus::Unavailable,
-            },
             Desktop::Granted => PermissionStatus::Granted,
         }
     }
@@ -440,7 +432,7 @@ impl Permissions {
                 };
             }
         }
-        // A desktop's own: a library's (the camera's), the notifications'.
+        // A desktop's own: a library's (the camera's, the notifications').
         for (i, p) in permissions.iter().enumerate() {
             if self.handled(p).is_some() || statuses[i].is_granted() {
                 continue;
@@ -453,13 +445,6 @@ impl Permissions {
                     statuses[i] = answer.wait().await;
                 }
                 Desktop::Unprovided => {}
-                Desktop::Notifications => {
-                    let n = crate::notifications::NotificationManager(self.platform.clone());
-                    if n.is_available() {
-                        let allowed = n.request_permission().await;
-                        statuses[i] = if allowed { PermissionStatus::Granted } else { PermissionStatus::Denied };
-                    }
-                }
                 Desktop::Granted => {}
             }
         }

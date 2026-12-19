@@ -4,27 +4,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
-        <!-- (stage 19) The app's run-time permissions (kompoz-ui's Permissions; the camera's, kompoz-qr's QrScanner's,
-             and the notifications' among them): a transparent activity asking for them (the system's dialogs, all
+        <!-- (stage 19) The app's run-time permissions (kompoz-ui's Permissions; the camera's and the notifications'
+             among them, their libraries' modules declaring them): a transparent activity asking for them (the system's dialogs, all
              files access's settings page), the answers its own. (The app's manifest declares what it asks for.) -->
         <activity
             android:name="dev.kompozr.KompozPermissions$Request"
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- (stage 19) The app's notifications (KompozNotifications): their buttons' broadcasts and the long jobs'
-             foreground service (dataSync;
-             shortService for short ones). The app's own manifest declares the permissions: POST_NOTIFICATIONS, and
-             for long jobs FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC. An app that runs no long job may
-             take the service out of its merged manifest (tools:node="remove"), so that Google Play doesn't ask it
-             about foreground services. -->
-        <receiver
-            android:name="dev.kompozr.KompozNotifications$Receiver"
-            android:exported="false" />
-        <service
-            android:name="dev.kompozr.KompozNotifications$JobService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync|shortService" />
         <!-- (stage 19) Local files opened in other apps (KompozServices.openUri): content:// URIs of the app's own,
              each granted to the app it is opened in. -->
         <provider

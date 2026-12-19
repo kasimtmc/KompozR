@@ -66,8 +66,6 @@ pub fn on_load(vm: Vm, entry: fn() -> AndroidApp, process: Option<fn()>) -> jint
         super::network::load(&env);
         // (stage 19: the app's run-time permissions, the camera's and the notifications' among them: KompozPermissions.)
         super::permissions::load(&env);
-        // (stage 19: the app's notifications and long jobs: KompozNotifications.)
-        super::notifications::load(&env);
         // (The external surfaces: KompozExternalSurface's SurfaceViews, KompozEmbeddedSurface's SurfaceTextures.)
         super::external_surface::load(&env);
         // (stage 20: the KompozR libraries: their register hooks, then each one's natives — its own Kotlin classes

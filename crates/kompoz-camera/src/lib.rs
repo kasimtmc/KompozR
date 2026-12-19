@@ -104,7 +104,7 @@ impl PermissionProvider for CameraPermissionProvider {
     fn status(&self) -> PermissionStatus {
         camera_backend().map_or(PermissionStatus::Unavailable, |c| camera_status(c.permission()))
     }
-    fn request(&self, done: Box<dyn FnOnce(PermissionStatus)>) {
+    fn request(&self, done: Box<dyn FnOnce(PermissionStatus) + Send>) {
         match camera_backend() {
             Some(c) => c.request_permission(Box::new(move |p| done(camera_status(p)))),
             None => done(PermissionStatus::Unavailable),

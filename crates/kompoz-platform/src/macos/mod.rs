@@ -43,7 +43,7 @@ pub use kompoz_platform_sys::macos::exception;
 mod images;
 mod keyboard;
 mod native_layer;
-mod notifications;
+pub(crate) mod notifications;
 mod permissions;
 mod services;
 pub(crate) mod shell;

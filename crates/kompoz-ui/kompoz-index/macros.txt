@@ -202,9 +202,6 @@ kompoz-ui/ui kompozable Leaf rrrd crates/kompoz-ui/tests/ui.rs
 * super NodeCoordinator - PlaceTarget
 * fn Notification rrddddd crates/kompoz-ui/src/window/tray.rs
 * fn NotificationAction rr crates/kompoz-ui/src/notifications.rs
-* kompozable NotificationActionHandler dr crates/kompoz-ui/src/notifications.rs
-* lambdas NotificationActionHandler 2/1:on_action:F1 crates/kompoz-ui/src/notifications.rs
-* fn NotificationChannel rrdd crates/kompoz-ui/src/notifications.rs
 * fn NotificationProgress rdd crates/kompoz-ui/src/notifications.rs
 * super ObserverModifierNode - KtClassOf
 * super OnFirstVisibleElement - ModifierNodeElement
@@ -264,7 +261,6 @@ kompoz-ui/ui kompozable Leaf rrrd crates/kompoz-ui/tests/ui.rs
 * super RecomposeHighlighterNode - ModifierNode
 * super RecordedOutline - Shape
 * super Recorder - PlatformCallbacks
-* super RecordingNotifications - PlatformNotifications
 * super Refresher - RememberObserver
 * kompozable RenderVectorGroup rd crates/kompoz-ui/src/draw/vector.rs
 kompoz-ui/focus kompozable RestorableRow r crates/kompoz-ui/tests/focus.rs
@@ -322,7 +318,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TestTagNode - SemanticsModifierNode
 * super TextEditorState - KtClassOf
 * super TextToolbar - KtClassOf
-* super Texts - PlatformNotifications
 * super TraversableNode - KtClassOf
 * kompozable Tray rddddd crates/kompoz-ui/src/window/tray.rs
 * lambdas Tray 6/3:on_action:F1,5:menu:F1 crates/kompoz-ui/src/window/tray.rs
@@ -424,8 +419,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method-lambdas key_handlers 2/1:accelerators:V0 crates/kompoz-ui/src/window/application.rs WindowRequest
 * method launch dr crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSessionScope
 * method-lambdas launch 2/1:coroutine:A crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSessionScope
-* method launch_foreground_job rrddr crates/kompoz-ui/src/notifications.rs NotificationManager
-* method-lambdas launch_foreground_job 5/4:work:S1 crates/kompoz-ui/src/notifications.rs NotificationManager
 * method layout rrddr crates/kompoz-ui/src/layout/measure.rs MeasureScope
 * method-lambdas layout 1/0:measure:V3 crates/kompoz-ui/src/layout/modifiers.rs Modifier
 * method-lambdas layout 5/4:placement_block:F1 crates/kompoz-ui/src/layout/measure.rs MeasureScope
@@ -441,7 +434,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method-lambdas new 1/0:content:F0 crates/kompoz-ui/src/host.rs KompozHost
 * method-lambdas new 1/0:policy:V1 crates/kompoz-ui/src/infinite_animation_policy.rs InfiniteAnimationPolicy
 * method-lambdas new 1/0:release:F0 crates/kompoz-ui/src/layout/pinnable.rs PinnedHandle
-* method-lambdas new 1/0:send:F1 crates/kompoz-ui/src/notifications.rs NotificationPermissionAnswer
 * method-lambdas new 1/0:send:F1 crates/kompoz-ui/src/permissions.rs PermissionAnswer
 * method-lambdas new 1/0:start:V1 crates/kompoz-ui/src/platform_text_input.rs PlatformTextInputSession
 * method-lambdas new 2/1:action:V0 crates/kompoz-ui/src/semantics/properties.rs CustomAccessibilityAction
@@ -579,8 +571,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * method-lambdas show_text_substitution 2/1:action:V1 crates/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas side_effect 1/0:effect:F0 crates/kompoz-ui/src/modifier/node.rs NodeCx
 * builder size - crates/kompoz-ui/src/draw/scope.rs DrawTransform
-* method start_foreground_job rrddr crates/kompoz-ui/src/notifications.rs NotificationManager
-* method-lambdas start_foreground_job 5/4:work:F1 crates/kompoz-ui/src/notifications.rs NotificationManager
 * method-lambdas start_input 4/2:on_edit_command:F1,3:on_ime_action:F1 crates/kompoz-ui/src/text_input.rs TextInputService
 * method stylus_hover_icon rdd crates/kompoz-ui/src/input/hover_icon.rs Modifier
 * method-lambdas subcompose 2/1:content:F0 crates/kompoz-ui/src/layout/subcompose.rs SubcomposeMeasureScope

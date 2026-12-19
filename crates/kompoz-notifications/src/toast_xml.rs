@@ -1,4 +1,4 @@
-//! (stage 19) A toast's XML and its activation's arguments (what windows/toasts.rs shows the app's notifications with):
+//! (stage 19) A toast's XML and its activation's arguments (what windows.rs shows the app's notifications with):
 //! plain Rust, tested on every host.
 //!
 //! The title, the text and the progress are bound (`{title}`, `{message}`, `{progressValue}`…), so that an update
@@ -6,8 +6,7 @@
 //! whether there is a bar, whether it is silent) is the toast's [`ToastShape`]: a change of it shows the toast anew, in
 //! place of the old one.
 
-use kompoz_ui::notifications::FOREGROUND_JOB_CANCEL_ACTION;
-use kompoz_ui::window::Notification;
+use crate::{FOREGROUND_JOB_CANCEL_ACTION, Notification};
 
 /// The group every toast of the app's is in (their tags are the app's ids).
 pub const GROUP: &str = "kompoz";
@@ -117,8 +116,8 @@ pub fn bound_values(n: &Notification) -> Vec<(&'static str, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kompoz_ui::notifications::{NotificationAction, NotificationProgress};
-    use kompoz_ui::window::NotificationType;
+    use crate::NotificationType;
+    use crate::{NotificationAction, NotificationProgress};
 
     #[test]
     fn a_toast_binds_what_changes() {

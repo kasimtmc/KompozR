@@ -76,9 +76,6 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
-    # (stage 19) The app's notifications: toasts (Windows.UI.Notifications), their XML (Windows.Data.Xml.Dom).
-    "Data_Xml_Dom",
-    "UI_Notifications",
     "Storage",
     "Storage_Streams",
     "Win32_Storage_EnhancedStorage",
@@ -111,9 +108,6 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_TextServices",
     "Win32_UI_WindowsAndMessaging",
-    # (the toasts' WinRT: its async operations and events, Windows.UI.Notifications)
-    "Foundation",
-    "UI",
     # (the native layers: DirectComposition visuals over Direct3D 11, their clips)
     "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_Direct3D",

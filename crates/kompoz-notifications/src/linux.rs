@@ -1,4 +1,4 @@
-//! (stage 19) The app's own notifications on a Linux desktop (kompoz-ui's `PlatformNotifications`), on the session bus
+//! (stage 19) The app's own notifications on a Linux desktop (the library's `PlatformNotifications`), on the session bus
 //! through our own D-Bus client, on a thread of their own: the desktop's notification server
 //! (`org.freedesktop.Notifications`: KDE's, GNOME's, mako, dunst), or inside Flatpak the desktop portal's
 //! (`org.freedesktop.portal.Notification`), which the sandbox lets the app reach.
@@ -15,13 +15,13 @@
 //! replaced), its buttons and default action the portal's, `RemoveNotification`, `ActionInvoked`; no progress bar
 //! there (the text says it).
 
-use super::dbus::{Connection, MatchRule, Message, MessageType, Type, Value};
-use crate::system::log;
-use kompoz_ui::notifications::{
-    FOREGROUND_JOB_CANCEL_ACTION, NotificationActionEvent, NotificationChannel, NotificationImportance,
-    PlatformNotifications,
+use crate::{
+    FOREGROUND_JOB_CANCEL_ACTION, Notification, NotificationActionEvent, NotificationChannel, NotificationImportance,
+    NotificationType, PlatformNotifications,
 };
-use kompoz_ui::window::{Notification, NotificationType};
+use kompoz_platform_sys::linux::dbus::{self, Connection, MatchRule, Message, MessageType, Type, Value};
+use kompoz_platform_sys::linux::sys;
+use kompoz_platform_sys::system::log;
 use std::collections::HashMap;
 use std::os::fd::{AsFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -85,13 +85,13 @@ pub fn in_flatpak() -> bool {
 pub fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
     static ONE: OnceLock<Option<Arc<DesktopNotifications>>> = OnceLock::new();
     let one = ONE.get_or_init(|| {
-        let address = super::dbus::session_bus_address()?;
+        let address = dbus::session_bus_address()?;
         let way = if in_flatpak() { Way::Portal } else { Way::Server };
-        let deliver = Arc::new(kompoz_ui::notifications::deliver_notification_action);
+        let deliver = Arc::new(crate::deliver_notification_action);
         Some(Arc::new(DesktopNotifications::new(
             &address,
-            &crate::system::app_name(),
-            &crate::system::app_id(),
+            &kompoz_platform_sys::system::app_name(),
+            &kompoz_platform_sys::system::app_id(),
             way,
             deliver,
         )))
@@ -119,7 +119,7 @@ impl DesktopNotifications {
             on_action,
         });
         let thread = (|| {
-            let wake = Arc::new(super::sys::eventfd().ok()?);
+            let wake = Arc::new(sys::eventfd().ok()?);
             let (s, w, address) = (shared.clone(), wake.clone(), address.to_string());
             let thread = std::thread::Builder::new()
                 .name("kompoz-notifications".into())
@@ -133,7 +133,7 @@ impl DesktopNotifications {
     fn push(&self, op: Op) {
         lock(&self.shared.ops).push(op);
         if let Some((wake, _)) = &*lock(&self.thread) {
-            let _ = super::sys::eventfd_write(wake.as_fd(), 1);
+            let _ = sys::eventfd_write(wake.as_fd(), 1);
         }
     }
 
@@ -141,7 +141,7 @@ impl DesktopNotifications {
     pub fn stop(&self) {
         self.shared.running.store(false, Ordering::SeqCst);
         if let Some((wake, thread)) = lock(&self.thread).take() {
-            let _ = super::sys::eventfd_write(wake.as_fd(), 1);
+            let _ = sys::eventfd_write(wake.as_fd(), 1);
             let _ = thread.join();
         }
     }
@@ -262,10 +262,9 @@ fn send(
     bus: &mut Connection,
     ids: &mut Vec<(i32, u32)>,
     op: Op,
-) -> Result<(), super::dbus::Error> {
+) -> Result<(), dbus::Error> {
     let importance = |n: &Notification| {
-        let channel =
-            if n.channel_id.is_empty() { kompoz_ui::notifications::DEFAULT_CHANNEL_ID } else { &n.channel_id };
+        let channel = if n.channel_id.is_empty() { crate::DEFAULT_CHANNEL_ID } else { &n.channel_id };
         lock(&shared.channels).get(channel).copied().unwrap_or_default()
     };
     match (shared.way, op) {
@@ -279,7 +278,7 @@ fn send(
                         ids.push((id, server_id));
                     }
                 }
-                Err(e @ (super::dbus::Error::Remote { .. } | super::dbus::Error::Timeout)) => {
+                Err(e @ (dbus::Error::Remote { .. } | dbus::Error::Timeout)) => {
                     log(&format!("kompoz: notifications: the server didn't show one: {e}"));
                 }
                 Err(e) => return Err(e),
@@ -418,7 +417,7 @@ pub fn portal_notification(n: &Notification, importance: NotificationImportance)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kompoz_ui::notifications::{NotificationAction, NotificationProgress};
+    use crate::{NotificationAction, NotificationProgress};
 
     fn copying() -> Notification {
         Notification {

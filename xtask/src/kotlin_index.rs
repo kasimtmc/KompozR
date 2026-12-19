@@ -131,6 +131,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-haptics",
     "kompoz-camera",
     "kompoz-single-instance",
+    // (stage 20 WP4b: the app's notifications and long jobs)
+    "kompoz-notifications",
     "kompoz-test",
 ];
 

@@ -36,32 +36,6 @@ class WebMediaSession {
         }
     }
 
-    // (stage 19) The app's notifications: the Notification API's (see WebNotifications, below).
-    notifyPermission() {
-        if (typeof Notification === "undefined") return 3;
-        if (Notification.permission === "granted") return 1;
-        if (Notification.permission === "denied") return 2;
-        return 0;
-    }
-
-    notifier() {
-        if (!this.notifications) {
-            this.notifications = new WebNotifications({
-                create: (title, options) => new Notification(title, options),
-                clicked: (id) => {
-                    window.focus();
-                    this.record("notification", id);
-                },
-            });
-        }
-        return this.notifications;
-    }
-
-    notify(id, title, body, silent) {
-        if (this.notifyPermission() !== 1) return;
-        this.notifier().show(id, title, body, !silent);
-    }
-
     sessionListen() {
         const handlers = {};
         for (const a of ["play", "pause", "stop", "nexttrack", "previoustrack", "seekto", "seekforward", "seekbackward"]) {

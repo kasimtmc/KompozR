@@ -85,8 +85,6 @@ mod pointer;
 mod settings;
 pub(crate) mod shell;
 pub mod sys;
-mod toast_xml;
-mod toasts;
 mod tray;
 mod tsf;
 mod uia;

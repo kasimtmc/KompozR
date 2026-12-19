@@ -1,14 +1,13 @@
 //! (stage 19) The app's own notifications on Android: KompozNotifications (a Kotlin object of this crate's `android/`
 //! module) shows them through the framework's NotificationManager and runs the long jobs' foreground service;
-//! POST_NOTIFICATIONS is asked as the app's other run-time permissions are (`permissions`); what a notification is as it crosses JNI (its flags, its buttons in one byte array) is plain
-//! Rust, tested on every host. Its calls come from any thread (a job's updates from its own: attached to the VM).
+//! POST_NOTIFICATIONS is asked as the app's other run-time permissions are (the core's `permissions_backend`); what a
+//! notification is as it crosses JNI (its flags, its buttons in one byte array) is plain Rust, tested on every host. Its calls come from any thread (a job's updates from its own: attached to the VM).
 //!
 //! An FFI module: what Java passes is raw; each `unsafe` block says why it holds.
 
 #![cfg_attr(target_os = "android", allow(unsafe_code))]
 
-use kompoz_ui::notifications::NotificationImportance;
-use kompoz_ui::window::Notification;
+use crate::{Notification, NotificationImportance};
 
 // KompozNotifications' flags of a notification.
 pub const ONGOING: i32 = 1;
@@ -51,21 +50,18 @@ pub fn importance_code(importance: NotificationImportance) -> i32 {
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::{load, notifications};
+pub(crate) use java::{load, notifications};
 
 #[cfg(target_os = "android")]
 mod java {
     use super::{encoded, importance_code};
-    use crate::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jvalue, native};
-    use crate::android::log_error;
-    use crate::android::natives::{env, guard};
-    use crate::android::network::thread_env;
-    use kompoz_ui::notifications::{
-        ForegroundServiceType, NotificationActionEvent, NotificationChannel, NotificationPermissionAnswer,
-        PlatformNotifications,
+    use crate::{
+        ForegroundServiceType, Notification, NotificationActionEvent, NotificationChannel,
+        NotificationPermissionAnswer, PlatformNotifications,
     };
+    use kompoz_platform_sys::android::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jvalue, native};
+    use kompoz_platform_sys::android::{env, guard, log_error, thread_env};
     use kompoz_ui::permissions::PermissionAnswer;
-    use kompoz_ui::window::Notification;
     use std::ffi::c_void;
     use std::sync::{Arc, OnceLock};
 
@@ -91,9 +87,9 @@ mod java {
 
     /// KompozNotifications found and its natives registered (JNI_OnLoad, on the UI thread); what waited for the
     /// app (a button pressed before its library was loaded) told. Logged if it isn't there (no notifications then).
-    pub(in crate::android) fn load(env: &Env<'_>) {
+    pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/KompozNotifications")?;
+            let class = env.find_class(c"dev/kompozr/notifications/KompozNotifications")?;
             let m = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
             let java = Java {
                 enabled: m(c"enabled", c"()Z")?,
@@ -122,7 +118,7 @@ mod java {
     }
 
     /// The app's notifications (none without KompozNotifications).
-    pub(in crate::android) fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
+    pub(crate) fn notifications() -> Option<Arc<dyn PlatformNotifications>> {
         static ONE: OnceLock<Arc<AndroidNotifications>> = OnceLock::new();
         JAVA.get()?;
         Some(ONE.get_or_init(|| Arc::new(AndroidNotifications)).clone())
@@ -222,24 +218,20 @@ mod java {
             // SAFETY: the env of this native call.
             let env = unsafe { env(raw) };
             let action_id = env.utf8(action).unwrap_or_default();
-            kompoz_ui::notifications::deliver_notification_action(NotificationActionEvent {
-                notification_id: id,
-                action_id,
-            });
+            crate::deliver_notification_action(NotificationActionEvent { notification_id: id, action_id });
         });
     }
 
     /// The system stopped the foreground service (its time limit): the jobs cancelled.
     extern "system" fn native_on_timeout(_: *mut JNIEnv, _: JObject) {
-        guard("KompozNotifications.nativeOnTimeout", (), kompoz_ui::notifications::cancel_all_foreground_jobs);
+        guard("KompozNotifications.nativeOnTimeout", (), crate::cancel_all_foreground_jobs);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kompoz_ui::notifications::{NotificationAction, NotificationProgress};
-    use kompoz_ui::window::NotificationType;
+    use crate::{NotificationAction, NotificationProgress, NotificationType};
 
     #[test]
     fn a_notification_crosses_jni_as_bytes_and_flags() {

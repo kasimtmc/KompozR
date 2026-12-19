@@ -229,46 +229,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::notifications::NotificationImportance;
-    impl ::kompoz_runtime::kt::KtToString for NotificationImportance {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Min => "Min",
-                Self::Low => "Low",
-                Self::Default => "Default",
-                Self::High => "High",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::notifications::ForegroundServiceType;
-    impl ::kompoz_runtime::kt::KtToString for ForegroundServiceType {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::DataSync => "DataSync",
-                Self::ShortService => "ShortService",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::notifications::ForegroundJobState;
-    impl ::kompoz_runtime::kt::KtToString for ForegroundJobState {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Running => "Running",
-                Self::Completed => "Completed",
-                Self::Cancelled => "Cancelled",
-                Self::Failed => "Failed",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::permissions::PermissionStatus;
     impl ::kompoz_runtime::kt::KtToString for PermissionStatus {
         fn kt_write(&self, out: &mut String) {

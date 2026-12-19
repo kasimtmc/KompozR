@@ -10,10 +10,8 @@ mod common;
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::notifications::{
-    FOREGROUND_JOB_CANCEL_ACTION, PlatformNotifications, RecordingNotifications, deliver_notification_action,
+    FOREGROUND_JOB_CANCEL_ACTION, RecordingNotifications, deliver_notification_action, set_notifications_backend,
 };
-use kompoz::ui::platform::PlatformCallbacks;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -96,18 +94,10 @@ kompoz! {
     }
 }
 
-/// The test's platform: its notifications.
-struct Device(Arc<RecordingNotifications>);
-
-impl PlatformCallbacks for Device {
-    fn notifications(&self) -> Option<Arc<dyn PlatformNotifications>> {
-        Some(self.0.clone())
-    }
-}
-
+/// A rule composing `content` over `notifications` (this thread's from now on).
 fn rule_with(notifications: &Arc<RecordingNotifications>, content: impl Content + 'static) -> KompozTestRule {
+    set_notifications_backend(Some(notifications.clone()));
     let rule = KompozTestRule::new(content);
-    rule.host().set_callbacks(Rc::new(Device(notifications.clone())));
     rule.host().invalidate();
     rule.wait_for_idle();
     rule
@@ -131,11 +121,12 @@ fn until(rule: &KompozTestRule, mut done: impl FnMut() -> bool) {
 }
 
 fn shown_updated_and_taken_away() {
+    set_notifications_backend(None);
     let rule = KompozTestRule::new(kompozable_lambda!(|| Inbox()));
     click(&rule, "Gönder"); // (a host without a platform: nothing)
     rule.on_node_with_text("izin: ? · açık: false").assert_exists();
     let device = Arc::new(RecordingNotifications::new());
-    rule.host().set_callbacks(Rc::new(Device(device.clone())));
+    set_notifications_backend(Some(device.clone()));
     rule.host().invalidate();
     rule.wait_for_idle();
     click(&rule, "Gönder");

@@ -176,18 +176,20 @@ Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama
 20. aşamadan beri sistem hizmetleri de KompozR kütüphaneleridir; her biri kendi platform parçalarını taşır:
 `kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
 birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
-`kompoz-camera` (kamera; `kompoz-qr` onu kullanır) ve `kompoz-single-instance` (bir masaüstü uygulamasının
-açılışlarının birbirini bulması). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
+`kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
+açılışlarının birbirini bulması) ve `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda). Şemsiye
+hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
 
 ```rust
 kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
 ```
 
-Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`, `:kompoz-camera`, …); kendi
-izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın
-manifest'i hiçbirini bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`,
-`set_camera_backend`, `set_authentication_backend`, …).
+Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`, `:kompoz-camera`,
+`:kompoz-notifications`, …); kendi izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`,
+`FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
+bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`, `set_camera_backend`,
+`set_authentication_backend`, `set_notifications_backend`, …).
 
 Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
 ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
@@ -196,8 +198,11 @@ aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve ça
 (koyu tema ve vurgu rengi gibi sistemin görünüşünün bir parçası) ve resim içinde resim (uygulamanın bir penceresi ya da
 Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
-masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki) ve Windows'ta
-platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi.
+masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
+Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi ve macOS'ta Bildirim Merkezi
+(`backend::macos`: süreç için tek temsilci; hâlâ çekirdeğin olan tepsi simgelerinin bildirimleriyle paylaşılır).
+Android'de bir kütüphanenin Kotlin'i uygulamayı açan intent'leri `KompozRuntime.addOpenedHandler` ile duyar (tıklanan
+bir bildirim).
 
 ## Tek örnek
 
@@ -1017,7 +1022,7 @@ Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermiss
 
 ## Uygulamanın bildirimleri ve uzun işler
 
-`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si ve `ongoing`'i (kullanıcı onu kaydırıp atamaz) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
+`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). Bunlar KompozR kütüphanesi `kompoz-notifications`'tır (`kompoz::notifications`; `kompoz::ui::notifications` da durur), Android modülü `:kompoz-notifications`. `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si ve `ongoing`'i (kullanıcı onu kaydırıp atamaz) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
 
 Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActionHandler`'a bir `NotificationActionEvent` olarak gelir: bildirimin kimliği ve düğmenin `actionId`'si (bildirimin kendisi tıklandıysa boş: `isDefault()`). Hiçbiri oluşturulmamışken gelen olaylar birini bekler; platform hangi iş parçacığında söylerse oradan gelirler.
 
@@ -1127,7 +1132,7 @@ pub fn Copier(files: i32) {
 }
 ```
 
-Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı başka yerdeyken sistem uygulamanın sürecini çalıştırmayı sürdürür: `ForegroundServiceType.DataSync` (varsayılan: aktarımlar için; Android 15 bu hizmetlere günde altı saat verir) ya da `ShortService` (birkaç dakika, kısa sürede bitmesi gereken işler için; kendi izni yoktur). Sistem hizmeti durdurursa (süresi dolduysa) işler iptal edilir. Bildirimler Android 13+'ta `POST_NOTIFICATIONS` ister; `requestPermission()` onu sorar (daha eskilerde verilmiştir). İzinleri uygulamanın manifest'i bildirir; hizmet, yayınları ve iznin etkinliği KompozR'ın kendi manifest'inde gelir:
+Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı başka yerdeyken sistem uygulamanın sürecini çalıştırmayı sürdürür: `ForegroundServiceType.DataSync` (varsayılan: aktarımlar için; Android 15 bu hizmetlere günde altı saat verir) ya da `ShortService` (birkaç dakika, kısa sürede bitmesi gereken işler için; kendi izni yoktur). Sistem hizmeti durdurursa (süresi dolduysa) işler iptal edilir. Bildirimler Android 13+'ta `POST_NOTIFICATIONS` ister; `requestPermission()` onu sorar (daha eskilerde verilmiştir). İzinleri, hizmeti ve yayınlarının alıcısını `:kompoz-notifications` modülünün manifest'i bildirir, bunlar uygulamanınkine katılır (iznin etkinliği çekirdeğindir); uygulamanın manifest'i hiçbirini bildirmez:
 
 ```xml
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -1136,10 +1141,12 @@ Android'de iş KompozR'ın ön plan hizmetinde çalışır; böylece kullanıcı
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 ```
 
-Google Play, ön plan hizmeti bildiren uygulamalara nedenini sorar (Play Console'un ön plan hizmeti beyanı). Uzun iş çalıştırmayan bir uygulama hizmeti birleşik manifest'inden çıkarabilir:
+Google Play, ön plan hizmeti bildiren uygulamalara nedenini sorar (Play Console'un ön plan hizmeti beyanı). Uzun iş çalıştırmayan bir uygulama hizmeti ve iki iznini birleşik manifest'inden çıkarabilir:
 
 ```xml
-<service android:name="dev.kompozr.KompozNotifications$JobService" tools:node="remove" />
+<service android:name="dev.kompozr.notifications.KompozNotifications$JobService" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
 ```
 
 Bildirimlerin küçük simgesi beyaz bir zildir; bir uygulama kendininkini `<application>`'ının `dev.kompozr.notification_icon` meta-data'sıyla (bir drawable) verir. Bir bildirime tıklamak uygulamayı açar ve işleyiciye söylenir; düğmeleri uygulamayı açmadan söylenir.

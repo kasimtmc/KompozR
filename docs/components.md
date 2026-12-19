@@ -37,7 +37,6 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *clipboard_watch*: `ClipboardChangedEffect`
 - *draw*: `Group`, `Path`, `RenderVectorGroup`
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
-- *notifications*: `NotificationActionHandler`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
 - *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
@@ -644,6 +643,12 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 **State and effects**
 
 - *(root)*: `rememberHapticPlayer`
+
+### kompoz-notifications — KompozR's own
+
+**Composables**
+
+- *(root)*: `NotificationActionHandler`
 
 ---
 

@@ -20,11 +20,16 @@
 //! - The hosts' lifecycle ([`on_lifecycle_changed`], kompoz-ui's): a library hears each host's lifecycle move, with
 //!   the host's dispatcher (stage 20: kompoz-haptics stops a hidden app's player).
 //! - A desktop's run-time permissions ([`set_permission_provider`], kompoz-ui's): a permission the platform asks for
-//!   itself decided by a library's [`PermissionProvider`] (stage 20: the CAMERA permission, kompoz-camera's); on
+//!   itself decided by a library's [`PermissionProvider`] (stage 20: the CAMERA permission, kompoz-camera's;
+//!   POST_NOTIFICATIONS, kompoz-notifications'); on
 //!   Android the run-time permissions are the core's own, read and asked by a library through
 //!   [`permissions_backend`].
+//! - macOS's Notification Center ([`macos`], on macOS; stage 20 WP4b): the app's notifications shown by
+//!   kompoz-notifications through the platform's center, whose one delegate the core's tray icons' notifications share.
 //! - On Android the libraries' Kotlin reaches the app through `dev.kompozr.KompozRuntime` only: its
-//!   `applicationContext` and (stage 20) `activity`, the app's activity while there is one.
+//!   `applicationContext` and (stage 20) `activity`, the app's activity while there is one, and (WP4b)
+//!   `addOpenedHandler`, where a library hears the intents that open the app (kompoz-notifications: one of its
+//!   notifications clicked).
 
 #[cfg(feature = "platform")]
 pub use kompoz_ui::host::{LifecycleHook, on_lifecycle_changed};
@@ -280,3 +285,16 @@ pub mod web {
 /// without depending on the core platform; the Windows platform fills it in.
 #[cfg(windows)]
 pub use kompoz_platform_sys::windows::helper as windows;
+
+/// (stage 20 WP4b) The macOS platform's Notification Center, for kompoz-notifications' backend: UserNotifications'
+/// center has one delegate for the process, which the core's tray icons' notifications (Compose Desktop's
+/// `TrayState.sendNotification`) use too, so the center stays the platform's and the library shows the app's
+/// notifications through it ([`notify_app`](macos::notify_app), [`cancel_app`](macos::cancel_app), their
+/// permission), a button pressed or one clicked told to the handler it sets
+/// ([`set_app_action_handler`](macos::set_app_action_handler)).
+#[cfg(all(feature = "platform", target_os = "macos"))]
+pub mod macos {
+    pub use crate::macos::notifications::{
+        app_notifications_enabled, cancel_app, notify_app, request_app_permission, set_app_action_handler,
+    };
+}
