@@ -6,8 +6,8 @@
 
 use super::{StreamHints, VideoCodec};
 #[cfg(any(feature = "av1", feature = "vpx", feature = "theora"))]
-use kompoz_graphics::video::software::SoftwareFrame;
-use kompoz_graphics::video::{DynamicHdr, GpuVideoFrame};
+use kompoz_video::software::SoftwareFrame;
+use kompoz_video::{DynamicHdr, GpuVideoFrame};
 
 /// A decoded frame, ready for a [`VideoOutput`](crate::VideoOutput).
 #[derive(Debug)]
@@ -102,7 +102,7 @@ impl SoftwareVideoDecoder {
             _ => return Err(format!("{} isn't decoded by this build of KompozR", codec.mime())),
         };
         // (stage 18) a Dolby Vision stream whose base layer no other decoder shows right (profile 10.0's IPT)
-        if let Some(kompoz_graphics::video::DolbyVisionPlayback::Unsupported(why)) =
+        if let Some(kompoz_video::DolbyVisionPlayback::Unsupported(why)) =
             hints.dolby_vision.map(|dv| dv.playback(false))
         {
             return Err(why.into());
@@ -174,11 +174,7 @@ impl SoftwareVideoDecoder {
     /// it shows.
     pub fn decode(&mut self, data: &[u8], pts_us: i64, out: &mut Vec<DecodedFrame>) -> Result<(), String> {
         if self.codec == VideoCodec::Av1
-            && let Some(d) = kompoz_graphics::video::dynamic::dynamic_in_sample(
-                data,
-                kompoz_graphics::video::dynamic::SampleCodec::Av1,
-                0,
-            )
+            && let Some(d) = kompoz_video::dynamic::dynamic_in_sample(data, kompoz_video::dynamic::SampleCodec::Av1, 0)
         {
             self.side.retain(|(pts, _, _)| *pts != pts_us);
             if self.side.len() >= 64 {
@@ -303,7 +299,7 @@ impl SoftwareVideoDecoder {
 /// (stage 18) The dynamic HDR metadata an ITU-T T.35 message carries (HDR10+, a Dolby Vision RPU): what Matroska's
 /// BlockAdditional of ID 4 holds beside a frame (Media3's `DecoderInputBuffer.supplementalData` for VP9).
 pub fn dynamic_of_t35(t35: &[u8]) -> Option<DynamicHdr> {
-    kompoz_graphics::video::Hdr10Plus::parse_t35(t35)
+    kompoz_video::Hdr10Plus::parse_t35(t35)
         .map(|h| h.dynamic())
-        .or_else(|| kompoz_graphics::video::dynamic::dolby_vision_t35(t35))
+        .or_else(|| kompoz_video::dynamic::dolby_vision_t35(t35))
 }

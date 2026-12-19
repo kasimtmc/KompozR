@@ -48,16 +48,10 @@ mod images;
 mod keyboard;
 // (stage 19 E) The secret store: the keychain's generic passwords.
 mod keychain;
-pub mod media_control;
-pub mod media_http;
-pub mod media_player;
-mod media_tap;
 mod native_layer;
 mod notifications;
 mod services;
 pub(crate) mod shell;
-mod software_choice;
-mod sound_output;
 mod storage_volumes;
 use kompoz_platform_sys::macos::sys;
 mod text_input;
@@ -118,10 +112,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     let shared = Shared::connect(mtm, app_id, &config.title);
     // (The WebView's engine: WKWebView, over this thread's windows.)
     webview::install();
-    // (The media player's engine: AVFoundation's AVQueuePlayer.)
-    media_player::install_media_engine();
-    // (stage 17 V6b: the system's media controls: Now Playing and the remote command center.)
-    media_control::install_media_control();
     // (stage 19 E: the secret store: the keychain.)
     keychain::install();
     // (stage 19: the storage volumes: the mounted volumes; Full Disk Access as the all files access.)

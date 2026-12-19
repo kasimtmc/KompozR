@@ -35,6 +35,7 @@ use crate::device::{
     Backend, BufferRef, ClearColor, Device, Format, GpuFrameTime, IRect, MAX_TEXTURES, Pipeline, PipelineDesc,
     PipelineFactory, PipelineId, RetiredQueue, Sampler, Surface, Texture, TextureId, TextureUsage, env_is_one, log,
 };
+use kompoz_graphics::external::ExternalImage;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
 use objc2_core_foundation::CFRetained;
@@ -286,7 +287,7 @@ impl Device for MetalDevice {
     fn set_hdr_output(
         &mut self,
         encoding: Option<crate::device::HdrEncoding>,
-        _metadata: Option<kompoz_graphics::video::HdrMetadata>,
+        _metadata: Option<kompoz_graphics::colorimetry::HdrMetadata>,
     ) -> bool {
         use crate::device::HdrEncoding;
         let Some(layer) = &self.layer else { return encoding.is_none() };
@@ -380,8 +381,8 @@ impl Device for MetalDevice {
         }
     }
 
-    fn import_video_frame(&mut self, frame: &kompoz_graphics::video::GpuVideoFrame) -> Option<Vec<TextureId>> {
-        use kompoz_graphics::video::{VideoBuffer, VideoPixelFormat as P};
+    fn import_external(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
+        use kompoz_graphics::external::{ExternalBuffer as VideoBuffer, PlanarFormat as P};
         let VideoBuffer::IoSurface { surface } = frame.buffer else { return None };
         // SAFETY: the frame holds the IOSurface (its CVPixelBuffer retained) for as long as it lives, and the
         // renderer keeps the frame until the GPU is done with what it sampled.

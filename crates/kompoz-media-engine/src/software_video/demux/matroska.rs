@@ -12,8 +12,8 @@ use crate::software_video::presenter::SourceNext;
 use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec};
 use crate::types::TrackType;
-use kompoz_graphics::video::ChromaSiting;
-use kompoz_graphics::video::container::elements;
+use kompoz_video::ChromaSiting;
+use kompoz_video::container::elements;
 use std::collections::VecDeque;
 
 const EBML: u32 = 0x1A45_DFA3;
@@ -204,7 +204,7 @@ impl Matroska {
                                 // (stage 18) Dolby Vision's record, in a block addition mapping's extra data
                                 dolby_vision: find(entry, 0x41E4)
                                     .and_then(|m| find(m, 0x41ED))
-                                    .and_then(kompoz_graphics::video::DolbyVisionConfig::parse),
+                                    .and_then(kompoz_video::DolbyVisionConfig::parse),
                                 ..hints(v, w, h)
                             },
                             width: i32::try_from(w).unwrap_or(0),
@@ -383,7 +383,7 @@ impl Matroska {
 
     /// A block's frames, if it is of the track (`key`: a BlockGroup's, else a SimpleBlock's flag says).
     fn block(&mut self, body: &[u8], cluster_time: i64, key: Option<bool>, mut t35: Option<Vec<u8>>) {
-        let Some((track, n)) = kompoz_graphics::video::container::vint(body, false) else { return };
+        let Some((track, n)) = kompoz_video::container::vint(body, false) else { return };
         if track != self.track || body.len() < n + 3 {
             return;
         }
@@ -500,7 +500,7 @@ fn t35_of(group: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn block_key(head: &[u8], track: u64, sound: bool) -> Option<(i16, bool)> {
-    let (t, n) = kompoz_graphics::video::container::vint(head, false)?;
+    let (t, n) = kompoz_video::container::vint(head, false)?;
     if t != track {
         return None;
     }

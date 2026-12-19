@@ -1,8 +1,8 @@
 //! KompozR's media controls of the desktop: the API of Nucleus's media-control (dev.nucleusframework's), the
 //! system's media center told what the app plays and its commands heard — Linux's MPRIS on the session bus,
 //! Windows' System Media Transport Controls, macOS's Now Playing and remote command center — through the platform's
-//! backend (kompoz-platform's, set as it starts: KompozR's own D-Bus client, the `windows` crate's WinRT bindings,
-//! objc2 over the MediaPlayer framework).
+//! backend, this library's own, set as the platform starts (its start hook: KompozR's own D-Bus client, the `windows`
+//! crate's WinRT bindings, objc2 over the MediaPlayer framework).
 //!
 //! ```ignore
 //! MediaControlService::configure(MediaControlService::default_bus_name(), MediaControlService::default_display_name());
@@ -24,8 +24,15 @@
 #![allow(non_snake_case)]
 
 mod model;
+// (stage 20 WP2: the backends, kompoz-platform's until then)
+#[cfg(target_os = "linux")]
+pub mod mpris;
+#[cfg(target_os = "macos")]
+pub mod now_playing;
 mod queue;
 mod service;
+#[cfg(windows)]
+pub mod smtc;
 
 pub use model::{MediaControlEvent, MediaMetadata, MediaPlaybackState, MediaPlaybackStatus};
 pub use queue::{UiQueue, UiSender};
@@ -33,9 +40,21 @@ pub use service::{EventSink, MediaControlBackend, MediaControlService, set_app_i
 
 // (stage 20) A KompozR library: as a platform starts, the app's id and name (what `configure`'s defaults are made of)
 // from the platform's (kompoz-platform-sys's system: `App::id`, `App::new`'s title, Android's package name).
-fn start(_: &kompoz_platform_sys::library::Start) {
+// Then the platform's backend, on a platform with windows (the headless one's media center is none).
+fn start(start: &kompoz_platform_sys::library::Start) {
+    #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+    use kompoz_platform_sys::library::PlatformKind;
     use kompoz_platform_sys::system::{app_id, app_name};
     set_app_identity(app_id(), app_name());
+    match start.platform {
+        #[cfg(target_os = "linux")]
+        PlatformKind::Wayland | PlatformKind::X11 => mpris::install_media_control(),
+        #[cfg(windows)]
+        PlatformKind::Windows => smtc::install_media_control(),
+        #[cfg(target_os = "macos")]
+        PlatformKind::MacOs => now_playing::install_media_control(),
+        _ => {}
+    }
 }
 
 kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-media-control").on_start(start));

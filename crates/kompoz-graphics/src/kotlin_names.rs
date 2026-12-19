@@ -98,6 +98,62 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::colorimetry::SdrCurve;
+    impl ::kompoz_runtime::kt::KtToString for SdrCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Gamma22 => "Gamma22",
+                Self::Gamma28 => "Gamma28",
+                Self::Smpte240 => "Smpte240",
+                Self::Log100 => "Log100",
+                Self::Log316 => "Log316",
+                Self::Xvycc => "Xvycc",
+                Self::Bt1361 => "Bt1361",
+                Self::Srgb => "Srgb",
+                Self::St428 => "St428",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::colorimetry::ColorPrimaries;
+    impl ::kompoz_runtime::kt::KtToString for ColorPrimaries {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Bt709 => "Bt709",
+                Self::Bt601_525 => "Bt601_525",
+                Self::Bt601_625 => "Bt601_625",
+                Self::Bt2020 => "Bt2020",
+                Self::DisplayP3 => "DisplayP3",
+                Self::Bt470M => "Bt470M",
+                Self::Film => "Film",
+                Self::Xyz => "Xyz",
+                Self::DciP3 => "DciP3",
+                Self::Ebu3213 => "Ebu3213",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::colorimetry::LogCurve;
+    impl ::kompoz_runtime::kt::KtToString for LogCurve {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::SLog3 => "SLog3",
+                Self::VLog => "VLog",
+                Self::CLog3 => "CLog3",
+                Self::LogC3 => "LogC3",
+                Self::AppleLog => "AppleLog",
+                Self::FLog => "FLog",
+                Self::Unknown => "Unknown",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::colorspace::ColorModel;
     impl ::kompoz_runtime::kt::KtToString for ColorModel {
         fn kt_write(&self, out: &mut String) {
@@ -126,37 +182,8 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::material_color::dynamiccolor::TonePolarity;
-    impl ::kompoz_runtime::kt::KtToString for TonePolarity {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Darker => "Darker",
-                Self::Lighter => "Lighter",
-                Self::Nearer => "Nearer",
-                Self::Farther => "Farther",
-                Self::RelativeDarker => "RelativeDarker",
-                Self::RelativeLighter => "RelativeLighter",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::material_color::dynamiccolor::DeltaConstraint;
-    impl ::kompoz_runtime::kt::KtToString for DeltaConstraint {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Exact => "Exact",
-                Self::Nearer => "Nearer",
-                Self::Farther => "Farther",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::VideoPixelFormat;
-    impl ::kompoz_runtime::kt::KtToString for VideoPixelFormat {
+    use crate::external::PlanarFormat;
+    impl ::kompoz_runtime::kt::KtToString for PlanarFormat {
         fn kt_write(&self, out: &mut String) {
             out.push_str(match self {
                 Self::Nv12 => "Nv12",
@@ -189,141 +216,29 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::video::YCbCrMatrix;
-    impl ::kompoz_runtime::kt::KtToString for YCbCrMatrix {
+    use crate::material_color::dynamiccolor::TonePolarity;
+    impl ::kompoz_runtime::kt::KtToString for TonePolarity {
         fn kt_write(&self, out: &mut String) {
             out.push_str(match self {
-                Self::Bt601 => "Bt601",
-                Self::Bt709 => "Bt709",
-                Self::Bt2020 => "Bt2020",
-                Self::Identity => "Identity",
-                Self::Fcc => "Fcc",
-                Self::Smpte240 => "Smpte240",
-                Self::YCgCo => "YCgCo",
-                Self::YCgCoRe => "YCgCoRe",
-                Self::YCgCoRo => "YCgCoRo",
-                Self::Bt2020Constant => "Bt2020Constant",
-                Self::St2085 => "St2085",
-                Self::ChromaticityDerived => "ChromaticityDerived",
-                Self::ChromaticityDerivedConstant => "ChromaticityDerivedConstant",
-                Self::ICtCp => "ICtCp",
+                Self::Darker => "Darker",
+                Self::Lighter => "Lighter",
+                Self::Nearer => "Nearer",
+                Self::Farther => "Farther",
+                Self::RelativeDarker => "RelativeDarker",
+                Self::RelativeLighter => "RelativeLighter",
             });
         }
     }
 };
 
 const _: () = {
-    use crate::video::ColorRange;
-    impl ::kompoz_runtime::kt::KtToString for ColorRange {
+    use crate::material_color::dynamiccolor::DeltaConstraint;
+    impl ::kompoz_runtime::kt::KtToString for DeltaConstraint {
         fn kt_write(&self, out: &mut String) {
             out.push_str(match self {
-                Self::Limited => "Limited",
-                Self::Full => "Full",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::SdrCurve;
-    impl ::kompoz_runtime::kt::KtToString for SdrCurve {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Gamma22 => "Gamma22",
-                Self::Gamma28 => "Gamma28",
-                Self::Smpte240 => "Smpte240",
-                Self::Log100 => "Log100",
-                Self::Log316 => "Log316",
-                Self::Xvycc => "Xvycc",
-                Self::Bt1361 => "Bt1361",
-                Self::Srgb => "Srgb",
-                Self::St428 => "St428",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::ColorPrimaries;
-    impl ::kompoz_runtime::kt::KtToString for ColorPrimaries {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Bt709 => "Bt709",
-                Self::Bt601_525 => "Bt601_525",
-                Self::Bt601_625 => "Bt601_625",
-                Self::Bt2020 => "Bt2020",
-                Self::DisplayP3 => "DisplayP3",
-                Self::Bt470M => "Bt470M",
-                Self::Film => "Film",
-                Self::Xyz => "Xyz",
-                Self::DciP3 => "DciP3",
-                Self::Ebu3213 => "Ebu3213",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::dynamic::SampleCodec;
-    impl ::kompoz_runtime::kt::KtToString for SampleCodec {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::H264 => "H264",
-                Self::Hevc => "Hevc",
-                Self::Av1 => "Av1",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::grading::LogCurve;
-    impl ::kompoz_runtime::kt::KtToString for LogCurve {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::SLog3 => "SLog3",
-                Self::VLog => "VLog",
-                Self::CLog3 => "CLog3",
-                Self::LogC3 => "LogC3",
-                Self::AppleLog => "AppleLog",
-                Self::FLog => "FLog",
-                Self::Unknown => "Unknown",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::grading::LutStage;
-    impl ::kompoz_runtime::kt::KtToString for LutStage {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Input => "Input",
-                Self::Display => "Display",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::grading::LogView;
-    impl ::kompoz_runtime::kt::KtToString for LogView {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Sdr => "Sdr",
-                Self::Hdr => "Hdr",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::video::grading::LookHdr;
-    impl ::kompoz_runtime::kt::KtToString for LookHdr {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::KeepHdr => "KeepHdr",
-                Self::ToneMapToSdr => "ToneMapToSdr",
+                Self::Exact => "Exact",
+                Self::Nearer => "Nearer",
+                Self::Farther => "Farther",
             });
         }
     }

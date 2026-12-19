@@ -1,7 +1,7 @@
 //! (stage 20) The KompozR libraries' installers as an app runs on the headless platform: a library the program links
-//! (kompoz-media-control, through the platform) has its start hook run — the app's identity it names itself by in
-//! the system's media controls is the app's — and one the app added explicitly (`App::library`) has its register,
-//! start and stop hooks run once each, around the app's run. With or without a GPU device (without one the app
+//! (this test's own, `library!`) has its start hook run, and one the app added explicitly (`App::library`) has its
+//! register, start and stop hooks run once each, around the app's run. (A real library's: kompoz-media-control's
+//! tests/linked.rs.) With or without a GPU device (without one the app
 //! fails to open its window, after its platform started: the hooks ran all the same).
 
 use kompoz_platform::App;
@@ -9,6 +9,14 @@ use kompoz_platform::library::{self, Library, Start, Stop};
 use std::sync::Mutex;
 
 static CALLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static LINKED_STARTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn linked_start(start: &Start) {
+    LINKED_STARTS.lock().unwrap_or_else(|e| e.into_inner()).push(format!("{:?}", start.platform));
+}
+
+// (a library the program links: registered at link time, as a KompozR library's crate does)
+kompoz_platform_sys::library!(Library::new("libraries-test-linked").on_start(linked_start));
 
 fn record(line: String) {
     CALLS.lock().unwrap_or_else(|e| e.into_inner()).push(line);
@@ -35,7 +43,7 @@ fn main() {
         std::env::remove_var("KOMPOZ_APP_ID");
     }
     let linked: Vec<&str> = library::linked().iter().map(Library::name).collect();
-    assert!(linked.contains(&"kompoz-media-control"), "the platform's libraries are linked: {linked:?}");
+    assert!(linked.contains(&"libraries-test-linked"), "the program's libraries are linked: {linked:?}");
 
     let code = App::new("Libraries test")
         .id("dev.kompozr.libraries-test")
@@ -48,14 +56,7 @@ fn main() {
         ["register", "start Headless", "stop Headless"],
         "the explicit library's hooks, once each"
     );
-    // kompoz-media-control's start hook: the app's identity.
-    assert_eq!(kompoz_media_control::MediaControlService::default_display_name(), "Libraries test");
-    assert_eq!(
-        kompoz_media_control::MediaControlService::default_bus_name(),
-        format!(
-            "org.mpris.MediaPlayer2.{}",
-            kompoz_media_control::MediaControlService::sanitize_mpris_suffix("dev.kompozr.libraries-test")
-        )
-    );
+    // The linked library's start hook, once.
+    assert_eq!(*LINKED_STARTS.lock().unwrap_or_else(|e| e.into_inner()), ["Headless"], "the linked library's start");
     println!("libraries: passed");
 }

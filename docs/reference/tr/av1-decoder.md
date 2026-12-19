@@ -8,8 +8,8 @@ platformunda kendi AV1 çözücüsü olmayan cihazlar için yazılımla çözer.
   çözer.
 - Kareleri kendi arabelleğinde düzlemli YUV olarak verir: 8, 10 ya da 12 bit; 4:2:0, 4:2:2, 4:4:4 ya da tek renk.
   Renk tanımını (PQ ve HLG dahil), HDR10 meta verisini ve olduğu gibi aktarılan HDR10+ meta verisini de verir. Kareler, GPU'nun
-  onları işlemcide dönüştürmeden, olduğu gibi alabileceği biçimde düzenlenmiştir: kompoz-graphics'in `av1` özelliğiyle
-  `frame.into_video_frame(&StreamHints::default())` (`kompoz_graphics::video::software`) bir kareyi renkleri ve HDR
+  onları işlemcide dönüştürmeden, olduğu gibi alabileceği biçimde düzenlenmiştir: kompoz-video'nun `av1` özelliğiyle
+  `frame.into_video_frame(&StreamHints::default())` (`kompoz_video::software`) bir kareyi renkleri ve HDR
   meta verisiyle birlikte kopyalamadan `GpuVideoFrame` yapar; çizici her düzeni çizer (tek renkliyi gri).
 - dav1d ile bit bit aynı sonucu verir. Testleri bunu dav1d'nin 792 test akışında ve libaom, SVT-AV1 ile rav1e'nin
   akışlarında denetler.

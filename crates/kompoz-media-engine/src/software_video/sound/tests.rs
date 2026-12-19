@@ -685,7 +685,7 @@ fn samples_decoded_elsewhere_come_through() {
 /// decoding worker read it by ranges. The seek lands where the pitch says (200 Hz + 5 Hz a second).
 #[test]
 fn ogg_sound_is_sought_without_being_read_whole() {
-    use kompoz_graphics::video::container::ByteSource;
+    use kompoz_video::container::ByteSource;
     use std::collections::HashSet;
     struct Counting(std::fs::File, Arc<Mutex<HashSet<u64>>>);
     impl ByteSource for Counting {

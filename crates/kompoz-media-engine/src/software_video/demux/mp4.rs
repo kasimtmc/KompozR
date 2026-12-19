@@ -9,7 +9,7 @@ use crate::software_video::presenter::SourceNext;
 use crate::software_video::sound::{PcmFormat, SoundCodec};
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec};
 use crate::types::TrackType;
-use kompoz_graphics::video::container::{be32, be64, boxes, child};
+use kompoz_video::container::{be32, be64, boxes, child};
 
 /// The most samples a table holds (a day at 60 frames a second).
 const MAX_SAMPLES: usize = 5_184_000;
@@ -435,7 +435,7 @@ fn entry_hints(children: &[u8], codec: Option<VideoCodec>) -> StreamHints {
                 }
             }
             // (stage 18) Dolby Vision's record: its base layer's colours, its RPUs' level 1
-            b"dvcC" | b"dvvC" | b"dvwC" => hints.dolby_vision = kompoz_graphics::video::DolbyVisionConfig::parse(body),
+            b"dvcC" | b"dvvC" | b"dvwC" => hints.dolby_vision = kompoz_video::DolbyVisionConfig::parse(body),
             b"pasp" => {
                 if let (Some(h), Some(v)) = (be32(body, 0), be32(body, 4)) {
                     hints.pixel_aspect = reduced(u64::from(h), u64::from(v)).filter(|r| *r != (1, 1));

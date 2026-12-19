@@ -104,9 +104,14 @@ ve uygulamaya, başlarken programlarının (1. bölüm) yaptığı gibi verin: `
 
 ## KompozR kütüphaneleri ve kurucuları
 
-Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oynatıcısı, sistemin medya denetimleri; 20. aşama
-ilerledikçe medya motoru, WebView ve sistem servisleri — ve onları platform başlarken kurar (Android'de ayrıca
-uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek onların adını anmaz: bir kütüphane
+Bazı KompozR kütüphaneleri kendi platform parçalarını taşır — mpv oynatıcısı; her platformun medya motorları
+(`kompoz-media`: GStreamer, Media Foundation, AVFoundation, Media3 ve MediaCodec, web'in `<video>`'su ve KompozR'ın
+kendi oynatıcısı); sistemin medya denetimleri (`kompoz-media-control`: MPRIS, System Media Transport Controls, Now
+Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`); HLS, DASH ve Smooth Streaming (her biri kendi
+biçimini kaydeder); 20. aşama ilerledikçe WebView ve sistem servisleri — ve onları platform başlarken kurar
+(Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
+hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
+programdadır. Çekirdek onların adını anmaz: bir kütüphane
 programda bulunmakla kendini kaydeder; her platform, her kütüphanenin kurucularını aynı noktalarda, belirli bir
 sırayla (kütüphanenin sırası, sonra adı) ve her birini bir kez çalıştırır.
 
@@ -115,14 +120,33 @@ doğrudan bağımlı olan uygulama eklediği kütüphaneleri `main.rs`'te (ya da
 kez adlarıyla bağlar — programın hiç anmadığı bir kütüphane bağlanmaz, kurucuları da çalışmaz:
 
 ```rust
-kompoz_platform::link_libraries!(kompoz_mpv);
+kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media, kompoz_media_session);
 ```
+
+Kütüphanenin öbür yarıları da onunla aynı yoldan gelir. Android'de paketinin yanında kendi Gradle modülü vardır
+(`kompoz-media/android`, `:kompoz-media`'dır; manifestosunun izinleri ve servisleriyle); uygulamanın
+settings.gradle.kts'i, `cargo xtask new --android`'in yazdığı gibi, her paketin klasörünü `cargo metadata` ile bulur.
+Web'de manifestosunda adı geçen kendi JavaScript modülü vardır:
+
+```toml
+[package.metadata.kompoz.web]
+module = "src/web/media.js"            # sayfanın yapıştırıcısının bir parçası: `imports(glue)`'su
+files = ["src/web/decoder-worker.js"]  # yanında sunulur
+```
+
+`cargo xtask web build` (ve `package web`) uygulamanın bağımlılıklarında böyle kütüphaneleri arar, her modülü
+sayfanın yanına `<paket>.js` olarak koyar ve onları sayfanın platformun kendi parçasından sonra yüklediği
+`libraries.js`'te sayar; modülün içe aktarımları paketinin Rust'ının bildirdikleridir, uygulamaya söyledikleri de kendi
+türünden kayıtlar olarak döner (`kompoz_platform::backend::web::on_record`).
 
 Program böyle bağlanamıyorsa (başka bir bağlayıcıya verilen statik kütüphane) ya da bir sınamada, kütüphaneyi açıkça
 kaydedin: `App::new("Player").library(my_library::KOMPOZ_LIBRARY)`. Kütüphanenin kendi paketi kökünde bir kez `library!`
 yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir kez `on_register`, Android'de
 `on_jni_load`, her platform başlangıcında `on_start` ve `on_stop`); `KOMPOZ_LOG_LIBRARIES=1` platformun başlattığı
-kütüphaneleri günlüğe yazar.
+kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
+(paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
+modülündedir: ekranın tepe parlaklığı ve HDR payı, çekirdeğin resim içinde resim denetimlerinin gösterdiği etkin medya,
+web sayfasının kayıtları ve turları.
 
 ## Tek örnek
 
@@ -1765,7 +1789,7 @@ verisi (sahnenin tepesi ton eşlemeyi yönlendirir; platformun çözücüsü onu
 okunur — web'de değil, tarayıcılar hiçbir karenin üst verisini vermez) ve Dolby Vision, platformun Dolby Vision
 çözücüsüyle, yoksa uyumlu temel katmanıyla oynatılır; Dolby Vision çözücüsü olmayan bir aygıtta profil 5 akışı bunu
 söyleyen bir `VideoPlayerError::CodecError`'dır, asla yanlış renkli bir resim değil.
-`kompoz_graphics::video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
+`kompoz_video::container::probe` bir uygulamaya bir dosyanın aynı okumasını verir (`ContainerColor { log,
 dolby_vision, hdr10plus }`), bir kitaplığın videolarının oynamadan önce ne olduğunu söylemek için.
 
 ## Video düzenleme ve dışa aktarma

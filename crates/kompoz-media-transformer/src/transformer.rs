@@ -4,8 +4,8 @@
 
 use crate::composition::{Composition, EditedMediaItem};
 use crate::pipeline::{self, Job, RendererFactory};
-use kompoz_graphics::video::ColorTransfer;
 use kompoz_media_engine::export::{ExportPlatform, export_platform};
+use kompoz_video::ColorTransfer;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};

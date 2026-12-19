@@ -37,6 +37,8 @@ pub mod android;
 pub mod app;
 pub mod build;
 // (stage 18 H) Haptic patterns as the platforms' vibrators take them: each uses its part, tested on every host.
+/// (stage 20) What the KompozR libraries' platform backends need of the core platform.
+pub mod backend;
 #[cfg(feature = "platform")]
 #[allow(dead_code)]
 mod haptics;
@@ -44,21 +46,12 @@ mod haptics;
 pub mod headless;
 #[cfg(feature = "platform")]
 pub mod image_loader;
-// A media's own subtitle tracks read from its container: Windows' engine's (Media Foundation's sources list none) and
-// Android's MediaCodec engine's (stage 17 V8: MediaExtractor lists no Matroska subtitles); plain Rust, tested on
-// every host.
 #[cfg(feature = "platform")]
 mod keys;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 pub mod linux;
 #[cfg(all(feature = "platform", target_os = "macos"))]
 pub mod macos;
-#[cfg(feature = "platform")]
-#[cfg_attr(not(any(target_os = "linux", windows, target_os = "macos", target_os = "android")), allow(dead_code))]
-mod media_color;
-#[cfg(all(feature = "platform", any(windows, target_os = "android", test)))]
-#[cfg_attr(not(windows), allow(dead_code))]
-mod media_text;
 /// (stage 19) An app of a single instance: the launches finding each other.
 #[cfg(feature = "platform")]
 pub mod single_instance;
@@ -88,12 +81,6 @@ pub mod windows;
 #[cfg(feature = "platform")]
 #[allow(dead_code)] // (each platform uses its part)
 mod webview_overlay;
-// (stage 17 V6a) Adaptive streams' formats registered, the desktop's downloads.
-#[cfg(feature = "platform")]
-pub mod media_streams;
-// (stage 17) The media engine of the platforms whose own isn't there yet (V2–V4 of stage 17 bring them).
-#[cfg(feature = "platform")]
-mod media_pending;
 
 // The Windows platform's transfer formats (the clipboard's and drag and drop's), its input methods' translations
 // (what they see of a field, what they do to it), UI Automation's view of the semantics tree, its pens' and fingers'
@@ -110,7 +97,6 @@ mod windows_tested_here {
     mod frame;
     mod ime;
     mod manipulation;
-    mod media_decoder_pack;
     mod menus;
     mod notification_area;
     mod pointer;
@@ -131,7 +117,6 @@ mod macos_tested_here {
     mod ax;
     mod desktop;
     mod keyboard;
-    mod software_choice;
     mod text_input;
     mod types;
 }

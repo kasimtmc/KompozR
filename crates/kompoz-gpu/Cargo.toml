@@ -61,13 +61,6 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
 [target.'cfg(target_family = "wasm")'.dependencies]
 kompoz-web = { path = "../kompoz-web" }
 
-# (stage 18) The GPU tests draw KompozR's own software decoders' frames (tests/gpu/software_video.rs): the decoders,
-# and their frames as GPU video frames (kompoz-graphics' video::software).
-[dev-dependencies]
-kompoz-graphics = { path = "../kompoz-graphics", features = ["av1", "vpx", "theora"] }
-kompoz-av1 = { path = "../kompoz-av1" }
-kompoz-vpx = { path = "../kompoz-vpx" }
-kompoz-theora = { path = "../kompoz-theora" }
 
 # The GPU tests: one binary on one device, the tests in sequence (harness = false).
 [[test]]

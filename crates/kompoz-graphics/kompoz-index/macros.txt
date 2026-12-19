@@ -2,16 +2,12 @@
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
 # The format: crates/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
 # <scope> <kind> <name> <parameters> <owner>
-* super Bytes - ByteSource
 * super ColorSpace - KtClassOf
 * super ComputeScaleFactor - KtClassOf
 * fn Constraints dddd crates/kompoz-graphics/src/constraints.rs
 * super CornerBasedShape - Shape
-* super File - ByteSource
-* super Frame - SoftwareFrame
 * super GenericShape - Shape
 * lambdas GenericShape 1/0:builder:F3 crates/kompoz-graphics/src/shape.rs
-* super HeadAndTail - ByteSource
 * fn ImageBitmap rrddd crates/kompoz-graphics/src/image/bitmap.rs
 * super Lab - ColorSpace
 * super MorphShape - Shape
@@ -25,7 +21,6 @@
 * super RectangleShape - Shape
 * super Rgb - ColorSpace
 * super RoundedPolygonShape - Shape
-* super Seekable - ByteSource
 * fn Shadow ddd crates/kompoz-graphics/src/shadow.rs
 * super Shape - KtClassOf
 * super Shape - ShapeEq
@@ -40,10 +35,8 @@
 * method copy dddd crates/kompoz-graphics/src/color.rs Color
 * method copy dddd crates/kompoz-graphics/src/constraints.rs Constraints
 * method copy dddd crates/kompoz-graphics/src/shape.rs CornerBasedShape
-* method-lambdas decide 2/1:has_decoder:v1 crates/kompoz-graphics/src/video/dynamic.rs DolbyVisionConfig
 * lambdas flatten_path 3/2:place:v1 crates/kompoz-graphics/src/path/stroke.rs
 * method-lambdas for_each_cubic 3/2:callback:f1 crates/kompoz-graphics/src/material_shapes/morph.rs Morph
-* method-lambdas from_fn 2/1:f:v1 crates/kompoz-graphics/src/video/grading.rs Lut3d
 * method-lambdas from_palette 4/1:palette:V1,2:tone:V1 crates/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColor
 * method-lambdas from_primaries 7/3:oetf:V1,4:eotf:V1 crates/kompoz-graphics/src/colorspace.rs Rgb
 * method group dddddddddr crates/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder

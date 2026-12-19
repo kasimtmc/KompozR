@@ -45,8 +45,6 @@
 
 mod aria;
 mod clipboard;
-// (stage 18: KompozR's decoding of a picture in a worker of its own, the file read by ranges)
-mod decoder_worker;
 mod events;
 pub mod files;
 // (FileKit's picked files and their dialogs: the store everywhere, the page's calls on the web.)
@@ -54,18 +52,7 @@ mod filekit;
 mod haptics;
 mod ime;
 mod keys;
-mod media_downloads;
-mod media_player;
-// (stage 18: the picture of a media the browser doesn't decode, decoded by KompozR)
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub mod media_session;
-mod media_software;
-mod media_stream;
 mod page;
-mod ranges;
-// (KompozR's own sound: its device the page's; when a playing sound is taken as unheard plain Rust, the host's tests
-// build it)
-mod sound_output;
 pub mod text;
 
 // (What talks to the page: on the web only.)
@@ -92,3 +79,11 @@ pub use run::PLATFORM;
 pub(crate) use run::STATE_KEY;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use window::WebWindow;
+
+// (stage 20: what kompoz_platform::backend::web hands a library's backend)
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub(crate) use filekit::picked_bytes as filekit_picked_bytes;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub(crate) use sys::{
+    request_frame as sys_request_frame, storage_get as sys_storage_get, storage_set as sys_storage_set,
+};

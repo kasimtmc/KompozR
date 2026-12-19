@@ -49,6 +49,9 @@ param	position_ms	positionMs	i64	none		0
 param	duration_ms	durationMs	i64	none		0
 param	has_next	hasNext	bool	none		0
 param	has_previous	hasPrevious	bool	none		0
+item	act	act	Function	web::session			None	bool	
+param	action	action	&str	none		0
+param	value	value	f64	none		0
 item	activeMediaSession	active_media_session	Function	active			None	Option<ActiveMediaSession>	
 item	album	album	Property	library	LibraryItem		Ref	Option<String>	REACHABLE
 item	artist	artist	Property	library	LibraryItem		Ref	Option<String>	REACHABLE
@@ -59,6 +62,11 @@ item	browsableStyle	browsable_style	Property	library	LibraryItem		Ref	Option<Lib
 item	children	children	Property	library	LibraryItem		Ref	Vec<LibraryItem>	REACHABLE
 item	close	close	Method	binding	MediaSessionBinding		Ref	()	
 item	close	close	Method	library	MediaLibraryBinding		Ref	()	REACHABLE
+item	commandOf	command_of	Function	web::session			None	Option<SessionCommand>	
+param	action	action	&str	none		0
+param	value	value	f64	none		0
+item	control	control	Function	android::session			None	Option<String>	
+param	command	command	Option<SessionCommand>	none		0
 item	durationMs	duration_ms	Property	library	LibraryItem		Ref	i64	REACHABLE
 item	durationMs	duration_ms	Property	session	SessionState		Ref	i64	
 item	find	find	Method	library	LibraryItem		Ref	Option<&LibraryItem>	REACHABLE
@@ -73,11 +81,17 @@ item	hasNext	has_next	Property	session	SessionState		Ref	bool
 item	hasPrevious	has_previous	Method	active	ActiveMediaSession		Ref	bool	
 item	hasPrevious	has_previous	Property	session	SessionState		Ref	bool	
 item	id	id	Property	library	LibraryItem		Ref	String	REACHABLE
+item	install	install	Function	web::session			None	()	
 item	isBrowsable	is_browsable	Method	library	LibraryItem		Ref	bool	REACHABLE
 item	isPlayable	is_playable	Method	library	LibraryItem		Ref	bool	REACHABLE
 item	isPlaying	is_playing	Method	active	ActiveMediaSession		Ref	bool	
 item	item	item	Method	library	LibraryPlayRequest		Ref	Option<&LibraryItem>	REACHABLE
 item	items	items	Property	library	LibraryPlayRequest		Ref	Vec<LibraryItem>	REACHABLE
+item	libraryCheck	library_check	Function	android::session			None	bool	
+param	own	own	bool	none		0
+param	play	play	&str	none		0
+param	search	search	&str	none		0
+item	libraryCheckResult	library_check_result	Function	android::session			None	Option<String>	
 item	media3Value	media3_value	Method	library	LibraryContentStyle		Value	i32	REACHABLE
 item	mediaItems	media_items	Method	library	LibraryPlayRequest		Ref	Vec<MediaItem>	REACHABLE
 item	new	new	Function	binding	MediaSessionBinding		None	MediaSessionBinding	
@@ -102,18 +116,39 @@ item	playableStyle	playable_style	Property	library	LibraryItem		Ref	Option<Libra
 item	playing	playing	Property	session	SessionState		Ref	bool	
 item	positionMs	position_ms	Property	session	SessionState		Ref	i64	
 item	preorder	preorder	Method	library	LibraryItem		Ref	Vec<&LibraryItem>	REACHABLE
+item	record	record	Function	web::session			None	()	
+param	action	action	&str	none		0
+param	value	value	f64	none		0
 item	release	release	Method	library		PlatformMediaLibrary	Ref	()	REACHABLE
 item	release	release	Method	session		PlatformMediaSession	Ref	()	
+item	resolve	resolve	Function	android::library			None	Option<LibraryPlayRequest>	
+param	root	root	&LibraryItem	none		0
+param	numbers	numbers	&[i32]	none		0
+param	start	start	i32	none		0
 item	search	search	Method	library	LibraryItem		Ref	Vec<&LibraryItem>	REACHABLE
 param	query	query	&str	none		0
 item	send	send	Method	active	ActiveMediaSession		Ref	()	
 param	command	command	SessionCommand	none		0
+item	sessionAct	session_act	Function	web::sys			None	bool	
+param	action	action	&str	none		0
+param	value	value	f64	none		0
+item	sessionClear	session_clear	Function	web::sys			None	()	
+item	sessionListen	session_listen	Function	web::sys			None	()	
+item	sessionShow	session_show	Function	web::sys			None	()	
+param	title	title	&str	none		0
+param	artist	artist	&str	none		0
+param	artwork	artwork	&str	none		0
+param	playing	playing	bool	none		0
+param	position	position	f64	none		0
+param	duration	duration	f64	none		0
+item	sessionState	session_state	Function	web::sys			None	String	
 item	setPlatformMediaLibraryFactory	set_platform_media_library_factory	Function	library			None	()	REACHABLE
 param	factory	factory	Option<Rc<dyn Fn() -> Rc<dyn PlatformMediaLibrary>>>	none		0	Fn	0	Rc<dyn PlatformMediaLibrary>		0	0
 item	setPlatformMediaSessionFactory	set_platform_media_session_factory	Function	session			None	()	
 param	factory	factory	Option<Rc<dyn Fn() -> Rc<dyn PlatformMediaSession>>>	none		0	Fn	0	Rc<dyn PlatformMediaSession>		0	0
 item	show	show	Method	library		PlatformMediaLibrary	Ref	()	REACHABLE
 param	root	root	&LibraryItem	none		0
+item	shown	shown	Function	web::session			None	Option<Shown>	
 item	start	start	Method	library		PlatformMediaLibrary	Ref	()	REACHABLE
 param	on_play	onPlay	Rc<dyn Fn(LibraryPlayRequest)>	none		0	Fn	1	LibraryPlayRequest	()		0	0
 item	start	start	Method	session		PlatformMediaSession	Ref	()	
@@ -124,14 +159,19 @@ item	stateOf	state_of	Function	binding			None	SessionState
 param	playback	playback	&MediaPlaybackState	none		0
 item	title	title	Property	library	LibraryItem		Ref	String	REACHABLE
 item	title	title	Property	session	SessionState		Ref	Option<String>	
+item	toJson	to_json	Function	android::library			None	String	
+param	root	root	&LibraryItem	none		0
 item	toMediaItem	to_media_item	Method	library	LibraryItem		Ref	MediaItem	REACHABLE
 item	update	update	Method	library	MediaLibraryBinding		Ref	()	REACHABLE
 param	root	root	LibraryItem	none		0
 item	update	update	Method	session		PlatformMediaSession	Ref	()	
 param	state	state	&SessionState	none		0
 item	uri	uri	Property	library	LibraryItem		Ref	Option<String>	REACHABLE
+deref	AndroidMediaLibrary	PlatformMediaLibrary
+deref	AndroidMediaSession	PlatformMediaSession
 deref	DesktopMediaSession	PlatformMediaSession
 deref	NoMediaLibrary	PlatformMediaLibrary
+deref	WebMediaSession	PlatformMediaSession
 type	DesktopMediaSession	DesktopMediaSession
 type	LibraryContentStyle	LibraryContentStyle
 type	LibraryPlayRequest	LibraryPlayRequest
@@ -160,15 +200,22 @@ package	PlatformMediaSession
 package	PlatformMediaSessionFactory
 package	SessionCommand
 package	SessionState
+package	Shown
+package	act
 package	activeMediaSession
 package	close
+package	commandOf
+package	control
 package	find
 package	hasNext
 package	hasPrevious
+package	install
 package	isBrowsable
 package	isPlayable
 package	isPlaying
 package	item
+package	libraryCheck
+package	libraryCheckResult
 package	media3Value
 package	mediaItems
 package	parentOf
@@ -176,14 +223,23 @@ package	platformMediaLibrary
 package	platformMediaSession
 package	playRequest
 package	preorder
+package	record
 package	release
+package	resolve
 package	search
 package	send
+package	sessionAct
+package	sessionClear
+package	sessionListen
+package	sessionShow
+package	sessionState
 package	setPlatformMediaLibraryFactory
 package	setPlatformMediaSessionFactory
 package	show
+package	shown
 package	start
 package	state
 package	stateOf
+package	toJson
 package	toMediaItem
 package	update

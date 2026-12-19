@@ -3,7 +3,7 @@
 //! order into one 3D table — a [`VideoLook`] the renderer applies to the decoded frame as it converts it. HDR video
 //! is brought into that SDR space and back ([`LookHdr::KeepHdr`]: it stays HDR) or tone mapped to SDR first.
 
-use kompoz_graphics::video::{LookHdr, Lut3d, VideoLook};
+use kompoz_video::{LookHdr, Lut3d, VideoLook};
 use std::sync::Arc;
 
 /// Media3's `RgbMatrix`: a 4×4 matrix (column-major, OpenGL's order) applied to each pixel's `(r, g, b, 1)`.

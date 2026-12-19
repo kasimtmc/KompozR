@@ -7,7 +7,6 @@ use super::icc::profile_colors;
 use super::sample::{MAX_BITMAP_DIMENSION, MAX_BITMAP_PIXELS};
 use crate::color::Color;
 use crate::colorspace::{ColorSpace, ColorSpaces, MIN_ID, Rgb};
-use crate::video::GpuVideoFrame;
 use kompoz_runtime::named;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -44,8 +43,8 @@ struct Pixels {
     /// F16's, straight RGBA, at half floats' precision.
     floats: Arc<Vec<f32>>,
     /// The decoder's frame it holds, which only a renderer turns into pixels (see
-    /// [`ImageBitmap::show_video_frame`]).
-    video: Option<Arc<GpuVideoFrame>>,
+    /// [`ImageBitmap::show_content`]).
+    content: Option<Arc<dyn std::any::Any + Send + Sync>>,
     /// It holds what it was made with (clear), nothing drawn into it or stored since: a renderer clears its texture
     /// rather than uploading the pixels (a big one's hundreds of MB).
     blank: bool,
@@ -279,7 +278,7 @@ impl ImageBitmap {
             cpu_version: 1,
             rgba: Arc::new(rgba),
             floats: Arc::new(floats),
-            video: None,
+            content: None,
             blank: false,
             colors: None,
             converted: Weak::new(),
@@ -536,34 +535,35 @@ impl ImageBitmap {
         p.rgba = Arc::new(rgba);
         p.version += 1;
         p.cpu_version = p.version;
-        p.video = None;
+        p.content = None;
         p.blank = false;
         true
     }
 
-    /// For video (stage 17 V7): it now holds `frame`, a decoder's frame that a renderer converts on the GPU (its
-    /// buffer imported where it is, its YCbCr turned into RGB there: [`crate::video`]) — the frame's pixels never in
-    /// the app's memory — as a new version whose pixels only the renderer has (read back when they are read, as a
-    /// bitmap drawn into on the GPU). The renderer converts the frame when it next draws the bitmap, at the bitmap's
-    /// size; a renderer that can't import its buffer draws nothing of it. Only an Argb8888 bitmap takes it (false
-    /// otherwise, nothing changed).
+    /// For a renderer's plug-ins (stage 20; a decoded video frame, kompoz-video's, stage 17 V7): it now holds
+    /// `content`, something a renderer's plug-in for its type makes its texture of on the GPU (a decoder's buffer
+    /// imported where it is, its YCbCr turned into RGB there) — its pixels never in the app's memory — as a new
+    /// version whose pixels only the renderer has (read back when they are read, as a bitmap drawn into on the GPU).
+    /// The renderer draws it when it next draws the bitmap, at the bitmap's size; a renderer without a plug-in for it,
+    /// or that can't import it, draws nothing of it. Only an Argb8888 bitmap takes it (false otherwise, nothing
+    /// changed).
     #[doc(hidden)]
-    pub fn show_video_frame(&self, frame: Arc<GpuVideoFrame>) -> bool {
+    pub fn show_content(&self, content: Arc<dyn std::any::Any + Send + Sync>) -> bool {
         if self.config() != ImageBitmapConfig::Argb8888 {
             return false;
         }
         let mut p = self.lock();
         p.flatten();
         p.version += 1;
-        p.video = Some(frame);
+        p.content = Some(content);
         true
     }
 
-    /// The frame [`show_video_frame`](ImageBitmap::show_video_frame) gave it, while it holds it (none once its
-    /// pixels are replaced, stored or drawn into).
+    /// What [`show_content`](ImageBitmap::show_content) gave it, while it holds it (none once its pixels are
+    /// replaced, stored or drawn into).
     #[doc(hidden)]
-    pub fn video_frame(&self) -> Option<Arc<GpuVideoFrame>> {
-        self.lock().video.clone()
+    pub fn content(&self) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+        self.lock().content.clone()
     }
 
     /// For renderers: drawn into where only the renderer has its pixels (a new version, the CPU copy behind it);
@@ -572,7 +572,7 @@ impl ImageBitmap {
         let mut p = self.lock();
         p.flatten();
         p.version += 1;
-        p.video = None;
+        p.content = None;
         p.version
     }
 
@@ -667,7 +667,7 @@ impl PixelWriter {
             Stored::Current => p.version,
             Stored::Drawn => {
                 p.version += 1;
-                p.video = None;
+                p.content = None;
                 p.version
             }
             // (A later version's pixels kept already: these are older.)

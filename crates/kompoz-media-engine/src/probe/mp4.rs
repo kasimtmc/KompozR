@@ -8,9 +8,9 @@ use super::{FoundVideo, ProbeOutcome, ProbedAudioTrack, ProbedSubtitleTrack, Sam
 use crate::MediaProbe;
 use crate::mp4::esds_codec;
 use crate::sound::{DTS_EXPRESS, SoundTrack};
-use kompoz_graphics::video::container::{be32, be64, boxes, child};
-use kompoz_graphics::video::dynamic::SampleCodec;
-use kompoz_graphics::video::{DolbyVisionConfig, HdrMetadata, LogCurve};
+use kompoz_video::container::{be32, be64, boxes, child};
+use kompoz_video::dynamic::SampleCodec;
+use kompoz_video::{DolbyVisionConfig, HdrMetadata, LogCurve};
 
 /// The most of the metadata boxes looked into for a camera's log.
 const MAX_METADATA: usize = 512 * 1024;

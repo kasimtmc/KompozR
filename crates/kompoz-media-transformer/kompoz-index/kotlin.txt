@@ -183,7 +183,7 @@ param	look	look	Option<&VideoLook>	none		0
 param	t_out_us	tOutUs	i64	none		0
 param	layout	layout	&YuvLayout	none		0
 item	render	render	Method	pipeline		FrameRenderer	RefMut	Result<Vec<u8>, String>	REACHABLE
-param	frame	frame	kompoz_graphics::video::GpuVideoFrame	none		0
+param	frame	frame	kompoz_video::GpuVideoFrame	none		0
 param	effects	effects	&VideoEffects	none		0
 param	look	look	Option<&VideoLook>	none		0
 param	t_out_us	tOutUs	i64	none		0

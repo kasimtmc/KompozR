@@ -36,7 +36,8 @@ use crate::device::{
     HdrEncodings, IRect, MAX_TEXTURES, Pipeline, PipelineDesc, PipelineFactory, PipelineId, Retired, RetiredQueue,
     Sampler, Surface, Texture, TextureId, TextureUsage, blocked, env_is_one, gpu_priority, log, software,
 };
-use kompoz_graphics::video::{GpuVideoFrame, HdrMetadata};
+use kompoz_graphics::colorimetry::HdrMetadata;
+use kompoz_graphics::external::ExternalImage;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -572,7 +573,7 @@ impl Device for D3D11Device {
         }
     }
 
-    fn import_video_frame(&mut self, frame: &GpuVideoFrame) -> Option<Vec<TextureId>> {
+    fn import_external(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
         self.import_frame(frame)
     }
 

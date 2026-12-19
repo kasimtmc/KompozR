@@ -751,7 +751,7 @@ impl Device for WebGpuDevice {
     fn set_hdr_output(
         &mut self,
         encoding: Option<crate::device::HdrEncoding>,
-        _metadata: Option<kompoz_graphics::video::HdrMetadata>,
+        _metadata: Option<kompoz_graphics::colorimetry::HdrMetadata>,
     ) -> bool {
         use crate::device::HdrEncoding;
         if encoding.is_some_and(|e| !matches!(e, HdrEncoding::ExtendedSrgb | HdrEncoding::DisplayP3))

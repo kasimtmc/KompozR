@@ -32,6 +32,14 @@ pub const DASH_MIME_TYPE: &str = "application/dash+xml";
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DashFormat;
 
+// (stage 20) A KompozR library: MPEG-DASH registered with kompoz-media-engine as the program links it (once per
+// process, before any platform starts), for every engine, the downloads and the web's player to read.
+fn register() {
+    kompoz_media_engine::streaming::register_streaming_format(format());
+}
+
+kompoz_platform_sys::library!(kompoz_platform_sys::library::Library::new("kompoz-media-dash").on_register(register));
+
 /// The format, to register.
 pub fn format() -> Arc<dyn StreamingFormat> {
     Arc::new(DashFormat)
@@ -288,7 +296,7 @@ pub fn write_mpd(p: &Presentation) -> String {
 mod tests {
     use super::*;
 
-    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/streams");
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/streams");
 
     // A stored MPD names the stored files and reads back as the same presentation.
     #[test]

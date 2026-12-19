@@ -8,7 +8,7 @@
 
 use super::D3D11Device;
 use crate::device::{Format, HdrEncoding, HdrEncodings, IRect, TextureId, TextureUsage, log};
-use kompoz_graphics::video::HdrMetadata;
+use kompoz_graphics::colorimetry::HdrMetadata;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 use windows::Win32::Graphics::Dxgi::Common::{

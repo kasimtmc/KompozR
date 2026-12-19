@@ -3,8 +3,8 @@
 //! links, dropped files and services ([`desktop`]: [`DesktopServices`](desktop::DesktopServices), what a platform
 //! runs them with), and what those are made of: our own D-Bus client ([`dbus`]), the settings portal ([`portal`]),
 //! the screen readers' AT-SPI bridge ([`atspi`]), the wallpaper's colors ([`wallpaper`]), a microphone and a camera
-//! ([`media`]); the images' HTTP client, libcurl ([`curl`]); and the media player's engine, GStreamer
-//! ([`media_player`]).
+//! ([`media`]); the images' HTTP client, libcurl ([`curl`]). (The media player's engine, GStreamer, and the media
+//! controls, MPRIS, are the media libraries' since stage 20: kompoz-media, kompoz-media-control.)
 
 pub mod atspi;
 pub mod authentication;
@@ -14,8 +14,6 @@ pub mod event_loop;
 pub mod file_chooser;
 pub mod haptics;
 pub mod media;
-pub mod media_control;
-pub mod media_player;
 pub mod notifications;
 pub mod portal;
 // (stage 19 E) The secret store: the Secret Service over D-Bus.

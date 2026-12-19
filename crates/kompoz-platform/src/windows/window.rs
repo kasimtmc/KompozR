@@ -1905,12 +1905,12 @@ impl Platform for Win32Window {
     /// (Windows' HDR on), its peak and black as the display says; SDR white taken as BT.2408's 203 cd/m².
     fn hdr_capabilities(&self) -> kompoz_ui::platform::HdrCapabilities {
         if self.option("KOMPOZ_HDR").as_deref() == Some("1") {
-            super::media_player::set_display_peak(Some(1000.0));
+            crate::backend::set_display_peak(Some(1000.0));
             return kompoz_ui::platform::HdrCapabilities::hdr(1000.0, 203.0);
         }
         let monitor = super::sys::monitor_hdr(self.state.hwnd.get());
         // (stage 18: the native video layers' frames follow it)
-        super::media_player::set_display_peak(monitor.map(|m| m.0));
+        crate::backend::set_display_peak(monitor.map(|m| m.0));
         monitor.map_or_else(kompoz_ui::platform::HdrCapabilities::default, |(peak, black)| {
             kompoz_ui::platform::HdrCapabilities {
                 desired_min_luminance: black,

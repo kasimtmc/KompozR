@@ -8,9 +8,7 @@
 
 use crate::client::Mpv;
 use crate::ffi::{self, mpv_render_context, mpv_render_param};
-use kompoz_graphics::video::{
-    ColorRange, GpuVideoFrame, PlaneBytes, PlaneLayout, VideoBuffer, VideoColor, VideoPixelFormat,
-};
+use kompoz_video::{ColorRange, GpuVideoFrame, PlaneBytes, PlaneLayout, VideoBuffer, VideoColor, VideoPixelFormat};
 use parking_lot::{Condvar, Mutex};
 use std::ffi::c_void;
 use std::sync::Arc;

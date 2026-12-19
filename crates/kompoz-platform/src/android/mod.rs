@@ -54,9 +54,6 @@ pub mod haptics;
 pub mod ime;
 pub mod input;
 pub mod insets;
-pub mod media3;
-pub mod media_library;
-pub mod ndk_media;
 pub mod notifications;
 // (stage 19) The app's run-time permissions: KompozPermissions.
 pub mod permissions;
@@ -69,7 +66,6 @@ pub mod semantics;
 // (stage 19) The storage volumes: KompozStorageVolumes.
 pub mod storage_volumes;
 pub mod system;
-pub mod video_layer_plan;
 pub mod window;
 
 #[cfg(target_os = "android")]
@@ -83,18 +79,6 @@ mod files;
 // (kompoz-platform-sys's: the KompozR libraries' Android backends use the same JNI binding and NDK functions)
 #[cfg(target_os = "android")]
 pub use kompoz_platform_sys::android::jni;
-#[cfg(target_os = "android")]
-mod media3_sound;
-#[cfg(target_os = "android")]
-mod media3_video;
-#[cfg(target_os = "android")]
-mod media_downloads;
-#[cfg(target_os = "android")]
-mod media_player;
-#[cfg(target_os = "android")]
-pub mod media_session;
-#[cfg(target_os = "android")]
-mod mediacodec;
 #[cfg(target_os = "android")]
 mod natives;
 #[cfg(target_os = "android")]

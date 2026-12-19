@@ -5,7 +5,7 @@
 use super::frames::{Coding, Framer, Header, Unit, adts_config, dts_without_core};
 use super::{DTS_EXPRESS, Step, bisect};
 use crate::probe::bcp47;
-use kompoz_graphics::video::container::ByteSource;
+use kompoz_video::container::ByteSource;
 
 /// A packet, as every layout has it.
 const PACKET: usize = 188;

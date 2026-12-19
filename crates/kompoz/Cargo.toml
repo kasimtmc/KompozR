@@ -83,7 +83,9 @@ kompoz-webview = { path = "../kompoz-webview" }
 # (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
 kompoz-filekit = { path = "../kompoz-filekit" }
 # (stage 17: Nucleus's media-engine and media-player: playback, the video player)
-kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-video = { path = "../kompoz-video" }
+kompoz-media = { path = "../kompoz-media" }
+kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
 kompoz-media-player = { path = "../kompoz-media-player" }
 # (stage 17 V6b: Nucleus's media-control — the desktop's media center —, media-session — a playback in the system's
 # media controls — and audio-player)

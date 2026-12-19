@@ -14,6 +14,7 @@ kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-filekit = { path = "../kompoz-filekit" }
 kompoz-foundation = { path = "../kompoz-foundation" }
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
 kompoz-lifecycle = { path = "../kompoz-lifecycle" }
 kompoz-media-effect = { path = "../kompoz-media-effect" }
 kompoz-media-engine = { path = "../kompoz-media-engine" }
@@ -23,6 +24,9 @@ kompoz-ui = { path = "../kompoz-ui" }
 
 [dev-dependencies]
 kompoz-test = { path = "../kompoz-test" }
+# (video_surface: the player's surface drawn by the app core on the headless platform)
+kompoz-gpu = { path = "../kompoz-gpu" }
+kompoz-platform = { path = "../kompoz-platform" }
 
 # Nucleus's media-player tests (VideoPlayerStateTest, VideoPlayerSurfaceTest, SrtParserTest, WebVttParserTest,
 # SubtitleTrackTest, VideoPlayerErrorTest, VideoMetadataTest) and KompozR's own of the surface: its frames drawn
@@ -30,4 +34,10 @@ kompoz-test = { path = "../kompoz-test" }
 # scripted test engine.
 [[test]]
 name = "media_player"
+harness = false
+
+# (stage 17 V6d) The video player's surface drawn by the app core on the headless platform (a GPU device: lavapipe in
+# CI): an upright phone's picture in the page and fullscreen, its shape kept, an anamorphic video's frames.
+[[test]]
+name = "video_surface"
 harness = false

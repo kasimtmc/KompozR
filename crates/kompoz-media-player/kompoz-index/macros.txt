@@ -10,6 +10,8 @@
 * kompozable FullScreenLayout rrr crates/kompoz-media-player/src/surface.rs
 * kompozable NativeVideoLayer rr crates/kompoz-media-player/src/surface.rs
 * kompozable PictureBox rrr crates/kompoz-media-player/src/surface.rs
+kompoz-media-player/video_surface kompozable Player rr crates/kompoz-media-player/tests/video_surface.rs
+kompoz-media-player/video_surface kompozable PlayerWhile rr crates/kompoz-media-player/tests/video_surface.rs
 * fn PreviewableVideoPlayerState dddddddddddddddddddddddddd crates/kompoz-media-player/src/state.rs
 * super PreviewableVideoPlayerState - VideoPlayerState
 * fn SubtitleCue rrr crates/kompoz-media-player/src/subtitle.rs

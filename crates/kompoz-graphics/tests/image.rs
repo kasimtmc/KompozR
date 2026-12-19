@@ -280,38 +280,28 @@ fn an_argb8888_bitmap_keeps_8_bit_pixels_as_the_general_path_does() {
 }
 
 #[test]
-fn a_decoders_frame_is_the_renderers_until_replaced() {
-    use kompoz_graphics::video::{GpuVideoFrame, VideoBuffer, VideoColor, VideoPixelFormat};
+fn a_plug_ins_content_is_the_renderers_until_replaced() {
     use std::sync::Arc;
     let srgb: &Rgb = &ColorSpaces::Srgb;
-    let frame = || {
-        Arc::new(GpuVideoFrame::new(
-            2,
-            1,
-            VideoPixelFormat::Rgba8,
-            VideoColor::BT709,
-            VideoBuffer::Web { source: 7 },
-            None,
-        ))
-    };
+    let content = || -> Arc<dyn std::any::Any + Send + Sync> { Arc::new(7u32) };
     let b = ImageBitmap::new(2, 1, ImageBitmapConfig::Argb8888, true, srgb);
-    assert!(b.video_frame().is_none());
-    // A frame the renderer converts on the GPU: a new version only the renderer has.
-    let f = frame();
-    assert!(b.show_video_frame(f.clone()));
-    assert!(b.version() == 2 && !b.pixels_current() && b.video_frame().is_some_and(|v| Arc::ptr_eq(&v, &f)));
-    // Read back (a store that isn't a draw): still that frame.
+    assert!(b.content().is_none());
+    // Content a renderer's plug-in draws on the GPU: a new version only the renderer has.
+    let c = content();
+    assert!(b.show_content(c.clone()));
+    assert!(b.version() == 2 && !b.pixels_current() && b.content().is_some_and(|v| Arc::ptr_eq(&v, &c)));
+    // Read back (a store that isn't a draw): still that content.
     b.store(&[255; 8], false);
-    assert!(b.pixels_current() && b.video_frame().is_some());
-    // Pixels of its own, or drawn into: no longer the decoder's.
+    assert!(b.pixels_current() && b.content().is_some());
+    // Pixels of its own, or drawn into: no longer the plug-in's.
     assert!(b.replace_pixels(vec![0; 8]));
-    assert!(b.video_frame().is_none());
-    assert!(b.show_video_frame(frame()));
+    assert!(b.content().is_none());
+    assert!(b.show_content(content()));
     b.drawn_on_renderer();
-    assert!(b.video_frame().is_none());
+    assert!(b.content().is_none());
     // Only an Argb8888 one.
     let mask = ImageBitmap::new(2, 1, ImageBitmapConfig::Alpha8, true, srgb);
-    assert!(!mask.show_video_frame(frame()) && mask.video_frame().is_none());
+    assert!(!mask.show_content(content()) && mask.content().is_none());
 }
 
 // ---- Sizes and scales ---------------------------------------------------------------------------------------------

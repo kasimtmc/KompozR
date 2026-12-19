@@ -1,7 +1,7 @@
 //! A media file read within bounds: every read counts against a budget of reads and bytes, so that no file, however
 //! damaged or hostile, is read (or allocated for) without end. A file whose budget is spent reads as if it ended.
 
-use kompoz_graphics::video::container::{ByteSource, vint};
+use kompoz_video::container::{ByteSource, vint};
 
 /// The most read into memory at once.
 const MAX_READ: u64 = 1 << 20;

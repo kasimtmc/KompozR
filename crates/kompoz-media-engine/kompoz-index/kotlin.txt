@@ -304,6 +304,8 @@ item	advance	advance	Method	sound	SoundReader		RefMut	()	REACHABLE
 item	alac	alac	Function	probe::codec			None	AudioShape	
 param	cookie	cookie	&[u8]	none		0
 item	allowMediaPlayerLogging	allow_media_player_logging	Function	util			None	bool	
+item	applyMediaInfo	apply_media_info	Method	streaming	Presentation		RefMut	()	REACHABLE
+param	info	info	MediaPlaylistInfo	none		0
 item	applySegmentIndex	apply_segment_index	Function	streaming			None	Result<(), String>	REACHABLE
 param	track	track	&mut StreamTrack	none		0
 param	bytes	bytes	&[u8]	none		0
@@ -395,8 +397,8 @@ item	codecs	codecs	Property	probe	ProbedVideo		Ref	Option<String>	REACHABLE
 item	codecsOfInit	codecs_of_init	Function	mp4			None	Vec<String>	REACHABLE
 param	init	init	&[u8]	none		0
 item	color	color	Property	probe	ProbedVideo		Ref	VideoColor	REACHABLE
-item	colorTransform	color_transform	Method	engine	VideoOutput		Ref	kompoz_graphics::video::ColorTransform	REACHABLE
-item	colorTransform	color_transform	Method	state	MediaPlaybackState		Ref	kompoz_graphics::video::ColorTransform	
+item	colorTransform	color_transform	Method	engine	VideoOutput		Ref	kompoz_video::ColorTransform	REACHABLE
+item	colorTransform	color_transform	Method	state	MediaPlaybackState		Ref	kompoz_video::ColorTransform	
 item	commands	commands	Method	test_engine	TestSession		Ref	Vec<String>	REACHABLE
 item	compatibilityId	compatibility_id	Method	probe	DynamicRangeDolbyVision		Ref	i32	REACHABLE
 item	conceal	conceal	Method	software_video::sound::codec	SoundDecoder		RefMut	usize	
@@ -490,7 +492,7 @@ param	mime	mime	&str	none		0
 item	defaultAndroidEngine	default_android_engine	Function	types			None	AndroidEngine	
 item	defaultDownloadsDir	default_downloads_dir	Function	offline			None	Option<PathBuf>	REACHABLE
 param	app_id	appId	&str	none		0
-item	detectedLogCurve	detected_log_curve	Method	state	MediaPlaybackState		Ref	Option<kompoz_graphics::video::LogCurve>	
+item	detectedLogCurve	detected_log_curve	Method	state	MediaPlaybackState		Ref	Option<kompoz_video::LogCurve>	
 item	directoryOf	directory_of	Method	offline	FileDownloads		Ref	PathBuf	REACHABLE
 param	uri	uri	&str	none		0
 item	discardUs	discard_us	Method	software_video::presenter		CodedSource	Ref	i64	
@@ -1227,9 +1229,9 @@ param	bands	bands	&[EqualizerBand]	none		0
 item	setChannels	set_channels	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
 param	channels	channels	usize	none		0
 item	setColorTransform	set_color_transform	Method	engine	VideoOutput		Ref	()	REACHABLE
-param	transform	transform	kompoz_graphics::video::ColorTransform	none		0
+param	transform	transform	kompoz_video::ColorTransform	none		0
 item	setColorTransform	set_color_transform	Method	state	MediaPlaybackState		Ref	()	
-param	transform	transform	kompoz_graphics::video::ColorTransform	none		0
+param	transform	transform	kompoz_video::ColorTransform	none		0
 item	setDefaultAndroidEngine	set_default_android_engine	Function	types			None	()	
 param	engine	engine	AndroidEngine	none		0
 item	setDisplayedFrameMs	set_displayed_frame_ms	Method	test_engine	TestSession		Ref	()	REACHABLE
@@ -1258,7 +1260,7 @@ param	loader	loader	Option<Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) 
 item	setLatencyUs	set_latency_us	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
 param	us	us	i64	none		0
 item	setLook	set_look	Method	engine	VideoOutput		Ref	()	REACHABLE
-param	look	look	Option<kompoz_graphics::video::VideoLook>	none		0
+param	look	look	Option<kompoz_video::VideoLook>	none		0
 item	setLoop	set_loop	Method	state	MediaPlaybackState		Ref	()	
 param	value	value	bool	none		0
 item	setLooping	set_looping	Method	engine		PlaybackSession	Ref	()	REACHABLE
@@ -1365,7 +1367,7 @@ param	observer	observer	Option<Rc<dyn Fn(PlayerTrace)>>	none		0	Fn	1	PlayerTrace
 item	setUserDragging	set_user_dragging	Method	state	MediaPlaybackState		Ref	()	
 param	value	value	bool	none		0
 item	setVideoEffects	set_video_effects	Method	state	MediaPlaybackState		Ref	()	
-param	look	look	Option<kompoz_graphics::video::VideoLook>	none		0
+param	look	look	Option<kompoz_video::VideoLook>	none		0
 param	effects	effects	Option<Rc<dyn std::any::Any>>	none		0
 item	setVolume	set_volume	Method	engine		PlaybackSession	Ref	()	REACHABLE
 param	volume	volume	f32	none		0
@@ -1450,7 +1452,7 @@ param	codec	codec	SoundCodec	none		0
 param	config	config	&[u8]	none		0
 param	rate	rate	u32	none		0
 param	channels	channels	usize	none		0
-item	streamColor	stream_color	Function	software_video			None	Option<kompoz_graphics::video::VideoColor>	REACHABLE
+item	streamColor	stream_color	Function	software_video			None	Option<kompoz_video::VideoColor>	REACHABLE
 param	codec	codec	VideoCodec	none		0
 param	config	config	&[u8]	none		0
 param	key_frame	keyFrame	&[u8]	none		0
@@ -1520,7 +1522,7 @@ param	duration_ms	durationMs	i64	none		0
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	video	video	Property	probe	MediaProbe		Ref	Option<ProbedVideo>	REACHABLE
-item	videoColor	video_color	Method	engine	VideoOutput		Ref	Option<kompoz_graphics::video::VideoColor>	REACHABLE
+item	videoColor	video_color	Method	engine	VideoOutput		Ref	Option<kompoz_video::VideoColor>	REACHABLE
 item	videoEffects	video_effects	Method	state	MediaPlaybackState		Ref	Option<Rc<dyn std::any::Any>>	
 item	videoHeight	video_height	Method	state	MediaPlaybackState		Ref	i32	
 item	videoLayout	video_layout	Method	export		MediaSink	Ref	Option<YuvLayout>	REACHABLE
@@ -1846,6 +1848,7 @@ package	adtsConfig
 package	advance
 package	alac
 package	allowMediaPlayerLogging
+package	applyMediaInfo
 package	applySegmentIndex
 package	applyTransform
 package	assPlainText

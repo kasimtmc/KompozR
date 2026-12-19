@@ -684,7 +684,7 @@ mod tests {
     // from its SPS, placed where the playlist says.
     #[test]
     fn ffmpeg_segments_are_remuxed() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/streams");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/streams");
         let ts = std::fs::read(format!("{dir}/ts-1.ts")).unwrap();
         let out = remux(&ts, 1_000_000).unwrap();
         assert_eq!(mp4::init_tracks(&out), [(1, 90_000, *b"vide"), (2, 48_000, *b"soun")]);

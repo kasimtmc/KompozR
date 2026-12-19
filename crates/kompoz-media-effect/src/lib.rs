@@ -31,7 +31,7 @@ pub use geometry::{
     Affine, Crop, FramePlan, GeometryStep, MatrixTransformation, Presentation, PresentationLayout,
     ScaleAndRotateTransformation, ScaleAndRotateTransformationBuilder,
 };
-pub use kompoz_graphics::video::{LookHdr, VideoLook};
+pub use kompoz_video::{LookHdr, VideoLook};
 pub use overlay::{
     BitmapOverlay, BitmapSource, OverlayEffect, OverlayKind, StaticOverlaySettings, StaticOverlaySettingsBuilder,
     TEXT_SIZE_PIXELS, TextOverlay, TextSource, TextureOverlay,

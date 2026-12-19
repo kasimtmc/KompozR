@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-control"
-description = "KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard) over kompoz-platform's backends"
+description = "KompozR's desktop media controls (Nucleus's media-control: the system's media center told what plays — MPRIS on Linux, System Media Transport Controls on Windows, Now Playing on macOS — and its commands heard), a KompozR library installing its own backends"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,8 +15,65 @@ kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-platform-sys = { path = "../kompoz-platform-sys" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 
+# Windows' backend: System Media Transport Controls (Windows.Media) got for a window of our own, a local cover opened
+# as a StorageFile, the Start Menu shortcut given the app's AppUserModelID (its property store).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Foundation",
+    "Media",
+    "Storage",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+]
+
 # Nucleus's MediaControlTest (the models, the service's calls without a backend, the MPRIS name's sanitization, a
 # backend's events delivered typed on the UI thread, an invalid name failing open) over a backend of the test's own.
+# macOS's backend: the MediaPlayer framework's Now Playing info and remote command center, through objc2 (message sends
+# of our own), on the main queue.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+
 [[test]]
 name = "media_control"
 harness = false
+
+# (stage 17 V6b) The system's media controls on macOS for real: Now Playing told a track and its state, read back
+# from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop. macOS only.
+[[test]]
+name = "now_playing"
+harness = false
+
+# (stage 17 V6b) The MPRIS player on a D-Bus of the test's own (Linux; skipped without dbus-daemon unless
+# KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "mpris"
+harness = false
+
+# (stage 20) The library linked as an app links it: its start hook gives it the app's identity (headless).
+[[test]]
+name = "linked"
+harness = false
+
+# (linked: an app run on the headless platform)
+[dev-dependencies]
+kompoz-platform = { path = "../kompoz-platform" }
+
+# (now_playing: the main thread's run loop run while the info and command centers change)
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"

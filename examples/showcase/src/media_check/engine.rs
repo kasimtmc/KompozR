@@ -24,6 +24,7 @@ use kompoz::media_engine::{
     VideoPlayerError, create_media_playback_state, default_android_engine, set_default_android_engine,
 };
 use kompoz::prelude::*;
+use kompoz::video::VideoBitmap;
 use std::cell::Cell;
 use std::rc::Rc;
 // (the runtime's clock: std's has none on the web, where the stream steps run too)
@@ -336,9 +337,9 @@ async fn steps(
     ensure!(until(5_000, || output.generation() > 0).await, "no frame in 5 s");
     let (width, height, rgba, kind) = picture(&platform, &output).await.ok_or("a frame published, then gone")?;
     // (stage 17 V7) Android: the decoder's own buffer where the renderer imports them, imported indeed.
-    if cfg!(target_os = "android") && kompoz::graphics::video::video_imports().android_hardware_buffers {
+    if cfg!(target_os = "android") && kompoz::video::video_imports().android_hardware_buffers {
         ensure!(kind == "AHardwareBuffer", "the renderer imports hardware buffers, but the frame came as {kind}");
-        ensure!(!kompoz::graphics::video::import_failed(), "the renderer couldn't import the decoder's buffer");
+        ensure!(!kompoz::video::import_failed(), "the renderer couldn't import the decoder's buffer");
     }
     ensure!((width, height) == (480, 270), "the frame's size: {width}x{height}");
     let row = &rgba[(height as usize / 2) * width as usize * 4..][..width as usize * 4];
@@ -608,7 +609,7 @@ async fn steps(
         ensure!(frame.is_hdr(), "the HDR clip's frame isn't HDR: {:?}", frame.color);
         shown.show(Some(frame));
         if display_hdr {
-            let on = until(5_000, kompoz::graphics::video::hdr_output_shown).await;
+            let on = until(5_000, kompoz::video::hdr_output_shown).await;
             ensure!(on, "an HDR frame shown on an HDR display, the window not in HDR");
             say("an HDR frame shown in HDR");
         } else {
@@ -618,7 +619,7 @@ async fn steps(
         p.stop();
         if display_hdr {
             // (the window back in SDR once the HDR content has been gone a while: 2 s)
-            let off = until(6_000, || !kompoz::graphics::video::hdr_output_shown()).await;
+            let off = until(6_000, || !kompoz::video::hdr_output_shown()).await;
             ensure!(off, "the window still in HDR with no HDR content");
             say("back in SDR");
         }

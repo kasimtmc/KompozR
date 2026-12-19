@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-graphics"
-description = "KompozR's graphics foundations: units and geometry, colors and color spaces, HCT and dynamic color, paths and their effects, brushes, shapes, vector images, bitmaps, image files decoded and written (ICC profiles, Ultra HDR gain maps, animated GIF and WebP), decoded video frames"
+description = "KompozR's graphics foundations: units and geometry, colors and color spaces, HCT and dynamic color, paths and their effects, brushes, shapes, vector images, bitmaps, image files decoded and written (ICC profiles, Ultra HDR gain maps, animated GIF and WebP), the colorimetry shared with video, other APIs' buffers a GPU device imports"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,19 +9,9 @@ repository.workspace = true
 [lints]
 workspace = true
 
-# (stage 18) KompozR's own software video decoders' frames as GPU video frames (video::software), each decoder
-# behind the feature of its name: what a player engine that decodes with them turns on.
-[features]
-av1 = ["dep:kompoz-av1"]
-vpx = ["dep:kompoz-vpx"]
-theora = ["dep:kompoz-theora"]
-
 [dependencies]
 kompoz-cpus = { path = "../kompoz-cpus" }
 kompoz-runtime = { path = "../kompoz-runtime" }
-kompoz-av1 = { path = "../kompoz-av1", optional = true }
-kompoz-vpx = { path = "../kompoz-vpx", optional = true }
-kompoz-theora = { path = "../kompoz-theora", optional = true }
 png = "0.18"
 
 [dev-dependencies]

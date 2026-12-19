@@ -1243,7 +1243,7 @@ fn the_platforms_engine_or_the_clock() {
     assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "{:?}", p.error());
     p.dispose();
     let p = kompoz_runtime::named_args!(create_media_playback_state());
-    open(&p, &format!("{}/../kompoz-platform/tests/media/tone.flac", env!("CARGO_MANIFEST_DIR")), PLAY);
+    open(&p, &format!("{}/../kompoz-media/tests/media/tone.flac", env!("CARGO_MANIFEST_DIR")), PLAY);
     dispatcher.run_ready();
     assert!(p.error().is_none() && p.has_media() && p.duration_ms() == 1500, "{:?}", p.error());
     assert_eq!(p.video_width(), 0, "a sound");

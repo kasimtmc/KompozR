@@ -4,15 +4,15 @@
 //! are written to `target/one-transformer/` (before.png, after.png).
 
 use kompoz_graphics::UnitExt;
-use kompoz_graphics::video::{
-    ColorPrimaries, ColorTransfer, GpuVideoFrame, LookHdr, PlaneLayout, VideoColor, VideoPixelFormat, YCbCrMatrix,
-};
 use kompoz_media_effect::{
     HslAdjustment, OverlayEffect, Presentation, StaticOverlaySettings, TextOverlay, TextureOverlay, VideoEffects,
 };
 use kompoz_media_engine::export::YuvLayout;
 use kompoz_media_transformer::gpu::GpuFrames;
 use kompoz_text::TextStyle;
+use kompoz_video::{
+    ColorPrimaries, ColorTransfer, GpuVideoFrame, LookHdr, PlaneLayout, VideoColor, VideoPixelFormat, YCbCrMatrix,
+};
 
 /// The renderer for `w` × `h` pictures, none (the test skipped) where no device can be made and none is required.
 fn frames(w: i32, h: i32, hdr: Option<ColorTransfer>) -> Option<GpuFrames> {
@@ -157,7 +157,7 @@ fn hdr_frames_stay_hdr() {
     assert!((code(28) as i32 - 723).abs() <= 8, "1000 cd/m²: {}", code(28));
     // Tone mapped to SDR instead: an 8-bit picture whose white is (near) the top.
     let Some(mut gpu) = frames(32, 16, None) else { return };
-    let look = kompoz_graphics::video::VideoLook { lut: None, hdr: LookHdr::ToneMapToSdr };
+    let look = kompoz_video::VideoLook { lut: None, hdr: LookHdr::ToneMapToSdr };
     let layout = YuvLayout::packed(32, 16, false);
     let sdr = gpu.render(frame(), &VideoEffects::default(), Some(&look), 0, &layout).expect("a picture");
     let (white, bright) = (nv12_at(&sdr, &layout, 4, 8).0, nv12_at(&sdr, &layout, 28, 8).0);

@@ -25,12 +25,6 @@ platform = [
     "dep:kompoz-ui",
     "dep:kompoz-web",
     "dep:kompoz-webview",
-    "dep:kompoz-media-engine",
-    "dep:kompoz-media-hls",
-    "dep:kompoz-media-dash",
-    "dep:kompoz-media-smoothstreaming",
-    "dep:kompoz-media-control",
-    "dep:kompoz-media-session",
     "dep:kompoz-platform-sys",
     "dep:kompoz-filekit",
     "dep:libc",
@@ -66,18 +60,6 @@ kompoz-ui = { path = "../kompoz-ui", optional = true }
 # (stage 16) The WebView's engines, each platform's own (WPE WebKit, android.webkit.WebView, WebView2, WKWebView, an
 # <iframe>), set as the platform starts.
 kompoz-webview = { path = "../kompoz-webview", optional = true }
-# (stage 17) The media player's engines (GStreamer on Linux; the others' come next), set as the platform starts.
-kompoz-media-engine = { path = "../kompoz-media-engine", optional = true }
-# (stage 17 V6a) HLS, MPEG-DASH and Smooth Streaming (Nucleus's media-hls, -dash, -smoothstreaming): registered as the
-# platform starts — the web's player, Linux's variants, macOS's bridge and the downloads read them.
-kompoz-media-hls = { path = "../kompoz-media-hls", optional = true }
-kompoz-media-dash = { path = "../kompoz-media-dash", optional = true }
-kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming", optional = true }
-# (stage 17 V6b) The system's media controls (MPRIS, System Media Transport Controls, Now Playing: kompoz-media-control's
-# backends) and the media sessions of Android (the framework's MediaSession) and the web (navigator.mediaSession), set
-# as the platform starts.
-kompoz-media-control = { path = "../kompoz-media-control", optional = true }
-kompoz-media-session = { path = "../kompoz-media-session", optional = true }
 # (stage 16) FileKit's files that aren't paths (Android's content:// URIs, the web's picked files) and the web's
 # downloads, set as the platform starts.
 kompoz-filekit = { path = "../kompoz-filekit", optional = true }
@@ -108,13 +90,8 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
-    # (stage 17) The media player's engine: Media Foundation's media engine in frame-server mode, its source reader
-    # (thumbnails, the media's own subtitles).
+    # (the camera: Media Foundation's capture devices and source reader)
     "Win32_Media_MediaFoundation",
-    # (stage 17 V6b) The system's media controls: System Media Transport Controls (Windows.Media) got for a window of
-    # our own, a local cover opened as a StorageFile, the Start Menu shortcut given the app's AppUserModelID (its
-    # property store), whether the app is packaged.
-    "Media",
     # (stage 18 D) The authentication prompt: Windows Hello's UserConsentVerifier.
     "Security_Credentials_UI",
     # (stage 19) The app's notifications: toasts (Windows.UI.Notifications), their XML (Windows.Data.Xml.Dom).
@@ -262,8 +239,6 @@ features = [
 kompoz-test = { path = "../kompoz-test" }
 # (stage 18: dynamic HDR metadata written as encoders write it, for the engines' checks)
 kompoz-graphics = { path = "../kompoz-graphics" }
-# (video_surface: the video player's surface drawn by the app core)
-kompoz-media-player = { path = "../kompoz-media-player" }
 
 # (macos_display reads the app's accessibility from inside it, as AppKit's assistive technologies do: the view's
 # NSAccessibility elements, on the main thread through its dispatch queue; its windows moved, resized, zoomed,
@@ -293,13 +268,6 @@ required-features = ["platform"]
 # identity), an explicit one's register, start and stop, once each.
 [[test]]
 name = "libraries"
-harness = false
-required-features = ["platform"]
-
-# (stage 17 V6d) The video player's surface drawn by the app core on the headless platform (a GPU device: lavapipe in
-# CI): an upright phone's picture in the page and fullscreen, its shape kept, an anamorphic video's frames.
-[[test]]
-name = "video_surface"
 harness = false
 required-features = ["platform"]
 
@@ -446,34 +414,3 @@ name = "wpe_webview"
 harness = false
 required-features = ["platform"]
 
-# (stage 17) The media player on Linux's engine, GStreamer, for real (fixtures made with gst-launch-1.0, the sound
-# into a fake sink): playback, seeks, tracks, subtitles, the end, loops, speed, a playlist, errors, HTTP headers, a
-# thumbnail, release (skipped without GStreamer unless KOMPOZ_GSTREAMER_REQUIRED=1).
-[[test]]
-name = "gstreamer_player"
-harness = false
-required-features = ["platform"]
-
-# (stage 17 V3) The media player on macOS's engine, AVFoundation, for real (the bundled fixtures, tests/media/):
-# playback, seeks (exact and key frames), a turned picture, tracks, subtitles, the end, loops, speed, a playlist
-# going on gaplessly, errors, HTTP headers, thumbnails, release. macOS only (skipped elsewhere).
-[[test]]
-name = "avfoundation_player"
-harness = false
-required-features = ["platform"]
-
-# (stage 17 V6b) The system's media controls on macOS for real: Now Playing told a track and its state, read back
-# from MPNowPlayingInfoCenter, the remote commands on while listening and off after stop. macOS only.
-[[test]]
-name = "now_playing"
-harness = false
-required-features = ["platform"]
-
-# (stage 17 V3) The media player on Windows' engine, Media Foundation, for real (the bundled fixtures, tests/media/):
-# playback, seeks (exact and key frames), a turned picture, tracks, subtitles, the end, loops, speed, a playlist,
-# errors, HTTP headers through the header proxy, thumbnails, release (skipped without Media Foundation's media engine
-# unless KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1; Windows only).
-[[test]]
-name = "media_foundation_player"
-harness = false
-required-features = ["platform"]

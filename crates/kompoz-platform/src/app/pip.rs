@@ -25,13 +25,13 @@
 
 use super::{ResizeEdge, WindowAction};
 use crate::app::PipWindow;
+use crate::backend::{ActiveMediaState, MediaCommand, active_media};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{
     BlendMode, CircleShape, Color, ColorFilter, Dp, ImageVector, Offset, PathFillType, SolidColor, StrokeCap,
     StrokeJoin, UnitExt, VectorPath, add_path_nodes,
 };
 use kompoz_lifecycle::{PictureInPictureParams, Rational, RemoteActionIcon};
-use kompoz_media_session::{ActiveMediaSession, SessionCommand, SessionState, active_media_session};
 use kompoz_runtime::{key, kompozable, mutable_state_of, remember, remember_keyed};
 use kompoz_ui::input::{AwaitPointerEventScope, PointerEvent, PointerEventType, PointerInputScope};
 use kompoz_ui::platform::PointerIcon;
@@ -205,12 +205,12 @@ pub enum PipMediaControl {
 
 impl PipMediaControl {
     /// What pressing it sends the session.
-    pub fn command(self) -> SessionCommand {
+    pub fn command(self) -> MediaCommand {
         match self {
-            PipMediaControl::Previous => SessionCommand::Previous,
-            PipMediaControl::PlayPause { playing: true } => SessionCommand::Pause,
-            PipMediaControl::PlayPause { playing: false } => SessionCommand::Play,
-            PipMediaControl::Next => SessionCommand::Next,
+            PipMediaControl::Previous => MediaCommand::Previous,
+            PipMediaControl::PlayPause { playing: true } => MediaCommand::Pause,
+            PipMediaControl::PlayPause { playing: false } => MediaCommand::Play,
+            PipMediaControl::Next => MediaCommand::Next,
         }
     }
 
@@ -239,7 +239,7 @@ impl PipMediaControl {
 /// plays, has a previous and a next item; none: no session open): none where the parameters have actions of their
 /// own (the app's win, as on Android) or without a session; otherwise play/pause, previous before it and next after
 /// it where the session has them.
-pub fn pip_media_controls(overlay: &PipOverlay, session: Option<&SessionState>) -> Vec<PipMediaControl> {
+pub fn pip_media_controls(overlay: &PipOverlay, session: Option<&ActiveMediaState>) -> Vec<PipMediaControl> {
     let Some(session) = session.filter(|_| overlay.actions.is_empty()) else { return Vec::new() };
     let mut controls = Vec::with_capacity(3);
     if session.has_previous {
@@ -250,17 +250,6 @@ pub fn pip_media_controls(overlay: &PipOverlay, session: Option<&SessionState>) 
         controls.push(PipMediaControl::Next);
     }
     controls
-}
-
-/// What of the active session the controls show (read in a composition: recomposed as whether it plays or has a
-/// previous or a next item changes, not as its position goes on).
-fn shown_state(session: &ActiveMediaSession) -> SessionState {
-    SessionState {
-        playing: session.is_playing(),
-        has_next: session.has_next(),
-        has_previous: session.has_previous(),
-        ..SessionState::default()
-    }
 }
 
 /// The cursor over an edge or a corner.
@@ -363,10 +352,11 @@ fn PipActionView(action: PipOverlayAction, act: Rc<dyn Fn(PipRequest)>) {
 /// sending the session its command; nothing without a session.
 #[kompozable]
 fn PipMediaControls(strings: kompoz_ui::strings::Strings) {
-    let Some(session) = active_media_session() else { return };
-    let state = shown_state(&session);
-    for control in pip_media_controls(&PipOverlay::default(), Some(&state)) {
-        let session = session.clone();
+    // (the backend's provider: kompoz-media-session's active session, its state read here — recomposed as whether it
+    // plays or has a previous or a next item changes, not as its position goes on)
+    let Some(session) = active_media() else { return };
+    for control in pip_media_controls(&PipOverlay::default(), Some(&session.state)) {
+        let send = session.send.clone();
         let label = control.label(&strings);
         // (keyed by its place: play and pause are one button whose icon follows the session)
         let (place, size) = match control {
@@ -375,13 +365,13 @@ fn PipMediaControls(strings: kompoz_ui::strings::Strings) {
             PipMediaControl::Next => (2, 40.dp()),
         };
         key(&place, move || {
-            let session = session.clone();
+            let send = send.clone();
             PipButton(
                 named_icon(control.icon()).expect("a media icon"),
                 label.clone(),
                 size,
                 true,
-                Rc::new(move || session.send(control.command())),
+                Rc::new(move || send(control.command())),
             );
         });
     }
@@ -655,12 +645,7 @@ mod tests {
         use PipMediaControl::*;
         use kompoz_lifecycle::{PictureInPictureParamsBuilder, RemoteAction};
         let none = PipOverlay::of(&PictureInPictureParamsBuilder().build());
-        let state = |playing, has_previous, has_next| SessionState {
-            playing,
-            has_previous,
-            has_next,
-            ..SessionState::default()
-        };
+        let state = |playing, has_previous, has_next| ActiveMediaState { playing, has_previous, has_next };
         // No session open: nothing.
         assert_eq!(pip_media_controls(&none, None), vec![]);
         // Paused, a single item: play alone; playing: pause.
@@ -682,10 +667,10 @@ mod tests {
         );
         assert_eq!(pip_media_controls(&own, Some(&state(true, true, true))), vec![]);
         // What each sends, its icon one of the named ones.
-        assert_eq!(PlayPause { playing: true }.command(), SessionCommand::Pause);
-        assert_eq!(PlayPause { playing: false }.command(), SessionCommand::Play);
-        assert_eq!(Previous.command(), SessionCommand::Previous);
-        assert_eq!(Next.command(), SessionCommand::Next);
+        assert_eq!(PlayPause { playing: true }.command(), MediaCommand::Pause);
+        assert_eq!(PlayPause { playing: false }.command(), MediaCommand::Play);
+        assert_eq!(Previous.command(), MediaCommand::Previous);
+        assert_eq!(Next.command(), MediaCommand::Next);
         assert_eq!(PlayPause { playing: true }.icon(), "ic_media_pause");
         assert_eq!(PlayPause { playing: false }.icon(), "ic_media_play");
         for c in [Previous, PlayPause { playing: true }, PlayPause { playing: false }, Next] {

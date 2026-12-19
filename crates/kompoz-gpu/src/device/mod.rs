@@ -47,7 +47,8 @@ pub mod vulkan;
 #[cfg(target_family = "wasm")]
 pub mod webgpu;
 
-use kompoz_graphics::video::{GpuVideoFrame, HdrMetadata};
+use kompoz_graphics::colorimetry::HdrMetadata;
+use kompoz_graphics::external::ExternalImage;
 pub use pipeline_cache::{
     FNV1A_BASIS, fnv1a, fnv1a_from, pipeline_cache_contents, pipeline_cache_file, read_pipeline_cache,
     write_pipeline_cache,
@@ -907,13 +908,13 @@ pub trait Device {
         let _ = (source, texture);
         false
     }
-    /// (stage 17 V7) A decoder's frame's planes as textures sampled where the frame's buffer is (a dmabuf, an
-    /// `AHardwareBuffer`, a shared D3D11 texture, an `IOSurface`: imported, never copied), in the frame's plane
-    /// order (RGB: one), each at least its plane's size, usable in this frame; none where this device can't import
-    /// that kind of buffer (or this one: the renderer draws nothing of the frame then). A pooled buffer's import
-    /// ([`GpuVideoFrame::buffer_id`]) is kept for when the decoder hands it over again. Frames in the app's memory
-    /// (`VideoBuffer::Planes`) and the web's are the renderer's, not this. Outside passes.
-    fn import_video_frame(&mut self, frame: &GpuVideoFrame) -> Option<Vec<TextureId>> {
+    /// (stage 17 V7) A buffer of another API's (a decoder's frame: [`ExternalImage`]) as textures of its planes
+    /// sampled where it is (a dmabuf, an `AHardwareBuffer`, a shared D3D11 texture, an `IOSurface`: imported, never
+    /// copied), in its plane order (RGB: one), each at least its plane's size, usable in this frame; none where this
+    /// device can't import that kind of buffer (or this one: nothing is drawn of it then). A pooled buffer's import
+    /// (its `buffer_id`) is kept for when its owner hands it over again. Buffers in the app's memory
+    /// (`ExternalBuffer::Planes`) and the web's are a renderer plug-in's to upload or copy, not this. Outside passes.
+    fn import_external(&mut self, frame: &ExternalImage<'_>) -> Option<Vec<TextureId>> {
         let _ = frame;
         None
     }
@@ -951,7 +952,7 @@ pub trait Device {
     fn hdr_output(&self) -> Option<HdrEncoding> {
         None
     }
-    /// The dmabufs [`import_video_frame`](Device::import_video_frame) takes: (DRM fourcc, modifier) pairs, what a
+    /// The dmabufs [`import_external`](Device::import_external) takes: (DRM fourcc, modifier) pairs, what a
     /// decoder is asked to give (Linux's: GStreamer's `drm-format` caps); empty where it takes none.
     fn dmabuf_formats(&self) -> Vec<(u32, u64)> {
         Vec::new()

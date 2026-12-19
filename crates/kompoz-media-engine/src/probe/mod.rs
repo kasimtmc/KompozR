@@ -36,14 +36,14 @@ use crate::sound::SoundContainer;
 use crate::types::{AudioMode, InterruptionMode};
 use codec::{Codes, VideoConfig};
 use kompoz_coroutines::with_background;
-use kompoz_graphics::video::container::{ByteSource, apply_colors};
-use kompoz_graphics::video::dynamic::{SampleCodec, hdr10plus_in_sample};
-use kompoz_graphics::video::{
+use kompoz_runtime::KotlinProperties;
+use kompoz_runtime::kt::KtMap;
+use kompoz_video::container::{ByteSource, apply_colors};
+use kompoz_video::dynamic::{SampleCodec, hdr10plus_in_sample};
+use kompoz_video::{
     ColorPrimaries, ColorTransfer, DolbyVisionConfig, DolbyVisionPlayback, HdrMetadata, LogCurve, VideoColor,
     YCbCrMatrix,
 };
-use kompoz_runtime::KotlinProperties;
-use kompoz_runtime::kt::KtMap;
 use std::collections::BTreeMap;
 use std::fmt;
 

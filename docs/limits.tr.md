@@ -352,7 +352,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   çözücülerinin (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; platformun bir videoyu çözemediği yerde her motorun: aşağıda) verdiği
   her düzeni de çizer: 4:2:0, 4:2:2, 4:4:0 ya da 4:4:4 üç düzlem, 8, 10 ya da 12 bit; düzlemlerde kodlanmış RGB
   (VP9'un sRGB'si, AV1'in birim matrisi); yalnız parlaklık (AV1'in tek renklisi, gri gösterilir). Kareleri
-  kopyalanmadan verilir (kompoz-graphics'te `video::software`) ve düzlemler olarak yüklenir; sınamalar her düzeni
+  kopyalanmadan verilir (kompoz-video'nun `software`'ı) ve düzlemler olarak yüklenir; sınamalar her düzeni
   FFmpeg'in kendi çevirmesiyle karşılaştırır. Alt örneklenmiş renk, GPU'nun doku süzgecinde değil (çoğu GPU'da 8
   bit, Apple'ınkilerde 16 bitin altında duyarlıkla çalışır) çizicinin gölgelendiricisinde 32 bitlik kayan noktayla
   ara değerlenir: her GPU'da aynı, tam bir çevirmeden yalnız kayan nokta hesabı kadar uzak. H.273'ün her matrisi dediği gibi çevrilir: BT.601, BT.709, BT.2020, FCC'ninki, SMPTE 240M, YCgCo, ST
@@ -598,7 +598,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   (`ColorTransform::ToDisplay`: eğrinin yayımlanmış tersi → doğrusal → gamı film benzeri bir eğriyle BT.709'unkine, ya
   da HDR görünümü için dağınık beyazı 203 cd/m²'de BT.2020 PQ'ya), bir `.cube` LUT'u (`Lut3d::parse_cube`, 3B ya da 1B,
   her boyut ve tanım aralığı; giriş ya da gösterim aşamasında) ya da ikisi tek bir 33³ tabloda birleştirilir. Kabın
-  söyledikleri her motorda aynı biçimde okunur (kompoz-graphics'in `video::container`'ı): log eğrisi bir MP4/MOV'un
+  söyledikleri her motorda aynı biçimde okunur (kompoz-video'nun `container`'ı): log eğrisi bir MP4/MOV'un
   `udta`/`meta`/`uuid`/`XMP_` kutularındaki ya da bir Matroska dosyasının etiketleri ve bilgisindeki kamera üst veri
   metinlerinden (Sony'nin XAVC XML'i, Apple'ınki, telefonlarınki), yalnızca kamera onu adlandırıyorsa — DJI, Nikon,
   Xiaomi, Samsung ve yayımlanmamış öteki eğriler bilinmeyen log olarak bildirilir (olduğu gibi gösterilir; üreticinin

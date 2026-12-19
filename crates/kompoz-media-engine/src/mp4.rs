@@ -774,7 +774,7 @@ mod tests {
         assert_eq!(init_tracks(&init), [(1, 90000, *b"vide"), (2, 48000, *b"soun")]);
         assert_eq!(codecs_of_init(&init), ["avc1.42c014", "mp4a.40.2"]);
         // ffmpeg's (the stream fixtures')
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/streams");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/streams");
         assert_eq!(codecs_of_init(&std::fs::read(format!("{dir}/v240-init.mp4")).unwrap()), ["avc1.42c00d"]);
         assert_eq!(codecs_of_init(&std::fs::read(format!("{dir}/a-en-init.mp4")).unwrap()), ["mp4a.40.2"]);
         assert_eq!(aac_config(2, 3, 2), [0x11, 0x90]);

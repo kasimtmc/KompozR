@@ -4,5 +4,8 @@
 # <scope> <kind> <name> <parameters> <owner>
 * fn MediaMetadata ddddd crates/kompoz-media-control/src/model.rs
 * fn MediaPlaybackState rd crates/kompoz-media-control/src/model.rs
+* super Mpris - MediaControlBackend
+* super NowPlaying - MediaControlBackend
+* super Smtc - MediaControlBackend
 * method-lambdas attach 1/0:callback:F1 crates/kompoz-media-control/src/service.rs MediaControlService
 * method-lambdas start 2/1:handler:F1 crates/kompoz-media-control/src/queue.rs UiQueue

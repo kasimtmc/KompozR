@@ -34,10 +34,10 @@ Speed in frames a second on 1, 2, 4 and 8 threads (VP9 frame-parallel from 2 thr
 
 ## Showing the frames
 
-A `Frame` becomes a frame for the video renderer without a copy. With kompoz-graphics' `vpx` feature, the `SoftwareFrame` trait (`kompoz_graphics::video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The video player uses them where the platform can't decode a video: below.
+A `Frame` becomes a frame for the video renderer without a copy. With kompoz-video's `vpx` feature, the `SoftwareFrame` trait (`kompoz_video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The video player uses them where the platform can't decode a video: below.
 
 ```rust
-use kompoz_graphics::video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::software::{SoftwareFrame, StreamHints};
 
 if let Some(frame) = decoder.decode(&packet)? {
     // BT.709's primaries, transfer and matrix, as the container says.

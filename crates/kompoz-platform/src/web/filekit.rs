@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 /// The URIs picked files are kept under.
-pub(crate) const PICKED: &str = "content://kompoz/picked/";
+pub(crate) use crate::backend::web::PICKED;
 
 /// A picked file's bytes, or a folder.
 #[derive(Clone, Debug, PartialEq)]

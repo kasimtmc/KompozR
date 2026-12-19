@@ -1,5 +1,5 @@
 // {{title}} on Android: the app (`:app`) and KompozR's Android side (`:kompoz`, the Kotlin half of kompoz-platform;
-// `:kompoz-media`, its media engine), the Rust library built by cargo-ndk from the app's build (`./gradlew
+// `:kompoz-media`, the media engine of the KompozR library kompoz-media), the Rust library built by cargo-ndk from the app's build (`./gradlew
 // assembleDebug`, or `cargo xtask package android --manifest-path ../Cargo.toml` from KompozR).
 
 pluginManagement {
@@ -18,35 +18,36 @@ dependencyResolutionManagement {
     }
 }
 
-// kompoz-platform's android/ module, where Cargo has the crate (a path dependency's folder, or the checkout of a git
-// one): `cargo metadata`'s manifest of kompoz-platform; its android-media/ module beside it.
-val kompozPlatform: File = run {
+// The KompozR crates' folders, where Cargo has them (a path dependency's folder, or the checkout of a git one):
+// `cargo metadata`'s manifests. kompoz-platform's android/ module is `:kompoz`; each KompozR library with an Android
+// side has its own android/ module beside its manifest (kompoz-media's `:kompoz-media`, …).
+val kompozCrates: Map<String, File> = run {
     val process = ProcessBuilder("cargo", "metadata", "--format-version", "1", "--manifest-path",
         rootDir.resolve("../Cargo.toml").path)
         .redirectError(ProcessBuilder.Redirect.INHERIT)
         .start()
     val json = process.inputStream.bufferedReader().readText()
     if (process.waitFor() != 0) throw GradleException("cargo metadata failed for ../Cargo.toml")
-    val manifest = Regex("\"manifest_path\":\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(json)
-        .map { File(it.groupValues[1].replace("\\\\", "\\")) }
-        .firstOrNull { it.parentFile.name == "kompoz-platform" }
-        ?: throw GradleException("kompoz-platform isn't among the app's crates (cargo metadata)")
-    manifest.parentFile
+    Regex("\"manifest_path\":\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(json)
+        .map { File(it.groupValues[1].replace("\\\\", "\\")).parentFile }
+        .associateBy { it.name }
 }
+fun kompozCrate(name: String): File =
+    kompozCrates[name] ?: throw GradleException("$name isn't among the app's crates (cargo metadata)")
 
 rootProject.name = "{{name}}"
 include(":app")
 include(":kompoz")
-project(":kompoz").projectDir = kompozPlatform.resolve("android")
+project(":kompoz").projectDir = kompozCrate("kompoz-platform").resolve("android")
 // The video and audio players' engine (Media3's ExoPlayer): an app that plays no media can drop these two lines and
 // the app's `implementation(project(":kompoz-media"))`.
 include(":kompoz-media")
-project(":kompoz-media").projectDir = kompozPlatform.resolve("android-media")
+project(":kompoz-media").projectDir = kompozCrate("kompoz-media").resolve("android")
 // HLS, MPEG-DASH and Smooth Streaming (Media3's module for each): an app drops the formats it doesn't play, here and
 // in the app's dependencies (opening one then fails, naming the module).
 include(":kompoz-media-hls")
-project(":kompoz-media-hls").projectDir = kompozPlatform.resolve("android-media-hls")
+project(":kompoz-media-hls").projectDir = kompozCrate("kompoz-media-hls").resolve("android")
 include(":kompoz-media-dash")
-project(":kompoz-media-dash").projectDir = kompozPlatform.resolve("android-media-dash")
+project(":kompoz-media-dash").projectDir = kompozCrate("kompoz-media-dash").resolve("android")
 include(":kompoz-media-smoothstreaming")
-project(":kompoz-media-smoothstreaming").projectDir = kompozPlatform.resolve("android-media-smoothstreaming")
+project(":kompoz-media-smoothstreaming").projectDir = kompozCrate("kompoz-media-smoothstreaming").resolve("android")

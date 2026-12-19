@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::http::{HttpResponse, MediaHttp};
-use kompoz_graphics::video::ColorRange;
-use kompoz_graphics::video::container::{self, Bytes};
+use kompoz_video::ColorRange;
+use kompoz_video::container::{self, Bytes};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -30,7 +30,7 @@ const FIXTURES: [&str; 18] = [
 ];
 
 fn path(name: &str) -> String {
-    format!("{}/../kompoz-platform/tests/media/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!("{}/../kompoz-media/tests/media/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
 fn bytes(name: &str) -> Vec<u8> {

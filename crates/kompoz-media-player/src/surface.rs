@@ -19,6 +19,7 @@ use kompoz_text::{TextAlign, TextStyle};
 use kompoz_ui::platform::LocalInspectionMode;
 use kompoz_ui::window::{Dialog, DialogProperties};
 use kompoz_ui::{Alignment, Modifier};
+use kompoz_video::VideoBitmap;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

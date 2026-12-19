@@ -22,7 +22,7 @@ use crate::probe::ProbeOutcome;
 use crate::types::{
     AudioMode, CacheConfig, EqualizerBand, MediaTrack, PlaybackStats, SeekMode, TimedMetadata, TrackType,
 };
-pub use kompoz_graphics::video::GpuVideoFrame;
+pub use kompoz_video::GpuVideoFrame;
 use parking_lot::Mutex;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -421,16 +421,16 @@ pub enum OutputChange {
 struct OutputSlot {
     change: Option<OutputChange>,
     /// (stage 17 V8) The colour transform asked for, and its LUT as made for frames of the transfer it was made for.
-    transform: kompoz_graphics::video::ColorTransform,
+    transform: kompoz_video::ColorTransform,
     /// (stage 18) The look of the video effects (their colours baked into a table) applied after the transform.
-    look: Option<kompoz_graphics::video::VideoLook>,
-    resolved: Option<(kompoz_graphics::video::ColorTransfer, Option<Arc<kompoz_graphics::video::VideoLut>>)>,
+    look: Option<kompoz_video::VideoLook>,
+    resolved: Option<(kompoz_video::ColorTransfer, Option<Arc<kompoz_video::VideoLut>>)>,
     /// The decoder's frame handed last: the picture showing now (shown again when the transform changes; (stage 19)
     /// kept, so that a surface made anew while the video is paused — the page's again after picture-in-picture —
     /// shows it: no new frame would bring it). None once a frame in memory came or the picture went.
     last_video: Option<Arc<GpuVideoFrame>>,
     /// The colors of the decoder's frame published last (stage 17 V7: media3's `Format.colorInfo`).
-    color: Option<kompoz_graphics::video::VideoColor>,
+    color: Option<kompoz_video::VideoColor>,
     /// Bumped with each frame (and when the picture goes): what a surface compares with what it showed.
     generation: u64,
     waker: Option<Waker>,
@@ -515,8 +515,8 @@ impl VideoOutput {
     }
 
     /// (stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable,
-    /// a LUT: [`ColorTransform`](kompoz_graphics::video::ColorTransform)), the frame showing now converted again.
-    pub fn set_color_transform(&self, transform: kompoz_graphics::video::ColorTransform) {
+    /// a LUT: [`ColorTransform`](kompoz_video::ColorTransform)), the frame showing now converted again.
+    pub fn set_color_transform(&self, transform: kompoz_video::ColorTransform) {
         let again = {
             let mut s = self.0.lock();
             if s.transform == transform {
@@ -534,7 +534,7 @@ impl VideoOutput {
     /// (stage 18) The look of the video effects (their colour effects baked into one table, HDR kept or tone mapped:
     /// kompoz-media-effect's `VideoEffects::look`) applied after the colour transform from now on, the frame showing
     /// now converted again (none: no look). As ExoPlayer's `setVideoEffects` shows them while it plays.
-    pub fn set_look(&self, look: Option<kompoz_graphics::video::VideoLook>) {
+    pub fn set_look(&self, look: Option<kompoz_video::VideoLook>) {
         {
             let mut s = self.0.lock();
             if s.look == look {
@@ -558,7 +558,7 @@ impl VideoOutput {
     /// itself has to apply: [`apply_transform`](VideoOutput::apply_transform)).
     pub fn has_transform(&self) -> bool {
         let s = self.0.lock();
-        s.transform != kompoz_graphics::video::ColorTransform::None || s.look.is_some()
+        s.transform != kompoz_video::ColorTransform::None || s.look.is_some()
     }
 
     /// (stage 18) `frame` given the LUT of its colour transform and look, as a frame taken from it has (a native
@@ -570,22 +570,22 @@ impl VideoOutput {
     }
 
     /// The colour transform applied to its frames.
-    pub fn color_transform(&self) -> kompoz_graphics::video::ColorTransform {
+    pub fn color_transform(&self) -> kompoz_video::ColorTransform {
         self.0.lock().transform.clone()
     }
 
     /// The transform's LUT for a frame of `transfer` (made once per transform and transfer).
     fn lut_for(
         s: &mut OutputSlot,
-        transfer: kompoz_graphics::video::ColorTransfer,
+        transfer: kompoz_video::ColorTransfer,
         peak: f32,
-    ) -> Option<Arc<kompoz_graphics::video::VideoLut>> {
+    ) -> Option<Arc<kompoz_video::VideoLut>> {
         match &s.resolved {
             Some((t, lut)) if *t == transfer => lut.clone(),
             _ => {
                 // (a look's table of the preview's size: 33³, as Media3's and the .cube files' usual one)
-                let lut = kompoz_graphics::video::resolve_with_look(&s.transform, s.look.as_ref(), transfer, 33, peak)
-                    .map(Arc::new);
+                let lut =
+                    kompoz_video::resolve_with_look(&s.transform, s.look.as_ref(), transfer, 33, peak).map(Arc::new);
                 s.resolved = Some((transfer, lut.clone()));
                 lut
             }
@@ -594,7 +594,7 @@ impl VideoOutput {
 
     /// What the video's colors are, as its last decoder's frame said (media3's `Format.colorInfo`: matrix, range,
     /// transfer, primaries, HDR metadata); none before one came (or for frames in memory, SDR's).
-    pub fn video_color(&self) -> Option<kompoz_graphics::video::VideoColor> {
+    pub fn video_color(&self) -> Option<kompoz_video::VideoColor> {
         self.0.lock().color
     }
 
@@ -1030,13 +1030,13 @@ mod tests {
     /// output takes them again once it goes, the last one handed back.
     #[test]
     fn a_sink_takes_the_frames_while_it_is_set() {
-        use kompoz_graphics::video::{PlaneLayout, VideoPixelFormat};
+        use kompoz_video::{PlaneLayout, VideoPixelFormat};
         let frame = |v: u8| {
             Arc::new(GpuVideoFrame::from_planes(
                 2,
                 2,
                 VideoPixelFormat::Gray8,
-                kompoz_graphics::video::VideoColor::BT709,
+                kompoz_video::VideoColor::BT709,
                 vec![v; 4],
                 vec![PlaneLayout { offset: 0, stride: 2 }],
             ))
@@ -1058,7 +1058,7 @@ mod tests {
         assert_eq!(seen.len(), 2, "the frame showing, then the new one");
         assert!(Arc::ptr_eq(&got.lock()[0], &first));
         // (a colour transform reaches the layer too: the frame shown again with its LUT)
-        use kompoz_graphics::video::{ColorTransform, Lut3d, LutStage};
+        use kompoz_video::{ColorTransform, Lut3d, LutStage};
         let invert = Arc::new(Lut3d::from_fn(2, |c| [1.0 - c[0], 1.0 - c[1], 1.0 - c[2]]));
         output.set_color_transform(ColorTransform::Lut { lut: invert, stage: LutStage::Display });
         {
@@ -1078,13 +1078,13 @@ mod tests {
     /// surface made anew while the video is paused (the page's after picture-in-picture) starts with it.
     #[test]
     fn the_frame_showing_now_is_kept_for_a_new_surface() {
-        use kompoz_graphics::video::{PlaneLayout, VideoPixelFormat};
+        use kompoz_video::{PlaneLayout, VideoPixelFormat};
         let frame = |v: u8| {
             Arc::new(GpuVideoFrame::from_planes(
                 2,
                 2,
                 VideoPixelFormat::Gray8,
-                kompoz_graphics::video::VideoColor::BT709,
+                kompoz_video::VideoColor::BT709,
                 vec![v; 4],
                 vec![PlaneLayout { offset: 0, stride: 2 }],
             ))

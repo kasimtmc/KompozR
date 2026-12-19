@@ -4,7 +4,7 @@
 use super::frames::{Framer, Unit, adts_config, header};
 use super::*;
 use crate::probe::{ProbeOutcome, probe_source};
-use kompoz_graphics::video::container::Bytes;
+use kompoz_video::container::Bytes;
 
 /// A frame of `n`: its header, then bytes that tell it from others (none that start a frame).
 fn filled(header: &[u8], size: usize, n: usize) -> Vec<u8> {
@@ -461,7 +461,7 @@ fn a_matroska_files_sound_is_listed_and_read() {
 #[test]
 fn mp4_tells_dts_from_aac_by_its_object_type() {
     // clip.mp4's two AAC tracks, the first one's object type (after its ES and decoder descriptors' starts) made DTS's.
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-platform/tests/media/clip.mp4");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../kompoz-media/tests/media/clip.mp4");
     let mut file = std::fs::read(path).unwrap();
     let esds = file.windows(4).position(|w| w == b"esds").unwrap();
     let at = esds + file[esds..].windows(2).position(|w| w == [0x40, 0x15]).unwrap();

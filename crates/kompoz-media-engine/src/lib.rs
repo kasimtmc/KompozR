@@ -57,7 +57,7 @@ pub use engine::{
     has_playback_engine_factory, make_playback_engine, media_http_client, set_media_http_client,
     set_playback_engine_factory, unplayable_sound,
 };
-pub use kompoz_graphics::video::{
+pub use kompoz_video::{
     ChromaSiting, ColorPrimaries, ColorRange, ColorTransfer, ColorTransform, DmaBufPlane, DolbyVisionConfig,
     DolbyVisionPlayback, DynamicHdr, GpuVideoFrame, Hdr10Plus, HdrMetadata, LogCurve, LogView, Lut3d, LutStage,
     NativeHandle, PlaneLayout, SdrCurve, VideoBuffer, VideoColor, VideoLut, VideoPixelFormat, YCbCrMatrix,

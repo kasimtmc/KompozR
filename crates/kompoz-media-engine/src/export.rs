@@ -8,7 +8,7 @@
 //! kompoz-platform sets it where the platform has one ([`set_export_platform`]: Android's MediaCodec and
 //! MediaMuxer); elsewhere the transformer fails with an error saying the platform can't export yet.
 
-use kompoz_graphics::video::{ColorTransfer, GpuVideoFrame, HdrMetadata, VideoColor};
+use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata, VideoColor};
 use std::sync::{Arc, RwLock};
 
 /// A media's video track, as its decoder says.

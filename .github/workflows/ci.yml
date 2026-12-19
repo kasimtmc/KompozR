@@ -271,6 +271,15 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-gpu
+      # (stage 20 U4) Decoded video on the renderer, kompoz-video's plug-in: every layout, matrix, curve and HDR mode
+      # against the model and FFmpeg's pictures (tests/video), native video layers' buffers, dmabuf imports.
+      - name: kompoz-video's tests (Vulkan on lavapipe, validated)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-video
       # The app core on the headless platform: scripts, the state file, frames, events, the kept frame through a
       # swapchain's images.
       - name: kompoz-platform's app core tests (Vulkan on lavapipe, validated)
@@ -288,7 +297,7 @@ jobs:
           KOMPOZ_GPU_VALIDATION: "1"
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
-          cargo test -p kompoz-platform --test video_surface
+          cargo test -p kompoz-media-player --test video_surface
       # The Counter run headless with a KOMPOZ_SCRIPT, a click changing its shot: drawing only into its kept frame,
       # then presenting to a Vulkan headless surface (VK_EXT_headless_surface) as a window would.
       - name: The Counter, headless, clicked by a script
@@ -853,6 +862,13 @@ jobs:
           KOMPOZ_GPU_SOFTWARE: "1"
           KOMPOZ_GPU_REQUIRED: "1"
         run: cargo test -p kompoz-gpu --test gpu
+      - name: kompoz-video's tests on Direct3D 11 (WARP)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU: d3d11
+          KOMPOZ_GPU_SOFTWARE: "1"
+          KOMPOZ_GPU_REQUIRED: "1"
+        run: cargo test -p kompoz-video --test gpu
       - name: The Counters, the showcase and the app's windows in real windows (lavapipe)
         if: success() || failure()
         env:
@@ -917,7 +933,7 @@ jobs:
         env:
           KOMPOZ_MEDIA_FOUNDATION_REQUIRED: "1"
           KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-platform --test media_foundation_player
+        run: cargo test -p kompoz-media --test media_foundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (the window shown
       # through DirectComposition: Media Foundation presenting into a composition swapchain, the content of a visual
       # under the UI's — the renderer's frames read back on lavapipe into a premultiplied composition swapchain) shot
@@ -953,7 +969,7 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_SMTC_REQUIRED: "1"
-        run: cargo test -p kompoz-platform --lib windows::media_control
+        run: cargo test -p kompoz-media-control --lib smtc
       # (The WebView on WebView2, the runner's preinstalled Evergreen runtime found through EdgeUpdate's registry by our
       # own loader: HTML and its title, a script's result, the JS bridge both ways, the console, the history, cookies,
       # the interceptor rejecting and modifying navigations — its controller laid over the app's window.)
@@ -1075,6 +1091,13 @@ jobs:
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
         run: cargo test -p kompoz-gpu
+      - name: kompoz-video's tests (Metal, validated)
+        if: success() || failure()
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+          MTL_DEBUG_LAYER: "1"
+        run: cargo test -p kompoz-video
       - name: kompoz-platform's app core tests (Metal, validated)
         if: success() || failure()
         env:
@@ -1088,7 +1111,7 @@ jobs:
           KOMPOZ_GPU_REQUIRED: "1"
           KOMPOZ_GPU_VALIDATION: "1"
           MTL_DEBUG_LAYER: "1"
-        run: cargo test -p kompoz-platform --test video_surface
+        run: cargo test -p kompoz-media-player --test video_surface
       - name: The Counter, headless, clicked by a script
         if: success() || failure()
         env:
@@ -1132,7 +1155,7 @@ jobs:
         if: success() || failure()
         env:
           KOMPOZ_MEDIA_TRACE: "1"
-        run: cargo test -p kompoz-platform --test avfoundation_player
+        run: cargo test -p kompoz-media --test avfoundation_player
       # (stage 17 V7) The video's native layer: the showcase's KOMPOZ_MEDIA_CHECK=native window (an AVPlayerLayer under
       # the view's non-opaque Metal layer) shot from the screen as the window server composites it (screencapture) and
       # its colours checked: the bars, the green controls, the translucent band blended with the bars;
@@ -1158,7 +1181,7 @@ jobs:
       # MPNowPlayingInfoCenter, the remote commands on while listening and off after stop.
       - name: The system's media controls on Now Playing
         if: success() || failure()
-        run: cargo test -p kompoz-platform --test now_playing
+        run: cargo test -p kompoz-media-control --test now_playing
       # The macOS platform (AppKit) in real windows on the runner's display: the Counter by CI's script, the app's
       # windows, a transparent borderless one with a native menu bar, the Counter read and pressed through
       # NSAccessibility from inside the app (its elements, roles, values, a text field's selection); the windows'
@@ -1286,6 +1309,9 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: The GPU tests in ${{ matrix.browser }}
         run: cargo xtask web-gpu-test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
+      - name: kompoz-video's GPU tests in ${{ matrix.browser }}
+        if: success() || failure()
+        run: cargo xtask web-gpu-test -p kompoz-video ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)

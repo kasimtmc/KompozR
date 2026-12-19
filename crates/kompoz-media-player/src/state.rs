@@ -123,7 +123,7 @@ pub trait VideoPlayerState: kompoz_runtime::kt::KtClassOf {
     /// Kotlin: `setVideoEffects(videoEffects: List<Effect>)`
     fn set_video_effects(&self, video_effects: Vec<kompoz_media_effect::Effect>) {
         let effects = kompoz_media_effect::VideoEffects::new(video_effects);
-        let look = effects.look(kompoz_graphics::video::LookHdr::KeepHdr);
+        let look = effects.look(kompoz_video::LookHdr::KeepHdr);
         let kept = (!effects.is_empty()).then(|| Rc::new(effects) as Rc<dyn std::any::Any>);
         self.playback().set_video_effects(look, kept);
     }

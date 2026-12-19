@@ -9,7 +9,7 @@ use super::VulkanDevice;
 use super::texture::VkTexture;
 use crate::device::{Format, HdrEncoding, TextureId, TextureUsage, log};
 use ash::vk;
-use kompoz_graphics::video::HdrMetadata;
+use kompoz_graphics::colorimetry::HdrMetadata;
 use std::time::Duration;
 
 /// The surface format an HDR encoding is presented in (Vulkan's HDR color spaces: VK_EXT_swapchain_colorspace).

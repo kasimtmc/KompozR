@@ -19,12 +19,13 @@
 //! - `android`: JNI (`android::jni`), the NDK's log and API level (`android::ndk`), the process's VM, the natives'
 //!   guard, KompozContent's HTTP and `content://` reads (`android::content`).
 //!
-//! `unsafe` code is confined to the FFI modules (`unix::sys`, `linux::sys`, `linux::curl`'s `ffi`, `windows::sys`,
+//! `unsafe` code is confined to the FFI modules (`dl`, `unix::sys`, `linux::sys`, `linux::curl`'s `ffi`, `windows::sys`,
 //! `windows::http`, `macos::exception`, `android::jni`, `android::ndk`) and the linked sections' bounds
 //! ([`linked`]), each block with a `// SAFETY:` comment; everything else is safe.
 
 #![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
+pub mod dl;
 pub mod http;
 pub mod library;
 pub mod linked;

@@ -97,10 +97,6 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     x11.borrow_mut().app_id = app_id;
     // (The WebView's engine: WPE WebKit, where it is installed.)
     crate::linux::webview::install_web_engine();
-    // (The media player's engine: GStreamer, where it is installed.)
-    crate::linux::media_player::install_media_engine();
-    // (stage 17 V6b: the system's media controls: an MPRIS player on the session bus.)
-    crate::linux::media_control::install_media_control();
     // (stage 19 E: the secret store, the session's Secret Service)
     crate::linux::secret_service::install();
     // (stage 19: the storage volumes: the mounts a file manager shows)

@@ -19,6 +19,7 @@ use kompoz_ui::draw::Fill;
 use kompoz_ui::platform::{LocalInspectionMode, LocalPlatform, NativeLayer, NativeLayerHandle};
 use kompoz_ui::unit::Constraints;
 use kompoz_ui::{Alignment, Modifier};
+use kompoz_video::VideoBitmap;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -323,7 +324,7 @@ fn LayerHole(output: Rc<RefCell<Option<Output>>>, layer: Rc<dyn NativeLayer>, mo
 
 /// Puts a frame into the bitmap (a new one when its size changed) and asks for it to be drawn: converted by the
 /// renderer as it draws it (a dmabuf imported, memory uploaded).
-fn show_frame(frames: &Frames, frame: std::sync::Arc<kompoz_graphics::video::GpuVideoFrame>) {
+fn show_frame(frames: &Frames, frame: std::sync::Arc<kompoz_video::GpuVideoFrame>) {
     let (width, height) = (frame.width, frame.height);
     if width <= 0 || height <= 0 {
         return;

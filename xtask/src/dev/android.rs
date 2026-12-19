@@ -229,7 +229,7 @@ pub(super) fn session(workspace: &Path, app_crate: &AppCrate, o: &Options) -> Re
         &[
             app.project.clone(),
             workspace.join("crates/kompoz-platform/android"),
-            workspace.join("crates/kompoz-platform/android-media"),
+            workspace.join("crates/kompoz-media/android"),
         ],
     )?;
     let mut installed = false;

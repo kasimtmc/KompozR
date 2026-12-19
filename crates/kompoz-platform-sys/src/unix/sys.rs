@@ -9,7 +9,7 @@
 
 #![allow(unsafe_code)]
 
-use std::ffi::{CStr, CString, c_void};
+use std::ffi::CString;
 use std::io;
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::time::Duration;
@@ -222,55 +222,5 @@ pub fn set_nonblocking(fd: BorrowedFd<'_>, on: bool) -> io::Result<()> {
 }
 // ---- Shared libraries -----------------------------------------------------------------------------------------------
 
-/// A shared library loaded with `dlopen` (now, its symbols kept to itself), closed when dropped. What a symbol is
-/// the FFI module looking it up says, and it keeps the library while it uses the symbol.
-pub struct Library {
-    handle: *mut c_void,
-}
-
-impl Library {
-    /// The first of `names` that loads ("libxkbcommon.so.0", then "libxkbcommon.so"); why none did.
-    pub fn open(names: &[&str]) -> Result<Library, String> {
-        let mut why = String::new();
-        for name in names {
-            let Ok(c) = CString::new(*name) else { continue };
-            // SAFETY: `c` is a valid C string; the library's constructors run, as linking it would run them.
-            let handle = unsafe { libc::dlopen(c.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-            if !handle.is_null() {
-                return Ok(Library { handle });
-            }
-            why = dl_error();
-        }
-        Err(if why.is_empty() { format!("{} not found", names.join(", ")) } else { why })
-    }
-
-    /// The address of the symbol `name`, if the library has it.
-    pub fn symbol(&self, name: &CStr) -> Option<*mut c_void> {
-        // SAFETY: the handle is open while `self` lives; `name` is a valid C string.
-        let p = unsafe { libc::dlsym(self.handle, name.as_ptr()) };
-        (!p.is_null()).then_some(p)
-    }
-}
-
-/// dlerror's message (none: an empty string).
-fn dl_error() -> String {
-    // SAFETY: dlerror returns null or a C string valid until the next dl call on this thread, copied at once.
-    let e = unsafe { libc::dlerror() };
-    if e.is_null() {
-        return String::new();
-    }
-    // SAFETY: not null: a valid C string, as above.
-    unsafe { CStr::from_ptr(e) }.to_string_lossy().into_owned()
-}
-
-impl Drop for Library {
-    fn drop(&mut self) {
-        // SAFETY: the handle from dlopen, closed once; no symbol of it is used after (its users hold the library).
-        unsafe { libc::dlclose(self.handle) };
-    }
-}
-
-// SAFETY: a dlopen handle may be used and closed from any thread (dlsym and dlclose are thread-safe).
-unsafe impl Send for Library {}
-// SAFETY: as above: looking symbols up from several threads at once is safe.
-unsafe impl Sync for Library {}
+/// A shared library loaded with `dlopen` (the cross-platform [`dl`](crate::dl)'s).
+pub use crate::dl::Library;

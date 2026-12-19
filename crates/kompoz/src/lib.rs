@@ -125,11 +125,23 @@ pub use kompoz_media_session as media_session;
 pub use kompoz_media_dash as media_dash;
 pub use kompoz_media_hls as media_hls;
 pub use kompoz_media_smoothstreaming as media_smoothstreaming;
+// (stage 20 U4: decoded video frames and their drawing on the GPU, out of the core)
+pub use kompoz_video as video;
+// (stage 20 WP2: the platforms' media engines, out of the core)
+pub use kompoz_media as media;
 
 // (stage 20) The KompozR libraries with installers of their own (kompoz_platform_sys::library), anchored: an app on
 // the umbrella has them linked, and their hooks called as a platform starts, whatever it uses of them. (One per
 // enabled feature as the umbrella's features come.)
-kompoz_platform::link_libraries!(kompoz_mpv, kompoz_media_control);
+kompoz_platform::link_libraries!(
+    kompoz_mpv,
+    kompoz_media,
+    kompoz_media_control,
+    kompoz_media_session,
+    kompoz_media_hls,
+    kompoz_media_dash,
+    kompoz_media_smoothstreaming,
+);
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
 /// The crate's app id at build time (its manifest's `[package.metadata.kompoz] id`, else its package's name):

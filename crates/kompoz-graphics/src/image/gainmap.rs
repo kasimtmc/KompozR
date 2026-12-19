@@ -9,8 +9,8 @@ use super::codec::{guarded, is_jpeg};
 use super::colors::ImageColors;
 use super::icc::{jpeg_colors, jpeg_segments, profile_of, profile_segments};
 use super::sample::MAX_IMAGE_DIMENSION;
+use crate::colorimetry::{Matrix3, invert, mul};
 use crate::colorspace::{ColorSpaces, Rgb};
-use crate::video::grading::{Matrix3, invert, mul};
 use std::fmt;
 
 /// What makes an SDR picture HDR (Android's `Gainmap`): for each channel, the picture's linear light `sdr` becomes

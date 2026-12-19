@@ -145,7 +145,7 @@ fn containers_give_every_frame_with_its_time_and_key_frames() {
 /// thread does, each with its own packet's time, a reset with frames inside the decoder included.
 #[test]
 fn threaded_vp9_gives_late_frames_with_their_times() {
-    use kompoz_graphics::video::VideoBuffer;
+    use kompoz_video::VideoBuffer;
     let Some(path) = stream("vp9.ivf", VP9, false, &[]) else { return };
     let run = |threads: usize| {
         let mut d = VideoDemuxer::open_file(&path).unwrap();
@@ -591,7 +591,7 @@ fn decoded(bytes: Vec<u8>) -> Result<Vec<super::DecodedFrame>, String> {
 
 #[test]
 fn hdr10_plus_beside_vp9_frames_reaches_each_frame() {
-    use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+    use kompoz_video::dynamic::craft::hdr10plus_payload;
     let Some(vp9) = stream("vp9.ivf", VP9, false, &[]) else { return };
     // (WebM's HDR10+: frames 0-14 maxscl 800 cd/m², 15-29 400; frame 7 carries none: it keeps none)
     let frames: Vec<_> = coded(&vp9)
@@ -620,8 +620,8 @@ fn hdr10_plus_beside_vp9_frames_reaches_each_frame() {
 /// (frame 7 none, whatever its transfer), not the one before's (what the platforms' decoders' frames get).
 #[test]
 fn the_container_index_reads_each_frame_s_block_additional() {
-    use kompoz_graphics::video::Hdr10PlusIndex;
-    use kompoz_graphics::video::dynamic::craft::hdr10plus_payload;
+    use kompoz_video::Hdr10PlusIndex;
+    use kompoz_video::dynamic::craft::hdr10plus_payload;
     let Some(vp9) = stream("vp9.ivf", VP9, false, &[]) else { return };
     let frames: Vec<_> = coded(&vp9)
         .into_iter()
@@ -648,8 +648,8 @@ fn the_container_index_reads_each_frame_s_block_additional() {
 
 #[test]
 fn dolby_vision_profile_10_plays_its_base_with_its_level_1() {
-    use kompoz_graphics::video::dynamic::craft::{dolby_vision_obu, dolby_vision_rpu_bytes};
-    use kompoz_graphics::video::{ColorPrimaries, ColorTransfer, YCbCrMatrix};
+    use kompoz_video::dynamic::craft::{dolby_vision_obu, dolby_vision_rpu_bytes};
+    use kompoz_video::{ColorPrimaries, ColorTransfer, YCbCrMatrix};
     let Some(av1) = stream("av1.ivf", AV1, false, &[]) else { return };
     // (each temporal unit's RPU after its temporal delimiter: level 1 max 3079 (1000 cd/m²) then 2000 (82 cd/m²))
     let frames: Vec<_> = coded(&av1)
@@ -695,7 +695,7 @@ fn dolby_vision_profile_10_plays_its_base_with_its_level_1() {
 /// it by ranges. Each seek lands on the key frame before its target, as decoding from the start would find it.
 #[test]
 fn ogg_theora_is_sought_without_being_read_whole() {
-    use kompoz_graphics::video::container::ByteSource;
+    use kompoz_video::container::ByteSource;
     use std::collections::HashSet;
     struct Counting(std::fs::File, Arc<Mutex<HashSet<u64>>>);
     impl ByteSource for Counting {
@@ -754,7 +754,7 @@ fn ogg_theora_is_sought_without_being_read_whole() {
 #[test]
 fn stream_layouts_are_read_from_headers() {
     use super::{StreamLayout, stream_layout};
-    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-video/tests/video");
     let mut checked = 0;
     for entry in std::fs::read_dir(&videos).unwrap() {
         let path = entry.unwrap().path();
@@ -798,7 +798,7 @@ fn stream_layouts_are_read_from_headers() {
 fn stream_colours_are_read_from_headers() {
     use super::demux::VideoDemuxer;
     use super::stream_color;
-    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-gpu/tests/video");
+    let videos = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kompoz-video/tests/video");
     let mut checked = 0;
     for entry in std::fs::read_dir(&videos).unwrap() {
         let path = entry.unwrap().path();

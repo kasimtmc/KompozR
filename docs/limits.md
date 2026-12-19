@@ -330,7 +330,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   KompozR's own software decoders give (`kompoz-av1`, `kompoz-vpx`, `kompoz-theora`; every engine's where the
   platform can't decode a video: below): three planes at 4:2:0, 4:2:2, 4:4:0 or 4:4:4, 8, 10 or 12 bits; RGB coded in planes (VP9's sRGB, AV1's
   identity matrix); luma alone (AV1's monochrome, shown grey). Their frames are handed over without a copy
-  (`video::software` in kompoz-graphics) and uploaded as planes; tests compare each layout with FFmpeg's own
+  (kompoz-video's `software`) and uploaded as planes; tests compare each layout with FFmpeg's own
   conversion. Subsampled chroma is interpolated by the renderer's shader itself, in 32-bit floats, not by the GPU's
   texture filter (which works at 8 bits on most GPUs and short of 16 bits on Apple's): the same on every GPU, within
   float arithmetic of an exact conversion. Every matrix of H.273 is converted as it
@@ -574,7 +574,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   the curve's published inverse → linear → its gamut made BT.709's with a film-like curve, or BT.2020 PQ with diffuse
   white at 203 cd/m² for an HDR view), a `.cube` LUT (`Lut3d::parse_cube`, 3D or 1D, any size and domain; at the input
   or the display stage), or both composed into one 33³ table. What the container says is read the same way by every
-  engine (kompoz-graphics' `video::container`): a log curve from the camera's metadata strings in an MP4/MOV's
+  engine (kompoz-video's `container`): a log curve from the camera's metadata strings in an MP4/MOV's
   `udta`/`meta`/`uuid`/`XMP_` boxes or a Matroska file's tags and info (Sony's XAVC XML, Apple's, phones'), only where
   the camera names it — DJI, Nikon, Xiaomi, Samsung and other unpublished curves are reported as an unknown log (shown
   as it is; viewable with the maker's LUT); macOS also takes Apple Log as AVFoundation tags its pixel buffers. The

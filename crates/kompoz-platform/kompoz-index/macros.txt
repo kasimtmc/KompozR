@@ -37,8 +37,6 @@ kompoz-platform/x11_windows kompozable PictureInPicture - crates/kompoz-platform
 * kompozable PipEdge rr crates/kompoz-platform/src/app/pip.rs
 * kompozable PipMediaControls r crates/kompoz-platform/src/app/pip.rs
 * kompozable PipWindowFrame rrrrrr crates/kompoz-platform/src/app/title_bar.rs
-kompoz-platform/video_surface kompozable Player rr crates/kompoz-platform/tests/video_surface.rs
-kompoz-platform/video_surface kompozable PlayerWhile rr crates/kompoz-platform/tests/video_surface.rs
 kompoz-platform/dbus kompozable Plus r crates/kompoz-platform/tests/dbus.rs
 kompoz-platform/app_core kompozable Recorder r crates/kompoz-platform/tests/app_core.rs
 kompoz-platform/webview_display kompozable Scene - crates/kompoz-platform/tests/webview_display.rs

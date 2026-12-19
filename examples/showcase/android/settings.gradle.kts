@@ -22,15 +22,15 @@ rootProject.name = "kompozr-showcase"
 include(":app")
 include(":kompoz")
 project(":kompoz").projectDir = file("../../../crates/kompoz-platform/android")
-// The media engine (Media3's ExoPlayer: kompoz-platform's android-media module), its own so that an app without media
+// The media engine (Media3's ExoPlayer: kompoz-media's android module), its own so that an app without media
 // can leave it out (opening a media then says so).
 include(":kompoz-media")
-project(":kompoz-media").projectDir = file("../../../crates/kompoz-platform/android-media")
+project(":kompoz-media").projectDir = file("../../../crates/kompoz-media/android")
 // HLS, MPEG-DASH and Smooth Streaming (Media3's modules for them: kompoz-media-hls, -dash, -smoothstreaming's Android
 // halves), each its own so that an app plays only the formats it includes.
 include(":kompoz-media-hls")
-project(":kompoz-media-hls").projectDir = file("../../../crates/kompoz-platform/android-media-hls")
+project(":kompoz-media-hls").projectDir = file("../../../crates/kompoz-media-hls/android")
 include(":kompoz-media-dash")
-project(":kompoz-media-dash").projectDir = file("../../../crates/kompoz-platform/android-media-dash")
+project(":kompoz-media-dash").projectDir = file("../../../crates/kompoz-media-dash/android")
 include(":kompoz-media-smoothstreaming")
-project(":kompoz-media-smoothstreaming").projectDir = file("../../../crates/kompoz-platform/android-media-smoothstreaming")
+project(":kompoz-media-smoothstreaming").projectDir = file("../../../crates/kompoz-media-smoothstreaming/android")

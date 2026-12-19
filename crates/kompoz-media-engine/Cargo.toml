@@ -10,12 +10,13 @@ repository.workspace = true
 workspace = true
 
 # (stage 18) KompozR's own video decoders, played where the platform has none for a picture
-# (`software_video`; `ExtensionRendererMode`): each on by default, each its decoder crate and kompoz-graphics' adapter.
+# (`software_video`; `ExtensionRendererMode`): each its decoder crate and kompoz-video's adapter, none by default (stage 20:
+# the media-codecs unit, each chosen; the umbrella `kompoz` turns them on).
 [features]
-default = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"]
-av1 = ["dep:kompoz-av1", "kompoz-graphics/av1"]
-vpx = ["dep:kompoz-vpx", "kompoz-graphics/vpx"]
-theora = ["dep:kompoz-theora", "kompoz-graphics/theora"]
+default = []
+av1 = ["dep:kompoz-av1", "kompoz-video/av1"]
+vpx = ["dep:kompoz-vpx", "kompoz-video/vpx"]
+theora = ["dep:kompoz-theora", "kompoz-video/theora"]
 # (stage 18) KompozR's own sound decoders (`software_video::sound`), played where the platform has none for a sound
 # or reads no container of the media.
 opus = ["dep:kompoz-opus"]
@@ -35,8 +36,13 @@ kompoz-mp3 = { path = "../kompoz-mp3", optional = true }
 kompoz-coroutines = { path = "../kompoz-coroutines" }
 kompoz-filekit = { path = "../kompoz-filekit" }
 kompoz-graphics = { path = "../kompoz-graphics" }
+kompoz-video = { path = "../kompoz-video" }
 kompoz-runtime = { path = "../kompoz-runtime" }
 parking_lot = { workspace = true }
+
+# (the unit tests decode with every one of KompozR's own decoders)
+[dev-dependencies]
+kompoz-media-engine = { path = ".", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
 
 # Nucleus's media-engine tests (PlayerContractTest, PlaylistContractTest, VideoPlayerErrorTest, VideoMetadataTest,
 # TimeUtilsTest) on the scripted test engine, driven on a dispatcher's virtual clock as kotlinx-coroutines-test's

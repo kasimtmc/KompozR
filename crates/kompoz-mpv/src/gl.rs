@@ -9,7 +9,7 @@
 use crate::egl::{self, Context, EGLDevice, EGLDisplay, EGLImage};
 use crate::ffi::{self, mpv_opengl_fbo, mpv_opengl_init_params, mpv_render_param};
 use crate::render::{Drawn, Placement, Pool, Shared, Target, aligned_stride, memory_frame, next_buffer_id, rgb_color};
-use kompoz_graphics::video::{DmaBufPlane, GpuVideoFrame, VideoBuffer, VideoPixelFormat, drm, video_imports};
+use kompoz_video::{DmaBufPlane, GpuVideoFrame, VideoBuffer, VideoPixelFormat, drm, video_imports};
 use std::ffi::{CStr, c_void};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::sync::Arc;

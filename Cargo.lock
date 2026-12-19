@@ -621,6 +621,7 @@ dependencies = [
  "kompoz-material3-adaptive",
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
+ "kompoz-media",
  "kompoz-media-control",
  "kompoz-media-dash",
  "kompoz-media-effect",
@@ -653,6 +654,7 @@ dependencies = [
  "kompoz-ui",
  "kompoz-unstyled",
  "kompoz-vico",
+ "kompoz-video",
  "kompoz-webview",
  "kompoz-zoomable",
  "trybuild",
@@ -830,13 +832,10 @@ version = "0.3.0"
 dependencies = [
  "ash",
  "block2",
- "kompoz-av1",
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-text",
- "kompoz-theora",
  "kompoz-ui",
- "kompoz-vpx",
  "kompoz-web",
  "libloading",
  "objc2",
@@ -856,11 +855,8 @@ name = "kompoz-graphics"
 version = "0.3.0"
 dependencies = [
  "image-webp",
- "kompoz-av1",
  "kompoz-cpus",
  "kompoz-runtime",
- "kompoz-theora",
- "kompoz-vpx",
  "png",
 ]
 
@@ -1073,12 +1069,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-media"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-media-dash",
+ "kompoz-media-engine",
+ "kompoz-media-hls",
+ "kompoz-media-smoothstreaming",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-ui",
+ "kompoz-video",
+ "kompoz-web",
+ "libc",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-video",
+ "objc2-foundation",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+]
+
+[[package]]
 name = "kompoz-media-control"
 version = "0.3.0"
 dependencies = [
+ "block2",
+ "dispatch2",
  "kompoz-coroutines",
+ "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
+ "objc2",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
@@ -1086,6 +1118,7 @@ name = "kompoz-media-dash"
 version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-platform-sys",
  "roxmltree",
 ]
 
@@ -1097,6 +1130,7 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
@@ -1109,11 +1143,13 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-media-engine",
  "kompoz-mp3",
  "kompoz-opus",
  "kompoz-runtime",
  "kompoz-theora",
  "kompoz-thread",
+ "kompoz-video",
  "kompoz-vorbis",
  "kompoz-vpx",
  "parking_lot",
@@ -1124,6 +1160,7 @@ name = "kompoz-media-hls"
 version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-platform-sys",
 ]
 
 [[package]]
@@ -1133,14 +1170,17 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-filekit",
  "kompoz-foundation",
+ "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
  "kompoz-media-effect",
  "kompoz-media-engine",
+ "kompoz-platform",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
@@ -1148,11 +1188,17 @@ name = "kompoz-media-session"
 version = "0.3.0"
 dependencies = [
  "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-lifecycle",
  "kompoz-media-control",
  "kompoz-media-engine",
+ "kompoz-platform",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+ "kompoz-web",
 ]
 
 [[package]]
@@ -1160,6 +1206,7 @@ name = "kompoz-media-smoothstreaming"
 version = "0.3.0"
 dependencies = [
  "kompoz-media-engine",
+ "kompoz-platform-sys",
  "roxmltree",
 ]
 
@@ -1176,6 +1223,7 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
 ]
 
 [[package]]
@@ -1208,6 +1256,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
+ "kompoz-video",
  "libc",
  "parking_lot",
 ]
@@ -1285,13 +1334,6 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
- "kompoz-media-control",
- "kompoz-media-dash",
- "kompoz-media-engine",
- "kompoz-media-hls",
- "kompoz-media-player",
- "kompoz-media-session",
- "kompoz-media-smoothstreaming",
  "kompoz-platform-sys",
  "kompoz-preview",
  "kompoz-runtime",
@@ -1590,6 +1632,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-video"
+version = "0.3.0"
+dependencies = [
+ "kompoz-av1",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-runtime",
+ "kompoz-theora",
+ "kompoz-ui",
+ "kompoz-video",
+ "kompoz-vpx",
+ "kompoz-web",
+]
+
+[[package]]
 name = "kompoz-vorbis"
 version = "0.3.0"
 
@@ -1612,7 +1669,8 @@ dependencies = [
 name = "kompoz-web-decoder"
 version = "0.3.0"
 dependencies = [
- "kompoz-platform",
+ "kompoz-media",
+ "kompoz-media-engine",
  "kompoz-thread",
 ]
 

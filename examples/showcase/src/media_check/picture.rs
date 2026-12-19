@@ -320,7 +320,7 @@ async fn hdr(p: &Rc<dyn VideoPlayerState>, display_hdr: bool) -> Result<(), Stri
         return Ok(());
     }
     if display_hdr {
-        let shown = until("the canvas in HDR", 10, kompoz::graphics::video::hdr_output_shown).await;
+        let shown = until("the canvas in HDR", 10, kompoz::video::hdr_output_shown).await;
         match shown {
             Ok(()) => say("an HDR clip: its frames HDR, the canvas HDR while it shows"),
             // (a browser without extended tone mapping keeps the canvas SDR: tone mapped there)
@@ -333,7 +333,7 @@ async fn hdr(p: &Rc<dyn VideoPlayerState>, display_hdr: bool) -> Result<(), Stri
         })
         .await?;
         if shown.is_ok() {
-            until("the canvas back in SDR", 10, || !kompoz::graphics::video::hdr_output_shown()).await?;
+            until("the canvas back in SDR", 10, || !kompoz::video::hdr_output_shown()).await?;
             say("the canvas back in SDR once the HDR clip was gone");
         }
         p.stop();

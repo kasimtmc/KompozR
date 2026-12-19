@@ -14,7 +14,7 @@ use crate::engine::{
     VideoFrame, VideoOutput, unplayable_sound,
 };
 use crate::types::{EqualizerBand, ExtensionRendererMode, MediaTrack, PlaybackStats, SeekMode, TrackType};
-use kompoz_graphics::video::container::ByteSource;
+use kompoz_video::container::ByteSource;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -264,7 +264,7 @@ pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64) -> Option<Video
         }
     }
     let frame = last?.frame;
-    let (w, h, rgba) = kompoz_graphics::video::cpu::to_rgba(&frame, kompoz_graphics::video::cpu::SdrTarget::default())?;
+    let (w, h, rgba) = kompoz_video::cpu::to_rgba(&frame, kompoz_video::cpu::SdrTarget::default())?;
     Some(VideoFrame::new(w, h, rgba))
 }
 

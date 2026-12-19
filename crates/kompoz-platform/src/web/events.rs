@@ -137,20 +137,11 @@ pub enum Record {
         what: String,
         fields: Vec<String>,
     },
-    /// A media element told something (web/media_player.rs reads it): its handle (a thumbnail's id for
-    /// `thumbnail`), what (`ready`, `buffering`, `seeked`, `looped`, `ended`, `resize`, `paused`, `error`, `tracks`,
-    /// `cues`, `metadata`, `thumbnail`), the rest.
-    Media {
-        handle: u32,
-        what: String,
+    /// (stage 20) A record of a kind of a KompozR library's (its JavaScript's: `media`, `mediasession`, …): handed
+    /// to the handler its backend registered (kompoz_platform::backend::web), its fields decoded.
+    Library {
+        kind: String,
         fields: Vec<String>,
-    },
-    /// The browser's media controls asked for something (web/media_session.rs reads it): the action
-    /// (`play`, `pause`, `stop`, `nexttrack`, `previoustrack`, `seekto`, `seekforward`, `seekbackward`), its seek time
-    /// or offset in seconds (0: none given).
-    MediaSession {
-        action: String,
-        value: f64,
     },
     /// (stage 19) The app's notification `id` clicked.
     NotificationClick {
@@ -171,23 +162,7 @@ pub enum Record {
 }
 
 /// A percent-encoded string field.
-pub(super) fn decoded(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && let Some(b) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
-        {
-            out.push(b);
-            i += 3;
-            continue;
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
+pub(super) use crate::backend::web::decoded;
 
 /// A record of a line (none for one not understood).
 pub fn parse(line: &str) -> Option<Record> {
@@ -295,18 +270,12 @@ pub fn parse(line: &str) -> Option<Record> {
             transfer: int(2)?.try_into().ok()?,
             error: f.get(3).map(|v| decoded(v)).unwrap_or_default(),
         },
-        "media" => Record::Media {
-            handle: int(1)?.try_into().ok()?,
-            what: f.get(2)?.to_string(),
-            fields: f[3..].iter().map(|v| decoded(v)).collect(),
-        },
-        "mediasession" => Record::MediaSession { action: f.get(1)?.to_string(), value: num(2).unwrap_or(0.0) },
         "webview" => Record::WebView {
             id: int(1)?.try_into().ok()?,
             what: f.get(2)?.to_string(),
             fields: f[3..].iter().map(|v| decoded(v)).collect(),
         },
-        _ => return None,
+        kind => Record::Library { kind: kind.to_string(), fields: f[1..].iter().map(|v| decoded(v)).collect() },
     })
 }
 
@@ -454,7 +423,11 @@ mod tests {
         assert_eq!(parse("input\ta%09b%0A\t3\t3").unwrap(), Record::Input { value: "a\tb\n".into(), start: 3, end: 3 });
         assert_eq!(parse("dragend\tnone").unwrap(), Record::DragEnd { action: None });
         assert_eq!(parse("page\tresize").unwrap(), Record::Page("resize".into()));
-        assert_eq!(parse("nothing\t1"), None);
+        // (a kind of the platform's own's not; another's a library's record, its fields decoded)
+        assert_eq!(
+            parse("media\t3\tready\ta%09b"),
+            Some(Record::Library { kind: "media".into(), fields: vec!["3".into(), "ready".into(), "a\tb".into()] })
+        );
         assert_eq!(parse("pointer\tdown"), None);
         assert_eq!(parse("aria\t42\tclick").unwrap(), Record::Aria { node: 42, action: AriaAction::Click });
         assert_eq!(
