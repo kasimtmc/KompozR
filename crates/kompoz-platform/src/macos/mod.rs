@@ -27,29 +27,24 @@
 //!
 //! The app's windows each an NSWindow of its own on its own core (`AppWindows`), their states followed both ways:
 //! sizes, places (the desktop's points from the first screen's top left, as AWT's), zoomed, full screen, minimized,
-//! focus, to the front, closing; the Dock's icon theirs. The app's tray icons are NSStatusItems in the menu bar's
-//! status area (`tray`: their pictures, tooltips and menus; a left click the menu, a right click the action, as
-//! Compose Desktop's on macOS); its notifications the Notification Center's (`notifications`: UserNotifications from
-//! an app bundle, their clicks the tray icons' actions; `osascript` for a bare program).
+//! focus, to the front, closing; the Dock's icon theirs. (Stage 20 WP4c: the app's tray icons — NSStatusItems — are the
+//! KompozR library kompoz-tray's, the Notification Center kompoz-notifications'.)
 
 mod accessibility;
-mod app;
+pub(crate) mod app;
 mod ax;
 mod clipboard;
-mod desktop;
 mod display_link;
 // (kompoz-platform-sys's, as `sys` is: the KompozR libraries' macOS backends use them too)
 pub use kompoz_platform_sys::macos::exception;
 mod images;
 mod keyboard;
 mod native_layer;
-pub(crate) mod notifications;
 mod permissions;
-mod services;
+pub(crate) mod services;
 pub(crate) mod shell;
 use kompoz_platform_sys::macos::sys;
 mod text_input;
-mod tray;
 mod types;
 mod view;
 mod window;

@@ -76,8 +76,8 @@ pub mod windows;
 
 // The Windows platform's transfer formats (the clipboard's and drag and drop's), its input methods' translations
 // (what they see of a field, what they do to it), UI Automation's view of the semantics tree, its pens' and fingers'
-// reports and its touchpads' gestures as events, what the desktop's settings say, what its notification area's
-// callbacks do, tested on every host.
+// reports and its touchpads' gestures as events, what the desktop's settings say,
+// tested on every host.
 #[cfg(all(test, feature = "platform", not(windows)))]
 #[allow(dead_code)]
 #[path = "windows"]
@@ -88,22 +88,19 @@ mod windows_tested_here {
     mod ime;
     mod manipulation;
     mod menus;
-    mod notification_area;
     mod pointer;
     mod settings;
     mod uia;
 }
 
 // The macOS platform's parts that need no AppKit (its key codes and menus' key equivalents, what its input methods
-// see of a field, the pasteboard's types, what NSAccessibility says of the semantics tree, what a tray icon's click
-// does and a bare program's notifications' AppleScript, where KompozR's own video decoders take over a picture), tested
-// on every host.
+// see of a field, the pasteboard's types, what NSAccessibility says of the semantics tree, where KompozR's own video
+// decoders take over a picture), tested on every host.
 #[cfg(all(test, feature = "platform", not(target_os = "macos")))]
 #[allow(dead_code)]
 #[path = "macos"]
 mod macos_tested_here {
     mod ax;
-    mod desktop;
     mod keyboard;
     mod text_input;
     mod types;
@@ -119,7 +116,7 @@ pub use app::{
     App, AppConfig, AppContent, AppCore, AppWindows, CaptionPart, DISPLAY_PLATFORMS, DisplayPlatform, Event, GpuApi,
     GpuBackend, GpuFallback, GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, PipChange,
     PipControlsView, PipFrame, PipMediaControl, PipOverlay, PipOverlayAction, PipRequest, PipWindow, PipWindowFrame,
-    Platform, ResizeEdge, TitleBar, TitleBarColors, TitleBarStyle, TrayIcon, TrayImage, TrayMenuItem, WindowAction,
+    Platform, ResizeEdge, TitleBar, TitleBarColors, TitleBarStyle, TrayImage, TrayMenuItem, WindowAction,
     WindowActions, WindowButton, WindowFrame, WindowSpec, active_gpu, active_gpu_name, application, button_action,
     button_icon, caption_button_colors, caption_button_icon, caption_part, pip_media_controls,
     single_window_application,

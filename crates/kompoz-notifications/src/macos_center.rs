@@ -1,7 +1,7 @@
-//! The desktop's notifications on macOS: a tray icon's (`Platform::send_notification`; Compose Desktop's
-//! `TrayState.sendNotification`, which AWT shows through the Notification Center), and (stage 19) the app's own
-//! (stage 20: kompoz-notifications' backend on macOS, through `kompoz_platform::backend::macos`: [`notify_app`] …;
-//! the center has one delegate for the process, the tray's and the app's notifications share it).
+//! The desktop's notifications on macOS (stage 20 WP4c: moved here from the core platform): a tray icon's (the
+//! KompozR library kompoz-tray's, Compose Desktop's `TrayState.sendNotification`, which AWT shows through the
+//! Notification Center: [`notify_tray`]), and (stage 19) the app's own ([`notify_app`] …, this library's backend); the
+//! center has one delegate for the process, the tray's and the app's notifications share it.
 //!
 //! An app run from its bundle (`*.app` whose Info.plist names a bundle identifier: what the Notification Center knows
 //! apps by) sends them through UserNotifications' UNUserNotificationCenter: permission asked as the first is sent, or
@@ -10,8 +10,8 @@
 //! text, a sound for a warning or an error (the system's own icon for the app: the Notification Center shows the
 //! app's icon, whatever the type). Shown while the app is in front too (the center's delegate asks for the banner,
 //! else macOS shows only those of apps in the background); a tray icon's clicked is its tray icon's `on_action`
-//! ([`Event::TrayAction`], as AWT's TrayIcon tells a message's click) — on the main thread as the loop next wakes,
-//! from whichever thread the center tells it.
+//! (told to the tray's handler, [`set_tray_click_handler`], from whichever thread the center tells it, as AWT's
+//! TrayIcon tells a message's click).
 //!
 //! The app's own: each requested under `kompoz.<id>` (its id of the app's: a request under the same identifier
 //! replaces the one delivered, an update or an ongoing one without a banner on macOS 12: the passive interruption
@@ -28,11 +28,11 @@
 
 #![allow(unsafe_code)]
 
-use super::app::wake_loop;
-use super::{desktop, services};
-use crate::system::log;
+use crate::macos_script as desktop;
+use crate::{Notification, NotificationType};
 use block2::RcBlock;
-use kompoz_ui::window::{Notification, NotificationType};
+use kompoz_platform::backend::macos as services;
+use kompoz_platform_sys::system::log;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
 use objc2::{AnyThread, define_class, msg_send, sel};
@@ -67,13 +67,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The tray icons whose notifications were clicked, from whichever thread the center tells it, for the loop
-/// (`take_clicked`).
-static CLICKED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+/// What hears a tray icon's notification clicked (the tray's: its icon's id), from whichever thread the center
+/// tells it.
+static TRAY_CLICKS: Mutex<Option<fn(u64)>> = Mutex::new(None);
 
-/// The tray icons whose notifications were clicked since (as the loop wakes: each an `Event::TrayAction`).
-pub fn take_clicked() -> Vec<u64> {
-    std::mem::take(&mut *lock(&CLICKED))
+/// (stage 20 WP4c) `handler` hears a tray icon's notification clicked from now on (kompoz-tray's: the icon's
+/// `on_action`), from whichever thread the center tells it.
+pub fn set_tray_click_handler(handler: Option<fn(u64)>) {
+    *lock(&TRAY_CLICKS) = handler;
 }
 
 define_class!(
@@ -102,8 +103,9 @@ define_class!(
         fn did_receive(&self, _center: &AnyObject, response: &AnyObject, handler: &block2::DynBlock<dyn Fn()>) {
             match answered(response) {
                 Some(Answer::Tray(tray)) => {
-                    lock(&CLICKED).push(tray);
-                    wake_loop();
+                    if let Some(handler) = *lock(&TRAY_CLICKS) {
+                        handler(tray);
+                    }
                 }
                 Some(Answer::App(id, action)) => {
                     if let Some(handler) = *lock(&APP_ACTIONS) {
@@ -202,26 +204,21 @@ struct Asked {
 static ASKED: Mutex<Asked> =
     Mutex::new(Asked { permission: Permission::NotAsked, waiting: Vec::new(), answers: Vec::new(), told: None });
 
-/// The platform's notifications (a tray icon's).
-#[derive(Default)]
-pub struct Notifications;
-
-impl Notifications {
-    /// Ready from the start where the app runs from its bundle: the center's delegate set, so that a click on one of
-    /// its notifications still in the Notification Center from before reaches it.
-    pub fn prepare(&self) {
-        if services::bundle_identifier().is_some() {
-            way();
-        }
+/// Ready from the start where the app runs from its bundle: the center's delegate set, so that a click on one of its
+/// notifications still in the Notification Center from before reaches it (the library's start).
+pub fn prepare() {
+    if services::bundle_identifier().is_some() {
+        way();
     }
+}
 
-    /// `notification`, sent through tray icon `tray`.
-    pub fn send(&self, tray: &crate::app::TrayIcon, notification: &Notification) {
-        let pending = Pending::Tray { tray: tray.id, notification: notification.clone() };
-        match way() {
-            Way::Script => show_by_script(notification),
-            Way::Center => send_through_center(pending),
-        }
+/// (stage 20 WP4c) `notification`, sent through tray icon `tray` (kompoz-tray's `TrayState.sendNotification`): a
+/// click on it told to the tray's handler ([`set_tray_click_handler`]).
+pub fn notify_tray(tray: u64, notification: &Notification) {
+    let pending = Pending::Tray { tray, notification: notification.clone() };
+    match way() {
+        Way::Script => show_by_script(notification),
+        Way::Center => send_through_center(pending),
     }
 }
 

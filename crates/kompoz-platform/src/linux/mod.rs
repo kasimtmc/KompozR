@@ -7,12 +7,13 @@
 //! controls, MPRIS, are the media libraries' since stage 20: kompoz-media, kompoz-media-control.)
 
 pub mod atspi;
+pub mod dbusmenu;
 pub mod desktop;
 pub mod event_loop;
+pub mod global_menu;
 pub mod media;
 pub mod portal;
 pub mod shell;
-pub mod status_notifier;
 pub use crate::transfer; // (shared with Windows: the crate's own)
 // (kompoz-platform-sys's: what the KompozR libraries' Linux backends use too)
 pub use kompoz_platform_sys::linux::{curl, dbus, sys};

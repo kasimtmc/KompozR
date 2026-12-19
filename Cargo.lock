@@ -659,6 +659,7 @@ dependencies = [
  "kompoz-storage-volumes",
  "kompoz-test",
  "kompoz-text",
+ "kompoz-tray",
  "kompoz-ui",
  "kompoz-unstyled",
  "kompoz-vico",
@@ -1378,11 +1379,15 @@ dependencies = [
 name = "kompoz-notifications"
 version = "0.3.0"
 dependencies = [
+ "block2",
  "kompoz-coroutines",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-ui",
+ "libc",
+ "objc2",
+ "objc2-foundation",
  "windows",
 ]
 
@@ -1416,10 +1421,12 @@ dependencies = [
  "kompoz-gpu",
  "kompoz-graphics",
  "kompoz-lifecycle",
+ "kompoz-notifications",
  "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-text",
+ "kompoz-tray",
  "kompoz-ui",
  "kompoz-web",
  "libc",
@@ -1700,6 +1707,25 @@ version = "0.3.0"
 [[package]]
 name = "kompoz-thread"
 version = "0.3.0"
+
+[[package]]
+name = "kompoz-tray"
+version = "0.3.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-gpu",
+ "kompoz-graphics",
+ "kompoz-notifications",
+ "kompoz-platform",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
+]
 
 [[package]]
 name = "kompoz-ui"

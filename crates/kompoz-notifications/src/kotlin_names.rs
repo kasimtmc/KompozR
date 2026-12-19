@@ -54,3 +54,17 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::data::NotificationType;
+    impl ::kompoz_runtime::kt::KtToString for NotificationType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::None => "None",
+                Self::Info => "Info",
+                Self::Warning => "Warning",
+                Self::Error => "Error",
+            });
+        }
+    }
+};

@@ -24,8 +24,13 @@
 //!   POST_NOTIFICATIONS, kompoz-notifications'); on
 //!   Android the run-time permissions are the core's own, read and asked by a library through
 //!   [`permissions_backend`].
-//! - macOS's Notification Center ([`macos`], on macOS; stage 20 WP4b): the app's notifications shown by
-//!   kompoz-notifications through the platform's center, whose one delegate the core's tray icons' notifications share.
+//! - macOS's ([`macos`], on macOS; stage 20 WP4c): the app's bundle as the Notification Center knows it
+//!   (kompoz-notifications' center, the tray's notifications' too), an image AppKit picks a size of, the first
+//!   screen's height, a menu's item as the menu bar's are built (kompoz-tray's status items).
+//! - The tray's (stage 20 WP4c, kompoz-tray): a `Painter` drawn into pixels ([`paint_image`]), a menu's item as the
+//!   platforms show it ([`menu_item`]), Linux's dbusmenu ([`linux`]), Windows' popup menu
+//!   (`windows_popup_menu`); what keeps the app running without a window is kompoz-ui's
+//!   (`WindowRegistry::hold_keep_alive`).
 //! - On Android the libraries' Kotlin reaches the app through `dev.kompozr.KompozRuntime` only: its
 //!   `applicationContext` and (stage 20) `activity`, the app's activity while there is one, and (WP4b)
 //!   `addOpenedHandler`, where a library hears the intents that open the app (kompoz-notifications: one of its
@@ -278,6 +283,38 @@ pub mod web {
     }
 }
 
+/// (stage 20 WP4c) A menu's item (kompoz-ui's `MenuItem`) as the platforms show it: a [`TrayMenuItem`] without its
+/// callbacks, its icon drawn at 16 px; a click comes back as its path in the menu
+/// ([`item_at`](kompoz_ui::window::item_at)). A window's menu bar's, a tray icon's (kompoz-tray's).
+///
+/// [`TrayMenuItem`]: crate::app::TrayMenuItem
+#[cfg(feature = "platform")]
+pub use crate::app::menu_item;
+/// (stage 20 WP4c) A `Painter` drawn into an RGBA bitmap of `size` by `size` px by the renderer set for the app's
+/// bitmaps (none where there is none, or nothing drew): a tray icon's pictures (kompoz-tray draws its `Tray`'s icon
+/// at the sizes the trays ask for), a menu item's icon.
+#[cfg(feature = "platform")]
+pub use crate::app::paint_image;
+
+/// (stage 20 WP4c) The picture of a set of pictures (a tray icon's, drawn at several sizes) for an icon of a size of
+/// the system's: one of that size as it is, else the smallest larger one (else the largest) scaled to it, by area and
+/// alpha (no dark fringes); none without pictures. Windows' window icons use it too.
+#[cfg(feature = "platform")]
+pub use crate::app::fit_image;
+
+/// (stage 20 WP4c) What a KompozR library's Linux backend shares with the core platform's: a menu exported as a
+/// `com.canonical.dbusmenu` ([`dbusmenu`](linux::dbusmenu): the windows' menu bars on a global menu, a
+/// StatusNotifierItem's menu — kompoz-tray's tray icons).
+#[cfg(all(feature = "platform", target_os = "linux"))]
+pub mod linux {
+    pub use crate::linux::dbusmenu;
+}
+
+/// (stage 20 WP4c) A context menu of the app's on Windows (a tray icon's: kompoz-tray's), shown at a point of the
+/// screen for the helper window, modal, the app's frames stepped meanwhile: the item picked, as its path.
+#[cfg(all(windows, feature = "platform"))]
+pub use crate::windows::popup_menu::popup_menu as windows_popup_menu;
+
 /// (stage 20 WP4) The Windows platform's hidden helper window, for a KompozR library's backend: its handle while the
 /// platform runs (`helper_window`: where a library's callbacks are sent — a tray icon's), and the hooks on its
 /// messages (`on_message`: what a library hears there — its own callbacks, the system's broadcasts such as
@@ -286,15 +323,15 @@ pub mod web {
 #[cfg(all(windows, feature = "platform"))]
 pub use kompoz_platform_sys::windows::helper as windows;
 
-/// (stage 20 WP4b) The macOS platform's Notification Center, for kompoz-notifications' backend: UserNotifications'
-/// center has one delegate for the process, which the core's tray icons' notifications (Compose Desktop's
-/// `TrayState.sendNotification`) use too, so the center stays the platform's and the library shows the app's
-/// notifications through it ([`notify_app`](macos::notify_app), [`cancel_app`](macos::cancel_app), their
-/// permission), a button pressed or one clicked told to the handler it sets
-/// ([`set_app_action_handler`](macos::set_app_action_handler)).
+/// (stage 20 WP4c) What the KompozR libraries' macOS backends take from the core platform: the app's bundle as the
+/// Notification Center knows it ([`bundle_identifier`](macos::bundle_identifier),
+/// [`bundle_registered`](macos::bundle_registered): kompoz-notifications' center, which the tray's notifications go
+/// through too), an image AppKit picks a size of ([`image_of_sizes`](macos::image_of_sizes): a tray icon's
+/// picture), the first screen's height ([`primary_screen_height`](macos::primary_screen_height): AppKit's y turned
+/// into the desktop's, a tray icon's panel's anchor), a menu's item as the menu bar's are built
+/// ([`menu_item`](macos::menu_item): a tray icon's menu, kompoz-tray's).
 #[cfg(all(feature = "platform", target_os = "macos"))]
 pub mod macos {
-    pub use crate::macos::notifications::{
-        app_notifications_enabled, cancel_app, notify_app, request_app_permission, set_app_action_handler,
-    };
+    pub use crate::macos::app::menu_item;
+    pub use crate::macos::services::{bundle_identifier, bundle_registered, image_of_sizes, primary_screen_height};
 }

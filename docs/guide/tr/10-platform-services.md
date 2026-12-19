@@ -177,7 +177,8 @@ Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama
 `kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
 birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
 `kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
-açılışlarının birbirini bulması) ve `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda). Şemsiye
+açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda) ve
+`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte). Şemsiye
 hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
 
@@ -189,7 +190,16 @@ Android'de her birinin crate'inin yanında kendi Gradle modülü vardır (`:komp
 `:kompoz-notifications`, …); kendi izinlerini (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`,
 `FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
 bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`, `set_camera_backend`,
-`set_authentication_backend`, `set_notifications_backend`, …).
+`set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+
+Tepsinin Android ya da web tarafı yoktur: orada `isTraySupported()` `false`'tur ve bir `Tray` hiçbir şey göstermez.
+Arka uçları kütüphanenin kendisinindir (Linux'ta StatusNotifierItem ve izleyicisi, Windows'ta bildirim alanı, macOS'ta
+durum çubuğunun öğeleri); başsız platformda kendisine verileni kaydeder (`kompoz::tray::RecordingTray`) ve
+`kompoz::tray::trays()` oluşturmadaki tepsi simgelerini listeler. Çekirdekten aldıkları `kompoz_platform::backend`'de
+belgelenmiştir: piksellere çizilen bir simge (`paint_image`), bir menünün öğeleri platformların gösterdiği gibi
+(`menu_item` ve Linux'ta pencere menülerinin de paylaştığı dbusmenu), Windows'ta açılır menü, macOS'ta menü öğeleri ve
+ekranın yüksekliği; bir tepsi simgesi uygulamayı penceresizken kompoz-ui'nin `WindowRegistry::hold_keep_alive`'ı ile
+çalışır tutar. Genel menü için D-Bus üzerinden dışa verilen pencere menüleri çekirdekte kalır.
 
 Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
 ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
@@ -199,8 +209,10 @@ aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve ça
 Android'de etkinliğin kipi). Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
 masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
-Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi ve macOS'ta Bildirim Merkezi
-(`backend::macos`: süreç için tek temsilci; hâlâ çekirdeğin olan tepsi simgelerinin bildirimleriyle paylaşılır).
+Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi (ve açılır menüsü: bir tepsi
+simgesininki) ve macOS'ta Bildirim Merkezi'nin ve durum çubuğu öğelerinin gerektirdikleri (`backend::macos`: uygulamanın
+paketi, birkaç boyutlu bir görüntü, bir menü öğesi; tepsi simgelerinin bildirimlerinin de paylaştığı, süreç için tek
+temsilcisiyle Bildirim Merkezi'nin kendisi `kompoz-notifications`'ındır).
 Android'de bir kütüphanenin Kotlin'i uygulamayı açan intent'leri `KompozRuntime.addOpenedHandler` ile duyar (tıklanan
 bir bildirim).
 

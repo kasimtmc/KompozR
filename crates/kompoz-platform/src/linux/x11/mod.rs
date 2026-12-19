@@ -48,8 +48,8 @@ use super::desktop::{DesktopServices, open_uri};
 use super::event_loop::{EventLoop, Waker};
 use super::sys::{self, PollFd};
 use crate::app::{
-    AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayIcon,
-    TrayImage, TrayMenuItem, WindowAction, WindowSpec,
+    AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayImage,
+    TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::linux::transfer::{Payload, X11_TEXT_TYPES};
 use crate::system::{log, preferred_language};
@@ -61,7 +61,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -1184,10 +1184,10 @@ impl X11Platform {
         drop(ime);
         self.routed.extend(preedit.into_iter().map(|e| (Route::Focused, e)));
         // What the desktop's services told: to all the windows (an assistive technology's requests: each window takes
-        // those for its own nodes), the tray's to the app's core.
+        // those for its own nodes), a menu bar's clicks to the app's core.
         for e in self.desktop.take_events() {
             let route = match e {
-                Event::TrayAction { .. } | Event::TrayMenuItem { .. } | Event::MenuBarItem { .. } => Route::App,
+                Event::MenuBarItem { .. } => Route::App,
                 _ => Route::All,
             };
             self.routed.push_back((route, e));
@@ -2250,18 +2250,6 @@ impl Platform for X11Platform {
         let g = self.display().geometry(self.display().root())?;
         Some((g.width, g.height))
     }
-
-    fn tray_supported(&self) -> bool {
-        self.desktop.tray_supported()
-    }
-
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        self.desktop.sync_trays(trays);
-    }
-
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        self.desktop.send_notification(tray, notification);
-    }
 }
 
 impl X11Platform {
@@ -2458,14 +2446,5 @@ impl Platform for X11Window {
     }
     fn screen_size(&self) -> Option<(i32, i32)> {
         self.on().screen_size()
-    }
-    fn tray_supported(&self) -> bool {
-        self.on().tray_supported()
-    }
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        self.on().sync_trays(trays);
-    }
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        self.on().send_notification(tray, notification);
     }
 }

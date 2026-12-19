@@ -49,6 +49,14 @@ mod android;
 pub mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+/// (stage 20 WP4c) macOS's Notification Center (moved here from the core platform): the app's notifications and a
+/// tray icon's (kompoz-tray's: [`notify_tray`](macos_center::notify_tray),
+/// [`set_tray_click_handler`](macos_center::set_tray_click_handler)) through its one delegate.
+#[cfg(target_os = "macos")]
+pub mod macos_center;
+// (the AppleScript of a bare program's notification: tested on every host)
+#[cfg(any(target_os = "macos", test))]
+mod macos_script;
 #[cfg(target_family = "wasm")]
 mod web;
 #[cfg(windows)]
@@ -60,12 +68,15 @@ mod toast_xml;
 
 // (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
 mod kotlin_names;
+// (what a notification carries: the app's own and a tray icon's)
+mod data;
+pub use data::{
+    DEFAULT_CHANNEL_ID, Notification, NotificationAction, NotificationProgress, NotificationType, remember_notification,
+};
 
 use kompoz_coroutines::CoroutineContext;
 use kompoz_runtime::{KompozitionLocal, KotlinProperties, SideEffect, kompozable, named, remember};
-pub use kompoz_ui::notifications::{DEFAULT_CHANNEL_ID, NotificationAction, NotificationProgress};
 use kompoz_ui::permissions::{ManifestPermission, PermissionProvider, PermissionStatus, set_permission_provider};
-pub use kompoz_ui::window::{Notification, NotificationType};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::fmt;
@@ -413,7 +424,10 @@ fn start(start: &kompoz_platform_sys::library::Start) {
         #[cfg(windows)]
         PlatformKind::Windows => Some(windows::notifications),
         #[cfg(target_os = "macos")]
-        PlatformKind::MacOs => Some(macos::notifications),
+        PlatformKind::MacOs => {
+            macos_center::prepare();
+            Some(macos::notifications)
+        }
         #[cfg(target_os = "android")]
         PlatformKind::Android => Some(android::notifications),
         #[cfg(target_family = "wasm")]

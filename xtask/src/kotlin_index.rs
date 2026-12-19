@@ -133,6 +133,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-single-instance",
     // (stage 20 WP4b: the app's notifications and long jobs)
     "kompoz-notifications",
+    // (stage 20 WP4c: the tray icons)
+    "kompoz-tray",
     "kompoz-test",
 ];
 

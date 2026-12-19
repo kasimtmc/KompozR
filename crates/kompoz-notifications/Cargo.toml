@@ -22,10 +22,18 @@ kompoz-runtime = { path = "../kompoz-runtime" }
 # (the data a notification carries, shared with the tray's; the POST_NOTIFICATIONS permission's provider)
 kompoz-ui = { path = "../kompoz-ui" }
 
-# macOS's backend: the platform's Notification Center (one delegate for the process, the tray's notifications' too);
-# the web's: the page's records (a notification clicked, the permission's answer) and its calls.
+# The web's backend: the page's records (a notification clicked, the permission's answer) and its calls; macOS's:
+# (stage 20 WP4c) the Notification Center, its one delegate (the tray's notifications' too), the app's bundle as the
+# core platform knows it.
 [target.'cfg(any(target_os = "macos", target_family = "wasm"))'.dependencies]
 kompoz-platform = { path = "../kompoz-platform", default-features = false, features = ["platform"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+# (the UserNotifications framework loaded as it is first used: dlopen)
+libc = "0.2"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
 
 # Windows' backend: toasts (Windows.UI.Notifications), their XML (Windows.Data.Xml.Dom), the app's id registered.
 [target.'cfg(windows)'.dependencies.windows]

@@ -19,17 +19,23 @@
 
 #![allow(non_snake_case)]
 
+// (stage 20 WP4c) The tray is the KompozR library kompoz-tray's: linked, its start picks the platform's backend.
+#[cfg(windows)]
+kompoz_platform::link_libraries!(kompoz_tray);
+
 #[cfg(windows)]
 mod on_windows {
     use kompoz_coroutines::{LaunchedEffect, delay_ms};
     use kompoz_foundation::prelude::*;
     use kompoz_graphics::*;
+    use kompoz_notifications::{Notification, NotificationType};
     use kompoz_runtime::*;
+    use kompoz_tray::{Tray, remember_tray_state};
     use kompoz_ui::draw::{ColorPainter, Painter};
     use kompoz_ui::platform::LocalWindowInfo;
     use kompoz_ui::window::{
-        FrameWindowScope, MenuScope, Notification, NotificationType, Tray, Window, WindowPlacement, WindowPopup,
-        WindowPosition, WindowState, remember_tray_state, remember_window_state,
+        FrameWindowScope, MenuScope, Window, WindowPlacement, WindowPopup, WindowPosition, WindowState,
+        remember_window_state,
     };
     use kompoz_ui::{Alignment, Modifier};
     use std::path::{Path, PathBuf};

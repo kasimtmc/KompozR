@@ -56,6 +56,7 @@ library haptics haptics kompoz_haptics
 library camera camera kompoz_camera
 library single-instance single-instance kompoz_single_instance
 library notifications notifications kompoz_notifications
+library tray tray kompoz_tray
 
 # pick <name> <crate> <its path in the crate>
 # (the name the prelude means where several crates' packages have it; the others' are named by their path, or by a

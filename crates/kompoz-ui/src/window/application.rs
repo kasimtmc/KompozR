@@ -19,12 +19,12 @@
 //! the platform's app core opens, keeps up to date and closes the windows of every host it runs. With
 //! `App::run` the app's own window is the main one (closing it ends the app); with `application { }`
 //! the app's composition has no window of its own (Compose Desktop's), and ends with
-//! [`ApplicationScope::exit_application`] or when nothing is left in it (no window, no tray icon).
+//! [`ApplicationScope::exit_application`] or when nothing is left in it (no window, no keep-alive held: a tray
+//! icon's, [`WindowRegistry::keeps_alive`]).
 //!
 //! On Android and the web, which give an app one window, a `Window` isn't shown (the platforms report one window).
 
 use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, shortcut_item};
-use super::tray::TrayRequest;
 use crate::alignment::Alignment;
 use crate::draw::Painter;
 use crate::input::KeyEvent;
@@ -130,7 +130,8 @@ impl WindowPositionArgs for Alignment {
 
 /// A window shown as a tray icon's panel ([`Window`]'s `popup`, as the panels' own applets are):
 /// no title bar, above the other windows, out of the taskbar, placed next to `anchor` (screen coordinates as the
-/// platform has them: [`Tray`](super::Tray)'s `on_action` gives them; none: where the platform puts it). Its
+/// platform has them: the KompozR library kompoz-tray's `Tray`'s `on_action` gives them; none: where the platform
+/// puts it). Its
 /// `on_close_request` is called as Escape goes unused in it, and as it loses the keyboard's focus (a click elsewhere;
 /// not in its first 300 ms, when the click on the icon that opened it may still be taking the focus) unless
 /// `dismiss_on_focus_loss` is false (as Compose's `PopupProperties`' `dismissOnClickOutside`: a file dragged to it
@@ -633,15 +634,18 @@ impl fmt::Debug for WindowRequest {
     }
 }
 
-/// The windows and tray icons a host's composition asks for, in the order they came (the platform's app core reads
-/// them after each frame), and what wakes the platform's loop for them.
+/// The windows a host's composition asks for, in the order they came (the platform's app core reads them after each
+/// frame), what keeps the app running besides them (its keep-alive: a tray icon's), and what wakes the platform's
+/// loop for them.
 #[derive(Clone, Default)]
 pub struct WindowRegistry(Rc<RegistryState>);
 
 #[derive(Default)]
 struct RegistryState {
     windows: RefCell<Vec<Rc<WindowRequest>>>,
-    trays: RefCell<Vec<Rc<TrayRequest>>>,
+    /// (stage 20 WP4c) What keeps an `application { }` running without a window, by its holder's id: a tray icon's
+    /// (the KompozR library kompoz-tray's `Tray`, while it is composed).
+    keep_alive: RefCell<Vec<u64>>,
     /// Bumped as a request comes, goes or changes.
     version: Cell<u64>,
     wake: RefCell<Option<Arc<dyn Fn() + Send + Sync>>>,
@@ -658,9 +662,22 @@ impl WindowRegistry {
     pub fn windows(&self) -> Vec<Rc<WindowRequest>> {
         self.0.windows.borrow().clone()
     }
-    /// The tray icons asked for.
-    pub fn trays(&self) -> Vec<Rc<TrayRequest>> {
-        self.0.trays.borrow().clone()
+    /// (stage 20 WP4c) Whether something of the composition keeps the app running without a window (Compose
+    /// Desktop's `application { }` goes on while a `Tray` is composed): a library's composable holds it
+    /// ([`hold_keep_alive`](Self::hold_keep_alive)) while it is composed.
+    pub fn keeps_alive(&self) -> bool {
+        !self.0.keep_alive.borrow().is_empty()
+    }
+    /// (stage 20 WP4c) The app kept running by `holder` (an id of the library's own) until it lets go
+    /// ([`release_keep_alive`](Self::release_keep_alive)); the platform's loop woken to see it.
+    pub fn hold_keep_alive(&self, holder: u64) {
+        self.0.keep_alive.borrow_mut().push(holder);
+        self.changed();
+    }
+    /// (stage 20 WP4c) `holder`'s hold let go: the app ends with its last window then (`application { }`).
+    pub fn release_keep_alive(&self, holder: u64) {
+        self.0.keep_alive.borrow_mut().retain(|h| *h != holder);
+        self.changed();
     }
     /// Bumped as a request comes, goes or changes.
     pub fn version(&self) -> u64 {
@@ -684,14 +701,6 @@ impl WindowRegistry {
     }
     pub fn remove_window(&self, id: WindowId) {
         self.0.windows.borrow_mut().retain(|r| r.id != id);
-        self.changed();
-    }
-    pub(crate) fn add_tray(&self, request: Rc<TrayRequest>) {
-        self.0.trays.borrow_mut().push(request);
-        self.changed();
-    }
-    pub(crate) fn remove_tray(&self, id: u64) {
-        self.0.trays.borrow_mut().retain(|r| r.id() != id);
         self.changed();
     }
 }
@@ -931,8 +940,6 @@ impl fmt::Debug for SingleWindowApplicationScope {
 pub trait ApplicationControl {
     /// The app ends after this frame.
     fn exit(&self);
-    /// Whether this platform shows tray icons.
-    fn tray_supported(&self) -> bool;
 }
 
 kompoz_runtime::tls::thread_local! {
@@ -954,11 +961,4 @@ pub fn exit_application() {
     if let Some(c) = control() {
         c.exit();
     }
-}
-
-/// Whether this platform shows tray icons (Compose Desktop's `isTraySupported`): Linux with a StatusNotifierItem
-/// host (KDE; GNOME with the AppIndicator extension), macOS (its status bar), Windows with a taskbar (its
-/// notification area); Android and the web show none.
-pub fn is_tray_supported() -> bool {
-    control().is_some_and(|c| c.tray_supported())
 }

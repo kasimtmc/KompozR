@@ -1,12 +1,13 @@
 //! The app's tray icons and notifications on Windows (Compose Desktop's AWT TrayIcon there): each
 //! tray icon an icon of the taskbar's notification area (`Shell_NotifyIconW`, NOTIFYICON_VERSION_4), its callbacks
-//! coming to the platform's own hidden window. Its picture the icon drawn at the size the taskbar shows at its DPI
+//! coming to the platform's hidden helper window (its hook: `kompoz_platform::backend::windows`). Its picture the icon drawn at the size the taskbar shows at its DPI
 //! (the primary monitor's: a small icon's size, fitted from the sizes the core draws, made again as the DPI changes),
 //! its tooltip the shell's own, its menu a popup menu built as a window's menu bar is (`menus`: mnemonics, shortcuts
-//! written after a tab, checks, radio dots, submenus, icons), an item's click an [`Event::TrayMenuItem`].
+//! written after a tab, checks, radio dots, submenus, icons: the core's `kompoz_platform::backend::windows_popup_menu`,
+//! the app stepped meanwhile), an item's click a [`TrayEvent::MenuItem`].
 //!
 //! Clicks as Compose Desktop's Tray says for Windows (`notification_area`): a right click (the menu key, Shift+F10)
-//! opens the menu, a double click (Enter) is its `on_action` ([`Event::TrayAction`]), given the callback's point
+//! opens the menu, a double click (Enter) is its `on_action` ([`TrayEvent::Action`]), given the callback's point
 //! (version 4's: the click's, the icon's for the keyboard's), a tray icon's panel's anchor.
 //!
 //! Notifications as AWT's `TrayIcon.displayMessage`: the icon's balloon (NIF_INFO: its title, its text, its type's
@@ -17,22 +18,22 @@
 //!
 //! Explorer restarted (its "TaskbarCreated" broadcast): the icons put in its notification area again.
 
-use super::menus::MenuModel;
-use super::notification_area::{self as area, Callback, Reaction};
-use super::sys::{self, Hwnd, Icon, Menu, NotifyIcon};
-use crate::app::{Event, TrayIcon};
-use crate::system::log;
+pub(crate) mod notification_area;
+mod sys;
+
+use crate::{TrayBackend, TrayEvent, TrayIcon};
 use ::windows::Win32::UI::WindowsAndMessaging as wm;
 use kompoz_graphics::IntOffset;
-use kompoz_ui::window::{Notification, NotificationType};
+use kompoz_notifications::{Notification, NotificationType};
+use kompoz_platform::backend::fit_image;
+use kompoz_platform_sys::system::log;
+use notification_area::{self as area, Callback, Reaction};
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use sys::{Hwnd, Icon, NotifyIcon};
 
 /// The message the notification area's callbacks come as.
 pub const WM_TRAY: u32 = wm::WM_APP + 0x63;
-
-/// The timer that steps the app while a tray icon's menu is shown (its own loop), as a window's modal timer does.
-pub const MENU_TIMER: usize = 2;
-const MENU_TIMER_MS: u32 = 10;
 
 /// The timer that tries again to put in the icons the shell refused (a taskbar still starting: Explorer takes the
 /// notification area's icons only once its own is ready).
@@ -62,7 +63,7 @@ struct Passing {
     _balloon: Option<Icon>,
 }
 
-/// The app's icons in the notification area (the platform's: its hidden window's).
+/// The app's icons in the notification area (the helper window's).
 pub struct Trays {
     shown: RefCell<Vec<Shown>>,
     passing: RefCell<Vec<Passing>>,
@@ -72,9 +73,6 @@ pub struct Trays {
     taskbar_created: u32,
     /// The DPI the pictures were made for.
     dpi: Cell<u32>,
-    /// What a test picks of a menu instead of the user (the menu's loop not run).
-    #[cfg(test)]
-    pick: RefCell<Option<Box<dyn Fn(&Menu) -> u32>>>,
 }
 
 impl Trays {
@@ -86,8 +84,6 @@ impl Trays {
             next_passing: Cell::new(PASSING_FIRST),
             taskbar_created: sys::register_window_message("TaskbarCreated"),
             dpi: Cell::new(sys::primary_monitor_dpi()),
-            #[cfg(test)]
-            pick: RefCell::new(None),
         }
     }
 
@@ -143,7 +139,7 @@ impl Trays {
     /// Tray icon `tray`'s picture at the notification area's size (the program's icon where it has none).
     fn picture(&self, tray: &TrayIcon) -> Option<Icon> {
         let size = sys::system_metric_for_dpi(wm::SM_CXSMICON, self.dpi.get());
-        area::fit_image(&tray.images, size)
+        fit_image(&tray.images, size)
             .and_then(|i| Icon::from_rgba(i.width, i.height, &i.rgba))
             .or_else(|| Icon::program(size))
     }
@@ -191,7 +187,7 @@ impl Trays {
         let (title, text) = (area::field(title, area::INFO_TITLE_UNITS), area::field(text, area::INFO_UNITS));
         let large = sys::system_metric_for_dpi(wm::SM_CXICON, self.dpi.get());
         let balloon = (n.r#type == NotificationType::None)
-            .then(|| area::fit_image(&tray.images, large))
+            .then(|| fit_image(&tray.images, large))
             .flatten()
             .and_then(|i| Icon::from_rgba(i.width, i.height, &i.rgba));
         let flags = area::info_flags(n.r#type, balloon.is_some());
@@ -216,7 +212,7 @@ impl Trays {
         let id = self.next_passing.get();
         self.next_passing.set(if id == u32::from(u16::MAX) { PASSING_FIRST } else { id + 1 });
         let size = sys::system_metric_for_dpi(wm::SM_CXSMICON, self.dpi.get());
-        let picture = area::fit_image(&tray.images, size)
+        let picture = fit_image(&tray.images, size)
             .and_then(|i| Icon::from_rgba(i.width, i.height, &i.rgba))
             .or_else(|| Icon::program(size));
         let tip = area::field(app_title, area::TIP_UNITS);
@@ -244,7 +240,7 @@ impl Trays {
     /// A callback of the notification area (`WM_TRAY`): what it is for the app — its tray icon's action, an item of
     /// its menu picked (the menu shown here, modal, the app stepped meanwhile by the window's timer) —; an icon put up
     /// for a notification taken away as the notification goes.
-    pub fn message(&self, hwnd: Hwnd, w: usize, l: isize) -> Vec<Event> {
+    pub fn message(&self, hwnd: Hwnd, w: usize, l: isize) -> Vec<TrayEvent> {
         let c = Callback::of(w, l);
         if c.icon >= PASSING_FIRST {
             if matches!(
@@ -275,36 +271,14 @@ impl Trays {
         match reaction {
             // (where: version 4's point, the click's — the icon's for the keyboard's —, a panel's anchor; a
             // notification's click says nothing of the icon)
-            Reaction::Action => vec![Event::TrayAction { tray, at: Some(IntOffset { x: c.x, y: c.y }) }],
-            Reaction::NotificationClicked => vec![Event::TrayAction { tray, at: None }],
+            Reaction::Action => vec![TrayEvent::Action { tray, at: Some(IntOffset { x: c.x, y: c.y }) }],
+            Reaction::NotificationClicked => vec![TrayEvent::Action { tray, at: None }],
             Reaction::Menu => {
-                let model = MenuModel::of(&menu, &sys::key_of_character);
-                let Some(popup) = Menu::popup(&model.menus) else { return Vec::new() };
-                let command = self.pick(hwnd, &popup, c.x, c.y);
-                let picked = u16::try_from(command).ok().and_then(|id| model.path_of(id));
-                picked.map(|path| vec![Event::TrayMenuItem { tray, path: path.to_vec() }]).unwrap_or_default()
+                let picked = kompoz_platform::backend::windows_popup_menu(&menu, c.x, c.y);
+                picked.map(|path| vec![TrayEvent::MenuItem { tray, path }]).unwrap_or_default()
             }
             Reaction::NotificationGone | Reaction::Nothing => Vec::new(),
         }
-    }
-
-    /// What the user picks of `menu` shown at (x, y): its loop run, the app's frames stepped meanwhile by the
-    /// window's menu timer.
-    fn pick(&self, hwnd: Hwnd, menu: &Menu, x: i32, y: i32) -> u32 {
-        #[cfg(test)]
-        if let Some(pick) = self.pick.borrow().as_ref() {
-            return pick(menu);
-        }
-        hwnd.set_timer(MENU_TIMER, MENU_TIMER_MS);
-        let command = hwnd.track_popup(menu, x, y);
-        hwnd.kill_timer(MENU_TIMER);
-        command
-    }
-
-    /// What a test picks of the menus instead of the user.
-    #[cfg(test)]
-    pub fn set_pick(&self, pick: Option<Box<dyn Fn(&Menu) -> u32>>) {
-        *self.pick.borrow_mut() = pick;
     }
 
     /// Explorer (re)started: the icons put in its new notification area (a notification's own gone with the old;
@@ -334,26 +308,79 @@ impl Trays {
             self.show(hwnd, s);
         }
     }
-
-    /// All taken out of the notification area (the platform going).
-    pub fn clear(&self, hwnd: Hwnd) {
-        for s in self.shown.borrow_mut().drain(..).filter(|s| s.added) {
-            notify_icon(hwnd, s.id).delete();
-        }
-        for p in self.passing.borrow_mut().drain(..) {
-            notify_icon(hwnd, p.id).delete();
-        }
-    }
-
-    /// The ids of the icons in the notification area (tests): the tray icons' and the notifications' own.
-    #[cfg(test)]
-    pub fn ids(&self) -> (Vec<u32>, Vec<u32>) {
-        let shown = self.shown.borrow().iter().filter(|s| s.added).map(|s| s.id).collect();
-        (shown, self.passing.borrow().iter().map(|p| p.id).collect())
-    }
 }
 
 /// Icon `id` of window `hwnd`, told nothing (what it is deleted by).
 fn notify_icon(hwnd: Hwnd, id: u32) -> NotifyIcon<'static> {
     NotifyIcon { hwnd, id, callback: None, icon: None, tip: None, info: None }
+}
+
+kompoz_runtime::tls::thread_local! {
+    /// The app's icons in the notification area, while the helper window is there (the UI thread's).
+    static TRAYS: RefCell<Option<Rc<Trays>>> = const { RefCell::new(None) };
+}
+
+/// The helper window: where the icons' callbacks come (none: no Windows platform running).
+fn helper() -> Option<Hwnd> {
+    kompoz_platform::backend::windows::helper_window().map(Hwnd)
+}
+
+/// The platform's backend: the app's icons in the notification area, the helper window hearing their callbacks
+/// (none before the platform made it).
+pub(crate) fn backend() -> Option<Rc<dyn TrayBackend>> {
+    let hwnd = helper()?;
+    let trays = Rc::new(Trays::new());
+    if trays.taskbar_created() != 0 {
+        hwnd.allow_message(trays.taskbar_created());
+    }
+    TRAYS.with(|t| *t.borrow_mut() = Some(trays.clone()));
+    kompoz_platform::backend::windows::on_message(message);
+    Some(Rc::new(Backend(trays)))
+}
+
+/// The helper window's messages the icons hear: their callbacks (what the user did, told), the retry timer, the
+/// displays changed, Explorer (re)started.
+fn message(hwnd: isize, message: u32, w: usize, l: isize) -> Option<isize> {
+    let trays = TRAYS.with(|t| t.borrow().clone())?;
+    let hwnd = Hwnd(hwnd);
+    match message {
+        WM_TRAY => {
+            for e in trays.message(hwnd, w, l) {
+                crate::deliver(e);
+            }
+            Some(0)
+        }
+        wm::WM_TIMER if w == RETRY_TIMER => {
+            trays.retry(hwnd);
+            Some(0)
+        }
+        wm::WM_DISPLAYCHANGE | wm::WM_SETTINGCHANGE => {
+            trays.displays_changed(hwnd);
+            None
+        }
+        id if id != 0 && id == trays.taskbar_created() => {
+            trays.taskbar_made(hwnd);
+            Some(0)
+        }
+        _ => None,
+    }
+}
+
+/// The notification area as the library's backend.
+struct Backend(Rc<Trays>);
+
+impl TrayBackend for Backend {
+    fn supported(&self) -> bool {
+        self.0.supported()
+    }
+    fn sync(&self, trays: &[TrayIcon]) {
+        if let Some(hwnd) = helper() {
+            self.0.sync(hwnd, trays);
+        }
+    }
+    fn notify(&self, tray: &TrayIcon, notification: &Notification) {
+        if let Some(hwnd) = helper() {
+            self.0.notify(hwnd, tray, notification, &kompoz_platform_sys::system::app_name());
+        }
+    }
 }

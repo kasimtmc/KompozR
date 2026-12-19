@@ -3,8 +3,9 @@
 //! their own, sharing one loop), the GPU renderer drawing only into their kept frames (or, with
 //! `KOMPOZ_HEADLESS_SWAPCHAIN=1`, presenting to a Vulkan headless surface, as a window would: the swapchain's path
 //! without a display), no input but a script's (`KOMPOZ_SCRIPT`, "@Title: command" for a `Window`'s), the loop and
-//! its timers its own. What its windows are (their titles, sizes, positions, placements), its tray icons and the
-//! notifications sent are kept ([`HeadlessShared`]) for tests to read.
+//! its timers its own. What its windows are (their titles, sizes, positions, placements) is kept ([`HeadlessShared`])
+//! for tests to read (stage 20 WP4c: the tray icons and their notifications by the KompozR library kompoz-tray's
+//! recording backend, which it uses on this platform).
 //!
 //! - `KOMPOZ_SCALE`: px per dp (a phone's 2.625, say); `KOMPOZ_FONT_SCALE`: the system's text size.
 //! - `KOMPOZ_HEADLESS_SCREEN=WxH`: the screen's size (points) windows are aligned in (1920x1080).
@@ -12,8 +13,8 @@
 //!   platform's own would (not drawn; the shortcuts KompozR's, or the platform's), not drawn by KompozR.
 
 use crate::app::{
-    AppConfig, AppContent, AppCore, AppWindows, Event, MenuBarShown, Metrics, Platform, TrayIcon, TrayImage,
-    TrayMenuItem, WindowSpec,
+    AppConfig, AppContent, AppCore, AppWindows, Event, MenuBarShown, Metrics, Platform, TrayImage, TrayMenuItem,
+    WindowSpec,
 };
 use crate::system::{log, preferred_language};
 use kompoz_gpu::device::{Backend, NATIVE_BACKEND, SharedSize, Surface};
@@ -23,7 +24,7 @@ use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -143,8 +144,8 @@ pub struct HeadlessWindow {
 }
 
 /// What the headless platform's windows share: the loop's queue, a clipboard of the app's own, the settings given
-/// instead of the environment's, which window has the focus, the windows open, the tray icons shown, the
-/// notifications sent and the clock (the process's, or one a test holds).
+/// instead of the environment's, which window has the focus, the windows open and the clock (the process's, or one
+/// a test holds).
 #[derive(Default)]
 pub struct HeadlessShared {
     queue: Arc<EventQueue>,
@@ -156,8 +157,6 @@ pub struct HeadlessShared {
     options: RefCell<HashMap<String, String>>,
     focused: Cell<Option<WindowId>>,
     windows: RefCell<BTreeMap<WindowId, HeadlessWindow>>,
-    trays: RefCell<Vec<TrayIcon>>,
-    notifications: RefCell<Vec<(u64, Notification)>>,
 }
 
 impl HeadlessShared {
@@ -187,14 +186,6 @@ impl HeadlessShared {
     /// The window with the focus.
     pub fn focused(&self) -> Option<WindowId> {
         self.focused.get()
-    }
-    /// The tray icons shown now.
-    pub fn trays(&self) -> Vec<TrayIcon> {
-        self.trays.borrow().clone()
-    }
-    /// The notifications sent so far, with the tray icon each came through.
-    pub fn notifications(&self) -> Vec<(u64, Notification)> {
-        self.notifications.borrow().clone()
     }
 
     /// (stage 19) Another app put `entry` on the clipboard (none: cleared it): the app told, if it follows the
@@ -508,19 +499,6 @@ impl Platform for HeadlessPlatform {
             Some((w.parse().ok()?, h.parse().ok()?))
         });
         Some(asked.unwrap_or((1920, 1080)))
-    }
-
-    /// Kept, for tests to read.
-    fn tray_supported(&self) -> bool {
-        true
-    }
-
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        *self.shared.trays.borrow_mut() = trays.to_vec();
-    }
-
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        self.shared.notifications.borrow_mut().push((tray.id, notification.clone()));
     }
 }
 

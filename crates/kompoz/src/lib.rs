@@ -116,13 +116,24 @@ pub mod ui {
     /// (stage 20 WP4) The haptics engine: the KompozR library kompoz-haptics ([`crate::haptics`]).
     pub use kompoz_haptics as haptics;
     /// (stage 20 WP4b) The app's notifications and long jobs: the KompozR library kompoz-notifications
-    /// ([`crate::notifications`]; the data a notification carries is still kompoz-ui's, re-exported there).
+    /// ([`crate::notifications`]; WP4c: the data a notification carries too).
     pub use kompoz_notifications as notifications;
     /// (stage 20 WP4) The system's secret store: the KompozR library kompoz-secrets ([`crate::secrets`]).
     pub use kompoz_secrets as secret_store;
     /// (stage 20 WP4) The storage volumes: the KompozR library kompoz-storage-volumes ([`crate::storage_volumes`]).
     pub use kompoz_storage_volumes as storage_volumes;
     pub use kompoz_ui::*;
+    /// kompoz-ui's windows (`kompoz::ui::window`), and at their old paths (stage 20 WP4c) the tray icons — the KompozR
+    /// library kompoz-tray ([`crate::tray`]) — and the data a notification carries (kompoz-notifications').
+    pub mod window {
+        pub use kompoz_notifications::{Notification, NotificationType, remember_notification};
+        /// (stage 20 WP4c) The KompozR library kompoz-tray ([`crate::tray`]).
+        pub use kompoz_tray as tray;
+        pub use kompoz_tray::{
+            NoTrayAction, Tray, TrayAction, TrayRequest, TrayState, is_tray_supported, remember_tray_state,
+        };
+        pub use kompoz_ui::window::*;
+    }
 }
 // (stage 16: KevinnZou's compose-webview-multiplatform: WebView, its state and navigator, the JS bridge, cookies)
 pub use kompoz_webview as webview;
@@ -165,6 +176,8 @@ pub use kompoz_haptics as haptics;
 pub use kompoz_camera as camera;
 // (the app's notifications, their channels, buttons and progress, and long jobs)
 pub use kompoz_notifications as notifications;
+// (stage 20 WP4c: the tray icons, their menus and notifications)
+pub use kompoz_tray as tray;
 // (how a desktop app's launches find each other: App::single_instance's claim)
 pub use kompoz_single_instance as single_instance;
 
@@ -190,6 +203,7 @@ kompoz_platform::link_libraries!(
     kompoz_camera,
     kompoz_single_instance,
     kompoz_notifications,
+    kompoz_tray,
 );
 
 pub use kompoz_kotlin_macro::{kompoz, kompoz_file};
@@ -436,11 +450,14 @@ pub mod prelude {
     pub use kompoz_platform::{application, single_window_application};
     // (what `application` and `singleWindowApplication` return: a Kotlin `fun main() = application { … }`'s type)
     pub use kompoz_ui::window::{
-        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuScope, Notification, NotificationType,
-        SingleWindowApplicationScope, Tray, TrayAction, TrayState, WindowPlacement, WindowPopup, WindowPosition,
-        WindowScope, WindowState, exit_application, is_tray_supported, remember_notification, remember_tray_state,
+        ApplicationScope, FrameWindowScope, KeyShortcut, KompozWindow, MenuScope, SingleWindowApplicationScope,
+        WindowPlacement, WindowPopup, WindowPosition, WindowScope, WindowState, exit_application,
         remember_window_state,
     };
+    // (stage 20 WP4c: Compose Desktop's tray icon, its state and notifications: the KompozR library kompoz-tray, the
+    // data a notification carries kompoz-notifications')
+    pub use kompoz_notifications::{Notification, NotificationType, remember_notification};
+    pub use kompoz_tray::{Tray, TrayAction, TrayState, is_tray_supported, remember_tray_state};
     pub use std::process::ExitCode;
     // (WP1b: toggle_split — the trait a TooltipBox's `positionProvider` is: Kotlin code naming none of it still
     // makes a value of it, `TooltipDefaults.rememberTooltipPositionProvider(…)`, which the generated Rust types)

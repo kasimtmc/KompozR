@@ -196,13 +196,9 @@ kompoz-ui/ui kompozable Leaf rrrd crates/kompoz-ui/tests/ui.rs
 * super NoConfig - VectorConfig
 * super NoOpSubcomposeSlotReusePolicy - SubcomposeSlotReusePolicy
 * super NoPlatform - PlatformCallbacks
-* super NoTrayAction - TrayAction
 * super NodeCoordinator - IntrinsicMeasurable
 * super NodeCoordinator - Measurable
 * super NodeCoordinator - PlaceTarget
-* fn Notification rrddddd crates/kompoz-ui/src/window/tray.rs
-* fn NotificationAction rr crates/kompoz-ui/src/notifications.rs
-* fn NotificationProgress rdd crates/kompoz-ui/src/notifications.rs
 * super ObserverModifierNode - KtClassOf
 * super OnFirstVisibleElement - ModifierNodeElement
 * super OnFirstVisibleNode - GlobalPositionAwareModifierNode
@@ -319,8 +315,6 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * super TextEditorState - KtClassOf
 * super TextToolbar - KtClassOf
 * super TraversableNode - KtClassOf
-* kompozable Tray rddddd crates/kompoz-ui/src/window/tray.rs
-* lambdas Tray 6/3:on_action:F1,5:menu:F1 crates/kompoz-ui/src/window/tray.rs
 * super UnplacedAwareModifierNode - KtClassOf
 * super VectorConfig - KtClassOf
 * super VectorPainter - Painter
@@ -518,13 +512,11 @@ kompoz-ui/focus kompozable Target rrrr crates/kompoz-ui/tests/focus.rs
 * kompozable remember_graphics_layer - crates/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_multiple_permissions_state rd crates/kompoz-ui/src/permissions.rs
 * lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/kompoz-ui/src/permissions.rs
-* kompozable remember_notification rrd crates/kompoz-ui/src/window/tray.rs
 * kompozable remember_permission_state rd crates/kompoz-ui/src/permissions.rs
 * lambdas remember_permission_state 2/1:on_permission_result:F1 crates/kompoz-ui/src/permissions.rs
 * kompozable remember_popup_position_provider_at_position rddd crates/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_statuses rr crates/kompoz-ui/src/permissions.rs
 * kompozable remember_text_measurer d crates/kompoz-ui/src/text.rs
-* kompozable remember_tray_state - crates/kompoz-ui/src/window/tray.rs
 * kompozable remember_vector_painter r crates/kompoz-ui/src/draw/painter.rs
 * kompozable remember_vector_painter_content rrddddddr crates/kompoz-ui/src/draw/vector.rs
 * lambdas remember_vector_painter_content 9/8:content:F2 crates/kompoz-ui/src/draw/vector.rs

@@ -21,8 +21,8 @@
 //! ([`PopupProperties::touch_modal`]) lets a press outside it through.
 //!
 //! Windows of the desktop's (Compose Desktop's `Window`, `WindowState`, `application`'s `ApplicationScope`:
-//! [`application`]; `singleWindowApplication`'s scope), its tray icons and notifications ([`tray`]), their menus and
-//! a window's menu bar ([`menu`], [`FrameWindowScope::MenuBar`]) are asked for here and shown by the platform's app
+//! [`application`]; `singleWindowApplication`'s scope), their menus (a tray icon's: stage 20 WP4c, the KompozR
+//! library kompoz-tray's) and a window's menu bar ([`menu`], [`FrameWindowScope::MenuBar`]) are asked for here and shown by the platform's app
 //! core; a tray icon's panel too (`Window(popup = WindowPopup(anchor = at))` at the point its `on_action` is given:
 //! [`WindowPopup`], KompozR's).
 
@@ -32,20 +32,15 @@ mod dialog;
 pub mod fullscreen;
 pub mod menu;
 mod popup;
-pub mod tray;
 
 pub use application::{
     ApplicationControl, ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowRegistry,
     SingleWindowApplicationScope, Window, WindowContent, WindowId, WindowPlacement, WindowPopup, WindowPosition,
     WindowPositionArgs, WindowProperties, WindowRegistry, WindowRequest, WindowScope, WindowState, exit_application,
-    is_tray_supported, remember_window_state, set_application_control,
+    remember_window_state, set_application_control,
 };
 pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuScope, item_at, same_items, shortcut_item, shortcut_matches,
-};
-pub use tray::{
-    NoTrayAction, Notification, NotificationType, Tray, TrayAction, TrayRequest, TrayState, remember_notification,
-    remember_tray_state,
 };
 
 pub use desktop_popup::{
