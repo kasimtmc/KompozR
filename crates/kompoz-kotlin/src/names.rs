@@ -125,19 +125,21 @@ pub fn package_of(krate: &str) -> String {
 /// The crate whose package `package` is (`plyg.kompozr.material3` → `kompoz_material3`, `dev.kompozr.motion` →
 /// `kompoz_motion`), one with names.
 pub fn crate_of(package: &str) -> Option<&'static str> {
-    let krate = match OWN_PACKAGES.iter().find(|(_, p)| *p == package) {
-        Some((k, _)) => k.to_string(),
+    let krate = crate_named(package)?;
+    crate::index::PACKAGES.iter().find(|(_, k)| *k == krate).map(|(_, k)| *k)
+}
+
+/// The crate a package's name is of, whether the index has it or not.
+fn crate_named(package: &str) -> Option<String> {
+    match OWN_PACKAGES.iter().find(|(_, p)| *p == package) {
+        Some((k, _)) => Some(k.to_string()),
         None => {
             let rest = package.strip_prefix(ROOT)?.strip_prefix('.')?;
             let krate = format!("kompoz_{}", rest.replace('.', "_"));
             // (an own API's crate is under its own root only)
-            if OWN_PACKAGES.iter().any(|(k, _)| *k == krate) {
-                return None;
-            }
-            krate
+            (!OWN_PACKAGES.iter().any(|(k, _)| *k == krate)).then_some(krate)
         }
-    };
-    crate::index::PACKAGES.iter().find(|(_, k)| *k == krate).map(|(_, k)| *k)
+    }
 }
 
 /// Every crate with a package, once, in name order.
@@ -150,7 +152,7 @@ pub fn crates() -> Vec<&'static str> {
 
 /// The crates whose packages have `name` (its importable entries of [`PACKAGES`](crate::index::PACKAGES)).
 pub fn crates_of(name: &str) -> impl Iterator<Item = &'static str> + use<'_> {
-    let all = crate::index::PACKAGES;
+    let all = crate::index::PACKAGES.get();
     let start = all.partition_point(|(n, _)| *n < name);
     all[start..].iter().take_while(move |(n, _)| *n == name).map(|(_, k)| *k)
 }
@@ -211,7 +213,7 @@ pub fn kompoz_form(name: &str) -> Option<String> {
 }
 
 /// Whether `name` is one of KompozR's Kotlin names: an item of the API index, a type of it, a name of a package.
-fn known(name: &str) -> bool {
+pub(crate) fn known(name: &str) -> bool {
     crates_of(name).next().is_some()
         || !crate::index::lookup(name).is_empty()
         || crate::index::rust_type(name).is_some()
@@ -386,6 +388,19 @@ fn check_kompozr(import: &Import, segs: &[&str], loc: Loc) -> Option<Diagnostic>
     let written = format!("{}{}", segs.join("."), if import.star { ".*" } else { "" });
     // (the longest prefix that is a package: what follows is the name, then its members)
     let at = (3..=segs.len()).rev().find(|&n| crate_of(&segs[..n].join(".")).is_some());
+    // ((stage 20 WP-IDX) a package of a library of the umbrella's the crate hasn't: what it needs)
+    if at.is_none()
+        && let Some((n, lib)) = (3..=segs.len()).rev().find_map(|n| {
+            crate_named(&segs[..n].join(".")).and_then(|k| crate::index::absent_crate(&k)).map(|l| (n, l))
+        })
+    {
+        let package = segs[..n].join(".");
+        let mut d = Diagnostic::error(loc, format!("`import {written}`: {}", crate::index::needs(&package, lib)));
+        if lib.feature != "-" {
+            d = d.note(format!("enable it: `kompoz = {{ …, features = [\"{}\"] }}`", lib.feature), None);
+        }
+        return Some(d);
+    }
     let Some(at) = at else {
         let packages = crates().iter().map(|k| format!("`{}`", package_of(k))).collect::<Vec<_>>();
         let named = (!import.star).then(|| segs.iter().position(|s| s.starts_with(|c: char| c.is_ascii_uppercase())));

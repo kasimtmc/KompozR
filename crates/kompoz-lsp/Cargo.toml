@@ -23,6 +23,8 @@ proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote.workspace = true
 
 [dev-dependencies]
+# (stage 20 WP-IDX: the tests' index is the workspace's fragments)
+kompoz-kotlin = { path = "../kompoz-kotlin", features = ["workspace-index"] }
 # (stage 16 T1: the previews' PNGs read back)
 kompoz-graphics = { path = "../kompoz-graphics" }
 # (whether a GPU device is here to draw the previews with)

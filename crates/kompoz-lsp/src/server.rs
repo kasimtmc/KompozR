@@ -446,6 +446,7 @@ impl Server {
         match method.as_str() {
             "initialize" => {
                 self.init = m["params"].clone();
+                install_index(&self.init);
                 self.previews = self.init["initializationOptions"]["previews"].as_bool() == Some(true);
                 let caps = capabilities(&self.init);
                 self.respond(
@@ -1095,4 +1096,21 @@ pub fn capabilities(init: &Json) -> Json {
         Json::object([("legend", tokens::legend()), ("full", true.into()), ("range", false.into())]),
     );
     caps
+}
+
+/// (stage 20 WP-IDX) The API index of the project the client opened: the fragments of the libraries its packages
+/// depend on (a workspace's: every member's), read before the first use of a name; the working directory's where
+/// the client names no root. Kept where it can't be read (the index then says why, as each file's diagnostic), and
+/// where one is in use already (the tests': the workspace's).
+fn install_index(params: &Json) {
+    if kompoz_kotlin::index::installed() {
+        return;
+    }
+    let uri = params["rootUri"].as_str().or_else(|| params["workspaceFolders"][0]["uri"].as_str());
+    let root = uri
+        .and_then(crate::doc::uri_to_path)
+        .or_else(|| params["rootPath"].as_str().map(std::path::PathBuf::from))
+        .or_else(|| std::env::current_dir().ok());
+    let Some(root) = root.filter(|r| r.join("Cargo.toml").is_file()) else { return };
+    let _ = kompoz_kotlin::index::install(kompoz_kotlin::index::Index::for_package(&root));
 }

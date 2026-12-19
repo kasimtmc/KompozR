@@ -1,9 +1,10 @@
 //! The API index: what the generator knows of the Rust API Kotlin code calls, without compiling it — names
 //! (Kotlin's ↔ Rust's), parameters in order with their types and defaults, lambdas (arity, receiver, suspending),
-//! receivers, what suspends, what is `#[kompozable]`, value objects and constants, properties. `cargo xtask
-//! kotlin-index` writes [`ITEMS`] (`generated.rs`, checked in, `--check` in CI) from the workspace's sources:
-//! the public items of the library crates Kotlin code calls (runtime, coroutines, graphics, text, ui,
-//! foundation, test).
+//! receivers, what suspends, what is `#[kompozable]`, value objects and constants, properties. (stage 20) Each
+//! library ships its part, a fragment (`kompoz-index/kotlin.txt`; `cargo xtask kotlin-index` writes KompozR's from
+//! the sources, checked in, `--check` in CI; the format and how they are found: kompoz-api-index): the index is the
+//! fragments of the libraries the crate being compiled depends on, merged ([`load`]) — a library it doesn't have
+//! isn't known but by the umbrella's catalog, which says which library and feature a name needs ([`absent_library`]).
 //!
 //! What it reads, and the conventions the Rust API follows for it:
 //!
@@ -51,14 +52,101 @@
 //!   Kotlin's overloads whose lambdas may suspend: the others (the types implementing only the function's trait,
 //!   `ParagraphStyle`) take theirs `crossinline` ([`TWIN_BOUNDS`]).
 
-#[rustfmt::skip]
-mod generated;
+pub mod load;
 pub mod overlay;
 
-pub use generated::{
-    ALIASES, BASES, DEREFS, FN_BOUNDS, GENERICS, ITEMS, PACKAGES, PARAM_BOUNDS, PRELUDE_PICKS, SUBTYPES,
-    SUPERTRAITS_ONLY, THREAD_SAFE, TWIN_BOUNDS, TYPES,
-};
+pub use load::{Index, Library, Table, index, install, installed, with_index};
+
+/// Every item, sorted by Kotlin name (then crate, module, owner, Rust name).
+pub static ITEMS: Table<Item> = Table(|i| &i.items);
+/// What a type's values have of another's members (`impl Deref for X { type Target = Y; }`): (X, Y).
+pub static DEREFS: Table<(&str, &str)> = Table(|i| &i.derefs);
+/// Kotlin's names of types Rust names otherwise (`Arrangement.Absolute` → `AbsoluteArrangement`): (Kotlin, Rust).
+pub static TYPES: Table<(&str, &str)> = Table(|i| &i.types);
+/// The generic types' type parameters, in order (`Animatable` → `T`, `V`).
+pub static GENERICS: Table<(&str, &[&str])> = Table(|i| &i.generics);
+/// The parameters suspending twins take fewer types of than their functions.
+pub static TWIN_BOUNDS: Table<TwinBound> = Table(|i| &i.twin_bounds);
+/// (stage 14 FINAL) The generic functions' type parameters' trait bounds: (crate, module, owner, Rust name,
+/// [(parameter, bounds)]).
+#[allow(clippy::type_complexity)]
+pub static FN_BOUNDS: Table<(&str, &str, &str, &str, &[(&str, &str)])> = Table(|i| &i.fn_bounds);
+/// The API's `pub type` aliases (name, target).
+pub static ALIASES: Table<(&str, &str)> = Table(|i| &i.aliases);
+/// The API's abstract and open classes Kotlin's classes derive from.
+pub static BASES: Table<Base> = Table(|i| &i.bases);
+/// What the API's generic types need of their type parameters: by type, each parameter's traits.
+pub static PARAM_BOUNDS: Table<(&str, &[&[&str]])> = Table(|i| &i.param_bounds);
+/// Kotlin's subtypes of the API's interfaces Rust has as conversions: (X, Y).
+pub static SUBTYPES: Table<(&str, &str)> = Table(|i| &i.subtypes);
+/// (stage 16 K5) The API's traits that are `Send` or `Sync` themselves.
+pub static THREAD_SAFE: Table<&str> = Table(|i| &i.thread_safe);
+/// (stage 18) The API's traits of supertraits only, nothing of their own (`StyleScope`).
+pub static SUPERTRAITS_ONLY: Table<&str> = Table(|i| &i.supertraits_only);
+/// (stage 16 KN) The names an import of KompozR's packages names, sorted: (Kotlin's name, the crate whose package
+/// has it; `kompoz_material3` is `plyg.kompozr.material3`, `kompoz_motion` `dev.kompozr.motion`).
+pub static PACKAGES: Table<(&str, &str)> = Table(|i| &i.packages);
+/// (stage 17 K8; stage 20: the umbrella's table, crates/kompoz/libraries.txt) The names of more than one crate's
+/// package the umbrella crate's prelude takes from one by name: (the name, that crate). Another crate's is named by
+/// its path where the prelude is the scope.
+pub static PRELUDE_PICKS: Table<(&str, &str)> = Table(|i| &i.prelude_picks);
+
+/// (stage 20 WP-IDX) The umbrella's library of a crate (`kompoz_media_player` → `media`).
+pub fn library_of(krate: &str) -> Option<&'static Library> {
+    index().libraries.iter().find(|l| l.krate == krate)
+}
+
+/// (stage 20 WP-IDX) Whether the crate's fragment was read: the crate being compiled depends on it.
+pub fn has_crate(krate: &str) -> bool {
+    index().crates.binary_search(&krate).is_ok()
+}
+
+/// (stage 20 WP-IDX) The library a name of the umbrella's catalog needs where none of the crates having it is a
+/// dependency (`VideoPlayerSurface` → `media`); none for a name the index has or the catalog hasn't.
+pub fn absent_library(name: &str) -> Option<&'static Library> {
+    let catalog = &index().catalog;
+    let start = catalog.partition_point(|(n, _)| *n < name);
+    let crates: Vec<&str> = catalog[start..].iter().take_while(|(n, _)| *n == name).map(|(_, k)| *k).collect();
+    if crates.is_empty() || crates.iter().any(|k| has_crate(k)) {
+        return None;
+    }
+    crates.iter().find_map(|k| library_of(k))
+}
+
+/// (stage 20 WP-IDX) The library a crate's package is (`plyg.kompozr.media.player` → `media`) where the crate isn't a
+/// dependency.
+pub fn absent_crate(krate: &str) -> Option<&'static Library> {
+    (!has_crate(krate)).then(|| library_of(krate)).flatten()
+}
+
+/// (stage 20 WP-IDX) What a name of an absent library needs, as said.
+pub fn needs(name: &str, lib: &Library) -> String {
+    if lib.feature == "-" {
+        format!("`{name}` needs the `{}` library", lib.library)
+    } else {
+        format!("`{name}` needs the `{}` library (feature `{}` of `kompoz`)", lib.library, lib.feature)
+    }
+}
+
+/// (stage 20 WP-IDX) The feature a name of the index needs where every crate whose package has it is of a library
+/// the umbrella's features gate (the Kotlin output then calls its marker: the error is rustc's where the feature is
+/// off); none where one of them is always there, or where it is only a member's name (`SemanticsMatcher.and`: a
+/// name written alone may be another type's member, an infix call's).
+pub fn gated_feature(name: &str) -> Option<&'static str> {
+    if !lookup(name).iter().any(|i| i.owner.is_empty()) {
+        return None;
+    }
+    let all = PACKAGES.get();
+    let start = all.partition_point(|(n, _)| *n < name);
+    let mut feature = None;
+    for (_, k) in all[start..].iter().take_while(|(n, _)| *n == name) {
+        match library_of(k) {
+            Some(l) if l.gated => feature = feature.or(Some(l.feature)),
+            _ => return None,
+        }
+    }
+    feature
+}
 
 /// An item of the Rust API.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -272,6 +360,21 @@ pub fn base_value_type(kotlin: &str) -> Option<&'static str> {
 
 /// What [`Item::flags`] holds.
 pub mod flags {
+    /// Each flag by its name, as the fragments write them.
+    pub const NAMES: &[(&str, u16)] = &[
+        ("KOMPOZABLE", KOMPOZABLE),
+        ("INLINE", INLINE),
+        ("NAMED", NAMED),
+        ("SUSPEND", SUSPEND),
+        ("OVERLOADED", OVERLOADED),
+        ("SETTER", SETTER),
+        ("REACHABLE", REACHABLE),
+        ("CONST", CONST),
+        ("MEMOIZED", MEMOIZED),
+        ("ASYNC_TWIN", ASYNC_TWIN),
+        ("TURBOFISH", TURBOFISH),
+    ];
+
     /// `#[kompozable]`.
     pub const KOMPOZABLE: u16 = 1;
     /// `#[kompozable(inline)]`: it runs in its caller's scope.
@@ -424,6 +527,26 @@ mod tests {
             .iter()
             .find(|i| i.owner == owner)
             .unwrap_or_else(|| panic!("no `{kotlin}` of `{owner}` in the index"))
+    }
+
+    /// (stage 20 WP-IDX) The workspace's fragments merged: each crate's, the umbrella's table and catalog, the
+    /// newer rules kept (Kotlin's own packages `dev.kompozr.*`, `vararg`, boxed futures).
+    #[test]
+    fn the_fragments_merged() {
+        let ix = index();
+        assert!(ix.errors.is_empty(), "{:?}", ix.errors);
+        assert!(ix.crates.contains(&"kompoz_foundation") && ix.crates.contains(&"kompoz_media_player"));
+        assert!(ix.items.iter().any(|i| i.krate == "kompoz_motion"));
+        assert_eq!(crate::names::package_of("kompoz_motion"), "dev.kompozr.motion");
+        assert!(lookup("listOf").iter().any(|i| i.params.first().is_some_and(|p| p.vararg)));
+        assert!(ITEMS.iter().any(|i| i.params.iter().any(|p| p.lambda.is_some_and(|l| l.boxed))));
+        assert_eq!(library_of("kompoz_media_player").map(|l| (l.library, l.feature)), Some(("media", "media")));
+        assert_eq!(prelude_pick("Surface"), Some("kompoz_material3"));
+        assert_eq!(PRELUDE_PICKS.len(), 10);
+        // (every crate is a dependency here: no name needs a library)
+        assert!(absent_library("VideoPlayerSurface").is_none());
+        assert_eq!(gated_feature("createKompozRule"), Some("test"));
+        assert_eq!(gated_feature("Modifier"), None);
     }
 
     #[test]

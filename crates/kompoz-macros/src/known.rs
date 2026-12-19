@@ -7,15 +7,31 @@ use std::sync::OnceLock;
 use syn::visit::{self, Visit};
 use syn::*;
 
-/// The index, checked in next to this crate (a change to it rebuilds the macros, so what uses them).
-const INDEX: &str = include_str!("../api-index.txt");
-
+/// (stage 20 WP-IDX) The index: the fragments (`kompoz-index/macros.txt`) of the packages of the resolve the crate
+/// being compiled is in (its workspace's and their dependencies', third parties' too; kompoz-api-index's
+/// `discover::current_graph`), merged in the index's order, once per process. The whole graph's, not only what the
+/// crate depends on: a call of a method of an index's name the receiver of which the macros can't tell goes through
+/// a builder (`.map({ it * it })`, `constraints.offset(…)`), and a library and the crates using it must agree on
+/// which. A library's fragment changes with its sources only, which rebuild what depends on it.
 fn index() -> Result<&'static [Entry]> {
     static PARSED: OnceLock<std::result::Result<Vec<Entry>, String>> = OnceLock::new();
-    match PARSED.get_or_init(|| api_index::parse(INDEX)) {
+    match PARSED.get_or_init(|| kompoz_api_index::discover::current_graph().map_err(str::to_string).and_then(merged)) {
         Ok(entries) => Ok(entries),
         Err(e) => Err(Error::new(proc_macro2::Span::call_site(), format!("kompoz: {e}"))),
     }
+}
+
+/// The macros' fragments of `packages`, merged: sorted as one index's lines are, each once.
+fn merged(packages: &[kompoz_api_index::discover::Found]) -> std::result::Result<Vec<Entry>, String> {
+    let mut all = Vec::new();
+    for p in packages {
+        let Some(path) = p.fragment(kompoz_api_index::MACROS) else { continue };
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        all.extend(api_index::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?);
+    }
+    all.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+    all.dedup();
+    Ok(all)
 }
 
 /// Whether the index has a method named `name` (of any type, in any crate). The macros rewrite a method call by its
@@ -23,7 +39,7 @@ fn index() -> Result<&'static [Entry]> {
 /// of it rewritten for another type's method (a scope's `group.weight(modifier, 1.0)` beside foundation's
 /// `Modifier.weight(weight, fill = true)`) goes through its own builder.
 pub(crate) fn indexed_method(name: &str) -> Result<bool> {
-    Ok(index()?.iter().any(|e| e.kind == Kind::Method && e.name == name))
+    Ok(index()?.iter().any(|e| matches!(e.kind, Kind::Method | Kind::Builder) && e.name == name))
 }
 
 /// A function's or method's parameters: what it is, whether each has a default, and whether one is `#[memoized]`.
@@ -136,6 +152,9 @@ impl Known {
             }
         }
         for e in entries {
+            if e.kind == Kind::Builder {
+                continue;
+            }
             if e.kind == Kind::Super {
                 known.supers.entry(e.name.clone()).or_default().push(e.owner.clone());
                 continue;
@@ -562,10 +581,38 @@ pub(crate) fn parse_types(input: syn::parse::ParseStream) -> Result<Vec<TypeFn>>
 mod tests {
     use super::*;
 
+    fn workspace() -> Vec<kompoz_api_index::discover::Found> {
+        kompoz_api_index::discover::in_tree(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+    }
+
     #[test]
-    fn the_checked_in_index_is_as_the_writer_writes_it() {
-        let entries = api_index::parse(INDEX).unwrap();
-        assert_eq!(api_index::render(&entries), INDEX);
+    fn the_checked_in_fragments_are_as_the_writer_writes_them() {
+        let mut n = 0;
+        for p in workspace() {
+            let Some(path) = p.fragment(kompoz_api_index::MACROS) else { continue };
+            let text = std::fs::read_to_string(&path).unwrap();
+            let entries = api_index::parse(&text).unwrap();
+            assert_eq!(api_index::render(&entries), text, "{}", path.display());
+            n += 1;
+        }
+        assert!(n > 40, "the workspace's macros fragments: {n}");
+    }
+
+    /// The fragments merged are one index: sorted, each line once (a supertype two crates say), the API's names in
+    /// it (foundation's `absolute_padding`, material3's `Text`, the media player's lambdas).
+    #[test]
+    fn fragments_merge_into_one_index() {
+        let all = merged(&workspace()).unwrap();
+        assert!(all.windows(2).all(|w| w[0].sort_key() < w[1].sort_key()));
+        assert!(all.iter().any(|e| e.kind == Kind::Method && e.name == "absolute_padding"));
+        assert!(all.iter().any(|e| e.kind == Kind::Kompozable && e.name == "Text"));
+        // (only foundation's: a crate that doesn't depend on material3 doesn't know its `Text`)
+        let foundation: Vec<_> = workspace().into_iter().filter(|p| p.package == "kompoz-foundation").collect();
+        let some = merged(&foundation).unwrap();
+        assert!(
+            some.iter().any(|e| e.name == "absolute_padding")
+                && !some.iter().any(|e| e.owner.contains("kompoz-material3"))
+        );
     }
 
     #[test]
