@@ -3,7 +3,7 @@
 //! backend of the test's); haptics; QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
 //! test's own); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
-//! windows and the tray as the platform sees them (the host's window registry), the clipboard the test host's, a drag
+//! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
 
@@ -113,7 +113,7 @@ fn messenger(kotlin: bool) {
     let window = registry.windows()[0].clone();
     assert_eq!(window.title(), "Messenger");
     assert_eq!(window.state().size(), DpSize(400.dp(), 300.dp()));
-    let tray = registry.trays()[0].clone();
+    let tray = kompoz::tray::trays()[0].clone();
     assert_eq!(tray.tooltip().as_deref(), Some("Messenger"));
     // Closed by the user, opened again from the tray's menu.
     window.close_requested();
@@ -123,7 +123,7 @@ fn messenger(kotlin: bool) {
     rule.wait_for_idle();
     assert_eq!(registry.windows().len(), 1);
     // The tray's Quit ends the app.
-    registry.trays()[0].menu()[1].click();
+    kompoz::tray::trays()[0].menu()[1].click();
     assert!(exited.get());
     // (the programs' mains are compiled with the rest: the Kotlin file's and the Rust one)
     let _: fn() -> std::process::ExitCode = windows::main;

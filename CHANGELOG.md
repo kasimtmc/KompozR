@@ -153,6 +153,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The D-Bus test of the app's notifications moved with the library
   (`crates/kompoz-notifications/tests/notifications_bus.rs`).
 
+### The tray leaves the core (stage 20, sixth step)
+
+- The desktops' tray icons are the KompozR library `kompoz-tray` (`Tray`, `rememberTrayState`, `TrayState`,
+  `TrayRequest`, `isTraySupported`), carrying their backends: the StatusNotifierItem and its watcher on Linux (its own
+  D-Bus connection), the notification area on Windows (hooked on the platform's helper window), the status bar's
+  items on macOS. The umbrella links it as `kompoz::tray` and keeps the old paths (`kompoz::ui::window::Tray` …); the
+  prelude's names stay. The tray has no Android or web side.
+- The data a notification carries (`Notification`, `NotificationType`, `NotificationAction`, `NotificationProgress`,
+  `DEFAULT_CHANNEL_ID`, `rememberNotification`) moved from kompoz-ui to `kompoz-notifications`, which the tray uses;
+  `kompoz::ui::window::Notification` and `kompoz::ui::notifications` stay. On macOS the Notification Center (one
+  delegate for the process) moved with it (`kompoz_notifications::macos_center`: the tray icons' notifications sent
+  through `notify_tray`, their clicks heard through `set_tray_click_handler`).
+- `Platform` loses `tray_supported`, `sync_trays` and `send_notification`, `Event` loses `TrayAction` and
+  `TrayMenuItem`, `ApplicationControl` loses `tray_supported`, `WindowRegistry` its tray list (`kompoz::tray::trays()`
+  lists them now). The library's events reach their `Tray` through a coroutine of its own, not the app's event loop.
+  A test sets its own backend (`set_tray_backend`); the headless platform's is the library's `RecordingTray`.
+- New core hooks (`kompoz_platform::backend`): `paint_image`, `menu_item`, `linux::dbusmenu` (the dbusmenu the window
+  menus and the tray icons' menus share), `windows_popup_menu`, and on macOS `menu_item`, `image_of_sizes`,
+  `primary_screen_height`, `bundle_identifier`, `bundle_registered`; kompoz-ui's
+  `WindowRegistry::{hold_keep_alive, release_keep_alive, keeps_alive}` keeps the app running without a window.
+- Linux: the window menus exported for the global menu stay the core's (`linux::global_menu`, the desktop's option
+  `global_menu`, before `tray`). The D-Bus test of the tray icons moved with the library
+  (`crates/kompoz-tray/tests/tray_bus.rs`), and the headless tests of a tray icon too (`crates/kompoz-tray/tests/headless.rs`).
+
 ### GPU lightness: shaders per target, Direct3D 11's cache (stage 20)
 
 - A binary includes only the shader forms its target's backends read, no longer all four (803 KB in every binary:

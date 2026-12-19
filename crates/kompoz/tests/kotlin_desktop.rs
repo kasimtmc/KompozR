@@ -250,6 +250,9 @@ fn a_single_window_app_exits_on_close() {
 }
 
 fn windows_and_tray_as_compose_writes_them() {
+    // (what the tray icons reach: a recording backend, as the headless platform's)
+    let recording = Rc::new(kompoz::tray::RecordingTray::default());
+    kompoz::tray::set_tray_backend(Some(recording.clone()));
     let exited = Rc::new(Cell::new(false));
     let scope = {
         let exited = exited.clone();
@@ -268,7 +271,7 @@ fn windows_and_tray_as_compose_writes_them() {
     assert_eq!(w.state().size(), DpSize(400.dp(), 300.dp()));
     assert_eq!(w.state().position(), WindowPosition::Aligned(Alignment::Center));
     // The tray icon's menu, as the platform shows it.
-    let trays = registry.trays();
+    let trays = kompoz::tray::trays();
     assert_eq!(trays.len(), 1);
     let t = trays[0].clone();
     assert_eq!(t.tooltip().as_deref(), Some("Pencereler"));
@@ -284,7 +287,7 @@ fn windows_and_tray_as_compose_writes_them() {
     menu[1].click();
     rule.wait_for_idle();
     assert_eq!(w.title(), "Mesajlar 1");
-    assert_eq!(registry.trays()[0].menu()[1].kind, MenuItemKind::Checkbox { checked: true });
+    assert_eq!(kompoz::tray::trays()[0].menu()[1].kind, MenuItemKind::Checkbox { checked: true });
     // The window's content in a host of its own, as the platform's app core composes it: its scope's window.
     let r = w.clone();
     let host = KompozHost::new_window(
@@ -301,8 +304,9 @@ fn windows_and_tray_as_compose_writes_them() {
     let button = tree.iter().find(|n| n.clickable).expect("the button");
     assert!(host.perform_semantics_action(button.id, kompoz::ui::semantics::SemanticsAction::Click));
     host.frame(16_000_000);
+    let sent: Vec<Notification> = recording.notifications().into_iter().map(|(_, n)| n).collect();
     assert_eq!(
-        t.take_notifications(),
+        sent,
         [Notification::new("Başlık", "İleti", NotificationType::Info)],
         "sent through the tray icon's state"
     );
@@ -315,8 +319,9 @@ fn windows_and_tray_as_compose_writes_them() {
     rule.wait_for_idle();
     assert_eq!(registry.windows().len(), 1);
     // The submenu's item ends the app.
-    registry.trays()[0].menu()[3].items[0].click();
+    kompoz::tray::trays()[0].menu()[3].items[0].click();
     assert!(exited.get());
+    kompoz::tray::set_tray_backend(None);
 }
 
 // ---- tray panels (tray_panel_as_the_guide_writes_it, tray_panel_that_stays_and_takes_the_keyboard_on_hover,
@@ -368,7 +373,7 @@ fn tray_panel_as_the_guide_writes_it() {
     );
     rule.wait_for_idle();
     let registry = rule.host().window_registry().clone();
-    let trays = registry.trays();
+    let trays = kompoz::tray::trays();
     assert!(trays.len() == 2 && registry.windows().is_empty());
     trays[1].action(Some(IntOffset { x: 5, y: 5 }));
     assert_eq!(clicks.peek(), 1, "the one taking nothing called still");
@@ -389,8 +394,8 @@ fn tray_panel_that_stays_and_takes_the_keyboard_on_hover() {
     let rule = KompozTestRule::with_viewport(kompozable_lambda!(|| TrayPanelStaying()), IntSize::new(100, 100));
     rule.wait_for_idle();
     let registry = rule.host().window_registry().clone();
-    assert_eq!(registry.trays().len(), 1);
-    registry.trays()[0].action(Some(IntOffset { x: 40, y: 10 }));
+    assert_eq!(kompoz::tray::trays().len(), 1);
+    kompoz::tray::trays()[0].action(Some(IntOffset { x: 40, y: 10 }));
     rule.wait_for_idle();
     let windows = registry.windows();
     assert_eq!(windows.len(), 1);
@@ -404,7 +409,7 @@ fn tray_panel_that_stays_and_takes_the_keyboard_on_hover() {
             focus_on_hover: true
         })
     );
-    registry.trays()[0].action(Some(IntOffset { x: 40, y: 10 })); // (the icon clicked again closes it)
+    kompoz::tray::trays()[0].action(Some(IntOffset { x: 40, y: 10 })); // (the icon clicked again closes it)
     rule.wait_for_idle();
     assert!(registry.windows().is_empty());
     let default = WindowPopup::default();
@@ -442,7 +447,7 @@ fn tray_click_point_opens_a_popup_window() {
     );
     rule.wait_for_idle();
     let registry = rule.host().window_registry().clone();
-    let trays = registry.trays();
+    let trays = kompoz::tray::trays();
     assert!(trays.len() == 2 && registry.windows().is_empty());
     trays[1].action(Some(IntOffset { x: 5, y: 5 }));
     assert_eq!(plain.get(), 1);

@@ -27,13 +27,13 @@ use super::manipulation::{self, Manipulation};
 use super::menus::MenuModel;
 use super::ole::{self, DropAnswers, DropTarget, OwnDrag};
 use super::pointer::{self, PointerInput};
+use super::popup_menu::MENU_TIMER;
 use super::settings::Changes;
 use super::sys::{self, Accelerators, Cursor, Hwnd, Icon, LayeredSurface, Menu, Placed, WindowHandler, WindowMessage};
-use super::tray::{self, Trays};
 use super::uia_bridge::{UiaAction, UiaBridge};
 use super::{Route, StepKind, now, route};
 use crate::app::{
-    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayIcon, TrayImage,
+    Event, MenuBarShown, Metrics, MouseButton, Platform, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
     TrayMenuItem, WindowAction, WindowButton, WindowSpec,
 };
 use crate::system::{log, preferred_language};
@@ -48,7 +48,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -142,8 +142,6 @@ pub struct Shared {
     probed: Cell<Option<(bool, bool)>>,
     /// The display kept on (some window's host asks).
     kept_on: Cell<bool>,
-    /// The app's tray icons and notifications (in the taskbar's notification area, through the platform's window).
-    trays: Trays,
 }
 
 impl Shared {
@@ -175,15 +173,11 @@ impl Shared {
             desktop: Desktop::new(),
             probed: Cell::new(None),
             kept_on: Cell::new(false),
-            trays: Trays::new(),
         });
         let helper = sys::create_hidden_window(CLASS, Rc::new(Helper { shared: Rc::downgrade(&shared) }))
             .ok_or_else(|| format!("no window of the platform's own ({})", sys::last_error()))?;
         shared.helper.set(helper);
         kompoz_platform_sys::windows::helper::set_helper_window(Some(helper.value()));
-        if shared.trays.taskbar_created() != 0 {
-            helper.allow_message(shared.trays.taskbar_created());
-        }
         // (The lib's tests start it themselves where they test it: a test that changes the system's settings must
         // not reach the other tests' windows.)
         #[cfg(not(test))]
@@ -198,7 +192,6 @@ impl Shared {
         let helper = self.helper.replace(Hwnd::NONE);
         if !helper.is_none() {
             kompoz_platform_sys::windows::helper::set_helper_window(None);
-            self.trays.clear(helper);
             helper.destroy();
         }
         self.drag_request.borrow_mut().take();
@@ -447,32 +440,12 @@ impl WindowHandler for Helper {
             wm::WM_SETTINGCHANGE => {
                 let changes = shared.desktop.setting_changed(w, m.setting_name().as_deref());
                 shared.desktop_changed(changes);
-                shared.trays.displays_changed(hwnd);
                 None
             }
-            // A tray icon's callback: its action, its menu (shown now, the app stepped meanwhile by the menu's timer),
-            // its notification clicked.
-            tray::WM_TRAY => {
-                for e in shared.trays.message(hwnd, w, m.l()) {
-                    shared.push(Route::App, e);
-                }
-                Some(0)
-            }
-            wm::WM_TIMER if w == tray::MENU_TIMER => {
+            // (stage 20 WP4c) A popup menu of a library's shown (a tray icon's: `popup_menu`), modal: the app stepped
+            // meanwhile by its timer.
+            wm::WM_TIMER if w == MENU_TIMER => {
                 shared.step(StepKind::Frame);
-                Some(0)
-            }
-            wm::WM_TIMER if w == tray::RETRY_TIMER => {
-                shared.trays.retry(hwnd);
-                Some(0)
-            }
-            wm::WM_DISPLAYCHANGE => {
-                shared.trays.displays_changed(hwnd);
-                None
-            }
-            // Explorer (re)started: the tray icons put in its notification area again.
-            id if id != 0 && id == shared.trays.taskbar_created() => {
-                shared.trays.taskbar_made(hwnd);
                 Some(0)
             }
             wm::WM_DWMCOLORIZATIONCOLORCHANGED => {
@@ -989,7 +962,7 @@ impl WindowState {
         let made = self.icon.borrow().as_ref().and_then(|picture| {
             let icon = |metric| {
                 let size = sys::system_metric_for_dpi(metric, dpi);
-                let fitted = super::notification_area::fit_image(std::slice::from_ref(picture), size)?;
+                let fitted = crate::app::fit_image(std::slice::from_ref(picture), size)?;
                 Icon::from_rgba(fitted.width, fitted.height, &fitted.rgba)
             };
             Some((icon(wm::SM_CXSMICON)?, icon(wm::SM_CXICON)?))
@@ -2278,22 +2251,6 @@ impl Platform for Win32Window {
         let w = monitor.work;
         Some((w.left, w.top, w.width(), w.height()))
     }
-
-    /// A taskbar with its notification area is there.
-    fn tray_supported(&self) -> bool {
-        self.shared.trays.supported()
-    }
-
-    /// Each tray icon an icon of the notification area (`tray`), through the platform's own window.
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        self.shared.trays.sync(self.shared.helper.get(), trays);
-    }
-
-    /// The tray icon's balloon (a toast on Windows 10 and 11), as AWT's `TrayIcon.displayMessage`.
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        let title = self.state.title.borrow().clone();
-        self.shared.trays.notify(self.shared.helper.get(), tray, notification, &title);
-    }
 }
 
 /// Windows made and driven by messages sent to them as Windows sends them (on Windows, and under wine): what each
@@ -3015,130 +2972,6 @@ mod tests {
         // Emptied: nothing.
         shared.clipboard.set(owner, None);
         assert!(super::super::clipboard::clip_entry(shared.clipboard.formats, Hwnd::NONE).is_none());
-        shared.close();
-    }
-
-    /// A tray icon's picture (a solid color at the sizes the core draws), its tooltip, its menu.
-    fn tray_icon(id: u64, tooltip: &str, menu: Vec<TrayMenuItem>) -> TrayIcon {
-        let solid =
-            |size: i32| TrayImage { width: size, height: size, rgba: [0, 0, 255, 255].repeat((size * size) as usize) };
-        let images = vec![solid(16), solid(24), solid(32), solid(48)];
-        TrayIcon { id, images, tooltip: tooltip.into(), menu, single_click: false }
-    }
-
-    fn menu_item(kind: kompoz_ui::window::MenuItemKind, text: &str, items: Vec<TrayMenuItem>) -> TrayMenuItem {
-        TrayMenuItem { kind, text: text.into(), enabled: true, mnemonic: None, shortcut: None, icon: None, items }
-    }
-
-    /// A callback of the notification area as the shell sends it (NOTIFYICON_VERSION_4): `event` on icon `icon`,
-    /// anchored at (x, y).
-    fn tray_callback(shared: &Shared, icon: u32, event: u32, x: i32, y: i32) -> Vec<Event> {
-        let w = ((y as u16 as usize) << 16) | x as u16 as usize;
-        shared.helper.get().send(tray::WM_TRAY, w, ((icon << 16) | event) as isize);
-        // (the activation coming and going as the tests running beside it close their windows, and UI Automation
-        // asking for the window's tree as a client on the machine looks at it: not the tray's)
-        let others = |e: &Event| matches!(e, Event::FocusGained | Event::FocusLost | Event::AccessibilityRequest);
-        events(shared, WindowId::MAIN).into_iter().filter(|e| !others(e)).collect()
-    }
-
-    /// The tray icons put in the notification area (where the shell has one: Explorer's, wine's), their callbacks as
-    /// Compose Desktop's Tray has them on Windows — a double click and Enter its action, a single click nothing, a
-    /// right click its menu (built as Windows shows it, an item picked: its place in the menu), none without one —,
-    /// its notification shown and clicked (its action), a notification through no tray icon shown on an icon of its
-    /// own until it goes, changes told, the icons put in again as Explorer restarts, all taken out at the end.
-    #[test]
-    fn tray_icons_in_the_notification_area() {
-        use crate::windows::notification_area::*;
-        use kompoz_ui::window::{MenuItemKind, NotificationType};
-        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
-        let mut w = open(&shared, WindowId::MAIN, "Tepsi");
-        shared.take_events();
-        if !w.tray_supported() {
-            // (No taskbar: nothing to put the icons in. Explorer's is there on Windows, wine's explorer's too.)
-            println!("no notification area: skipped");
-            return;
-        }
-        let menu = vec![
-            menu_item(MenuItemKind::Item, "Aç", vec![]),
-            menu_item(MenuItemKind::Separator, "", vec![]),
-            menu_item(MenuItemKind::Checkbox { checked: true }, "Seçenek", vec![]),
-            menu_item(MenuItemKind::Menu, "Alt", vec![menu_item(MenuItemKind::Item, "Bir", vec![])]),
-        ];
-        // (the second's action on a single click: `action_on_single_click`)
-        let second = TrayIcon { single_click: true, ..tray_icon(8, "İkinci", vec![]) };
-        w.sync_trays(&[tray_icon(7, "Kompoz tepsisi", menu.clone()), second]);
-        // (A taskbar still starting — wine's explorer's, as the wineserver started — refuses them at first: tried
-        // again by the retry timer.)
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
-        while shared.trays.ids().0.len() < 2 && std::time::Instant::now() < until {
-            pump();
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-        assert_eq!(shared.trays.ids().0, [1, 2], "both icons in the notification area");
-        // Clicks: a double click and Enter are the action; a single click isn't (a double click's first).
-        assert_eq!(
-            tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 10, 10),
-            [Event::TrayAction { tray: 7, at: Some(IntOffset { x: 10, y: 10 }) }]
-        );
-        assert_eq!(
-            tray_callback(&shared, 2, NIN_KEYSELECT, -30, 1060),
-            [Event::TrayAction { tray: 8, at: Some(IntOffset { x: -30, y: 1060 }) }]
-        );
-        assert_eq!(tray_callback(&shared, 1, NIN_SELECT, 10, 10), []);
-        // (stage 19) The second's single click is its action; a double click's second click (its NIN_SELECT within
-        // the double click time, its WM_LBUTTONDBLCLK) nothing more.
-        assert_eq!(
-            tray_callback(&shared, 2, NIN_SELECT, 20, 1060),
-            [Event::TrayAction { tray: 8, at: Some(IntOffset { x: 20, y: 1060 }) }]
-        );
-        assert_eq!(tray_callback(&shared, 2, WM_LBUTTONDBLCLK, 20, 1060), []);
-        assert_eq!(tray_callback(&shared, 2, NIN_SELECT, 20, 1060), []);
-        // A right click: the menu, as Windows shows it (its items' texts and states), an item of its submenu picked.
-        let seen = Rc::new(RefCell::new(Vec::new()));
-        let saw = seen.clone();
-        shared.trays.set_pick(Some(Box::new(move |m: &Menu| {
-            *saw.borrow_mut() = vec![m.items(&[]), m.items(&[3])];
-            m.items(&[3])[0].3
-        })));
-        assert_eq!(
-            tray_callback(&shared, 1, WM_CONTEXTMENU, 300, 400),
-            [Event::TrayMenuItem { tray: 7, path: vec![3, 0] }]
-        );
-        let seen = seen.borrow().clone();
-        let labels: Vec<(&str, bool)> = seen[0].iter().map(|(l, checked, ..)| (l.as_str(), *checked)).collect();
-        assert_eq!(labels, [("Aç", false), ("-", false), ("Seçenek", true), ("Alt", false)]);
-        assert_eq!(seen[1][0].0, "Bir");
-        // Nothing picked: nothing; no menu: nothing.
-        shared.trays.set_pick(Some(Box::new(|_: &Menu| 0)));
-        assert_eq!(tray_callback(&shared, 1, WM_CONTEXTMENU, 300, 400), []);
-        assert_eq!(tray_callback(&shared, 2, WM_CONTEXTMENU, 300, 400), []);
-        shared.trays.set_pick(None);
-        // A notification through the first: its balloon; a click on it the icon's action, its going nothing.
-        let n = Notification::new("Kompoz", "Merhaba", NotificationType::Info);
-        w.send_notification(&tray_icon(7, "Kompoz tepsisi", menu.clone()), &n);
-        assert_eq!(tray_callback(&shared, 1, NIN_BALLOONUSERCLICK, 0, 0), [Event::TrayAction { tray: 7, at: None }]);
-        assert_eq!(tray_callback(&shared, 1, NIN_BALLOONTIMEOUT, 0, 0), []);
-        // Through no tray icon shown: an icon of its own while it is there.
-        let plain = Notification::new("Kompoz", "", NotificationType::None);
-        w.send_notification(&TrayIcon::default(), &plain);
-        let (_, passing) = shared.trays.ids();
-        assert_eq!(passing.len(), 1, "an icon for the notification");
-        assert_eq!(tray_callback(&shared, passing[0], NIN_BALLOONTIMEOUT, 0, 0), []);
-        assert_eq!(shared.trays.ids().1, Vec::<u32>::new(), "gone with it");
-        // A change: the second gone, the first told its new tooltip (the same icon).
-        w.sync_trays(&[tray_icon(7, "Kompoz tepsisi 2", menu.clone())]);
-        assert_eq!(shared.trays.ids().0, [1]);
-        assert_eq!(tray_callback(&shared, 2, WM_LBUTTONDBLCLK, 0, 0), [], "the gone icon's callbacks are nothing");
-        // Explorer restarted: put in again.
-        shared.helper.get().send(shared.trays.taskbar_created(), 0, 0);
-        assert_eq!(shared.trays.ids().0, [1]);
-        assert_eq!(
-            tray_callback(&shared, 1, WM_LBUTTONDBLCLK, 0, 0),
-            [Event::TrayAction { tray: 7, at: Some(IntOffset { x: 0, y: 0 }) }]
-        );
-        w.sync_trays(&[]);
-        assert_eq!(shared.trays.ids(), (vec![], vec![]));
-        drop(w);
         shared.close();
     }
 

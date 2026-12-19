@@ -18,7 +18,7 @@ use super::text_input::{Ime, NOT_FOUND};
 use super::types;
 use super::view::{KompozView, KompozWindow};
 use super::{StepKind, now};
-use crate::app::{Event, Metrics, MouseButton, Platform, TrayIcon, TrayImage, TrayMenuItem, WindowAction, WindowSpec};
+use crate::app::{Event, Metrics, MouseButton, Platform, TrayImage, TrayMenuItem, WindowAction, WindowSpec};
 use crate::system::{log, preferred_language};
 use crate::transfer::Payload;
 use kompoz_gpu::device::{Backend, MetalSurface, SharedSize, Surface};
@@ -31,7 +31,7 @@ use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, Message};
@@ -1666,20 +1666,5 @@ impl Platform for MacWindow {
         let v = self.screen()?.visibleFrame();
         let top = services::primary_screen_height(self.shared.mtm) - (v.origin.y + v.size.height);
         Some((v.origin.x.round() as i32, top.round() as i32, v.size.width.round() as i32, v.size.height.round() as i32))
-    }
-
-    /// The status bar is always there.
-    fn tray_supported(&self) -> bool {
-        true
-    }
-
-    /// Each tray icon an NSStatusItem in the status bar (`tray`).
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        self.shared.trays.sync(&self.shared, trays);
-    }
-
-    /// Through the Notification Center (`notifications`).
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        self.shared.notifications.send(tray, notification);
     }
 }

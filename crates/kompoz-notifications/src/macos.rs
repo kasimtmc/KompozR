@@ -1,14 +1,14 @@
 //! (stage 19) The app's own notifications on macOS: UNUserNotificationCenter's, from an app run from its bundle
 //! (osascript's `display notification` from a bare program: no buttons, no update, no click back). The center has
-//! one delegate for the process, which the core's tray icons' notifications use too: it is the platform's
-//! (`kompoz_platform::backend::macos`), and this backend shows the app's notifications through it, its buttons and
-//! clicks told back here.
+//! one delegate for the process, which kompoz-tray's tray icons' notifications use too ([`macos_center`](crate::macos_center),
+//! stage 20 WP4c: the core platform's before), and this backend shows the app's notifications through it, its
+//! buttons and clicks told back here.
 
+use crate::macos_center as center;
 use crate::{
     Notification, NotificationActionEvent, NotificationPermissionAnswer, PlatformNotifications,
     deliver_notification_action,
 };
-use kompoz_platform::backend::macos as center;
 use std::sync::{Arc, OnceLock};
 
 /// The app's notifications on macOS.

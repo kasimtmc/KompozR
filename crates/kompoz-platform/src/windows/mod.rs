@@ -57,10 +57,9 @@
 //! request, brought to the front as its state asks; aligned windows placed in their monitor's work area (the taskbar
 //! left out: `Platform::screen_area`), positions on the virtual screen (from the primary monitor's top left).
 //!
-//! The tray (`tray`, `notification_area`): each tray icon an icon of the taskbar's notification area
-//! (`Shell_NotifyIconW`), its picture at the taskbar's DPI, its tooltip, its menu a popup menu (a right click), its
-//! `on_action` a double click, as Compose Desktop's on Windows; notifications its balloons (toasts on Windows 10 and
-//! 11), a click on one the tray icon's `on_action`. A tray icon's panel (`Window(popup = …)`): a `WS_POPUP` tool
+//! The tray icons are the KompozR library kompoz-tray's (stage 20 WP4c: through the helper window's hooks, their
+//! menus the core's `popup_menu`, the app stepped meanwhile by its timer). A tray icon's panel (`Window(popup = …)`):
+//! a `WS_POPUP` tool
 //! window, topmost, in the work area at the click's point (the taskbar's edge), the foreground window as the mouse
 //! comes over it with `focus_on_hover`.
 
@@ -79,13 +78,12 @@ mod keyboard;
 mod manipulation;
 mod menus;
 mod native_layer;
-mod notification_area;
 mod ole;
 mod pointer;
+pub mod popup_menu;
 mod settings;
 pub(crate) mod shell;
 pub mod sys;
-mod tray;
 mod tsf;
 mod uia;
 mod uia_bridge;

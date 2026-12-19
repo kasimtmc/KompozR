@@ -1,6 +1,6 @@
 //! What a KompozR app asks of the platform it runs on, and what the platform asks of the app core: a
 //! window, its events turned into [`Event`]s, its frames on the display's beat, and what it adds to
-//! the host (text input, the clipboard, cursors, insets, screen readers); the app's tray icons and notifications.
+//! the host (text input, the clipboard, cursors, insets, screen readers).
 //!
 //! A [`Platform`] is one window's (each app core has its own: the main window's, a `Window`'s, the app's
 //! composition's that has none): the platform's windows by their [`WindowId`], the display's connection shared
@@ -18,7 +18,7 @@ use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{MenuItemKind, Notification, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{MenuItemKind, WindowId, WindowPlacement, WindowPopup};
 use std::rc::Rc;
 
 /// A window as it is opened (the app's from its configuration, a `Window`'s from its request and state): its
@@ -181,19 +181,6 @@ pub struct TrayMenuItem {
     pub shortcut: Option<(KeyModifiers, String)>,
     pub icon: Option<TrayImage>,
     pub items: Vec<TrayMenuItem>,
-}
-
-/// A tray icon as the platform shows it: its id (what its events name), its pictures (the sizes the tray may
-/// ask for), its tooltip, its menu.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct TrayIcon {
-    pub id: u64,
-    pub images: Vec<TrayImage>,
-    pub tooltip: String,
-    pub menu: Vec<TrayMenuItem>,
-    /// (stage 19) Its action on a single click (the tray's `action_on_single_click`): where the platform's own is a
-    /// double click (Windows'); elsewhere a click is already the action.
-    pub single_click: bool,
 }
 
 /// A button of the title bar KompozR draws.
@@ -552,23 +539,6 @@ pub trait Platform {
     /// [`screen_size`](Platform::screen_size) from its top left.
     fn screen_area(&self) -> Option<(i32, i32, i32, i32)> {
         self.screen_size().map(|(w, h)| (0, 0, w, h))
-    }
-
-    // ---- The app's tray icons and notifications (the app core's platform: the main window's, or the app's
-    // composition's) ----
-
-    /// Whether this platform shows tray icons (a StatusNotifierItem host on Linux).
-    fn tray_supported(&self) -> bool {
-        false
-    }
-    /// The app's tray icons as they are now (all of them, each time any changed): shown, changed or taken away.
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        let _ = trays;
-    }
-    /// A notification of the desktop's, sent through tray icon `tray` (its icon the notification's where its type
-    /// is None).
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        let _ = (tray, notification);
     }
 }
 

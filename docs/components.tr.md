@@ -39,7 +39,7 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
+- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Window`
 
 **Değiştiriciler**
 
@@ -58,7 +58,7 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
 - *text*: `rememberTextMeasurer`
-- *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
+- *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberPopupPositionProviderAtPosition`, `rememberWindowState`
 
 ## foundation
 
@@ -649,6 +649,20 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 **Oluşturulabilirler**
 
 - *(kök)*: `NotificationActionHandler`
+
+**Durum ve etkiler**
+
+- *data*: `rememberNotification`
+
+### kompoz-tray — KompozR'ın kendi
+
+**Oluşturulabilirler**
+
+- *(kök)*: `Tray`
+
+**Durum ve etkiler**
+
+- *(kök)*: `rememberTrayState`
 
 ---
 

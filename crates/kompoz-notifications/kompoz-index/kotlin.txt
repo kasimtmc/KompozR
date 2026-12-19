@@ -4,17 +4,32 @@ kompoz-kotlin-index 1
 crate	kompoz_notifications
 item	Cancelled	Cancelled	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Completed	Completed	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
+item	DEFAULT_CHANNEL_ID	DEFAULT_CHANNEL_ID	Value	data			None	&str	
 item	DataSync	DataSync	Variant		ForegroundServiceType		None	ForegroundServiceType	REACHABLE
 item	Default	Default	Variant		NotificationImportance		None	NotificationImportance	REACHABLE
+item	Error	Error	Variant	data	NotificationType		None	NotificationType	
 item	FOREGROUND_JOB_CANCEL_ACTION	FOREGROUND_JOB_CANCEL_ACTION	Value				None	&str	REACHABLE
 item	Failed	Failed	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	GROUP	GROUP	Value	toast_xml			None	&str	
 item	HAS_PROGRESS	HAS_PROGRESS	Value	android			None	i32	
 item	High	High	Variant		NotificationImportance		None	NotificationImportance	REACHABLE
 item	INDETERMINATE	INDETERMINATE	Value	android			None	i32	
+item	Info	Info	Variant	data	NotificationType		None	NotificationType	
 item	LocalNotificationManager	LocalNotificationManager	Value				None	KompozitionLocal<NotificationManager>	REACHABLE
 item	Low	Low	Variant		NotificationImportance		None	NotificationImportance	REACHABLE
 item	Min	Min	Variant		NotificationImportance		None	NotificationImportance	REACHABLE
+item	None	None	Variant	data	NotificationType		None	NotificationType	
+item	Notification	Notification	Function	data			None	Notification	NAMED
+param	title	title	impl Into<String>	none		0
+param	message	message	impl Into<String>	none		0
+param	type	type	NotificationType	rust	NotificationType::None	0
+param	actions	actions	Vec<NotificationAction>	rust	Vec::new()	0
+param	progress	progress	Option<NotificationProgress>	rust	None	0
+param	channel_id	channelId	String	rust	String::new()	0
+param	ongoing	ongoing	bool	rust	false	0
+item	NotificationAction	NotificationAction	Function	data			None	NotificationAction	NAMED
+param	id	id	impl Into<String>	none		0
+param	title	title	impl Into<String>	none		0
 item	NotificationActionHandler	NotificationActionHandler	Function				None	()	KOMPOZABLE|NAMED|REACHABLE
 param	enabled	enabled	bool	rust	true	0
 param	on_action	onAction	impl Fn(NotificationActionEvent) + 'static	none		0	Fn	1	NotificationActionEvent	()		0	0
@@ -23,12 +38,18 @@ param	id	id	impl Into<String>	none		0
 param	name	name	impl Into<String>	none		0
 param	importance	importance	NotificationImportance	rust	NotificationImportance::Default	0
 param	description	description	String	rust	String::new()	0
+item	NotificationProgress	NotificationProgress	Function	data			None	NotificationProgress	NAMED
+param	progress	progress	i32	none		0
+param	max	max	i32	rust	100	0
+param	indeterminate	indeterminate	bool	rust	false	0
 item	ONGOING	ONGOING	Value	android			None	i32	
 item	Portal	Portal	Variant	linux	Way		None	Way	REACHABLE
 item	Running	Running	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Server	Server	Variant	linux	Way		None	Way	REACHABLE
 item	ShortService	ShortService	Variant		ForegroundServiceType		None	ForegroundServiceType	REACHABLE
+item	Warning	Warning	Variant	data	NotificationType		None	NotificationType	
 item	actionId	action_id	Property		NotificationActionEvent		Ref	String	REACHABLE
+item	appNotificationsEnabled	app_notifications_enabled	Function	macos_center			None	bool	REACHABLE
 item	areNotificationsEnabled	are_notifications_enabled	Method			PlatformNotifications	Ref	bool	REACHABLE
 item	areNotificationsEnabled	are_notifications_enabled	Method		NotificationManager		Ref	bool	REACHABLE
 item	arguments	arguments	Function	toast_xml			None	String	
@@ -43,7 +64,15 @@ item	cancel	cancel	Method		NotificationManager		Ref	()	REACHABLE
 param	id	id	i32	none		0
 item	cancelAll	cancel_all	Method		NotificationManager		Ref	()	REACHABLE
 item	cancelAllForegroundJobs	cancel_all_foreground_jobs	Function				None	()	REACHABLE
+item	cancelApp	cancel_app	Function	macos_center			None	()	REACHABLE
+param	id	id	i32	none		0
+item	categoryIdentifier	category_identifier	Function	macos_center			None	Option<String>	REACHABLE
+param	actions	actions	&[(String, String)]	none		0
 item	channels	channels	Method		RecordingNotifications		Ref	Vec<NotificationChannel>	REACHABLE
+item	copy	copy	Method	data	Notification		Ref	Notification	
+param	title	title	Option<String>	none		0
+param	message	message	Option<String>	none		0
+param	type	type	Option<NotificationType>	none		0
 item	createChannel	create_channel	Method			PlatformNotifications	Ref	()	REACHABLE
 param	channel	channel	&NotificationChannel	none		0
 item	createNotificationChannel	create_notification_channel	Method		NotificationManager		Ref	()	REACHABLE
@@ -54,15 +83,18 @@ item	description	description	Property		NotificationChannel		Ref	String	REACHABLE
 item	encoded	encoded	Function	android			None	(Vec<u8>, i32, i32, i32)	
 param	n	n	&Notification	none		0
 item	flush	flush	Method		ForegroundJobScope		Ref	()	REACHABLE
+item	fraction	fraction	Method	data	NotificationProgress		Ref	Option<f32>	
 item	give	give	Method		NotificationPermissionAnswer		Value	()	REACHABLE
 param	allowed	allowed	bool	none		0
 item	id	id	Method		ForegroundJob		Ref	i32	REACHABLE
 item	id	id	Method		ForegroundJobScope		Ref	i32	REACHABLE
 item	id	id	Property		NotificationChannel		Ref	String	REACHABLE
+item	id	id	Property	data	NotificationAction		Ref	String	
 item	importance	importance	Property		NotificationChannel		Ref	NotificationImportance	REACHABLE
 item	importanceCode	importance_code	Function	android			None	i32	
 param	importance	importance	NotificationImportance	none		0
 item	inFlatpak	in_flatpak	Function	linux			None	bool	REACHABLE
+item	indeterminate	indeterminate	Property	data	NotificationProgress		Ref	bool	
 item	isActive	is_active	Method		ForegroundJob		Ref	bool	REACHABLE
 item	isAvailable	is_available	Method		NotificationManager		Ref	bool	REACHABLE
 item	isCancelled	is_cancelled	Method		ForegroundJob		Ref	bool	REACHABLE
@@ -75,10 +107,16 @@ param	notification	notification	Notification	none		0
 param	cancel_title	cancelTitle	String	rust	String::new()	0
 param	service_type	serviceType	ForegroundServiceType	rust	ForegroundServiceType::DataSync	0
 param	work	work	impl FnOnce(ForegroundJobScope) -> Fut + 'static	none		0	FnOnce	1	ForegroundJobScope	()	ForegroundJobScope	1	0
+item	max	max	Property	data	NotificationProgress		Ref	i32	
+item	messageWithProgress	message_with_progress	Method	data	Notification		Ref	String	
 item	name	name	Property		NotificationChannel		Ref	String	REACHABLE
 item	new	new	Function		NotificationPermissionAnswer		None	NotificationPermissionAnswer	REACHABLE
 param	send	send	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
 item	new	new	Function		RecordingNotifications		None	RecordingNotifications	REACHABLE
+item	new	new	Function	data	Notification		None	Notification	
+param	title	title	impl Into<String>	none		0
+param	message	message	impl Into<String>	none		0
+param	type	type	NotificationType	none		0
 item	new	new	Function	linux	DesktopNotifications		None	DesktopNotifications	REACHABLE
 param	address	address	&str	none		0
 param	app	app	&str	none		0
@@ -86,6 +124,8 @@ param	app_id	appId	&str	none		0
 param	way	way	Way	none		0
 param	on_action	onAction	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	notificationId	notification_id	Property		NotificationActionEvent		Ref	i32	REACHABLE
+item	notificationScript	notification_script	Function	macos_script			None	String	
+param	n	n	&Notification	none		0
 item	notifications	notifications	Function	linux			None	Option<Arc<dyn PlatformNotifications>>	REACHABLE
 item	notifications	notifications	Function	windows			None	Option<Arc<dyn PlatformNotifications>>	
 item	notificationsBackend	notifications_backend	Function				None	Option<Arc<dyn PlatformNotifications>>	REACHABLE
@@ -100,6 +140,9 @@ param	id	id	i32	none		0
 param	title	title	&str	none		0
 param	body	body	&str	none		0
 param	silent	silent	bool	none		0
+item	notifyApp	notify_app	Function	macos_center			None	()	REACHABLE
+param	id	id	i32	none		0
+param	notification	notification	&Notification	none		0
 item	notifyClose	notify_close	Function	web::sys			None	()	
 param	id	id	i32	none		0
 item	notifyEnd	notify_end	Function	web::sys			None	()	
@@ -113,17 +156,31 @@ param	replaces	replaces	u32	none		0
 item	notifyPermission	notify_permission	Function	web::sys			None	u32	
 item	notifyRequest	notify_request	Function	web::sys			None	()	
 param	request	request	u32	none		0
+item	notifyTray	notify_tray	Function	macos_center			None	()	REACHABLE
+param	tray	tray	u64	none		0
+param	notification	notification	&Notification	none		0
 item	of	of	Function	toast_xml	ToastShape		None	ToastShape	
 param	n	n	&Notification	none		0
 param	silent	silent	bool	none		0
 item	parseArguments	parse_arguments	Function	toast_xml			None	Option<(i32, String)>	
 param	arguments	arguments	&str	none		0
+item	percent	percent	Method	data	NotificationProgress		Ref	Option<i32>	
 item	portalNotification	portal_notification	Function	linux			None	Value	REACHABLE
 param	n	n	&Notification	none		0
 param	importance	importance	NotificationImportance	none		0
+item	prepare	prepare	Function	macos_center			None	()	REACHABLE
+item	progress	progress	Property	data	NotificationProgress		Ref	i32	
+item	rememberNotification	remember_notification	Function	data			None	Notification	KOMPOZABLE|NAMED
+param	title	title	String	none		0
+param	message	message	String	none		0
+param	type	type	NotificationType	rust	NotificationType::None	0
+item	requestAppPermission	request_app_permission	Function	macos_center			None	()	REACHABLE
+param	answer	answer	Box<dyn FnOnce(bool) + Send>	none		0	FnOnce	1	bool	()		0	0
 item	requestPermission	request_permission	Method			PlatformNotifications	Ref	()	REACHABLE
 param	answer	answer	NotificationPermissionAnswer	none		0
 item	requestPermission	request_permission	Method		NotificationManager		Ref	bool	REACHABLE|SUSPEND
+item	setAppActionHandler	set_app_action_handler	Function	macos_center			None	()	REACHABLE
+param	handler	handler	Option<fn(i32, String)>	none		0	Fn	2	i32	String	()		0	0
 item	setBackgroundNotificationActionHandler	set_background_notification_action_handler	Function				None	()	REACHABLE
 param	handler	handler	Option<Arc<dyn Fn(NotificationActionEvent) + Send + Sync>>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	setDenied	set_denied	Method		RecordingNotifications		Ref	()	REACHABLE
@@ -139,6 +196,8 @@ param	progress	progress	i32	none		0
 param	max	max	i32	none		0
 item	setTitle	set_title	Method		ForegroundJobScope		Ref	()	REACHABLE
 param	title	title	impl Into<String>	none		0
+item	setTrayClickHandler	set_tray_click_handler	Function	macos_center			None	()	REACHABLE
+param	handler	handler	Option<fn(u64)>	none		0	Fn	1	u64	()		0	0
 item	shown	shown	Method		RecordingNotifications		Ref	std::collections::BTreeMap<i32, Notification>	REACHABLE
 item	sleep	sleep	Method		ForegroundJobScope		Ref	bool	REACHABLE
 param	millis	millis	i64	none		0
@@ -157,6 +216,8 @@ item	stop	stop	Method	linux	DesktopNotifications		Ref	()	REACHABLE
 item	stopForeground	stop_foreground	Method			PlatformNotifications	Ref	()	REACHABLE
 param	id	id	i32	none		0
 item	takeLog	take_log	Method		RecordingNotifications		Ref	Vec<String>	REACHABLE
+item	text	text	Method	data	NotificationProgress		Ref	String	
+item	title	title	Property	data	NotificationAction		Ref	String	
 item	toastXml	toast_xml	Function	toast_xml			None	String	
 param	id	id	i32	none		0
 param	shape	shape	&ToastShape	none		0
@@ -172,11 +233,13 @@ deref	Toasts	PlatformNotifications
 deref	WebNotifications	PlatformNotifications
 type	ForegroundJobState	ForegroundJobState
 type	ForegroundServiceType	ForegroundServiceType
+type	Notification.Type	NotificationType
 type	NotificationImportance	NotificationImportance
 fn-bounds		NotificationManager	launch_foreground_job	1	Fut	Future<Output = ()>
 alias	BackgroundNotificationActionHandler	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>
 thread-safe	PlatformNotifications
 package	BackgroundNotificationActionHandler
+package	DEFAULT_CHANNEL_ID
 package	DesktopNotifications
 package	FOREGROUND_JOB_CANCEL_ACTION
 package	ForegroundJob
@@ -187,12 +250,15 @@ package	GROUP
 package	HAS_PROGRESS
 package	INDETERMINATE
 package	LocalNotificationManager
+package	Notification
+package	NotificationAction
 package	NotificationActionEvent
 package	NotificationActionHandler
 package	NotificationChannel
 package	NotificationImportance
 package	NotificationManager
 package	NotificationPermissionAnswer
+package	NotificationProgress
 package	ONGOING
 package	PlatformNotifications
 package	RecordingNotifications
@@ -200,19 +266,24 @@ package	Server
 package	ToastShape
 package	Toasts
 package	Way
+package	appNotificationsEnabled
 package	areNotificationsEnabled
 package	arguments
 package	boundValues
 package	cancel
 package	cancelAll
 package	cancelAllForegroundJobs
+package	cancelApp
+package	categoryIdentifier
 package	channels
+package	copy
 package	createChannel
 package	createNotificationChannel
 package	deliverNotificationAction
 package	denied
 package	encoded
 package	flush
+package	fraction
 package	give
 package	id
 package	importanceCode
@@ -225,18 +296,27 @@ package	isDefault
 package	join
 package	launchForegroundJob
 package	message
+package	messageWithProgress
+package	notificationScript
 package	notifications
 package	notificationsBackend
 package	notify
+package	notifyApp
 package	notifyClose
 package	notifyEnd
 package	notifyMessage
 package	notifyPermission
 package	notifyRequest
+package	notifyTray
 package	parseArguments
+package	percent
 package	portalNotification
+package	prepare
 package	progress
+package	rememberNotification
+package	requestAppPermission
 package	requestPermission
+package	setAppActionHandler
 package	setBackgroundNotificationActionHandler
 package	setDenied
 package	setIndeterminate
@@ -244,6 +324,7 @@ package	setMessage
 package	setNotificationsBackend
 package	setProgress
 package	setTitle
+package	setTrayClickHandler
 package	shown
 package	sleep
 package	startForeground
@@ -252,5 +333,6 @@ package	state
 package	stop
 package	stopForeground
 package	takeLog
+package	text
 package	title
 package	toastXml

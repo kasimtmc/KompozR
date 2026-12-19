@@ -15,6 +15,8 @@ mod content_min;
 mod dev;
 pub mod entry;
 mod event;
+mod fit_image;
+pub use fit_image::{fit_image, scaled};
 pub mod menu_bar;
 mod pip;
 mod platform;
@@ -37,7 +39,7 @@ pub use pip::{
     pip_media_controls, pip_window, pip_window_resized, resized,
 };
 pub use platform::{
-    MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayIcon, TrayImage,
+    MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayImage,
     TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,
 };
 pub use title_bar::{
@@ -45,7 +47,7 @@ pub use title_bar::{
     TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action,
     button_icon, caption_button_colors, caption_button_icon, caption_part,
 };
-pub use windows::{AppWindows, MakeWindow, key_name};
+pub use windows::{AppWindows, MakeWindow, key_name, menu_item};
 
 use crate::system::log;
 use kompoz_graphics::Dp;

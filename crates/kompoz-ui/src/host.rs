@@ -325,7 +325,7 @@ pub struct KompozHost {
     /// (LocalLifecycleOwner, LocalViewModelStoreOwner, LocalSavedStateRegistryOwner and
     /// LocalNavigationEventDispatcherOwner at the root): a state, as `restore_state` makes it again.
     architecture: MutableState<Rc<HostArchitectureComponentsOwner>>,
-    /// The windows and tray icons its composition asks for (LocalWindowRegistry at the root).
+    /// The windows its composition asks for and its keep-alive (LocalWindowRegistry at the root).
     windows: WindowRegistry,
     /// The app's own host (its dispatcher Kotlin's Dispatchers.Main, its waker the snapshots' global write
     /// observer), not a window's of its own ([`new_window`](KompozHost::new_window)).
@@ -709,7 +709,7 @@ impl KompozHost {
         self.platform.set(callbacks);
     }
 
-    /// The windows and tray icons its composition asks for (`Window`, `Tray`), as the platform's app core reads
+    /// The windows its composition asks for (`Window`) and its keep-alive (a `Tray`'s), as the platform's app core reads
     /// them.
     pub fn window_registry(&self) -> &WindowRegistry {
         &self.windows

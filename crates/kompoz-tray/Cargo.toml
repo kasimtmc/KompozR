@@ -1,0 +1,85 @@
+[package]
+name = "kompoz-tray"
+description = "KompozR's tray icons (Compose Desktop's Tray, TrayState, rememberTrayState, isTraySupported: an icon in the system tray, its menu, its notifications), a KompozR library installing its own backends: a StatusNotifierItem on Linux, the notification area on Windows, an NSStatusItem on macOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# (each Tray's clicks heard on the UI thread's coroutines)
+kompoz-coroutines = { path = "../kompoz-coroutines" }
+kompoz-graphics = { path = "../kompoz-graphics" }
+# (what a tray icon's notification carries)
+kompoz-notifications = { path = "../kompoz-notifications" }
+# (the icon drawn at the trays' sizes, its menu's items as the platforms show them, Linux's dbusmenu)
+kompoz-platform = { path = "../kompoz-platform", default-features = false, features = ["platform"] }
+# (its installer; the app's name, the log; Linux's D-Bus client and eventfds; Windows' helper window)
+kompoz-platform-sys = { path = "../kompoz-platform-sys" }
+kompoz-runtime = { path = "../kompoz-runtime" }
+# (the menu's scope, the window registry's keep-alive, the painter)
+kompoz-ui = { path = "../kompoz-ui" }
+
+# Windows' backend: the notification area's icons (Shell_NotifyIconW), icons made from pixels, the DPI and metrics.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# macOS's backend: the status bar's items (NSStatusItem), their buttons and menus, the application's current event.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+
+[target.'cfg(target_os = "macos")'.dependencies.objc2-app-kit]
+version = "0.3.2"
+default-features = false
+features = [
+    "std",
+    "objc2-core-foundation",
+    "NSAccessibility",
+    "NSAccessibilityProtocols",
+    "NSApplication",
+    "NSButton",
+    "NSCell",
+    "NSControl",
+    "NSEvent",
+    "NSImage",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSView",
+    "NSWindow",
+]
+
+[dev-dependencies]
+kompoz-foundation = { path = "../kompoz-foundation" }
+kompoz-gpu = { path = "../kompoz-gpu" }
+# (the headless platform the app runs on)
+kompoz-platform = { path = "../kompoz-platform" }
+
+# The tray icon in an app on the headless platform (a GPU device: its icon drawn by the app's renderer): its menu and
+# notifications reaching the recording backend, its clicks its callbacks, a panel opened at a click.
+[[test]]
+name = "headless"
+harness = false
+
+# The tray's icons, their menu and notifications on a D-Bus of the test's own (Linux; skipped without dbus-daemon
+# unless KOMPOZ_DBUS_REQUIRED=1).
+[[test]]
+name = "tray_bus"
+harness = false

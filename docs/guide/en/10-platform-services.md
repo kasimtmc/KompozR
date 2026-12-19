@@ -174,8 +174,9 @@ A test that answered file dialogs through `rule.host().set_callbacks(…)` gives
 Since stage 20 the system services are KompozR libraries too, each carrying its platforms' parts: `kompoz-secrets`
 (the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
 `kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
-camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other) and
-`kompoz-notifications` (the app's notifications and long jobs, below). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
+`kompoz-notifications` (the app's notifications and long jobs, below) and `kompoz-tray` (the desktops' tray icons,
+`Tray` and `rememberTrayState`, with their notifications). The umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
 `kompoz::ui::haptics` stay); an app on the crates links those it added:
 
 ```rust
@@ -186,7 +187,16 @@ On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kom
 `:kompoz-notifications`, …), which declares its own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`,
 `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
 them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
-`set_authentication_backend`, `set_notifications_backend`, …).
+`set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+
+The tray has no Android or web side: there `isTraySupported()` is `false` and a `Tray` shows nothing. Its backends are
+the library's own (the StatusNotifierItem and its watcher on Linux, the notification area on Windows, the status bar's
+items on macOS); on the headless platform it records what it was given (`kompoz::tray::RecordingTray`), and
+`kompoz::tray::trays()` lists the tray icons composed. What it takes from the core is documented in
+`kompoz_platform::backend`: an icon drawn into pixels (`paint_image`), a menu's items as the platforms show them
+(`menu_item`, and on Linux the dbusmenu the window menus share), the popup menu on Windows, the menu items and
+screen's height on macOS; a tray icon keeps the app running without a window through kompoz-ui's
+`WindowRegistry::hold_keep_alive`. The window menus exported over D-Bus for the global menu stay the core's.
 
 The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
 long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
@@ -196,8 +206,9 @@ the dark theme and the accent colour are), and picture-in-picture (a window of t
 Android). What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
 and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
 (`set_permission_provider`: the camera's, the notifications'), on Windows the platform's helper window, whose messages a
-library hooks, and on macOS the Notification Center (`backend::macos`: one delegate for the process, shared with the
-tray icons' notifications, which are still the core's). On Android a library's Kotlin hears the intents that open the
+library hooks (and its popup menu: a tray icon's), and on macOS what the Notification Center and the status bar's items
+need (`backend::macos`: the app's bundle, an image of several sizes, a menu's item; the Notification Center itself, one
+delegate for the process that the tray icons' notifications share, is `kompoz-notifications`'). On Android a library's Kotlin hears the intents that open the
 app through `KompozRuntime.addOpenedHandler` (a notification clicked).
 
 ## A single instance

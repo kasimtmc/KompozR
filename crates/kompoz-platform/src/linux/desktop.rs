@@ -3,8 +3,9 @@
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
 //! the system's text size (the settings portal: [`portal`](super::portal)), the wallpaper's colors
-//! ([`wallpaper`](super::wallpaper)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the app's tray icons and
-//! the desktop's notifications, the windows' menu bars on a global menu ([`status_notifier`](super::status_notifier));
+//! ([`wallpaper`](super::wallpaper)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the windows' menu bars
+//! on a global menu ([`global_menu`](super::global_menu)); (stage 20 WP4c: the tray icons are the KompozR library
+//! kompoz-tray's)
 //! the screen saver held off over D-Bus,
 //! a microphone and a camera ([`media`](super::media)).
 //!
@@ -40,17 +41,17 @@
 
 use super::atspi::{AtspiBridge, AtspiOptions, Window as AtspiWindow};
 use super::dbus::Connection;
+use super::global_menu::GlobalMenu;
 use super::media::MediaDevices;
 use super::portal::{DesktopSettings, PortalOptions, Settings};
-use super::status_notifier::StatusNotifier;
 use super::wallpaper::{WallpaperColors, WallpaperOptions};
-use crate::app::{Event, MenuBarShown, TitleBar, TrayIcon, TrayMenuItem, WindowButton};
+use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowButton};
 use crate::system::log;
 use kompoz_graphics::Rect;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_ui::KompozHost;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::window::{Notification, WindowId};
+use kompoz_ui::window::WindowId;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,8 +88,9 @@ pub struct DesktopOptions {
     pub portal: PortalOptions,
     pub atspi: AtspiOptions,
     pub wallpaper: WallpaperOptions,
-    /// The session bus the tray icons and notifications go to (none: none shown).
-    pub tray: Option<String>,
+    /// The session bus the windows' menu bars go to where the desktop has a global menu (none: drawn in the
+    /// windows).
+    pub global_menu: Option<String>,
 }
 
 impl DesktopOptions {
@@ -98,7 +100,7 @@ impl DesktopOptions {
             portal: PortalOptions::from_env(),
             atspi: AtspiOptions::from_env(),
             wallpaper: WallpaperOptions::from_env(),
-            tray: super::dbus::session_bus_address(),
+            global_menu: super::dbus::session_bus_address(),
         }
     }
 }
@@ -109,7 +111,7 @@ struct Told {
     settings: AtomicBool,
     wallpaper: AtomicBool,
     accessibility: AtomicBool,
-    tray: AtomicBool,
+    menus: AtomicBool,
 }
 
 /// A window's tree as the screen readers were last given it: whether the window has the focus, whether its tree
@@ -137,7 +139,7 @@ pub struct DesktopServices {
     a11y: Option<AtspiBridge>,
     /// Each window's tree as the screen readers were last given it.
     a11y_windows: HashMap<WindowId, A11yWindow>,
-    tray: Option<StatusNotifier>,
+    global_menu: Option<GlobalMenu>,
     /// The session bus connection holding the screen saver off (closing it lets it go).
     screen_saver: Option<Connection>,
     media: MediaDevices,
@@ -159,7 +161,7 @@ impl DesktopServices {
             wallpaper: None,
             a11y: None,
             a11y_windows: HashMap::new(),
-            tray: None,
+            global_menu: None,
             screen_saver: None,
             media: MediaDevices::default(),
         }
@@ -183,13 +185,13 @@ impl DesktopServices {
         self.settings = Some(DesktopSettings::new(notify(|t| &t.settings), options.portal));
         self.wallpaper = Some(WallpaperColors::new(self.dark_theme(), notify(|t| &t.wallpaper), options.wallpaper));
         self.a11y = Some(AtspiBridge::new(title, notify(|t| &t.accessibility), options.atspi));
-        self.tray = Some(StatusNotifier::new(title, notify(|t| &t.tray), options.tray));
+        self.global_menu = Some(GlobalMenu::new(notify(|t| &t.menus), options.global_menu));
     }
 
     /// What they told since, as events for the app core: AccentChanged when the accent color changed,
     /// MetricsChanged when the light or dark preference, the window buttons or the text size did, WallpaperChanged,
     /// AccessibilityRequest (an assistive technology's requests, or its wish for the tree), what the user did with
-    /// the tray icons (TrayAction, TrayMenuItem).
+    /// the windows' menus on a global menu (MenuBarItem) and the global menu coming or going (MenuBarHostChanged).
     pub fn take_events(&mut self) -> Vec<Event> {
         let mut events = Vec::new();
         if self.told.settings.swap(false, Ordering::SeqCst)
@@ -213,24 +215,12 @@ impl DesktopServices {
         if self.told.accessibility.swap(false, Ordering::SeqCst) {
             events.push(Event::AccessibilityRequest);
         }
-        if self.told.tray.swap(false, Ordering::SeqCst)
-            && let Some(tray) = &self.tray
+        if self.told.menus.swap(false, Ordering::SeqCst)
+            && let Some(menus) = &self.global_menu
         {
-            events.extend(tray.take_actions());
+            events.extend(menus.take_actions());
         }
         events
-    }
-
-    /// `Platform::tray_supported`: a StatusNotifierWatcher on the session bus (a tray shows the icons).
-    pub fn tray_supported(&self) -> bool {
-        self.tray.as_ref().is_some_and(StatusNotifier::available)
-    }
-
-    /// `Platform::sync_trays`: the app's tray icons as they are now.
-    pub fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        if let Some(tray) = &self.tray {
-            tray.sync(trays);
-        }
     }
 
     /// `Platform::set_menu_bar` for window `window`: its menus exported to the desktop's global menu where there
@@ -245,28 +235,21 @@ impl DesktopServices {
         xid: Option<u32>,
         can_export: bool,
     ) -> MenuBarShown {
-        let Some(tray) = &self.tray else { return MenuBarShown::Drawn };
+        let Some(global) = &self.global_menu else { return MenuBarShown::Drawn };
         let in_window = std::env::var("KOMPOZ_MENU_BAR").is_ok_and(|v| v.trim() == "window");
-        if menus.is_none() || in_window || !can_export || !tray.global_menu() {
-            tray.set_window_menu(window.0, None, None);
+        if menus.is_none() || in_window || !can_export || !global.global_menu() {
+            global.set_window_menu(window.0, None, None);
             return MenuBarShown::Drawn;
         }
-        tray.set_window_menu(window.0, menus, xid);
+        global.set_window_menu(window.0, menus, xid);
         MenuBarShown::Exported
     }
 
     /// Where window `window`'s menus are published on the session bus: the connection's name and the object's path
     /// (what KDE's appmenu protocol tells the compositor); none before the bus is connected.
     pub fn window_menu_address(&self, window: WindowId) -> Option<(String, String)> {
-        let name = self.tray.as_ref()?.bus_name()?;
-        Some((name, super::status_notifier::window_menu_path(window.0)))
-    }
-
-    /// `Platform::send_notification`: a notification of the desktop's, for tray icon `tray`.
-    pub fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        if let Some(t) = &self.tray {
-            t.notify(tray, notification);
-        }
+        let name = self.global_menu.as_ref()?.bus_name()?;
+        Some((name, super::global_menu::window_menu_path(window.0)))
     }
 
     /// The desktop's accent color, as the app was last told it.
@@ -418,7 +401,7 @@ impl DesktopServices {
     /// still being worked out told to stop and not waited for (it wakes nothing).
     pub fn stop(&mut self) {
         self.keep_screen_on(false, "");
-        self.tray = None;
+        self.global_menu = None;
         self.a11y = None;
         self.wallpaper = None;
         self.settings = None;

@@ -254,7 +254,6 @@ item	Cut	Cut	Constant	input::key	Key		None	Key
 item	CutText	CutText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	CutText	CutText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	D	D	Constant	input::key	Key		None	Key	
-item	DEFAULT_CHANNEL_ID	DEFAULT_CHANNEL_ID	Value	notifications			None	&str	REACHABLE
 item	DEFAULT_LINES	DEFAULT_LINES	Constant	platform	WheelScrollAmount		None	f32	REACHABLE
 item	DENSITY_DEFAULT	DENSITY_DEFAULT	Constant	configuration	DisplayMetrics		None	i32	REACHABLE
 item	DENSITY_DPI_UNDEFINED	DENSITY_DPI_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
@@ -350,7 +349,6 @@ item	Envelope	Envelope	Constant	input::key	Key		None	Key
 item	Equals	Equals	Constant	input::key	Key		None	Key	
 item	Eraser	Eraser	Variant	input::pointer	PointerType		None	PointerType	
 item	Error	Error	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<String>	
-item	Error	Error	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Escape	Escape	Constant	input::key	Key		None	Key	
 item	Exit	Exit	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Exit	Exit	Variant	input::pointer	PointerEventType		None	PointerEventType	
@@ -480,7 +478,6 @@ item	Indeterminate	Indeterminate	Variant	state	ToggleableState		None	ToggleableS
 item	IndexForKey	IndexForKey	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<IndexForKey>	
 item	IndirectPointerInput	IndirectPointerInput	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Info	Info	Constant	input::key	Key		None	Key	
-item	Info	Info	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Initial	Initial	Variant	input::pointer	PointerEventPass		None	PointerEventPass	
 item	InputText	InputText	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<AnnotatedString>	
 item	InputTextSuggestionState	InputTextSuggestionState	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<InputTextSuggestionState>	
@@ -714,28 +711,12 @@ item	None	None	Variant	media_query	PointerPrecision		None	PointerPrecision	REACH
 item	None	None	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	None	None	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataType	
-item	None	None	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	NotDetermined	NotDetermined	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	NotFound	NotFound	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	PathBuf	none		0
 item	Notification	Notification	Constant	input::key	Key		None	Key	
-item	Notification	Notification	Function	window::tray			None	Notification	NAMED|REACHABLE
-param	title	title	impl Into<String>	none		0
-param	message	message	impl Into<String>	none		0
-param	type	type	NotificationType	rust	NotificationType::None	0
-param	actions	actions	Vec<NotificationAction>	rust	Vec::new()	0
-param	progress	progress	Option<NotificationProgress>	rust	None	0
-param	channel_id	channelId	String	rust	String::new()	0
-param	ongoing	ongoing	bool	rust	false	0
-item	NotificationAction	NotificationAction	Function	notifications			None	NotificationAction	NAMED|REACHABLE
-param	id	id	impl Into<String>	none		0
-param	title	title	impl Into<String>	none		0
-item	NotificationProgress	NotificationProgress	Function	notifications			None	NotificationProgress	NAMED|REACHABLE
-param	progress	progress	i32	none		0
-param	max	max	i32	rust	100	0
-param	indeterminate	indeterminate	bool	rust	false	0
 item	NumLock	NumLock	Constant	input::key	Key		None	Key	
 item	NumLock	NumLock	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	NumPad0	NumPad0	Constant	input::key	Key		None	Key	
@@ -1127,16 +1108,6 @@ item	TranslateX	TranslateX	Variant	draw::vector	VectorProperty		None	VectorPrope
 item	TranslateY	TranslateY	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	Traversable	Traversable	Constant	modifier::node	NodeKind		None	NodeKind	
 item	TraversalIndex	TraversalIndex	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<f32>	
-item	Tray	Tray	Function	window::tray			None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
-param	icon	icon	Rc<dyn Painter>	none		0
-param	state	state	TrayState	rust	remember_tray_state()	0
-param	tooltip	tooltip	Option<String>	rust	None	0
-param	on_action	onAction	impl TrayAction<M> + 'static	rust	NoTrayAction	0	Fn	1	Option<IntOffset>	()		0	0
-param	action_on_single_click	actionOnSingleClick	bool	rust	false	0
-param	menu	menu	impl Fn(&MenuScope) + 'static	rust	| _: &MenuScope | { }	0	Fn	1	&MenuScope	()	MenuScope	0	0
-item	TrayAction	TrayAction	FunInterface	window::tray			None	TrayAction	REACHABLE
-param	block	block	impl TrayAction	none		0	Fn	1	Option<IntOffset>	()		0	0
-item	TrayState	TrayState	Function	window::tray			None	TrayState	REACHABLE
 item	TrimPathEnd	TrimPathEnd	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	TrimPathOffset	TrimPathOffset	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	TrimPathStart	TrimPathStart	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
@@ -1226,7 +1197,6 @@ item	WRITE_CONTACTS	WRITE_CONTACTS	Constant	permissions	ManifestPermission		None
 item	WRITE_EXTERNAL_STORAGE	WRITE_EXTERNAL_STORAGE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	Wait	Wait	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	WakeUp	WakeUp	Constant	input::key	Key		None	Key	
-item	Warning	Warning	Variant	window::tray	NotificationType		None	NotificationType	REACHABLE
 item	Waterfall	Waterfall	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	Wayland	Wayland	Variant	platform	NativeLayerHandle		None	NativeLayerHandle	REACHABLE
 param	display	display	usize	none		0
@@ -1306,9 +1276,6 @@ item	accessibilityTree	accessibility_tree	Method	semantics::accessibility	Semant
 item	accessibilityWithMergePolicy	accessibility_with_merge_policy	Function	semantics::configuration	SemanticsPropertyKey		None	Self	CONST
 param	name	name	&'static str	none		0
 param	merge_policy	mergePolicy	fn(Option<T>, T) -> Option<T>	none		0	Fn	2	Option<T>	T	Option<T>		0	0
-item	action	action	Method	window::tray	TrayRequest		Ref	()	REACHABLE
-param	at	at	Option<IntOffset>	none		0
-item	actionOnSingleClick	action_on_single_click	Method	window::tray	TrayRequest		Ref	bool	REACHABLE
 item	activationToken	activation_token	Property	single_instance	SecondInstance		Ref	Option<String>	REACHABLE
 item	activeFocus	active_focus	Method	host	KompozHost		Ref	Rc<FocusOwner>	REACHABLE
 item	addDataPoint	add_data_point	Method	input::velocity	VelocityTracker1D		RefMut	()	
@@ -1784,10 +1751,6 @@ item	copy	copy	Method	semantics::configuration	SemanticsConfiguration		Ref	Seman
 item	copy	copy	Method	unit	Velocity		Value	Velocity	REACHABLE
 param	x	x	Option<f32>	none		0
 param	y	y	Option<f32>	none		0
-item	copy	copy	Method	window::tray	Notification		Ref	Notification	REACHABLE
-param	title	title	Option<String>	none		0
-param	message	message	Option<String>	none		0
-param	type	type	Option<NotificationType>	none		0
 item	copyText	copy_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
@@ -2568,7 +2531,6 @@ param	f	f	impl FnMut(&'static str, String)	none		0	FnMut	2	&'static str	String	(
 item	forLanguage	for_language	Function	strings	Strings		None	Strings	REACHABLE
 param	language	language	&str	none		0
 item	forceRemeasure	force_remeasure	Method	node::layout_node	LayoutNode		Ref	()	
-item	fraction	fraction	Method	notifications	NotificationProgress		Ref	Option<f32>	REACHABLE
 item	fractionVisibleIn	fraction_visible_in	Method	spatial	RelativeLayoutBounds		Ref	f32	REACHABLE
 param	viewport	viewport	&RelativeLayoutBounds	none		0
 item	fractionVisibleInRect	fraction_visible_in_rect	Method	spatial	RelativeLayoutBounds		Ref	f32	REACHABLE
@@ -2750,6 +2712,8 @@ item	highlightCharsIn	highlight_chars_in	Method	text_input	TextInputService		Ref
 param	highlight_type	highlightType	TextHighlightType	none		0
 param	range	range	TextRange	none		0
 item	historical	historical	Method	input::pointer	PointerInputChange		Ref	&[HistoricalChange]	
+item	holdKeepAlive	hold_keep_alive	Method	window::application	WindowRegistry		Ref	()	REACHABLE
+param	holder	holder	u64	none		0
 item	holds	holds	Method	modifier::node	DelegatableNode		Ref	bool	
 param	node	node	&T	none		0
 item	horizontal	horizontal	Function	alignment	BiasAbsoluteAlignment		None	HorizontalAlignment	CONST|REACHABLE
@@ -2758,14 +2722,11 @@ item	horizontal	horizontal	Function	alignment	BiasAlignment		None	HorizontalAlig
 param	bias	bias	f32	none		0
 item	htmlText	html_text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	icon	icon	Method	input::hover_icon	HoverIconModifierNode		Ref	PointerIcon	
-item	icon	icon	Method	window::tray	TrayRequest		Ref	Rc<dyn Painter>	REACHABLE
 item	id	id	Property	input::pointer	PointerInputChange		Ref	PointerId	
 item	id	id	Method	node::layout_node	LayoutNode		Ref	u64	
-item	id	id	Property	notifications	NotificationAction		Ref	String	REACHABLE
 item	id	id	Method	semantics::node	SemanticsNode		Ref	u64	
 item	id	id	Method	window::application	KompozWindow		Ref	Option<WindowId>	REACHABLE
 item	id	id	Method	window::application	WindowRequest		Ref	WindowId	REACHABLE
-item	id	id	Method	window::tray	TrayRequest		Ref	u64	REACHABLE
 item	idle	idle	Method	host	KompozHost		Ref	()	REACHABLE
 param	budget_nanos	budgetNanos	i64	none		0
 item	idleWorkQueue	idle_work_queue	Method	host	KompozHost		Ref	IdleWorkQueue	REACHABLE
@@ -2793,7 +2754,6 @@ item	imeControlling	ime_controlling	Method	host	KompozHost		Ref	bool	REACHABLE
 item	inAppDragStarted	in_app_drag_started	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	drag	drag	&crate::draganddrop::PlatformDragAndDrop	none		0
 item	includeSelfInTraversal	include_self_in_traversal	Method	modifier::node	NodeKind		Value	bool	CONST
-item	indeterminate	indeterminate	Property	notifications	NotificationProgress		Ref	bool	REACHABLE
 item	index	index	Method	input::pointer	PointerButton		Value	u32	CONST
 item	indexForKey	index_for_key	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	mapping	mapping	impl Fn(&dyn Any) -> i32 + 'static	none		0	Fn	1	&dyn Any	i32		0	0
@@ -2869,7 +2829,6 @@ item	interceptStartInputMethod	intercept_start_input_method	Method	platform_text
 param	request	request	PlatformTextInputMethodRequest	none		0
 param	next_handler	nextHandler	PlatformTextInputSession	none		0
 item	interrupted	interrupted	Method	permissions	PermissionAnswer		Value	()	REACHABLE
-item	intoAction	into_action	Method	window::tray		TrayAction	Value	Rc<dyn Fn(Option<IntOffset>)>	REACHABLE
 item	intrinsicSize	intrinsic_size	Method	draw::painter		Painter	Ref	Size	REACHABLE
 item	introducesMotionFrameOfReference	introduces_motion_frame_of_reference	Method	layout::coordinates	LayoutCoordinates		Ref	bool	
 item	invalidate	invalidate	Method	display_list	DisplayList		RefMut	()	REACHABLE
@@ -3022,7 +2981,6 @@ item	isSymPressed	is_sym_pressed	Method	input::pointer	PointerKeyboardModifiers	
 item	isSystemInDarkTheme	is_system_in_dark_theme	Function	platform			None	bool	REACHABLE
 item	isTertiaryPressed	is_tertiary_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isTransparent	is_transparent	Method	semantics::node	SemanticsNode		Ref	bool	
-item	isTraySupported	is_tray_supported	Function	window::application			None	bool	REACHABLE
 item	isVisible	is_visible	Method	platform	SystemInsets		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	isVisible	is_visible	Method	platform	SystemInsetsHolder		Ref	bool	REACHABLE
@@ -3041,6 +2999,7 @@ param	size	size	IntSize	none		0
 param	at	at	IntOffset	none		0
 item	keepScreenOn	keep_screen_on	Method	host	KompozHost		Ref	bool	REACHABLE
 item	keepScreenOn	keep_screen_on	Method	platform	Modifier		Value	Modifier	REACHABLE
+item	keepsAlive	keeps_alive	Method	window::application	WindowRegistry		Ref	bool	REACHABLE
 item	keptNodes	kept_nodes	Method	display_list	DisplayList		Ref	usize	REACHABLE
 item	key	key	Property	input::key	KeyEvent		Ref	Key	
 item	keyDown	key_down	Method	host	KompozHost		Ref	bool	REACHABLE
@@ -3198,7 +3157,6 @@ item	materialized	materialized	Method	clipboard	ClipEntry		Ref	ClipEntry	REACHAB
 item	materialized	materialized	Method	clipboard	ClipItem		Ref	ClipItem	REACHABLE
 item	matrix	matrix	Method	layout::layer	GraphicsLayerScope		Ref	Matrix	
 item	max	max	Method	graphics_context	CornerRadii		Value	f32	REACHABLE
-item	max	max	Property	notifications	NotificationProgress		Ref	i32	REACHABLE
 item	maxApproachIntrinsicHeight	max_approach_intrinsic_height	Method	layout::lookahead		ApproachLayoutModifierNode	RefMut	i32	
 param	scope	scope	&ApproachIntrinsicMeasureScope	none		0
 param	measurable	measurable	&dyn IntrinsicMeasurable	none		0
@@ -3266,7 +3224,6 @@ item	measurementConstraints	measurement_constraints	Method	layout::measure	Place
 item	mediaInfo	media_info	Method	host	KompozHost		Ref	MediaInfo	REACHABLE
 item	mediaQuery	media_query	Function	media_query			None	T	REACHABLE
 param	query	query	impl FnOnce(&UiMediaScope) -> T	none		0	FnOnce	1	&UiMediaScope	T	UiMediaScope	0	0
-item	menu	menu	Method	window::tray	TrayRequest		Ref	Vec<MenuItem>	REACHABLE
 item	menuBar	menu_bar	Method	window::application	WindowRequest		Ref	Option<Rc<Vec<MenuItem>>>	REACHABLE
 item	menuBarKey	menu_bar_key	Method	window::application	WindowRequest		Ref	bool	REACHABLE
 param	event	event	&KeyEvent	none		0
@@ -3284,7 +3241,6 @@ param	child_value	childValue	T	none		0
 item	mergeChild	merge_child	Method	semantics::configuration	SemanticsConfiguration		RefMut	()	
 param	child	child	&SemanticsConfiguration	none		0
 item	mergingEnabled	merging_enabled	Method	semantics::node	SemanticsNode		Ref	bool	
-item	messageWithProgress	message_with_progress	Method	window::tray	Notification		Ref	String	REACHABLE
 item	mimeTypeCount	mime_type_count	Method	clipboard	ClipMetadata		Ref	usize	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipMetadata		Ref	&[String]	REACHABLE
@@ -3593,11 +3549,6 @@ param	state	state	WindowState	none		0
 param	supported	supported	bool	none		0
 item	new	new	Function	window::menu	MenuBarScope		None	MenuBarScope	REACHABLE
 item	new	new	Function	window::menu	MenuScope		None	MenuScope	REACHABLE
-item	new	new	Function	window::tray	Notification		None	Notification	REACHABLE
-param	title	title	impl Into<String>	none		0
-param	message	message	impl Into<String>	none		0
-param	type	type	NotificationType	none		0
-item	new	new	Function	window::tray	TrayState		None	TrayState	REACHABLE
 item	newHorizontal	new_horizontal	Function	layout::alignment_line	AlignmentLine		None	AlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
@@ -3949,7 +3900,6 @@ param	kind	kind	InsetsKind	none		0
 item	pending	pending	Method	platform	DeepLinks		Ref	Option<String>	REACHABLE
 item	pendingDraws	pending_draws	Function	draw::bitmap			None	Vec<Arc<Picture>>	
 param	bitmap	bitmap	&ImageBitmap	none		0
-item	percent	percent	Method	notifications	NotificationProgress		Ref	Option<i32>	REACHABLE
 item	performAutofill	perform_autofill	Method	host	KompozHost		Ref	bool	REACHABLE
 param	id	id	u64	none		0
 param	data	data	crate::semantics::FillableData	none		0
@@ -4122,7 +4072,6 @@ item	previousUptimeMillis	previous_uptime_millis	Property	input::pointer	Pointer
 item	primaryClipChanged	primary_clip_changed	Function	clipboard_watch			None	()	REACHABLE
 item	processInvalidations	process_invalidations	Method	focus::owner	FocusOwner		Ref	()	
 item	progress	progress	Property	back	BackEventCompat		Ref	f32	REACHABLE
-item	progress	progress	Property	notifications	NotificationProgress		Ref	i32	REACHABLE
 item	properties	properties	Method	draw::graphics_layer	GraphicsLayer		Ref	GraphicsLayerProperties	
 item	properties	properties	Method	window::application	WindowRequest		Ref	WindowProperties	REACHABLE
 item	providedAlignmentLines	provided_alignment_lines	Method	layout::coordinates	LayoutCoordinates		Ref	Vec<AlignmentLine>	
@@ -4257,6 +4206,8 @@ item	release	release	Method	draw::bitmap		BitmapRenderer	Ref	()
 item	release	release	Method	draw::graphics_layer	GraphicsLayer		Ref	()	
 item	release	release	Method	layout::pinnable	PinnedHandle		Ref	()	
 item	releaseFocus	release_focus	Method	focus::owner	FocusOwner		Ref	()	
+item	releaseKeepAlive	release_keep_alive	Method	window::application	WindowRegistry		Ref	()	REACHABLE
+param	holder	holder	u64	none		0
 item	remeasureSync	remeasure_sync	Method	modifier::node	NodeCx		Ref	()	
 item	remeasureSync	remeasure_sync	Method	modifier::node	NodeHandle		Ref	()	
 item	rememberComponentRectPositionProvider	remember_component_rect_position_provider	Function	window::desktop_popup			None	Rc<dyn PopupPositionProvider>	KOMPOZABLE|NAMED
@@ -4271,10 +4222,6 @@ item	rememberGraphicsLayer	remember_graphics_layer	Function	draw::graphics_layer
 item	rememberMultiplePermissionsState	remember_multiple_permissions_state	Function	permissions			None	MultiplePermissionsState	KOMPOZABLE|NAMED|REACHABLE
 param	permissions	permissions	Vec<String>	none		0
 param	on_permissions_result	onPermissionsResult	impl Fn(KtMap<String, bool>) + 'static	rust	| _ | { }	0	Fn	1	KtMap<String, bool>	()		0	0
-item	rememberNotification	remember_notification	Function	window::tray			None	Notification	KOMPOZABLE|NAMED|REACHABLE
-param	title	title	String	none		0
-param	message	message	String	none		0
-param	type	type	NotificationType	rust	NotificationType::None	0
 item	rememberPermissionState	remember_permission_state	Function	permissions			None	PermissionState	KOMPOZABLE|NAMED|REACHABLE
 param	permission	permission	String	none		0
 param	on_permission_result	onPermissionResult	impl Fn(bool) + 'static	rust	| _ | { }	0	Fn	1	bool	()		0	0
@@ -4285,7 +4232,6 @@ param	alignment	alignment	Alignment	rust	Alignment::BottomEnd	0
 param	window_margin	windowMargin	Dp	rust	Dp(4.0)	0
 item	rememberTextMeasurer	remember_text_measurer	Function	text			None	Rc<TextMeasurer>	KOMPOZABLE|NAMED|REACHABLE
 param	cache_size	cacheSize	usize	rust	DefaultCacheSize	0
-item	rememberTrayState	remember_tray_state	Function	window::tray			None	TrayState	KOMPOZABLE|REACHABLE
 item	rememberVectorPainter	remember_vector_painter	Function	draw::painter			None	VectorPainter	KOMPOZABLE|REACHABLE
 param	image	image	ImageVector	none		0
 item	rememberVectorPainter	remember_vector_painter_content	Function	draw::vector			None	VectorPainter	KOMPOZABLE|NAMED|REACHABLE
@@ -4641,8 +4587,6 @@ item	sendIndirectPointerEvent	send_indirect_pointer_event	Method	host	KompozHost
 param	event	event	&IndirectPointerEvent	none		0
 item	sendKeyEvent	send_key_event	Method	host	KompozHost		Ref	bool	REACHABLE
 param	event	event	KeyEvent	none		0
-item	sendNotification	send_notification	Method	window::tray	TrayState		Ref	()	REACHABLE
-param	notification	notification	Notification	none		0
 item	sensitiveContent	sensitive_content	Method	host	KompozHost		Ref	bool	REACHABLE
 item	sensitiveContent	sensitive_content	Method	platform	Modifier		Value	Modifier	REACHABLE
 param	is_content_sensitive	isContentSensitive	bool	none		0
@@ -5226,8 +5170,6 @@ item	takeLayoutCheckMismatches	take_layout_check_mismatches	Method	host	KompozHo
 item	takeLog	take_log	Method	permissions	FakePermissions		Ref	Vec<String>	REACHABLE
 item	takeMenus	take_menus	Method	window::menu	MenuBarScope		Ref	Vec<MenuItem>	REACHABLE
 item	takeMoves	take_moves	Method	window::application	WindowRequest		Ref	Vec<Offset>	REACHABLE
-item	takeNotifications	take_notifications	Method	window::tray	TrayRequest		Ref	Vec<Notification>	REACHABLE
-item	takeNotifications	take_notifications	Method	window::tray	TrayState		Ref	Vec<Notification>	REACHABLE
 item	takeSemanticsChanged	take_semantics_changed	Method	host	KompozHost		Ref	bool	REACHABLE
 item	tappableElement	tappable_element	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 item	testTag	test_tag	Method	semantics::modifier	Modifier		Value	Modifier	
@@ -5235,7 +5177,6 @@ param	tag	tag	impl Into<String>	none		0
 item	text	text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	text	text	Method	draganddrop	DragAndDropEvent		Ref	String	REACHABLE
 item	text	text	Method	draganddrop	DragAndDropTransferData		Ref	String	REACHABLE
-item	text	text	Method	notifications	NotificationProgress		Ref	String	REACHABLE
 item	text	text	Method	platform_text_input		TextEditorState	Ref	String	REACHABLE
 item	textEntryKey	text_entry_key	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 item	textInput	text_input	Method	host	KompozHost		Ref	bool	REACHABLE
@@ -5256,7 +5197,6 @@ item	then	then	Method	modifier	Modifier		Value	Modifier	REACHABLE
 param	other	other	Modifier	none		0
 item	thenElement	then_element	Method	modifier	Modifier		Value	Modifier	REACHABLE
 param	element	element	impl ModifierNodeElement	none		0
-item	title	title	Property	notifications	NotificationAction		Ref	String	REACHABLE
 item	title	title	Method	window::application	KompozWindow		Ref	String	REACHABLE
 item	title	title	Method	window::application	WindowRequest		Ref	String	REACHABLE
 item	toEditingBuffer	to_editing_buffer	Method	text_input	TextEditState		Ref	EditingBuffer	REACHABLE
@@ -5272,7 +5212,6 @@ param	coordinates	coordinates	&LayoutCoordinates	none		0
 item	toNavigationEvent	to_navigation_event	Method	back	BackEventCompat		Ref	NavigationEvent	REACHABLE
 item	toValue	to_value	Method	text_input	TextEditState		Ref	TextFieldValue	REACHABLE
 item	toggle	toggle	Method	window::fullscreen	WindowFullscreen		Ref	()	REACHABLE
-item	tooltip	tooltip	Method	window::tray	TrayRequest		Ref	Option<String>	REACHABLE
 item	topLeft	top_left	Method	draw::graphics_layer	GraphicsLayer		Ref	IntOffset	
 item	touchBoundsExpansion	touch_bounds_expansion	Method	input		PointerInputModifierNode	Ref	TouchBoundsExpansion	REACHABLE
 item	touchBoundsInRoot	touch_bounds_in_root	Method	semantics::node	SemanticsNode		Ref	Rect	
@@ -5332,8 +5271,6 @@ param	visit	visit	&mut dyn FnMut(&NodeCx) -> TraversalDecision	none		0	FnMut	1	&
 item	traverseKey	traverse_key	Method	modifier::node		TraversableNode	Ref	&dyn Any	
 item	traverseKeyEq	traverse_key_eq	Method	modifier::node		TraversableNode	Ref	bool	
 param	key	key	&dyn Any	none		0
-item	traySupported	tray_supported	Method	window::application		ApplicationControl	Ref	bool	REACHABLE
-item	trays	trays	Method	window::application	WindowRegistry		Ref	Vec<Rc<TrayRequest>>	REACHABLE
 item	trimToSize	trim_to_size	Method	layout::subcompose	SlotIdsSet		RefMut	()	
 param	max_slots_to_retain_for_reuse	maxSlotsToRetainForReuse	usize	none		0
 item	tryTake	try_take	Method	shell	ShellAnswerReader		Ref	Option<Result<(), ShellError>>	REACHABLE
@@ -5434,7 +5371,6 @@ item	vectorDrawnInto	vector_drawn_into	Function	draw::painter			None	Option<u64>
 param	bitmap	bitmap	&ImageBitmap	none		0
 item	version	version	Method	window::application	WindowRegistry		Ref	u64	REACHABLE
 item	version	version	Method	window::application	WindowRequest		Ref	u64	REACHABLE
-item	version	version	Method	window::tray	TrayRequest		Ref	u64	REACHABLE
 item	vertical	vertical	Function	alignment	BiasAlignment		None	VerticalAlignment	CONST|REACHABLE
 param	bias	bias	f32	none		0
 item	viewConfiguration	view_configuration	Method	input::suspending	AwaitPointerEventScope		Ref	ViewConfiguration	
@@ -5735,7 +5671,6 @@ deref	NestedScrollNode	TraversableNode
 deref	NoConfig	VectorConfig
 deref	NoOpSubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy
 deref	NoPlatform	PlatformCallbacks
-deref	NoTrayAction	TrayAction
 deref	NodeCoordinator	IntrinsicMeasurable
 deref	NodeCoordinator	Measurable
 deref	NodeCoordinator	PlaceTarget
@@ -5850,7 +5785,6 @@ deref	ZIndexNode	LayoutModifierNode
 deref	ZIndexNode	ModifierNode
 type	Manifest.permission	ManifestPermission
 type	Modifier.Node	ModifierNodeBase
-type	Notification.Type	NotificationType
 type	PermissionStatus	PermissionStatus
 type	UserDirectory	UserDirectory
 type	WindowFullscreen	WindowFullscreen
@@ -5866,7 +5800,6 @@ generics	ModifierLocal	1	T
 generics	NodeCell	1	N
 generics	PreviewParameterProvider	1	T
 generics	SemanticsPropertyKey	1	T
-generics	TrayAction	1	M
 fn-bounds	back		PredictiveBackHandler	1	Fut	Future<Output = ()>
 fn-bounds	modifier::node_base		attach_node_base	1	N	ModifierNodeBase + ModifierNode
 fn-bounds	input::suspending	PointerInputScope	await_pointer_event_scope	3	R		F	FnOnce(AwaitPointerEventScope) -> Fut	Fut	Future<Output = R>
@@ -6017,7 +5950,6 @@ package	Context
 package	CoreSemanticsModifierNode
 package	CornerRadii
 package	CustomAccessibilityAction
-package	DEFAULT_CHANNEL_ID
 package	DeepLinks
 package	DefaultAccessibilityManager
 package	DefaultAlpha
@@ -6234,15 +6166,11 @@ package	NestedScrollNode
 package	NestedScrollSource
 package	NoIntrinsicsMessage
 package	NoPlatform
-package	NoTrayAction
 package	NodeCoordinator
 package	NodeCx
 package	NodeHandle
 package	NodeKind
 package	NodeRecording
-package	Notification
-package	NotificationAction
-package	NotificationProgress
 package	ObserverModifierNode
 package	OnGloballyPositionedNode
 package	OnOcclusionsChangedNode
@@ -6400,10 +6328,6 @@ package	TouchBoundsExpansion
 package	TransformOrigin
 package	TraversableNode
 package	TraversalDecision
-package	Tray
-package	TrayAction
-package	TrayRequest
-package	TrayState
 package	TreeOptions
 package	UiMediaScope
 package	UnplacedAwareModifierNode
@@ -6448,8 +6372,6 @@ package	ZIndexNode
 package	accessibilityNodes
 package	accessibilityServices
 package	accessibilityTree
-package	action
-package	actionOnSingleClick
 package	activeFocus
 package	addDataPoint
 package	addGroup
@@ -6810,7 +6732,6 @@ package	fontScale
 package	fontWeightAdjustment
 package	forEachPrinted
 package	forceRemeasure
-package	fraction
 package	fractionVisibleIn
 package	fractionVisibleInRect
 package	fractionVisibleInWindow
@@ -6883,6 +6804,7 @@ package	hideTextToolbar
 package	highContrast
 package	highlightCharsIn
 package	historical
+package	holdKeepAlive
 package	holds
 package	horizontalScrollAxisRange
 package	htmlText
@@ -6918,7 +6840,6 @@ package	insets
 package	interceptOutOfBoundsChildEvents
 package	interceptStartInputMethod
 package	interrupted
-package	intoAction
 package	intrinsicSize
 package	introducesMotionFrameOfReference
 package	invalidate
@@ -7019,7 +6940,6 @@ package	isSystemInDarkTheme
 package	isTertiaryPressed
 package	isTransparent
 package	isTraversalGroup
-package	isTraySupported
 package	isVisible
 package	isWindowFocused
 package	itemAt
@@ -7030,6 +6950,7 @@ package	keepCheck
 package	keepInShownArea
 package	keepNodes
 package	keepScreenOn
+package	keepsAlive
 package	keptNodes
 package	keyDown
 package	keyLayer
@@ -7109,7 +7030,6 @@ package	measuredWidth
 package	measurementConstraints
 package	mediaInfo
 package	mediaQuery
-package	menu
 package	menuBar
 package	menuBarKey
 package	menuBarKeys
@@ -7119,7 +7039,6 @@ package	menuBarVersion
 package	merge
 package	mergeChild
 package	mergingEnabled
-package	messageWithProgress
 package	mimeTypeCount
 package	mimeTypes
 package	minApproachIntrinsicHeight
@@ -7264,7 +7183,6 @@ package	peekIgnoringVisibility
 package	peekInsets
 package	pending
 package	pendingDraws
-package	percent
 package	performAutofill
 package	performHapticFeedback
 package	performSemanticsAction
@@ -7377,16 +7295,15 @@ package	registerOnLayoutRectChanged
 package	relaidOutCount
 package	release
 package	releaseFocus
+package	releaseKeepAlive
 package	remeasureSync
 package	rememberComponentRectPositionProvider
 package	rememberCursorPositionProvider
 package	rememberGraphicsLayer
 package	rememberMultiplePermissionsState
-package	rememberNotification
 package	rememberPermissionState
 package	rememberPopupPositionProviderAtPosition
 package	rememberTextMeasurer
-package	rememberTrayState
 package	rememberVectorPainter
 package	rememberWindowState
 package	remove
@@ -7498,7 +7415,6 @@ package	semanticsWith
 package	sendEditCommands
 package	sendIndirectPointerEvent
 package	sendKeyEvent
-package	sendNotification
 package	sensitiveContent
 package	session
 package	sessionContentMimeTypes
@@ -7730,7 +7646,6 @@ package	takeLayoutCheckMismatches
 package	takeLog
 package	takeMenus
 package	takeMoves
-package	takeNotifications
 package	takeSemanticsChanged
 package	testTag
 package	text
@@ -7761,7 +7676,6 @@ package	toNavigationEvent
 package	toValue
 package	toggle
 package	toggleableState
-package	tooltip
 package	topLeft
 package	topResumedActivity
 package	touchBoundsExpansion
@@ -7781,8 +7695,6 @@ package	traverseChildren
 package	traverseDescendants
 package	traverseKey
 package	traverseKeyEq
-package	traySupported
-package	trays
 package	trimToSize
 package	tryTake
 package	typedCodePoint

@@ -63,7 +63,7 @@ use super::event_loop::{EventLoop, Waker};
 use super::sys;
 use super::xkb::{self, ComposeState, Keyboard, RepeatTimer};
 use crate::app::{
-    AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, Platform, TrayIcon, TrayImage,
+    AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, Platform, TrayImage,
     TrayMenuItem, WindowAction, WindowSpec,
 };
 use crate::system::{log, preferred_language};
@@ -75,7 +75,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{Notification, WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -1082,10 +1082,10 @@ impl WaylandPlatform {
             self.shared.tablet.borrow_mut().animate(sys::monotonic_now());
         }
         // What the desktop's services told meanwhile (they wake the loop): to all the windows (an assistive
-        // technology's requests: each window takes those for its own nodes), the tray's to the app's core.
+        // technology's requests: each window takes those for its own nodes), a menu bar's clicks to the app's core.
         for e in self.desktop.take_events() {
             let route = match e {
-                Event::TrayAction { .. } | Event::TrayMenuItem { .. } | Event::MenuBarItem { .. } => Route::App,
+                Event::MenuBarItem { .. } => Route::App,
                 _ => Route::All,
             };
             self.routed.push_back((route, e));
@@ -1839,18 +1839,6 @@ impl Platform for WaylandPlatform {
         }
         shown
     }
-
-    fn tray_supported(&self) -> bool {
-        self.desktop.tray_supported()
-    }
-
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        self.desktop.sync_trays(trays);
-    }
-
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        self.desktop.send_notification(tray, notification);
-    }
 }
 
 impl WaylandPlatform {
@@ -2053,15 +2041,6 @@ impl Platform for WaylandWindow {
     }
     fn window_placement(&self) -> Option<WindowPlacement> {
         self.on().window_placement()
-    }
-    fn tray_supported(&self) -> bool {
-        self.on().tray_supported()
-    }
-    fn sync_trays(&mut self, trays: &[TrayIcon]) {
-        self.on().sync_trays(trays);
-    }
-    fn send_notification(&mut self, tray: &TrayIcon, notification: &Notification) {
-        self.on().send_notification(tray, notification);
     }
     fn set_icon(&mut self, icon: Option<&TrayImage>) {
         self.on().set_icon(icon);

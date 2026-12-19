@@ -39,7 +39,7 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *layout*: `Layout`, `LookaheadScope`, `MultiMeasureLayout`, `SubcomposeLayout`
 - *platform_text_input*: `InterceptPlatformTextInput`
 - *single_instance*: `SecondInstanceHandler`
-- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Tray`, `Window`
+- *window*: `Dialog`, `FullscreenEffect`, `Popup`, `Window`
 
 **Modifiers**
 
@@ -58,7 +58,7 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
 - *text*: `rememberTextMeasurer`
-- *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberNotification`, `rememberPopupPositionProviderAtPosition`, `rememberTrayState`, `rememberWindowState`
+- *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberPopupPositionProviderAtPosition`, `rememberWindowState`
 
 ## foundation
 
@@ -649,6 +649,20 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 **Composables**
 
 - *(root)*: `NotificationActionHandler`
+
+**State and effects**
+
+- *data*: `rememberNotification`
+
+### kompoz-tray — KompozR's own
+
+**Composables**
+
+- *(root)*: `Tray`
+
+**State and effects**
+
+- *(root)*: `rememberTrayState`
 
 ---
 
