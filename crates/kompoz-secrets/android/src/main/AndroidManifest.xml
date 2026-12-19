@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's secret store (KompozSecrets): no component and no permission of its own (the Android Keystore and the
+     app's no-backup files need none). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

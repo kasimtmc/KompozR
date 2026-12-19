@@ -450,12 +450,14 @@ jobs:
         run: cargo clippy --workspace --all-targets --target aarch64-linux-android -- -A clippy::missing_const_for_thread_local
       - name: macOS (aarch64-apple-darwin)
         run: cargo clippy --workspace --all-targets --target aarch64-apple-darwin
-      # The other ABIs: the crates whose code differs by them (C's types, the platform's own modules).
+      # The other ABIs: the crates whose code differs by them (C's types, the platform's own modules; stage 20: the
+      # system services' libraries, which carry theirs).
       - name: Android (x86_64-linux-android) and macOS (x86_64-apple-darwin), the system-facing crates
         run: |
           for target in x86_64-linux-android x86_64-apple-darwin; do
-            cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform --target "$target" \
-              -- -A clippy::missing_const_for_thread_local
+            cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-secrets \
+              -p kompoz-folder-watch -p kompoz-storage-volumes -p kompoz-authentication -p kompoz-haptics \
+              -p kompoz-camera -p kompoz-single-instance --target "$target" -- -A clippy::missing_const_for_thread_local
           done
 
   # Android (stage 15 A0): clippy for both of the app's targets, strict; then the showcase's APK as an app builds it

@@ -598,6 +598,8 @@ dependencies = [
  "kompoz-animation",
  "kompoz-animation-graphics",
  "kompoz-audio-player",
+ "kompoz-authentication",
+ "kompoz-camera",
  "kompoz-chiptextfield",
  "kompoz-coil",
  "kompoz-colorpicker",
@@ -605,9 +607,11 @@ dependencies = [
  "kompoz-datatable",
  "kompoz-filekit",
  "kompoz-fluent",
+ "kompoz-folder-watch",
  "kompoz-foundation",
  "kompoz-gpu",
  "kompoz-graphics",
+ "kompoz-haptics",
  "kompoz-jewel",
  "kompoz-kotlin-macro",
  "kompoz-kotstep",
@@ -646,9 +650,12 @@ dependencies = [
  "kompoz-richtext",
  "kompoz-runtime",
  "kompoz-scaling",
+ "kompoz-secrets",
  "kompoz-shimmer",
+ "kompoz-single-instance",
  "kompoz-sonner",
  "kompoz-splitpane",
+ "kompoz-storage-volumes",
  "kompoz-test",
  "kompoz-text",
  "kompoz-ui",
@@ -701,6 +708,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-authentication"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-av1"
 version = "0.3.0"
 dependencies = [
@@ -717,6 +736,24 @@ dependencies = [
  "static_assertions",
  "strum",
  "zerocopy",
+]
+
+[[package]]
+name = "kompoz-camera"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]
@@ -822,6 +859,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-folder-watch"
+version = "0.3.0"
+dependencies = [
+ "dispatch2",
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "libc",
+ "objc2-foundation",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-foundation"
 version = "0.3.0"
 dependencies = [
@@ -866,6 +916,18 @@ dependencies = [
  "kompoz-cpus",
  "kompoz-runtime",
  "png",
+]
+
+[[package]]
+name = "kompoz-haptics"
+version = "0.3.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-ui",
+ "objc2-app-kit",
 ]
 
 [[package]]
@@ -1412,6 +1474,7 @@ dependencies = [
 name = "kompoz-qr"
 version = "0.3.0"
 dependencies = [
+ "kompoz-camera",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1516,6 +1579,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-secrets"
+version = "0.3.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "windows",
+]
+
+[[package]]
 name = "kompoz-shimmer"
 version = "0.3.0"
 dependencies = [
@@ -1524,6 +1596,16 @@ dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-single-instance"
+version = "0.3.0"
+dependencies = [
+ "kompoz-platform-sys",
+ "kompoz-ui",
+ "libc",
+ "windows",
 ]
 
 [[package]]
@@ -1552,6 +1634,20 @@ dependencies = [
  "kompoz-runtime",
  "kompoz-test",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-storage-volumes"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows",
 ]
 
 [[package]]

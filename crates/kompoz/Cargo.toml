@@ -99,6 +99,14 @@ kompoz-media-smoothstreaming = { path = "../kompoz-media-smoothstreaming" }
 # (stage 18: Media3's Transformer and its effects: editing and exporting video)
 kompoz-media-effect = { path = "../kompoz-media-effect" }
 kompoz-media-transformer = { path = "../kompoz-media-transformer" }
+# (stage 20 WP4: the system services, each a KompozR library: the secret store)
+kompoz-secrets = { path = "../kompoz-secrets" }
+kompoz-folder-watch = { path = "../kompoz-folder-watch" }
+kompoz-storage-volumes = { path = "../kompoz-storage-volumes" }
+kompoz-authentication = { path = "../kompoz-authentication" }
+kompoz-haptics = { path = "../kompoz-haptics" }
+kompoz-camera = { path = "../kompoz-camera" }
+kompoz-single-instance = { path = "../kompoz-single-instance" }
 # (stage 19: mpv in the window — libmpv loaded at run time — as an alternative to KompozR's own media engine)
 kompoz-mpv = { path = "../kompoz-mpv" }
 

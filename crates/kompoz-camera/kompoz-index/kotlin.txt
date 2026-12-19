@@ -1,0 +1,116 @@
+kompoz-kotlin-index 1
+# KompozR's API index for the Kotlin front end: kompoz_camera's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/kompoz-api-index/src/lib.rs.
+crate	kompoz_camera
+item	Back	Back	Variant		CameraFacing		None	CameraFacing	REACHABLE
+item	Denied	Denied	Variant		CameraPermission		None	CameraPermission	REACHABLE
+item	DeniedPermanently	DeniedPermanently	Variant		CameraPermission		None	CameraPermission	REACHABLE
+item	Disconnected	Disconnected	Variant		CameraError		None	CameraError	REACHABLE
+item	Error	Error	Variant		CameraEvent		None	CameraEvent	REACHABLE
+param	0	0	CameraError	none		0
+item	External	External	Variant		CameraFacing		None	CameraFacing	REACHABLE
+item	Failed	Failed	Variant		CameraError		None	CameraError	REACHABLE
+param	0	0	String	none		0
+item	Frame	Frame	Variant		CameraEvent		None	CameraEvent	REACHABLE
+param	0	0	CameraFrame	none		0
+item	Front	Front	Variant		CameraFacing		None	CameraFacing	REACHABLE
+item	Granted	Granted	Variant		CameraPermission		None	CameraPermission	REACHABLE
+item	InUse	InUse	Variant		CameraError		None	CameraError	REACHABLE
+item	LocalCamera	LocalCamera	Value				None	KompozitionLocal<Camera>	REACHABLE
+item	NotAvailable	NotAvailable	Variant		CameraError		None	CameraError	REACHABLE
+item	NotDetermined	NotDetermined	Variant		CameraPermission		None	CameraPermission	REACHABLE
+item	PermissionDenied	PermissionDenied	Variant		CameraError		None	CameraError	REACHABLE
+item	Unavailable	Unavailable	Variant		CameraPermission		None	CameraPermission	REACHABLE
+item	bgraToRgba	bgra_to_rgba	Function				None	()	REACHABLE
+param	pixels	pixels	&mut [u8]	none		0
+param	luminance	luminance	&mut [u8]	none		0
+item	camera	camera	Function	linux			None	Option<Rc<dyn PlatformCamera>>	
+item	camera	camera	Function	macos			None	Option<Rc<dyn PlatformCamera>>	
+item	camera	camera	Function	windows			None	Option<Rc<dyn PlatformCamera>>	
+item	cameraBackend	camera_backend	Function				None	Option<Rc<dyn PlatformCamera>>	REACHABLE
+item	cameraPermission	camera_permission	Function				None	CameraPermission	REACHABLE
+param	status	status	PermissionStatus	none		0
+item	cameraStatus	camera_status	Function				None	PermissionStatus	REACHABLE
+param	permission	permission	CameraPermission	none		0
+item	errorOf	error_of	Function	android			None	CameraError	
+param	code	code	i32	none		0
+param	message	message	String	none		0
+item	facingCode	facing_code	Function	android			None	i32	
+param	facing	facing	crate::CameraFacing	none		0
+item	isAvailable	is_available	Method		Camera		Ref	bool	REACHABLE
+item	isGranted	is_granted	Method		CameraPermission		Ref	bool	REACHABLE
+item	new	new	Function		CameraFeed		None	CameraFeed	REACHABLE
+param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
+item	openSettings	open_settings	Method			PlatformCamera	Ref	bool	REACHABLE
+item	openSettings	open_settings	Method		Camera		Ref	bool	REACHABLE
+item	permission	permission	Method			PlatformCamera	Ref	CameraPermission	REACHABLE
+item	permission	permission	Method		Camera		Ref	CameraPermission	REACHABLE
+item	requestPermission	request_permission	Method			PlatformCamera	Ref	()	REACHABLE
+param	done	done	Box<dyn FnOnce(CameraPermission)>	none		0	FnOnce	1	CameraPermission	()		0	0
+item	requestPermission	request_permission	Method		Camera		Ref	CameraPermission	REACHABLE|SUSPEND
+item	send	send	Method		CameraFeed		Ref	()	REACHABLE
+param	event	event	CameraEvent	none		0
+item	setCameraBackend	set_camera_backend	Function				None	()	REACHABLE
+param	backend	backend	Option<Rc<dyn PlatformCamera>>	none		0
+item	start	start	Method			PlatformCamera	Ref	Result<Box<dyn CameraSession>, CameraError>	REACHABLE
+param	request	request	&CameraRequest	none		0
+param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
+item	start	start	Method		Camera		Ref	Result<Box<dyn CameraSession>, CameraError>	REACHABLE
+param	request	request	&CameraRequest	none		0
+param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
+item	withBackend	with_backend	Function		Camera		None	Camera	REACHABLE
+param	backend	backend	Rc<dyn PlatformCamera>	none		0
+item	yuv420ToRgba	yuv420_to_rgba	Function				None	()	REACHABLE
+param	width	width	usize	none		0
+param	height	height	usize	none		0
+param	y	y	&[u8]	none		0
+param	y_stride	yStride	usize	none		0
+param	u	u	&[u8]	none		0
+param	v	v	&[u8]	none		0
+param	uv_stride	uvStride	usize	none		0
+param	pixel_stride	pixelStride	usize	none		0
+param	out	out	&mut [u8]	none		0
+item	yuyvToRgba	yuyv_to_rgba	Function				None	()	REACHABLE
+param	width	width	usize	none		0
+param	height	height	usize	none		0
+param	yuyv	yuyv	&[u8]	none		0
+param	stride	stride	usize	none		0
+param	out	out	&mut [u8]	none		0
+param	luminance	luminance	&mut [u8]	none		0
+deref	AndroidCamera	PlatformCamera
+deref	CameraPermissionProvider	PermissionProvider
+deref	LinuxCamera	PlatformCamera
+deref	MacCamera	PlatformCamera
+deref	WindowsCamera	PlatformCamera
+alias	CameraSink	Arc<dyn Fn(CameraEvent) + Send + Sync>
+package	Camera
+package	CameraError
+package	CameraEvent
+package	CameraFacing
+package	CameraFeed
+package	CameraFrame
+package	CameraPermission
+package	CameraRequest
+package	CameraSession
+package	CameraSink
+package	DelegateIvars
+package	LinuxCamera
+package	LocalCamera
+package	PlatformCamera
+package	bgraToRgba
+package	camera
+package	cameraBackend
+package	cameraPermission
+package	cameraStatus
+package	errorOf
+package	facingCode
+package	isAvailable
+package	isGranted
+package	openSettings
+package	permission
+package	requestPermission
+package	send
+package	setCameraBackend
+package	start
+package	yuv420ToRgba
+package	yuyvToRgba

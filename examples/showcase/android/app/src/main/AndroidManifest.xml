@@ -12,15 +12,9 @@
         android:required="false" />
     <!-- AsyncImage loads images from the network when asked to. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- The authentication prompt (LocalAuthenticator): a normal permission, nothing is asked of the user. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- LocalHapticEngine's effects and patterns. -->
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- QrScanner's camera (asked at run time, inside the scanner); the app runs without one. -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature
-        android:name="android.hardware.camera.any"
-        android:required="false" />
+    <!-- (stage 20) The authentication prompt's USE_BIOMETRIC, the haptics engine's VIBRATE, the camera's CAMERA (QrScanner
+         asks for it at run time; the app runs without a camera), … are the KompozR libraries' own modules' (merged
+         in). -->
     <!-- (stage 19) The app's notifications (LocalNotificationManager: asked for on Android 13+), and its long jobs'
          foreground service (startForegroundJob: KompozR's service, of type dataSync). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

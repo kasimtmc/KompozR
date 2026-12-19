@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's authentication prompt (KompozAuthentication), merged into the app's manifest: the prompt's permission
+     (a normal one: nothing is asked of the user; an app that includes this module shows the prompt), and on Android
+     10 without an enrolled biometric a transparent activity starting the system's credential screen, its result its
+     own. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <application>
+        <activity
+            android:name="dev.kompozr.authentication.KompozAuthentication$Credential"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

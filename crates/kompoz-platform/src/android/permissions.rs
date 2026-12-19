@@ -39,7 +39,7 @@ pub fn answer_of(codes: &[i32], asked: usize) -> Option<Vec<PermissionStatus>> {
 }
 
 #[cfg(target_os = "android")]
-pub(super) use java::{load, request_on_ui};
+pub(super) use java::load;
 
 #[cfg(target_os = "android")]
 mod java {
@@ -112,21 +112,6 @@ mod java {
             env.call_static_int(java.class.object(), java.status, &[jvalue::from(name.object())])
         })
         .map_or(PermissionStatus::Unavailable, status_of)
-    }
-
-    /// Asks for `permissions`, `done` given each one's status on the UI thread (where KompozPermissions' answers come):
-    /// for what lives on it (the camera's answer).
-    pub(in crate::android) fn request_on_ui(
-        permissions: Vec<String>,
-        done: impl FnOnce(Vec<PermissionStatus>) + Send + 'static,
-    ) {
-        let asked = permissions.clone();
-        AndroidPermissions.request(
-            &permissions,
-            PermissionAnswer::new(move |given| {
-                done(given.unwrap_or_else(|| asked.iter().map(|p| status_now(p)).collect()));
-            }),
-        );
     }
 
     struct AndroidPermissions;

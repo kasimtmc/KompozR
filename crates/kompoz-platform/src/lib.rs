@@ -17,9 +17,8 @@
 //! `linux::dbus`, `android::jni`, …), as is the libraries' link-time registry ([`library`](mod@library), [`link_libraries!`]).
 //!
 //! `unsafe` code is confined to `windows::sys` and the FFI modules (`linux::xkb`'s, `linux::wayland`'s `ffi` and
-//! Vulkan surface, `single_instance`'s Unix socket (the peer's credentials), `linux::x11`'s, `windows`' Vulkan
-//! surface, IMM32, TSF, UI Automation's providers and OLE's drag and drop, `android`'s natives, files (and the input
-//! method's own native, in `text_input`) and Vulkan surface,
+//! Vulkan surface, `linux::x11`'s, `windows`' Vulkan surface, IMM32, TSF, UI Automation's providers and OLE's drag
+//! and drop, `android`'s natives, files (and the input method's own native, in `text_input`) and Vulkan surface,
 //! `web::sys`) and the macOS platform's that define or call Objective-C classes through objc2 (`macos`), each block
 //! with a `// SAFETY:` comment; everything else is safe.
 
@@ -35,13 +34,11 @@ pub mod accessibility;
 pub mod android;
 #[cfg(feature = "platform")]
 pub mod app;
-pub mod build;
-// (stage 18 H) Haptic patterns as the platforms' vibrators take them: each uses its part, tested on every host.
 /// (stage 20) What the KompozR libraries' platform backends need of the core platform.
 pub mod backend;
+pub mod build;
 #[cfg(feature = "platform")]
 #[allow(dead_code)]
-mod haptics;
 #[cfg(feature = "platform")]
 pub mod headless;
 #[cfg(feature = "platform")]
@@ -52,7 +49,7 @@ mod keys;
 pub mod linux;
 #[cfg(all(feature = "platform", target_os = "macos"))]
 pub mod macos;
-/// (stage 19) An app of a single instance: the launches finding each other.
+/// (stage 19) An app of a single instance: its claim (kompoz-single-instance's since stage 20) and the launches heard.
 #[cfg(feature = "platform")]
 pub mod single_instance;
 #[cfg(feature = "platform")]
@@ -94,7 +91,6 @@ mod windows_tested_here {
     mod notification_area;
     mod pointer;
     mod settings;
-    mod storage_volumes;
     mod toast_xml;
     mod uia;
 }

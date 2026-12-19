@@ -41,16 +41,13 @@
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
 pub mod accessibility;
-pub mod authentication;
 pub mod autofill;
-pub mod camera;
 pub mod capture;
 pub mod clip;
 mod configuration;
 mod devices;
 pub mod drag;
 pub mod handwriting;
-pub mod haptics;
 pub mod ime;
 pub mod input;
 pub mod insets;
@@ -60,11 +57,7 @@ pub mod permissions;
 // (stage 19) The process's runtime: the main thread's queue, the app's services.
 pub mod runtime;
 mod saved_state;
-// (stage 19 E) The secret store: KompozSecrets' files under the Android Keystore's key.
-pub mod secrets;
 pub mod semantics;
-// (stage 19) The storage volumes: KompozStorageVolumes.
-pub mod storage_volumes;
 pub mod system;
 pub mod window;
 

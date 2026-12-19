@@ -142,7 +142,7 @@ fn windows_rust() {
 #[derive(Default)]
 struct FakeVibrator(Rc<RefCell<Vec<String>>>);
 
-impl kompoz::ui::haptics::PlatformHaptics for FakeVibrator {
+impl kompoz::haptics::PlatformHaptics for FakeVibrator {
     fn capabilities(&self) -> HapticCapabilities {
         HapticCapabilities { has_vibrator: true, has_effects: true, ..HapticCapabilities::default() }
     }
@@ -150,35 +150,32 @@ impl kompoz::ui::haptics::PlatformHaptics for FakeVibrator {
         self.0.borrow_mut().push(format!("{effect:?}"));
         true
     }
-    fn prepare(&self, s: &kompoz::ui::haptics::HapticStretch) -> kompoz::ui::haptics::PreparedHaptic {
+    fn prepare(&self, s: &kompoz::haptics::HapticStretch) -> kompoz::haptics::PreparedHaptic {
         let (log, taps) = (self.0.clone(), s.pattern.events().len());
         let play = move || {
             log.borrow_mut().push(format!("{taps} taps"));
             true
         };
-        kompoz::ui::haptics::PreparedHaptic { play: Box::new(play), until_millis: None }
+        kompoz::haptics::PreparedHaptic { play: Box::new(play), until_millis: None }
     }
     fn cancel(&self) {
         self.0.borrow_mut().push("stop".into());
     }
 }
 
-impl PlatformCallbacks for FakeVibrator {
-    fn haptics(&self) -> Option<Rc<dyn kompoz::ui::haptics::PlatformHaptics>> {
-        Some(Rc::new(FakeVibrator(self.0.clone())))
-    }
-}
-
 fn heart(content: impl Content + 'static) {
+    kompoz::haptics::set_haptics_backend(None);
     let rule = KompozTestRule::new(content);
     rule.on_node_with_text("No vibrator here").assert_exists();
     let vibrator = Rc::new(FakeVibrator::default());
-    rule.host().set_callbacks(vibrator.clone());
+    kompoz::haptics::set_haptics_backend(Some(vibrator.clone()));
+    rule.host().invalidate();
     for button in ["Beat", "Stop", "Save"] {
         rule.on_node_with_text(button).perform_click();
         rule.wait_for_idle();
     }
     assert_eq!(vibrator.0.take(), ["2 taps", "stop", "Success"]);
+    kompoz::haptics::set_haptics_backend(None);
 }
 
 fn haptics_kotlin() {
@@ -192,27 +189,19 @@ fn haptics_rust() {
 
 /// A camera the user allows when asked, its frames the test's.
 #[derive(Default)]
-struct FakeCamera(RefCell<Option<kompoz::ui::camera::CameraSink>>);
+struct FakeCamera(RefCell<Option<kompoz::camera::CameraSink>>);
 
-impl kompoz::ui::camera::PlatformCamera for FakeCamera {
-    fn permission(&self) -> kompoz::ui::camera::CameraPermission {
-        kompoz::ui::camera::CameraPermission::Granted
+impl kompoz::camera::PlatformCamera for FakeCamera {
+    fn permission(&self) -> kompoz::camera::CameraPermission {
+        kompoz::camera::CameraPermission::Granted
     }
     fn start(
         &self,
-        _: &kompoz::ui::camera::CameraRequest,
-        sink: kompoz::ui::camera::CameraSink,
-    ) -> Result<Box<dyn kompoz::ui::camera::CameraSession>, kompoz::ui::camera::CameraError> {
+        _: &kompoz::camera::CameraRequest,
+        sink: kompoz::camera::CameraSink,
+    ) -> Result<Box<dyn kompoz::camera::CameraSession>, kompoz::camera::CameraError> {
         *self.0.borrow_mut() = Some(sink.clone());
-        Ok(Box::new(kompoz::ui::camera::CameraFeed::new(sink)))
-    }
-}
-
-struct WithCamera(Rc<FakeCamera>);
-
-impl PlatformCallbacks for WithCamera {
-    fn camera(&self) -> Option<Rc<dyn kompoz::ui::camera::PlatformCamera>> {
-        Some(self.0.clone())
+        Ok(Box::new(kompoz::camera::CameraFeed::new(sink)))
     }
 }
 
@@ -228,7 +217,7 @@ impl PlatformCallbacks for Notifier {
 }
 
 /// A camera's frame of `text`'s QR code, 4 px a module on white.
-fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
+fn frame_of(text: &str) -> kompoz::camera::CameraEvent {
     let code = kompoz::qr::QrCode::encode_text(text, kompoz::qr::QrErrorCorrection::M).expect("a code");
     let (n, side) = (code.size(), 240usize);
     let mut luminance = vec![255u8; side * side];
@@ -240,7 +229,7 @@ fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
             }
         }
     }
-    kompoz::ui::camera::CameraEvent::Frame(kompoz::ui::camera::CameraFrame {
+    kompoz::camera::CameraEvent::Frame(kompoz::camera::CameraFrame {
         width: side as i32,
         height: side as i32,
         rotation_degrees: 0,
@@ -254,7 +243,7 @@ fn frame_of(text: &str) -> kompoz::ui::camera::CameraEvent {
 fn pairs(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
     let camera = Rc::new(FakeCamera::default());
-    rule.host().set_callbacks(Rc::new(WithCamera(camera.clone())));
+    kompoz::camera::set_camera_backend(Some(camera.clone()));
     // The link's code is shown.
     rule.on_node_with_content_description("Pairing code").assert_exists();
     // Scanning: the camera's frame of the other device's code.
@@ -266,6 +255,7 @@ fn pairs(content: impl Content + 'static) {
     rule.wait_for_idle();
     rule.on_node_with_text("Paired with kompoz://pair/9").assert_exists();
     rule.on_node_with_text("Scan").assert_exists();
+    kompoz::camera::set_camera_backend(None);
 }
 
 fn qr_kotlin() {
@@ -362,7 +352,7 @@ fn drive(id: &str, description: &str, removable: bool) -> StorageVolume {
 
 /// A USB drive plugged in and taken out; the volumes a test's own.
 fn backup_targets(content: impl Content + 'static) {
-    use kompoz::ui::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
+    use kompoz::storage_volumes::{FakeStorageVolumes, set_storage_volumes_backend};
     let disk = drive("disk", "System", false);
     let fake = std::sync::Arc::new(FakeStorageVolumes::new(vec![disk.clone()]));
     set_storage_volumes_backend(Some(fake.clone()));
@@ -796,32 +786,40 @@ fn media_probe_rust() {
 
 // ---- the authentication prompt --------------------------------------------------------------------------------------
 
-/// The platform's prompt: what comes of it, the test's.
-struct Prompt(RefCell<AuthenticationResult>);
+/// The platform's prompt: what comes of it, the test's (kompoz-authentication's backend).
+struct Prompt(std::sync::Mutex<AuthenticationResult>);
 
-impl PlatformCallbacks for Prompt {
+impl kompoz::authentication::PlatformAuthentication for Prompt {
+    fn availability(
+        &self,
+        _: AllowedAuthenticators,
+        answer: kompoz::authentication::AuthenticationAnswer<AuthenticationAvailability>,
+    ) {
+        answer.give(AuthenticationAvailability::Available);
+    }
     fn authenticate(
         &self,
         request: &AuthenticationRequest,
-        answer: kompoz::ui::authentication::AuthenticationAnswer<AuthenticationResult>,
-    ) -> Option<kompoz::ui::authentication::AuthenticationCancel> {
+        answer: kompoz::authentication::AuthenticationAnswer<AuthenticationResult>,
+    ) -> Option<kompoz::authentication::AuthenticationCancel> {
         assert_eq!(request.title, "Show the note");
-        answer.give(self.0.borrow().clone());
+        answer.give(self.0.lock().unwrap().clone());
         None
     }
 }
 
 fn locked_note(content: impl Content + 'static) {
     let rule = KompozTestRule::new(content);
-    let prompt = Rc::new(Prompt(RefCell::new(AuthenticationResult::failed(AuthenticationFailure::Lockout, ""))));
-    rule.host().set_callbacks(prompt.clone());
+    let lockout = AuthenticationResult::failed(AuthenticationFailure::Lockout, "");
+    let prompt = std::sync::Arc::new(Prompt(std::sync::Mutex::new(lockout)));
+    kompoz::authentication::set_authentication_backend(Some(prompt.clone()));
     let click = |text: &str| {
         rule.on_node_with_text(text).perform_click();
         rule.wait_for_idle();
     };
     click("Unlock");
     rule.on_node_with_text("Not unlocked: Lockout").assert_exists();
-    prompt.0.replace(AuthenticationResult::Succeeded);
+    *prompt.0.lock().unwrap() = AuthenticationResult::Succeeded;
     click("Unlock");
     rule.on_node_with_text("the secret").assert_exists();
     assert!(rule.host().secure_window());
@@ -830,6 +828,7 @@ fn locked_note(content: impl Content + 'static) {
     rule.on_node_with_text("•••").assert_exists();
     click("Lock");
     assert!(!rule.host().secure_window());
+    kompoz::authentication::set_authentication_backend(None);
 }
 
 fn authentication_kotlin() {
@@ -843,8 +842,8 @@ fn authentication_rust() {
 
 /// The token saved, read, deleted, read again, in the test's memory backend (the worker thread answers: waited for).
 fn token_box(content: impl Content + 'static) {
-    let backend = std::sync::Arc::new(kompoz::ui::secret_store::MemorySecretBackend::new());
-    kompoz::ui::secret_store::set_secret_backend(Some(backend.clone()));
+    let backend = std::sync::Arc::new(kompoz::secrets::MemorySecretBackend::new());
+    kompoz::secrets::set_secret_backend(Some(backend.clone()));
     let rule = KompozTestRule::new(content);
     let step = |button: &str, then: &str| {
         rule.on_node_with_text(button).perform_click();
@@ -857,7 +856,7 @@ fn token_box(content: impl Content + 'static) {
     step("Delete", "Deleted");
     step("Delete", "Nothing to delete");
     assert!(backend.is_empty());
-    kompoz::ui::secret_store::set_secret_backend(None);
+    kompoz::secrets::set_secret_backend(None);
 }
 
 fn secrets_kotlin() {

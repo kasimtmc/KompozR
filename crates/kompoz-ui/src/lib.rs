@@ -9,9 +9,9 @@
 //! Beside them: focus and input ([`focus`], [`input`], [`text_input`]), the clipboard and drag and drop ([`clipboard`],
 //! [`draganddrop`]), autofill, back handling ([`back`]), popups and dialogs ([`window`]), what the app
 //! runs on ([`media_query`], [`configuration`]), the activity's window (its brightness, orientation, system bars,
-//! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), haptics ([`haptics`]), the system's
-//! authentication prompt ([`authentication`]) and its secret store ([`secret_store`]); what the platform does for them is behind the host's
-//! [`PlatformCallbacks`](platform::PlatformCallbacks).
+//! colour mode: [`activity_window`]; a secure window: `Modifier.secure_window`), the system's haptic feedback
+//! (`LocalHapticFeedback`: the haptics engine of the app's own is the KompozR library kompoz-haptics); what the
+//! platform does for them is behind the host's [`PlatformCallbacks`](platform::PlatformCallbacks).
 //!
 //! Lengths are pixels (whole ones for layout); what an app writes in dp becomes pixels through `LocalDensity`.
 //! Single-threaded: the tree is `Rc` and lives on the UI thread; other threads write states (snapshots) or post to
@@ -27,18 +27,12 @@ pub mod back;
 pub mod clipboard;
 pub mod clipboard_watch;
 // (stage 15 closing) Android's Configuration and Context, LocalConfiguration and LocalContext, on every platform.
-pub mod authentication;
 pub mod configuration;
 pub mod display_list;
 pub mod draganddrop;
 pub mod draw;
-// (stage 19) The cameras for the app's own use: frames, the permission, the platform's contract (kompoz-qr's QrScanner).
-pub mod camera;
 pub mod focus;
-pub mod folder_watch;
 pub mod graphics_context;
-// (stage 18 H) Haptic patterns, their players, ready-made effects, the platform's contract.
-pub mod haptics;
 pub mod host;
 pub mod idle;
 pub mod infinite_animation_policy;
@@ -54,14 +48,11 @@ pub mod permissions;
 pub mod platform;
 pub mod platform_text_input;
 pub mod platform_text_layout;
-// (stage 19 E) The system's secret store: SecretStore, the platform's SecretBackend.
-pub mod secret_store;
 pub mod semantics;
 pub mod shell;
 pub mod single_instance;
 pub mod spatial;
 pub mod state;
-pub mod storage_volumes;
 pub mod strings;
 pub mod text;
 pub mod text_input;

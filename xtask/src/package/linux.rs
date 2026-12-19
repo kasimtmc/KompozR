@@ -154,7 +154,7 @@ fn strip(program: &Path, arch: &str) -> Result<(), String> {
     }
 }
 
-/// The app's id as polkit's ids are written (kompoz-platform's linux::authentication::action_id).
+/// The app's id as polkit's ids are written (kompoz-authentication's linux::action_id).
 fn polkit_id(id: &str) -> String {
     id.to_ascii_lowercase().replace('_', "-")
 }

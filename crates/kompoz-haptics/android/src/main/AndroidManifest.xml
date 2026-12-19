@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's haptics engine (KompozHaptics), merged into the app's manifest: the vibrator's permission (a normal one:
+     nothing is asked of the user; an app that includes this module plays haptics). LocalHapticFeedback, the core's,
+     needs none. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+</manifest>

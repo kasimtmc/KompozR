@@ -54,52 +54,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::authentication::AllowedAuthenticators;
-    impl ::kompoz_runtime::kt::KtToString for AllowedAuthenticators {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::BiometricOrDeviceCredential => "BiometricOrDeviceCredential",
-                Self::Biometric => "Biometric",
-                Self::DeviceCredential => "DeviceCredential",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::authentication::AuthenticationAvailability;
-    impl ::kompoz_runtime::kt::KtToString for AuthenticationAvailability {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Available => "Available",
-                Self::NoneEnrolled => "NoneEnrolled",
-                Self::TemporarilyUnavailable => "TemporarilyUnavailable",
-                Self::MissingPermission => "MissingPermission",
-                Self::NotAvailable => "NotAvailable",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::authentication::AuthenticationFailure;
-    impl ::kompoz_runtime::kt::KtToString for AuthenticationFailure {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::NotAvailable => "NotAvailable",
-                Self::NoneEnrolled => "NoneEnrolled",
-                Self::MissingPermission => "MissingPermission",
-                Self::Lockout => "Lockout",
-                Self::Timeout => "Timeout",
-                Self::NotRecognized => "NotRecognized",
-                Self::Busy => "Busy",
-                Self::Error => "Error",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::draw::modifiers::BlurType;
     impl ::kompoz_runtime::kt::KtToString for BlurType {
         fn kt_write(&self, out: &mut String) {
@@ -133,34 +87,6 @@ const _: () = {
                 Self::TrimPathStart => "TrimPathStart",
                 Self::TrimPathEnd => "TrimPathEnd",
                 Self::TrimPathOffset => "TrimPathOffset",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::camera::CameraFacing;
-    impl ::kompoz_runtime::kt::KtToString for CameraFacing {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Back => "Back",
-                Self::Front => "Front",
-                Self::External => "External",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::camera::CameraPermission;
-    impl ::kompoz_runtime::kt::KtToString for CameraPermission {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Granted => "Granted",
-                Self::NotDetermined => "NotDetermined",
-                Self::Denied => "Denied",
-                Self::DeniedPermanently => "DeniedPermanently",
-                Self::Unavailable => "Unavailable",
             });
         }
     }
@@ -244,55 +170,6 @@ const _: () = {
                 Self::Draw => "Draw",
                 Self::DrawAll => "DrawAll",
                 Self::Kept => "Kept",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::haptics::HapticParameter;
-    impl ::kompoz_runtime::kt::KtToString for HapticParameter {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Intensity => "Intensity",
-                Self::Sharpness => "Sharpness",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::haptics::HapticEffect;
-    impl ::kompoz_runtime::kt::KtToString for HapticEffect {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::ImpactLight => "ImpactLight",
-                Self::ImpactMedium => "ImpactMedium",
-                Self::ImpactHeavy => "ImpactHeavy",
-                Self::ImpactSoft => "ImpactSoft",
-                Self::ImpactRigid => "ImpactRigid",
-                Self::Selection => "Selection",
-                Self::Success => "Success",
-                Self::Warning => "Warning",
-                Self::Error => "Error",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::haptics::HapticPrimitive;
-    impl ::kompoz_runtime::kt::KtToString for HapticPrimitive {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Click => "Click",
-                Self::Thud => "Thud",
-                Self::Spin => "Spin",
-                Self::QuickRise => "QuickRise",
-                Self::SlowRise => "SlowRise",
-                Self::QuickFall => "QuickFall",
-                Self::Tick => "Tick",
-                Self::LowTick => "LowTick",
             });
         }
     }
@@ -616,6 +493,18 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::single_instance::Claim;
+    impl ::kompoz_runtime::kt::KtToString for Claim {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::First => "First",
+                Self::HandedOver => "HandedOver",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::state::ToggleableState;
     impl ::kompoz_runtime::kt::KtToString for ToggleableState {
         fn kt_write(&self, out: &mut String) {
@@ -623,41 +512,6 @@ const _: () = {
                 Self::On => "On",
                 Self::Off => "Off",
                 Self::Indeterminate => "Indeterminate",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::storage_volumes::StorageVolumeState;
-    impl ::kompoz_runtime::kt::KtToString for StorageVolumeState {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Mounted => "Mounted",
-                Self::MountedReadOnly => "MountedReadOnly",
-                Self::Unmounted => "Unmounted",
-                Self::Checking => "Checking",
-                Self::Ejecting => "Ejecting",
-                Self::Removed => "Removed",
-                Self::BadRemoval => "BadRemoval",
-                Self::Unmountable => "Unmountable",
-                Self::Unknown => "Unknown",
-            });
-        }
-    }
-};
-
-const _: () = {
-    use crate::storage_volumes::StorageVolumeKind;
-    impl ::kompoz_runtime::kt::KtToString for StorageVolumeKind {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Internal => "Internal",
-                Self::SdCard => "SdCard",
-                Self::Usb => "Usb",
-                Self::Network => "Network",
-                Self::Optical => "Optical",
-                Self::Other => "Other",
             });
         }
     }

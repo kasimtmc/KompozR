@@ -298,31 +298,10 @@ impl PlatformCallbacks for AndroidCallbacks {
             let _ = s.open_uri(uri);
         }
     }
-    /// The framework's BiometricPrompt over the activity: KompozAuthentication's.
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        answer.give(super::authentication::availability(allowed));
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        super::authentication::authenticate(request, answer)
-    }
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         if let Some(s) = self.shared.services() {
             s.haptic(kind);
         }
-    }
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        super::haptics::haptics()
-    }
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        super::camera::camera()
     }
     fn notifications(&self) -> Option<std::sync::Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         super::notifications::notifications()

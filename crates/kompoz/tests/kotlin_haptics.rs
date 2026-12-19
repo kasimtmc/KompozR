@@ -6,10 +6,9 @@
 
 mod common;
 
+use kompoz::haptics::{HapticStretch, PlatformHaptics, PreparedHaptic, set_haptics_backend};
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
-use kompoz::ui::haptics::{HapticStretch, PlatformHaptics, PreparedHaptic};
-use kompoz::ui::platform::PlatformCallbacks;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -119,14 +118,6 @@ impl PlatformHaptics for FakeVibrator {
     }
 }
 
-struct Device(Rc<FakeVibrator>);
-
-impl PlatformCallbacks for Device {
-    fn haptics(&self) -> Option<Rc<dyn PlatformHaptics>> {
-        Some(self.0.clone())
-    }
-}
-
 impl FakeVibrator {
     fn new() -> Rc<FakeVibrator> {
         Rc::new(FakeVibrator {
@@ -143,8 +134,8 @@ impl FakeVibrator {
 
 /// `content` with the vibrator there from the start, the clock the test's.
 fn rule_with(vibrator: &Rc<FakeVibrator>, content: impl Content + 'static) -> KompozTestRule {
+    set_haptics_backend(Some(vibrator.clone()));
     let rule = KompozTestRule::new(content);
-    rule.host().set_callbacks(Rc::new(Device(vibrator.clone())));
     rule.wait_for_idle();
     rule.main_clock().set_auto_advance(false);
     rule
@@ -156,14 +147,15 @@ fn click(rule: &KompozTestRule, text: &str) {
 }
 
 fn effects_and_patterns() {
+    set_haptics_backend(None);
     let rule = KompozTestRule::new(kompozable_lambda!(|| Feedback()));
     rule.on_node_with_text("motor: false güç: false tık: false").assert_exists();
-    rule.on_node_with_text("Başarı").perform_click(); // (a host without a platform: nothing)
+    rule.on_node_with_text("Başarı").perform_click(); // (a platform without haptics: nothing)
     rule.wait_for_idle();
     rule.on_node_with_text("yanıt: false").assert_exists();
 
     let vibrator = FakeVibrator::new();
-    rule.host().set_callbacks(Rc::new(Device(vibrator.clone())));
+    set_haptics_backend(Some(vibrator.clone()));
     rule.host().invalidate();
     for button in ["Başarı", "Sert"] {
         rule.on_node_with_text(button).perform_click();

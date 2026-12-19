@@ -1,9 +1,12 @@
 //! [`QrScanner`]: the camera's preview, each frame read for a QR code as it comes (off the UI thread), and the
 //! camera's permission asked inside — what a pairing screen shows. Compose has no scanner of its own (apps use ML
 //! Kit's, or ZXing's views); this one is KompozR's, its decoder the crate's own in pure Rust, its camera kompoz-ui's
-//! [`Camera`](kompoz_ui::camera::Camera) (Camera2, AVFoundation, Media Foundation, V4L2).
+//! [`Camera`](kompoz_camera::Camera) (Camera2, AVFoundation, Media Foundation, V4L2).
 
 use crate::decode::{QrScanResult, decode_qr_codes_luminance};
+use kompoz_camera::{
+    CameraError, CameraEvent, CameraFacing, CameraFrame, CameraPermission, CameraRequest, CameraSink, LocalCamera,
+};
 use kompoz_coroutines::{Channel, LaunchedEffect, remember_coroutine_scope, run_in_background};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::{
@@ -18,9 +21,6 @@ use kompoz_runtime::{
     remember_updated_state,
 };
 use kompoz_ui::back::BackHandler;
-use kompoz_ui::camera::{
-    CameraError, CameraEvent, CameraFacing, CameraFrame, CameraPermission, CameraRequest, CameraSink, LocalCamera,
-};
 use kompoz_ui::draw::DrawScope;
 use kompoz_ui::strings::LocalStrings;
 use kompoz_ui::{Alignment, Modifier};
@@ -191,7 +191,7 @@ pub fn QrScanner(
                 let session = if granted && now.is_granted() {
                     error.set(None);
                     match camera.start(&CameraRequest { facing, ..CameraRequest::default() }, sink(&feeds)) {
-                        Ok(session) => Some(Rc::<dyn kompoz_ui::camera::CameraSession>::from(session)),
+                        Ok(session) => Some(Rc::<dyn kompoz_camera::CameraSession>::from(session)),
                         Err(CameraError::PermissionDenied) => {
                             refused.set(true);
                             None

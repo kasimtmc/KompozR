@@ -62,6 +62,13 @@ dependencies {
     // (the WebView and FileKit's dialogs; an app without them can drop each and its settings lines)
     implementation(project(":kompoz-webview"))
     implementation(project(":kompoz-filekit"))
+    // (stage 20: the system services, each a KompozR library with its own module; an app drops those it doesn't use,
+    // here and in its settings)
+    implementation(project(":kompoz-secrets"))
+    implementation(project(":kompoz-storage-volumes"))
+    implementation(project(":kompoz-authentication"))
+    implementation(project(":kompoz-haptics"))
+    implementation(project(":kompoz-camera"))
 }
 
 /**

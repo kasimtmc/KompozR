@@ -1021,7 +1021,7 @@ impl<P: Platform> AppCore<P> {
                 self.dev_control = true;
             }
             // (stage 19) The app's later launches wake it (a single instance's; Android's new intents).
-            crate::single_instance::set_root(host.handle());
+            kompoz_ui::single_instance::set_second_instance_root(host.handle());
         }
         self.platform.started(&host);
         self.host = Some(host);
@@ -3182,12 +3182,6 @@ impl PlatformCallbacks for AppCallbacks {
     fn haptic_feedback(&self, kind: HapticFeedbackType) {
         self.platform.haptic_feedback(kind);
     }
-    fn haptics(&self) -> Option<Rc<dyn kompoz_ui::haptics::PlatformHaptics>> {
-        self.platform.haptics()
-    }
-    fn camera(&self) -> Option<Rc<dyn kompoz_ui::camera::PlatformCamera>> {
-        self.platform.camera()
-    }
     fn notifications(&self) -> Option<Arc<dyn kompoz_ui::notifications::PlatformNotifications>> {
         self.platform.notifications()
     }
@@ -3269,20 +3263,6 @@ impl PlatformCallbacks for AppCallbacks {
             *self.own_drag.borrow_mut() = Some(drag.transfer_data.mime_types());
         }
         taken
-    }
-    fn authentication_availability(
-        &self,
-        allowed: kompoz_ui::authentication::AllowedAuthenticators,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationAvailability>,
-    ) {
-        self.platform.authentication_availability(allowed, answer);
-    }
-    fn authenticate(
-        &self,
-        request: &kompoz_ui::authentication::AuthenticationRequest,
-        answer: kompoz_ui::authentication::AuthenticationAnswer<kompoz_ui::authentication::AuthenticationResult>,
-    ) -> Option<kompoz_ui::authentication::AuthenticationCancel> {
-        self.platform.authenticate(request, answer)
     }
     // The activity's window (Android's picture-in-picture, orientation and recents picture).
     fn set_recents_screenshot_enabled(&self, enabled: bool) {

@@ -40,3 +40,19 @@ include(":kompoz-webview")
 project(":kompoz-webview").projectDir = file("../../../crates/kompoz-webview/android")
 include(":kompoz-filekit")
 project(":kompoz-filekit").projectDir = file("../../../crates/kompoz-filekit/android")
+// (stage 20) The system services, each a KompozR library with an Android module of its own beside its crate (its
+// Kotlin, its manifest's components and permissions): an app includes those it uses. The secret store (KompozSecrets).
+include(":kompoz-secrets")
+project(":kompoz-secrets").projectDir = file("../../../crates/kompoz-secrets/android")
+// The storage volumes (KompozStorageVolumes).
+include(":kompoz-storage-volumes")
+project(":kompoz-storage-volumes").projectDir = file("../../../crates/kompoz-storage-volumes/android")
+// The authentication prompt (KompozAuthentication).
+include(":kompoz-authentication")
+project(":kompoz-authentication").projectDir = file("../../../crates/kompoz-authentication/android")
+// The haptics engine (KompozHaptics).
+include(":kompoz-haptics")
+project(":kompoz-haptics").projectDir = file("../../../crates/kompoz-haptics/android")
+// The cameras (KompozCamera; kompoz-qr's QrScanner reads them).
+include(":kompoz-camera")
+project(":kompoz-camera").projectDir = file("../../../crates/kompoz-camera/android")

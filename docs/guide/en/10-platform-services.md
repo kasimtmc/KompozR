@@ -168,6 +168,33 @@ What moved out of the core in stage 20's third step, and the paths that changed:
 A test that answered file dialogs through `rule.host().set_callbacks(…)` gives `set_file_dialogs(Some(…))` a
 `FileDialogs` instead; in Kotlin `FileKitType` is `plyg.kompozr.filekit.FileKitType`.
 
+### The system services as KompozR libraries
+
+Since stage 20 the system services are KompozR libraries too, each carrying its platforms' parts: `kompoz-secrets`
+(the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
+`kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
+camera, which `kompoz-qr` uses) and `kompoz-single-instance` (how a desktop app's launches find each other). The
+umbrella links them all (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
+`kompoz::ui::haptics` stay); an app on the crates links those it added:
+
+```rust
+kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
+```
+
+On Android each has its Gradle module beside its crate (`:kompoz-haptics`, `:kompoz-camera`, …), which declares its
+own permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`), merged into the app's manifest: the app's manifest declares
+none of them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
+`set_authentication_backend`, …).
+
+The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
+long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
+media query's), the single instance's wish and the launches a running app hears (Android's new intents, a macOS
+bundle opened again), the wallpaper's palette that `dynamicColorScheme` reads (a part of the system's appearance, as
+the dark theme and the accent colour are), and picture-in-picture (a window of the app's, or the activity's mode on
+Android). What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
+and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
+(`set_permission_provider`: the camera's), and on Windows the platform's helper window, whose messages a library hooks.
+
 ## A single instance
 
 An app that should run once — an editor, a player, an app opened by links — asks for it as it starts: `App::new("Editor").single_instance(true)`, or `application(singleInstance = true)` in Kotlin's syntax. Launched again while it runs, the new process hands its command line, the directory it was started in and its activation token to the running one and ends (exit code 0) before it opens a window. The running app brings its window to the front (the launch's token makes that allowed: Wayland's xdg-activation, X11's startup notification, Windows' `AllowSetForegroundWindow`), opens an address among the arguments as a deep link (part 8), and gives the launch to its `SecondInstanceHandler`s: `args` (the program first), `cwd`, `activationToken`.
@@ -599,6 +626,7 @@ pub fn OpenNote() {
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.authentication.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.lifecycle.rememberIsTopResumedActivity
 import plyg.kompozr.material3.*
@@ -674,7 +702,7 @@ pub fn LockedNote(note: String) {
 }
 ```
 
-On Android, declare the prompt's permission in the app's `AndroidManifest.xml` (the user isn't asked for it). Without it `availability` and `authenticate` answer `MissingPermission`, and the log names the permission:
+The prompt is the KompozR library `kompoz-authentication` (the umbrella has it as `kompoz::authentication`). On Android its Gradle module, `:kompoz-authentication`, declares the prompt's permission (the user isn't asked for it), merged into the app's manifest. An app that takes it out of its merged manifest gets `MissingPermission` from `availability` and `authenticate`, and the log names the permission:
 
 ```xml
 <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -705,6 +733,7 @@ import kotlinx.coroutines.launch
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.secrets.*
 import plyg.kompozr.ui.*
 
 // A token kept in the system's secret store, under the app's id: its calls suspend and give a Result, and a key with
@@ -806,6 +835,7 @@ The web has no secret store: whatever a page keeps, any script of its origin rea
 package guide.platform
 
 import plyg.kompozr.foundation.*
+import plyg.kompozr.haptics.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
 import plyg.kompozr.ui.*
@@ -883,7 +913,7 @@ pub fn Heart() {
 
 `capabilities()` says what the device can do: whether there is a vibrator, whether it vibrates stronger and weaker, which of Android's primitives it has. On Android the taps are the vibrator's own primitives where it has them, vibrations follow their sharpness on Android 16 hardware that can, and everything else is made of amplitudes, or of on and off; the user's touch feedback setting decides whether any of it is felt. On the web a phone's browser switches the motor on and off (Chrome on Android), on Linux phones feedbackd vibrates, a Mac's trackpad performs the ready-made effects; elsewhere the calls do nothing and give `false`.
 
-On Android the app's own manifest declares the permission (a normal one: the user isn't asked). Without it nothing plays, the log names the permission, and `capabilities().isPermissionMissing` is true:
+The engine is the KompozR library `kompoz-haptics` (the umbrella has it as `kompoz::haptics`); `LocalHapticFeedback`, the system's own feedback that the components ask for, stays the core's. On Android the library's Gradle module, `:kompoz-haptics`, declares the permission (a normal one: the user isn't asked), merged into the app's manifest. An app that takes it out of its merged manifest plays nothing, the log names the permission, and `capabilities().isPermissionMissing` is true:
 
 ```xml
 <uses-permission android:name="android.permission.VIBRATE" />
@@ -974,7 +1004,7 @@ pub fn Pairing(link: String) {
 }
 ```
 
-The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. On Android the app's manifest declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
+The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermission()`, `start(request, sink)`): Camera2 on Android, AVFoundation on macOS, Media Foundation on Windows, V4L2 on Linux; the web and headless runs have none. The camera is the KompozR library `kompoz-camera` (the umbrella has it as `kompoz::camera`; `kompoz-qr` uses it). On Android its Gradle module, `:kompoz-camera`, declares the permission (a dangerous one: the scanner asks the user at run time) and that the app runs without a camera, merged into the app's manifest; on macOS its Info.plist says why it uses one (`NSCameraUsageDescription`): without it the system would end the app as it asked, so KompozR doesn't ask, the camera is unavailable and the log says why:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -1202,6 +1232,7 @@ package guide.platform
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*
+import plyg.kompozr.storage.volumes.*
 import plyg.kompozr.ui.*
 
 // The drives a backup can go to: the removable ones, each with its free space, the list kept up to date as drives
@@ -2034,6 +2065,7 @@ swipe shows them a moment).
 package guide.platform
 
 import kotlinx.coroutines.launch
+import plyg.kompozr.folder.watch.*
 import plyg.kompozr.foundation.*
 import plyg.kompozr.material3.*
 import plyg.kompozr.runtime.*

@@ -47,7 +47,6 @@ mod aria;
 mod clipboard;
 mod events;
 pub mod files;
-mod haptics;
 mod ime;
 mod keys;
 mod page;
