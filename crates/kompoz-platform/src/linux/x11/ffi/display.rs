@@ -481,12 +481,16 @@ impl Display {
 
     /// (stage 19) `selection`'s changes told (`on`: a [`selection_changed`](Display::selection_changed) event each
     /// time its owner changes, its window goes or its client closes), or no longer. Nothing without XFixes.
+    ///
+    /// In effect when it returns: a round trip, not a flush alone, as the server may handle another client's
+    /// requests sent after a flush (a new owner) before this one, telling a change after the watch ended or missing
+    /// the first one after it began.
     pub fn follow_selection(&self, selection: Atom, on: bool) {
         let Some(fixes) = self.x.fixes.as_ref().filter(|_| self.fixes_event.is_some()) else { return };
         let mask = if on { XFIXES_SELECTION_MASKS } else { 0 };
         // SAFETY: the display is open, XFixes on it; the root window is its.
         unsafe { (fixes.select_selection_input)(self.raw, self.root, selection, mask) };
-        self.flush();
+        self.sync();
     }
 
     /// (stage 19) The selection `e` tells changed (XFixes' selection notify), and when; none if it isn't one.
